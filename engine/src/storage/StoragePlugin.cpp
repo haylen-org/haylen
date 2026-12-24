@@ -109,8 +109,8 @@ void StoragePlugin::start(core::Engine& engine) {
     filesService->start(engine.getStorage(), engine.getKernel().getLifetimes());
     slotsService->start(*saveSlots, engine.getKernel().getLifetimes());
     saveBackends->start(core::LifetimesClient(lifetimesObject));
-    cloudSaves = std::make_unique<CloudSaves>(engine.getJobs(), *saveSlots, *saveBackends);
-    cloudService->start(*cloudSaves, engine.getKernel().getLifetimes());
+    cloudSaves = std::make_unique<CloudSaves>(engine.getJobs(), engine.getStorage(), *saveSlots, *saveBackends);
+    cloudService->start(*cloudSaves, *saveSlots, engine.getKernel().getLifetimes());
     preferences = std::make_unique<Preferences>(engine.getStorage());
     sections->start(core::LifetimesClient(lifetimesObject), *preferences);
     preferencesService->start(*preferences);

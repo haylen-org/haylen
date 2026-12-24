@@ -162,7 +162,7 @@ TEST_F(StorageFilesTest, APluginExportsAndImportsASlotAsBytes) {
     ASSERT_TRUE(fixture.frameUntil([&bytes] { return !bytes.empty(); }));
 
     std::vector<std::string> answers;
-    const auto hearImport = [&answers] { return core::ContractCallback::make<SaveSlotsClient::Imported>([&answers](const SaveSlotsClient::Imported& answer) { answers.push_back(answer.replaced ? "replaced" : std::string(answer.code)); }); };
+    const auto hearImport = [&answers] { return core::ContractCallback::make<SaveSlotsClient::Imported>([&answers](const SaveSlotsClient::Imported& answer) { answers.push_back(answer.code.empty() ? std::string(core::EnumNames<SaveSlotsClient::SyncState>::name(answer.state)) : std::string(answer.code)); }); };
     slots.importSlot("friend", bytes, SaveSlotsClient::ImportPolicy::Replace, 0, hearImport());
     slots.importSlot("friend", std::span(bytes).first(bytes.size() / 2), SaveSlotsClient::ImportPolicy::Replace, 0, hearImport());
     ASSERT_TRUE(fixture.frameUntil([&answers] { return answers.size() == 2; }));

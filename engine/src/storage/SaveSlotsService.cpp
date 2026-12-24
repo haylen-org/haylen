@@ -103,9 +103,10 @@ void SaveSlotsService::importSlot(std::string_view slot, std::span<const std::by
     std::string file(reinterpret_cast<const char*>(bytes.data()), bytes.size());
     // clang-format off
     callbacks.begin(answer, *lifetimes, owner, [&](HaylenHandle pending) {
-        static_cast<void>(slots->importSlotAsync(std::string(slot), std::move(file), asked, [this, pending](const core::Result<bool>& result) {
+        static_cast<void>(slots->importSlotAsync(std::string(slot), std::move(file), asked, [this, pending](const core::Result<SaveSlots::SyncState>& result) {
             const auto failure = core::ContractFailure::of(result);
-            callbacks.answer(pending, SaveSlotsClient::Imported{.replaced = result.isOk() && result.getValue(), .code = failure.code, .message = failure.message});
+            const auto state = result.isOk() ? core::ContractEnums::convert<SaveSlotsClient::SyncState>(result.getValue(), "state of a save slot") : SaveSlotsClient::SyncState::Unchanged;
+            callbacks.answer(pending, SaveSlotsClient::Imported{.state = state, .code = failure.code, .message = failure.message});
         }, alive.getLifetime()));
     });
     // clang-format on
@@ -116,7 +117,7 @@ SaveSlots::ImportPolicy SaveSlotsService::readPolicy(SaveSlotsClient::ImportPoli
 }
 
 SaveSlotsClient::Info SaveSlotsService::describe(const SaveSlots::Info& info, const std::string& summary) noexcept {
-    return {.slot = info.slot, .savedAt = info.savedAt, .summary = summary, .version = info.version, .revision = info.revision, .recovered = info.recovered, .damaged = info.damaged};
+    return {.slot = info.slot, .id = info.id, .savedAt = info.savedAt, .summary = summary, .version = info.version, .recovered = info.recovered, .damaged = info.damaged};
 }
 
 } // namespace haylen::storage

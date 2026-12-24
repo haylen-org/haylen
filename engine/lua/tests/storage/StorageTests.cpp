@@ -302,7 +302,7 @@ TEST(StorageTest, MigratesSlotsAndMovesThemBetweenDevices) {
     fixture.runLua(R"(
         storage = require('haylen.storage')
         written = {}
-        require('haylen.events').on('saveSlotWritten', function(info) written[#written + 1] = info.slot .. ':' .. info.revision .. ':' .. info.version end)
+        require('haylen.events').on('saveSlotWritten', function(info) written[#written + 1] = info.slot .. ':' .. info.version end)
         storage.writeSlot('slot-1', {items = {'axe'}})
         storage.setSaveVersion(3)
         storage.addMigration(1, function(data) data.inventory = data.items data.items = nil return data end)
@@ -310,7 +310,7 @@ TEST(StorageTest, MigratesSlotsAndMovesThemBetweenDevices) {
     )");
     // clang-format on
     EXPECT_EQ(fixture.lua("local data = storage.readSlot('slot-1') return data.inventory[1] .. ' ' .. data.stamina .. ' ' .. tostring(data.items) .. ' ' .. storage.saveVersion()"), "axe 100 nil 3");
-    EXPECT_EQ(fixture.lua("local info = storage.slotInfo('slot-1') return info.version .. ' ' .. info.revision .. ' ' .. tostring(info.recovered) .. ' ' .. table.concat(written, ',')"), "1 1 false slot-1:1:1");
+    EXPECT_EQ(fixture.lua("local info = storage.slotInfo('slot-1') return info.version .. ' ' .. #info.id .. ' ' .. tostring(info.recovered) .. ' ' .. table.concat(written, ',')"), "1 32 false slot-1:1");
     EXPECT_NE(fixture.lua("storage.clearMigrations() local ok, message = pcall(storage.readSlot, 'slot-1') storage.addMigration(1, function(data) data.inventory = data.items data.items = nil return data end) storage.addMigration(2, function(data) data.stamina = 100 return data end) return message").find("has version 1 and no migration reaches version 3."), std::string::npos);
 
     // clang-format off
@@ -323,13 +323,13 @@ TEST(StorageTest, MigratesSlotsAndMovesThemBetweenDevices) {
     )");
     // clang-format on
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return tostring(done)") == "true"; }));
-    EXPECT_EQ(fixture.lua("return asyncStamina .. ' ' .. table.concat(written, ',')"), "100 slot-1:1:1,slot-1:2:3");
+    EXPECT_EQ(fixture.lua("return asyncStamina .. ' ' .. table.concat(written, ',')"), "100 slot-1:1,slot-1:3");
 
-    EXPECT_EQ(fixture.lua("local bytes = storage.exportSlot('slot-1') return tostring(storage.importSlot('copy', bytes)) .. ' ' .. tostring(storage.importSlot('copy', bytes)) .. ' ' .. tostring(storage.importSlot('copy', bytes, {policy = 'replace'})) .. ' ' .. storage.readSlot('copy').stamina"), "true false true 7");
+    EXPECT_EQ(fixture.lua("local bytes = storage.exportSlot('slot-1') local first, again = storage.importSlot('copy', bytes), storage.importSlot('copy', bytes) storage.removeSlot('copy') storage.writeSlot('copy', {stamina = 1}) return first .. ' ' .. again .. ' ' .. storage.importSlot('copy', bytes) .. ' ' .. storage.importSlot('copy', bytes, {policy = 'replace'}) .. ' ' .. storage.readSlot('copy').stamina"), "replaced unchanged conflict replaced 7");
     EXPECT_EQ(fixture.lua("return storage.exportSlot('none')"), "nil");
     EXPECT_EQ(fixture.lua("storage.writeText('saves/broken.json', '{') local slots = storage.listSlots() local last = table.remove(slots) return #slots .. ' ' .. last.slot .. ' ' .. tostring(last.damaged) .. ' ' .. tostring(last.savedAt) .. ' ' .. tostring(slots[1].damaged)"), "2 broken true nil nil");
-    EXPECT_NE(fixture.lua("storage.importSlot('copy', 'nonsense')").find("The imported save slot \"copy\" is damaged."), std::string::npos);
-    EXPECT_NE(fixture.lua("storage.importSlot('copy', storage.exportSlot('slot-1'), {policy = 'newest'})").find("The policy of an imported save slot must be \"replace\" or \"keepNewer\"."), std::string::npos);
+    EXPECT_NE(fixture.lua("storage.importSlot('copy', 'nonsense')").find("The imported save slot \"copy\" is damaged or another version of Haylen saved it"), std::string::npos);
+    EXPECT_NE(fixture.lua("storage.importSlot('copy', storage.exportSlot('slot-1'), {policy = 'newest'})").find("The policy of an imported save slot must be \"refuse\", \"replace\" or \"keep\"."), std::string::npos);
     EXPECT_NE(fixture.lua("storage.importSlot('copy', storage.exportSlot('slot-1'), {mode = 1})").find("Unknown option \"mode\"."), std::string::npos);
     EXPECT_NE(fixture.lua("storage.setSaveVersion(4) return storage.readSlot('slot-1')").find("The save slot \"slot-1\" has version 3 and no migration reaches version 4."), std::string::npos);
     EXPECT_NE(fixture.lua("storage.setSaveVersion(2) return storage.readSlot('slot-1')").find("has version 3, which is newer than the version 2 this app reads."), std::string::npos);
@@ -451,12 +451,12 @@ TEST(StorageTest, TheOwnerOrTheCancellationGivesUpAQueuedOperation) {
 }
 
 // The event tells what the write stored, even when an operation queued after it changed the slot before the frame thread heard of it.
-TEST(StorageTest, ReportsTheRevisionThatAnAsynchronousWriteStored) {
+TEST(StorageTest, ReportsWhatAnAsynchronousWriteStored) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
         storage = require('haylen.storage')
-        require('haylen.events').on('saveSlotWritten', function(info) written = info.slot .. ':' .. info.revision .. ':' .. info.version end)
+        require('haylen.events').on('saveSlotWritten', function(info) written = info.slot .. ':' .. info.version end)
         require('async').spawn(function()
             local wrote = storage.writeSlotAsync('a', {day = 1})
             local removed = storage.removeSlotAsync('a')
@@ -465,7 +465,7 @@ TEST(StorageTest, ReportsTheRevisionThatAnAsynchronousWriteStored) {
     )");
     // clang-format on
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return tostring(results)") != "nil"; }));
-    EXPECT_EQ(fixture.lua("return results .. ' ' .. written"), "true true a:1:1");
+    EXPECT_EQ(fixture.lua("return results .. ' ' .. written"), "true true a:1");
 }
 
 TEST(StorageTest, FinishesQueuedOperationsWhenTheAppStops) {

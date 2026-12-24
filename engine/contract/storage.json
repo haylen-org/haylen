@@ -31,7 +31,7 @@
     },
     {
       "name": "SaveBackend",
-      "documentation": "A store of the save slots of the app outside the device, such as the cloud saves of a platform or of a service, which a plugin adds to `haylen.storage.SaveBackends` and which the app pushes slots to and pulls them from. A slot travels as the bytes of its file, which hold its revision, its time and a checksum, so the backend stores them as they are. Each call answers once through its callback on the frame thread, and later than the call or within it.",
+      "documentation": "A store of the save slots of the app outside the device, such as the cloud saves of a platform or of a service, which a plugin adds to `haylen.storage.SaveBackends` and which the app pushes slots to and pulls them from. A slot travels as the bytes of its file, which hold its origin, its time and a checksum, so the backend stores them as they are. Each call answers once through its callback on the frame thread, and later than the call or within it.",
       "lua": {"called": "Scripts push and pull the slots of the app through the backends of plugins with `storage.pushSlotAsync` and `storage.pullSlotAsync`, and move slots to a server of their own with `storage.exportSlot` and `storage.importSlot`."},
       "structs": [
         {
@@ -50,6 +50,7 @@
           "fields": [
             {"name": "found", "type": "bool", "documentation": "Whether the backend holds the slot."},
             {"name": "bytes", "type": "bytes", "documentation": "The bytes of the slot as an upload gave them, which stay valid for the call of the callback alone."},
+            {"name": "version", "type": "string", "documentation": "What names this content of the slot in the backend, such as an ETag, which the next upload hands back as `expected`. It stays empty in a backend that cannot compare and store in one step."},
             {"name": "code", "type": "string", "documentation": "The code of the failure that apps compare, such as `denied`, which is empty when the call worked and stands for `failed` when only the message tells the failure."},
             {"name": "message", "type": "string", "documentation": "Empty when the call worked, or the sentence that says why it failed, such as a player who is not signed in."}
           ]
@@ -68,12 +69,13 @@
       "functions": [
         {
           "name": "uploadSlot",
-          "documentation": "Stores the bytes of a slot, replacing what the backend held under its name.",
+          "documentation": "Stores the bytes of a slot, replacing what the backend held under its name. A backend that gives the `version` of its downloads stores them only while it still holds the content that `expected` names, in one step, and otherwise answers the code `conflict` and stores nothing, so an upload never replaces what another device stored a moment before. A backend that gives no versions stores them always.",
           "thread": "frame",
           "errors": ["failed"],
           "parameters": [
             {"name": "slot", "type": "string", "documentation": "The name of the slot."},
             {"name": "bytes", "type": "bytes", "documentation": "The bytes of the slot, which stay valid for the call alone, so a backend that sends them later copies them."},
+            {"name": "expected", "type": "string", "documentation": "The `version` of the download that the app compared, or an empty text when the backend held no slot of the name."},
             {"name": "done", "type": "callback<Done>", "documentation": "The callback that receives the answer."}
           ]
         },
@@ -216,15 +218,27 @@
     {
       "name": "SaveSlots",
       "kind": "singleton",
-      "documentation": "The save slots of the app, each one a JSON value with a summary, a save version, a revision, a checksum and a backup, which the scripts of `haylen.storage` read and write too. The calls run with the operations of the storage on the I/O pool and answer through their callbacks on the frame thread.",
+      "documentation": "The save slots of the app, each one a JSON value with a summary, a save version, an origin, a checksum and a backup, which the scripts of `haylen.storage` read and write too. The calls run with the operations of the storage on the I/O pool and answer through their callbacks on the frame thread.",
       "lua": {"module": "haylen.storage"},
       "enums": [
         {
           "name": "ImportPolicy",
-          "documentation": "When a slot that comes from outside the device takes the place of the slot of the device.",
+          "documentation": "What an import does when the slot of the device and the imported copy both changed. A copy that goes on from the other one never asks.",
           "values": [
-            {"name": "replace", "documentation": "Always."},
-            {"name": "keepNewer", "documentation": "Only with a higher revision, or a later save when the revisions tie."}
+            {"name": "refuse", "documentation": "Changes nothing and answers `conflict`."},
+            {"name": "replace", "documentation": "The data of the imported copy takes the place of the slot of the device, in a new write that goes on from both copies."},
+            {"name": "keep", "documentation": "The data of the slot of the device stays, in a new write that goes on from both copies, so the other device takes it without asking."}
+          ]
+        },
+        {
+          "name": "SyncState",
+          "documentation": "How the copy of the device and the one from outside stand after an import, a push or a pull.",
+          "values": [
+            {"name": "stored", "documentation": "The save backend holds the copy of the device now."},
+            {"name": "replaced", "documentation": "The device holds the copy from outside now."},
+            {"name": "unchanged", "documentation": "Nothing had to change."},
+            {"name": "behind", "documentation": "The save backend holds a copy that goes on from the one of the device, which a pull takes."},
+            {"name": "conflict", "documentation": "Two devices both played, so both copies stay as they are until the player chose one."}
           ]
         }
       ],
@@ -234,10 +248,10 @@
           "documentation": "What a slot tells without its data, for a menu that loads a game.",
           "fields": [
             {"name": "slot", "type": "string", "documentation": "The name of the slot."},
+            {"name": "id", "type": "string", "documentation": "The id of the write, which no other write has."},
             {"name": "savedAt", "type": "i64", "documentation": "When it was written, in seconds since 1970."},
             {"name": "summary", "type": "string", "documentation": "The summary as JSON text."},
             {"name": "version", "type": "i32", "documentation": "The save version of the app that wrote it."},
-            {"name": "revision", "type": "u64", "documentation": "How often the slot was written."},
             {"name": "recovered", "type": "bool", "documentation": "Whether the backup took the place of a damaged file."},
             {"name": "damaged", "type": "bool", "documentation": "Whether the file and its backup are damaged, so the slot holds its name alone."}
           ]
@@ -309,7 +323,7 @@
           "documentation": "The answer of an import.",
           "failure": {"code": "code", "message": "message"},
           "fields": [
-            {"name": "replaced", "type": "bool", "documentation": "Whether the slot of the device holds the imported one now."},
+            {"name": "state", "type": "enum<SyncState>", "documentation": "What became of the bytes: `replaced`, `unchanged` or `conflict`."},
             {"name": "code", "type": "string", "documentation": "The code of the failure that apps compare, such as `failed`, which is empty when the call worked."},
             {"name": "message", "type": "string", "documentation": "Empty when the call worked, or the sentence that says why it failed."}
           ]
@@ -360,7 +374,7 @@
         },
         {
           "name": "exportSlot",
-          "documentation": "Reads the file of a slot as bytes, or its backup when the file is damaged, so a plugin moves the save to another device or shares it. Only `importSlot` reads the bytes.",
+          "documentation": "Reads the file of a slot as bytes, or its backup when the file is damaged, so a plugin moves the save to another device or shares it, and notes in the slot that this copy left the device. Only `importSlot` reads the bytes.",
           "thread": "frame",
           "errors": ["stale"],
           "parameters": [
@@ -377,9 +391,9 @@
           "parameters": [
             {"name": "slot", "type": "string", "documentation": "The name of the slot."},
             {"name": "bytes", "type": "bytes", "documentation": "The file of the slot, which the call copies."},
-            {"name": "policy", "type": "enum<ImportPolicy>", "documentation": "When the bytes take the place of a slot of the device."},
+            {"name": "policy", "type": "enum<ImportPolicy>", "documentation": "What the import does with the slot of the device."},
             {"name": "owner", "type": "owner", "documentation": "The owner whose end drops the answer, or 0 for one that lasts as long as the app."},
-            {"name": "answer", "type": "callback<Imported>", "documentation": "Runs once the slot is on the disk, or once the policy kept the slot of the device."}
+            {"name": "answer", "type": "callback<Imported>", "documentation": "Runs once the slot is on the disk, or once the slot of the device stayed."}
           ]
         }
       ]
@@ -655,9 +669,45 @@
     {
       "name": "CloudSaves",
       "kind": "singleton",
-      "documentation": "Moves the save slots of the app between the device and the backends of `SaveBackends`, such as the cloud saves of a store. Every call answers once through its callback on the frame thread, with the failure of the slot or of the backend. A backend that leaves before it answers fails the call.",
+      "documentation": "Moves the save slots of the app between the device and the backends of `SaveBackends`, such as the cloud saves of a store. A copy takes the place of another one only when it goes on from it, so two devices that both played end in the state `conflict`, which changes nothing until `resolve` gets the choice of the player. Every call answers once through its callback on the frame thread, with the failure of the slot or of the backend. A backend that leaves before it answers fails the call.",
       "lua": {"module": "haylen.storage"},
+      "enums": [
+        {
+          "name": "Choice",
+          "documentation": "What the player chose in a conflict, in the words of the policies of an import.",
+          "values": [
+            {"name": "keep", "documentation": "The slot of the device stays."},
+            {"name": "replace", "documentation": "The copy of the save backend takes its place."},
+            {"name": "merge", "documentation": "The data and the summary of the resolution take the place of both."}
+          ]
+        }
+      ],
       "structs": [
+        {
+          "name": "Synced",
+          "documentation": "The answer of a push, a pull or a resolution.",
+          "failure": {"code": "code", "message": "message"},
+          "fields": [
+            {"name": "state", "type": "enum<SaveSlots.SyncState>", "documentation": "How the two copies stand now."},
+            {"name": "device", "type": "struct<SaveSlots.Info>", "documentation": "The slot of the device, whose `slot` is empty when the device lacks it."},
+            {"name": "cloud", "type": "struct<SaveSlots.Info>", "documentation": "The slot of the backend, whose `slot` is empty when the backend lacks it."},
+            {"name": "code", "type": "string", "documentation": "The code of the failure that apps compare, such as `newerVersion`, which is empty when the call worked."},
+            {"name": "message", "type": "string", "documentation": "Empty when the call worked, or the sentence that says why it failed."}
+          ]
+        },
+        {
+          "name": "Resolution",
+          "documentation": "The choice of a player between the two copies of a conflict.",
+          "fields": [
+            {"name": "slot", "type": "string", "documentation": "The name of the slot."},
+            {"name": "device", "type": "string", "documentation": "The `id` of the copy of the device in the answer that the player saw."},
+            {"name": "cloud", "type": "string", "documentation": "The `id` of the copy of the backend in the answer that the player saw."},
+            {"name": "choice", "type": "enum<Choice>", "documentation": "What becomes of the two copies."},
+            {"name": "data", "type": "string", "documentation": "The merged data as JSON text, which only `merge` reads."},
+            {"name": "summary", "type": "string", "documentation": "The merged summary as the JSON text of an object, or an empty text for none."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end drops the answer, or 0 for one that lasts as long as the app."}
+          ]
+        },
         {
           "name": "Listing",
           "documentation": "The answer of a listing.",
@@ -672,27 +722,49 @@
       "functions": [
         {
           "name": "push",
-          "documentation": "Uploads a slot of the device to a backend, and answers with the failure for a slot that the device lacks.",
+          "documentation": "Uploads a slot of the device to a backend when it goes on from the copy there, or answers `unchanged`, `behind` or `conflict` and uploads nothing. A slot that the device lacks answers with a failure.",
           "thread": "frame",
           "errors": ["notFound", "stale"],
           "parameters": [
             {"name": "backend", "type": "string", "documentation": "The name that the plugin of the backend added it under, such as `game-services.saves`."},
             {"name": "slot", "type": "string", "documentation": "The name of the slot."},
             {"name": "owner", "type": "owner", "documentation": "The owner whose end drops the answer, or 0 for one that lasts as long as the app."},
-            {"name": "answer", "type": "callback<SaveBackend.Done>", "documentation": "Runs once the backend stored the slot."}
+            {"name": "answer", "type": "callback<Synced>", "documentation": "Runs once the backend stored the slot, or once both copies stayed."}
           ]
         },
         {
           "name": "pull",
-          "documentation": "Downloads a slot from a backend and imports it by a policy. A backend that lacks the slot leaves the slot of the device as it is.",
+          "documentation": "Downloads a slot from a backend and takes it when it goes on from the slot of the device, or answers `unchanged` or `conflict` and changes nothing. A backend that lacks the slot leaves the slot of the device as it is.",
           "thread": "frame",
           "errors": ["notFound", "stale", "unsupported"],
           "parameters": [
             {"name": "backend", "type": "string", "documentation": "The name that the plugin of the backend added it under, such as `game-services.saves`."},
             {"name": "slot", "type": "string", "documentation": "The name of the slot."},
-            {"name": "policy", "type": "enum<SaveSlots.ImportPolicy>", "documentation": "When the slot of the backend takes the place of the slot of the device."},
             {"name": "owner", "type": "owner", "documentation": "The owner whose end drops the answer, or 0 for one that lasts as long as the app."},
-            {"name": "answer", "type": "callback<SaveSlots.Imported>", "documentation": "Runs once the slot is on the disk, or once the slot of the device stayed."}
+            {"name": "answer", "type": "callback<Synced>", "documentation": "Runs once the slot is on the disk, or once the slot of the device stayed."}
+          ]
+        },
+        {
+          "name": "resolve",
+          "documentation": "Settles a conflict by the choice of the player: the backend and then the device take the copy that stays, which goes on from both, so every other device takes it without asking. When one of the copies is no longer the one that the player saw, it writes nothing and answers how they stand now.",
+          "thread": "frame",
+          "errors": ["notFound", "invalid", "stale", "unsupported"],
+          "parameters": [
+            {"name": "backend", "type": "string", "documentation": "The name that the plugin of the backend added it under, such as `game-services.saves`."},
+            {"name": "resolution", "type": "struct<Resolution>", "documentation": "The choice of the player."},
+            {"name": "answer", "type": "callback<Synced>", "documentation": "Runs once both copies are the one that stays, or once the conflict goes on."}
+          ]
+        },
+        {
+          "name": "readRemote",
+          "documentation": "Reads the data of a slot in a backend without changing the slot of the device, such as to show or to merge the two copies of a conflict.",
+          "thread": "frame",
+          "errors": ["notFound", "stale"],
+          "parameters": [
+            {"name": "backend", "type": "string", "documentation": "The name that the plugin of the backend added it under, such as `game-services.saves`."},
+            {"name": "slot", "type": "string", "documentation": "The name of the slot."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end drops the answer, or 0 for one that lasts as long as the app."},
+            {"name": "answer", "type": "callback<SaveSlots.Loaded>", "documentation": "Runs with the data, brought to the save version of the app by its migrations."}
           ]
         },
         {

@@ -84,7 +84,6 @@ TEST_F(AsyncStorageTest, SavesAndLoadsFilesAndSlotsWithAnswersOnTheFrameThread) 
     // clang-format on
     pollUntil(listedAll);
     ASSERT_TRUE(saved.has_value());
-    EXPECT_EQ(saved->revision, 1U);
     EXPECT_EQ(loaded, (core::Json{{"level", 3}}));
     ASSERT_EQ(listed.size(), 1U);
     EXPECT_EQ(listed[0].summary, (core::Json{{"title", "Hero"}}));

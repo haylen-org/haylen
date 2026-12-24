@@ -34,11 +34,10 @@ class StorageBinding final {
     // A save slot that the app wrote, valid while the event is delivered.
     struct SaveSlotWritten {
         std::string_view slot;
-        std::uint64_t revision = 0;
         int version = 1;
 
         static void describe(haylen::core::TypeBuilder<SaveSlotWritten>& type) {
-            type.name("SaveSlotWritten").category(haylen::core::TypeDescriptor::Category::Event).field<&SaveSlotWritten::slot>("slot").field<&SaveSlotWritten::revision>("revision").field<&SaveSlotWritten::version>("version");
+            type.name("SaveSlotWritten").category(haylen::core::TypeDescriptor::Category::Event).field<&SaveSlotWritten::slot>("slot").field<&SaveSlotWritten::version>("version");
         }
     };
 
@@ -87,6 +86,11 @@ class StorageBinding final {
     static void pushJson(lua_State* L, const haylen::core::Json& value);
     static void pushOptionalInfo(lua_State* L, const std::optional<haylen::storage::SaveSlots::Info>& info);
     static void pushWritten(lua_State* L, const haylen::storage::SaveSlots::Info& info);
+    static void pushSynced(lua_State* L, const haylen::storage::CloudSaves::Synced& synced);
+
+    // Reads the id of the copy `side` of the answer whose conflict the player settled.
+    [[nodiscard]] static std::string readCopyId(lua_State* L, int answer, const char* side);
+    [[nodiscard]] static haylen::storage::CloudSaves::Resolution readResolution(lua_State* L, int answer, int choice);
 
     // Returns the answer of a storage operation, which settles the promise on the frame thread with what `push` pushes for the value, or rejects it with the failure of the operation.
     template <typename Value, typename Push> [[nodiscard]] static haylen::storage::UserStorage::Done<Value> answer(lua_State* L, const lua::Promise& promise, Push push) {
@@ -127,6 +131,10 @@ class StorageBinding final {
     // The registry key of the table of Lua migrations, from the version each one upgrades.
     static constexpr const char* kMigrations = "haylen.storage.migrations";
     static constexpr std::array<std::string_view, 1> kImportOptions{"policy"};
+    static constexpr std::array<std::string_view, 2> kMergeOptions{"data", "summary"};
+
+    // Pushes the data of a slot, which the migrations of the app bring to its version, or `nil` for a slot that is not there.
+    static void pushStored(lua_State* L, const std::string& slot, const std::optional<haylen::storage::SaveSlots::Stored>& stored);
 
     // Runs the Lua migrations of the slot from its version to the version of the app on the data at the top of the stack, which the migrated data replaces. The migrations are plain functions that may not yield.
     static void migrate(lua_State* L, const std::string& slot, int fromVersion);
@@ -166,6 +174,8 @@ class StorageBinding final {
     static int listSlotsAsync(lua_State* L);
     static int pushSlotAsync(lua_State* L);
     static int pullSlotAsync(lua_State* L);
+    static int resolveSlotAsync(lua_State* L);
+    static int readRemoteSlotAsync(lua_State* L);
     static int listRemoteSlotsAsync(lua_State* L);
     static int removeRemoteSlotAsync(lua_State* L);
     static int setResumeState(lua_State* L);

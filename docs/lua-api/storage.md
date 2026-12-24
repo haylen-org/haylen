@@ -389,12 +389,12 @@ A slot name has 1 to 64 characters, each one a letter from `a` to `z` or `A` to 
 
 #### How a slot is kept
 
-Each slot is the file `saves/<slot>.json` among the other files of the app, so `storage.list('saves')` lists it too. It holds the data, the summary, the time it was saved, the [save version](#save-versions-and-migrations) of the app, a revision that counts the writes of the slot and a checksum of the rest.
+Each slot is the file `saves/<slot>.json` among the other files of the app, so `storage.list('saves')` lists it too. It holds the data, the summary, the time it was saved, the [save version](#save-versions-and-migrations) of the app, the id of the write with the ids of the copies that it goes on from, and a checksum of the rest.
 
-- Every write keeps the previous file of the slot as its backup, at `saves/<slot>.backup.json`. A damaged file never replaces a sound backup, and the revision of the write after it counts on from the backup.
+- Every write keeps the previous file of the slot as its backup, at `saves/<slot>.backup.json`. A damaged file never replaces a sound backup.
 - Every write flushes the new file and its folder to the disk before and after it replaces the old file. So a crash, a dead battery or a forced quit leaves the old slot or the new one.
-- When a damaged disk or a broken copy spoils the file of a slot, a read uses its backup instead. The field `recovered` of `storage.slotInfo` then reads `true`, and the log shows the warning `The save slot "<slot>" is damaged, and its backup of revision <revision> takes its place.`.
-- A slot whose file and backup are both damaged raises `The save slot "<slot>" is damaged.`.
+- When a damaged disk or a broken copy spoils the file of a slot, a read uses its backup instead. The field `recovered` of `storage.slotInfo` then reads `true`, and the log shows the warning `The save slot "<slot>" is damaged, and its backup takes its place.`.
+- A slot whose file and backup are both damaged raises `The save slot "<slot>" is damaged or another version of Haylen saved it, so this app cannot read it. Save the slot again, which replaces it, or remove it with "removeSlot".`.
 - Every write and every remove reaches the disk at once, including the browser storage of web builds.
 
 Keep your other files out of the `saves` folder. The function `storage.listSlots` reads every file `saves/<name>.json` whose name is a valid slot name. It lists such a file that is not a slot as a damaged one.
@@ -418,7 +418,7 @@ Returns the data of the slot, or `nil` when the slot does not exist. Data of an 
 
 - A slot of a newer version raises the table `{code, message}` with the code `newerVersion` and the message `The save slot "<slot>" has version <version>, which is newer than the version <version> this app reads.`.
 - A version that no chain of migrations reaches raises `The save slot "<slot>" has version <version> and no migration reaches version <version>.`.
-- A slot without a sound file or backup raises `The save slot "<slot>" is damaged.`.
+- A slot without a sound file or backup raises `The save slot "<slot>" is damaged or another version of Haylen saved it, so this app cannot read it. Save the slot again, which replaces it, or remove it with "removeSlot".`.
 
 ```lua
 local storage = require('haylen.storage')
@@ -431,7 +431,7 @@ end
 
 #### storage.slotInfo(slot)
 
-Returns a table that describes the slot, or `nil` when the slot does not exist. A slot without a sound file or backup raises `The save slot "<slot>" is damaged.`.
+Returns a table that describes the slot, or `nil` when the slot does not exist. A slot without a sound file or backup raises `The save slot "<slot>" is damaged or another version of Haylen saved it, so this app cannot read it. Save the slot again, which replaces it, or remove it with "removeSlot".`.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -439,7 +439,7 @@ Returns a table that describes the slot, or `nil` when the slot does not exist. 
 | `savedAt` | integer | When the slot was written, in Unix seconds. |
 | `summary` | table | The summary that `storage.writeSlot` received. |
 | `version` | integer | The save version of the app that wrote the slot. |
-| `revision` | integer | How many times the slot was written, which cloud saves compare. |
+| `id` | string | The id of the write, which no other write has. |
 | `recovered` | boolean | `true` when the file of the slot was damaged and these fields come from its backup. |
 
 ```lua
@@ -585,7 +585,7 @@ A cloud save moves slots between the devices of a player. A plugin adds a save b
 
 #### storage.exportSlot(slot)
 
-Returns the file of the slot as a string of bytes, as it is stored, or `nil` when the slot does not exist. When the file is damaged, it returns the backup, so a damaged save never replaces a good one in the cloud. A slot without a sound file or backup raises `The save slot "<slot>" is damaged.`.
+Returns the file of the slot as a string of bytes, as it is stored, or `nil` when the slot does not exist. When the file is damaged, it returns the backup, so a damaged save never replaces a good one in the cloud. A slot without a sound file or backup raises `The save slot "<slot>" is damaged or another version of Haylen saved it, so this app cannot read it. Save the slot again, which replaces it, or remove it with "removeSlot".`.
 
 ```lua
 local async = require('async')
@@ -609,13 +609,23 @@ end)
 
 #### storage.importSlot(slot, bytes, options)
 
-Writes `bytes`, which `storage.exportSlot` returned on some device, as the slot. Returns whether it wrote them. Bytes that are not a whole slot raise `The imported save slot "<slot>" is damaged.`. Bytes of a newer [save version](#save-versions-and-migrations) than the one of the app raise a table with the code `newerVersion` and leave the slot of the device as it is, so a player who has not updated the app yet keeps a save that it reads. A slot of the device of a newer version stays too, whatever the policy, until `storage.removeSlot` removes it. Set the save version before the first import. The table `options` is optional.
+Takes `bytes`, which `storage.exportSlot` returned on some device, as the slot when they go on from the slot of the device, and returns what became of them:
+
+- `'replaced'` when the device holds the imported slot now, also when it held none before.
+- `'unchanged'` when the device holds the same slot already or one that goes on from the imported one.
+- `'conflict'` when both devices saved the slot without knowing of each other. Both copies stay as they are, and [two devices that both played](#two-devices-that-both-played) says what to do.
+
+The table `options` is optional.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `policy` | string | `'keepNewer'` | `'keepNewer'` imports only bytes of a higher revision than the slot of the device, or of the same revision and a later save time. A slot whose file is damaged counts with the revision and the time of its backup. A device without the slot, or without a sound copy of it, takes the bytes too. So progress made on another device never disappears under an older copy. `'replace'` imports the bytes whatever the device holds. |
+| `policy` | string | `'refuse'` | What the import does with a conflict. The policy `'refuse'` changes nothing and returns `'conflict'`. With `'replace'` the imported slot takes the place of the one of the device. With `'keep'` the slot of the device stays. Both choices write the slot anew with an `id` of its own, and it goes on from both copies, so the other device takes it without asking. |
 
-Another policy raises `The policy of an imported save slot must be "replace" or "keepNewer".`, and an unknown option raises `Unknown option "<key>".`. A sound file of the slot becomes its backup, as with every write. An import does not report `saveSlotWritten`.
+The policy never decides without a conflict, so an older copy never replaces what the device played since. To go back to an older copy on purpose, remove the slot first.
+
+Bytes that are not a whole slot raise `The imported save slot "<slot>" is damaged or another version of Haylen saved it, so this app cannot read it. Save it again on the device that it came from and move it once more.`. Bytes of a newer [save version](#save-versions-and-migrations) than the one of the app raise a table with the code `newerVersion` and leave the slot of the device as it is, so a player who has not updated the app yet keeps a save that it reads. A slot of the device of a newer version stays too, whatever the policy, until `storage.removeSlot` removes it. Set the save version before the first import.
+
+Another policy raises `The policy of an imported save slot must be "refuse", "replace" or "keep".`, and an unknown option raises `Unknown option "<key>".`. A sound file of the slot becomes its backup, as with every write. An import does not report `saveSlotWritten`.
 
 ```lua
 local async = require('async')
@@ -626,11 +636,26 @@ local cloud = bridge.plugin('cloud-saves')
 
 async.spawn(function()
     local download = cloud:callAsync('download', {slot = 'slot-1'}):await()
-    if download and storage.importSlot('slot-1', download.data, {policy = 'keepNewer'}) then
+    local state = download and storage.importSlot('slot-1', download.data)
+    if state == 'replaced' then
         print('The cloud held newer progress.')
+    elseif state == 'conflict' then
+        print('Both devices played. Ask the player which save to keep.')
     end
 end)
 ```
+
+### Two devices that both played
+
+A slot knows the copies that it goes on from. So the engine tells a slot that is simply newer from two slots of two devices that both played, such as a phone and a tablet that were both offline. The newer slot takes the place of the older one without asking. In a conflict nothing changes on either side, since only the player knows which progress matters. The log shows a warning once for each slot that waits for a choice.
+
+A game settles a conflict in three steps:
+
+1. Read the `summary` of `device` and `cloud` in the answer, and show both to the player.
+2. Hand the choice to [`storage.resolveSlotAsync`](#storageresolveslotasyncbackend-slot-answer-choice-options): `'keep'` for the slot of the device, `'replace'` for the one of the cloud, or a table with merged data.
+3. Do nothing on the other device. Its next pull takes the choice without another question.
+
+A game that moves its slots itself with `storage.exportSlot` and `storage.importSlot` uses the policies `'keep'` and `'replace'` of the import for the same choices. To merge, write the merged data with `storage.writeSlot` and then import the other copy with `'keep'`.
 
 ### Save backends
 
@@ -638,7 +663,16 @@ A plugin adds a save backend to the service `haylen.storage.SaveBackends` of the
 
 #### storage.pushSlotAsync(backend, slot, options)
 
-Uploads the slot of the device, as `storage.exportSlot` returns it, and resolves with `true` once the backend stored it. A slot that the device lacks rejects with `The device holds no save slot "<slot>" to push.`, and one without a sound file or backup with `The save slot "<slot>" is damaged.`. The table `options` takes the keys of [calls on the I/O pool](#calls-on-the-io-pool).
+Uploads the slot of the device when it goes on from the copy of the backend, and resolves with the table `{state, device, cloud}`. The fields `device` and `cloud` are the tables of [`storage.slotInfo`](#storageslotinfoslot) for the two copies as they are now, or `nil` where there is none. The `state` says how they stand:
+
+| State | Meaning |
+| --- | --- |
+| `'stored'` | The backend holds the slot of the device now. |
+| `'unchanged'` | The backend held it already. |
+| `'behind'` | The backend holds a slot that goes on from the one of the device, and the device has nothing new. Call `storage.pullSlotAsync` to take it. |
+| `'conflict'` | [Both devices played](#two-devices-that-both-played), and nothing changed. |
+
+A slot that the device lacks rejects with `The device holds no save slot "<slot>" to push.`, one without a sound file or backup with `The save slot "<slot>" is damaged or another version of Haylen saved it, so this app cannot read it. Save the slot again, which replaces it, or remove it with "removeSlot".`, and a copy of a newer version of the app with the code `newerVersion`. The table `options` takes the keys of [calls on the I/O pool](#calls-on-the-io-pool).
 
 ```lua
 local async = require('async')
@@ -648,26 +682,89 @@ local storage = require('haylen.storage')
 -- Every slot that the app writes goes up to the cloud.
 events.on('saveSlotWritten', function(info)
     async.spawn(function()
-        local _, failure = storage.pushSlotAsync('game-services.saves', info.slot):await()
-        if failure then
-            print(failure)
-        end
+        local answer, failure = storage.pushSlotAsync('game-services.saves', info.slot):await()
+        print(info.slot .. ': ' .. (answer and answer.state or failure))
     end)
 end)
 ```
 
 #### storage.pullSlotAsync(backend, slot, options)
 
-Downloads the slot and imports it as `storage.importSlot` does, and resolves with whether it replaced the slot of the device. A slot that the backend lacks resolves with `false` and leaves the device as it is. The table `options` takes the keys of [calls on the I/O pool](#calls-on-the-io-pool) and the `policy` of [`storage.importSlot`](#storageimportslotslot-bytes-options), `'keepNewer'` by default.
+Downloads the slot and takes it when it goes on from the slot of the device, and resolves with the same table `{state, device, cloud}` as [`storage.pushSlotAsync`](#storagepushslotasyncbackend-slot-options). Its `state` is one of these:
+
+| State | Meaning |
+| --- | --- |
+| `'replaced'` | The device holds the slot of the backend now. |
+| `'unchanged'` | The device holds it already, holds one that goes on from it, or the backend lacks the slot, whose `cloud` is then `nil`. |
+| `'conflict'` | [Both devices played](#two-devices-that-both-played), and nothing changed. |
+
+A copy of a newer version of the app rejects with the code `newerVersion` and leaves the slot of the device as it is. The table `options` takes the keys of [calls on the I/O pool](#calls-on-the-io-pool).
 
 ```lua
 local async = require('async')
 local storage = require('haylen.storage')
 
 async.spawn(function()
-    if storage.pullSlotAsync('game-services.saves', 'slot-1'):await() then
+    local pulled = storage.pullSlotAsync('game-services.saves', 'slot-1'):await()
+    if pulled and pulled.state == 'replaced' then
         print('The cloud held newer progress.')
     end
+end)
+```
+
+#### storage.resolveSlotAsync(backend, slot, answer, choice, options)
+
+Settles a conflict. The `answer` is the table of the push or the pull that told it, and the `choice` is what the player decided:
+
+| Choice | Meaning |
+| --- | --- |
+| `'keep'` | The slot of the device stays, and the backend takes it. |
+| `'replace'` | The slot of the backend takes the place of the one of the device. |
+| `{data, summary}` | The merged `data` takes the place of both. The `summary` is optional and empty by default. |
+
+The slot that stays is a write of its own with a new `id`, which goes on from both, so every other device takes it with its next pull and asks nothing. It keeps the time and the summary of the copy that the player chose. When two devices choose differently, the later one gets a conflict again. The promise resolves with the table `{state, device, cloud}`, whose `state` is `'stored'` for `'keep'` and `'replaced'` for the other two. When one of the copies changed since the answer, such as a tablet that played on while the player was choosing, nothing is written over it, and the new `state` says how the copies stand now. Ask again when it is `'conflict'`, and pull when it is `'behind'`.
+
+Another answer raises the sentence that starts with `The conflict to settle is the answer of`, and another choice the one that starts with `The choice of a conflict must be`. A copy of a newer version of the app rejects with the code `newerVersion`. The table `options` takes the keys of [calls on the I/O pool](#calls-on-the-io-pool).
+
+```lua
+local async = require('async')
+local storage = require('haylen.storage')
+
+local backend, slot = 'game-services.saves', 'slot-1'
+
+local function askPlayer(device, cloud)
+    print('This device: day ' .. device.summary.day .. '. The cloud: day ' .. cloud.summary.day .. '.')
+    return device.summary.day >= cloud.summary.day and 'keep' or 'replace'
+end
+
+async.spawn(function()
+    local answer = storage.pushSlotAsync(backend, slot):await()
+    while answer and answer.state == 'conflict' do
+        local choice = askPlayer(answer.device, answer.cloud)
+        answer = storage.resolveSlotAsync(backend, slot, answer, choice):await()
+    end
+end)
+```
+
+#### storage.readRemoteSlotAsync(backend, slot, options)
+
+Resolves with the data of the slot in the backend, brought to the save version of the app by its [migrations](#storageaddmigrationfromversion-migration), or with `nil` when the backend lacks it. The slot of the device stays as it is. Use it to show more than the summary, or to merge the two copies of a conflict. A copy of a newer version of the app rejects with the code `newerVersion`. The table `options` takes the keys of [calls on the I/O pool](#calls-on-the-io-pool).
+
+```lua
+local async = require('async')
+local storage = require('haylen.storage')
+
+-- Keeps the best of both saves.
+async.spawn(function()
+    local conflict = storage.pushSlotAsync('game-services.saves', 'slot-1'):await()
+    if not conflict or conflict.state ~= 'conflict' then
+        return
+    end
+
+    local device = storage.readSlot('slot-1')
+    local cloud = storage.readRemoteSlotAsync('game-services.saves', 'slot-1'):await()
+    local merged = {coins = math.max(device.coins, cloud.coins), level = math.max(device.level, cloud.level)}
+    storage.resolveSlotAsync('game-services.saves', 'slot-1', conflict, {data = merged, summary = {level = merged.level}}):await()
 end)
 ```
 
@@ -720,7 +817,7 @@ end)
 
 #### storage.readSlotAsync(slot, options)
 
-Returns a promise of what `storage.readSlot` returns. The file is read on the I/O pool, and the [migrations](#storageaddmigrationfromversion-migration) run on the frame thread. A slot without a sound file or backup rejects the promise with `The save slot "<slot>" is damaged.`. Every error that `storage.readSlot` raises for the version of a slot rejects the promise too, such as a slot newer than the app or one that no migration reaches, and so does the error of a migration that fails. The table `options` takes the keys of [calls on the I/O pool](#calls-on-the-io-pool).
+Returns a promise of what `storage.readSlot` returns. The file is read on the I/O pool, and the [migrations](#storageaddmigrationfromversion-migration) run on the frame thread. A slot without a sound file or backup rejects the promise with `The save slot "<slot>" is damaged or another version of Haylen saved it, so this app cannot read it. Save the slot again, which replaces it, or remove it with "removeSlot".`. Every error that `storage.readSlot` raises for the version of a slot rejects the promise too, such as a slot newer than the app or one that no migration reaches, and so does the error of a migration that fails. The table `options` takes the keys of [calls on the I/O pool](#calls-on-the-io-pool).
 
 ```lua
 local async = require('async')
@@ -734,7 +831,7 @@ end)
 
 #### storage.slotInfoAsync(slot, options)
 
-Returns a promise of what `storage.slotInfo` returns. A slot without a sound file or backup rejects it with `The save slot "<slot>" is damaged.`. The table `options` takes the keys of [calls on the I/O pool](#calls-on-the-io-pool).
+Returns a promise of what `storage.slotInfo` returns. A slot without a sound file or backup rejects it with `The save slot "<slot>" is damaged or another version of Haylen saved it, so this app cannot read it. Save the slot again, which replaces it, or remove it with "removeSlot".`. The table `options` takes the keys of [calls on the I/O pool](#calls-on-the-io-pool).
 
 ```lua
 local async = require('async')
@@ -742,7 +839,7 @@ local storage = require('haylen.storage')
 
 async.spawn(function()
     local info = storage.slotInfoAsync('slot-1'):await()
-    print(info and 'Revision ' .. info.revision .. '.' or 'There is no slot 1.')
+    print(info and 'Saved with version ' .. info.version .. '.' or 'There is no slot 1.')
 end)
 ```
 
@@ -993,13 +1090,13 @@ The event bus of [`haylen.events`](events.md#engine-events) reports this event o
 
 | Event | Payload | Meaning |
 | --- | --- | --- |
-| `saveSlotWritten` | The table `{slot, revision, version}`. | The function `storage.writeSlot` or `storage.writeSlotAsync` wrote a slot. The field `revision` is the new revision of the slot, and `version` is the save version it holds. A cloud save plugin uploads the slot here. |
+| `saveSlotWritten` | The table `{slot, version}`. | The function `storage.writeSlot` or `storage.writeSlotAsync` wrote a slot. The field `version` is the save version that the slot holds. A cloud save plugin uploads the slot here. |
 
 ```lua
 local events = require('haylen.events')
 
 events.on('saveSlotWritten', function(info)
-    print('The slot ' .. info.slot .. ' reached revision ' .. info.revision .. '.')
+    print('The slot ' .. info.slot .. ' was saved.')
 end)
 ```
 
@@ -1054,15 +1151,18 @@ These messages come from the save slots.
 | --- | --- |
 | `The save slot name "<slot>" must use 1 to 64 letters, digits, dashes or underscores.` | The slot name is empty, too long or has other characters. |
 | `A save summary must be a JSON object.` | The summary is not a table, or it is a list. |
-| `The save slot "<slot>" is damaged.` | The file of the slot and its backup are not valid JSON, nest their lists and objects more than 256 levels deep, lack a field, hold a revision below 0 or a version outside 1 to 2147483647, fail their checksum, or are damaged for a plugin that [encodes the files](../core/storage.md#encoding-the-files). |
+| `The save slot "<slot>" is damaged or another version of Haylen saved it, so this app cannot read it. Save the slot again, which replaces it, or remove it with "removeSlot".` | The file of the slot and its backup are not valid JSON, nest their lists and objects more than 256 levels deep, lack a field, hold a version outside 1 to 2147483647, fail their checksum, or are damaged for a plugin that [encodes the files](../core/storage.md#encoding-the-files). |
 | `The save slot "<slot>" has version <version>, which is newer than the version <version> this app reads.` | A newer version of the app wrote the slot that the app reads or writes over, or the bytes that it imports or pulls. The failure has the code `newerVersion`. |
 | `The save slot "<slot>" has version <version> and no migration reaches version <version>.` | A step of the migrations is missing. |
 | `The migration from version <version> returned nothing for the save slot "<slot>". Return the data of version <version> from its function.` | The function of a migration ends without `return data`. |
 | `A save version is a whole number from 1.` | The function `storage.setSaveVersion` received a version below 1. |
 | `A save migration needs a version from 1 and a function.` | The function `storage.addMigration` received a version below 1. |
-| `The imported save slot "<slot>" is damaged.` | The function `storage.importSlot` received bytes that are not a whole slot, as `The save slot "<slot>" is damaged.` describes. |
+| `The imported save slot "<slot>" is damaged or another version of Haylen saved it, so this app cannot read it. Save it again on the device that it came from and move it once more.` | The function `storage.importSlot` received bytes that are not a whole slot, as `The save slot "<slot>" is damaged or another version of Haylen saved it, so this app cannot read it. Save the slot again, which replaces it, or remove it with "removeSlot".` describes. |
 | `bad argument #1 to 'setSaveVersion' (integer out of range)` | The function `storage.setSaveVersion` received a version above 2147483647. |
-| `The policy of an imported save slot must be "replace" or "keepNewer".` | The function `storage.importSlot` or `storage.pullSlotAsync` received another policy. |
+| `The policy of an imported save slot must be "refuse", "replace" or "keep".` | The function `storage.importSlot` received another policy. |
+| `The conflict to settle is the answer of "storage.pushSlotAsync" or "storage.pullSlotAsync" with the state "conflict", which holds the slot of the device in "device" and the one of the save backend in "cloud".` | The function `storage.resolveSlotAsync` received another value as its answer. |
+| `The choice of a conflict must be "keep" for the slot of the device, "replace" for the one of the save backend, or a table with the merged "data" and its "summary".` | The function `storage.resolveSlotAsync` received another choice. |
+| `The copy of the save slot "<slot>" in the save backend "<backend>" is damaged or another version of Haylen saved it, so this app cannot read it. Remove it with "storage.removeRemoteSlotAsync" and push the slot again.` | The backend gave bytes that are not a whole slot. |
 | `Unknown option "<key>".` | The options of `storage.importSlot` hold a key that it does not take. |
 | `No save backend is named "<backend>". Add the plugin that adds it to the app.` | A function of [save backends](#save-backends) named a backend that no plugin added. |
 | `The device holds no save slot "<slot>" to push.` | The function `storage.pushSlotAsync` named a slot that the device lacks. |

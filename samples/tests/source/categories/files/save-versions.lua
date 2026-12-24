@@ -1,4 +1,4 @@
--- Save versions: a slot written by version 1 of a game read by version 3 through two migrations, the version, revision and backup of every write, the export of a slot and its import as another device with and without newer progress, and the event of every write.
+-- Save versions: a slot written by version 1 of a game read by version 3 through two migrations, the version and backup of every write, the export of a slot and its import on another device that saved the slot too, and the event of every write.
 local events = require('haylen.events')
 local haylen = require('haylen')
 local storage = require('haylen.storage')
@@ -22,7 +22,7 @@ local kCopy = 'versions-copy'
 function SaveVersions:enter()
     self.history = Activity(self, 'history', 'Write the slot as version 1 to begin.')
     events.on('saveSlotWritten', function(info)
-        self:note(string.format('Event "saveSlotWritten" for "%s", revision %d, version %d.', info.slot, info.revision, info.version))
+        self:note(string.format('Event "saveSlotWritten" for "%s", version %d.', info.slot, info.version))
     end, {owner = self})
     self:frame{
         code = SaveVersions.code,
@@ -68,7 +68,7 @@ end
 
 function SaveVersions:describe(slot)
     local info = storage.slotInfo(slot)
-    return info and string.format('version %d, revision %d%s', info.version, info.revision, info.recovered and ', recovered from the backup' or '') or 'empty'
+    return info and string.format('version %d, id %s%s', info.version, info.id:sub(1, 6), info.recovered and ', recovered from the backup' or '') or 'empty'
 end
 
 function SaveVersions:writeOld()
@@ -120,11 +120,11 @@ function SaveVersions:transfer()
         return
     end
     storage.removeSlot(kCopy)
-    storage.writeSlot(kCopy, {inventory = {}, stamina = 1}, {title = 'Older'})
-    local imported = storage.importSlot(kCopy, bytes)
-    self:note(string.format('Exported %d bytes. The other device kept newer progress: %s. Now it holds %s.', #bytes, tostring(not imported), self:describe(kCopy)))
-    imported = storage.importSlot(kCopy, bytes, {policy = 'replace'})
-    self:note(string.format('With the policy "replace" it imported: %s, and holds %s.', tostring(imported), self:describe(kCopy)))
+    storage.writeSlot(kCopy, {inventory = {}, stamina = 1}, {title = 'Other device'})
+    local state = storage.importSlot(kCopy, bytes)
+    self:note(string.format('Exported %d bytes. The other device saved the slot too, so it answered "%s" and holds %s.', #bytes, state, self:describe(kCopy)))
+    state = storage.importSlot(kCopy, bytes, {policy = 'replace'})
+    self:note(string.format('With the policy "replace" it answered "%s" and holds %s.', state, self:describe(kCopy)))
 end
 
 return SaveVersions

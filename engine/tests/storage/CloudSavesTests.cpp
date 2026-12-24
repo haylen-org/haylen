@@ -16,6 +16,7 @@
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/EnumNames.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Result.hpp"
@@ -39,7 +40,7 @@ class CloudSavesTest : public ::testing::Test {
     // A backend that keeps the bytes of each slot in memory and answers at once, or holds its answers while `holding` is on, as a backend that waits for the network does. It refuses to list with a code alone while `refusing` is on.
     class MemoryBackend final : public SaveBackendProvider {
       public:
-        void uploadSlot(std::string_view slot, std::span<const std::byte> bytes, HaylenCallback done) override {
+        void uploadSlot(std::string_view slot, std::span<const std::byte> bytes, std::string_view, HaylenCallback done) override {
             stored.insert_or_assign(std::string(slot), std::vector<std::byte>(bytes.begin(), bytes.end()));
             answer(core::ContractCallback(done), SaveBackendClient::Done::toC({}).header);
         }
@@ -51,7 +52,7 @@ class CloudSavesTest : public ::testing::Test {
                 return;
             }
 
-            answer(core::ContractCallback(done), SaveBackendClient::Downloaded::toC({.found = true, .bytes = found->second, .code = {}, .message = {}, .next = nullptr}).header);
+            answer(core::ContractCallback(done), SaveBackendClient::Downloaded::toC({.found = true, .bytes = found->second, .version = {}, .code = {}, .message = {}, .next = nullptr}).header);
         }
 
         void removeSlot(std::string_view slot, HaylenCallback done) override {
@@ -129,7 +130,7 @@ class CloudSavesTest : public ::testing::Test {
 
 TEST_F(CloudSavesTest, PushesPullsListsAndRemovesTheSlotsOfTheDevice) {
     getSlots().write("hero", {{"level", 3}});
-    Outcome<void> pushed;
+    Outcome<CloudSaves::Synced> pushed;
     getCloudSaves().push("test.cloud", "hero", collect(pushed));
     playUntilAnswered(pushed);
     EXPECT_TRUE(pushed->isOk());
@@ -141,21 +142,21 @@ TEST_F(CloudSavesTest, PushesPullsListsAndRemovesTheSlotsOfTheDevice) {
     ASSERT_TRUE(listed->isOk());
     EXPECT_EQ(listed->getValue(), std::vector<std::string>{"hero"});
 
-    // The device loses the slot and pulls it back by the policy that replaces it.
+    // The device loses the slot and pulls it back.
     ASSERT_TRUE(getSlots().remove("hero"));
-    Outcome<bool> pulled;
-    getCloudSaves().pull("test.cloud", "hero", SaveSlots::ImportPolicy::Replace, collect(pulled));
+    Outcome<CloudSaves::Synced> pulled;
+    getCloudSaves().pull("test.cloud", "hero", collect(pulled));
     playUntilAnswered(pulled);
     ASSERT_TRUE(pulled->isOk());
-    EXPECT_TRUE(pulled->getValue());
+    EXPECT_EQ(pulled->getValue().state, SaveSlots::SyncState::Replaced);
     EXPECT_EQ(getSlots().read("hero"), (core::Json{{"level", 3}}));
 
     // A slot that the backend lacks leaves the device as it is.
-    Outcome<bool> missing;
-    getCloudSaves().pull("test.cloud", "village", SaveSlots::ImportPolicy::Replace, collect(missing));
+    Outcome<CloudSaves::Synced> missing;
+    getCloudSaves().pull("test.cloud", "village", collect(missing));
     playUntilAnswered(missing);
     ASSERT_TRUE(missing->isOk());
-    EXPECT_FALSE(missing->getValue());
+    EXPECT_FALSE(missing->getValue().cloud.has_value());
 
     Outcome<void> removed;
     getCloudSaves().removeRemote("test.cloud", "hero", collect(removed));
@@ -165,16 +166,27 @@ TEST_F(CloudSavesTest, PushesPullsListsAndRemovesTheSlotsOfTheDevice) {
     EXPECT_TRUE(getSlots().read("hero").has_value());
 }
 
-// A plugin of any language moves the slots of the app through the service of the contract, in the backends that other plugins added.
+// A plugin of any language moves the slots of the app and settles their conflicts through the service of the contract, in the backends that other plugins added.
 TEST_F(CloudSavesTest, APluginMovesTheSlotsThroughTheContract) {
     getSlots().write("hero", {{"level", 3}});
     const auto cloud = fixture.engine().getClient<CloudSavesClient>();
     std::vector<std::string> answers;
+    CloudSavesClient::Resolution merge{.slot = "hero", .choice = CloudSavesClient::Choice::Merge, .data = R"({"level":9})"};
+    std::string device;
+    std::string copy;
+    // clang-format off
+    const auto hearSynced = [&] {
+        return core::ContractCallback::make<CloudSavesClient::Synced>([&](const CloudSavesClient::Synced& synced) {
+            answers.emplace_back(core::EnumNames<SaveSlotsClient::SyncState>::name(synced.state));
+            device = synced.device.id;
+            copy = synced.cloud.id;
+        });
+    };
+    // clang-format on
     const auto hearDone = [&answers] { return core::ContractCallback::make<SaveBackendClient::Done>([&answers](const SaveBackendClient::Done& done) { answers.push_back("done " + std::string(done.code)); }); };
-    const auto hearImport = [&answers] { return core::ContractCallback::make<SaveSlotsClient::Imported>([&answers](const SaveSlotsClient::Imported& answer) { answers.push_back(answer.replaced ? "replaced" : "kept"); }); };
     const auto waitFor = [&](std::size_t count) { return fixture.frameUntil([&answers, count] { return answers.size() == count; }); };
 
-    cloud.push("test.cloud", "hero", 0, hearDone());
+    cloud.push("test.cloud", "hero", 0, hearSynced());
     ASSERT_TRUE(waitFor(1));
     // clang-format off
     cloud.list("test.cloud", 0, core::ContractCallback::make<CloudSavesClient::Listing>([&answers](const CloudSavesClient::Listing& listing) {
@@ -186,19 +198,33 @@ TEST_F(CloudSavesTest, APluginMovesTheSlotsThroughTheContract) {
     ASSERT_TRUE(waitFor(2));
 
     ASSERT_TRUE(getSlots().remove("hero"));
-    cloud.pull("test.cloud", "hero", SaveSlotsClient::ImportPolicy::KeepNewer, 0, hearImport());
+    cloud.pull("test.cloud", "hero", 0, hearSynced());
     ASSERT_TRUE(waitFor(3));
     EXPECT_EQ(getSlots().read("hero"), (core::Json{{"level", 3}}));
-    cloud.remove("test.cloud", "hero", 0, hearDone());
+
+    // A slot that starts over knows nothing of the one in the cloud.
+    ASSERT_TRUE(getSlots().remove("hero"));
+    getSlots().write("hero", {{"level", 1}});
+    cloud.push("test.cloud", "hero", 0, hearSynced());
     ASSERT_TRUE(waitFor(4));
-    cloud.remove("test.cloud", "hero", 0, hearDone());
+    merge.device = device;
+    merge.cloud = copy;
+    cloud.resolve("test.cloud", merge, hearSynced());
     ASSERT_TRUE(waitFor(5));
-    EXPECT_EQ(answers, (std::vector<std::string>{"done ", "hero", "replaced", "done ", "done notFound"}));
-    EXPECT_EQ(test::ContractFailure::codeOf([&] { cloud.push("test.missing", "hero", 0, hearDone()); }), "notFound");
+    EXPECT_EQ(getSlots().read("hero"), (core::Json{{"level", 9}}));
+    cloud.readRemote("test.cloud", "hero", 0, core::ContractCallback::make<SaveSlotsClient::Loaded>([&answers](const SaveSlotsClient::Loaded& loaded) { answers.emplace_back(loaded.data); }));
+    ASSERT_TRUE(waitFor(6));
+
+    cloud.remove("test.cloud", "hero", 0, hearDone());
+    ASSERT_TRUE(waitFor(7));
+    cloud.remove("test.cloud", "hero", 0, hearDone());
+    ASSERT_TRUE(waitFor(8));
+    EXPECT_EQ(answers, (std::vector<std::string>{"stored", "hero", "replaced", "conflict", "replaced", R"({"level":9})", "done ", "done notFound"}));
+    EXPECT_EQ(test::ContractFailure::codeOf([&] { cloud.push("test.missing", "hero", 0, hearSynced()); }), "notFound");
 }
 
 TEST_F(CloudSavesTest, AnswersTheFailuresOfTheSlotAndOfTheBackendWithTheirCodeAndSentence) {
-    Outcome<void> pushed;
+    Outcome<CloudSaves::Synced> pushed;
     getCloudSaves().push("test.cloud", "nobody", collect(pushed));
     playUntilAnswered(pushed);
     ASSERT_FALSE(pushed->isOk());
@@ -229,7 +255,7 @@ TEST_F(CloudSavesTest, AnswersTheFailuresOfTheSlotAndOfTheBackendWithTheirCodeAn
 TEST_F(CloudSavesTest, FailsTheOperationsOfABackendThatLeftBeforeItAnswered) {
     getSlots().write("hero", {{"level", 1}});
     backend.holding = true;
-    Outcome<void> pushed;
+    Outcome<CloudSaves::Synced> pushed;
     getCloudSaves().push("test.cloud", "hero", collect(pushed));
     ASSERT_TRUE(fixture.frameUntil([this] { return !backend.held.empty(); }));
     EXPECT_FALSE(pushed.has_value());

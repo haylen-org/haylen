@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 487 of the contract.
+The engine follows version 488 of the contract.
 
 ## The context ai
 
@@ -20308,13 +20308,13 @@ In Lua: the module `haylen.preferences` reaches it.
 
 ### `haylen.storage.SaveBackend`
 
-An interface. A store of the save slots of the app outside the device, such as the cloud saves of a platform or of a service, which a plugin adds to `haylen.storage.SaveBackends` and which the app pushes slots to and pulls them from. A slot travels as the bytes of its file, which hold its revision, its time and a checksum, so the backend stores them as they are. Each call answers once through its callback on the frame thread, and later than the call or within it. The C++ layer calls it through `storage::SaveBackendClient` and implements it through `storage::SaveBackendProvider`.
+An interface. A store of the save slots of the app outside the device, such as the cloud saves of a platform or of a service, which a plugin adds to `haylen.storage.SaveBackends` and which the app pushes slots to and pulls them from. A slot travels as the bytes of its file, which hold its origin, its time and a checksum, so the backend stores them as they are. Each call answers once through its callback on the frame thread, and later than the call or within it. The C++ layer calls it through `storage::SaveBackendClient` and implements it through `storage::SaveBackendProvider`.
 
 In Lua: scripts call its objects and implement none. Scripts push and pull the slots of the app through the backends of plugins with `storage.pushSlotAsync` and `storage.pullSlotAsync`, and move slots to a server of their own with `storage.exportSlot` and `storage.importSlot`.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `uploadSlot(slot: string, bytes: bytes, done: callback<Done>)` | Nothing | `frame` | `failed` | Stores the bytes of a slot, replacing what the backend held under its name. |
+| `uploadSlot(slot: string, bytes: bytes, expected: string, done: callback<Done>)` | Nothing | `frame` | `failed` | Stores the bytes of a slot, replacing what the backend held under its name. A backend that gives the `version` of its downloads stores them only while it still holds the content that `expected` names, in one step, and otherwise answers the code `conflict` and stores nothing, so an upload never replaces what another device stored a moment before. A backend that gives no versions stores them always. |
 | `downloadSlot(slot: string, done: callback<Downloaded>)` | Nothing | `frame` | `failed` | Reads the bytes of a slot. |
 | `removeSlot(slot: string, done: callback<Done>)` | Nothing | `frame` | `failed` | Removes a slot, which answers without a failure when the backend did not hold it. |
 | `listSlots(done: callback<Listed>)` | Nothing | `frame` | `failed` | Lists the slots that the backend holds. |
@@ -20336,6 +20336,7 @@ The answer of a download.
 | --- | --- | --- |
 | `found` | `bool` | Whether the backend holds the slot. |
 | `bytes` | `bytes` | The bytes of the slot as an upload gave them, which stay valid for the call of the callback alone. |
+| `version` | `string` | What names this content of the slot in the backend, such as an ETag, which the next upload hands back as `expected`. It stays empty in a backend that cannot compare and store in one step. |
 | `code` | `string` | The code of the failure that apps compare, such as `denied`, which is empty when the call worked and stands for `failed` when only the message tells the failure. |
 | `message` | `string` | Empty when the call worked, or the sentence that says why it failed, such as a player who is not signed in. |
 
@@ -20413,7 +20414,7 @@ How a file is written.
 
 ### `haylen.storage.SaveSlots`
 
-A singleton service. The save slots of the app, each one a JSON value with a summary, a save version, a revision, a checksum and a backup, which the scripts of `haylen.storage` read and write too. The calls run with the operations of the storage on the I/O pool and answer through their callbacks on the frame thread. The C++ layer calls it through `storage::SaveSlotsClient` and implements it through `storage::SaveSlotsProvider`.
+A singleton service. The save slots of the app, each one a JSON value with a summary, a save version, an origin, a checksum and a backup, which the scripts of `haylen.storage` read and write too. The calls run with the operations of the storage on the I/O pool and answer through their callbacks on the frame thread. The C++ layer calls it through `storage::SaveSlotsClient` and implements it through `storage::SaveSlotsProvider`.
 
 In Lua: the module `haylen.storage` reaches it.
 
@@ -20423,17 +20424,30 @@ In Lua: the module `haylen.storage` reaches it.
 | `read(slot: string, owner: owner, answer: callback<Loaded>)` | Nothing | `frame` | `stale` | Reads a slot. |
 | `remove(slot: string, owner: owner, answer: callback<Removed>)` | Nothing | `frame` | `stale` | Removes a slot and its backup. |
 | `list(owner: owner, answer: callback<Listing>)` | Nothing | `frame` | `stale` | Lists the slots of the device. |
-| `exportSlot(slot: string, owner: owner, answer: callback<Exported>)` | Nothing | `frame` | `stale` | Reads the file of a slot as bytes, or its backup when the file is damaged, so a plugin moves the save to another device or shares it. Only `importSlot` reads the bytes. |
+| `exportSlot(slot: string, owner: owner, answer: callback<Exported>)` | Nothing | `frame` | `stale` | Reads the file of a slot as bytes, or its backup when the file is damaged, so a plugin moves the save to another device or shares it, and notes in the slot that this copy left the device. Only `importSlot` reads the bytes. |
 | `importSlot(slot: string, bytes: bytes, policy: enum<ImportPolicy>, owner: owner, answer: callback<Imported>)` | Nothing | `frame` | `stale`, `unsupported` | Writes the bytes of `exportSlot` as a slot, which reaches the disk before the answer. Bytes that are no whole slot, such as a file that was cut short, leave the slot of the device as it was and answer with the failure. |
 
 #### The enum `SaveSlots.ImportPolicy` of storage
 
-When a slot that comes from outside the device takes the place of the slot of the device.
+What an import does when the slot of the device and the imported copy both changed. A copy that goes on from the other one never asks.
 
 | Value | Description |
 | --- | --- |
-| `replace` | Always. |
-| `keepNewer` | Only with a higher revision, or a later save when the revisions tie. |
+| `refuse` | Changes nothing and answers `conflict`. |
+| `replace` | The data of the imported copy takes the place of the slot of the device, in a new write that goes on from both copies. |
+| `keep` | The data of the slot of the device stays, in a new write that goes on from both copies, so the other device takes it without asking. |
+
+#### The enum `SaveSlots.SyncState` of storage
+
+How the copy of the device and the one from outside stand after an import, a push or a pull.
+
+| Value | Description |
+| --- | --- |
+| `stored` | The save backend holds the copy of the device now. |
+| `replaced` | The device holds the copy from outside now. |
+| `unchanged` | Nothing had to change. |
+| `behind` | The save backend holds a copy that goes on from the one of the device, which a pull takes. |
+| `conflict` | Two devices both played, so both copies stay as they are until the player chose one. |
 
 #### The struct `SaveSlots.Info` of storage
 
@@ -20442,10 +20456,10 @@ What a slot tells without its data, for a menu that loads a game.
 | Field | Type | Description |
 | --- | --- | --- |
 | `slot` | `string` | The name of the slot. |
+| `id` | `string` | The id of the write, which no other write has. |
 | `savedAt` | `i64` | When it was written, in seconds since 1970. |
 | `summary` | `string` | The summary as JSON text. |
 | `version` | `i32` | The save version of the app that wrote it. |
-| `revision` | `u64` | How often the slot was written. |
 | `recovered` | `bool` | Whether the backup took the place of a damaged file. |
 | `damaged` | `bool` | Whether the file and its backup are damaged, so the slot holds its name alone. |
 
@@ -20518,7 +20532,7 @@ The answer of an import.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `replaced` | `bool` | Whether the slot of the device holds the imported one now. |
+| `state` | `enum<SyncState>` | What became of the bytes: `replaced`, `unchanged` or `conflict`. |
 | `code` | `string` | The code of the failure that apps compare, such as `failed`, which is empty when the call worked. |
 | `message` | `string` | Empty when the call worked, or the sentence that says why it failed. |
 
@@ -20620,16 +20634,54 @@ In Lua: the module `haylen.storage` reaches it.
 
 ### `haylen.storage.CloudSaves`
 
-A singleton service. Moves the save slots of the app between the device and the backends of `SaveBackends`, such as the cloud saves of a store. Every call answers once through its callback on the frame thread, with the failure of the slot or of the backend. A backend that leaves before it answers fails the call. The C++ layer calls it through `storage::CloudSavesClient` and implements it through `storage::CloudSavesProvider`.
+A singleton service. Moves the save slots of the app between the device and the backends of `SaveBackends`, such as the cloud saves of a store. A copy takes the place of another one only when it goes on from it, so two devices that both played end in the state `conflict`, which changes nothing until `resolve` gets the choice of the player. Every call answers once through its callback on the frame thread, with the failure of the slot or of the backend. A backend that leaves before it answers fails the call. The C++ layer calls it through `storage::CloudSavesClient` and implements it through `storage::CloudSavesProvider`.
 
 In Lua: the module `haylen.storage` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `push(backend: string, slot: string, owner: owner, answer: callback<SaveBackend.Done>)` | Nothing | `frame` | `notFound`, `stale` | Uploads a slot of the device to a backend, and answers with the failure for a slot that the device lacks. |
-| `pull(backend: string, slot: string, policy: enum<SaveSlots.ImportPolicy>, owner: owner, answer: callback<SaveSlots.Imported>)` | Nothing | `frame` | `notFound`, `stale`, `unsupported` | Downloads a slot from a backend and imports it by a policy. A backend that lacks the slot leaves the slot of the device as it is. |
+| `push(backend: string, slot: string, owner: owner, answer: callback<Synced>)` | Nothing | `frame` | `notFound`, `stale` | Uploads a slot of the device to a backend when it goes on from the copy there, or answers `unchanged`, `behind` or `conflict` and uploads nothing. A slot that the device lacks answers with a failure. |
+| `pull(backend: string, slot: string, owner: owner, answer: callback<Synced>)` | Nothing | `frame` | `notFound`, `stale`, `unsupported` | Downloads a slot from a backend and takes it when it goes on from the slot of the device, or answers `unchanged` or `conflict` and changes nothing. A backend that lacks the slot leaves the slot of the device as it is. |
+| `resolve(backend: string, resolution: struct<Resolution>, answer: callback<Synced>)` | Nothing | `frame` | `notFound`, `invalid`, `stale`, `unsupported` | Settles a conflict by the choice of the player: the backend and then the device take the copy that stays, which goes on from both, so every other device takes it without asking. When one of the copies is no longer the one that the player saw, it writes nothing and answers how they stand now. |
+| `readRemote(backend: string, slot: string, owner: owner, answer: callback<SaveSlots.Loaded>)` | Nothing | `frame` | `notFound`, `stale` | Reads the data of a slot in a backend without changing the slot of the device, such as to show or to merge the two copies of a conflict. |
 | `list(backend: string, owner: owner, answer: callback<Listing>)` | Nothing | `frame` | `notFound`, `stale` | Lists the slots that a backend holds. |
 | `remove(backend: string, slot: string, owner: owner, answer: callback<SaveBackend.Done>)` | Nothing | `frame` | `notFound`, `stale` | Removes a slot from a backend and keeps the slot of the device. |
+
+#### The enum `CloudSaves.Choice` of storage
+
+What the player chose in a conflict, in the words of the policies of an import.
+
+| Value | Description |
+| --- | --- |
+| `keep` | The slot of the device stays. |
+| `replace` | The copy of the save backend takes its place. |
+| `merge` | The data and the summary of the resolution take the place of both. |
+
+#### The struct `CloudSaves.Synced` of storage
+
+The answer of a push, a pull or a resolution.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `state` | `enum<SaveSlots.SyncState>` | How the two copies stand now. |
+| `device` | `struct<SaveSlots.Info>` | The slot of the device, whose `slot` is empty when the device lacks it. |
+| `cloud` | `struct<SaveSlots.Info>` | The slot of the backend, whose `slot` is empty when the backend lacks it. |
+| `code` | `string` | The code of the failure that apps compare, such as `newerVersion`, which is empty when the call worked. |
+| `message` | `string` | Empty when the call worked, or the sentence that says why it failed. |
+
+#### The struct `CloudSaves.Resolution` of storage
+
+The choice of a player between the two copies of a conflict.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `slot` | `string` | The name of the slot. |
+| `device` | `string` | The `id` of the copy of the device in the answer that the player saw. |
+| `cloud` | `string` | The `id` of the copy of the backend in the answer that the player saw. |
+| `choice` | `enum<Choice>` | What becomes of the two copies. |
+| `data` | `string` | The merged data as JSON text, which only `merge` reads. |
+| `summary` | `string` | The merged summary as the JSON text of an object, or an empty text for none. |
+| `owner` | `owner` | The owner whose end drops the answer, or 0 for one that lasts as long as the app. |
 
 #### The struct `CloudSaves.Listing` of storage
 

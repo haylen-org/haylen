@@ -912,7 +912,7 @@ void configurePlugins(haylen::core::PluginSet& plugins) override {
 
 ### A backend of save slots
 
-The app pushes its slots to the backend and pulls them from it by the name of the backend, as [`storage.pushSlotAsync`](../lua-api/storage.md#save-backends) shows. Each call answers its callback once, at any later time on the frame thread. The class `CloudAccount` stands for the client of the service.
+The app pushes its slots to the backend and pulls them from it by the name of the backend, as [`storage.pushSlotAsync`](../lua-api/storage.md#save-backends) shows. Each call answers its callback once, at any later time on the frame thread. The class `CloudAccount` stands for the client of the service. It names each content of a slot with a version and stores an upload only while it still holds the version that the upload expects, so two devices that push at once never write over each other. A service without such versions leaves `version` empty and ignores `expected`, and the [guide of the storage](storage.md#choosing-a-backend) says what the player may lose then.
 
 ```cpp
 #include <cstddef>
@@ -935,14 +935,18 @@ class CloudSaves final : public haylen::storage::SaveBackendProvider {
 
     explicit CloudSaves(CloudAccount& value) noexcept : account(value) {}
 
-    void uploadSlot(std::string_view slot, std::span<const std::byte> bytes, HaylenCallback done) override {
-        account.upload(slot, bytes, [answer = hold(done)](std::string_view failure) { answer->invoke(Client::Done::toC({.message = failure}).header); });
+    void uploadSlot(std::string_view slot, std::span<const std::byte> bytes, std::string_view expected, HaylenCallback done) override {
+        // clang-format off
+        account.upload(slot, bytes, expected, [answer = hold(done)](bool otherVersion, std::string_view failure) {
+            answer->invoke(Client::Done::toC({.code = otherVersion ? "conflict" : "", .message = failure}).header);
+        });
+        // clang-format on
     }
 
     void downloadSlot(std::string_view slot, HaylenCallback done) override {
         // clang-format off
-        account.download(slot, [answer = hold(done)](bool found, std::span<const std::byte> bytes, std::string_view failure) {
-            answer->invoke(Client::Downloaded::toC({.found = found, .bytes = bytes, .message = failure}).header);
+        account.download(slot, [answer = hold(done)](bool found, std::span<const std::byte> bytes, std::string_view version, std::string_view failure) {
+            answer->invoke(Client::Downloaded::toC({.found = found, .bytes = bytes, .version = version, .message = failure}).header);
         });
         // clang-format on
     }

@@ -4,11 +4,9 @@
 #include <cctype>
 #include <chrono>
 #include <format>
-#include <limits>
 #include <stdexcept>
 #include <utility>
 
-#include "haylen/core/Fnv1a.hpp"
 #include "haylen/core/JsonValidator.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/storage/UserStorage.hpp"
@@ -67,39 +65,8 @@ std::string SaveSlots::backupOf(std::string_view slot) const {
     return directory + "/" + std::string(slot) + std::string(kBackupExtension);
 }
 
-// The checksum covers every field but itself, in the order of the keys, which JSON objects keep sorted.
-std::string SaveSlots::checksumOf(const core::Json& saved) {
-    core::Json payload = saved;
-    payload.erase("checksum");
-    core::Fnv1a<std::uint64_t> hash;
-    hash.mix(payload.dump());
-    return std::format("{:016x}", hash.getValue());
-}
-
-// The checksum only finds damage, since anyone can compute it again, so every field is checked to hold what a write stores, and the depth before anything walks the value.
-std::optional<core::Json> SaveSlots::parse(std::string_view text) {
-    if (core::JsonValidator::findTooDeep(text, kMaxDepth)) {
-        return std::nullopt;
-    }
-
-    core::Json saved = core::Json::parse(text, nullptr, false);
-    if (!saved.is_object()) {
-        return std::nullopt;
-    }
-
-    const auto isInteger = [&saved](const char* key) { return saved.contains(key) && saved.at(key).is_number_integer(); };
-    const bool versionFits = isInteger("version") && saved.at("version").get<std::int64_t>() >= 1 && saved.at("version").get<std::int64_t>() <= std::numeric_limits<int>::max();
-    const bool revisionFits = saved.contains("revision") && saved.at("revision").is_number_unsigned();
-    const bool valid = saved.contains("data") && saved.contains("summary") && saved.at("summary").is_object() && isInteger("savedAt") && versionFits && revisionFits && saved.contains("checksum") && saved.at("checksum").is_string();
-    if (!valid || saved.at("checksum").get<std::string>() != checksumOf(saved)) {
-        return std::nullopt;
-    }
-
-    return saved;
-}
-
-SaveSlots::Info SaveSlots::infoOf(std::string_view slot, const core::Json& saved, bool recovered) {
-    return {.slot = std::string(slot), .savedAt = saved.at("savedAt").get<std::int64_t>(), .summary = saved.at("summary"), .version = saved.at("version").get<int>(), .revision = saved.at("revision").get<std::uint64_t>(), .recovered = recovered};
+SaveSlots::Info SaveSlots::infoOf(std::string_view slot, const SaveCopy& copy, bool recovered) {
+    return {.slot = std::string(slot), .id = copy.getId(), .savedAt = copy.getSavedAt(), .summary = copy.getSummary(), .version = copy.getVersion(), .recovered = recovered};
 }
 
 // Another thread may remove the file after the check, which leaves it absent, while a file that is still there failed to read.
@@ -125,25 +92,25 @@ std::optional<SaveSlots::Sound> SaveSlots::findSound(std::string_view slot) cons
         return std::nullopt;
     }
 
-    if (std::optional<core::Json> saved = parse(*text)) {
-        return Sound{.text = std::move(*text), .saved = std::move(*saved), .recovered = false};
+    if (std::optional<SaveCopy> copy = SaveCopy::parse(*text)) {
+        return Sound{.text = std::move(*text), .copy = std::move(*copy), .recovered = false};
     }
 
     std::optional<std::string> backup = readFile(backupOf(slot));
-    std::optional<core::Json> previous = backup ? parse(*backup) : std::nullopt;
+    std::optional<SaveCopy> previous = backup ? SaveCopy::parse(*backup) : std::nullopt;
     if (!previous) {
         return std::nullopt;
     }
 
-    core::Log::warning("The save slot \"{}\" is damaged, and its backup of revision {} takes its place.", slot, previous->at("revision").get<std::uint64_t>());
-    return Sound{.text = std::move(*backup), .saved = std::move(*previous), .recovered = true};
+    core::Log::warning("The save slot \"{}\" is damaged, and its backup takes its place.", slot);
+    return Sound{.text = std::move(*backup), .copy = std::move(*previous), .recovered = true};
 }
 
 // An older version of the app cannot read what a newer one saved, so it never writes over it, as an autosave would without a word.
 std::optional<SaveSlots::Sound> SaveSlots::findReplaceable(std::string_view slot) const {
     std::optional<Sound> sound = findSound(slot);
     if (sound) {
-        requireKnownVersion(slot, sound->saved.at("version").get<int>(), getVersion());
+        requireKnownVersion(slot, sound->copy.getVersion(), getVersion());
     }
 
     return sound;
@@ -153,7 +120,7 @@ std::optional<SaveSlots::Sound> SaveSlots::findReplaceable(std::string_view slot
 std::optional<SaveSlots::Sound> SaveSlots::readSound(std::string_view slot) const {
     std::optional<Sound> sound = findSound(slot);
     if (!sound && exists(slot)) {
-        throw std::runtime_error("The save slot \"" + std::string(slot) + "\" is damaged.");
+        throw std::runtime_error(std::format("The save slot \"{}\" is damaged or another version of Haylen saved it, so this app cannot read it. Save the slot again, which replaces it, or remove it with \"removeSlot\".", slot));
     }
 
     return sound;
@@ -165,8 +132,7 @@ std::optional<SaveSlots::Stored> SaveSlots::load(std::string_view slot) const {
         return std::nullopt;
     }
 
-    Info info = infoOf(slot, sound->saved, sound->recovered);
-    return Stored{.data = std::move(sound->saved.at("data")), .info = std::move(info)};
+    return Stored{.data = sound->copy.getData(), .info = infoOf(slot, sound->copy, sound->recovered)};
 }
 
 // The file of the slot becomes its backup before another one replaces it, unless it is damaged, which would replace a sound backup with a broken one.
@@ -181,32 +147,46 @@ void SaveSlots::requireStorable(const core::Json& data, const core::Json& summar
     core::JsonValidator::requireWritable(summary);
 }
 
+void SaveSlots::requireSummary(const core::Json& summary) {
+    if (!summary.is_object()) {
+        throw std::invalid_argument("A save summary must be a JSON object.");
+    }
+}
+
 SaveSlots::Info SaveSlots::write(std::string_view slot, const core::Json& data, const core::Json& summary) {
     requireStorable(data, summary);
     return store(slot, data, summary);
 }
 
-SaveSlots::Info SaveSlots::store(std::string_view slot, const core::Json& data, const core::Json& summary) {
-    if (!summary.is_object()) {
-        throw std::invalid_argument("A save summary must be a JSON object.");
+SaveCopy SaveSlots::makeCopy(core::Json data, core::Json summary) const {
+    requireStorable(data, summary);
+    requireSummary(summary);
+
+    return SaveCopy(std::move(data), std::move(summary), clock(), getVersion());
+}
+
+std::string SaveSlots::textOf(std::string_view slot, const SaveCopy& copy) {
+    std::string text = copy.toText();
+    if (core::JsonValidator::findTooDeep(text, SaveCopy::kMaxDepth)) {
+        throw std::invalid_argument(std::format("The data of the save slot \"{}\" nests its lists and objects more than {} levels deep. Keep it flatter, such as a list of entries that name their parent.", slot, SaveCopy::kMaxDepth));
     }
+
+    return text;
+}
+
+SaveSlots::Info SaveSlots::store(std::string_view slot, core::Json data, core::Json summary) {
+    requireSummary(summary);
 
     const std::string path = pathOf(slot);
     const std::scoped_lock lock(writing);
 
-    // The revision goes on from the copy that a read of the slot takes, so a slot that a write repaired never counts as older than its copy in the cloud.
+    // The write goes on from the copy that a read of the slot takes, so its ancestors stay with a slot that a write repaired.
     const std::optional<Sound> sound = findReplaceable(slot);
-    const std::uint64_t revision = sound ? sound->saved.at("revision").get<std::uint64_t>() : 0;
-    core::Json saved{{"version", getVersion()}, {"revision", revision + 1}, {"savedAt", clock()}, {"summary", summary}, {"data", data}};
-    saved["checksum"] = checksumOf(saved);
-    const std::string text = saved.dump();
-    if (core::JsonValidator::findTooDeep(text, kMaxDepth)) {
-        throw std::invalid_argument(std::format("The data of the save slot \"{}\" nests its lists and objects more than {} levels deep. Keep it flatter, such as a list of entries that name their parent.", slot, kMaxDepth));
-    }
-
+    const SaveCopy copy(std::move(data), std::move(summary), clock(), getVersion(), sound ? sound->copy.getAncestors() : std::vector<std::string>());
+    const std::string text = textOf(slot, copy);
     keepBackup(slot, sound);
     userStorage.writeText(path, text, UserStorage::Durability::Durable);
-    return infoOf(slot, saved, false);
+    return infoOf(slot, copy);
 }
 
 std::optional<SaveSlots::Stored> SaveSlots::readStored(std::string_view slot) const {
@@ -287,9 +267,9 @@ std::vector<SaveSlots::Info> SaveSlots::list() const {
 
         // A slot removed after the folder was listed is left out.
         if (const std::optional<Sound> sound = findSound(slot)) {
-            saves.push_back(infoOf(slot, sound->saved, sound->recovered));
+            saves.push_back(infoOf(slot, sound->copy, sound->recovered));
         } else if (exists(slot)) {
-            saves.push_back({.slot = std::string(slot), .damaged = true});
+            saves.push_back({.slot = std::string(slot), .id = {}, .damaged = true});
         }
     }
 
@@ -305,39 +285,115 @@ std::vector<SaveSlots::Info> SaveSlots::list() const {
     return saves;
 }
 
-std::optional<std::string> SaveSlots::exportSlot(std::string_view slot) const {
+// A slot of a newer version leaves the device as it is, since this version never writes into it.
+std::optional<std::string> SaveSlots::exportSlot(std::string_view slot) {
     std::optional<Sound> sound = readSound(slot);
-    return sound ? std::optional(std::move(sound->text)) : std::nullopt;
+    if (sound && sound->copy.getVersion() > getVersion()) {
+        return std::move(sound->text);
+    }
+
+    const std::optional<SaveCopy> shared = share(slot);
+    return shared ? std::optional(shared->toText()) : std::nullopt;
+}
+
+// The note reaches the disk before the copy leaves, so a device never meets its own copy as one of another device, also after a crash or an upload that failed.
+std::optional<SaveCopy> SaveSlots::share(std::string_view slot) {
+    const std::string path = pathOf(slot);
+    const std::scoped_lock lock(writing);
+    std::optional<Sound> sound = readSound(slot);
+    if (!sound) {
+        return std::nullopt;
+    }
+
+    requireKnownVersion(slot, sound->copy.getVersion(), getVersion());
+    if (sound->copy.markShared() || sound->recovered) {
+        userStorage.writeText(path, textOf(slot, sound->copy), UserStorage::Durability::Durable);
+    }
+
+    return std::move(sound->copy);
+}
+
+SaveSlots::SyncState SaveSlots::importSlot(std::string_view slot, std::string_view bytes, ImportPolicy policy) {
+    std::optional<SaveCopy> imported = SaveCopy::parse(bytes);
+    if (!imported) {
+        throw std::invalid_argument(std::format("The imported save slot \"{}\" is damaged or another version of Haylen saved it, so this app cannot read it. Save it again on the device that it came from and move it once more.", slot));
+    }
+
+    const SyncState state = accept(slot, std::move(*imported), policy);
+    report(slot, state);
+    return state;
 }
 
 // A slot that a newer version of the app wrote stays out, since this one could not read it and would lose the slot that it replaces.
-bool SaveSlots::importSlot(std::string_view slot, std::string_view bytes, ImportPolicy policy) {
-    const std::optional<core::Json> imported = parse(bytes);
-    if (!imported) {
-        throw std::invalid_argument("The imported save slot \"" + std::string(slot) + "\" is damaged.");
-    }
-
+SaveSlots::SyncState SaveSlots::accept(std::string_view slot, SaveCopy copy, ImportPolicy policy) {
     const std::string path = pathOf(slot);
-    requireKnownVersion(slot, imported->at("version").get<int>(), getVersion());
+    requireKnownVersion(slot, copy.getVersion(), getVersion());
+    copy.markShared();
     const std::scoped_lock lock(writing);
-    const std::optional<Sound> sound = findReplaceable(slot);
-    if (policy == ImportPolicy::KeepNewer && sound) {
-        const auto key = [](const core::Json& value) { return std::pair(value.at("revision").get<std::uint64_t>(), value.at("savedAt").get<std::int64_t>()); };
-        if (key(*imported) <= key(sound->saved)) {
-            return false;
+    std::optional<Sound> sound = findReplaceable(slot);
+    if (sound) {
+        const SaveCopy::Origin origin = sound->copy.compare(copy);
+        if (origin == SaveCopy::Origin::Same || origin == SaveCopy::Origin::Ahead) {
+            return SyncState::Unchanged;
+        }
+
+        // The policy decides only between two copies that do not know each other.
+        if (origin == SaveCopy::Origin::Apart) {
+            if (policy == ImportPolicy::Refuse) {
+                return SyncState::Conflict;
+            }
+
+            if (policy == ImportPolicy::Keep) {
+                userStorage.writeText(path, textOf(slot, SaveCopy::settle(sound->copy, sound->copy, copy)), UserStorage::Durability::Durable);
+                return SyncState::Unchanged;
+            }
+
+            copy = SaveCopy::settle(copy, copy, sound->copy);
         }
     }
 
     keepBackup(slot, sound);
-    userStorage.writeText(path, std::string(bytes), UserStorage::Durability::Durable);
+    userStorage.writeText(path, textOf(slot, copy), UserStorage::Durability::Durable);
+    return SyncState::Replaced;
+}
+
+bool SaveSlots::replace(std::string_view slot, std::string_view expectedId, const SaveCopy& copy) {
+    const std::string path = pathOf(slot);
+    const std::scoped_lock lock(writing);
+    const std::optional<Sound> sound = findReplaceable(slot);
+    if (!sound || sound->copy.getId() != expectedId) {
+        return false;
+    }
+
+    // A choice that keeps the data of the device is no new content, so the backup keeps the write before it.
+    if (copy.getData() != sound->copy.getData()) {
+        keepBackup(slot, sound);
+    }
+
+    userStorage.writeText(path, textOf(slot, copy), UserStorage::Durability::Durable);
     return true;
+}
+
+void SaveSlots::report(std::string_view slot, SyncState state) {
+    const std::scoped_lock lock(mutex);
+    if (state != SyncState::Conflict) {
+        if (const auto told = conflicts.find(slot); told != conflicts.end()) {
+            conflicts.erase(told);
+        }
+
+        return;
+    }
+
+    if (conflicts.emplace(slot).second) {
+        core::Log::warning("The save slot \"{}\" has a conflict: two devices both saved it without knowing of each other. Both copies stay as they are until the player chooses one, with \"storage.resolveSlotAsync\" for a save backend or the policy of \"storage.importSlot\".", slot);
+    }
 }
 
 core::TaskHandle SaveSlots::writeAsync(std::string slot, core::Json data, core::Json summary, UserStorage::Done<Info> done, core::Lifetime owner) {
     requireStorable(data, summary);
     // clang-format off
-    return userStorage.queue([this, slot = std::move(slot), data = std::move(data), summary = std::move(summary)] {
-        return store(slot, data, summary);
+    return userStorage.queue([this, slot = std::move(slot), data = std::move(data), summary = std::move(summary)]() mutable {
+        return store(slot, std::move(data), std::move(summary));
     }, std::move(done), UserStorage::Durability::Durable, std::move(owner));
     // clang-format on
 }
@@ -363,10 +419,10 @@ core::TaskHandle SaveSlots::listAsync(UserStorage::Done<std::vector<Info>> done,
 }
 
 core::TaskHandle SaveSlots::exportSlotAsync(std::string slot, UserStorage::Done<std::optional<std::string>> done, core::Lifetime owner) {
-    return userStorage.queue([this, slot = std::move(slot)] { return exportSlot(slot); }, std::move(done), UserStorage::Durability::Atomic, std::move(owner));
+    return userStorage.queue([this, slot = std::move(slot)] { return exportSlot(slot); }, std::move(done), UserStorage::Durability::Durable, std::move(owner));
 }
 
-core::TaskHandle SaveSlots::importSlotAsync(std::string slot, std::string bytes, ImportPolicy policy, UserStorage::Done<bool> done, core::Lifetime owner) {
+core::TaskHandle SaveSlots::importSlotAsync(std::string slot, std::string bytes, ImportPolicy policy, UserStorage::Done<SyncState> done, core::Lifetime owner) {
     return userStorage.queue([this, slot = std::move(slot), bytes = std::move(bytes), policy] { return importSlot(slot, bytes, policy); }, std::move(done), UserStorage::Durability::Durable, std::move(owner));
 }
 

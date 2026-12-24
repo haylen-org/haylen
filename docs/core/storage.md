@@ -166,12 +166,36 @@ A player who plays on a phone and a tablet expects one progress. The engine does
 
 | Lua | C++ | What it does |
 | --- | --- | --- |
-| [`storage.pushSlotAsync`](../lua-api/storage.md#storagepushslotasyncbackend-slot-options) | `CloudSaves::push` | Uploads the slot of the device. |
-| [`storage.pullSlotAsync`](../lua-api/storage.md#storagepullslotasyncbackend-slot-options) | `CloudSaves::pull` | Downloads the slot and imports it by a policy, and answers whether it replaced the slot of the device. |
+| [`storage.pushSlotAsync`](../lua-api/storage.md#storagepushslotasyncbackend-slot-options) | `CloudSaves::push` | Uploads the slot of the device when it goes on from the copy of the backend, and answers how the two copies stand. |
+| [`storage.pullSlotAsync`](../lua-api/storage.md#storagepullslotasyncbackend-slot-options) | `CloudSaves::pull` | Downloads the slot, takes it when it goes on from the slot of the device, and answers how the two copies stand. |
+| [`storage.resolveSlotAsync`](../lua-api/storage.md#storageresolveslotasyncbackend-slot-answer-choice-options) | `CloudSaves::resolve` | Settles a conflict by the choice of the player. |
+| [`storage.readRemoteSlotAsync`](../lua-api/storage.md#storagereadremoteslotasyncbackend-slot-options) | `CloudSaves::readRemote` | Reads the data of the slot in the backend and changes nothing. |
 | [`storage.listRemoteSlotsAsync`](../lua-api/storage.md#storagelistremoteslotsasyncbackend-options) | `CloudSaves::listRemote` | Answers the names of the slots of the backend. |
 | [`storage.removeRemoteSlotAsync`](../lua-api/storage.md#storageremoveremoteslotasyncbackend-slot-options) | `CloudSaves::removeRemote` | Removes the slot from the backend and keeps the slot of the device. |
 
-The bytes that travel are the slot as it is stored, checksum and revision included, which [`storage.exportSlot`](../lua-api/storage.md#storageexportslotslot) returns and [`storage.importSlot`](../lua-api/storage.md#storageimportslotslot-bytes-options) takes, so a plugin that offers no backend still carries a slot through them. The revision counts the writes of a slot, and the default policy `keepNewer` of a pull takes the downloaded copy only when it is newer than the copy of the device. So progress made on the device is never replaced by an older copy from the cloud. A copy that a newer version of the app wrote fails the pull and leaves the slot of the device as it is, since this version could not read it. The event `saveSlotWritten` of the [events](../lua-api/storage.md#events) section tells the app when a slot changed and should go up. A backend that leaves its registry before it answers fails the call, and every answer reaches the frame thread.
+The bytes that travel are the slot as it is stored, with its checksum, which [`storage.exportSlot`](../lua-api/storage.md#storageexportslotslot) returns and [`storage.importSlot`](../lua-api/storage.md#storageimportslotslot-bytes-options) takes, so a plugin that offers no backend still carries a slot through them. The event `saveSlotWritten` of the [events](../lua-api/storage.md#events) section tells the app when a slot changed and should go up. A copy that a newer version of the app wrote fails every call with the code `newerVersion` and stays where it is, since this version could not read it, and only `removeRemoteSlotAsync` takes it away. A backend that leaves its registry before it answers fails the call, and every answer reaches the frame thread.
+
+### Two devices that both played
+
+A phone and a tablet are both offline, and the player plays on both. Now there are two saves, and neither is the right one for the engine to throw away. The number of writes or the time of a save says nothing about it, since a short visit may write more often than a long evening.
+
+So the engine looks at where a slot comes from. Each write gets a random id. When a copy leaves a device, or comes to one, the slot notes the id of that copy, and every later write keeps the notes. A copy that knows the id of the other one goes on from it and takes its place without asking. When neither knows the other, both devices played, and the answer is the state `conflict`. The slot keeps the last 64 ids. A device that missed more copies than that gets a question instead of a guess.
+
+| State | What happened | What the game does |
+| --- | --- | --- |
+| `stored` | The backend took the slot of the device. | Nothing. |
+| `replaced` | The device took the slot of the backend. | Loads the slot again. |
+| `unchanged` | The two copies are the same, or the device is ahead in a pull. | Nothing. |
+| `behind` | A push found a slot that goes on from the one of the device. | Pulls. |
+| `conflict` | Both devices played. | Asks the player. |
+
+A conflict changes nothing on either side and is no failure, so a game that does nothing loses nothing, and the log reminds the developer once for each slot. The answer holds both copies with their summaries, so the game shows them side by side, and the choice of the player settles the conflict: the slot of the device stays, the one of the cloud replaces it, or merged data replaces both. The result is a write of its own with a new id. It goes on from both copies, so the other device takes it with its next pull and asks nothing. When the player chooses on both devices before they meet again, and chooses differently, the two results know nothing of each other, so the game asks once more and nothing is lost. The reference of [`storage.resolveSlotAsync`](../lua-api/storage.md#storageresolveslotasyncbackend-slot-answer-choice-options) has an example of each choice.
+
+### Choosing a backend
+
+The best backend compares and stores in one step. It names each content of a slot, such as with the ETag of a web store, and takes an upload only while it still holds the content that the engine compared. Then two devices that push in the same moment never write over each other: the later one gets a conflict.
+
+Some stores cannot do that. The engine then downloads the copy, compares it and uploads in a second step. When another device pushes between these two steps, its copy in the cloud is gone. No progress is lost as long as that device still has its own slot, because its next push or pull tells the conflict. It is lost when the player removes the app or loses the device before that. So prefer a backend that compares in one step for a game whose player changes devices often. The documentation of the plugin that adds the backend says which kind it is.
 
 ```lua
 local async = require('async')
@@ -180,12 +204,16 @@ local storage = require('haylen.storage')
 
 events.on('saveSlotWritten', function(info)
     async.spawn(function()
-        storage.pushSlotAsync('game-services.saves', info.slot):await()
+        local answer = storage.pushSlotAsync('game-services.saves', info.slot):await()
+        if answer and answer.state == 'conflict' then
+            print('Another device saved ' .. info.slot .. ' too. Ask the player which one to keep.')
+        end
     end)
 end)
 
 async.spawn(function()
-    if storage.pullSlotAsync('game-services.saves', 'autosave'):await() then
+    local answer = storage.pullSlotAsync('game-services.saves', 'autosave'):await()
+    if answer and answer.state == 'replaced' then
         print('The autosave came from another device.')
     end
 end)
@@ -201,20 +229,22 @@ A C++ app reaches the same calls through `StoragePlugin::getCloudSaves`, whose a
 
 void pullAutosave(haylen::core::Engine& engine) {
     haylen::storage::CloudSaves& cloud = engine.getService<haylen::storage::StoragePlugin>().getCloudSaves();
-    cloud.pull("game-services.saves", "autosave", haylen::storage::SaveSlots::ImportPolicy::KeepNewer, [](const haylen::core::Result<bool>& pulled) {
+    cloud.pull("game-services.saves", "autosave", [](const haylen::core::Result<haylen::storage::CloudSaves::Synced>& pulled) {
         if (!pulled.isOk()) {
             haylen::core::Log::warning("{}", pulled.getFailure().message);
+        } else if (pulled.getValue().state == haylen::storage::SaveSlots::SyncState::Conflict) {
+            haylen::core::Log::info("Both devices played. Ask the player which save to keep.");
         }
     });
 }
 ```
 
-A plugin of any language moves the slots of the app through the service `haylen.storage.CloudSaves` of the plugin contract, whose functions `push`, `pull`, `list` and `remove` answer through their callbacks. So a plugin with a button that syncs works with whatever backend the app has.
+A plugin of any language moves the slots of the app through the service `haylen.storage.CloudSaves` of the plugin contract, whose functions `push`, `pull`, `resolve`, `readRemote`, `list` and `remove` answer through their callbacks. So a plugin with a button that syncs works with whatever backend the app has.
 
 ```cpp
 const auto cloud = engine.getClient<haylen::storage::CloudSavesClient>();
 // clang-format off
-cloud.pull("game-services.saves", "autosave", haylen::storage::SaveSlotsClient::ImportPolicy::KeepNewer, owner, haylen::core::ContractCallback::make<haylen::storage::SaveSlotsClient::Imported>([](const haylen::storage::SaveSlotsClient::Imported& answer) {
+cloud.pull("game-services.saves", "autosave", owner, haylen::core::ContractCallback::make<haylen::storage::CloudSavesClient::Synced>([](const haylen::storage::CloudSavesClient::Synced& answer) {
     if (!answer.code.empty()) {
         haylen::core::Log::warning("{}", answer.message);
     }
@@ -409,7 +439,7 @@ Plugins of every language reach the storage through the services of the [plugin 
 | --- | --- |
 | `haylen.storage.Files` | Reads, writes, removes and lists the files of the storage folder as bytes. Each call runs on the I/O pool in the order of the calls and answers through its callback on the frame thread, unless its owner ended first. A write with `durable` reaches the disk before it answers, as [When data is durable](#when-data-is-durable) describes. |
 | `haylen.storage.SaveSlots` | Writes, reads, removes and lists the [save slots](#save-slots) that the scripts use too, with the data and the summary as JSON text. A read answers with the data brought to the save version of the app by its migrations. The functions `exportSlot` and `importSlot` hand a slot over as bytes, for a plugin that shares a save or moves it. |
-| `haylen.storage.CloudSaves` | Pushes, pulls, lists and removes the save slots in the backends of `haylen.storage.SaveBackends`, as [Copies on other devices](#copies-on-other-devices) describes. |
+| `haylen.storage.CloudSaves` | Pushes, pulls, reads, lists and removes the save slots and settles their conflicts in the backends of `haylen.storage.SaveBackends`, as [Copies on other devices](#copies-on-other-devices) describes. |
 | `haylen.storage.FileCodec` | Changes how the bytes of every file of the storage folder reach the disk, as [Encoding the files](#encoding-the-files) describes. No plugin of the engine provides it. |
 | `haylen.storage.Preferences` | Reads, writes, finds and removes a preference by its key, with the value as JSON text, returns every preference, clears them, tells whether changes wait for the disk and saves or loads them at once. A preference that is missing reads as `null`, and text that is not JSON fails with `invalid`. The module `haylen.preferences` reads and writes every preference through this service, so a plugin that provides it, and that the app chooses, keeps every preference of the scripts. |
 | `haylen.storage.SettingsSections` | Adds a section of the settings, an object of the interface `haylen.storage.SettingsSection` with its `capture` and `apply`, under a key of the preferences and an owner, and captures or applies every section. The section ends with its owner or with `remove`, and it runs with the sections of the subsystems of the engine. |

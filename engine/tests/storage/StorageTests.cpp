@@ -25,6 +25,7 @@
 #include "haylen/io/PackageReader.hpp"
 #include "haylen/storage/Preferences.hpp"
 #include "haylen/storage/ResumeState.hpp"
+#include "haylen/storage/SaveCopy.hpp"
 #include "haylen/storage/SaveSlots.hpp"
 #include "haylen/storage/UserStorage.hpp"
 #include "haylen/storage/WriteError.hpp"
@@ -279,7 +280,6 @@ TEST(SaveSlotsTest, MigratesOldSavesOnRead) {
     const std::optional<SaveSlots::Info> written = saves.getInfo("slot-1");
     ASSERT_TRUE(written.has_value());
     EXPECT_EQ(written->version, 1);
-    EXPECT_EQ(written->revision, 1U);
 
     // The migrations of each version run in order, and a read never changes the stored slot.
     saves.setVersion(3);
@@ -350,7 +350,6 @@ TEST(SaveSlotsTest, FallsBackToTheBackupWhenDamaged) {
     saves.write("slot-1", {{"day", 2}});
     const std::optional<SaveSlots::Info> sound = saves.getInfo("slot-1");
     ASSERT_TRUE(sound.has_value());
-    EXPECT_EQ(sound->revision, 2U);
     EXPECT_FALSE(sound->recovered);
 
     // A change that the checksum does not cover, such as a bit that flipped on the disk, makes the backup take the place of the slot.
@@ -361,19 +360,18 @@ TEST(SaveSlotsTest, FallsBackToTheBackupWhenDamaged) {
     const std::optional<SaveSlots::Info> recovered = saves.getInfo("slot-1");
     ASSERT_TRUE(recovered.has_value());
     EXPECT_TRUE(recovered->recovered);
-    EXPECT_EQ(recovered->revision, 1U);
     EXPECT_EQ(saves.list().size(), 1U) << "A backup is no slot of its own.";
 
-    // A write over a damaged slot keeps the sound backup and counts on from it, so an older copy of the cloud never replaces it as a newer one, and a slot without a sound copy fails.
+    // A write over a damaged slot keeps the sound backup, and a slot without a sound copy fails.
     saves.write("slot-1", {{"day", 3}});
-    const std::optional<SaveSlots::Info> rewritten = saves.getInfo("slot-1");
-    ASSERT_TRUE(rewritten.has_value());
-    EXPECT_EQ(rewritten->revision, 2U);
     storage.writeText("saves/slot-1.json", "{");
     EXPECT_EQ(saves.read("slot-1"), (haylen::core::Json{{"day", 1}}));
 
     // What goes to the cloud is the sound copy, never the damaged bytes over the good save that the cloud holds.
-    EXPECT_EQ(saves.exportSlot("slot-1"), storage.readText("saves/slot-1.backup.json"));
+    const std::optional<SaveCopy> exported = SaveCopy::parse(saves.exportSlot("slot-1").value_or(""));
+    ASSERT_TRUE(exported.has_value());
+    EXPECT_EQ(exported->getData(), (haylen::core::Json{{"day", 1}}));
+    storage.writeText("saves/slot-1.json", "{");
     storage.writeText("saves/slot-1.backup.json", "{");
     EXPECT_THROW(static_cast<void>(saves.read("slot-1")), std::runtime_error);
     EXPECT_THROW(static_cast<void>(saves.exportSlot("slot-1")), std::runtime_error);
@@ -381,36 +379,35 @@ TEST(SaveSlotsTest, FallsBackToTheBackupWhenDamaged) {
     EXPECT_FALSE(storage.exists("saves/slot-1.backup.json"));
 }
 
-TEST(SaveSlotsTest, ImportsOnlyNewerRevisionsUnlessAskedToReplace) {
+// A copy that goes on from the slot of the device replaces it, an older one never does, and two that know nothing of each other wait for a choice.
+TEST(SaveSlotsTest, ImportsWhatGoesOnFromTheSlotAndRefusesTheRest) {
     const test::TemporaryDirectory phoneFolder;
     const test::TemporaryDirectory tabletFolder;
     core::JobSystem jobs{[](const std::string& error) { ADD_FAILURE() << error; }};
     UserStorage phoneStorage(jobs, phoneFolder.getPath());
     UserStorage tabletStorage(jobs, tabletFolder.getPath());
-    std::int64_t now = 100;
-    SaveSlots phone(phoneStorage, "saves", [&now] { return now; });
-    SaveSlots tablet(tabletStorage, "saves", [&now] { return now; });
+    SaveSlots phone(phoneStorage);
+    SaveSlots tablet(tabletStorage);
 
     phone.write("slot", {{"day", 1}});
-    tablet.write("slot", {{"day", 4}});
+    const std::string first = phone.exportSlot("slot").value_or("");
+    EXPECT_EQ(tablet.importSlot("slot", first), SaveSlots::SyncState::Replaced);
     tablet.write("slot", {{"day", 5}});
-    const std::optional<std::string> older = phone.exportSlot("slot");
-    const std::optional<std::string> newer = tablet.exportSlot("slot");
-    ASSERT_TRUE(older.has_value());
-    ASSERT_TRUE(newer.has_value());
-    EXPECT_FALSE(tablet.importSlot("slot", *older, SaveSlots::ImportPolicy::KeepNewer));
+    EXPECT_EQ(tablet.importSlot("slot", first, SaveSlots::ImportPolicy::Replace), SaveSlots::SyncState::Unchanged);
     EXPECT_EQ(tablet.read("slot"), (haylen::core::Json{{"day", 5}}));
-    EXPECT_TRUE(phone.importSlot("slot", *newer, SaveSlots::ImportPolicy::KeepNewer));
+    EXPECT_EQ(phone.importSlot("slot", tablet.exportSlot("slot").value_or("")), SaveSlots::SyncState::Replaced);
     EXPECT_EQ(phone.read("slot"), (haylen::core::Json{{"day", 5}}));
-    EXPECT_TRUE(tablet.importSlot("slot", *older, SaveSlots::ImportPolicy::Replace));
-    const std::optional<SaveSlots::Info> imported = tablet.getInfo("slot");
-    ASSERT_TRUE(imported.has_value());
-    EXPECT_EQ(imported->revision, 1U);
-    EXPECT_TRUE(phone.importSlot("fresh", *older, SaveSlots::ImportPolicy::KeepNewer));
+
+    phone.write("slot", {{"day", 6}});
+    tablet.write("slot", {{"day", 7}});
+    const std::string apart = phone.exportSlot("slot").value_or("");
+    EXPECT_EQ(tablet.importSlot("slot", apart), SaveSlots::SyncState::Conflict);
+    EXPECT_EQ(tablet.read("slot"), (haylen::core::Json{{"day", 7}}));
+    EXPECT_EQ(tablet.importSlot("slot", apart, SaveSlots::ImportPolicy::Replace), SaveSlots::SyncState::Replaced);
+    EXPECT_EQ(tablet.read("slot"), (haylen::core::Json{{"day", 6}}));
+
     EXPECT_FALSE(phone.exportSlot("none").has_value());
     EXPECT_THROW(static_cast<void>(phone.importSlot("slot", "{}", SaveSlots::ImportPolicy::Replace)), std::invalid_argument);
-    EXPECT_EQ(core::EnumNames<SaveSlots::ImportPolicy>::fromName("keepNewer"), SaveSlots::ImportPolicy::KeepNewer);
-    EXPECT_EQ(core::EnumNames<SaveSlots::ImportPolicy>::name(SaveSlots::ImportPolicy::Replace), "replace");
 }
 
 // A device that still runs an older version of the app keeps the progress that it can read.
@@ -429,7 +426,7 @@ TEST(SaveSlotsTest, KeepsItsSlotWhenTheCopyComesFromANewerVersionOfTheApp) {
     const std::optional<std::string> newer = tablet.exportSlot("slot");
     ASSERT_TRUE(newer.has_value());
 
-    EXPECT_THROW(static_cast<void>(phone.importSlot("slot", *newer, SaveSlots::ImportPolicy::KeepNewer)), SaveSlots::NewerVersionError);
+    EXPECT_THROW(static_cast<void>(phone.importSlot("slot", *newer)), SaveSlots::NewerVersionError);
     EXPECT_EQ(phone.read("slot"), (haylen::core::Json{{"day", 1}}));
 }
 
@@ -445,25 +442,24 @@ class SaveSlotsForgeryTest : public ::testing::Test {
     }
 };
 
-TEST_F(SaveSlotsForgeryTest, RefusesRevisionsAndVersionsThatNoWriteStores) {
+TEST_F(SaveSlotsForgeryTest, RefusesFieldsThatNoWriteStores) {
     const test::TemporaryDirectory directory;
     core::JobSystem jobs{[](const std::string& error) { ADD_FAILURE() << error; }};
     UserStorage storage(jobs, directory.getPath());
     SaveSlots saves(storage);
-    const haylen::core::Json sound{{"data", 1}, {"summary", haylen::core::Json::object()}, {"savedAt", 5}, {"version", 1}, {"revision", 1}};
-    EXPECT_TRUE(saves.importSlot("sound", sign(sound), SaveSlots::ImportPolicy::Replace));
+    const std::string id(32, 'a');
+    const haylen::core::Json sound{{"data", 1}, {"summary", haylen::core::Json::object()}, {"savedAt", 5}, {"version", 1}, {"id", id}, {"ancestors", haylen::core::Json::array({id})}};
+    EXPECT_EQ(saves.importSlot("sound", sign(sound)), SaveSlots::SyncState::Replaced);
 
-    haylen::core::Json negative = sound;
-    negative["revision"] = -1;
     haylen::core::Json huge = sound;
     huge["version"] = std::int64_t{1} << 40;
-    for (const haylen::core::Json& forged : {negative, huge}) {
-        try {
-            static_cast<void>(saves.importSlot("slot", sign(forged), SaveSlots::ImportPolicy::Replace));
-            ADD_FAILURE() << "A slot of " << forged.dump() << " must be refused.";
-        } catch (const std::invalid_argument& error) {
-            EXPECT_STREQ(error.what(), "The imported save slot \"slot\" is damaged.");
-        }
+    haylen::core::Json nameless = sound;
+    nameless.erase("id");
+    haylen::core::Json crowded = sound;
+    crowded["ancestors"] = std::vector<std::string>(SaveCopy::kMaxAncestors + 1, id);
+    for (const haylen::core::Json& forged : {huge, nameless, crowded}) {
+        EXPECT_THROW(static_cast<void>(saves.importSlot("slot", sign(forged), SaveSlots::ImportPolicy::Replace)), std::invalid_argument) << forged.dump();
+        EXPECT_FALSE(saves.exists("slot"));
     }
 }
 
@@ -486,36 +482,6 @@ TEST_F(SaveSlotsForgeryTest, RefusesASlotThatNestsWithoutEnd) {
     saves.write("slot", {{"day", 1}});
     EXPECT_THROW(static_cast<void>(saves.write("slot", deep)), std::invalid_argument);
     EXPECT_EQ(saves.read("slot"), (haylen::core::Json{{"day", 1}}));
-}
-
-// Each write reads the revision that the write before it stored, so writes of one slot on two threads lose none.
-TEST(SaveSlotsTest, CountsEveryWriteOfOneSlotFromTwoThreads) {
-    const test::TemporaryDirectory directory;
-    core::JobSystem jobs{[](const std::string& error) { ADD_FAILURE() << error; }};
-    UserStorage storage(jobs, directory.getPath());
-    SaveSlots saves(storage);
-    constexpr int kWrites = 25;
-    std::string failure;
-    // clang-format off
-    std::thread other([&] {
-        try {
-            for (int round = 0; round < kWrites; ++round) {
-                saves.write("shared", {{"thread", "other"}});
-            }
-        } catch (const std::exception& error) {
-            failure = error.what();
-        }
-    });
-    // clang-format on
-    for (int round = 0; round < kWrites; ++round) {
-        saves.write("shared", {{"thread", "main"}});
-    }
-
-    other.join();
-    EXPECT_EQ(failure, "");
-    const std::optional<SaveSlots::Info> shared = saves.getInfo("shared");
-    ASSERT_TRUE(shared.has_value());
-    EXPECT_EQ(shared->revision, static_cast<std::uint64_t>(kWrites * 2));
 }
 
 // A slot that is there but cannot be read fails, instead of reading as a slot that was never saved.

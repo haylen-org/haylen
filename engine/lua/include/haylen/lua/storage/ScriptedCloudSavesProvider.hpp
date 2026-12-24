@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `cbd972fe24f8fbcd9c54793ff0c74cf2e63f2c3a599d3fc4d14bd65d18089c42`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8fd9b61f0acecabb024dc41876926f1779f3dfac11f37c7fa19c43655443e009`.
 #pragma once
 
 #include <cstddef>
@@ -18,7 +18,7 @@
 
 namespace haylen::lua::storage {
 
-// The provider of the service `haylen.storage.CloudSaves` that a Lua table gives, calling the method of the table with the name of each function. Moves the save slots of the app between the device and the backends of `SaveBackends`, such as the cloud saves of a store. Every call answers once through its callback on the frame thread, with the failure of the slot or of the backend. A backend that leaves before it answers fails the call.
+// The provider of the service `haylen.storage.CloudSaves` that a Lua table gives, calling the method of the table with the name of each function. Moves the save slots of the app between the device and the backends of `SaveBackends`, such as the cloud saves of a store. A copy takes the place of another one only when it goes on from it, so two devices that both played end in the state `conflict`, which changes nothing until `resolve` gets the choice of the player. Every call answers once through its callback on the frame thread, with the failure of the slot or of the backend. A backend that leaves before it answers fails the call.
 class ScriptedCloudSavesProvider final : public haylen::storage::CloudSavesProvider, public haylen::lua::ScriptedProvider {
   public:
     ScriptedCloudSavesProvider() noexcept : ScriptedProvider(kName) {}
@@ -30,7 +30,7 @@ class ScriptedCloudSavesProvider final : public haylen::storage::CloudSavesProvi
     }
 
     [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
-        return nameMissing(L, index, {"push", "pull", "list", "remove"});
+        return nameMissing(L, index, {"push", "pull", "resolve", "readRemote", "list", "remove"});
     }
 
     void push(std::string_view backend, std::string_view slot, HaylenOwner owner, HaylenCallback answer) override {
@@ -39,21 +39,43 @@ class ScriptedCloudSavesProvider final : public haylen::storage::CloudSavesProvi
             haylen::lua::Stack::push(L, backend);
             haylen::lua::Stack::push(L, slot);
             haylen::lua::ContractValues::pushOwner(L, owner);
-            haylen::lua::ContractValues::pushCallback(L, answer, &callStorageSaveBackendDone);
-            callCompleting(L, "push", 4, kStorageSaveBackendDoneFailure);
+            haylen::lua::ContractValues::pushCallback(L, answer, &callStorageCloudSavesSynced);
+            callCompleting(L, "push", 4, kStorageCloudSavesSyncedFailure);
         });
         // clang-format on
     }
 
-    void pull(std::string_view backend, std::string_view slot, haylen::storage::SaveSlotsClient::ImportPolicy policy, HaylenOwner owner, HaylenCallback answer) override {
+    void pull(std::string_view backend, std::string_view slot, HaylenOwner owner, HaylenCallback answer) override {
         // clang-format off
         runMethod("pull", [&](lua_State* L) {
             haylen::lua::Stack::push(L, backend);
             haylen::lua::Stack::push(L, slot);
-            haylen::lua::Stack::push(L, policy);
             haylen::lua::ContractValues::pushOwner(L, owner);
-            haylen::lua::ContractValues::pushCallback(L, answer, &callStorageSaveSlotsImported);
-            callCompleting(L, "pull", 5, kStorageSaveSlotsImportedFailure);
+            haylen::lua::ContractValues::pushCallback(L, answer, &callStorageCloudSavesSynced);
+            callCompleting(L, "pull", 4, kStorageCloudSavesSyncedFailure);
+        });
+        // clang-format on
+    }
+
+    void resolve(std::string_view backend, const haylen::storage::CloudSavesClient::Resolution& resolution, HaylenCallback answer) override {
+        // clang-format off
+        runMethod("resolve", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, backend);
+            pushStorageCloudSavesResolution(L, resolution);
+            haylen::lua::ContractValues::pushCallback(L, answer, &callStorageCloudSavesSynced);
+            callCompleting(L, "resolve", 3, kStorageCloudSavesSyncedFailure);
+        });
+        // clang-format on
+    }
+
+    void readRemote(std::string_view backend, std::string_view slot, HaylenOwner owner, HaylenCallback answer) override {
+        // clang-format off
+        runMethod("readRemote", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, backend);
+            haylen::lua::Stack::push(L, slot);
+            haylen::lua::ContractValues::pushOwner(L, owner);
+            haylen::lua::ContractValues::pushCallback(L, answer, &callStorageSaveSlotsLoaded);
+            callCompleting(L, "readRemote", 4, kStorageSaveSlotsLoadedFailure);
         });
         // clang-format on
     }
@@ -84,14 +106,23 @@ class ScriptedCloudSavesProvider final : public haylen::storage::CloudSavesProvi
   private:
     static constexpr FailedAnswer kStorageCloudSavesListingFailure{.holder = nullptr, .state = nullptr, .states = {}, .code = "code", .message = "message", .data = nullptr};
 
+    static constexpr FailedAnswer kStorageCloudSavesSyncedFailure{.holder = nullptr, .state = nullptr, .states = {}, .code = "code", .message = "message", .data = nullptr};
+
     static constexpr FailedAnswer kStorageSaveBackendDoneFailure{.holder = nullptr, .state = nullptr, .states = {}, .code = "code", .message = "message", .data = nullptr};
 
-    static constexpr FailedAnswer kStorageSaveSlotsImportedFailure{.holder = nullptr, .state = nullptr, .states = {}, .code = "code", .message = "message", .data = nullptr};
+    static constexpr FailedAnswer kStorageSaveSlotsLoadedFailure{.holder = nullptr, .state = nullptr, .states = {}, .code = "code", .message = "message", .data = nullptr};
 
     static void callStorageCloudSavesListing(lua_State* L, int index, const haylen::core::ContractCallback& callback) {
         haylen::lua::ContractValues::Storage storage;
         const haylen::storage::CloudSavesClient::Listing value = readStorageCloudSavesListing(L, index, storage);
         const HaylenStorageCloudSavesListing converted = haylen::storage::CloudSavesClient::Listing::toC(value);
+        callback.invoke(converted.header);
+    }
+
+    static void callStorageCloudSavesSynced(lua_State* L, int index, const haylen::core::ContractCallback& callback) {
+        haylen::lua::ContractValues::Storage storage;
+        const haylen::storage::CloudSavesClient::Synced value = readStorageCloudSavesSynced(L, index, storage);
+        const HaylenStorageCloudSavesSynced converted = haylen::storage::CloudSavesClient::Synced::toC(value);
         callback.invoke(converted.header);
     }
 
@@ -102,11 +133,29 @@ class ScriptedCloudSavesProvider final : public haylen::storage::CloudSavesProvi
         callback.invoke(converted.header);
     }
 
-    static void callStorageSaveSlotsImported(lua_State* L, int index, const haylen::core::ContractCallback& callback) {
+    static void callStorageSaveSlotsLoaded(lua_State* L, int index, const haylen::core::ContractCallback& callback) {
         haylen::lua::ContractValues::Storage storage;
-        const haylen::storage::SaveSlotsClient::Imported value = readStorageSaveSlotsImported(L, index, storage);
-        const HaylenStorageSaveSlotsImported converted = haylen::storage::SaveSlotsClient::Imported::toC(value);
+        const haylen::storage::SaveSlotsClient::Loaded value = readStorageSaveSlotsLoaded(L, index, storage);
+        const HaylenStorageSaveSlotsLoaded converted = haylen::storage::SaveSlotsClient::Loaded::toC(value);
         callback.invoke(converted.header);
+    }
+
+    static void pushStorageCloudSavesResolution(lua_State* L, const haylen::storage::CloudSavesClient::Resolution& value) {
+        lua_createtable(L, 0, 7);
+        haylen::lua::Stack::push(L, value.slot);
+        lua_setfield(L, -2, "slot");
+        haylen::lua::Stack::push(L, value.device);
+        lua_setfield(L, -2, "device");
+        haylen::lua::Stack::push(L, value.cloud);
+        lua_setfield(L, -2, "cloud");
+        haylen::lua::Stack::push(L, value.choice);
+        lua_setfield(L, -2, "choice");
+        haylen::lua::Stack::push(L, value.data);
+        lua_setfield(L, -2, "data");
+        haylen::lua::Stack::push(L, value.summary);
+        lua_setfield(L, -2, "summary");
+        haylen::lua::ContractValues::pushOwner(L, value.owner);
+        lua_setfield(L, -2, "owner");
     }
 
     [[nodiscard]] static haylen::storage::CloudSavesClient::Listing readStorageCloudSavesListing(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
@@ -114,6 +163,18 @@ class ScriptedCloudSavesProvider final : public haylen::storage::CloudSavesProvi
         const int table = lua_absindex(L, index);
         haylen::storage::CloudSavesClient::Listing result;
         haylen::lua::ContractValues::readField(L, table, "slots", [&] { result.slots = readStringList(L, -1, storage); });
+        haylen::lua::ContractValues::readField(L, table, "code", [&] { result.code = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "message", [&] { result.message = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        return result;
+    }
+
+    [[nodiscard]] static haylen::storage::CloudSavesClient::Synced readStorageCloudSavesSynced(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
+        const int table = lua_absindex(L, index);
+        haylen::storage::CloudSavesClient::Synced result;
+        haylen::lua::ContractValues::readField(L, table, "state", [&] { result.state = haylen::lua::Stack::read<haylen::storage::SaveSlotsClient::SyncState>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "device", [&] { result.device = readStorageSaveSlotsInfo(L, -1, storage); });
+        haylen::lua::ContractValues::readField(L, table, "cloud", [&] { result.cloud = readStorageSaveSlotsInfo(L, -1, storage); });
         haylen::lua::ContractValues::readField(L, table, "code", [&] { result.code = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         haylen::lua::ContractValues::readField(L, table, "message", [&] { result.message = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
@@ -128,11 +189,26 @@ class ScriptedCloudSavesProvider final : public haylen::storage::CloudSavesProvi
         return result;
     }
 
-    [[nodiscard]] static haylen::storage::SaveSlotsClient::Imported readStorageSaveSlotsImported(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
+    [[nodiscard]] static haylen::storage::SaveSlotsClient::Info readStorageSaveSlotsInfo(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
         haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
-        haylen::storage::SaveSlotsClient::Imported result;
-        haylen::lua::ContractValues::readField(L, table, "replaced", [&] { result.replaced = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::storage::SaveSlotsClient::Info result;
+        haylen::lua::ContractValues::readField(L, table, "slot", [&] { result.slot = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "id", [&] { result.id = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "savedAt", [&] { result.savedAt = haylen::lua::Stack::read<std::int64_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "summary", [&] { result.summary = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "version", [&] { result.version = haylen::lua::Stack::read<std::int32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "recovered", [&] { result.recovered = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "damaged", [&] { result.damaged = haylen::lua::Stack::read<bool>(L, -1); });
+        return result;
+    }
+
+    [[nodiscard]] static haylen::storage::SaveSlotsClient::Loaded readStorageSaveSlotsLoaded(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
+        const int table = lua_absindex(L, index);
+        haylen::storage::SaveSlotsClient::Loaded result;
+        haylen::lua::ContractValues::readField(L, table, "found", [&] { result.found = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "data", [&] { result.data = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         haylen::lua::ContractValues::readField(L, table, "code", [&] { result.code = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         haylen::lua::ContractValues::readField(L, table, "message", [&] { result.message = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;

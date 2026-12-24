@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `cc195f0b6b640f7f04dbb4f2b1cc992230922c7bdd9dcc2aaa1a4b6aacc84d25`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `702e69f9d038d9723765ec819802d7c3f6cee42ffdbfad6137129bb12d3dfe86`.
 #pragma once
 
 #include <cstddef>
@@ -15,7 +15,7 @@
 
 namespace haylen::lua::storage {
 
-// The provider of the service `haylen.storage.SaveSlots` that a Lua table gives, calling the method of the table with the name of each function. The save slots of the app, each one a JSON value with a summary, a save version, a revision, a checksum and a backup, which the scripts of `haylen.storage` read and write too. The calls run with the operations of the storage on the I/O pool and answer through their callbacks on the frame thread.
+// The provider of the service `haylen.storage.SaveSlots` that a Lua table gives, calling the method of the table with the name of each function. The save slots of the app, each one a JSON value with a summary, a save version, an origin, a checksum and a backup, which the scripts of `haylen.storage` read and write too. The calls run with the operations of the storage on the I/O pool and answer through their callbacks on the frame thread.
 class ScriptedSaveSlotsProvider final : public haylen::storage::SaveSlotsProvider, public haylen::lua::ScriptedProvider {
   public:
     ScriptedSaveSlotsProvider() noexcept : ScriptedProvider(kName) {}
@@ -178,7 +178,7 @@ class ScriptedSaveSlotsProvider final : public haylen::storage::SaveSlotsProvide
         haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::storage::SaveSlotsClient::Imported result;
-        haylen::lua::ContractValues::readField(L, table, "replaced", [&] { result.replaced = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "state", [&] { result.state = haylen::lua::Stack::read<haylen::storage::SaveSlotsClient::SyncState>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "code", [&] { result.code = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         haylen::lua::ContractValues::readField(L, table, "message", [&] { result.message = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
@@ -189,10 +189,10 @@ class ScriptedSaveSlotsProvider final : public haylen::storage::SaveSlotsProvide
         const int table = lua_absindex(L, index);
         haylen::storage::SaveSlotsClient::Info result;
         haylen::lua::ContractValues::readField(L, table, "slot", [&] { result.slot = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "id", [&] { result.id = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         haylen::lua::ContractValues::readField(L, table, "savedAt", [&] { result.savedAt = haylen::lua::Stack::read<std::int64_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "summary", [&] { result.summary = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         haylen::lua::ContractValues::readField(L, table, "version", [&] { result.version = haylen::lua::Stack::read<std::int32_t>(L, -1); });
-        haylen::lua::ContractValues::readField(L, table, "revision", [&] { result.revision = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "recovered", [&] { result.recovered = haylen::lua::Stack::read<bool>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "damaged", [&] { result.damaged = haylen::lua::Stack::read<bool>(L, -1); });
         return result;

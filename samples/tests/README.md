@@ -1199,7 +1199,7 @@ The files of the package, the user folder through "haylen.storage", save slots, 
 | `FIL-001` | Package files | Text, JSON and binary files read from the content folder of the package, with charts of the app that load as JSON under an extension of their own. |  |
 | `FIL-002` | User folder with storage | Write, read, append, list, "exists", sizes and remove, synchronously with "haylen.storage". |  |
 | `FIL-004` | Save slots | Saving, loading and deleting named slots with the summaries a load menu shows. |  |
-| `FIL-007` | Save versions | A slot of version 1 read by version 3 through migrations, the revision and backup of every write, a damaged slot that its backup replaces and a slot moved to another device. |  |
+| `FIL-007` | Save versions | A slot of version 1 read by version 3 through migrations, the backup of every write, a damaged slot that its backup replaces and a slot moved to another device. |  |
 | `FIL-008` | Resume state | A screen and coins that a launch after the system ended the app in the background finds again, with how long ago the app left. |  |
 | `FIL-009` | App group | A note in the folder that the app shares with its extensions, written and read back, which the widget of "native-demo" shows on the Home Screen of an iPhone or an iPad. | macos |
 

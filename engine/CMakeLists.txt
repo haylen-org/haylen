@@ -1116,6 +1116,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/storage/PreferencesService.cpp
   src/storage/ResumeState.cpp
   src/storage/ResumeStoreService.cpp
+  src/storage/SaveCopy.cpp
   src/storage/SaveSlots.cpp
   src/storage/SaveSlotsService.cpp
   src/storage/SettingsSectionsService.cpp

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `fb8711e64b1e6e94360a7504242fc34cabd4b4299b09991ffeea615cbede03f0`.
+// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `7dc7e7e9ae6f4638cfbab4eb264eee543a7a47b34ae1ebec8a334261fdbe208d`.
 #pragma once
 
 #include <cstddef>
@@ -14,7 +14,7 @@
 
 namespace haylen::storage {
 
-// The client of the interface `haylen.storage.SaveBackend`, which calls the table of its provider. A store of the save slots of the app outside the device, such as the cloud saves of a platform or of a service, which a plugin adds to `haylen.storage.SaveBackends` and which the app pushes slots to and pulls them from. A slot travels as the bytes of its file, which hold its revision, its time and a checksum, so the backend stores them as they are. Each call answers once through its callback on the frame thread, and later than the call or within it.
+// The client of the interface `haylen.storage.SaveBackend`, which calls the table of its provider. A store of the save slots of the app outside the device, such as the cloud saves of a platform or of a service, which a plugin adds to `haylen.storage.SaveBackends` and which the app pushes slots to and pulls them from. A slot travels as the bytes of its file, which hold its origin, its time and a checksum, so the backend stores them as they are. Each call answers once through its callback on the frame thread, and later than the call or within it.
 class SaveBackendClient final {
   public:
     // The answer of a call that returns nothing.
@@ -44,6 +44,7 @@ class SaveBackendClient final {
     struct Downloaded {
         bool found{};
         std::span<const std::byte> bytes{};
+        std::string_view version{};
         std::string_view code{};
         std::string_view message{};
         const HaylenStruct* next = nullptr;
@@ -54,6 +55,7 @@ class SaveBackendClient final {
             result.header.next = value.next;
             result.found = value.found;
             result.bytes = haylen::core::ContractValues::toC(value.bytes);
+            result.version = haylen::core::ContractValues::toC(value.version);
             result.code = haylen::core::ContractValues::toC(value.code);
             result.message = haylen::core::ContractValues::toC(value.message);
             return result;
@@ -62,6 +64,7 @@ class SaveBackendClient final {
             Downloaded result;
             result.found = value.found;
             result.bytes = haylen::core::ContractValues::fromC(value.bytes);
+            result.version = haylen::core::ContractValues::fromC(value.version);
             result.code = haylen::core::ContractValues::fromC(value.code);
             result.message = haylen::core::ContractValues::fromC(value.message);
             result.next = value.header.next;
@@ -124,9 +127,9 @@ class SaveBackendClient final {
         return {};
     }
 
-    void uploadSlot(std::string_view slot, std::span<const std::byte> bytes, HaylenCallback done) const {
+    void uploadSlot(std::string_view slot, std::span<const std::byte> bytes, std::string_view expected, HaylenCallback done) const {
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->uploadSlot(self, haylen::core::ContractValues::toC(slot), haylen::core::ContractValues::toC(bytes), done, failure.getError());
+        const HaylenResult code = table->uploadSlot(self, haylen::core::ContractValues::toC(slot), haylen::core::ContractValues::toC(bytes), haylen::core::ContractValues::toC(expected), done, failure.getError());
         failure.check(code, kName, "uploadSlot");
     }
 

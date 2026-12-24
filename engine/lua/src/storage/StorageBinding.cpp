@@ -46,7 +46,7 @@ haylen::storage::SaveSlots& StorageBinding::getSaveSlots(lua_State* L) {
 
 haylen::storage::SaveSlots::ImportPolicy StorageBinding::readImportPolicy(lua_State* L, int index, std::initializer_list<lua::Table::FieldNames> accepted) {
     if (lua_isnoneornil(L, index)) {
-        return haylen::storage::SaveSlots::ImportPolicy::KeepNewer;
+        return haylen::storage::SaveSlots::ImportPolicy::Refuse;
     }
 
     luaL_checktype(L, index, LUA_TTABLE);
@@ -54,12 +54,12 @@ haylen::storage::SaveSlots::ImportPolicy StorageBinding::readImportPolicy(lua_St
     std::string name;
     fields.read("policy", name);
     if (name.empty()) {
-        return haylen::storage::SaveSlots::ImportPolicy::KeepNewer;
+        return haylen::storage::SaveSlots::ImportPolicy::Refuse;
     }
 
     const std::optional<haylen::storage::SaveSlots::ImportPolicy> found = haylen::core::EnumNames<haylen::storage::SaveSlots::ImportPolicy>::fromName(name);
     if (!found) {
-        throw std::invalid_argument("The policy of an imported save slot must be \"replace\" or \"keepNewer\".");
+        throw std::invalid_argument("The policy of an imported save slot must be \"refuse\", \"replace\" or \"keep\".");
     }
 
     return *found;
@@ -87,8 +87,8 @@ void StorageBinding::pushInfo(lua_State* L, const haylen::storage::SaveSlots::In
 
     lua_pushinteger(L, info.version);
     lua_setfield(L, -2, "version");
-    lua_pushinteger(L, static_cast<lua_Integer>(info.revision));
-    lua_setfield(L, -2, "revision");
+    lua::Stack::push(L, info.id);
+    lua_setfield(L, -2, "id");
     lua::Stack::push(L, info.recovered);
     lua_setfield(L, -2, "recovered");
     lua::Stack::push(L, info.savedAt);
@@ -212,7 +212,7 @@ void StorageBinding::addEvents(haylen::core::TypeRegistry& types) {
 
 void StorageBinding::publishWrite(lua_State* L, const haylen::storage::SaveSlots::Info& info) {
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    engine.getEvents().emit(SaveSlotWritten{.slot = info.slot, .revision = info.revision, .version = info.version});
+    engine.getEvents().emit(SaveSlotWritten{.slot = info.slot, .version = info.version});
 }
 
 int StorageBinding::setSaveVersion(lua_State* L) {
@@ -253,7 +253,9 @@ int StorageBinding::clearMigrations(lua_State* L) {
 }
 
 int StorageBinding::exportSlot(lua_State* L) {
-    const std::optional<std::string> bytes = getSaveSlots(L).exportSlot(lua::Stack::read<std::string_view>(L, 1));
+    const auto slot = lua::Stack::read<std::string_view>(L, 1);
+    const std::optional<std::string> bytes = StorageFailures::run([&] { return getSaveSlots(L).exportSlot(slot); });
+    getUserStorage(L).flush();
     if (!bytes) {
         lua_pushnil(L);
         return 1;
@@ -263,17 +265,14 @@ int StorageBinding::exportSlot(lua_State* L) {
     return 1;
 }
 
-// Takes the bytes of `exportSlot` with `importSlot(slot, bytes[, {policy = 'keepNewer'}])` and returns whether they replaced the slot.
+// Takes the bytes of `exportSlot` with `importSlot(slot, bytes[, {policy = 'refuse'}])` and returns what became of them, such as `conflict`.
 int StorageBinding::importSlot(lua_State* L) {
     const haylen::storage::SaveSlots::ImportPolicy policy = readImportPolicy(L, 3, {kImportOptions});
     const auto slot = lua::Stack::read<std::string_view>(L, 1);
     const auto bytes = lua::Stack::read<std::string_view>(L, 2);
-    const bool imported = StorageFailures::run([&] { return getSaveSlots(L).importSlot(slot, bytes, policy); });
-    if (imported) {
-        getUserStorage(L).flush();
-    }
-
-    lua::Stack::push(L, imported);
+    const haylen::storage::SaveSlots::SyncState state = StorageFailures::run([&] { return getSaveSlots(L).importSlot(slot, bytes, policy); });
+    getUserStorage(L).flush();
+    lua::Stack::push(L, haylen::core::EnumNames<haylen::storage::SaveSlots::SyncState>::name(state));
     return 1;
 }
 
@@ -290,15 +289,18 @@ int StorageBinding::writeSlot(lua_State* L) {
 
 int StorageBinding::readSlot(lua_State* L) {
     const std::string slot = lua::Stack::read<std::string>(L, 1);
-    std::optional<haylen::storage::SaveSlots::Stored> stored = getSaveSlots(L).readStored(slot);
+    pushStored(L, slot, getSaveSlots(L).readStored(slot));
+    return 1;
+}
+
+void StorageBinding::pushStored(lua_State* L, const std::string& slot, const std::optional<haylen::storage::SaveSlots::Stored>& stored) {
     if (!stored) {
         lua_pushnil(L);
-        return 1;
+        return;
     }
 
     lua::JsonConverter::push(L, stored->data);
     migrate(L, slot, stored->info.version);
-    return 1;
 }
 
 int StorageBinding::slotInfo(lua_State* L) {
@@ -467,17 +469,7 @@ int StorageBinding::readSlotAsync(lua_State* L) {
     lua::Promise::checkOptions(L, 2);
     const lua::Promise promise(lua::Runtime::getEngine(L));
     std::string slot = lua::Stack::read<std::string>(L, 1);
-    // clang-format off
-    const auto pushSlot = [slot](lua_State* state, const std::optional<haylen::storage::SaveSlots::Stored>& stored) {
-        if (!stored) {
-            lua_pushnil(state);
-            return;
-        }
-
-        lua::JsonConverter::push(state, stored->data);
-        migrate(state, slot, stored->info.version);
-    };
-    // clang-format on
+    const auto pushSlot = [slot](lua_State* state, const std::optional<haylen::storage::SaveSlots::Stored>& stored) { pushStored(state, slot, stored); };
     if (promise.begin(L, 2, "storage.readSlotAsync")) {
         // The version is checked here, since a failure inside the push of the value keeps its sentence and not its code.
         // clang-format off
@@ -534,24 +526,103 @@ int StorageBinding::listSlotsAsync(lua_State* L) {
     return 1;
 }
 
-// Uploads the slot of the device to the save backend that a plugin added with `pushSlotAsync(backend, slot[, {owner, cancel}])`.
+void StorageBinding::pushSynced(lua_State* L, const haylen::storage::CloudSaves::Synced& synced) {
+    lua_createtable(L, 0, 3);
+    lua::Stack::push(L, haylen::core::EnumNames<haylen::storage::SaveSlots::SyncState>::name(synced.state));
+    lua_setfield(L, -2, "state");
+    pushOptionalInfo(L, synced.device);
+    lua_setfield(L, -2, "device");
+    pushOptionalInfo(L, synced.cloud);
+    lua_setfield(L, -2, "cloud");
+}
+
+// Uploads the slot of the device to the save backend that a plugin added with `pushSlotAsync(backend, slot[, {owner, cancel}])`, whose promise answers how the two copies stand.
 int StorageBinding::pushSlotAsync(lua_State* L) {
     lua::Promise::checkOptions(L, 3);
     const lua::Promise promise(lua::Runtime::getEngine(L));
     if (promise.begin(L, 3, "storage.pushSlotAsync")) {
-        getCloudSaves(L).push(lua::Stack::read<std::string_view>(L, 1), lua::Stack::read<std::string>(L, 2), answer(promise));
+        getCloudSaves(L).push(lua::Stack::read<std::string_view>(L, 1), lua::Stack::read<std::string>(L, 2), answer<haylen::storage::CloudSaves::Synced>(L, promise, &pushSynced));
     }
 
     promise.push(L);
     return 1;
 }
 
-// Downloads the slot from a save backend and imports it with `pullSlotAsync(backend, slot[, {policy, owner, cancel}])`, whose promise answers whether it replaced the slot of the device.
+// Takes the slot of a save backend that goes on from the one of the device with `pullSlotAsync(backend, slot[, {owner, cancel}])`, whose promise answers how the two copies stand.
 int StorageBinding::pullSlotAsync(lua_State* L) {
-    const haylen::storage::SaveSlots::ImportPolicy policy = readImportPolicy(L, 3, {kImportOptions, lua::Promise::kTieOptions});
+    lua::Promise::checkOptions(L, 3);
     const lua::Promise promise(lua::Runtime::getEngine(L));
     if (promise.begin(L, 3, "storage.pullSlotAsync")) {
-        getCloudSaves(L).pull(lua::Stack::read<std::string_view>(L, 1), lua::Stack::read<std::string>(L, 2), policy, answer<bool>(L, promise, &pushBoolean));
+        getCloudSaves(L).pull(lua::Stack::read<std::string_view>(L, 1), lua::Stack::read<std::string>(L, 2), answer<haylen::storage::CloudSaves::Synced>(L, promise, &pushSynced));
+    }
+
+    promise.push(L);
+    return 1;
+}
+
+std::string StorageBinding::readCopyId(lua_State* L, int answer, const char* side) {
+    const int top = lua_gettop(L);
+    std::string id;
+    if (lua_istable(L, answer) && lua_getfield(L, answer, side) == LUA_TTABLE) {
+        if (lua_getfield(L, -1, "id") == LUA_TSTRING) {
+            id = lua::Stack::read<std::string>(L, -1);
+        }
+    }
+
+    lua_settop(L, top);
+    if (id.empty()) {
+        throw std::invalid_argument("The conflict to settle is the answer of \"storage.pushSlotAsync\" or \"storage.pullSlotAsync\" with the state \"conflict\", which holds the slot of the device in \"device\" and the one of the save backend in \"cloud\".");
+    }
+
+    return id;
+}
+
+haylen::storage::CloudSaves::Resolution StorageBinding::readResolution(lua_State* L, int answer, int choice) {
+    using Choice = haylen::storage::CloudSaves::Choice;
+    haylen::storage::CloudSaves::Resolution resolution{.device = readCopyId(L, answer, "device"), .cloud = readCopyId(L, answer, "cloud")};
+    if (lua_istable(L, choice)) {
+        const lua::Options fields(L, choice, {kMergeOptions});
+        resolution.choice = Choice::Merge;
+        lua_getfield(L, choice, "data");
+        resolution.data = readStorable(L, -1);
+        lua_getfield(L, choice, "summary");
+        resolution.summary = lua_isnil(L, -1) ? haylen::core::Json::object() : readStorable(L, -1);
+        lua_pop(L, 2);
+        return resolution;
+    }
+
+    const std::optional<Choice> named = lua_type(L, choice) == LUA_TSTRING ? haylen::core::EnumNames<Choice>::fromName(lua::Stack::read<std::string_view>(L, choice)) : std::nullopt;
+    if (!named || *named == Choice::Merge) {
+        throw std::invalid_argument("The choice of a conflict must be \"keep\" for the slot of the device, \"replace\" for the one of the save backend, or a table with the merged \"data\" and its \"summary\".");
+    }
+
+    resolution.choice = *named;
+    return resolution;
+}
+
+// Settles a conflict with `resolveSlotAsync(backend, slot, answer, choice[, {owner, cancel}])`, where the answer is the one that told the conflict and the choice is `keep`, `replace` or the table `{data, summary}` of a merge.
+int StorageBinding::resolveSlotAsync(lua_State* L) {
+    lua::Promise::checkOptions(L, 5);
+    haylen::storage::CloudSaves::Resolution resolution = readResolution(L, 3, 4);
+    const lua::Promise promise(lua::Runtime::getEngine(L));
+    if (promise.begin(L, 5, "storage.resolveSlotAsync")) {
+        getCloudSaves(L).resolve(lua::Stack::read<std::string_view>(L, 1), lua::Stack::read<std::string>(L, 2), std::move(resolution), answer<haylen::storage::CloudSaves::Synced>(L, promise, &pushSynced));
+    }
+
+    promise.push(L);
+    return 1;
+}
+
+// Reads the data of a slot in a save backend with `readRemoteSlotAsync(backend, slot[, {owner, cancel}])`, which leaves the slot of the device as it is.
+int StorageBinding::readRemoteSlotAsync(lua_State* L) {
+    lua::Promise::checkOptions(L, 3);
+    const lua::Promise promise(lua::Runtime::getEngine(L));
+    if (promise.begin(L, 3, "storage.readRemoteSlotAsync")) {
+        std::string slot = lua::Stack::read<std::string>(L, 2);
+        // clang-format off
+        const auto pushSlot = [slot](lua_State* state, const std::optional<haylen::storage::SaveSlots::Stored>& stored) { pushStored(state, slot, stored); };
+        // clang-format on
+        getCloudSaves(L).readRemote(lua::Stack::read<std::string_view>(L, 1), std::move(slot), answer<std::optional<haylen::storage::SaveSlots::Stored>>(L, promise, pushSlot));
     }
 
     promise.push(L);
@@ -612,7 +683,7 @@ int StorageBinding::open(lua_State* L) {
     constexpr Target target = Target::App;
     installSharedStorage(L);
     const auto functions = std::to_array<luaL_Reg>({
-        {"readText", &lua::Binding::native<&readText<target>>}, {"writeText", &lua::Binding::native<&writeText<target>>}, {"readJson", &lua::Binding::native<&readJson<target>>}, {"writeJson", &lua::Binding::native<&writeJson<target>>}, {"exists", &lua::Binding::native<&exists<target>>}, {"remove", &lua::Binding::native<&remove<target>>}, {"list", &lua::Binding::native<&list<target>>}, {"flush", &lua::Binding::native<&flush<target>>}, {"root", &lua::Binding::native<&root<target>>}, {"shared", &lua::Binding::native<&shared>}, {"setSaveVersion", &lua::Binding::native<&setSaveVersion>}, {"saveVersion", &lua::Binding::native<&saveVersion>}, {"addMigration", &lua::Binding::native<&addMigration>}, {"clearMigrations", &lua::Binding::native<&clearMigrations>}, {"exportSlot", &lua::Binding::native<&exportSlot>}, {"importSlot", &lua::Binding::native<&importSlot>}, {"writeSlot", &lua::Binding::native<&writeSlot>}, {"readSlot", &lua::Binding::native<&readSlot>}, {"slotInfo", &lua::Binding::native<&slotInfo>}, {"slotExists", &lua::Binding::native<&slotExists>}, {"removeSlot", &lua::Binding::native<&removeSlot>}, {"listSlots", &lua::Binding::native<&listSlots>}, {"readTextAsync", &lua::Binding::native<&readTextAsync<target>>}, {"writeTextAsync", &lua::Binding::native<&writeTextAsync<target>>}, {"readJsonAsync", &lua::Binding::native<&readJsonAsync<target>>}, {"writeJsonAsync", &lua::Binding::native<&writeJsonAsync<target>>}, {"removeAsync", &lua::Binding::native<&removeAsync<target>>}, {"listAsync", &lua::Binding::native<&listAsync<target>>}, {"writeSlotAsync", &lua::Binding::native<&writeSlotAsync>}, {"readSlotAsync", &lua::Binding::native<&readSlotAsync>}, {"slotInfoAsync", &lua::Binding::native<&slotInfoAsync>}, {"removeSlotAsync", &lua::Binding::native<&removeSlotAsync>}, {"listSlotsAsync", &lua::Binding::native<&listSlotsAsync>}, {"pushSlotAsync", &lua::Binding::native<&pushSlotAsync>}, {"pullSlotAsync", &lua::Binding::native<&pullSlotAsync>}, {"listRemoteSlotsAsync", &lua::Binding::native<&listRemoteSlotsAsync>}, {"removeRemoteSlotAsync", &lua::Binding::native<&removeRemoteSlotAsync>}, {"setResumeState", &lua::Binding::native<&setResumeState>}, {"resumeState", &lua::Binding::native<&resumeState>}, {nullptr, nullptr},
+        {"readText", &lua::Binding::native<&readText<target>>}, {"writeText", &lua::Binding::native<&writeText<target>>}, {"readJson", &lua::Binding::native<&readJson<target>>}, {"writeJson", &lua::Binding::native<&writeJson<target>>}, {"exists", &lua::Binding::native<&exists<target>>}, {"remove", &lua::Binding::native<&remove<target>>}, {"list", &lua::Binding::native<&list<target>>}, {"flush", &lua::Binding::native<&flush<target>>}, {"root", &lua::Binding::native<&root<target>>}, {"shared", &lua::Binding::native<&shared>}, {"setSaveVersion", &lua::Binding::native<&setSaveVersion>}, {"saveVersion", &lua::Binding::native<&saveVersion>}, {"addMigration", &lua::Binding::native<&addMigration>}, {"clearMigrations", &lua::Binding::native<&clearMigrations>}, {"exportSlot", &lua::Binding::native<&exportSlot>}, {"importSlot", &lua::Binding::native<&importSlot>}, {"writeSlot", &lua::Binding::native<&writeSlot>}, {"readSlot", &lua::Binding::native<&readSlot>}, {"slotInfo", &lua::Binding::native<&slotInfo>}, {"slotExists", &lua::Binding::native<&slotExists>}, {"removeSlot", &lua::Binding::native<&removeSlot>}, {"listSlots", &lua::Binding::native<&listSlots>}, {"readTextAsync", &lua::Binding::native<&readTextAsync<target>>}, {"writeTextAsync", &lua::Binding::native<&writeTextAsync<target>>}, {"readJsonAsync", &lua::Binding::native<&readJsonAsync<target>>}, {"writeJsonAsync", &lua::Binding::native<&writeJsonAsync<target>>}, {"removeAsync", &lua::Binding::native<&removeAsync<target>>}, {"listAsync", &lua::Binding::native<&listAsync<target>>}, {"writeSlotAsync", &lua::Binding::native<&writeSlotAsync>}, {"readSlotAsync", &lua::Binding::native<&readSlotAsync>}, {"slotInfoAsync", &lua::Binding::native<&slotInfoAsync>}, {"removeSlotAsync", &lua::Binding::native<&removeSlotAsync>}, {"listSlotsAsync", &lua::Binding::native<&listSlotsAsync>}, {"pushSlotAsync", &lua::Binding::native<&pushSlotAsync>}, {"pullSlotAsync", &lua::Binding::native<&pullSlotAsync>}, {"resolveSlotAsync", &lua::Binding::native<&resolveSlotAsync>}, {"readRemoteSlotAsync", &lua::Binding::native<&readRemoteSlotAsync>}, {"listRemoteSlotsAsync", &lua::Binding::native<&listRemoteSlotsAsync>}, {"removeRemoteSlotAsync", &lua::Binding::native<&removeRemoteSlotAsync>}, {"setResumeState", &lua::Binding::native<&setResumeState>}, {"resumeState", &lua::Binding::native<&resumeState>}, {nullptr, nullptr},
     });
     lua::Binding::newModule(L, functions.data());
     return 1;

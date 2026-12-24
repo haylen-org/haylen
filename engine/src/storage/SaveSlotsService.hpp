@@ -34,10 +34,10 @@ class SaveSlotsService final : public SaveSlotsProvider {
     // Reads a policy of the contract. Throws `core::ContractError` with `HAYLEN_RESULT_UNSUPPORTED` for a number that is none.
     [[nodiscard]] static SaveSlots::ImportPolicy readPolicy(SaveSlotsClient::ImportPolicy policy);
 
-  private:
     // Returns the info of a slot for the contract, which borrows its texts from the info and from the summary that the caller keeps.
     [[nodiscard]] static SaveSlotsClient::Info describe(const SaveSlots::Info& info, const std::string& summary) noexcept;
 
+  private:
     SaveSlots* slots = nullptr;
     const core::LifetimesService* lifetimes = nullptr;
     core::PendingCallbacks callbacks;

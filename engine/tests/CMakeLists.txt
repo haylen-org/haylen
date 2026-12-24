@@ -753,6 +753,7 @@ set(HAYLEN_TEST_SOURCES
   scenes/ViewsTests.cpp
   storage/AsyncStorageTests.cpp
   storage/CloudSavesTests.cpp
+  storage/SaveConflictTests.cpp
   storage/SharedStorageTests.cpp
   storage/StorageFilesTests.cpp
   storage/StoragePluginTests.cpp

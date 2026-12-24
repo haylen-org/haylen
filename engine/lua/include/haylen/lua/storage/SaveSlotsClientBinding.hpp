@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c599d8fc61b8d3b5a58cca9a6dad25e38ed0abfe2b2c5c9e53c49be3e1844727`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `7ffd21f08f367d248b2671b4e842ff43c676f0decbd436df633be3b4acb9cfc6`.
 #pragma once
 
 #include <array>
@@ -13,7 +13,7 @@
 
 namespace haylen::lua::storage {
 
-// The client of the service `haylen.storage.SaveSlots` for scripts, a userdata whose methods call the functions of the object that the C++ layer handed over. The save slots of the app, each one a JSON value with a summary, a save version, a revision, a checksum and a backup, which the scripts of `haylen.storage` read and write too. The calls run with the operations of the storage on the I/O pool and answer through their callbacks on the frame thread.
+// The client of the service `haylen.storage.SaveSlots` for scripts, a userdata whose methods call the functions of the object that the C++ layer handed over. The save slots of the app, each one a JSON value with a summary, a save version, an origin, a checksum and a backup, which the scripts of `haylen.storage` read and write too. The calls run with the operations of the storage on the I/O pool and answer through their callbacks on the frame thread.
 class SaveSlotsClientBinding final {
   public:
     static constexpr const char* kMetatable = "haylen.storage.SaveSlots";
@@ -161,8 +161,8 @@ class SaveSlotsClientBinding final {
 
     static void pushStorageSaveSlotsImported(lua_State* L, const haylen::storage::SaveSlotsClient::Imported& value) {
         lua_createtable(L, 0, 3);
-        haylen::lua::Stack::push(L, value.replaced);
-        lua_setfield(L, -2, "replaced");
+        haylen::lua::Stack::push(L, value.state);
+        lua_setfield(L, -2, "state");
         haylen::lua::Stack::push(L, value.code);
         lua_setfield(L, -2, "code");
         haylen::lua::Stack::push(L, value.message);
@@ -173,14 +173,14 @@ class SaveSlotsClientBinding final {
         lua_createtable(L, 0, 7);
         haylen::lua::Stack::push(L, value.slot);
         lua_setfield(L, -2, "slot");
+        haylen::lua::Stack::push(L, value.id);
+        lua_setfield(L, -2, "id");
         haylen::lua::Stack::push(L, value.savedAt);
         lua_setfield(L, -2, "savedAt");
         haylen::lua::Stack::push(L, value.summary);
         lua_setfield(L, -2, "summary");
         haylen::lua::Stack::push(L, value.version);
         lua_setfield(L, -2, "version");
-        haylen::lua::Stack::push(L, value.revision);
-        lua_setfield(L, -2, "revision");
         haylen::lua::Stack::push(L, value.recovered);
         lua_setfield(L, -2, "recovered");
         haylen::lua::Stack::push(L, value.damaged);

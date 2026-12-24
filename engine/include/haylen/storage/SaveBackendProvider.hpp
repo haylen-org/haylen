@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `d79b477d9650071673432330387d6e10da1649ffe2322341fb8c21d1b2cf5b93`.
+// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `bbbd80bcb1b918c1b6650203ff83974ad66bd92d5b30248c3f63bab061e87fbc`.
 #pragma once
 
 #include <cstddef>
@@ -42,7 +42,7 @@ class SaveBackendProvider {
         return {};
     }
 
-    virtual void uploadSlot(std::string_view slot, std::span<const std::byte> bytes, HaylenCallback done) = 0;
+    virtual void uploadSlot(std::string_view slot, std::span<const std::byte> bytes, std::string_view expected, HaylenCallback done) = 0;
     virtual void downloadSlot(std::string_view slot, HaylenCallback done) = 0;
     virtual void removeSlot(std::string_view slot, HaylenCallback done) = 0;
     virtual void listSlots(HaylenCallback done) = 0;
@@ -51,13 +51,13 @@ class SaveBackendProvider {
     SaveBackendProvider() = default;
 
   private:
-    static HaylenResult uploadSlotEntry(void* self, HaylenString slot, HaylenBytes bytes, HaylenCallback done, HaylenError* error) noexcept {
+    static HaylenResult uploadSlotEntry(void* self, HaylenString slot, HaylenBytes bytes, HaylenString expected, HaylenCallback done, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SaveBackendClient::kName, "uploadSlot", {}}, [&]() noexcept {
             haylen::core::ContractArguments::release(done);
         }, [&](auto& handed) {
             handed.pass();
-            static_cast<SaveBackendProvider*>(self)->uploadSlot(haylen::core::ContractValues::fromC(slot), haylen::core::ContractValues::fromC(bytes), done);
+            static_cast<SaveBackendProvider*>(self)->uploadSlot(haylen::core::ContractValues::fromC(slot), haylen::core::ContractValues::fromC(bytes), haylen::core::ContractValues::fromC(expected), done);
         });
         // clang-format on
     }
