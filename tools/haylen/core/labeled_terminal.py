@@ -1,4 +1,5 @@
 import collections
+from collections.abc import Mapping
 
 from haylen.core.terminal import Terminal
 
@@ -9,8 +10,10 @@ class LabeledTerminal(Terminal):
     # The lines that an error shows of the run.
     TAIL_LINES = 20
 
-    def __init__(self, origin: Terminal, label: str) -> None:
-        vars(self).update(vars(origin))
+    def __init__(self, origin: Terminal, environment: Mapping[str, str], label: str) -> None:
+        """Takes the terminal of the command, whose streams, log and verbosity the run shares, the environment that decides the color and the label of the run."""
+        super().__init__(origin.stdout, origin.stderr, environment, origin.log, structured=origin.structured)
+        self.verbose = origin.verbose
         self.origin = origin
         self.label = label
         self.tail: collections.deque[str] = collections.deque(maxlen=LabeledTerminal.TAIL_LINES)

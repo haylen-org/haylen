@@ -29,7 +29,7 @@ class RunServer(CompanionServer):
         self.port = port
         self.debugger_port = debugger_port
         self.arguments = arguments
-        self.terminal = LabeledTerminal(pipeline.context.terminal, RunServer.LABEL)
+        self.terminal = LabeledTerminal(pipeline.context.terminal, pipeline.context.environment, RunServer.LABEL)
         request = pipeline.run_request(dataclasses.replace(request, target=RunServer.TARGET, architectures=None), None)
         self.builds = RunBuilds(pipeline, request)
         self.built: tuple[BuildProduct, VerificationReport] | None = None
