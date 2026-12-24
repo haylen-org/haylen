@@ -412,6 +412,7 @@ The 3D physics plugin registers its types in the [type registry](../core/types.m
 ```cpp
 #include "haylen/core/PropertyTrack.hpp"
 #include "haylen/core/PropertyTween.hpp"
+#include "haylen/core/TweenManager.hpp"
 #include "haylen/debug/DebugPlugin.hpp"
 
 const haylen::core::TypeDescriptor& bodyType = engine.getTypes().get<haylen::physics3d::Body>();

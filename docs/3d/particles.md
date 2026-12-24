@@ -661,6 +661,7 @@ The classes live in `engine/include/haylen/3d/particles/`. The plugin `Particles
 ```cpp
 #include "haylen/3d/particles/Emitter3D.hpp"
 #include "haylen/3d/particles/Particles3DPlugin.hpp"
+#include "haylen/core/Engine.hpp"
 
 std::shared_ptr<haylen::particles3d::Emitter3D> addDust(haylen::core::Engine& engine, haylen::graphics3d::RenderWorld3D& world) {
     haylen::particles3d::EmitterConfig3D config;

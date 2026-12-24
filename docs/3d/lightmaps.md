@@ -295,7 +295,7 @@ renderer.bakeLightmap(world, hall, {.width = 256, .height = 256, .baked = {lamp}
         return;
     }
 
-    const LightmapBake3D::Result& light = lightmap.getValue();
+    LightmapBake3D::Result light = lightmap.getValue();
     show(MeshTools3D::encodeLightmap({.width = light.width, .height = light.height, .texels = light.texels}, 8.0F));
 }, {}, getLifetime());
 ```

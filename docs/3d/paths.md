@@ -136,6 +136,8 @@ The handles `nodes3d::Path3D`, `nodes3d::PathFollower3D` and `graphics3d::Visibi
 
 ```cpp
 #include "haylen/3d/nodes/PathFollower3D.hpp"
+#include "haylen/nodes/ComponentTypes.hpp"
+#include "haylen/nodes/NodesPlugin.hpp"
 
 const nodes::ComponentTypes& types = engine.getService<nodes::NodesPlugin>().getComponentTypes();
 const nodes3d::PathFollower3D follower(train.addComponent(types.find("pathFollower3d"), {{"path", "Track"}, {"speed", 8.0F}, {"loop", "once"}}));
