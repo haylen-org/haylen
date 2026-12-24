@@ -132,6 +132,7 @@ The paths leave out these parts of a material or a light:
 | The models `toon` and `hair` | The lit model with the same colors. |
 | Relief, bump, detail and displacement maps, and flakes | The surface without them. |
 | Subsurface scattering | Plain diffuse light. |
+| Stochastic tiling | The texture with its repeats. |
 | Baked light and occlusion textures | The light of the paths, which darkens corners by itself. |
 | The `reflectionEnvironment` of a material, and reflection probes | What the paths meet. |
 | The profile and the cookie of a light | Its light without them. |
