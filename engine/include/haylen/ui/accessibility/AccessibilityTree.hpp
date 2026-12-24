@@ -56,7 +56,7 @@ class AccessibilityTree final {
         groupLabel = previous;
     }
 
-    // Aims the actions and the focus of the element of the component being drawn at one of its focus targets, for a component whose first target is not the one it is read by, such as the field between the buttons of a number field.
+    // Aims the actions and the focus of the element of the component being drawn at one of its focus targets, for a component whose first target is not the one it is read by, such as the field between the buttons of a number field, or which takes the focus without an action, such as a page of text.
     void aim(ItemStack::Id target) noexcept;
 
     // Adds an element that no focus target answers, such as a message that the navigation draws over every GUI, while the tree is enabled.

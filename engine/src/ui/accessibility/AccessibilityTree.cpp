@@ -140,7 +140,8 @@ void AccessibilityTree::leave(const FocusNavigator& focus) {
 }
 
 void AccessibilityTree::aim(ItemStack::Id target) noexcept {
-    if (findDrawnElement() != nullptr) {
+    if (Element* element = findDrawnElement()) {
+        element->actions |= Element::Focus;
         targets[*levels.back().element] = target;
     }
 }

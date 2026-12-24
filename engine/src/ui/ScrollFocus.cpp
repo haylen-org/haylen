@@ -5,6 +5,7 @@
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/Theme.hpp"
+#include "haylen/ui/accessibility/AccessibilityTree.hpp"
 #include "ui/Widgets.hpp"
 
 namespace haylen::ui {
@@ -28,6 +29,7 @@ void ScrollFocus::add(Context& context, const Scroller& scroller, const Area& ar
     if (!focus.hasNavigableSince(area.firstTarget)) {
         const ItemStack::Id stop = context.getId("##reading");
         focus.addTarget(stop, area.view);
+        context.getAccessibility().aim(stop);
         Widgets::showFocusRing(context, area.view, stop, context.getMetric(Theme::Metric::ControlRadius));
     }
 

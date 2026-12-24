@@ -11,6 +11,7 @@
 
 #include "haylen/core/Json.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/input/Key.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/ui/Collection.hpp"
@@ -259,6 +260,22 @@ TEST_F(AccessibilityTreeTest, ReadsANumberFieldThatEditsAsATextField) {
     EXPECT_NE(price.states & Element::Focused, 0);
     EXPECT_FALSE(price.text.graphemes.empty());
     EXPECT_NE(price.actions & Element::ReplaceText, 0);
+}
+
+// The focus that a page of text takes reads on its area, so a reader knows where the focus is while the directions scroll the page.
+TEST_F(AccessibilityTreeTest, ReadsTheFocusOfAnAreaWithoutControls) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "children": [
+        {"kind": "button", "id": "top", "text": "Top", "autofocus": true},
+        {"kind": "scroll", "accessibilityLabel": "Terms", "height": 200, "children": [{"kind": "spacer", "height": 900}]}
+    ]})");
+    // clang-format on
+    frames(2);
+    EXPECT_EQ(get("Terms").states & Element::Focused, 0);
+    key(input::Key::Down);
+    key(input::Key::Down);
+    frames(2);
+    EXPECT_NE(get("Terms").states & Element::Focused, 0);
 }
 
 // A cell that takes the focus whole is one element, whose name joins its pictures and its texts in the order they draw, each once, unless the cell names itself, and a control inside it stays an element of its own.
