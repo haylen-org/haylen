@@ -84,6 +84,7 @@
 #include "3d/graphics/SurfaceSlots3D.hpp"
 #include "3d/graphics/SurfaceTraits3D.hpp"
 #include "3d/graphics/SurfaceVariants3D.hpp"
+#include "3d/graphics/TargetDepth3D.hpp"
 #include "3d/graphics/ToneVariants3D.hpp"
 #include "3d/graphics/ViewBlock3D.hpp"
 #include "3d/graphics/ViewFog3D.hpp"
@@ -376,20 +377,12 @@ struct Renderer3D::State {
         Reactive,
     };
 
-    // The rows of one image of a scene transition of 3D, which `transition3d.glsl` describes.
-    struct TransitionImageRows {
-        std::array<float, 4> size{};
-        std::array<float, 4> offsets{};
-        std::array<float, 4> depth{};
-        std::array<float, 4> range{};
-    };
-
     // The block of a scene transition of 3D, whose rows `transition3d.glsl` describes.
     struct TransitionBlock {
         std::array<float, 4> settings{};
         std::array<float, 4> color{};
-        TransitionImageRows outgoing{};
-        TransitionImageRows incoming{};
+        TargetDepth3D::TransitionImageRows outgoing{};
+        TargetDepth3D::TransitionImageRows incoming{};
     };
 
     // The block of an eye behind a lens of a phone viewer, whose rows `lens3d.glsl` describes.
@@ -411,14 +404,6 @@ struct Renderer3D::State {
     struct TransitionDraw {
         Transition transition;
         math::Rect2D area;
-    };
-
-    // The depth that the last 3D view of a frame wrote into a render target: the numbers that turn it into distances along the camera of that view, and the nearest and the farthest distances of the surfaces that the views of the frame drew there.
-    struct TargetDepth {
-        std::weak_ptr<graphics::RenderTargetResource> target;
-        ViewEffect3D::Reconstruction reconstruction{};
-        float nearest = 0.0F;
-        float farthest = 0.0F;
     };
 
     struct Scaling {
@@ -560,7 +545,6 @@ struct Renderer3D::State {
     void dropQualityJobs();
     void addQualityJob(const ViewState3D& view);
     void beginCaps();
-    void beginDepths();
     void uploadDebugLines();
     void fillDrawings(const DebugDrawer& mark, const DebugDraw3D& drawn);
     [[nodiscard]] std::size_t addTransition(const Transition& transition);
@@ -825,15 +809,11 @@ struct Renderer3D::State {
     [[nodiscard]] bool canAdapt(const Camera3D& camera) const;
     void drawExposurePass(const graphics::RenderTarget& target, std::string_view program, bool layers, const gpu::Device::Bindings& bindings, std::span<const std::byte> block);
     [[nodiscard]] gpu::Device::Pipeline getExposurePipeline(std::string_view program, bool layers);
-    void drawTargetDepth(const ViewState3D& view);
-    void recordTargetDepth(const ViewState3D& view, const graphics::RenderTarget& target, bool first, float nearest, float farthest);
-    [[nodiscard]] TransitionImageRows getTransitionRows(const graphics::RenderTarget& image);
     void compositeTransition(const TransitionDraw& draw, const graphics::FramePass& pass);
     void drawLenses(Renderer3D& renderer, const std::shared_ptr<RenderWorld3D>& world, const Camera3D& camera, const Placement& placed, const math::Rect2D& destination, const ViewOptions& options);
     void drawLens(Renderer3D& renderer, const std::shared_ptr<RenderWorld3D>& world, const Camera3D& camera, Camera3D::Eye eye, const Placement& placed, LensDraw draw, const ViewOptions& options);
     void compositeLens(const LensDraw& draw, const graphics::FramePass& pass);
     [[nodiscard]] static std::array<float, 4> makeTangents(const Camera3D::Edges& edges) noexcept;
-    [[nodiscard]] static bool keepsDepth(const graphics::RenderTarget& target) noexcept;
 
     RendererState3D shared;
     ShadowImages3D shadowImages;
@@ -878,6 +858,7 @@ struct Renderer3D::State {
     ViewStillness3D stillness;
     ViewLights3D viewLights;
     WorldLight3D worldLight;
+    TargetDepth3D targetDepth;
 
     // The instances of a world that one job tests at a time.
     static constexpr std::size_t kClassifiedInstances = 1024;
@@ -910,7 +891,6 @@ struct Renderer3D::State {
     std::optional<graphics::Shader> lensShader;
     std::vector<LensDraw> lenses;
     std::vector<graphics::RenderTarget> lensImages;
-    std::vector<TargetDepth> targetDepthRecords;
     std::optional<graphics::Shader> weightedShader;
     QualityController3D qualityController;
     QualityController3D::Uses qualityUses;
@@ -975,13 +955,12 @@ struct Renderer3D::State {
     core::LifetimeSource captureReads;
     core::LifetimeSource pickReads;
 
-    // The render targets whose depth a view of the frame wrote, which the first view of the frame clears, and the view, plus 1, whose shadows the atlas holds, which the views of its group read without drawing them again.
-    std::vector<graphics::RenderTarget> depthTargets;
+    // The view, plus 1, whose shadows the atlas holds, which the views of its group read without drawing them again.
     std::size_t shadowsHeld = 0;
     graphics::RenderTarget impostorTarget;
 };
 
-Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : shared(graphics, workers, frames, packages, settings), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, shared.deviceSupport.drawsMoments(), shared.deviceSupport.drawsTransmittance()), shadowCache(planner), environments(graphics, frames, packages, shared.deviceSupport.getTier(), std::min(settings.decalTextureSize, CloudLayers3D::kMaxShadowSide)), cloudVolumes(graphics, frames, packages), skyShaders(graphics), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getLayerWidth(), planner.getLayerHeight()), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles), radianceVolumes(graphics, frames, packages), impostors(graphics, frames, packages), lightmapBakes(graphics, frames, workers, packages), anchors(graphics, shared.deviceSupport, shared.degradations), sceneDepths(graphics), worldRecords(shared), extensions(shared), variants(shared), binder(shared, worldRecords), pipelines(shared, variants, binder), viewFog({.shared = shared, .shadowImages = shadowImages, .decalAtlas = decalAtlas, .lightLayers = lightLayers}), detailLevels(shared), viewOutput(shared), copyCulling(shared, worldRecords), viewImages(shared, variants), splatLayer(shared, binder), skyDrawer({.shared = shared, .environments = environments, .skyShaders = skyShaders, .binder = binder}), skyLights({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .skyShaders = skyShaders, .skyDrawer = skyDrawer}), cloudDrawer({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .binder = binder, .skyLights = skyLights}), maskDrawer({.shared = shared, .variants = variants, .binder = binder, .pipelines = pipelines, .splatLayer = splatLayer}), casterDrawer({.shared = shared, .shadowImages = shadowImages, .planner = planner, .variants = variants, .binder = binder, .pipelines = pipelines, .copyCulling = copyCulling}), stillness({.shared = shared, .variants = variants, .pipelines = pipelines, .skyLights = skyLights}), viewLights({.shared = shared, .decalAtlas = decalAtlas, .reflectionProbes = reflectionProbes, .lightProbeGrids = lightProbeGrids, .viewFog = viewFog}), worldLight({.shared = shared, .environments = environments, .lightLayers = lightLayers, .lightProbeGrids = lightProbeGrids, .radianceVolumes = radianceVolumes, .lightmapBakes = lightmapBakes}) {
+Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : shared(graphics, workers, frames, packages, settings), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, shared.deviceSupport.drawsMoments(), shared.deviceSupport.drawsTransmittance()), shadowCache(planner), environments(graphics, frames, packages, shared.deviceSupport.getTier(), std::min(settings.decalTextureSize, CloudLayers3D::kMaxShadowSide)), cloudVolumes(graphics, frames, packages), skyShaders(graphics), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getLayerWidth(), planner.getLayerHeight()), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles), radianceVolumes(graphics, frames, packages), impostors(graphics, frames, packages), lightmapBakes(graphics, frames, workers, packages), anchors(graphics, shared.deviceSupport, shared.degradations), sceneDepths(graphics), worldRecords(shared), extensions(shared), variants(shared), binder(shared, worldRecords), pipelines(shared, variants, binder), viewFog({.shared = shared, .shadowImages = shadowImages, .decalAtlas = decalAtlas, .lightLayers = lightLayers}), detailLevels(shared), viewOutput(shared), copyCulling(shared, worldRecords), viewImages(shared, variants), splatLayer(shared, binder), skyDrawer({.shared = shared, .environments = environments, .skyShaders = skyShaders, .binder = binder}), skyLights({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .skyShaders = skyShaders, .skyDrawer = skyDrawer}), cloudDrawer({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .binder = binder, .skyLights = skyLights}), maskDrawer({.shared = shared, .variants = variants, .binder = binder, .pipelines = pipelines, .splatLayer = splatLayer}), casterDrawer({.shared = shared, .shadowImages = shadowImages, .planner = planner, .variants = variants, .binder = binder, .pipelines = pipelines, .copyCulling = copyCulling}), stillness({.shared = shared, .variants = variants, .pipelines = pipelines, .skyLights = skyLights}), viewLights({.shared = shared, .decalAtlas = decalAtlas, .reflectionProbes = reflectionProbes, .lightProbeGrids = lightProbeGrids, .viewFog = viewFog}), worldLight({.shared = shared, .environments = environments, .lightLayers = lightLayers, .lightProbeGrids = lightProbeGrids, .radianceVolumes = radianceVolumes, .lightmapBakes = lightmapBakes}), targetDepth(shared, casterDrawer) {
     // clang-format off
     const auto refill = [this] {
         environments.refill();
@@ -1118,10 +1097,6 @@ void Renderer3D::State::addQualityJob(const ViewState3D& view) {
 
 void Renderer3D::State::beginCaps() {
     capQuads.clear();
-}
-
-void Renderer3D::State::beginDepths() {
-    depthTargets.clear();
 }
 
 void Renderer3D::State::uploadDebugLines() {
@@ -3791,91 +3766,6 @@ void Renderer3D::State::drawCascadeTransmittance(const ViewState3D& leader) {
     shared.composer.endPass();
 }
 
-// A view whose destination is a render target with a depth attachment that outlives its passes writes the depth of its opaque and masked surfaces there, in its area and its scissor, through the caster variants of their surface shaders with the projection of its camera without the jitter of its antialiasing, so later passes and draws read the depth of what the target shows. The first view of the frame that writes into the target clears its depth, the nearest surface of the views that cover a pixel keeps its depth there, and a target with several samples resolves its depth into its depth texture after each view. A surface whose shader draws no depth alone, such as a sky, leaves none there.
-void Renderer3D::State::drawTargetDepth(const ViewState3D& view) {
-    if (!view.depthTarget.isValid()) {
-        return;
-    }
-
-    const graphics::RenderTarget& target = view.depthTarget;
-    const graphics::RenderTarget::Options& options = target.getOptions();
-    const bool first = std::ranges::find(depthTargets, target) == depthTargets.end();
-    if (first) {
-        depthTargets.push_back(target);
-    }
-
-    gpu::Device::DepthStencilAttachment attachment{.image = target.getDepthAttachment(), .depthLoad = first ? gpu::Device::Load::Clear : gpu::Device::Load::Keep, .depthStore = gpu::Device::Store::Store, .clearDepth = shared.depth.reversedDepth ? 0.0F : 1.0F};
-    if (options.samples > 1 && options.depthTexture) {
-        attachment.resolve = target.getDepthTexture().getResource()->getImage();
-        attachment.resolveMode = options.depthResolve;
-    }
-
-    shared.composer.beginPass({.depthStencil = attachment, .label = "haylen-depth3d-pass"});
-    ++shared.stats.passes;
-    const math::Rect2D clip = view.scissor.intersection({0.0F, 0.0F, target.getSize().x, target.getSize().y});
-    if (clip.isEmpty()) {
-        shared.composer.endPass();
-        return;
-    }
-
-    gpu::Device& gpu = shared.device.getGpu();
-    gpu.applyViewport(view.area);
-    gpu.applyScissor(clip);
-    CasterDrawer3D::CasterPass pass{.format = *options.depthFormat, .samples = options.samples, .label = "haylen-depth3d", .view = &view, .stream = &shared.getStream(view), .viewBlock = view.block, .instances = view.world->getInstances()};
-    pass.viewBlock.viewProjection = (view.steadyProjection * view.viewMatrix).values;
-    const math::Vec4 along = view.viewMatrix.getRow(2);
-    float nearest = std::numeric_limits<float>::max();
-    float farthest = 0.0F;
-    for (const DrawItem3D& draw : view.draws) {
-        const Material3D& material = DrawItem3D::getDrawMaterial(view, pass.instances, draw);
-        if (DrawItem3D::getDrawQueue(draw) > DrawItem3D::Queue::Mask) {
-            break;
-        }
-
-        if (!DrawItem3D::writesDepth(material.getOptions()) || !material.hasCaster()) {
-            continue;
-        }
-
-        casterDrawer.drawCaster(pass, draw);
-        for (std::uint32_t member = 0; member < draw.copies; ++member) {
-            const std::uint32_t place = draw.copies > 1 ? pass.stream->runPlaces[draw.first + member] : draw.place;
-            const math::Sphere3D& bounds = pass.instances.bounds[place];
-            const float distance = -(along.x * bounds.center.x + along.y * bounds.center.y + along.z * bounds.center.z + along.w);
-            nearest = std::min(nearest, std::max(distance - bounds.radius, 0.0F));
-            farthest = std::max(farthest, distance + bounds.radius);
-        }
-    }
-
-    shared.composer.endPass();
-    recordTargetDepth(view, target, first, nearest, farthest);
-}
-
-// The first view of a frame into a target replaces what the frame before recorded, and the later ones widen the distances that the record spans. The records of targets that no longer exist leave.
-void Renderer3D::State::recordTargetDepth(const ViewState3D& view, const graphics::RenderTarget& target, bool first, float nearest, float farthest) {
-    std::erase_if(targetDepthRecords, [](const TargetDepth& record) { return record.target.expired(); });
-    auto found = std::ranges::find_if(targetDepthRecords, [&](const TargetDepth& record) { return record.target.lock() == target.getResource(); });
-    if (found == targetDepthRecords.end()) {
-        targetDepthRecords.push_back({.target = target.getResource()});
-        found = std::prev(targetDepthRecords.end());
-    }
-
-    TargetDepth& record = *found;
-    record.reconstruction = shared.makeReconstruction(view);
-    if (first) {
-        record.nearest = nearest;
-        record.farthest = farthest;
-        return;
-    }
-
-    record.nearest = std::min(record.nearest, nearest);
-    record.farthest = std::max(record.farthest, farthest);
-}
-
-// A target keeps its depth from one pass to the next where it has a depth attachment and is not memoryless.
-bool Renderer3D::State::keepsDepth(const graphics::RenderTarget& target) noexcept {
-    return target.getOptions().depthFormat.has_value() && !target.getOptions().memoryless;
-}
-
 // Whether every caster of the tile at the index drew since the count of the waiting draws was `before`. The casters that wait in a tile that only a preparation reads hold that preparation alone, so their count leaves the frame.
 bool Renderer3D::State::keepsTile(std::size_t index, const TileWaits& before) {
     if (shared.pipelineWaits.getLeftOut() == before.leftOut) {
@@ -4602,23 +4492,6 @@ void Renderer3D::State::drawDebugMask(ViewState3D& view) {
     shared.composer.endPass();
 }
 
-// The rows of an image of a transition: the numbers of the depth of its record, its nearest and farthest distances, the depth that a pixel without a surface holds, and whether a view filled its depth. A record without a surface spans a meter, which no pixel reads.
-Renderer3D::State::TransitionImageRows Renderer3D::State::getTransitionRows(const graphics::RenderTarget& image) {
-    const float cleared = shared.depth.reversedDepth ? 0.0F : 1.0F;
-    const auto found = std::ranges::find_if(targetDepthRecords, [&](const TargetDepth& record) { return record.target.lock() == image.getResource(); });
-    if (found == targetDepthRecords.end()) {
-        return {.range = {0.0F, 1.0F, cleared, 0.0F}};
-    }
-
-    const bool drew = found->farthest > found->nearest;
-    return {
-        .size = found->reconstruction.size,
-        .offsets = found->reconstruction.offsets,
-        .depth = found->reconstruction.depth,
-        .range = {drew ? found->nearest : 0.0F, drew ? found->farthest : 1.0F, cleared, 1.0F},
-    };
-}
-
 // The transition replaces the pixels of the destination with the mix of its images, so the frame under it shows only through the images.
 void Renderer3D::State::compositeTransition(const TransitionDraw& draw, const graphics::FramePass& pass) {
     if (!transitionShader) {
@@ -4653,8 +4526,8 @@ void Renderer3D::State::compositeTransition(const TransitionDraw& draw, const gr
     const TransitionBlock block{
         .settings = {static_cast<float>(transition.kind), std::clamp(transition.progress, 0.0F, 1.0F), kTransitionEdge, 0.0F},
         .color = {color.r, color.g, color.b, color.a},
-        .outgoing = getTransitionRows(outgoing),
-        .incoming = getTransitionRows(incoming),
+        .outgoing = targetDepth.getTransitionRows(outgoing),
+        .incoming = targetDepth.getTransitionRows(incoming),
     };
     gpu.applyUniforms(ViewOutput3D::kOutputBlock, std::as_bytes(std::span(&block, 1)));
     gpu.applyUniforms(ViewOutput3D::kTurnBlock, std::as_bytes(std::span(&turn, 1)));
@@ -5929,7 +5802,7 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     }
 
     const std::size_t into = shared.composer.getCurrentDestination();
-    const bool writesTargetDepth = into != 0 && !sight.cells && keepsDepth(shared.composer.getCaptureTarget(into));
+    const bool writesTargetDepth = into != 0 && !sight.cells && TargetDepth3D::keepsDepth(shared.composer.getCaptureTarget(into));
     view.depthTarget = writesTargetDepth ? shared.composer.getCaptureTarget(into) : graphics::RenderTarget{};
     view.tile = sight.capture != 0 ? ViewState3D::scaleTile(sight.tile, scale) : ViewTile3D{.width = width, .height = height};
     view.areaTile = sight.capture != 0 ? sight.tile : ViewTile3D{.width = sight.width, .height = sight.height};
@@ -8848,7 +8721,7 @@ void Renderer3D::State::renderView(ViewState3D& view) {
         view.light = first.light;
         view.additive = {};
         view.untoned = {};
-        drawTargetDepth(view);
+        targetDepth.drawTargetDepth(view);
         shared.composer.popDebugGroup();
         view.waiting = first.waiting || shared.pipelineWaits.getCount() > before;
         return;
@@ -8939,7 +8812,7 @@ void Renderer3D::State::renderView(ViewState3D& view) {
         return;
     }
 
-    drawTargetDepth(view);
+    targetDepth.drawTargetDepth(view);
     shared.composer.popDebugGroup();
 
     // A view whose casters of the depth of its target waited keeps its light and its history, and lands nothing in its target. A view of a capture and a face of a sky also wait for the light of their own sky and for the first light of the probes and of the volume of voxels that they read, and for the instances that still wait for their pipelines, so every image that stays shows them.
@@ -9525,7 +9398,7 @@ void Renderer3D::endFrame() noexcept {
     current.numberedViews = 0;
     current.waitingCells.clear();
     current.viewImages.forgetPairs();
-    current.beginDepths();
+    current.targetDepth.beginDepths();
     current.endShadows();
     for (WorldBuffer3D& buffer : current.shared.buffers) {
         buffer.drawn = false;

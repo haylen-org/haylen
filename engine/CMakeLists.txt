@@ -2161,6 +2161,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/SvgExporter3D.cpp
     src/3d/graphics/SvgWriter3D.cpp
     src/3d/graphics/TangentSpace3D.cpp
+    src/3d/graphics/TargetDepth3D.cpp
     src/3d/graphics/TemporalAntialiasing3D.cpp
     src/3d/graphics/Text3D.cpp
     src/3d/graphics/TextComponent3D.cpp
