@@ -2,6 +2,9 @@
 
 #include <lua.hpp>
 
+#include <string>
+#include <vector>
+
 namespace haylen::lua {
 
 // Keeps one function for each type of userdata under a key of the registry of Lua, by which a part of the engine does its work with any userdata whose binding gave it a function, such as the parts of the snapshots.
@@ -34,6 +37,20 @@ template <typename Function> class UserdataFunctions final {
         const Function function = stored != nullptr ? *stored : nullptr;
         lua_pop(L, 4);
         return function;
+    }
+
+    // The names of the types of userdata that have a function, in no order.
+    [[nodiscard]] std::vector<std::string> listTypes(lua_State* L) const {
+        std::vector<std::string> names;
+        luaL_getsubtable(L, LUA_REGISTRYINDEX, registryKey);
+        lua_pushnil(L);
+        while (lua_next(L, -2) != 0) {
+            lua_pop(L, 1);
+            names.emplace_back(lua_tostring(L, -1));
+        }
+
+        lua_pop(L, 1);
+        return names;
     }
 
   private:

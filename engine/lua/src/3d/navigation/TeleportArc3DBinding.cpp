@@ -5,15 +5,10 @@
 #include <cstddef>
 #include <optional>
 #include <span>
-#include <stdexcept>
 
-#include "3d/graphics/RenderWorld3DBinding.hpp"
 #include "3d/navigation/NavMesh3DBinding.hpp"
 #include "3d/navigation/NavQueryFilter3DBinding.hpp"
-#include "3d/physics/Physics3DBinding.hpp"
-#include "3d/physics/PhysicsWorldQuery3DBinding.hpp"
-#include "haylen/3d/graphics/RenderWorld3D.hpp"
-#include "haylen/3d/physics/PhysicsWorld3D.hpp"
+#include "haylen/lua/3d/RayWorlds3D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
@@ -72,32 +67,17 @@ int TeleportArc3DBinding::setSegments(lua_State* L) {
     return 0;
 }
 
-// Traces the arc with `trace(aim, world[, options])`, where the world is a `PhysicsWorld3D` or a `RenderWorld3D`, and returns whether it found a landing. The options name a `navMesh` with its `filter` and the filter of the world: `mask`, `sensors` and `ignore` of physics, or `layers` and `hidden` of a render world.
+// Traces the arc with `trace(aim, world[, options])`, where the world is of any class of `RayWorlds3D`, such as a `PhysicsWorld3D` or a `RenderWorld3D`, and returns whether it found a landing. The options name a `navMesh` with its `filter` and the filter of the world.
 int TeleportArc3DBinding::trace(lua_State* L) {
     TeleportArc3D& arc = lua::Userdata::check<TeleportArc3D>(L, 1);
     const auto aim = lua::Stack::read<haylen::math::Ray3D>(L, 2);
-    haylen::physics3d::PhysicsWorld3D* physics = lua::Userdata::test<haylen::physics3d::PhysicsWorld3D>(L, 3);
-    const haylen::graphics3d::RenderWorld3D* render = lua::Userdata::test<haylen::graphics3d::RenderWorld3D>(L, 3);
-    if (physics == nullptr && render == nullptr) {
-        return luaL_typeerror(L, 3, "PhysicsWorld3D or RenderWorld3D");
-    }
-
-    if (physics != nullptr && physics->isDestroyed()) {
-        throw std::runtime_error("The 3D physics world was destroyed.");
-    }
-
+    const lua::RayWorlds3D::World& world = lua::RayWorlds3D::check(L, 3);
+    const NavMesh3D* mesh = nullptr;
+    const haylen::navigation3d::NavQueryFilter3D* areas = nullptr;
     const bool hasOptions = !lua_isnoneornil(L, 4);
     if (hasOptions) {
         luaL_checktype(L, 4, LUA_TTABLE);
-    }
-
-    const std::span<const std::string_view> worldFields = physics != nullptr ? std::span<const std::string_view>(physics3d::PhysicsWorldQuery3DBinding::kFilterFields) : std::span<const std::string_view>(kRenderFields);
-    const NavMesh3D* mesh = nullptr;
-    const haylen::navigation3d::NavQueryFilter3D* areas = nullptr;
-    physics3d::PhysicsWorldQuery3DBinding::Filter filter;
-    haylen::graphics3d::RenderWorld3D::RaycastOptions raycast;
-    if (hasOptions) {
-        const lua::Options fields(L, 4, {kTraceFields, worldFields});
+        const lua::Options fields(L, 4, {kTraceFields, world.filterFields});
         if (lua_getfield(L, 4, "navMesh") != LUA_TNIL) {
             mesh = &lua::Userdata::check<NavMesh3D>(L, -1);
         }
@@ -107,35 +87,14 @@ int TeleportArc3DBinding::trace(lua_State* L) {
             areas = &lua::Userdata::check<ScriptedNavQueryFilter3D>(L, -1).filter;
         }
         lua_pop(L, 1);
-
-        if (physics != nullptr) {
-            physics3d::PhysicsWorldQuery3DBinding::readFilterFields(L, 4, fields, filter);
-        } else {
-            fields.read("layers", raycast.layers);
-            fields.read("hidden", raycast.hidden);
-        }
     }
 
+    bool landed = false;
     // clang-format off
-    const auto castPhysics = [physics, &filter](const haylen::math::Ray3D& segment) -> std::optional<haylen::math::RayHit3D> {
-        const std::optional<haylen::physics3d::RaycastHit3D> met = physics->raycast(segment, filter.get());
-        if (!met) {
-            return std::nullopt;
-        }
-
-        return met->hit;
-    };
-    const auto castRender = [render, &raycast](const haylen::math::Ray3D& segment) -> std::optional<haylen::math::RayHit3D> {
-        const std::optional<haylen::graphics3d::RenderWorld3D::Hit> met = render->raycast(segment, raycast);
-        if (!met) {
-            return std::nullopt;
-        }
-
-        return haylen::math::RayHit3D{.point = met->point, .normal = met->normal, .distance = met->distance, .fraction = segment.fractionAt(met->distance)};
-    };
+    world.cast(L, 3, hasOptions ? 4 : 0, [&](lua::RayWorlds3D::Cast cast) {
+        landed = arc.trace(aim, cast, mesh, areas);
+    });
     // clang-format on
-
-    const bool landed = physics != nullptr ? arc.trace(aim, castPhysics, mesh, areas) : arc.trace(aim, castRender, mesh, areas);
     lua::Stack::push(L, landed);
     return 1;
 }

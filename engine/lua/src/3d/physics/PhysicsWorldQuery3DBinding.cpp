@@ -4,6 +4,7 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <stdexcept>
 #include <string_view>
 
 #include "3d/physics/Body3DBinding.hpp"
@@ -13,6 +14,7 @@
 #include "core/FloatBufferBinding.hpp"
 #include "haylen/core/Failure.hpp"
 #include "haylen/core/FloatBuffer.hpp"
+#include "haylen/lua/3d/RayWorlds3D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/Cancellation.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -47,6 +49,25 @@ void PhysicsWorldQuery3DBinding::readFilterFields(lua_State* L, int index, const
     lua_getfield(L, index, "ignore");
     filter.ignore = readIgnored(L);
     lua_pop(L, 1);
+}
+
+PhysicsWorldQuery3DBinding::Segments::Segments(lua_State* L, PhysicsWorld3D& value, int options) : world(value) {
+    if (world.isDestroyed()) {
+        throw std::runtime_error("The 3D physics world was destroyed.");
+    }
+
+    if (options != 0) {
+        readFilterFields(L, options, lua::Options::unchecked(L, options), filter);
+    }
+}
+
+std::optional<haylen::math::RayHit3D> PhysicsWorldQuery3DBinding::Segments::operator()(const haylen::math::Ray3D& segment) const {
+    const std::optional<RaycastHit3D> met = world.raycast(segment, filter.get());
+    if (!met) {
+        return std::nullopt;
+    }
+
+    return met->hit;
 }
 
 std::vector<Body3D> PhysicsWorldQuery3DBinding::readIgnored(lua_State* L) {
@@ -442,6 +463,7 @@ void PhysicsWorldQuery3DBinding::addFunctions(lua_State* L) {
 }
 
 void PhysicsWorldQuery3DBinding::install(lua_State* L) {
+    lua::RayWorlds3D::add<PhysicsWorld3D, Segments>(L);
     lua::ClassBuilder<RayBatch3D>(L).property("size", &lua::Binding::native<&batchSize>, &lua::Binding::native<&setBatchSize>).property("casting", &lua::Binding::native<&isBatchCasting>).function("setRay", &lua::Binding::native<&batchSetRay>).function("ray", &lua::Binding::native<&batchRay>).function("hit", &lua::Binding::native<&batchHit>).function("body", &lua::Binding::native<&batchBody>).function("writeRays", &lua::Binding::native<&batchWriteRays>).function("readHits", &lua::Binding::native<&batchReadHits>).install();
 }
 

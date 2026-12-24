@@ -602,6 +602,8 @@ The services `haylen.graphics2d.DrawLists2D` and `Canvases2D` draw from a stage,
 | `haylen.procedural3d.Booleans3D` | Booleans that join, cut and intersect meshes. | - | [Procedural generation 3D](../3d/procedural.md#booleans-from-plugins) |
 | `haylen.terrain3d.TileSources3D` | Sources of the ground of large worlds. | - | [Sources of tiles](../3d/terrain.md#sources-of-tiles) |
 
+The worlds that the arcs of teleports meet are no registry of the contract, since scripts hand them over: the Lua module of a plugin adds its own, as [below](#a-world-that-arcs-meet).
+
 The services `haylen.graphics3d.Meshes3D`, `Materials3D`, `Models3D`, `RenderWorlds3D`, `Cameras3D` and `Views3D` draw a scene of a plugin, as [scenes of plugins](../3d/rendering.md#scenes-of-plugins) shows with an example, `haylen.terrain3d.Terrains3D` makes and digs terrains, as [terrains of plugins](../3d/terrain.md#terrains-of-plugins) shows, `haylen.terrain3d.Tilesets3D` and `TileMaps3D` make tilesets and lay out maps of them, as [tile maps of plugins](../3d/tile-maps.md#tile-maps-of-plugins) shows, `Parameters3D` sets the numbers that materials share, as the [native plugin](#a-native-plugin) does, `haylen.lighting3d.LightProbes3D` and `LightProfiles3D` bring light that a plugin baked, as [baked light of plugins](../3d/light-probes.md#baked-light-of-plugins) shows, `haylen.animation3d.Animators3D` reaches the clips, the layers, the modifiers, the root motion and the poses of characters, and `Skeletons3D` and `Clips3D` make what they play, as [3D animation](../3d/animation.md#animators-from-plugins) shows, their clips follow the [state graphs](animation.md#state-graphs-from-plugins) of plugins, `Timelines3D` and `TimelinePlayers3D` of the same context play cinema scenes, as [timelines from plugins](../3d/animation.md#timelines-from-plugins) shows, `haylen.physics3d.Worlds3D`, `Bodies3D` and `Shapes3D` cast rays through the physics of a scene, push its bodies and hear its contacts, as [3D physics](../3d/physics.md#worlds-and-bodies-from-plugins) shows, `Joints3D` and `Characters3D` join those bodies and [walk characters](../3d/physics.md#joints-and-characters-from-plugins) among them, `Vehicles3D` and `Ragdolls3D` drive the [cars and the ragdolls](../3d/physics.md#vehicles-and-ragdolls-from-plugins) of the app, `haylen.navigation3d.NavMeshes3D` and `Agents3D` ask the navigation meshes of the app for paths, give a world the mesh that a plugin made and send its agents on their way, as [3D navigation](../3d/navigation.md#meshes-and-agents-of-the-app-from-plugins) shows, `haylen.particles3d.Emitters3D` plays effects in the nodes and steers their emitters, as [3D particles](../3d/particles.md#emitters-of-nodes-from-plugins) shows, `Cloths3D` and `Fluids3D` of the same context hang the cloths of a plugin in the wind and pour its liquids, as [cloths and liquids of plugins](../3d/particles.md#cloths-and-liquids-of-plugins) shows, and a plugin makes and asks the spatial structures of the engine through [`haylen.spatial3d.Indexes3D`](../3d/spatial.md#indexes-from-plugins).
 
 ### Graphics, video and text
@@ -1031,6 +1033,70 @@ class ChatLine final : public haylen::ui::TextInputSessionProvider {
 ```cpp
 line.open(owner, {24.0F, 640.0F, 480.0F, 48.0F});
 ```
+
+### A world that arcs meet
+
+The function `arc:trace` of [`haylen.navigation3d`](../lua-api/navigation3d.md#arctraceaim-world-options) follows the arc of a teleport through any world that a module of Lua adds, so a plugin whose world is neither one of physics nor a render world, such as a planet made of voxels, takes part without a change to the engine. The [module](lua.md#a-module-of-your-own) adds the class of its world with `lua::RayWorlds3D::add`, next to a class that casts the segments of one call. This world is a level sea at a height:
+
+```cpp
+#include <array>
+#include <optional>
+#include <string_view>
+
+#include "haylen/lua/3d/RayWorlds3D.hpp"
+#include "haylen/lua/Options.hpp"
+#include "haylen/lua/Type.hpp"
+#include "haylen/math/Ray3D.hpp"
+#include "haylen/math/RayHit3D.hpp"
+#include "haylen/math/Vec3.hpp"
+
+namespace sea_plugin {
+
+struct Sea {
+    float height = 0.0F;
+};
+
+// Casts the segments of one arc into the sea, which the option `depth` of the call lowers.
+class SeaSegments final {
+  public:
+    static constexpr std::array<std::string_view, 1> kFilterFields{"depth"};
+
+    SeaSegments(lua_State* L, const Sea& sea, int options) : height(sea.height) {
+        float depth = 0.0F;
+        if (options != 0) {
+            haylen::lua::Options::unchecked(L, options).read("depth", depth);
+        }
+        height -= depth;
+    }
+
+    std::optional<haylen::math::RayHit3D> operator()(const haylen::math::Ray3D& segment) const {
+        const float distance = (height - segment.origin.y) / segment.direction.y;
+        if (!(distance >= 0.0F && distance <= segment.length)) {
+            return std::nullopt;
+        }
+        return haylen::math::RayHit3D{.point = segment.at(distance), .normal = haylen::math::Vec3::up(), .distance = distance, .fraction = segment.fractionAt(distance)};
+    }
+
+  private:
+    float height;
+};
+
+} // namespace sea_plugin
+
+template <> struct haylen::lua::Type<sea_plugin::Sea> {
+    static constexpr const char* kName = "sea.Sea";
+    using Storage = sea_plugin::Sea;
+};
+```
+
+The `install` of the module builds the class as any [type of your own](lua.md#a-type-of-your-own) and then adds it:
+
+```cpp
+haylen::lua::ClassBuilder<sea_plugin::Sea>(L).field<&sea_plugin::Sea::height>("height").install();
+haylen::lua::RayWorlds3D::add<sea_plugin::Sea, sea_plugin::SeaSegments>(L);
+```
+
+A script then calls `arc:trace(aim, sea, {depth = 0.5})`. The call takes the names of `kFilterFields` next to `navMesh` and `filter`, and refuses any other.
 
 ### An authenticator
 

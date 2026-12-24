@@ -12,12 +12,15 @@
 
 #include "haylen/3d/physics/Body3D.hpp"
 #include "haylen/3d/physics/PhysicsQueryFilter3D.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/3d/physics/RayBatch3D.hpp"
 #include "haylen/3d/physics/RaycastHit3D.hpp"
 #include "haylen/3d/physics/ShapeHit3D.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Type.hpp"
 #include "haylen/math/Quat.hpp"
+#include "haylen/math/Ray3D.hpp"
+#include "haylen/math/RayHit3D.hpp"
 
 namespace haylen::lua {
 
@@ -74,6 +77,20 @@ class PhysicsWorldQuery3DBinding final {
 
   private:
     static constexpr std::array<std::string_view, 1> kShapeFields{"rotation"};
+
+    // Casts the segments that a function of another module follows through a world of physics, such as those of the arc of a teleport.
+    class Segments final {
+      public:
+        static constexpr std::array<std::string_view, 3> kFilterFields = PhysicsWorldQuery3DBinding::kFilterFields;
+
+        Segments(lua_State* L, haylen::physics3d::PhysicsWorld3D& value, int options);
+
+        [[nodiscard]] std::optional<haylen::math::RayHit3D> operator()(const haylen::math::Ray3D& segment) const;
+
+      private:
+        haylen::physics3d::PhysicsWorld3D& world;
+        Filter filter;
+    };
 
     // The options of a shape query: its rotation and its filter.
     struct ShapeOptions {

@@ -14,6 +14,8 @@
 #include "haylen/lua/HandleList.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/math/Ray3D.hpp"
+#include "haylen/math/RayHit3D.hpp"
 #include "haylen/math/Vec3.hpp"
 
 struct lua_State;
@@ -106,6 +108,20 @@ class RenderWorld3DBinding final {
     static constexpr std::array<std::string_view, 1> kTransformFields{"scale"};
     static constexpr std::array<std::string_view, 4> kOccluderFields{"transform", "size", "mesh", "layers"};
     static constexpr std::array<std::string_view, 43> kLightFields{"type", "color", "groundColor", "temperature", "intensity", "intensityUnit", "specular", "fogIntensity", "layers", "position", "direction", "range", "maxDistance", "fadeDistance", "innerConeAngle", "outerConeAngle", "castsShadows", "shadowMethod", "shadowPlane", "shadowMapSize", "shadowCascades", "shadowDistance", "shadowCascadeSplit", "shadowCascadeBlend", "shadowDistanceFade", "shadowBias", "shadowNormalBias", "shadowFilter", "sourceRadius", "sourceAngle", "skyBody", "shadowBlur", "shadowLeakReduction", "shadowIntensity", "shadowMask", "contactShadows", "lensFlare", "lightShafts", "size", "widthAxis", "profile", "cookie", "visible"};
+
+    // Casts the segments that a function of another module follows through a render world, such as those of the arc of a teleport.
+    class Segments final {
+      public:
+        static constexpr std::array<std::string_view, 2> kFilterFields{"layers", "hidden"};
+
+        Segments(lua_State* L, const haylen::graphics3d::RenderWorld3D& value, int options);
+
+        [[nodiscard]] std::optional<haylen::math::RayHit3D> operator()(const haylen::math::Ray3D& segment) const;
+
+      private:
+        const haylen::graphics3d::RenderWorld3D& world;
+        haylen::graphics3d::RenderWorld3D::RaycastOptions filter;
+    };
 
     // The handle of the instance, the light or the occluder at `index`, which raises an error when it belongs to another world than the one at `world`.
     template <typename Handle> [[nodiscard]] static Handle checkOwn(lua_State* L, int world, int index);

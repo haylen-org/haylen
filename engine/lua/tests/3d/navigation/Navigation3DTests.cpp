@@ -5,11 +5,15 @@
 #include <optional>
 #include <string>
 
+#include "3d/navigation/FloorWorld.hpp"
 #include "haylen/3d/graphics/DebugDraw3D.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Engine.hpp"
 #include "haylen/debug/DebugPlugin.hpp"
+#include "haylen/lua/3d/RayWorlds3D.hpp"
+#include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/RegisteredObjects.hpp"
+#include "haylen/lua/Userdata.hpp"
 #include "support/GiveUpCheck.hpp"
 #include "support/LuaFixture.hpp"
 
@@ -396,6 +400,21 @@ TEST_F(Navigation3DTest, ThrowsATeleportArcThatLandsOnTheFloorOfAWorldAndOnTheMe
     EXPECT_NE(lua("arc:trace(aim, mesh)").find("PhysicsWorld3D or RenderWorld3D expected"), std::string::npos);
     EXPECT_NE(lua("arc:trace(aim, world, {layers = 1})").find("Unknown option \"layers\"."), std::string::npos);
     EXPECT_NE(lua("arc.segments = 0").find("The \"segments\" of the arc of a teleport are from 1 to 256."), std::string::npos);
+}
+
+// The arc meets a world whose class a plugin added, with the options of its filter next to those of the arc.
+TEST_F(Navigation3DTest, ThrowsATeleportArcIntoTheWorldOfAPlugin) {
+    lua_State* L = fixture.lua();
+    lua::ClassBuilder<FloorWorld>(L).install();
+    lua::RayWorlds3D::add<FloorWorld, FloorWorld::Segments>(L);
+    lua::Userdata::emplace<FloorWorld>(L, FloorWorld{.height = 0.5F});
+    lua_setglobal(L, "world");
+    fixture.runLua("arc = navigation3d.newTeleportArc() aim = m.ray3d({5, 1.5, 0}, {0, 0, -1})");
+
+    EXPECT_EQ(lua("return tostring(arc:trace(aim, world)) .. string.format(' %.2f', arc.landing.y)"), "true 0.50");
+    EXPECT_EQ(lua("return tostring(arc:trace(aim, world, {below = 1})) .. string.format(' %.2f', arc.landing.y)"), "true -0.50");
+    EXPECT_NE(lua("arc:trace(aim, world, {mask = 1})").find("Unknown option \"mask\"."), std::string::npos);
+    EXPECT_NE(lua("arc:trace(aim, 7)").find("PhysicsWorld3D, RenderWorld3D or test.FloorWorld expected"), std::string::npos);
 }
 
 // Every option of an arc that an app writes reads back as it was written.

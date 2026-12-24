@@ -826,6 +826,7 @@ A C++ project can add Lua modules of its own, backed by a plugin of its own, whi
 | `Cancellation.hpp` | `Cancellation::check` and `Cancellation::tie`, which take the `owner` and the `cancel` of an asynchronous call. |
 | `Bytes.hpp` | `Bytes`, a Lua string that crosses the bridge as a byte buffer. |
 | `SnapshotSubjects.hpp` | `SnapshotSubjects`, where a binding adds the objects that `snapshots.add` takes. |
+| `3d/RayWorlds3D.hpp` | `RayWorlds3D::add`, which lets the arcs of `haylen.navigation3d` meet a [world of a plugin](extending.md#a-world-that-arcs-meet). |
 | `3d/PostEffects3D.hpp`, `3d/RenderParts3D.hpp` | `PostEffects3D::add` and `RenderParts3D::add`, which let `addPostEffect` and `world:add` take an effect or a part of a plugin. |
 | `ModulesClient.hpp`, `SearchersClient.hpp`, `AutoloadsClient.hpp`, `ServicesClient.hpp` | The clients of the services of the Lua layer, through which plugins of any language add [modules](#a-module-of-a-plugin-of-any-language), [searchers](#searchers-of-modules), [autoloads](#autoloads-of-plugins) and [services](#services-for-scripts) for scripts. |
 | `AppModules.hpp` | `AppModules`, whose `getEntries` the program of an app defines with the Lua modules of the optional built-in plugins that it links. |

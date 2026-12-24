@@ -1316,7 +1316,7 @@ Creates an arc. Every option is a property of the same name.
 
 ### arc:trace(aim, world, options)
 
-Throws the arc along the `Ray3D` of the aim, casts it into `world`, a `PhysicsWorld3D` or a `RenderWorld3D`, and returns `true` when it found a landing. The options take `navMesh`, the `NavMesh3D` that the landing must stand on within its `meshDistance`, with the `filter` of the areas that the person lands on, and the filter of the world: `mask`, `sensors` and `ignore` for a world of physics, as its `raycast` takes them, or `layers` and `hidden` for a render world.
+Throws the arc along the `Ray3D` of the aim, casts it into `world`, a `PhysicsWorld3D`, a `RenderWorld3D` or a [world of a plugin](../core/extending.md#a-world-that-arcs-meet), and returns `true` when it found a landing. The options take `navMesh`, the `NavMesh3D` that the landing must stand on within its `meshDistance`, with the `filter` of the areas that the person lands on, and the filter of the world: `mask`, `sensors` and `ignore` for a world of physics, as its `raycast` takes them, or `layers` and `hidden` for a render world.
 
 ```lua
 local arc = navigation3d.newTeleportArc({speed = 7})
