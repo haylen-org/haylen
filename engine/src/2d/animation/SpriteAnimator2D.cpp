@@ -135,9 +135,10 @@ void SpriteAnimator2D::advance(const SpriteAnimation2D& active, float amount) {
     const std::uint64_t played = plays;
     if (!entered) {
         entered = true;
+        const std::string name = current;
         const std::vector<std::string> events = active.frames[frame].events;
         for (std::size_t index = 0; index < events.size(); ++index) {
-            eventFired.emit(current, events[index], frame);
+            eventFired.emit(name, events[index], frame);
 
             if (plays != played) {
                 return;
@@ -176,7 +177,10 @@ void SpriteAnimator2D::advance(const SpriteAnimation2D& active, float amount) {
     if (isFinished() && !completeReported) {
         completeReported = true;
         playing = false;
-        completed.emit(current);
+
+        // A listener that plays another animation still reads the name of the one that ended.
+        const std::string name = current;
+        completed.emit(name);
     }
 
     // The next queued animation takes over when the time crosses the end of a pass, unless a listener already switched animations.

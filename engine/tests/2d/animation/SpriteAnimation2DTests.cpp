@@ -147,6 +147,25 @@ TEST_F(SpriteAnimator2DTest, StopsTheStepWhenACallbackReplacesTheAnimation) {
     EXPECT_LT(animator.getFrame(), 2U);
 }
 
+TEST_F(SpriteAnimator2DTest, KeepsTheNameOfAnEndedAnimationWhileAListenerPlaysAnother) {
+    test::EngineFixture fixture;
+    const graphics::Texture texture = fixture.engine().getGraphics().createTexture(graphics::Image(64, 16));
+    SpriteAnimator2D animator;
+    animator.add("an attack that swings the heavy sword", makeStrip(texture, animation::Loop::Once));
+    animator.add("a rest that breathes slowly in the cold", makeStrip(texture, animation::Loop::Loop));
+    std::string ended;
+    // clang-format off
+    animator.completed.connect([&](std::string_view name) {
+        animator.play("a rest that breathes slowly in the cold");
+        ended = name;
+    });
+    // clang-format on
+    animator.play("an attack that swings the heavy sword");
+    animator.update(1.0F);
+    EXPECT_EQ(ended, "an attack that swings the heavy sword");
+    EXPECT_EQ(animator.getCurrent(), "a rest that breathes slowly in the cold");
+}
+
 TEST_F(SpriteAnimator2DTest, RefusesTimesThatAreNotFinite) {
     test::EngineFixture fixture;
     const graphics::Texture texture = fixture.engine().getGraphics().createTexture(graphics::Image(64, 16));
