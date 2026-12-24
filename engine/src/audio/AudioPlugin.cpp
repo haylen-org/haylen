@@ -12,6 +12,7 @@
 #include "audio/MixerService.hpp"
 #include "audio/SessionService.hpp"
 #include "audio/SoundData.hpp"
+#include "audio/SoundsService.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/audio/DecodersClient.hpp"
 #include "haylen/audio/EffectFactory.hpp"
@@ -22,6 +23,7 @@
 #include "haylen/audio/OutputClient.hpp"
 #include "haylen/audio/SessionClient.hpp"
 #include "haylen/audio/Sound.hpp"
+#include "haylen/audio/SoundsClient.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/FrameClock.hpp"
@@ -36,7 +38,7 @@
 
 namespace haylen::audio {
 
-AudioPlugin::AudioPlugin(Mixer::Setup platformSetup) : setup(std::move(platformSetup)), mixerService(std::make_unique<MixerService>()), decodersService(std::make_unique<DecodersService>(decoders)), effectsService(std::make_unique<EffectsService>()), sessionService(std::make_unique<SessionService>()) {}
+AudioPlugin::AudioPlugin(Mixer::Setup platformSetup) : setup(std::move(platformSetup)), mixerService(std::make_unique<MixerService>()), decodersService(std::make_unique<DecodersService>(decoders)), effectsService(std::make_unique<EffectsService>()), soundsService(std::make_unique<SoundsService>(decoders)), sessionService(std::make_unique<SessionService>()) {}
 
 AudioPlugin::~AudioPlugin() = default;
 
@@ -48,6 +50,7 @@ void AudioPlugin::define(core::PluginDefinition& definition) {
     definition.provide(MixerClient::kName, mixerService->getObject());
     definition.provide(DecodersClient::kName, decodersService->getObject());
     definition.provide(EffectsClient::kName, effectsService->getObject());
+    definition.provide(SoundsClient::kName, soundsService->getObject());
     definition.provide(SessionClient::kName, sessionService->getObject());
     definition.require(storage::SettingsSectionsClient::kName, sectionsObject, core::PluginDefinition::Need::Optional);
     definition.require(OutputClient::kName, outputObject, core::PluginDefinition::Need::Optional);
@@ -67,6 +70,8 @@ void AudioPlugin::start(core::Engine& engine) {
     types.add<Mixer::AudioBuffering>();
     EffectFactory::addTypes(types);
     effectsService->start(types, engine.getKernel().getLifetimes());
+    types.add<SoundData>();
+    soundsService->start(types);
 
     // The plugins of the decoders, the built-in ones included, start after this one and add the extensions of their formats to the type.
     // clang-format off
@@ -86,6 +91,11 @@ void AudioPlugin::start(core::Engine& engine) {
             data->replace(*fresh.getData());
         },
     }, getLifetime());
+    engine.getAssets().addKind<std::shared_ptr<SoundData>, SoundData>("sound", types, [](SoundData& data, const assets::Manager::Request&) {
+        return data.shared_from_this();
+    }, [](const std::shared_ptr<SoundData>& live, const std::shared_ptr<SoundData>& made, const assets::Manager::Request&) {
+        live->replace(*made);
+    });
     engine.getAssets().addType<std::shared_ptr<const HrtfSet>, std::shared_ptr<HrtfSet>, HrtfSet>({
         .name = "hrtfSet",
         .extensions = {".hrtf"},

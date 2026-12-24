@@ -217,7 +217,7 @@ void OpusPlugin::start(haylen::core::Engine& engine) {
 
 ### The mixer for plugins of any language
 
-The audio plugin provides the mixer, the decoders and the effects of the engine to plugins of any language through the [plugin contract](../tools/contract.md), whose description is `engine/contract/audio.json`. The service `haylen.audio.Mixer` does everything that the C++ mixer does: it plays sounds and music, changes voices, buses, limits, the listener and the spatialization, adds effects, puts a spatializer and a head for binaural sound in place, reads the route, the format and the state of the output and opens taps of the mix. The registry `haylen.audio.Decoders` adds the decoders of plugins under an owner and opens files through every decoder. The mixer plays through the audio that the app chose, so an app that replaces the audio of the engine keeps plugins playing through its mixer.
+The audio plugin provides the mixer, the decoders, the sounds and the effects of the engine to plugins of any language through the [plugin contract](../tools/contract.md), whose description is `engine/contract/audio.json`. The service `haylen.audio.Mixer` does everything that the C++ mixer does: it plays sounds and music, changes voices, buses, limits, the listener and the spatialization, adds effects, puts a spatializer and a head for binaural sound in place, reads the route, the format and the state of the output and opens taps of the mix. The registry `haylen.audio.Decoders` adds the decoders of plugins under an owner and opens files through every decoder. The mixer plays through the audio that the app chose, so an app that replaces the audio of the engine keeps plugins playing through its mixer.
 
 A plugin of any language hands the mixer objects of its own:
 
@@ -255,6 +255,36 @@ void SynthPlugin::play(haylen::core::Engine& engine) {
 ```
 
 The options of the contract are plain structs, so a plugin fills every value it needs, such as the volume and the pitch, which play nothing at 0. The function `MixerValues::makePlayOptions` fills them with the defaults of the C++ mixer for a bus, and `MixerValues::findBus` answers nothing for a name without a bus, where `findBus` of the client fails with `notFound`. A `SoundObject` lends a `haylen::audio::Sound` to the mixer while it lives, an `EffectObject` lends a `std::shared_ptr<haylen::audio::Effect>`, whose `take` hands the lent object to a call that keeps the effect, such as `addEffect`, and `LiveStream::lend` lends a `std::shared_ptr<haylen::platform::AudioStream>`, which plays as it is. The functions `SoundObject::find` and `EffectObject::find` give back the sound or the effect of the engine behind an object that the mixer hands out, such as the music that `getMusic` returns or the effects that `listEffects` and `listBusEffects` write, and a `HrtfSet` keeps the `.hrtf` file of its responses in `getFile`, which `setHrtfSet` takes and `getHrtfSet` answers. The parts of the engine outside the audio play through the client the same way: the listeners and the sounds of nodes, the 3D sound occlusion, the sound of videos, the sounds of the UI and the statistics of the debug tools, so they follow a mixer that a plugin provides. A bus is the handle that `addBus` or `findBus` returns, which a call answers with `stale` once the bus left, and a voice is the same number that `haylen.audio` gives scripts. Everything that `haylen.audio` does with the mixer goes through `haylen.audio.Mixer` too: the plays, the voices, the buses and their effects, the listener, the spatialization, the head, the taps, the zones and the state of the output, so a plugin that provides the mixer hears every call of a script and answers every question.
+
+### Sound files from plugins
+
+A plugin plays a sound file of the app as scripts do, as an asset of the type `sound`. The service `haylen.assets.Assets` loads it, with `stream` in its options for a [streamed sound](#streamed-sounds), and `getValue` answers the sound as an object of the registered type `Sound`. The service `haylen.audio.Sounds` turns that object into the one that `play` and `playMusic` of the mixer take:
+
+```c
+static HaylenResult playChime(const JinglesState* state, HaylenHandle chime, const HaylenAudioMixerPlayOptions* options, HaylenHandle* voice, HaylenError* error) {
+    const HaylenAssetsAssetsTable* assets = (const HaylenAssetsAssetsTable*)state->assets.table;
+    const HaylenAudioSoundsTable* sounds = (const HaylenAudioSoundsTable*)state->sounds.table;
+    const HaylenAudioMixerTable* mixer = (const HaylenAudioMixerTable*)state->mixer.table;
+
+    // The call "assets->load" of the type "sound" returned the handle "chime".
+    HaylenInstance value;
+    HaylenObject sound;
+    HaylenResult result = assets->getValue(state->assets.self, chime, &value, error);
+    if (result == HAYLEN_RESULT_OK) {
+        result = sounds->fromInstance(state->sounds.self, value, &sound, error);
+    }
+
+    if (result != HAYLEN_RESULT_OK) {
+        return result;
+    }
+
+    result = mixer->play(state->mixer.self, sound, options, voice, error);
+    ((const HaylenAudioSoundTable*)sound.table)->release(sound.self);
+    return result;
+}
+```
+
+The mixer keeps what the voice plays, so the plugin releases its object at once, and keeps the handle of the asset for as long as it plays the sound often. A file that is no asset, such as one that the plugin downloaded, becomes a sound with `Sounds.open`, decoded or streamed. The call `getInstance` answers a sound as an object of the type `Sound`, so an [asset type of a plugin](../content/loading.md#objects-of-the-engine-from-a-plugin), such as one of a bank of sounds, hands out sounds that every script and every part of the engine plays.
 
 ### Effects of the engine from plugins
 

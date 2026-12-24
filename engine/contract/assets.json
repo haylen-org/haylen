@@ -536,7 +536,7 @@
         },
         {
           "name": "getValue",
-          "documentation": "Returns the value of an asset of a type of a plugin or of a type of the engine that shares its value, such as the texture of an asset of `texture`, which `Textures.fromInstance` takes, or the skeleton of one of `skeleton2d`, which `Skeletons2D.fromInstance` takes, failing with `unsupported` for an asset of any other type of the engine. The value lives as long as the handle of the asset, and a plugin that keeps it for longer takes a handle of its own with `fromInstance`.",
+          "documentation": "Returns the value of an asset of a type of a plugin or of a type of the engine that shares its value, such as the texture of an asset of `texture`, which `Textures.fromInstance` takes, or the skeleton of one of `skeleton2d`, which `Skeletons2D.fromInstance` takes, or the sound of one of `sound`, which `haylen.audio.Sounds` hands the mixer, failing with `unsupported` for an asset of any other type of the engine. The value lives as long as the handle of the asset, and a plugin that keeps it for longer takes a handle of its own with `fromInstance`.",
           "thread": "frame",
           "errors": [
             "stale",

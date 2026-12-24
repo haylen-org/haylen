@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 358 of the contract.
+The engine follows version 359 of the contract.
 
 ## The context ai
 
@@ -1138,7 +1138,7 @@ In Lua: Scripts load, preload and release assets through `haylen.assets`, whose 
 | `load(type: string, path: string, options: variant, owner: owner)` | `handle<Asset>` | `frame` | `invalid`, `notFound`, `failed`, `stale` | Loads an asset now and holds it, failing with `notFound` for a type that does not exist, with `invalid` for options that the type does not take and with `failed` for a file that is missing, that is not on the device, which only a load in the background brings, or that does not load. |
 | `preload(type: string, path: string, options: variant, owner: owner, loaded: callback<Loaded>)` | Nothing | `frame` | `invalid`, `notFound`, `stale` | Loads an asset in the background, after the content that is not on the device came down, and calls the callback once on the frame thread with the asset, which it holds, or with the sentence of the failure. The end of the owner gives the load up and drops its callback. |
 | `release(asset: handle<Asset>)` | Nothing | `frame` | `stale` | Lets an asset go, which leaves the cache once nothing else holds it. |
-| `getValue(asset: handle<Asset>)` | `instance` | `frame` | `stale`, `unsupported` | Returns the value of an asset of a type of a plugin or of a type of the engine that shares its value, such as the texture of an asset of `texture`, which `Textures.fromInstance` takes, or the skeleton of one of `skeleton2d`, which `Skeletons2D.fromInstance` takes, failing with `unsupported` for an asset of any other type of the engine. The value lives as long as the handle of the asset, and a plugin that keeps it for longer takes a handle of its own with `fromInstance`. |
+| `getValue(asset: handle<Asset>)` | `instance` | `frame` | `stale`, `unsupported` | Returns the value of an asset of a type of a plugin or of a type of the engine that shares its value, such as the texture of an asset of `texture`, which `Textures.fromInstance` takes, or the skeleton of one of `skeleton2d`, which `Skeletons2D.fromInstance` takes, or the sound of one of `sound`, which `haylen.audio.Sounds` hands the mixer, failing with `unsupported` for an asset of any other type of the engine. The value lives as long as the handle of the asset, and a plugin that keeps it for longer takes a handle of its own with `fromInstance`. |
 
 #### The struct `Assets.Loaded` of assets
 
@@ -1750,8 +1750,8 @@ In Lua: A script makes the same effects with `audio.newEffect` of `haylen.audio`
 | `fromObject(effect: object<Effect>, owner: owner)` | `handle<Effect>` | `frame` | `stale`, `unsupported` | Returns a handle of an effect of the engine that another part of the app put into the mixer, such as the limiter of the bus `master` that `Mixer.listBusEffects` writes. It fails with `unsupported` for an effect that a plugin wrote. |
 | `share(effect: handle<Effect>)` | `object<Effect>` | `frame` | `stale` | Returns the effect as the object that the calls of the mixer take, such as `addBusEffect`, which then releases the object, and `removeBusEffect`, whose caller releases it. Every object of one effect names the same effect. |
 | `getInstance(effect: handle<Effect>)` | `instance` | `frame` | `stale` | Returns the effect as an object of its registered type, whose properties are the options of its kind, what it measures, such as the `reduction` of a `Limiter`, and the `attached` and `tail` of every effect. The object is valid while the handle is. |
-| `readFrequencies(effect: handle<Effect>, levels: view)` | `u64` | `frame` | `stale`, `unsupported` | Writes the level of each frequency bin of the newest spectrum of an effect of the kind `analyzer` into the view, from the lowest frequency, as many as fit, and returns how many it wrote. A level runs from 0 at the `minDecibels` of the effect to 1 at its `maxDecibels`. It fails with `unsupported` for an effect of another kind. |
-| `readWaveform(effect: handle<Effect>, samples: view)` | `u64` | `frame` | `stale`, `unsupported` | Writes the newest samples that an effect of the kind `analyzer` heard into the view, the oldest first and mixed down to one channel, as many as fit, and returns how many it wrote. It fails with `unsupported` for an effect of another kind. |
+| `readFrequencies(effect: handle<Effect>, levels: view)` | `u64` | `frame` | `invalid`, `stale`, `unsupported` | Writes the level of each frequency bin of the newest spectrum of an effect of the kind `analyzer` into the view, from the lowest frequency, as many as fit, and returns how many it wrote. A level runs from 0 at the `minDecibels` of the effect to 1 at its `maxDecibels`. It fails with `unsupported` for an effect of another kind and with `invalid` for a view that holds no whole number of floats. |
+| `readWaveform(effect: handle<Effect>, samples: view)` | `u64` | `frame` | `invalid`, `stale`, `unsupported` | Writes the newest samples that an effect of the kind `analyzer` heard into the view, the oldest first and mixed down to one channel, as many as fit, and returns how many it wrote. It fails with `unsupported` for an effect of another kind and with `invalid` for a view that holds no whole number of floats. |
 | `release(effect: handle<Effect>)` | Nothing | `frame` | `stale` | Lets the handle go, while the effect goes on in the voice or the bus that it processes. |
 
 #### The struct `Effects.Options` of audio
@@ -1762,6 +1762,27 @@ The effect to make.
 | --- | --- | --- |
 | `kind` | `string` | The name of the kind: `lowpass`, `highpass`, `bandpass`, `notch`, `allpass`, `peak`, `lowShelf`, `highShelf`, `delay`, `reverb`, `earlyReflections`, `limiter`, `analyzer`, `compressor`, `distortion`, `chorus`, `flanger`, `gain`, `pitchShift` or `bitcrusher`. |
 | `values` | `variant` | A map with the options of the kind by their names, such as `cutoff` and `q` of a `lowpass`, or null for the defaults of the kind. |
+
+### `haylen.audio.Sounds`
+
+A singleton service. The sounds of the engine for plugins, such as a sound file of the app or a file that a plugin downloaded, decoded or streamed, as the objects that `Mixer.play` and `Mixer.playMusic` take. A sound of a file of the app loads through `haylen.assets.Assets` as an asset of the type `sound`, whose value is an object of the registered type `Sound`. The C++ layer calls it through `audio::SoundsClient` and implements it through `audio::SoundsProvider`.
+
+In Lua: A script loads the same sounds as assets of the type `sound` through `haylen.assets` and makes others with `audio.newSound` of `haylen.audio`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `open(file: taken object<io.PackageReader>, options: struct<Options>)` | `object<Sound>` | `any` | `failed`, `unsupported` | Makes a sound of a file through the decoder that recognizes it, such as a file that a plugin holds in memory. A worker calls it for a sound that decodes whole, since a long one takes a while. It fails with `failed` for a file that no decoder recognizes or that does not decode. |
+| `fromInstance(instance: instance)` | `object<Sound>` | `frame` | `invalid` | Returns the sound of an object of the registered type `Sound`, such as the value that `Assets.getValue` answers for an asset of `sound`, as the object that the mixer takes. The sound stays after the asset goes. It fails with `invalid` for an object of another type. |
+| `getInstance(sound: object<Sound>)` | `instance` | `frame` | `unsupported` | Returns a sound of the engine as an object of the registered type `Sound`, which an asset type of a plugin hands out as the value of its assets, so the app loads them as sounds. The object is valid while the sound is. It fails with `unsupported` for a sound that a plugin wrote. |
+
+#### The struct `Sounds.Options` of audio
+
+How a sound opens.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The name that the failures of the sound tell, such as its path, or an empty text. |
+| `streamed` | `bool` | Whether the sound keeps the file and decodes it while it plays, which suits music of any length, instead of decoding it whole now. |
 
 ### `haylen.audio.Session`
 

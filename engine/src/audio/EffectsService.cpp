@@ -9,6 +9,7 @@
 #include "core/VariantJson.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/FloatBuffer.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "varn/dataview/DataView.h"
@@ -75,11 +76,13 @@ HaylenInstance EffectsService::getInstance(HaylenHandle effect) {
 }
 
 std::uint64_t EffectsService::readFrequencies(HaylenHandle effect, varn_dataview* levels) {
-    return getAnalyzer(effect).readFrequencies(getFloats(levels));
+    Analyzer& analyzer = getAnalyzer(effect);
+    return core::ContractError::asInvalidResult([&] { return analyzer.readFrequencies(core::FloatBuffer(varn::dataview::DataView::share(levels)).getValues()); });
 }
 
 std::uint64_t EffectsService::readWaveform(HaylenHandle effect, varn_dataview* samples) {
-    return getAnalyzer(effect).readWaveform(getFloats(samples));
+    Analyzer& analyzer = getAnalyzer(effect);
+    return core::ContractError::asInvalidResult([&] { return analyzer.readWaveform(core::FloatBuffer(varn::dataview::DataView::share(samples)).getValues()); });
 }
 
 void EffectsService::release(HaylenHandle effect) {
@@ -102,11 +105,6 @@ Analyzer& EffectsService::getAnalyzer(HaylenHandle effect) const {
     }
 
     return *analyzer;
-}
-
-std::span<float> EffectsService::getFloats(varn_dataview* target) {
-    const varn::dataview::DataView view = varn::dataview::DataView::share(target);
-    return {reinterpret_cast<float*>(view.data()), view.size() / sizeof(float)};
 }
 
 } // namespace haylen::audio

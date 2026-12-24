@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `bd3445b7b61a4326bf8cc3066e56c5d2883fe012392b2679bbeb5a98c3ed0f5c`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `f3ba2213496d48d0a78f5b43eef651d708150c4983ea0d1efe3ed3fa7eba83b1`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -329,6 +329,16 @@ typedef struct HaylenAudioEffectsOptions {
 
 // The id of the type of `HaylenAudioEffectsOptions`, the hash of `haylen.audio.Effects.Options`.
 static const uint64_t HAYLEN_AUDIO_EFFECTS_OPTIONS_TYPE = 0x78AEAB31C0F898BCULL;
+
+// How a sound opens.
+typedef struct HaylenAudioSoundsOptions {
+    HaylenStruct header;
+    HaylenString name;
+    bool streamed;
+} HaylenAudioSoundsOptions;
+
+// The id of the type of `HaylenAudioSoundsOptions`, the hash of `haylen.audio.Sounds.Options`.
+static const uint64_t HAYLEN_AUDIO_SOUNDS_OPTIONS_TYPE = 0x4B7AF1C203C88E1AULL;
 
 // What the mixer of the app does while a request lasts.
 enum HaylenAudioSessionYield { HAYLEN_AUDIO_SESSION_YIELD_NONE = 0, HAYLEN_AUDIO_SESSION_YIELD_DUCK = 1, HAYLEN_AUDIO_SESSION_YIELD_PAUSE = 2 };
@@ -714,13 +724,26 @@ typedef struct HaylenAudioEffectsTable {
     HaylenResult (*share)(void* self, HaylenHandle effect, HaylenObject* result, HaylenError* error);
     // Returns the effect as an object of its registered type, whose properties are the options of its kind, what it measures, such as the `reduction` of a `Limiter`, and the `attached` and `tail` of every effect. The object is valid while the handle is.
     HaylenResult (*getInstance)(void* self, HaylenHandle effect, HaylenInstance* result, HaylenError* error);
-    // Writes the level of each frequency bin of the newest spectrum of an effect of the kind `analyzer` into the view, from the lowest frequency, as many as fit, and returns how many it wrote. A level runs from 0 at the `minDecibels` of the effect to 1 at its `maxDecibels`. It fails with `unsupported` for an effect of another kind.
+    // Writes the level of each frequency bin of the newest spectrum of an effect of the kind `analyzer` into the view, from the lowest frequency, as many as fit, and returns how many it wrote. A level runs from 0 at the `minDecibels` of the effect to 1 at its `maxDecibels`. It fails with `unsupported` for an effect of another kind and with `invalid` for a view that holds no whole number of floats.
     HaylenResult (*readFrequencies)(void* self, HaylenHandle effect, varn_dataview* levels, uint64_t* result, HaylenError* error);
-    // Writes the newest samples that an effect of the kind `analyzer` heard into the view, the oldest first and mixed down to one channel, as many as fit, and returns how many it wrote. It fails with `unsupported` for an effect of another kind.
+    // Writes the newest samples that an effect of the kind `analyzer` heard into the view, the oldest first and mixed down to one channel, as many as fit, and returns how many it wrote. It fails with `unsupported` for an effect of another kind and with `invalid` for a view that holds no whole number of floats.
     HaylenResult (*readWaveform)(void* self, HaylenHandle effect, varn_dataview* samples, uint64_t* result, HaylenError* error);
     // Lets the handle go, while the effect goes on in the voice or the bus that it processes.
     HaylenResult (*release)(void* self, HaylenHandle effect, HaylenError* error);
 } HaylenAudioEffectsTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenAudioSoundsTable`.
+static const char HAYLEN_AUDIO_SOUNDS_SERVICE[] = "haylen.audio.Sounds";
+
+// The sounds of the engine for plugins, such as a sound file of the app or a file that a plugin downloaded, decoded or streamed, as the objects that `Mixer.play` and `Mixer.playMusic` take. A sound of a file of the app loads through `haylen.assets.Assets` as an asset of the type `sound`, whose value is an object of the registered type `Sound`.
+typedef struct HaylenAudioSoundsTable {
+    // Makes a sound of a file through the decoder that recognizes it, such as a file that a plugin holds in memory. A worker calls it for a sound that decodes whole, since a long one takes a while. It fails with `failed` for a file that no decoder recognizes or that does not decode.
+    HaylenResult (*open)(void* self, HaylenObject file, const HaylenAudioSoundsOptions* options, HaylenObject* result, HaylenError* error);
+    // Returns the sound of an object of the registered type `Sound`, such as the value that `Assets.getValue` answers for an asset of `sound`, as the object that the mixer takes. The sound stays after the asset goes. It fails with `invalid` for an object of another type.
+    HaylenResult (*fromInstance)(void* self, HaylenInstance instance, HaylenObject* result, HaylenError* error);
+    // Returns a sound of the engine as an object of the registered type `Sound`, which an asset type of a plugin hands out as the value of its assets, so the app loads them as sounds. The object is valid while the sound is. It fails with `unsupported` for a sound that a plugin wrote.
+    HaylenResult (*getInstance)(void* self, HaylenObject sound, HaylenInstance* result, HaylenError* error);
+} HaylenAudioSoundsTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenAudioSessionTable`.
 static const char HAYLEN_AUDIO_SESSION_SERVICE[] = "haylen.audio.Session";

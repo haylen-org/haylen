@@ -350,6 +350,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/audio/LiveSourceStream.cpp
   src/audio/LiveStream.cpp
   src/audio/SoundObject.cpp
+  src/audio/SoundsService.cpp
   src/audio/LentSoundStream.cpp
   src/audio/LentTap.cpp
   src/audio/Limiter.cpp

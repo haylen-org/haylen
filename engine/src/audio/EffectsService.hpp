@@ -57,7 +57,6 @@ class EffectsService final : public EffectsProvider {
     // Returns the effect of a handle, and throws `core::ContractError` with `stale` for one that was released or whose owner ended.
     [[nodiscard]] const std::shared_ptr<Effect>& get(HaylenHandle effect) const;
     [[nodiscard]] Analyzer& getAnalyzer(HaylenHandle effect) const;
-    [[nodiscard]] static std::span<float> getFloats(varn_dataview* target);
 
     const core::TypeRegistry* types = nullptr;
     core::LifetimesService* lifetimes = nullptr;
