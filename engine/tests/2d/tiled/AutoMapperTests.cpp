@@ -248,6 +248,7 @@ TEST_F(AutoMapperTest, FiltersMapsAndRefusesBrokenRuleMaps) {
 
     EXPECT_THROW(static_cast<void>(mapper(document(1, 1, core::Json::array({layer("output_decor", 1, 1, {kFlower})})))), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(mapper(document(1, 1, core::Json::array({layer("regions", 1, 1, {kGrass}), layer("input_ground", 1, 1, {kGrass}), layer("output_decor", 1, 1, {kFlower})})))), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(mapper(document(1, 1, core::Json::array({layer("input_ground", 1, 1, {kGrass}), layer("output_decor", 1, 1, {50U})})))), std::invalid_argument);
     core::Json strange = document(1, 1, core::Json::array({layer("input_ground", 1, 1, {kEmpty}), layer("output_decor", 1, 1, {kFlower})}));
     strange["tilesets"][1]["tiles"][0]["properties"][0]["value"] = "Maybe";
     EXPECT_THROW(static_cast<void>(mapper(strange)), std::invalid_argument);

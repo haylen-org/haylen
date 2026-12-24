@@ -189,6 +189,9 @@ class AutoMapper final {
 
     // Tells each condition what the rule uses on its layer, and drops the conditions that hold everywhere.
     static void finishInputs(Rule& rule);
+
+    // Refuses an output that no map could take before a rule writes anything.
+    static void requireOutputTile(const Map2D& map, std::uint32_t gid);
     static void readOutput(const Map2D& map, const OutputSource& output, Rule& rule);
     [[nodiscard]] static Options readRuleOptions(const Map2D& map, const Layer& layer, const Rule& rule, Options defaults);
     [[nodiscard]] static Match matchOf(const Map2D& map, std::uint32_t gid);

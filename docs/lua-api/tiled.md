@@ -771,7 +771,7 @@ Automapping applies the rules of Tiled to a map at run time, the way the editor 
 
 Applies the rules to the map and returns how many times they matched. The renderers and the collision of the map follow the layers they changed. The table `options` is optional. Its only key, `seed`, makes the random outputs and probabilities the same every time. Without it, they differ from call to call. An unknown key raises `Unknown option "<key>".`.
 
-These errors can happen, some when the rules load and some when they apply:
+These errors can happen when the rules load:
 
 - A rule map without input or output layers raises `The rule map "<path>" needs an input layer and an output layer.`.
 - A rule map with `regions` layers raises `The rule map "<path>" has "regions" layers, which rule maps do not take. Remove them, so its rules follow the tiles of their input and output layers.`.

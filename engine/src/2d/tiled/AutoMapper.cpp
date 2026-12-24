@@ -125,13 +125,9 @@ struct AutoMapper::Target {
         return firstGid ? (*firstGid + (Map2D::tileId(gid) - reference->firstGid)) | (gid & Map2D::kFlagMask) : kMissingTile;
     }
 
-    // A tile of the output of a rule map takes the global id of its tileset in the map, which joins the map when the map lacks it.
+    // A tile of the output of a rule map, whose tileset was checked as the rules compiled, takes the global id of its tileset in the map, which joins the map when the map lacks it.
     [[nodiscard]] std::uint32_t translate(const Map2D& rules, std::uint32_t gid) {
         const Map2D::TilesetReference* reference = rules.findTileset(gid);
-        if (reference == nullptr) {
-            throw std::invalid_argument("A rule map outputs the tile \"" + std::to_string(Map2D::tileId(gid)) + "\", which no tileset of the rule map holds.");
-        }
-
         const Tileset* tileset = reference->tileset.get();
         auto found = firstGids.find(tileset);
         if (found == firstGids.end()) {
@@ -450,6 +446,12 @@ void AutoMapper::finishInputs(Rule& rule) {
     std::erase_if(rule.inputs, [](const InputIndex& index) { return index.targets.empty(); });
 }
 
+void AutoMapper::requireOutputTile(const Map2D& map, std::uint32_t gid) {
+    if (map.findTileset(gid) == nullptr) {
+        throw std::invalid_argument("A rule map outputs the tile \"" + std::to_string(Map2D::tileId(gid)) + "\", which no tileset of the rule map holds.");
+    }
+}
+
 // An output index with nothing in the rule is never chosen, and the top layer of an index sets its probability.
 void AutoMapper::readOutput(const Map2D& map, const OutputSource& output, Rule& rule) {
     OutputLayer written{.layer = output.target, .objects = output.layer->kind == Layer::Kind::Object};
@@ -464,6 +466,7 @@ void AutoMapper::readOutput(const Map2D& map, const OutputSource& output, Rule& 
     for (const Cell cell : rule.region) {
         if (output.layer->kind == Layer::Kind::Tile) {
             if (const std::uint32_t gid = output.layer->getGid(cell.x, cell.y); gid != 0) {
+                requireOutputTile(map, gid);
                 written.cells.push_back({{cell.x - rule.origin.x, cell.y - rule.origin.y}, {.match = matchOf(map, gid), .gid = gid}});
             }
         }
@@ -471,6 +474,10 @@ void AutoMapper::readOutput(const Map2D& map, const OutputSource& output, Rule& 
 
     for (const Object& object : output.layer->objects) {
         if (std::ranges::find(rule.region, objectCell(object, map)) != rule.region.end()) {
+            if (object.gid != 0) {
+                requireOutputTile(map, object.gid);
+            }
+
             Object placed = object;
             placed.position -= math::Vec2{static_cast<float>(rule.origin.x), static_cast<float>(rule.origin.y)} * objectCellSize(map);
             written.placed.push_back(std::move(placed));
