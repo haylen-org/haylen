@@ -1219,7 +1219,7 @@ The contract has a version, `Module.haylen.editor.protocol`, which is `6`. A lat
 const answer = await Module.haylen.editor.request(method, params);
 ```
 
-Each request gets an id, which its answer carries as `request`, and a promise. The promise resolves once the request completed, and rejects with an `Error` whose `code` is a stable code and whose message is a sentence for the person. The codes are `invalidRequest`, `invalidPath`, `missingFile`, `projectBudget`, `package` for bytes that are no zipped package, `notEditable` for the runtime of a release, `notRunning` when no app plays or a stop ended the app before it started, `unsupported`, `disposed` for a request that the end of the runtime left without an answer or that came after it, `terminated` for a worker that the editor terminated and `failed`. A request made before the runtime started waits for it.
+Each request gets an id, which its answer carries as `request`, and a promise. The promise resolves once the request completed, and rejects with an `Error` whose `code` is a stable code and whose message is a sentence for the person. The codes are `invalidRequest`, `invalidPath`, `missingFile`, `projectBudget`, `package` for bytes that are no zipped package, `notEditable` for the runtime of a release, `notRunning` when no app plays, when the package holds no files to run or when a stop ended the app before it answered, `unsupported`, `disposed` for a request that the end of the runtime left without an answer or that came after it, `terminated` for a worker that the editor terminated and `failed` for every other failure, which its message names. A request made before the runtime started waits for it, and fails with `failed` and the reason when the runtime cannot start, such as when its module, its worker script or a web module of the page does not load. That reason reaches `onError` too.
 
 | Request | Params | Answer |
 | --- | --- | --- |
@@ -1231,8 +1231,8 @@ Each request gets an id, which its answer carries as `request`, and a promise. T
 | `loadZip` | `{bytes}`, an `ArrayBuffer` or a view of one | `{revision, app, error}` once the app of the zipped package started |
 | `stop` | | `{revision}` once the app ended |
 | `pause`, `resume` | | `{paused}` |
-| `console` | `{line}` | `{ok, output}` once the next frame ran the line |
-| `inspect` | `{path}` | `{path, entries}` |
+| `console` | `{line}` | `{ok, output}` once the next frame ran the line, which on a paused app comes once it resumed |
+| `inspect` | `{path}` | `{path, entries}` once the next frame read them, as for `console` |
 | `setLogPoints` | `{path, logPoints}` | `{logPoints}` with `{line, set, reason}` for each one |
 | `watchErrors` | `{watch}` | `{watch}` |
 | `errorStack` | | `{message, frames}` of the last watched error |
@@ -1258,7 +1258,7 @@ A page without a release, `packageData` or `packageUrl`, such as a page of the e
 
 #### Applying changes
 
-The request `applyChanges` hands the changed files to the app as one batch at the start of the next frame. Its answer comes once that frame ended and carries the revision that the batch applied. A page in development reloads them the way [hot reload](../core/lua.md#hot-reload) applies saved files, and the `report` is the [reload report](#reload-reports) of the batch, which tells for every file whether it applied in place or restarts the app and why, or `null` when no file changed since the last `applyChanges`. The engine restarts the app itself for a file that needs it, so an editor never restarts it on its own and never guesses from the extension of a file. Any other page restarts the app, and the `report` is `{revision, outcome: "restart", restarted: true, reason, files}` with every file restarting for that reason. A paused app applies no changes, so the answer comes once it resumed, and a request without a playing app fails with `notRunning`.
+The request `applyChanges` hands the changed files to the app as one batch at the start of the next frame. Its answer comes once that frame ended and carries the revision that the batch applied. A page in development reloads them the way [hot reload](../core/lua.md#hot-reload) applies saved files, and the `report` is the [reload report](#reload-reports) of the batch, which tells for every file whether it applied in place or restarts the app and why, or `null` when no file changed since the last `applyChanges`. The engine restarts the app itself for a file that needs it, so an editor never restarts it on its own and never guesses from the extension of a file. Any other page restarts the app, and the `report` is `{revision, outcome: "restart", restarted: true, reason, files}` with every file restarting for that reason. A paused app applies no changes, so the answer comes once it resumed, and a request without a playing app fails with `notRunning`, as one does that waits when the app stops. An app that `run` or `loadZip` starts reads every file as the package holds it, so a request that still waited then answers with `null` as its `report`.
 
 A module that fails to reload keeps running the code it had, while the package keeps the new file, so the report rejects the file with its error and the error screen shows it. Nothing rolls the file back. The next batch that fixes the module, or that writes the exact text that the module runs, resumes the app. An error of a lifecycle step, or the execution budget, is no error a reload fixes, so the next batch restarts the app.
 
@@ -1324,7 +1324,7 @@ for (const command of editor.extensions.list("command")) {
 
 #### Inspecting the app
 
-The request `inspect` lists the values of the running app at a path of the [inspector](../lua-api/debug.md#inspector), without changing anything: an empty path lists the roots, such as `watched`, `scenes`, `globals` and `worlds3d`, and a path such as `scenes.1` lists the keys of that value. The root [`worlds3d`](../lua-api/debug.md#worlds-of-3d-in-the-inspector) gives an editor the scene of 3D: the tree of the nodes of each world with their components, meshes, materials and lights. Each entry is `{key, type, value, editable, expandable}`, where `value` is the value as short text, `editable` tells whether the inspector edits it and `expandable` tells whether the path of the entry lists more, and a property of a native object adds the `group`, `hint`, `unit` and `options` that its [type](../core/types.md) gives it. The inspector reads tables raw, so it never runs code of the app. A request outside development fails with `unsupported` unless `debug.console` of `haylen.json` turns the console on, and a path that leads nowhere fails with `invalidPath`.
+The request `inspect` lists the values of the running app at a path of the [inspector](../lua-api/debug.md#inspector), without changing anything: an empty path lists the roots, such as `watched`, `scenes`, `globals` and `worlds3d`, and a path such as `scenes.1` lists the keys of that value. The root [`worlds3d`](../lua-api/debug.md#worlds-of-3d-in-the-inspector) gives an editor the scene of 3D: the tree of the nodes of each world with their components, meshes, materials and lights. Each entry is `{key, type, value, editable, expandable}`, where `value` is the value as short text, `editable` tells whether the inspector edits it and `expandable` tells whether the path of the entry lists more, and a property of a native object adds the `group`, `hint`, `unit` and `options` that its [type](../core/types.md) gives it. The inspector reads tables raw, so it never runs code of the app. A request outside development fails with `unsupported` unless `debug.console` of `haylen.json` turns the console on, and so does one to an app that removed the plugin `haylen.debug`, while a path that leads nowhere fails with `invalidPath`.
 
 #### Debugging the app
 
@@ -1366,7 +1366,7 @@ async function showLastError() {
 
 #### Ending the runtime
 
-The request `dispose` ends the runtime for good: the app stops, the player ends with its window and its graphics device, the web parts of the plugins stop with their `stop(context)`, the last plugin first, every audio context and its processors close, and the user data reaches its database. Its answer comes once all of that ended, so the page can then remove the frame that hosts the runtime. Every later request fails with `disposed`.
+The request `dispose` ends the runtime for good: the app stops, the player ends with its window and its graphics device, the web parts of the plugins stop with their `stop(context)`, the last plugin first, every audio context and its processors close, and the user data reaches its database. Its answer comes once all of that ended, so the page can then remove the frame that hosts the runtime. A browser that refuses to write the user data fails the request with `failed` and its reason, after the runtime ended all the same. Every later request fails with `disposed`.
 
 #### Loading the engine parts of plugins
 

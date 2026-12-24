@@ -21,6 +21,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/ExceptionText.hpp"
 #include "haylen/debug/Counters.hpp"
+#include "haylen/debug/DebugPlugin.hpp"
 #include "haylen/debug/Inspector.hpp"
 #include "haylen/debug/Profiler.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
@@ -101,6 +102,12 @@ void Editor::hear(const core::EmbeddingClient::Report& report) {
     case core::EmbeddingClient::ReportKind::FrameFinished:
         if (engine != nullptr) {
             reportFrame(*engine);
+            refuseConsole(*engine);
+        }
+
+        // A run that ended on the empty screen plays no app, since its package holds no files.
+        if (!Player::isPlaying()) {
+            cancelRuns("The package holds no files, so there is no app to run. Write its files first, such as \"source/main.lua\".");
         }
 
         finishFrame();
@@ -125,6 +132,8 @@ void Editor::reportStartFailed(const core::Json& error) {
     for (const PendingRequest& pending : std::exchange(pendingRuns, {})) {
         completeRequest(pending.request, true, {{"revision", pending.revision}, {"app", core::Json()}, {"error", error}});
     }
+
+    cancelApplies("The app could not start, so nothing took the changes.");
 }
 
 void Editor::reportError(std::string_view report) const {
@@ -136,6 +145,23 @@ void Editor::reportError(std::string_view report) const {
 
 void Editor::reportStopped() noexcept {
     haylen_js_stopped(Process::getCurrent().getExitStatus());
+}
+
+// The debug plugin answers the lines of the console and the inspections, so an app that removed it refuses them.
+void Editor::refuseConsole(const core::Engine& engine) {
+    if (engine.findService<debug::DebugPlugin>() != nullptr) {
+        return;
+    }
+
+    const std::string reason = "The app removed the plugin \"haylen.debug\", which brings the developer console and the inspector.";
+    ConsoleRelay& relay = Process::getCurrent().getConsoleRelay();
+    for (const ConsoleRelay::Request& request : relay.take()) {
+        request.reply({.ok = false, .output = reason});
+    }
+
+    for (const ConsoleRelay::Inspection& inspection : relay.takeInspections()) {
+        inspection.reply(false, {{"code", "unsupported"}, {"message", reason}});
+    }
 }
 
 void Editor::reportFrame(core::Engine& engine) {
@@ -345,9 +371,10 @@ int Editor::clearFiles() {
     // clang-format off
     return Call::answer(lastError, [this] {
         requireEditable();
-        touched.clear();
+        dropChanges();
         Player::stage(std::make_shared<io::OverlayPackage>(createEditorPackage()));
-        cancelRuns();
+        cancelRuns(kStopped);
+        cancelApplies(kStopped);
         return ++revision;
     });
     // clang-format on
@@ -383,7 +410,7 @@ int Editor::runFiles(double request) {
     // clang-format off
     return Call::answer(lastError, [this, request] {
         requireEditable();
-        touched.clear();
+        dropChanges();
         pendingRuns.push_back({.request = request, .revision = revision});
         Player::restart();
         return 1;
@@ -403,7 +430,7 @@ int Editor::loadZip(double request, const std::uint8_t* bytes, int size) {
         }
         checkBudget(measure(*package));
 
-        touched.clear();
+        dropChanges();
         pendingRuns.push_back({.request = request, .revision = ++revision});
         Player::restart(std::move(package));
         return 1;
@@ -414,18 +441,36 @@ int Editor::loadZip(double request, const std::uint8_t* bytes, int size) {
 int Editor::stopApp() {
     // clang-format off
     return Call::answer(lastError, [this] {
+        dropChanges();
         Player::stop();
-        cancelRuns();
+        cancelRuns(kStopped);
+        cancelApplies(kStopped);
         return revision;
     });
     // clang-format on
 }
 
 // An app that waits for its GPU device when the page stops it never starts, so the runs that wait for its start end with the stop.
-void Editor::cancelRuns() {
-    const core::Json error{{"code", "notRunning"}, {"message", "The app was stopped before it started."}};
-    for (const PendingRequest& pending : std::exchange(pendingRuns, {})) {
-        completeRequest(pending.request, false, error);
+void Editor::cancelRuns(std::string_view reason) {
+    fail(std::exchange(pendingRuns, {}), reason);
+}
+
+// A paused app applies its changes once it resumes, which an app that ends never does.
+void Editor::cancelApplies(std::string_view reason) {
+    fail(std::exchange(pendingApplies, {}), reason);
+}
+
+void Editor::fail(const std::vector<PendingRequest>& requests, std::string_view reason) {
+    for (const PendingRequest& pending : requests) {
+        completeRequest(pending.request, false, {{"code", "notRunning"}, {"message", reason}});
+    }
+}
+
+// The next app reads every file as the package holds it now, so the changes that wait for the app before it have nothing left to do.
+void Editor::dropChanges() {
+    touched.clear();
+    if (DevelopmentSession* session = Player::getDevelopmentSession()) {
+        static_cast<void>(session->takeChanges());
     }
 }
 

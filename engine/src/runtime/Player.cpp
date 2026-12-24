@@ -352,12 +352,24 @@ void Player::fail(std::string_view reason) {
     runtime.close();
     core::Log::error("{}", reason);
     reportFailure(core::AppError(std::string(reason)).toJson());
-    if (runtime.allowed.keepsWindowAfterFailure) {
+    runtime.closeAfterFailure();
+}
+
+void Player::closeAfterFailure() {
+    if (allowed.keepsWindowAfterFailure) {
         return;
     }
 
     Process::getCurrent().setExitStatus(1);
-    runtime.appWindow.closeWindow();
+    appWindow.closeWindow();
+}
+
+// The page and whoever waits for the start, such as a request of the web editor, hear the same record.
+void Player::reportFailedStart(const std::string& reason) {
+    core::Json report = core::AppError(reason).toJson();
+    report["phase"] = "startup";
+    reportFailure(report);
+    Process::getCurrent().getEmbedding().report(core::EmbeddingClient::ReportKind::StartFailed, report.dump());
 }
 
 // A page that pauses an app in a hidden tab, or resumes it there, changes nothing the app hears until the tab shows again.
@@ -806,10 +818,7 @@ void Player::launch() {
     } catch (const std::exception& error) {
         // Without an engine there is no error screen, so the failure goes to the log and the page.
         core::Log::error("The engine could not start: {}", core::ExceptionText::describe(error));
-        core::Json report = core::AppError(core::ExceptionText::describe(error)).toJson();
-        report["phase"] = "startup";
-        reportFailure(report);
-        Process::getCurrent().getEmbedding().report(core::EmbeddingClient::ReportKind::StartFailed, report.dump());
+        reportFailedStart(core::ExceptionText::describe(error));
     }
 
     if (engine == nullptr) {
@@ -835,12 +844,7 @@ void Player::leaveFailedStart() {
         return;
     }
 
-    if (allowed.keepsWindowAfterFailure) {
-        return;
-    }
-
-    Process::getCurrent().setExitStatus(1);
-    appWindow.closeWindow();
+    closeAfterFailure();
 }
 
 // A GPU on which no graphics API starts for the next app ends the app with the reason.
@@ -851,7 +855,10 @@ void Player::launchWhenReady() {
         }
     } catch (const std::exception& error) {
         waiting = false;
-        fail(core::ExceptionText::describe(error));
+        const std::string reason = core::ExceptionText::describe(error);
+        core::Log::error("{}", reason);
+        reportFailedStart(reason);
+        closeAfterFailure();
         return;
     }
 

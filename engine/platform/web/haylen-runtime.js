@@ -120,11 +120,20 @@ class HaylenEditorHost {
         this.nextRequest = 1;
         this.disposed = false;
         this.ending = null;
+        this.starting = new Set();
+        this.refusal = null;
     }
 
     request(method, params = {}) {
         return new Promise((resolve, reject) => {
+            if (this.refusal !== null) {
+                reject(HaylenEngineCalls.failure("failed", this.refusal));
+                return;
+            }
+
+            this.starting.add(reject);
             this.runtime.whenReady(() => {
+                this.starting.delete(reject);
                 const request = this.nextRequest++;
                 try {
                     if (this.disposed || this.ending) {
@@ -141,6 +150,16 @@ class HaylenEditorHost {
                 }
             });
         });
+    }
+
+    // A runtime that cannot start fails the requests that wait for it and every later one with the reason.
+    refuse(message) {
+        this.refusal = message;
+        for (const reject of this.starting) {
+            reject(HaylenEngineCalls.failure("failed", message));
+        }
+
+        this.starting.clear();
     }
 
     // The answer of a request that waits for the engine, which the runtime sends once the frame that applied it or the start of the app it ran ended.
@@ -1223,7 +1242,7 @@ class HaylenDownloads {
             bytes
                 .then((bytes) => WebAssembly.instantiate(bytes, imports))
                 .then((result) => receive(result.instance))
-                .catch((error) => this.runtime.page.reportError({ message: "The WebAssembly module could not be loaded from " + source + ": " + error.message, file: "", line: 0, traceback: "" }));
+                .catch((error) => this.runtime.refuseStart("The WebAssembly module could not be loaded from " + source + ": " + error.message));
         };
     }
 
@@ -1244,7 +1263,7 @@ class HaylenDownloads {
 
         const message = "The package \"" + url + "\" could not be downloaded, and the browser reported \"" + error.message + "\".";
         console.error(message);
-        this.runtime.page.reportError({ message, file: "", line: 0, traceback: "" });
+        this.runtime.page.reportFailure("package", "startup", message);
     }
 }
 
@@ -1826,6 +1845,10 @@ class HaylenPageLink {
 
     reportError(error) {
         this.callPage("reportError", [error]);
+    }
+
+    reportFailure(code, phase, message) {
+        this.callPage("reportFailure", [code, phase, message]);
     }
 
     reportStarted(app) {
@@ -2534,6 +2557,12 @@ class HaylenRuntime {
     releaseStart(name, purpose) {
         console.debug("The start of the app no longer waits for " + purpose + ".");
         removeRunDependency(name);
+    }
+
+    // A start that cannot go on, such as one without its module, tells the page and every request of the editor why.
+    refuseStart(message) {
+        this.page.reportFailure("runtime", "startup", message);
+        this.editor.refuse(message);
     }
 
     started() {

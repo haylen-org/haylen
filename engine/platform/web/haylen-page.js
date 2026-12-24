@@ -726,7 +726,7 @@ class HaylenPlugins {
             () => Module.removeRunDependency("haylen-plugins"),
             (error) => {
                 if (this.ended === null) {
-                    this.page.reportError({ message: error.message, file: "", line: 0, traceback: "" });
+                    this.page.engine.refuseStart(error.message);
                 }
             },
         );
@@ -1332,7 +1332,7 @@ class HaylenOpenedFiles {
 
         window.launchQueue.setConsumer((parameters) => {
             for (const handle of parameters.files) {
-                this.open(handle).catch((error) => this.page.reportError({ message: "The file that opened the app could not be read: " + error.message, file: "", line: 0, traceback: "" }));
+                this.open(handle).catch((error) => this.page.reportFailure("runtime", "lifecycle", "The file that opened the app could not be read: " + error.message));
             }
         });
     }
@@ -4427,8 +4427,8 @@ class HaylenEditor {
         this.extensions = extensions;
     }
 
-    request(method, params = {}) {
-        return this.engine.request(method, params);
+    request(method, params) {
+        return this.engine.request(method, params ?? {});
     }
 
     static failure(code, message) {
@@ -6427,6 +6427,8 @@ class HaylenWorkerBridge {
     static kPageKeys = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space", "Tab", "Backspace", "PageUp", "PageDown", "Home", "End"]);
     // The buttons and axes of the standard mapping of the Gamepad API, whose triggers are the buttons 6 and 7.
     static kGamepadButtons = 17;
+    // Why a runtime that ended takes no request, by how it ended.
+    static kRefusals = { disposed: "The runtime was disposed of, so it takes no more requests.", terminated: "The worker of the runtime was terminated, so it takes no more requests." };
     static kGamepadAxes = 4;
 
     constructor(page) {
@@ -6436,7 +6438,9 @@ class HaylenWorkerBridge {
         this.requests = new Map();
         this.nextRequest = 1;
         this.heartbeat = 0;
+        this.running = false;
         this.ended = null;
+        this.refusal = "";
         this.mixer = {};
         this.paused = false;
         this.gamepads = { revision: 0, key: "", sent: "" };
@@ -6516,7 +6520,7 @@ class HaylenWorkerBridge {
     ask(message, transfer) {
         return new Promise((resolve, reject) => {
             if (this.ended !== null) {
-                reject(HaylenWorkerBridge.failure(this.ended, this.ended === "disposed" ? "The runtime was disposed of, so it takes no more requests." : "The worker of the runtime was terminated, so it takes no more requests."));
+                reject(HaylenWorkerBridge.failure(this.ended, HaylenWorkerBridge.kRefusals[this.ended] ?? this.refusal));
                 return;
             }
 
@@ -6742,21 +6746,18 @@ class HaylenWorkerBridge {
             return;
         }
 
-        if (!message.ok) {
-            request.reject(HaylenWorkerBridge.failure(message.error.code, message.error.message));
-            return;
-        }
-
-        if (request.method === "pause" || request.method === "resume") {
+        if (message.ok && (request.method === "pause" || request.method === "resume")) {
             this.paused = message.result.paused;
         }
 
+        const settle = () => (message.ok ? request.resolve(message.result) : request.reject(HaylenWorkerBridge.failure(message.error.code, message.error.message)));
         if (request.method !== "dispose") {
-            request.resolve(message.result);
+            settle();
             return;
         }
 
-        this.release("disposed", "The runtime was disposed of, so it takes no more requests.").then(() => request.resolve(message.result), request.reject);
+        // The runtime ended also when its user data did not reach the database, which the answer tells.
+        this.release("disposed", HaylenWorkerBridge.kRefusals.disposed).then(settle, request.reject);
     }
 
     // Runs a call of the engine into the page by the path of its function on the page side. An app that starts never starts paused, whatever the editor asked of the app before it. The statistics carry the numbers of the mixer, which the page merges with what its audio context tells.
@@ -6784,6 +6785,7 @@ class HaylenWorkerBridge {
             this.callPage(message.path, message.values);
             return;
         case "ready":
+            this.running = true;
             this.watchInput();
             this.page.started();
             this.postLayout();
@@ -6799,10 +6801,26 @@ class HaylenWorkerBridge {
         }
     }
 
-    // A failure that escapes the code of the worker, such as one of its script while it loads, reaches the page as an error of the runtime.
+    // A failure that escapes the code of the worker reaches the page as an error of the runtime. One before the runtime runs, such as a script that did not load, whose event carries no message, ends the worker.
     fail(event) {
         event.preventDefault();
-        this.page.reportError({ message: "The worker of the runtime failed: " + event.message, file: "", line: 0, traceback: "" });
+        if (this.running) {
+            this.page.reportFailure("runtime", "frame", "The worker of the runtime failed: " + event.message);
+            return;
+        }
+
+        this.refuseStart(event.message ? "The worker of the runtime failed before it started: " + event.message : "The script \"haylen-worker.js\" of the worker could not be loaded from next to the runtime script.");
+    }
+
+    // Nothing starts without the worker, so the page and every request of the editor hear why.
+    refuseStart(message) {
+        if (this.ended !== null) {
+            return;
+        }
+
+        this.page.reportFailure("runtime", "startup", message);
+        this.refusal = message;
+        this.release("failed", message).catch((error) => console.error(error.message));
     }
 
     // A page holds the start of the worker as it holds the module on the page: the functions of `Module.preRun` run first, and `Module.addRunDependency` holds the start until `Module.removeRunDependency` releases every dependency, as a loader does while it loads the web modules of plugins.
@@ -6957,7 +6975,7 @@ class HaylenPage {
         }
 
         if (this.worker !== null) {
-            this.worker.start().catch((error) => this.reportError({ message: "The worker of the runtime could not start: " + error.message, file: "", line: 0, traceback: "" }));
+            this.worker.start().catch((error) => this.worker.refuseStart("The worker of the runtime could not start: " + error.message));
             return;
         }
 
@@ -7052,9 +7070,14 @@ class HaylenPage {
         this.notify("onLog", HaylenPage.kLevels[level] || "info", message);
     }
 
-    // Errors arrive as `{message, file, line, traceback, frames}`, with an empty `file` when no script position is known. The web modules of plugins hear them as the event `appErrorRaised` of the engine.
+    // Errors arrive as the error records of the editor contract, with an empty `file` when no script position is known. The web modules of plugins hear them as the event `appErrorRaised` of the engine.
     reportError(error) {
         this.notify("onError", error);
+    }
+
+    // Reports a failure of the runtime itself, which no script raised, as such a record.
+    reportFailure(code, phase, message) {
+        this.reportError({ code, phase, message, file: "", line: 0, traceback: "", frames: [] });
     }
 
     reportStarted(app) {

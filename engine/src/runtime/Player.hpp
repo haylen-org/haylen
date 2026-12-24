@@ -217,6 +217,8 @@ class Player final {
     void waitBeforeInput();
     void launch();
     void leaveFailedStart();
+    void closeAfterFailure();
+    static void reportFailedStart(const std::string& reason);
     void launchWhenReady();
     void close() noexcept;
     void replace(App app);

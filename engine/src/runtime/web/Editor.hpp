@@ -68,6 +68,7 @@ class Editor final {
 
   private:
     static constexpr double kStatsInterval = 1000.0;
+    static constexpr std::string_view kStopped = "The app was stopped before it answered the request.";
 
     // A request whose answer waits for a frame or a start, with the revision of the package it applies.
     struct PendingRequest {
@@ -100,9 +101,15 @@ class Editor final {
 
     void reportStarted(core::Engine& engine);
     void reportStartFailed(const core::Json& error);
-    void cancelRuns();
+
+    // Fail the requests that wait for an app to start, or for a frame to apply their changes, which no app will do any more.
+    void cancelRuns(std::string_view reason);
+    void cancelApplies(std::string_view reason);
+    static void fail(const std::vector<PendingRequest>& requests, std::string_view reason);
+    void dropChanges();
     static void reportStopped() noexcept;
     void reportFrame(core::Engine& engine);
+    static void refuseConsole(const core::Engine& engine);
 
     // Answers the requests of the editor to apply changes once a frame applied them, with what hot reload did in that frame. A frame that runs while changes still wait answers nothing.
     void finishFrame();
