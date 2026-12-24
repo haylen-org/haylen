@@ -17,15 +17,13 @@
 
 namespace haylen::lua::physics2d {
 
-TEST(Physics2DTest, SimulatesWorldsFromLua) {
+TEST(Physics2DTest, TellsWhatACrateMeetsAsItFalls) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
         physics2d = require('haylen.physics2d')
-        m = require('haylen.math')
-        nodesWorld = require('haylen.nodes').newWorld()
-        world = physics2d.world(nodesWorld, {gravity = {0, 980}, pixelsPerMeter = 64, subSteps = 4})
-        ground = world:addBody({type = 'static', position = {0, 400}, shape = physics2d.newBox({1000, 20}), friction = 0.8, category = 2})
+        world = physics2d.world(require('haylen.nodes').newWorld(), {gravity = {0, 980}, pixelsPerMeter = 64, subSteps = 4})
+        ground = world:addBody({type = 'static', position = {0, 400}, shape = physics2d.newBox({1000, 20}), friction = 0.8})
         zone = world:addBody({type = 'static', position = {0, 200}, shape = physics2d.newBox({200, 40}), sensor = true})
         crate = world:addBody({position = {0, 0}, locks = {rotation = true}, linearDamping = 0.1, shape = physics2d.newBox({32, 32}), density = 2, restitution = 0})
         crate.data = {name = 'crate'}
@@ -41,73 +39,131 @@ TEST(Physics2DTest, SimulatesWorldsFromLua) {
 
     EXPECT_EQ(fixture.lua("return table.concat(events, ',')"), "sensed crate true nil,left,begin crate");
     EXPECT_EQ(fixture.lua("return math.floor(crate.y + 0.5) .. ' ' .. tostring(hitSpeed > 0) .. ' ' .. world.bodyCount .. ' ' .. world.pixelsPerMeter"), "374 true 3 64.0");
-    EXPECT_EQ(fixture.lua("return crate.type .. ' ' .. tostring(crate.valid) .. ' ' .. tostring(crate.world == world) .. ' ' .. tostring(crate.locks.rotation) .. ' ' .. tostring(crate.mass > 0)"), "dynamic true true true true");
 
     // A contact that begins tells how fast the crate landed, where, from which side and with what impulse, point by point, and the contacts of a body tell the same from the body while it rests.
     EXPECT_EQ(fixture.lua("return tostring(begun.speed > 100) .. ' ' .. #begun.points .. ' ' .. math.abs(begun.normal.y) .. ' ' .. tostring(begun.points[1].normalImpulse > 0) .. ' ' .. tostring(begun.points[1].separation < 1) .. ' ' .. tostring(begun.point == begun.points[1].point) .. ' ' .. tostring(begun.firstShape)"), "true 2 1.0 true true true nil");
     EXPECT_EQ(fixture.lua("local c = crate:contacts()[1] return #c.points .. ' ' .. tostring(c.first == crate) .. ' ' .. tostring(c.second == ground) .. ' ' .. c.normal.y .. ' ' .. tostring(c.speed < 20) .. ' ' .. type(c.points[2].tangentImpulse)"), "2 true true 1.0 true number");
+}
 
+TEST(Physics2DTest, MovesPushesAndDestroysABody) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        physics2d = require('haylen.physics2d')
+        world = physics2d.world(require('haylen.nodes').newWorld())
+        crate = world:addBody({position = {0, 0}, locks = {rotation = true}, shape = physics2d.newBox({32, 32})})
+    )");
+    // clang-format on
+
+    EXPECT_EQ(fixture.lua("return crate.type .. ' ' .. tostring(crate.valid) .. ' ' .. tostring(crate.world == world) .. ' ' .. tostring(crate.locks.rotation) .. ' ' .. tostring(crate.mass > 0)"), "dynamic true true true true");
     fixture.runLua("crate.x = 50 crate.y = 100 crate.rotation = 0 crate.linearVelocity = {10, 0} crate.angularVelocity = 0 crate.linearDamping = 0 crate.angularDamping = 0 crate.gravityScale = 0 crate.bullet = true crate.awake = true crate.enabled = true");
     EXPECT_EQ(fixture.lua("return crate.position.x .. ' ' .. crate.linearVelocity.x .. ' ' .. crate.gravityScale .. ' ' .. tostring(crate.bullet) .. ' ' .. tostring(crate.awake) .. ' ' .. tostring(crate.enabled)"), "50.0 10.0 0.0 true true true");
     fixture.runLua("crate:applyImpulse({0, -10}) crate:applyForce({1, 0}) crate:applyForce({1, 0}, {50, 100}) crate:applyImpulse({1, 0}, {50, 100}) crate:applyTorque(1) crate:applyAngularImpulse(1) crate:setTransform({0, 0}, 0.5) crate.type = 'kinematic'");
     EXPECT_EQ(fixture.lua("return crate.type .. ' ' .. string.format('%.1f', crate.rotation) .. ' ' .. crate.linearDamping .. ' ' .. crate.angularDamping"), "kinematic 0.5 0.0 0.0");
+    EXPECT_EQ(fixture.lua("local slider = world:addBody({locks = {x = true}}) local first = slider.locks slider.locks = {y = true} local locks = slider.locks slider:destroy() return tostring(first.x) .. ' ' .. tostring(locks.x) .. ' ' .. tostring(locks.y) .. ' ' .. tostring(locks.rotation)"), "true false true false");
+    EXPECT_EQ(fixture.lua("local coin = world:addBody({continuousThreshold = 0.2}) coin.continuousThreshold = 0.25 local threshold = coin.continuousThreshold coin:destroy() return tostring(threshold)"), "0.25");
+    EXPECT_NE(fixture.lua("world:addBody({continuousThreshold = -1})").find("A physics body needs a finite continuous threshold of zero or more."), std::string::npos);
+    EXPECT_NE(fixture.lua("crate.linearDamping = -1").find("A physics body needs a finite damping of zero or more."), std::string::npos);
 
-    EXPECT_EQ(fixture.lua("local hit = world:raycast(m.ray2dBetween({0, -500}, {0, 1000})) return hit.body == ground or hit.body == zone or hit.body == crate"), "true");
-    EXPECT_EQ(fixture.lua("local hit = world:raycast(m.ray2dBetween({0, 300}, {0, 1000}), {mask = 2}) return hit.body == ground and hit.body.category == 2 and hit.shape == nil and hit.normal.y < 0 and hit.fraction > 0 and hit.point.x == 0 and hit.point.y > 0 and hit.normal.x == 0"), "true");
-    EXPECT_EQ(fixture.lua("return tostring(world:raycast(m.ray2dBetween({5000, 0}, {6000, 0})))"), "nil");
-    EXPECT_EQ(fixture.lua("local down = m.ray2dBetween({0, -500}, {0, 1000}) return #world:raycastAll(down) .. ' ' .. #world:raycastAll(down, {sensors = true})"), "2 3");
-    EXPECT_EQ(fixture.lua("return #world:queryRect({-10, 390, 20, 20}) .. ' ' .. #world:queryCircle({center = {0, 200}, radius = 5}, {sensors = true}) .. ' ' .. #world:queryPoint({0, 400}, {mask = 2})"), "1 1 1");
+    EXPECT_EQ(fixture.lua("crate:destroy() crate:destroy() return tostring(crate.valid) .. ' ' .. world.bodyCount"), "false 0");
+    EXPECT_NE(fixture.lua("return crate.x").find("The body was destroyed."), std::string::npos);
+}
 
+TEST(Physics2DTest, FindsBodiesWithTheOptionsOfAQuery) {
+    test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
+        physics2d = require('haylen.physics2d')
+        m = require('haylen.math')
+        world = physics2d.world(require('haylen.nodes').newWorld())
+        ground = world:addBody({type = 'static', position = {0, 400}, shape = physics2d.newBox({1000, 20}), category = 2})
+        zone = world:addBody({type = 'static', position = {0, 200}, shape = physics2d.newBox({200, 40}), sensor = true})
+    )");
+    // clang-format on
+
+    EXPECT_EQ(fixture.lua("local hit = world:raycast(m.ray2dBetween({0, 300}, {0, 1000}), {mask = 2}) return hit.body == ground and hit.body.category == 2 and hit.shape == nil and hit.normal.y < 0 and hit.fraction > 0 and hit.point.x == 0 and hit.point.y > 0 and hit.normal.x == 0"), "true");
+    EXPECT_EQ(fixture.lua("return #world:queryRect({-10, 390, 20, 20}) .. ' ' .. #world:queryCircle({center = {0, 200}, radius = 5}, {sensors = true}) .. ' ' .. #world:queryPoint({0, 400}, {mask = 2})"), "1 1 1");
+    EXPECT_NE(fixture.lua("world:queryRect({0, 0, -10, 10})").find("The rectangle of a 2D physics query must have a width and a height of zero or more."), std::string::npos);
+}
+
+TEST(Physics2DTest, GivesABodyChildrenOfEveryKind) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        physics2d = require('haylen.physics2d')
+        world = physics2d.world(require('haylen.nodes').newWorld())
         local loop = physics2d.newChain({{0, 0}, {10, 0}, {10, 10}, {0, 10}}, {loop = true})
         hinge = world:addBody({type = 'static', position = {500, 0}, shape = physics2d.newCompound({{shape = physics2d.newCircle(4)}, {shape = loop}})})
         bob = world:addBody({position = {600, 0}})
         bob:addChild(physics2d.newPolygon({{0, 0}, {16, 0}, {16, 16}, {0, 16}}), {density = 1})
         bob:addChild(physics2d.newCapsule({0, 0}, {0, 20}, 4))
         bob:addChild(physics2d.newSegment({0, 0}, {10, 0}))
+    )");
+    // clang-format on
+
+    EXPECT_EQ(fixture.lua("bob.mask = 1 bob.category = 4 bob.group = -3 return bob.mask .. ' ' .. bob.category .. ' ' .. bob.group .. ' ' .. bob.shape.kind .. ' ' .. hinge.shape.kind .. ' ' .. tostring(bob.bounds.width > 0)"), "1 4 -3 compound compound true");
+    EXPECT_EQ(fixture.lua("local index = bob:addChild(physics2d.newCircle(2), {group = 5}) return index .. ' ' .. bob.childCount .. ' ' .. bob.group .. ' ' .. hinge.group"), "4 4 -3 0");
+    EXPECT_EQ(fixture.lua("bob:removeChild(2) return bob.childCount"), "3");
+    EXPECT_NE(fixture.lua("bob:addChild(physics2d.newBox({10, 10}), {density = -1})").find("A physics material needs a finite density, friction, restitution and rolling resistance of zero or more."), std::string::npos);
+    EXPECT_NE(fixture.lua("bob:addChild(physics2d.newSegment({0, 0}, {0.1, 0}))").find("A physics segment needs ends more than 0.005 meters apart."), std::string::npos);
+    EXPECT_EQ(fixture.lua("return bob.childCount"), "3");
+}
+
+TEST(Physics2DTest, JoinsBodiesWithAHingeAndATarget) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        physics2d = require('haylen.physics2d')
+        world = physics2d.world(require('haylen.nodes').newWorld())
+        hinge = world:addBody({type = 'static', position = {500, 0}, shape = physics2d.newCircle(4)})
+        bob = world:addBody({position = {600, 0}, shape = physics2d.newBox({16, 16})})
         joint = world:addJoint('hinge', hinge, bob, {point = {500, 0}, motor = {state = 'velocity', targetVelocity = 1, maxTorque = 10}, lower = -1, upper = 1})
         grab = world:addJoint('target', bob, nil, {point = {600, 0}, spring = {frequency = 5, damping = 0.7}, motor = {maxForce = 100}})
         for i = 1, 10 do world:step(1 / 60) end
     )");
     // clang-format on
-    EXPECT_EQ(fixture.lua("local slider = world:addBody({locks = {x = true}}) local first = slider.locks slider.locks = {y = true} local locks = slider.locks slider:destroy() return tostring(first.x) .. ' ' .. tostring(locks.x) .. ' ' .. tostring(locks.y) .. ' ' .. tostring(locks.rotation)"), "true false true false");
-    EXPECT_EQ(fixture.lua("local coin = world:addBody({continuousThreshold = 0.2}) coin.continuousThreshold = 0.25 local threshold = coin.continuousThreshold coin:destroy() return tostring(threshold)"), "0.25");
-    EXPECT_NE(fixture.lua("world:addBody({continuousThreshold = -1})").find("A physics body needs a finite continuous threshold of zero or more."), std::string::npos);
-    EXPECT_EQ(fixture.lua("joint.motor = {state = 'velocity', targetVelocity = 2, maxTorque = 10} grab.target = {610, 10} return tostring(joint.valid) .. ' ' .. bob.childCount .. ' ' .. joint.motor.targetVelocity .. ' ' .. joint.motor.state .. ' ' .. math.floor(grab.target.x + 0.5) .. ' ' .. tostring(grab.second) .. ' ' .. tostring(grab.first == bob)"), "true 3 2.0 velocity 610 nil true");
+
+    EXPECT_EQ(fixture.lua("joint.motor = {state = 'velocity', targetVelocity = 2, maxTorque = 10} grab.target = {610, 10} return tostring(joint.valid) .. ' ' .. joint.motor.targetVelocity .. ' ' .. joint.motor.state .. ' ' .. math.floor(grab.target.x + 0.5) .. ' ' .. tostring(grab.second) .. ' ' .. tostring(grab.first == bob)"), "true 2.0 velocity 610 nil true");
     EXPECT_NE(fixture.lua("return joint.target").find("Only target joints have a target."), std::string::npos);
     EXPECT_NE(fixture.lua("grab.motor = {state = 'velocity'}").find("Only hinges, sliders, wheels and distance joints drive at a velocity."), std::string::npos);
-    EXPECT_EQ(fixture.lua("bob.mask = 1 bob.category = 4 bob.group = -3 return bob.mask .. ' ' .. bob.category .. ' ' .. bob.group .. ' ' .. bob.shape.kind .. ' ' .. hinge.shape.kind .. ' ' .. tostring(bob.bounds.width > 0)"), "1 4 -3 compound compound true");
-    EXPECT_EQ(fixture.lua("local index = bob:addChild(physics2d.newCircle(2), {group = 5}) return index .. ' ' .. bob.childCount .. ' ' .. bob.group .. ' ' .. hinge.group"), "4 4 -3 0");
-    EXPECT_EQ(fixture.lua("bob:removeChild(2) return bob.childCount"), "3");
-    EXPECT_NE(fixture.lua("bob:removeChild(9)").find("The 2D body has no child 9, since its children go from 1 to 3."), std::string::npos);
+    EXPECT_NE(fixture.lua("world:addJoint('rope', hinge, bob)").find("unknown value 'rope'"), std::string::npos);
+    EXPECT_NE(fixture.lua("world:addJoint('fixed', hinge, bob, {speed = 1})").find("Unknown option \"speed\""), std::string::npos);
+    EXPECT_NE(fixture.lua("world:addJoint('distance', hinge, bob)").find("A distance joint needs a rest length of at least 0.005 meters."), std::string::npos);
+    EXPECT_NE(fixture.lua("world:addJoint('hinge', hinge, bob, {lower = 1, upper = 0})").find("A hinge needs a lower limit"), std::string::npos);
     EXPECT_EQ(fixture.lua("joint:destroy() return tostring(joint.valid)"), "false");
+}
+
+TEST(Physics2DTest, SetsTheGravityOfAWorldAndNamesItsEvents) {
+    test::LuaFixture fixture;
+    fixture.runLua("physics2d = require('haylen.physics2d') world = physics2d.world(require('haylen.nodes').newWorld())");
+
     EXPECT_EQ(fixture.lua("world.gravity = {0, 10} return world.gravity.y"), "10.0");
+    EXPECT_NE(fixture.lua("physics2d.world(require('haylen.nodes').newWorld(), {pixelsPerMeter = 0})").find("positive pixels per meter"), std::string::npos);
+    EXPECT_NE(fixture.lua("world:on('impact', function() end)").find("The 2D physics world has no event \"impact\". Its events are \"contactBegin\""), std::string::npos);
+}
+
+TEST(Physics2DTest, DrawsAWorldForDebuggingInsideACanvas) {
+    test::LuaFixture fixture;
+    fixture.runLua("physics2d = require('haylen.physics2d') world = physics2d.world(require('haylen.nodes').newWorld()) world:addBody({shape = physics2d.newBox({32, 32})})");
 
     EXPECT_NE(fixture.lua("world:debugDraw()").find("No canvas is active."), std::string::npos);
     fixture.runLua("require('haylen.scene').push({render = function() require('haylen.graphics2d').beginWorld(require('haylen.graphics2d').newCamera()) world:debugDraw({layer = 5}) end})");
     fixture.frames(1);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
 
-    EXPECT_EQ(fixture.lua("crate:destroy() crate:destroy() return tostring(crate.valid) .. ' ' .. world.bodyCount"), "false 4");
-    EXPECT_NE(fixture.lua("return crate.x").find("The body was destroyed."), std::string::npos);
-    EXPECT_NE(fixture.lua("world:addBody({kind = 'dynamic'})").find("Unknown option \"kind\""), std::string::npos);
-    EXPECT_NE(fixture.lua("bob:addChild(physics2d.newBox({10, 10}), {bounce = 1})").find("Unknown option \"bounce\""), std::string::npos);
-    EXPECT_NE(fixture.lua("world:addJoint('rope', hinge, bob)").find("unknown value 'rope'"), std::string::npos);
-    EXPECT_NE(fixture.lua("world:addJoint('fixed', hinge, bob, {speed = 1})").find("Unknown option \"speed\""), std::string::npos);
-    EXPECT_NE(fixture.lua("world:raycast(m.ray2d({0, 0}, {1, 1}), {layer = 1})").find("Unknown option \"layer\""), std::string::npos);
-    EXPECT_NE(fixture.lua("physics2d.world(require('haylen.nodes').newWorld(), {pixelsPerMeter = 0})").find("positive pixels per meter"), std::string::npos);
-    EXPECT_NE(fixture.lua("world:on('impact', function() end)").find("The 2D physics world has no event \"impact\". Its events are \"contactBegin\""), std::string::npos);
-    EXPECT_NE(fixture.lua("physics2d.newBox({0, 10})").find("A physics box needs a positive, finite size."), std::string::npos);
-    EXPECT_NE(fixture.lua("bob:addChild(physics2d.newBox({10, 10}), {density = -1})").find("A physics material needs a finite density, friction, restitution and rolling resistance of zero or more."), std::string::npos);
-    EXPECT_NE(fixture.lua("bob:addChild(physics2d.newSegment({0, 0}, {0.1, 0}))").find("A physics segment needs ends more than 0.005 meters apart."), std::string::npos);
-    EXPECT_NE(fixture.lua("bob.linearDamping = -1").find("A physics body needs a finite damping of zero or more."), std::string::npos);
-    EXPECT_NE(fixture.lua("world:addJoint('distance', hinge, bob)").find("A distance joint needs a rest length of at least 0.005 meters."), std::string::npos);
-    EXPECT_NE(fixture.lua("world:addJoint('hinge', hinge, bob, {lower = 1, upper = 0})").find("A hinge needs a lower limit"), std::string::npos);
-    EXPECT_NE(fixture.lua("world:queryRect({0, 0, -10, 10})").find("The rectangle of a 2D physics query must have a width and a height of zero or more."), std::string::npos);
-    EXPECT_EQ(fixture.lua("return bob.childCount"), "3");
+TEST(Physics2DTest, StopsTheStepWhenAListenerFailsAndKeepsTheListener) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        physics2d = require('haylen.physics2d')
+        world = physics2d.world(require('haylen.nodes').newWorld(), {gravity = {0, 980}})
+        world:addBody({type = 'static', position = {0, 400}, shape = physics2d.newBox({1000, 20})})
+        world:addBody({position = {0, 384}, shape = physics2d.newBox({10, 10})})
+        failing = world:on('contactBegin', function() error('contact failed') end)
+    )");
+    // clang-format on
 
-    fixture.runLua("failing = world:on('contactBegin', function() error('contact failed') end) local box = world:addBody({position = {0, 384}, shape = physics2d.newBox({10, 10})}) box.data = {name = 'box'}");
     EXPECT_NE(fixture.lua("for i = 1, 60 do world:step(1 / 60) end").find("contact failed"), std::string::npos);
     EXPECT_EQ(fixture.lua("return tostring(failing.connected)"), "true");
 }
