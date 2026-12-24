@@ -174,6 +174,12 @@ function Social.addPost(random, author, first, pages, hours)
     return post
 end
 
+-- Writes the brackets of a text that a person typed as the tags of the markup that show them, so the text never reads as styles.
+function Social.plain(text)
+    local plain = text:gsub('[%[%]]', {['['] = '[lb]', [']'] = '[rb]'})
+    return plain
+end
+
 -- A comment of a writer, with an id that no other comment of the post had, and the type of the template that shows it, with a menu for the person's own.
 function Social.newComment(post, writer, text, age, likes)
     post.lastComment = post.lastComment + 1
@@ -182,7 +188,7 @@ function Social.newComment(post, writer, text, age, likes)
         type = writer.me and 'myComment' or 'comment',
         author = writer.id,
         avatar = writer.avatar,
-        markup = '[b]' .. writer.handle .. '[/b]  ' .. text,
+        markup = '[b]' .. writer.handle .. '[/b]  ' .. Social.plain(text),
         meta = age == 'Now' and 'Now' or age .. ' ago',
         likes = likes,
         likesText = likes == 0 and '' or (likes == 1 and '1 like' or Social.thousands(likes) .. ' likes'),
@@ -194,7 +200,7 @@ function Social.describe(post)
     local author = Social.byId[post.author]
     post.authorName = author.handle
     post.avatar = author.avatar
-    post.captionMarkup = '[b]' .. author.handle .. '[/b]  ' .. post.text
+    post.captionMarkup = '[b]' .. author.handle .. '[/b]  ' .. Social.plain(post.text)
     post.ageText = post.age == 'Now' and 'Now' or post.age .. ' ago'
     post.metaText = post.place .. ' · ' .. post.ageText
     post.likeCountText = post.likes == 0 and 'Like' or Social.thousands(post.likes)
