@@ -72,8 +72,11 @@ void VideosService::setPlayback(HaylenHandle video, const VideosClient::Playback
     const std::shared_ptr<Video> changed = find(video);
     // clang-format off
     DeviceCalls::run([&] {
-        changed->setRate(playback.rate != 0.0F ? playback.rate : 1.0F);
-        changed->setVolume(playback.volume != 0.0F ? playback.volume : 1.0F);
+        // Both values are checked before either changes, so a refused one leaves the video as it is.
+        Video::checkRate(playback.rate);
+        Video::checkVolume(playback.volume);
+        changed->setRate(playback.rate);
+        changed->setVolume(playback.volume);
         changed->setMuted(playback.muted);
         changed->setLoop(playback.loop);
     });
@@ -92,6 +95,7 @@ VideosClient::State VideosService::getState(HaylenHandle video) {
         .width = static_cast<std::uint32_t>(shown->getWidth()),
         .height = static_cast<std::uint32_t>(shown->getHeight()),
         .frameCount = shown->getFrameCount(),
+        .playback = {.volume = shown->getVolume(), .rate = shown->getRate(), .muted = shown->isMuted(), .loop = shown->isLooping()},
         .failure = shown->getError(),
     };
 }
@@ -106,9 +110,7 @@ void VideosService::close(HaylenHandle video) {
 
 Video::Options VideosService::readOptions(const VideosClient::Options& options) const {
     const VideosClient::Playback& playback = options.playback;
-    Video::Options settings{.muted = playback.muted, .loop = playback.loop, .autoplay = options.autoplay, .processMode = core::ContractEnums::check(options.processMode, "process mode")};
-    settings.volume = playback.volume != 0.0F ? playback.volume : 1.0F;
-    settings.rate = playback.rate != 0.0F ? playback.rate : 1.0F;
+    Video::Options settings{.volume = playback.volume, .muted = playback.muted, .loop = playback.loop, .rate = playback.rate, .autoplay = options.autoplay, .processMode = core::ContractEnums::check(options.processMode, "process mode")};
     if (!options.bus.empty()) {
         settings.bus = options.bus;
     }

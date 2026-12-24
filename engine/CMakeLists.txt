@@ -693,6 +693,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/graphics/Video.cpp
   src/graphics/VideoDecodersService.cpp
   src/graphics/VideosService.cpp
+  src/graphics/VideoValues.cpp
   src/graphics/VideoPlugin.cpp
   src/graphics/TransformHandle.cpp
   src/graphics/Viewport.cpp

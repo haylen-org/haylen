@@ -3033,8 +3033,8 @@
           "name": "Surface",
           "documentation": "The surface that an embedded app draws into and sees as its window.",
           "fields": [
-            {"name": "size", "type": "vec2", "documentation": "The size in points, or zero for 640 by 360 points."},
-            {"name": "density", "type": "f32", "documentation": "The pixels in each point, or 0 for 1. A side holds at most 8192 pixels."},
+            {"name": "size", "type": "vec2", "documentation": "The size in points, or zero, which no surface has, for 640 by 360 points."},
+            {"name": "density", "type": "f32", "documentation": "The pixels in each point, or 0, which no surface has, for 1. A side holds at most 8192 pixels."},
             {"name": "safeArea", "type": "struct<EdgeInsets>", "documentation": "The insets of its safe area in points."}
           ]
         },
@@ -3048,8 +3048,8 @@
             {"name": "surface", "type": "struct<Surface>", "documentation": "The surface of the app."},
             {"name": "arguments", "type": "list<string>", "documentation": "The launch arguments of the app."},
             {"name": "nativeAccess", "type": "bool", "documentation": "Whether the scripts of the app reach native code. They do only when those of this app do too."},
-            {"name": "executionBudget", "type": "f64", "documentation": "The seconds that the scripts of the app may run each time the engine enters them, from 0.1 to 600, or 0 for 5."},
-            {"name": "memoryBudget", "type": "u64", "documentation": "The bytes that the scripts of the app may hold, from 16 to 4096 megabytes, or 0 for 256 megabytes."},
+            {"name": "executionBudget", "type": "f64", "documentation": "The seconds that the scripts of the app may run each time the engine enters them, from 0.1 to 600, or 0, with which no app runs, for 5."},
+            {"name": "memoryBudget", "type": "u64", "documentation": "The bytes that the scripts of the app may hold, from 16 to 4096 megabytes, or 0, with which no app runs, for 256 megabytes."},
             {"name": "bus", "type": "string", "documentation": "The bus of the mixer of this app that the sound of the app plays through, or an empty text for `master`."},
             {"name": "developmentServer", "type": "string", "documentation": "The address of the development server that gives the app a development session of its own, or an empty text for none."},
             {"name": "console", "type": "enum<Console>", "documentation": "Whether the console of the app takes lines."}

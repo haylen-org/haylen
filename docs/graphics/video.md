@@ -269,7 +269,7 @@ The frame thread does little for a video: it picks a frame and uploads it to the
 
 ## From a plugin
 
-A plugin of any language plays the videos of the app through the service `haylen.graphics.Videos` of the [plugin contract](../tools/contract.md), whose C++ client is `graphics::VideosClient`. The function `open` takes the path of the asset, how the video plays and a listener that hears `ready`, `complete` and `failed`, and returns a handle for `play`, `pause`, `seek`, `follow`, `setPlayback`, `getState` and `close`. A volume or a rate of 0 counts as 1, and `muted` turns the sound off. The video closes with its owner. The file opens through the same decoders as every video, so a format that a plugin adds plays here too.
+A plugin of any language plays the videos of the app through the service `haylen.graphics.Videos` of the [plugin contract](../tools/contract.md), whose C++ client is `graphics::VideosClient`. The function `open` takes the path of the asset, how the video plays and a listener that hears `ready`, `complete` and `failed`, and returns a handle for `play`, `pause`, `seek`, `follow`, `setPlayback`, `getState` and `close`. The volume and the rate count as they are, so a volume of 0 is silence and a rate of 0 is refused, and a caller in C fills both with 1 for a video that plays as its file has it. In C++, `graphics::VideoValues::makeOptions` and `makePlayback` fill the defaults of `Video::Options`. The video closes with its owner. The file opens through the same decoders as every video, so a format that a plugin adds plays here too.
 
 The function `getTexture` returns the picture as a handle of `haylen.graphics.Textures`, which stays the same for the life of the video. A draw list draws it, and `getInstance` of that service hands it to a script as a texture of `haylen.graphics`.
 
@@ -278,7 +278,11 @@ using haylen::graphics::VideosClient;
 
 void Billboard::open() {
     videos = engine.getClient<VideosClient>();
-    clip = videos.open("videos/spot.mp4", {.playback = {.muted = true, .loop = true}, .autoplay = true}, haylen::core::ContractCallback::make<VideosClient::Event>([this](const VideosClient::Event& event) { hear(event); }), owner);
+    VideosClient::Options options = haylen::graphics::VideoValues::makeOptions();
+    options.playback.muted = true;
+    options.playback.loop = true;
+    options.autoplay = true;
+    clip = videos.open("videos/spot.mp4", options, haylen::core::ContractCallback::make<VideosClient::Event>([this](const VideosClient::Event& event) { hear(event); }), owner);
     picture = videos.getTexture(clip, owner);
 }
 ```

@@ -14,6 +14,7 @@
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/graphics/TexturesClient.hpp"
 #include "haylen/graphics/VideoPlugin.hpp"
+#include "haylen/graphics/VideoValues.hpp"
 #include "haylen/graphics/VideosClient.hpp"
 #include "haylen/io/PackageReader.hpp"
 #include "runtime/headless/Device.hpp"
@@ -60,7 +61,9 @@ class VideosServiceTest : public ::testing::Test {
 TEST_F(VideosServiceTest, PlaysAVideoIntoATextureUntilItsOwnerEnds) {
     const auto lifetimes = fixture.engine().getClient<core::LifetimesClient>();
     const HaylenOwner owner = lifetimes.create({});
-    video = videos.open("videos/intro.mp4", {.autoplay = true}, record(), owner);
+    VideosClient::Options options = VideoValues::makeOptions();
+    options.autoplay = true;
+    video = videos.open("videos/intro.mp4", options, record(), owner);
     EXPECT_EQ(videos.getState(video).status, VideosClient::Status::Loading);
 
     ASSERT_TRUE(fixture.frameUntil([this] { return heard.size() == 2; }));
@@ -81,17 +84,33 @@ TEST_F(VideosServiceTest, PlaysAVideoIntoATextureUntilItsOwnerEnds) {
 }
 
 TEST_F(VideosServiceTest, TellsAVideoThatCannotPlayAndRefusesWrongValues) {
-    video = videos.open("videos/broken.mp4", {}, record(), 0);
+    video = videos.open("videos/broken.mp4", VideoValues::makeOptions(), record(), 0);
     ASSERT_TRUE(fixture.frameUntil([this] { return !heard.empty(); }));
     ASSERT_EQ(heard.size(), 2U);
     EXPECT_NE(heard.back().find("The file is no video this platform decodes."), std::string::npos) << heard.back();
     EXPECT_THROW(static_cast<void>(videos.getState(video)), core::ContractError);
 
-    EXPECT_THROW(static_cast<void>(videos.open("videos/intro.mp4", {.playback = {.rate = 9.0F}}, {}, 0)), core::ContractError);
-    EXPECT_THROW(static_cast<void>(videos.open("videos/intro.mp4", {.bus = "missing"}, {}, 0)), core::ContractError);
-    const HaylenHandle intro = videos.open("videos/intro.mp4", {}, {}, 0);
-    videos.setPlayback(intro, {.volume = 0.5F, .rate = 2.0F, .loop = true});
-    EXPECT_THROW(videos.setPlayback(intro, {.volume = -1.0F}), core::ContractError);
+    VideosClient::Options options = VideoValues::makeOptions();
+    options.bus = "missing";
+    EXPECT_THROW(static_cast<void>(videos.open("videos/intro.mp4", options, {}, 0)), core::ContractError);
+    EXPECT_THROW(static_cast<void>(videos.open("videos/intro.mp4", {}, {}, 0)), core::ContractError);
+}
+
+// A volume of 0 is silence, so the last step of a fade stays silent, and a refused value leaves the video as it plays.
+TEST_F(VideosServiceTest, FadesAVideoToSilence) {
+    video = videos.open("videos/intro.mp4", VideoValues::makeOptions(), {}, 0);
+    VideosClient::Playback playback = videos.getState(video).playback;
+    EXPECT_FLOAT_EQ(playback.volume, 1.0F);
+    EXPECT_FLOAT_EQ(playback.rate, 1.0F);
+    for (const float volume : {0.5F, 0.0F}) {
+        playback.volume = volume;
+        videos.setPlayback(video, playback);
+        EXPECT_FLOAT_EQ(videos.getState(video).playback.volume, volume);
+    }
+
+    EXPECT_THROW(videos.setPlayback(video, {.volume = 1.0F, .rate = 0.0F}), core::ContractError);
+    EXPECT_FLOAT_EQ(videos.getState(video).playback.volume, 0.0F);
+    EXPECT_FLOAT_EQ(videos.getState(video).playback.rate, 1.0F);
 }
 
 } // namespace haylen::graphics

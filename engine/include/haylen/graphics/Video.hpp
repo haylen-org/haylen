@@ -101,6 +101,10 @@ class Video final {
         return loop;
     }
 
+    // Throw `std::invalid_argument` for a rate outside `kMinimumRate` to `kMaximumRate` and for a volume that is negative or not finite, for code that changes both and keeps the video as it is when one is refused.
+    static void checkRate(float value);
+    static void checkVolume(float value);
+
     // The speed of the playback, whose sound plays faster and higher or slower and lower with it. Throws `std::invalid_argument` outside `kMinimumRate` to `kMaximumRate`.
     void setRate(float value);
     [[nodiscard]] float getRate() const noexcept {

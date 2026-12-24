@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `2b71d911a10014bd33f29b328756d67fca95ff5cdd1f349f67f19c2973a50fa9`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `b4e2ac9c9939f06881c2dce3bc6e409dd3775ac10139da3b80af2574092a2179`.
 #pragma once
 
 #include <array>
@@ -31,7 +31,7 @@ class VideosClient final {
         Failed,
     };
 
-    // How a video plays, which may change while it does.
+    // How a video plays, which may change while it does. Every field counts as it is, so a caller that wants the video as its file has it fills `volume` and `rate` with 1.
     struct Playback {
         float volume{};
         float rate{};
@@ -129,6 +129,7 @@ class VideosClient final {
         std::uint32_t width{};
         std::uint32_t height{};
         std::uint64_t frameCount{};
+        VideosClient::Playback playback{};
         std::string_view failure{};
         const HaylenStruct* next = nullptr;
 
@@ -145,6 +146,7 @@ class VideosClient final {
             result.width = value.width;
             result.height = value.height;
             result.frameCount = value.frameCount;
+            result.playback = VideosClient::Playback::toC(value.playback);
             result.failure = haylen::core::ContractValues::toC(value.failure);
             return result;
         }
@@ -159,6 +161,7 @@ class VideosClient final {
             result.width = value.width;
             result.height = value.height;
             result.frameCount = value.frameCount;
+            result.playback = VideosClient::Playback::fromC(value.playback);
             result.failure = haylen::core::ContractValues::fromC(value.failure);
             result.next = value.header.next;
             return result;

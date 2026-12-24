@@ -106,6 +106,7 @@ class LuaReachTest:
             "haylen/graphics/ExternalTextures.hpp": "Lua draws an external texture through the texture of a video or a stream.",
             "haylen/graphics/FrameTarget.hpp": "The renderers of C++ add the passes of their entries to the frame with it, and Lua draws into the same destinations through its canvases and views.",
             "haylen/graphics/ShaderPackageError.hpp": "A shader package that the engine refuses reaches Lua as the sentence of its error.",
+            "haylen/graphics/VideoValues.hpp": "C++ code fills the options of a video of the contract with it, and Lua leaves an option out for its default.",
             "haylen/graphics/TextureResource.hpp": "Renderers bind the GPU objects of a texture, and Lua holds the texture.",
             "haylen/input/ControlPath.hpp": "Lua names a control of a layout of devices as a string.",
             "haylen/input/PlayerInput.hpp": "The player hands the engine its input through it before any listener of Lua hears an event.",

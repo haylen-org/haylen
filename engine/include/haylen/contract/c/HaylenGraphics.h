@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `b046ab2ff7834c99cb8893566c38e04c9c041ce6a253ccaf537dde078fee839f`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `ec1e78f374f7245bea3574fa9e22229f2e53c9b4dc1ea10bbbd8f07d18d39be3`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -398,7 +398,7 @@ enum HaylenGraphicsVideosStatus { HAYLEN_GRAPHICS_VIDEOS_STATUS_LOADING = 0, HAY
 // What a video tells.
 enum HaylenGraphicsVideosEventKind { HAYLEN_GRAPHICS_VIDEOS_EVENT_KIND_READY = 0, HAYLEN_GRAPHICS_VIDEOS_EVENT_KIND_COMPLETE = 1, HAYLEN_GRAPHICS_VIDEOS_EVENT_KIND_FAILED = 2 };
 
-// How a video plays, which may change while it does.
+// How a video plays, which may change while it does. Every field counts as it is, so a caller that wants the video as its file has it fills `volume` and `rate` with 1.
 typedef struct HaylenGraphicsVideosPlayback {
     HaylenStruct header;
     float volume;
@@ -446,6 +446,7 @@ typedef struct HaylenGraphicsVideosState {
     uint32_t width;
     uint32_t height;
     uint64_t frameCount;
+    HaylenGraphicsVideosPlayback playback;
     HaylenString failure;
 } HaylenGraphicsVideosState;
 

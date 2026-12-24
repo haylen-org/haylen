@@ -63,13 +63,8 @@ struct Video::Shared {
 };
 
 Video::Video(core::JobSystem& jobSystem, Device& graphics, ExternalTextures& externalTextures, audio::MixerClient audioMixer, const Options& options) : jobs(jobSystem), device(graphics), mixer(audioMixer), shared(std::make_shared<Shared>()), picture(options.target.isValid() ? std::make_shared<ExternalTexture>(options.target) : std::make_shared<ExternalTexture>(0, 0)), processMode(options.processMode), volume(options.volume), rate(options.rate), muted(options.muted), loop(options.loop), playing(options.autoplay), targeted(options.target.isValid()) {
-    if (!(options.rate >= kMinimumRate && options.rate <= kMaximumRate)) {
-        throw std::invalid_argument("The rate of a video must be from 0.25 to 4.");
-    }
-
-    if (!(options.volume >= 0.0F) || !std::isfinite(options.volume)) {
-        throw std::invalid_argument("The volume of a video must be zero or positive.");
-    }
+    checkRate(options.rate);
+    checkVolume(options.volume);
 
     // The sound starts once the video opened, so a bus that the mixer does not have is refused here, where the app asks for it.
     if (mixer.isPresent()) {
@@ -312,11 +307,20 @@ void Video::finishJump() {
     }
 }
 
-void Video::setRate(float value) {
+void Video::checkRate(float value) {
     if (!(value >= kMinimumRate && value <= kMaximumRate)) {
         throw std::invalid_argument("The rate of a video must be from 0.25 to 4.");
     }
+}
 
+void Video::checkVolume(float value) {
+    if (!(value >= 0.0F) || !std::isfinite(value)) {
+        throw std::invalid_argument("The volume of a video must be zero or positive.");
+    }
+}
+
+void Video::setRate(float value) {
+    checkRate(value);
     rate = value;
     if (voice != 0) {
         mixer.setPitch(voice, rate);
@@ -324,10 +328,7 @@ void Video::setRate(float value) {
 }
 
 void Video::setVolume(float value) {
-    if (!(value >= 0.0F) || !std::isfinite(value)) {
-        throw std::invalid_argument("The volume of a video must be zero or positive.");
-    }
-
+    checkVolume(value);
     volume = value;
     if (voice != 0) {
         mixer.setVolume(voice, muted ? 0.0F : volume);

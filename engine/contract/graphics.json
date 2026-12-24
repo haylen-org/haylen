@@ -1210,11 +1210,11 @@
       "structs": [
         {
           "name": "Playback",
-          "documentation": "How a video plays, which may change while it does.",
+          "documentation": "How a video plays, which may change while it does. Every field counts as it is, so a caller that wants the video as its file has it fills `volume` and `rate` with 1.",
           "fields": [
-            {"name": "volume", "type": "f32", "documentation": "The volume of its sound from 0, where 0 counts as 1 and `muted` turns the sound off."},
-            {"name": "rate", "type": "f32", "documentation": "The speed from 0.25 to 4, or 0 for 1, which the sound follows."},
-            {"name": "muted", "type": "bool", "documentation": "Whether it plays without its sound."},
+            {"name": "volume", "type": "f32", "documentation": "The volume of its sound from 0, which is silence, where 1 plays it as it is. A caller always fills it."},
+            {"name": "rate", "type": "f32", "documentation": "The speed from 0.25 to 4, which the sound follows, where 1 plays it as it is. A caller always fills it."},
+            {"name": "muted", "type": "bool", "documentation": "Whether it plays without its sound, whose volume stays."},
             {"name": "loop", "type": "bool", "documentation": "Whether it starts again at its end."}
           ]
         },
@@ -1251,6 +1251,7 @@
             {"name": "width", "type": "u32", "documentation": "The width of its upright picture in pixels, or 0 until it is ready."},
             {"name": "height", "type": "u32", "documentation": "The height of its upright picture in pixels, or 0 until it is ready."},
             {"name": "frameCount", "type": "u64", "documentation": "How many frames its texture showed."},
+            {"name": "playback", "type": "struct<Playback>", "documentation": "How it plays."},
             {"name": "failure", "type": "string", "documentation": "Why it failed, or an empty text."}
           ]
         }

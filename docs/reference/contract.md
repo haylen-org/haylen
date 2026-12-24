@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 365 of the contract.
+The engine follows version 366 of the contract.
 
 ## The context ai
 
@@ -5878,13 +5878,13 @@ What a video tells.
 
 #### The struct `Videos.Playback` of graphics
 
-How a video plays, which may change while it does.
+How a video plays, which may change while it does. Every field counts as it is, so a caller that wants the video as its file has it fills `volume` and `rate` with 1.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `volume` | `f32` | The volume of its sound from 0, where 0 counts as 1 and `muted` turns the sound off. |
-| `rate` | `f32` | The speed from 0.25 to 4, or 0 for 1, which the sound follows. |
-| `muted` | `bool` | Whether it plays without its sound. |
+| `volume` | `f32` | The volume of its sound from 0, which is silence, where 1 plays it as it is. A caller always fills it. |
+| `rate` | `f32` | The speed from 0.25 to 4, which the sound follows, where 1 plays it as it is. A caller always fills it. |
+| `muted` | `bool` | Whether it plays without its sound, whose volume stays. |
 | `loop` | `bool` | Whether it starts again at its end. |
 
 #### The struct `Videos.Options` of graphics
@@ -5924,6 +5924,7 @@ What a video is now. Its text is valid until the next call.
 | `width` | `u32` | The width of its upright picture in pixels, or 0 until it is ready. |
 | `height` | `u32` | The height of its upright picture in pixels, or 0 until it is ready. |
 | `frameCount` | `u64` | How many frames its texture showed. |
+| `playback` | `struct<Playback>` | How it plays. |
 | `failure` | `string` | Why it failed, or an empty text. |
 
 ### `haylen.graphics.VideoDecoders`
@@ -14447,8 +14448,8 @@ The surface that an embedded app draws into and sees as its window.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `size` | `vec2` | The size in points, or zero for 640 by 360 points. |
-| `density` | `f32` | The pixels in each point, or 0 for 1. A side holds at most 8192 pixels. |
+| `size` | `vec2` | The size in points, or zero, which no surface has, for 640 by 360 points. |
+| `density` | `f32` | The pixels in each point, or 0, which no surface has, for 1. A side holds at most 8192 pixels. |
 | `safeArea` | `struct<EdgeInsets>` | The insets of its safe area in points. |
 
 #### The struct `EmbeddedApps.Options` of platform
@@ -14463,8 +14464,8 @@ How an embedded app runs.
 | `surface` | `struct<Surface>` | The surface of the app. |
 | `arguments` | `list<string>` | The launch arguments of the app. |
 | `nativeAccess` | `bool` | Whether the scripts of the app reach native code. They do only when those of this app do too. |
-| `executionBudget` | `f64` | The seconds that the scripts of the app may run each time the engine enters them, from 0.1 to 600, or 0 for 5. |
-| `memoryBudget` | `u64` | The bytes that the scripts of the app may hold, from 16 to 4096 megabytes, or 0 for 256 megabytes. |
+| `executionBudget` | `f64` | The seconds that the scripts of the app may run each time the engine enters them, from 0.1 to 600, or 0, with which no app runs, for 5. |
+| `memoryBudget` | `u64` | The bytes that the scripts of the app may hold, from 16 to 4096 megabytes, or 0, with which no app runs, for 256 megabytes. |
 | `bus` | `string` | The bus of the mixer of this app that the sound of the app plays through, or an empty text for `master`. |
 | `developmentServer` | `string` | The address of the development server that gives the app a development session of its own, or an empty text for none. |
 | `console` | `enum<Console>` | Whether the console of the app takes lines. |
