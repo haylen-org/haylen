@@ -1299,7 +1299,6 @@ class GltfFixtures:
         builder.add(
             "accessors", {"componentType": 5126, "count": 4, "type": "VEC3", "sparse": {"count": 2, "indices": {"bufferView": indices, "componentType": 5121}, "values": {"bufferView": values}}}
         )
-        duplicate["buffers"] = []
         del duplicate["buffers"]
         files["invalid/duplicate-sparse-index.gltf"] = builder.embedded()
 
