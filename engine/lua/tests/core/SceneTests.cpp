@@ -728,6 +728,15 @@ TEST(SceneTest, AKeyHeldAcrossAChangePressesOnce) {
     EXPECT_EQ(fixture.lua("return table.concat(log, ' ') .. ' ' .. scene.size()"), "open close 1");
 }
 
+// An app without scenes still gives owners to its timers and tweens.
+TEST(SceneTest, OwnsTimersAndTweensInAnAppWithoutScenes) {
+    test::LuaFixture fixture({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "engine": {"remove": ["haylen.scenes"]}})"}});
+    fixture.runLua("owner, target, fired = {}, {value = 0}, 0 require('haylen.timer').after(0.01, function() fired = fired + 1 end, {owner = owner}) require('haylen.tween').to(target, 0.01, {value = 1}, {owner = owner})");
+    fixture.frames(5);
+    EXPECT_EQ(fixture.lua("return fired .. ' ' .. tostring(target.value == 1)"), "1 true");
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 // A transition that shows both scenes draws a view for each, and the autoloads still draw once in each frame, in the view of the current scenes.
 TEST(SceneTest, AutoloadsDrawOnceInEachFrameOfATransition) {
     test::LuaFixture fixture({{"source/counter.lua", "return {render = function() renders = renders + 1 end}"}});
