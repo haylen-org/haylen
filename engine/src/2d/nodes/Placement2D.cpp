@@ -14,7 +14,7 @@ Placement2D Placement2D::lerp(const Placement2D& from, const Placement2D& to, fl
     return {
         .position = math::Vec2::lerp(from.position, to.position, t),
         .rotation = from.rotation + (math::Math::wrapAngle(to.rotation - from.rotation) * t),
-        .scale = math::Vec2::lerp(from.scale, to.scale, t),
+        .scale = {from.scale.x * to.scale.x < 0.0F ? to.scale.x : math::Math::lerp(from.scale.x, to.scale.x, t), from.scale.y * to.scale.y < 0.0F ? to.scale.y : math::Math::lerp(from.scale.y, to.scale.y, t)},
     };
 }
 

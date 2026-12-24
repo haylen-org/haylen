@@ -108,7 +108,6 @@ int Nodes2DBinding::pickNode(lua_State* L) {
     return 1;
 }
 
-// Moves many nodes from a float buffer with `writeTransforms(nodes, buffer[, first])`, three floats for each node from the position `first`: `x`, `y` and the rotation.
 // Makes a list of nodes of the tree with `newNodeList([nodes])`, filled from an array of its nodes.
 int Nodes2DBinding::treeNewNodeList(lua_State* L) {
     static_cast<void>(checkTree(L, 1));
@@ -116,6 +115,7 @@ int Nodes2DBinding::treeNewNodeList(lua_State* L) {
     return 1;
 }
 
+// Moves many nodes from a float buffer with `writeTransforms(nodes, buffer[, first])`, three floats for each node from the position `first`: `x`, `y` and the rotation.
 int Nodes2DBinding::treeWriteTransforms(lua_State* L) {
     NodeTree2D& tree = checkTree(L, 1);
     const std::span<const Node2D> nodes = NodeList2D::read(L, 2, 1, "This list of nodes belongs to another 2D node tree.");

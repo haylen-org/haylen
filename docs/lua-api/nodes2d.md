@@ -122,7 +122,7 @@ The particles of an effect or of one emitter, born at the place of their node, t
 
 #### listener2d
 
-Places the listener of the audio at the world position of its node after the scenes update, with its right along the world rotation of the node, whichever mixer the app plays through. A tree places the listener from one node in a frame, the first whose listener is on. The engine registers it when the app has audio.
+Places the listener of the audio at the world position of its node after the scenes update, with its right along the world rotation of the node, where a node that a negative scale mirrors keeps left and right as they were, whichever mixer the app plays through. A tree places the listener from one node in a frame, the first whose listener is on. The engine registers it when the app has audio.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |

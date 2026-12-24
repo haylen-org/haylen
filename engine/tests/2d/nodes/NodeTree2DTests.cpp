@@ -78,6 +78,39 @@ TEST_F(NodeTree2DTest, KeepsItsPlaceInTheWorldUnderANewParentWhenAsked) {
     EXPECT_EQ(node.getParent(), parent);
 }
 
+// A character that faces left through a negative scale stays upright however its place in the world changes, so the app turns it back with its scale alone.
+TEST_F(NodeTree2DTest, KeepsAMirroredNodeUprightThroughItsWorldState) {
+    const std::shared_ptr<NodeTree2D> tree = NodeTree2D::create();
+    const Node2D ship = tree->add({.position = {100.0F, 0.0F}, .rotation = 0.5F, .scale = {2.0F, 1.0F}});
+    Node2D hero = ship.add({.rotation = 0.75F, .scale = {-1.0F, 1.0F}});
+    hero.setWorldPosition({40.0F, 30.0F});
+    test::VectorExpectations::expectNear(hero.getWorldPosition(), {40.0F, 30.0F});
+    EXPECT_FLOAT_EQ(hero.getRotation(), 0.75F);
+    EXPECT_EQ(hero.getScale(), (math::Vec2{-1.0F, 1.0F}));
+
+    hero.setWorldRotation(1.0F);
+    EXPECT_NEAR(hero.getWorldRotation(), 1.0F, 1.0e-5F);
+    EXPECT_EQ(hero.getScale(), (math::Vec2{-1.0F, 1.0F}));
+
+    Node2D pilot = tree->add({.scale = {-1.0F, 1.0F}});
+    pilot.setParent(tree->add({.position = {10.0F, 0.0F}}), true);
+    EXPECT_NEAR(pilot.getRotation(), 0.0F, 1.0e-5F);
+    test::VectorExpectations::expectNear(pilot.getScale(), {-1.0F, 1.0F});
+}
+
+// A node that a step mirrors draws at its full width in every frame between the steps.
+TEST_F(NodeTree2DTest, MirrorsANodeBetweenTheStepsAtOnce) {
+    const std::shared_ptr<NodeTree2D> tree = NodeTree2D::create();
+    Node2D hero = tree->add({.interpolate = true});
+    tree->beginStep();
+    hero.setPosition({10.0F, 0.0F});
+    hero.setScaleX(-1.0F);
+    tree->blendSteps(0.5F);
+    const math::Transform2D shown = hero.getWorldTransform();
+    EXPECT_FLOAT_EQ(shown.tx, 5.0F);
+    EXPECT_FLOAT_EQ(shown.a, -1.0F);
+}
+
 TEST_F(NodeTree2DTest, DestroysChainsDeeperThanTheStackHolds) {
     const std::shared_ptr<NodeTree2D> tree = NodeTree2D::create();
     Node2D root = tree->add({.name = "root"});
@@ -144,6 +177,12 @@ TEST_F(NodeTree2DTest, PlacesTheListenerOfTheAudioAtItsNode) {
     const audio::Listener& moving = engine.getService<audio::Audio>().getMixer().getListener();
     test::VectorExpectations::expectNear(math::Vec2{moving.position.x, moving.position.y}, {100.0F, 20.0F});
     test::VectorExpectations::expectNear(math::Vec2{moving.velocity.x, moving.velocity.y}, {0.0F, 10.0F / seconds});
+
+    // A mirrored node keeps the left and the right of the player.
+    ear.setScaleX(-1.0F);
+    fixture.frames(1);
+    const audio::Listener& mirrored = engine.getService<audio::Audio>().getMixer().getListener();
+    test::VectorExpectations::expectNear(math::Vec2{mirrored.up.x, mirrored.up.y}, {0.0F, 1.0F});
 }
 
 } // namespace haylen::nodes2d

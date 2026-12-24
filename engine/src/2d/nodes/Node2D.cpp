@@ -224,8 +224,7 @@ math::Vec2 Node2D::getWorldPosition() const {
 void Node2D::setWorldPosition(math::Vec2 value) {
     const std::shared_ptr<NodeTree2D> owner = changeTree();
     owner->refresh(nullptr);
-    const Placement2D placement = Placement2D::of(owner->slots[index].world.transform);
-    owner->setWorldTransform(index, math::Transform2D::compose(value, placement.rotation, placement.scale));
+    owner->setWorldPosition(index, value);
 }
 
 float Node2D::getWorldRotation() const {
@@ -235,8 +234,7 @@ float Node2D::getWorldRotation() const {
 void Node2D::setWorldRotation(float value) {
     const std::shared_ptr<NodeTree2D> owner = changeTree();
     owner->refresh(nullptr);
-    const Placement2D placement = Placement2D::of(owner->slots[index].world.transform);
-    owner->setWorldTransform(index, math::Transform2D::compose(placement.position, value, placement.scale));
+    owner->setWorldRotation(index, value);
 }
 
 math::Vec2 Node2D::getWorldScale() const {

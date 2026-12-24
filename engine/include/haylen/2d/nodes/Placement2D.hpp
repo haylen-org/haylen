@@ -15,7 +15,7 @@ struct Placement2D {
 
     [[nodiscard]] constexpr bool operator==(const Placement2D&) const noexcept = default;
 
-    // Interpolates the position and the scale in a straight line and the rotation along the shorter way.
+    // Interpolates the position and the scale in a straight line and the rotation along the shorter way. A scale that changes its sign is a mirror, which switches at once, so a character that turns around never thins to a line on the way.
     [[nodiscard]] static Placement2D lerp(const Placement2D& from, const Placement2D& to, float t) noexcept;
 };
 

@@ -9,6 +9,7 @@
 #include <string>
 
 #include "haylen/core/JsonNumber.hpp"
+#include "haylen/math/Math.hpp"
 #include "nodes/DescriptionReader.hpp"
 
 namespace haylen::nodes2d {
@@ -273,21 +274,46 @@ Node2D NodeTree2D::nodeAt(std::int32_t index) const {
     return Node2D{handle(index)};
 }
 
-// The setter expects the parent to be up to date, and the local transform drops the shear that the parent would give the world transform.
-void NodeTree2D::setWorldTransform(std::uint32_t index, const math::Transform2D& value) {
+math::Transform2D NodeTree2D::getParentInverse(std::uint32_t index) const {
     const std::int32_t parent = parents[index];
-    math::Transform2D local = value;
-    if (parent != kNone) {
-        const math::Transform2D& parentWorld = slots[static_cast<std::size_t>(parent)].world.transform;
-        if (!parentWorld.isInvertible()) {
-            throw std::invalid_argument("A node under a parent scaled to nothing has no local transform for a world transform.");
-        }
-
-        local = parentWorld.getInverse() * value;
+    if (parent == kNone) {
+        return {};
     }
 
-    const Placement2D placement = Placement2D::of(local);
+    const math::Transform2D& world = slots[static_cast<std::size_t>(parent)].world.transform;
+    if (!world.isInvertible()) {
+        throw std::invalid_argument("A node under a parent scaled to nothing has no local transform for a world transform.");
+    }
+
+    return world.getInverse();
+}
+
+void NodeTree2D::setWorldPosition(std::uint32_t index, math::Vec2 value) {
+    slots[index].position = getParentInverse(index).apply(value);
+    markChanged(index);
+}
+
+// The rotation of a node is the direction of its right side, which a scale mirrored along `x` turns around.
+void NodeTree2D::setWorldRotation(std::uint32_t index, float value) {
     Slot& slot = slots[index];
+    const math::Vec2 right = getParentInverse(index).applyVector({math::Math::cos(value), math::Math::sin(value)});
+    slot.rotation = right.getAngle();
+    if (slot.scale.x < 0.0F) {
+        slot.rotation = math::Math::wrapAngle(slot.rotation + math::Math::kPi);
+    }
+
+    markChanged(index);
+}
+
+// The local transform drops the shear that the parent would give the world transform. A turn of half a circle with both scales negated is the same transform, so the node keeps the sign of its scale along `y`, and a node mirrored along `x` stays upright.
+void NodeTree2D::setWorldTransform(std::uint32_t index, const math::Transform2D& value) {
+    Slot& slot = slots[index];
+    Placement2D placement = Placement2D::of(getParentInverse(index) * value);
+    if ((slot.scale.y < 0.0F) != (placement.scale.y < 0.0F)) {
+        placement.rotation = math::Math::wrapAngle(placement.rotation + math::Math::kPi);
+        placement.scale = placement.scale * -1.0F;
+    }
+
     slot.position = placement.position;
     slot.rotation = placement.rotation;
     slot.scale = placement.scale;

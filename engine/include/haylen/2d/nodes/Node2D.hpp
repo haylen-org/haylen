@@ -76,7 +76,7 @@ class Node2D final : public nodes::Node {
     // Copies the node and its descendants under the same parent, after its siblings, as `NodeTree2D::clone` does.
     Node2D clone() const;
 
-    // The world transform places the node exactly, with the shear that a parent scaled differently on each axis gives a turned child. The world position, rotation and scale read that transform without its shear. Setting the world position or rotation sets the local part that gives it, which throws `std::invalid_argument` under a parent scaled to nothing.
+    // The world transform places the node exactly, with the shear that a parent scaled differently on each axis gives a turned child. The world position, rotation and scale read that transform without its shear. Setting the world position or rotation sets the local part that gives it and leaves the others as they are, which throws `std::invalid_argument` under a parent scaled to nothing.
     [[nodiscard]] math::Transform2D getWorldTransform() const;
     [[nodiscard]] math::Vec2 getWorldPosition() const;
     void setWorldPosition(math::Vec2 value);

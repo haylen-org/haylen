@@ -161,7 +161,7 @@ scene.push({
 
 ## Local and world points
 
-Use `node:toWorld(point)` to turn a point of a node into a point of the world, such as the tip of a gun barrel. Use `node:toLocal(point)` for the other way, such as a mouse click on a part. The property `node.worldTransform` holds the whole world transform as a `Transform2D`, and `worldPosition`, `worldRotation` and `worldScale` hold its parts. You can also set the world position and the world rotation, and the tree sets the local position or rotation that gives it.
+Use `node:toWorld(point)` to turn a point of a node into a point of the world, such as the tip of a gun barrel. Use `node:toLocal(point)` for the other way, such as a mouse click on a part. The property `node.worldTransform` holds the whole world transform as a `Transform2D`, and `worldPosition`, `worldRotation` and `worldScale` hold its parts. You can also set the world position and the world rotation, and the tree sets the local position or rotation that gives it and changes nothing else of the node.
 
 ```lua
 local m = require('haylen.math')
@@ -366,7 +366,7 @@ The code in `fixedUpdate` runs at a fixed rate, such as 60 times in a second, wh
 Set `interpolate` on such a node. Each frame then draws it between the place where the last step found it and the place where the step left it, by the time that passed since. The motion is even at any frame rate, and the node shows at most one step behind.
 
 - The local transform, such as `position` and `rotation`, always holds what the step gave it, so the steps compute the same at every frame rate. The world state, such as `worldPosition`, holds the drawn place outside the steps, and the children of the node follow it.
-- A part that something changes between the steps, such as in `update` or by a tween, shows at once.
+- A part that something changes between the steps, such as in `update` or by a tween, shows at once. So does a scale that changes its sign in a step, such as `node.scaleX = -1` of a character that turns around.
 - The method `node:resetInterpolation()` draws the node where it stands until the next step begins. Call it when a step puts the node somewhere else instead of moving it there, such as at the start of a new round, so no frame draws it on the way.
 - A node that a physics body moves needs no `interpolate`, since the `body2d` of a world that interpolates places its node between the steps itself.
 

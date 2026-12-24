@@ -122,7 +122,14 @@ class NodeTree2D final : public nodes::NodeTree {
     [[nodiscard]] Node2D nodeAt(std::int32_t index) const;
     Node2D insertNode(std::int32_t parent, const NodeProperties2D& properties);
     void setLocal(std::uint32_t index, const NodeProperties2D& properties);
+
+    // Sets the local state that gives the world state, for a node whose parent is up to date. They throw `std::invalid_argument` under a parent scaled to nothing.
+    void setWorldPosition(std::uint32_t index, math::Vec2 value);
+    void setWorldRotation(std::uint32_t index, float value);
     void setWorldTransform(std::uint32_t index, const math::Transform2D& value);
+
+    // The inverse of the world transform of the parent, or the identity for a root.
+    [[nodiscard]] math::Transform2D getParentInverse(std::uint32_t index) const;
     void updateNode(std::uint32_t index) noexcept;
 
     // The local placement of the node, and where it draws in the space of its parent.

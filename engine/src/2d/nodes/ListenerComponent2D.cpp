@@ -3,8 +3,8 @@
 #include <cmath>
 #include <utility>
 
-#include "haylen/2d/nodes/Placement2D.hpp"
 #include "haylen/audio/SpatializerClient.hpp"
+#include "haylen/math/Math.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::nodes2d {
@@ -43,6 +43,12 @@ void ListenerComponent2D::Pool::copy(std::size_t index, const nodes::Node&) {
     entries.push_back({.settings = entries[index].settings, .previous = std::nullopt});
 }
 
+// A mirror turns nobody around, so a mirrored transform, whose turn reads the same as that of the opposite mirror half a circle away, takes the turn nearer to none. A character that faces the other way through a negative scale keeps its left and right.
+float ListenerComponent2D::Pool::getTurn(const Placement2D& placement) noexcept {
+    const bool mirrored = placement.scale.x * placement.scale.y < 0.0F;
+    return mirrored && std::cos(placement.rotation) < 0.0F ? placement.rotation + math::Math::kPi : placement.rotation;
+}
+
 // The up axis is the turn of the right axis of the node a quarter turn toward `y`, so the listener faces into the plane along `-z`, and a listener that comes back on measures no velocity from where it was before.
 void ListenerComponent2D::Pool::run(nodes::Phase, const Batch& batch) {
     bool placed = false;
@@ -65,10 +71,11 @@ void ListenerComponent2D::Pool::run(nodes::Phase, const Batch& batch) {
             continue;
         }
 
+        const float turn = getTurn(placement);
         const audio::SpatializerClient::Listener listener{
             .position = {position.x, position.y, 0.0F},
             .forward = math::Vec3::forward(),
-            .up = {-std::sin(placement.rotation), std::cos(placement.rotation), 0.0F},
+            .up = {-std::sin(turn), std::cos(turn), 0.0F},
             .velocity = {velocity.x, velocity.y, 0.0F},
         };
         mixer.setListener(listener);
