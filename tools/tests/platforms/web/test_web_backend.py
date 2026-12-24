@@ -51,6 +51,7 @@ class WebBackendTest:
         index = (project / "index.html").read_text(encoding="utf-8")
         assert '<script src="haylen-splash.js"></script>\n    <script src="loader.js" data-config="config.json"></script>\n' in index
         assert index.count('src="loader.js"') == 1
+        assert f"<title>{product.app.name}</title>" in index
         assert (project / "loader.css").read_text(encoding="utf-8") == ":root {}\n"
         assert sorted(path.name for path in (project / "plugins" / "banner").iterdir()) == ["banner.js", "style.js"]
 

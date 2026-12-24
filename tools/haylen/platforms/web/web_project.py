@@ -50,6 +50,8 @@ class WebProject:
     MANIFEST_FIXED = ("name", "short_name", "lang")
     # The token of the language of the page in "index.html", which a page that "files" gives may leave out.
     LANGUAGE = "{{LANGUAGE}}"
+    # The token of the name of the app in the title of "index.html", which search engines and the previews of links read without running the page, and which a page that "files" gives may leave out.
+    NAME = "{{NAME}}"
     DEFAULT_LANGUAGE = "en"
     LOADER = "loader.js"
     # The splash of the engine, which the web SDK installs next to the runtime and the page loads before the loader.
@@ -140,7 +142,8 @@ class WebProject:
             head.append(f'<script type="importmap">{import_map}</script>')
         tags = f'<script src="{WebProject.SPLASH_SCRIPT}"></script>\n    <script src="{WebProject.LOADER}" data-config="{WebSiteFiles.CONFIG}"></script>'
         page = index[0].replace(WebProject.HEAD.encode(), "\n    ".join(head).encode()).replace(WebProject.PLACEHOLDER.encode(), tags.encode())
-        return page.replace(WebProject.LANGUAGE.encode(), html.escape(self.language()).encode()), index[1]
+        named = page.replace(WebProject.NAME.encode(), html.escape(self.product.app.name).encode())
+        return named.replace(WebProject.LANGUAGE.encode(), html.escape(self.language()).encode()), index[1]
 
     def check_isolation(self, policy: WebPolicy) -> None:
         """Stops a site that needs cross-origin isolation while plugins open screens, whose popups the isolation cuts off from the page."""
