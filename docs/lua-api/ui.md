@@ -3646,7 +3646,7 @@ Metrics size the parts of the components. Both built-in themes share these value
 | `splitterSize` | `10` | The gap between the panes of a splitter, where its handle lies. |
 | `scrollLine` | `64` | The distance that one step of a mouse wheel scrolls a `scroll`, a `collection`, a `textArea`, a `dialog` and a popup. A trackpad scrolls them by the points it moves instead. |
 | `sliderValueWidth` | `96` | The least room a slider or a range slider keeps for the value it shows. So the tracks of the sliders of one column line up, whatever their ends. |
-| `scrollFade` | `32` | The length of the fade to transparent along an edge of a `scroll`, a `collection` or a `textArea` where the content continues past the area. The value `0` draws none. |
+| `scrollFade` | `32` | The length of the fade to transparent along each edge of an area that scrolls where its content continues past the area. The value `0` draws none. |
 | `readingWidth` | `880` | The widest line of the title and the message of an empty state, which keeps a long message easy to read on a wide screen. |
 | `cellRadius` | `12` | The corner radius of the backgrounds of interactive collection cells and of the focus ring around them. |
 | `refreshDistance` | `120` | How far a pull at the start of a refreshable collection goes before it refreshes. |
