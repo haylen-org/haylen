@@ -244,11 +244,11 @@ endif()
 # SDL reads the buttons and the wheel of every mouse that GameController knows through GameController alone, which sees only the mice of the hardware, so the next patch takes the buttons of a pointer that the scene does not lock from UIKit, which reports the clicks of every source, and leaves GameController the buttons and the wheel of a locked pointer.
 # SDL paces the main callbacks of UIKit by a display link at the highest rate of the display, whatever rate the app asks for, so the next patch makes that display link follow the hint of the callback rate.
 # SDL reads the keys of the whole page on the web, so a page that hosts the app next to elements of its own, such as an editor, could keep their keys from the app only by stopping them before they reach those elements, so the next patch skips the keys that the runtime marks.
-# SDL writes a CSS size of one pixel on a canvas whose window closes at a pixel density other than 1, also on a canvas that the page sizes itself, so the next window on it takes the size of "haylen.json" and never follows the page, and the next patch leaves the style of such a canvas to the page.
+# SDL writes a CSS size of one pixel on a canvas whose window closes at a pixel density other than 1, also on a canvas that the page sizes itself, so the next window on it takes the size of `haylen.json` and never follows the page, and the next patch leaves the style of such a canvas to the page.
 # The Direct3D devices compose transparent windows of Windows through DirectComposition, whose visual the redirection surface of the window covers, so the next patch creates such windows without one.
 # Windows merges the autorepeats of a held key that the app has not read yet into one message that counts them, which SDL sent as one key and one character, so the next patch sends one for every repeat.
 # SDL drops the copy of a click that X11 reports from both a device and the virtual pointer by the state of the buttons, which a quick click has already left, so the next patch drops the copy with the same source, button and time.
-# SDL names a Wayland display after the description or the model of its monitor, which two monitors of one model share, and keeps the name of its output, such as "DP-1", to itself, so the next patch publishes that name as a property of the display.
+# SDL names a Wayland display after the description or the model of its monitor, which two monitors of one model share, and keeps the name of its output, such as `DP-1`, to itself, so the next patch publishes that name as a property of the display.
 # SDL keeps to itself the seat and the serial of the press of a mouse button on a Wayland window, which a compositor needs to move the window with that press, so the next patch publishes them as properties of the window while the left button stays down.
 # SDL stamps the pointer events of a web canvas with the moment it reads them and drops the samples that the browser coalesced into a move, so the last patch stamps them with the time stamps of the page and hands SDL every sample.
 if(NOT ANDROID AND NOT HAYLEN_PORT_PLATFORM)
@@ -842,7 +842,7 @@ elseif(HAYLEN_PLATFORM STREQUAL "linux")
   target_link_libraries(haylen-miniaudio PUBLIC ${CMAKE_DL_LIBS} m pthread)
 endif()
 
-# The Ogg Vorbis decoder of stb that miniaudio vendors builds into a library of its own, which only the plugin "haylen.audio.vorbis" links, so an app that removes the plugin holds none of it.
+# The Ogg Vorbis decoder of stb that miniaudio vendors builds into a library of its own, which only the plugin `haylen.audio.vorbis` links, so an app that removes the plugin holds none of it.
 add_library(haylen-stb-vorbis STATIC "${CMAKE_CURRENT_LIST_DIR}/../src/audio/VorbisImpl.c")
 target_include_directories(haylen-stb-vorbis SYSTEM PUBLIC "${miniaudio_SOURCE_DIR}")
 
