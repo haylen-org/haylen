@@ -233,6 +233,13 @@ TEST_F(ContentToolTest, MeasuresTheShaderPackagesOfAnAppOrWritesThemIntoAnOutput
     const haylen::core::Json measured = haylen::core::Json::parse(output.str());
     EXPECT_TRUE(measured.at("declared").get<bool>());
     EXPECT_LT(measured.at("bytes").get<std::uint64_t>(), measured.at("fullBytes").get<std::uint64_t>());
+
+    // The particles keep the variants without the features that the app leaves out, and not the package as a whole or nothing of it.
+    const haylen::core::Json& packages = measured.at("packages");
+    const auto particles = std::ranges::find_if(packages, [](const haylen::core::Json& package) { return package.at("name") == "particle3d"; });
+    ASSERT_NE(particles, packages.end());
+    EXPECT_GT(particles->at("keptVariants").get<std::size_t>(), 0U);
+    EXPECT_LT(particles->at("keptVariants").get<std::size_t>(), particles->at("variants").get<std::size_t>());
     EXPECT_FALSE(std::filesystem::exists(app.getPath() / "haylen-shaders"));
     EXPECT_EQ(std::distance(std::filesystem::directory_iterator(work.getPath()), std::filesystem::directory_iterator()), 1) << "Measuring wrote something beside the SDK.";
 
