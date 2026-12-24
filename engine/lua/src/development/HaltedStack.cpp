@@ -19,6 +19,23 @@ HaltedStack::~HaltedStack() {
     luaL_unref(state, LUA_REGISTRYINDEX, values);
 }
 
+int HaltedStack::getDepth(lua_State* thread) {
+    lua_Debug level{};
+    int inside = 0;
+    int outside = 1;
+    while (lua_getstack(thread, outside - 1, &level) != 0) {
+        inside = outside;
+        outside *= 2;
+    }
+
+    while (outside - inside > 1) {
+        const int middle = inside + (outside - inside) / 2;
+        (lua_getstack(thread, middle - 1, &level) != 0 ? inside : outside) = middle;
+    }
+
+    return inside;
+}
+
 bool HaltedStack::findLevel(int frameId, lua_Debug& level) const {
     return frameId >= 1 && lua_getstack(state, first + frameId - 1, &level) != 0;
 }
@@ -137,15 +154,12 @@ haylen::core::Json HaltedStack::getFrames(int start, int levels) const {
         return {{"stackFrames", std::move(frames)}, {"totalFrames", every.size()}};
     }
 
+    // A runaway recursion has hundreds of thousands of levels, and Lua walks the stack to each one, so only the frames asked for are read.
+    const int total = std::max(getDepth(state) - first, 0);
+    const int from = std::clamp(start, 0, total);
+    const int count = std::min(total - from, levels > 0 ? std::min(levels, kMaxFrames) : kMaxFrames);
     lua_Debug level{};
-    int total = 0;
-    for (int frameId = 1; findLevel(frameId, level); ++frameId) {
-        ++total;
-
-        if (frameId <= start || (levels > 0 && static_cast<int>(frames.size()) >= levels)) {
-            continue;
-        }
-
+    for (int frameId = from + 1; frameId <= from + count && findLevel(frameId, level); ++frameId) {
         lua_getinfo(state, "Sln", &level);
         haylen::core::Json frame{{"id", frameId}, {"name", describeFunction(level)}, {"line", std::max(level.currentline, 0)}, {"column", level.currentline > 0 ? 1 : 0}};
         if (level.source[0] == '@') {

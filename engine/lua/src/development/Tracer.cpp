@@ -45,7 +45,7 @@ void Tracer::setErrorsWatched(bool value) {
 void Tracer::setStep(Step value, lua_State* thread, int level) {
     step = value;
     stepThread = thread;
-    stepDepth = thread != nullptr ? getDepth(thread) - level : 0;
+    stepDepth = thread != nullptr ? HaltedStack::getDepth(thread) - level : 0;
     stepAnchor.reset();
 
     if (thread != nullptr) {
@@ -260,24 +260,14 @@ bool Tracer::isStepDone(lua_State* L) {
         return L == stepThread || (stepThread != nullptr && lua_status(stepThread) == LUA_OK && lua_getstack(stepThread, 0, &level) != 0);
     }
     case Step::Over:
-        return L == stepThread && getDepth(L) <= stepDepth;
+        return L == stepThread && HaltedStack::getDepth(L) <= stepDepth;
     case Step::Out:
-        return L == stepThread && getDepth(L) < stepDepth;
+        return L == stepThread && HaltedStack::getDepth(L) < stepDepth;
     case Step::None:
         return false;
     }
 
     return false;
-}
-
-int Tracer::getDepth(lua_State* L) {
-    lua_Debug level{};
-    int depth = 0;
-    while (lua_getstack(L, depth, &level) != 0) {
-        ++depth;
-    }
-
-    return depth;
 }
 
 // The condition and the message of a log point run in the frame of the line.

@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "development/DebuggerTest.hpp"
+#include "development/HaltedStack.hpp"
 #include "haylen/core/Json.hpp"
 
 namespace haylen::lua::development {
@@ -53,6 +54,26 @@ TEST_F(DebuggerErrorTest, HaltsOnTheErrorOfATaskOfTheAsyncLibrary) {
     ASSERT_EQ(client.getEvents("stopped").size(), 1U);
     EXPECT_EQ(client.getResponse(frames).at("body").at("stackFrames").at(1).at("line"), 20);
     EXPECT_NE(fixture.engine().getError(), nullptr);
+}
+
+// Lua walks the stack from its top to each level, so a view that read every level of a recursion this deep would hold the app for minutes.
+TEST_F(DebuggerErrorTest, ShowsTheStackOfARunawayRecursionAtOnce) {
+    client.connect(fixture.lua());
+    client.request("setExceptionBreakpoints", {{"filters", {"uncaught"}}});
+    client.getDebugger().update(fixture.lua());
+
+    int page = 0;
+    int whole = 0;
+    client.then([&](test::DebugClient& debug) { page = debug.request("stackTrace", {{"startFrame", 1}, {"levels", 20}}); });
+    client.then([&](test::DebugClient& debug) { whole = debug.request("stackTrace"); });
+    client.then([](test::DebugClient& debug) { debug.request("continue"); });
+    EXPECT_NE(run(fixture.lua(), "local function deep(n) return 1 + deep(n + 1) end deep(1)").find("stack overflow"), std::string::npos);
+
+    const haylen::core::Json first = client.getResponse(page).at("body");
+    EXPECT_EQ(first.at("stackFrames").size(), 20U);
+    EXPECT_EQ(first.at("stackFrames").at(0).at("id"), 2);
+    EXPECT_GT(first.at("totalFrames").get<int>(), 10000);
+    EXPECT_EQ(client.getResponse(whole).at("body").at("stackFrames").size(), static_cast<std::size_t>(HaltedStack::kMaxFrames));
 }
 
 } // namespace haylen::lua::development

@@ -21,6 +21,9 @@ class HaltedStack final {
     // The most values that one expansion lists when the client names no count, whose last line then tells how many more there are.
     static constexpr int kMaxChildren = 1000;
 
+    // The most frames that one response lists, whose total tells the client how many there are, so it asks for the next ones.
+    static constexpr int kMaxFrames = 1000;
+
     // The most frames that a kept view holds, the innermost ones.
     static constexpr int kMaxKeptFrames = 100;
 
@@ -34,7 +37,10 @@ class HaltedStack final {
     // Takes the innermost frames with their functions and locals out of the stack, so the view outlives it, and reads them through the main thread from then on. Returns false and keeps nothing on a stack without room to read it.
     [[nodiscard]] bool keep(lua_State* mainThread);
 
-    // The body of a `stackTrace` response from the frame at the index, with at most the count of frames, or every frame from there with a count of 0.
+    // The count of the levels of the stack of a coroutine, which reads few of them, since Lua walks the stack from its top to each level.
+    [[nodiscard]] static int getDepth(lua_State* thread);
+
+    // The body of a `stackTrace` response from the frame at the index, with at most the count of frames, or `kMaxFrames` with a count of 0, and the total of the stack.
     [[nodiscard]] haylen::core::Json getFrames(int start, int levels) const;
 
     // The body of a `scopes` response, or null for a frame that does not exist.

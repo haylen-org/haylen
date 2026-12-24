@@ -66,7 +66,7 @@ The development server takes one editor at a time and turns away another one whi
 
 ## Breakpoints
 
-A breakpoint halts the app before its line runs. Lines in the files of `source/` and in the Lua modules of plugins take breakpoints, and the editor shows the file and the line where the app halted. A line goes from 1 to 1048576, and the editor shows a breakpoint on another line as unverified with the reason `The line of a breakpoint is a whole number from 1 to 1048576.`. A line holds one breakpoint, so of two that the editor sets on one line the last one stays, and the first one shows as unverified with the reason `A later breakpoint of the same request takes this line.`.
+A breakpoint halts the app before its line runs. Lines in the files of `source/` and in the Lua modules of plugins take breakpoints, and the editor shows the file and the line where the app halted. A line goes from 1 to 1048576, and the editor shows a breakpoint on another line as unverified with the reason `The line of a breakpoint is a whole number from 1 to 1048576.`. A line holds one breakpoint, so of two that the editor sets on one line the last one stays, and the first one shows as unverified with the reason `A later breakpoint of the same request takes this line.`. A breakpoint on a line without code, such as a blank line or a line past the end of a file that a hot reload shortened, never halts.
 
 Every breakpoint can also have:
 
@@ -94,7 +94,7 @@ The filter `Uncaught errors` of the editor, which is on by default, halts the ap
 
 ## Values and evaluations
 
-Every frame of the stack has three scopes: `Locals`, with the arguments and locals of the function and its extra arguments as `(vararg 1)` and on, `Upvalues`, and `Globals`, which are the globals that the function sees. A table opens into its keys and values, sorted with the integer keys first, and its metatable as `(metatable)`. An object of a bound type, such as a sprite, a camera or a body, opens into its metatable, its user values and the properties that its type declares, which the getters of the engine read, all sorted by name. A function opens into its upvalues. A value whose metatable has the field `__name` shows that name, such as `Sprite: 0x6000...`. A value opens into at most 1,000 lines, and a last line `(more)` tells how many values do not show.
+One answer lists at most 1,000 frames of the stack with the count of all of them, so a runaway recursion shows at once and the editor asks for more as you scroll. Every frame of the stack has three scopes: `Locals`, with the arguments and locals of the function and its extra arguments as `(vararg 1)` and on, `Upvalues`, and `Globals`, which are the globals that the function sees. A table opens into its keys and values, sorted with the integer keys first, and its metatable as `(metatable)`. An object of a bound type, such as a sprite, a camera or a body, opens into its metatable, its user values and the properties that its type declares, which the getters of the engine read, all sorted by name. A function opens into its upvalues. A value whose metatable has the field `__name` shows that name, such as `Sprite: 0x6000...`. A value opens into at most 1,000 lines, and a last line `(more)` tells how many values do not show.
 
 Looking never runs code of the app. The debugger reads every value raw, so no `__index`, `__pairs`, `__len` or `__tostring` metamethod runs, the properties of bound objects come from the native getters of the engine, and the garbage collector holds while the app halts, so no finalizer runs either.
 

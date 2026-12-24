@@ -131,7 +131,6 @@ class Tracer final {
     void line(lua_State* L, lua_Debug* ar);
 
     [[nodiscard]] bool isStepDone(lua_State* L);
-    [[nodiscard]] static int getDepth(lua_State* L);
 
     // Whether a breakpoint whose line runs halts, after its condition and its count of hits, which writes the message of a log point instead.
     [[nodiscard]] bool takeBreakpoint(lua_State* L, Breakpoints::Breakpoint& breakpoint, const std::string& path);
