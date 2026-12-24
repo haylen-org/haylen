@@ -338,7 +338,7 @@ Each backend maps the category to the one of its platform. On Linux the desktop 
 | `social` | `Network` and `Chat` | `net` | `public.app-category.social-networking` | `social` |
 | `developer` | `Development` | `devel` | `public.app-category.developer-tools` | None |
 
-The other platforms take no category from the app. The `Info.plist` of iPhones, iPads, the Apple TV and the Vision Pro has none, since App Store Connect sets the category of those apps. The web site writes no web app manifest, the Inno Setup installer of Windows has no category, and Steam and Google Play take the category of an app in Steamworks and the Play Console.
+The other platforms take no category from the app. The `Info.plist` of iPhones, iPads, the Apple TV and the Vision Pro has none, since App Store Connect sets the category of those apps. The web app manifest of a site names none, the Inno Setup installer of Windows has no category, and Steam and Google Play take the category of an app in Steamworks and the Play Console.
 
 An app without a category gets no `LSApplicationCategoryType`, no `android:appCategory`, no `Categories` in its desktop entry, which the desktop entry specification leaves optional, and no `categories` in its metainfo, so desktops list it with the apps of no category. Its `.deb` package takes the section `misc`, which Debian keeps for packages that fit no other section. The one package that needs a category is the AppImage of the Linux `installer` format, since the AppImage tool refuses a desktop entry without `Categories`, so `haylen app package --format installer` on Linux stops an app whose desktop entry lists none and says to add `category` to `haylen.json`. The Mac App Store also requires `LSApplicationCategoryType` in every app it receives, so an app for it names its category.
 
@@ -474,7 +474,7 @@ The manifest declares `HaylenActivity` with these attributes, which `activityAtt
 - The meta-data `dev.haylen.statusBar`, which launches the activity with the status bar of `haylen.json` until the engine applies it. Without it, the status bar starts hidden.
 - The categories `LAUNCHER` and `LEANBACK_LAUNCHER` and the TV banner, which a build for watches or cars changes, as [watches and cars](#watches-and-cars) describe.
 
-The manifest declares a touchscreen, the screen orientations, Android TV and a gamepad as optional features unless `features` requires one, so the same APK serves phones, tablets and Android TV. An app whose `category` is `game` declares `android:isGame`, which gives it the game mode and the game dashboard of Android, and `applicationAttributes` sets it to `false` for an app that wants neither. The links and notifications of the app go to `HaylenLinkActivity`, which the `haylen-links` library of the plugins that receive them declares with their intent filters. So an app without such plugins has no exported component besides its launcher activity. The manifest declares `HaylenPluginProvider`, which starts the plugin classes when the process starts, only for an app whose plugins have one.
+The manifest declares a touchscreen, the screen orientations, Android TV and a gamepad as optional features unless `features` requires one, so the same APK serves phones, tablets and Android TV. An app whose `category` is `game` declares `android:isGame`, which gives it the game mode and the game dashboard of Android, and `applicationAttributes` sets it to `false` for an app that wants neither. The links, the files and the notifications that open the app go to `HaylenLinkActivity` of the `haylen-links` library of the plugins that receive them, and the manifest takes its intent filters from their `urlScheme` and `fileType` contributions. So an app without such plugins has no exported component besides its launcher activity. The manifest declares `HaylenPluginProvider`, which starts the plugin classes when the process starts, only for an app whose plugins have one.
 
 ### Watches and cars
 
@@ -580,13 +580,13 @@ The desktop backend generates the CMake project of a Windows or Linux app from t
 | File in `project/` | Contents |
 | --- | --- |
 | `CMakeLists.txt` | The project of the template, which includes `app.cmake`, installs the app and describes its packages for CPack. |
-| `app.cmake` | The values of `haylen.json` as `HAYLEN_APP_NAME`, `HAYLEN_APP_IDENTIFIER`, `HAYLEN_APP_VERSION`, `HAYLEN_APP_DESCRIPTION`, `HAYLEN_APP_COMPANY`, `HAYLEN_APP_COPYRIGHT`, `HAYLEN_APP_WEBSITE` and `HAYLEN_APP_EXECUTABLE`, the content and the native libraries that the app ships in `HAYLEN_APP_CONTENT` and `HAYLEN_APP_NATIVE`, the desktop SDK through `find_package(haylen)`, and the target `main` that `haylen_add_app` builds. |
+| `app.cmake` | The values of `haylen.json` as `HAYLEN_APP_NAME`, `HAYLEN_APP_IDENTIFIER`, `HAYLEN_APP_VERSION`, `HAYLEN_APP_DESCRIPTION`, `HAYLEN_APP_COMPANY`, `HAYLEN_APP_COPYRIGHT`, `HAYLEN_APP_WEBSITE` and `HAYLEN_APP_EXECUTABLE`, the executable that starts the app in `HAYLEN_APP_LAUNCHER`, the content, the native libraries and the files of the plugins that the app ships in `HAYLEN_APP_CONTENT`, `HAYLEN_APP_NATIVE` and `HAYLEN_APP_FILES`, the desktop SDK through `find_package(haylen)`, and the target `main` that `haylen_add_app` builds. |
 | `HaylenBootstrap.cpp` | In the Release configuration, the bootstrap of the app, which the executable compiles in. |
 | `HaylenAppPlugins.cpp` | The list of the [engine parts](#engine-parts) of the plugins and of the optional built-in plugins that the app keeps, which `app.cmake` links into the executable. |
 | `HaylenAppNativeLibraries.cpp` | The list of the [native libraries](#native-libraries) that the executable links statically, which is empty, since a desktop app loads them at run time. |
-| `resources/` | On Windows, the icon, the resource script, the application manifest and `HaylenApp.h`, the values of `haylen.json` as strings of the resource script. On Linux, the desktop entry, the AppStream metainfo and the icons. |
+| `resources/` | On Windows, the icon, the resource script, the application manifest and `HaylenApp.h`, the values of `haylen.json` as strings of the resource script. On Linux, the desktop entry, the AppStream metainfo, the icons and, for an app that owns a [type of file](#files-that-open-the-app), its MIME types in `app.mime.xml`. |
 | `signing.cmake` | On Windows, the signing of the executable, the installer and the uninstaller, as [signing](#signing) describes. |
-| `links.iss` | On Windows, for an app whose plugins declare URL schemes, the registry entries that the installer adds for them. |
+| `links.iss` | On Windows, for an app whose plugins declare URL schemes or types of files, the registry entries that the installer adds for them. |
 
 The executable takes the `executableName` of `platforms.windows` or `platforms.linux`, such as `"sky-tool"`, or else the name of the app folder in lowercase dash-case, such as `my-game` for `My Game`, which every package format accepts, or `haylen-app` for a folder name without letters or digits. The installed app is the app as it ships:
 
@@ -606,6 +606,7 @@ build/apps/my-game-1a2b3c4d/linux-debug/products/
   share/applications/     The desktop entry, named after the identifier.
   share/metainfo/         The AppStream metainfo.
   share/icons/hicolor/    The icons.
+  share/mime/packages/    The MIME types that the app owns, for an app that owns a type of file.
 ```
 
 ### Windows
@@ -641,13 +642,13 @@ The project compiles with Clang and links with lld, the [one toolchain of Linux]
 - A link `bin/<executable>` to the executable, so desktops start the app by name.
 - The desktop entry into `share/applications/`, the metainfo into `share/metainfo/` and the icons into `share/icons/hicolor/`, all named after the identifier of `haylen.json`. The identifier is also the class of the window of the app, so desktops show the name and the icon of the entry for the window.
 
-The executable cannot share the name of those folders, so a Linux build of an app whose executable is `app` or `lib` stops and asks for another `executableName` or folder name. The section `platforms.linux` takes `executableName` and no `minimumSystemVersion`, since a Linux app runs on every distribution whose C library is as new as the one of the SDK that built it, so the key stops the resolution with that reason, and an app that supports older distributions builds its SDK on the oldest of them.
+The executable cannot share the name of those folders, so a Linux build of an app whose executable is `app`, `lib` or `licenses` stops and asks for another `executableName` or folder name. The section `platforms.linux` takes `executableName` and no `minimumSystemVersion`, since a Linux app runs on every distribution whose C library is as new as the one of the SDK that built it, so the key stops the resolution with that reason, and an app that supports older distributions builds its SDK on the oldest of them.
 
 The backend completes `resources/app.desktop` and `resources/app.metainfo.xml` of the template, or the files of the app that `platforms.linux.files` puts in their place. What the file gives wins, with a warning when it differs from `haylen.json`, and the values of `haylen.json` fill what is missing:
 
 | File | Values of `haylen.json` |
 | --- | --- |
-| `app.desktop` | `Name` from `name`, `Comment` from `description`, `Categories` from `category` when the app names one, `Exec` from the executable, `Icon` and `StartupWMClass` from `identifier`, and the URL schemes of the plugins in `MimeType`. |
+| `app.desktop` | `Name` from `name`, `Comment` from `description`, `Categories` from `category` when the app names one, `Exec` from the executable, `Icon` and `StartupWMClass` from `identifier`, and the URL schemes and the MIME types of the files of the plugins in `MimeType`. |
 | `app.metainfo.xml` | `id` from `identifier`, `name`, and `summary` and a `description` of one paragraph from `description`, `developer` with the name of `company` and the identifier without its last part as its id, the `launchable` desktop entry, the `categories` from `category` when the app names one, and the `homepage` URL from `website`. |
 
 The metainfo of the template declares the `CC0-1.0` license for the metadata itself, a proprietary license for the app and an empty content rating, which the app changes through its own file. The `.deb` package takes the section of the Debian archive that `category` maps to, as [category](#category) lists, or `misc` without one. The command `appstreamcli validate` checks the metainfo, which needs a `website` in `haylen.json` to pass, and `desktop-file-validate` checks the desktop entry.
@@ -1177,6 +1178,7 @@ Development mode is [hot reload](../core/lua.md#hot-reload): the running app rel
 | `--plugins <file>` | Loads the libraries of the plugins of the app that the file lists, with the id, the library and the entry of each one, and adds their plugins to every engine, as [the plugins of the app](../core/plugins.md#plugins-of-the-app) describe. A release build ignores it with a warning, since it links its plugins in. |
 | `--licenses <folder>` | Reads the [notices of the app](#the-notices-of-an-app) from that folder, which `haylen app run` writes for an app that plays in the player of the SDK, instead of the notices of the player. A release build ignores it with a warning, since it ships its own. |
 | `--link <link>` | The link that opened the app. The process hands it to the instance of the app that runs already and ends, or plays the app with it, as [links on Windows and Linux](#links-on-windows-and-linux) describe. |
+| `--file <path>` | The file that opened the app, which reaches it the way a link does, as [files that open the app](#files-that-open-the-app) describe. |
 | `--graphics-api <name>` | The graphics API that the window tries first, such as `vulkan`, before the other APIs of the build. It replaces the `window.graphicsApis` of `haylen.json`, and the web page passes the API that its address names the same way. A name that is not a graphics API fails the app, whose error screen, log and page show the reason, and an API that the build lacks logs a warning. |
 | The first argument that is not an option | The package to play, a folder or a zip. Without one, the runtime plays the package bundled with the app. A release build ignores it with a warning, since it plays only its own release. |
 | `--` | Ends the options of the runtime. Every argument after it is a launch argument of the app, which [`haylen.launchArguments`](../lua-api/haylen.md#haylenlauncharguments) returns, such as `haylen --dev samples/tests -- --test PLG-016`. |
@@ -1351,7 +1353,7 @@ The 3D of an app is one API with one result on every platform, and this table li
 | Models of glTF, with Draco, meshoptimizer, KTX2 and WebP inside, and splats | Yes | Yes | Yes | Yes | Yes |
 | Work off the frame thread, such as decoding, path finding and physics steps | Worker threads | Worker threads | Worker threads | Worker threads | The one thread of the page runs it. |
 | Materials, models, lights, shadows, particles and environments on the GPU | Yes | Yes | Yes | Yes | Yes |
-| [Global illumination of the screen](../3d/post-processing.md#global-illumination-of-the-screen) and [caustics](../3d/lighting.md#shadows-of-transparent-surfaces) | Yes | Yes | Yes | On the modern tier | On WebGPU |
+| [Global illumination of the screen](../3d/post-processing.md#global-illumination-of-the-screen) and [caustics](../3d/lighting.md#caustics) | Yes | Yes | Yes | On the modern tier | On WebGPU |
 | [Culling of copies](../3d/performance.md#culling-on-the-gpu) on the GPU | Every Mac, and the A9 and later | Yes | Yes | On the modern tier | On WebGPU |
 | [Videos on materials](../3d/models.md#videos-of-gltf) | Yes | Yes | With GStreamer and the plugins of the format | From Android 9 | Yes |
 | Light above white on the [screen](../graphics/rhi.md#extended-range) | Yes | On Direct3D 12 and 11, and on Vulkan where the surface offers it | On Vulkan where the surface offers it | On Vulkan where the surface offers it | On WebGPU where the browser offers it |
