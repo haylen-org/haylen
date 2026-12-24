@@ -18,8 +18,25 @@ Vehicle3D::Vehicle3D(nodes::Component vehicle) : component(std::move(vehicle)) {
     }
 }
 
+// A vehicle that built tells its own input, since a world that goes back to a state gives its vehicles the input of that moment.
 Vehicle3D::Input Vehicle3D::getInput() const {
-    return VehicleComponent3D::find(component).vehicle.input;
+    Input input = VehicleComponent3D::find(component).vehicle.input;
+    if (const WheeledVehicle3D* wheeled = getWheeled()) {
+        const WheeledVehicle3D::Input driven = wheeled->getInput();
+        input.forward = driven.forward;
+        input.right = driven.right;
+        input.brake = driven.brake;
+        input.handBrake = driven.handBrake;
+    }
+    if (const TrackedVehicle3D* tracked = getTracked()) {
+        const TrackedVehicle3D::Input driven = tracked->getInput();
+        input.forward = driven.forward;
+        input.leftRatio = driven.leftRatio;
+        input.rightRatio = driven.rightRatio;
+        input.brake = driven.brake;
+    }
+
+    return input;
 }
 
 // The input is checked for both kinds of vehicle before the component keeps it, so a vehicle that builds later, or again after its drive changed, takes it.

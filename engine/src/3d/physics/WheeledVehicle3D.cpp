@@ -187,6 +187,18 @@ void WheeledVehicle3D::steer(float deltaSeconds) {
     motion->setInput({.forward = input.forward, .right = applied, .brake = input.brake, .handBrake = input.handBrake});
 }
 
+void WheeledVehicle3D::writeState(std::vector<float>& values) const {
+    for (const float value : {input.forward, input.right, input.brake, input.handBrake, applied}) {
+        values.push_back(value);
+    }
+}
+
+// The motion takes its input back with the state of the simulation.
+void WheeledVehicle3D::readState(std::span<const float> values) noexcept {
+    input = {.forward = values[0], .right = values[1], .brake = values[2], .handBrake = values[3]};
+    applied = values[4];
+}
+
 float WheeledVehicle3D::getSteering() const {
     requireLive();
     return applied;

@@ -10,6 +10,7 @@
 #include "haylen/3d/physics/Character3D.hpp"
 #include "haylen/3d/physics/Joint3D.hpp"
 #include "haylen/3d/physics/PhysicsWorld3D.hpp"
+#include "haylen/3d/physics/WheeledVehicle3D.hpp"
 #include "haylen/3d/physics/WorldState3D.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/FrameQueue.hpp"
@@ -105,6 +106,38 @@ TEST_F(PhysicsWorldState3DTest, TakesTheMotorsOfJointsBack) {
     }
 
     EXPECT_NEAR(rail.getPosition(), 1.0F, 0.05F);
+}
+
+// The steered wheels ease toward the input over several steps, so a car that goes back into the middle of a turn steers on from there and rides the way it rode, and tells the input of that moment.
+TEST_F(PhysicsWorldState3DTest, TakesTheSteeringAndTheInputsOfVehiclesBack) {
+    Scene scene(backend);
+    const auto chassis = backend.createShape({.geometry = CollisionShape3D::Box{.size = {1.8F, 0.6F, 4.0F}}});
+    WheeledVehicle3D::Options options{.shape = chassis, .position = {8.0F, 1.0F, 8.0F}, .centerOfMass = math::Vec3{0.0F, -0.3F, 0.0F}};
+    for (const math::Vec3 position : {math::Vec3{-0.9F, -0.3F, -1.4F}, math::Vec3{0.9F, -0.3F, -1.4F}, math::Vec3{-0.9F, -0.3F, 1.4F}, math::Vec3{0.9F, -0.3F, 1.4F}}) {
+        options.wheels.push_back({.position = position, .maxSteerAngle = position.z < 0.0F ? 0.5F : 0.0F});
+    }
+
+    options.differentials.push_back({.leftWheel = 0, .rightWheel = 1});
+    WheeledVehicle3D car(scene.world, options);
+    scene.run(60);
+    car.setInput({.forward = 1.0F, .right = 1.0F});
+    scene.run(3);
+    const float steering = car.getSteering();
+    ASSERT_GT(steering, 0.0F);
+    ASSERT_LT(steering, 0.9F);
+    WorldState3D state;
+    scene.world.save(state);
+    scene.run(60);
+    const std::uint64_t ahead = scene.world.computeStateHash();
+
+    car.setInput({.forward = 0.5F, .right = -1.0F, .brake = 0.5F});
+    scene.run(30);
+    scene.world.restore(state);
+    EXPECT_EQ(car.getSteering(), steering);
+    EXPECT_EQ(car.getInput().right, 1.0F);
+    EXPECT_EQ(car.getInput().brake, 0.0F);
+    scene.run(60);
+    EXPECT_EQ(scene.world.computeStateHash(), ahead);
 }
 
 // The players of a match compare hashes to find where their worlds part, also when only a character went another way, and a rigid character that jumped since the save stands again after the restore, so it can jump at once.

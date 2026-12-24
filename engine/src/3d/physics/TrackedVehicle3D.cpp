@@ -118,6 +118,17 @@ void TrackedVehicle3D::setInput(const Input& value) {
     motion->setInput(input);
 }
 
+void TrackedVehicle3D::writeState(std::vector<float>& values) const {
+    for (const float value : {input.forward, input.leftRatio, input.rightRatio, input.brake}) {
+        values.push_back(value);
+    }
+}
+
+// The motion takes its input back with the state of the simulation.
+void TrackedVehicle3D::readState(std::span<const float> values) noexcept {
+    input = {.forward = values[0], .leftRatio = values[1], .rightRatio = values[2], .brake = values[3]};
+}
+
 float TrackedVehicle3D::getEngineRPM() const {
     requireLive();
     return motion->getEngineRPM();

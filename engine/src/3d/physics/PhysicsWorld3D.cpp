@@ -4,6 +4,7 @@
 #include <bit>
 #include <cmath>
 #include <format>
+#include <span>
 #include <stdexcept>
 #include <utility>
 
@@ -18,6 +19,8 @@
 #include "haylen/3d/physics/RigidCharacter3D.hpp"
 #include "haylen/3d/physics/RigidCharacterMotion3D.hpp"
 #include "haylen/3d/physics/Simulation3DClient.hpp"
+#include "haylen/3d/physics/TrackedVehicle3D.hpp"
+#include "haylen/3d/physics/WheeledVehicle3D.hpp"
 #include "haylen/core/ContractCapabilities.hpp"
 #include "haylen/core/Fnv1a.hpp"
 #include "haylen/core/JobSystem.hpp"
@@ -707,6 +710,14 @@ void PhysicsWorld3D::save(WorldState3D& state) const {
     for (const Articulation3D* articulation : articulations) {
         articulation->writeState(state.articulations);
     }
+
+    state.vehicles.clear();
+    for (const WheeledVehicle3D* vehicle : wheeledVehicles) {
+        vehicle->writeState(state.vehicles);
+    }
+    for (const TrackedVehicle3D* vehicle : trackedVehicles) {
+        vehicle->writeState(state.vehicles);
+    }
 }
 
 void PhysicsWorld3D::restore(const WorldState3D& state) {
@@ -720,7 +731,8 @@ void PhysicsWorld3D::restore(const WorldState3D& state) {
         articulated += articulation->getStateSize();
     }
 
-    if (state.layout != getSimulation().computeLayoutHash() || state.velocities.size() != characters.size() || state.articulations.size() != articulated) {
+    const std::size_t driven = wheeledVehicles.size() * WheeledVehicle3D::kStateSize + trackedVehicles.size() * TrackedVehicle3D::kStateSize;
+    if (state.layout != getSimulation().computeLayoutHash() || state.velocities.size() != characters.size() || state.articulations.size() != articulated || state.vehicles.size() != driven) {
         throw std::invalid_argument("The state of the 3D physics world was saved from a world that holds other bodies, soft bodies, joints, vehicles, characters or articulations. Restore it into a world that holds the same ones, made in the same order.");
     }
 
@@ -739,6 +751,16 @@ void PhysicsWorld3D::restore(const WorldState3D& state) {
         const std::size_t size = articulation->getStateSize();
         articulation->readState(std::span<const float>(state.articulations).subspan(offset, size));
         offset += size;
+    }
+
+    std::span<const float> vehicles = state.vehicles;
+    for (WheeledVehicle3D* vehicle : wheeledVehicles) {
+        vehicle->readState(vehicles.first(WheeledVehicle3D::kStateSize));
+        vehicles = vehicles.subspan(WheeledVehicle3D::kStateSize);
+    }
+    for (TrackedVehicle3D* vehicle : trackedVehicles) {
+        vehicle->readState(vehicles.first(TrackedVehicle3D::kStateSize));
+        vehicles = vehicles.subspan(TrackedVehicle3D::kStateSize);
     }
 
     for (Motion& motion : motions) {

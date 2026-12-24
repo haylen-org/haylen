@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <span>
 #include <vector>
 
 #include "haylen/3d/physics/Body3D.hpp"
@@ -128,8 +129,15 @@ class TrackedVehicle3D final : public std::enable_shared_from_this<TrackedVehicl
     }
 
   private:
+    friend class PhysicsWorld3D;
+
+    // The numbers of the state of a vehicle: its input, which `PhysicsWorld3D::save` keeps next to what the simulation holds.
+    static constexpr std::size_t kStateSize = 4;
+
     void check(const Options& value) const;
     void requireLive() const;
+    void writeState(std::vector<float>& values) const;
+    void readState(std::span<const float> values) noexcept;
 
     PhysicsWorld3D& world;
     Options options;

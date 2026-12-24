@@ -27,6 +27,7 @@ class WorldState3D final {
     math::DVec3 origin;
     std::vector<math::Vec3> velocities;
     std::vector<float> articulations;
+    std::vector<float> vehicles;
 };
 
 } // namespace haylen::physics3d

@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <span>
 #include <vector>
 
 #include "haylen/3d/physics/Body3D.hpp"
@@ -156,6 +157,11 @@ class WheeledVehicle3D final : public std::enable_shared_from_this<WheeledVehicl
     }
 
   private:
+    friend class PhysicsWorld3D;
+
+    // The numbers of the state of a vehicle: its input and the steering that its wheels follow, which `PhysicsWorld3D::save` keeps next to what the simulation holds.
+    static constexpr std::size_t kStateSize = 5;
+
     // How far the shares of the engine of the differentials may add up from 1, which leaves room for the rounding of shares such as thirds.
     static constexpr float kShareTolerance = 1.0e-4F;
 
@@ -164,6 +170,8 @@ class WheeledVehicle3D final : public std::enable_shared_from_this<WheeledVehicl
     [[nodiscard]] static bool isFrictionCurve(const std::vector<math::Vec2>& points);
     void requireLive() const;
     void steer(float deltaSeconds);
+    void writeState(std::vector<float>& values) const;
+    void readState(std::span<const float> values) noexcept;
 
     PhysicsWorld3D& world;
     Options options;
