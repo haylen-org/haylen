@@ -58,7 +58,7 @@ class TextComponent2D final : public nodes::ComponentType {
         static void describe(core::TypeBuilder<Settings>& type);
     };
 
-    // One block of text: its settings, the font that draws it, the path that font loaded from, empty for the default font and for a font made in code, whether it follows the default font of the font library, the revision of the font that measured it, its style and the area that the block covers around its node with its outline and the blur of its shadow.
+    // One block of text: its settings, the font that draws it, the path that font loaded from, empty for the default font and for a font made in code, whether it follows the default font of the font library, the revision of the font that measured it, its style and the area that the block covers around its node.
     struct Entry {
         Settings settings{};
         std::shared_ptr<text::Font> font{};
@@ -89,7 +89,7 @@ class TextComponent2D final : public nodes::ComponentType {
         void apply(std::size_t index) override;
         void copy(std::size_t index, const nodes::Node& node) override;
         void run(nodes::Phase phase, const Batch& batch) override;
-        [[nodiscard]] std::optional<math::Rect2D> getBounds(std::size_t index, const nodes2d::WorldState2D& world) const override;
+        [[nodiscard]] std::optional<Bounds> getBounds(std::size_t index, const nodes2d::WorldState2D& world) const override;
         void draw(Renderer2D& renderer, std::size_t index, const nodes2d::WorldState2D& world) override;
 
         // Draws the text in a font made in code, which saving leaves out.

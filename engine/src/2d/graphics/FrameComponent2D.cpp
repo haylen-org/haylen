@@ -120,14 +120,15 @@ void FrameComponent2D::Pool::setTexture(std::size_t index, const graphics::Textu
     cut(entry);
 }
 
-std::optional<math::Rect2D> FrameComponent2D::Pool::getBounds(std::size_t index, const nodes2d::WorldState2D&) const {
+std::optional<DrawablePool2D::Bounds> FrameComponent2D::Pool::getBounds(std::size_t index, const nodes2d::WorldState2D&) const {
     const Entry& entry = entries[index];
     if (!entry.slice.isValid()) {
         return std::nullopt;
     }
 
     const Settings& settings = entry.settings;
-    return math::Rect2D{-settings.pivot.x * settings.size.x, -settings.pivot.y * settings.size.y, settings.size.x, settings.size.y};
+    const math::Rect2D area{-settings.pivot.x * settings.size.x, -settings.pivot.y * settings.size.y, settings.size.x, settings.size.y};
+    return Bounds{.content = area, .drawn = area};
 }
 
 // Every piece of the frame is a sprite turned with the node, so frames turn and scale like sprites.

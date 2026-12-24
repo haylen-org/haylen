@@ -130,7 +130,7 @@ void SpriteComponent2D::Pool::describeSprite(const Sprite& sprite, Settings& set
 }
 
 // A sprite without a texture draws nothing, so nothing of it is left out either. The outline and the glow of an effect reach past the pixels of the source by their size in texels.
-std::optional<math::Rect2D> SpriteComponent2D::Pool::getBounds(std::size_t index, const nodes2d::WorldState2D&) const {
+std::optional<DrawablePool2D::Bounds> SpriteComponent2D::Pool::getBounds(std::size_t index, const nodes2d::WorldState2D&) const {
     const Sprite& sprite = entries[index].sprite;
     if (!sprite.texture.isValid()) {
         return std::nullopt;
@@ -138,10 +138,20 @@ std::optional<math::Rect2D> SpriteComponent2D::Pool::getBounds(std::size_t index
 
     const math::Vec2 source = sprite.source.isEmpty() ? sprite.texture.getSize() : sprite.source.getSize();
     const math::Vec2 size = sprite.size.isZero() ? source : sprite.size;
-    const float texels = std::max(sprite.effect.outlineWidth, sprite.effect.glowSize);
-    const math::Vec2 reach = size / source * texels;
-    const math::Rect2D area{-sprite.pivot.x * size.x - reach.x, -sprite.pivot.y * size.y - reach.y, size.x + reach.x * 2.0F, size.y + reach.y * 2.0F};
+    const math::Rect2D quad{-sprite.pivot.x * size.x, -sprite.pivot.y * size.y, size.x, size.y};
     const math::Transform2D placed = math::Transform2D::compose(sprite.position, sprite.rotation, sprite.scale);
+    const math::Rect2D content = getArea(placed, quad);
+    const float texels = std::max(sprite.effect.outlineWidth, sprite.effect.glowSize);
+    if (texels <= 0.0F) {
+        return Bounds{.content = content, .drawn = content};
+    }
+
+    const math::Vec2 reach = size / source * texels;
+    const math::Rect2D around{quad.x - reach.x, quad.y - reach.y, quad.width + reach.x * 2.0F, quad.height + reach.y * 2.0F};
+    return Bounds{.content = content, .drawn = getArea(placed, around)};
+}
+
+math::Rect2D SpriteComponent2D::Pool::getArea(const math::Transform2D& placed, const math::Rect2D& area) noexcept {
     const std::array<math::Vec2, 4> corners{placed.apply(area.getMin()), placed.apply({area.getRight(), area.y}), placed.apply(area.getMax()), placed.apply({area.x, area.getBottom()})};
     return math::Geometry2D::bounds(corners);
 }

@@ -18,6 +18,8 @@
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
+#include "haylen/math/Rect2D.hpp"
+#include "haylen/math/Transform2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec4.hpp"
 #include "haylen/nodes/Component.hpp"
@@ -78,7 +80,7 @@ class SpriteComponent2D final : public nodes::ComponentType {
         void apply(std::size_t index) override;
         void copy(std::size_t index, const nodes::Node& node) override;
         void run(nodes::Phase phase, const Batch& batch) override;
-        [[nodiscard]] std::optional<math::Rect2D> getBounds(std::size_t index, const nodes2d::WorldState2D& world) const override;
+        [[nodiscard]] std::optional<Bounds> getBounds(std::size_t index, const nodes2d::WorldState2D& world) const override;
         void draw(Renderer2D& renderer, std::size_t index, const nodes2d::WorldState2D& world) override;
         void flush(Renderer2D& renderer) override;
 
@@ -91,6 +93,9 @@ class SpriteComponent2D final : public nodes::ComponentType {
 
       private:
         static void describeSprite(const Sprite& sprite, Settings& settings);
+
+        // The area around the corners of an area that a transform places.
+        [[nodiscard]] static math::Rect2D getArea(const math::Transform2D& placed, const math::Rect2D& area) noexcept;
 
         assets::Manager& assets;
         std::vector<Entry> entries;

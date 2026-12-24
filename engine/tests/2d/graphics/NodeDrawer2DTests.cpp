@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <map>
@@ -20,6 +21,7 @@
 #include "haylen/2d/particles/Particles2DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Variant.hpp"
+#include "haylen/debug/Picking.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Rect2D.hpp"
@@ -93,12 +95,13 @@ TEST_F(NodeDrawer2DTest, DrawsVisibleNodesInOneBatchAndCullsTheOthers) {
     EXPECT_EQ(stats.drawCalls, 1U);
 }
 
-// A node just outside the view still draws while the glow of its sprite or the shadow of its text reaches into the view. The offset of a shadow keeps its length on the canvas when the node scales.
+// A node just outside the view still draws while the glow of its sprite or the shadow of its text reaches into the view. The offset of a shadow keeps its length on the canvas when the node scales. A pick takes the sprite alone, without its glow.
 TEST_F(NodeDrawer2DTest, KeepsTheNodesWhoseGlowOrShadowReachesIntoTheView) {
     const std::shared_ptr<nodes::World> world = getNodes().createWorld();
     const std::shared_ptr<nodes2d::NodeTree2D> tree = world->getTree<nodes2d::NodeTree2D>();
     static_cast<void>(add(tree->add({.position = {-20.0F, 100.0F}}), "sprite2d", {{"texture", "units/tank.png"}}));
-    const nodes::Component glowing = add(tree->add({.position = {-20.0F, 200.0F}}), "sprite2d", {{"texture", "units/tank.png"}});
+    const nodes2d::Node2D glowingNode = tree->add({.position = {-20.0F, 200.0F}});
+    const nodes::Component glowing = add(glowingNode, "sprite2d", {{"texture", "units/tank.png"}});
     Sprite lit = getGraphics().getSprite(glowing);
     lit.effect.glowSize = 32.0F;
     getGraphics().setSprite(glowing, lit);
@@ -109,14 +112,22 @@ TEST_F(NodeDrawer2DTest, KeepsTheNodesWhoseGlowOrShadowReachesIntoTheView) {
     Camera camera;
     camera.anchor = Camera::Anchor::TopLeft;
     NodeDrawer2D::Result result;
+    debug::Picking picking;
+    picking.select({.owner = debug::Picking::ownerOf(tree.get()), .item = glowingNode.getKey()});
     // clang-format off
     static_cast<void>(test::FrameRenderer::renderOnce(fixture, [&](core::Engine&) {
-        fixture.engine().getService<Renderer2D>().beginWorld(camera);
+        Renderer2D& renderer = fixture.engine().getService<Renderer2D>();
+        renderer.beginWorld(camera);
+        renderer.setPicking(&picking);
         result = getGraphics().drawTree(*tree);
+        renderer.setPicking(nullptr);
     }));
     // clang-format on
     EXPECT_EQ(result.drawn, 3U);
     EXPECT_EQ(result.culled, 2U);
+    ASSERT_TRUE(picking.getPlacement().has_value());
+    const std::array<math::Vec2, 4>& outline = picking.getPlacement()->outline;
+    EXPECT_FLOAT_EQ(outline[2].x - outline[0].x, 16.0F);
 }
 
 // A texture made in code shows until the settings name a path again, and the sprite that an animation shows writes its source back into the settings.

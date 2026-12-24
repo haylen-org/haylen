@@ -75,7 +75,7 @@ class FrameComponent2D final : public nodes::ComponentType {
         void apply(std::size_t index) override;
         void copy(std::size_t index, const nodes::Node& node) override;
         void run(nodes::Phase phase, const Batch& batch) override;
-        [[nodiscard]] std::optional<math::Rect2D> getBounds(std::size_t index, const nodes2d::WorldState2D& world) const override;
+        [[nodiscard]] std::optional<Bounds> getBounds(std::size_t index, const nodes2d::WorldState2D& world) const override;
         void draw(Renderer2D& renderer, std::size_t index, const nodes2d::WorldState2D& world) override;
 
         // Cuts the frame from a texture, which saving names by its path.

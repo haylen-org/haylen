@@ -18,10 +18,16 @@ class DrawablePool2D : public nodes::ComponentPool {
     // The group of the types of what 2D nodes draw.
     static constexpr std::string_view kGroup = "drawable2d";
 
+    // The areas of a component around its node, in the space of the node: its content, such as the quad of a sprite, which picking takes, and all that it draws, with the glow, the outline and the shadow that reach past the content.
+    struct Bounds {
+        math::Rect2D content{};
+        math::Rect2D drawn{};
+    };
+
     using nodes::ComponentPool::ComponentPool;
 
-    // The area that the component at the index covers around its node, in the space of the node at its world state, which the drawer leaves out when it lies outside the view, or nothing for a component that the drawer never leaves out, such as particles that fly away from their node.
-    [[nodiscard]] virtual std::optional<math::Rect2D> getBounds(std::size_t index, const nodes2d::WorldState2D& world) const = 0;
+    // The areas of the component at the index at the world state of its node, which the drawer leaves out when all that it draws lies outside the view, or nothing for a component that the drawer never leaves out, such as particles that fly away from their node.
+    [[nodiscard]] virtual std::optional<Bounds> getBounds(std::size_t index, const nodes2d::WorldState2D& world) const = 0;
 
     // Draws the component at the index into the open canvas at the world state of its node. A pool may gather draws, such as neighbouring sprites of one texture into one batch, until `flush`.
     virtual void draw(Renderer2D& renderer, std::size_t index, const nodes2d::WorldState2D& world) = 0;

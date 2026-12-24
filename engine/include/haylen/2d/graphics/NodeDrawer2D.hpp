@@ -13,7 +13,7 @@ namespace haylen::graphics2d {
 class DrawablePool2D;
 class Renderer2D;
 
-// Draws the components of the 2D nodes of a tree whose pools derive from `DrawablePool2D`, in the order of the tree, parents before their children and siblings in their order. A hidden or disabled node skips its subtree, and a component whose bounds lie outside the area the canvas shows is left out. While the renderer picks, every component it draws with bounds offers itself, tagged by the address of the tree and the key of the node, with the local position, rotation and scale of the node in the space of its parent. Drawing a tree that draws what it drew before allocates nothing.
+// Draws the components of the 2D nodes of a tree whose pools derive from `DrawablePool2D`, in the order of the tree, parents before their children and siblings in their order. A hidden or disabled node skips its subtree, and a component that draws nothing inside the area the canvas shows is left out. While the renderer picks, every component it draws with bounds offers its content, tagged by the address of the tree and the key of the node, with the local position, rotation and scale of the node in the space of its parent. Drawing a tree that draws what it drew before allocates nothing.
 class NodeDrawer2D final {
   public:
     // The components a draw drew and left out.
@@ -33,7 +33,7 @@ class NodeDrawer2D final {
     };
 
     void gatherColumns(nodes2d::NodeTree2D& tree);
-    static void offerPick(Renderer2D& renderer, const nodes2d::NodeTree2D& tree, std::uint32_t index, const math::Rect2D& bounds);
+    static void offerPick(Renderer2D& renderer, const nodes2d::NodeTree2D& tree, std::uint32_t index, const math::Rect2D& content);
 
     std::vector<Column> columns;
 };

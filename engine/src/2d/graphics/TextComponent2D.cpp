@@ -99,14 +99,11 @@ void TextComponent2D::Pool::apply(std::size_t index) {
     measure(entry);
 }
 
-// The outline and the blur of the shadow scale with the text, so they belong to the measured area.
 void TextComponent2D::Pool::measure(Entry& entry) {
     entry.fontRevision = entry.font->getRevision();
     const math::Vec2 block = entry.font->measure(entry.settings.text, entry.style);
     const math::Vec2 anchor = entry.style.anchor;
-    const text::Style& style = entry.style;
-    const float blur = style.shadowColor.a > 0.0F ? style.shadowBlur : 0.0F;
-    entry.bounds = math::Rect2D{-anchor.x * block.x, -anchor.y * block.y, block.x, block.y}.expanded(style.outlineWidth + blur);
+    entry.bounds = {-anchor.x * block.x, -anchor.y * block.y, block.x, block.y};
 }
 
 void TextComponent2D::Pool::refresh(Entry& entry) {
@@ -135,23 +132,23 @@ void TextComponent2D::Pool::setFont(std::size_t index, std::shared_ptr<text::Fon
     measure(entry);
 }
 
-// The shadow keeps its offset on the canvas while its node turns and scales, so the offset counts on every side, divided by the scale of the node, and a text whose shadow is still in view draws.
-std::optional<math::Rect2D> TextComponent2D::Pool::getBounds(std::size_t index, const nodes2d::WorldState2D& world) const {
+// The outline and the blur of the shadow scale with the text, while the shadow keeps its offset on the canvas as its node turns and scales. So the offset counts on every side, divided by the scale of the node.
+std::optional<DrawablePool2D::Bounds> TextComponent2D::Pool::getBounds(std::size_t index, const nodes2d::WorldState2D& world) const {
     const Entry& entry = entries[index];
     const text::Style& style = entry.style;
-    if (style.shadowColor.a <= 0.0F || style.shadowOffset.isZero()) {
-        return entry.bounds;
+    if (style.shadowColor.a <= 0.0F) {
+        return Bounds{.content = entry.bounds, .drawn = entry.bounds.expanded(style.outlineWidth)};
     }
 
+    const math::Rect2D area = entry.bounds.expanded(style.outlineWidth + style.shadowBlur);
     const math::Vec2 scale = nodes2d::Placement2D::of(world.transform).scale;
     if (scale.x == 0.0F || scale.y == 0.0F) {
-        return entry.bounds;
+        return Bounds{.content = entry.bounds, .drawn = area};
     }
 
     const float offset = style.shadowOffset.getLength();
     const math::Vec2 reach{offset / std::fabs(scale.x), offset / std::fabs(scale.y)};
-    const math::Rect2D& area = entry.bounds;
-    return math::Rect2D{area.x - reach.x, area.y - reach.y, area.width + reach.x * 2.0F, area.height + reach.y * 2.0F};
+    return Bounds{.content = entry.bounds, .drawn = {area.x - reach.x, area.y - reach.y, area.width + reach.x * 2.0F, area.height + reach.y * 2.0F}};
 }
 
 // The text turns and scales with its node, and the world color multiplies its colors and the alpha of its outline and shadow.

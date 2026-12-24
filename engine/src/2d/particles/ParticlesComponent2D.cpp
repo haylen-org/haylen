@@ -156,7 +156,7 @@ bool ParticlesComponent2D::Pool::isAnimating(std::span<const std::uint8_t> activ
     return false;
 }
 
-std::optional<math::Rect2D> ParticlesComponent2D::Pool::getBounds(std::size_t, const nodes2d::WorldState2D&) const {
+std::optional<graphics2d::DrawablePool2D::Bounds> ParticlesComponent2D::Pool::getBounds(std::size_t, const nodes2d::WorldState2D&) const {
     return std::nullopt;
 }
 
