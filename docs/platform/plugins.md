@@ -2115,7 +2115,7 @@ The desktop part of a plugin is its [engine part](#engine-parts). The desktop pl
 
 The engine part runs on every platform, so it adds its handlers only where `getPlugins` of `haylen.platform.NativeCalls` lists no native part of the plugin in the language of the platform, such as the Swift part of the macOS app. The engine dispatches every call to the handler that `find` of `haylen.platform.BridgeHandlers` returns for its method first and to the native parts of the platform after it, so a plugin that provides or wraps the registry under its own id decides which handler answers a method. The handlers end with the owner, which the engine part ends when the engine stops it, so it adds them again in the next engine after a restart. The engine part reads the parameters of the plugin through its Lua API, which passes what it needs in its calls. On Linux the frame thread dispatches the default main context of GLib once per frame without waiting, so an engine part that uses GLib or GTK 3 on the frame thread, such as for a dialog over the window of the app, receives their signals there. On Windows the frame thread is a single-threaded apartment of COM, which the entry of the app joins before anything else runs and keeps until the process ends, and its message loop delivers the calls of the COM objects and the events of the Windows Runtime that the thread makes, so an engine part uses them there without joining an apartment, while a thread of its own joins the apartment that its work needs.
 
-The engine part that `plugin new` writes answers `<id>.echo` this way. Its handler reads and writes its JSON with nlohmann/json, and no exception crosses the contract:
+The engine part that `plugin new` writes answers `<id>.echo` this way. Its handler reads and writes its JSON with nlohmann/json, no exception crosses the contract, and `MyPluginContract::text` of `MyPluginContract.hpp` beside it hands a text to the contract:
 
 ```cpp
 // plugins/my-plugin/engine/MyPluginEngine.cpp
@@ -2129,7 +2129,7 @@ HaylenResult MyPluginEngine::addHandler(HaylenError* error) {
 
     HaylenHandle handle = 0;
     const HaylenObject handler{&kHandlerTable, this};
-    return static_cast<const HaylenPlatformBridgeHandlersTable*>(handlers.table)->add(handlers.self, text("my-plugin.echo"), handler, owner, &handle, error);
+    return static_cast<const HaylenPlatformBridgeHandlersTable*>(handlers.table)->add(handlers.self, MyPluginContract::text("my-plugin.echo"), handler, owner, &handle, error);
 }
 
 void MyPluginEngine::resolve(std::uint64_t call, bool ok, std::string_view json) const {
@@ -2137,7 +2137,7 @@ void MyPluginEngine::resolve(std::uint64_t call, bool ok, std::string_view json)
     reply.header.type = HAYLEN_PLATFORM_NATIVE_REPLIES_REPLY_TYPE;
     reply.id = call;
     reply.ok = ok;
-    reply.value = text(json);
+    reply.value = MyPluginContract::text(json);
     static_cast<const HaylenPlatformNativeRepliesTable*>(replies.table)->resolve(replies.self, &reply, nullptr);
 }
 ```
