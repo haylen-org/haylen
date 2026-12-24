@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Restores and saves the caches of a job in the bucket of the compiler cache, as Zstandard archives of tar named after their keys, which begin with the prefix of their layer.
-# The command "restore <key> <save> <path>..." extracts the archive of the key when the bucket holds it, through a file of the temporary folder of the runner. The value <save> is "missing" when the job saves the cache that the bucket lacks, which goes into the list that "save" uploads once the job succeeded, and "never" otherwise.
+# The command `restore <key> <save> <path>...` extracts the archive of the key when the bucket holds it, through a file of the temporary folder of the runner. The value <save> is `missing` when the job saves the cache that the bucket lacks, which goes into the list that `save` uploads once the job succeeded, and `never` otherwise.
 set -euo pipefail
 
-# The configuration next to the script makes "aws s3 cp" read a part of an object again when its connection is reset or stops receiving.
+# The configuration next to the script makes `aws s3 cp` read a part of an object again when its connection is reset or stops receiving.
 AWS_CONFIG_FILE="$(dirname "${BASH_SOURCE[0]}")/aws-cli.config"
 export AWS_CONFIG_FILE
 export AWS_DEFAULT_REGION="$SCCACHE_REGION"
@@ -61,7 +61,7 @@ save() {
   local archive="$RUNNER_TEMP/haylen-cache.tar.zst"
   while read -r key paths; do
     local start=$SECONDS answer pattern file patterns files=()
-    # The paths may be patterns, such as ".tools/haylen-shaderc-*", and a pattern that matches nothing stops the job, as a path that does not exist does.
+    # The paths may be patterns, such as `.tools/haylen-shaderc-*`, and a pattern that matches nothing stops the job, as a path that does not exist does.
     read -r -a patterns <<< "$paths"
     for pattern in "${patterns[@]}"; do
       local count=${#files[@]}

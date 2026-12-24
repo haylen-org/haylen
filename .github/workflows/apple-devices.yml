@@ -13,30 +13,30 @@ env:
   HAYLEN_DEBUG_INFO: LINES
   # Every build of the targets of the engine fails on a compiler warning, so the build stays free of warnings on every platform.
   HAYLEN_WARNINGS_AS_ERRORS: "ON"
-  # The compiler cache is the prefix "sccache/" of the Cloudflare R2 bucket "haylen-ci", which sccache reaches through its S3 API with the token of the secrets. A pull request from a fork gets no secrets and compiles without it. The server of sccache lives for the whole job.
+  # The compiler cache is the prefix `sccache/` of the Cloudflare R2 bucket `haylen-ci`, which sccache reaches through its S3 API with the token of the secrets. A pull request from a fork gets no secrets and compiles without it. The server of sccache lives for the whole job.
   SCCACHE_BUCKET: haylen-ci
   SCCACHE_S3_KEY_PREFIX: sccache/
   SCCACHE_REGION: auto
   SCCACHE_S3_USE_SSL: "true"
   SCCACHE_IDLE_TIMEOUT: "0"
-  # The compiler cache sccache hashes every path inside the workspace relative to it, the sources of the dependencies in ".cache/cpm" included, so an object hashes the same in any folder, such as the clone of a batch machine.
+  # The compiler cache sccache hashes every path inside the workspace relative to it, the sources of the dependencies in `.cache/cpm` included, so an object hashes the same in any folder, such as the clone of a batch machine.
   SCCACHE_BASEDIRS: ${{ github.workspace }}
   SCCACHE_ENDPOINT: ${{ secrets.HAYLEN_R2_ENDPOINT }}
   AWS_ACCESS_KEY_ID: ${{ secrets.HAYLEN_R2_KEY_ID }}
   AWS_SECRET_ACCESS_KEY: ${{ secrets.HAYLEN_R2_SECRET }}
-  # Varn builds OpenSSL with its own build system, and it keeps every build as a prebuilt package in this folder, named after everything the build depends on, so a tree takes the package that matches it instead of building OpenSSL. The jobs that build the engine keep the folder in the bucket under "dependencies/".
+  # Varn builds OpenSSL with its own build system, and it keeps every build as a prebuilt package in this folder, named after everything the build depends on, so a tree takes the package that matches it instead of building OpenSSL. The jobs that build the engine keep the folder in the bucket under `dependencies/`.
   VARN_PACKAGE_CACHE: ${{ github.workspace }}/.cache/packages
 
 # The jobs that others wait for come first, so they take the runners first when a run has more jobs than runners.
 jobs:
-  # The slices of "Haylen.xcframework" compile with the architectures that the SDK ships in parallel jobs, one slice each, and the job "apple-apps" joins them. The slices of the simulators, which the UI tests take, build in jobs of their own that come first, so the UI tests start once those slices are built.
+  # The slices of `Haylen.xcframework` compile with the architectures that the SDK ships in parallel jobs, one slice each, and the job `apple-apps` joins them. The slices of the simulators, which the UI tests take, build in jobs of their own that come first, so the UI tests start once those slices are built.
   apple-simulator-sdk:
     name: Apple Simulator SDK
     strategy:
       fail-fast: false
       matrix:
         slice: [ios-simulator, tvos-simulator, visionos-simulator]
-    # The repository variable HAYLEN_MAC_RUNNER names the label of a Mac of the project that runs the macOS builds while it exists, and without it they run on the image "xcode-27".
+    # The repository variable HAYLEN_MAC_RUNNER names the label of a Mac of the project that runs the macOS builds while it exists, and without it they run on the image `xcode-27`.
     runs-on: ${{ vars.HAYLEN_MAC_RUNNER || 'xcode-27' }}
     timeout-minutes: 300
     steps:
@@ -89,7 +89,7 @@ jobs:
         with:
           platform: web
 
-  # The UI tests of the test project on the iOS and tvOS simulators, which answer the prompts of the system, tap the notifications from the app, the Home Screen and a closed app, and press the remote of the TV, the UI test of the engine part of the test project, PLG-030, on the binaries of the part that "haylen plugin package" builds in place of its source, the UI tests of Haylen Island, Haylen Dashboard, Haylen Home and Haylen Music, and the clipboard check of the web in Safari of the iOS simulator, which writes the clipboard from a page on the page and in the Worker mode. They run on a Mac of the project while the repository variable HAYLEN_MAC_RUNNER names its runners, each run of the tests under the lock of the simulators of that Mac, which the CarPlay UI tests and the runs by hand on it take too, while the test project and the samples build outside the lock. The tests name their simulators, which the image of GitHub and the Macs of the project both hold, so a run tests the same devices on every machine.
+  # The UI tests of the test project on the iOS and tvOS simulators, which answer the prompts of the system, tap the notifications from the app, the Home Screen and a closed app, and press the remote of the TV, the UI test of the engine part of the test project, PLG-030, on the binaries of the part that `haylen plugin package` builds in place of its source, the UI tests of Haylen Island, Haylen Dashboard, Haylen Home and Haylen Music, and the clipboard check of the web in Safari of the iOS simulator, which writes the clipboard from a page on the page and in the Worker mode. They run on a Mac of the project while the repository variable HAYLEN_MAC_RUNNER names its runners, each run of the tests under the lock of the simulators of that Mac, which the CarPlay UI tests and the runs by hand on it take too, while the test project and the samples build outside the lock. The tests name their simulators, which the image of GitHub and the Macs of the project both hold, so a run tests the same devices on every machine.
   apple-ui:
     name: Apple UI Tests
     needs: [apple-simulator-sdk, macos-sdk, web-sdk]

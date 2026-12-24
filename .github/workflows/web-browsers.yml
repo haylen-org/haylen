@@ -1,6 +1,6 @@
 name: Web Browsers
 
-# The start of the protected web release of the test project and its UI tests in the headless Chrome of the runner, which show whether a change broke a case of one browser, the start of a copy whose demo plugin links the binaries of its engine part, the clipboard check of the web in the headless Firefox of the runner, and the dynamic runtime of web editors with the side module of a plugin, while the workflow "CI" tests the web engine itself. The workflow runs only by hand, when a change touches what it covers.
+# The start of the protected web release of the test project and its UI tests in the headless Chrome of the runner, which show whether a change broke a case of one browser, the start of a copy whose demo plugin links the binaries of its engine part, the clipboard check of the web in the headless Firefox of the runner, and the dynamic runtime of web editors with the side module of a plugin, while the workflow `CI` tests the web engine itself. The workflow runs only by hand, when a change touches what it covers.
 on:
   workflow_dispatch:
 
@@ -13,18 +13,18 @@ env:
   HAYLEN_DEBUG_INFO: LINES
   # Every build of the targets of the engine fails on a compiler warning, so the build stays free of warnings on every platform.
   HAYLEN_WARNINGS_AS_ERRORS: "ON"
-  # The compiler cache is the prefix "sccache/" of the Cloudflare R2 bucket "haylen-ci", which sccache reaches through its S3 API with the token of the secrets. A pull request from a fork gets no secrets and compiles without it. The server of sccache lives for the whole job.
+  # The compiler cache is the prefix `sccache/` of the Cloudflare R2 bucket `haylen-ci`, which sccache reaches through its S3 API with the token of the secrets. A pull request from a fork gets no secrets and compiles without it. The server of sccache lives for the whole job.
   SCCACHE_BUCKET: haylen-ci
   SCCACHE_S3_KEY_PREFIX: sccache/
   SCCACHE_REGION: auto
   SCCACHE_S3_USE_SSL: "true"
   SCCACHE_IDLE_TIMEOUT: "0"
-  # The compiler cache sccache hashes every path inside the workspace relative to it, the sources of the dependencies in ".cache/cpm" included, so an object hashes the same in any folder, such as the clone of a batch machine.
+  # The compiler cache sccache hashes every path inside the workspace relative to it, the sources of the dependencies in `.cache/cpm` included, so an object hashes the same in any folder, such as the clone of a batch machine.
   SCCACHE_BASEDIRS: ${{ github.workspace }}
   SCCACHE_ENDPOINT: ${{ secrets.HAYLEN_R2_ENDPOINT }}
   AWS_ACCESS_KEY_ID: ${{ secrets.HAYLEN_R2_KEY_ID }}
   AWS_SECRET_ACCESS_KEY: ${{ secrets.HAYLEN_R2_SECRET }}
-  # Varn builds OpenSSL with its own build system, and it keeps every build as a prebuilt package in this folder, named after everything the build depends on, so a tree takes the package that matches it instead of building OpenSSL. The jobs that build the engine keep the folder in the bucket under "dependencies/".
+  # Varn builds OpenSSL with its own build system, and it keeps every build as a prebuilt package in this folder, named after everything the build depends on, so a tree takes the package that matches it instead of building OpenSSL. The jobs that build the engine keep the folder in the bucket under `dependencies/`.
   VARN_PACKAGE_CACHE: ${{ github.workspace }}/.cache/packages
 
 # The jobs that others wait for come first, so they take the runners first when a run has more jobs than runners.
@@ -87,7 +87,7 @@ jobs:
       - name: Save the caches
         uses: ./.github/actions/caches
 
-  # The start of the protected web release of the test project and its UI tests in the headless Chrome of the runner, and the test of the engine part of the test project, PLG-030, in a copy of the test project whose demo plugin links the binaries of its engine part that "haylen plugin package" builds in place of its source, which the page runs from the launch arguments of its address until the app quits with its status. The packaging builds the side module of the part too, so the job takes the web SDK with the dynamic runtime, and it then checks a page that loads the side module of the plugin of the engine tests at run time.
+  # The start of the protected web release of the test project and its UI tests in the headless Chrome of the runner, and the test of the engine part of the test project, PLG-030, in a copy of the test project whose demo plugin links the binaries of its engine part that `haylen plugin package` builds in place of its source, which the page runs from the launch arguments of its address until the app quits with its status. The packaging builds the side module of the part too, so the job takes the web SDK with the dynamic runtime, and it then checks a page that loads the side module of the plugin of the engine tests at run time.
   web-apps:
     name: Web Apps
     needs: [linux-sdk, web-dynamic-sdk]

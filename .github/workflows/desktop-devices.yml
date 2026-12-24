@@ -13,18 +13,18 @@ env:
   HAYLEN_DEBUG_INFO: LINES
   # Every build of the targets of the engine fails on a compiler warning, so the build stays free of warnings on every platform.
   HAYLEN_WARNINGS_AS_ERRORS: "ON"
-  # The compiler cache is the prefix "sccache/" of the Cloudflare R2 bucket "haylen-ci", which sccache reaches through its S3 API with the token of the secrets. A pull request from a fork gets no secrets and compiles without it. The server of sccache lives for the whole job.
+  # The compiler cache is the prefix `sccache/` of the Cloudflare R2 bucket `haylen-ci`, which sccache reaches through its S3 API with the token of the secrets. A pull request from a fork gets no secrets and compiles without it. The server of sccache lives for the whole job.
   SCCACHE_BUCKET: haylen-ci
   SCCACHE_S3_KEY_PREFIX: sccache/
   SCCACHE_REGION: auto
   SCCACHE_S3_USE_SSL: "true"
   SCCACHE_IDLE_TIMEOUT: "0"
-  # The compiler cache sccache hashes every path inside the workspace relative to it, the sources of the dependencies in ".cache/cpm" included, so an object hashes the same in any folder, such as the clone of a batch machine.
+  # The compiler cache sccache hashes every path inside the workspace relative to it, the sources of the dependencies in `.cache/cpm` included, so an object hashes the same in any folder, such as the clone of a batch machine.
   SCCACHE_BASEDIRS: ${{ github.workspace }}
   SCCACHE_ENDPOINT: ${{ secrets.HAYLEN_R2_ENDPOINT }}
   AWS_ACCESS_KEY_ID: ${{ secrets.HAYLEN_R2_KEY_ID }}
   AWS_SECRET_ACCESS_KEY: ${{ secrets.HAYLEN_R2_SECRET }}
-  # Varn builds OpenSSL with its own build system, and it keeps every build as a prebuilt package in this folder, named after everything the build depends on, so a tree takes the package that matches it instead of building OpenSSL. The jobs that build the engine keep the folder in the bucket under "dependencies/".
+  # Varn builds OpenSSL with its own build system, and it keeps every build as a prebuilt package in this folder, named after everything the build depends on, so a tree takes the package that matches it instead of building OpenSSL. The jobs that build the engine keep the folder in the bucket under `dependencies/`.
   VARN_PACKAGE_CACHE: ${{ github.workspace }}/.cache/packages
 
 # The jobs that others wait for come first, so they take the runners first when a run has more jobs than runners.
@@ -42,7 +42,7 @@ jobs:
         with:
           platform: linux
 
-  # The desktop SDK of Windows, which the jobs "windows-apps" and "windows-ui" take.
+  # The desktop SDK of Windows, which the jobs `windows-apps` and `windows-ui` take.
   windows-sdk:
     name: Windows SDK
     runs-on: windows-latest
@@ -55,14 +55,14 @@ jobs:
         with:
           platform: windows
 
-  # The slices of macOS and Mac Catalyst of "Haylen.xcframework", one in each job with the architectures that the SDK ships, which the job "macos-ui" joins.
+  # The slices of macOS and Mac Catalyst of `Haylen.xcframework`, one in each job with the architectures that the SDK ships, which the job `macos-ui` joins.
   apple-sdk:
     name: Apple SDK
     strategy:
       fail-fast: false
       matrix:
         slice: [macos, catalyst]
-    # The repository variable HAYLEN_MAC_RUNNER names the label of a Mac of the project that runs the macOS builds while it exists, and without it they run on the image "xcode-27".
+    # The repository variable HAYLEN_MAC_RUNNER names the label of a Mac of the project that runs the macOS builds while it exists, and without it they run on the image `xcode-27`.
     runs-on: ${{ vars.HAYLEN_MAC_RUNNER || 'xcode-27' }}
     timeout-minutes: 300
     steps:
@@ -86,7 +86,7 @@ jobs:
         with:
           platform: macos
 
-  # The headless player of the Linux SDK runs the categories of the test project in three shards, which together run every test once, each well inside the bound of its frames, with the native libraries and the engine parts of its plugins that the target "player" builds against the SDK.
+  # The headless player of the Linux SDK runs the categories of the test project in three shards, which together run every test once, each well inside the bound of its frames, with the native libraries and the engine parts of its plugins that the target `player` builds against the SDK.
   test-project:
     name: Test Project
     needs: linux-sdk
@@ -122,7 +122,7 @@ jobs:
       - name: Save the caches
         uses: ./.github/actions/caches
 
-  # A project that finds the desktop SDK of the run with "find_package", the same project built from the sources of the engine, whose C++ app without Lua runs on the headless platform, the starter app with a plugin from the plugin template, packaged as the installers of the system, the starter C++ app in Debug and in its protected Release, and the test of the engine part of the test project, PLG-030, on the headless player with the binaries of the part that "haylen plugin package" builds in place of its source, for the player and as the static library of Linux apps, whose symbols the packaging checks.
+  # A project that finds the desktop SDK of the run with `find_package`, the same project built from the sources of the engine, whose C++ app without Lua runs on the headless platform, the starter app with a plugin from the plugin template, packaged as the installers of the system, the starter C++ app in Debug and in its protected Release, and the test of the engine part of the test project, PLG-030, on the headless player with the binaries of the part that `haylen plugin package` builds in place of its source, for the player and as the static library of Linux apps, whose symbols the packaging checks.
   linux-apps:
     name: Linux Apps
     needs: linux-sdk
@@ -298,7 +298,7 @@ jobs:
       - name: Save the caches
         uses: ./.github/actions/caches
 
-  # The automatic run of the test project in a window of the desktop player on Metal, over the sections of graphics and of 3D, so a defect that only a real GPU device shows, which the headless player of the "test-project" jobs never draws, stops the run.
+  # The automatic run of the test project in a window of the desktop player on Metal, over the sections of graphics and of 3D, so a defect that only a real GPU device shows, which the headless player of the `test-project` jobs never draws, stops the run.
   macos-gpu:
     name: Test Project on Metal
     needs: macos-sdk
@@ -313,7 +313,7 @@ jobs:
         uses: ./.github/actions/sdk
         with:
           name: macos-sdk
-      # The target "player" stages the package of the test project and builds the native libraries of its plugins for the player of the SDK, which the result names with the player.
+      # The target `player` stages the package of the test project and builds the native libraries of its plugins for the player of the SDK, which the result names with the player.
       - name: Build the test project for the player
         run: uv run --locked haylen --json --jobs ${{ env.JOBS }} app build samples/tests --target player > build/test-project.json
       - name: Run the test project on Metal
@@ -354,7 +354,7 @@ jobs:
           name: apple-slice-catalyst
       - name: Join the slices of the Mac
         run: uv run --locked haylen --verbose sdk join build/slices/macos build/slices/catalyst
-      # XCUITest drives the apps of a Mac only in the automation mode of macOS, which a machine of continuous integration turns on once without the password of a person, as Apple documents for "automationmodetool".
+      # XCUITest drives the apps of a Mac only in the automation mode of macOS, which a machine of continuous integration turns on once without the password of a person, as Apple documents for `automationmodetool`.
       - name: Let the UI tests drive the Mac
         run: sudo automationmodetool enable-automationmode-without-authentication
       - name: UI tests of the macOS app

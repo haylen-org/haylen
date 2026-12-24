@@ -13,18 +13,18 @@ env:
   HAYLEN_DEBUG_INFO: LINES
   # Every build of the targets of the engine fails on a compiler warning, so the build stays free of warnings on every platform.
   HAYLEN_WARNINGS_AS_ERRORS: "ON"
-  # The compiler cache is the prefix "sccache/" of the Cloudflare R2 bucket "haylen-ci", which sccache reaches through its S3 API with the token of the secrets. A pull request from a fork gets no secrets and compiles without it. The server of sccache lives for the whole job.
+  # The compiler cache is the prefix `sccache/` of the Cloudflare R2 bucket `haylen-ci`, which sccache reaches through its S3 API with the token of the secrets. A pull request from a fork gets no secrets and compiles without it. The server of sccache lives for the whole job.
   SCCACHE_BUCKET: haylen-ci
   SCCACHE_S3_KEY_PREFIX: sccache/
   SCCACHE_REGION: auto
   SCCACHE_S3_USE_SSL: "true"
   SCCACHE_IDLE_TIMEOUT: "0"
-  # The compiler cache sccache hashes every path inside the workspace relative to it, the sources of the dependencies in ".cache/cpm" included, so an object hashes the same in any folder, such as the clone of a batch machine.
+  # The compiler cache sccache hashes every path inside the workspace relative to it, the sources of the dependencies in `.cache/cpm` included, so an object hashes the same in any folder, such as the clone of a batch machine.
   SCCACHE_BASEDIRS: ${{ github.workspace }}
   SCCACHE_ENDPOINT: ${{ secrets.HAYLEN_R2_ENDPOINT }}
   AWS_ACCESS_KEY_ID: ${{ secrets.HAYLEN_R2_KEY_ID }}
   AWS_SECRET_ACCESS_KEY: ${{ secrets.HAYLEN_R2_SECRET }}
-  # Varn builds OpenSSL with its own build system, and it keeps every build as a prebuilt package in this folder, named after everything the build depends on, so a tree takes the package that matches it instead of building OpenSSL. The jobs that build the engine keep the folder in the bucket under "dependencies/".
+  # Varn builds OpenSSL with its own build system, and it keeps every build as a prebuilt package in this folder, named after everything the build depends on, so a tree takes the package that matches it instead of building OpenSSL. The jobs that build the engine keep the folder in the bucket under `dependencies/`.
   VARN_PACKAGE_CACHE: ${{ github.workspace }}/.cache/packages
 
 # The jobs that others wait for come first, so they take the runners first when a run has more jobs than runners.
@@ -91,7 +91,7 @@ jobs:
       - name: Save the caches
         uses: ./.github/actions/caches
 
-  # The start of the protected release of the test project and its UI tests on the Android emulator, which answer the permission dialogs, tap the notifications from the app, the home screen and the recent apps, and press the back button, the UI test of the engine part of the test project, PLG-030, on the binaries of the part that "haylen plugin package" builds in place of its source, and the UI test of Haylen Home, whose home stays as the person left it once Android ends the app.
+  # The start of the protected release of the test project and its UI tests on the Android emulator, which answer the permission dialogs, tap the notifications from the app, the home screen and the recent apps, and press the back button, the UI test of the engine part of the test project, PLG-030, on the binaries of the part that `haylen plugin package` builds in place of its source, and the UI test of Haylen Home, whose home stays as the person left it once Android ends the app.
   android-ui:
     name: Android UI Tests
     needs: [linux-sdk, android-sdk]
@@ -143,7 +143,7 @@ jobs:
       - name: UI test of Haylen Home on the emulator
         if: ${{ !cancelled() && steps.emulator.outcome == 'success' }}
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app test samples/apps/smart-home --target android
-      # A failed step keeps the output of the emulator, the log of the device and the records of the system about apps that stopped responding or crashed, which the start and the UI tests write into "build/logs", with the screenshots of the UI tests.
+      # A failed step keeps the output of the emulator, the log of the device and the records of the system about apps that stopped responding or crashed, which the start and the UI tests write into `build/logs`, with the screenshots of the UI tests.
       - name: Keep the logs and the results
         if: failure()
         uses: actions/upload-artifact@v7

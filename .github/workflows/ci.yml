@@ -1,8 +1,8 @@
 name: CI
 
-# The workflow builds and tests the engine on Linux, Windows, macOS and the web, and only tests: it publishes nothing, and tags and releases start no run. A push to "main" or a pull request runs the engine tests, the GPU tests and the SDK of each of the four platforms. A run started by hand takes the input "platform", one of the four or "all", and a run of "linux" or "all" also runs the sanitizers, the check of GCC, the rules of the code, the fuzzers, the ports and the proof of glTF. The static checks of the code run in the workflow "Code Checks", and the tests of each family of devices, such as "Apple Devices", "Android Devices" or "CarPlay", in a workflow of their own that runs only by hand. A change that touches only Markdown, the docs or the brand images starts no run, since the tests of the tooling check the docs on every machine before a commit.
+# The workflow builds and tests the engine on Linux, Windows, macOS and the web, and only tests: it publishes nothing, and tags and releases start no run. A push to `main` or a pull request runs the engine tests, the GPU tests and the SDK of each of the four platforms. A run started by hand takes the input `platform`, one of the four or `all`, and a run of `linux` or `all` also runs the sanitizers, the check of GCC, the rules of the code, the fuzzers, the ports and the proof of glTF. The static checks of the code run in the workflow `Code Checks`, and the tests of each family of devices, such as `Apple Devices`, `Android Devices` or `CarPlay`, in a workflow of their own that runs only by hand. A change that touches only Markdown, the docs or the brand images starts no run, since the tests of the tooling check the docs on every machine before a commit.
 on:
-  # A push to any other branch runs nothing, since each line of work checks its fixes on its own machines before the coordinator of the lines joins them onto "main".
+  # A push to any other branch runs nothing, since each line of work checks its fixes on its own machines before the coordinator of the lines joins them onto `main`.
   push:
     branches: [main]
     paths-ignore: ["**.md", "docs/**", "extras/**"]
@@ -30,18 +30,18 @@ env:
   HAYLEN_DEBUG_INFO: LINES
   # Every build of the targets of the engine fails on a compiler warning, so the build stays free of warnings on every platform.
   HAYLEN_WARNINGS_AS_ERRORS: "ON"
-  # The compiler cache is the prefix "sccache/" of the Cloudflare R2 bucket "haylen-ci", which sccache reaches through its S3 API with the token of the secrets. A pull request from a fork gets no secrets and compiles without it. The server of sccache lives for the whole job.
+  # The compiler cache is the prefix `sccache/` of the Cloudflare R2 bucket `haylen-ci`, which sccache reaches through its S3 API with the token of the secrets. A pull request from a fork gets no secrets and compiles without it. The server of sccache lives for the whole job.
   SCCACHE_BUCKET: haylen-ci
   SCCACHE_S3_KEY_PREFIX: sccache/
   SCCACHE_REGION: auto
   SCCACHE_S3_USE_SSL: "true"
   SCCACHE_IDLE_TIMEOUT: "0"
-  # The compiler cache sccache hashes every path inside the workspace relative to it, the sources of the dependencies in ".cache/cpm" included, so an object hashes the same in any folder, such as the clone of a batch machine.
+  # The compiler cache sccache hashes every path inside the workspace relative to it, the sources of the dependencies in `.cache/cpm` included, so an object hashes the same in any folder, such as the clone of a batch machine.
   SCCACHE_BASEDIRS: ${{ github.workspace }}
   SCCACHE_ENDPOINT: ${{ secrets.HAYLEN_R2_ENDPOINT }}
   AWS_ACCESS_KEY_ID: ${{ secrets.HAYLEN_R2_KEY_ID }}
   AWS_SECRET_ACCESS_KEY: ${{ secrets.HAYLEN_R2_SECRET }}
-  # Varn builds OpenSSL with its own build system, and it keeps every build as a prebuilt package in this folder, named after everything the build depends on, so a tree takes the package that matches it instead of building OpenSSL. The jobs that build the engine keep the folder in the bucket under "dependencies/".
+  # Varn builds OpenSSL with its own build system, and it keeps every build as a prebuilt package in this folder, named after everything the build depends on, so a tree takes the package that matches it instead of building OpenSSL. The jobs that build the engine keep the folder in the bucket under `dependencies/`.
   VARN_PACKAGE_CACHE: ${{ github.workspace }}/.cache/packages
   # Mesa lavapipe for Vulkan with its validation layers, and Mesa llvmpipe for OpenGL through EGL, which draw the GPU tests of Linux without a GPU, and Xvfb, the X server without a screen whose windows the tests of the surfaces beyond the window draw into.
   MESA_PACKAGES: mesa-vulkan-drivers libvulkan1 vulkan-validationlayers libegl-mesa0 libgl1-mesa-dri xvfb
