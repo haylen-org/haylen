@@ -49,7 +49,6 @@
 #include "3d/graphics/MaskInk3D.hpp"
 #include "3d/graphics/MeshState3D.hpp"
 #include "3d/graphics/PanoramaCapture3D.hpp"
-#include "3d/graphics/PathTracer3D.hpp"
 #include "3d/graphics/PostChain3D.hpp"
 #include "3d/graphics/ProbeFace3D.hpp"
 #include "3d/graphics/ProbeTiles3D.hpp"
@@ -88,6 +87,7 @@
 #include "3d/graphics/ViewImages3D.hpp"
 #include "3d/graphics/ViewLights3D.hpp"
 #include "3d/graphics/ViewOutput3D.hpp"
+#include "3d/graphics/ViewPaths3D.hpp"
 #include "3d/graphics/ViewSight3D.hpp"
 #include "3d/graphics/ViewState3D.hpp"
 #include "3d/graphics/ViewStillness3D.hpp"
@@ -587,9 +587,6 @@ struct Renderer3D::State {
     void renderPreparation(ViewState3D& view);
     void forgetImages();
     void prepareSurfaces(ViewState3D& view);
-    void choosePaths(ViewState3D& view, const ViewSight3D& sight);
-    void planPaths(ViewState3D& view, const WorldBuffer3D& buffer);
-    void drawPaths(const ViewState3D& view, AppliedState3D& applied);
 
     // Offers the instances of a view on the screen to the picking: the nearest one under the point of a pick and the selected one.
     void offerPicks(const std::shared_ptr<RenderWorld3D>& world, const Camera3D& camera, int order);
@@ -727,6 +724,7 @@ struct Renderer3D::State {
     ScreenShadowDrawer3D screenShadowDrawer;
     SurfaceDrawer3D surfaceDrawer;
     ViewCulling3D viewCulling;
+    ViewPaths3D viewPaths;
 
     // The texels on a side that the shadow maps took last, the draws of the casters of depth and of the transparent casters of each entry of the cache that draws in the frame with the view whose stream holds their runs, the images of each side of a tile that the blur of its moments passes through, and the two images that the pyramids of the soft shadows take turns in with the tiles that build theirs.
     int shadowMapSize = 0;
@@ -743,7 +741,6 @@ struct Renderer3D::State {
     // Whether casters of the tiles that every view reads, and of the cascades that `shadowsHeld` names, wait for their pipelines in this frame.
     bool localShadowsWait = false;
     bool cascadesWait = false;
-    std::optional<PathTracer3D::Programs> pathPrograms;
     std::optional<graphics::Shader> transitionShader;
     std::vector<TransitionDraw> transitions;
 
@@ -814,7 +811,7 @@ struct Renderer3D::State {
     graphics::RenderTarget impostorTarget;
 };
 
-Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : shared(graphics, workers, frames, packages, settings), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, shared.deviceSupport.drawsMoments(), shared.deviceSupport.drawsTransmittance()), shadowCache(planner), environments(graphics, frames, packages, shared.deviceSupport.getTier(), std::min(settings.decalTextureSize, CloudLayers3D::kMaxShadowSide)), cloudVolumes(graphics, frames, packages), skyShaders(graphics), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getLayerWidth(), planner.getLayerHeight()), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles), radianceVolumes(graphics, frames, packages), impostors(graphics, frames, packages), lightmapBakes(graphics, frames, workers, packages), anchors(graphics, shared.deviceSupport, shared.degradations), sceneDepths(graphics), worldRecords(shared), extensions(shared), variants(shared), binder(shared, worldRecords), pipelines(shared, variants, binder), viewFog({.shared = shared, .shadowImages = shadowImages, .decalAtlas = decalAtlas, .lightLayers = lightLayers}), detailLevels(shared), viewOutput(shared), copyCulling(shared, worldRecords), viewImages(shared, variants), splatLayer(shared, binder), skyDrawer({.shared = shared, .environments = environments, .skyShaders = skyShaders, .binder = binder}), skyLights({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .skyShaders = skyShaders, .skyDrawer = skyDrawer}), cloudDrawer({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .binder = binder, .skyLights = skyLights}), maskDrawer({.shared = shared, .variants = variants, .binder = binder, .pipelines = pipelines, .splatLayer = splatLayer}), casterDrawer({.shared = shared, .shadowImages = shadowImages, .planner = planner, .variants = variants, .binder = binder, .pipelines = pipelines, .copyCulling = copyCulling}), stillness({.shared = shared, .variants = variants, .pipelines = pipelines, .skyLights = skyLights}), viewLights({.shared = shared, .decalAtlas = decalAtlas, .reflectionProbes = reflectionProbes, .lightProbeGrids = lightProbeGrids, .viewFog = viewFog}), worldLight({.shared = shared, .environments = environments, .lightLayers = lightLayers, .lightProbeGrids = lightProbeGrids, .radianceVolumes = radianceVolumes, .lightmapBakes = lightmapBakes}), targetDepth(shared, casterDrawer), postChain({.shared = shared, .lightLayers = lightLayers, .extensions = extensions, .viewOutput = viewOutput, .viewImages = viewImages, .maskDrawer = maskDrawer}), capDrawer({.shared = shared, .worldRecords = worldRecords, .detailLevels = detailLevels, .stillness = stillness}), screenShadowDrawer(shared, planner, casterDrawer), surfaceDrawer({.shared = shared, .shadowImages = shadowImages, .decalAtlas = decalAtlas, .lightLayers = lightLayers, .variants = variants, .binder = binder, .pipelines = pipelines, .viewImages = viewImages, .skyDrawer = skyDrawer, .stillness = stillness, .viewLights = viewLights}), viewCulling({.shared = shared, .extensions = extensions, .variants = variants, .pipelines = pipelines, .detailLevels = detailLevels, .copyCulling = copyCulling, .stillness = stillness, .capDrawer = capDrawer}) {
+Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : shared(graphics, workers, frames, packages, settings), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, shared.deviceSupport.drawsMoments(), shared.deviceSupport.drawsTransmittance()), shadowCache(planner), environments(graphics, frames, packages, shared.deviceSupport.getTier(), std::min(settings.decalTextureSize, CloudLayers3D::kMaxShadowSide)), cloudVolumes(graphics, frames, packages), skyShaders(graphics), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getLayerWidth(), planner.getLayerHeight()), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles), radianceVolumes(graphics, frames, packages), impostors(graphics, frames, packages), lightmapBakes(graphics, frames, workers, packages), anchors(graphics, shared.deviceSupport, shared.degradations), sceneDepths(graphics), worldRecords(shared), extensions(shared), variants(shared), binder(shared, worldRecords), pipelines(shared, variants, binder), viewFog({.shared = shared, .shadowImages = shadowImages, .decalAtlas = decalAtlas, .lightLayers = lightLayers}), detailLevels(shared), viewOutput(shared), copyCulling(shared, worldRecords), viewImages(shared, variants), splatLayer(shared, binder), skyDrawer({.shared = shared, .environments = environments, .skyShaders = skyShaders, .binder = binder}), skyLights({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .skyShaders = skyShaders, .skyDrawer = skyDrawer}), cloudDrawer({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .binder = binder, .skyLights = skyLights}), maskDrawer({.shared = shared, .variants = variants, .binder = binder, .pipelines = pipelines, .splatLayer = splatLayer}), casterDrawer({.shared = shared, .shadowImages = shadowImages, .planner = planner, .variants = variants, .binder = binder, .pipelines = pipelines, .copyCulling = copyCulling}), stillness({.shared = shared, .variants = variants, .pipelines = pipelines, .skyLights = skyLights}), viewLights({.shared = shared, .decalAtlas = decalAtlas, .reflectionProbes = reflectionProbes, .lightProbeGrids = lightProbeGrids, .viewFog = viewFog}), worldLight({.shared = shared, .environments = environments, .lightLayers = lightLayers, .lightProbeGrids = lightProbeGrids, .radianceVolumes = radianceVolumes, .lightmapBakes = lightmapBakes}), targetDepth(shared, casterDrawer), postChain({.shared = shared, .lightLayers = lightLayers, .extensions = extensions, .viewOutput = viewOutput, .viewImages = viewImages, .maskDrawer = maskDrawer}), capDrawer({.shared = shared, .worldRecords = worldRecords, .detailLevels = detailLevels, .stillness = stillness}), screenShadowDrawer(shared, planner, casterDrawer), surfaceDrawer({.shared = shared, .shadowImages = shadowImages, .decalAtlas = decalAtlas, .lightLayers = lightLayers, .variants = variants, .binder = binder, .pipelines = pipelines, .viewImages = viewImages, .skyDrawer = skyDrawer, .stillness = stillness, .viewLights = viewLights}), viewCulling({.shared = shared, .extensions = extensions, .variants = variants, .pipelines = pipelines, .detailLevels = detailLevels, .copyCulling = copyCulling, .stillness = stillness, .capDrawer = capDrawer}), viewPaths({.shared = shared, .binder = binder, .viewLights = viewLights, .surfaceDrawer = surfaceDrawer}) {
     // clang-format off
     const auto refill = [this] {
         environments.refill();
@@ -1082,82 +1079,6 @@ void Renderer3D::State::prepareSurfaces(ViewState3D& view) {
 
     shared.prepareScreenTexels();
     view.history = view.history && !resized && !made;
-}
-
-// The views that the app sees trace the paths of their cameras, while those that answer the engine, such as picks and the faces of reflection probes, draw their surfaces.
-void Renderer3D::State::choosePaths(ViewState3D& view, const ViewSight3D& sight) {
-    const Camera3D& camera = *sight.camera;
-    const bool asked = camera.pathTracing && view.debugView == DebugView3D::None && !sight.picks && !sight.prepares && !sight.probeFace && !sight.measuresWhole && !sight.cells;
-    const ViewEffect3D::Support support = asked ? shared.deviceSupport.getSupport(Degradation3D::Kind::PathTracing) : ViewEffect3D::Support{};
-    view.traces = asked && support.state == ViewEffect3D::Support::State::Supported;
-    view.pathRefusal = {};
-    shared.degradations.add(Degradation3D::Kind::PathTracing, asked && !view.traces ? 1 : 0, support.reason, core::Log::Level::Info);
-    if (!view.traces) {
-        view.tracer.reset();
-        return;
-    }
-
-    if (sight.eye) {
-        view.pathRefusal = "The views of two eyes trace no paths, since the head of the person moves in every frame. Give the path tracing to a camera of one view.";
-    } else if (camera.obliquePlane) {
-        view.pathRefusal = "A camera with an oblique plane traces no paths. Take the plane away from the camera that traces them.";
-    } else if (!camera.clipPlanes.empty()) {
-        view.pathRefusal = "A camera with clip planes traces no paths. Take the planes away from the camera that traces them.";
-    }
-}
-
-// The view shows its paths from the frame that gives every pixel a sample, and its surfaces until then.
-void Renderer3D::State::planPaths(ViewState3D& view, const WorldBuffer3D& buffer) {
-    if (!view.traces) {
-        return;
-    }
-
-    if (!pathPrograms) {
-        pathPrograms.emplace(shared.device, shared.shaders);
-    }
-
-    if (!view.tracer) {
-        view.tracer = std::make_unique<PathTracer3D>(shared.device, viewLights.getLtcCells());
-    }
-
-    PathTracer3D::Frame planned{
-        .options = *view.camera.pathTracing,
-        .scene = *buffer.scene,
-        .lightList = view.lightList,
-        .viewMatrix = view.viewMatrix,
-        .projection = view.steadyProjection,
-        .nearPlane = view.camera.nearPlane,
-        .width = view.width,
-        .height = view.height,
-        .layers = view.camera.layers,
-        .surroundings = PathTracer3D::Surroundings::find(*view.world, view.camera),
-        .refusal = view.pathRefusal,
-        .worldChanged = buffer.changed,
-        .gpuTime = shared.gpuTime,
-        .interval = shared.frameInterval,
-    };
-    if (view.environment) {
-        const EnvironmentBaker3D::Bake& bake = *view.environment;
-        planned.sky = PathTracer3D::Sky{.cube = bake.cube, .turn = ViewState3D::getSkyTurn(view.environmentRotation), .diffuse = view.ambientIntensity * bake.light, .reflected = bake.reflectionIntensity, .lastLevel = bake.levels - 1, .number = bake.number, .revision = bake.steadyRevision};
-    }
-
-    view.tracer->update(*pathPrograms, planned);
-    if (view.tracer->startedOver() && view.capture == 0) {
-        view.skyTime = buffer.time;
-    }
-
-    view.traced = view.tracer->shows() ? buffer.scene.get() : nullptr;
-    const PathTracing3D::Progress& progress = view.tracer->getProgress();
-    shared.degradations.add(Degradation3D::Kind::PathTracing, progress.state == PathTracing3D::State::Unsupported ? 1 : 0, progress.reason, core::Log::Level::Info);
-}
-
-// The image lies over the background, with the depth of the opaque surfaces that it shows, so what the view draws after it stands among them.
-void Renderer3D::State::drawPaths(const ViewState3D& view, AppliedState3D& applied) {
-    surfaceDrawer.drawDepthSurfaces(view, DrawItem3D::Queue::Mask, ViewState3D::getViewBits(view), true, true);
-    view.tracer->draw(*pathPrograms, shared.pipelineWaits, {.format = view.format, .depthFormat = view.depthFormat, .samples = view.samples, .exposure = view.exposure, .compresses = view.compresses, .fitsGamut = view.unsignedLight, .lights = view.lightsBuffer.getGpuBuffer(), .fogCells = binder.getFogCells(view)});
-    ++shared.stats.drawCalls;
-    ++shared.stats.pipelineChanges;
-    applied = {};
 }
 
 // A view of a group camera reflects what the draws of its leader reflect. The environments that no draw of the frame lists leave the view, and the others take their bakes of the frame, which a device that bakes no environments leaves empty, so their draws reflect the environment of the view.
@@ -2458,7 +2379,7 @@ void Renderer3D::State::drawView(ViewState3D& view) {
             skyDrawn = true;
         }
 
-        drawPaths(view, applied);
+        viewPaths.drawPaths(view, applied);
     }
 
     surfaceDrawer.drawCaps(view, applied);
@@ -3029,7 +2950,7 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
 
     const Camera3D& camera = holds ? view.heldCamera : asked;
     const bool onScreen = sight.capture == 0 && !sight.cells && shared.composer.getCurrentDestination() == 0;
-    choosePaths(view, sight);
+    viewPaths.choosePaths(view, sight);
     const bool dynamic = sight.capture == 0 && !camera.renderHeight && !view.traces && camera.dynamicResolution.value_or(onScreen);
     const float scale = ViewImages3D::findScale(camera, sight.height) * (dynamic ? shared.adaptation.resolutionScale : 1.0F);
     const int width = ViewImages3D::scaleSide(sight.width, scale);
@@ -5773,7 +5694,7 @@ void Renderer3D::upload(graphics::FrameComposer& composer) {
         const bool still = view.history && view.cameraKept && lightsKept && timeKept && drawsKept && voxelsKept && view.steadyProjection == view.previousSteadyProjection && view.viewMatrix == view.previousViewMatrix && !buffer.changed && !buffer.deformations.hasChanged();
         view.stillFrames = still ? view.stillFrames + 1 : 0;
 
-        current.planPaths(view, buffer);
+        current.viewPaths.planPaths(view, buffer);
         if (view.coarse) {
             view.shadingRates.write(current.shared.device, {.width = view.width, .height = view.height, .contrast = view.camera.shadingRateContrast, .exposure = view.exposure, .number = view.slotFrame, .stillFrames = view.stillFrames});
             current.shared.stats.uploadedBytes += ShadingRates3D::kBlockSize;
@@ -5928,7 +5849,7 @@ void Renderer3D::State::renderView(ViewState3D& view) {
         TraceScene3D& scene = *shared.buffers[view.buffer].scene;
         shared.composer.pushDebugGroup("haylen-paths3d");
         scene.renderTextures();
-        view.tracer->trace(*pathPrograms, shared.composer, scene);
+        view.tracer->trace(*viewPaths.getPathPrograms(), shared.composer, scene);
         shared.composer.popDebugGroup();
     }
 
