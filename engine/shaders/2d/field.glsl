@@ -1,4 +1,4 @@
-// Draws what a distance field of the shapes of a scene shows over its area: the shadows that the shapes cast from a light, a glow around them, an outline along their edges and a fill inside them, each over the one before. The program compiles as `field`, and as `field_shadowed` with `HAYLEN_FIELD_SHADOW` for the draws with a light, since a modest GPU pays for the march toward the light that a branch guards even where it skips it.
+// Draws what a distance field of the shapes of a scene shows over its area: the shadows that the shapes cast from a light, a glow around them and an outline along their edges, each over the one before, and a fill inside them. The program compiles as `field`, and as `field_shadowed` with `HAYLEN_FIELD_SHADOW` for the draws with a light, since a modest GPU pays for the march toward the light that a branch guards even where it skips it.
 @include haylen/output.glsl
 
 @feature shadowed HAYLEN_FIELD_SHADOW
@@ -94,17 +94,20 @@ void main() {
     float gap = field_distance(field_uv);
     float edge = max(fwidth(gap) * 0.5, 0.0001);
     float outside = smoothstep(-edge, edge, gap);
-    vec4 result = vec4(0.0);
+    vec4 around = vec4(0.0);
 #ifdef HAYLEN_FIELD_SHADOW
-    float shade = gap > 0.0 ? field_shadow(haylen_output_point, gap) : 0.0;
-    result = vec4(shadow_color.rgb, shadow_color.a * shade * outside);
+    float shade = outside > 0.0 ? field_shadow(haylen_output_point, gap) : 0.0;
+    around = vec4(shadow_color.rgb, shadow_color.a * shade);
 #endif
     float glow = sizes.y > 0.0 ? 1.0 - smoothstep(0.0, sizes.y, gap) : 0.0;
-    result = field_over(vec4(glow_color.rgb, glow_color.a * glow * glow * outside), result);
-    float band = sizes.x > 0.0 ? outside * (1.0 - smoothstep(sizes.x - edge, sizes.x + edge, gap)) : 0.0;
-    result = field_over(vec4(outline_color.rgb, outline_color.a * band), result);
-    result = field_over(vec4(fill.rgb, fill.a * (1.0 - outside)), result);
-    haylen_output(result);
+    around = field_over(vec4(glow_color.rgb, glow_color.a * glow * glow), around);
+    float band = sizes.x > 0.0 ? 1.0 - smoothstep(sizes.x - edge, sizes.x + edge, gap) : 0.0;
+    around = field_over(vec4(outline_color.rgb, outline_color.a * band), around);
+
+    // The fill and what lies around it share the pixels of the edge, so nothing behind the draw shows between them.
+    float alpha = mix(fill.a, around.a, outside);
+    vec3 color = mix(fill.rgb * fill.a, around.rgb * around.a, outside) / max(alpha, 0.0001);
+    haylen_output(vec4(color, alpha));
 }
 @end
 
