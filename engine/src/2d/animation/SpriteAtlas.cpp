@@ -260,7 +260,10 @@ SpriteAtlas SpriteAtlas::parse(const Document& document, graphics::Texture image
             std::reverse(animation.frames.begin(), animation.frames.end());
         }
 
-        atlas.animations.insert_or_assign(tag.at("name").get<std::string>(), std::move(animation));
+        const std::string name = tag.at("name").get<std::string>();
+        if (!atlas.animations.emplace(name, std::move(animation)).second) {
+            throw std::invalid_argument("The atlas has the animation \"" + name + "\" twice.");
+        }
     }
 
     return atlas;

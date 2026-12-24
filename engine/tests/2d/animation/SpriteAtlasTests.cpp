@@ -98,6 +98,7 @@ TEST(SpriteAtlas2DTest, ReadsHashFramesAndRejectsUnsupportedData) {
     EXPECT_THROW(static_cast<void>(parse(R"({"frames": [{"filename": "a", "frame": {"x": 0, "y": 0, "w": 8, "h": 8}}], "meta": {"frameTags": [{"name": "t", "from": 0, "to": 3}]}})")), std::out_of_range);
     EXPECT_THROW(static_cast<void>(parse(R"({"frames": [{"filename": "a", "frame": {"x": 0, "y": 0, "w": 8, "h": 8}}], "meta": {"frameTags": [{"name": "t", "from": 0, "to": 0, "direction": "sideways"}]}})")), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(parse(R"({"frames": [{"filename": "a", "frame": {"x": 0, "y": 0, "w": 8, "h": 8}}], "meta": {"frameTags": [{"name": "t", "from": 0, "to": 0, "repeat": "3"}]}})")), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(parse(R"({"frames": [{"filename": "a", "frame": {"x": 0, "y": 0, "w": 8, "h": 8}}], "meta": {"frameTags": [{"name": "t", "from": 0, "to": 0}, {"name": "t", "from": 0, "to": 0}]}})")), std::invalid_argument);
 }
 
 TEST(SpriteAtlas2DTest, KeepsHashFramesInFileOrder) {
