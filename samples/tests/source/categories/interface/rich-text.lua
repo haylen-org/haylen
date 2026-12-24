@@ -72,9 +72,14 @@ function RichText:columns()
         ui.column{grow = 2, gap = 24, align = 'stretch',
             layout.section('Styles, links, hints, images and icons', {
                 ui.richText{id = 'styles', text = RichText.styles, onLink = function(event)
+                    self.followed = true
                     self:report('Followed the link "' .. event.link .. '".')
                 end, onLinkHover = function(event)
-                    self:report(string.format('%s the link "%s".', event.hovered and 'Hovered' or 'Left', event.link))
+                    -- A finger leaves the link as it lifts, so the line of a link that it followed stays until the next one.
+                    if event.hovered or not self.followed then
+                        self:report(string.format('%s the link "%s".', event.hovered and 'Hovered' or 'Left', event.link))
+                    end
+                    self.followed = false
                 end},
             }),
             layout.section('Effects', {grow = 1, ui.richText{text = RichText.effects, font = 'heading'}}),
