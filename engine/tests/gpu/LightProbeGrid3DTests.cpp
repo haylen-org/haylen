@@ -271,7 +271,7 @@ TEST_P(GpuLightProbeGrid3DTest, KeepsTheLightOfAGridWhoseTurnFailedWithItsFrame)
 TEST_P(GpuLightProbeGrid3DTest, KeepsTheLightOfAWallWhileItsLevelsPassOverIt) {
     addBox(*world, {8.0F, 4.0F, 4.0F}, {1.4F, 0.0F, 0.0F}, makeMatte({0.5F, 0.5F, 0.5F, 1.0F}), true);
     addBox(*world, {0.1F, 3.9F, 3.9F}, {-2.55F, 0.0F, 0.0F}, makeMatte({0.5F, 0.5F, 0.5F, 1.0F}, {4.0F, 2.0F, 1.0F, 1.0F}));
-    lighting3d::LightProbeGrid3D grid{.position = {-1.1F, 0.0F, -0.8F}, .size = {4.0F, 4.0F, 4.0F}, .counts = {8, 8, 8}, .levels = 2, .update = lighting3d::LightProbeGrid3D::Update::Live};
+    lighting3d::LightProbeGrid3D grid{.position = {-1.1F, 0.0F, -0.8F}, .size = {4.0F, 4.0F, 4.0F}, .counts = {8, 6, 6}, .levels = 2, .update = lighting3d::LightProbeGrid3D::Update::Live, .raysPerProbe = 32};
     const LightProbeGridInstance3D held = world->addLightProbeGrid(grid);
     views = {{.world = world, .camera = camera, .target = target}};
     rest();
@@ -346,7 +346,7 @@ TEST_P(GpuLightProbeGrid3DTest, BringsTheLightOfAPanelAroundACornerThroughTheVox
     addBox(*world, {0.6F, 4.0F, 2.6F}, {0.0F, 0.0F, -0.7F}, makeMatte({0.7F, 0.7F, 0.7F, 1.0F}));
     const Mesh3D shape = Mesh3D::create(fixture->engine().getGraphics(), Primitives3D::box({.size = {0.1F, 3.0F, 3.0F}}));
     const MeshInstance3D panel = world->add({.mesh = shape, .materials = {makeMatte({0.5F, 0.5F, 0.5F, 1.0F}, {8.0F, 8.0F, 8.0F, 1.0F})}, .transform = placedAt({-3.85F, 0.0F, 0.0F})});
-    static_cast<void>(world->addLightProbeGrid({.position = {2.0F, 0.0F, 0.0F}, .size = {3.6F, 3.6F, 3.6F}, .counts = {6, 6, 6}, .levels = 2, .update = lighting3d::LightProbeGrid3D::Update::Live}));
+    static_cast<void>(world->addLightProbeGrid({.position = {2.0F, 0.0F, 0.0F}, .size = {3.6F, 3.6F, 3.6F}, .counts = {6, 4, 4}, .levels = 2, .update = lighting3d::LightProbeGrid3D::Update::Live, .raysPerProbe = 32}));
 
     camera.position = {2.4F, 0.0F, 0.5F};
     const graphics::RenderTarget first = target;

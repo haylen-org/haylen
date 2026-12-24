@@ -20,7 +20,11 @@ void Renderer3DFixture::SetUp() {
 
     errors = std::make_unique<LoggedErrors>();
     try {
-        startEngine();
+        if (fixture) {
+            useSize(kSize);
+        } else {
+            startEngine();
+        }
     } catch (const std::runtime_error& error) {
         if (GpuFixture::isApiRequired()) {
             FAIL() << "The device of \"" << core::EnumNames<gpu::Api>::name(GetParam()) << "\", which \"HAYLEN_TEST_GRAPHICS_API\" names, cannot start on this machine: " << error.what();
