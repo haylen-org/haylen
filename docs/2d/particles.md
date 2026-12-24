@@ -539,6 +539,7 @@ The first draw of an emitter in a frame writes the sprites, the vertices of the 
 Since the particles never come back to the CPU, an emitter on the GPU differs in a few ways:
 
 - The functions `positions`, `readPositions` and `particle` raise an error, and `count` reads the number back from the GPU, so it shows the particles of a few frames ago, while `alive` stays `true` until a count arrives that holds none.
+- The particles of a sub-emitter meet the shapes of the physics world from their first full update on, so the part of the update that they are born in crosses a thin wall.
 - The curves of size, speed and spin are sampled at 64 points along the life of a particle.
 - An emitter drawn in several canvases of one frame draws the same sprites in all of them, sized for the pixels of the first canvas.
 - The texture of a distance field reaches the GPU once for a frame, so when the field uploads between two updates of one frame, both collide with its last samples.
