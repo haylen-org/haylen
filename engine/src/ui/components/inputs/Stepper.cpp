@@ -13,6 +13,7 @@
 #include "haylen/ui/paint/Painter.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
+#include "ui/components/NumberRange.hpp"
 #include "ui/components/StepButtons.hpp"
 
 namespace haylen::ui {
@@ -57,24 +58,21 @@ void Stepper::completeProperties(const PropertyReader& reader) {
     }
 }
 
-math::Vec2 Stepper::measureContent(LayoutContext& layout, const Constraints& constraints) {
-    Context& context = layout.getContext();
-    float widest = 0.0F;
-    if (items.empty()) {
-        std::string& lowest = context.getFrameText();
-        Typography::appendNumber(lowest, minimum, decimals);
-        std::string& highest = context.getFrameText();
-        Typography::appendNumber(highest, maximum, decimals);
-        widest = std::max(Typography::measure(context, Theme::Font::Body, lowest).x, Typography::measure(context, Theme::Font::Body, highest).x);
-    }
-
+// The arrows keep their room at both ends of the longest value.
+float Stepper::measureLeastWidth(Context& context) {
+    float widest = items.empty() ? NumberRange::measure(context, value, minimum, maximum, decimals) : 0.0F;
     for (const ChoiceItem& item : items) {
         widest = std::max(widest, Typography::measure(context, Theme::Font::Body, context.getText(item.text)).x);
     }
 
+    return widest + context.getMetric(Theme::Metric::ControlHeight) * 2.0F + context.getMetric(Theme::Metric::ControlPaddingX) * 2.0F;
+}
+
+math::Vec2 Stepper::measureContent(LayoutContext& layout, const Constraints& constraints) {
+    Context& context = layout.getContext();
     const float height = context.getMetric(Theme::Metric::ControlHeight);
     reportBaseline(Widgets::getAlignedBaseline(context, Theme::Font::Body, height));
-    return {std::min(constraints.getAvailableWidth(), widest + height * 2.0F + context.getMetric(Theme::Metric::ControlPaddingX) * 2.0F), height};
+    return {std::min(constraints.getAvailableWidth(), measureLeastWidth(context)), height};
 }
 
 void Stepper::render(Context& context, const math::Rect2D& bounds) {
@@ -187,6 +185,10 @@ void Stepper::step(Context& context, int direction) {
         if (next != value) {
             value = next;
             invalidatePaint();
+            if (!NumberRange::isMeasured(minimum, maximum)) {
+                invalidateLayout();
+            }
+
             context.playSound(Theme::Sound::Step);
             context.emit(*this, Changed{.value = value});
         }

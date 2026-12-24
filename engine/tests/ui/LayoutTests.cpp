@@ -700,6 +700,49 @@ TEST_F(LayoutTest, PlacesASettingsRowAtTheWidthItMeasures) {
     EXPECT_GE(getBounds(*gui, "music").width, getUi().getTheme().getMetric(Theme::Metric::SettingsLabelWidth) * 2.0F);
 }
 
+// A control whose longest value does not fit beside the label column takes room from the label, and lies below the label once the two do not fit side by side, while a width of the app grows with the text only as far as the value needs and the room goes.
+TEST_F(LayoutTest, ShowsTheWholeValueOfTheControlOfASettingsRow) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "children": [
+        {"kind": "stepper", "id": "alone", "align": "start", "items": [{"id": "a", "text": "Easy"}, {"id": "b", "text": "Normal"}]},
+        {"kind": "label", "id": "text", "align": "start", "text": "Difficulty"},
+        {"kind": "settingsRow", "id": "row", "label": "Difficulty", "children": [{"kind": "stepper", "id": "level", "width": 300, "items": [{"id": "a", "text": "Easy"}, {"id": "b", "text": "Normal"}]}]},
+        {"kind": "numberField", "id": "number", "align": "start", "width": 240, "value": 12.5, "max": 40, "decimals": 1},
+        {"kind": "column", "id": "room", "width": 240, "align": "start", "children": [{"kind": "stepper", "id": "held", "width": 200, "items": [{"id": "a", "text": "Very difficult"}]}]}
+    ]})");
+    // clang-format on
+    frames(2);
+    EXPECT_EQ(getBounds(*gui, "level").width, 300.0F);
+    EXPECT_EQ(getBounds(*gui, "number").width, 240.0F);
+    const float least = getBounds(*gui, "alone").width;
+    const float label = getBounds(*gui, "text").width;
+    const float spacing = getMetric(Theme::Metric::ItemSpacing);
+
+    // The row leaves the label its one line and the control its value.
+    gui->set("row", {{"width", label + spacing + least + 4.0F}});
+    frames(2);
+    EXPECT_GE(getBounds(*gui, "level").width, least);
+    EXPECT_GE(getBounds(*gui, "level").x, label + spacing - 1.0F);
+    EXPECT_LT(getBounds(*gui, "level").y, getBounds(*gui, "row").getCenter().y);
+
+    gui->set("row", {{"width", least + 20.0F}});
+    frames(2);
+    const math::Rect2D row = getBounds(*gui, "row");
+    const math::Rect2D below = getBounds(*gui, "level");
+    EXPECT_EQ(below.x, row.x);
+    EXPECT_GE(below.width, least);
+    EXPECT_GE(below.y, row.y + getBounds(*gui, "text").height);
+    EXPECT_LE(below.getBottom(), row.getBottom());
+
+    gui->set("row", {{"width", 1000}});
+    getUi().setTextScale(3.0F);
+    frames(2);
+    EXPECT_GE(getBounds(*gui, "level").width, getBounds(*gui, "alone").width);
+    EXPECT_GT(getBounds(*gui, "number").width, 240.0F);
+    EXPECT_EQ(getBounds(*gui, "held").width, 240.0F);
+    getUi().setTextScale(1.0F);
+}
+
 // An empty state with a message alone is as tall as its message, without the line of an empty title.
 TEST_F(LayoutTest, LeavesTheEmptyPartsOfAnEmptyStateOut) {
     auto gui = mount(R"({"kind": "column", "align": "start", "children": [{"kind": "emptyState", "id": "alone", "message": "Nothing here"}, {"kind": "label", "id": "same", "text": "Nothing here"}]})");

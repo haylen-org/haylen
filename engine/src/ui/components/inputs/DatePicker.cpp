@@ -208,14 +208,18 @@ void DatePicker::nameMonth(Context& context) {
     }
 }
 
-math::Vec2 DatePicker::measureContent(LayoutContext& layout, const Constraints&) {
-    Context& context = layout.getContext();
+float DatePicker::measureLeastWidth(Context& context) {
     followText(context);
     const float placeholderWidth = Typography::measure(context, Theme::Font::Body, context.getText(placeholder)).x;
     const float textWidth = Typography::measure(context, Theme::Font::Body, shownText).x;
-    const PopupField::Measure measured = PopupField::measure(context, std::max(placeholderWidth, textWidth));
+    return PopupField::measure(context, std::max(placeholderWidth, textWidth)).size.x;
+}
+
+math::Vec2 DatePicker::measureContent(LayoutContext& layout, const Constraints&) {
+    Context& context = layout.getContext();
+    const PopupField::Measure measured = PopupField::measure(context, 0.0F);
     reportBaseline(measured.baseline);
-    return measured.size;
+    return {measureLeastWidth(context), measured.size.y};
 }
 
 void DatePicker::render(Context& context, const math::Rect2D&) {

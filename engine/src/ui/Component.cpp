@@ -599,7 +599,7 @@ bool Component::isRelayoutBoundary() const noexcept {
     const bool fixedWidth = getFixedWidth().has_value() || (getFixedHeight().has_value() && common.aspectRatio.has_value());
     const bool fixedHeight = getFixedHeight().has_value() || (getFixedWidth().has_value() && common.aspectRatio.has_value());
     const bool inGui = relayoutRoots != nullptr;
-    return parent == nullptr || (inGui && (isFloating() || (fixedWidth && fixedHeight)));
+    return parent == nullptr || (inGui && (isFloating() || (fixedWidth && fixedHeight && grownWidth == 0.0F)));
 }
 
 // The walk forgets the measures of every node it passes and stops at the first relayout boundary, which its GUI lays out again in the next frame in the rectangle it had. A node of a collection cell has no GUI, so its walk reaches the root of the cell, which its collection measures and arranges every frame.
@@ -786,7 +786,7 @@ float Component::getBoundedHeight(float height) const noexcept {
 
 float Component::clampWidth(float outer) const noexcept {
     const float margin = getMarginWidth();
-    const std::optional<float> fixed = getFixedWidth();
+    const std::optional<float> fixed = getFixedWidth(outer - margin);
     return fixed ? *fixed + margin : getBoundedWidth(outer - margin) + margin;
 }
 
@@ -827,13 +827,16 @@ math::Vec2 Component::measure(LayoutContext& layout, const Constraints& constrai
     const int styled = pushStyle(context, false, true);
 
     // The style of the node sets its margin and sizes over its properties, and its padding takes room around what the kind measures.
-    const std::optional<float> fixedWidth = getFixedWidth();
-    const std::optional<float> fixedHeight = getFixedHeight();
     const math::Insets padding = getStylePadding();
+    const float least = measureLeastWidth(context);
+    leastWidth = least > 0.0F ? least + padding.getHorizontal() : 0.0F;
+    grownWidth = context.getTextScale() > 1.0F ? leastWidth : 0.0F;
     const float marginWidth = getMarginWidth();
     const float marginHeight = getMarginHeight();
     const float availableWidth = constraints.getAvailableWidth();
     const float inner = std::max(0.0F, availableWidth - marginWidth);
+    const std::optional<float> fixedWidth = getFixedWidth(inner);
+    const std::optional<float> fixedHeight = getFixedHeight();
     const float offered = std::max(0.0F, fixedWidth.value_or(getBoundedWidth(inner)) - padding.getHorizontal());
     const float availableHeight = constraints.isHeightBounded() ? std::max(0.0F, constraints.getAvailableHeight() - marginHeight) : Constraints::kUnbounded;
     const float offeredHeight = std::max(0.0F, fixedHeight.value_or(getBoundedHeight(availableHeight)) - padding.getVertical());
@@ -1980,6 +1983,12 @@ float Component::getMarginTop() const noexcept {
 std::optional<float> Component::getFixedWidth() const noexcept {
     const std::optional<float>& own = getStyle().getNode().width;
     return own ? own : common.width;
+}
+
+// A width in units leaves room for the text at the size that the theme gives it, so a larger text scale widens a control whose longest value no longer fits it.
+std::optional<float> Component::getFixedWidth(float room) const noexcept {
+    const std::optional<float> width = getFixedWidth();
+    return width ? std::optional<float>(std::max(*width, std::min(grownWidth, room))) : std::nullopt;
 }
 
 std::optional<float> Component::getFixedHeight() const noexcept {

@@ -33,16 +33,20 @@ core::Json Combo::writeItems(std::string_view) const {
 }
 
 // The field is as wide as its longest text.
-math::Vec2 Combo::measureContent(LayoutContext& layout, const Constraints&) {
-    Context& context = layout.getContext();
+float Combo::measureLeastWidth(Context& context) {
     float widest = Typography::measure(context, Theme::Font::Body, context.getText(placeholder)).x;
     for (const ChoiceItem& item : items) {
         widest = std::max(widest, Typography::measure(context, Theme::Font::Body, context.getText(item.text)).x);
     }
 
-    const PopupField::Measure measured = PopupField::measure(context, widest);
+    return PopupField::measure(context, widest).size.x;
+}
+
+math::Vec2 Combo::measureContent(LayoutContext& layout, const Constraints&) {
+    Context& context = layout.getContext();
+    const PopupField::Measure measured = PopupField::measure(context, 0.0F);
     reportBaseline(measured.baseline);
-    return measured.size;
+    return {measureLeastWidth(context), measured.size.y};
 }
 
 void Combo::render(Context& context, const math::Rect2D&) {

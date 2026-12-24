@@ -25,29 +25,62 @@ void SettingsRow::describe(KindBuilder<SettingsRow>& builder) {
     builder.property<&SettingsRow::caption>("caption", {.invalidation = measured});
 }
 
-// The label column takes at most half the row, so a row as wide as it measures is at least twice its label column and keeps the label as it measured it, with the control after the gap. The baseline of the row is the first line of its label, centered with the caption in the row.
+// The label column takes at most half the row. A control whose longest value needs more than the rest takes it from the label, down to the label on one line and the longest word of the caption, and lies below the label where that is not enough.
+SettingsRow::Split SettingsRow::shareWidth(LayoutContext& layout, float available) {
+    Context& context = layout.getContext();
+    const float spacing = context.getMetric(Theme::Metric::ItemSpacing);
+    const float column = std::min(context.getMetric(Theme::Metric::SettingsLabelWidth), available * 0.5F);
+    auto placed = getLayoutChildren();
+    if (placed.empty()) {
+        return {.labelWidth = column};
+    }
+
+    const float rest = std::max(0.0F, available - column - spacing);
+    static_cast<void>(placed.front()->measure(layout, Constraints::forWidth(rest)));
+    const float least = placed.front()->getLeastWidth();
+    if (least <= rest) {
+        return {.labelWidth = column};
+    }
+
+    float needed = Typography::measure(context, Theme::Font::Body, context.getText(label)).x;
+    if (const std::string_view captionText = context.getText(caption); !captionText.empty()) {
+        needed = std::max(needed, std::ceil(Typography::layout(context, Theme::Font::Caption, captionText, Typography::getStyle(context, Theme::Font::Caption, column))->minimumWidth));
+    }
+
+    const float left = std::floor(available - spacing - least);
+    return left >= needed ? Split{.labelWidth = left, .tight = true} : Split{.labelWidth = available, .stacked = true};
+}
+
+// The heights of the label and of the caption at a width.
+math::Vec2 SettingsRow::measureText(Context& context, float width) const {
+    const std::string_view captionText = context.getText(caption);
+    const float captioned = captionText.empty() ? 0.0F : Typography::measureParagraph(context, Theme::Font::Caption, captionText, width).y;
+    return {Typography::measureParagraph(context, Theme::Font::Body, context.getText(label), width).y, captioned};
+}
+
+// A row as wide as it measures is at least twice its label column and keeps the label as it measured it, with the control after the gap, while a row that had to share its width another way takes all of it. The baseline of the row is the first line of its label.
 math::Vec2 SettingsRow::measureContent(LayoutContext& layout, const Constraints& constraints) {
     Context& context = layout.getContext();
     const float availableWidth = constraints.getAvailableWidth();
-    const float labelWidth = std::min(context.getMetric(Theme::Metric::SettingsLabelWidth), availableWidth * 0.5F);
+    const auto [labelWidth, tight, stacked] = shareWidth(layout, availableWidth);
     const float spacing = context.getMetric(Theme::Metric::ItemSpacing);
-    const std::string_view labelText = context.getText(label);
-    math::Vec2 textSize = Typography::measureParagraph(context, Theme::Font::Body, labelText, labelWidth);
-    if (const std::string_view captionText = context.getText(caption); !captionText.empty()) {
-        textSize.y += Typography::measureParagraph(context, Theme::Font::Caption, captionText, labelWidth).y;
-    }
+    const math::Vec2 heights = measureText(context, labelWidth);
+    const float textHeight = heights.x + heights.y;
 
     math::Vec2 control;
     if (auto placed = getLayoutChildren(); !placed.empty()) {
-        control = placed.front()->measure(layout, Constraints::forWidth(std::max(0.0F, availableWidth - labelWidth - spacing)));
+        control = placed.front()->measure(layout, Constraints::forWidth(stacked ? availableWidth : std::max(0.0F, availableWidth - labelWidth - spacing)));
     }
 
+    const float content = stacked ? textHeight + context.getMetric(Theme::Metric::ContentSpacing) + control.y : std::max(textHeight, control.y);
     const float padding = context.getMetric(Theme::Metric::ControlPaddingY);
-    const math::Vec2 size{std::max(labelWidth * 2.0F, labelWidth + spacing + control.x), std::max({textSize.y, control.y, context.getMetric(Theme::Metric::ListRowHeight)}) + padding * 2.0F};
-    if (!labelText.empty()) {
+    const float width = tight || stacked ? availableWidth : std::max(labelWidth * 2.0F, labelWidth + spacing + control.x);
+    const math::Vec2 size{width, std::max(content, context.getMetric(Theme::Metric::ListRowHeight)) + padding * 2.0F};
+    if (const std::string_view labelText = context.getText(label); !labelText.empty()) {
         const std::shared_ptr<const text::Layout> laid = Typography::layout(context, Theme::Font::Body, labelText, Typography::getStyle(context, Theme::Font::Body, labelWidth));
         if (!laid->lines.empty()) {
-            reportBaseline(std::floor((size.y - textSize.y) * 0.5F) + laid->lines.front().baseline);
+            const float top = stacked ? padding : std::floor((size.y - textHeight) * 0.5F);
+            reportBaseline(top + laid->lines.front().baseline);
         }
     }
 
@@ -58,17 +91,23 @@ void SettingsRow::arrangeContent(LayoutContext& layout, const math::Rect2D& boun
     Context& context = layout.getContext();
     const float padding = context.getMetric(Theme::Metric::ControlPaddingY);
     const math::Rect2D inner = bounds.inset({0.0F, padding, 0.0F, padding});
-    const float labelWidth = std::min(context.getMetric(Theme::Metric::SettingsLabelWidth), bounds.width * 0.5F);
-    const std::string_view captionText = context.getText(caption);
-    labelHeight = Typography::measureParagraph(context, Theme::Font::Body, context.getText(label), labelWidth).y;
-    captionHeight = captionText.empty() ? 0.0F : Typography::measureParagraph(context, Theme::Font::Caption, captionText, labelWidth).y;
+    split = shareWidth(layout, bounds.width);
+    const math::Vec2 heights = measureText(context, split.labelWidth);
+    labelHeight = heights.x;
+    captionHeight = heights.y;
 
-    // The control stands at the end of the row, which is its left side in a right-to-left UI.
+    // The control stands at the end of the row, which is its left side in a right-to-left UI, or below the label at its start.
     if (auto placed = getLayoutChildren(); !placed.empty()) {
         Component& control = *placed.front();
-        const float available = std::max(0.0F, inner.width - labelWidth - context.getMetric(Theme::Metric::ItemSpacing));
+        const float available = split.stacked ? inner.width : std::max(0.0F, inner.width - split.labelWidth - context.getMetric(Theme::Metric::ItemSpacing));
         const math::Vec2 size = control.measure(layout, Constraints::forWidth(available));
         const float width = std::min(control.getAlignment() == Alignment::Stretch ? control.clampWidth(available) : size.x, available);
+        if (split.stacked) {
+            const float top = inner.y + labelHeight + captionHeight + context.getMetric(Theme::Metric::ContentSpacing);
+            control.arrange(layout, context.mirror({inner.x, std::floor(top), width, size.y}, inner));
+            return;
+        }
+
         control.arrange(layout, context.mirror({inner.getRight() - width, std::floor(inner.getCenter().y - size.y * 0.5F), width, size.y}, inner));
     }
 }
@@ -88,11 +127,11 @@ void SettingsRow::paint(PaintContext& paintContext, Painter& painter) {
     const math::Rect2D& bounds = paintContext.getContent();
     const float padding = context.getMetric(Theme::Metric::ControlPaddingY);
     const math::Rect2D inner = bounds.inset({0.0F, padding, 0.0F, padding});
-    const float labelWidth = std::min(context.getMetric(Theme::Metric::SettingsLabelWidth), bounds.width * 0.5F);
+    const float labelWidth = split.labelWidth;
     const std::string_view captionText = context.getText(caption);
-    const float top = std::floor(inner.getCenter().y - (labelHeight + captionHeight) * 0.5F);
+    const float top = split.stacked ? inner.y : std::floor(inner.getCenter().y - (labelHeight + captionHeight) * 0.5F);
 
-    // The label stands at the start of the row and the control at its end, which swap sides in a right-to-left UI.
+    // The label stands at the start of the row, and the control at its end or below it, which swap sides in a right-to-left UI.
     Typography::drawParagraph(painter, context, Theme::Font::Body, context.mirror({inner.x, top, labelWidth, labelHeight}, inner), context.getColor(Theme::Color::Text), context.getText(label), Alignment::Start);
 
     if (!captionText.empty()) {

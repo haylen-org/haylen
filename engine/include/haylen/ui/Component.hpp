@@ -602,6 +602,9 @@ class Component {
     [[nodiscard]] float getMarginHeight() const noexcept;
     [[nodiscard]] float getMarginTop() const noexcept;
     [[nodiscard]] std::optional<float> getFixedWidth() const noexcept;
+
+    // The width in units that the node keeps in a room, which the longest value of a control whose text grew widens as far as the room goes.
+    [[nodiscard]] std::optional<float> getFixedWidth(float room) const noexcept;
     [[nodiscard]] std::optional<float> getFixedHeight() const noexcept;
 
     // The variant of the kind that the node draws, such as `primary`, which the theme styles, empty for the default look.
@@ -659,6 +662,11 @@ class Component {
 
     // The size the node takes in a room of a width. A node reports the width that its widest word needs, and still takes no more than the room unless its own width asks for it, so the word breaks there.
     [[nodiscard]] math::Vec2 measureWithin(LayoutContext& layout, float width);
+
+    // The width that the longest value of the node needs to show whole, margin included, such as the longest option of a stepper, from its last measure, or zero for a node whose text wraps or that shows no value.
+    [[nodiscard]] float getLeastWidth() const noexcept {
+        return leastWidth > 0.0F ? leastWidth + getMarginWidth() : 0.0F;
+    }
 
     // The first baseline of the text of the node in its last measure, from the top of its margin, or nothing for a node without text.
     [[nodiscard]] const std::optional<float>& getBaseline() const noexcept {
@@ -816,6 +824,11 @@ class Component {
 
     // Returns the size of the node without its margin under the constraints of its content, and reports the first baseline of its text with `reportBaseline`.
     [[nodiscard]] virtual math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) = 0;
+
+    // Returns the width that the longest value of the kind needs to show whole, for a kind that shows a value on one line and would cut it.
+    [[nodiscard]] virtual float measureLeastWidth(Context&) {
+        return 0.0F;
+    }
 
     // Places the children of the node inside its bounds, which leave its margin out. A leaf has nothing to place.
     virtual void arrangeContent(LayoutContext&, const math::Rect2D&) {}
@@ -1071,6 +1084,10 @@ class Component {
     LayoutCache layoutCache;
     math::Rect2D layoutBounds;
     std::optional<float> baseline;
+    float leastWidth = 0.0F;
+
+    // The least width of a node whose text the text scale makes larger, which widens a width of the app as far as its room goes, or zero at the size that the theme gives the text.
+    float grownWidth = 0.0F;
     std::optional<float> pendingBaseline;
 
     // The storage of the keys that an apply uses, which every apply reuses and leaves empty.

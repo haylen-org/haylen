@@ -1231,6 +1231,8 @@ A typed number inside the range reports at once. A number outside the range wait
 
 The on-screen keyboard shows digits, with a decimal separator when `decimals` is above zero. Numeric keypads have no minus sign, so a field whose `min` is negative types on the text keyboard. A minimum above the maximum raises `The property "min" of a "numberField" must not be greater than "max".`.
 
+The field is wide enough for the number it shows and for `min` and `max`. An end of more than six digits before the point, such as a `max` of `1e9` for a field without a limit, takes no room, so there the field follows the number it shows.
+
 ```lua
 local ui = require('haylen.ui')
 
@@ -1289,6 +1291,8 @@ end})
 #### ui.stepper(properties)
 
 A stepper shows a value between two arrows that step it, the way console settings pick a difficulty. The value is a number or one of a list of options. The arrows are chevrons of two strokes with round ends, like the arrows of combos, carousels, accordions and trees. The arrows are as wide as a control of the theme is high, however tall the stepper is, and give up width on a narrow one, so the value always keeps a quarter of it. A click or a tap on the value moves to the next one. A change reports `change`, with the number or the item id as `value`. It takes the focus as a whole. Left and right step it, and accept moves to the next value, starting over after the last one.
+
+The stepper is as wide as its longest option needs, or as the number it shows, `min` and `max` need. An end of more than six digits before the point takes no room, as in a `numberField`.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -2540,7 +2544,7 @@ ui.mount(ui.settingsForm{
 
 #### ui.settingsRow(properties)
 
-A settings row shows a setting, with its label and caption on the left and its one child control on the right. The label column is as wide as the theme `settingsLabelWidth` metric, and at most half the row. Screen readers read the control by the label of the row, and a button also by its own text after it, unless the control has an `accessibilityLabel` of its own.
+A settings row shows a setting, with its label and caption on the left and its one child control on the right. The label column is as wide as the theme `settingsLabelWidth` metric, and at most half the row. A `stepper`, a `numberField`, a `combo`, a `datePicker` or a `timePicker` whose longest value needs more room takes it from the label, and lies below the label where the two do not fit side by side, such as on a phone or at a large text scale. Screen readers read the control by the label of the row, and a button also by its own text after it, unless the control has an `accessibilityLabel` of its own.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -2847,7 +2851,7 @@ Every kind takes these properties. A hidden node takes no room.
 | `enabled` | boolean | `true` | A disabled node draws dimmed and ignores the player. |
 | `tooltip` | text | none | Text that shows next to the pointer after it rests on the node for the theme `tooltipDelay`, half a second by default. |
 | `grow` | number from 0 to 1000 | `0` | The share of the free space the node takes along a column or a row. A growing node starts from nothing rather than from its content. So two nodes with `grow = 1` split the free space in half, and a growing `scroll` scrolls inside its share. A column or row that takes the size of its content gives every growing node at least the room its content needs. Only `minWidth`, `maxWidth`, `minHeight` and `maxHeight` hold a growing node back. So a scroll with `grow = 1` and `height = 0` measures as nothing and fills the room the others leave. |
-| `width` | length | `'auto'` | A fixed width. |
+| `width` | length | `'auto'` | A fixed width. At a text scale above 1, a `stepper`, a `numberField`, a `combo`, a `datePicker` or a `timePicker` grows past it as far as its longest value needs and its room goes. |
 | `height` | length | `'auto'` | A fixed height. |
 | `minWidth` | number | `0` | The smallest width. |
 | `maxWidth` | number | unbounded | The largest width. |

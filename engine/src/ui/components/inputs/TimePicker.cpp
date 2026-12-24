@@ -177,15 +177,19 @@ void TimePicker::followText(Context& context) {
     invalidatePaint();
 }
 
-math::Vec2 TimePicker::measureContent(LayoutContext& layout, const Constraints&) {
-    Context& context = layout.getContext();
+float TimePicker::measureLeastWidth(Context& context) {
     followLanguage(context);
     followText(context);
     const float placeholderWidth = Typography::measure(context, Theme::Font::Body, context.getText(placeholder)).x;
     const float textWidth = Typography::measure(context, Theme::Font::Body, shownText).x;
-    const PopupField::Measure measured = PopupField::measure(context, std::max(placeholderWidth, textWidth));
+    return PopupField::measure(context, std::max(placeholderWidth, textWidth)).size.x;
+}
+
+math::Vec2 TimePicker::measureContent(LayoutContext& layout, const Constraints&) {
+    Context& context = layout.getContext();
+    const PopupField::Measure measured = PopupField::measure(context, 0.0F);
     reportBaseline(measured.baseline);
-    return measured.size;
+    return {measureLeastWidth(context), measured.size.y};
 }
 
 void TimePicker::render(Context& context, const math::Rect2D&) {

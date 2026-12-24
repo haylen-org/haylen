@@ -55,6 +55,7 @@ class NumberField final : public Component {
 
     void completeProperties(const PropertyReader& reader) override;
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
+    [[nodiscard]] float measureLeastWidth(Context& context) override;
     void render(Context& context, const math::Rect2D& bounds) override;
     void paint(PaintContext& paintContext, Painter& painter) override;
     void paintHighlight(PaintContext& paintContext, Painter& painter) override;
@@ -66,6 +67,9 @@ class NumberField final : public Component {
     // The arm of a sign as a share of the smaller side of its button, and its weight as a multiple of the stroke width of the theme.
     static constexpr float kSignArm = 0.16F;
     static constexpr float kSignWeight = 1.5F;
+
+    // The room between the buttons of a field that the app gives no width, which a longer number widens.
+    static constexpr float kValueWidth = 160.0F;
 
     static void paintSign(Painter& painter, Context& context, const math::Rect2D& button, bool plus);
     [[nodiscard]] std::optional<double> parseText() const;

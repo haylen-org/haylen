@@ -9,6 +9,7 @@
 #include <fast_float/fast_float.h>
 
 #include "haylen/ui/Context.hpp"
+#include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/accessibility/AccessibilityTree.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
 #include "haylen/ui/paint/PaintContext.hpp"
@@ -16,6 +17,7 @@
 #include "haylen/ui/paint/Painter.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
+#include "ui/components/NumberRange.hpp"
 #include "ui/editing/EditableText.hpp"
 
 namespace haylen::ui {
@@ -66,10 +68,17 @@ std::optional<double> NumberField::parseText() const {
     return number ? std::optional(parsed) : std::nullopt;
 }
 
+// The buttons keep their room at both ends of the longest number of the range, and the text keeps the padding of a control inside its field.
+float NumberField::measureLeastWidth(Context& context) {
+    const float widest = NumberRange::measure(context, value, minimum, maximum, decimals);
+    const float buttons = (context.getMetric(Theme::Metric::ControlHeight) + kButtons.gap) * 2.0F;
+    return buttons + widest + context.getMetric(Theme::Metric::ControlPaddingX) * 2.0F + Surfaces::getPadding(context, Theme::Surface::Field).getHorizontal();
+}
+
 math::Vec2 NumberField::measureContent(LayoutContext& layout, const Constraints& constraints) {
     Context& context = layout.getContext();
     const float height = context.getMetric(Theme::Metric::ControlHeight);
-    const math::Vec2 size{std::min(constraints.getAvailableWidth(), height * 2.0F + 160.0F), height};
+    const math::Vec2 size{std::min(constraints.getAvailableWidth(), std::max(height * 2.0F + kValueWidth, measureLeastWidth(context))), height};
 
     // The editor between the buttons is as tall as the field, which is all that places its line.
     reportBaseline(EditableText::getBaseline(context, size, {}));
@@ -185,6 +194,10 @@ void NumberField::render(Context& context, const math::Rect2D& bounds) {
 
     if (next != value) {
         value = next;
+        if (!NumberRange::isMeasured(minimum, maximum)) {
+            invalidateLayout();
+        }
+
         context.emit(*this, Changed{.value = value});
     }
 }
