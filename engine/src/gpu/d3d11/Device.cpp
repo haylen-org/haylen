@@ -396,7 +396,7 @@ UINT Device::getByteWidth(const BufferRules::Description& description) noexcept 
     return static_cast<UINT>(size);
 }
 
-// The CPU maps a stream buffer, which hands the GPU a fresh copy every frame, and an immutable buffer keeps its data, while the other buffers, the destinations of copies, storage and the buffers that only serve as the source of copies, which Direct3D 11 neither maps nor makes immutable without a bind flag, keep their bytes in GPU memory and take new ones through copies. A dynamic storage buffer also binds as the unordered access view that compute shaders write.
+// The CPU maps a stream buffer, which hands the GPU a fresh copy every frame, and an immutable buffer keeps its data, while the other buffers, the sources and the destinations of copies, storage and the buffers that only hold the arguments of indirect draws, which Direct3D 11 neither maps nor makes immutable without a bind flag, keep their bytes in GPU memory and take new ones through copies. A driver may copy a part of an immutable buffer from its first byte instead of from the start of the part, so no source of copies is immutable. A dynamic storage buffer also binds as the unordered access view that compute shaders write.
 gpu::Device::Buffer Device::makeBuffer(const BufferDesc& desc) try {
     if (isLost()) {
         return {buffers.reserve()};
@@ -416,7 +416,7 @@ gpu::Device::Buffer Device::makeBuffer(const BufferDesc& desc) try {
     made.BindFlags |= usage.storage ? static_cast<UINT>(D3D11_BIND_SHADER_RESOURCE) : 0U;
     made.BindFlags |= writable ? static_cast<UINT>(D3D11_BIND_UNORDERED_ACCESS) : 0U;
 
-    const bool immutable = description.update == BufferUpdate::Immutable && !usage.copyDestination && !usage.storage && made.BindFlags != 0U;
+    const bool immutable = description.update == BufferUpdate::Immutable && !usage.copySource && !usage.copyDestination && !usage.storage && made.BindFlags != 0U;
     made.Usage = immutable ? D3D11_USAGE_IMMUTABLE : (mapped ? D3D11_USAGE_DYNAMIC : D3D11_USAGE_DEFAULT);
     made.CPUAccessFlags = mapped ? static_cast<UINT>(D3D11_CPU_ACCESS_WRITE) : 0U;
     made.MiscFlags |= usage.storage ? static_cast<UINT>(D3D11_RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS) : 0U;
