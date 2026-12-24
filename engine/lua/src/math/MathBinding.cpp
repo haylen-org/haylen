@@ -9,6 +9,7 @@
 #include "core/FloatBufferBinding.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/Cancellation.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -515,7 +516,7 @@ int MathBinding::noiseSampleGridAsync(lua_State* L) {
         auto buffer = std::make_shared<haylen::core::FloatBuffer>(grid.columns * grid.rows);
         noise.sampleRows(grid, 0, grid.rows, buffer->getValues());
         return buffer;
-    }, [promise](haylen::core::JobSystem::Result<std::shared_ptr<haylen::core::FloatBuffer>> result) {
+    }, [promise](haylen::core::Result<std::shared_ptr<haylen::core::FloatBuffer>> result) {
         promise.settle(std::move(result), &pushSampledGrid);
     });
     // clang-format on

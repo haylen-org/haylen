@@ -8,6 +8,7 @@
 #include "haylen/3d/physics/Backend.hpp"
 #include "haylen/3d/physics/Physics3DPlugin.hpp"
 #include "haylen/3d/physics/World.hpp"
+#include "haylen/core/Result.hpp"
 
 namespace haylen::terrain3d {
 
@@ -161,7 +162,7 @@ void TerrainGround3D::build(const std::shared_ptr<Slab>& slab) const {
     slab->building = true;
     slab->revision = slab->terrain->getShapeRevision();
     // clang-format off
-    physics.createShapeAsync(makeSettings(*slab->terrain), attached->getBackend(), [held = std::weak_ptr<Slab>(slab)](core::JobSystem::Result<std::shared_ptr<const physics3d::CollisionShape3D>> result) {
+    physics.createShapeAsync(makeSettings(*slab->terrain), attached->getBackend(), [held = std::weak_ptr<Slab>(slab)](core::Result<std::shared_ptr<const physics3d::CollisionShape3D>> result) {
         const std::shared_ptr<Slab> waiting = held.lock();
         if (!waiting) {
             return;
@@ -169,10 +170,10 @@ void TerrainGround3D::build(const std::shared_ptr<Slab>& slab) const {
 
         waiting->building = false;
         if (!result.isOk()) {
-            throw std::runtime_error(result.error);
+            throw std::runtime_error(result.getFailure().message);
         }
 
-        waiting->built = std::move(*result.value);
+        waiting->built = std::move(result).getValue();
     });
     // clang-format on
 }

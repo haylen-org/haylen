@@ -6,12 +6,14 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Rect2D.hpp"
@@ -325,6 +327,9 @@ class TextEditor : public Component, public LoupeSource, protected TextEditorVie
         text::Search::Options options;
     };
 
+    // The matches of a query, or what the search throws for a text that it cannot search for.
+    using Found = core::Result<std::vector<text::Search::Match>, std::invalid_argument>;
+
     // Where the editor shows its document from: the line at the top of the area with how far the area starts past the top of that line, which holds while the lines above it take their measured heights, and how far the lines scrolled across.
     struct Place {
         std::size_t line = 0;
@@ -450,7 +455,10 @@ class TextEditor : public Component, public LoupeSource, protected TextEditorVie
     void startSearch(Context& context);
     void mapMatches(const text::ChangeSet& changes);
     void forgetMatches();
-    void takeMatches(std::vector<text::Search::Match> found, std::string error);
+    void takeMatches(Found found);
+
+    // Finds every match of the query, or tells why its text finds none, such as one that is no valid regular expression, while any other failure is thrown.
+    [[nodiscard]] static Found findMatches(const text::Document& document, const Query& searched);
 
     // Finds every match at once for a command that needs them, when the last search no longer holds them.
     void settleMatches();

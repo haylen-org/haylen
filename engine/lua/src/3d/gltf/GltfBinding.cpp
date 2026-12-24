@@ -27,7 +27,6 @@
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
-#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/Failure.hpp"
 #include "haylen/core/FloatBuffer.hpp"
 #include "haylen/core/JobSystem.hpp"
@@ -177,13 +176,13 @@ int GltfBinding::decodeAsync(lua_State* L) {
     engine.getJobs().run([bytes = std::move(bytes), name = std::move(name), limits, extensions = std::move(extensions)] {
         haylen::gltf::Reader reader = haylen::gltf::Reader::open(*bytes, name, limits, extensions);
         return std::make_shared<Document>(reader.finish(haylen::gltf::Reader::Empty::Awaited));
-    }, [&engine, main, promise, limits](haylen::core::JobSystem::Result<std::shared_ptr<Document>> result) {
+    }, [&engine, main, promise, limits](haylen::core::Result<std::shared_ptr<Document>> result) {
         if (!result.isOk()) {
-            promise.reject(std::move(result.error));
+            promise.reject(std::move(result).getFailure());
             return;
         }
 
-        resolveDocument(engine, main, promise, std::move(*result.value), limits);
+        resolveDocument(engine, main, promise, std::move(result).getValue(), limits);
     }, {.owner = steps->getLifetime()});
     // clang-format on
     promise.tie(L, 3, "gltf.decodeAsync", [steps] { steps->end(); });
@@ -206,13 +205,13 @@ int GltfBinding::encodeAsync(lua_State* L) {
     const lua::Promise promise(engine);
     const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
     // clang-format off
-    engine.getJobs().run([document] { return haylen::gltf::Writer::write(*document); }, [promise](haylen::core::JobSystem::Result<std::vector<std::uint8_t>> result) {
+    engine.getJobs().run([document] { return haylen::gltf::Writer::write(*document); }, [promise](haylen::core::Result<std::vector<std::uint8_t>> result) {
         if (!result.isOk()) {
-            promise.reject(std::move(result.error));
+            promise.reject(std::move(result).getFailure());
             return;
         }
 
-        const auto bytes = std::make_shared<const std::vector<std::uint8_t>>(std::move(*result.value));
+        const auto bytes = std::make_shared<const std::vector<std::uint8_t>>(std::move(result).getValue());
         promise.resolveWith([bytes](lua_State* state) { lua_pushlstring(state, reinterpret_cast<const char*>(bytes->data()), bytes->size()); });
     }, {.owner = cancellation->getLifetime()});
     // clang-format on
@@ -241,13 +240,13 @@ int GltfBinding::writeAsync(lua_State* L) {
     const auto finish = [promise](haylen::core::Result<void> result) { promise.settle(std::move(result)); };
     engine.getJobs().run([document] {
         return haylen::gltf::Writer::write(*document);
-    }, [&files = engine.getStorage(), path = std::move(path), promise, finish, lifetime](haylen::core::JobSystem::Result<std::vector<std::uint8_t>> result) {
+    }, [&files = engine.getStorage(), path = std::move(path), promise, finish, lifetime](haylen::core::Result<std::vector<std::uint8_t>> result) {
         if (!result.isOk()) {
-            promise.reject(std::move(result.error));
+            promise.reject(std::move(result).getFailure());
             return;
         }
 
-        static_cast<void>(files.writeAsync(path, std::move(*result.value), finish, lifetime));
+        static_cast<void>(files.writeAsync(path, std::move(result).getValue(), finish, lifetime));
     }, {.owner = lifetime});
     // clang-format on
     promise.tie(L, 3, "gltf.writeAsync", [cancellation] { cancellation->end(); });
@@ -278,13 +277,13 @@ void GltfBinding::finishAsync(haylen::core::Engine& engine, lua_State* main, con
     // clang-format off
     engine.getJobs().run([reader] {
         return std::make_shared<Document>(reader->finish(haylen::gltf::Reader::Empty::Awaited));
-    }, [&engine, main, promise, limits](haylen::core::JobSystem::Result<std::shared_ptr<Document>> result) {
+    }, [&engine, main, promise, limits](haylen::core::Result<std::shared_ptr<Document>> result) {
         if (!result.isOk()) {
-            promise.reject(std::move(result.error));
+            promise.reject(std::move(result).getFailure());
             return;
         }
 
-        resolveDocument(engine, main, promise, std::move(*result.value), limits);
+        resolveDocument(engine, main, promise, std::move(result).getValue(), limits);
     }, {.owner = lifetime});
     // clang-format on
 }
@@ -303,7 +302,7 @@ void GltfBinding::resolveDocument(haylen::core::Engine& engine, lua_State* main,
         });
         // clang-format on
     } catch (const std::exception& exception) {
-        promise.reject(haylen::core::ExceptionText::describe(exception));
+        promise.reject(haylen::core::Failure::from(exception));
         return;
     }
 
@@ -688,13 +687,13 @@ int GltfBinding::decodeImageAsync(lua_State* L) {
     // clang-format off
     engine.getJobs().run([document, image, maxSide, &decoders = engine.getService<haylen::graphics::ImageDecoders>()] {
         return document->decodeImage(image, maxSide, decoders);
-    }, [promise](haylen::core::JobSystem::Result<haylen::graphics::Image> result) {
+    }, [promise](haylen::core::Result<haylen::graphics::Image> result) {
         if (!result.isOk()) {
-            promise.reject(std::move(result.error));
+            promise.reject(std::move(result).getFailure());
             return;
         }
 
-        auto decoded = std::make_shared<haylen::graphics::Image>(std::move(*result.value));
+        auto decoded = std::make_shared<haylen::graphics::Image>(std::move(result).getValue());
         promise.resolveWith([decoded](lua_State* state) { lua::Userdata::emplace<haylen::graphics::Image>(state, decoded); });
     });
     // clang-format on

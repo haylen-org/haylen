@@ -39,6 +39,7 @@
 #include "haylen/core/Failure.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Names.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/io/MemoryReader.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/Cancellation.hpp"
@@ -413,7 +414,7 @@ int AudioBinding::openStreamAsync(lua_State* L) {
     promise.tie(L, 2, "audio.openStreamAsync", [file] { file->close("The app gave up the opening of the sound."); });
 
     // clang-format off
-    haylen::net::RemoteFile::run<haylen::audio::Sound>(file, [files, file, &decoders, options, readAhead] { return openRemote(files, file, decoders, options, readAhead); }, [promise](haylen::core::JobSystem::Result<haylen::audio::Sound> result) {
+    haylen::net::RemoteFile::run<haylen::audio::Sound>(file, [files, file, &decoders, options, readAhead] { return openRemote(files, file, decoders, options, readAhead); }, [promise](haylen::core::Result<haylen::audio::Sound> result) {
         promise.settle(std::move(result), [](lua_State* main, const haylen::audio::Sound& sound) { lua::Stack::push(main, sound); });
     }, plugin->getLifetime());
     // clang-format on
@@ -981,7 +982,7 @@ int AudioBinding::soundWaveformAsync(lua_State* L) {
     const auto count = static_cast<std::size_t>(columns);
 
     // clang-format off
-    engine.getJobs().run([sound, count] { return haylen::audio::Waveform::measure(sound, count); }, [promise](haylen::core::JobSystem::Result<haylen::audio::Waveform> result) {
+    engine.getJobs().run([sound, count] { return haylen::audio::Waveform::measure(sound, count); }, [promise](haylen::core::Result<haylen::audio::Waveform> result) {
         promise.settle(std::move(result), &AudioBinding::pushWaveform);
     });
     // clang-format on

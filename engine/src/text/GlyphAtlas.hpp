@@ -6,8 +6,8 @@
 #include <span>
 #include <vector>
 
-#include "haylen/core/JobSystem.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/core/TaskHandle.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -61,7 +61,7 @@ class GlyphAtlas final {
     void finish();
 
     // Puts the exact field that a task built in the place of the first picture, unless the glyph has it already. Throws `std::runtime_error` for a task that failed.
-    void receive(std::uint32_t glyph, const core::JobSystem::Result<DistanceField>& built);
+    void receive(std::uint32_t glyph, const core::Result<DistanceField>& built);
 
     // Hands the texture what changed since the last upload.
     void upload();

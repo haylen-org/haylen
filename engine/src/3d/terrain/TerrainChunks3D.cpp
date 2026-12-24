@@ -12,6 +12,7 @@
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/math/Quat.hpp"
 
@@ -156,12 +157,12 @@ void TerrainChunks3D::build(Piece& piece) {
 
     // clang-format off
     services.jobs.run([samples = TerrainLod3D::readSamples(source.getTiles(), chunk), carriesNext = piece.morphs] { return carriesNext ? TerrainMorph3D::buildMesh(samples) : TerrainLod3D::buildMesh(samples); },
-        [building = piece.building](core::JobSystem::Result<graphics3d::MeshData3D> result) {
+        [building = piece.building](core::Result<graphics3d::MeshData3D> result) {
             if (!result.isOk()) {
-                throw std::runtime_error(result.error);
+                throw std::runtime_error(result.getFailure().message);
             }
 
-            building->data = std::move(result.value);
+            building->data = std::move(result).getValue();
         }, {.owner = lifetime.getLifetime()});
     // clang-format on
 }

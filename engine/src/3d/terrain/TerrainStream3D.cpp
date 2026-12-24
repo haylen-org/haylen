@@ -117,14 +117,14 @@ void TerrainStream3D::start(Load& load, std::shared_ptr<TileSource3D> filler) {
         auto terrain = std::make_shared<Terrain3D>(options);
         filler->fill(key, *terrain);
         return terrain;
-    }, [this, filler, job = load.job](core::JobSystem::Result<std::shared_ptr<Terrain3D>> result) {
+    }, [this, filler, job = load.job](core::Result<std::shared_ptr<Terrain3D>> result) {
         finish(job, filler, std::move(result));
     }, {.owner = lifetime.getLifetime()}));
     // clang-format on
 }
 
 // A tile that was let go has no load any longer, even one that the viewer came back to, which loads anew.
-void TerrainStream3D::finish(std::uint64_t job, const std::shared_ptr<TileSource3D>& filler, core::JobSystem::Result<std::shared_ptr<Terrain3D>> result) {
+void TerrainStream3D::finish(std::uint64_t job, const std::shared_ptr<TileSource3D>& filler, core::Result<std::shared_ptr<Terrain3D>> result) {
     --running;
     const auto load = std::ranges::find(loads, job, &Load::job);
     if (load == loads.end()) {
@@ -142,10 +142,12 @@ void TerrainStream3D::finish(std::uint64_t job, const std::shared_ptr<TileSource
     const TerrainTiles3D::Key key = load->key;
     loads.erase(load);
     const bool wanted = tiles->isWanted(key);
-    std::string error = std::move(result.error);
-    if (wanted && result.isOk()) {
+    std::string error;
+    if (!result.isOk()) {
+        error = std::move(result).getFailure().message;
+    } else if (wanted) {
         try {
-            tiles->place(key, std::move(*result.value));
+            tiles->place(key, std::move(result).getValue());
         } catch (const std::invalid_argument& refusal) {
             error = refusal.what();
         }

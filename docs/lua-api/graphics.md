@@ -2462,7 +2462,7 @@ end
 
 ### vectorImage:rasterizeAsync(scale, options)
 
-Rasterizes the whole image at `scale`, in pixels per unit of the image, on a worker thread. It returns a promise of a `Texture` of `ceil(width * scale)` by `ceil(height * scale)` pixels, for draws that need a texture of the image, such as a material or a sprite batch. The UI draws `.svg` files itself, as its [image values](ui.md#value-types) describe. The table `options` takes `filter`, `wrap` and `mipmaps` like `graphics.newTexture`, with `filter = 'linear'` by default, and two keys of the call.
+Rasterizes the whole image at `scale`, in pixels per unit of the image, on a worker thread. It returns a promise of a `Texture` of `ceil(width * scale)` by `ceil(height * scale)` pixels, for draws that need a texture of the image, such as a material or a sprite batch. The UI draws `.svg` files itself, as its [image values](ui.md#value-types) describe. The table `options` takes `filter`, `wrap` and `mipmaps` like `graphics.newTexture`, with `filter = 'linear'` by default, and two keys of the call. A texture that the graphics device cannot make rejects the promise with the code `unsupported`.
 
 A call that its owner or its cancellation gives up rejects with the message `The call "vectorImage:rasterizeAsync" was cancelled.`. A raster that has not started yet never runs, and a raster that runs finishes without reaching the app.
 

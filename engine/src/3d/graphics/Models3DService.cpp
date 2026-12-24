@@ -110,7 +110,7 @@ void Models3DService::beginDecode(HaylenHandle waiting, varn_dataview* encoded, 
         const std::span<const std::uint8_t> bytes(reinterpret_cast<const std::uint8_t*>(view.data()), view.size());
         const gltf::Document document = gltf::Reader::read(bytes, name, {}, extensions);
         return std::shared_ptr<const ModelData3D>(std::make_shared<ModelData3D>(ModelData3D::fromGltf(document, capabilities, images, settings)));
-    }, [this, waiting, owner, alive = lifetime.getLifetime()](const core::JobSystem::Result<std::shared_ptr<const ModelData3D>>& data) {
+    }, [this, waiting, owner, alive = lifetime.getLifetime()](const core::Result<std::shared_ptr<const ModelData3D>>& data) {
         if (!alive.isEnded()) {
             finish(waiting, owner, data);
         }
@@ -118,20 +118,22 @@ void Models3DService::beginDecode(HaylenHandle waiting, varn_dataview* encoded, 
     // clang-format on
 }
 
-void Models3DService::finish(HaylenHandle callback, const core::Lifetime& owner, const core::JobSystem::Result<std::shared_ptr<const ModelData3D>>& data) {
+void Models3DService::finish(HaylenHandle callback, const core::Lifetime& owner, const core::Result<std::shared_ptr<const ModelData3D>>& data) {
     if (!decodes.isWaiting(callback)) {
         return;
     }
 
-    std::string failure = data.error;
+    std::string failure;
     Models3DClient::Decoded result{.outcome = Models3DClient::Outcome::Failed};
     if (data.isOk()) {
         try {
-            result.model = add(plugin.createModel(engine->getGraphics(), **data.value), owner);
+            result.model = add(plugin.createModel(engine->getGraphics(), *data.getValue()), owner);
             result.outcome = Models3DClient::Outcome::Completed;
         } catch (const std::exception& refusal) {
             failure = refusal.what();
         }
+    } else {
+        failure = data.getFailure().message;
     }
 
     result.message = failure;

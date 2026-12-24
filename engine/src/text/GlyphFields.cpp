@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Result.hpp"
 #include "text/DistanceField.hpp"
 
 namespace haylen::text {
@@ -124,7 +125,7 @@ void GlyphFields::schedule(GlyphAtlas& atlas, GlyphAtlas::Waiting& glyph) {
         [file = atlas.getFile(), index = glyph.glyph, scale = atlas.getScale(), spread = atlas.getSpread()] {
             return DistanceField::build(*file, index, scale, spread).value();
         },
-        [&atlas, index = glyph.glyph](core::JobSystem::Result<DistanceField> built) {
+        [&atlas, index = glyph.glyph](core::Result<DistanceField> built) {
             atlas.receive(index, built);
         }, {.after = std::span(&lane, 1), .owner = atlas.getLifetime()});
     // clang-format on

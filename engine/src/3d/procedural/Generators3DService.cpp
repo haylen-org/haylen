@@ -14,7 +14,9 @@
 #include "haylen/3d/procedural/TreeMesher3D.hpp"
 #include "haylen/3d/procedural/WaveFunctionCollapse3D.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/math/Box3D.hpp"
 #include "haylen/math/Random.hpp"
 
@@ -32,7 +34,7 @@ void Generators3DService::stop() {
 template <typename Work, typename Answer> void Generators3DService::run(HaylenHandle waiting, HaylenOwner owner, Work work, Answer answer) {
     using Value = std::invoke_result_t<Work&>;
     // clang-format off
-    static_cast<void>(engine->getJobs().run(std::move(work), [waiting, living = alive.getLifetime(), answer = std::move(answer)](const core::JobSystem::Result<Value>& result) {
+    static_cast<void>(engine->getJobs().run(std::move(work), [waiting, living = alive.getLifetime(), answer = std::move(answer)](const core::Result<Value>& result) {
         if (!living.isEnded()) {
             answer(waiting, result);
         }
@@ -42,13 +44,13 @@ template <typename Work, typename Answer> void Generators3DService::run(HaylenHa
 
 template <typename Prepare> void Generators3DService::build(HaylenCallback built, HaylenOwner owner, const Prepare& prepare) {
     // clang-format off
-    const auto answer = [this](HaylenHandle waiting, const core::JobSystem::Result<GeneratorAnswers3D::Mesh>& result) {
+    const auto answer = [this](HaylenHandle waiting, const core::Result<GeneratorAnswers3D::Mesh>& result) {
         if (!result.isOk()) {
-            callbacks.answer(waiting, Generators3DClient::Built{.outcome = Generators3DClient::Outcome::Failed, .message = result.error});
+            callbacks.answer(waiting, Generators3DClient::Built{.outcome = Generators3DClient::Outcome::Failed, .message = result.getFailure().message});
             return;
         }
 
-        callbacks.answer(waiting, Generators3DClient::Built{.outcome = Generators3DClient::Outcome::Completed, .geometry = result.value->view()});
+        callbacks.answer(waiting, Generators3DClient::Built{.outcome = Generators3DClient::Outcome::Completed, .geometry = result.getValue().view()});
     };
     callbacks.begin(built, engine->getKernel().getLifetimes(), owner, [&](HaylenHandle waiting) {
         run(waiting, owner, [work = prepare()] { return GeneratorAnswers3D::Mesh(work()); }, answer);
@@ -58,13 +60,13 @@ template <typename Prepare> void Generators3DService::build(HaylenCallback built
 
 template <typename Prepare> void Generators3DService::grow(HaylenCallback grown, HaylenOwner owner, const Prepare& prepare) {
     // clang-format off
-    const auto answer = [this](HaylenHandle waiting, const core::JobSystem::Result<GeneratorAnswers3D::Wood>& result) {
+    const auto answer = [this](HaylenHandle waiting, const core::Result<GeneratorAnswers3D::Wood>& result) {
         if (!result.isOk()) {
-            callbacks.answer(waiting, Generators3DClient::Grown{.outcome = Generators3DClient::Outcome::Failed, .message = result.error});
+            callbacks.answer(waiting, Generators3DClient::Grown{.outcome = Generators3DClient::Outcome::Failed, .message = result.getFailure().message});
             return;
         }
 
-        callbacks.answer(waiting, Generators3DClient::Grown{.outcome = Generators3DClient::Outcome::Completed, .tree = result.value->view()});
+        callbacks.answer(waiting, Generators3DClient::Grown{.outcome = Generators3DClient::Outcome::Completed, .tree = result.getValue().view()});
     };
     callbacks.begin(grown, engine->getKernel().getLifetimes(), owner, [&](HaylenHandle waiting) {
         run(waiting, owner, [work = prepare()] { return GeneratorAnswers3D::Wood(work()); }, answer);
@@ -74,13 +76,13 @@ template <typename Prepare> void Generators3DService::grow(HaylenCallback grown,
 
 void Generators3DService::erode(const Generators3DClient::Heights& ground, const Generators3DClient::ErosionOptions& options, HaylenOwner owner, HaylenCallback eroded) {
     // clang-format off
-    const auto answer = [this](HaylenHandle waiting, const core::JobSystem::Result<Worn>& result) {
+    const auto answer = [this](HaylenHandle waiting, const core::Result<Worn>& result) {
         if (!result.isOk()) {
-            callbacks.answer(waiting, Generators3DClient::Eroded{.outcome = Generators3DClient::Outcome::Failed, .message = result.error});
+            callbacks.answer(waiting, Generators3DClient::Eroded{.outcome = Generators3DClient::Outcome::Failed, .message = result.getFailure().message});
             return;
         }
 
-        const Worn& worn = *result.value;
+        const Worn& worn = result.getValue();
         callbacks.answer(waiting, Generators3DClient::Eroded{.outcome = Generators3DClient::Outcome::Completed, .heights = worn.heights, .worn = worn.marks.worn, .settled = worn.marks.settled});
     };
     callbacks.begin(eroded, engine->getKernel().getLifetimes(), owner, [&](HaylenHandle waiting) {
@@ -98,18 +100,18 @@ void Generators3DService::collapseTiles(const Generators3DClient::TileRules& rul
         run(waiting, owner, [set = GeneratorInputs3D::toRules(rules), box = GeneratorInputs3D::toOptions(options), seed = options.seed] {
             math::Random random(seed);
             return WaveFunctionCollapse3D::generate(set.build(), box, random);
-        }, [this](HaylenHandle handle, const core::JobSystem::Result<std::optional<TileGrid3D>>& result) { answerGrid(handle, result); });
+        }, [this](HaylenHandle handle, const core::Result<std::optional<TileGrid3D>>& result) { answerGrid(handle, result); });
     });
     // clang-format on
 }
 
-void Generators3DService::answerGrid(HaylenHandle waiting, const core::JobSystem::Result<std::optional<TileGrid3D>>& result) {
+void Generators3DService::answerGrid(HaylenHandle waiting, const core::Result<std::optional<TileGrid3D>>& result) {
     if (!result.isOk()) {
-        callbacks.answer(waiting, Generators3DClient::Collapsed{.outcome = Generators3DClient::Outcome::Failed, .message = result.error});
+        callbacks.answer(waiting, Generators3DClient::Collapsed{.outcome = Generators3DClient::Outcome::Failed, .message = result.getFailure().message});
         return;
     }
 
-    const std::optional<TileGrid3D>& grid = *result.value;
+    const std::optional<TileGrid3D>& grid = result.getValue();
     if (!grid) {
         callbacks.answer(waiting, Generators3DClient::Collapsed{.outcome = Generators3DClient::Outcome::Unsolved, .message = "Every attempt to fit the tiles ran into a cell without a tile that fits. Allow more attempts, or loosen the rules, the border or the fixed cells."});
         return;
@@ -130,13 +132,13 @@ void Generators3DService::answerGrid(HaylenHandle waiting, const core::JobSystem
 
 void Generators3DService::fillBlocks(const Generators3DClient::Heights& ground, const Generators3DClient::BlockOptions& options, HaylenOwner owner, HaylenCallback filled) {
     // clang-format off
-    const auto answer = [this, width = ground.width, height = options.height, depth = ground.depth](HaylenHandle waiting, const core::JobSystem::Result<std::vector<std::int32_t>>& result) {
+    const auto answer = [this, width = ground.width, height = options.height, depth = ground.depth](HaylenHandle waiting, const core::Result<std::vector<std::int32_t>>& result) {
         if (!result.isOk()) {
-            callbacks.answer(waiting, Generators3DClient::Filled{.outcome = Generators3DClient::Outcome::Failed, .message = result.error});
+            callbacks.answer(waiting, Generators3DClient::Filled{.outcome = Generators3DClient::Outcome::Failed, .message = result.getFailure().message});
             return;
         }
 
-        callbacks.answer(waiting, Generators3DClient::Filled{.outcome = Generators3DClient::Outcome::Completed, .blocks = {.width = width, .height = height, .depth = depth, .blocks = *result.value}});
+        callbacks.answer(waiting, Generators3DClient::Filled{.outcome = Generators3DClient::Outcome::Completed, .blocks = {.width = width, .height = height, .depth = depth, .blocks = result.getValue()}});
     };
     callbacks.begin(filled, engine->getKernel().getLifetimes(), owner, [&](HaylenHandle waiting) {
         GeneratorInputs3D::Ground input = GeneratorInputs3D::toGround(ground);
@@ -156,13 +158,13 @@ void Generators3DService::meshBuilding(const Generators3DClient::BuildingOptions
 
 void Generators3DService::planCity(const Generators3DClient::CityOptions& options, HaylenOwner owner, HaylenCallback planned) {
     // clang-format off
-    const auto answer = [this](HaylenHandle waiting, const core::JobSystem::Result<GeneratorAnswers3D::City>& result) {
+    const auto answer = [this](HaylenHandle waiting, const core::Result<GeneratorAnswers3D::City>& result) {
         if (!result.isOk()) {
-            callbacks.answer(waiting, Generators3DClient::Planned{.outcome = Generators3DClient::Outcome::Failed, .message = result.error});
+            callbacks.answer(waiting, Generators3DClient::Planned{.outcome = Generators3DClient::Outcome::Failed, .message = result.getFailure().message});
             return;
         }
 
-        callbacks.answer(waiting, result.value->view());
+        callbacks.answer(waiting, result.getValue().view());
     };
     callbacks.begin(planned, engine->getKernel().getLifetimes(), owner, [&](HaylenHandle waiting) {
         run(waiting, owner, [city = MeshInputs3D::toCity(options)] {
@@ -213,13 +215,13 @@ void Generators3DService::meshBlocks(const Generators3DClient::Blocks& blocks, c
 
 void Generators3DService::editField(const Generators3DClient::Field& field, std::span<const HaylenProcedural3DGenerators3DFieldEdit> edits, HaylenOwner owner, HaylenCallback edited) {
     // clang-format off
-    const auto answer = [this](HaylenHandle waiting, const core::JobSystem::Result<GeneratorAnswers3D::Samples>& result) {
+    const auto answer = [this](HaylenHandle waiting, const core::Result<GeneratorAnswers3D::Samples>& result) {
         if (!result.isOk()) {
-            callbacks.answer(waiting, Generators3DClient::Edited{.outcome = Generators3DClient::Outcome::Failed, .message = result.error});
+            callbacks.answer(waiting, Generators3DClient::Edited{.outcome = Generators3DClient::Outcome::Failed, .message = result.getFailure().message});
             return;
         }
 
-        callbacks.answer(waiting, result.value->view());
+        callbacks.answer(waiting, result.getValue().view());
     };
     callbacks.begin(edited, engine->getKernel().getLifetimes(), owner, [&](HaylenHandle waiting) {
         run(waiting, owner, [input = MeshInputs3D::toField(field), changes = MeshInputs3D::toEdits(edits)] { return edit(input, changes); }, answer);

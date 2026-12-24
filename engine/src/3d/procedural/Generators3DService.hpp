@@ -16,8 +16,8 @@
 #include "haylen/3d/procedural/TileGrid3D.hpp"
 #include "haylen/3d/procedural/VoxelVolume3D.hpp"
 #include "haylen/contract/HaylenContract.h"
-#include "haylen/core/JobSystem.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Result.hpp"
 
 namespace haylen::core {
 class Engine;
@@ -59,7 +59,7 @@ class Generators3DService final : public Generators3DProvider {
     template <typename Prepare> void build(HaylenCallback built, HaylenOwner owner, const Prepare& prepare);
     template <typename Prepare> void grow(HaylenCallback grown, HaylenOwner owner, const Prepare& prepare);
 
-    void answerGrid(HaylenHandle waiting, const core::JobSystem::Result<std::optional<TileGrid3D>>& result);
+    void answerGrid(HaylenHandle waiting, const core::Result<std::optional<TileGrid3D>>& result);
 
     // Applies the edits to a field and joins the boxes that they changed.
     [[nodiscard]] static GeneratorAnswers3D::Samples edit(const MeshInputs3D::Field& input, std::span<const DistanceField3D::Edit> edits);

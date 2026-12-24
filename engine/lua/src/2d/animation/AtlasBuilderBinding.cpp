@@ -9,8 +9,8 @@
 
 #include "graphics/ImageBinding.hpp"
 #include "haylen/core/Engine.hpp"
-#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -84,18 +84,18 @@ int AtlasBuilderBinding::buildAsync(lua_State* L) {
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
     // clang-format off
-    engine.getJobs().run([builder, options] { return builder->pack(options); }, [promise, device = &engine.getGraphics(), options](haylen::core::JobSystem::Result<haylen::animation2d::AtlasBuilder::Packed> result) {
+    engine.getJobs().run([builder, options] { return builder->pack(options); }, [promise, device = &engine.getGraphics(), options](haylen::core::Result<haylen::animation2d::AtlasBuilder::Packed> result) {
         if (!result.isOk()) {
-            promise.reject(std::move(result.error));
+            promise.reject(std::move(result).getFailure());
             return;
         }
 
         std::shared_ptr<haylen::animation2d::SpriteAtlas> atlas;
         try {
-            haylen::graphics::Texture texture = device->createTexture(result.value->image, options.texture);
-            atlas = std::make_shared<haylen::animation2d::SpriteAtlas>(haylen::animation2d::AtlasBuilder::finish(std::move(*result.value), std::move(texture)));
+            haylen::graphics::Texture texture = device->createTexture(result.getValue().image, options.texture);
+            atlas = std::make_shared<haylen::animation2d::SpriteAtlas>(haylen::animation2d::AtlasBuilder::finish(std::move(result).getValue(), std::move(texture)));
         } catch (const std::exception& error) {
-            promise.reject(haylen::core::ExceptionText::describe(error));
+            promise.reject(haylen::core::Failure::from(error));
             return;
         }
 

@@ -9,6 +9,7 @@
 
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/JsonValidator.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/core/Utf8.hpp"
 #include "haylen/platform/System.hpp"
 #include "haylen/text/Selection.hpp"
@@ -1072,33 +1073,35 @@ void TextEditor::startSearch(Context& context) {
     const std::uint64_t started = ++searchCount;
     const text::Document& document = editing.getDocument();
     if (document.size() <= kInlineSearch) {
-        std::vector<text::Search::Match> found;
-        try {
-            text::Search::findAll(document, query->text, query->options, found, 0, document.size(), kMatchLimit);
-        } catch (const std::invalid_argument& error) {
-            takeMatches({}, error.what());
-            return;
-        }
-
-        takeMatches(std::move(found), {});
+        takeMatches(findMatches(document, *query));
         return;
     }
 
     searchPending = true;
     // clang-format off
-    context.getJobs().run([document, searched = *query] {
-        std::vector<text::Search::Match> found;
-        text::Search::findAll(document, searched.text, searched.options, found, 0, document.size(), kMatchLimit);
-        return found;
-    }, [this, started](core::JobSystem::Result<std::vector<text::Search::Match>> result) {
+    context.getJobs().run([document, searched = *query] { return findMatches(document, searched); }, [this, started](core::Result<Found> result) {
         if (started != searchCount) {
             return;
         }
 
         searchPending = false;
-        takeMatches(result.value ? std::move(*result.value) : std::vector<text::Search::Match>{}, std::move(result.error));
+        if (!result.isOk()) {
+            throw std::runtime_error(std::move(result).getFailure().message);
+        }
+
+        takeMatches(std::move(result).getValue());
         invalidatePaint();
     }, {.owner = getLifetime()});
+    // clang-format on
+}
+
+TextEditor::Found TextEditor::findMatches(const text::Document& document, const Query& searched) {
+    // clang-format off
+    return Found::attempt([&] {
+        std::vector<text::Search::Match> found;
+        text::Search::findAll(document, searched.text, searched.options, found, 0, document.size(), kMatchLimit);
+        return found;
+    });
     // clang-format on
 }
 
@@ -1110,9 +1113,15 @@ void TextEditor::forgetMatches() {
     ++searchCount;
 }
 
-void TextEditor::takeMatches(std::vector<text::Search::Match> found, std::string error) {
-    matches = std::move(found);
-    arrived = Searched{.count = static_cast<int>(matches.size()), .error = std::move(error)};
+void TextEditor::takeMatches(Found found) {
+    if (!found.isOk()) {
+        matches.clear();
+        arrived = Searched{.count = 0, .error = found.getFailure().what()};
+        return;
+    }
+
+    matches = std::move(found).getValue();
+    arrived = Searched{.count = static_cast<int>(matches.size()), .error = {}};
 }
 
 void TextEditor::settleMatches() {
@@ -1120,13 +1129,10 @@ void TextEditor::settleMatches() {
         return;
     }
 
-    const text::Document& document = editing.getDocument();
-    std::vector<text::Search::Match> found;
-    text::Search::findAll(document, query->text, query->options, found, 0, document.size(), kMatchLimit);
     ++searchCount;
     searchStale = false;
     searchPending = false;
-    takeMatches(std::move(found), {});
+    takeMatches(findMatches(editing.getDocument(), *query));
 }
 
 // The event `search` already told why such a query finds nothing, so a person who asks for its next match only finds none.

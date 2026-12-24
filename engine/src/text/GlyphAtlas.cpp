@@ -5,6 +5,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "haylen/core/Result.hpp"
 #include "text/GlyphFields.hpp"
 
 namespace haylen::text {
@@ -116,7 +117,7 @@ void GlyphAtlas::finish() {
 }
 
 // The exact field takes the pixels of the first picture, so nothing that draws the glyph moves. A glyph that an image needed at once has it already.
-void GlyphAtlas::receive(std::uint32_t glyph, const core::JobSystem::Result<DistanceField>& built) {
+void GlyphAtlas::receive(std::uint32_t glyph, const core::Result<DistanceField>& built) {
     const auto found = std::ranges::find(waiting, glyph, &Waiting::glyph);
     if (found == waiting.end()) {
         return;
@@ -124,13 +125,13 @@ void GlyphAtlas::receive(std::uint32_t glyph, const core::JobSystem::Result<Dist
 
     if (!built.isOk()) {
         waiting.erase(found);
-        throw std::runtime_error("A glyph of a font could not be drawn: " + built.error);
+        throw std::runtime_error("A glyph of a font could not be drawn: " + built.getFailure().message);
     }
 
     const std::span<std::uint16_t> place = getPixels(*found);
     const auto across = static_cast<std::ptrdiff_t>(found->region.width);
     for (std::ptrdiff_t row = 0; row < found->region.height; ++row) {
-        std::copy_n(built.value->distances.begin() + (row * across), across, place.begin() + (row * static_cast<std::ptrdiff_t>(width)));
+        std::copy_n(built.getValue().distances.begin() + (row * across), across, place.begin() + (row * static_cast<std::ptrdiff_t>(width)));
     }
 
     markChanged(found->region);

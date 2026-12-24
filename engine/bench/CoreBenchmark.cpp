@@ -22,6 +22,7 @@
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/PropertyTrack.hpp"
 #include "haylen/core/PropertyTween.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/core/TimerScheduler.hpp"
 #include "haylen/core/TweenManager.hpp"
 #include "haylen/core/TypeBuilder.hpp"
@@ -280,7 +281,7 @@ class CoreBenchmark final {
         BenchmarkTable::measure("1000 jobs from the frame thread to a worker and back", 20, [&jobs] {
             int completed = 0;
             for (int index = 0; index < 1000; ++index) {
-                jobs.run([index] { return index * 2; }, [&completed](core::JobSystem::Result<int>) { ++completed; });
+                jobs.run([index] { return index * 2; }, [&completed](core::Result<int>) { ++completed; });
             }
 
             while (completed < 1000) {

@@ -12,6 +12,7 @@
 #include "haylen/audio/MixerValues.hpp"
 #include "haylen/audio/Waveform.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Result.hpp"
 
 namespace haylen::ui {
 
@@ -131,7 +132,7 @@ void SoundLibrary::request(const std::string& path) {
 void SoundLibrary::measure(const std::string& path, const audio::Sound& sound) {
     files.at(path).measuring = true;
     // clang-format off
-    jobs.run([sound] { return std::make_shared<const audio::Waveform>(audio::Waveform::measure(sound, kWaveformColumns)); }, [this, path, sound](core::JobSystem::Result<std::shared_ptr<const audio::Waveform>> result) {
+    jobs.run([sound] { return std::make_shared<const audio::Waveform>(audio::Waveform::measure(sound, kWaveformColumns)); }, [this, path, sound](core::Result<std::shared_ptr<const audio::Waveform>> result) {
         File& file = files.at(path);
         if (!(file.view.sound == sound)) {
             return;
@@ -139,11 +140,11 @@ void SoundLibrary::measure(const std::string& path, const audio::Sound& sound) {
 
         file.measuring = false;
         if (!result.isOk()) {
-            file.view.error = "Its waveform could not be measured. " + result.error;
+            file.view.error = "Its waveform could not be measured. " + result.getFailure().message;
             return;
         }
 
-        file.view.waveform = std::move(*result.value);
+        file.view.waveform = std::move(result).getValue();
     }, {.owner = lifetime.getLifetime()});
     // clang-format on
 }

@@ -15,6 +15,7 @@
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/core/Signal.hpp"
 #include "haylen/math/Vec3.hpp"
 
@@ -93,7 +94,7 @@ class TerrainStream3D final {
     // Starts to load the tiles nearest to the viewer until as many jobs run as may.
     void startJobs();
     void start(Load& load, std::shared_ptr<TileSource3D> filler);
-    void finish(std::uint64_t job, const std::shared_ptr<TileSource3D>& filler, core::JobSystem::Result<std::shared_ptr<Terrain3D>> result);
+    void finish(std::uint64_t job, const std::shared_ptr<TileSource3D>& filler, core::Result<std::shared_ptr<Terrain3D>> result);
 
     core::JobSystem& jobs;
     std::shared_ptr<TerrainTiles3D> tiles;

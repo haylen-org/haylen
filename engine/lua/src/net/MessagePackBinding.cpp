@@ -24,6 +24,7 @@
 #include "haylen/core/MessagePack.hpp"
 #include "haylen/core/MessagePackTimestamp.hpp"
 #include "haylen/core/MessagePackWriter.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/Cancellation.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -92,9 +93,14 @@ int MessagePackBinding::decodeAsync(lua_State* L, int codec, int bytes) {
     engine.getJobs().run([copy] {
         haylen::core::MessagePack::validate(*copy);
         return true;
-    }, [main, promise, copy, held, options](haylen::core::JobSystem::Result<bool> result) {
+    }, [main, promise, copy, held, options](haylen::core::Result<bool> result) {
         if (!result.isOk()) {
-            promise.reject(haylen::core::Failure{.code = "invalid", .message = std::move(result.error)});
+            haylen::core::Failure failure = std::move(result).getFailure();
+            if (failure.code == haylen::core::Failure::kFailed) {
+                failure.code = "invalid";
+            }
+
+            promise.reject(std::move(failure));
             return;
         }
 

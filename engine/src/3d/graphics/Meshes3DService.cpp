@@ -284,7 +284,7 @@ void Meshes3DService::beginMerge(HaylenHandle waiting, std::span<const HaylenGra
     static_cast<void>(engine->getJobs().run([merge] {
         run(*merge);
         return merge;
-    }, [this, waiting, owner, alive = lifetime.getLifetime()](const core::JobSystem::Result<std::shared_ptr<Merge>>& result) {
+    }, [this, waiting, owner, alive = lifetime.getLifetime()](const core::Result<std::shared_ptr<Merge>>& result) {
         if (!alive.isEnded()) {
             finish(waiting, owner, result);
         }
@@ -375,15 +375,15 @@ void Meshes3DService::run(Merge& merge) {
     }
 }
 
-void Meshes3DService::finish(HaylenHandle callback, HaylenOwner owner, const core::JobSystem::Result<std::shared_ptr<Merge>>& result) {
+void Meshes3DService::finish(HaylenHandle callback, HaylenOwner owner, const core::Result<std::shared_ptr<Merge>>& result) {
     if (!merges.isWaiting(callback)) {
         return;
     }
 
-    std::string failure = result.error;
+    std::string failure;
     Meshes3DClient::Merged merged{.outcome = Meshes3DClient::Outcome::Failed};
     if (result.isOk()) {
-        Merge& merge = **result.value;
+        Merge& merge = *result.getValue();
         merge.made.label = merge.label;
         merge.made.contourNormals = &merge.contourNormals;
         try {
@@ -393,6 +393,8 @@ void Meshes3DService::finish(HaylenHandle callback, HaylenOwner owner, const cor
         } catch (const std::exception& refusal) {
             failure = core::ExceptionText::describe(refusal);
         }
+    } else {
+        failure = result.getFailure().message;
     }
 
     merged.message = failure;

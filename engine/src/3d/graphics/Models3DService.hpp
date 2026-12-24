@@ -13,6 +13,7 @@
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Result.hpp"
 
 namespace haylen::core {
 class Engine;
@@ -56,7 +57,7 @@ class Models3DService final : public Models3DProvider {
 
   private:
     void beginDecode(HaylenHandle waiting, varn_dataview* encoded, const Models3DClient::DecodeOptions& options, const core::Lifetime& owner);
-    void finish(HaylenHandle callback, const core::Lifetime& owner, const core::JobSystem::Result<std::shared_ptr<const ModelData3D>>& data);
+    void finish(HaylenHandle callback, const core::Lifetime& owner, const core::Result<std::shared_ptr<const ModelData3D>>& data);
 
     Graphics3DPlugin& plugin;
     Meshes3DService& meshes;

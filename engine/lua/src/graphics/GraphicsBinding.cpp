@@ -22,7 +22,6 @@
 #include "graphics/TextureCompressionBinding.hpp"
 #include "graphics/TextureSimulationBinding.hpp"
 #include "haylen/core/Engine.hpp"
-#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Result.hpp"
@@ -1003,17 +1002,17 @@ int GraphicsBinding::rasterizeVector(lua_State* L) {
     const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
     // A texture that finds no room on the device rejects the promise like a raster that failed.
     // clang-format off
-    engine.getJobs().run([image, scale] { return image.rasterize(scale); }, [promise, device = &engine.getGraphics(), options](haylen::core::JobSystem::Result<haylen::graphics::Image> result) {
+    engine.getJobs().run([image, scale] { return image.rasterize(scale); }, [promise, device = &engine.getGraphics(), options](haylen::core::Result<haylen::graphics::Image> result) {
         if (!result.isOk()) {
-            promise.reject(result.error);
+            promise.reject(result.getFailure());
             return;
         }
 
         haylen::graphics::Texture texture;
         try {
-            texture = device->createTexture(*result.value, options);
+            texture = device->createTexture(result.getValue(), options);
         } catch (const std::exception& error) {
-            promise.reject(haylen::core::ExceptionText::describe(error));
+            promise.reject(haylen::core::Failure::from(error));
             return;
         }
 
@@ -1040,7 +1039,7 @@ int GraphicsBinding::rasterizeVectorImage(lua_State* L) {
     const lua::Promise promise(engine);
     const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
     // clang-format off
-    engine.getJobs().run([image, scale] { return image.rasterize(scale); }, [promise](haylen::core::JobSystem::Result<haylen::graphics::Image> result) {
+    engine.getJobs().run([image, scale] { return image.rasterize(scale); }, [promise](haylen::core::Result<haylen::graphics::Image> result) {
         promise.settle(std::move(result), &ImageBinding::push);
     }, {.owner = cancellation->getLifetime()});
     // clang-format on

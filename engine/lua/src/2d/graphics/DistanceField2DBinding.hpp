@@ -8,7 +8,7 @@
 #include "haylen/2d/graphics/DistanceField2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/lighting/Occluder.hpp"
-#include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Type.hpp"
 #include "haylen/math/Circle2D.hpp"
@@ -64,7 +64,7 @@ class DistanceField2DBinding final {
 
     static int build(lua_State* L);
     static int buildAsync(lua_State* L);
-    static void settleBuild(haylen::core::Engine& engine, const lua::Promise& promise, const std::shared_ptr<haylen::graphics2d::DistanceField2D>& field, haylen::core::JobSystem::Result<std::shared_ptr<haylen::graphics2d::DistanceField2D>> result);
+    static void settleBuild(haylen::core::Engine& engine, const lua::Promise& promise, const std::shared_ptr<haylen::graphics2d::DistanceField2D>& field, haylen::core::Result<std::shared_ptr<haylen::graphics2d::DistanceField2D>> result);
 
     static Shapes scratch;
 };

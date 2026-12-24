@@ -18,6 +18,7 @@
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Vec3.hpp"
 
@@ -85,7 +86,7 @@ class Meshes3DService final : public Meshes3DProvider {
 
     // Runs the steps of a merge on a worker.
     static void run(Merge& merge);
-    void finish(HaylenHandle callback, HaylenOwner owner, const core::JobSystem::Result<std::shared_ptr<Merge>>& result);
+    void finish(HaylenHandle callback, HaylenOwner owner, const core::Result<std::shared_ptr<Merge>>& result);
 
     // The mesh of a handle for a change, which every handle of the mesh shows.
     [[nodiscard]] Mesh3D& change(HaylenHandle mesh) const;

@@ -13,11 +13,11 @@
 
 #include "haylen/assets/Manager.hpp"
 #include "haylen/contract/HaylenContract.h"
-#include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/platform/SystemFontsClient.hpp"
 #include "haylen/text/BitmapFont.hpp"
 #include "haylen/text/FontFamily.hpp"
@@ -94,7 +94,7 @@ class TextPlugin final : public core::Plugin {
 
     // Tells whether the engine draws a code point with the face of a font.
     [[nodiscard]] static bool draws(const FontFormat::Decoded& decoded, unsigned int face, char32_t codePoint);
-    void addSystemFonts(core::Engine& engine, core::JobSystem::Result<SystemLookup> lookup);
+    void addSystemFonts(core::Engine& engine, core::Result<SystemLookup> lookup);
 
     struct DrawnText {
         std::string markup;

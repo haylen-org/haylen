@@ -9,6 +9,7 @@
 #include "haylen/assets/LoadError.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -244,7 +245,7 @@ void ImageLibrary::requestRaster(const std::string& path, Vector& vector, int st
     // clang-format off
     jobs.run([image = vector.image, step] {
         return image.rasterize(getStepScale(step));
-    }, [this, path, step, image = vector.image](core::JobSystem::Result<graphics::Image> result) {
+    }, [this, path, step, image = vector.image](core::Result<graphics::Image> result) {
         const auto found = vectors.find(path);
         if (found == vectors.end() || !(found->second.image == image)) {
             return;
@@ -255,13 +256,13 @@ void ImageLibrary::requestRaster(const std::string& path, Vector& vector, int st
 
         ++arrivals;
         if (!result.isOk()) {
-            entry.error = std::move(result.error);
+            entry.error = std::move(result).getFailure().message;
             return;
         }
 
         // A raster draws at the scale it was made for, so it needs no smaller copies.
         const graphics::Texture::Options options{.filter = graphics::Texture::Filter::Linear, .mipmaps = false};
-        const graphics::Image& pixels = *result.value;
+        const graphics::Image& pixels = result.getValue();
         Raster raster{.texture = device.createTexture(pixels, options), .bytes = pixels.getPixels().size(), .frame = frame};
         rasterBytes += raster.bytes;
         entry.rasters.insert_or_assign(step, std::move(raster));

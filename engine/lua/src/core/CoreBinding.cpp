@@ -7,7 +7,6 @@
 #include <cstdint>
 #include <filesystem>
 #include <memory>
-#include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -28,6 +27,7 @@
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Names.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/core/Version.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Viewport.hpp"
@@ -156,12 +156,15 @@ int CoreBinding::rootPackageInfo(lua_State* L) {
     const lua::Promise promise(engine);
     const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
     // clang-format off
-    engine.getJobs().run([path = std::move(path)] { return readPackageInfo(path); }, [promise](haylen::core::JobSystem::Result<PackageInfo> result) {
-        if (!result.isOk()) {
-            result.error = "The app package could not be read. " + result.error;
+    engine.getJobs().run([path = std::move(path)] { return readPackageInfo(path); }, [promise](haylen::core::Result<PackageInfo> result) {
+        if (result.isOk()) {
+            promise.settle(std::move(result), &pushPackageInfo);
+            return;
         }
 
-        promise.settle(std::move(result), &pushPackageInfo);
+        haylen::core::Failure failure = std::move(result).getFailure();
+        failure.message = "The app package could not be read. " + failure.message;
+        promise.reject(std::move(failure));
     }, {.owner = cancellation->getLifetime(), .pool = haylen::core::JobSystem::Pool::Io});
     // clang-format on
     promise.tie(L, 2, "haylen.packageInfoAsync", [cancellation] { cancellation->end(); });

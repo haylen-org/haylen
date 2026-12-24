@@ -130,13 +130,13 @@ int ImageBinding::decodeAsync(lua_State* L) {
     // clang-format off
     engine.getJobs().run([bytes = std::move(bytes), maxSide, &decoders = engine.getService<haylen::graphics::ImageDecoders>()] {
         return decoders.decode({reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()}, maxSide);
-    }, [promise](haylen::core::JobSystem::Result<haylen::graphics::Image> result) {
+    }, [promise](haylen::core::Result<haylen::graphics::Image> result) {
         if (!result.isOk()) {
-            promise.reject(result.error);
+            promise.reject(result.getFailure());
             return;
         }
 
-        auto image = std::make_shared<haylen::graphics::Image>(std::move(*result.value));
+        auto image = std::make_shared<haylen::graphics::Image>(std::move(result).getValue());
         promise.resolveWith([image](lua_State* state) { lua::Userdata::emplace<haylen::graphics::Image>(state, image); });
     }, {.owner = cancellation->getLifetime()});
     // clang-format on
@@ -305,13 +305,13 @@ int ImageBinding::blitAsync(lua_State* L) {
         haylen::graphics::Image result = *target;
         result.blit(*source, from, x, y, blend ? haylen::graphics::Image::BlitMode::Blend : haylen::graphics::Image::BlitMode::Replace);
         return result;
-    }, [promise](haylen::core::JobSystem::Result<haylen::graphics::Image> result) {
+    }, [promise](haylen::core::Result<haylen::graphics::Image> result) {
         if (!result.isOk()) {
-            promise.reject(result.error);
+            promise.reject(result.getFailure());
             return;
         }
 
-        auto image = std::make_shared<haylen::graphics::Image>(std::move(*result.value));
+        auto image = std::make_shared<haylen::graphics::Image>(std::move(result).getValue());
         promise.resolveWith([image](lua_State* state) { lua::Userdata::emplace<haylen::graphics::Image>(state, image); });
     }, {.owner = cancellation->getLifetime()});
     // clang-format on
@@ -387,13 +387,13 @@ int ImageBinding::encodeLater(lua_State* L, const char* name, std::function<std:
     const lua::Promise promise(engine);
     const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
     // clang-format off
-    engine.getJobs().run([image, encode = std::move(encode)] { return encode(*image); }, [promise](haylen::core::JobSystem::Result<std::vector<std::uint8_t>> result) {
+    engine.getJobs().run([image, encode = std::move(encode)] { return encode(*image); }, [promise](haylen::core::Result<std::vector<std::uint8_t>> result) {
         if (!result.isOk()) {
-            promise.reject(result.error);
+            promise.reject(result.getFailure());
             return;
         }
 
-        auto bytes = std::make_shared<std::vector<std::uint8_t>>(std::move(*result.value));
+        auto bytes = std::make_shared<std::vector<std::uint8_t>>(std::move(result).getValue());
         promise.resolveWith([bytes](lua_State* state) { lua_pushlstring(state, reinterpret_cast<const char*>(bytes->data()), bytes->size()); });
     }, {.owner = cancellation->getLifetime()});
     // clang-format on
@@ -790,13 +790,13 @@ int ImageBinding::applyAsync(lua_State* L) {
         }
 
         return result;
-    }, [promise](haylen::core::JobSystem::Result<haylen::graphics::Image> result) {
+    }, [promise](haylen::core::Result<haylen::graphics::Image> result) {
         if (!result.isOk()) {
-            promise.reject(result.error);
+            promise.reject(result.getFailure());
             return;
         }
 
-        auto image = std::make_shared<haylen::graphics::Image>(std::move(*result.value));
+        auto image = std::make_shared<haylen::graphics::Image>(std::move(result).getValue());
         promise.resolveWith([image](lua_State* state) { lua::Userdata::emplace<haylen::graphics::Image>(state, image); });
     }, {.owner = cancellation->getLifetime()});
     // clang-format on
@@ -851,7 +851,7 @@ int ImageBinding::compareAsync(lua_State* L) {
     // clang-format off
     engine.getJobs().run([image, reference, tolerance] {
         return haylen::graphics::ImageComparison::compare(*image, *reference, tolerance);
-    }, [promise](haylen::core::JobSystem::Result<haylen::graphics::ImageComparison::Result> result) {
+    }, [promise](haylen::core::Result<haylen::graphics::ImageComparison::Result> result) {
         promise.settle(std::move(result), &pushComparison);
     }, {.owner = cancellation->getLifetime()});
     // clang-format on

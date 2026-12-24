@@ -14,6 +14,7 @@
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/debug/DebugPlugin.hpp"
 #include "haylen/debug/TraceRecorder.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -67,13 +68,13 @@ int TraceBinding::stopTraceAsync(lua_State* L) {
     engine.getJobs().run([&files, path = std::move(path), trace = std::move(trace)] {
         files.writeText(path, trace->toJson());
         return haylen::core::Json{{"path", path}, {"spans", trace->size()}, {"dropped", trace->getDropped()}};
-    }, [promise](haylen::core::JobSystem::Result<haylen::core::Json> result) {
+    }, [promise](haylen::core::Result<haylen::core::Json> result) {
         if (!result.isOk()) {
-            promise.reject(result.error);
+            promise.reject(result.getFailure());
             return;
         }
 
-        promise.resolve(std::move(*result.value));
+        promise.resolve(std::move(result).getValue());
     }, {.owner = cancellation->getLifetime(), .pool = haylen::core::JobSystem::Pool::Io});
     // clang-format on
     promise.tie(L, 2, "debug.stopTraceAsync", [cancellation] { cancellation->end(); });

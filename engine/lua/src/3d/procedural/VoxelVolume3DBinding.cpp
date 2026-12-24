@@ -13,6 +13,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/lua/AsyncJob.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/Cancellation.hpp"
@@ -174,13 +175,13 @@ template <typename Fill> int VoxelVolume3DBinding::fillAsync(lua_State* L, std::
         VoxelVolume3D filled = copy;
         fill(filled);
         return std::pair(std::move(copy), std::move(filled));
-    }, [promise, volume = lua::Userdata::checkShared<VoxelVolume3D>(L, 1)](haylen::core::JobSystem::Result<std::pair<VoxelVolume3D, VoxelVolume3D>> result) {
+    }, [promise, volume = lua::Userdata::checkShared<VoxelVolume3D>(L, 1)](haylen::core::Result<std::pair<VoxelVolume3D, VoxelVolume3D>> result) {
         if (!result.isOk()) {
-            promise.reject(std::move(result.error));
+            promise.reject(std::move(result).getFailure());
             return;
         }
 
-        auto& [before, filled] = *result.value;
+        auto [before, filled] = std::move(result).getValue();
         volume->merge(before, std::move(filled));
         promise.resolveWith([](lua_State* state) { lua_pushnil(state); });
     }, {.owner = cancellation->getLifetime()});

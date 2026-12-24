@@ -8,6 +8,7 @@
 #include "2d/lighting/OccluderBinding.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -107,7 +108,7 @@ int DistanceField2DBinding::buildAsync(lua_State* L) {
     engine.getJobs().run([built, shapes] {
         built->build(shapes->view());
         return built;
-    }, [&engine, promise, field](haylen::core::JobSystem::Result<std::shared_ptr<haylen::graphics2d::DistanceField2D>> result) {
+    }, [&engine, promise, field](haylen::core::Result<std::shared_ptr<haylen::graphics2d::DistanceField2D>> result) {
         settleBuild(engine, promise, field, std::move(result));
     }, {.owner = steps->getLifetime()});
     // clang-format on
@@ -116,13 +117,13 @@ int DistanceField2DBinding::buildAsync(lua_State* L) {
     return 1;
 }
 
-void DistanceField2DBinding::settleBuild(haylen::core::Engine& engine, const lua::Promise& promise, const std::shared_ptr<haylen::graphics2d::DistanceField2D>& field, haylen::core::JobSystem::Result<std::shared_ptr<haylen::graphics2d::DistanceField2D>> result) {
+void DistanceField2DBinding::settleBuild(haylen::core::Engine& engine, const lua::Promise& promise, const std::shared_ptr<haylen::graphics2d::DistanceField2D>& field, haylen::core::Result<std::shared_ptr<haylen::graphics2d::DistanceField2D>> result) {
     if (!result.isOk()) {
-        promise.reject(std::move(result.error));
+        promise.reject(std::move(result).getFailure());
         return;
     }
 
-    *field = std::move(**result.value);
+    *field = std::move(*result.getValue());
     field->upload(engine.getGraphics());
     promise.resolveWith([field](lua_State* state) { lua::Userdata::emplace<haylen::graphics2d::DistanceField2D>(state, field); });
 }

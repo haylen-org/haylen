@@ -22,6 +22,7 @@
 #include "haylen/core/JsonNumber.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
@@ -285,7 +286,7 @@ void TextPlugin::lookUpSystemFonts(core::Engine& engine) {
         [this, fonts = systemFontsService, codePoints = requested, known = std::move(known)]() mutable {
             return findSystemFaces(fonts, codePoints, std::move(known));
         },
-        [this, &engine](core::JobSystem::Result<SystemLookup> lookup) {
+        [this, &engine](core::Result<SystemLookup> lookup) {
             addSystemFonts(engine, std::move(lookup));
         }, {.owner = running.getLifetime(), .pool = core::JobSystem::Pool::Io});
     // clang-format on
@@ -349,26 +350,27 @@ bool TextPlugin::draws(const FontFormat::Decoded& decoded, unsigned int face, ch
 }
 
 // A face that the system did not hand over logs why, and the characters of the faces that were refused draw the missing glyph of their font.
-void TextPlugin::addSystemFonts(core::Engine& engine, core::JobSystem::Result<SystemLookup> lookup) {
+void TextPlugin::addSystemFonts(core::Engine& engine, core::Result<SystemLookup> lookup) {
     SystemFonts& systemFonts = *library.getSystemFonts();
     lookingUp = false;
 
     if (!lookup.isOk()) {
-        core::Log::warning("The fonts of the system could not be looked up: {}", lookup.error);
+        core::Log::warning("The fonts of the system could not be looked up: {}", lookup.getFailure().message);
         systemFonts.finish(requested);
         return;
     }
 
-    for (const std::string& failure : lookup.value->failures) {
+    SystemLookup looked = std::move(lookup).getValue();
+    for (const std::string& failure : looked.failures) {
         core::Log::warning("{}", failure);
     }
 
-    for (std::string& name : lookup.value->refused) {
+    for (std::string& name : looked.refused) {
         core::Log::debug("The font of the system \"{}\" holds no glyph that the engine draws for the characters it was found for.", name);
         systemFonts.refuse(std::move(name));
     }
 
-    for (SystemLookup::Found& found : lookup.value->faces) {
+    for (SystemLookup::Found& found : looked.faces) {
         const TrueTypeFont::Options options{.face = found.face};
         systemFonts.add({.name = found.name, .font = std::make_shared<TrueTypeFont>(engine.getGraphics(), std::move(found.decoded), options, library.getTypesetter())});
     }

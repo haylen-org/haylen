@@ -9,6 +9,7 @@
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Type.hpp"
@@ -33,7 +34,7 @@ class AsyncJob final {
 
         using Value = std::invoke_result_t<Work>;
         // clang-format off
-        engine.getJobs().run(std::forward<Work>(work), [promise, push = std::move(push)](haylen::core::JobSystem::Result<Value> result) {
+        engine.getJobs().run(std::forward<Work>(work), [promise, push = std::move(push)](haylen::core::Result<Value> result) {
             promise.settle(std::move(result), push);
         });
         // clang-format on
