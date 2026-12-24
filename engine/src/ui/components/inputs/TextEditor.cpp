@@ -810,8 +810,8 @@ void TextEditor::render(Context& context, const math::Rect2D& bounds) {
     style.balance = text::Balance::None;
 
     // The lines keep the line at the top of the area where it is while the lines above it take their measured heights.
-    const bool hovered = context.getBackend().isPointerIn(bounds);
-    scrollY = scrolling.lines.update(context, editorId, bounds, getReach(context), area.height, hovered, scrolling.physics);
+    const bool pointerInside = context.getBackend().isPointerIn(bounds);
+    scrollY = scrolling.lines.update(context, editorId, bounds, getReach(context), area.height, pointerInside, scrolling.physics);
     const bool anchored = !viewStale && view.getHeight() > 0.0;
     const std::optional<Place> held = restored || !anchored ? restored : std::optional(getPlace());
     refresh(context);
@@ -826,7 +826,7 @@ void TextEditor::render(Context& context, const math::Rect2D& bounds) {
 
     // The lines that show may all be narrower than the ones that the person scrolled across, and the scroll stays where it is until it moves back.
     const double reachAcross = wrap ? 0.0 : std::max(getReachAcross(context), across.getOffset());
-    scrollX = across.update(context, context.getId("##across"), bounds, reachAcross, area.width, hovered, scrolling.physics, true);
+    scrollX = across.update(context, context.getId("##across"), bounds, reachAcross, area.width, pointerInside, scrolling.physics, true);
 
     // The presses apply before the keys, and the native field and the edit menu after both, as the platform answers the field that the UI published.
     if (editingNow) {

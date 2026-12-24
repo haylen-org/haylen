@@ -2537,7 +2537,7 @@ struct Renderer3D::State {
     void renderProbeFace(View& view);
 
     // Runs the drawing with the entries that it adds going into the target. The capture closes when the drawing throws too, so what the frame draws after a view that failed lands where it belongs.
-    template <typename Draw> void captureInto(const graphics::RenderTarget& target, math::Color clear, const Draw& draw);
+    template <typename Work> void captureInto(const graphics::RenderTarget& target, math::Color clear, const Work& work);
 
     // Throws the sentence that says why the views of an impostor cannot draw the model: a material that blends, or a feature or a variant of a shader that the app leaves out.
     void checkImpostor(const Mesh3D& mesh, const std::vector<Material3D>& materials) const;
@@ -4936,10 +4936,10 @@ void Renderer3D::State::checkToneMapping(const Camera3D& camera) const {
     }
 }
 
-template <typename Draw> void Renderer3D::State::captureInto(const graphics::RenderTarget& target, math::Color clear, const Draw& draw) {
+template <typename Work> void Renderer3D::State::captureInto(const graphics::RenderTarget& target, math::Color clear, const Work& work) {
     composer.beginCapture(target, clear);
     try {
-        draw();
+        work();
     } catch (...) {
         composer.endCapture();
         throw;

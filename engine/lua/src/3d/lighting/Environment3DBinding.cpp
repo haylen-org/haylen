@@ -338,7 +338,7 @@ std::array<std::optional<Environment3D::CloudLayer>, Environment3D::kMaxCloudLay
         }
 
         const lua::Options fields(L, lua_gettop(L), {kCloudFields});
-        Environment3D::CloudLayer& layer = layers[place].emplace();
+        Environment3D::CloudLayer& layer = layers[place].emplace(Environment3D::CloudLayer{});
         fields.read("coverage", layer.coverage);
         fields.read("density", layer.density);
         fields.read("height", layer.height);
@@ -479,7 +479,7 @@ Environment3D::Background Environment3DBinding::readBackground(lua_State* L, int
     if (fields.push("ground")) {
         luaL_checktype(L, -1, LUA_TTABLE);
         const lua::Options place(L, lua_gettop(L), {kGroundFields});
-        Environment3D::Ground& ground = background.ground.emplace();
+        Environment3D::Ground& ground = background.ground.emplace(Environment3D::Ground{});
         place.read("center", ground.center);
         place.read("radius", ground.radius);
         place.read("height", ground.height);

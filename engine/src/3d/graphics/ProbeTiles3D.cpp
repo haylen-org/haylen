@@ -91,7 +91,7 @@ void ProbeTiles3D::release(std::uint32_t id) {
             continue;
         }
 
-        vacancies += isInUse(*slot) ? 1 : 0;
+        vacancies += isInUse(*slot) ? 1U : 0U;
         *slot = {};
         if (std::ranges::all_of(shelf->slots, [](const Slot& held) { return held.id == 0; })) {
             shelves.erase(shelf);
