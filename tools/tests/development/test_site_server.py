@@ -84,6 +84,25 @@ class SiteServerTest:
         beyond, _ = SiteServerTest.get(site, {"Range": "bytes=5000-"})
         assert beyond.status == 416
 
+    def test_a_page_that_reloads_while_it_downloads_prints_no_failure(self, tmp_path, monkeypatch, capfd):
+        (tmp_path / "haylen.wasm").write_bytes(bytes(16 * 1024 * 1024))
+        server = SiteServer(tmp_path, "127.0.0.1", 0)
+        answered = threading.Event()
+        monkeypatch.setattr(server.server, "shutdown_request", lambda request: (request.close(), answered.set()))
+        threading.Thread(target=server.serve, daemon=True).start()
+
+        try:
+            connection = socket.create_connection(("127.0.0.1", server.port), timeout=10)
+            connection.sendall(b"GET /haylen.wasm HTTP/1.1\r\nHost: localhost\r\n\r\n")
+            assert connection.recv(16)
+            # A connection that closes with bytes it never read resets.
+            connection.close()
+            assert answered.wait(10)
+        finally:
+            server.shutdown()
+            server.close()
+        assert capfd.readouterr().err == ""
+
     def test_sends_no_isolation_policy_that_blocks_the_scripts_of_plugins(self, site):
         response, _ = SiteServerTest.get(site, {})
         assert response.getheader("Cross-Origin-Embedder-Policy") is None
