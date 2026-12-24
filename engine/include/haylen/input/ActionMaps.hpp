@@ -17,7 +17,7 @@ class VirtualInput;
 // Holds the default action map of the app and the maps it creates for its players, such as one map per seat of a local multiplayer game, each reading its own devices, with the users that pair the players with their devices. Every live map updates once per frame and at the start of every fixed step, and takes the presses the UI captures. A created map lives while something holds it, and the container forgets it at the next update after the last holder lets go.
 class ActionMaps final {
   public:
-    static constexpr std::string_view kService = "haylen.input.ActionMaps";
+    static constexpr std::string_view kService = "haylen.input.Actions";
 
     ActionMaps();
 

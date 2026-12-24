@@ -665,6 +665,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/graphics/Viewport.cpp
   src/input/ActionMap.cpp
   src/input/ActionMaps.cpp
+  src/input/ActionMapsService.cpp
   src/input/ActionSources.cpp
   src/input/ActionSourcesService.cpp
   src/input/AppTextField.cpp

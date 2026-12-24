@@ -817,6 +817,873 @@
       ]
     },
     {
+      "name": "ActionMaps",
+      "kind": "singleton",
+      "documentation": "The action maps of the app, which name its gameplay actions and bind each one to keys, buttons, axes, touch controls and the controls of devices: the default map, which the handle 0 names in every function, the maps that plugins make, and the maps of the users and of scripts. Every map reads its bindings once in the stage `haylen.stage.input`, before the frame updates, and moves what changed into the state of each fixed step. A map takes the documents of the app, as `input.loadActions` of Lua does.",
+      "lua": {"module": "haylen.input"},
+      "enums": [
+        {
+          "name": "Gamepads",
+          "documentation": "The gamepads that a map reads.",
+          "values": [
+            {
+              "name": "every",
+              "documentation": "Every gamepad."
+            },
+            {
+              "name": "one",
+              "documentation": "The one that `gamepad` names."
+            },
+            {
+              "name": "none",
+              "documentation": "No gamepad."
+            }
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Devices",
+          "documentation": "The devices whose bindings a map reads.",
+          "fields": [
+            {
+              "name": "keyboard",
+              "type": "bool",
+              "documentation": "Whether the map reads the keyboard."
+            },
+            {
+              "name": "mouse",
+              "type": "bool",
+              "documentation": "Whether the map reads the mouse."
+            },
+            {
+              "name": "gamepads",
+              "type": "enum<Gamepads>",
+              "documentation": "The gamepads that the map reads."
+            },
+            {
+              "name": "gamepad",
+              "type": "u32",
+              "documentation": "The gamepad for `one`, from 1, and 0 for the others."
+            },
+            {
+              "name": "virtualControls",
+              "type": "bool",
+              "documentation": "Whether the map reads the virtual controls, such as the touch controls of the UI."
+            },
+            {
+              "name": "virtualPrefix",
+              "type": "string",
+              "documentation": "The text in front of the names of the virtual controls that the map reads, or an empty text for the names as they are."
+            }
+          ]
+        },
+        {
+          "name": "Context",
+          "documentation": "A group of actions that turns on and off together.",
+          "fields": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name that actions give in their `context`."
+            },
+            {
+              "name": "priority",
+              "type": "i32",
+              "documentation": "The priority, whose highest enabled context reads a control that several bind."
+            },
+            {
+              "name": "enabled",
+              "type": "bool",
+              "documentation": "Whether the actions of the context read their bindings."
+            }
+          ]
+        },
+        {
+          "name": "Directions",
+          "documentation": "The back and the forward actions of a character that faces right, which the sequences read the other way round while it faces left.",
+          "fields": [
+            {
+              "name": "back",
+              "type": "string",
+              "documentation": "The back action, or an empty text for a map without directions."
+            },
+            {
+              "name": "forward",
+              "type": "string",
+              "documentation": "The forward action, or an empty text for a map without directions."
+            }
+          ]
+        },
+        {
+          "name": "Name",
+          "documentation": "One action of a list.",
+          "fields": [
+            {
+              "name": "action",
+              "type": "string",
+              "documentation": "The name of the action."
+            }
+          ]
+        },
+        {
+          "name": "State",
+          "documentation": "What an action reads now, in the frame and in the fixed step.",
+          "fields": [
+            {
+              "name": "action",
+              "type": "string",
+              "documentation": "The name of the action."
+            },
+            {
+              "name": "down",
+              "type": "bool",
+              "documentation": "Whether the action is down."
+            },
+            {
+              "name": "pressed",
+              "type": "bool",
+              "documentation": "Whether it went down in this frame."
+            },
+            {
+              "name": "released",
+              "type": "bool",
+              "documentation": "Whether it went up in this frame."
+            },
+            {
+              "name": "value",
+              "type": "f32",
+              "documentation": "The value, from 0 to 1 for a button, from -1 to 1 for an axis and the length of a vector."
+            },
+            {
+              "name": "vector",
+              "type": "vec2",
+              "documentation": "The direction of a vector action, up to 1 long, and 0 for the others."
+            },
+            {
+              "name": "stepDown",
+              "type": "bool",
+              "documentation": "Whether the action is down in this fixed step, or was pressed since the step before."
+            },
+            {
+              "name": "stepPressed",
+              "type": "bool",
+              "documentation": "Whether this fixed step is the one that sees the press."
+            },
+            {
+              "name": "stepReleased",
+              "type": "bool",
+              "documentation": "Whether this fixed step is the one that sees the release."
+            }
+          ]
+        },
+        {
+          "name": "Edge",
+          "documentation": "What a listener of a map hears.",
+          "fields": [
+            {
+              "name": "map",
+              "type": "handle<ActionMap>",
+              "documentation": "The handle that the listener was added with."
+            },
+            {
+              "name": "event",
+              "type": "enum<ActionEvent>",
+              "documentation": "Whether the action went down or up."
+            },
+            {
+              "name": "action",
+              "type": "string",
+              "documentation": "The name of the action."
+            },
+            {
+              "name": "value",
+              "type": "f32",
+              "documentation": "The value of the action in that frame."
+            },
+            {
+              "name": "vector",
+              "type": "vec2",
+              "documentation": "The vector of the action in that frame."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "create",
+          "documentation": "Makes a map without actions, which lives until it is released or its owner ends.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the map, or 0 to keep it until it is released."
+            },
+            {
+              "name": "options",
+              "type": "struct<Devices>",
+              "documentation": "The devices that the map reads."
+            }
+          ],
+          "returns": {
+            "type": "handle<ActionMap>",
+            "documentation": "The map."
+          }
+        },
+        {
+          "name": "fromUser",
+          "documentation": "Shares the map of a user of `haylen.input.Users`, whose devices follow the pairing of the user.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "user",
+              "type": "u32",
+              "documentation": "The user."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the handle, or 0 to keep it until it is released."
+            }
+          ],
+          "returns": {
+            "type": "handle<ActionMap>",
+            "documentation": "The map of the user."
+          }
+        },
+        {
+          "name": "fromInstance",
+          "documentation": "Takes a map that a script or another plugin hands over as an object of the registered type `ActionMap`, and shares it.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "instance",
+              "type": "instance",
+              "documentation": "The map."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the handle, or 0 to keep it until it is released."
+            }
+          ],
+          "returns": {
+            "type": "handle<ActionMap>",
+            "documentation": "The map."
+          }
+        },
+        {
+          "name": "getInstance",
+          "documentation": "Returns a map as an object of the registered type `ActionMap`, which reaches a script as the map itself.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "map",
+              "type": "handle<ActionMap>",
+              "documentation": "The map, or 0 for the default map of the app."
+            }
+          ],
+          "returns": {
+            "type": "instance",
+            "documentation": "The map, which stays valid while the handle does."
+          }
+        },
+        {
+          "name": "release",
+          "documentation": "Lets go of a map. A map that `create` made reads its bindings no more once nothing else holds it, such as a script. It fails with `invalid` for the default map, which belongs to the app.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "map",
+              "type": "handle<ActionMap>",
+              "documentation": "The map."
+            }
+          ]
+        },
+        {
+          "name": "setDevices",
+          "documentation": "Changes the devices that a map reads. The map of a user takes its devices from `pair` of `haylen.input.Users` instead, which keeps two users from one device.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "map",
+              "type": "handle<ActionMap>",
+              "documentation": "The map, or 0 for the default map of the app."
+            },
+            {
+              "name": "devices",
+              "type": "struct<Devices>",
+              "documentation": "The devices."
+            }
+          ]
+        },
+        {
+          "name": "getDevices",
+          "documentation": "Returns the devices that a map reads.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "map",
+              "type": "handle<ActionMap>",
+              "documentation": "The map, or 0 for the default map of the app."
+            }
+          ],
+          "returns": {
+            "type": "struct<Devices>",
+            "documentation": "The devices, whose text lasts until the map changes."
+          }
+        },
+        {
+          "name": "load",
+          "documentation": "Replaces the actions, the contexts and the directions of a map with a document, and changes nothing when the document is not valid.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "map",
+              "type": "handle<ActionMap>",
+              "documentation": "The map, or 0 for the default map of the app."
+            },
+            {
+              "name": "document",
+              "type": "variant",
+              "documentation": "The document, a map with the list `actions` and the optional `contexts` and `directions`, as a JSON file of actions holds them."
+            }
+          ]
+        },
+        {
+          "name": "loadFile",
+          "documentation": "Replaces the actions, the contexts and the directions of a map with the document of a JSON file. It fails with `failed` for a file that does not load and with `invalid` for a document that is not valid.",
+          "thread": "frame",
+          "errors": [
+            "failed",
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "map",
+              "type": "handle<ActionMap>",
+              "documentation": "The map, or 0 for the default map of the app."
+            },
+            {
+              "name": "path",
+              "type": "string",
+              "documentation": "The path of the file relative to the content folder."
+            }
+          ]
+        },
+        {
+          "name": "save",
+          "documentation": "Returns the document of a map, which `load` takes back.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "map",
+              "type": "handle<ActionMap>",
+              "documentation": "The map, or 0 for the default map of the app."
+            }
+          ],
+          "returns": {
+            "type": "variant",
+            "documentation": "The document, which lasts until the next call of the service."
+          }
+        },
+        {
+          "name": "define",
+          "documentation": "Adds an action to a map, or replaces the action with its name in its place, which reads as up until its next press.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "map",
+              "type": "handle<ActionMap>",
+              "documentation": "The map, or 0 for the default map of the app."
+            },
+            {
+              "name": "action",
+              "type": "variant",
+              "documentation": "The action as a document holds it, a map with its `name`, its `type` and its bindings."
+            }
+          ]
+        },
+        {
+          "name": "getDefinition",
+          "documentation": "Returns an action of a map as a document holds it.",
+          "thread": "frame",
+          "errors": [
+            "notFound",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "map",
+              "type": "handle<ActionMap>",
+              "documentation": "The map, or 0 for the default map of the app."
+            },
+            {
+              "name": "action",
+              "type": "string",
+              "documentation": "The name of the action."
+            }
+          ],
+          "returns": {
+            "type": "variant",
+            "documentation": "The action, which lasts until the next call of the service."
+          }
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes an action from a map. A name that the map does not have changes nothing.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "map",
+              "type": "handle<ActionMap>",
+              "documentation": "The map, or 0 for the default map of the app."
+            },
+            {
+              "name": "action",
+              "type": "string",
+              "documentation": "The name of the action."
+            }
+          ]
+        },
+        {
+          "name": "clear",
+          "documentation": "Removes the actions, the contexts and the directions of a map.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "map",
+              "type": "handle<ActionMap>",
+              "documentation": "The map, or 0 for the default map of the app."
+            }
+          ]
+        },
+        {
+          "name": "getNames",
+          "documentation": "Writes the names of the actions of a map into the sink, in the order they were defined.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "map",
+              "type": "handle<ActionMap>",
+              "documentation": "The map, or 0 for the default map of the app."
+            },
+            {
+              "name": "names",
+              "type": "sink<Name>",
+              "documentation": "Receives each action."
+            }
+          ]
+        },
+        {
+          "name": "setContext",
+          "documentation": "Adds a context to a map, or changes the one with its name. An action whose control the change takes or gives back reads as up until its bindings let go.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "map",
+              "type": "handle<ActionMap>",
+              "documentation": "The map, or 0 for the default map of the app."
+            },
+            {
+              "name": "context",
+              "type": "struct<Context>",
+              "documentation": "The context."
+            }
+          ]
+        },
+        {
+          "name": "removeContext",
+          "documentation": "Removes a context from a map. It fails with `invalid` while an action belongs to the context, and a name that the map does not have changes nothing.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "map",
+              "type": "handle<ActionMap>",
+              "documentation": "The map, or 0 for the default map of the app."
+            },
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the context."
+            }
+          ]
+        },
+        {
+          "name": "getContexts",
+          "documentation": "Writes the contexts of a map into the sink, in the order they were added.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "map",
+              "type": "handle<ActionMap>",
+              "documentation": "The map, or 0 for the default map of the app."
+            },
+            {
+              "name": "contexts",
+              "type": "sink<Context>",
+              "documentation": "Receives each context."
+            }
+          ]
+        },
+        {
+          "name": "setDirections",
+          "documentation": "Names the back and the forward actions that the sequences of a map read the other way round while its character faces left. It fails with `invalid` for one name alone and for one action twice.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "map",
+              "type": "handle<ActionMap>",
+              "documentation": "The map, or 0 for the default map of the app."
+            },
+            {
+              "name": "directions",
+              "type": "struct<Directions>",
+              "documentation": "The two actions, or two empty names for a map without directions."
+            }
+          ]
+        },
+        {
+          "name": "getDirections",
+          "documentation": "Returns the directions of a map.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "map",
+              "type": "handle<ActionMap>",
+              "documentation": "The map, or 0 for the default map of the app."
+            }
+          ],
+          "returns": {
+            "type": "struct<Directions>",
+            "documentation": "The two actions, whose names last until the map changes."
+          }
+        },
+        {
+          "name": "setFacing",
+          "documentation": "Turns the character of a map, which swaps the back and the forward actions of its sequences while it faces left.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "map",
+              "type": "handle<ActionMap>",
+              "documentation": "The map, or 0 for the default map of the app."
+            },
+            {
+              "name": "facing",
+              "type": "i32",
+              "documentation": "A negative number for left and any other for right."
+            }
+          ]
+        },
+        {
+          "name": "getFacing",
+          "documentation": "Returns the side that the character of a map faces.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "map",
+              "type": "handle<ActionMap>",
+              "documentation": "The map, or 0 for the default map of the app."
+            }
+          ],
+          "returns": {
+            "type": "i32",
+            "documentation": "The number 1 for right and -1 for left."
+          }
+        },
+        {
+          "name": "freeze",
+          "documentation": "Keeps the age of the buffered presses of a map until `thaw`, as the hit stop of a fighting game does.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "map",
+              "type": "handle<ActionMap>",
+              "documentation": "The map, or 0 for the default map of the app."
+            }
+          ]
+        },
+        {
+          "name": "thaw",
+          "documentation": "Lets the buffered presses of a frozen map age again.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "map",
+              "type": "handle<ActionMap>",
+              "documentation": "The map, or 0 for the default map of the app."
+            }
+          ]
+        },
+        {
+          "name": "isFrozen",
+          "documentation": "Returns whether a map is frozen.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "map",
+              "type": "handle<ActionMap>",
+              "documentation": "The map, or 0 for the default map of the app."
+            }
+          ],
+          "returns": {
+            "type": "bool",
+            "documentation": "Whether the map is frozen."
+          }
+        },
+        {
+          "name": "setPressThreshold",
+          "documentation": "Sets the value from which every action of a map counts as down.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "map",
+              "type": "handle<ActionMap>",
+              "documentation": "The map, or 0 for the default map of the app."
+            },
+            {
+              "name": "threshold",
+              "type": "f32",
+              "documentation": "The value, above 0 and up to 1."
+            }
+          ]
+        },
+        {
+          "name": "getPressThreshold",
+          "documentation": "Returns the value from which every action of a map counts as down.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "map",
+              "type": "handle<ActionMap>",
+              "documentation": "The map, or 0 for the default map of the app."
+            }
+          ],
+          "returns": {
+            "type": "f32",
+            "documentation": "The value."
+          }
+        },
+        {
+          "name": "getAction",
+          "documentation": "Returns what an action of a map reads now. A name that the map does not have reads as up.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "map",
+              "type": "handle<ActionMap>",
+              "documentation": "The map, or 0 for the default map of the app."
+            },
+            {
+              "name": "action",
+              "type": "string",
+              "documentation": "The name of the action."
+            }
+          ],
+          "returns": {
+            "type": "struct<State>",
+            "documentation": "The state of the action."
+          }
+        },
+        {
+          "name": "readActions",
+          "documentation": "Writes the state of every action of a map into the sink in one call that allocates nothing, in the order they were defined.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "map",
+              "type": "handle<ActionMap>",
+              "documentation": "The map, or 0 for the default map of the app."
+            },
+            {
+              "name": "states",
+              "type": "sink<State>",
+              "documentation": "Receives the state of each action."
+            }
+          ]
+        },
+        {
+          "name": "readStepButtons",
+          "documentation": "Returns the actions of a list that are down in this fixed step as one number, for plugins that record the input of a step or send it to other players. It fails with `invalid` for more than 32 actions.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "map",
+              "type": "handle<ActionMap>",
+              "documentation": "The map, or 0 for the default map of the app."
+            },
+            {
+              "name": "actions",
+              "type": "list<string>",
+              "documentation": "The names of the actions."
+            }
+          ],
+          "returns": {
+            "type": "u32",
+            "documentation": "The number, whose bit `n` is set while the action `n` of the list is down, from 0."
+          }
+        },
+        {
+          "name": "consumePress",
+          "documentation": "Takes the press of an action, which answers once for each press, from the frame of the press until the end of the first fixed step after it and for the `buffer` of the action beyond that step.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "map",
+              "type": "handle<ActionMap>",
+              "documentation": "The map, or 0 for the default map of the app."
+            },
+            {
+              "name": "action",
+              "type": "string",
+              "documentation": "The name of the action."
+            }
+          ],
+          "returns": {
+            "type": "bool",
+            "documentation": "Whether a press was waiting."
+          }
+        },
+        {
+          "name": "listen",
+          "documentation": "Calls a listener for every action of a map that goes down or up, until the map is gone or the owner ends. The listeners run in the stage `haylen.stage.input` once every map updated, so a listener may change this map and any other. An action whose context turns off, or that is let go as the app loses the focus, tells its release in the next update.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "map",
+              "type": "handle<ActionMap>",
+              "documentation": "The map, or 0 for the default map of the app."
+            },
+            {
+              "name": "event",
+              "type": "enum<ActionEvent>",
+              "documentation": "What the listener hears."
+            },
+            {
+              "name": "heard",
+              "type": "callback<Edge>",
+              "documentation": "The listener."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the listener, or 0 for the life of the map."
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "Users",
       "kind": "singleton",
       "documentation": "The players of a local multiplayer app, each paired with the devices that only that player uses: the keyboard, the mouse and one gamepad, which no other user holds, and the virtual controls under a prefix of its own. Each user reads its devices through an action map of its own, which follows its pairing. A user whose gamepad disconnects is lost until a gamepad connects at the same place again. Users and gamepads count from 1.",

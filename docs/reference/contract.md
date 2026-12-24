@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 333 of the contract.
+The engine follows version 334 of the contract.
 
 ## The context ai
 
@@ -5587,6 +5587,125 @@ In Lua: the module `haylen.input` reaches it.
 | --- | --- | --- | --- | --- |
 | `add(filter: object<Filter>, owner: owner)` | `handle<Filter>` | `frame` | `stale` | Adds a filter under an owner, whose end removes it, after the filters that are already there. |
 | `remove(filter: handle<Filter>)` | Nothing | `frame` | `stale` | Removes a filter. The presses it took stay away from the app until they are released. |
+
+### `haylen.input.ActionMaps`
+
+A singleton service. The action maps of the app, which name its gameplay actions and bind each one to keys, buttons, axes, touch controls and the controls of devices: the default map, which the handle 0 names in every function, the maps that plugins make, and the maps of the users and of scripts. Every map reads its bindings once in the stage `haylen.stage.input`, before the frame updates, and moves what changed into the state of each fixed step. A map takes the documents of the app, as `input.loadActions` of Lua does. The C++ layer calls it through `input::ActionMapsClient` and implements it through `input::ActionMapsProvider`.
+
+In Lua: the module `haylen.input` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `create(owner: owner, options: struct<Devices>)` | `handle<ActionMap>` | `frame` | `invalid`, `stale`, `unsupported` | Makes a map without actions, which lives until it is released or its owner ends. |
+| `fromUser(user: u32, owner: owner)` | `handle<ActionMap>` | `frame` | `stale` | Shares the map of a user of `haylen.input.Users`, whose devices follow the pairing of the user. |
+| `fromInstance(instance: instance, owner: owner)` | `handle<ActionMap>` | `frame` | `invalid`, `stale` | Takes a map that a script or another plugin hands over as an object of the registered type `ActionMap`, and shares it. |
+| `getInstance(map: handle<ActionMap>)` | `instance` | `frame` | `stale` | Returns a map as an object of the registered type `ActionMap`, which reaches a script as the map itself. |
+| `release(map: handle<ActionMap>)` | Nothing | `frame` | `invalid`, `stale` | Lets go of a map. A map that `create` made reads its bindings no more once nothing else holds it, such as a script. It fails with `invalid` for the default map, which belongs to the app. |
+| `setDevices(map: handle<ActionMap>, devices: struct<Devices>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Changes the devices that a map reads. The map of a user takes its devices from `pair` of `haylen.input.Users` instead, which keeps two users from one device. |
+| `getDevices(map: handle<ActionMap>)` | `struct<Devices>` | `frame` | `stale` | Returns the devices that a map reads. |
+| `load(map: handle<ActionMap>, document: variant)` | Nothing | `frame` | `invalid`, `stale` | Replaces the actions, the contexts and the directions of a map with a document, and changes nothing when the document is not valid. |
+| `loadFile(map: handle<ActionMap>, path: string)` | Nothing | `frame` | `failed`, `invalid`, `stale` | Replaces the actions, the contexts and the directions of a map with the document of a JSON file. It fails with `failed` for a file that does not load and with `invalid` for a document that is not valid. |
+| `save(map: handle<ActionMap>)` | `variant` | `frame` | `stale` | Returns the document of a map, which `load` takes back. |
+| `define(map: handle<ActionMap>, action: variant)` | Nothing | `frame` | `invalid`, `stale` | Adds an action to a map, or replaces the action with its name in its place, which reads as up until its next press. |
+| `getDefinition(map: handle<ActionMap>, action: string)` | `variant` | `frame` | `notFound`, `stale` | Returns an action of a map as a document holds it. |
+| `remove(map: handle<ActionMap>, action: string)` | Nothing | `frame` | `stale` | Removes an action from a map. A name that the map does not have changes nothing. |
+| `clear(map: handle<ActionMap>)` | Nothing | `frame` | `stale` | Removes the actions, the contexts and the directions of a map. |
+| `getNames(map: handle<ActionMap>, names: sink<Name>)` | Nothing | `frame` | `stale` | Writes the names of the actions of a map into the sink, in the order they were defined. |
+| `setContext(map: handle<ActionMap>, context: struct<Context>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Adds a context to a map, or changes the one with its name. An action whose control the change takes or gives back reads as up until its bindings let go. |
+| `removeContext(map: handle<ActionMap>, name: string)` | Nothing | `frame` | `invalid`, `stale` | Removes a context from a map. It fails with `invalid` while an action belongs to the context, and a name that the map does not have changes nothing. |
+| `getContexts(map: handle<ActionMap>, contexts: sink<Context>)` | Nothing | `frame` | `stale` | Writes the contexts of a map into the sink, in the order they were added. |
+| `setDirections(map: handle<ActionMap>, directions: struct<Directions>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Names the back and the forward actions that the sequences of a map read the other way round while its character faces left. It fails with `invalid` for one name alone and for one action twice. |
+| `getDirections(map: handle<ActionMap>)` | `struct<Directions>` | `frame` | `stale` | Returns the directions of a map. |
+| `setFacing(map: handle<ActionMap>, facing: i32)` | Nothing | `frame` | `stale` | Turns the character of a map, which swaps the back and the forward actions of its sequences while it faces left. |
+| `getFacing(map: handle<ActionMap>)` | `i32` | `frame` | `stale` | Returns the side that the character of a map faces. |
+| `freeze(map: handle<ActionMap>)` | Nothing | `frame` | `stale` | Keeps the age of the buffered presses of a map until `thaw`, as the hit stop of a fighting game does. |
+| `thaw(map: handle<ActionMap>)` | Nothing | `frame` | `stale` | Lets the buffered presses of a frozen map age again. |
+| `isFrozen(map: handle<ActionMap>)` | `bool` | `frame` | `stale` | Returns whether a map is frozen. |
+| `setPressThreshold(map: handle<ActionMap>, threshold: f32)` | Nothing | `frame` | `invalid`, `stale` | Sets the value from which every action of a map counts as down. |
+| `getPressThreshold(map: handle<ActionMap>)` | `f32` | `frame` | `stale` | Returns the value from which every action of a map counts as down. |
+| `getAction(map: handle<ActionMap>, action: string)` | `struct<State>` | `frame` | `stale` | Returns what an action of a map reads now. A name that the map does not have reads as up. |
+| `readActions(map: handle<ActionMap>, states: sink<State>)` | Nothing | `frame` | `stale` | Writes the state of every action of a map into the sink in one call that allocates nothing, in the order they were defined. |
+| `readStepButtons(map: handle<ActionMap>, actions: list<string>)` | `u32` | `frame` | `invalid`, `stale` | Returns the actions of a list that are down in this fixed step as one number, for plugins that record the input of a step or send it to other players. It fails with `invalid` for more than 32 actions. |
+| `consumePress(map: handle<ActionMap>, action: string)` | `bool` | `frame` | `stale` | Takes the press of an action, which answers once for each press, from the frame of the press until the end of the first fixed step after it and for the `buffer` of the action beyond that step. |
+| `listen(map: handle<ActionMap>, event: enum<ActionEvent>, heard: callback<Edge>, owner: owner)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Calls a listener for every action of a map that goes down or up, until the map is gone or the owner ends. The listeners run in the stage `haylen.stage.input` once every map updated, so a listener may change this map and any other. An action whose context turns off, or that is let go as the app loses the focus, tells its release in the next update. |
+
+#### The enum `ActionMaps.Gamepads` of input
+
+The gamepads that a map reads.
+
+| Value | Description |
+| --- | --- |
+| `every` | Every gamepad. |
+| `one` | The one that `gamepad` names. |
+| `none` | No gamepad. |
+
+#### The struct `ActionMaps.Devices` of input
+
+The devices whose bindings a map reads.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `keyboard` | `bool` | Whether the map reads the keyboard. |
+| `mouse` | `bool` | Whether the map reads the mouse. |
+| `gamepads` | `enum<Gamepads>` | The gamepads that the map reads. |
+| `gamepad` | `u32` | The gamepad for `one`, from 1, and 0 for the others. |
+| `virtualControls` | `bool` | Whether the map reads the virtual controls, such as the touch controls of the UI. |
+| `virtualPrefix` | `string` | The text in front of the names of the virtual controls that the map reads, or an empty text for the names as they are. |
+
+#### The struct `ActionMaps.Context` of input
+
+A group of actions that turns on and off together.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The name that actions give in their `context`. |
+| `priority` | `i32` | The priority, whose highest enabled context reads a control that several bind. |
+| `enabled` | `bool` | Whether the actions of the context read their bindings. |
+
+#### The struct `ActionMaps.Directions` of input
+
+The back and the forward actions of a character that faces right, which the sequences read the other way round while it faces left.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `back` | `string` | The back action, or an empty text for a map without directions. |
+| `forward` | `string` | The forward action, or an empty text for a map without directions. |
+
+#### The struct `ActionMaps.Name` of input
+
+One action of a list.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `action` | `string` | The name of the action. |
+
+#### The struct `ActionMaps.State` of input
+
+What an action reads now, in the frame and in the fixed step.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `action` | `string` | The name of the action. |
+| `down` | `bool` | Whether the action is down. |
+| `pressed` | `bool` | Whether it went down in this frame. |
+| `released` | `bool` | Whether it went up in this frame. |
+| `value` | `f32` | The value, from 0 to 1 for a button, from -1 to 1 for an axis and the length of a vector. |
+| `vector` | `vec2` | The direction of a vector action, up to 1 long, and 0 for the others. |
+| `stepDown` | `bool` | Whether the action is down in this fixed step, or was pressed since the step before. |
+| `stepPressed` | `bool` | Whether this fixed step is the one that sees the press. |
+| `stepReleased` | `bool` | Whether this fixed step is the one that sees the release. |
+
+#### The struct `ActionMaps.Edge` of input
+
+What a listener of a map hears.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `map` | `handle<ActionMap>` | The handle that the listener was added with. |
+| `event` | `enum<ActionEvent>` | Whether the action went down or up. |
+| `action` | `string` | The name of the action. |
+| `value` | `f32` | The value of the action in that frame. |
+| `vector` | `vec2` | The vector of the action in that frame. |
 
 ### `haylen.input.Users`
 

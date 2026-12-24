@@ -23,6 +23,7 @@
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/JsonConverter.hpp"
 #include "haylen/lua/Options.hpp"
+#include "haylen/lua/RegisteredObjects.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Userdata.hpp"
@@ -376,6 +377,7 @@ int ActionMapBinding::setDirections(lua_State* L) {
 
 void ActionMapBinding::install(lua_State* L) {
     lua::ClassBuilder<haylen::input::ActionMap>(L).function("load", &onMap<&load>).function("save", &onMap<&save>).function("names", &onMap<&names>).function("define", &onMap<&define>).function("remove", &onMap<&remove>).function("clear", &onMap<&clear>).function("definition", &onMap<&definition>).function("down", &onMap<&readFlag<&haylen::input::ActionMap::isDown>>).function("pressed", &onMap<&readFlag<&haylen::input::ActionMap::isPressed>>).function("released", &onMap<&readFlag<&haylen::input::ActionMap::isReleased>>).function("value", &onMap<&value>).function("vector", &onMap<&vector>).function("stepDown", &onMap<&readFlag<&haylen::input::ActionMap::isStepDown>>).function("stepPressed", &onMap<&readFlag<&haylen::input::ActionMap::isStepPressed>>).function("stepReleased", &onMap<&readFlag<&haylen::input::ActionMap::isStepReleased>>).function("consumePress", &onMap<&consumePress>).function("stepButtons", &onMap<&stepButtons>).function("setContext", &onMap<&setContext>).function("removeContext", &onMap<&removeContext>).function("contexts", &onMap<&contexts>).function("on", &lua::Binding::native<&on>).function("play", &onMap<&play>).function("stop", &onMap<&stop>).property("devices", &lua::Binding::native<&devices>, &lua::Binding::native<&setDevices>).property("pressThreshold", &lua::Binding::native<&pressThreshold>, &lua::Binding::native<&assignPressThreshold>).property("facing", &lua::Binding::native<&facing>, &lua::Binding::native<&setFacing>).property("frozen", &lua::Binding::native<&frozen>, &lua::Binding::native<&setFrozen>).property("directions", &lua::Binding::native<&directions>, &lua::Binding::native<&setDirections>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::input::ActionMap>>).install();
+    lua::RegisteredObjects::add<haylen::input::ActionMap>(L);
 }
 
 void ActionMapBinding::addFunctions(lua_State* L) {

@@ -704,6 +704,36 @@ static HaylenResult buildFence(void* self, const HaylenNodesPrefabKindSource* so
 
 The function goes into the member `build` of a `HaylenNodesPrefabKindTable`, next to `check` and `getDimension`, and the plugin hands the table to `add` of `haylen.nodes.PrefabKinds` with the name of its asset type. From then on, `{"prefab": "yard/north.fence"}` in a saved scene builds the fence, and a script loads it like any other prefab.
 
+## Actions of a plugin
+
+An engine part reads the actions of an app, hears them and makes action maps of its own through the service `haylen.input.ActionMaps`. The handle `0` names the default map of the app in every function. This function of C listens for the photo button of the app, whatever key or button the player bound it to.
+
+```c
+#include <string.h>
+
+#include "haylen/contract/c/HaylenInput.h"
+
+// Hears every action of the map that goes down, and takes a photo for one of them.
+static HaylenResult hearPress(void* user, const HaylenStruct* arguments, HaylenError* error) {
+    static const char photo[] = "photo";
+    const HaylenInputActionMapsEdge* edge = (const HaylenInputActionMapsEdge*)arguments;
+    if (edge->action.size == sizeof photo - 1 && memcmp(edge->action.data, photo, edge->action.size) == 0) {
+        return takePhoto((CameraPlugin*)user, error);
+    }
+
+    return HAYLEN_RESULT_OK;
+}
+
+// Listens to the default map until the owner of the plugin ends.
+static HaylenResult listenToPresses(CameraPlugin* plugin, HaylenError* error) {
+    const HaylenInputActionMapsTable* maps = (const HaylenInputActionMapsTable*)plugin->actions.table;
+    const HaylenCallback heard = {hearPress, plugin, NULL};
+    return maps->listen(plugin->actions.self, 0, HAYLEN_INPUT_ACTION_EVENT_PRESSED, heard, plugin->owner, error);
+}
+```
+
+The guide of the [input](../input/input.md#action-maps-from-plugins) shows how a plugin makes a map with its bindings and shares maps with scripts.
+
 ## Examples of the other registries
 
 The examples below add an entry to each registry that no other guide shows.

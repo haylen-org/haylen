@@ -14,6 +14,7 @@
 #include "haylen/core/FailureList.hpp"
 #include "haylen/core/JsonNumber.hpp"
 #include "haylen/core/JsonValidator.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/input/ControlPath.hpp"
 #include "haylen/input/Controls.hpp"
 #include "haylen/input/Input.hpp"
@@ -23,6 +24,14 @@
 #include "haylen/input/VirtualInput.hpp"
 
 namespace haylen::input {
+
+void ActionMap::describe(core::TypeBuilder<ActionMap>& type) {
+    const core::TypeDescriptor::Flags inspected{.inspect = true};
+    type.name("ActionMap");
+    type.property<&ActionMap::getFacing, &ActionMap::setFacing>("facing", {.flags = inspected});
+    type.property<&ActionMap::isFrozen, &ActionMap::setFrozen>("frozen", {.flags = inspected});
+    type.property<&ActionMap::getPressThreshold, &ActionMap::setPressThreshold>("pressThreshold", {.flags = inspected});
+}
 
 std::optional<ActionMap::Binding> ActionMap::Binding::parse(std::string_view text) {
     if (text.starts_with('<')) {
@@ -1556,6 +1565,29 @@ float ActionMap::getValue(std::string_view name) const noexcept {
 math::Vec2 ActionMap::getVector(std::string_view name) const noexcept {
     const State* state = find(name);
     return state == nullptr ? math::Vec2{} : state->vector;
+}
+
+ActionMap::Reading ActionMap::read(std::string_view name) const noexcept {
+    const State* state = find(name);
+    return state == nullptr ? Reading{.action = name} : toReading(*state);
+}
+
+ActionMap::Reading ActionMap::readAt(std::size_t index) const {
+    return toReading(actions.at(index));
+}
+
+ActionMap::Reading ActionMap::toReading(const State& state) noexcept {
+    return {
+        .action = state.action.name,
+        .down = state.down,
+        .pressed = state.pressed,
+        .released = state.released,
+        .value = state.value,
+        .vector = state.vector,
+        .stepDown = state.stepDown,
+        .stepPressed = state.stepPressed,
+        .stepReleased = state.stepReleased,
+    };
 }
 
 bool ActionMap::isStepPressed(std::string_view name) const noexcept {

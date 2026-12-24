@@ -301,6 +301,35 @@ function self:update(dt)
 end
 ```
 
+### Action maps from plugins
+
+The engine part of a plugin, in C or any language that calls C, works with the action maps through the service `haylen.input.ActionMaps`. It reads and hears the actions of the app, and it makes maps of its own, such as the controls of a photo mode that a camera plugin brings.
+
+Every function takes the handle of a map. The handle `0` is the default map of the app, which `input.actions()` returns to scripts. The function `create` makes a map with the devices that it reads, `fromUser` shares the map of a user of `haylen.input.Users`, and `fromInstance` takes a map that a script hands to the plugin. A plugin hands a map of its own to a script with `getInstance`, which the script then uses like any map of `input.newActionMap`. A handle lives until `release` or until its owner ends, and a call with one that is gone fails with `stale`.
+
+The actions have the form of the [documents](#loading-actions). The function `define` takes one action as a map of values, `load` a whole document and `loadFile` a JSON file of the package. This function of C makes a map for the keyboard and the gamepads and loads its actions from a file of the plugin.
+
+```c
+#include <string.h>
+
+#include "haylen/contract/c/HaylenInput.h"
+
+// Makes the map of the photo mode, which the player drives with the keyboard and every gamepad.
+static HaylenResult makePhotoControls(HaylenObject actions, HaylenOwner owner, HaylenHandle* map, HaylenError* error) {
+    static const HaylenString file = {"@photo-mode/controls.json", 25};
+    const HaylenInputActionMapsTable* maps = (const HaylenInputActionMapsTable*)actions.table;
+    HaylenInputActionMapsDevices devices;
+    memset(&devices, 0, sizeof devices);
+    devices.header.type = HAYLEN_INPUT_ACTION_MAPS_DEVICES_TYPE;
+    devices.keyboard = true;
+    devices.gamepads = HAYLEN_INPUT_ACTION_MAPS_GAMEPADS_EVERY;
+    HaylenResult result = maps->create(actions.self, owner, &devices, map, error);
+    return result == HAYLEN_RESULT_OK ? maps->loadFile(actions.self, *map, file, error) : result;
+}
+```
+
+The function `getAction` reads one action, and `readActions` hands every action of a map to a sink in one call, which allocates nothing. The function `listen` calls a function of the plugin for every action that goes down or up, as [`map:on`](#hearing-actions) does for scripts, and [Actions of a plugin](../core/extending.md#actions-of-a-plugin) shows one. A plugin that works in the fixed steps, such as one that sends the input of each step to other players, reads `stepPressed`, `consumePress` or `readStepButtons`, which packs up to 32 actions into one number.
+
 ### When actions read as up
 
 Some presses never reach the actions, so a press that meant something else never fires an action by mistake.
@@ -1349,7 +1378,7 @@ C++ code reaches the same input through these classes. The plugin `haylen.input`
 - The class `haylen::input::ActionMaps` of `haylen/input/ActionMaps.hpp`, which `engine.getService<haylen::input::ActionMaps>()` returns, holds every map. The UI plugin hands the keys and buttons it captures to every map through it. Its method `create(devices)` makes the map of a player with its `ActionMap::Devices`.
 - The sequences of an `ActionMap` read its `setDirections`, `setFacing` and `setFrozen`, and its `play(playback, player)` plays a player of an `input::Playback` of `haylen/input/Playback.hpp` into the map.
 - The service `haylen::input::VirtualInput` holds what touch controls write, and the service `haylen::input::GestureRecognizer` recognizes the gestures.
-- The class `haylen::input::Users` of `haylen/input/Users.hpp`, which `getUsers()` of `ActionMaps` returns, pairs the users with their devices. Its `add` takes an action map that `ActionMaps::create` made, whose devices are the pairing of the user, with the owner of the user. Plugins of every language reach the users through `haylen.input.Users` of the contract, whose events `UserDeviceLost` and `UserDeviceRegained` reach the bus.
+- The class `haylen::input::Users` of `haylen/input/Users.hpp`, which `getUsers()` of `ActionMaps` returns, pairs the users with their devices. Its `add` takes an action map that `ActionMaps::create` made, whose devices are the pairing of the user, with the owner of the user. A plugin reaches the map of a user with `fromUser` of `haylen.input.ActionMaps`. Plugins of every language reach the users through `haylen.input.Users` of the contract, whose events `UserDeviceLost` and `UserDeviceRegained` reach the bus.
 - The class `haylen::input::Gamepads` of `haylen/input/Gamepads.hpp`, which `engine.getService<haylen::input::Gamepads>()` returns, places the gamepads of the platform and the virtual gamepads at the indices of the app and runs their rumbles with `rumble(index, low, high, seconds)`. The service `haylen.input.VirtualGamepads` of the contract, whose client is `haylen::input::VirtualGamepadsClient` of `haylen/input/VirtualGamepadsClient.hpp`, adds virtual gamepads through it.
 - The method `postInput` of `haylen::core::Engine` posts input of the player that the engine handles at the start of the next frame.
 - The service `haylen.input.Devices` of the contract, whose client is `haylen::input::DevicesClient` of `haylen/input/DevicesClient.hpp`, adds the devices of plugins, and `Input` reads their controls with `findControl`, `isControlDown`, `isControlPressed` and `isControlReleased` by their paths and lists them with `getDevices`.

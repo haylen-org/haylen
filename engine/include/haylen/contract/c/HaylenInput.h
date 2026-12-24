@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `d8b5fe250df5133335cb7e06a0f9b603e3ea6855b86248a7e87829194fbe0432`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `d4a5e08bfe793a174e465d1324f90d4daf4049accb9e4552f8ef7e195c13c3f2`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -153,6 +153,83 @@ typedef struct HaylenInputDevicesValue {
 
 // The id of the type of `HaylenInputDevicesValue`, the hash of `haylen.input.Devices.Value`.
 static const uint64_t HAYLEN_INPUT_DEVICES_VALUE_TYPE = 0xAB16A6BAD1F1BFECULL;
+
+// The gamepads that a map reads.
+enum HaylenInputActionMapsGamepads { HAYLEN_INPUT_ACTION_MAPS_GAMEPADS_EVERY = 0, HAYLEN_INPUT_ACTION_MAPS_GAMEPADS_ONE = 1, HAYLEN_INPUT_ACTION_MAPS_GAMEPADS_NONE = 2 };
+
+// The devices whose bindings a map reads.
+typedef struct HaylenInputActionMapsDevices {
+    HaylenStruct header;
+    bool keyboard;
+    bool mouse;
+    uint32_t gamepads;
+    uint32_t gamepad;
+    bool virtualControls;
+    HaylenString virtualPrefix;
+} HaylenInputActionMapsDevices;
+
+// The id of the type of `HaylenInputActionMapsDevices`, the hash of `haylen.input.ActionMaps.Devices`.
+static const uint64_t HAYLEN_INPUT_ACTION_MAPS_DEVICES_TYPE = 0x111E1D03074CD31CULL;
+
+// A group of actions that turns on and off together.
+typedef struct HaylenInputActionMapsContext {
+    HaylenStruct header;
+    HaylenString name;
+    int32_t priority;
+    bool enabled;
+} HaylenInputActionMapsContext;
+
+// The id of the type of `HaylenInputActionMapsContext`, the hash of `haylen.input.ActionMaps.Context`.
+static const uint64_t HAYLEN_INPUT_ACTION_MAPS_CONTEXT_TYPE = 0x5788577C5F422D70ULL;
+
+// The back and the forward actions of a character that faces right, which the sequences read the other way round while it faces left.
+typedef struct HaylenInputActionMapsDirections {
+    HaylenStruct header;
+    HaylenString back;
+    HaylenString forward;
+} HaylenInputActionMapsDirections;
+
+// The id of the type of `HaylenInputActionMapsDirections`, the hash of `haylen.input.ActionMaps.Directions`.
+static const uint64_t HAYLEN_INPUT_ACTION_MAPS_DIRECTIONS_TYPE = 0x669602A6D5E2EEA7ULL;
+
+// One action of a list.
+typedef struct HaylenInputActionMapsName {
+    HaylenStruct header;
+    HaylenString action;
+} HaylenInputActionMapsName;
+
+// The id of the type of `HaylenInputActionMapsName`, the hash of `haylen.input.ActionMaps.Name`.
+static const uint64_t HAYLEN_INPUT_ACTION_MAPS_NAME_TYPE = 0xF11197DE7362BD62ULL;
+
+// What an action reads now, in the frame and in the fixed step.
+typedef struct HaylenInputActionMapsState {
+    HaylenStruct header;
+    HaylenString action;
+    bool down;
+    bool pressed;
+    bool released;
+    float value;
+    HaylenVec2 vector;
+    bool stepDown;
+    bool stepPressed;
+    bool stepReleased;
+} HaylenInputActionMapsState;
+
+// The id of the type of `HaylenInputActionMapsState`, the hash of `haylen.input.ActionMaps.State`.
+static const uint64_t HAYLEN_INPUT_ACTION_MAPS_STATE_TYPE = 0x4FCC8ABBDA9C710AULL;
+
+// What a listener of a map hears.
+typedef struct HaylenInputActionMapsEdge {
+    HaylenStruct header;
+    HaylenHandle map;
+    uint32_t event;
+    HaylenString action;
+    float value;
+    HaylenVec2 vector;
+} HaylenInputActionMapsEdge;
+
+// The id of the type of `HaylenInputActionMapsEdge`, the hash of `haylen.input.ActionMaps.Edge`.
+static const uint64_t HAYLEN_INPUT_ACTION_MAPS_EDGE_TYPE = 0xF584A7081279C700ULL;
 
 // The devices of a user.
 typedef struct HaylenInputUsersPairing {
@@ -319,6 +396,77 @@ typedef struct HaylenInputFiltersTable {
     // Removes a filter. The presses it took stay away from the app until they are released.
     HaylenResult (*remove)(void* self, HaylenHandle filter, HaylenError* error);
 } HaylenInputFiltersTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenInputActionMapsTable`.
+static const char HAYLEN_INPUT_ACTION_MAPS_SERVICE[] = "haylen.input.ActionMaps";
+
+// The action maps of the app, which name its gameplay actions and bind each one to keys, buttons, axes, touch controls and the controls of devices: the default map, which the handle 0 names in every function, the maps that plugins make, and the maps of the users and of scripts. Every map reads its bindings once in the stage `haylen.stage.input`, before the frame updates, and moves what changed into the state of each fixed step. A map takes the documents of the app, as `input.loadActions` of Lua does.
+typedef struct HaylenInputActionMapsTable {
+    // Makes a map without actions, which lives until it is released or its owner ends.
+    HaylenResult (*create)(void* self, HaylenOwner owner, const HaylenInputActionMapsDevices* options, HaylenHandle* result, HaylenError* error);
+    // Shares the map of a user of `haylen.input.Users`, whose devices follow the pairing of the user.
+    HaylenResult (*fromUser)(void* self, uint32_t user, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Takes a map that a script or another plugin hands over as an object of the registered type `ActionMap`, and shares it.
+    HaylenResult (*fromInstance)(void* self, HaylenInstance instance, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Returns a map as an object of the registered type `ActionMap`, which reaches a script as the map itself.
+    HaylenResult (*getInstance)(void* self, HaylenHandle map, HaylenInstance* result, HaylenError* error);
+    // Lets go of a map. A map that `create` made reads its bindings no more once nothing else holds it, such as a script. It fails with `invalid` for the default map, which belongs to the app.
+    HaylenResult (*release)(void* self, HaylenHandle map, HaylenError* error);
+    // Changes the devices that a map reads. The map of a user takes its devices from `pair` of `haylen.input.Users` instead, which keeps two users from one device.
+    HaylenResult (*setDevices)(void* self, HaylenHandle map, const HaylenInputActionMapsDevices* devices, HaylenError* error);
+    // Returns the devices that a map reads.
+    HaylenResult (*getDevices)(void* self, HaylenHandle map, HaylenInputActionMapsDevices* result, HaylenError* error);
+    // Replaces the actions, the contexts and the directions of a map with a document, and changes nothing when the document is not valid.
+    HaylenResult (*load)(void* self, HaylenHandle map, HaylenVariant document, HaylenError* error);
+    // Replaces the actions, the contexts and the directions of a map with the document of a JSON file. It fails with `failed` for a file that does not load and with `invalid` for a document that is not valid.
+    HaylenResult (*loadFile)(void* self, HaylenHandle map, HaylenString path, HaylenError* error);
+    // Returns the document of a map, which `load` takes back.
+    HaylenResult (*save)(void* self, HaylenHandle map, HaylenVariant* result, HaylenError* error);
+    // Adds an action to a map, or replaces the action with its name in its place, which reads as up until its next press.
+    HaylenResult (*define)(void* self, HaylenHandle map, HaylenVariant action, HaylenError* error);
+    // Returns an action of a map as a document holds it.
+    HaylenResult (*getDefinition)(void* self, HaylenHandle map, HaylenString action, HaylenVariant* result, HaylenError* error);
+    // Removes an action from a map. A name that the map does not have changes nothing.
+    HaylenResult (*remove)(void* self, HaylenHandle map, HaylenString action, HaylenError* error);
+    // Removes the actions, the contexts and the directions of a map.
+    HaylenResult (*clear)(void* self, HaylenHandle map, HaylenError* error);
+    // Writes the names of the actions of a map into the sink, in the order they were defined.
+    HaylenResult (*getNames)(void* self, HaylenHandle map, HaylenSink names, HaylenError* error);
+    // Adds a context to a map, or changes the one with its name. An action whose control the change takes or gives back reads as up until its bindings let go.
+    HaylenResult (*setContext)(void* self, HaylenHandle map, const HaylenInputActionMapsContext* context, HaylenError* error);
+    // Removes a context from a map. It fails with `invalid` while an action belongs to the context, and a name that the map does not have changes nothing.
+    HaylenResult (*removeContext)(void* self, HaylenHandle map, HaylenString name, HaylenError* error);
+    // Writes the contexts of a map into the sink, in the order they were added.
+    HaylenResult (*getContexts)(void* self, HaylenHandle map, HaylenSink contexts, HaylenError* error);
+    // Names the back and the forward actions that the sequences of a map read the other way round while its character faces left. It fails with `invalid` for one name alone and for one action twice.
+    HaylenResult (*setDirections)(void* self, HaylenHandle map, const HaylenInputActionMapsDirections* directions, HaylenError* error);
+    // Returns the directions of a map.
+    HaylenResult (*getDirections)(void* self, HaylenHandle map, HaylenInputActionMapsDirections* result, HaylenError* error);
+    // Turns the character of a map, which swaps the back and the forward actions of its sequences while it faces left.
+    HaylenResult (*setFacing)(void* self, HaylenHandle map, int32_t facing, HaylenError* error);
+    // Returns the side that the character of a map faces.
+    HaylenResult (*getFacing)(void* self, HaylenHandle map, int32_t* result, HaylenError* error);
+    // Keeps the age of the buffered presses of a map until `thaw`, as the hit stop of a fighting game does.
+    HaylenResult (*freeze)(void* self, HaylenHandle map, HaylenError* error);
+    // Lets the buffered presses of a frozen map age again.
+    HaylenResult (*thaw)(void* self, HaylenHandle map, HaylenError* error);
+    // Returns whether a map is frozen.
+    HaylenResult (*isFrozen)(void* self, HaylenHandle map, bool* result, HaylenError* error);
+    // Sets the value from which every action of a map counts as down.
+    HaylenResult (*setPressThreshold)(void* self, HaylenHandle map, float threshold, HaylenError* error);
+    // Returns the value from which every action of a map counts as down.
+    HaylenResult (*getPressThreshold)(void* self, HaylenHandle map, float* result, HaylenError* error);
+    // Returns what an action of a map reads now. A name that the map does not have reads as up.
+    HaylenResult (*getAction)(void* self, HaylenHandle map, HaylenString action, HaylenInputActionMapsState* result, HaylenError* error);
+    // Writes the state of every action of a map into the sink in one call that allocates nothing, in the order they were defined.
+    HaylenResult (*readActions)(void* self, HaylenHandle map, HaylenSink states, HaylenError* error);
+    // Returns the actions of a list that are down in this fixed step as one number, for plugins that record the input of a step or send it to other players. It fails with `invalid` for more than 32 actions.
+    HaylenResult (*readStepButtons)(void* self, HaylenHandle map, const HaylenString* actions, size_t actionsCount, uint32_t* result, HaylenError* error);
+    // Takes the press of an action, which answers once for each press, from the frame of the press until the end of the first fixed step after it and for the `buffer` of the action beyond that step.
+    HaylenResult (*consumePress)(void* self, HaylenHandle map, HaylenString action, bool* result, HaylenError* error);
+    // Calls a listener for every action of a map that goes down or up, until the map is gone or the owner ends. The listeners run in the stage `haylen.stage.input` once every map updated, so a listener may change this map and any other. An action whose context turns off, or that is let go as the app loses the focus, tells its release in the next update.
+    HaylenResult (*listen)(void* self, HaylenHandle map, uint32_t event, HaylenCallback heard, HaylenOwner owner, HaylenError* error);
+} HaylenInputActionMapsTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenInputUsersTable`.
 static const char HAYLEN_INPUT_USERS_SERVICE[] = "haylen.input.Users";

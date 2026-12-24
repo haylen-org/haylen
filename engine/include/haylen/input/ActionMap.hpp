@@ -32,14 +32,20 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec4.hpp"
 
+namespace haylen::core {
+template <typename T> class TypeBuilder;
+}
+
 namespace haylen::input {
 
 class Playback;
 class VirtualInput;
 
 // Maps named gameplay actions to devices in definition order. Buttons report edges, axes report [-1, 1] and vectors report a length up to 1.
-class ActionMap final {
+class ActionMap final : public std::enable_shared_from_this<ActionMap> {
   public:
+    static void describe(core::TypeBuilder<ActionMap>& type);
+
     // One physical or virtual input written as `key:w`, `mouse:left`, `button:south`, `axis:leftY-`, `stick:left`, `tilt:x+`, `stick:tilt`, `rotary:clockwise`, `virtual:attack`, `virtualStick:move` or the path of a control of a device of a plugin, such as `<wheel>/horn`, `<wheel>/steer+` for one direction of its first axis or `<wheel>/shifter` as a stick. The tilt reads how far a gamepad leans, as `Input::getGamepadTilt` measures it, one direction of one axis at a time or as a whole stick, and the rotary input reads the steps that the crown or the bezel of a watch turned one way in the frame, up to one. Its modifiers shape what it reads: the dead zone drops what stays under it and stretches the rest back over the whole range, the scale multiplies the result and a stick turns the sign of its x or y axis.
     struct Binding {
         enum class Source : std::uint8_t {
@@ -234,6 +240,19 @@ class ActionMap final {
 
     using Listener = std::function<void(const Edge& edge)>;
 
+    // What an action reads now, in the frame and in the fixed step, whose name lasts until the map changes.
+    struct Reading {
+        std::string_view action;
+        bool down = false;
+        bool pressed = false;
+        bool released = false;
+        float value = 0.0F;
+        math::Vec2 vector{};
+        bool stepDown = false;
+        bool stepPressed = false;
+        bool stepReleased = false;
+    };
+
     void load(const core::Json& document);
     [[nodiscard]] core::Json save() const;
 
@@ -286,6 +305,9 @@ class ActionMap final {
     void clear() noexcept;
     [[nodiscard]] const Action* findAction(std::string_view name) const noexcept;
     [[nodiscard]] std::vector<std::string> getNames() const;
+    [[nodiscard]] std::size_t size() const noexcept {
+        return actions.size();
+    }
 
     // Throws `std::invalid_argument` for one gamepad at an index from `Input::kMaxGamepads` on.
     void setDevices(Devices value);
@@ -315,6 +337,10 @@ class ActionMap final {
     [[nodiscard]] bool isReleased(std::string_view name) const noexcept;
     [[nodiscard]] float getValue(std::string_view name) const noexcept;
     [[nodiscard]] math::Vec2 getVector(std::string_view name) const noexcept;
+
+    // Reads everything of an action at once. A name that the map does not have reads as up, as the functions above read it, and `readAt` takes the place of an action in the order they were defined and throws `std::out_of_range` past the last.
+    [[nodiscard]] Reading read(std::string_view name) const noexcept;
+    [[nodiscard]] Reading readAt(std::size_t index) const;
 
     // Moves the edges that arrived since the previous fixed step into the step state, which the engine does at the start of every fixed step, and types the sequences. A press reaches exactly one step, the first one after it, and a release that arrived together with its press reaches the step after that one. Buffered presses age by the seconds of the step.
     void beginStep(float stepSeconds) noexcept;
@@ -412,6 +438,7 @@ class ActionMap final {
     [[nodiscard]] static bool isStoodIn(const Binding& binding, const ActionSources::Source* source) noexcept;
     [[nodiscard]] std::string_view getVirtualName(const Binding& binding) const noexcept;
     [[nodiscard]] const State* find(std::string_view name) const noexcept;
+    [[nodiscard]] static Reading toReading(const State& state) noexcept;
     [[nodiscard]] bool isStickCaptured(std::size_t index, GamepadStick stick) const noexcept;
     void holdCaptured(const Input& input) noexcept;
 
@@ -472,6 +499,10 @@ template <> struct EnumNames<haylen::input::ActionMap::Binding::Stick> : EnumTab
 
 template <> struct EnumNames<haylen::input::ActionMap::Trigger::Type> : EnumTable<haylen::input::ActionMap::Trigger::Type> {
     static constexpr std::array<Entry, 7> kNames{{{"press", Value::Press}, {"release", Value::Release}, {"hold", Value::Hold}, {"tap", Value::Tap}, {"doubleTap", Value::DoubleTap}, {"chord", Value::Chord}, {"sequence", Value::Sequence}}};
+};
+
+template <> struct EnumNames<haylen::input::ActionMap::Devices::Gamepads> : EnumTable<haylen::input::ActionMap::Devices::Gamepads> {
+    static constexpr std::array<Entry, 3> kNames{{{"every", Value::Every}, {"one", Value::One}, {"none", Value::None}}};
 };
 
 template <> struct EnumNames<haylen::input::ActionMap::Action::Type> : EnumTable<haylen::input::ActionMap::Action::Type> {
