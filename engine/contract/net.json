@@ -2015,7 +2015,7 @@
       "functions": [
         {
           "name": "add",
-          "documentation": "Adds an interceptor under a name and an owner, whose end removes it. Requests that already left keep the interceptors they passed.",
+          "documentation": "Adds an interceptor under a name and an owner, whose end removes it, after which it neither prepares a request nor hears how one ended.",
           "thread": "frame",
           "errors": ["invalid", "stale"],
           "parameters": [
@@ -2027,7 +2027,7 @@
         },
         {
           "name": "remove",
-          "documentation": "Removes an interceptor, which prepares no request after.",
+          "documentation": "Removes an interceptor, which then neither prepares a request nor hears how one ended.",
           "thread": "frame",
           "errors": ["stale"],
           "parameters": [

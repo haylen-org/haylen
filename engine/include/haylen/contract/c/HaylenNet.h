@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `7b12fad1b89aba15b4f9f0fbda55816f0cda1973895d7233c865ccd242ce743f`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `d64fad0537d5d15da42fb3ef132048264d94319bab45d5fb8033821cb1c861e2`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -793,9 +793,9 @@ static const char HAYLEN_NET_HTTP_INTERCEPTORS_SERVICE[] = "haylen.net.HttpInter
 
 // The interceptors that plugins add to every HTTP request of the engine that is not confidential, in the order they were added.
 typedef struct HaylenNetHttpInterceptorsTable {
-    // Adds an interceptor under a name and an owner, whose end removes it. Requests that already left keep the interceptors they passed.
+    // Adds an interceptor under a name and an owner, whose end removes it, after which it neither prepares a request nor hears how one ended.
     HaylenResult (*add)(void* self, HaylenString name, HaylenObject interceptor, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
-    // Removes an interceptor, which prepares no request after.
+    // Removes an interceptor, which then neither prepares a request nor hears how one ended.
     HaylenResult (*remove)(void* self, HaylenHandle interceptor, HaylenError* error);
     // Finds the interceptor of a name.
     HaylenResult (*find)(void* self, HaylenString name, HaylenObject* result, HaylenError* error);

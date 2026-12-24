@@ -163,7 +163,7 @@ class Http final {
     // Sends a request and hands the body over in pieces as it arrives, so a large body never sits in memory whole.
     Transfer stream(Request request, Callbacks callbacks, Options options = kDefaultOptions);
 
-    // Adds an interceptor after the ones added before, which prepares the requests that leave from the next one on, until its owner ends. Call it on the frame thread.
+    // Adds an interceptor after the ones added before, which prepares the requests that leave from the next one on and hears how they ended, until its owner ends. Call it on the frame thread.
     void addInterceptor(std::shared_ptr<Interceptor> interceptor, core::Lifetime owner);
 
     [[nodiscard]] const std::string& getFailureHint() const noexcept {

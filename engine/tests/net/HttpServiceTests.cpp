@@ -142,6 +142,21 @@ TEST_F(HttpServiceTest, StopsInterceptingOnceTheOwnerOfTheInterceptorEnds) {
     EXPECT_TRUE(interceptor.prepared.empty());
 }
 
+// A plugin may free its interceptor once its owner ended, also while a request that the interceptor prepared is on its way.
+TEST_F(HttpServiceTest, AnInterceptorWhoseOwnerEndedHearsNoEndOfTheRequestsItPrepared) {
+    Interceptor interceptor(getHttp());
+    const HaylenOwner owner = addInterceptor(interceptor);
+    bool answered = false;
+    std::function<void(const HttpClient::Answer&)> done = [&answered](const HttpClient::Answer&) { answered = true; };
+    static_cast<void>(getHttp().send({.method = "GET", .url = url(), .timeout = 10.0F, .maxResponseBytes = 1024}, core::ContractCallback::make(std::move(done))));
+    ASSERT_TRUE(fixture.frameUntil([&interceptor] { return !interceptor.prepared.empty(); }));
+
+    lifetimes.end(owner);
+    ASSERT_TRUE(fixture.frameUntil([&answered] { return answered; }));
+    fixture.frames(3);
+    EXPECT_EQ(interceptor.completedStatus, 0);
+}
+
 // A request that carries a secret, such as one that fetches a content key, reaches its server and its caller alone.
 TEST_F(HttpServiceTest, KeepsAConfidentialRequestFromTheInterceptors) {
     Interceptor interceptor(getHttp());

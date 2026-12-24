@@ -34,7 +34,7 @@ struct Http::Transfer::State {
     Request request;
 
     // The interceptors that prepared the request, which hear how it ended, and the head that a streamed request hands them.
-    std::vector<std::shared_ptr<Interceptor>> passed;
+    std::vector<Added> passed;
     std::optional<Head> head;
 
     // The completion and the response of `send`, which collects the whole body.
@@ -165,7 +165,7 @@ void Http::prepare(const std::shared_ptr<Transfer::State>& state) {
                 continue;
             }
 
-            state->passed.push_back(added.interceptor);
+            state->passed.push_back(added);
             std::optional<Response> answered;
             try {
                 answered = added.interceptor->prepare(state->number, state->request);
@@ -351,7 +351,7 @@ void Http::complete(const std::shared_ptr<Transfer::State>& state, std::optional
     }
 }
 
-// Each interceptor hears the end of the request in a job of its own, so one that throws keeps no other from hearing it.
+// Each interceptor hears the end of the request in a job of its own, so one that throws keeps no other from hearing it, and one whose owner ended meanwhile hears nothing more.
 void Http::notifyInterceptors(const std::shared_ptr<Transfer::State>& state, const std::optional<Failure>& failure) {
     if (state->passed.empty()) {
         return;
@@ -360,8 +360,14 @@ void Http::notifyInterceptors(const std::shared_ptr<Transfer::State>& state, con
     const Response response = state->response.value_or(Response{.head = state->head.value_or(Head{}), .body = {}});
     const auto result = std::make_shared<const Result>(failure ? Result(*failure) : Result(response));
     auto request = std::make_shared<const Request>(state->request);
-    for (const std::shared_ptr<Interceptor>& interceptor : state->passed) {
-        jobs.postToFrame([interceptor, request, result] { interceptor->complete(*request, *result); }, alive.getLifetime());
+    for (const Added& added : state->passed) {
+        // clang-format off
+        jobs.postToFrame([added, request, result] {
+            if (!added.owner.isEnded()) {
+                added.interceptor->complete(*request, *result);
+            }
+        }, alive.getLifetime());
+        // clang-format on
     }
 }
 

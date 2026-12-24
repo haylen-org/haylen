@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 433 of the contract.
+The engine follows version 434 of the contract.
 
 ## The context ai
 
@@ -11734,8 +11734,8 @@ In Lua: the module `haylen.net` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `add(name: string, interceptor: object<HttpInterceptor>, owner: owner)` | `handle<HttpInterceptor>` | `frame` | `invalid`, `stale` | Adds an interceptor under a name and an owner, whose end removes it. Requests that already left keep the interceptors they passed. |
-| `remove(interceptor: handle<HttpInterceptor>)` | Nothing | `frame` | `stale` | Removes an interceptor, which prepares no request after. |
+| `add(name: string, interceptor: object<HttpInterceptor>, owner: owner)` | `handle<HttpInterceptor>` | `frame` | `invalid`, `stale` | Adds an interceptor under a name and an owner, whose end removes it, after which it neither prepares a request nor hears how one ended. |
+| `remove(interceptor: handle<HttpInterceptor>)` | Nothing | `frame` | `stale` | Removes an interceptor, which then neither prepares a request nor hears how one ended. |
 | `find(name: string)` | `object<HttpInterceptor>` | `frame` | `notFound` | Finds the interceptor of a name. |
 
 ## The context nodes
