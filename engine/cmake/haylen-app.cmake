@@ -89,14 +89,15 @@ function(haylen_setup_web_page target shell)
   set_property(TARGET ${target} APPEND PROPERTY LINK_DEPENDS "${shell}" ${files})
 endfunction()
 
-# Places the content of an app next to its binary after every build, where the runtime opens it as the folder "app": a link to the staged package of a Debug build, so the files that the tooling stages again show up without a link of the app, and a copy of a protected release, so a file that the release no longer holds never stays behind.
+# Places the content of an app next to its binary, where the runtime opens it as the folder "app": a link to the staged package of a Debug build, so the files that the tooling stages again show up without a build of the app, and a copy of a protected release. Every build looks whether the release changed, since a new one mostly leaves the bootstrap as it is and the app without a link.
 function(haylen_place_content target content destination release)
   if(release)
-    add_custom_command(TARGET ${target} POST_BUILD
-      COMMAND "${CMAKE_COMMAND}" -E rm -rf "${destination}"
-      COMMAND "${CMAKE_COMMAND}" -E copy_directory "${content}" "${destination}"
+    add_custom_target(${target}-release
+      COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${content}" "-DDESTINATION=${destination}" -P "${HAYLEN_CMAKE_DIR}/haylen-copy-release.cmake"
+      COMMENT "Placing the protected release of \"${target}\""
       VERBATIM
     )
+    add_dependencies(${target} ${target}-release)
     return()
   endif()
   add_custom_command(TARGET ${target} POST_BUILD
@@ -145,7 +146,6 @@ function(haylen_harden_release target)
     find_program(HAYLEN_WASM_OBJCOPY llvm-objcopy HINTS "${llvm_root}" NO_DEFAULT_PATH REQUIRED)
     set(terser "${EMSCRIPTEN_ROOT_PATH}/node_modules/terser/bin/terser")
     set(module "$<TARGET_FILE_DIR:${target}>/$<TARGET_FILE_BASE_NAME:${target}>.wasm")
-    add_custom_command(TARGET ${target} POST_BUILD
     get_target_property(files ${target} HAYLEN_WEB_PAGE_FILES)
     list(FILTER files INCLUDE REGEX "\\.js$")
     set(scripts "")
@@ -153,6 +153,7 @@ function(haylen_harden_release target)
       set(script "$<TARGET_FILE_DIR:${target}>/${file}")
       list(APPEND scripts COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} "${terser}" "${script}" --compress --mangle --output "${script}")
     endforeach()
+    add_custom_command(TARGET ${target} POST_BUILD
       COMMAND "${CMAKE_COMMAND}" -E rename "$<TARGET_FILE:${target}>.symbols" "${folder}/$<TARGET_FILE_NAME:${target}>.symbols"
       COMMAND "${CMAKE_COMMAND}" -E rename "${module}.map" "${folder}/$<TARGET_FILE_BASE_NAME:${target}>.wasm.map"
       COMMAND "${HAYLEN_WASM_OBJCOPY}" --remove-section=sourceMappingURL "${module}"

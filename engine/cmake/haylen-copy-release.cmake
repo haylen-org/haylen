@@ -1,0 +1,27 @@
+# Copies the protected release of an app in the `SOURCE` folder into the `DESTINATION` folder in place of what it held, or keeps the copy that is there when it is of the same release: the manifests of a release change with everything it holds, and every shard is named after its bytes.
+
+file(GLOB files RELATIVE "${SOURCE}" "${SOURCE}/*")
+file(GLOB copied RELATIVE "${DESTINATION}" "${DESTINATION}/*")
+set(manifests ${files})
+list(FILTER manifests INCLUDE REGEX "\\.hmanifest$")
+set(same OFF)
+if(copied STREQUAL files AND NOT IS_SYMLINK "${DESTINATION}")
+  set(same ON)
+  foreach(manifest IN LISTS manifests)
+    file(SHA256 "${SOURCE}/${manifest}" shipped)
+    file(SHA256 "${DESTINATION}/${manifest}" present)
+    if(NOT shipped STREQUAL present)
+      set(same OFF)
+    endif()
+  endforeach()
+endif()
+if(same)
+  return()
+endif()
+
+# The manifests come last, so a copy that stopped halfway is never taken for a whole one.
+file(REMOVE_RECURSE "${DESTINATION}")
+file(COPY "${SOURCE}/" DESTINATION "${DESTINATION}" PATTERN "*.hmanifest" EXCLUDE)
+foreach(manifest IN LISTS manifests)
+  file(COPY "${SOURCE}/${manifest}" DESTINATION "${DESTINATION}")
+endforeach()
