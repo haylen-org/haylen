@@ -1,10 +1,8 @@
 #include "gpu/support/Renderer3DFixture.hpp"
 
 #include <map>
-#include <optional>
 #include <stdexcept>
 #include <string>
-#include <utility>
 
 #include "gpu/support/GpuFixture.hpp"
 #include "gpu/support/ViewCapture3D.hpp"
@@ -12,8 +10,6 @@
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EnumNames.hpp"
-#include "haylen/core/LifetimeSource.hpp"
-#include "haylen/core/Result.hpp"
 
 namespace haylen::test {
 
@@ -127,28 +123,7 @@ graphics::Device::TargetLight Renderer3DFixture::readLight(int frame) {
 }
 
 graphics::Device::TargetLight Renderer3DFixture::readTargetLight() {
-    std::optional<graphics::Device::TargetLight> light;
-    std::string failure;
-    bool done = false;
-    const core::LifetimeSource reading;
-    // clang-format off
-    fixture->engine().getGraphics().readTargetLight(target, [&](core::Result<graphics::Device::TargetLight> read) {
-        if (read.isOk()) {
-            light = std::move(read).getValue();
-        } else {
-            failure = read.getFailure().message;
-        }
-
-        done = true;
-    }, reading.getLifetime());
-    // clang-format on
-    EXPECT_TRUE(fixture->frameUntil([&done] { return done; })) << "The read of the light of the scene never finished.";
-    if (!light) {
-        ADD_FAILURE() << failure;
-        return {};
-    }
-
-    return std::move(*light);
+    return ViewCapture3D::readLight(*fixture, target);
 }
 
 } // namespace haylen::test

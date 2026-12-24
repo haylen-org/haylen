@@ -13,7 +13,6 @@
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Result.hpp"
 #include "haylen/core/SceneManager.hpp"
-#include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/math/Color.hpp"
 #include "support/DrawingScene.hpp"
@@ -56,6 +55,23 @@ graphics::Image ViewCapture3D::read(EngineFixture& fixture, const graphics::Rend
     }
 
     return std::move(*image);
+}
+
+graphics::Device::TargetLight ViewCapture3D::readLight(EngineFixture& fixture, const graphics::RenderTarget& target, std::chrono::milliseconds timeout) {
+    std::optional<core::Result<graphics::Device::TargetLight>> light;
+    const core::LifetimeSource reading;
+    fixture.engine().getGraphics().readTargetLight(target, [&light](core::Result<graphics::Device::TargetLight> read) { light = std::move(read); }, reading.getLifetime());
+    EXPECT_TRUE(fixture.frameUntil([&light] { return light.has_value(); }, timeout)) << "The read of the light of the render target never finished.";
+    if (!light) {
+        return {};
+    }
+
+    if (!light->isOk()) {
+        ADD_FAILURE() << light->getFailure().message;
+        return {};
+    }
+
+    return std::move(*light).getValue();
 }
 
 void ViewCapture3D::holdClip(EngineFixture& fixture, const nodes3d::Node3D& root, const animation3d::Clip3D& clip, float time) {

@@ -31,6 +31,7 @@
 #include "gpu/support/LoggedErrors.hpp"
 #include "gpu/support/MotionProbe.hpp"
 #include "gpu/support/OffscreenSurface.hpp"
+#include "gpu/support/ViewCapture3D.hpp"
 #include "haylen/2d/graphics/Material.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/3d/animation/SkinWeights3D.hpp"
@@ -3573,11 +3574,25 @@ TEST_P(GpuRenderer3DTest, SpreadsAWidePenumbraWithoutGrain) {
         GTEST_SKIP() << kNoShadows;
     }
 
+    if (!fixture->engine().getGraphics().getGpu().getCapabilities().getFormat(gpu::Device::PixelFormat::Rgba16Float).render) {
+        GTEST_SKIP() << "The device draws no half floats, which keep the light of the penumbra finer than its grain.";
+    }
+
     using Type = lighting3d::Light3D::Type;
     constexpr int kSide = 256;
     constexpr float kView = 10.0F;
     constexpr float kSlab = 4.0F;
-    target = fixture->engine().getGraphics().createRenderTarget(kSide, kSide);
+
+    // The light of a spot falls across the rows, and the steps of a target of 8 bits would read as grain of 3 percent.
+    target = fixture->engine().getGraphics().createRenderTarget(kSide, kSide, {}, {.colors = {gpu::Device::PixelFormat::Rgba16Float}});
+    camera.colorFormat = gpu::Device::PixelFormat::Rgba16Float;
+    camera.outputColorSpace = graphics::Texture::ColorSpace::Linear;
+    // clang-format off
+    const auto readFloor = [this] {
+        test::ViewCapture3D::draw(*fixture, target, world, camera, 2, test::EngineFixture::kCompileTimeout);
+        return test::ViewCapture3D::readLight(*fixture, target);
+    };
+    // clang-format on
     graphics3d::MeshData3D floorData;
     floorData.positions = {{-30.0F, 0.0F, 30.0F}, {30.0F, 0.0F, 30.0F}, {30.0F, 0.0F, -30.0F}, {-30.0F, 0.0F, -30.0F}};
     floorData.normals.assign(4, {0.0F, 1.0F, 0.0F});
@@ -3596,11 +3611,13 @@ TEST_P(GpuRenderer3DTest, SpreadsAWidePenumbraWithoutGrain) {
             lighting3d::Light3D options{.type = type, .intensity = math::Math::kPi, .position = {0.0F, 2.0F * kSlab, 0.0F}, .direction = {0.0F, -1.0F, 0.0F}, .range = 30.0F, .outerConeAngle = 0.9F, .shadowCascades = 1, .shadowDistance = 10.0F, .shadowFilter = lighting3d::Light3D::ShadowFilter::Pcss, .sourceRadius = radius, .sourceAngle = 2.0F * std::atan(radius / kSlab)};
             options.intensity = type == Type::Directional ? math::Math::kPi : 60.0F * math::Math::kPi;
             const graphics3d::LightInstance3D light = world->addLight(options);
-            const graphics::Image plain = readScene();
+            const graphics::Device::TargetLight plain = readFloor();
             options.castsShadows = true;
             world->setLight(light, options);
-            const graphics::Image image = readScene();
+            const graphics::Device::TargetLight shaded = readFloor();
             world->removeLight(light);
+            ASSERT_EQ(plain.values.size(), static_cast<std::size_t>(kSide * kSide * 4));
+            ASSERT_EQ(shaded.values.size(), plain.values.size());
 
             const std::string name = std::format("a source of {} meters of a light of type {}", radius, static_cast<int>(type));
             std::vector<float> means;
@@ -3610,7 +3627,8 @@ TEST_P(GpuRenderer3DTest, SpreadsAWidePenumbraWithoutGrain) {
                 float most = 0.0F;
                 float sum = 0.0F;
                 for (int y = kSide / 4; y < kSide * 3 / 4; ++y) {
-                    const float share = readLight(image, x, y) / readLight(plain, x, y);
+                    const auto green = static_cast<std::size_t>((y * kSide + x) * 4 + 1);
+                    const float share = shaded.values[green] / plain.values[green];
                     least = std::min(least, share);
                     most = std::max(most, share);
                     sum += share;
