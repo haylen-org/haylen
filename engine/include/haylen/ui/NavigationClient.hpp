@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `2a688cf72eb50dfb69ac6710960bf6e6e0ae328d7f5dd378804d5c73ee16f3cc`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `5bfd11c0a02060f1b9c156df04a2ad4f8b4977e584f4a07f51b888627029682b`.
 #pragma once
 
 #include <array>
@@ -239,9 +239,8 @@ class NavigationClient final {
         }
     };
 
-    // How a screen shows over every GUI.
-    struct Presentation {
-        ScreenClient screen{};
+    // How a presentation shows its screen.
+    struct PresentationOptions {
         std::string_view style{};
         NavigationClient::Transition transition{};
         bool dismissible{};
@@ -258,14 +257,12 @@ class NavigationClient final {
         float width{};
         HaylenHandle anchorGui{};
         std::string_view anchorNode{};
-        HaylenOwner owner{};
         const HaylenStruct* next = nullptr;
 
-        [[nodiscard]] static HaylenUiNavigationPresentation toC(const Presentation& value) noexcept {
-            HaylenUiNavigationPresentation result{};
-            result.header.type = HAYLEN_UI_NAVIGATION_PRESENTATION_TYPE;
+        [[nodiscard]] static HaylenUiNavigationPresentationOptions toC(const PresentationOptions& value) noexcept {
+            HaylenUiNavigationPresentationOptions result{};
+            result.header.type = HAYLEN_UI_NAVIGATION_PRESENTATION_OPTIONS_TYPE;
             result.header.next = value.next;
-            result.screen = value.screen.getObject();
             result.style = haylen::core::ContractValues::toC(value.style);
             result.transition = NavigationClient::Transition::toC(value.transition);
             result.dismissible = value.dismissible;
@@ -283,12 +280,10 @@ class NavigationClient final {
             result.width = value.width;
             result.anchorGui = value.anchorGui;
             result.anchorNode = haylen::core::ContractValues::toC(value.anchorNode);
-            result.owner = value.owner;
             return result;
         }
-        [[nodiscard]] static Presentation fromC(const HaylenUiNavigationPresentation& value) noexcept {
-            Presentation result;
-            result.screen = ScreenClient(value.screen);
+        [[nodiscard]] static PresentationOptions fromC(const HaylenUiNavigationPresentationOptions& value) noexcept {
+            PresentationOptions result;
             result.style = haylen::core::ContractValues::fromC(value.style);
             result.transition = NavigationClient::Transition::fromC(value.transition);
             result.dismissible = value.dismissible;
@@ -305,6 +300,31 @@ class NavigationClient final {
             result.width = value.width;
             result.anchorGui = value.anchorGui;
             result.anchorNode = haylen::core::ContractValues::fromC(value.anchorNode);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // A screen to present over every GUI.
+    struct Presentation {
+        ScreenClient screen{};
+        NavigationClient::PresentationOptions options{};
+        HaylenOwner owner{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenUiNavigationPresentation toC(const Presentation& value) noexcept {
+            HaylenUiNavigationPresentation result{};
+            result.header.type = HAYLEN_UI_NAVIGATION_PRESENTATION_TYPE;
+            result.header.next = value.next;
+            result.screen = value.screen.getObject();
+            result.options = NavigationClient::PresentationOptions::toC(value.options);
+            result.owner = value.owner;
+            return result;
+        }
+        [[nodiscard]] static Presentation fromC(const HaylenUiNavigationPresentation& value) noexcept {
+            Presentation result;
+            result.screen = ScreenClient(value.screen);
+            result.options = NavigationClient::PresentationOptions::fromC(value.options);
             result.owner = value.owner;
             result.next = value.header.next;
             return result;

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `698f7dc313b03ae52facb38d9a61dad7c87346f3d144a765299195217c25377d`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `3df97219b44d91bca96911b1d0aec968d2ac098e6ad895157dc51e016c593832`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -585,10 +585,9 @@ typedef struct HaylenUiNavigationDetent {
 // The id of the type of `HaylenUiNavigationDetent`, the hash of `haylen.ui.Navigation.Detent`.
 static const uint64_t HAYLEN_UI_NAVIGATION_DETENT_TYPE = 0xB58373BB8026066CULL;
 
-// How a screen shows over every GUI.
-typedef struct HaylenUiNavigationPresentation {
+// How a presentation shows its screen.
+typedef struct HaylenUiNavigationPresentationOptions {
     HaylenStruct header;
-    HaylenObject screen;
     HaylenString style;
     HaylenUiNavigationTransition transition;
     bool dismissible;
@@ -606,6 +605,16 @@ typedef struct HaylenUiNavigationPresentation {
     float width;
     HaylenHandle anchorGui;
     HaylenString anchorNode;
+} HaylenUiNavigationPresentationOptions;
+
+// The id of the type of `HaylenUiNavigationPresentationOptions`, the hash of `haylen.ui.Navigation.PresentationOptions`.
+static const uint64_t HAYLEN_UI_NAVIGATION_PRESENTATION_OPTIONS_TYPE = 0x0187A1FA658208C4ULL;
+
+// A screen to present over every GUI.
+typedef struct HaylenUiNavigationPresentation {
+    HaylenStruct header;
+    HaylenObject screen;
+    HaylenUiNavigationPresentationOptions options;
     HaylenOwner owner;
 } HaylenUiNavigationPresentation;
 
@@ -622,6 +631,66 @@ typedef struct HaylenUiNavigationMessageReport {
 
 // The id of the type of `HaylenUiNavigationMessageReport`, the hash of `haylen.ui.Navigation.MessageReport`.
 static const uint64_t HAYLEN_UI_NAVIGATION_MESSAGE_REPORT_TYPE = 0xAE33C35B677384A3ULL;
+
+// What the text of a parameter reads as.
+enum HaylenUiRoutersParameterType { HAYLEN_UI_ROUTERS_PARAMETER_TYPE_STRING = 0, HAYLEN_UI_ROUTERS_PARAMETER_TYPE_INTEGER = 1, HAYLEN_UI_ROUTERS_PARAMETER_TYPE_NUMBER = 2, HAYLEN_UI_ROUTERS_PARAMETER_TYPE_BOOLEAN = 3 };
+
+// A parameter of the query of a link, which a link may leave out.
+typedef struct HaylenUiRoutersParameter {
+    HaylenStruct header;
+    HaylenString name;
+    uint32_t type;
+} HaylenUiRoutersParameter;
+
+// The id of the type of `HaylenUiRoutersParameter`, the hash of `haylen.ui.Routers.Parameter`.
+static const uint64_t HAYLEN_UI_ROUTERS_PARAMETER_TYPE = 0x9B352480A5CAF8D9ULL;
+
+// A route.
+typedef struct HaylenUiRoutersRoute {
+    HaylenStruct header;
+    HaylenString name;
+    HaylenString path;
+    const HaylenUiRoutersParameter* query;
+    size_t queryCount;
+    HaylenString tab;
+    HaylenString parent;
+    bool detail;
+    bool selectsTab;
+    bool presented;
+    HaylenUiNavigationPresentationOptions presentation;
+} HaylenUiRoutersRoute;
+
+// The id of the type of `HaylenUiRoutersRoute`, the hash of `haylen.ui.Routers.Route`.
+static const uint64_t HAYLEN_UI_ROUTERS_ROUTE_TYPE = 0xF14761AC49EDED77ULL;
+
+// What a router is made of.
+typedef struct HaylenUiRoutersOptions {
+    HaylenStruct header;
+    HaylenHandle tabs;
+    HaylenHandle stack;
+    const HaylenUiRoutersRoute* routes;
+    size_t routesCount;
+    const HaylenString* schemes;
+    size_t schemesCount;
+    const HaylenString* hosts;
+    size_t hostsCount;
+    bool links;
+    bool restores;
+} HaylenUiRoutersOptions;
+
+// The id of the type of `HaylenUiRoutersOptions`, the hash of `haylen.ui.Routers.Options`.
+static const uint64_t HAYLEN_UI_ROUTERS_OPTIONS_TYPE = 0xB4C5CA700291B930ULL;
+
+// What a link matches, which stays valid until the next call.
+typedef struct HaylenUiRoutersMatch {
+    HaylenStruct header;
+    bool matched;
+    HaylenString route;
+    HaylenVariant parameters;
+} HaylenUiRoutersMatch;
+
+// The id of the type of `HaylenUiRoutersMatch`, the hash of `haylen.ui.Routers.Match`.
+static const uint64_t HAYLEN_UI_ROUTERS_MATCH_TYPE = 0xFD8C21A6246291F7ULL;
 
 // What the nodes of a kind are: the type of their properties, the children they hold, the parts, style properties and variants that styles name, whether the focus reaches them and what makes them a control.
 typedef struct HaylenUiComponentKindsDescription {
@@ -745,6 +814,14 @@ typedef struct HaylenUiScreenTable {
     // The screen left its stack or its presentation for good, and its GUI unmounts right after.
     void (*remove)(void* self);
 } HaylenUiScreenTable;
+
+// What makes the screens of the routes of a router of `haylen.ui.Routers`.
+typedef struct HaylenUiRouteScreensTable {
+    // Returns the screen of a route, which the navigation shows and ends with its `remove` as every screen.
+    HaylenResult (*makeScreen)(void* self, HaylenString route, HaylenVariant parameters, HaylenObject* result, HaylenError* error);
+    // Hears of a link that opened the app and that no route matches, which the engine logs as an error too.
+    void (*unmatched)(void* self, HaylenString link);
+} HaylenUiRouteScreensTable;
 
 // How a screen of the navigation looks at a point of its transition, which `haylen.ui.NavigationEffects` keeps by name, such as an effect that flips the screens like cards. The navigation asks it in every frame of a transition for each screen that comes or goes, and draws the screen, with the surface of its presentation, moved by the offset of the pose and scaled around its center, faded and tinted by the rest of it.
 typedef struct HaylenUiNavigationEffectTable {
@@ -987,6 +1064,29 @@ typedef struct HaylenUiNavigationTable {
     // Dismisses a presentation with its transition, whose handle goes stale once it left.
     HaylenResult (*dismiss)(void* self, HaylenHandle presentation, HaylenError* error);
 } HaylenUiNavigationTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenUiRoutersTable`.
+static const char HAYLEN_UI_ROUTERS_SERVICE[] = "haylen.ui.Routers";
+
+// The routes of an app or of a plugin, which turn a link or a location into the state of the navigation: the selected tab, the screens of its stack with their parents under them, the detail of a split and the presentations. Each route has a path of segments, some of which are typed parameters, such as `artist/{id:integer}`, and names no screen itself: the plugin makes the screen of a route from its parameters as the router asks for it.
+typedef struct HaylenUiRoutersTable {
+    // Makes a router over the tabs or the stack of `haylen.ui.Navigation`. Fails with `invalid` for no tabs and no stack or both, a route without a name or a path, a name that two routes take, a parent or a tab that is not there and a path that does not read.
+    HaylenResult (*create)(void* self, HaylenOwner owner, HaylenObject screens, const HaylenUiRoutersOptions* options, HaylenHandle* result, HaylenError* error);
+    // Builds the state that a link or a location opens: dismisses the modal presentations, selects the tab of its route, sets the stack to its root with the screens of the route and its parents, and shows the detail or presents the screen of a route that does. Fails with `invalid` for a link that no route matches.
+    HaylenResult (*open)(void* self, HaylenHandle router, HaylenString link, const HaylenUiNavigationTransition* transition, HaylenError* error);
+    // Shows the screen of a location in the flow that shows now: pushes it on the stack of the selected tab, shows it as a detail or presents it. Fails with `invalid` for a location that no route matches.
+    HaylenResult (*push)(void* self, HaylenHandle router, HaylenString location, const HaylenUiNavigationTransition* transition, HaylenError* error);
+    // Returns the route that a link or a location matches, without opening it. Fails with `invalid` for a parameter of the query whose text does not read as its type.
+    HaylenResult (*match)(void* self, HaylenHandle router, HaylenString link, HaylenUiRoutersMatch* result, HaylenError* error);
+    // Returns the location that the router showed a screen for, such as for a link that the person shares, or an empty text for a screen that it did not show. The text stays valid until the next call.
+    HaylenResult (*getLocation)(void* self, HaylenHandle router, HaylenObject screen, HaylenString* result, HaylenError* error);
+    // Returns the state of the navigation, the selected tab with the locations of the screens of every stack, of the details and of the presentations, which stays valid until the next call.
+    HaylenResult (*save)(void* self, HaylenHandle router, HaylenVariant* result, HaylenError* error);
+    // Builds a state of `save` again and leaves out the locations that no route matches anymore.
+    HaylenResult (*restore)(void* self, HaylenHandle router, HaylenVariant state, HaylenError* error);
+    // Closes a router, which opens no more links and keeps no more state. The screens that it showed stay.
+    HaylenResult (*release)(void* self, HaylenHandle router, HaylenError* error);
+} HaylenUiRoutersTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenUiNavigationEffectsTable`.
 static const char HAYLEN_UI_NAVIGATION_EFFECTS_SERVICE[] = "haylen.ui.NavigationEffects";

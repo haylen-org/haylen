@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 401 of the contract.
+The engine follows version 402 of the contract.
 
 ## The context ai
 
@@ -19345,6 +19345,17 @@ In Lua: the module `haylen.plugins` reaches it.
 | `back()` | `bool` | `frame` | None | Hears that the system back is about to take the screen away, such as to ask first whether to drop a draft. |
 | `remove()` | Nothing | `frame` | None | The screen left its stack or its presentation for good, and its GUI unmounts right after. |
 
+### `haylen.ui.RouteScreens`
+
+An interface. What makes the screens of the routes of a router of `haylen.ui.Routers`. The C++ layer calls it through `ui::RouteScreensClient` and implements it through `ui::RouteScreensProvider`.
+
+In Lua: the module `haylen.ui` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `makeScreen(route: string, parameters: variant)` | `object<Screen>` | `frame` | `failed` | Returns the screen of a route, which the navigation shows and ends with its `remove` as every screen. |
+| `unmatched(link: string)` | Nothing | `frame` | None | Hears of a link that opened the app and that no route matches, which the engine logs as an error too. |
+
 ### `haylen.ui.NavigationEffect`
 
 An interface. How a screen of the navigation looks at a point of its transition, which `haylen.ui.NavigationEffects` keeps by name, such as an effect that flips the screens like cards. The navigation asks it in every frame of a transition for each screen that comes or goes, and draws the screen, with the surface of its presentation, moved by the offset of the pose and scaled around its center, faded and tinted by the rest of it. The C++ layer calls it through `ui::NavigationEffectClient` and implements it through `ui::NavigationEffectProvider`.
@@ -20221,13 +20232,12 @@ A height a sheet rests at.
 | `kind` | `enum<DetentKind>` | What the height follows. |
 | `height` | `f32` | The height in UI units above the bottom of the safe area, for the kind `height`. |
 
-#### The struct `Navigation.Presentation` of ui
+#### The struct `Navigation.PresentationOptions` of ui
 
-How a screen shows over every GUI.
+How a presentation shows its screen.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `screen` | `object<Screen>` | The screen that the presentation shows. |
 | `style` | `string` | The name of a style of `haylen.ui.PresentationStyles`, such as `sheet`, `fullScreen`, `dialog`, `drawer`, `popover` or a style that a plugin added, or empty for a sheet. |
 | `transition` | `struct<Transition>` | How the presentation arrives and leaves. |
 | `dismissible` | `bool` | Whether the person dismisses it with a tap on the backdrop, a drag, Escape or the system back. |
@@ -20244,6 +20254,15 @@ How a screen shows over every GUI.
 | `width` | `f32` | The width of a popover and of a drawer in UI units, or 0 for the width of the engine. |
 | `anchorGui` | `handle<Gui>` | The handle of the mounted GUI of the node that a popover points at, or 0 for no anchor. |
 | `anchorNode` | `string` | The id of the node that a popover points at. |
+
+#### The struct `Navigation.Presentation` of ui
+
+A screen to present over every GUI.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `screen` | `object<Screen>` | The screen that the presentation shows. |
+| `options` | `struct<PresentationOptions>` | How the presentation shows it. |
 | `owner` | `owner` | The owner whose end dismisses the presentation at once, or 0 for a presentation that stays until it is dismissed. |
 
 #### The struct `Navigation.MessageReport` of ui
@@ -20255,6 +20274,83 @@ What happened to a message.
 | `message` | `handle<Message>` | The message, whose handle is stale in every event but `appeared`. |
 | `event` | `enum<MessageEvent>` | The kind of the event. |
 | `reason` | `enum<MessageReason>` | Why the message left, for every event but `appeared`, which gives `timeout`. |
+
+### `haylen.ui.Routers`
+
+A singleton service. The routes of an app or of a plugin, which turn a link or a location into the state of the navigation: the selected tab, the screens of its stack with their parents under them, the detail of a split and the presentations. Each route has a path of segments, some of which are typed parameters, such as `artist/{id:integer}`, and names no screen itself: the plugin makes the screen of a route from its parameters as the router asks for it. The C++ layer calls it through `ui::RoutersClient` and implements it through `ui::RoutersProvider`.
+
+In Lua: the module `haylen.ui` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `create(owner: owner, screens: object<RouteScreens>, options: struct<Options>)` | `handle<Router>` | `frame` | `invalid`, `notFound`, `stale`, `failed`, `unsupported` | Makes a router over the tabs or the stack of `haylen.ui.Navigation`. Fails with `invalid` for no tabs and no stack or both, a route without a name or a path, a name that two routes take, a parent or a tab that is not there and a path that does not read. |
+| `open(router: handle<Router>, link: string, transition: struct<Navigation.Transition>)` | Nothing | `frame` | `invalid`, `stale`, `failed`, `unsupported` | Builds the state that a link or a location opens: dismisses the modal presentations, selects the tab of its route, sets the stack to its root with the screens of the route and its parents, and shows the detail or presents the screen of a route that does. Fails with `invalid` for a link that no route matches. |
+| `push(router: handle<Router>, location: string, transition: struct<Navigation.Transition>)` | Nothing | `frame` | `invalid`, `stale`, `failed`, `unsupported` | Shows the screen of a location in the flow that shows now: pushes it on the stack of the selected tab, shows it as a detail or presents it. Fails with `invalid` for a location that no route matches. |
+| `match(router: handle<Router>, link: string)` | `struct<Match>` | `frame` | `invalid`, `stale` | Returns the route that a link or a location matches, without opening it. Fails with `invalid` for a parameter of the query whose text does not read as its type. |
+| `getLocation(router: handle<Router>, screen: object<Screen>)` | `string` | `frame` | `stale` | Returns the location that the router showed a screen for, such as for a link that the person shares, or an empty text for a screen that it did not show. The text stays valid until the next call. |
+| `save(router: handle<Router>)` | `variant` | `frame` | `stale` | Returns the state of the navigation, the selected tab with the locations of the screens of every stack, of the details and of the presentations, which stays valid until the next call. |
+| `restore(router: handle<Router>, state: variant)` | Nothing | `frame` | `invalid`, `stale`, `failed` | Builds a state of `save` again and leaves out the locations that no route matches anymore. |
+| `release(router: handle<Router>)` | Nothing | `frame` | `stale` | Closes a router, which opens no more links and keeps no more state. The screens that it showed stay. |
+
+#### The enum `Routers.ParameterType` of ui
+
+What the text of a parameter reads as.
+
+| Value | Description |
+| --- | --- |
+| `string` | Any text. |
+| `integer` | A whole number. |
+| `number` | A number. |
+| `boolean` | The text `true` or `false`. |
+
+#### The struct `Routers.Parameter` of ui
+
+A parameter of the query of a link, which a link may leave out.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | Its name. |
+| `type` | `enum<ParameterType>` | What its text reads as. |
+
+#### The struct `Routers.Route` of ui
+
+A route.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The name of the route, which `makeScreen` hears and which other routes name as their parent. |
+| `path` | `string` | The segments of its path, each a literal or a parameter such as `{id}` or `{id:integer}`. |
+| `query` | `list<struct<Parameter>>` | The parameters of the query that the route reads. |
+| `tab` | `string` | The id of the tab that the route shows in, or an empty text for the tab of its nearest parent that names one, or else the selected tab. |
+| `parent` | `string` | The name of the route whose screens lie under the screen of this one, made from the same parameters, or an empty text. |
+| `detail` | `bool` | Whether the screen shows as the detail of the split that the screen under it holds. |
+| `selectsTab` | `bool` | Whether the route only selects its tab and shows the root of the tab, and so makes no screen. |
+| `presented` | `bool` | Whether the screen shows over everything as `presentation` says instead of in a stack. |
+| `presentation` | `struct<Navigation.PresentationOptions>` | How the screen of a presented route shows. |
+
+#### The struct `Routers.Options` of ui
+
+What a router is made of.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `tabs` | `handle<Navigation.Tabs>` | The tabs whose stacks show the screens of the routes, or 0 for a router of one stack. |
+| `stack` | `handle<Navigation.Stack>` | The stack that shows the screens of a router without tabs, or 0. |
+| `routes` | `list<struct<Route>>` | The routes. |
+| `schemes` | `list<string>` | The schemes of the links of the app, such as `music`, whose host is the first segment of their path. |
+| `hosts` | `list<string>` | The hosts of the web links of the app, such as `music.example.com`. A link of another scheme or host matches no route. |
+| `links` | `bool` | Whether the router opens the links that open the app or arrive while it runs. |
+| `restores` | `bool` | Whether the router keeps the state of the navigation and builds it again when the app starts after a restart or after the system ended it in the background. |
+
+#### The struct `Routers.Match` of ui
+
+What a link matches, which stays valid until the next call.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `matched` | `bool` | Whether a route matches. |
+| `route` | `string` | The name of the route. |
+| `parameters` | `variant` | The parameters of the path and of the query by their names, in their types. |
 
 ### `haylen.ui.NavigationEffects`
 

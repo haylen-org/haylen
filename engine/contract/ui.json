@@ -778,6 +778,52 @@
       ]
     },
     {
+      "name": "RouteScreens",
+      "documentation": "What makes the screens of the routes of a router of `haylen.ui.Routers`.",
+      "lua": {
+        "module": "haylen.ui"
+      },
+      "functions": [
+        {
+          "name": "makeScreen",
+          "documentation": "Returns the screen of a route, which the navigation shows and ends with its `remove` as every screen.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "route",
+              "type": "string",
+              "documentation": "The name of the route."
+            },
+            {
+              "name": "parameters",
+              "type": "variant",
+              "documentation": "The parameters of the link by their names, in their types."
+            }
+          ],
+          "returns": {
+            "type": "object<Screen>",
+            "documentation": "The screen, which stays valid until its `remove`."
+          }
+        },
+        {
+          "name": "unmatched",
+          "documentation": "Hears of a link that opened the app and that no route matches, which the engine logs as an error too.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {
+              "name": "link",
+              "type": "string",
+              "documentation": "The link."
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "NavigationEffect",
       "documentation": "How a screen of the navigation looks at a point of its transition, which `haylen.ui.NavigationEffects` keeps by name, such as an effect that flips the screens like cards. The navigation asks it in every frame of a transition for each screen that comes or goes, and draws the screen, with the surface of its presentation, moved by the offset of the pose and scaled around its center, faded and tinted by the rest of it.",
       "lua": {
@@ -4180,14 +4226,9 @@
           ]
         },
         {
-          "name": "Presentation",
-          "documentation": "How a screen shows over every GUI.",
+          "name": "PresentationOptions",
+          "documentation": "How a presentation shows its screen.",
           "fields": [
-            {
-              "name": "screen",
-              "type": "object<Screen>",
-              "documentation": "The screen that the presentation shows."
-            },
             {
               "name": "style",
               "type": "string",
@@ -4267,6 +4308,22 @@
               "name": "anchorNode",
               "type": "string",
               "documentation": "The id of the node that a popover points at."
+            }
+          ]
+        },
+        {
+          "name": "Presentation",
+          "documentation": "A screen to present over every GUI.",
+          "fields": [
+            {
+              "name": "screen",
+              "type": "object<Screen>",
+              "documentation": "The screen that the presentation shows."
+            },
+            {
+              "name": "options",
+              "type": "struct<PresentationOptions>",
+              "documentation": "How the presentation shows it."
             },
             {
               "name": "owner",
@@ -4423,6 +4480,365 @@
             {
               "name": "owner",
               "documentation": "Its owner ended."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Routers",
+      "kind": "singleton",
+      "documentation": "The routes of an app or of a plugin, which turn a link or a location into the state of the navigation: the selected tab, the screens of its stack with their parents under them, the detail of a split and the presentations. Each route has a path of segments, some of which are typed parameters, such as `artist/{id:integer}`, and names no screen itself: the plugin makes the screen of a route from its parameters as the router asks for it.",
+      "lua": {
+        "module": "haylen.ui"
+      },
+      "enums": [
+        {
+          "name": "ParameterType",
+          "documentation": "What the text of a parameter reads as.",
+          "values": [
+            {
+              "name": "string",
+              "documentation": "Any text."
+            },
+            {
+              "name": "integer",
+              "documentation": "A whole number."
+            },
+            {
+              "name": "number",
+              "documentation": "A number."
+            },
+            {
+              "name": "boolean",
+              "documentation": "The text `true` or `false`."
+            }
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Parameter",
+          "documentation": "A parameter of the query of a link, which a link may leave out.",
+          "fields": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "Its name."
+            },
+            {
+              "name": "type",
+              "type": "enum<ParameterType>",
+              "documentation": "What its text reads as."
+            }
+          ]
+        },
+        {
+          "name": "Route",
+          "documentation": "A route.",
+          "fields": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the route, which `makeScreen` hears and which other routes name as their parent."
+            },
+            {
+              "name": "path",
+              "type": "string",
+              "documentation": "The segments of its path, each a literal or a parameter such as `{id}` or `{id:integer}`."
+            },
+            {
+              "name": "query",
+              "type": "list<struct<Parameter>>",
+              "documentation": "The parameters of the query that the route reads."
+            },
+            {
+              "name": "tab",
+              "type": "string",
+              "documentation": "The id of the tab that the route shows in, or an empty text for the tab of its nearest parent that names one, or else the selected tab."
+            },
+            {
+              "name": "parent",
+              "type": "string",
+              "documentation": "The name of the route whose screens lie under the screen of this one, made from the same parameters, or an empty text."
+            },
+            {
+              "name": "detail",
+              "type": "bool",
+              "documentation": "Whether the screen shows as the detail of the split that the screen under it holds."
+            },
+            {
+              "name": "selectsTab",
+              "type": "bool",
+              "documentation": "Whether the route only selects its tab and shows the root of the tab, and so makes no screen."
+            },
+            {
+              "name": "presented",
+              "type": "bool",
+              "documentation": "Whether the screen shows over everything as `presentation` says instead of in a stack."
+            },
+            {
+              "name": "presentation",
+              "type": "struct<Navigation.PresentationOptions>",
+              "documentation": "How the screen of a presented route shows."
+            }
+          ]
+        },
+        {
+          "name": "Options",
+          "documentation": "What a router is made of.",
+          "fields": [
+            {
+              "name": "tabs",
+              "type": "handle<Navigation.Tabs>",
+              "documentation": "The tabs whose stacks show the screens of the routes, or 0 for a router of one stack."
+            },
+            {
+              "name": "stack",
+              "type": "handle<Navigation.Stack>",
+              "documentation": "The stack that shows the screens of a router without tabs, or 0."
+            },
+            {
+              "name": "routes",
+              "type": "list<struct<Route>>",
+              "documentation": "The routes."
+            },
+            {
+              "name": "schemes",
+              "type": "list<string>",
+              "documentation": "The schemes of the links of the app, such as `music`, whose host is the first segment of their path."
+            },
+            {
+              "name": "hosts",
+              "type": "list<string>",
+              "documentation": "The hosts of the web links of the app, such as `music.example.com`. A link of another scheme or host matches no route."
+            },
+            {
+              "name": "links",
+              "type": "bool",
+              "documentation": "Whether the router opens the links that open the app or arrive while it runs."
+            },
+            {
+              "name": "restores",
+              "type": "bool",
+              "documentation": "Whether the router keeps the state of the navigation and builds it again when the app starts after a restart or after the system ended it in the background."
+            }
+          ]
+        },
+        {
+          "name": "Match",
+          "documentation": "What a link matches, which stays valid until the next call.",
+          "fields": [
+            {
+              "name": "matched",
+              "type": "bool",
+              "documentation": "Whether a route matches."
+            },
+            {
+              "name": "route",
+              "type": "string",
+              "documentation": "The name of the route."
+            },
+            {
+              "name": "parameters",
+              "type": "variant",
+              "documentation": "The parameters of the path and of the query by their names, in their types."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "create",
+          "documentation": "Makes a router over the tabs or the stack of `haylen.ui.Navigation`. Fails with `invalid` for no tabs and no stack or both, a route without a name or a path, a name that two routes take, a parent or a tab that is not there and a path that does not read.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "notFound",
+            "stale",
+            "failed",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end closes the router, or 0 for a router that stays until it is released."
+            },
+            {
+              "name": "screens",
+              "type": "object<RouteScreens>",
+              "documentation": "What makes the screens of the routes, which stays valid until the router closes."
+            },
+            {
+              "name": "options",
+              "type": "struct<Options>",
+              "documentation": "What the router is made of."
+            }
+          ],
+          "returns": {
+            "type": "handle<Router>",
+            "documentation": "The router, which the caller releases."
+          }
+        },
+        {
+          "name": "open",
+          "documentation": "Builds the state that a link or a location opens: dismisses the modal presentations, selects the tab of its route, sets the stack to its root with the screens of the route and its parents, and shows the detail or presents the screen of a route that does. Fails with `invalid` for a link that no route matches.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "failed",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "router",
+              "type": "handle<Router>",
+              "documentation": "The router."
+            },
+            {
+              "name": "link",
+              "type": "string",
+              "documentation": "The link or the location, such as `music://artist/7` or `artist/7`."
+            },
+            {
+              "name": "transition",
+              "type": "struct<Navigation.Transition>",
+              "documentation": "How the change moves, or an empty effect for the transition that the change takes by itself."
+            }
+          ]
+        },
+        {
+          "name": "push",
+          "documentation": "Shows the screen of a location in the flow that shows now: pushes it on the stack of the selected tab, shows it as a detail or presents it. Fails with `invalid` for a location that no route matches.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "failed",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "router",
+              "type": "handle<Router>",
+              "documentation": "The router."
+            },
+            {
+              "name": "location",
+              "type": "string",
+              "documentation": "The location."
+            },
+            {
+              "name": "transition",
+              "type": "struct<Navigation.Transition>",
+              "documentation": "How the change moves, or an empty effect for the transition that the change takes by itself."
+            }
+          ]
+        },
+        {
+          "name": "match",
+          "documentation": "Returns the route that a link or a location matches, without opening it. Fails with `invalid` for a parameter of the query whose text does not read as its type.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "router",
+              "type": "handle<Router>",
+              "documentation": "The router."
+            },
+            {
+              "name": "link",
+              "type": "string",
+              "documentation": "The link or the location."
+            }
+          ],
+          "returns": {
+            "type": "struct<Match>",
+            "documentation": "What it matches."
+          }
+        },
+        {
+          "name": "getLocation",
+          "documentation": "Returns the location that the router showed a screen for, such as for a link that the person shares, or an empty text for a screen that it did not show. The text stays valid until the next call.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "router",
+              "type": "handle<Router>",
+              "documentation": "The router."
+            },
+            {
+              "name": "screen",
+              "type": "object<Screen>",
+              "documentation": "The screen, as `makeScreen` returned it."
+            }
+          ],
+          "returns": {
+            "type": "string",
+            "documentation": "The location."
+          }
+        },
+        {
+          "name": "save",
+          "documentation": "Returns the state of the navigation, the selected tab with the locations of the screens of every stack, of the details and of the presentations, which stays valid until the next call.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "router",
+              "type": "handle<Router>",
+              "documentation": "The router."
+            }
+          ],
+          "returns": {
+            "type": "variant",
+            "documentation": "The state, a map that `restore` takes."
+          }
+        },
+        {
+          "name": "restore",
+          "documentation": "Builds a state of `save` again and leaves out the locations that no route matches anymore.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "router",
+              "type": "handle<Router>",
+              "documentation": "The router."
+            },
+            {
+              "name": "state",
+              "type": "variant",
+              "documentation": "The state."
+            }
+          ]
+        },
+        {
+          "name": "release",
+          "documentation": "Closes a router, which opens no more links and keeps no more state. The screens that it showed stay.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "router",
+              "type": "handle<Router>",
+              "documentation": "The router."
             }
           ]
         }

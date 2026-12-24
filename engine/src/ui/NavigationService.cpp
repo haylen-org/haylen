@@ -242,9 +242,27 @@ void NavigationService::closeSplit(HaylenHandle split) {
     close(split, "split");
 }
 
-// The values that a plugin leaves at 0, an empty style, a transparent color and no detents take what the engine gives every presentation.
 HaylenHandle NavigationService::present(const NavigationClient::Presentation& options) {
     const core::Lifetime owner = lifetimes->toLifetime(options.owner);
+    Presentation::Options presented = toPresentation(options.options);
+    std::shared_ptr<Screen> screen = toScreen(options.screen);
+    const std::shared_ptr<Presentation> presentation = refuseInvalid([&] { return ui.getNavigation().present(std::move(screen), std::move(presented)); });
+    return add(std::weak_ptr<Presentation>(presentation), owner);
+}
+
+void NavigationService::dismiss(HaylenHandle presentation) {
+    find<Presentation>(presentation, "presentation")->dismiss();
+}
+
+std::shared_ptr<NavigationTabs> NavigationService::getTabs(HaylenHandle tabs) const {
+    return find<NavigationTabs>(tabs, "tabs");
+}
+
+std::shared_ptr<NavigationStack> NavigationService::getStack(HaylenHandle stack) const {
+    return find<NavigationStack>(stack, "stack");
+}
+
+Presentation::Options NavigationService::toPresentation(const NavigationClient::PresentationOptions& options) const {
     Presentation::Options presented{
         .style = options.style.empty() ? std::string(Presentation::kSheet) : std::string(options.style),
         .transition = toTransition(options.transition),
@@ -255,18 +273,23 @@ HaylenHandle NavigationService::present(const NavigationClient::Presentation& op
     if (options.color.a > 0.0F) {
         presented.color = options.color;
     }
+
     if (options.blur != 0.0F) {
         presented.blur = options.blur;
     }
+
     if (options.opacity != 0.0F) {
         presented.opacity = options.opacity;
     }
+
     if (options.maxWidth > 0.0F) {
         presented.maxWidth = options.maxWidth;
     }
+
     if (options.maxHeight > 0.0F) {
         presented.maxHeight = options.maxHeight;
     }
+
     if (options.width > 0.0F) {
         presented.width = options.width;
     }
@@ -285,17 +308,12 @@ HaylenHandle NavigationService::present(const NavigationClient::Presentation& op
     if (options.grabber != NavigationClient::Grabber::Automatic) {
         presented.grabber = options.grabber == NavigationClient::Grabber::Shown;
     }
+
     if (options.anchorGui != 0) {
         presented.anchor = toRegion(options.anchorGui, options.anchorNode);
     }
 
-    std::shared_ptr<Screen> screen = toScreen(options.screen);
-    const std::shared_ptr<Presentation> presentation = refuseInvalid([&] { return ui.getNavigation().present(std::move(screen), std::move(presented)); });
-    return add(std::weak_ptr<Presentation>(presentation), owner);
-}
-
-void NavigationService::dismiss(HaylenHandle presentation) {
-    find<Presentation>(presentation, "presentation")->dismiss();
+    return presented;
 }
 
 // The handles of what closed in other ways leave with the next one that a plugin makes.

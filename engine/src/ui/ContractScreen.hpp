@@ -23,6 +23,11 @@ class ContractScreen final : public Screen {
     [[nodiscard]] bool back(core::Engine& engine) override;
     void remove(core::Engine& engine) override;
 
+    // Whether the screen runs the object of the plugin.
+    [[nodiscard]] bool shows(ScreenClient client) const noexcept {
+        return screen.getObject().self == client.getObject().self;
+    }
+
   private:
     Ui& ui;
     ScreenClient screen;

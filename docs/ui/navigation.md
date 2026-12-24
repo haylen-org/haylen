@@ -469,3 +469,12 @@ const auto navigation = engine.getClient<haylen::ui::NavigationClient>();
 const HaylenHandle stack = navigation.createStack({.gui = frame, .node = "middle", .root = home.getClient(), .owner = owner});
 navigation.push(stack, detail.getClient(), {.effect = "slide"});
 ```
+
+The routes of a plugin open its screens by links, as [the routes of an app](#routes-for-links) do, through the service `haylen.ui.Routers`. Its `create` takes the tabs or the stack that show the screens, the routes with their paths, and an object of the interface `haylen.ui.RouteScreens`, whose `makeScreen` returns the screen of a route from the parameters of the link and whose `unmatched` hears of a link that no route takes. The functions `open`, `push`, `match`, `getLocation`, `save` and `restore` do what a `Router` does.
+
+```cpp
+const std::array routes{RoutersClient::Route::toC({.name = "artist", .path = "artist/{id:integer}"}), RoutersClient::Route::toC({.name = "album", .path = "artist/{id:integer}/album/{name}", .parent = "artist"})};
+const std::array schemes{haylen::core::ContractValues::toC("music")};
+const HaylenHandle router = routers.create(owner, screens.getClient(), {.stack = stack, .routes = routes, .schemes = schemes, .links = true});
+routers.open(router, "music://artist/7/album/Blue%20Sea", {});
+```

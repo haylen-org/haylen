@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `449ec4dfb71c5dacc5112a2a9cb3eb0c4ac14814cc89f4086c7f394aa59a84f2`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d430e06d0eb6e929fe3d73cfba19b6144d395bed0a06b88aa058b2b92784f43b`.
 #pragma once
 
 #include <array>
@@ -375,6 +375,15 @@ class NavigationClientBinding final {
         const int table = lua_absindex(L, index);
         haylen::ui::NavigationClient::Presentation result;
         haylen::lua::ContractValues::requireField(L, table, "screen", [&] { result.screen = readUiScreenObject(L, -1, storage); });
+        haylen::lua::ContractValues::readField(L, table, "options", [&] { result.options = readUiNavigationPresentationOptions(L, -1, storage); });
+        haylen::lua::ContractValues::readField(L, table, "owner", [&] { result.owner = haylen::lua::ContractValues::readOwner(L, -1); });
+        return result;
+    }
+
+    [[nodiscard]] static haylen::ui::NavigationClient::PresentationOptions readUiNavigationPresentationOptions(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
+        const int table = lua_absindex(L, index);
+        haylen::ui::NavigationClient::PresentationOptions result;
         haylen::lua::ContractValues::readField(L, table, "style", [&] { result.style = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         haylen::lua::ContractValues::readField(L, table, "transition", [&] { result.transition = readUiNavigationTransition(L, -1, storage); });
         haylen::lua::ContractValues::readField(L, table, "dismissible", [&] { result.dismissible = haylen::lua::Stack::read<bool>(L, -1); });
@@ -391,7 +400,6 @@ class NavigationClientBinding final {
         haylen::lua::ContractValues::readField(L, table, "width", [&] { result.width = haylen::lua::Stack::read<float>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "anchorGui", [&] { result.anchorGui = haylen::lua::Stack::read<HaylenHandle>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "anchorNode", [&] { result.anchorNode = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
-        haylen::lua::ContractValues::readField(L, table, "owner", [&] { result.owner = haylen::lua::ContractValues::readOwner(L, -1); });
         return result;
     }
 

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f1fba28a5803bd034f8768bc5720e5e9762b7407e84fd8dd44c7c9b6eb40077f`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `211b89cc3d3fa8fcaf8a6133148855468b3968a8a9edf1bd61299af08925f599`.
 #pragma once
 
 #include <cstddef>
@@ -314,9 +314,17 @@ class ScriptedNavigationProvider final : public haylen::ui::NavigationProvider, 
     }
 
     static void pushUiNavigationPresentation(lua_State* L, const haylen::ui::NavigationClient::Presentation& value) {
-        lua_createtable(L, 0, 18);
+        lua_createtable(L, 0, 3);
         haylen::lua::ContractValues::pushObject(L, value.screen.getObject(), "haylen.ui.Screen");
         lua_setfield(L, -2, "screen");
+        pushUiNavigationPresentationOptions(L, value.options);
+        lua_setfield(L, -2, "options");
+        haylen::lua::ContractValues::pushOwner(L, value.owner);
+        lua_setfield(L, -2, "owner");
+    }
+
+    static void pushUiNavigationPresentationOptions(lua_State* L, const haylen::ui::NavigationClient::PresentationOptions& value) {
+        lua_createtable(L, 0, 16);
         haylen::lua::Stack::push(L, value.style);
         lua_setfield(L, -2, "style");
         pushUiNavigationTransition(L, value.transition);
@@ -349,8 +357,6 @@ class ScriptedNavigationProvider final : public haylen::ui::NavigationProvider, 
         lua_setfield(L, -2, "anchorGui");
         haylen::lua::Stack::push(L, value.anchorNode);
         lua_setfield(L, -2, "anchorNode");
-        haylen::lua::ContractValues::pushOwner(L, value.owner);
-        lua_setfield(L, -2, "owner");
     }
 
     static void pushUiNavigationSplit(lua_State* L, const haylen::ui::NavigationClient::Split& value) {

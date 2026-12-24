@@ -652,7 +652,7 @@ TEST_F(UiServicesTest, ShowsTheScreensOfAPluginInTabsASplitAndAPresentation) {
 
     Page sheet("Sheet", log);
     const std::array<HaylenUiNavigationDetent, 1> detents{NavigationClient::Detent::toC({.kind = NavigationClient::DetentKind::Medium, .height = 0.0F})};
-    const HaylenHandle presented = navigation.present({.screen = sheet.getClient(), .dismissible = true, .modal = true, .detents = detents});
+    const HaylenHandle presented = navigation.present({.screen = sheet.getClient(), .options = {.dismissible = true, .modal = true, .detents = detents}});
     frames(kSettleFrames);
     EXPECT_TRUE(hasText("Sheet"));
     ASSERT_EQ(getUi().getNavigation().getPresentations().size(), 1U);
@@ -671,7 +671,7 @@ TEST_F(UiServicesTest, LaysOutAPresentationWithTheStyleOfAPlugin) {
     EndPanel style;
     const auto styles = getEngine().getClient<PresentationStylesClient>();
     const HaylenHandle added = styles.add("test.endPanel", style.getClient(), 0);
-    static_cast<void>(navigation.present({.screen = panel.getClient(), .style = "test.endPanel", .dismissible = true, .modal = false, .width = 400.0F}));
+    static_cast<void>(navigation.present({.screen = panel.getClient(), .options = {.style = "test.endPanel", .dismissible = true, .modal = false, .width = 400.0F}}));
     frames(kSettleFrames);
     ASSERT_TRUE(hasText("Panel"));
     const math::Rect2D safe = getUi().getBackend().getLiftedSafeRect();
@@ -682,7 +682,7 @@ TEST_F(UiServicesTest, LaysOutAPresentationWithTheStyleOfAPlugin) {
     EXPECT_FALSE(hasText("Panel"));
     EXPECT_TRUE(logged(log, "Panel remove"));
     Page later("Later", log);
-    EXPECT_EQ(resultOf([&] { static_cast<void>(navigation.present({.screen = later.getClient(), .style = "test.endPanel", .dismissible = true, .modal = true})); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(navigation.present({.screen = later.getClient(), .options = {.style = "test.endPanel", .dismissible = true, .modal = true}})); }), HAYLEN_RESULT_INVALID);
 }
 
 // A node of a kind of a plugin takes its typed properties from its JSON and from tools, measures and paints through the plugin, and the kind leaves with its owner.

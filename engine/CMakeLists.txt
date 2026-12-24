@@ -1299,6 +1299,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/ContractNavigationEffect.cpp
   src/ui/ContractPresentationStyle.cpp
   src/ui/ContractPropertyEditor.cpp
+  src/ui/ContractRouter.cpp
   src/ui/ContractScreen.cpp
   src/ui/ContractPainter.cpp
   src/ui/DisplayList.cpp
@@ -1370,6 +1371,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/NavigationInput.cpp
   src/ui/NavigationLink.cpp
   src/ui/NavigationService.cpp
+  src/ui/RoutersService.cpp
   src/ui/NavigationSplit.cpp
   src/ui/NavigationStack.cpp
   src/ui/NavigationTabs.cpp

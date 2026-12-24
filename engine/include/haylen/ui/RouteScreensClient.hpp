@@ -1,0 +1,49 @@
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `f993f92d08b83471d785a9e01ad94cdf2f00045681a81c44670548213da1aa34`.
+#pragma once
+
+#include <cstdint>
+#include <string_view>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/contract/c/HaylenUi.h"
+#include "haylen/core/ContractGuard.hpp"
+#include "haylen/core/ContractValues.hpp"
+#include "haylen/core/Variant.hpp"
+#include "haylen/ui/ScreenClient.hpp"
+
+namespace haylen::ui {
+
+// The client of the interface `haylen.ui.RouteScreens`, which calls the table of its provider. What makes the screens of the routes of a router of `haylen.ui.Routers`.
+class RouteScreensClient final {
+  public:
+    static constexpr std::string_view kName = "haylen.ui.RouteScreens";
+
+    RouteScreensClient() = default;
+    explicit RouteScreensClient(HaylenObject object) noexcept : table(static_cast<const HaylenUiRouteScreensTable*>(object.table)), self(object.self) {}
+
+    [[nodiscard]] bool isPresent() const noexcept {
+        return table != nullptr;
+    }
+    [[nodiscard]] HaylenObject getObject() const noexcept {
+        return {table, self};
+    }
+
+    [[nodiscard]] ScreenClient makeScreen(std::string_view route, const haylen::core::Variant& parameters) const {
+        HaylenObject result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->makeScreen(self, haylen::core::ContractValues::toC(route), haylen::core::ContractValues::toC(parameters), &result, failure.getError());
+        failure.check(code, kName, "makeScreen");
+        failure.require(result, kName, "makeScreen");
+        return ScreenClient(result);
+    }
+
+    void unmatched(std::string_view link) const noexcept {
+        table->unmatched(self, haylen::core::ContractValues::toC(link));
+    }
+
+  private:
+    const HaylenUiRouteScreensTable* table = nullptr;
+    void* self = nullptr;
+};
+
+} // namespace haylen::ui

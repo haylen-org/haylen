@@ -40,6 +40,7 @@
 #include "haylen/ui/NavigationEffectsClient.hpp"
 #include "haylen/ui/PresentationStylesClient.hpp"
 #include "haylen/ui/PropertyEditorsClient.hpp"
+#include "haylen/ui/RoutersClient.hpp"
 #include "haylen/ui/Surface.hpp"
 #include "haylen/ui/SurfacesClient.hpp"
 #include "haylen/ui/TextInputSessionsClient.hpp"
@@ -56,6 +57,7 @@ void UiPlugin::define(core::PluginDefinition& definition) {
     definition.provide(SurfacesClient::kName, surfacesService.getObject());
     definition.provide(ThemesClient::kName, themesService.getObject());
     definition.provide(NavigationClient::kName, navigationService.getObject());
+    definition.provide(RoutersClient::kName, routersService.getObject());
     definition.provide(NavigationEffectsClient::kName, navigationEffectsService.getObject());
     definition.provide(PresentationStylesClient::kName, presentationStylesService.getObject());
     definition.provide(FilePreviewsClient::kName, filePreviewsService.getObject());
@@ -96,6 +98,7 @@ void UiPlugin::start(core::Engine& engine) {
     guisService.start(engine.getKernel().getLifetimes());
     surfacesService.start(engine, graphics::RenderTargetsClient(renderTargetsObject));
     navigationService.start(engine.getKernel().getLifetimes());
+    routersService.start(engine.getKernel().getLifetimes());
     navigationEffectsService.start(engine);
     presentationStylesService.start(engine);
     filePreviewsService.start(engine);
@@ -114,6 +117,7 @@ void UiPlugin::start(core::Engine& engine) {
 void UiPlugin::stop(core::Engine& engine) {
     guisService.clear();
     surfacesService.stop();
+    routersService.stop();
     navigationService.clear();
     textInputSessionsService.stop();
     ui.stop(engine);

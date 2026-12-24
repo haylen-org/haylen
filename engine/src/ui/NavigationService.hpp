@@ -15,6 +15,7 @@
 #include "haylen/ui/NavigationLink.hpp"
 #include "haylen/ui/NavigationProvider.hpp"
 #include "haylen/ui/NavigationTransition.hpp"
+#include "haylen/ui/Presentation.hpp"
 #include "haylen/ui/Region.hpp"
 #include "haylen/ui/ScreenClient.hpp"
 
@@ -65,6 +66,16 @@ class NavigationService final : public NavigationProvider {
     [[nodiscard]] HaylenHandle present(const NavigationClient::Presentation& options) override;
     void dismiss(HaylenHandle presentation) override;
 
+    // The tabs or the stack of a handle, which throw `core::ContractError` as stale once they closed.
+    [[nodiscard]] std::shared_ptr<NavigationTabs> getTabs(HaylenHandle tabs) const;
+    [[nodiscard]] std::shared_ptr<NavigationStack> getStack(HaylenHandle stack) const;
+
+    // How a presentation shows, with the values that a plugin leaves at 0, an empty style, a transparent color and no detents as the engine gives them to every presentation.
+    [[nodiscard]] Presentation::Options toPresentation(const NavigationClient::PresentationOptions& options) const;
+
+    // The transition of a change, or nothing for one that the change takes by itself.
+    [[nodiscard]] static std::optional<NavigationTransition> toTransition(const NavigationClient::Transition& value);
+
   private:
     // What a handle names, and the end action of the owner that closes it.
     struct Entry {
@@ -80,7 +91,6 @@ class NavigationService final : public NavigationProvider {
     [[nodiscard]] Region toRegion(HaylenHandle gui, std::string_view node) const;
     [[nodiscard]] std::shared_ptr<Screen> toScreen(ScreenClient screen) const;
     [[nodiscard]] std::shared_ptr<Screen> toOptionalScreen(ScreenClient screen) const;
-    [[nodiscard]] static std::optional<NavigationTransition> toTransition(const NavigationClient::Transition& value);
     [[nodiscard]] static core::Signal<Message&>& getSignal(Message& message, NavigationClient::MessageEvent event);
     template <typename Action> static auto refuseInvalid(Action&& action);
     template <typename To, typename From> [[nodiscard]] static To convert(From value, std::string_view what);
