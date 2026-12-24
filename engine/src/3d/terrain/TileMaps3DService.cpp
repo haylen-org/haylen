@@ -2,11 +2,13 @@
 
 #include <cstddef>
 #include <format>
+#include <limits>
 #include <optional>
 #include <span>
 #include <stdexcept>
 #include <utility>
 
+#include "3d/terrain/Tilesets3DService.hpp"
 #include "core/ContractViews.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/3d/spatial/Cell.hpp"
@@ -18,9 +20,23 @@
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/graphics/DeviceCalls.hpp"
+#include "haylen/math/Ray3D.hpp"
+#include "haylen/nodes/Component.hpp"
 #include "nodes/NodeKeys.hpp"
 
 namespace haylen::terrain3d {
+
+HaylenHandle TileMaps3DService::create(HaylenOwner owner, const TileMaps3DClient::Options& options) {
+    const std::shared_ptr<Tileset3D>& tileset = tilesets.get(options.tileset);
+    const math::Vec3 cellSize = options.cellSize.isZero() ? math::Vec3{1.0F, 1.0F, 1.0F} : options.cellSize;
+    return add(core::ContractError::asInvalidResult([&] { return std::make_shared<TileMap3D>(tileset, cellSize); }), owner);
+}
+
+void TileMaps3DService::setOfComponent(HaylenHandle map, std::uint64_t tree, std::uint64_t node) {
+    const nodes::Component component = nodes::NodeKeys::requireComponent(*engine, tree, node, plugin.getTileMapType());
+    std::shared_ptr<TileMap3D> shown = map == 0 ? nullptr : find(map);
+    core::ContractError::asInvalidResult([&] { plugin.setTileMap(component, std::move(shown)); });
+}
 
 HaylenHandle TileMaps3DService::getOfComponent(std::uint64_t tree, std::uint64_t node, HaylenOwner owner) {
     std::shared_ptr<TileMap3D> shown = plugin.getTileMap(nodes::NodeKeys::requireComponent(*engine, tree, node, plugin.getTileMapType()));
@@ -33,7 +49,7 @@ HaylenHandle TileMaps3DService::getOfComponent(std::uint64_t tree, std::uint64_t
 
 TileMaps3DClient::Description TileMaps3DService::describe(HaylenHandle map) {
     const TileMap3D& described = *find(map);
-    TileMaps3DClient::Description description{.cellSize = described.getCellSize(), .tileCount = static_cast<std::uint32_t>(described.getTileset()->size()), .revision = described.getRevision()};
+    TileMaps3DClient::Description description{.cellSize = described.getCellSize(), .revision = described.getRevision()};
     if (const std::optional<std::pair<spatial3d::Cell, spatial3d::Cell>> extent = described.getExtent()) {
         const auto& [lowest, highest] = *extent;
         description.extent = {.x = lowest.x, .y = lowest.y, .z = lowest.z, .width = static_cast<std::uint32_t>(highest.x - lowest.x + 1), .height = static_cast<std::uint32_t>(highest.y - lowest.y + 1), .depth = static_cast<std::uint32_t>(highest.z - lowest.z + 1)};
@@ -42,13 +58,19 @@ TileMaps3DClient::Description TileMaps3DService::describe(HaylenHandle map) {
     return description;
 }
 
-std::int32_t TileMaps3DService::findTile(HaylenHandle map, std::string_view name) {
-    const std::optional<std::int32_t> tile = find(map)->getTileset()->findTile(name);
-    if (!tile) {
-        throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("The tileset has no tile named \"{}\".", name));
+HaylenHandle TileMaps3DService::getTileset(HaylenHandle map, HaylenOwner owner) {
+    return tilesets.add(find(map)->getTileset(), owner);
+}
+
+TileMaps3DClient::Hit TileMaps3DService::raycast(HaylenHandle map, math::Vec3 origin, math::Vec3 direction, float maxDistance) {
+    const TileMap3D& read = *find(map);
+    const float length = maxDistance == 0.0F ? std::numeric_limits<float>::infinity() : maxDistance;
+    const std::optional<TileMap3D::Hit> hit = core::ContractError::asInvalidResult([&] { return read.raycast({.origin = origin, .direction = direction, .length = length}); });
+    if (!hit) {
+        return {};
     }
 
-    return *tile;
+    return {.hit = true, .x = hit->cell.x, .y = hit->cell.y, .z = hit->cell.z, .neighborX = hit->neighbor.x, .neighborY = hit->neighbor.y, .neighborZ = hit->neighbor.z, .point = hit->point, .normal = hit->normal, .distance = hit->distance};
 }
 
 void TileMaps3DService::readCells(HaylenHandle map, const TileMaps3DClient::Region& region, const TileMaps3DClient::Cells& cells) {

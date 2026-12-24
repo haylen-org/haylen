@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/terrain3d.json`, and the digest of the rest of the file is `ac8826b97f23ce1673a67dd249bb48a7631c8a6d7ea94a45ba7dd5f1dda219e1`.
+// The command "haylen engine contract" generates this file from `engine/contract/terrain3d.json`, and the digest of the rest of the file is `65276d128c5ff6d8be64d9fc84060b0f5ee69ab2cb933db3f87cfbee92ff377d`.
 #pragma once
 
 #include <cstdint>
@@ -12,9 +12,32 @@
 
 namespace haylen::terrain3d {
 
-// The client of the service `haylen.terrain3d.TileMaps3D`, which calls the table of its provider. The maps of tiles of the `tileMap3d` components of nodes, such as the rooms of a dungeon or what players build out of blocks, whose cells plugins read and write. The component draws every change and collides with it from the next frame.
+// The client of the service `haylen.terrain3d.TileMaps3D`, which calls the table of its provider. The maps of tiles of plugins, such as the rooms of a dungeon or what players build out of blocks, each kept until it is released or its owner ends. The `tileMap3d` component of a node draws a map and collides with it, and shows every change of its cells from the next frame. An asset type with the value `TileMap3D` hands one out as the asset `tileMap3d` of a file of its own format.
 class TileMaps3DClient final {
   public:
+    // How `create` makes a map.
+    struct Options {
+        HaylenHandle tileset{};
+        haylen::math::Vec3 cellSize{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenTerrain3DTileMaps3DOptions toC(const Options& value) noexcept {
+            HaylenTerrain3DTileMaps3DOptions result{};
+            result.header.type = HAYLEN_TERRAIN3D_TILE_MAPS3D_OPTIONS_TYPE;
+            result.header.next = value.next;
+            result.tileset = value.tileset;
+            result.cellSize = haylen::core::ContractValues::toC(value.cellSize);
+            return result;
+        }
+        [[nodiscard]] static Options fromC(const HaylenTerrain3DTileMaps3DOptions& value) noexcept {
+            Options result;
+            result.tileset = value.tileset;
+            result.cellSize = haylen::core::ContractValues::fromC(value.cellSize);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
     // A box of cells.
     struct Region {
         std::int32_t x{};
@@ -76,7 +99,6 @@ class TileMaps3DClient final {
     // What a map is now.
     struct Description {
         haylen::math::Vec3 cellSize{};
-        std::uint32_t tileCount{};
         TileMaps3DClient::Region extent{};
         std::uint64_t revision{};
         const HaylenStruct* next = nullptr;
@@ -86,7 +108,6 @@ class TileMaps3DClient final {
             result.header.type = HAYLEN_TERRAIN3D_TILE_MAPS3D_DESCRIPTION_TYPE;
             result.header.next = value.next;
             result.cellSize = haylen::core::ContractValues::toC(value.cellSize);
-            result.tileCount = value.tileCount;
             result.extent = TileMaps3DClient::Region::toC(value.extent);
             result.revision = value.revision;
             return result;
@@ -94,9 +115,55 @@ class TileMaps3DClient final {
         [[nodiscard]] static Description fromC(const HaylenTerrain3DTileMaps3DDescription& value) noexcept {
             Description result;
             result.cellSize = haylen::core::ContractValues::fromC(value.cellSize);
-            result.tileCount = value.tileCount;
             result.extent = TileMaps3DClient::Region::fromC(value.extent);
             result.revision = value.revision;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // The first cell with a tile that a ray enters, whatever the shape of the tile.
+    struct Hit {
+        bool hit{};
+        std::int32_t x{};
+        std::int32_t y{};
+        std::int32_t z{};
+        std::int32_t neighborX{};
+        std::int32_t neighborY{};
+        std::int32_t neighborZ{};
+        haylen::math::Vec3 point{};
+        haylen::math::Vec3 normal{};
+        float distance{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenTerrain3DTileMaps3DHit toC(const Hit& value) noexcept {
+            HaylenTerrain3DTileMaps3DHit result{};
+            result.header.type = HAYLEN_TERRAIN3D_TILE_MAPS3D_HIT_TYPE;
+            result.header.next = value.next;
+            result.hit = value.hit;
+            result.x = value.x;
+            result.y = value.y;
+            result.z = value.z;
+            result.neighborX = value.neighborX;
+            result.neighborY = value.neighborY;
+            result.neighborZ = value.neighborZ;
+            result.point = haylen::core::ContractValues::toC(value.point);
+            result.normal = haylen::core::ContractValues::toC(value.normal);
+            result.distance = value.distance;
+            return result;
+        }
+        [[nodiscard]] static Hit fromC(const HaylenTerrain3DTileMaps3DHit& value) noexcept {
+            Hit result;
+            result.hit = value.hit;
+            result.x = value.x;
+            result.y = value.y;
+            result.z = value.z;
+            result.neighborX = value.neighborX;
+            result.neighborY = value.neighborY;
+            result.neighborZ = value.neighborZ;
+            result.point = haylen::core::ContractValues::fromC(value.point);
+            result.normal = haylen::core::ContractValues::fromC(value.normal);
+            result.distance = value.distance;
             result.next = value.header.next;
             return result;
         }
@@ -112,6 +179,21 @@ class TileMaps3DClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    [[nodiscard]] HaylenHandle create(HaylenOwner owner, const TileMaps3DClient::Options& options) const {
+        const HaylenTerrain3DTileMaps3DOptions optionsValue = TileMaps3DClient::Options::toC(options);
+        HaylenHandle result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->create(self, owner, &optionsValue, &result, failure.getError());
+        failure.check(code, kName, "create");
+        return result;
+    }
+
+    void setOfComponent(HaylenHandle map, std::uint64_t tree, std::uint64_t node) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->setOfComponent(self, map, tree, node, failure.getError());
+        failure.check(code, kName, "setOfComponent");
     }
 
     [[nodiscard]] HaylenHandle getOfComponent(std::uint64_t tree, std::uint64_t node, HaylenOwner owner) const {
@@ -130,12 +212,20 @@ class TileMaps3DClient final {
         return TileMaps3DClient::Description::fromC(result);
     }
 
-    [[nodiscard]] std::int32_t findTile(HaylenHandle map, std::string_view name) const {
-        int32_t result{};
+    [[nodiscard]] HaylenHandle getTileset(HaylenHandle map, HaylenOwner owner) const {
+        HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->findTile(self, map, haylen::core::ContractValues::toC(name), &result, failure.getError());
-        failure.check(code, kName, "findTile");
+        const HaylenResult code = table->getTileset(self, map, owner, &result, failure.getError());
+        failure.check(code, kName, "getTileset");
         return result;
+    }
+
+    [[nodiscard]] TileMaps3DClient::Hit raycast(HaylenHandle map, haylen::math::Vec3 origin, haylen::math::Vec3 direction, float maxDistance) const {
+        HaylenTerrain3DTileMaps3DHit result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->raycast(self, map, haylen::core::ContractValues::toC(origin), haylen::core::ContractValues::toC(direction), maxDistance, &result, failure.getError());
+        failure.check(code, kName, "raycast");
+        return TileMaps3DClient::Hit::fromC(result);
     }
 
     void readCells(HaylenHandle map, const TileMaps3DClient::Region& region, const TileMaps3DClient::Cells& cells) const {

@@ -14,6 +14,7 @@
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/graphics/Model3D.hpp"
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Box3D.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -21,7 +22,7 @@
 namespace haylen::terrain3d {
 
 // The library of tiles that tile maps lay out, such as the floors, walls and stairs of a dungeon: each one a mesh with its materials, how it collides and what walkers make of it. A tile keeps its number from 0 on, which the cells of `TileMap3D` and of `procedural3d::TileGrid3D` name, so a tile changes in place and none leaves, and every map of the tileset shows a change in its next frame.
-class Tileset3D final {
+class Tileset3D final : public std::enable_shared_from_this<Tileset3D> {
   public:
     static constexpr std::size_t kMaxTiles = 65535;
 
@@ -54,6 +55,8 @@ class Tileset3D final {
         std::vector<math::Vec3> positions{};
         std::vector<std::uint32_t> indices{};
     };
+
+    static void describe(core::TypeBuilder<Tileset3D>& type);
 
     // Adds a tile and returns its number. Throws `std::invalid_argument` for a name that is empty or taken, a mesh without materials or with an invalid one, a transform that is not finite or has no inverse, a friction or a restitution that is not a finite number of 0 or more, an empty area, a collider whose triangles nothing keeps, and past `kMaxTiles` tiles.
     std::int32_t addTile(Tile value);

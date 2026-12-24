@@ -16,6 +16,7 @@
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
+#include "haylen/lua/RegisteredObjects.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
@@ -234,6 +235,7 @@ void Tileset3DBinding::addFunctions(lua_State* L) {
 
 void Tileset3DBinding::install(lua_State* L) {
     lua::ClassBuilder<Tileset3D>(L).function("addTile", &lua::Binding::native<&addTile>).function("setTile", &lua::Binding::native<&setTile>).function("addModel", &lua::Binding::native<&addModel>).function("tile", &lua::Binding::native<&getTile>).function("findTile", &lua::Binding::native<&findTile>).property("tileCount", &lua::Binding::native<&getTileCount>).property("revision", &lua::Binding::native<&getRevision>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<Tileset3D>>).install();
+    lua::RegisteredObjects::add<Tileset3D>(L);
 }
 
 } // namespace haylen::lua::terrain3d

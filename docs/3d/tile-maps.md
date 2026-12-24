@@ -137,9 +137,59 @@ To bake the light of the lamps and of the sky into a finished map, write the pie
 
 ## Tile maps of plugins
 
-A plugin of any language that calls C reads and changes the map of a `tileMap3d` component through the service `haylen.terrain3d.TileMaps3D` of the [plugin contract](../tools/contract.md), such as a tool that digs, a generator of levels or a server that sends the blocks of the players. It takes the map by the keys of the tree and the node, copies the tiles of a region into data views and writes them back. The component shows and collides with the change from the next frame.
+A plugin of any language that calls C makes, reads and changes tile maps through the services `haylen.terrain3d.Tilesets3D` and `haylen.terrain3d.TileMaps3D` of the [plugin contract](../tools/contract.md), such as a tool that digs, a generator of levels or a server that sends the blocks of the players. It makes a tileset of its [meshes, materials and models](rendering.md#scenes-of-plugins) and lays a map out of it, or takes the map of a `tileMap3d` component by the keys of the tree and the node. It copies the tiles of a region into data views and writes them back, and the component shows and collides with the change from the next frame.
 
-This class of an engine part clears a cube around a cell and puts it back:
+This class of an engine part lays the floor of a room out of a slab, which it made with `keepData` for its collider, and gives it to a component:
+
+```cpp
+#include <array>
+#include <cstdint>
+#include <span>
+
+#include "haylen/3d/terrain/TileMaps3DClient.hpp"
+#include "haylen/3d/terrain/Tilesets3DClient.hpp"
+#include "haylen/platform/DataViewsClient.hpp"
+
+class RoomBuilder final {
+  public:
+    using Maps = haylen::terrain3d::TileMaps3DClient;
+    using Tilesets = haylen::terrain3d::Tilesets3DClient;
+
+    RoomBuilder(Tilesets kits, Maps value, haylen::platform::DataViewsClient memory, HaylenHandle slab, HaylenHandle stone, HaylenOwner owner) : maps(value), views(memory) {
+        const std::array materials{stone};
+        Tilesets::Tile floor = kits.getDefaults();
+        floor.name = "floor";
+        floor.mesh = slab;
+        floor.materials = materials;
+        floor.collider = Tilesets::Collider::Hull;
+        const HaylenHandle tileset = kits.create(owner, {});
+        number = kits.addTile(tileset, floor);
+        map = maps.create(owner, {.tileset = tileset, .cellSize = {2.0F, 3.0F, 2.0F}});
+    }
+
+    void build(std::uint64_t tree, std::uint64_t node) {
+        std::array<std::int32_t, kSide * kSide> tiles{};
+        tiles.fill(number);
+        varn_dataview* const laid = views.allocate(sizeof(tiles));
+        views.write(laid, 0, std::as_bytes(std::span(tiles)));
+        maps.writeCells(map, {.width = kSide, .height = 1, .depth = kSide}, {.tiles = laid});
+        views.release(laid);
+        maps.setOfComponent(map, tree, node);
+    }
+
+  private:
+    static constexpr std::uint32_t kSide = 8;
+
+    Maps maps;
+    haylen::platform::DataViewsClient views;
+    HaylenHandle map = 0;
+    std::int32_t number = 0;
+};
+```
+
+The function `raycast` finds the cell under a pointer and the empty cell in front of it. An importer adds an [asset type](../content/loading.md#objects-of-the-engine-from-a-plugin) with the value `TileMap3D` or `Tileset3D`, whose files then load as `tileMap3d` or `tileset3d`.
+
+This class clears a cube around a cell of the map that a component holds and puts it back:
 
 ```cpp
 #include <array>
@@ -192,7 +242,7 @@ class Blast final {
 };
 ```
 
-The function `findTile` gives the number of a tile by its name, since the numbers follow the order of the tileset.
+The numbers of the cells follow the order of the tileset. The function `getTileset` gives the one of a map, whose `findTile` and `getTileName` turn names into numbers and back.
 
 ## From C++
 

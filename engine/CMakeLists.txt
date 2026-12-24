@@ -2438,6 +2438,7 @@ haylen_add_plugin(haylen.terrain3d CLASS haylen::terrain3d::Terrain3DPlugin HEAD
     src/3d/terrain/TileSources3DService.cpp
     src/3d/terrain/Tileset3D.cpp
     src/3d/terrain/TilesetFile3D.cpp
+    src/3d/terrain/Tilesets3DService.cpp
 )
 haylen_add_plugin(haylen.audio.miniaudio CLASS haylen::audio::MiniaudioPlugin HEADER haylen/audio/MiniaudioPlugin.hpp LIBRARIES haylen-miniaudio SOURCES
     src/audio/MiniaudioDecoder.cpp

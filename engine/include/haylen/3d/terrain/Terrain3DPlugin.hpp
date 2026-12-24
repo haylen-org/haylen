@@ -23,6 +23,7 @@ class Terrains3DService;
 class TileMapComponent3D;
 class TileMaps3DService;
 class TileSources3DService;
+class Tilesets3DService;
 
 // Brings terrains and tile maps to 3D nodes. It registers the `terrain3d` component type, which draws a terrain or the tiles of a large world in the render world of its tree at the detail that the views need and builds its colliders in the physics world of the tree, and the `terrain3d` asset type for the terrains of `.terrain3d` files. For the tiles of a grid it registers the `tileMap3d` component type, which draws and collides with a map, and the asset types `tileset3d` and `tileMap3d` for the files of tilesets and maps.
 class Terrain3DPlugin final : public core::Plugin {
@@ -86,9 +87,12 @@ class Terrain3DPlugin final : public core::Plugin {
     std::unique_ptr<Terrains3DService> terrainsService;
     TileSources3D tileSources;
     std::unique_ptr<TileSources3DService> tileSourcesService;
+    std::unique_ptr<Tilesets3DService> tilesetsService;
     std::unique_ptr<TileMaps3DService> tileMapsService;
     HaylenObject graphicsObject{};
+    HaylenObject meshesObject{};
     HaylenObject materialsObject{};
+    HaylenObject modelsObject{};
     HaylenObject physicsObject{};
     HaylenObject nodesObject{};
 };

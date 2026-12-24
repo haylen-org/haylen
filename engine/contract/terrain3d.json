@@ -1,6 +1,6 @@
 {
   "context": "terrain3d",
-  "documentation": "The grounds of 3D worlds, which the built-in plugin `haylen.terrain3d` provides: terrains of heights with paint layers, density maps and holes, the sources of the tiles of large worlds, and the maps of tiles in a 3D grid, which plugins of every language read and change by their handles, in meters.",
+  "documentation": "The grounds of 3D worlds, which the built-in plugin `haylen.terrain3d` provides: terrains of heights with paint layers, density maps and holes, the sources of the tiles of large worlds, and the maps of tiles in a 3D grid with their tilesets, which plugins of every language make, read and change by their handles, in meters.",
   "luaModules": [
     "haylen.terrain3d"
   ],
@@ -763,13 +763,404 @@
       ]
     },
     {
+      "name": "Tilesets3D",
+      "kind": "singleton",
+      "documentation": "The tilesets of plugins, the libraries of tiles that tile maps lay out: each tile a mesh with its materials, how it collides and what walkers make of it. A tile keeps its number, which counts from 0, so it changes in place and none leaves, and every map of the tileset shows a change in its next frame. An asset type with the value `Tileset3D` hands one out as the asset `tileset3d` of a file of its own format.",
+      "lua": {
+        "reason": "Scripts make tilesets with `terrain3d.newTileset` and take the one of a map from its property `tileset`."
+      },
+      "enums": [
+        {
+          "name": "Collider",
+          "documentation": "What a tile collides with.",
+          "values": [
+            {
+              "name": "none",
+              "documentation": "Nothing."
+            },
+            {
+              "name": "box",
+              "documentation": "The box around its triangles."
+            },
+            {
+              "name": "hull",
+              "documentation": "The convex hull of its triangles."
+            },
+            {
+              "name": "mesh",
+              "documentation": "The triangles themselves."
+            }
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Tile",
+          "documentation": "A tile. Its space has the middle of the floor of its cell as the origin and y up. The tileset keeps the meshes and the materials after their handles are released.",
+          "fields": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name, which no other tile of the tileset has."
+            },
+            {
+              "name": "mesh",
+              "type": "handle<graphics3d.Meshes3D.Mesh3D>",
+              "documentation": "What the tile draws, or 0 for a tile that draws nothing, such as an invisible wall."
+            },
+            {
+              "name": "materials",
+              "type": "list<handle<graphics3d.Materials3D.Material3D>>",
+              "documentation": "The materials of the slots of the mesh, one at least for a tile with a mesh."
+            },
+            {
+              "name": "transform",
+              "type": "mat4",
+              "documentation": "Where the mesh lies in the space of the tile."
+            },
+            {
+              "name": "castsShadows",
+              "type": "bool",
+              "documentation": "Whether the tile casts shadows."
+            },
+            {
+              "name": "collider",
+              "type": "enum<Collider>",
+              "documentation": "What the tile collides with. The kinds `hull` and `mesh` read the triangles of the mesh, which `keepData` of `Meshes3D.Options` keeps."
+            },
+            {
+              "name": "colliderMesh",
+              "type": "handle<graphics3d.Meshes3D.Mesh3D>",
+              "documentation": "A simpler mesh in the space of the tile, made with `keepData`, whose triangles collide in place of those of the mesh, or 0."
+            },
+            {
+              "name": "friction",
+              "type": "f32",
+              "documentation": "The friction of the collider, from 0 on."
+            },
+            {
+              "name": "restitution",
+              "type": "f32",
+              "documentation": "The bounce of the collider, from 0 on."
+            },
+            {
+              "name": "navigable",
+              "type": "bool",
+              "documentation": "Whether the tile is part of the geometry of navigation."
+            },
+            {
+              "name": "navigationMesh",
+              "type": "handle<graphics3d.Meshes3D.Mesh3D>",
+              "documentation": "A simpler mesh in the space of the tile, made with `keepData`, whose triangles walkers stand on, or 0."
+            },
+            {
+              "name": "area",
+              "type": "string",
+              "documentation": "The area of the tile for navigation, such as `ground` or `water`, or `none` where nobody walks."
+            }
+          ]
+        },
+        {
+          "name": "Options",
+          "documentation": "What a tileset starts with.",
+          "fields": [
+            {
+              "name": "tiles",
+              "type": "list<struct<Tile>>",
+              "documentation": "The tiles, numbered in their order, or nothing for a tileset that `addTile` fills."
+            }
+          ]
+        },
+        {
+          "name": "Description",
+          "documentation": "What a tileset is now.",
+          "fields": [
+            {
+              "name": "tileCount",
+              "type": "u32",
+              "documentation": "How many tiles it has, at most 65535."
+            },
+            {
+              "name": "revision",
+              "type": "u64",
+              "documentation": "A number that grows with every change of a tile."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "getDefaults",
+          "documentation": "Returns a tile without a name, a mesh and a collider, upright, that walkers cross as `ground`, which a plugin changes before it adds one.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {
+            "type": "struct<Tile>",
+            "documentation": "The tile."
+          }
+        },
+        {
+          "name": "create",
+          "documentation": "Makes a tileset.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end releases the tileset, or 0 for one that stays until `release`."
+            },
+            {
+              "name": "options",
+              "type": "struct<Options>",
+              "documentation": "Its tiles."
+            }
+          ],
+          "returns": {
+            "type": "handle<Tileset3D>",
+            "documentation": "The handle of the tileset."
+          }
+        },
+        {
+          "name": "describe",
+          "documentation": "Returns what a tileset is now.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "tileset",
+              "type": "handle<Tileset3D>",
+              "documentation": "The tileset."
+            }
+          ],
+          "returns": {
+            "type": "struct<Description>",
+            "documentation": "The description."
+          }
+        },
+        {
+          "name": "addTile",
+          "documentation": "Adds a tile and returns its number.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "tileset",
+              "type": "handle<Tileset3D>",
+              "documentation": "The tileset."
+            },
+            {
+              "name": "tile",
+              "type": "struct<Tile>",
+              "documentation": "The tile."
+            }
+          ],
+          "returns": {
+            "type": "i32",
+            "documentation": "The number."
+          }
+        },
+        {
+          "name": "setTile",
+          "documentation": "Replaces a tile, which keeps its number.",
+          "thread": "frame",
+          "errors": [
+            "notFound",
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "tileset",
+              "type": "handle<Tileset3D>",
+              "documentation": "The tileset."
+            },
+            {
+              "name": "number",
+              "type": "i32",
+              "documentation": "The number of the tile."
+            },
+            {
+              "name": "tile",
+              "type": "struct<Tile>",
+              "documentation": "The tile."
+            }
+          ]
+        },
+        {
+          "name": "addModel",
+          "documentation": "Adds a tile for each node of a model that draws a mesh, named after the node, with the rotation and the scale that the node has in the model and without its place, so an artist lays the tiles out side by side in one file. When one of them does not fit, the call adds none.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "tileset",
+              "type": "handle<Tileset3D>",
+              "documentation": "The tileset."
+            },
+            {
+              "name": "model",
+              "type": "handle<graphics3d.Models3D.Model3D>",
+              "documentation": "The model."
+            },
+            {
+              "name": "values",
+              "type": "struct<Tile>",
+              "documentation": "What the tiles share. Their names, meshes, materials and transforms come from the model."
+            }
+          ]
+        },
+        {
+          "name": "findTile",
+          "documentation": "Returns the number of the tile of a name. It fails with `notFound` for a name that the tileset lacks.",
+          "thread": "frame",
+          "errors": [
+            "notFound",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "tileset",
+              "type": "handle<Tileset3D>",
+              "documentation": "The tileset."
+            },
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name."
+            }
+          ],
+          "returns": {
+            "type": "i32",
+            "documentation": "The number."
+          }
+        },
+        {
+          "name": "getTileName",
+          "documentation": "Returns the name of a tile, such as to tell what the cells of a map hold.",
+          "thread": "frame",
+          "errors": [
+            "notFound",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "tileset",
+              "type": "handle<Tileset3D>",
+              "documentation": "The tileset."
+            },
+            {
+              "name": "number",
+              "type": "i32",
+              "documentation": "The number of the tile."
+            }
+          ],
+          "returns": {
+            "type": "string",
+            "documentation": "The name, which stays valid until the tile changes or the tileset goes."
+          }
+        },
+        {
+          "name": "getInstance",
+          "documentation": "Returns a tileset as an object of the registered type `Tileset3D`, which reaches a script as a tileset of `haylen.terrain3d`. The object is valid while the handle is, and a script keeps the tileset itself for as long as it needs it.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "tileset",
+              "type": "handle<Tileset3D>",
+              "documentation": "The tileset."
+            }
+          ],
+          "returns": {
+            "type": "instance",
+            "documentation": "The object."
+          }
+        },
+        {
+          "name": "fromInstance",
+          "documentation": "Returns a handle of a tileset that a script or another plugin hands over as an object of the registered type `Tileset3D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps the tileset takes its handle here.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "instance",
+              "type": "instance",
+              "documentation": "The object."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end releases the handle, or 0 for one that stays until `release`."
+            }
+          ],
+          "returns": {
+            "type": "handle<Tileset3D>",
+            "documentation": "The handle."
+          }
+        },
+        {
+          "name": "release",
+          "documentation": "Lets a tileset go. The maps that lay it out keep it.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "tileset",
+              "type": "handle<Tileset3D>",
+              "documentation": "The tileset."
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "TileMaps3D",
       "kind": "singleton",
-      "documentation": "The maps of tiles of the `tileMap3d` components of nodes, such as the rooms of a dungeon or what players build out of blocks, whose cells plugins read and write. The component draws every change and collides with it from the next frame.",
+      "documentation": "The maps of tiles of plugins, such as the rooms of a dungeon or what players build out of blocks, each kept until it is released or its owner ends. The `tileMap3d` component of a node draws a map and collides with it, and shows every change of its cells from the next frame. An asset type with the value `TileMap3D` hands one out as the asset `tileMap3d` of a file of its own format.",
       "lua": {
         "reason": "Scripts take the map of a component with `terrain3d.tileMap` and make one with `terrain3d.newTileMap`."
       },
       "structs": [
+        {
+          "name": "Options",
+          "documentation": "How `create` makes a map.",
+          "fields": [
+            {
+              "name": "tileset",
+              "type": "handle<Tilesets3D.Tileset3D>",
+              "documentation": "The tileset whose tiles the cells hold."
+            },
+            {
+              "name": "cellSize",
+              "type": "vec3",
+              "documentation": "The sides of a cell in meters, or zeros for 1 meter each."
+            }
+          ]
+        },
         {
           "name": "Region",
           "documentation": "A box of cells.",
@@ -832,11 +1223,6 @@
               "documentation": "The sides of a cell, in meters."
             },
             {
-              "name": "tileCount",
-              "type": "u32",
-              "documentation": "The tiles of its tileset, whose numbers count from 0."
-            },
-            {
               "name": "extent",
               "type": "struct<Region>",
               "documentation": "The box around the cells that hold a tile, without cells for an empty map."
@@ -847,9 +1233,118 @@
               "documentation": "A number that grows with every change of a cell."
             }
           ]
+        },
+        {
+          "name": "Hit",
+          "documentation": "The first cell with a tile that a ray enters, whatever the shape of the tile.",
+          "fields": [
+            {
+              "name": "hit",
+              "type": "bool",
+              "documentation": "Whether the ray enters one, without which the other fields are 0."
+            },
+            {
+              "name": "x",
+              "type": "i32",
+              "documentation": "The cell along x."
+            },
+            {
+              "name": "y",
+              "type": "i32",
+              "documentation": "The cell along y."
+            },
+            {
+              "name": "z",
+              "type": "i32",
+              "documentation": "The cell along z."
+            },
+            {
+              "name": "neighborX",
+              "type": "i32",
+              "documentation": "The cell in front of the side that the ray enters through, along x, such as where a person puts the next block."
+            },
+            {
+              "name": "neighborY",
+              "type": "i32",
+              "documentation": "That cell along y."
+            },
+            {
+              "name": "neighborZ",
+              "type": "i32",
+              "documentation": "That cell along z."
+            },
+            {
+              "name": "point",
+              "type": "vec3",
+              "documentation": "The point of that side."
+            },
+            {
+              "name": "normal",
+              "type": "vec3",
+              "documentation": "The way that the side faces."
+            },
+            {
+              "name": "distance",
+              "type": "f32",
+              "documentation": "The meters from the origin of the ray to the point."
+            }
+          ]
         }
       ],
       "functions": [
+        {
+          "name": "create",
+          "documentation": "Makes an empty map, which `writeCells` fills.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end releases the map, or 0 for one that stays until `release`."
+            },
+            {
+              "name": "options",
+              "type": "struct<Options>",
+              "documentation": "The map."
+            }
+          ],
+          "returns": {
+            "type": "handle<TileMap3D>",
+            "documentation": "The handle of the map."
+          }
+        },
+        {
+          "name": "setOfComponent",
+          "documentation": "The `tileMap3d` component of a node draws the map and collides with it, in place of what it had, or none for 0. The component keeps the map at its node, and a saved node leaves it out. One component of a tree holds a map at a time.",
+          "thread": "frame",
+          "errors": [
+            "notFound",
+            "stale",
+            "invalid"
+          ],
+          "parameters": [
+            {
+              "name": "map",
+              "type": "handle<TileMap3D>",
+              "documentation": "The map, or 0 for none."
+            },
+            {
+              "name": "tree",
+              "type": "u64",
+              "documentation": "The key of the tree of 3D nodes."
+            },
+            {
+              "name": "node",
+              "type": "u64",
+              "documentation": "The key of the node."
+            }
+          ]
+        },
         {
           "name": "getOfComponent",
           "documentation": "Returns a handle of the map that the `tileMap3d` component of a node draws and collides with, such as the one of a `.tilemap3d` file, whose changes the component shows. It fails with `notFound` for a component without a map.",
@@ -901,11 +1396,10 @@
           }
         },
         {
-          "name": "findTile",
-          "documentation": "Returns the number of the tile of a name in the tileset of a map. It fails with `notFound` for a name that the tileset lacks.",
+          "name": "getTileset",
+          "documentation": "Returns a handle of the tileset of a map, such as to find a tile by its name.",
           "thread": "frame",
           "errors": [
-            "notFound",
             "stale"
           ],
           "parameters": [
@@ -915,14 +1409,49 @@
               "documentation": "The map."
             },
             {
-              "name": "name",
-              "type": "string",
-              "documentation": "The name."
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end releases the handle, or 0 for one that stays until `release`."
             }
           ],
           "returns": {
-            "type": "i32",
-            "documentation": "The number."
+            "type": "handle<Tilesets3D.Tileset3D>",
+            "documentation": "The handle, which `Tilesets3D.release` lets go."
+          }
+        },
+        {
+          "name": "raycast",
+          "documentation": "Returns the first cell with a tile that a ray enters. A ray that starts inside one hits it at once.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "map",
+              "type": "handle<TileMap3D>",
+              "documentation": "The map."
+            },
+            {
+              "name": "origin",
+              "type": "vec3",
+              "documentation": "The start of the ray."
+            },
+            {
+              "name": "direction",
+              "type": "vec3",
+              "documentation": "The way of the ray, longer than 0."
+            },
+            {
+              "name": "maxDistance",
+              "type": "f32",
+              "documentation": "The length of the ray in meters, or 0 for a ray without end."
+            }
+          ],
+          "returns": {
+            "type": "struct<Hit>",
+            "documentation": "The hit."
           }
         },
         {

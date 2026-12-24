@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 410 of the contract.
+The engine follows version 411 of the contract.
 
 ## The context ai
 
@@ -19713,7 +19713,7 @@ In Lua: the module `haylen.storage` reaches it.
 
 ## The context terrain3d
 
-The grounds of 3D worlds, which the built-in plugin `haylen.terrain3d` provides: terrains of heights with paint layers, density maps and holes, the sources of the tiles of large worlds, and the maps of tiles in a 3D grid, which plugins of every language read and change by their handles, in meters.
+The grounds of 3D worlds, which the built-in plugin `haylen.terrain3d` provides: terrains of heights with paint layers, density maps and holes, the sources of the tiles of large worlds, and the maps of tiles in a 3D grid with their tilesets, which plugins of every language make, read and change by their handles, in meters.
 
 The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.terrain3d`.
 
@@ -19852,22 +19852,101 @@ In Lua: Sources fill tiles on the workers of the task pool, where Lua never runs
 | `add(name: string, source: object<TileSource3D>, owner: owner)` | `handle<TileSource>` | `frame` | `invalid`, `stale` | Adds a source of tiles under a name and an owner. The source added last under a name answers for it, and the one before it answers again once that one left. The call that removes a source, or the end of its owner, returns once the calls that workers run inside it ended, and the tiles that it did not fill wait for the next source of the name. |
 | `remove(source: handle<TileSource>)` | Nothing | `frame` | `stale` | Removes a source of tiles. |
 
+### `haylen.terrain3d.Tilesets3D`
+
+A singleton service. The tilesets of plugins, the libraries of tiles that tile maps lay out: each tile a mesh with its materials, how it collides and what walkers make of it. A tile keeps its number, which counts from 0, so it changes in place and none leaves, and every map of the tileset shows a change in its next frame. An asset type with the value `Tileset3D` hands one out as the asset `tileset3d` of a file of its own format. The C++ layer calls it through `terrain3d::Tilesets3DClient` and implements it through `terrain3d::Tilesets3DProvider`.
+
+In Lua: Scripts make tilesets with `terrain3d.newTileset` and take the one of a map from its property `tileset`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getDefaults()` | `struct<Tile>` | `frame` | None | Returns a tile without a name, a mesh and a collider, upright, that walkers cross as `ground`, which a plugin changes before it adds one. |
+| `create(owner: owner, options: struct<Options>)` | `handle<Tileset3D>` | `frame` | `invalid`, `stale`, `unsupported` | Makes a tileset. |
+| `describe(tileset: handle<Tileset3D>)` | `struct<Description>` | `frame` | `stale` | Returns what a tileset is now. |
+| `addTile(tileset: handle<Tileset3D>, tile: struct<Tile>)` | `i32` | `frame` | `invalid`, `stale`, `unsupported` | Adds a tile and returns its number. |
+| `setTile(tileset: handle<Tileset3D>, number: i32, tile: struct<Tile>)` | Nothing | `frame` | `notFound`, `invalid`, `stale`, `unsupported` | Replaces a tile, which keeps its number. |
+| `addModel(tileset: handle<Tileset3D>, model: handle<graphics3d.Models3D.Model3D>, values: struct<Tile>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Adds a tile for each node of a model that draws a mesh, named after the node, with the rotation and the scale that the node has in the model and without its place, so an artist lays the tiles out side by side in one file. When one of them does not fit, the call adds none. |
+| `findTile(tileset: handle<Tileset3D>, name: string)` | `i32` | `frame` | `notFound`, `stale` | Returns the number of the tile of a name. It fails with `notFound` for a name that the tileset lacks. |
+| `getTileName(tileset: handle<Tileset3D>, number: i32)` | `string` | `frame` | `notFound`, `stale` | Returns the name of a tile, such as to tell what the cells of a map hold. |
+| `getInstance(tileset: handle<Tileset3D>)` | `instance` | `frame` | `stale` | Returns a tileset as an object of the registered type `Tileset3D`, which reaches a script as a tileset of `haylen.terrain3d`. The object is valid while the handle is, and a script keeps the tileset itself for as long as it needs it. |
+| `fromInstance(instance: instance, owner: owner)` | `handle<Tileset3D>` | `frame` | `invalid`, `stale` | Returns a handle of a tileset that a script or another plugin hands over as an object of the registered type `Tileset3D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps the tileset takes its handle here. |
+| `release(tileset: handle<Tileset3D>)` | Nothing | `frame` | `stale` | Lets a tileset go. The maps that lay it out keep it. |
+
+#### The enum `Tilesets3D.Collider` of terrain3d
+
+What a tile collides with.
+
+| Value | Description |
+| --- | --- |
+| `none` | Nothing. |
+| `box` | The box around its triangles. |
+| `hull` | The convex hull of its triangles. |
+| `mesh` | The triangles themselves. |
+
+#### The struct `Tilesets3D.Tile` of terrain3d
+
+A tile. Its space has the middle of the floor of its cell as the origin and y up. The tileset keeps the meshes and the materials after their handles are released.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The name, which no other tile of the tileset has. |
+| `mesh` | `handle<graphics3d.Meshes3D.Mesh3D>` | What the tile draws, or 0 for a tile that draws nothing, such as an invisible wall. |
+| `materials` | `list<handle<graphics3d.Materials3D.Material3D>>` | The materials of the slots of the mesh, one at least for a tile with a mesh. |
+| `transform` | `mat4` | Where the mesh lies in the space of the tile. |
+| `castsShadows` | `bool` | Whether the tile casts shadows. |
+| `collider` | `enum<Collider>` | What the tile collides with. The kinds `hull` and `mesh` read the triangles of the mesh, which `keepData` of `Meshes3D.Options` keeps. |
+| `colliderMesh` | `handle<graphics3d.Meshes3D.Mesh3D>` | A simpler mesh in the space of the tile, made with `keepData`, whose triangles collide in place of those of the mesh, or 0. |
+| `friction` | `f32` | The friction of the collider, from 0 on. |
+| `restitution` | `f32` | The bounce of the collider, from 0 on. |
+| `navigable` | `bool` | Whether the tile is part of the geometry of navigation. |
+| `navigationMesh` | `handle<graphics3d.Meshes3D.Mesh3D>` | A simpler mesh in the space of the tile, made with `keepData`, whose triangles walkers stand on, or 0. |
+| `area` | `string` | The area of the tile for navigation, such as `ground` or `water`, or `none` where nobody walks. |
+
+#### The struct `Tilesets3D.Options` of terrain3d
+
+What a tileset starts with.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `tiles` | `list<struct<Tile>>` | The tiles, numbered in their order, or nothing for a tileset that `addTile` fills. |
+
+#### The struct `Tilesets3D.Description` of terrain3d
+
+What a tileset is now.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `tileCount` | `u32` | How many tiles it has, at most 65535. |
+| `revision` | `u64` | A number that grows with every change of a tile. |
+
 ### `haylen.terrain3d.TileMaps3D`
 
-A singleton service. The maps of tiles of the `tileMap3d` components of nodes, such as the rooms of a dungeon or what players build out of blocks, whose cells plugins read and write. The component draws every change and collides with it from the next frame. The C++ layer calls it through `terrain3d::TileMaps3DClient` and implements it through `terrain3d::TileMaps3DProvider`.
+A singleton service. The maps of tiles of plugins, such as the rooms of a dungeon or what players build out of blocks, each kept until it is released or its owner ends. The `tileMap3d` component of a node draws a map and collides with it, and shows every change of its cells from the next frame. An asset type with the value `TileMap3D` hands one out as the asset `tileMap3d` of a file of its own format. The C++ layer calls it through `terrain3d::TileMaps3DClient` and implements it through `terrain3d::TileMaps3DProvider`.
 
 In Lua: Scripts take the map of a component with `terrain3d.tileMap` and make one with `terrain3d.newTileMap`.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
+| `create(owner: owner, options: struct<Options>)` | `handle<TileMap3D>` | `frame` | `invalid`, `stale`, `unsupported` | Makes an empty map, which `writeCells` fills. |
+| `setOfComponent(map: handle<TileMap3D>, tree: u64, node: u64)` | Nothing | `frame` | `notFound`, `stale`, `invalid` | The `tileMap3d` component of a node draws the map and collides with it, in place of what it had, or none for 0. The component keeps the map at its node, and a saved node leaves it out. One component of a tree holds a map at a time. |
 | `getOfComponent(tree: u64, node: u64, owner: owner)` | `handle<TileMap3D>` | `frame` | `notFound`, `stale`, `invalid` | Returns a handle of the map that the `tileMap3d` component of a node draws and collides with, such as the one of a `.tilemap3d` file, whose changes the component shows. It fails with `notFound` for a component without a map. |
 | `describe(map: handle<TileMap3D>)` | `struct<Description>` | `frame` | `stale` | Returns what a map is now, such as to see by its revision whether something changed it. |
-| `findTile(map: handle<TileMap3D>, name: string)` | `i32` | `frame` | `notFound`, `stale` | Returns the number of the tile of a name in the tileset of a map. It fails with `notFound` for a name that the tileset lacks. |
+| `getTileset(map: handle<TileMap3D>, owner: owner)` | `handle<Tilesets3D.Tileset3D>` | `frame` | `stale` | Returns a handle of the tileset of a map, such as to find a tile by its name. |
+| `raycast(map: handle<TileMap3D>, origin: vec3, direction: vec3, maxDistance: f32)` | `struct<Hit>` | `frame` | `invalid`, `stale` | Returns the first cell with a tile that a ray enters. A ray that starts inside one hits it at once. |
 | `readCells(map: handle<TileMap3D>, region: struct<Region>, cells: struct<Cells>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Copies the tiles of a region into views, each of the size that its kind takes. Every size is checked before anything is written. |
 | `writeCells(map: handle<TileMap3D>, region: struct<Region>, cells: struct<Cells>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Writes the tiles of a region, where -1 empties its cell. Every size, number and orientation is checked before a cell changes, and only the parts of the map that hold a changed cell build again. What `readCells` read before puts the region back. |
 | `getInstance(map: handle<TileMap3D>)` | `instance` | `frame` | `stale` | Returns a tile map as an object of the registered type `TileMap3D`, which reaches a script as a map of `haylen.terrain3d`. The object is valid while the handle is, and a script keeps the tile map itself for as long as it needs it. |
 | `fromInstance(instance: instance, owner: owner)` | `handle<TileMap3D>` | `frame` | `invalid`, `stale` | Returns a handle of a tile map that a script or another plugin hands over as an object of the registered type `TileMap3D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps the tile map takes its handle here. |
 | `release(map: handle<TileMap3D>)` | Nothing | `frame` | `stale` | Lets a map go. The component that holds it keeps it. |
+
+#### The struct `TileMaps3D.Options` of terrain3d
+
+How `create` makes a map.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `tileset` | `handle<Tilesets3D.Tileset3D>` | The tileset whose tiles the cells hold. |
+| `cellSize` | `vec3` | The sides of a cell in meters, or zeros for 1 meter each. |
 
 #### The struct `TileMaps3D.Region` of terrain3d
 
@@ -19898,9 +19977,25 @@ What a map is now.
 | Field | Type | Description |
 | --- | --- | --- |
 | `cellSize` | `vec3` | The sides of a cell, in meters. |
-| `tileCount` | `u32` | The tiles of its tileset, whose numbers count from 0. |
 | `extent` | `struct<Region>` | The box around the cells that hold a tile, without cells for an empty map. |
 | `revision` | `u64` | A number that grows with every change of a cell. |
+
+#### The struct `TileMaps3D.Hit` of terrain3d
+
+The first cell with a tile that a ray enters, whatever the shape of the tile.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `hit` | `bool` | Whether the ray enters one, without which the other fields are 0. |
+| `x` | `i32` | The cell along x. |
+| `y` | `i32` | The cell along y. |
+| `z` | `i32` | The cell along z. |
+| `neighborX` | `i32` | The cell in front of the side that the ray enters through, along x, such as where a person puts the next block. |
+| `neighborY` | `i32` | That cell along y. |
+| `neighborZ` | `i32` | That cell along z. |
+| `point` | `vec3` | The point of that side. |
+| `normal` | `vec3` | The way that the side faces. |
+| `distance` | `f32` | The meters from the origin of the ray to the point. |
 
 ## The context text
 

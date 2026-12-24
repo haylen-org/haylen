@@ -1,9 +1,8 @@
-// The command "haylen engine contract" generates this file from `engine/contract/terrain3d.json`, and the digest of the rest of the file is `b460d3ca42258fdfdec25fd554f4e1df120af59b164799407382ca7921d9a2d4`.
+// The command "haylen engine contract" generates this file from `engine/contract/terrain3d.json`, and the digest of the rest of the file is `876e5ea5c32fcb963960fa50c5f157b7a80fc4c42caff9042d2d35aebf8360d8`.
 #pragma once
 
 #include <cstdint>
 #include <span>
-#include <string_view>
 
 #include "haylen/3d/terrain/TileMaps3DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
@@ -11,6 +10,7 @@
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
+#include "haylen/math/Vec3.hpp"
 
 namespace haylen::terrain3d {
 
@@ -41,9 +41,12 @@ class TileMaps3DProvider {
         return {};
     }
 
+    [[nodiscard]] virtual HaylenHandle create(HaylenOwner owner, const TileMaps3DClient::Options& options) = 0;
+    virtual void setOfComponent(HaylenHandle map, std::uint64_t tree, std::uint64_t node) = 0;
     [[nodiscard]] virtual HaylenHandle getOfComponent(std::uint64_t tree, std::uint64_t node, HaylenOwner owner) = 0;
     [[nodiscard]] virtual TileMaps3DClient::Description describe(HaylenHandle map) = 0;
-    [[nodiscard]] virtual std::int32_t findTile(HaylenHandle map, std::string_view name) = 0;
+    [[nodiscard]] virtual HaylenHandle getTileset(HaylenHandle map, HaylenOwner owner) = 0;
+    [[nodiscard]] virtual TileMaps3DClient::Hit raycast(HaylenHandle map, haylen::math::Vec3 origin, haylen::math::Vec3 direction, float maxDistance) = 0;
     virtual void readCells(HaylenHandle map, const TileMaps3DClient::Region& region, const TileMaps3DClient::Cells& cells) = 0;
     virtual void writeCells(HaylenHandle map, const TileMaps3DClient::Region& region, const TileMaps3DClient::Cells& cells) = 0;
     [[nodiscard]] virtual HaylenInstance getInstance(HaylenHandle map) = 0;
@@ -54,6 +57,19 @@ class TileMaps3DProvider {
     TileMaps3DProvider() = default;
 
   private:
+    static HaylenResult createEntry(void* self, HaylenOwner owner, const HaylenTerrain3DTileMaps3DOptions* options, HaylenHandle* result, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TileMaps3DClient::kName, "create", {{options == nullptr ? nullptr : &options->header, HAYLEN_TERRAIN3D_TILE_MAPS3D_OPTIONS_TYPE, "haylen.terrain3d.TileMaps3D.Options"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<TileMaps3DProvider*>(self)->getKnownChains(), TileMaps3DClient::kName, "create");
+            *result = static_cast<TileMaps3DProvider*>(self)->create(owner, TileMaps3DClient::Options::fromC(*options));
+        });
+        // clang-format on
+    }
+
+    static HaylenResult setOfComponentEntry(void* self, HaylenHandle map, uint64_t tree, uint64_t node, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TileMaps3DClient::kName, "setOfComponent", {}}, [&] { static_cast<TileMaps3DProvider*>(self)->setOfComponent(map, tree, node); });
+    }
+
     static HaylenResult getOfComponentEntry(void* self, uint64_t tree, uint64_t node, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TileMaps3DClient::kName, "getOfComponent", {}}, [&] { *result = static_cast<TileMaps3DProvider*>(self)->getOfComponent(tree, node, owner); });
     }
@@ -62,8 +78,12 @@ class TileMaps3DProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TileMaps3DClient::kName, "describe", {}}, [&] { *result = TileMaps3DClient::Description::toC(static_cast<TileMaps3DProvider*>(self)->describe(map)); });
     }
 
-    static HaylenResult findTileEntry(void* self, HaylenHandle map, HaylenString name, int32_t* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TileMaps3DClient::kName, "findTile", {}}, [&] { *result = static_cast<TileMaps3DProvider*>(self)->findTile(map, haylen::core::ContractValues::fromC(name)); });
+    static HaylenResult getTilesetEntry(void* self, HaylenHandle map, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TileMaps3DClient::kName, "getTileset", {}}, [&] { *result = static_cast<TileMaps3DProvider*>(self)->getTileset(map, owner); });
+    }
+
+    static HaylenResult raycastEntry(void* self, HaylenHandle map, HaylenVec3 origin, HaylenVec3 direction, float maxDistance, HaylenTerrain3DTileMaps3DHit* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TileMaps3DClient::kName, "raycast", {}}, [&] { *result = TileMaps3DClient::Hit::toC(static_cast<TileMaps3DProvider*>(self)->raycast(map, haylen::core::ContractValues::fromC(origin), haylen::core::ContractValues::fromC(direction), maxDistance)); });
     }
 
     static HaylenResult readCellsEntry(void* self, HaylenHandle map, const HaylenTerrain3DTileMaps3DRegion* region, const HaylenTerrain3DTileMaps3DCells* cells, HaylenError* error) noexcept {
@@ -99,7 +119,7 @@ class TileMaps3DProvider {
     }
 
     [[nodiscard]] static const HaylenTerrain3DTileMaps3DTable& getTable() noexcept {
-        static constexpr HaylenTerrain3DTileMaps3DTable table{.getOfComponent = &TileMaps3DProvider::getOfComponentEntry, .describe = &TileMaps3DProvider::describeEntry, .findTile = &TileMaps3DProvider::findTileEntry, .readCells = &TileMaps3DProvider::readCellsEntry, .writeCells = &TileMaps3DProvider::writeCellsEntry, .getInstance = &TileMaps3DProvider::getInstanceEntry, .fromInstance = &TileMaps3DProvider::fromInstanceEntry, .release = &TileMaps3DProvider::releaseEntry};
+        static constexpr HaylenTerrain3DTileMaps3DTable table{.create = &TileMaps3DProvider::createEntry, .setOfComponent = &TileMaps3DProvider::setOfComponentEntry, .getOfComponent = &TileMaps3DProvider::getOfComponentEntry, .describe = &TileMaps3DProvider::describeEntry, .getTileset = &TileMaps3DProvider::getTilesetEntry, .raycast = &TileMaps3DProvider::raycastEntry, .readCells = &TileMaps3DProvider::readCellsEntry, .writeCells = &TileMaps3DProvider::writeCellsEntry, .getInstance = &TileMaps3DProvider::getInstanceEntry, .fromInstance = &TileMaps3DProvider::fromInstanceEntry, .release = &TileMaps3DProvider::releaseEntry};
         return table;
     }
 };

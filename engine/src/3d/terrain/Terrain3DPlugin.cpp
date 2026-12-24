@@ -12,12 +12,16 @@
 #include "3d/terrain/TileMaps3DService.hpp"
 #include "3d/terrain/TileSources3DService.hpp"
 #include "3d/terrain/TilesetFile3D.hpp"
+#include "3d/terrain/Tilesets3DService.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/Materials3DClient.hpp"
+#include "haylen/3d/graphics/Meshes3DClient.hpp"
+#include "haylen/3d/graphics/Models3DClient.hpp"
 #include "haylen/3d/physics/Physics3DPlugin.hpp"
 #include "haylen/3d/terrain/Terrains3DClient.hpp"
 #include "haylen/3d/terrain/TileMaps3DClient.hpp"
 #include "haylen/3d/terrain/TileSources3DClient.hpp"
+#include "haylen/3d/terrain/Tilesets3DClient.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Frames.hpp"
@@ -28,7 +32,7 @@
 
 namespace haylen::terrain3d {
 
-Terrain3DPlugin::Terrain3DPlugin() : terrainsService(std::make_unique<Terrains3DService>(*this)), tileSourcesService(std::make_unique<TileSources3DService>(tileSources)), tileMapsService(std::make_unique<TileMaps3DService>(*this)) {}
+Terrain3DPlugin::Terrain3DPlugin() : terrainsService(std::make_unique<Terrains3DService>(*this)), tileSourcesService(std::make_unique<TileSources3DService>(tileSources)), tilesetsService(std::make_unique<Tilesets3DService>()), tileMapsService(std::make_unique<TileMaps3DService>(*this, *tilesetsService)) {}
 
 Terrain3DPlugin::~Terrain3DPlugin() = default;
 
@@ -38,18 +42,23 @@ void Terrain3DPlugin::define(core::PluginDefinition& definition) {
     definition.provide(*this);
     definition.provide(Terrains3DClient::kName, terrainsService->getObject());
     definition.provide(TileSources3DClient::kName, tileSourcesService->getObject());
+    definition.provide(Tilesets3DClient::kName, tilesetsService->getObject());
     definition.provide(TileMaps3DClient::kName, tileMapsService->getObject());
     definition.require(graphics3d::Graphics3DPlugin::kService, graphicsObject);
+    definition.require(graphics3d::Meshes3DClient::kName, meshesObject);
     definition.require(graphics3d::Materials3DClient::kName, materialsObject);
+    definition.require(graphics3d::Models3DClient::kName, modelsObject);
     definition.require(physics3d::Physics3DPlugin::kService, physicsObject, core::PluginDefinition::Need::Optional);
     definition.require(nodes::NodesPlugin::kService, nodesObject, core::PluginDefinition::Need::Optional);
 }
 
 void Terrain3DPlugin::start(core::Engine& engine) {
     engine.getTypes().add<Terrain3D>();
+    engine.getTypes().add<Tileset3D>();
     engine.getTypes().add<TileMap3D>();
     terrainsService->start(engine, materialsObject);
     tileSourcesService->start(engine.getKernel().getLifetimes());
+    tilesetsService->start(engine, meshesObject, materialsObject, modelsObject);
     tileMapsService->start(engine);
 
     // clang-format off
@@ -89,6 +98,7 @@ void Terrain3DPlugin::start(core::Engine& engine) {
 void Terrain3DPlugin::stop(core::Engine&) {
     tileSourcesService->stop();
     tileMapsService->stop();
+    tilesetsService->stop();
     terrainsService->stop();
 }
 
@@ -117,6 +127,17 @@ void Terrain3DPlugin::addTileTypes(core::Engine& engine) {
         },
         .dependencies = [](const TileMapFile3D& file, const assets::Manager::Request&) { return file.getDependencies(); },
     }, getLifetime());
+    manager.addKind<std::shared_ptr<Tileset3D>, Tileset3D>(kTilesetType, engine.getTypes(), [](Tileset3D& tileset, const assets::Manager::Request&) {
+        return tileset.shared_from_this();
+    }, [](const std::shared_ptr<Tileset3D>& tileset, const std::shared_ptr<Tileset3D>& made, const assets::Manager::Request&) {
+        tileset->assign(*made);
+    });
+    manager.addKind<std::shared_ptr<TileMap3D>, TileMap3D>(kTileMapType, engine.getTypes(), [](TileMap3D& map, const assets::Manager::Request&) {
+        return map.shared_from_this();
+    }, [this](const std::shared_ptr<TileMap3D>& map, const std::shared_ptr<TileMap3D>& made, const assets::Manager::Request&) {
+        map->assign(*made);
+        maps->tellReload(map);
+    });
     // clang-format on
 }
 

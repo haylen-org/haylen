@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/terrain3d.json`, and the digest of the rest of the file is `05042fee81b90ca020579c17c79401cd9f8f3ed534ddb71883e41382f752b4a6`.
+// The command "haylen engine contract" generates this file from `engine/contract/terrain3d.json`, and the digest of the rest of the file is `de84ec2c2f84a8d0006ca7cf3f858e8ba4184ff7a4183234f40baecf2f09b42a`.
 #pragma once
 
 #include <functional>
@@ -13,9 +13,12 @@ namespace haylen::test {
 class FakeTerrain3DTileMaps3D final : public haylen::terrain3d::TileMaps3DProvider {
   public:
     struct Answers {
+        std::function<HaylenHandle(HaylenOwner owner, const haylen::terrain3d::TileMaps3DClient::Options& options)> create;
+        std::function<void(HaylenHandle map, std::uint64_t tree, std::uint64_t node)> setOfComponent;
         std::function<HaylenHandle(std::uint64_t tree, std::uint64_t node, HaylenOwner owner)> getOfComponent;
         std::function<haylen::terrain3d::TileMaps3DClient::Description(HaylenHandle map)> describe;
-        std::function<std::int32_t(HaylenHandle map, std::string_view name)> findTile;
+        std::function<HaylenHandle(HaylenHandle map, HaylenOwner owner)> getTileset;
+        std::function<haylen::terrain3d::TileMaps3DClient::Hit(HaylenHandle map, haylen::math::Vec3 origin, haylen::math::Vec3 direction, float maxDistance)> raycast;
         std::function<void(HaylenHandle map, const haylen::terrain3d::TileMaps3DClient::Region& region, const haylen::terrain3d::TileMaps3DClient::Cells& cells)> readCells;
         std::function<void(HaylenHandle map, const haylen::terrain3d::TileMaps3DClient::Region& region, const haylen::terrain3d::TileMaps3DClient::Cells& cells)> writeCells;
         std::function<HaylenInstance(HaylenHandle map)> getInstance;
@@ -25,6 +28,21 @@ class FakeTerrain3DTileMaps3D final : public haylen::terrain3d::TileMaps3DProvid
 
     Answers answers;
     std::vector<std::string_view> calls;
+
+    [[nodiscard]] HaylenHandle create(HaylenOwner owner, const haylen::terrain3d::TileMaps3DClient::Options& options) override {
+        calls.emplace_back("create");
+        if (answers.create) {
+            return answers.create(owner, options);
+        }
+        return {};
+    }
+
+    void setOfComponent(HaylenHandle map, std::uint64_t tree, std::uint64_t node) override {
+        calls.emplace_back("setOfComponent");
+        if (answers.setOfComponent) {
+            answers.setOfComponent(map, tree, node);
+        }
+    }
 
     [[nodiscard]] HaylenHandle getOfComponent(std::uint64_t tree, std::uint64_t node, HaylenOwner owner) override {
         calls.emplace_back("getOfComponent");
@@ -42,10 +60,18 @@ class FakeTerrain3DTileMaps3D final : public haylen::terrain3d::TileMaps3DProvid
         return {};
     }
 
-    [[nodiscard]] std::int32_t findTile(HaylenHandle map, std::string_view name) override {
-        calls.emplace_back("findTile");
-        if (answers.findTile) {
-            return answers.findTile(map, name);
+    [[nodiscard]] HaylenHandle getTileset(HaylenHandle map, HaylenOwner owner) override {
+        calls.emplace_back("getTileset");
+        if (answers.getTileset) {
+            return answers.getTileset(map, owner);
+        }
+        return {};
+    }
+
+    [[nodiscard]] haylen::terrain3d::TileMaps3DClient::Hit raycast(HaylenHandle map, haylen::math::Vec3 origin, haylen::math::Vec3 direction, float maxDistance) override {
+        calls.emplace_back("raycast");
+        if (answers.raycast) {
+            return answers.raycast(map, origin, direction, maxDistance);
         }
         return {};
     }

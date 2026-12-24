@@ -15,6 +15,11 @@
 
 namespace haylen::terrain3d {
 
+void Tileset3D::describe(core::TypeBuilder<Tileset3D>& type) {
+    type.name("Tileset3D");
+    type.property<&Tileset3D::size>("tileCount").property<&Tileset3D::getRevision>("revision");
+}
+
 void Tileset3D::check(const Tile& value, std::optional<std::int32_t> number) const {
     if (value.name.empty()) {
         throw std::invalid_argument("A tile of a tileset needs a name.");
