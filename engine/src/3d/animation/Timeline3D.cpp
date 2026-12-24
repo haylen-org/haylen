@@ -9,9 +9,14 @@
 #include <utility>
 
 #include "haylen/core/FailureList.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Quat.hpp"
 
 namespace haylen::animation3d {
+
+void Timeline3D::describe(core::TypeBuilder<Timeline3D>& type) {
+    type.name("Timeline3D");
+}
 
 Timeline3D Timeline3D::read(const core::JsonReader& description) {
     description.requireObject({"name", "duration", "clips", "cameras", "sounds", "events", "properties"});

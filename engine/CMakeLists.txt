@@ -1814,6 +1814,8 @@ haylen_add_plugin(haylen.animation3d CLASS haylen::animation3d::Animation3DPlugi
     src/3d/animation/SpringBones3D.cpp
     src/3d/animation/Timeline3D.cpp
     src/3d/animation/TimelinePlayer3D.cpp
+    src/3d/animation/TimelinePlayers3DService.cpp
+    src/3d/animation/Timelines3DService.cpp
     src/3d/animation/Track3D.cpp
     src/3d/animation/TrackedBody3D.cpp src/3d/animation/TrackedFace3D.cpp src/3d/animation/TrackedHand3D.cpp
     src/3d/animation/TwistDistribution3D.cpp

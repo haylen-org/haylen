@@ -116,6 +116,7 @@ set(HAYLEN_TEST_SOURCES
   3d/animation/SkeletonModifier3DTests.cpp
   3d/animation/Timeline3DTests.cpp
   3d/animation/TimelinePlayer3DTests.cpp
+  3d/animation/TimelinePlayers3DServiceTests.cpp
   3d/animation/Track3DTests.cpp
   3d/gltf/AccessorReaderTests.cpp
   3d/gltf/AnimationPointerTests.cpp

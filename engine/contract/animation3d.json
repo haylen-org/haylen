@@ -1,6 +1,6 @@
 {
   "context": "animation3d",
-  "documentation": "The animation of 3D, which the built-in plugin `haylen.animation3d` provides: the kinds of skeleton modifiers that plugins add by name, each of which moves the bones of the characters after their clips, such as a solver of inverse kinematics, a simulation of cloth and hair over bones or the poses of a motion capture, the animators of the 3D nodes with their clips, their layers, their modifiers, their poses and their events, and the skeletons and the clips that plugins make while the app runs.",
+  "documentation": "The animation of 3D, which the built-in plugin `haylen.animation3d` provides: the kinds of skeleton modifiers that plugins add by name, each of which moves the bones of the characters after their clips, such as a solver of inverse kinematics, a simulation of cloth and hair over bones or the poses of a motion capture, the animators of the 3D nodes with their clips, their layers, their modifiers, their poses and their events, the skeletons and the clips that plugins make while the app runs, and the timelines of cinema scenes with their players.",
   "luaModules": ["haylen.animation3d"],
   "interfaces": [
     {
@@ -1509,6 +1509,279 @@
               "type": "handle<Clip3D>",
               "documentation": "The handle."
             }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Timelines3D",
+      "kind": "singleton",
+      "documentation": "The timelines of cinema scenes that plugins make while the app runs, such as those of an editor of cutscenes or of a player of another format, and those of the files that the app loads. A timeline holds the clips that the animators of nodes show, the cuts between cameras, the sounds, the events and the keys of properties over the time of the scene, checked once, and any number of players share it. It lives until it is released or its owner ends, and for as long as a player or a script holds it.",
+      "lua": {"reason": "Scripts make timelines with `animation3d.newTimeline` of `haylen.animation3d`."},
+      "structs": [
+        {
+          "name": "Options",
+          "documentation": "What a timeline is made of.",
+          "fields": [
+            {"name": "document", "type": "string", "documentation": "The JSON of a `.timeline` file, whose keys the page of `haylen.animation3d` lists."}
+          ]
+        },
+        {
+          "name": "Info",
+          "documentation": "What a timeline is.",
+          "fields": [
+            {"name": "name", "type": "string", "documentation": "The name of the timeline, which may be empty."},
+            {"name": "duration", "type": "f32", "documentation": "Its length in seconds."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "create",
+          "documentation": "Makes a timeline. Fails with `invalid` for a text that is no JSON and for a part that a timeline cannot hold, with the sentence that names it.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "unsupported"],
+          "parameters": [
+            {"name": "owner", "type": "owner", "documentation": "The owner of the timeline, or 0 to keep it until it is released."},
+            {"name": "options", "type": "struct<Options>", "documentation": "The description of the timeline."}
+          ],
+          "returns": {"type": "handle<Timeline3D>", "documentation": "The timeline."}
+        },
+        {
+          "name": "replace",
+          "documentation": "Replaces the whole content of a timeline, as an editor does after each change, whose players go on with the new one at the time they reached. Fails with `invalid` as `create` does and for a content that a player of the timeline cannot play on its nodes, which leaves the timeline and its players as they were.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "failed", "unsupported"],
+          "parameters": [
+            {"name": "timeline", "type": "handle<Timeline3D>", "documentation": "The handle."},
+            {"name": "options", "type": "struct<Options>", "documentation": "The description of the new content."}
+          ]
+        },
+        {
+          "name": "getInfo",
+          "documentation": "Returns what a timeline is, whose texts are valid until the timeline changes.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "timeline", "type": "handle<Timeline3D>", "documentation": "The handle."}
+          ],
+          "returns": {"type": "struct<Info>", "documentation": "The name and the length."}
+        },
+        {
+          "name": "getInstance",
+          "documentation": "Returns a timeline as an object of the registered type `Timeline3D`, which an event, a result of a method or a value of a module hands to scripts, where it is the `Timeline3D` of `haylen.animation3d`. An asset type of a plugin whose `value` is `Timeline3D` hands it out too. The object is valid while the handle is.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "timeline", "type": "handle<Timeline3D>", "documentation": "The handle."}
+          ],
+          "returns": {"type": "instance", "documentation": "The object."}
+        },
+        {
+          "name": "fromInstance",
+          "documentation": "Returns a handle of a timeline that a script, C++ or `haylen.assets.Assets` handed over as an object of the registered type `Timeline3D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps it takes its handle here. Fails with `invalid` for an object of another type.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "instance", "type": "instance", "documentation": "The object."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end releases the handle, or 0 for one that stays until `release`."}
+          ],
+          "returns": {"type": "handle<Timeline3D>", "documentation": "The handle."}
+        },
+        {
+          "name": "release",
+          "documentation": "Lets a timeline go, which its players keep for as long as they play it.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "timeline", "type": "handle<Timeline3D>", "documentation": "The handle."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "TimelinePlayers3D",
+      "kind": "singleton",
+      "documentation": "The players of timelines, each of which plays one timeline on the nodes under a root: it shows the clips of the animators, moves the properties, plays the sounds, tells the camera of the moment and reports the events. A player moves only when `update` moves it, once in each update of the game. It lives until it is released or its owner ends, and for as long as a script holds it.",
+      "lua": {"reason": "Scripts make players with `animation3d.newTimelinePlayer` of `haylen.animation3d`, which offer the same functions."},
+      "enums": [
+        {
+          "name": "Event",
+          "documentation": "What a player reports.",
+          "values": [
+            {"name": "event", "documentation": "The time passed an event of the timeline."},
+            {"name": "complete", "documentation": "A timeline that plays once reached the end that it plays toward."},
+            {"name": "cameraCut", "documentation": "Another camera shows the scene from this moment on."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Options",
+          "documentation": "What a player plays and where it starts. It plays once at the speed 1 until `setLoop` and `setSpeed` say otherwise.",
+          "fields": [
+            {"name": "timeline", "type": "handle<Timeline3D>", "documentation": "The timeline, one of `haylen.animation3d.Timelines3D`."},
+            {"name": "tree", "type": "u64", "documentation": "The key of the tree of 3D nodes, as `haylen.nodes.Trees` names it."},
+            {"name": "root", "type": "u64", "documentation": "The key of the node that the paths of the timeline start from."},
+            {"name": "time", "type": "f32", "documentation": "The seconds of the timeline that it starts at."},
+            {"name": "paused", "type": "bool", "documentation": "Whether it waits for `play`."}
+          ]
+        },
+        {
+          "name": "State",
+          "documentation": "Where a player stands.",
+          "fields": [
+            {"name": "name", "type": "string", "documentation": "The name of the timeline."},
+            {"name": "duration", "type": "f32", "documentation": "The length of the timeline in seconds."},
+            {"name": "time", "type": "f32", "documentation": "The seconds of the timeline that it shows."},
+            {"name": "speed", "type": "f32", "documentation": "How fast it plays, negative to play backward."},
+            {"name": "loop", "type": "enum<animation.Loop>", "documentation": "What it does at the ends."},
+            {"name": "paused", "type": "bool", "documentation": "Whether it is paused."},
+            {"name": "finished", "type": "bool", "documentation": "Whether it plays once and reached the end that it plays toward."},
+            {"name": "camera", "type": "u64", "documentation": "The key of the camera node of the moment, or 0 for a timeline without cuts and for a camera that is gone."}
+          ]
+        },
+        {
+          "name": "Moment",
+          "documentation": "What a listener of a player hears.",
+          "fields": [
+            {"name": "event", "type": "enum<Event>", "documentation": "What happened."},
+            {"name": "name", "type": "string", "documentation": "The name of the event for `event`, and that of the timeline otherwise."},
+            {"name": "time", "type": "f32", "documentation": "The seconds of the timeline that it happened at."},
+            {"name": "data", "type": "variant", "documentation": "What the event carries, or null."},
+            {"name": "camera", "type": "u64", "documentation": "The key of the camera node that shows the scene, for `cameraCut`, or 0 when a timeline without cuts replaced the one before."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "create",
+          "documentation": "Makes a player and shows the timeline at its time. Fails with `invalid` for a time outside the timeline and for a node, an animator, a clip, a component or a property that the timeline names and the nodes under the root lack, with the sentence that names it.",
+          "thread": "frame",
+          "errors": ["notFound", "invalid", "stale", "failed", "unsupported"],
+          "parameters": [
+            {"name": "owner", "type": "owner", "documentation": "The owner of the player, or 0 to keep it until it is released."},
+            {"name": "options", "type": "struct<Options>", "documentation": "What it plays."}
+          ],
+          "returns": {"type": "handle<TimelinePlayer3D>", "documentation": "The player."}
+        },
+        {
+          "name": "play",
+          "documentation": "Plays on from the time it holds, or from the start once a timeline that plays once ended.",
+          "thread": "frame",
+          "errors": ["stale", "failed"],
+          "parameters": [
+            {"name": "player", "type": "handle<TimelinePlayer3D>", "documentation": "The handle."}
+          ]
+        },
+        {
+          "name": "pause",
+          "documentation": "Holds the time and stops the sounds, which go on from the matching moment after the next `play`.",
+          "thread": "frame",
+          "errors": ["stale", "failed"],
+          "parameters": [
+            {"name": "player", "type": "handle<TimelinePlayer3D>", "documentation": "The handle."}
+          ]
+        },
+        {
+          "name": "stop",
+          "documentation": "Pauses and moves to the start, or to the end while the speed is negative.",
+          "thread": "frame",
+          "errors": ["stale", "failed"],
+          "parameters": [
+            {"name": "player", "type": "handle<TimelinePlayer3D>", "documentation": "The handle."}
+          ]
+        },
+        {
+          "name": "setTime",
+          "documentation": "Shows the timeline at a time at once, without the events between, as the scrub of an editor does. Fails with `invalid` for a time outside the timeline.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "failed"],
+          "parameters": [
+            {"name": "player", "type": "handle<TimelinePlayer3D>", "documentation": "The handle."},
+            {"name": "time", "type": "f32", "documentation": "The seconds."}
+          ]
+        },
+        {
+          "name": "setSpeed",
+          "documentation": "Sets how fast a player plays. Fails with `invalid` for a speed that is not finite.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "player", "type": "handle<TimelinePlayer3D>", "documentation": "The handle."},
+            {"name": "speed", "type": "f32", "documentation": "The speed, negative to play backward."}
+          ]
+        },
+        {
+          "name": "setLoop",
+          "documentation": "Sets what a player does at the ends of the timeline.",
+          "thread": "frame",
+          "errors": ["stale", "unsupported"],
+          "parameters": [
+            {"name": "player", "type": "handle<TimelinePlayer3D>", "documentation": "The handle."},
+            {"name": "loop", "type": "enum<animation.Loop>", "documentation": "What it does."}
+          ]
+        },
+        {
+          "name": "update",
+          "documentation": "Moves a player by the seconds times its speed unless it is paused, shows the timeline and reports what it passed. Fails with `invalid` for seconds below 0 or that are not finite, and with `failed` for a listener that fails, for a node that is gone and for a listener that updates the player that called it.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "failed"],
+          "parameters": [
+            {"name": "player", "type": "handle<TimelinePlayer3D>", "documentation": "The handle."},
+            {"name": "deltaSeconds", "type": "f32", "documentation": "The seconds of the update."}
+          ]
+        },
+        {
+          "name": "getState",
+          "documentation": "Returns where a player stands, whose text is valid until the timeline changes.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "player", "type": "handle<TimelinePlayer3D>", "documentation": "The handle."}
+          ],
+          "returns": {"type": "struct<State>", "documentation": "The state."}
+        },
+        {
+          "name": "listen",
+          "documentation": "Calls a listener on every event of a kind of a player, inside the call that moves it, until the player is gone or the owner ends. An error of the listener reaches the caller that moves the player.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "unsupported"],
+          "parameters": [
+            {"name": "player", "type": "handle<TimelinePlayer3D>", "documentation": "The handle."},
+            {"name": "event", "type": "enum<Event>", "documentation": "The kind of the event."},
+            {"name": "heard", "type": "callback<Moment>", "documentation": "The listener."},
+            {"name": "owner", "type": "owner", "documentation": "The owner of the listener, or 0 for the life of the player."}
+          ]
+        },
+        {
+          "name": "getInstance",
+          "documentation": "Returns a player as an object of the registered type `TimelinePlayer3D`, which an event, a result of a method or a value of a module hands to scripts, where it is the `TimelinePlayer3D` of `haylen.animation3d`. The object is valid while the handle is.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "player", "type": "handle<TimelinePlayer3D>", "documentation": "The handle."}
+          ],
+          "returns": {"type": "instance", "documentation": "The object."}
+        },
+        {
+          "name": "fromInstance",
+          "documentation": "Returns a handle of a player that a script or C++ handed over as an object of the registered type `TimelinePlayer3D`, which both sides then share, such as the player of a cutscene that a plugin scrubs. The object of a script is valid only during the call that hands it over, so a plugin that keeps it takes its handle here. Fails with `invalid` for an object of another type.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "instance", "type": "instance", "documentation": "The object."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end releases the handle, or 0 for one that stays until `release`."}
+          ],
+          "returns": {"type": "handle<TimelinePlayer3D>", "documentation": "The handle."}
+        },
+        {
+          "name": "release",
+          "documentation": "Lets a player go, whose nodes stay as it left them.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "player", "type": "handle<TimelinePlayer3D>", "documentation": "The handle."}
           ]
         }
       ]

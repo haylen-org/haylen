@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `2cb2754dccfa22cece8d1c26244052dab8cb82eed0ab6b71b34efccb0fa7e1db`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `4116e5cf726c0f302377e88bc7d07886b4a5cd1cd97e160690a1dea07d8865e1`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -11,7 +11,7 @@
 extern "C" {
 #endif
 
-// The animation of 3D, which the built-in plugin `haylen.animation3d` provides: the kinds of skeleton modifiers that plugins add by name, each of which moves the bones of the characters after their clips, such as a solver of inverse kinematics, a simulation of cloth and hair over bones or the poses of a motion capture, the animators of the 3D nodes with their clips, their layers, their modifiers, their poses and their events, and the skeletons and the clips that plugins make while the app runs.
+// The animation of 3D, which the built-in plugin `haylen.animation3d` provides: the kinds of skeleton modifiers that plugins add by name, each of which moves the bones of the characters after their clips, such as a solver of inverse kinematics, a simulation of cloth and hair over bones or the poses of a motion capture, the animators of the 3D nodes with their clips, their layers, their modifiers, their poses and their events, the skeletons and the clips that plugins make while the app runs, and the timelines of cinema scenes with their players.
 
 // A place, a turn and a scale, such as those of a bone in the space of its parent.
 typedef struct HaylenAnimation3DSkeleton3DTransform {
@@ -198,6 +198,70 @@ typedef struct HaylenAnimation3DClips3DOptions {
 // The id of the type of `HaylenAnimation3DClips3DOptions`, the hash of `haylen.animation3d.Clips3D.Options`.
 static const uint64_t HAYLEN_ANIMATION3D_CLIPS3D_OPTIONS_TYPE = 0x1A2934160A5FD061ULL;
 
+// What a timeline is made of.
+typedef struct HaylenAnimation3DTimelines3DOptions {
+    HaylenStruct header;
+    HaylenString document;
+} HaylenAnimation3DTimelines3DOptions;
+
+// The id of the type of `HaylenAnimation3DTimelines3DOptions`, the hash of `haylen.animation3d.Timelines3D.Options`.
+static const uint64_t HAYLEN_ANIMATION3D_TIMELINES3D_OPTIONS_TYPE = 0xA9816D11C66AF26EULL;
+
+// What a timeline is.
+typedef struct HaylenAnimation3DTimelines3DInfo {
+    HaylenStruct header;
+    HaylenString name;
+    float duration;
+} HaylenAnimation3DTimelines3DInfo;
+
+// The id of the type of `HaylenAnimation3DTimelines3DInfo`, the hash of `haylen.animation3d.Timelines3D.Info`.
+static const uint64_t HAYLEN_ANIMATION3D_TIMELINES3D_INFO_TYPE = 0x98D37AB9486242ACULL;
+
+// What a player reports.
+enum HaylenAnimation3DTimelinePlayers3DEvent { HAYLEN_ANIMATION3D_TIMELINE_PLAYERS3D_EVENT_EVENT = 0, HAYLEN_ANIMATION3D_TIMELINE_PLAYERS3D_EVENT_COMPLETE = 1, HAYLEN_ANIMATION3D_TIMELINE_PLAYERS3D_EVENT_CAMERA_CUT = 2 };
+
+// What a player plays and where it starts. It plays once at the speed 1 until `setLoop` and `setSpeed` say otherwise.
+typedef struct HaylenAnimation3DTimelinePlayers3DOptions {
+    HaylenStruct header;
+    HaylenHandle timeline;
+    uint64_t tree;
+    uint64_t root;
+    float time;
+    bool paused;
+} HaylenAnimation3DTimelinePlayers3DOptions;
+
+// The id of the type of `HaylenAnimation3DTimelinePlayers3DOptions`, the hash of `haylen.animation3d.TimelinePlayers3D.Options`.
+static const uint64_t HAYLEN_ANIMATION3D_TIMELINE_PLAYERS3D_OPTIONS_TYPE = 0xD79005061DEF74D9ULL;
+
+// Where a player stands.
+typedef struct HaylenAnimation3DTimelinePlayers3DState {
+    HaylenStruct header;
+    HaylenString name;
+    float duration;
+    float time;
+    float speed;
+    uint32_t loop;
+    bool paused;
+    bool finished;
+    uint64_t camera;
+} HaylenAnimation3DTimelinePlayers3DState;
+
+// The id of the type of `HaylenAnimation3DTimelinePlayers3DState`, the hash of `haylen.animation3d.TimelinePlayers3D.State`.
+static const uint64_t HAYLEN_ANIMATION3D_TIMELINE_PLAYERS3D_STATE_TYPE = 0x0052E2EAB30D1572ULL;
+
+// What a listener of a player hears.
+typedef struct HaylenAnimation3DTimelinePlayers3DMoment {
+    HaylenStruct header;
+    uint32_t event;
+    HaylenString name;
+    float time;
+    HaylenVariant data;
+    uint64_t camera;
+} HaylenAnimation3DTimelinePlayers3DMoment;
+
+// The id of the type of `HaylenAnimation3DTimelinePlayers3DMoment`, the hash of `haylen.animation3d.TimelinePlayers3D.Moment`.
+static const uint64_t HAYLEN_ANIMATION3D_TIMELINE_PLAYERS3D_MOMENT_TYPE = 0x596A84F24881B739ULL;
+
 // The skeleton of a character: its bones by their indices, each after its parent. It is valid during the call that received it, on the frame thread.
 typedef struct HaylenAnimation3DSkeleton3DTable {
     // Returns how many bones the skeleton holds.
@@ -353,6 +417,58 @@ typedef struct HaylenAnimation3DClips3DTable {
     // Lets a clip go, which its animators keep for as long as they hold it.
     HaylenResult (*release)(void* self, HaylenHandle clip, HaylenError* error);
 } HaylenAnimation3DClips3DTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenAnimation3DTimelines3DTable`.
+static const char HAYLEN_ANIMATION3D_TIMELINES3D_SERVICE[] = "haylen.animation3d.Timelines3D";
+
+// The timelines of cinema scenes that plugins make while the app runs, such as those of an editor of cutscenes or of a player of another format, and those of the files that the app loads. A timeline holds the clips that the animators of nodes show, the cuts between cameras, the sounds, the events and the keys of properties over the time of the scene, checked once, and any number of players share it. It lives until it is released or its owner ends, and for as long as a player or a script holds it.
+typedef struct HaylenAnimation3DTimelines3DTable {
+    // Makes a timeline. Fails with `invalid` for a text that is no JSON and for a part that a timeline cannot hold, with the sentence that names it.
+    HaylenResult (*create)(void* self, HaylenOwner owner, const HaylenAnimation3DTimelines3DOptions* options, HaylenHandle* result, HaylenError* error);
+    // Replaces the whole content of a timeline, as an editor does after each change, whose players go on with the new one at the time they reached. Fails with `invalid` as `create` does and for a content that a player of the timeline cannot play on its nodes, which leaves the timeline and its players as they were.
+    HaylenResult (*replace)(void* self, HaylenHandle timeline, const HaylenAnimation3DTimelines3DOptions* options, HaylenError* error);
+    // Returns what a timeline is, whose texts are valid until the timeline changes.
+    HaylenResult (*getInfo)(void* self, HaylenHandle timeline, HaylenAnimation3DTimelines3DInfo* result, HaylenError* error);
+    // Returns a timeline as an object of the registered type `Timeline3D`, which an event, a result of a method or a value of a module hands to scripts, where it is the `Timeline3D` of `haylen.animation3d`. An asset type of a plugin whose `value` is `Timeline3D` hands it out too. The object is valid while the handle is.
+    HaylenResult (*getInstance)(void* self, HaylenHandle timeline, HaylenInstance* result, HaylenError* error);
+    // Returns a handle of a timeline that a script, C++ or `haylen.assets.Assets` handed over as an object of the registered type `Timeline3D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps it takes its handle here. Fails with `invalid` for an object of another type.
+    HaylenResult (*fromInstance)(void* self, HaylenInstance instance, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Lets a timeline go, which its players keep for as long as they play it.
+    HaylenResult (*release)(void* self, HaylenHandle timeline, HaylenError* error);
+} HaylenAnimation3DTimelines3DTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenAnimation3DTimelinePlayers3DTable`.
+static const char HAYLEN_ANIMATION3D_TIMELINE_PLAYERS3D_SERVICE[] = "haylen.animation3d.TimelinePlayers3D";
+
+// The players of timelines, each of which plays one timeline on the nodes under a root: it shows the clips of the animators, moves the properties, plays the sounds, tells the camera of the moment and reports the events. A player moves only when `update` moves it, once in each update of the game. It lives until it is released or its owner ends, and for as long as a script holds it.
+typedef struct HaylenAnimation3DTimelinePlayers3DTable {
+    // Makes a player and shows the timeline at its time. Fails with `invalid` for a time outside the timeline and for a node, an animator, a clip, a component or a property that the timeline names and the nodes under the root lack, with the sentence that names it.
+    HaylenResult (*create)(void* self, HaylenOwner owner, const HaylenAnimation3DTimelinePlayers3DOptions* options, HaylenHandle* result, HaylenError* error);
+    // Plays on from the time it holds, or from the start once a timeline that plays once ended.
+    HaylenResult (*play)(void* self, HaylenHandle player, HaylenError* error);
+    // Holds the time and stops the sounds, which go on from the matching moment after the next `play`.
+    HaylenResult (*pause)(void* self, HaylenHandle player, HaylenError* error);
+    // Pauses and moves to the start, or to the end while the speed is negative.
+    HaylenResult (*stop)(void* self, HaylenHandle player, HaylenError* error);
+    // Shows the timeline at a time at once, without the events between, as the scrub of an editor does. Fails with `invalid` for a time outside the timeline.
+    HaylenResult (*setTime)(void* self, HaylenHandle player, float time, HaylenError* error);
+    // Sets how fast a player plays. Fails with `invalid` for a speed that is not finite.
+    HaylenResult (*setSpeed)(void* self, HaylenHandle player, float speed, HaylenError* error);
+    // Sets what a player does at the ends of the timeline.
+    HaylenResult (*setLoop)(void* self, HaylenHandle player, uint32_t loop, HaylenError* error);
+    // Moves a player by the seconds times its speed unless it is paused, shows the timeline and reports what it passed. Fails with `invalid` for seconds below 0 or that are not finite, and with `failed` for a listener that fails, for a node that is gone and for a listener that updates the player that called it.
+    HaylenResult (*update)(void* self, HaylenHandle player, float deltaSeconds, HaylenError* error);
+    // Returns where a player stands, whose text is valid until the timeline changes.
+    HaylenResult (*getState)(void* self, HaylenHandle player, HaylenAnimation3DTimelinePlayers3DState* result, HaylenError* error);
+    // Calls a listener on every event of a kind of a player, inside the call that moves it, until the player is gone or the owner ends. An error of the listener reaches the caller that moves the player.
+    HaylenResult (*listen)(void* self, HaylenHandle player, uint32_t event, HaylenCallback heard, HaylenOwner owner, HaylenError* error);
+    // Returns a player as an object of the registered type `TimelinePlayer3D`, which an event, a result of a method or a value of a module hands to scripts, where it is the `TimelinePlayer3D` of `haylen.animation3d`. The object is valid while the handle is.
+    HaylenResult (*getInstance)(void* self, HaylenHandle player, HaylenInstance* result, HaylenError* error);
+    // Returns a handle of a player that a script or C++ handed over as an object of the registered type `TimelinePlayer3D`, which both sides then share, such as the player of a cutscene that a plugin scrubs. The object of a script is valid only during the call that hands it over, so a plugin that keeps it takes its handle here. Fails with `invalid` for an object of another type.
+    HaylenResult (*fromInstance)(void* self, HaylenInstance instance, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Lets a player go, whose nodes stay as it left them.
+    HaylenResult (*release)(void* self, HaylenHandle player, HaylenError* error);
+} HaylenAnimation3DTimelinePlayers3DTable;
 
 #ifdef __cplusplus
 }

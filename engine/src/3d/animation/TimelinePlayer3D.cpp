@@ -10,6 +10,7 @@
 
 #include "haylen/3d/animation/Clip3D.hpp"
 #include "haylen/core/FrameThread.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Easing.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec4.hpp"
@@ -19,6 +20,10 @@
 #include "haylen/nodes/PropertyJson.hpp"
 
 namespace haylen::animation3d {
+
+void TimelinePlayer3D::describe(core::TypeBuilder<TimelinePlayer3D>& type) {
+    type.name("TimelinePlayer3D");
+}
 
 TimelinePlayer3D::TimelinePlayer3D(std::shared_ptr<const Timeline3D> sequence, nodes3d::Node3D node, const nodes::ComponentTypes& componentTypes, const Options& options) : timeline(std::move(sequence)), root(std::move(node)), types(&componentTypes), paused(options.paused) {
     if (!timeline) {

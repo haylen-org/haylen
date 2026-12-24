@@ -11,6 +11,7 @@
 
 #include "haylen/animation/Event.hpp"
 #include "haylen/animation/Interpolation.hpp"
+#include "haylen/assets/SharedAsset.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
@@ -19,11 +20,17 @@
 #include "haylen/core/Variant.hpp"
 #include "haylen/math/Easing.hpp"
 
+namespace haylen::core {
+template <typename T> class TypeBuilder;
+}
+
 namespace haylen::animation3d {
 
 // A sequence of a cinema scene over a subtree of 3D nodes, read once from a description or a `.timeline` file and shared by its players: the segments of the clips that the animators of nodes play, the cuts between camera nodes, the segments of the sounds of nodes, the events at moments of the sequence and the keys of properties of nodes and of their components. Every node is a path of names under the root that a `TimelinePlayer3D` plays the sequence on, such as `hero/sword`, or the root itself with an empty path.
-class Timeline3D final {
+class Timeline3D final : public assets::SharedAsset<Timeline3D> {
   public:
+    static void describe(core::TypeBuilder<Timeline3D>& type);
+
     // The longest sequence, an hour, and the most entries of each list, of segments, cuts, sounds, events, tracks and keys, so a hostile file never asks for more than a bounded amount of work in one update.
     static constexpr float kMaxDuration = 3600.0F;
     static constexpr std::size_t kMaxEntries = 4096;

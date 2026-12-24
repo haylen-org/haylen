@@ -736,6 +736,41 @@ scene.push({
 })
 ```
 
+### Timelines from plugins
+
+Plugins of every language that calls C make and play timelines through two services of the plugin contract, with the same rules and words as scripts:
+
+| Service | What it does |
+| --- | --- |
+| `haylen.animation3d.Timelines3D` | Makes a timeline from the JSON of a [`.timeline`](../lua-api/animation3d.md#animation3dnewtimelinedescription) file, replaces its content while it plays and tells its name and its length. |
+| `haylen.animation3d.TimelinePlayers3D` | Plays a timeline on the nodes under a root: it plays, pauses, stops, moves to a time, sets the speed and the loop, tells where it stands with the camera of the moment and calls listeners on events, on the end and on each cut. |
+
+This plugin plays a cutscene and draws through the camera of the moment. A player plays once at the speed 1 until `setLoop` and `setSpeed` say otherwise, and it moves only when its owner calls `update`, once in each update of the game and before the animators move, such as in a hook of the stage `haylen.stage.preUpdate`:
+
+```cpp
+#include "haylen/3d/animation/TimelinePlayers3DClient.hpp"
+#include "haylen/3d/animation/Timelines3DClient.hpp"
+
+void StudioPlugin::playScene(std::uint64_t tree, std::uint64_t stage, std::string_view document) {
+    const haylen::animation3d::Timelines3DClient timelines(timelinesObject);
+    const HaylenHandle timeline = timelines.create(owner, {.document = document});
+    scene = haylen::animation3d::TimelinePlayers3DClient(playersObject).create(owner, {.timeline = timeline, .tree = tree, .root = stage});
+
+    // The player keeps the timeline, so the plugin lets go of it.
+    timelines.release(timeline);
+}
+
+void StudioPlugin::preUpdate(float deltaSeconds) {
+    const haylen::animation3d::TimelinePlayers3DClient players(playersObject);
+    players.update(scene, deltaSeconds);
+    camera = players.getState(scene).camera;
+}
+```
+
+An editor of cutscenes keeps the handle of the timeline. It moves the player with `setTime` while the person drags the time, and hands `replace` the whole description after each change. A description that the stage cannot play fails with the sentence that names what is missing and leaves the timeline as it was.
+
+Scripts and plugins share timelines and players. The function `getInstance` of both services hands an object to scripts as the `Timeline3D` or the `TimelinePlayer3D` that they know, and `fromInstance` takes one of a script, so a plugin scrubs a cutscene of the app. The function `getValue` of `haylen.assets.Assets` gives the timeline of a `.timeline` file.
+
 ## Performance
 
 Sampling, posing, palettes, skinning and morphing run in C++, and nothing allocates once their buffers exist. The animators of a tree move their clips and write their poses on the job system once 16 or more of them move, while the nodes and tracks of plugins they move, their root motion and their events take their turns on the frame thread in the order of the animators, after the blend nodes of every animator set their weights, so no Lua runs on a worker. Animators that play one clip of one skeleton at the same time, without a crossfade or a layer, share one pose, which the first of them writes and the others copy, so a crowd that walks in step poses its skeleton once. The command `haylen engine bench --suite animation3d` measures a clip of 64 bones, a pose with its palette, a crowd of 500 characters of 64 joints on one thread and on the job system, and 10 thousand vertices skinned with matrices and with dual quaternions.

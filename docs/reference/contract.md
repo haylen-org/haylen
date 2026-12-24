@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 394 of the contract.
+The engine follows version 395 of the contract.
 
 ## The context ai
 
@@ -926,7 +926,7 @@ What a listener of an animator hears.
 
 ## The context animation3d
 
-The animation of 3D, which the built-in plugin `haylen.animation3d` provides: the kinds of skeleton modifiers that plugins add by name, each of which moves the bones of the characters after their clips, such as a solver of inverse kinematics, a simulation of cloth and hair over bones or the poses of a motion capture, the animators of the 3D nodes with their clips, their layers, their modifiers, their poses and their events, and the skeletons and the clips that plugins make while the app runs.
+The animation of 3D, which the built-in plugin `haylen.animation3d` provides: the kinds of skeleton modifiers that plugins add by name, each of which moves the bones of the characters after their clips, such as a solver of inverse kinematics, a simulation of cloth and hair over bones or the poses of a motion capture, the animators of the 3D nodes with their clips, their layers, their modifiers, their poses and their events, the skeletons and the clips that plugins make while the app runs, and the timelines of cinema scenes with their players.
 
 The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.animation3d`.
 
@@ -1230,6 +1230,109 @@ What a clip is made of.
 | `tracks` | `list<struct<Track>>` | The tracks. |
 | `events` | `list<struct<Event>>` | The events. |
 | `duration` | `f32` | The seconds of the clip, or 0 for one that lasts until its last key or event. |
+
+### `haylen.animation3d.Timelines3D`
+
+A singleton service. The timelines of cinema scenes that plugins make while the app runs, such as those of an editor of cutscenes or of a player of another format, and those of the files that the app loads. A timeline holds the clips that the animators of nodes show, the cuts between cameras, the sounds, the events and the keys of properties over the time of the scene, checked once, and any number of players share it. It lives until it is released or its owner ends, and for as long as a player or a script holds it. The C++ layer calls it through `animation3d::Timelines3DClient` and implements it through `animation3d::Timelines3DProvider`.
+
+In Lua: Scripts make timelines with `animation3d.newTimeline` of `haylen.animation3d`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `create(owner: owner, options: struct<Options>)` | `handle<Timeline3D>` | `frame` | `invalid`, `stale`, `unsupported` | Makes a timeline. Fails with `invalid` for a text that is no JSON and for a part that a timeline cannot hold, with the sentence that names it. |
+| `replace(timeline: handle<Timeline3D>, options: struct<Options>)` | Nothing | `frame` | `invalid`, `stale`, `failed`, `unsupported` | Replaces the whole content of a timeline, as an editor does after each change, whose players go on with the new one at the time they reached. Fails with `invalid` as `create` does and for a content that a player of the timeline cannot play on its nodes, which leaves the timeline and its players as they were. |
+| `getInfo(timeline: handle<Timeline3D>)` | `struct<Info>` | `frame` | `stale` | Returns what a timeline is, whose texts are valid until the timeline changes. |
+| `getInstance(timeline: handle<Timeline3D>)` | `instance` | `frame` | `stale` | Returns a timeline as an object of the registered type `Timeline3D`, which an event, a result of a method or a value of a module hands to scripts, where it is the `Timeline3D` of `haylen.animation3d`. An asset type of a plugin whose `value` is `Timeline3D` hands it out too. The object is valid while the handle is. |
+| `fromInstance(instance: instance, owner: owner)` | `handle<Timeline3D>` | `frame` | `invalid`, `stale` | Returns a handle of a timeline that a script, C++ or `haylen.assets.Assets` handed over as an object of the registered type `Timeline3D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps it takes its handle here. Fails with `invalid` for an object of another type. |
+| `release(timeline: handle<Timeline3D>)` | Nothing | `frame` | `stale` | Lets a timeline go, which its players keep for as long as they play it. |
+
+#### The struct `Timelines3D.Options` of animation3d
+
+What a timeline is made of.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `document` | `string` | The JSON of a `.timeline` file, whose keys the page of `haylen.animation3d` lists. |
+
+#### The struct `Timelines3D.Info` of animation3d
+
+What a timeline is.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The name of the timeline, which may be empty. |
+| `duration` | `f32` | Its length in seconds. |
+
+### `haylen.animation3d.TimelinePlayers3D`
+
+A singleton service. The players of timelines, each of which plays one timeline on the nodes under a root: it shows the clips of the animators, moves the properties, plays the sounds, tells the camera of the moment and reports the events. A player moves only when `update` moves it, once in each update of the game. It lives until it is released or its owner ends, and for as long as a script holds it. The C++ layer calls it through `animation3d::TimelinePlayers3DClient` and implements it through `animation3d::TimelinePlayers3DProvider`.
+
+In Lua: Scripts make players with `animation3d.newTimelinePlayer` of `haylen.animation3d`, which offer the same functions.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `create(owner: owner, options: struct<Options>)` | `handle<TimelinePlayer3D>` | `frame` | `notFound`, `invalid`, `stale`, `failed`, `unsupported` | Makes a player and shows the timeline at its time. Fails with `invalid` for a time outside the timeline and for a node, an animator, a clip, a component or a property that the timeline names and the nodes under the root lack, with the sentence that names it. |
+| `play(player: handle<TimelinePlayer3D>)` | Nothing | `frame` | `stale`, `failed` | Plays on from the time it holds, or from the start once a timeline that plays once ended. |
+| `pause(player: handle<TimelinePlayer3D>)` | Nothing | `frame` | `stale`, `failed` | Holds the time and stops the sounds, which go on from the matching moment after the next `play`. |
+| `stop(player: handle<TimelinePlayer3D>)` | Nothing | `frame` | `stale`, `failed` | Pauses and moves to the start, or to the end while the speed is negative. |
+| `setTime(player: handle<TimelinePlayer3D>, time: f32)` | Nothing | `frame` | `invalid`, `stale`, `failed` | Shows the timeline at a time at once, without the events between, as the scrub of an editor does. Fails with `invalid` for a time outside the timeline. |
+| `setSpeed(player: handle<TimelinePlayer3D>, speed: f32)` | Nothing | `frame` | `invalid`, `stale` | Sets how fast a player plays. Fails with `invalid` for a speed that is not finite. |
+| `setLoop(player: handle<TimelinePlayer3D>, loop: enum<animation.Loop>)` | Nothing | `frame` | `stale`, `unsupported` | Sets what a player does at the ends of the timeline. |
+| `update(player: handle<TimelinePlayer3D>, deltaSeconds: f32)` | Nothing | `frame` | `invalid`, `stale`, `failed` | Moves a player by the seconds times its speed unless it is paused, shows the timeline and reports what it passed. Fails with `invalid` for seconds below 0 or that are not finite, and with `failed` for a listener that fails, for a node that is gone and for a listener that updates the player that called it. |
+| `getState(player: handle<TimelinePlayer3D>)` | `struct<State>` | `frame` | `stale` | Returns where a player stands, whose text is valid until the timeline changes. |
+| `listen(player: handle<TimelinePlayer3D>, event: enum<Event>, heard: callback<Moment>, owner: owner)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Calls a listener on every event of a kind of a player, inside the call that moves it, until the player is gone or the owner ends. An error of the listener reaches the caller that moves the player. |
+| `getInstance(player: handle<TimelinePlayer3D>)` | `instance` | `frame` | `stale` | Returns a player as an object of the registered type `TimelinePlayer3D`, which an event, a result of a method or a value of a module hands to scripts, where it is the `TimelinePlayer3D` of `haylen.animation3d`. The object is valid while the handle is. |
+| `fromInstance(instance: instance, owner: owner)` | `handle<TimelinePlayer3D>` | `frame` | `invalid`, `stale` | Returns a handle of a player that a script or C++ handed over as an object of the registered type `TimelinePlayer3D`, which both sides then share, such as the player of a cutscene that a plugin scrubs. The object of a script is valid only during the call that hands it over, so a plugin that keeps it takes its handle here. Fails with `invalid` for an object of another type. |
+| `release(player: handle<TimelinePlayer3D>)` | Nothing | `frame` | `stale` | Lets a player go, whose nodes stay as it left them. |
+
+#### The enum `TimelinePlayers3D.Event` of animation3d
+
+What a player reports.
+
+| Value | Description |
+| --- | --- |
+| `event` | The time passed an event of the timeline. |
+| `complete` | A timeline that plays once reached the end that it plays toward. |
+| `cameraCut` | Another camera shows the scene from this moment on. |
+
+#### The struct `TimelinePlayers3D.Options` of animation3d
+
+What a player plays and where it starts. It plays once at the speed 1 until `setLoop` and `setSpeed` say otherwise.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `timeline` | `handle<Timeline3D>` | The timeline, one of `haylen.animation3d.Timelines3D`. |
+| `tree` | `u64` | The key of the tree of 3D nodes, as `haylen.nodes.Trees` names it. |
+| `root` | `u64` | The key of the node that the paths of the timeline start from. |
+| `time` | `f32` | The seconds of the timeline that it starts at. |
+| `paused` | `bool` | Whether it waits for `play`. |
+
+#### The struct `TimelinePlayers3D.State` of animation3d
+
+Where a player stands.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The name of the timeline. |
+| `duration` | `f32` | The length of the timeline in seconds. |
+| `time` | `f32` | The seconds of the timeline that it shows. |
+| `speed` | `f32` | How fast it plays, negative to play backward. |
+| `loop` | `enum<animation.Loop>` | What it does at the ends. |
+| `paused` | `bool` | Whether it is paused. |
+| `finished` | `bool` | Whether it plays once and reached the end that it plays toward. |
+| `camera` | `u64` | The key of the camera node of the moment, or 0 for a timeline without cuts and for a camera that is gone. |
+
+#### The struct `TimelinePlayers3D.Moment` of animation3d
+
+What a listener of a player hears.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `event` | `enum<Event>` | What happened. |
+| `name` | `string` | The name of the event for `event`, and that of the timeline otherwise. |
+| `time` | `f32` | The seconds of the timeline that it happened at. |
+| `data` | `variant` | What the event carries, or null. |
+| `camera` | `u64` | The key of the camera node that shows the scene, for `cameraCut`, or 0 when a timeline without cuts replaced the one before. |
 
 ## The context assets
 

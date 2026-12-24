@@ -10,6 +10,8 @@
 #include "3d/animation/ScriptNodes3D.hpp"
 #include "3d/animation/SkeletonModifiers3DService.hpp"
 #include "3d/animation/Skeletons3DService.hpp"
+#include "3d/animation/TimelinePlayers3DService.hpp"
+#include "3d/animation/Timelines3DService.hpp"
 #include "haylen/3d/animation/Animators3DClient.hpp"
 #include "haylen/3d/animation/CcdIk3D.hpp"
 #include "haylen/3d/animation/Clip3D.hpp"
@@ -30,6 +32,8 @@
 #include "haylen/3d/animation/SplineIk3D.hpp"
 #include "haylen/3d/animation/SpringBones3D.hpp"
 #include "haylen/3d/animation/Timeline3D.hpp"
+#include "haylen/3d/animation/TimelinePlayers3DClient.hpp"
+#include "haylen/3d/animation/Timelines3DClient.hpp"
 #include "haylen/3d/animation/TrackedBody3D.hpp"
 #include "haylen/3d/animation/TrackedFace3D.hpp"
 #include "haylen/3d/animation/TrackedHand3D.hpp"
@@ -57,6 +61,8 @@ void Animation3DPlugin::define(core::PluginDefinition& definition) {
     definition.provide(Animators3DClient::kName, animators->getObject());
     definition.provide(Skeletons3DClient::kName, skeletons->getObject());
     definition.provide(Clips3DClient::kName, clips->getObject());
+    definition.provide(Timelines3DClient::kName, sequences->getObject());
+    definition.provide(TimelinePlayers3DClient::kName, sequencePlayers->getObject());
     definition.require(animation::AnimationPlugin::kService, animationObject);
     definition.require(nodes::NodesPlugin::kService, nodesObject);
     definition.hook<&Animation3DPlugin::requestFrames>(core::Stages::kPlatform);
@@ -64,7 +70,7 @@ void Animation3DPlugin::define(core::PluginDefinition& definition) {
     definition.hook<&Animation3DPlugin::update>(core::Stages::kUpdate);
 }
 
-Animation3DPlugin::Animation3DPlugin() : scriptNodes(std::make_unique<ScriptNodes3D>()), skeletonModifiersService(std::make_unique<SkeletonModifiers3DService>(skeletonModifiers)), animators(std::make_unique<Animators3DService>(*this)), skeletons(std::make_unique<Skeletons3DService>()), clips(std::make_unique<Clips3DService>()) {}
+Animation3DPlugin::Animation3DPlugin() : scriptNodes(std::make_unique<ScriptNodes3D>()), skeletonModifiersService(std::make_unique<SkeletonModifiers3DService>(skeletonModifiers)), animators(std::make_unique<Animators3DService>(*this)), skeletons(std::make_unique<Skeletons3DService>()), clips(std::make_unique<Clips3DService>()), sequences(std::make_unique<Timelines3DService>()), sequencePlayers(std::make_unique<TimelinePlayers3DService>(*this)) {}
 
 Animation3DPlugin::~Animation3DPlugin() = default;
 
@@ -78,9 +84,13 @@ void Animation3DPlugin::start(core::Engine& engine) {
     skeletonModifiersService->start(engine.getKernel().getLifetimes());
     engine.getTypes().add<Skeleton3D>();
     engine.getTypes().add<Clip3D>();
+    engine.getTypes().add<Timeline3D>();
+    engine.getTypes().add<TimelinePlayer3D>();
     animators->start(engine);
     skeletons->start(engine);
     clips->start(engine);
+    sequences->start(engine);
+    sequencePlayers->start(engine);
     addTimelineType(engine);
 }
 
@@ -101,6 +111,7 @@ void Animation3DPlugin::addTimelineType(core::Engine& engine) {
             timeline->replace(Timeline3D::read(core::JsonReader(document, request.path)));
         },
     }, getLifetime());
+    engine.getAssets().addKind<std::shared_ptr<Timeline3D>, Timeline3D>("timeline3d", engine.getTypes(), [](Timeline3D& timeline, const assets::Manager::Request&) { return timeline.shared_from_this(); });
     // clang-format on
 }
 
@@ -129,6 +140,8 @@ void Animation3DPlugin::stop(core::Engine&) {
     players.clear();
     batches.clear();
     timelines.clear();
+    sequencePlayers->stop();
+    sequences->stop();
     clips->stop();
     skeletons->stop();
     skeletonModifiersService->stop();

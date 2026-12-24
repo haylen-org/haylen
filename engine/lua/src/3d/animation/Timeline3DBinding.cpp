@@ -20,6 +20,7 @@
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/JsonConverter.hpp"
 #include "haylen/lua/Options.hpp"
+#include "haylen/lua/RegisteredObjects.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Userdata.hpp"
@@ -350,6 +351,8 @@ haylen::core::Connection Timeline3DBinding::listenForCuts(lua_State* L, Timeline
 void Timeline3DBinding::install(lua_State* L) {
     lua::ClassBuilder<Timeline3D>(L).property("name", &lua::Binding::native<&name>).property("duration", &lua::Binding::native<&duration>).property("clips", &lua::Binding::native<&clips>).property("cameras", &lua::Binding::native<&cameras>).property("sounds", &lua::Binding::native<&sounds>).property("events", &lua::Binding::native<&events>).property("properties", &lua::Binding::native<&properties>).function("replace", &lua::Binding::native<&replace>).install();
     lua::ClassBuilder<TimelinePlayer3D>(L).property("timeline", &lua::Binding::native<&getTimeline>).property("root", &lua::Binding::native<&getRoot>).property("time", &lua::Binding::native<&getTime>, &lua::Binding::native<&setTime>).property("speed", &lua::Binding::native<&getSpeed>, &lua::Binding::native<&setSpeed>).property("loop", &lua::Binding::native<&getLoop>, &lua::Binding::native<&setLoop>).property("paused", &lua::Binding::native<&paused>).property("finished", &lua::Binding::native<&finished>).property("camera", &lua::Binding::native<&camera>).function("play", &lua::Binding::native<&play>).function("pause", &lua::Binding::native<&pause>).function("stop", &lua::Binding::native<&stop>).function("update", &lua::Binding::native<&update>).function("on", &lua::Binding::native<&on>).install();
+    lua::RegisteredObjects::add<Timeline3D>(L);
+    lua::RegisteredObjects::add<TimelinePlayer3D>(L);
 }
 
 } // namespace haylen::lua::animation3d

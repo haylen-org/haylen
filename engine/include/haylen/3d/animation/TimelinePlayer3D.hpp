@@ -21,11 +21,17 @@
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/ComponentTypes.hpp"
 
+namespace haylen::core {
+template <typename T> class TypeBuilder;
+}
+
 namespace haylen::animation3d {
 
 // Plays a `Timeline3D` on the nodes under a root, with a time that moves by the seconds of each update times its speed and wraps or turns at the ends as its loop mode says, or stops at its end once. Every update and every time set shows the sequence at its time: each animator of a clip track pauses and shows the clip of the segment at that time, or the crossfade between the clips of two segments that overlap there, holding the first segment before it starts and the last pose of a segment after it ends, each track of keys writes its property where its value changed, and the camera is the node of the last cut at that time, or of the first cut before it. A sound plays while updates move the time forward through its segment, from the offset of the segment, or from the point that matches the time when the time enters the segment past its start, as after a time set or a pause, at the pitch of its component. A time set, a pause and a time that moves backward or stands still stop every sound. The player reports each change of the camera, and in an update also the events it passes and the end of a sequence that plays once, on the thread that moves it.
-class TimelinePlayer3D final {
+class TimelinePlayer3D final : public std::enable_shared_from_this<TimelinePlayer3D> {
   public:
+    static void describe(core::TypeBuilder<TimelinePlayer3D>& type);
+
     struct Options {
         animation::Loop loop = animation::Loop::Once;
         float speed = 1.0F;
