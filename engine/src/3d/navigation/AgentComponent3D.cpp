@@ -6,6 +6,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "3d/nodes/NodePlacer3D.hpp"
 #include "haylen/3d/navigation/NavLink3D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/FailureList.hpp"
@@ -151,6 +152,7 @@ void AgentComponent3D::join(const std::shared_ptr<Agent>& agent, const std::shar
 
     agent->place = place;
     agent->placed = stands;
+    agent->nodePlaced = true;
     agent->changed = false;
     agent->standing = 0.0F;
     if (agent->steering) {
@@ -177,7 +179,7 @@ bool AgentComponent3D::update(Agent& agent) {
     // An agent that crosses a link goes over it by itself, also when the app moves its node.
     const math::Vec3 position = getStand(agent);
     const Crowd3D::AgentState state = crowd.getState(agent.id);
-    const bool moved = agent.settings.movesNode ? math::Vec3::distance(position, agent.placed) > kMovedDistance : state != Crowd3D::AgentState::OnLink;
+    const bool moved = agent.settings.movesNode ? agent.nodePlaced && math::Vec3::distance(position, agent.placed) > kMovedDistance : state != Crowd3D::AgentState::OnLink;
     const bool lost = state == Crowd3D::AgentState::Invalid;
     if ((moved || lost) && !crowd.setPosition(agent.id, agent.place->toMesh(agent.node.getTree(), position))) {
         leaveCrowd(agent);
@@ -203,7 +205,11 @@ math::Vec3 AgentComponent3D::getStand(const Agent& agent) {
 
 void AgentComponent3D::placeNode(Agent& agent, float deltaSeconds) {
     const Crowd3D& crowd = *agent.place->crowd;
-    agent.node.setWorldPosition(agent.getPosition());
+    agent.nodePlaced = nodes3d::NodePlacer3D::placeInWorld(agent.node, agent.getPosition());
+    if (!agent.nodePlaced) {
+        return;
+    }
+
     agent.placed = agent.node.getWorldPosition();
 
     const math::Vec3 velocity = crowd.getVelocity(agent.id);

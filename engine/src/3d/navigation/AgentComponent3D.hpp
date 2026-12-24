@@ -75,6 +75,9 @@ class AgentComponent3D final : public nodes::ComponentType {
         Crowd3D::AgentId id = 0;
         math::Vec3 placed{};
 
+        // Whether the node took the place of its agent the last time, which a node under a parent scaled to nothing cannot.
+        bool nodePlaced = true;
+
         // Its place in the tree, which its crowd holds as a point of the mesh.
         [[nodiscard]] math::Vec3 getPosition() const {
             return place->toTree(node.getTree(), place->crowd->getPosition(id));

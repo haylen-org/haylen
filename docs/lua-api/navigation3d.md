@@ -672,7 +672,7 @@ Returns the `Agent3D` of a [`Component`](nodes.md#component) of the type `agent3
 
 ### The agent component
 
-An `agent3d` component joins the crowd of its mesh in the first update that finds the mesh near its node, and from then on the crowd moves the node. While the node is off, or no mesh is near it, the agent is out of the crowd and keeps its target. An app that moves the node, such as after a cut scene, takes the agent along. With `movesNode` set to `false` the app alone moves and turns the node, and the agent follows it, as [characters](../3d/navigation.md#characters-that-follow-an-agent) do.
+An `agent3d` component joins the crowd of its mesh in the first update that finds the mesh near its node, and from then on the crowd moves the node. While the node is off, or no mesh is near it, the agent is out of the crowd and keeps its target. A node under a parent that is scaled to nothing has no place to take, so it waits and goes to its agent once the parent grows. An app that moves the node, such as after a cut scene, takes the agent along. With `movesNode` set to `false` the app alone moves and turns the node, and the agent follows it, as [characters](../3d/navigation.md#characters-that-follow-an-agent) do.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
