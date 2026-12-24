@@ -1,5 +1,4 @@
--- Prepared worlds: two pairs of closed crates on the plinth, whose lids of wood hide a surprise each. The surprises of the left pair stand in the world from the start, hidden, and the test compiles their pipelines ahead with `graphics3d.prepareAsync`. Those of the right pair join the world only as their crates open. The test counts the frames that the view waited for a pipeline after each pair opened for the first time, none for the left pair, and shows the counts on the labels.
-local debugging = require('haylen.debug')
+-- Prepared worlds: two pairs of closed crates on the plinth, whose lids of wood hide a surprise each. The surprises of the left pair stand in the world from the start, hidden, and the test compiles their pipelines ahead with `graphics3d.prepareAsync`. Those of the right pair join the world only as their crates open. The view never waits for them: it shows the crates and the plinth on, and each surprise comes in once its pipelines are ready. The test counts how many frames late each pair came after it opened for the first time, none for the left pair, and shows the counts on the labels.
 local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
 local m = require('haylen.math')
@@ -36,12 +35,13 @@ PreparedWorlds.names = {ahead = 'Prepared ahead', late = 'Not prepared'}
 PreparedWorlds.code = [[
 local surprise = world:add({mesh = mesh, materials = {material}, visible = false})
 graphics3d.prepareAsync(world, camera, {owner = self}):await()
--- The view shows the surprise in the next frame and waits for no pipeline.
-surprise.visible = true]]
+surprise.visible = true
+-- It shows in the next frame. Without the preparation it
+-- comes late, while `surprise.awaitingPipelines` is true.]]
 
 function PreparedWorlds:enter()
     self.results = Results(self.entry.code)
-    self.results:set('ahead', 'waiting', 'A prepared surprise shows without a wait', 'The crates are closed.')
+    self.results:set('ahead', 'waiting', 'A prepared surprise comes at once', 'The crates are closed.')
     self.pairs = {ahead = {crates = {}, surprises = {}, lift = 0}, late = {crates = {}, surprises = {}, lift = 0}}
     self.preparedFrames = 0
     self:look({bounds = PreparedWorlds.bounds, yaw = PreparedWorlds.yaw, pitch = PreparedWorlds.pitch})
@@ -62,7 +62,7 @@ function PreparedWorlds:enter()
         self.pairs[name].label = self:label({text = PreparedWorlds.names[name], at = m.vec3(middle, side, 0), around = PreparedWorlds.bounds})
     end
     self:frame({
-        hint = 'Open each pair of crates. The view shows the surprises on the left at once, since their pipelines compiled ahead. Those on the right compile as they first draw, and the view shows nothing until they are ready. A pipeline stays once it compiled, so only the first opening since the app started waits.',
+        hint = 'Open each pair of crates. The surprises on the left come at once, since their pipelines compiled ahead. Those on the right come some frames late, once their pipelines are ready, while the view shows everything else. A pipeline stays once it compiled, so only the first opening since the app started comes late.',
         controls = {
             ui.row{gap = 12,
                 ui.button{id = 'ahead', text = 'Left crates', grow = 1, enabled = false, onClick = function() self:toggle('ahead') end},
@@ -104,7 +104,7 @@ function PreparedWorlds:toggle(name)
     if pair.counted then
         return
     end
-    pair.counted, pair.waited = 0, 0
+    pair.counted, pair.late = 0, 0
     for index, surprise in ipairs(pair.surprises) do
         local instance = name == 'late' and self:renderWorld():add(surprise) or surprise
         instance.visible = true
@@ -112,21 +112,23 @@ function PreparedWorlds:toggle(name)
     end
 end
 
--- Counts the frames in which the view skipped draws whose pipelines compiled, and writes the count on the label of the pair.
+-- Counts the frames in which a surprise of the pair still waited for its pipelines, and writes the count on the label of the pair.
 function PreparedWorlds:count(name, pair)
     if not pair.counted or pair.counted >= PreparedWorlds.countedFrames then
         return
     end
     pair.counted = pair.counted + 1
-    if (debugging.stats().rendering.waitingDraws3D or 0) > 0 then
-        pair.waited = pair.waited + 1
+    local waits = false
+    for _, surprise in ipairs(pair.surprises) do
+        waits = waits or surprise.awaitingPipelines
     end
+    pair.late = pair.late + (waits and 1 or 0)
     if pair.counted < PreparedWorlds.countedFrames then
         return
     end
-    Stage3D.setLabel(pair.label, string.format('%s, waited %d frames', PreparedWorlds.names[name], pair.waited))
+    Stage3D.setLabel(pair.label, string.format('%s, %d frames late', PreparedWorlds.names[name], pair.late))
     if name == 'ahead' then
-        self.results:set('ahead', pair.waited == 0 and 'pass' or 'fail', 'A prepared surprise shows without a wait', string.format('The view waited %d frames.', pair.waited))
+        self.results:set('ahead', pair.late == 0 and 'pass' or 'fail', 'A prepared surprise comes at once', string.format('The surprises came %d frames late.', pair.late))
         self.results:flush()
     end
 end
