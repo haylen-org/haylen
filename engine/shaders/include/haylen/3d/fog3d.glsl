@@ -2,10 +2,12 @@
 @include haylen/3d/surface3d.glsl
 
 @block haylen_fog3d_vertex
-// Hands the fragment stage the position of the vertex and the eye of the camera in the space of the box, the first three numbers of `custom0` and `custom1`.
+// Hands the fragment stage the position of the vertex and the start of the ray that sees it in the space of the box, the eye of the camera or the place on the plane of a camera of parallel rays in front of the vertex, as the first three numbers of `custom0` and `custom1`.
 void haylen_fog_volume(inout HaylenVertex v) {
     // The rows of the inverse of the axes of the box are the cross products of the other two axes over the determinant.
-    vec3 offset = v.eye - v.model[3].xyz;
+    vec3 toward = haylen_toward_camera(v.world_position);
+    vec3 start = v.world_position + toward * (dot(v.eye - v.world_position, toward) / max(dot(toward, toward), 1e-12));
+    vec3 offset = start - v.model[3].xyz;
     vec3 across_x = cross(v.model[1].xyz, v.model[2].xyz);
     vec3 across_y = cross(v.model[2].xyz, v.model[0].xyz);
     vec3 across_z = cross(v.model[0].xyz, v.model[1].xyz);
@@ -46,7 +48,7 @@ HaylenFogSegment haylen_fog_segment(HaylenFragment f) {
         leave = min(leave, scene / max(f.view_depth, 1e-6));
     }
 
-    vec3 world_eye = haylen_draw_eye;
+    vec3 world_eye = haylen_draw_ray_start(f.world_position);
     vec3 world_along = f.world_position - world_eye;
     HaylenFogSegment segment;
     segment.start = world_eye + world_along * enter;
