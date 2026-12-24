@@ -1136,6 +1136,17 @@ TEST_F(Particles2DTest, SubEmittersTakeThePlaceAndTheScaleOfTheirParent) {
     EXPECT_EQ(drawFrame({&emitter}).sprites, 2U);
 }
 
+// The parent lies on a plane that halves its heights, so its particle draws 50 units under it. A spark on the same plane is born 100 units under it in its own space, inside its bounds, where it draws at the same place.
+TEST_F(Particles2DTest, SubEmittersOnThePlaneOfTheirParentSpawnWhereItsParticlesDraw) {
+    constexpr float kHalfHeight = 1.0471976F;
+    const auto spark = std::make_shared<EmitterConfig2D>(EmitterConfig2D{.texture = texture(), .rate = 0.0F, .lifetime = {10.0F, 10.0F}, .speed = {0.0F, 0.0F}, .bounds = math::Rect2D{-10.0F, 90.0F, 20.0F, 20.0F}, .tilt = kHalfHeight});
+    ParticleEmitter2D emitter({.texture = texture(), .rate = 0.0F, .lifetime = {10.0F, 10.0F}, .speed = {0.0F, 0.0F}, .tilt = kHalfHeight, .shape = EmitterConfig2D::Shape::Polyline, .shapePoints = {{-1.0F, 100.0F}, {1.0F, 100.0F}}, .subEmitters = {{.config = spark, .trigger = EmitterConfig2D::SubEmitter::Trigger::Birth}}});
+    emitter.position = {400.0F, 300.0F};
+    emitter.burst(1);
+    emitter.update(0.1F);
+    EXPECT_EQ(drawFrame({&emitter}).sprites, 2U);
+}
+
 // The spark flies up in its own effect, so it reaches the wall and dies only when it turns with its parent and hits the world of its parent.
 TEST_F(Particles2DTest, SubEmittersTurnWithTheirParentAndHitItsWorld) {
     constexpr float kQuarterTurn = 1.5707964F;

@@ -848,10 +848,10 @@ void ParticleEmitter2D::trigger(std::size_t subEmitter, std::size_t index, float
 
     const std::size_t count = pick(sub.count);
     const math::Vec2 velocityNow = getVelocity(index);
-    const math::Vec2 at = placeOnPlane(getOrigin() + particles.positions[index] - velocityNow * lived);
+    ParticleEmitter2D& child = *children[subEmitter];
+    const math::Vec2 at = child.liftFromPlane(placeOnPlane(getOrigin() + particles.positions[index] - velocityNow * lived));
     const math::Vec2 inherited = velocityNow * sub.inheritVelocity;
     const math::Color tint = sub.inheritColor ? particleColor(index) : math::Color::white();
-    ParticleEmitter2D& child = *children[subEmitter];
     child.spawn(count, at, at, inherited, tint, 0.0F, lived);
 }
 
@@ -1503,6 +1503,11 @@ math::Rect2D ParticleEmitter2D::mirror(const math::Rect2D& area) const noexcept 
 // Lays a point of the simulation on the tilted plane of the emitter, which passes through the emitter and shortens every height above or below it.
 math::Vec2 ParticleEmitter2D::placeOnPlane(math::Vec2 at) const noexcept {
     return {at.x, position.y + (at.y - position.y) * flatten};
+}
+
+math::Vec2 ParticleEmitter2D::liftFromPlane(math::Vec2 placed) const noexcept {
+    const bool tilted = flatten > 0.0F && flatten < 1.0F;
+    return tilted ? math::Vec2{placed.x, position.y + (placed.y - position.y) / flatten} : placed;
 }
 
 ParticleEmitter2D::Particle ParticleEmitter2D::getParticle(std::size_t index) const {

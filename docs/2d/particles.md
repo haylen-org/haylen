@@ -229,7 +229,7 @@ local leaves = particles2d.newEmitter({
 
 ## Effects on the ground
 
-Some effects lie on the ground of a scene seen at an angle, such as a magic circle under a character in a view from above. The `tilt` lays the particles on a plane through the emitter that leans away from the viewer by an angle. The particles move as they would on a flat screen. Drawing then brings their positions nearer to the emitter along the height of the screen, by the cosine of the tilt, and shortens their sprites the same way after their rotation. So a ring, a magic circle or the strokes of a whirlwind spin flat on the ground as ellipses, while the ellipse itself stays still. A sprite takes the same `tilt` in `graphics2d.draw`, sprite batches and float buffers.
+Some effects lie on the ground of a scene seen at an angle, such as a magic circle under a character in a view from above. The `tilt` lays the particles on a plane through the emitter that leans away from the viewer by an angle. The particles move as they would on a flat screen. Drawing then brings their positions nearer to the emitter along the height of the screen, by the cosine of the tilt, and shortens their sprites the same way after their rotation. So a ring, a magic circle or the strokes of a whirlwind spin flat on the ground as ellipses, while the ellipse itself stays still. A sub-emitter whose effect has a `tilt` too spawns where the particle of its parent draws. A sprite takes the same `tilt` in `graphics2d.draw`, sprite batches and float buffers.
 
 ```lua
 local assets = require('haylen.assets')

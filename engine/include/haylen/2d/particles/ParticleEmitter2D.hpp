@@ -305,6 +305,9 @@ class ParticleEmitter2D final {
     [[nodiscard]] float mirror(float angle) const noexcept;
     [[nodiscard]] math::Rect2D mirror(const math::Rect2D& area) const noexcept;
     [[nodiscard]] math::Vec2 placeOnPlane(math::Vec2 at) const noexcept;
+
+    // The point of the simulation that `placeOnPlane` lays at a point, so what another emitter hands over in the world stays where it draws. A plane edge on to the viewer has no such point and keeps the one it is given.
+    [[nodiscard]] math::Vec2 liftFromPlane(math::Vec2 placed) const noexcept;
     void drawTrails(graphics2d::Renderer2D& renderer) const;
     void drawLights(graphics2d::Renderer2D& renderer) const;
 

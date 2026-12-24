@@ -202,6 +202,13 @@ vec2 place_on_plane(vec2 at) {
     return vec2(at.x, step_place.y + (at.y - step_place.y) * setting(kFlatten));
 }
 
+// The point of the simulation that `place_on_plane` lays at a point, as `ParticleEmitter2D::liftFromPlane` finds it.
+vec2 lift_from_plane(vec2 placed) {
+    float share = setting(kFlatten);
+    bool tilted = share > 0.0 && share < 1.0;
+    return tilted ? vec2(placed.x, step_place.y + (placed.y - step_place.y) / share) : placed;
+}
+
 vec2 eased_velocity(Particle2D particle) {
     return particle.velocity * ease_down(kSpeedCurve, kHasSpeedCurve, min(particle.age / particle.lifetime, 1.0));
 }
@@ -1329,7 +1336,7 @@ void main() {
     uint group = gl_WorkGroupID.x;
     bool valid = index < state_words[kMade];
     int record = int(step_births().y) + int(valid ? index : 0u) * kTriggerWords;
-    vec2 where = vec2(uintBitsToFloat(parent_words[record]), uintBitsToFloat(parent_words[record + 1]));
+    vec2 where = lift_from_plane(vec2(uintBitsToFloat(parent_words[record]), uintBitsToFloat(parent_words[record + 1])));
     vec2 inherited = vec2(uintBitsToFloat(parent_words[record + 2]), uintBitsToFloat(parent_words[record + 3]));
     vec4 tint = unpack_color(parent_words[record + 4]);
     float lived = uintBitsToFloat(parent_words[record + 5]);
