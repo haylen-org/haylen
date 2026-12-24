@@ -119,7 +119,7 @@ TEST_F(Picking3DTest, MovesWhatASourceOfAScriptPlacesThroughTheSource) {
         lane = m.compose({-2, 0, 0}, nil, {2, 2, 2})
         connection = graphics3d.addPickSource('traffic', {
             place = function(instance) return instance == car and {transform = m.compose(place), parent = lane} or nil end,
-            move = function(instance, transform) place = transform:column(4).xyz end,
+            move = function(instance, transform) place = transform:column(4):xyz() end,
         })
     )");
     // clang-format on

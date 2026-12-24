@@ -88,7 +88,7 @@ TEST_F(ContractTerrain3DTest, ATrenchOfAPluginLowersTheGroundThatBodiesStandOnUn
     ASSERT_TRUE(collidesAt(31.1F, 31.1F, kGround));
     ASSERT_EQ(getDigger().dig(object.self, tree->getKey(), node.getKey(), 31, 31, 2.0F, &error), HAYLEN_RESULT_OK) << refusal;
     float height = 0.0F;
-    ASSERT_EQ(readHeight(31.0F, 31.0F, height), HAYLEN_RESULT_OK) << refusal;
+    ASSERT_EQ(readHeight(31.0F, 33.0F, height), HAYLEN_RESULT_OK) << refusal;
     EXPECT_FLOAT_EQ(height, kGround - 2.0F);
     ASSERT_EQ(readHeight(28.0F, 31.0F, height), HAYLEN_RESULT_OK) << refusal;
     EXPECT_FLOAT_EQ(height, kGround);

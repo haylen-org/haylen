@@ -42,11 +42,16 @@ class CurrentDeviceTest : public ::testing::Test {
             return device.makeImage({.width = 2, .height = 2, .layers = 1, .mipLevels = 1, .sampleCount = 1, .format = gpu::PixelFormat::Rgba8, .kind = gpu::ImageKind::RenderTarget, .label = "plugin"});
         }
 
+        // Opens a pass that clears the image, which the device refuses out of its time.
+        void beginClear(HaylenHandle target) const {
+            const std::array<HaylenGpuGraphicsDeviceColorAttachment, 1> colors{gpu::GraphicsDeviceClient::ColorAttachment::toC({.image = target})};
+            device.beginPass({.colors = colors, .label = "plugin", .views = 1});
+        }
+
         // Clears the image in a pass of its own.
         void clear(HaylenHandle target) const {
-            const std::array<HaylenGpuGraphicsDeviceColorAttachment, 1> colors{gpu::GraphicsDeviceClient::ColorAttachment::toC({.image = target})};
             device.pushDebugGroup(kGroup);
-            device.beginPass({.colors = colors, .label = "plugin", .views = 1});
+            beginClear(target);
             device.endPass();
             device.popDebugGroup();
         }
@@ -186,14 +191,14 @@ TEST_F(CurrentDeviceTest, WritesTheImagesOfAPluginAlongWithThoseOfTheEngine) {
     HaylenResult writeInRender = HAYLEN_RESULT_OK;
     // clang-format off
     painter.atPrepare = [&] {
-        passInPrepare = resultOf([&] { painter.clear(painter.image); });
+        passInPrepare = resultOf([&] { painter.beginClear(painter.image); });
         fill(painter, image, {1.0F, 1.0F, 2.0F, 1.0F}, std::byte{2});
     };
     painter.atRender = [&] { writeInRender = resultOf([&] { fill(painter, image, {0.0F, 0.0F, 4.0F, 3.0F}, std::byte{3}); }); };
     test::FrameRenderer::renderOnce(fixture, [&](core::Engine&) {
         fixture.engine().getGraphics().updateTexture(texture, changed);
         fill(painter, image, {0.0F, 0.0F, 4.0F, 3.0F}, std::byte{1});
-        passInUpdate = resultOf([&] { painter.clear(painter.image); });
+        passInUpdate = resultOf([&] { painter.beginClear(painter.image); });
         mipmapsInUpdate = resultOf([&] { painter.device.generateMipmaps(image); });
         writeOutside = resultOf([&] { fill(painter, image, {3.0F, 0.0F, 2.0F, 1.0F}, std::byte{4}); });
         sources.addOffscreenEntry(handle, 1);
