@@ -31,6 +31,7 @@
 #include "haylen/2d/physics/Ragdoll2D.hpp"
 #include "haylen/2d/physics/Ragdolls2DClient.hpp"
 #include "haylen/2d/physics/Shapes2DClient.hpp"
+#include "haylen/2d/physics/Simulation2DClient.hpp"
 #include "haylen/2d/physics/TopDownVehicle2D.hpp"
 #include "haylen/2d/physics/Vehicle2D.hpp"
 #include "haylen/2d/physics/Vehicles2DClient.hpp"
@@ -42,6 +43,7 @@
 #include "haylen/core/JsonReader.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/LifetimesClient.hpp"
+#include "haylen/core/Log.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/debug/DebugDrawClient.hpp"
@@ -214,6 +216,13 @@ bool Physics2DPlugin::isMoving() const {
     return false;
 }
 
+// The log says once which backend leaves its worlds out of the drawing, since the drawing covers every world of the app.
+void Physics2DPlugin::noteUndrawn(const PhysicsWorld2D& world) {
+    if (!std::exchange(undrawnNoted, true)) {
+        core::Log::warning("The debug drawing \"physics2d\" leaves out the worlds of the 2D physics backend \"{}\", which {}.", world.getBackendName(), Simulation2DClient::kWithoutDebugDrawing);
+    }
+}
+
 void Physics2DPlugin::draw(debug::DebugDrawClient target) {
     const debug::DrawingDestination destination = target.getDestination();
     if (destination != debug::DrawingDestination::World && destination != debug::DrawingDestination::Target) {
@@ -221,9 +230,17 @@ void Physics2DPlugin::draw(debug::DebugDrawClient target) {
     }
 
     for (const std::weak_ptr<PhysicsWorld2D>& known : worlds) {
-        if (const std::shared_ptr<PhysicsWorld2D> world = known.lock(); world && !world->isDestroyed()) {
-            world->debugDraw(target);
+        const std::shared_ptr<PhysicsWorld2D> world = known.lock();
+        if (!world || world->isDestroyed()) {
+            continue;
         }
+
+        if (!world->getCapabilities().debugDrawing) {
+            noteUndrawn(*world);
+            continue;
+        }
+
+        world->debugDraw(target);
     }
 }
 

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `cf1e5d8ada253f765fb48bdbe137e19a6f9b10c21fdc0c9420642df7fb362f22`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `62b596891289f6608790e9510a73049be9eea7638b95df9186f6e580d5ea483b`.
 #pragma once
 
 #include <functional>
@@ -14,6 +14,7 @@ class FakePhysics2DBackend2D final : public haylen::physics2d::Backend2DProvider
   public:
     struct Answers {
         std::function<std::string_view()> getName;
+        std::function<haylen::physics2d::PhysicsCapabilities2D()> getCapabilities;
         std::function<haylen::physics2d::Simulation2DClient(const haylen::physics2d::Simulation2DClient::Settings& options)> createSimulation;
     };
 
@@ -26,6 +27,14 @@ class FakePhysics2DBackend2D final : public haylen::physics2d::Backend2DProvider
             return answers.getName();
         }
         return {};
+    }
+
+    [[nodiscard]] haylen::physics2d::PhysicsCapabilities2D getCapabilities() noexcept override {
+        calls.emplace_back("getCapabilities");
+        if (answers.getCapabilities) {
+            return answers.getCapabilities();
+        }
+        return haylen::physics2d::Backend2DProvider::getCapabilities();
     }
 
     [[nodiscard]] haylen::physics2d::Simulation2DClient createSimulation(const haylen::physics2d::Simulation2DClient::Settings& options) override {

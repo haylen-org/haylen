@@ -28,14 +28,16 @@ class ContractBackend2D final : public Backend2D {
     }
 
     [[nodiscard]] std::string_view getName() const noexcept override;
+    [[nodiscard]] PhysicsCapabilities2D getCapabilities() const noexcept override;
 
-    // The plugin runs the simulation on the jobs of the engine through `haylen.core.Jobs`, so the job system of the world does not cross. A plugin that answers `invalid` throws `std::invalid_argument`.
+    // The plugin runs the simulation on the jobs of the engine through `haylen.core.Jobs`, so the job system of the world does not cross. A plugin that answers `invalid` throws `std::invalid_argument`, and a simulation whose functions do not match the capabilities of the backend throws `core::ContractError` with what to change.
     [[nodiscard]] std::unique_ptr<Simulation2D> createSimulation(const WorldSettings2D& settings, core::JobSystem* jobs) override;
 
   private:
     Backend2DClient client;
     Shapes2DService& shapes;
     std::string name;
+    PhysicsCapabilities2D capabilities;
 };
 
 } // namespace haylen::physics2d

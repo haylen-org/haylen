@@ -1272,6 +1272,10 @@ class RelayBackend final : public haylen::physics2d::Backend2DProvider {
         return "relay";
     }
 
+    haylen::physics2d::PhysicsCapabilities2D getCapabilities() noexcept override {
+        return box2d.getCapabilities();
+    }
+
     haylen::physics2d::Simulation2DClient createSimulation(const haylen::physics2d::Simulation2DClient::Settings& settings) override {
         return box2d.createSimulation(settings);
     }
@@ -1288,11 +1292,37 @@ void RelayPlugin::start(haylen::core::Engine& engine) {
 }
 ```
 
+### Capabilities of a backend
+
+Every backend simulates bodies: it adds and moves them, steps them, pushes them and reports their contacts. Everything else is a capability, which a backend names in `getCapabilities` and brings with its functions. Box2D names every one. A small solver, such as the [backend of dust](../core/extending.md#a-backend-of-2d-physics) of the guide of plugins, names none and leaves their functions out.
+
+| Capability | What it opens to the app | Functions of `Simulation2D` |
+| --- | --- | --- |
+| `joints` | Joints, ropes, bridges, ragdolls, grabbers and vehicles | `addJoint`, `readJointBreaks` and the other functions of joints |
+| `rayQueries` | Ray casts, ray batches, sight, muffled noises, the shield of explosions and particles that hit the world | `castRay`, `castRayAll`, `castLine` |
+| `shapeQueries` | Shape casts, overlaps, picking, sight, explosions and grabbers | `castShape`, `castShapeAll`, `overlapShape`, `queryPoint`, `queryCircle`, `queryRect`, `pick`, `findBodies` |
+| `contacts` | What a body touches now and what lies in its sensors, and vehicles, which read their wheels | `readBodyContacts`, `isTouching`, `collectOverlaps` |
+| `contactFilter` | Contact listeners and contact rules | `setContactFilter` |
+| `shapeParts` | Fluids, force fields, fractures, explosions, grabbers, outlines, occluders of lights and particles of the GPU that hit the world | `readParts`, `overlapParts`, `readBodyOutlines`, `getClosestPoint`, `isSolidPolygon`, `applyWind` |
+| `characters` | Characters | `createCharacter` |
+| `snapshots` | Saved states and state hashes, which rollback needs | `saveState`, `restoreState`, `computeStateHash`, `computeLayoutHash` |
+| `oneWayPlatforms` | Materials with `oneWay`, and `dropThrough` | `setDroppingThrough`, `isDroppingThrough` |
+| `motionLocks` | Bodies whose rotation or axes are locked | `getMotionLocks`, `setMotionLocks` |
+| `massSettings` | A mass, a center of mass or an inertia of its own for a body | `setMassData`, `resetMass` |
+| `mutableCompounds` | Children that a compound gains and loses while the contacts of the others go on | `addChild`, `removeChild` |
+| `debugDrawing` | The debug drawing `physics2d` | `drawDebug` |
+
+An app that asks for a capability that its backend does not name gets the error `unsupported`, such as `The 2D physics backend "dust" simulates no joints.` An option that needs a capability asks for it too, such as `locks` of a body, and a helper of the world fails as it is made and never inside a step. The app asks first with [`physics2d.capabilities`](../lua-api/physics2d.md#physics2dcapabilitiesbackend) or `world.capabilities`, and C++ with `Backend2D::getCapabilities` or `PhysicsWorld2D::getCapabilities`.
+
+The engine compares the functions of a simulation with the capabilities when the backend makes it for a new world. A simulation that lacks a function of a capability that its backend names, or gives one of a capability that the backend does not name, fails the world with a sentence that names both. In C++, a provider passes `this` to its base class, which leaves out of the table what the class does not override, so a forgotten function shows there too.
+
+A backend may also leave out `toWorldPoint`, `toLocalPoint`, `toWorldVector`, `getVelocityAt`, `hasFastRotation`, `getActiveBodyCount` and `wakeAll`. They need no capability, since the world works them out from the transform, the velocities, the options and the count of the bodies.
+
 A body takes the structs of the contract that its backend reads in `next` of `Body2D::Options`, such as the material of a solver of a plugin, which the backend finds in the chain of the options of `addBody`. A backend skips a struct that it does not know, and refuses one that its writer marks as required with the code `unsupported`, as the built-in backend does with every struct.
 
 The service `haylen.physics2d.Worlds2D` also adds the helpers of plugins to a world under an owner, so what a plugin adds to a world rolls back with it. A helper of the interface `haylen.physics2d.WorldHelper2D` keeps a state of its own in the snapshots of the world: it writes the state as pieces, takes it back from the front of the bytes and answers how many it read, and mixes its state into the state hash of the world. A helper leaves when it is removed or its owner ends.
 
-Lua lists the backends with `physics2d.backends()` and names one with the option `backend` of `physics2d.world`, while backends and helpers are written in C++ or another language that calls C, since a step runs on the workers of the engine, where Lua never runs.
+Lua lists the backends with `physics2d.backends()`, reads what one offers with `physics2d.capabilities(backend)` and names one with the option `backend` of `physics2d.world`, while backends and helpers are written in C++ or another language that calls C, since a step runs on the workers of the engine, where Lua never runs.
 
 ### Worlds and bodies from plugins
 

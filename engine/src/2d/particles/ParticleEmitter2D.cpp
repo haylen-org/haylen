@@ -18,6 +18,7 @@
 #include "haylen/2d/lighting/LightFlicker2D.hpp"
 #include "haylen/2d/particles/ImageShape2D.hpp"
 #include "haylen/2d/physics/PhysicsWorld2D.hpp"
+#include "haylen/2d/physics/Simulation2DClient.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/Math.hpp"
@@ -329,7 +330,12 @@ void ParticleEmitter2D::prepare() {
 
 // The particles of the GPU replace the arrays of the CPU, which hold nothing while the emitter simulates on the GPU.
 bool ParticleEmitter2D::prepareGpu() {
-    if (config.simulation == EmitterConfig2D::Simulation::Cpu || !simulation->isAvailable()) {
+    const bool onGpu = config.simulation == EmitterConfig2D::Simulation::Gpu && simulation->isAvailable();
+    if (castsRays()) {
+        requireWorld(*collisionWorld, onGpu);
+    }
+
+    if (!onGpu) {
         if (config.simulation == EmitterConfig2D::Simulation::Gpu) {
             simulation->noteCpuSimulation();
         }
@@ -552,7 +558,21 @@ void ParticleEmitter2D::setShapePoints(std::vector<math::Vec2> points) {
     writeGpuInputs();
 }
 
+// The particles of the GPU read the parts of the shapes of the world, and those of the CPU cast rays through it.
+void ParticleEmitter2D::requireWorld(const physics2d::PhysicsWorld2D& world, bool onGpu) {
+    const physics2d::PhysicsCapabilities2D& capabilities = world.getCapabilities();
+    if (onGpu) {
+        world.requireCapability(capabilities.shapeParts, physics2d::Simulation2DClient::kWithoutShapeParts);
+    } else {
+        world.requireCapability(capabilities.rayQueries, physics2d::Simulation2DClient::kWithoutRayQueries);
+    }
+}
+
 void ParticleEmitter2D::setCollisionWorld(std::shared_ptr<physics2d::PhysicsWorld2D> world, std::uint32_t mask) {
+    if (world && config.collision.type == EmitterConfig2D::Collision::Type::World) {
+        requireWorld(*world, gpuParticles != nullptr);
+    }
+
     collisionWorld = std::move(world);
     collisionMask = mask;
     if (gpuParticles) {

@@ -14,7 +14,7 @@
 
 namespace haylen::physics2d {
 
-LentSimulation2D::LentSimulation2D(std::unique_ptr<Simulation2D> lent, Shapes2DService& lender) noexcept : simulation(std::move(lent)), shapes(lender) {}
+LentSimulation2D::LentSimulation2D(std::unique_ptr<Simulation2D> lent, Shapes2DService& lender) noexcept : Simulation2DProvider(this), simulation(std::move(lent)), shapes(lender) {}
 
 LentSimulation2D::~LentSimulation2D() = default;
 

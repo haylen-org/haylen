@@ -7,6 +7,7 @@
 #include "2d/physics/ValueValidator2D.hpp"
 #include "haylen/2d/physics/Body2D.hpp"
 #include "haylen/2d/physics/PhysicsWorld2D.hpp"
+#include "haylen/2d/physics/Simulation2DClient.hpp"
 #include "haylen/2d/physics/StateBytes2D.hpp"
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/Math.hpp"
@@ -22,6 +23,7 @@ ForceField2D::ForceField2D(PhysicsWorld2D& owner, const Options& settings) : wor
     }
 
     check();
+    world.requireCapability(world.getCapabilities().shapeParts, Simulation2DClient::kWithoutShapeParts);
     hook = world.addStepHook(PhysicsWorld2D::StepPhase::Before, [this](float deltaSeconds) { update(deltaSeconds); });
     world.addHelper(*this);
     wake();

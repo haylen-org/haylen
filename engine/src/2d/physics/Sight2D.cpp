@@ -8,6 +8,7 @@
 
 #include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/2d/physics/Senses2D.hpp"
+#include "haylen/2d/physics/Simulation2DClient.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Vec3.hpp"
 
@@ -21,6 +22,8 @@ Sight2D::Sight2D(Senses2D& owner, Options settings) : options(std::move(settings
     if (options.body.getWorld() != &owner.getWorld() || !options.body.isValid()) {
         throw std::invalid_argument("The body of a 2D sight must be a live body of the world of its senses.");
     }
+    owner.getWorld().requireCapability(owner.getWorld().getCapabilities().rayQueries, Simulation2DClient::kWithoutRayQueries);
+    owner.getWorld().requireCapability(owner.getWorld().getCapabilities().shapeQueries, Simulation2DClient::kWithoutShapeQueries);
     checkAngle(options.angle);
     checkRange(options.range);
     checkLoseRange(options.loseRange);

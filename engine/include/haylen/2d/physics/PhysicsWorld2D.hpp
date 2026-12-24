@@ -18,6 +18,7 @@
 #include "haylen/2d/physics/ContactListener2D.hpp"
 #include "haylen/2d/physics/ContactRules2D.hpp"
 #include "haylen/2d/physics/Joint2D.hpp"
+#include "haylen/2d/physics/PhysicsCapabilities2D.hpp"
 #include "haylen/2d/physics/PhysicsQueryFilter2D.hpp"
 #include "haylen/2d/physics/Ragdoll2D.hpp"
 #include "haylen/2d/physics/RayBatch2D.hpp"
@@ -283,6 +284,14 @@ class PhysicsWorld2D final {
         return backend.getName();
     }
 
+    // What the backend of the world offers besides the bodies.
+    [[nodiscard]] const PhysicsCapabilities2D& getCapabilities() const noexcept {
+        return capabilities;
+    }
+
+    // Throws `core::ContractError` with `HAYLEN_RESULT_UNSUPPORTED` when the backend does not name a capability that a helper of the world needs, with what the backend lacks as the end of the sentence, such as `simulates no joints`, so the helper fails as it is made and never inside a step.
+    void requireCapability(bool named, std::string_view lacks) const;
+
     // The simulation of the world, which helpers of the engine and of plugins read. Throws `std::logic_error` once the world is destroyed.
     [[nodiscard]] const Simulation2D& getSimulation() const;
 
@@ -393,6 +402,7 @@ class PhysicsWorld2D final {
 
     WorldSettings2D settings;
     Backend2D& backend;
+    PhysicsCapabilities2D capabilities;
     core::JobSystem* jobs = nullptr;
     std::unique_ptr<Simulation2D> simulation;
     std::uint64_t key = 0;

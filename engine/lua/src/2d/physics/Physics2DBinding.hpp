@@ -16,6 +16,7 @@
 #include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/2d/physics/ContactEvent2D.hpp"
 #include "haylen/2d/physics/Joint2D.hpp"
+#include "haylen/2d/physics/PhysicsCapabilities2D.hpp"
 #include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/lua/Type.hpp"
@@ -64,6 +65,9 @@ class Physics2DBinding final {
     // Sets the numbers of a contact on the table on top of the stack, `x`, `y`, `normalX`, `normalY` and `speed`, which allocates nothing on a table that held them before.
     static void setContactNumbers(lua_State* L, const haylen::physics2d::ContactEvent2D& contact);
 
+    // Pushes the capabilities of a backend as a table of booleans by their names.
+    static void pushCapabilities(lua_State* L, const haylen::physics2d::PhysicsCapabilities2D& capabilities);
+
     // Pushes the index of a child of a compound counted from one, or `nil` for a body of another shape.
     static void pushChild(lua_State* L, std::optional<std::uint32_t> child);
 
@@ -92,6 +96,7 @@ class Physics2DBinding final {
     // Returns the backend that the option `backend` of the table at `options` names, or the selected backend without one. Throws as `BackendRegistry2D::get` does for a name that no backend has.
     [[nodiscard]] static haylen::physics2d::Backend2D& readBackend(lua_State* L, int options);
     static int getBackends(lua_State* L);
+    static int getCapabilities(lua_State* L);
     static int getCategory(lua_State* L);
     static int getCategories(lua_State* L);
     static int open(lua_State* L);

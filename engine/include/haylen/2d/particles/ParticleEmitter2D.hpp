@@ -284,6 +284,9 @@ class ParticleEmitter2D final {
     // The distance from the center of a particle at which it touches what it collides with.
     [[nodiscard]] float getContactRadius(std::size_t index, float life) const noexcept;
     [[nodiscard]] bool castsRays() const noexcept;
+
+    // Fails for a world whose backend lacks what the particles read of it.
+    static void requireWorld(const physics2d::PhysicsWorld2D& world, bool onGpu);
     [[nodiscard]] graphics2d::SpriteInstance2D spriteAt(std::size_t index) const noexcept;
     [[nodiscard]] math::Vec2 getVelocity(std::size_t index) const noexcept;
     [[nodiscard]] static float easeDown(const std::optional<math::EasingCurve>& curve, float life) noexcept;

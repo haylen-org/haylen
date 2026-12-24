@@ -88,6 +88,8 @@ class Body2D final {
         float mass = 0.0F;
         math::Vec2 center{};
         float inertia = 0.0F;
+
+        [[nodiscard]] friend bool operator==(const MassData&, const MassData&) noexcept = default;
     };
 
     Body2D() = default;

@@ -1,9 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `f94c0b2f33c28dcbcfb51a2eb82c28e3d242209bf10ff4f36ad7684432f7f744`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `df46dc46d92159a3a89a5eb4c40ed64a6f3e304a5a84723da40112e5bf167db4`.
 #pragma once
 
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <type_traits>
 
 #include "haylen/2d/physics/CharacterMotion2DClient.hpp"
 #include "haylen/2d/physics/ContactFilter2DClient.hpp"
@@ -12,6 +13,7 @@
 #include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/debug/DebugDrawClient.hpp"
@@ -29,7 +31,7 @@ class Simulation2DProvider {
     Simulation2DProvider& operator=(const Simulation2DProvider&) = delete;
 
     [[nodiscard]] HaylenObject getObject() noexcept {
-        return {&getTable(), this};
+        return {table, this};
     }
 
     // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
@@ -39,7 +41,7 @@ class Simulation2DProvider {
 
     // Returns the provider of C++ behind an object, or null for an object that another implementation made, such as a plugin of another language, so a service takes its own objects back without a call through their table.
     [[nodiscard]] static Simulation2DProvider* findProvider(HaylenObject object) noexcept {
-        return object.table == &getTable() ? static_cast<Simulation2DProvider*>(object.self) : nullptr;
+        return isOwn(object) ? static_cast<Simulation2DProvider*>(object.self) : nullptr;
     }
 
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
@@ -49,19 +51,35 @@ class Simulation2DProvider {
 
     virtual void step(float deltaSeconds) noexcept = 0;
     virtual void readEvents(Simulation2DClient::Event kind, HaylenSink contacts) noexcept = 0;
-    virtual void readJointBreaks(HaylenSink breaks) noexcept = 0;
+    virtual void readJointBreaks(HaylenSink /*breaks*/) noexcept {}
     virtual void readMoves(HaylenSink moves) noexcept = 0;
-    virtual void setContactFilter(ContactFilter2DClient filter) noexcept = 0;
+    virtual void setContactFilter(ContactFilter2DClient /*filter*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend lets no listener take part in its contacts.");
+    }
     virtual void configure(const Simulation2DClient::Settings& options) = 0;
     [[nodiscard]] virtual Simulation2DClient::Settings getSettings() noexcept = 0;
-    virtual void wakeAll() noexcept = 0;
+    virtual void wakeAll() {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The world wakes each body that it holds.");
+    }
     [[nodiscard]] virtual Simulation2DClient::Stats getStats() noexcept = 0;
-    [[nodiscard]] virtual std::uint64_t getActiveBodyCount() noexcept = 0;
-    virtual void drawDebug(haylen::debug::DebugDrawClient target) noexcept = 0;
-    [[nodiscard]] virtual std::uint64_t computeStateHash() noexcept = 0;
-    virtual void saveState(HaylenSink bytes) noexcept = 0;
-    [[nodiscard]] virtual bool restoreState(std::span<const std::byte> state) noexcept = 0;
-    [[nodiscard]] virtual std::uint64_t computeLayoutHash() noexcept = 0;
+    [[nodiscard]] virtual std::uint64_t getActiveBodyCount() {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The world takes the count from the statistics.");
+    }
+    virtual void drawDebug(haylen::debug::DebugDrawClient /*target*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend draws no debug view.");
+    }
+    [[nodiscard]] virtual std::uint64_t computeStateHash() {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend saves no states.");
+    }
+    virtual void saveState(HaylenSink /*bytes*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend saves no states.");
+    }
+    [[nodiscard]] virtual bool restoreState(std::span<const std::byte> /*state*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend saves no states.");
+    }
+    [[nodiscard]] virtual std::uint64_t computeLayoutHash() {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend saves no states.");
+    }
     [[nodiscard]] virtual HaylenHandle addBody(const Simulation2DClient::BodyOptions& options) = 0;
     virtual void destroyBody(HaylenHandle body) noexcept = 0;
     [[nodiscard]] virtual bool isBodyValid(HaylenHandle body) noexcept = 0;
@@ -78,68 +96,163 @@ class Simulation2DProvider {
     [[nodiscard]] virtual bool hasBodyFlag(HaylenHandle body, Simulation2DClient::BodyFlag which) noexcept = 0;
     virtual void enableBodyFlag(HaylenHandle body, Simulation2DClient::BodyFlag which) noexcept = 0;
     virtual void disableBodyFlag(HaylenHandle body, Simulation2DClient::BodyFlag which) noexcept = 0;
-    [[nodiscard]] virtual bool hasFastRotation(HaylenHandle body) noexcept = 0;
-    [[nodiscard]] virtual Simulation2DClient::MotionLocks getMotionLocks(HaylenHandle body) noexcept = 0;
-    virtual void setMotionLocks(HaylenHandle body, const Simulation2DClient::MotionLocks& value) = 0;
+    [[nodiscard]] virtual bool hasFastRotation(HaylenHandle /*body*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The world keeps the option that the body was made with.");
+    }
+    [[nodiscard]] virtual Simulation2DClient::MotionLocks getMotionLocks(HaylenHandle /*body*/) noexcept {
+        return {};
+    }
+    virtual void setMotionLocks(HaylenHandle /*body*/, const Simulation2DClient::MotionLocks& /*value*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend locks no motion of a body.");
+    }
     [[nodiscard]] virtual Simulation2DClient::MassData getMassData(HaylenHandle body) noexcept = 0;
-    virtual void setMassData(HaylenHandle body, const Simulation2DClient::MassData& value) = 0;
-    virtual void resetMass(HaylenHandle body) noexcept = 0;
-    [[nodiscard]] virtual haylen::math::Vec2 getVelocityAt(HaylenHandle body, haylen::math::Vec2 point) noexcept = 0;
+    virtual void setMassData(HaylenHandle /*body*/, const Simulation2DClient::MassData& /*value*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend takes the mass of a body only from its shape.");
+    }
+    virtual void resetMass(HaylenHandle /*body*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend takes the mass of a body only from its shape.");
+    }
+    [[nodiscard]] virtual haylen::math::Vec2 getVelocityAt(HaylenHandle /*body*/, haylen::math::Vec2 /*point*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The world works the velocity out from the velocities and the center of mass of the body.");
+    }
     virtual void pushBody(HaylenHandle body, const Simulation2DClient::Push& push) = 0;
     virtual void turnBody(HaylenHandle body, const Simulation2DClient::Turn& turn) = 0;
-    virtual void setDroppingThrough(HaylenHandle body, float seconds) noexcept = 0;
-    [[nodiscard]] virtual bool isDroppingThrough(HaylenHandle body) noexcept = 0;
+    virtual void setDroppingThrough(HaylenHandle /*body*/, float /*seconds*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend has no one-way platforms.");
+    }
+    [[nodiscard]] virtual bool isDroppingThrough(HaylenHandle /*body*/) noexcept {
+        return false;
+    }
     virtual void setBodyShape(HaylenHandle body, const Simulation2DClient::BodyShape& shape) = 0;
-    virtual void addChild(HaylenHandle body, HaylenHandle compound) = 0;
-    virtual void removeChild(HaylenHandle body, HaylenHandle compound, std::uint32_t index) noexcept = 0;
-    virtual void collectOverlaps(HaylenHandle body, HaylenSink bodies) noexcept = 0;
+    virtual void addChild(HaylenHandle /*body*/, HaylenHandle /*compound*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend changes no children of a compound.");
+    }
+    virtual void removeChild(HaylenHandle /*body*/, HaylenHandle /*compound*/, std::uint32_t /*index*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend changes no children of a compound.");
+    }
+    virtual void collectOverlaps(HaylenHandle /*body*/, HaylenSink /*bodies*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend tells no contacts of a body between its steps.");
+    }
     [[nodiscard]] virtual haylen::math::Rect2D getBodyBounds(HaylenHandle body) noexcept = 0;
-    virtual void readBodyContacts(HaylenHandle body, HaylenSink contacts) noexcept = 0;
-    [[nodiscard]] virtual bool isTouching(HaylenHandle body) noexcept = 0;
-    virtual void readBodyOutlines(HaylenHandle body, HaylenSink outlines) noexcept = 0;
-    virtual void readParts(HaylenHandle body, Simulation2DClient::Space space, HaylenSink parts) noexcept = 0;
-    virtual void overlapParts(haylen::math::Rect2D area, Simulation2DClient::Space space, HaylenSink parts) noexcept = 0;
-    virtual void applyWind(HaylenHandle part, const Simulation2DClient::Wind& wind) = 0;
-    [[nodiscard]] virtual Simulation2DClient::ClosestPoint getClosestPoint(HaylenHandle body, haylen::math::Vec2 point) noexcept = 0;
-    [[nodiscard]] virtual bool isSolidPolygon(std::span<const HaylenVec2> points) noexcept = 0;
-    [[nodiscard]] virtual haylen::math::Vec2 toWorldPoint(HaylenHandle body, haylen::math::Vec2 local) noexcept = 0;
-    [[nodiscard]] virtual haylen::math::Vec2 toLocalPoint(HaylenHandle body, haylen::math::Vec2 point) noexcept = 0;
-    [[nodiscard]] virtual haylen::math::Vec2 toWorldVector(HaylenHandle body, haylen::math::Vec2 local) noexcept = 0;
-    [[nodiscard]] virtual HaylenHandle addJoint(const Simulation2DClient::JointOptions& options) = 0;
-    virtual void destroyJoint(HaylenHandle joint) noexcept = 0;
-    [[nodiscard]] virtual bool isJointValid(HaylenHandle joint) noexcept = 0;
-    [[nodiscard]] virtual Simulation2DClient::JointType getJointType(HaylenHandle joint) noexcept = 0;
-    [[nodiscard]] virtual Simulation2DClient::JointBodies getJointBodies(HaylenHandle joint) noexcept = 0;
-    virtual void collectBodyJoints(HaylenHandle body, HaylenSink joints) noexcept = 0;
-    [[nodiscard]] virtual float getJointValue(HaylenHandle joint, Simulation2DClient::JointValue which) noexcept = 0;
-    virtual void setJointValue(HaylenHandle joint, Simulation2DClient::JointValue which, float value) noexcept = 0;
-    [[nodiscard]] virtual haylen::math::Vec2 getJointVector(HaylenHandle joint, Simulation2DClient::JointVector which) noexcept = 0;
-    virtual void setJointVector(HaylenHandle joint, Simulation2DClient::JointVector which, haylen::math::Vec2 value) noexcept = 0;
-    [[nodiscard]] virtual Simulation2DClient::Load getJointLoad(HaylenHandle joint) noexcept = 0;
-    [[nodiscard]] virtual Simulation2DClient::Spring getConstraintSpring(HaylenHandle joint) noexcept = 0;
-    virtual void setConstraintSpring(HaylenHandle joint, const Simulation2DClient::Spring& value) = 0;
-    [[nodiscard]] virtual Simulation2DClient::Spring getJointSpring(HaylenHandle joint) noexcept = 0;
-    virtual void setJointSpring(HaylenHandle joint, const Simulation2DClient::Spring& value) = 0;
-    [[nodiscard]] virtual Simulation2DClient::Motor getJointMotor(HaylenHandle joint) noexcept = 0;
-    virtual void setJointMotor(HaylenHandle joint, const Simulation2DClient::Motor& value) = 0;
-    virtual void setJointLimits(HaylenHandle joint, float lower, float upper) noexcept = 0;
-    [[nodiscard]] virtual CharacterMotion2DClient createCharacter(HaylenHandle body, const Simulation2DClient::CharacterOptions& options) = 0;
-    [[nodiscard]] virtual Simulation2DClient::Hit castRay(const Simulation2DClient::Ray& ray, Simulation2DClient::Collect collect, const Simulation2DClient::QueryFilter& filter) = 0;
-    virtual void castRayAll(const Simulation2DClient::Ray& ray, const Simulation2DClient::QueryFilter& filter, HaylenSink hits) = 0;
-    [[nodiscard]] virtual Simulation2DClient::Hit castShape(const Simulation2DClient::ShapeCast& cast, Simulation2DClient::Collect collect, const Simulation2DClient::QueryFilter& filter) = 0;
-    virtual void castShapeAll(const Simulation2DClient::ShapeCast& cast, const Simulation2DClient::QueryFilter& filter, HaylenSink hits) = 0;
-    virtual void overlapShape(HaylenHandle shape, const Simulation2DClient::BodyTransform& transform, const Simulation2DClient::QueryFilter& filter, HaylenSink bodies) = 0;
-    virtual void queryPoint(haylen::math::Vec2 point, const Simulation2DClient::QueryFilter& filter, HaylenSink bodies) = 0;
-    virtual void queryCircle(const Simulation2DClient::Circle& circle, const Simulation2DClient::QueryFilter& filter, HaylenSink bodies) = 0;
-    virtual void queryRect(haylen::math::Rect2D area, const Simulation2DClient::QueryFilter& filter, HaylenSink bodies) = 0;
-    virtual void pick(haylen::math::Vec2 point, float radius, const Simulation2DClient::QueryFilter& filter, HaylenSink bodies) = 0;
-    virtual void findBodies(const Simulation2DClient::Search& search, HaylenSink found) = 0;
-    [[nodiscard]] virtual HaylenHandle castLine(const Simulation2DClient::Line& line) = 0;
+    virtual void readBodyContacts(HaylenHandle /*body*/, HaylenSink /*contacts*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend tells no contacts of a body between its steps.");
+    }
+    [[nodiscard]] virtual bool isTouching(HaylenHandle /*body*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend tells no contacts of a body between its steps.");
+    }
+    virtual void readBodyOutlines(HaylenHandle /*body*/, HaylenSink /*outlines*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend tells no parts of its shapes.");
+    }
+    virtual void readParts(HaylenHandle /*body*/, Simulation2DClient::Space /*space*/, HaylenSink /*parts*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend tells no parts of its shapes.");
+    }
+    virtual void overlapParts(haylen::math::Rect2D /*area*/, Simulation2DClient::Space /*space*/, HaylenSink /*parts*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend tells no parts of its shapes.");
+    }
+    virtual void applyWind(HaylenHandle /*part*/, const Simulation2DClient::Wind& /*wind*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend tells no parts of its shapes.");
+    }
+    [[nodiscard]] virtual Simulation2DClient::ClosestPoint getClosestPoint(HaylenHandle /*body*/, haylen::math::Vec2 /*point*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend tells no parts of its shapes.");
+    }
+    [[nodiscard]] virtual bool isSolidPolygon(std::span<const HaylenVec2> /*points*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend tells no parts of its shapes.");
+    }
+    [[nodiscard]] virtual haylen::math::Vec2 toWorldPoint(HaylenHandle /*body*/, haylen::math::Vec2 /*local*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The world works the point out from the transform of the body.");
+    }
+    [[nodiscard]] virtual haylen::math::Vec2 toLocalPoint(HaylenHandle /*body*/, haylen::math::Vec2 /*point*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The world works the point out from the transform of the body.");
+    }
+    [[nodiscard]] virtual haylen::math::Vec2 toWorldVector(HaylenHandle /*body*/, haylen::math::Vec2 /*local*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The world works the vector out from the rotation of the body.");
+    }
+    [[nodiscard]] virtual HaylenHandle addJoint(const Simulation2DClient::JointOptions& /*options*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend simulates no joints.");
+    }
+    virtual void destroyJoint(HaylenHandle /*joint*/) noexcept {}
+    [[nodiscard]] virtual bool isJointValid(HaylenHandle /*joint*/) noexcept {
+        return false;
+    }
+    [[nodiscard]] virtual Simulation2DClient::JointType getJointType(HaylenHandle /*joint*/) noexcept {
+        return Simulation2DClient::JointType::Fixed;
+    }
+    [[nodiscard]] virtual Simulation2DClient::JointBodies getJointBodies(HaylenHandle /*joint*/) noexcept {
+        return {};
+    }
+    virtual void collectBodyJoints(HaylenHandle /*body*/, HaylenSink /*joints*/) noexcept {}
+    [[nodiscard]] virtual float getJointValue(HaylenHandle /*joint*/, Simulation2DClient::JointValue /*which*/) noexcept {
+        return 0.0F;
+    }
+    virtual void setJointValue(HaylenHandle /*joint*/, Simulation2DClient::JointValue /*which*/, float /*value*/) noexcept {}
+    [[nodiscard]] virtual haylen::math::Vec2 getJointVector(HaylenHandle /*joint*/, Simulation2DClient::JointVector /*which*/) noexcept {
+        return {};
+    }
+    virtual void setJointVector(HaylenHandle /*joint*/, Simulation2DClient::JointVector /*which*/, haylen::math::Vec2 /*value*/) noexcept {}
+    [[nodiscard]] virtual Simulation2DClient::Load getJointLoad(HaylenHandle /*joint*/) noexcept {
+        return {};
+    }
+    [[nodiscard]] virtual Simulation2DClient::Spring getConstraintSpring(HaylenHandle /*joint*/) noexcept {
+        return {};
+    }
+    virtual void setConstraintSpring(HaylenHandle /*joint*/, const Simulation2DClient::Spring& /*value*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend simulates no joints.");
+    }
+    [[nodiscard]] virtual Simulation2DClient::Spring getJointSpring(HaylenHandle /*joint*/) noexcept {
+        return {};
+    }
+    virtual void setJointSpring(HaylenHandle /*joint*/, const Simulation2DClient::Spring& /*value*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend simulates no joints.");
+    }
+    [[nodiscard]] virtual Simulation2DClient::Motor getJointMotor(HaylenHandle /*joint*/) noexcept {
+        return {};
+    }
+    virtual void setJointMotor(HaylenHandle /*joint*/, const Simulation2DClient::Motor& /*value*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend simulates no joints.");
+    }
+    virtual void setJointLimits(HaylenHandle /*joint*/, float /*lower*/, float /*upper*/) noexcept {}
+    [[nodiscard]] virtual CharacterMotion2DClient createCharacter(HaylenHandle /*body*/, const Simulation2DClient::CharacterOptions& /*options*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend moves no characters.");
+    }
+    [[nodiscard]] virtual Simulation2DClient::Hit castRay(const Simulation2DClient::Ray& /*ray*/, Simulation2DClient::Collect /*collect*/, const Simulation2DClient::QueryFilter& /*filter*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend casts no rays.");
+    }
+    virtual void castRayAll(const Simulation2DClient::Ray& /*ray*/, const Simulation2DClient::QueryFilter& /*filter*/, HaylenSink /*hits*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend casts no rays.");
+    }
+    [[nodiscard]] virtual Simulation2DClient::Hit castShape(const Simulation2DClient::ShapeCast& /*cast*/, Simulation2DClient::Collect /*collect*/, const Simulation2DClient::QueryFilter& /*filter*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend casts and overlaps no shapes.");
+    }
+    virtual void castShapeAll(const Simulation2DClient::ShapeCast& /*cast*/, const Simulation2DClient::QueryFilter& /*filter*/, HaylenSink /*hits*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend casts and overlaps no shapes.");
+    }
+    virtual void overlapShape(HaylenHandle /*shape*/, const Simulation2DClient::BodyTransform& /*transform*/, const Simulation2DClient::QueryFilter& /*filter*/, HaylenSink /*bodies*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend casts and overlaps no shapes.");
+    }
+    virtual void queryPoint(haylen::math::Vec2 /*point*/, const Simulation2DClient::QueryFilter& /*filter*/, HaylenSink /*bodies*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend casts and overlaps no shapes.");
+    }
+    virtual void queryCircle(const Simulation2DClient::Circle& /*circle*/, const Simulation2DClient::QueryFilter& /*filter*/, HaylenSink /*bodies*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend casts and overlaps no shapes.");
+    }
+    virtual void queryRect(haylen::math::Rect2D /*area*/, const Simulation2DClient::QueryFilter& /*filter*/, HaylenSink /*bodies*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend casts and overlaps no shapes.");
+    }
+    virtual void pick(haylen::math::Vec2 /*point*/, float /*radius*/, const Simulation2DClient::QueryFilter& /*filter*/, HaylenSink /*bodies*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend casts and overlaps no shapes.");
+    }
+    virtual void findBodies(const Simulation2DClient::Search& /*search*/, HaylenSink /*found*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend casts and overlaps no shapes.");
+    }
+    [[nodiscard]] virtual HaylenHandle castLine(const Simulation2DClient::Line& /*line*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend casts no rays.");
+    }
     [[nodiscard]] virtual std::uint32_t getBodyCategory(HaylenHandle body) noexcept = 0;
     virtual void release() noexcept = 0;
 
   protected:
-    Simulation2DProvider() = default;
+    // Takes `this` of the final class that implements the interface, whose table leaves out every function that may be left out and that the class does not override.
+    template <typename Implementation> explicit Simulation2DProvider(const Implementation* /*implementation*/) noexcept : table(&getTable<Implementation>()) {}
 
   private:
     static void stepEntry(void* self, float deltaSeconds) noexcept {
@@ -158,8 +271,8 @@ class Simulation2DProvider {
         haylen::core::ContractGuard::call([&]() noexcept { static_cast<Simulation2DProvider*>(self)->readMoves(moves); });
     }
 
-    static void setContactFilterEntry(void* self, HaylenObject filter) noexcept {
-        haylen::core::ContractGuard::call([&]() noexcept { static_cast<Simulation2DProvider*>(self)->setContactFilter(ContactFilter2DClient(filter)); });
+    static HaylenResult setContactFilterEntry(void* self, HaylenObject filter, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, [&] { static_cast<Simulation2DProvider*>(self)->setContactFilter(ContactFilter2DClient(filter)); });
     }
 
     static HaylenResult configureEntry(void* self, const HaylenPhysics2DSimulation2DSettings* options, HaylenError* error) noexcept {
@@ -175,43 +288,41 @@ class Simulation2DProvider {
         haylen::core::ContractGuard::call([&]() noexcept { *result = Simulation2DClient::Settings::toC(static_cast<Simulation2DProvider*>(self)->getSettings()); });
     }
 
-    static void wakeAllEntry(void* self) noexcept {
-        haylen::core::ContractGuard::call([&]() noexcept { static_cast<Simulation2DProvider*>(self)->wakeAll(); });
+    static HaylenResult wakeAllEntry(void* self, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, [&] { static_cast<Simulation2DProvider*>(self)->wakeAll(); });
     }
 
     static void getStatsEntry(void* self, HaylenPhysics2DSimulation2DStats* result) noexcept {
         haylen::core::ContractGuard::call([&]() noexcept { *result = Simulation2DClient::Stats::toC(static_cast<Simulation2DProvider*>(self)->getStats()); });
     }
 
-    static uint64_t getActiveBodyCountEntry(void* self) noexcept {
-        return haylen::core::ContractGuard::call([&]() noexcept { return static_cast<Simulation2DProvider*>(self)->getActiveBodyCount(); });
+    static HaylenResult getActiveBodyCountEntry(void* self, uint64_t* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, [&] { *result = static_cast<Simulation2DProvider*>(self)->getActiveBodyCount(); });
     }
 
-    static void drawDebugEntry(void* self, HaylenObject target) noexcept {
+    static HaylenResult drawDebugEntry(void* self, HaylenObject target, HaylenError* error) noexcept {
         // clang-format off
-        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, Simulation2DClient::kName, "drawDebug", {}}, [&]() noexcept -> void {
-            if (!haylen::core::ContractArguments::admit(target, Simulation2DClient::kName, "drawDebug", "target")) {
-                return;
-            }
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Simulation2DClient::kName, "drawDebug", {}}, [&] {
+            haylen::core::ContractArguments::require(target, Simulation2DClient::kName, "drawDebug", "target");
             static_cast<Simulation2DProvider*>(self)->drawDebug(haylen::debug::DebugDrawClient(target));
         });
         // clang-format on
     }
 
-    static uint64_t computeStateHashEntry(void* self) noexcept {
-        return haylen::core::ContractGuard::call([&]() noexcept { return static_cast<Simulation2DProvider*>(self)->computeStateHash(); });
+    static HaylenResult computeStateHashEntry(void* self, uint64_t* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, [&] { *result = static_cast<Simulation2DProvider*>(self)->computeStateHash(); });
     }
 
-    static void saveStateEntry(void* self, HaylenSink bytes) noexcept {
-        haylen::core::ContractGuard::call([&]() noexcept { static_cast<Simulation2DProvider*>(self)->saveState(bytes); });
+    static HaylenResult saveStateEntry(void* self, HaylenSink bytes, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, [&] { static_cast<Simulation2DProvider*>(self)->saveState(bytes); });
     }
 
-    static bool restoreStateEntry(void* self, HaylenBytes state) noexcept {
-        return haylen::core::ContractGuard::call([&]() noexcept { return static_cast<Simulation2DProvider*>(self)->restoreState(haylen::core::ContractValues::fromC(state)); });
+    static HaylenResult restoreStateEntry(void* self, HaylenBytes state, bool* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, [&] { *result = static_cast<Simulation2DProvider*>(self)->restoreState(haylen::core::ContractValues::fromC(state)); });
     }
 
-    static uint64_t computeLayoutHashEntry(void* self) noexcept {
-        return haylen::core::ContractGuard::call([&]() noexcept { return static_cast<Simulation2DProvider*>(self)->computeLayoutHash(); });
+    static HaylenResult computeLayoutHashEntry(void* self, uint64_t* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, [&] { *result = static_cast<Simulation2DProvider*>(self)->computeLayoutHash(); });
     }
 
     static HaylenResult addBodyEntry(void* self, const HaylenPhysics2DSimulation2DBodyOptions* options, HaylenHandle* result, HaylenError* error) noexcept {
@@ -293,8 +404,8 @@ class Simulation2DProvider {
         haylen::core::ContractGuard::call([&]() noexcept { static_cast<Simulation2DProvider*>(self)->disableBodyFlag(body, static_cast<Simulation2DClient::BodyFlag>(which)); });
     }
 
-    static bool hasFastRotationEntry(void* self, HaylenHandle body) noexcept {
-        return haylen::core::ContractGuard::call([&]() noexcept { return static_cast<Simulation2DProvider*>(self)->hasFastRotation(body); });
+    static HaylenResult hasFastRotationEntry(void* self, HaylenHandle body, bool* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, [&] { *result = static_cast<Simulation2DProvider*>(self)->hasFastRotation(body); });
     }
 
     static void getMotionLocksEntry(void* self, HaylenHandle body, HaylenPhysics2DSimulation2DMotionLocks* result) noexcept {
@@ -323,12 +434,12 @@ class Simulation2DProvider {
         // clang-format on
     }
 
-    static void resetMassEntry(void* self, HaylenHandle body) noexcept {
-        haylen::core::ContractGuard::call([&]() noexcept { static_cast<Simulation2DProvider*>(self)->resetMass(body); });
+    static HaylenResult resetMassEntry(void* self, HaylenHandle body, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, [&] { static_cast<Simulation2DProvider*>(self)->resetMass(body); });
     }
 
-    static HaylenVec2 getVelocityAtEntry(void* self, HaylenHandle body, HaylenVec2 point) noexcept {
-        return haylen::core::ContractGuard::call([&]() noexcept { return haylen::core::ContractValues::toC(static_cast<Simulation2DProvider*>(self)->getVelocityAt(body, haylen::core::ContractValues::fromC(point))); });
+    static HaylenResult getVelocityAtEntry(void* self, HaylenHandle body, HaylenVec2 point, HaylenVec2* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, [&] { *result = haylen::core::ContractValues::toC(static_cast<Simulation2DProvider*>(self)->getVelocityAt(body, haylen::core::ContractValues::fromC(point))); });
     }
 
     static HaylenResult pushBodyEntry(void* self, HaylenHandle body, const HaylenPhysics2DSimulation2DPush* push, HaylenError* error) noexcept {
@@ -349,8 +460,8 @@ class Simulation2DProvider {
         // clang-format on
     }
 
-    static void setDroppingThroughEntry(void* self, HaylenHandle body, float seconds) noexcept {
-        haylen::core::ContractGuard::call([&]() noexcept { static_cast<Simulation2DProvider*>(self)->setDroppingThrough(body, seconds); });
+    static HaylenResult setDroppingThroughEntry(void* self, HaylenHandle body, float seconds, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, [&] { static_cast<Simulation2DProvider*>(self)->setDroppingThrough(body, seconds); });
     }
 
     static bool isDroppingThroughEntry(void* self, HaylenHandle body) noexcept {
@@ -370,36 +481,36 @@ class Simulation2DProvider {
         return haylen::core::ContractGuard::run(error, [&] { static_cast<Simulation2DProvider*>(self)->addChild(body, compound); });
     }
 
-    static void removeChildEntry(void* self, HaylenHandle body, HaylenHandle compound, uint32_t index) noexcept {
-        haylen::core::ContractGuard::call([&]() noexcept { static_cast<Simulation2DProvider*>(self)->removeChild(body, compound, index); });
+    static HaylenResult removeChildEntry(void* self, HaylenHandle body, HaylenHandle compound, uint32_t index, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, [&] { static_cast<Simulation2DProvider*>(self)->removeChild(body, compound, index); });
     }
 
-    static void collectOverlapsEntry(void* self, HaylenHandle body, HaylenSink bodies) noexcept {
-        haylen::core::ContractGuard::call([&]() noexcept { static_cast<Simulation2DProvider*>(self)->collectOverlaps(body, bodies); });
+    static HaylenResult collectOverlapsEntry(void* self, HaylenHandle body, HaylenSink bodies, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, [&] { static_cast<Simulation2DProvider*>(self)->collectOverlaps(body, bodies); });
     }
 
     static HaylenRect getBodyBoundsEntry(void* self, HaylenHandle body) noexcept {
         return haylen::core::ContractGuard::call([&]() noexcept { return haylen::core::ContractValues::toC(static_cast<Simulation2DProvider*>(self)->getBodyBounds(body)); });
     }
 
-    static void readBodyContactsEntry(void* self, HaylenHandle body, HaylenSink contacts) noexcept {
-        haylen::core::ContractGuard::call([&]() noexcept { static_cast<Simulation2DProvider*>(self)->readBodyContacts(body, contacts); });
+    static HaylenResult readBodyContactsEntry(void* self, HaylenHandle body, HaylenSink contacts, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, [&] { static_cast<Simulation2DProvider*>(self)->readBodyContacts(body, contacts); });
     }
 
-    static bool isTouchingEntry(void* self, HaylenHandle body) noexcept {
-        return haylen::core::ContractGuard::call([&]() noexcept { return static_cast<Simulation2DProvider*>(self)->isTouching(body); });
+    static HaylenResult isTouchingEntry(void* self, HaylenHandle body, bool* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, [&] { *result = static_cast<Simulation2DProvider*>(self)->isTouching(body); });
     }
 
-    static void readBodyOutlinesEntry(void* self, HaylenHandle body, HaylenSink outlines) noexcept {
-        haylen::core::ContractGuard::call([&]() noexcept { static_cast<Simulation2DProvider*>(self)->readBodyOutlines(body, outlines); });
+    static HaylenResult readBodyOutlinesEntry(void* self, HaylenHandle body, HaylenSink outlines, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, [&] { static_cast<Simulation2DProvider*>(self)->readBodyOutlines(body, outlines); });
     }
 
-    static void readPartsEntry(void* self, HaylenHandle body, uint32_t space, HaylenSink parts) noexcept {
-        haylen::core::ContractGuard::call([&]() noexcept { static_cast<Simulation2DProvider*>(self)->readParts(body, static_cast<Simulation2DClient::Space>(space), parts); });
+    static HaylenResult readPartsEntry(void* self, HaylenHandle body, uint32_t space, HaylenSink parts, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, [&] { static_cast<Simulation2DProvider*>(self)->readParts(body, static_cast<Simulation2DClient::Space>(space), parts); });
     }
 
-    static void overlapPartsEntry(void* self, HaylenRect area, uint32_t space, HaylenSink parts) noexcept {
-        haylen::core::ContractGuard::call([&]() noexcept { static_cast<Simulation2DProvider*>(self)->overlapParts(haylen::core::ContractValues::fromC(area), static_cast<Simulation2DClient::Space>(space), parts); });
+    static HaylenResult overlapPartsEntry(void* self, HaylenRect area, uint32_t space, HaylenSink parts, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, [&] { static_cast<Simulation2DProvider*>(self)->overlapParts(haylen::core::ContractValues::fromC(area), static_cast<Simulation2DClient::Space>(space), parts); });
     }
 
     static HaylenResult applyWindEntry(void* self, HaylenHandle part, const HaylenPhysics2DSimulation2DWind* wind, HaylenError* error) noexcept {
@@ -411,24 +522,24 @@ class Simulation2DProvider {
         // clang-format on
     }
 
-    static void getClosestPointEntry(void* self, HaylenHandle body, HaylenVec2 point, HaylenPhysics2DSimulation2DClosestPoint* result) noexcept {
-        haylen::core::ContractGuard::call([&]() noexcept { *result = Simulation2DClient::ClosestPoint::toC(static_cast<Simulation2DProvider*>(self)->getClosestPoint(body, haylen::core::ContractValues::fromC(point))); });
+    static HaylenResult getClosestPointEntry(void* self, HaylenHandle body, HaylenVec2 point, HaylenPhysics2DSimulation2DClosestPoint* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, [&] { *result = Simulation2DClient::ClosestPoint::toC(static_cast<Simulation2DProvider*>(self)->getClosestPoint(body, haylen::core::ContractValues::fromC(point))); });
     }
 
-    static bool isSolidPolygonEntry(void* self, const HaylenVec2* points, size_t pointsCount) noexcept {
-        return haylen::core::ContractGuard::call([&]() noexcept { return static_cast<Simulation2DProvider*>(self)->isSolidPolygon(pointsCount == 0 ? std::span<const HaylenVec2>() : std::span<const HaylenVec2>(points, pointsCount)); });
+    static HaylenResult isSolidPolygonEntry(void* self, const HaylenVec2* points, size_t pointsCount, bool* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, [&] { *result = static_cast<Simulation2DProvider*>(self)->isSolidPolygon(pointsCount == 0 ? std::span<const HaylenVec2>() : std::span<const HaylenVec2>(points, pointsCount)); });
     }
 
-    static HaylenVec2 toWorldPointEntry(void* self, HaylenHandle body, HaylenVec2 local) noexcept {
-        return haylen::core::ContractGuard::call([&]() noexcept { return haylen::core::ContractValues::toC(static_cast<Simulation2DProvider*>(self)->toWorldPoint(body, haylen::core::ContractValues::fromC(local))); });
+    static HaylenResult toWorldPointEntry(void* self, HaylenHandle body, HaylenVec2 local, HaylenVec2* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, [&] { *result = haylen::core::ContractValues::toC(static_cast<Simulation2DProvider*>(self)->toWorldPoint(body, haylen::core::ContractValues::fromC(local))); });
     }
 
-    static HaylenVec2 toLocalPointEntry(void* self, HaylenHandle body, HaylenVec2 point) noexcept {
-        return haylen::core::ContractGuard::call([&]() noexcept { return haylen::core::ContractValues::toC(static_cast<Simulation2DProvider*>(self)->toLocalPoint(body, haylen::core::ContractValues::fromC(point))); });
+    static HaylenResult toLocalPointEntry(void* self, HaylenHandle body, HaylenVec2 point, HaylenVec2* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, [&] { *result = haylen::core::ContractValues::toC(static_cast<Simulation2DProvider*>(self)->toLocalPoint(body, haylen::core::ContractValues::fromC(point))); });
     }
 
-    static HaylenVec2 toWorldVectorEntry(void* self, HaylenHandle body, HaylenVec2 local) noexcept {
-        return haylen::core::ContractGuard::call([&]() noexcept { return haylen::core::ContractValues::toC(static_cast<Simulation2DProvider*>(self)->toWorldVector(body, haylen::core::ContractValues::fromC(local))); });
+    static HaylenResult toWorldVectorEntry(void* self, HaylenHandle body, HaylenVec2 local, HaylenVec2* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, [&] { *result = haylen::core::ContractValues::toC(static_cast<Simulation2DProvider*>(self)->toWorldVector(body, haylen::core::ContractValues::fromC(local))); });
     }
 
     static HaylenResult addJointEntry(void* self, const HaylenPhysics2DSimulation2DJointOptions* options, HaylenHandle* result, HaylenError* error) noexcept {
@@ -645,10 +756,205 @@ class Simulation2DProvider {
         haylen::core::ContractGuard::call([&]() noexcept { static_cast<Simulation2DProvider*>(self)->release(); });
     }
 
-    [[nodiscard]] static const HaylenPhysics2DSimulation2DTable& getTable() noexcept {
-        static constexpr HaylenPhysics2DSimulation2DTable table{.step = &Simulation2DProvider::stepEntry, .readEvents = &Simulation2DProvider::readEventsEntry, .readJointBreaks = &Simulation2DProvider::readJointBreaksEntry, .readMoves = &Simulation2DProvider::readMovesEntry, .setContactFilter = &Simulation2DProvider::setContactFilterEntry, .configure = &Simulation2DProvider::configureEntry, .getSettings = &Simulation2DProvider::getSettingsEntry, .wakeAll = &Simulation2DProvider::wakeAllEntry, .getStats = &Simulation2DProvider::getStatsEntry, .getActiveBodyCount = &Simulation2DProvider::getActiveBodyCountEntry, .drawDebug = &Simulation2DProvider::drawDebugEntry, .computeStateHash = &Simulation2DProvider::computeStateHashEntry, .saveState = &Simulation2DProvider::saveStateEntry, .restoreState = &Simulation2DProvider::restoreStateEntry, .computeLayoutHash = &Simulation2DProvider::computeLayoutHashEntry, .addBody = &Simulation2DProvider::addBodyEntry, .destroyBody = &Simulation2DProvider::destroyBodyEntry, .isBodyValid = &Simulation2DProvider::isBodyValidEntry, .getBodySlot = &Simulation2DProvider::getBodySlotEntry, .getBodyType = &Simulation2DProvider::getBodyTypeEntry, .setBodyType = &Simulation2DProvider::setBodyTypeEntry, .getBodyTransform = &Simulation2DProvider::getBodyTransformEntry, .setBodyTransform = &Simulation2DProvider::setBodyTransformEntry, .moveBody = &Simulation2DProvider::moveBodyEntry, .getBodyVector = &Simulation2DProvider::getBodyVectorEntry, .setBodyLinearVelocity = &Simulation2DProvider::setBodyLinearVelocityEntry, .getBodyValue = &Simulation2DProvider::getBodyValueEntry, .setBodyValue = &Simulation2DProvider::setBodyValueEntry, .hasBodyFlag = &Simulation2DProvider::hasBodyFlagEntry, .enableBodyFlag = &Simulation2DProvider::enableBodyFlagEntry, .disableBodyFlag = &Simulation2DProvider::disableBodyFlagEntry, .hasFastRotation = &Simulation2DProvider::hasFastRotationEntry, .getMotionLocks = &Simulation2DProvider::getMotionLocksEntry, .setMotionLocks = &Simulation2DProvider::setMotionLocksEntry, .getMassData = &Simulation2DProvider::getMassDataEntry, .setMassData = &Simulation2DProvider::setMassDataEntry, .resetMass = &Simulation2DProvider::resetMassEntry, .getVelocityAt = &Simulation2DProvider::getVelocityAtEntry, .pushBody = &Simulation2DProvider::pushBodyEntry, .turnBody = &Simulation2DProvider::turnBodyEntry, .setDroppingThrough = &Simulation2DProvider::setDroppingThroughEntry, .isDroppingThrough = &Simulation2DProvider::isDroppingThroughEntry, .setBodyShape = &Simulation2DProvider::setBodyShapeEntry, .addChild = &Simulation2DProvider::addChildEntry, .removeChild = &Simulation2DProvider::removeChildEntry, .collectOverlaps = &Simulation2DProvider::collectOverlapsEntry, .getBodyBounds = &Simulation2DProvider::getBodyBoundsEntry, .readBodyContacts = &Simulation2DProvider::readBodyContactsEntry, .isTouching = &Simulation2DProvider::isTouchingEntry, .readBodyOutlines = &Simulation2DProvider::readBodyOutlinesEntry, .readParts = &Simulation2DProvider::readPartsEntry, .overlapParts = &Simulation2DProvider::overlapPartsEntry, .applyWind = &Simulation2DProvider::applyWindEntry, .getClosestPoint = &Simulation2DProvider::getClosestPointEntry, .isSolidPolygon = &Simulation2DProvider::isSolidPolygonEntry, .toWorldPoint = &Simulation2DProvider::toWorldPointEntry, .toLocalPoint = &Simulation2DProvider::toLocalPointEntry, .toWorldVector = &Simulation2DProvider::toWorldVectorEntry, .addJoint = &Simulation2DProvider::addJointEntry, .destroyJoint = &Simulation2DProvider::destroyJointEntry, .isJointValid = &Simulation2DProvider::isJointValidEntry, .getJointType = &Simulation2DProvider::getJointTypeEntry, .getJointBodies = &Simulation2DProvider::getJointBodiesEntry, .collectBodyJoints = &Simulation2DProvider::collectBodyJointsEntry, .getJointValue = &Simulation2DProvider::getJointValueEntry, .setJointValue = &Simulation2DProvider::setJointValueEntry, .getJointVector = &Simulation2DProvider::getJointVectorEntry, .setJointVector = &Simulation2DProvider::setJointVectorEntry, .getJointLoad = &Simulation2DProvider::getJointLoadEntry, .getConstraintSpring = &Simulation2DProvider::getConstraintSpringEntry, .setConstraintSpring = &Simulation2DProvider::setConstraintSpringEntry, .getJointSpring = &Simulation2DProvider::getJointSpringEntry, .setJointSpring = &Simulation2DProvider::setJointSpringEntry, .getJointMotor = &Simulation2DProvider::getJointMotorEntry, .setJointMotor = &Simulation2DProvider::setJointMotorEntry, .setJointLimits = &Simulation2DProvider::setJointLimitsEntry, .createCharacter = &Simulation2DProvider::createCharacterEntry, .castRay = &Simulation2DProvider::castRayEntry, .castRayAll = &Simulation2DProvider::castRayAllEntry, .castShape = &Simulation2DProvider::castShapeEntry, .castShapeAll = &Simulation2DProvider::castShapeAllEntry, .overlapShape = &Simulation2DProvider::overlapShapeEntry, .queryPoint = &Simulation2DProvider::queryPointEntry, .queryCircle = &Simulation2DProvider::queryCircleEntry, .queryRect = &Simulation2DProvider::queryRectEntry, .pick = &Simulation2DProvider::pickEntry, .findBodies = &Simulation2DProvider::findBodiesEntry, .castLine = &Simulation2DProvider::castLineEntry, .getBodyCategory = &Simulation2DProvider::getBodyCategoryEntry, .release = &Simulation2DProvider::releaseEntry};
-        return table;
+    // The table of every class holds the same required functions, by which the provider knows its own objects.
+    [[nodiscard]] static bool isOwn(HaylenObject object) noexcept {
+        return object.table != nullptr && static_cast<const HaylenPhysics2DSimulation2DTable*>(object.table)->step == &Simulation2DProvider::stepEntry;
     }
+
+    template <typename Implementation> [[nodiscard]] static constexpr HaylenPhysics2DSimulation2DTable makeTable() noexcept {
+        HaylenPhysics2DSimulation2DTable made{.step = &Simulation2DProvider::stepEntry, .readEvents = &Simulation2DProvider::readEventsEntry, .readJointBreaks = &Simulation2DProvider::readJointBreaksEntry, .readMoves = &Simulation2DProvider::readMovesEntry, .setContactFilter = &Simulation2DProvider::setContactFilterEntry, .configure = &Simulation2DProvider::configureEntry, .getSettings = &Simulation2DProvider::getSettingsEntry, .wakeAll = &Simulation2DProvider::wakeAllEntry, .getStats = &Simulation2DProvider::getStatsEntry, .getActiveBodyCount = &Simulation2DProvider::getActiveBodyCountEntry, .drawDebug = &Simulation2DProvider::drawDebugEntry, .computeStateHash = &Simulation2DProvider::computeStateHashEntry, .saveState = &Simulation2DProvider::saveStateEntry, .restoreState = &Simulation2DProvider::restoreStateEntry, .computeLayoutHash = &Simulation2DProvider::computeLayoutHashEntry, .addBody = &Simulation2DProvider::addBodyEntry, .destroyBody = &Simulation2DProvider::destroyBodyEntry, .isBodyValid = &Simulation2DProvider::isBodyValidEntry, .getBodySlot = &Simulation2DProvider::getBodySlotEntry, .getBodyType = &Simulation2DProvider::getBodyTypeEntry, .setBodyType = &Simulation2DProvider::setBodyTypeEntry, .getBodyTransform = &Simulation2DProvider::getBodyTransformEntry, .setBodyTransform = &Simulation2DProvider::setBodyTransformEntry, .moveBody = &Simulation2DProvider::moveBodyEntry, .getBodyVector = &Simulation2DProvider::getBodyVectorEntry, .setBodyLinearVelocity = &Simulation2DProvider::setBodyLinearVelocityEntry, .getBodyValue = &Simulation2DProvider::getBodyValueEntry, .setBodyValue = &Simulation2DProvider::setBodyValueEntry, .hasBodyFlag = &Simulation2DProvider::hasBodyFlagEntry, .enableBodyFlag = &Simulation2DProvider::enableBodyFlagEntry, .disableBodyFlag = &Simulation2DProvider::disableBodyFlagEntry, .hasFastRotation = &Simulation2DProvider::hasFastRotationEntry, .getMotionLocks = &Simulation2DProvider::getMotionLocksEntry, .setMotionLocks = &Simulation2DProvider::setMotionLocksEntry, .getMassData = &Simulation2DProvider::getMassDataEntry, .setMassData = &Simulation2DProvider::setMassDataEntry, .resetMass = &Simulation2DProvider::resetMassEntry, .getVelocityAt = &Simulation2DProvider::getVelocityAtEntry, .pushBody = &Simulation2DProvider::pushBodyEntry, .turnBody = &Simulation2DProvider::turnBodyEntry, .setDroppingThrough = &Simulation2DProvider::setDroppingThroughEntry, .isDroppingThrough = &Simulation2DProvider::isDroppingThroughEntry, .setBodyShape = &Simulation2DProvider::setBodyShapeEntry, .addChild = &Simulation2DProvider::addChildEntry, .removeChild = &Simulation2DProvider::removeChildEntry, .collectOverlaps = &Simulation2DProvider::collectOverlapsEntry, .getBodyBounds = &Simulation2DProvider::getBodyBoundsEntry, .readBodyContacts = &Simulation2DProvider::readBodyContactsEntry, .isTouching = &Simulation2DProvider::isTouchingEntry, .readBodyOutlines = &Simulation2DProvider::readBodyOutlinesEntry, .readParts = &Simulation2DProvider::readPartsEntry, .overlapParts = &Simulation2DProvider::overlapPartsEntry, .applyWind = &Simulation2DProvider::applyWindEntry, .getClosestPoint = &Simulation2DProvider::getClosestPointEntry, .isSolidPolygon = &Simulation2DProvider::isSolidPolygonEntry, .toWorldPoint = &Simulation2DProvider::toWorldPointEntry, .toLocalPoint = &Simulation2DProvider::toLocalPointEntry, .toWorldVector = &Simulation2DProvider::toWorldVectorEntry, .addJoint = &Simulation2DProvider::addJointEntry, .destroyJoint = &Simulation2DProvider::destroyJointEntry, .isJointValid = &Simulation2DProvider::isJointValidEntry, .getJointType = &Simulation2DProvider::getJointTypeEntry, .getJointBodies = &Simulation2DProvider::getJointBodiesEntry, .collectBodyJoints = &Simulation2DProvider::collectBodyJointsEntry, .getJointValue = &Simulation2DProvider::getJointValueEntry, .setJointValue = &Simulation2DProvider::setJointValueEntry, .getJointVector = &Simulation2DProvider::getJointVectorEntry, .setJointVector = &Simulation2DProvider::setJointVectorEntry, .getJointLoad = &Simulation2DProvider::getJointLoadEntry, .getConstraintSpring = &Simulation2DProvider::getConstraintSpringEntry, .setConstraintSpring = &Simulation2DProvider::setConstraintSpringEntry, .getJointSpring = &Simulation2DProvider::getJointSpringEntry, .setJointSpring = &Simulation2DProvider::setJointSpringEntry, .getJointMotor = &Simulation2DProvider::getJointMotorEntry, .setJointMotor = &Simulation2DProvider::setJointMotorEntry, .setJointLimits = &Simulation2DProvider::setJointLimitsEntry, .createCharacter = &Simulation2DProvider::createCharacterEntry, .castRay = &Simulation2DProvider::castRayEntry, .castRayAll = &Simulation2DProvider::castRayAllEntry, .castShape = &Simulation2DProvider::castShapeEntry, .castShapeAll = &Simulation2DProvider::castShapeAllEntry, .overlapShape = &Simulation2DProvider::overlapShapeEntry, .queryPoint = &Simulation2DProvider::queryPointEntry, .queryCircle = &Simulation2DProvider::queryCircleEntry, .queryRect = &Simulation2DProvider::queryRectEntry, .pick = &Simulation2DProvider::pickEntry, .findBodies = &Simulation2DProvider::findBodiesEntry, .castLine = &Simulation2DProvider::castLineEntry, .getBodyCategory = &Simulation2DProvider::getBodyCategoryEntry, .release = &Simulation2DProvider::releaseEntry};
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::readJointBreaks), decltype(&Simulation2DProvider::readJointBreaks)>; }) {
+            made.readJointBreaks = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::setContactFilter), decltype(&Simulation2DProvider::setContactFilter)>; }) {
+            made.setContactFilter = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::wakeAll), decltype(&Simulation2DProvider::wakeAll)>; }) {
+            made.wakeAll = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::getActiveBodyCount), decltype(&Simulation2DProvider::getActiveBodyCount)>; }) {
+            made.getActiveBodyCount = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::drawDebug), decltype(&Simulation2DProvider::drawDebug)>; }) {
+            made.drawDebug = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::computeStateHash), decltype(&Simulation2DProvider::computeStateHash)>; }) {
+            made.computeStateHash = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::saveState), decltype(&Simulation2DProvider::saveState)>; }) {
+            made.saveState = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::restoreState), decltype(&Simulation2DProvider::restoreState)>; }) {
+            made.restoreState = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::computeLayoutHash), decltype(&Simulation2DProvider::computeLayoutHash)>; }) {
+            made.computeLayoutHash = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::hasFastRotation), decltype(&Simulation2DProvider::hasFastRotation)>; }) {
+            made.hasFastRotation = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::getMotionLocks), decltype(&Simulation2DProvider::getMotionLocks)>; }) {
+            made.getMotionLocks = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::setMotionLocks), decltype(&Simulation2DProvider::setMotionLocks)>; }) {
+            made.setMotionLocks = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::setMassData), decltype(&Simulation2DProvider::setMassData)>; }) {
+            made.setMassData = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::resetMass), decltype(&Simulation2DProvider::resetMass)>; }) {
+            made.resetMass = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::getVelocityAt), decltype(&Simulation2DProvider::getVelocityAt)>; }) {
+            made.getVelocityAt = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::setDroppingThrough), decltype(&Simulation2DProvider::setDroppingThrough)>; }) {
+            made.setDroppingThrough = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::isDroppingThrough), decltype(&Simulation2DProvider::isDroppingThrough)>; }) {
+            made.isDroppingThrough = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::addChild), decltype(&Simulation2DProvider::addChild)>; }) {
+            made.addChild = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::removeChild), decltype(&Simulation2DProvider::removeChild)>; }) {
+            made.removeChild = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::collectOverlaps), decltype(&Simulation2DProvider::collectOverlaps)>; }) {
+            made.collectOverlaps = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::readBodyContacts), decltype(&Simulation2DProvider::readBodyContacts)>; }) {
+            made.readBodyContacts = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::isTouching), decltype(&Simulation2DProvider::isTouching)>; }) {
+            made.isTouching = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::readBodyOutlines), decltype(&Simulation2DProvider::readBodyOutlines)>; }) {
+            made.readBodyOutlines = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::readParts), decltype(&Simulation2DProvider::readParts)>; }) {
+            made.readParts = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::overlapParts), decltype(&Simulation2DProvider::overlapParts)>; }) {
+            made.overlapParts = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::applyWind), decltype(&Simulation2DProvider::applyWind)>; }) {
+            made.applyWind = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::getClosestPoint), decltype(&Simulation2DProvider::getClosestPoint)>; }) {
+            made.getClosestPoint = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::isSolidPolygon), decltype(&Simulation2DProvider::isSolidPolygon)>; }) {
+            made.isSolidPolygon = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::toWorldPoint), decltype(&Simulation2DProvider::toWorldPoint)>; }) {
+            made.toWorldPoint = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::toLocalPoint), decltype(&Simulation2DProvider::toLocalPoint)>; }) {
+            made.toLocalPoint = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::toWorldVector), decltype(&Simulation2DProvider::toWorldVector)>; }) {
+            made.toWorldVector = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::addJoint), decltype(&Simulation2DProvider::addJoint)>; }) {
+            made.addJoint = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::destroyJoint), decltype(&Simulation2DProvider::destroyJoint)>; }) {
+            made.destroyJoint = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::isJointValid), decltype(&Simulation2DProvider::isJointValid)>; }) {
+            made.isJointValid = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::getJointType), decltype(&Simulation2DProvider::getJointType)>; }) {
+            made.getJointType = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::getJointBodies), decltype(&Simulation2DProvider::getJointBodies)>; }) {
+            made.getJointBodies = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::collectBodyJoints), decltype(&Simulation2DProvider::collectBodyJoints)>; }) {
+            made.collectBodyJoints = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::getJointValue), decltype(&Simulation2DProvider::getJointValue)>; }) {
+            made.getJointValue = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::setJointValue), decltype(&Simulation2DProvider::setJointValue)>; }) {
+            made.setJointValue = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::getJointVector), decltype(&Simulation2DProvider::getJointVector)>; }) {
+            made.getJointVector = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::setJointVector), decltype(&Simulation2DProvider::setJointVector)>; }) {
+            made.setJointVector = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::getJointLoad), decltype(&Simulation2DProvider::getJointLoad)>; }) {
+            made.getJointLoad = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::getConstraintSpring), decltype(&Simulation2DProvider::getConstraintSpring)>; }) {
+            made.getConstraintSpring = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::setConstraintSpring), decltype(&Simulation2DProvider::setConstraintSpring)>; }) {
+            made.setConstraintSpring = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::getJointSpring), decltype(&Simulation2DProvider::getJointSpring)>; }) {
+            made.getJointSpring = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::setJointSpring), decltype(&Simulation2DProvider::setJointSpring)>; }) {
+            made.setJointSpring = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::getJointMotor), decltype(&Simulation2DProvider::getJointMotor)>; }) {
+            made.getJointMotor = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::setJointMotor), decltype(&Simulation2DProvider::setJointMotor)>; }) {
+            made.setJointMotor = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::setJointLimits), decltype(&Simulation2DProvider::setJointLimits)>; }) {
+            made.setJointLimits = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::createCharacter), decltype(&Simulation2DProvider::createCharacter)>; }) {
+            made.createCharacter = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::castRay), decltype(&Simulation2DProvider::castRay)>; }) {
+            made.castRay = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::castRayAll), decltype(&Simulation2DProvider::castRayAll)>; }) {
+            made.castRayAll = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::castShape), decltype(&Simulation2DProvider::castShape)>; }) {
+            made.castShape = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::castShapeAll), decltype(&Simulation2DProvider::castShapeAll)>; }) {
+            made.castShapeAll = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::overlapShape), decltype(&Simulation2DProvider::overlapShape)>; }) {
+            made.overlapShape = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::queryPoint), decltype(&Simulation2DProvider::queryPoint)>; }) {
+            made.queryPoint = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::queryCircle), decltype(&Simulation2DProvider::queryCircle)>; }) {
+            made.queryCircle = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::queryRect), decltype(&Simulation2DProvider::queryRect)>; }) {
+            made.queryRect = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::pick), decltype(&Simulation2DProvider::pick)>; }) {
+            made.pick = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::findBodies), decltype(&Simulation2DProvider::findBodies)>; }) {
+            made.findBodies = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::castLine), decltype(&Simulation2DProvider::castLine)>; }) {
+            made.castLine = nullptr;
+        }
+        return made;
+    }
+
+    template <typename Implementation> [[nodiscard]] static const HaylenPhysics2DSimulation2DTable& getTable() noexcept {
+        static constexpr HaylenPhysics2DSimulation2DTable made = makeTable<Implementation>();
+        return made;
+    }
+
+    const HaylenPhysics2DSimulation2DTable* table;
 };
 
 } // namespace haylen::physics2d

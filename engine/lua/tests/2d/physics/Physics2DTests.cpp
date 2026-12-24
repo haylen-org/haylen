@@ -118,6 +118,7 @@ TEST(Physics2DTest, MakesWorldsWithTheBackendTheyName) {
     fixture.runLua("physics2d = require('haylen.physics2d') nodes = require('haylen.nodes') nodesWorld = nodes.newWorld() namedWorld = nodes.newWorld() world = physics2d.world(nodesWorld) named = physics2d.world(namedWorld, {backend = 'box2d'})");
 
     EXPECT_EQ(fixture.lua("return world.backend .. ' ' .. named.backend .. ' ' .. table.concat(physics2d.backends(), ',')"), "box2d box2d box2d");
+    EXPECT_EQ(fixture.lua("return tostring(world.capabilities.joints and physics2d.capabilities().snapshots and physics2d.capabilities('box2d').shapeParts)"), "true");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(physics2d.world, nodes.newWorld(), {backend = 'acme'}) return message:match('No 2D.*')"), "No 2D physics backend is named \"acme\". The registered backends are \"box2d\".");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(physics2d.world, nodes.newWorld(), {backend = 1}) return tostring(message:find('string expected, got number', 1, true) ~= nil)"), "true");
 }

@@ -9,6 +9,7 @@
 #include "2d/physics/ValueValidator2D.hpp"
 #include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/2d/physics/Simulation2D.hpp"
+#include "haylen/2d/physics/Simulation2DClient.hpp"
 #include "haylen/2d/physics/StateBytes2D.hpp"
 #include "haylen/math/Math.hpp"
 
@@ -31,6 +32,8 @@ Vehicle2D::Vehicle2D(PhysicsWorld2D& owner, const Options& settings) : world(own
     if (!sized || !(options.suspensionTravel >= 0.0F) || options.filter.group >= 0 || !driven || !(options.antiRoll >= 0.0F && options.antiRoll <= 1.0F) || !(options.airControl >= 0.0F)) {
         throw std::invalid_argument("A vehicle needs a chassis and wheels with a size, a suspension travel of zero or more, a negative collision group, a positive acceleration, top speed and brake, air control of zero or more and an anti-roll from 0 to 1.");
     }
+
+    world.requireCapability(world.getCapabilities().contacts, Simulation2DClient::kWithoutContacts);
 
     // A vehicle that fails halfway, such as on a bad material, leaves no bodies behind.
     try {

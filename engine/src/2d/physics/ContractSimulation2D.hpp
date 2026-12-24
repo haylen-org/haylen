@@ -5,10 +5,13 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <string>
+#include <string_view>
 #include <unordered_map>
 #include <utility>
 #include <vector>
 
+#include "haylen/2d/physics/PhysicsCapabilities2D.hpp"
 #include "haylen/2d/physics/Simulation2D.hpp"
 #include "haylen/2d/physics/Simulation2DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
@@ -18,10 +21,11 @@ namespace haylen::physics2d {
 class LentContactFilter2D;
 class Shapes2DService;
 
-// The simulation of a world that a backend of a plugin makes through `haylen.physics2d.Simulation2D`, which lends the shapes of its bodies and queries through `haylen.physics2d.Shapes2D` and releases the simulation as it ends. The shape of each body stays lent while the body has it, and the joints that the last step broke are read once after it, so the world reads them without a call. A failure of the plugin that `invalid` names throws `std::invalid_argument`, as a backend of the engine does.
+// The simulation of a world that a backend of a plugin makes through `haylen.physics2d.Simulation2D`, which lends the shapes of its bodies and queries through `haylen.physics2d.Shapes2D` and releases the simulation as it ends. The shape of each body stays lent while the body has it, and the joints that the last step broke are read once after it, so the world reads them without a call. A call that needs a capability which the backend does not name fails with `unsupported`, while locks that hold no axis need none, and the functions that a backend leaves to its caller follow from the transform, the velocities and the options of the body. A failure of the plugin that `invalid` names throws `std::invalid_argument`, as a backend of the engine does.
 class ContractSimulation2D final : public Simulation2D {
   public:
-    ContractSimulation2D(Simulation2DClient simulation, Shapes2DService& lender) noexcept;
+    // The backend is described as a sentence names it, such as `2D physics backend "acme"`.
+    ContractSimulation2D(Simulation2DClient simulation, Shapes2DService& lender, const PhysicsCapabilities2D& named, std::string described) noexcept;
     ~ContractSimulation2D() override;
 
     ContractSimulation2D(const ContractSimulation2D&) = delete;
@@ -122,13 +126,26 @@ class ContractSimulation2D final : public Simulation2D {
     struct LentBody {
         BodyShape shape;
         HaylenHandle lent = 0;
+        bool fastRotation = false;
     };
+
+    void require(bool named, std::string_view lacks) const;
+
+    // Fails for a surface that bodies pass from one side, of the material of a body or of a child of its compound, unless the backend names the capability for it.
+    void requireShape(const PhysicsMaterial2D& material, const CollisionShape2D* shape) const;
+
+    // The table of the plugin, whose functions that a backend leaves to its caller may be null.
+    [[nodiscard]] const HaylenPhysics2DSimulation2DTable& getTable() const noexcept {
+        return *static_cast<const HaylenPhysics2DSimulation2DTable*>(client.getObject().table);
+    }
 
     // Lends the shape of a body in place of the one it had, once the call that takes it succeeded.
     template <typename Call> void replaceShape(BodyId id, const std::shared_ptr<const CollisionShape2D>& shape, Call&& call);
 
     Simulation2DClient client;
     Shapes2DService& shapes;
+    PhysicsCapabilities2D capabilities;
+    std::string backend;
     std::unordered_map<BodyId, LentBody> bodies;
     std::vector<Break> breaks;
     std::unique_ptr<LentContactFilter2D> contactFilter;

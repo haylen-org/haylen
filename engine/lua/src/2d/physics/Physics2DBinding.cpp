@@ -6,6 +6,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 #include "2d/physics/Assembly2DBinding.hpp"
 #include "2d/physics/Body2DBinding.hpp"
@@ -159,6 +160,23 @@ int Physics2DBinding::getBackends(lua_State* L) {
     return 1;
 }
 
+// Returns what a backend offers besides the bodies with `capabilities([backend])`, of the selected backend without a name.
+int Physics2DBinding::getCapabilities(lua_State* L) {
+    const haylen::physics2d::BackendRegistry2D& backends = lua::Runtime::getEngine(L).getService<haylen::physics2d::Physics2DPlugin>().getBackends();
+    const haylen::physics2d::Backend2D& backend = lua_isnoneornil(L, 1) ? backends.getSelected() : backends.get(luaL_checkstring(L, 1));
+    pushCapabilities(L, backend.getCapabilities());
+    return 1;
+}
+
+void Physics2DBinding::pushCapabilities(lua_State* L, const haylen::physics2d::PhysicsCapabilities2D& capabilities) {
+    const std::array<std::pair<const char*, bool>, 13> fields{{{"joints", capabilities.joints}, {"rayQueries", capabilities.rayQueries}, {"shapeQueries", capabilities.shapeQueries}, {"contacts", capabilities.contacts}, {"contactFilter", capabilities.contactFilter}, {"shapeParts", capabilities.shapeParts}, {"characters", capabilities.characters}, {"snapshots", capabilities.snapshots}, {"oneWayPlatforms", capabilities.oneWayPlatforms}, {"motionLocks", capabilities.motionLocks}, {"massSettings", capabilities.massSettings}, {"mutableCompounds", capabilities.mutableCompounds}, {"debugDrawing", capabilities.debugDrawing}}};
+    lua_createtable(L, 0, static_cast<int>(fields.size()));
+    for (const auto& [name, named] : fields) {
+        lua_pushboolean(L, named ? 1 : 0);
+        lua_setfield(L, -2, name);
+    }
+}
+
 // Returns the bit of a category of `physics2d.categories` in `haylen.json` with `category(name)`.
 int Physics2DBinding::getCategory(lua_State* L) {
     const std::uint32_t bit = lua::Runtime::getEngine(L).getService<haylen::physics2d::Physics2DPlugin>().getCategories().getBit(luaL_checkstring(L, 1));
@@ -176,6 +194,7 @@ int Physics2DBinding::open(lua_State* L) {
     const auto functions = std::to_array<luaL_Reg>({
         {"world", &lua::Binding::native<&world>},
         {"backends", &lua::Binding::native<&getBackends>},
+        {"capabilities", &lua::Binding::native<&getCapabilities>},
         {"category", &lua::Binding::native<&getCategory>},
         {"categories", &lua::Binding::native<&getCategories>},
         {nullptr, nullptr},

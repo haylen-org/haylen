@@ -21,6 +21,7 @@
 #include "haylen/2d/physics/ForceField2D.hpp"
 #include "haylen/2d/physics/Joint2D.hpp"
 #include "haylen/2d/physics/Physics2DPlugin.hpp"
+#include "haylen/2d/physics/PhysicsCapabilities2D.hpp"
 #include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/2d/physics/StatePiece2D.hpp"
 #include "haylen/2d/physics/StepHook2DProvider.hpp"
@@ -58,6 +59,10 @@ class PhysicsServices2DTest : public ::testing::Test {
 
         [[nodiscard]] std::string_view getName() noexcept override {
             return "relay";
+        }
+
+        [[nodiscard]] PhysicsCapabilities2D getCapabilities() noexcept override {
+            return box2d.getCapabilities();
         }
 
         [[nodiscard]] Simulation2DClient createSimulation(const Simulation2DClient::Settings& options) override {

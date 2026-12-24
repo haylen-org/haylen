@@ -1627,6 +1627,7 @@ endif()
 
 # The optional built-in plugins, which follow the libraries of their own of `haylen-plugins.cmake`, each after the plugins it builds on.
 haylen_add_plugin(haylen.physics2d CLASS haylen::physics2d::Physics2DPlugin HEADER haylen/2d/physics/Physics2DPlugin.hpp SOURCES
+    src/2d/physics/Backend2D.cpp
     src/2d/physics/BackendRegistry2D.cpp
     src/2d/physics/Backends2DService.cpp
     src/2d/physics/Bodies2DService.cpp

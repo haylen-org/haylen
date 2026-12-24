@@ -52,8 +52,11 @@ class DimensionVocabularyTest:
                 ),
                 "Segments, convex polygons and chains of edges that loop are flat shapes, which have no solid in 3D.": frozenset({"newSegment", "newPolygon", "newChain", "loop"}),
                 "Box2D gives a surface its rolling resistance and the speed of a conveyor.": frozenset({"rollingResistance", "tangentSpeed"}),
-                "A platform that bodies jump through from below belongs to games seen from the side.": frozenset({"oneWay", "dropThrough", "droppingThrough"}),
+                "A platform that bodies jump through from below belongs to games seen from the side.": frozenset({"oneWay", "dropThrough", "droppingThrough", "oneWayPlatforms"}),
                 "A body of 2D moves to another world, lists the bodies in its sensors and hands its outlines to the lights and drawings of 2D.": frozenset({"moveToWorld", "overlaps", "outlines"}),
+                "A backend of 2D offers the parts of its shapes, which the fluids, the wind and the fractures of 2D read, and a mass of its own for a body, which every backend of 3D takes.": frozenset(
+                    {"shapeParts", "massSettings"}
+                ),
                 "A fracture of 2D splits a polygon at once where it was hit, while 3D breaks a body into pieces made ahead.": frozenset({"fracture", "splitPolygon", "impact", "minimumArea"}),
                 "The joints of Box2D hold on soft springs, keep a rest length and an offset and report the separation and the push of their motors.": frozenset(
                     {"spring", "restLength", "constraintSpring", "linearSeparation", "angularSeparation", "motorForce", "motorTorque", "linearOffset", "angularOffset"}

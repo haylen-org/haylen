@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `f0ccd6200a9c322fb5410307b98c5524d3854244c4bd410716cf0f570e57d1b4`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `28611ceae4dc21bcd1b12f1774218a66c007e16c51e98e454f4e37c1930dfe6a`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "haylen/2d/physics/Backend2DClient.hpp"
+#include "haylen/2d/physics/PhysicsCapabilities2D.hpp"
 #include "haylen/2d/physics/Simulation2DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractChain.hpp"
@@ -43,6 +44,9 @@ class Backend2DProvider {
     }
 
     [[nodiscard]] virtual std::string_view getName() noexcept = 0;
+    [[nodiscard]] virtual PhysicsCapabilities2D getCapabilities() noexcept {
+        return {};
+    }
     [[nodiscard]] virtual Simulation2DClient createSimulation(const Simulation2DClient::Settings& options) = 0;
 
   protected:
@@ -51,6 +55,10 @@ class Backend2DProvider {
   private:
     static HaylenString getNameEntry(void* self) noexcept {
         return haylen::core::ContractGuard::call([&]() noexcept { return haylen::core::ContractValues::toC(static_cast<Backend2DProvider*>(self)->getName()); });
+    }
+
+    static void getCapabilitiesEntry(void* self, HaylenPhysics2DPhysicsCapabilities2D* result) noexcept {
+        haylen::core::ContractGuard::call([&]() noexcept { *result = PhysicsCapabilities2D::toC(static_cast<Backend2DProvider*>(self)->getCapabilities()); });
     }
 
     static HaylenResult createSimulationEntry(void* self, const HaylenPhysics2DSimulation2DSettings* options, HaylenObject* result, HaylenError* error) noexcept {
@@ -63,7 +71,7 @@ class Backend2DProvider {
     }
 
     [[nodiscard]] static const HaylenPhysics2DBackend2DTable& getTable() noexcept {
-        static constexpr HaylenPhysics2DBackend2DTable table{.getName = &Backend2DProvider::getNameEntry, .createSimulation = &Backend2DProvider::createSimulationEntry};
+        static constexpr HaylenPhysics2DBackend2DTable table{.getName = &Backend2DProvider::getNameEntry, .getCapabilities = &Backend2DProvider::getCapabilitiesEntry, .createSimulation = &Backend2DProvider::createSimulationEntry};
         return table;
     }
 };

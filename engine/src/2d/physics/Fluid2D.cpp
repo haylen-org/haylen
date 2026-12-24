@@ -15,6 +15,7 @@
 #include "2d/physics/ValueValidator2D.hpp"
 #include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/2d/physics/Simulation2D.hpp"
+#include "haylen/2d/physics/Simulation2DClient.hpp"
 #include "haylen/2d/physics/StateBytes2D.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/math/Math.hpp"
@@ -576,6 +577,7 @@ Fluid2D::Fluid2D(PhysicsWorld2D& owner, const Options& settings) : world(owner),
         throw std::invalid_argument("A fluid holds at most " + std::to_string(kMaxParticles) + " particles.");
     }
 
+    world.requireCapability(world.getCapabilities().shapeParts, Simulation2DClient::kWithoutShapeParts);
     const float scale = world.getPixelsPerMeter();
     particleMass = options.density * math::Math::kPi * options.radius * options.radius / (scale * scale);
 

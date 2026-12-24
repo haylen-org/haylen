@@ -438,9 +438,10 @@ Body2D Body2D::moveToWorld(PhysicsWorld2D& target) {
     const Type type = getType();
     Body2D moved = target.addBody({.type = type, .shape = record.shape, .material = record.material, .filter = record.filter, .sensor = record.sensor, .events = record.events, .position = getPosition(), .rotation = getRotation(), .linearVelocity = getLinearVelocity(), .angularVelocity = getAngularVelocity(), .linearDamping = getLinearDamping(), .angularDamping = getAngularDamping(), .gravityScale = getGravityScale(), .locks = getMotionLocks(), .bullet = isBullet(), .continuousThreshold = getContinuousThreshold(), .fastRotation = simulation.hasFastRotation(id), .sleepEnabled = isSleepEnabled(), .sleepVelocity = getSleepVelocity()});
 
-    // A mass, center or inertia set by hand goes along, and the shape gives the same values otherwise.
-    if (type == Type::Dynamic) {
-        moved.setMassData(getMassData());
+    // A mass, center or inertia set by hand goes along, and the shape gives the same values otherwise, which a backend that takes no other mass needs no call for.
+    const MassData mass = getMassData();
+    if (type == Type::Dynamic && (target.getCapabilities().massSettings || mass != moved.getMassData())) {
+        moved.setMassData(mass);
     }
 
     moved.setEnabled(isEnabled());

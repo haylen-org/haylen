@@ -20,6 +20,7 @@ class LentBackend2D final : public Backend2DProvider {
     LentBackend2D(Backend2D& value, Shapes2DService& lender, core::JobSystem* jobSystem) noexcept : backend(value), shapes(lender), jobs(jobSystem) {}
 
     [[nodiscard]] std::string_view getName() noexcept override;
+    [[nodiscard]] PhysicsCapabilities2D getCapabilities() noexcept override;
     [[nodiscard]] Simulation2DClient createSimulation(const Simulation2DClient::Settings& options) override;
 
   private:

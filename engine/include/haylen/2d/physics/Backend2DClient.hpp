@@ -1,9 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `71af6d9ceea1cc85effc82152fa7e8cd0072eaa6a53af28d791dd4e4c194e52f`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `56512a73ebd83b2acce8f02a05d938ee168502a863c6fa0bffaa447b733378bc`.
 #pragma once
 
 #include <cstdint>
 #include <string_view>
 
+#include "haylen/2d/physics/PhysicsCapabilities2D.hpp"
 #include "haylen/2d/physics/Simulation2DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenPhysics2D.h"
@@ -40,6 +41,15 @@ class Backend2DClient final {
 
     [[nodiscard]] std::string_view getName() const noexcept {
         return haylen::core::ContractValues::fromC(table->getName(self));
+    }
+
+    [[nodiscard]] PhysicsCapabilities2D getCapabilities() const noexcept {
+        if (table->getCapabilities == nullptr) {
+            return {};
+        }
+        HaylenPhysics2DPhysicsCapabilities2D result{};
+        table->getCapabilities(self, &result);
+        return PhysicsCapabilities2D::fromC(result);
     }
 
     [[nodiscard]] Simulation2DClient createSimulation(const Simulation2DClient::Settings& options) const {

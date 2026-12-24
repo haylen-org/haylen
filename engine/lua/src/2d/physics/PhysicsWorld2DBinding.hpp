@@ -95,6 +95,7 @@ class PhysicsWorld2DBinding final {
     static int getGravity(lua_State* L);
     static int setGravity(lua_State* L);
     static int getBackend(lua_State* L);
+    static int getCapabilities(lua_State* L);
     static int getBodyCount(lua_State* L);
     static int getActiveBodyCount(lua_State* L);
     static int getPixelsPerMeter(lua_State* L);

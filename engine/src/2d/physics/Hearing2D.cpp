@@ -6,6 +6,7 @@
 
 #include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/2d/physics/Senses2D.hpp"
+#include "haylen/2d/physics/Simulation2DClient.hpp"
 
 namespace haylen::physics2d {
 
@@ -16,6 +17,7 @@ Hearing2D::Hearing2D(Senses2D& owner, Options settings) : options(std::move(sett
     }
     checkRange(options.range);
     checkOcclusion(options.occlusion);
+    requireRays(owner, options.occlusion);
     setEar(options.ear);
     if (options.perception == nullptr) {
         options.perception = std::make_shared<ai::Perception>();
@@ -51,6 +53,12 @@ void Hearing2D::checkOcclusion(float value) {
     }
 }
 
+// Walls muffle a noise by the lines that they block.
+void Hearing2D::requireRays(const Senses2D& owner, float occlusion) {
+    const PhysicsWorld2D& world = owner.getWorld();
+    world.requireCapability(world.getCapabilities().rayQueries || occlusion == 0.0F, Simulation2DClient::kWithoutRayQueries);
+}
+
 bool Hearing2D::isListening() const {
     return options.enabled && options.body.isValid() && options.body.isEnabled();
 }
@@ -77,6 +85,10 @@ void Hearing2D::setMask(std::uint32_t value) {
 
 void Hearing2D::setOcclusion(float value) {
     checkOcclusion(value);
+    if (senses != nullptr) {
+        requireRays(*senses, value);
+    }
+
     options.occlusion = value;
 }
 

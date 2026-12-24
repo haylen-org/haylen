@@ -25,6 +25,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`physics2d.fracture(body, options)`](#physics2dfracturebody-options) | The pieces of a body | [Fractures](#fractures) |
 | [`physics2d.splitPolygon(shape, options)`](#physics2dsplitpolygonshape-options) | The pieces of an outline | [Fractures](#fractures) |
 | [`physics2d.backends()`](#physics2dbackends) | The names of the registered backends | [Backends](#backends) |
+| [`physics2d.capabilities(backend)`](#physics2dcapabilitiesbackend) | What a backend offers besides bodies | [Backends](#backends) |
 | [`physics2d.category(name)`](#physics2dcategoryname) | The bit of a collision category | [Categories](#categories) |
 | [`physics2d.categories()`](#physics2dcategories) | The names of the collision categories | [Categories](#categories) |
 | [`physics2d.body(component)`](#physics2dbodycomponent) | A [`Body2D`](#body2d) or `nil` | [The body2d component](#the-body2d-component) |
@@ -53,6 +54,33 @@ print(table.concat(physics2d.backends(), ', ')) -- acme, box2d
 local nodesWorld = nodes.newWorld()
 local world = physics2d.world(nodesWorld, {backend = 'acme'})
 world:addBody({shape = physics2d.newBox({32, 32})})
+```
+
+#### physics2d.capabilities(backend)
+
+Returns a table that says what the worlds of a backend offer besides bodies, their steps and their events. The argument is the name of a backend, or nothing for the selected one, and a name that no backend has raises `No 2D physics backend is named "<name>". The registered backends are "<names>".`. The property `capabilities` of a world returns the same table for the backend of the world. The backend `box2d` offers everything. A call that needs what the backend of its world does not offer raises an error with the name of the backend, such as `The 2D physics backend "acme" simulates no joints.`.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `joints` | boolean | Joints, ropes, bridges, ragdolls, grabbers and vehicles. |
+| `rayQueries` | boolean | Ray casts, ray batches, sight, muffled noises and particles that hit the world. |
+| `shapeQueries` | boolean | Shape casts, overlaps, picking, sight, explosions and grabbers. |
+| `contacts` | boolean | The contacts that a body has now and the bodies in its sensors, which vehicles read. |
+| `contactFilter` | boolean | [Contact rules](#contact-rules) and the contact listeners of C++. |
+| `shapeParts` | boolean | Fluids, force fields, fractures, explosions, grabbers, outlines and occluders of lights. |
+| `characters` | boolean | Characters. |
+| `snapshots` | boolean | The state hash of a world, and its states in [`haylen.snapshots`](snapshots.md). |
+| `oneWayPlatforms` | boolean | Materials with `oneWay`, and `body:dropThrough`. |
+| `motionLocks` | boolean | Bodies whose rotation or axes are locked. |
+| `massSettings` | boolean | A mass, a center of mass or an inertia of its own for a body. |
+| `mutableCompounds` | boolean | Children that a body gains and loses. |
+| `debugDrawing` | boolean | The debug drawing of the world. |
+
+```lua
+local world = physics2d.world(nodesWorld)
+if world.capabilities.joints then
+    world:addRope({start = {0, 0}, ['end'] = {200, 0}, segments = 12, pinStart = true})
+end
 ```
 
 ### Categories
@@ -534,6 +562,7 @@ scene.push({
 | `gravity` | Vec2 | read and write | Gravity in world units per second squared. Writing takes a `Vec2` or a table `{x, y}` and wakes every body. |
 | `contactRules` | table | read and write | The [contact rules](#contact-rules) of the world, which keep pairs of categories and groups apart and change the materials of contacts. |
 | `backend` | string | read | The name of the [backend](#backends) that simulates the world. |
+| `capabilities` | table | read | What the backend of the world offers, as [`physics2d.capabilities`](#physics2dcapabilitiesbackend) describes. |
 | `destroyed` | boolean | read | Whether [`world:destroy()`](#worlddestroy) ended the world. |
 | `bodyCount` | integer | read | Number of bodies in the world. |
 | `activeBodyCount` | integer | read | Number of bodies that are awake. |
@@ -4593,6 +4622,7 @@ Invalid input raises Lua errors with these messages.
 | `A physics world needs positive pixels per meter, from 1 to 64 sub-steps and at least one thread.` | The function `physics2d.world()` got a bad scale, sub-step count or thread count. |
 | `No 2D physics backend is named "<name>". The registered backends are "<names>".` | The option `backend` of `physics2d.world()` names no registered backend. |
 | `The 2D physics backend "<name>" that new worlds take is not registered. The registered backends are "<names>".` | The function `physics2d.world()` creates a world without the option `backend`, and the backend that `physics2d.backend` of `haylen.json` picks is not registered. |
+| `The 2D physics backend "<name>" simulates no joints.` | A call or an option needs a [capability](#physics2dcapabilitiesbackend) that the backend of the world does not offer. The end of the sentence says what the backend lacks. |
 | `Too many physics worlds exist at once to create another one.` | The function `physics2d.world()` made a physics world while the backend `box2d` holds as many worlds as it can. |
 | `A physics world takes from 1 to 64 sub-steps.` | The property `world.subSteps` got a count outside 1 to 64. |
 | `A physics speed needs to be finite and zero or more.` | A speed of the world, or the sleep threshold of a body, is negative or not finite. |

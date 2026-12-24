@@ -107,6 +107,7 @@ class Physics2DPlugin final : public core::Plugin, public debug::DrawerProvider 
 
     // Worlds draw in world and render target canvases, whose units are the units of the worlds.
     void draw(debug::DebugDrawClient target) override;
+    void noteUndrawn(const PhysicsWorld2D& world);
 
     // Drops the worlds that are gone or destroyed.
     void pruneWorlds();
@@ -129,6 +130,7 @@ class Physics2DPlugin final : public core::Plugin, public debug::DrawerProvider 
     HaylenObject lifetimesObject{};
     HaylenObject nodesObject{};
     HaylenObject drawingsObject{};
+    bool undrawnNoted = false;
 };
 
 } // namespace haylen::physics2d

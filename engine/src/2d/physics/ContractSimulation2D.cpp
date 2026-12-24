@@ -1,5 +1,6 @@
 #include "2d/physics/ContractSimulation2D.hpp"
 
+#include <algorithm>
 #include <array>
 #include <format>
 #include <stdexcept>
@@ -8,12 +9,13 @@
 #include "2d/physics/ContractTypes2D.hpp"
 #include "2d/physics/LentContactFilter2D.hpp"
 #include "2d/physics/Shapes2DService.hpp"
+#include "haylen/core/ContractCapabilities.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
 
 namespace haylen::physics2d {
 
-ContractSimulation2D::ContractSimulation2D(Simulation2DClient simulation, Shapes2DService& lender) noexcept : client(simulation), shapes(lender) {}
+ContractSimulation2D::ContractSimulation2D(Simulation2DClient simulation, Shapes2DService& lender, const PhysicsCapabilities2D& named, std::string described) noexcept : client(simulation), shapes(lender), capabilities(named), backend(std::move(described)) {}
 
 // The simulation ends before the shapes it held, so the plugin never reads a shape that its loan left.
 ContractSimulation2D::~ContractSimulation2D() {
@@ -21,6 +23,24 @@ ContractSimulation2D::~ContractSimulation2D() {
     for (const auto& [id, body] : bodies) {
         shapes.endLoan(body.lent);
     }
+}
+
+void ContractSimulation2D::require(bool named, std::string_view lacks) const {
+    core::ContractCapabilities::require(named, backend, lacks);
+}
+
+void ContractSimulation2D::requireShape(const PhysicsMaterial2D& material, const CollisionShape2D* shape) const {
+    if (capabilities.oneWayPlatforms) {
+        return;
+    }
+
+    bool oneWay = material.oneWay.has_value();
+    if (shape != nullptr && shape->getKind() == CollisionShape2D::Kind::Compound) {
+        const auto& children = std::get<CollisionShape2D::Compound>(shape->getGeometry()).children;
+        oneWay = oneWay || std::ranges::any_of(children, [](const CollisionShape2D::Child& child) { return child.material && child.material->oneWay; });
+    }
+
+    require(!oneWay, Simulation2DClient::kWithoutOneWayPlatforms);
 }
 
 template <typename Call> void ContractSimulation2D::replaceShape(BodyId id, const std::shared_ptr<const CollisionShape2D>& shape, Call&& call) {
@@ -59,6 +79,11 @@ void ContractSimulation2D::readMoves(std::vector<Move>& moves) const {
 
 // The plugin takes the new handler before the one it had ends.
 void ContractSimulation2D::setContactHandler(ContactHandler* handler) {
+    if (handler == nullptr && contactFilter == nullptr) {
+        return;
+    }
+
+    require(capabilities.contactFilter, Simulation2DClient::kWithoutContactFilter);
     if (handler == nullptr) {
         client.setContactFilter(ContactFilter2DClient());
         contactFilter.reset();
@@ -78,8 +103,23 @@ WorldSettings2D ContractSimulation2D::getSettings() const {
     return ContractTypes2D::fromContract(client.getSettings());
 }
 
+// The bodies wake in the order of their ids, so the same calls always wake them alike.
 void ContractSimulation2D::wakeAll() {
-    client.wakeAll();
+    if (getTable().wakeAll != nullptr) {
+        client.wakeAll();
+        return;
+    }
+
+    std::vector<BodyId> sleeping;
+    sleeping.reserve(bodies.size());
+    for (const auto& [id, body] : bodies) {
+        sleeping.push_back(id);
+    }
+
+    std::ranges::sort(sleeping);
+    for (const BodyId id : sleeping) {
+        client.enableBodyFlag(id, Simulation2DClient::BodyFlag::Awake);
+    }
 }
 
 WorldStats2D ContractSimulation2D::getStats() const {
@@ -87,31 +127,42 @@ WorldStats2D ContractSimulation2D::getStats() const {
 }
 
 std::size_t ContractSimulation2D::getActiveBodyCount() const {
+    if (getTable().getActiveBodyCount == nullptr) {
+        return static_cast<std::size_t>(getStats().activeBodies);
+    }
+
     return static_cast<std::size_t>(client.getActiveBodyCount());
 }
 
 void ContractSimulation2D::drawDebug(const debug::DebugDrawClient& target) const {
+    require(capabilities.debugDrawing, Simulation2DClient::kWithoutDebugDrawing);
     client.drawDebug(target);
 }
 
 std::uint64_t ContractSimulation2D::computeStateHash() const {
+    require(capabilities.snapshots, Simulation2DClient::kWithoutSnapshots);
     return client.computeStateHash();
 }
 
 void ContractSimulation2D::saveState(std::vector<std::byte>& bytes) const {
+    require(capabilities.snapshots, Simulation2DClient::kWithoutSnapshots);
     client.saveState(ContractTypes2D::appendBytesTo(bytes));
 }
 
 bool ContractSimulation2D::restoreState(std::span<const std::byte> bytes) {
+    require(capabilities.snapshots, Simulation2DClient::kWithoutSnapshots);
     return client.restoreState(bytes);
 }
 
 std::uint64_t ContractSimulation2D::computeLayoutHash() const {
+    require(capabilities.snapshots, Simulation2DClient::kWithoutSnapshots);
     return client.computeLayoutHash();
 }
 
 // The shape stays lent while the body has it, and a body that the plugin refuses lends nothing.
 Simulation2D::BodyId ContractSimulation2D::addBody(const Body2D::Options& options) {
+    require(capabilities.motionLocks || !(options.locks.x || options.locks.y || options.locks.rotation), Simulation2DClient::kWithoutMotionLocks);
+    requireShape(options.material, options.shape.get());
     const HaylenHandle lent = shapes.lend(options.shape);
     Simulation2DClient::BodyOptions crossing = ContractTypes2D::toContract(options);
     crossing.shape = lent;
@@ -125,7 +176,7 @@ Simulation2D::BodyId ContractSimulation2D::addBody(const Body2D::Options& option
     }
 
     const BodyShape shape{.shape = options.shape, .material = options.material, .filter = options.filter, .sensor = options.sensor, .events = options.events};
-    bodies.insert_or_assign(id, LentBody{.shape = shape, .lent = lent});
+    bodies.insert_or_assign(id, LentBody{.shape = shape, .lent = lent, .fastRotation = options.fastRotation});
     return id;
 }
 
@@ -195,7 +246,7 @@ void ContractSimulation2D::setBodyFlag(BodyId id, BodyFlag which, bool value) {
 }
 
 bool ContractSimulation2D::hasFastRotation(BodyId id) const {
-    return client.hasFastRotation(id);
+    return getTable().hasFastRotation != nullptr ? client.hasFastRotation(id) : bodies.at(id).fastRotation;
 }
 
 Body2D::MotionLocks ContractSimulation2D::getMotionLocks(BodyId id) const {
@@ -203,6 +254,11 @@ Body2D::MotionLocks ContractSimulation2D::getMotionLocks(BodyId id) const {
 }
 
 void ContractSimulation2D::setMotionLocks(BodyId id, const Body2D::MotionLocks& value) {
+    require(capabilities.motionLocks || !(value.x || value.y || value.rotation), Simulation2DClient::kWithoutMotionLocks);
+    if (!capabilities.motionLocks) {
+        return;
+    }
+
     client.setMotionLocks(id, ContractTypes2D::toContract(value));
 }
 
@@ -211,15 +267,23 @@ Body2D::MassData ContractSimulation2D::getMassData(BodyId id) const {
 }
 
 void ContractSimulation2D::setMassData(BodyId id, const Body2D::MassData& value) {
+    require(capabilities.massSettings, Simulation2DClient::kWithoutMassSettings);
     client.setMassData(id, ContractTypes2D::toContract(value));
 }
 
 void ContractSimulation2D::resetMass(BodyId id) {
+    require(capabilities.massSettings, Simulation2DClient::kWithoutMassSettings);
     client.resetMass(id);
 }
 
 math::Vec2 ContractSimulation2D::getVelocityAt(BodyId id, math::Vec2 point) const {
-    return client.getVelocityAt(id, point);
+    if (getTable().getVelocityAt != nullptr) {
+        return client.getVelocityAt(id, point);
+    }
+
+    const math::Vec2 arm = point - getBodyVector(id, BodyVector::WorldCenter);
+    const float spin = getBodyValue(id, BodyValue::AngularVelocity);
+    return getBodyVector(id, BodyVector::LinearVelocity) + math::Vec2{-spin * arm.y, spin * arm.x};
 }
 
 void ContractSimulation2D::pushBody(BodyId id, Push which, math::Vec2 value, std::optional<math::Vec2> point, bool wake) {
@@ -232,6 +296,7 @@ void ContractSimulation2D::turnBody(BodyId id, Push which, float value, bool wak
 }
 
 void ContractSimulation2D::setDroppingThrough(BodyId id, float seconds) {
+    require(capabilities.oneWayPlatforms, Simulation2DClient::kWithoutOneWayPlatforms);
     client.setDroppingThrough(id, seconds);
 }
 
@@ -244,6 +309,7 @@ const Simulation2D::BodyShape& ContractSimulation2D::getBodyShape(BodyId id) con
 }
 
 void ContractSimulation2D::setBodyShape(BodyId id, const BodyShape& value) {
+    requireShape(value.material, value.shape.get());
     // clang-format off
     replaceShape(id, value.shape, [this, id, &value](HaylenHandle lent) {
         Simulation2DClient::BodyShape crossing = ContractTypes2D::toContract(value);
@@ -255,16 +321,19 @@ void ContractSimulation2D::setBodyShape(BodyId id, const BodyShape& value) {
 }
 
 void ContractSimulation2D::addChild(BodyId id, const std::shared_ptr<const CollisionShape2D>& compound) {
+    require(capabilities.mutableCompounds, Simulation2DClient::kWithoutMutableCompounds);
     replaceShape(id, compound, [this, id](HaylenHandle lent) { client.addChild(id, lent); });
     bodies.at(id).shape.shape = compound;
 }
 
 void ContractSimulation2D::removeChild(BodyId id, const std::shared_ptr<const CollisionShape2D>& compound, std::size_t index) {
+    require(capabilities.mutableCompounds, Simulation2DClient::kWithoutMutableCompounds);
     replaceShape(id, compound, [this, id, index](HaylenHandle lent) { client.removeChild(id, lent, static_cast<std::uint32_t>(index)); });
     bodies.at(id).shape.shape = compound;
 }
 
 void ContractSimulation2D::collectOverlaps(BodyId id, std::vector<BodyId>& found) const {
+    require(capabilities.contacts, Simulation2DClient::kWithoutContacts);
     found.clear();
     client.collectOverlaps(id, ContractTypes2D::appendTo<Simulation2DClient::BodyEntry>(found));
 }
@@ -274,35 +343,42 @@ math::Rect2D ContractSimulation2D::getBodyBounds(BodyId id) const {
 }
 
 void ContractSimulation2D::readBodyContacts(BodyId id, std::vector<Contact>& contacts) const {
+    require(capabilities.contacts, Simulation2DClient::kWithoutContacts);
     contacts.clear();
     client.readBodyContacts(id, ContractTypes2D::appendTo<ContactFilter2DClient::Contact>(contacts));
 }
 
 bool ContractSimulation2D::isTouching(BodyId id) const {
+    require(capabilities.contacts, Simulation2DClient::kWithoutContacts);
     return client.isTouching(id);
 }
 
 std::vector<Body2D::Outline> ContractSimulation2D::getBodyOutlines(BodyId id) const {
+    require(capabilities.shapeParts, Simulation2DClient::kWithoutShapeParts);
     std::vector<Body2D::Outline> outlines;
     client.readBodyOutlines(id, ContractTypes2D::appendTo<Simulation2DClient::Outline>(outlines));
     return outlines;
 }
 
 void ContractSimulation2D::readParts(BodyId id, Space space, std::vector<Part>& parts) const {
+    require(capabilities.shapeParts, Simulation2DClient::kWithoutShapeParts);
     parts.clear();
     client.readParts(id, ContractTypes2D::toEnum<Simulation2DClient::Space>(space), ContractTypes2D::appendTo<Simulation2DClient::Part>(parts));
 }
 
 void ContractSimulation2D::overlapParts(const math::Rect2D& rect, Space space, std::vector<Part>& parts) const {
+    require(capabilities.shapeParts, Simulation2DClient::kWithoutShapeParts);
     parts.clear();
     client.overlapParts(rect, ContractTypes2D::toEnum<Simulation2DClient::Space>(space), ContractTypes2D::appendTo<Simulation2DClient::Part>(parts));
 }
 
 void ContractSimulation2D::applyWind(PartId id, math::Vec2 wind, float drag, float lift, bool wake) {
+    require(capabilities.shapeParts, Simulation2DClient::kWithoutShapeParts);
     client.applyWind(id, {.wind = wind, .drag = drag, .lift = lift, .wake = wake});
 }
 
 std::optional<math::Vec2> ContractSimulation2D::getClosestPoint(BodyId id, math::Vec2 point) const {
+    require(capabilities.shapeParts, Simulation2DClient::kWithoutShapeParts);
     const Simulation2DClient::ClosestPoint closest = client.getClosestPoint(id, point);
     if (!closest.found) {
         return std::nullopt;
@@ -313,6 +389,7 @@ std::optional<math::Vec2> ContractSimulation2D::getClosestPoint(BodyId id, math:
 
 // The world checks the polygon, so its corners fit the storage on the stack.
 bool ContractSimulation2D::isSolidPolygon(std::span<const math::Vec2> points) const {
+    require(capabilities.shapeParts, Simulation2DClient::kWithoutShapeParts);
     if (points.size() > kMaxPolygonPoints) {
         throw std::invalid_argument(std::format("A convex part holds at most {} corners, and the polygon has {}.", kMaxPolygonPoints, points.size()));
     }
@@ -326,18 +403,29 @@ bool ContractSimulation2D::isSolidPolygon(std::span<const math::Vec2> points) co
 }
 
 math::Vec2 ContractSimulation2D::toWorldPoint(BodyId id, math::Vec2 local) const {
-    return client.toWorldPoint(id, local);
+    if (getTable().toWorldPoint != nullptr) {
+        return client.toWorldPoint(id, local);
+    }
+
+    const Body2D::Transform transform = getBodyTransform(id);
+    return transform.position + local.rotated(transform.rotation);
 }
 
 math::Vec2 ContractSimulation2D::toLocalPoint(BodyId id, math::Vec2 point) const {
-    return client.toLocalPoint(id, point);
+    if (getTable().toLocalPoint != nullptr) {
+        return client.toLocalPoint(id, point);
+    }
+
+    const Body2D::Transform transform = getBodyTransform(id);
+    return (point - transform.position).rotated(-transform.rotation);
 }
 
 math::Vec2 ContractSimulation2D::toWorldVector(BodyId id, math::Vec2 local) const {
-    return client.toWorldVector(id, local);
+    return getTable().toWorldVector != nullptr ? client.toWorldVector(id, local) : local.rotated(getBodyTransform(id).rotation);
 }
 
 Simulation2D::JointId ContractSimulation2D::addJoint(Joint2D::Type type, BodyId first, std::optional<BodyId> second, const Joint2D::Options& options) {
+    require(capabilities.joints, Simulation2DClient::kWithoutJoints);
     const Simulation2DClient::JointOptions crossing = ContractTypes2D::toContract(type, first, second, options);
     return core::ContractError::asInvalidArgument([this, &crossing] { return client.addJoint(crossing); });
 }
@@ -417,12 +505,14 @@ void ContractSimulation2D::setJointLimits(JointId id, float lower, float upper) 
 }
 
 std::unique_ptr<CharacterMotion2D> ContractSimulation2D::createCharacter(BodyId body, const Character2D::Options& options) {
+    require(capabilities.characters, Simulation2DClient::kWithoutCharacters);
     const Simulation2DClient::CharacterOptions crossing = ContractTypes2D::toContract(options);
     const CharacterMotion2DClient motion = core::ContractError::asInvalidArgument([this, body, &crossing] { return client.createCharacter(body, crossing); });
     return std::make_unique<ContractCharacterMotion2D>(motion);
 }
 
 std::optional<Simulation2D::Hit> ContractSimulation2D::castRay(const math::Ray2D& ray, Collect collect, const QueryFilter& filter) const {
+    require(capabilities.rayQueries, Simulation2DClient::kWithoutRayQueries);
     const Simulation2DClient::Hit hit = client.castRay(ContractTypes2D::toContract(ray), ContractTypes2D::toEnum<Simulation2DClient::Collect>(collect), ContractTypes2D::toContract(filter));
     if (!hit.found) {
         return std::nullopt;
@@ -432,11 +522,13 @@ std::optional<Simulation2D::Hit> ContractSimulation2D::castRay(const math::Ray2D
 }
 
 void ContractSimulation2D::castRayAll(const math::Ray2D& ray, const QueryFilter& filter, std::vector<Hit>& hits) const {
+    require(capabilities.rayQueries, Simulation2DClient::kWithoutRayQueries);
     hits.clear();
     client.castRayAll(ContractTypes2D::toContract(ray), ContractTypes2D::toContract(filter), ContractTypes2D::appendTo<Simulation2DClient::Hit>(hits));
 }
 
 std::optional<Simulation2D::Hit> ContractSimulation2D::castShape(const CollisionShape2D& shape, const Body2D::Transform& start, math::Vec2 motion, Collect collect, const QueryFilter& filter) const {
+    require(capabilities.shapeQueries, Simulation2DClient::kWithoutShapeQueries);
     const Shapes2DService::Loan loan(shapes, shape);
     const Simulation2DClient::ShapeCast cast{.shape = loan.getHandle(), .start = ContractTypes2D::toContract(start), .motion = motion};
     const Simulation2DClient::Hit hit = client.castShape(cast, ContractTypes2D::toEnum<Simulation2DClient::Collect>(collect), ContractTypes2D::toContract(filter));
@@ -448,6 +540,7 @@ std::optional<Simulation2D::Hit> ContractSimulation2D::castShape(const Collision
 }
 
 void ContractSimulation2D::castShapeAll(const CollisionShape2D& shape, const Body2D::Transform& start, math::Vec2 motion, const QueryFilter& filter, std::vector<Hit>& hits) const {
+    require(capabilities.shapeQueries, Simulation2DClient::kWithoutShapeQueries);
     hits.clear();
     const Shapes2DService::Loan loan(shapes, shape);
     const Simulation2DClient::ShapeCast cast{.shape = loan.getHandle(), .start = ContractTypes2D::toContract(start), .motion = motion};
@@ -455,37 +548,44 @@ void ContractSimulation2D::castShapeAll(const CollisionShape2D& shape, const Bod
 }
 
 void ContractSimulation2D::overlapShape(const CollisionShape2D& shape, const Body2D::Transform& transform, const QueryFilter& filter, std::vector<BodyId>& found) const {
+    require(capabilities.shapeQueries, Simulation2DClient::kWithoutShapeQueries);
     found.clear();
     const Shapes2DService::Loan loan(shapes, shape);
     client.overlapShape(loan.getHandle(), ContractTypes2D::toContract(transform), ContractTypes2D::toContract(filter), ContractTypes2D::appendTo<Simulation2DClient::BodyEntry>(found));
 }
 
 void ContractSimulation2D::queryPoint(math::Vec2 point, const QueryFilter& filter, std::vector<BodyId>& found) const {
+    require(capabilities.shapeQueries, Simulation2DClient::kWithoutShapeQueries);
     found.clear();
     client.queryPoint(point, ContractTypes2D::toContract(filter), ContractTypes2D::appendTo<Simulation2DClient::BodyEntry>(found));
 }
 
 void ContractSimulation2D::queryCircle(const math::Circle2D& circle, const QueryFilter& filter, std::vector<BodyId>& found) const {
+    require(capabilities.shapeQueries, Simulation2DClient::kWithoutShapeQueries);
     found.clear();
     client.queryCircle({.center = circle.center, .radius = circle.radius}, ContractTypes2D::toContract(filter), ContractTypes2D::appendTo<Simulation2DClient::BodyEntry>(found));
 }
 
 void ContractSimulation2D::queryRect(const math::Rect2D& rect, const QueryFilter& filter, std::vector<BodyId>& found) const {
+    require(capabilities.shapeQueries, Simulation2DClient::kWithoutShapeQueries);
     found.clear();
     client.queryRect(rect, ContractTypes2D::toContract(filter), ContractTypes2D::appendTo<Simulation2DClient::BodyEntry>(found));
 }
 
 void ContractSimulation2D::pick(math::Vec2 point, float radius, const QueryFilter& filter, std::vector<BodyId>& found) const {
+    require(capabilities.shapeQueries, Simulation2DClient::kWithoutShapeQueries);
     found.clear();
     client.pick(point, radius, ContractTypes2D::toContract(filter), ContractTypes2D::appendTo<Simulation2DClient::BodyEntry>(found));
 }
 
 void ContractSimulation2D::findBodies(math::Vec2 center, float reach, std::uint32_t mask, BodyId self, std::vector<Nearby>& found) const {
+    require(capabilities.shapeQueries, Simulation2DClient::kWithoutShapeQueries);
     found.clear();
     client.findBodies({.center = center, .reach = reach, .mask = mask, .searcher = self}, ContractTypes2D::appendTo<Simulation2DClient::Nearby>(found));
 }
 
 std::optional<Simulation2D::BodyId> ContractSimulation2D::castLine(math::Vec2 from, math::Vec2 to, std::uint32_t mask, BodyId skipped, BodyId alsoSkipped) const {
+    require(capabilities.rayQueries, Simulation2DClient::kWithoutRayQueries);
     const HaylenHandle body = client.castLine({.from = from, .to = to, .mask = mask, .skipped = skipped, .alsoSkipped = alsoSkipped});
     if (body == 0) {
         return std::nullopt;

@@ -15,6 +15,90 @@
           "documentation": "The bytes, which the receiver appends to the state."
         }
       ]
+    },
+    {
+      "name": "PhysicsCapabilities2D",
+      "documentation": "What a backend of 2D physics offers besides the bodies, their steps and their events, which every backend simulates. An app that asks for a capability that its backend does not name gets the error `unsupported`.",
+      "fields": [
+        {
+          "name": "joints",
+          "type": "bool",
+          "lacks": "simulates no joints",
+          "documentation": "The joints, which ropes, ragdolls, grabbers and vehicles build on."
+        },
+        {
+          "name": "rayQueries",
+          "type": "bool",
+          "lacks": "casts no rays",
+          "documentation": "The casts of rays and lines, which sight builds on."
+        },
+        {
+          "name": "shapeQueries",
+          "type": "bool",
+          "lacks": "casts and overlaps no shapes",
+          "documentation": "The casts and the overlaps of shapes, points and areas, which explosions, grabbers and senses build on."
+        },
+        {
+          "name": "contacts",
+          "type": "bool",
+          "lacks": "tells no contacts of a body between its steps",
+          "documentation": "What a body touches now and what lies in its sensors, which vehicles read, while the events of the steps need no capability."
+        },
+        {
+          "name": "contactFilter",
+          "type": "bool",
+          "lacks": "lets no listener take part in its contacts",
+          "documentation": "The listeners that refuse and change contacts inside the steps."
+        },
+        {
+          "name": "shapeParts",
+          "type": "bool",
+          "lacks": "tells no parts of its shapes",
+          "documentation": "The pieces of the shapes of the bodies, which fluids, force fields, fracture, explosions, grabbers and the occluders of lights read."
+        },
+        {
+          "name": "characters",
+          "type": "bool",
+          "lacks": "moves no characters",
+          "documentation": "The motions of characters."
+        },
+        {
+          "name": "snapshots",
+          "type": "bool",
+          "lacks": "saves no states",
+          "documentation": "The saved states and the hashes of the whole world, which rollback needs."
+        },
+        {
+          "name": "oneWayPlatforms",
+          "type": "bool",
+          "lacks": "has no one-way platforms",
+          "documentation": "The surfaces that bodies pass from one side, and the bodies that drop through them."
+        },
+        {
+          "name": "motionLocks",
+          "type": "bool",
+          "lacks": "locks no motion of a body",
+          "documentation": "The motions that a body never makes, such as its rotation."
+        },
+        {
+          "name": "massSettings",
+          "type": "bool",
+          "lacks": "takes the mass of a body only from its shape",
+          "documentation": "A mass other than the one that the shapes give."
+        },
+        {
+          "name": "mutableCompounds",
+          "type": "bool",
+          "lacks": "changes no children of a compound",
+          "documentation": "The children that a compound of a body gains and loses while the contacts of the others go on."
+        },
+        {
+          "name": "debugDrawing",
+          "type": "bool",
+          "lacks": "draws no debug view",
+          "documentation": "The drawing of the shapes, joints and contacts."
+        }
+      ]
     }
   ],
   "interfaces": [
@@ -404,7 +488,8 @@
     },
     {
       "name": "Simulation2D",
-      "documentation": "The simulation of one 2D world, which a backend makes, in the world units of the settings of the world. The world checks every value before it reaches the simulation and calls it on the thread that steps the world, so a simulation trusts its input and needs no lock of its own, except the casts of rays, `findBodies` and `castLine`, which the threads of a batch of rays and of the senses run side by side while nothing changes the simulation. A body, a joint and a part are handles that name them while they live and never name what comes after them.",
+      "documentation": "The simulation of one 2D world, which a backend makes, in the world units of the settings of the world. The world checks every value before it reaches the simulation and calls it on the thread that steps the world, so a simulation trusts its input and needs no lock of its own, except the casts of rays, `findBodies` and `castLine`, which the threads of a batch of rays and of the senses run side by side while nothing changes the simulation. A body, a joint and a part are handles that name them while they live and never name what comes after them. Every function that belongs to a capability is there exactly when the backend names the capability in `getCapabilities`.",
+      "capabilities": "PhysicsCapabilities2D",
       "lua": {
         "reason": "The world calls its simulation on the threads of its steps and queries, where Lua never runs, and scripts reach the simulation through the worlds, bodies and joints of `haylen.physics2d`."
       },
@@ -1800,6 +1885,7 @@
         {
           "name": "readJointBreaks",
           "documentation": "Writes the joints that the last step broke into the sink.",
+          "capability": "joints",
           "thread": "any",
           "errors": [],
           "parameters": [
@@ -1826,8 +1912,11 @@
         {
           "name": "setContactFilter",
           "documentation": "Takes the filter that takes part in the contacts of the steps, or none, which the world changes only between steps.",
+          "capability": "contactFilter",
           "thread": "any",
-          "errors": [],
+          "errors": [
+            "unsupported"
+          ],
           "parameters": [
             {
               "name": "filter",
@@ -1866,8 +1955,13 @@
         {
           "name": "wakeAll",
           "documentation": "Wakes every body.",
+          "optional": {
+            "fails": "The world wakes each body that it holds."
+          },
           "thread": "any",
-          "errors": [],
+          "errors": [
+            "unsupported"
+          ],
           "parameters": []
         },
         {
@@ -1884,8 +1978,13 @@
         {
           "name": "getActiveBodyCount",
           "documentation": "Returns the bodies that are awake.",
+          "optional": {
+            "fails": "The world takes the count from the statistics."
+          },
           "thread": "any",
-          "errors": [],
+          "errors": [
+            "unsupported"
+          ],
           "parameters": [],
           "returns": {
             "type": "u64",
@@ -1895,8 +1994,12 @@
         {
           "name": "drawDebug",
           "documentation": "Draws the shapes, joints and contacts in world units through a debug drawing.",
+          "capability": "debugDrawing",
           "thread": "frame",
-          "errors": [],
+          "errors": [
+            "invalid",
+            "unsupported"
+          ],
           "parameters": [
             {
               "name": "target",
@@ -1908,8 +2011,11 @@
         {
           "name": "computeStateHash",
           "documentation": "Hashes the whole state of the simulation bit for bit, in the units the backend holds it in and in an order that the same steps always give: the transforms, velocities and sleep of every body, the time it still drops through one-way platforms and the loads of every joint, naming bodies and joints by ids that leave out the world, so two simulations built in the same order hash alike.",
+          "capability": "snapshots",
           "thread": "any",
-          "errors": [],
+          "errors": [
+            "unsupported"
+          ],
           "parameters": [],
           "returns": {
             "type": "u64",
@@ -1919,8 +2025,11 @@
         {
           "name": "saveState",
           "documentation": "Writes everything that the next step reads into the sink, in pieces that the caller appends in order: every body with its transform, velocities, sleep timer and island, every part and contact with the impulses that warm the solver, every joint with its impulses, the settings and what the simulation keeps of its own.",
+          "capability": "snapshots",
           "thread": "any",
-          "errors": [],
+          "errors": [
+            "unsupported"
+          ],
           "parameters": [
             {
               "name": "bytes",
@@ -1932,8 +2041,11 @@
         {
           "name": "restoreState",
           "documentation": "Takes back a state that `saveState` wrote in a simulation of the same layout, so the steps after it run as they ran after the save, bit for bit, and returns false for a state it cannot read to its end, after which the simulation may hold a part of it.",
+          "capability": "snapshots",
           "thread": "any",
-          "errors": [],
+          "errors": [
+            "unsupported"
+          ],
           "parameters": [
             {
               "name": "state",
@@ -1949,8 +2061,11 @@
         {
           "name": "computeLayoutHash",
           "documentation": "Hashes which bodies, parts and joints the simulation holds, with its scale and the changes of the materials, filters, sensor flags and events of its bodies, so a state restores only into a simulation that holds the same.",
+          "capability": "snapshots",
           "thread": "any",
-          "errors": [],
+          "errors": [
+            "unsupported"
+          ],
           "parameters": [],
           "returns": {
             "type": "u64",
@@ -2267,8 +2382,13 @@
         {
           "name": "hasFastRotation",
           "documentation": "Tells whether a body was made with fast rotation, which only `addBody` sets.",
+          "optional": {
+            "fails": "The world keeps the option that the body was made with."
+          },
           "thread": "any",
-          "errors": [],
+          "errors": [
+            "unsupported"
+          ],
           "parameters": [
             {
               "name": "body",
@@ -2284,6 +2404,7 @@
         {
           "name": "getMotionLocks",
           "documentation": "Returns the motions that a body never makes.",
+          "capability": "motionLocks",
           "thread": "any",
           "errors": [],
           "parameters": [
@@ -2301,6 +2422,7 @@
         {
           "name": "setMotionLocks",
           "documentation": "Sets the motions that a body never makes.",
+          "capability": "motionLocks",
           "thread": "any",
           "errors": [
             "unsupported"
@@ -2338,6 +2460,7 @@
         {
           "name": "setMassData",
           "documentation": "Sets the mass of a body.",
+          "capability": "massSettings",
           "thread": "any",
           "errors": [
             "unsupported"
@@ -2358,8 +2481,11 @@
         {
           "name": "resetMass",
           "documentation": "Takes the mass, the center of mass and the inertia of a body from its parts again.",
+          "capability": "massSettings",
           "thread": "any",
-          "errors": [],
+          "errors": [
+            "unsupported"
+          ],
           "parameters": [
             {
               "name": "body",
@@ -2371,8 +2497,13 @@
         {
           "name": "getVelocityAt",
           "documentation": "Returns the velocity of a point of a body.",
+          "optional": {
+            "fails": "The world works the velocity out from the velocities and the center of mass of the body."
+          },
           "thread": "any",
-          "errors": [],
+          "errors": [
+            "unsupported"
+          ],
           "parameters": [
             {
               "name": "body",
@@ -2433,8 +2564,11 @@
         {
           "name": "setDroppingThrough",
           "documentation": "Lets a body pass through every one-way platform for the time and wakes it, and through a platform it is still inside after that until it leaves it.",
+          "capability": "oneWayPlatforms",
           "thread": "any",
-          "errors": [],
+          "errors": [
+            "unsupported"
+          ],
           "parameters": [
             {
               "name": "body",
@@ -2451,6 +2585,7 @@
         {
           "name": "isDroppingThrough",
           "documentation": "Tells whether a body passes through one-way platforms now.",
+          "capability": "oneWayPlatforms",
           "thread": "any",
           "errors": [],
           "parameters": [
@@ -2489,9 +2624,11 @@
         {
           "name": "addChild",
           "documentation": "Takes the compound of a body with one more child at its end, building only the parts of that child, so the contacts of the other children go on, failing with `invalid` as `addBody` does and leaving the body with the shape it had.",
+          "capability": "mutableCompounds",
           "thread": "any",
           "errors": [
-            "invalid"
+            "invalid",
+            "unsupported"
           ],
           "parameters": [
             {
@@ -2509,8 +2646,11 @@
         {
           "name": "removeChild",
           "documentation": "Takes the compound of a body without the child at the index, destroying only its parts, so the contacts of the other children go on.",
+          "capability": "mutableCompounds",
           "thread": "any",
-          "errors": [],
+          "errors": [
+            "unsupported"
+          ],
           "parameters": [
             {
               "name": "body",
@@ -2532,8 +2672,11 @@
         {
           "name": "collectOverlaps",
           "documentation": "Writes the bodies inside the sensor parts of a body now into the sink, each once.",
+          "capability": "contacts",
           "thread": "any",
-          "errors": [],
+          "errors": [
+            "unsupported"
+          ],
           "parameters": [
             {
               "name": "body",
@@ -2567,8 +2710,11 @@
         {
           "name": "readBodyContacts",
           "documentation": "Writes the contacts of the parts of a body that touch now into the sink, each read from the body, which comes first.",
+          "capability": "contacts",
           "thread": "any",
-          "errors": [],
+          "errors": [
+            "unsupported"
+          ],
           "parameters": [
             {
               "name": "body",
@@ -2585,8 +2731,11 @@
         {
           "name": "isTouching",
           "documentation": "Tells whether a part of a body touches another body now.",
+          "capability": "contacts",
           "thread": "any",
-          "errors": [],
+          "errors": [
+            "unsupported"
+          ],
           "parameters": [
             {
               "name": "body",
@@ -2602,8 +2751,11 @@
         {
           "name": "readBodyOutlines",
           "documentation": "Writes the outlines of the parts of a body in the world into the sink.",
+          "capability": "shapeParts",
           "thread": "any",
-          "errors": [],
+          "errors": [
+            "unsupported"
+          ],
           "parameters": [
             {
               "name": "body",
@@ -2620,8 +2772,11 @@
         {
           "name": "readParts",
           "documentation": "Writes the parts of a body into the sink.",
+          "capability": "shapeParts",
           "thread": "any",
-          "errors": [],
+          "errors": [
+            "unsupported"
+          ],
           "parameters": [
             {
               "name": "body",
@@ -2643,8 +2798,11 @@
         {
           "name": "overlapParts",
           "documentation": "Writes the parts of every body whose bounds overlap the rectangle into the sink, sensors and every category included.",
+          "capability": "shapeParts",
           "thread": "any",
-          "errors": [],
+          "errors": [
+            "unsupported"
+          ],
           "parameters": [
             {
               "name": "area",
@@ -2666,6 +2824,7 @@
         {
           "name": "applyWind",
           "documentation": "Pushes a circle, capsule or polygon part with the air that passes it, by the size it shows that air, and turns the lift of the push across the wind.",
+          "capability": "shapeParts",
           "thread": "any",
           "errors": [
             "unsupported"
@@ -2686,8 +2845,11 @@
         {
           "name": "getClosestPoint",
           "documentation": "Returns the point of the solid parts of a body closest to a point.",
+          "capability": "shapeParts",
           "thread": "any",
-          "errors": [],
+          "errors": [
+            "unsupported"
+          ],
           "parameters": [
             {
               "name": "body",
@@ -2708,8 +2870,11 @@
         {
           "name": "isSolidPolygon",
           "documentation": "Tells whether a convex polygon of at most 8 corners is wide enough to make a part of a body at the scale of the world.",
+          "capability": "shapeParts",
           "thread": "any",
-          "errors": [],
+          "errors": [
+            "unsupported"
+          ],
           "parameters": [
             {
               "name": "points",
@@ -2725,8 +2890,13 @@
         {
           "name": "toWorldPoint",
           "documentation": "Turns a point in the space of a body into the world.",
+          "optional": {
+            "fails": "The world works the point out from the transform of the body."
+          },
           "thread": "any",
-          "errors": [],
+          "errors": [
+            "unsupported"
+          ],
           "parameters": [
             {
               "name": "body",
@@ -2747,8 +2917,13 @@
         {
           "name": "toLocalPoint",
           "documentation": "Turns a point in the world into the space of a body.",
+          "optional": {
+            "fails": "The world works the point out from the transform of the body."
+          },
           "thread": "any",
-          "errors": [],
+          "errors": [
+            "unsupported"
+          ],
           "parameters": [
             {
               "name": "body",
@@ -2769,8 +2944,13 @@
         {
           "name": "toWorldVector",
           "documentation": "Turns a vector in the space of a body into the world.",
+          "optional": {
+            "fails": "The world works the vector out from the rotation of the body."
+          },
           "thread": "any",
-          "errors": [],
+          "errors": [
+            "unsupported"
+          ],
           "parameters": [
             {
               "name": "body",
@@ -2791,6 +2971,7 @@
         {
           "name": "addJoint",
           "documentation": "Makes a joint of options that the world checked, failing with `invalid` and a sentence that says what to change for a joint that the simulation cannot hold at its scale.",
+          "capability": "joints",
           "thread": "any",
           "errors": [
             "invalid",
@@ -2811,6 +2992,7 @@
         {
           "name": "destroyJoint",
           "documentation": "Destroys a joint.",
+          "capability": "joints",
           "thread": "any",
           "errors": [],
           "parameters": [
@@ -2824,6 +3006,7 @@
         {
           "name": "isJointValid",
           "documentation": "Tells whether a joint lives.",
+          "capability": "joints",
           "thread": "any",
           "errors": [],
           "parameters": [
@@ -2841,6 +3024,7 @@
         {
           "name": "getJointType",
           "documentation": "Returns what a joint keeps.",
+          "capability": "joints",
           "thread": "any",
           "errors": [],
           "parameters": [
@@ -2858,6 +3042,7 @@
         {
           "name": "getJointBodies",
           "documentation": "Returns the bodies of a joint.",
+          "capability": "joints",
           "thread": "any",
           "errors": [],
           "parameters": [
@@ -2875,6 +3060,7 @@
         {
           "name": "collectBodyJoints",
           "documentation": "Writes the joints of a body into the sink.",
+          "capability": "joints",
           "thread": "any",
           "errors": [],
           "parameters": [
@@ -2893,6 +3079,7 @@
         {
           "name": "getJointValue",
           "documentation": "Returns a number of a joint.",
+          "capability": "joints",
           "thread": "any",
           "errors": [],
           "parameters": [
@@ -2915,6 +3102,7 @@
         {
           "name": "setJointValue",
           "documentation": "Sets a number of a joint and wakes its bodies.",
+          "capability": "joints",
           "thread": "any",
           "errors": [],
           "parameters": [
@@ -2938,6 +3126,7 @@
         {
           "name": "getJointVector",
           "documentation": "Returns a point or a vector of a joint.",
+          "capability": "joints",
           "thread": "any",
           "errors": [],
           "parameters": [
@@ -2960,6 +3149,7 @@
         {
           "name": "setJointVector",
           "documentation": "Sets a point or a vector of a joint and wakes its bodies.",
+          "capability": "joints",
           "thread": "any",
           "errors": [],
           "parameters": [
@@ -2983,6 +3173,7 @@
         {
           "name": "getJointLoad",
           "documentation": "Returns the load that a joint holds.",
+          "capability": "joints",
           "thread": "any",
           "errors": [],
           "parameters": [
@@ -3000,6 +3191,7 @@
         {
           "name": "getConstraintSpring",
           "documentation": "Returns the spring of the constraint of a joint.",
+          "capability": "joints",
           "thread": "any",
           "errors": [],
           "parameters": [
@@ -3017,6 +3209,7 @@
         {
           "name": "setConstraintSpring",
           "documentation": "Sets the spring of the constraint of a joint and wakes its bodies.",
+          "capability": "joints",
           "thread": "any",
           "errors": [
             "unsupported"
@@ -3037,6 +3230,7 @@
         {
           "name": "getJointSpring",
           "documentation": "Returns the spring of a joint.",
+          "capability": "joints",
           "thread": "any",
           "errors": [],
           "parameters": [
@@ -3054,6 +3248,7 @@
         {
           "name": "setJointSpring",
           "documentation": "Sets the spring of a joint and wakes its bodies.",
+          "capability": "joints",
           "thread": "any",
           "errors": [
             "unsupported"
@@ -3074,6 +3269,7 @@
         {
           "name": "getJointMotor",
           "documentation": "Returns the motor of a joint.",
+          "capability": "joints",
           "thread": "any",
           "errors": [],
           "parameters": [
@@ -3091,6 +3287,7 @@
         {
           "name": "setJointMotor",
           "documentation": "Sets the motor of a joint and wakes its bodies.",
+          "capability": "joints",
           "thread": "any",
           "errors": [
             "unsupported"
@@ -3111,6 +3308,7 @@
         {
           "name": "setJointLimits",
           "documentation": "Sets the limits of a joint, turns them on and wakes its bodies.",
+          "capability": "joints",
           "thread": "any",
           "errors": [],
           "parameters": [
@@ -3134,6 +3332,7 @@
         {
           "name": "createCharacter",
           "documentation": "Makes the motion of a character around its kinematic body of options that the character checked.",
+          "capability": "characters",
           "thread": "any",
           "errors": [
             "invalid",
@@ -3159,6 +3358,7 @@
         {
           "name": "castRay",
           "documentation": "Returns the closest hit of a ray, or any hit, where a ray never hits a part it starts inside.",
+          "capability": "rayQueries",
           "thread": "any",
           "errors": [
             "unsupported"
@@ -3188,6 +3388,7 @@
         {
           "name": "castRayAll",
           "documentation": "Writes every hit of a ray into the sink in no order.",
+          "capability": "rayQueries",
           "thread": "any",
           "errors": [
             "unsupported"
@@ -3213,6 +3414,7 @@
         {
           "name": "castShape",
           "documentation": "Returns the closest hit of a shape that moves, or any hit, where a shape hits what it overlaps where it starts at the distance 0 with a zero normal.",
+          "capability": "shapeQueries",
           "thread": "any",
           "errors": [
             "unsupported"
@@ -3242,6 +3444,7 @@
         {
           "name": "castShapeAll",
           "documentation": "Writes every hit of a shape that moves into the sink in no order.",
+          "capability": "shapeQueries",
           "thread": "any",
           "errors": [
             "unsupported"
@@ -3267,6 +3470,7 @@
         {
           "name": "overlapShape",
           "documentation": "Writes the bodies that a shape overlaps where it stands into the sink, each once, in the order of their first part that the query found.",
+          "capability": "shapeQueries",
           "thread": "any",
           "errors": [
             "unsupported"
@@ -3297,6 +3501,7 @@
         {
           "name": "queryPoint",
           "documentation": "Writes the bodies with a part that holds the point into the sink, each once.",
+          "capability": "shapeQueries",
           "thread": "any",
           "errors": [
             "unsupported"
@@ -3322,6 +3527,7 @@
         {
           "name": "queryCircle",
           "documentation": "Writes the bodies with a part that overlaps the circle into the sink, each once.",
+          "capability": "shapeQueries",
           "thread": "any",
           "errors": [
             "unsupported"
@@ -3347,6 +3553,7 @@
         {
           "name": "queryRect",
           "documentation": "Writes the bodies with a part whose bounds overlap the rectangle into the sink, each once.",
+          "capability": "shapeQueries",
           "thread": "any",
           "errors": [
             "unsupported"
@@ -3372,6 +3579,7 @@
         {
           "name": "pick",
           "documentation": "Writes the bodies with a part within the radius of the point into the sink, each once and nearest first, where bodies that hold the point come first.",
+          "capability": "shapeQueries",
           "thread": "any",
           "errors": [
             "unsupported"
@@ -3402,6 +3610,7 @@
         {
           "name": "findBodies",
           "documentation": "Writes each body other than the searching one that has a part whose category shares a bit with the mask and whose bounds reach within the reach of the center into the sink.",
+          "capability": "shapeQueries",
           "thread": "any",
           "errors": [
             "unsupported"
@@ -3422,6 +3631,7 @@
         {
           "name": "castLine",
           "documentation": "Returns the body of the first part on a line whose category shares a bit with the mask, other than the parts of the bodies that the line skips, or 0.",
+          "capability": "rayQueries",
           "thread": "any",
           "errors": [
             "unsupported"
@@ -3480,6 +3690,21 @@
           "returns": {
             "type": "string",
             "documentation": "The name, such as `box2d`."
+          }
+        },
+        {
+          "name": "getCapabilities",
+          "documentation": "Returns what the simulations of the backend offer besides the bodies, which stays the same while the backend lives.",
+          "optional": {
+            "answers": null,
+            "documentation": "The backend simulates the bodies alone."
+          },
+          "thread": "any",
+          "errors": [],
+          "parameters": [],
+          "returns": {
+            "type": "struct<PhysicsCapabilities2D>",
+            "documentation": "The capabilities."
           }
         },
         {

@@ -85,6 +85,7 @@ set(HAYLEN_TEST_SOURCES
   2d/physics/JointRuntimeTests.cpp
   2d/physics/PhysicsServices2DTests.cpp
   2d/physics/SensesTests.cpp
+  2d/physics/SmallBackend2DTests.cpp
   2d/physics/TileCollision2DTests.cpp
   2d/physics/TileLayerCollision2DTests.cpp
   2d/physics/VehicleTests.cpp

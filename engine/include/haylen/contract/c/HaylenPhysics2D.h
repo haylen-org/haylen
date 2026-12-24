@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `c9c9b0e22dd7119b85f26b9018d6034b51acc08fb22abd81b9cea4097c435b01`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `018a424fbb627cf9405f44bf90a70271ad3fcf27f0bebd5566f9ae17824fb1b5`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -20,6 +20,27 @@ typedef struct HaylenPhysics2DStatePiece2D {
 
 // The id of the type of `HaylenPhysics2DStatePiece2D`, the hash of `haylen.physics2d.StatePiece2D`.
 static const uint64_t HAYLEN_PHYSICS2D_STATE_PIECE2D_TYPE = 0xD772541904F794EAULL;
+
+// What a backend of 2D physics offers besides the bodies, their steps and their events, which every backend simulates. An app that asks for a capability that its backend does not name gets the error `unsupported`.
+typedef struct HaylenPhysics2DPhysicsCapabilities2D {
+    HaylenStruct header;
+    bool joints;
+    bool rayQueries;
+    bool shapeQueries;
+    bool contacts;
+    bool contactFilter;
+    bool shapeParts;
+    bool characters;
+    bool snapshots;
+    bool oneWayPlatforms;
+    bool motionLocks;
+    bool massSettings;
+    bool mutableCompounds;
+    bool debugDrawing;
+} HaylenPhysics2DPhysicsCapabilities2D;
+
+// The id of the type of `HaylenPhysics2DPhysicsCapabilities2D`, the hash of `haylen.physics2d.PhysicsCapabilities2D`.
+static const uint64_t HAYLEN_PHYSICS2D_PHYSICS_CAPABILITIES2D_TYPE = 0xBC126FAB5A25768EULL;
 
 // A point where two bodies touch.
 typedef struct HaylenPhysics2DContactFilter2DContactPoint {
@@ -1004,38 +1025,47 @@ typedef struct HaylenPhysics2DCharacterMotion2DTable {
     void (*release)(void* self);
 } HaylenPhysics2DCharacterMotion2DTable;
 
-// The simulation of one 2D world, which a backend makes, in the world units of the settings of the world. The world checks every value before it reaches the simulation and calls it on the thread that steps the world, so a simulation trusts its input and needs no lock of its own, except the casts of rays, `findBodies` and `castLine`, which the threads of a batch of rays and of the senses run side by side while nothing changes the simulation. A body, a joint and a part are handles that name them while they live and never name what comes after them.
+// The simulation of one 2D world, which a backend makes, in the world units of the settings of the world. The world checks every value before it reaches the simulation and calls it on the thread that steps the world, so a simulation trusts its input and needs no lock of its own, except the casts of rays, `findBodies` and `castLine`, which the threads of a batch of rays and of the senses run side by side while nothing changes the simulation. A body, a joint and a part are handles that name them while they live and never name what comes after them. Every function that belongs to a capability is there exactly when the backend names the capability in `getCapabilities`.
 typedef struct HaylenPhysics2DSimulation2DTable {
     // Releases the bodies that drop through one-way platforms once their time ends, advances the world by the time in the sub-steps of its settings and destroys the joints whose load passed their break limits.
     void (*step)(void* self, float deltaSeconds);
     // Writes the events of a kind of the last step into the sink.
     void (*readEvents)(void* self, uint32_t kind, HaylenSink contacts);
     // Writes the joints that the last step broke into the sink.
+    // The pointer is null unless the backend names the capability `joints`.
     void (*readJointBreaks)(void* self, HaylenSink breaks);
     // Writes the bodies that the last step moved into the sink.
     void (*readMoves)(void* self, HaylenSink moves);
     // Takes the filter that takes part in the contacts of the steps, or none, which the world changes only between steps.
-    void (*setContactFilter)(void* self, HaylenObject filter);
+    // The pointer is null unless the backend names the capability `contactFilter`.
+    HaylenResult (*setContactFilter)(void* self, HaylenObject filter, HaylenError* error);
     // Takes the settings that may change while the world lives: the gravity, the sub-steps, continuous collision, sleep, the speed limit, the tuning of contacts and the thresholds of bounces and hits. A negative speed keeps the speed that the simulation runs with. Turning sleep off wakes every body, and the other changes wake none.
     HaylenResult (*configure)(void* self, const HaylenPhysics2DSimulation2DSettings* options, HaylenError* error);
     // Returns the settings that the simulation runs with, where each speed that the world left to the backend holds the value the backend chose.
     void (*getSettings)(void* self, HaylenPhysics2DSimulation2DSettings* result);
     // Wakes every body.
-    void (*wakeAll)(void* self);
+    // The pointer may be null. A call then fails with `HAYLEN_RESULT_UNSUPPORTED`: "The world wakes each body that it holds."
+    HaylenResult (*wakeAll)(void* self, HaylenError* error);
     // Returns what the world holds and how long its last step took.
     void (*getStats)(void* self, HaylenPhysics2DSimulation2DStats* result);
     // Returns the bodies that are awake.
-    uint64_t (*getActiveBodyCount)(void* self);
+    // The pointer may be null. A call then fails with `HAYLEN_RESULT_UNSUPPORTED`: "The world takes the count from the statistics."
+    HaylenResult (*getActiveBodyCount)(void* self, uint64_t* result, HaylenError* error);
     // Draws the shapes, joints and contacts in world units through a debug drawing.
-    void (*drawDebug)(void* self, HaylenObject target);
+    // The pointer is null unless the backend names the capability `debugDrawing`.
+    HaylenResult (*drawDebug)(void* self, HaylenObject target, HaylenError* error);
     // Hashes the whole state of the simulation bit for bit, in the units the backend holds it in and in an order that the same steps always give: the transforms, velocities and sleep of every body, the time it still drops through one-way platforms and the loads of every joint, naming bodies and joints by ids that leave out the world, so two simulations built in the same order hash alike.
-    uint64_t (*computeStateHash)(void* self);
+    // The pointer is null unless the backend names the capability `snapshots`.
+    HaylenResult (*computeStateHash)(void* self, uint64_t* result, HaylenError* error);
     // Writes everything that the next step reads into the sink, in pieces that the caller appends in order: every body with its transform, velocities, sleep timer and island, every part and contact with the impulses that warm the solver, every joint with its impulses, the settings and what the simulation keeps of its own.
-    void (*saveState)(void* self, HaylenSink bytes);
+    // The pointer is null unless the backend names the capability `snapshots`.
+    HaylenResult (*saveState)(void* self, HaylenSink bytes, HaylenError* error);
     // Takes back a state that `saveState` wrote in a simulation of the same layout, so the steps after it run as they ran after the save, bit for bit, and returns false for a state it cannot read to its end, after which the simulation may hold a part of it.
-    bool (*restoreState)(void* self, HaylenBytes state);
+    // The pointer is null unless the backend names the capability `snapshots`.
+    HaylenResult (*restoreState)(void* self, HaylenBytes state, bool* result, HaylenError* error);
     // Hashes which bodies, parts and joints the simulation holds, with its scale and the changes of the materials, filters, sensor flags and events of its bodies, so a state restores only into a simulation that holds the same.
-    uint64_t (*computeLayoutHash)(void* self);
+    // The pointer is null unless the backend names the capability `snapshots`.
+    HaylenResult (*computeLayoutHash)(void* self, uint64_t* result, HaylenError* error);
     // Makes a body of options that the world checked, failing with `invalid` and a sentence that says what to change when the simulation cannot build a part of the shape at its scale, which leaves no body behind.
     HaylenResult (*addBody)(void* self, const HaylenPhysics2DSimulation2DBodyOptions* options, HaylenHandle* result, HaylenError* error);
     // Destroys a body with its joints.
@@ -1069,118 +1099,170 @@ typedef struct HaylenPhysics2DSimulation2DTable {
     // Turns a switch of a body off.
     void (*disableBodyFlag)(void* self, HaylenHandle body, uint32_t which);
     // Tells whether a body was made with fast rotation, which only `addBody` sets.
-    bool (*hasFastRotation)(void* self, HaylenHandle body);
+    // The pointer may be null. A call then fails with `HAYLEN_RESULT_UNSUPPORTED`: "The world keeps the option that the body was made with."
+    HaylenResult (*hasFastRotation)(void* self, HaylenHandle body, bool* result, HaylenError* error);
     // Returns the motions that a body never makes.
+    // The pointer is null unless the backend names the capability `motionLocks`.
     void (*getMotionLocks)(void* self, HaylenHandle body, HaylenPhysics2DSimulation2DMotionLocks* result);
     // Sets the motions that a body never makes.
+    // The pointer is null unless the backend names the capability `motionLocks`.
     HaylenResult (*setMotionLocks)(void* self, HaylenHandle body, const HaylenPhysics2DSimulation2DMotionLocks* value, HaylenError* error);
     // Returns the mass of a body.
     void (*getMassData)(void* self, HaylenHandle body, HaylenPhysics2DSimulation2DMassData* result);
     // Sets the mass of a body.
+    // The pointer is null unless the backend names the capability `massSettings`.
     HaylenResult (*setMassData)(void* self, HaylenHandle body, const HaylenPhysics2DSimulation2DMassData* value, HaylenError* error);
     // Takes the mass, the center of mass and the inertia of a body from its parts again.
-    void (*resetMass)(void* self, HaylenHandle body);
+    // The pointer is null unless the backend names the capability `massSettings`.
+    HaylenResult (*resetMass)(void* self, HaylenHandle body, HaylenError* error);
     // Returns the velocity of a point of a body.
-    HaylenVec2 (*getVelocityAt)(void* self, HaylenHandle body, HaylenVec2 point);
+    // The pointer may be null. A call then fails with `HAYLEN_RESULT_UNSUPPORTED`: "The world works the velocity out from the velocities and the center of mass of the body."
+    HaylenResult (*getVelocityAt)(void* self, HaylenHandle body, HaylenVec2 point, HaylenVec2* result, HaylenError* error);
     // Applies a force or an impulse to a body.
     HaylenResult (*pushBody)(void* self, HaylenHandle body, const HaylenPhysics2DSimulation2DPush* push, HaylenError* error);
     // Applies a torque or an angular impulse to a body.
     HaylenResult (*turnBody)(void* self, HaylenHandle body, const HaylenPhysics2DSimulation2DTurn* turn, HaylenError* error);
     // Lets a body pass through every one-way platform for the time and wakes it, and through a platform it is still inside after that until it leaves it.
-    void (*setDroppingThrough)(void* self, HaylenHandle body, float seconds);
+    // The pointer is null unless the backend names the capability `oneWayPlatforms`.
+    HaylenResult (*setDroppingThrough)(void* self, HaylenHandle body, float seconds, HaylenError* error);
     // Tells whether a body passes through one-way platforms now.
+    // The pointer is null unless the backend names the capability `oneWayPlatforms`.
     bool (*isDroppingThrough)(void* self, HaylenHandle body);
     // Builds the parts of a new shape or sensor flag of a body again, which give the body the mass of their density and area, or gives the parts it has a new material, filter or events, failing with `invalid` as `addBody` does and leaving the body with the shape it had.
     HaylenResult (*setBodyShape)(void* self, HaylenHandle body, const HaylenPhysics2DSimulation2DBodyShape* shape, HaylenError* error);
     // Takes the compound of a body with one more child at its end, building only the parts of that child, so the contacts of the other children go on, failing with `invalid` as `addBody` does and leaving the body with the shape it had.
+    // The pointer is null unless the backend names the capability `mutableCompounds`.
     HaylenResult (*addChild)(void* self, HaylenHandle body, HaylenHandle compound, HaylenError* error);
     // Takes the compound of a body without the child at the index, destroying only its parts, so the contacts of the other children go on.
-    void (*removeChild)(void* self, HaylenHandle body, HaylenHandle compound, uint32_t index);
+    // The pointer is null unless the backend names the capability `mutableCompounds`.
+    HaylenResult (*removeChild)(void* self, HaylenHandle body, HaylenHandle compound, uint32_t index, HaylenError* error);
     // Writes the bodies inside the sensor parts of a body now into the sink, each once.
-    void (*collectOverlaps)(void* self, HaylenHandle body, HaylenSink bodies);
+    // The pointer is null unless the backend names the capability `contacts`.
+    HaylenResult (*collectOverlaps)(void* self, HaylenHandle body, HaylenSink bodies, HaylenError* error);
     // Returns the bounds of the parts of a body in the world.
     HaylenRect (*getBodyBounds)(void* self, HaylenHandle body);
     // Writes the contacts of the parts of a body that touch now into the sink, each read from the body, which comes first.
-    void (*readBodyContacts)(void* self, HaylenHandle body, HaylenSink contacts);
+    // The pointer is null unless the backend names the capability `contacts`.
+    HaylenResult (*readBodyContacts)(void* self, HaylenHandle body, HaylenSink contacts, HaylenError* error);
     // Tells whether a part of a body touches another body now.
-    bool (*isTouching)(void* self, HaylenHandle body);
+    // The pointer is null unless the backend names the capability `contacts`.
+    HaylenResult (*isTouching)(void* self, HaylenHandle body, bool* result, HaylenError* error);
     // Writes the outlines of the parts of a body in the world into the sink.
-    void (*readBodyOutlines)(void* self, HaylenHandle body, HaylenSink outlines);
+    // The pointer is null unless the backend names the capability `shapeParts`.
+    HaylenResult (*readBodyOutlines)(void* self, HaylenHandle body, HaylenSink outlines, HaylenError* error);
     // Writes the parts of a body into the sink.
-    void (*readParts)(void* self, HaylenHandle body, uint32_t space, HaylenSink parts);
+    // The pointer is null unless the backend names the capability `shapeParts`.
+    HaylenResult (*readParts)(void* self, HaylenHandle body, uint32_t space, HaylenSink parts, HaylenError* error);
     // Writes the parts of every body whose bounds overlap the rectangle into the sink, sensors and every category included.
-    void (*overlapParts)(void* self, HaylenRect area, uint32_t space, HaylenSink parts);
+    // The pointer is null unless the backend names the capability `shapeParts`.
+    HaylenResult (*overlapParts)(void* self, HaylenRect area, uint32_t space, HaylenSink parts, HaylenError* error);
     // Pushes a circle, capsule or polygon part with the air that passes it, by the size it shows that air, and turns the lift of the push across the wind.
+    // The pointer is null unless the backend names the capability `shapeParts`.
     HaylenResult (*applyWind)(void* self, HaylenHandle part, const HaylenPhysics2DSimulation2DWind* wind, HaylenError* error);
     // Returns the point of the solid parts of a body closest to a point.
-    void (*getClosestPoint)(void* self, HaylenHandle body, HaylenVec2 point, HaylenPhysics2DSimulation2DClosestPoint* result);
+    // The pointer is null unless the backend names the capability `shapeParts`.
+    HaylenResult (*getClosestPoint)(void* self, HaylenHandle body, HaylenVec2 point, HaylenPhysics2DSimulation2DClosestPoint* result, HaylenError* error);
     // Tells whether a convex polygon of at most 8 corners is wide enough to make a part of a body at the scale of the world.
-    bool (*isSolidPolygon)(void* self, const HaylenVec2* points, size_t pointsCount);
+    // The pointer is null unless the backend names the capability `shapeParts`.
+    HaylenResult (*isSolidPolygon)(void* self, const HaylenVec2* points, size_t pointsCount, bool* result, HaylenError* error);
     // Turns a point in the space of a body into the world.
-    HaylenVec2 (*toWorldPoint)(void* self, HaylenHandle body, HaylenVec2 local);
+    // The pointer may be null. A call then fails with `HAYLEN_RESULT_UNSUPPORTED`: "The world works the point out from the transform of the body."
+    HaylenResult (*toWorldPoint)(void* self, HaylenHandle body, HaylenVec2 local, HaylenVec2* result, HaylenError* error);
     // Turns a point in the world into the space of a body.
-    HaylenVec2 (*toLocalPoint)(void* self, HaylenHandle body, HaylenVec2 point);
+    // The pointer may be null. A call then fails with `HAYLEN_RESULT_UNSUPPORTED`: "The world works the point out from the transform of the body."
+    HaylenResult (*toLocalPoint)(void* self, HaylenHandle body, HaylenVec2 point, HaylenVec2* result, HaylenError* error);
     // Turns a vector in the space of a body into the world.
-    HaylenVec2 (*toWorldVector)(void* self, HaylenHandle body, HaylenVec2 local);
+    // The pointer may be null. A call then fails with `HAYLEN_RESULT_UNSUPPORTED`: "The world works the vector out from the rotation of the body."
+    HaylenResult (*toWorldVector)(void* self, HaylenHandle body, HaylenVec2 local, HaylenVec2* result, HaylenError* error);
     // Makes a joint of options that the world checked, failing with `invalid` and a sentence that says what to change for a joint that the simulation cannot hold at its scale.
+    // The pointer is null unless the backend names the capability `joints`.
     HaylenResult (*addJoint)(void* self, const HaylenPhysics2DSimulation2DJointOptions* options, HaylenHandle* result, HaylenError* error);
     // Destroys a joint.
+    // The pointer is null unless the backend names the capability `joints`.
     void (*destroyJoint)(void* self, HaylenHandle joint);
     // Tells whether a joint lives.
+    // The pointer is null unless the backend names the capability `joints`.
     bool (*isJointValid)(void* self, HaylenHandle joint);
     // Returns what a joint keeps.
+    // The pointer is null unless the backend names the capability `joints`.
     uint32_t (*getJointType)(void* self, HaylenHandle joint);
     // Returns the bodies of a joint.
+    // The pointer is null unless the backend names the capability `joints`.
     void (*getJointBodies)(void* self, HaylenHandle joint, HaylenPhysics2DSimulation2DJointBodies* result);
     // Writes the joints of a body into the sink.
+    // The pointer is null unless the backend names the capability `joints`.
     void (*collectBodyJoints)(void* self, HaylenHandle body, HaylenSink joints);
     // Returns a number of a joint.
+    // The pointer is null unless the backend names the capability `joints`.
     float (*getJointValue)(void* self, HaylenHandle joint, uint32_t which);
     // Sets a number of a joint and wakes its bodies.
+    // The pointer is null unless the backend names the capability `joints`.
     void (*setJointValue)(void* self, HaylenHandle joint, uint32_t which, float value);
     // Returns a point or a vector of a joint.
+    // The pointer is null unless the backend names the capability `joints`.
     HaylenVec2 (*getJointVector)(void* self, HaylenHandle joint, uint32_t which);
     // Sets a point or a vector of a joint and wakes its bodies.
+    // The pointer is null unless the backend names the capability `joints`.
     void (*setJointVector)(void* self, HaylenHandle joint, uint32_t which, HaylenVec2 value);
     // Returns the load that a joint holds.
+    // The pointer is null unless the backend names the capability `joints`.
     void (*getJointLoad)(void* self, HaylenHandle joint, HaylenPhysics2DSimulation2DLoad* result);
     // Returns the spring of the constraint of a joint.
+    // The pointer is null unless the backend names the capability `joints`.
     void (*getConstraintSpring)(void* self, HaylenHandle joint, HaylenPhysics2DSimulation2DSpring* result);
     // Sets the spring of the constraint of a joint and wakes its bodies.
+    // The pointer is null unless the backend names the capability `joints`.
     HaylenResult (*setConstraintSpring)(void* self, HaylenHandle joint, const HaylenPhysics2DSimulation2DSpring* value, HaylenError* error);
     // Returns the spring of a joint.
+    // The pointer is null unless the backend names the capability `joints`.
     void (*getJointSpring)(void* self, HaylenHandle joint, HaylenPhysics2DSimulation2DSpring* result);
     // Sets the spring of a joint and wakes its bodies.
+    // The pointer is null unless the backend names the capability `joints`.
     HaylenResult (*setJointSpring)(void* self, HaylenHandle joint, const HaylenPhysics2DSimulation2DSpring* value, HaylenError* error);
     // Returns the motor of a joint.
+    // The pointer is null unless the backend names the capability `joints`.
     void (*getJointMotor)(void* self, HaylenHandle joint, HaylenPhysics2DSimulation2DMotor* result);
     // Sets the motor of a joint and wakes its bodies.
+    // The pointer is null unless the backend names the capability `joints`.
     HaylenResult (*setJointMotor)(void* self, HaylenHandle joint, const HaylenPhysics2DSimulation2DMotor* value, HaylenError* error);
     // Sets the limits of a joint, turns them on and wakes its bodies.
+    // The pointer is null unless the backend names the capability `joints`.
     void (*setJointLimits)(void* self, HaylenHandle joint, float lower, float upper);
     // Makes the motion of a character around its kinematic body of options that the character checked.
+    // The pointer is null unless the backend names the capability `characters`.
     HaylenResult (*createCharacter)(void* self, HaylenHandle body, const HaylenPhysics2DSimulation2DCharacterOptions* options, HaylenObject* result, HaylenError* error);
     // Returns the closest hit of a ray, or any hit, where a ray never hits a part it starts inside.
+    // The pointer is null unless the backend names the capability `rayQueries`.
     HaylenResult (*castRay)(void* self, const HaylenPhysics2DSimulation2DRay* ray, uint32_t collect, const HaylenPhysics2DSimulation2DQueryFilter* filter, HaylenPhysics2DSimulation2DHit* result, HaylenError* error);
     // Writes every hit of a ray into the sink in no order.
+    // The pointer is null unless the backend names the capability `rayQueries`.
     HaylenResult (*castRayAll)(void* self, const HaylenPhysics2DSimulation2DRay* ray, const HaylenPhysics2DSimulation2DQueryFilter* filter, HaylenSink hits, HaylenError* error);
     // Returns the closest hit of a shape that moves, or any hit, where a shape hits what it overlaps where it starts at the distance 0 with a zero normal.
+    // The pointer is null unless the backend names the capability `shapeQueries`.
     HaylenResult (*castShape)(void* self, const HaylenPhysics2DSimulation2DShapeCast* cast, uint32_t collect, const HaylenPhysics2DSimulation2DQueryFilter* filter, HaylenPhysics2DSimulation2DHit* result, HaylenError* error);
     // Writes every hit of a shape that moves into the sink in no order.
+    // The pointer is null unless the backend names the capability `shapeQueries`.
     HaylenResult (*castShapeAll)(void* self, const HaylenPhysics2DSimulation2DShapeCast* cast, const HaylenPhysics2DSimulation2DQueryFilter* filter, HaylenSink hits, HaylenError* error);
     // Writes the bodies that a shape overlaps where it stands into the sink, each once, in the order of their first part that the query found.
+    // The pointer is null unless the backend names the capability `shapeQueries`.
     HaylenResult (*overlapShape)(void* self, HaylenHandle shape, const HaylenPhysics2DSimulation2DBodyTransform* transform, const HaylenPhysics2DSimulation2DQueryFilter* filter, HaylenSink bodies, HaylenError* error);
     // Writes the bodies with a part that holds the point into the sink, each once.
+    // The pointer is null unless the backend names the capability `shapeQueries`.
     HaylenResult (*queryPoint)(void* self, HaylenVec2 point, const HaylenPhysics2DSimulation2DQueryFilter* filter, HaylenSink bodies, HaylenError* error);
     // Writes the bodies with a part that overlaps the circle into the sink, each once.
+    // The pointer is null unless the backend names the capability `shapeQueries`.
     HaylenResult (*queryCircle)(void* self, const HaylenPhysics2DSimulation2DCircle* circle, const HaylenPhysics2DSimulation2DQueryFilter* filter, HaylenSink bodies, HaylenError* error);
     // Writes the bodies with a part whose bounds overlap the rectangle into the sink, each once.
+    // The pointer is null unless the backend names the capability `shapeQueries`.
     HaylenResult (*queryRect)(void* self, HaylenRect area, const HaylenPhysics2DSimulation2DQueryFilter* filter, HaylenSink bodies, HaylenError* error);
     // Writes the bodies with a part within the radius of the point into the sink, each once and nearest first, where bodies that hold the point come first.
+    // The pointer is null unless the backend names the capability `shapeQueries`.
     HaylenResult (*pick)(void* self, HaylenVec2 point, float radius, const HaylenPhysics2DSimulation2DQueryFilter* filter, HaylenSink bodies, HaylenError* error);
     // Writes each body other than the searching one that has a part whose category shares a bit with the mask and whose bounds reach within the reach of the center into the sink.
+    // The pointer is null unless the backend names the capability `shapeQueries`.
     HaylenResult (*findBodies)(void* self, const HaylenPhysics2DSimulation2DSearch* search, HaylenSink found, HaylenError* error);
     // Returns the body of the first part on a line whose category shares a bit with the mask, other than the parts of the bodies that the line skips, or 0.
+    // The pointer is null unless the backend names the capability `rayQueries`.
     HaylenResult (*castLine)(void* self, const HaylenPhysics2DSimulation2DLine* line, HaylenHandle* result, HaylenError* error);
     // Returns the category of the first part of a body, or 0 for a body without parts.
     uint32_t (*getBodyCategory)(void* self, HaylenHandle body);
@@ -1192,6 +1274,9 @@ typedef struct HaylenPhysics2DSimulation2DTable {
 typedef struct HaylenPhysics2DBackend2DTable {
     // Returns the name that the app chooses the backend by, which stays the same while the backend lives.
     HaylenString (*getName)(void* self);
+    // Returns what the simulations of the backend offer besides the bodies, which stays the same while the backend lives.
+    // The pointer may be null. The backend simulates the bodies alone.
+    void (*getCapabilities)(void* self, HaylenPhysics2DPhysicsCapabilities2D* result);
     // Makes the simulation of a new world with settings that the world checked, which steps on the jobs of the engine with the threads of the settings, or on the thread that steps it alone with one thread.
     HaylenResult (*createSimulation)(void* self, const HaylenPhysics2DSimulation2DSettings* options, HaylenObject* result, HaylenError* error);
 } HaylenPhysics2DBackend2DTable;

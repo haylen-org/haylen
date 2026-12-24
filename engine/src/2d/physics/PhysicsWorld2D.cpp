@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <format>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -12,6 +13,8 @@
 #include "2d/physics/ValueValidator2D.hpp"
 #include "2d/physics/WorldQueries2D.hpp"
 #include "2d/physics/WorldSlots2D.hpp"
+#include "haylen/2d/physics/Simulation2DClient.hpp"
+#include "haylen/core/ContractCapabilities.hpp"
 #include "haylen/core/Fnv1a.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/port/Contract.hpp"
@@ -49,7 +52,7 @@ void PhysicsWorld2D::ListenerBridge::adjust(const Simulation2D::Contact& contact
 }
 
 // The slot of the world comes last, once the backend made the simulation, so a world that fails to start holds none.
-PhysicsWorld2D::PhysicsWorld2D(const WorldSettings2D& initial, Backend2D& source, core::JobSystem* jobSystem) : settings(initial), backend(source), jobs(jobSystem), queries(std::make_unique<WorldQueries2D>(*this)) {
+PhysicsWorld2D::PhysicsWorld2D(const WorldSettings2D& initial, Backend2D& source, core::JobSystem* jobSystem) : settings(initial), backend(source), capabilities(source.getCapabilities()), jobs(jobSystem), queries(std::make_unique<WorldQueries2D>(*this)) {
     checkValues(settings);
     if (!(settings.pixelsPerMeter > 0.0F) || !std::isfinite(settings.pixelsPerMeter) || settings.subSteps < 1 || settings.subSteps > kMaxSubSteps || settings.threads < 1) {
         throw std::invalid_argument("A physics world needs positive pixels per meter, from 1 to " + std::to_string(kMaxSubSteps) + " sub-steps and at least one thread.");
@@ -123,6 +126,12 @@ void PhysicsWorld2D::destroy() noexcept {
 const Simulation2D& PhysicsWorld2D::getSimulation() const {
     checkLive();
     return *simulation;
+}
+
+void PhysicsWorld2D::requireCapability(bool named, std::string_view lacks) const {
+    if (!named) {
+        core::ContractCapabilities::require(named, std::format("2D physics backend \"{}\"", getBackendName()), lacks);
+    }
 }
 
 void PhysicsWorld2D::checkLive() const {
@@ -206,6 +215,7 @@ void PhysicsWorld2D::addContactListener(ContactListener2D& listener) {
         return;
     }
 
+    requireCapability(capabilities.contactFilter, Simulation2DClient::kWithoutContactFilter);
     listeners.push_back(&listener);
     updateContactHandler();
 }
@@ -219,6 +229,7 @@ void PhysicsWorld2D::removeContactListener(ContactListener2D& listener) {
 void PhysicsWorld2D::setContactRules(ContactRules2D value) {
     checkLive();
     value.validate();
+    requireCapability(capabilities.contactFilter || value.empty(), Simulation2DClient::kWithoutContactFilter);
     contactRules = std::move(value);
     updateContactHandler();
 }

@@ -578,7 +578,7 @@ The tables list every registry of the contract by its context. The column `Lua` 
 | `haylen.animation2d.SkeletonModifiers2D` | Kinds of skeleton modifiers, such as a cape that swings. | `animation2d.addModifierKind` | [Animators from plugins](../2d/animation.md#animators-from-plugins) |
 | `haylen.navigation2d.Backends2D` | Path finders. | - | [2D navigation](../2d/navigation.md#backends) |
 | `haylen.particles2d.Modules2D` | Changes to the particles of an emitter. | - | [Modules of plugins](../2d/particles.md#modules-of-plugins) |
-| `haylen.physics2d.Backends2D` | Physics engines. | - | [2D physics](../2d/physics.md#backends-of-the-plugin-contract) |
+| `haylen.physics2d.Backends2D` | Physics engines. | - | [Below](#a-backend-of-2d-physics) |
 
 The services `haylen.graphics2d.DrawLists2D` and `Canvases2D` draw from a stage, as the gauge of the [native plugin](#a-native-plugin) does, `haylen.graphics2d.TileMaps2D` draws the Tiled maps that it holds, as [maps from plugins](../2d/tiled.md#maps-from-plugins) shows, `haylen.lighting2d.Lighting2D` tells how much light a place gets, as [2D lighting](../2d/lighting.md#lights-from-plugins) shows, `haylen.animation2d.Animators2D` reaches the skeletons, the layers, the modifiers and the poses of characters, and `Skeletons2D` and `SpriteAtlases2D` make what they play, as [2D animation](../2d/animation.md#animators-from-plugins) shows, `haylen.animation2d.SpriteAnimators2D` plays the frames of an atlas in a sprite, as [sprite animators from plugins](../2d/animation.md#sprite-animators-from-plugins) shows, `haylen.graphics2d.AnimatedBatches2D` plays and draws a crowd of thousands in a few calls, as [animated batches from plugins](../2d/animation.md#animated-batches-from-plugins) shows, `haylen.animation.StateGraphs` and `StateGraphPlayers` pick the clips of characters of both dimensions by their state, as [state graphs from plugins](animation.md#state-graphs-from-plugins) shows, `haylen.navigation2d.NavMeshes2D` asks the navigation meshes of the app for paths, sends agents over them and hands out the meshes that a plugin made, as [2D navigation](../2d/navigation.md#meshes-of-the-app-from-plugins) shows, `haylen.particles2d.Emitters2D` plays effects in the nodes and steers their emitters, as [2D particles](../2d/particles.md#emitters-of-nodes-from-plugins) shows, `haylen.physics2d.Worlds2D` and `Bodies2D` cast rays through the physics of a scene, push its bodies and hear its contacts, as [2D physics](../2d/physics.md#worlds-and-bodies-from-plugins) shows, `Joints2D` and `Characters2D` join those bodies and [walk characters](../2d/physics.md#joints-and-characters-from-plugins) among them, `Vehicles2D` and `Ragdolls2D` drive the [cars and the ragdolls](../2d/physics.md#vehicles-and-ragdolls-from-plugins) of the app, and a plugin makes and asks the spatial structures of the engine through [`haylen.spatial2d.Indexes2D`](../2d/spatial.md#indexes-from-plugins). The materials of `haylen.graphics2d.Materials2D` shade its draws with [shaders of its own](../2d/graphics.md#draw-lists-of-plugins-of-any-language).
 
@@ -896,9 +896,289 @@ class CloudSaves final : public haylen::storage::SaveBackendProvider {
 const HaylenHandle added = backends.add("cloud.saves", saves.getClient(), owner);
 ```
 
+### A backend of 2D physics
+
+A solver for the dust, the sparks and the shells of an explosion, which fall by the thousands and touch nothing. It writes the functions that every backend has and names no capability, so an app that asks for a joint or a ray on it gets the error `unsupported` with the name of the backend. The [guide of 2D physics](../2d/physics.md#capabilities-of-a-backend) lists the capabilities and the functions that each one adds.
+
+```cpp
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <numbers>
+#include <vector>
+
+#include "haylen/2d/physics/Shapes2DClient.hpp"
+#include "haylen/2d/physics/Simulation2DProvider.hpp"
+#include "haylen/core/ContractError.hpp"
+
+// The circles of one world, whose handle holds the place of a body and how often the place was taken.
+class DustSimulation final : public haylen::physics2d::Simulation2DProvider {
+  public:
+    using Client = haylen::physics2d::Simulation2DClient;
+    using Vec2 = haylen::math::Vec2;
+
+    DustSimulation(const Client::Settings& options, haylen::physics2d::Shapes2DClient lent) : Simulation2DProvider(this), settings(options), shapes(lent) {}
+
+    void step(float deltaSeconds) noexcept override {
+        for (Grain& grain : grains) {
+            if (!isMoving(grain)) {
+                continue;
+            }
+
+            if (grain.type == Client::BodyType::Dynamic) {
+                grain.velocity += (settings.gravity * grain.value(Value::GravityScale) + grain.force / grain.mass) * deltaSeconds;
+                grain.velocity *= 1.0F / (1.0F + grain.value(Value::LinearDamping) * deltaSeconds);
+                grain.value(Value::AngularVelocity) *= 1.0F / (1.0F + grain.value(Value::AngularDamping) * deltaSeconds);
+            }
+
+            grain.force = {};
+            grain.place.position += grain.velocity * deltaSeconds;
+            grain.place.rotation += grain.value(Value::AngularVelocity) * deltaSeconds;
+        }
+    }
+
+    void readEvents(Client::Event, HaylenSink) noexcept override {}
+
+    void readMoves(HaylenSink moves) noexcept override {
+        for (const Grain& grain : grains) {
+            if (isMoving(grain)) {
+                const auto move = Client::Move::toC({.body = grain.handle, .transform = grain.place});
+                moves.write(moves.user, &move);
+            }
+        }
+    }
+
+    void configure(const Client::Settings& options) override {
+        settings = options;
+    }
+
+    Client::Settings getSettings() noexcept override {
+        return settings;
+    }
+
+    Client::Stats getStats() noexcept override {
+        Client::Stats stats;
+        for (const Grain& grain : grains) {
+            stats.bodies += grain.alive ? 1 : 0;
+            stats.activeBodies += isMoving(grain) ? 1 : 0;
+        }
+
+        stats.shapes = stats.bodies;
+        return stats;
+    }
+
+    HaylenHandle addBody(const Client::BodyOptions& options) override {
+        Grain grain;
+        takeShape(grain, options.shape, options.material.density, options.filter.category);
+        grain.type = options.type;
+        grain.place = {.position = options.position, .rotation = options.rotation};
+        grain.velocity = options.linearVelocity;
+        grain.values = {options.angularVelocity, options.linearDamping, options.angularDamping, options.gravityScale, options.continuousThreshold, options.sleepVelocity};
+        grain.alive = true;
+
+        std::size_t slot = 0;
+        while (slot < grains.size() && grains[slot].alive) {
+            ++slot;
+        }
+
+        if (slot == grains.size()) {
+            grains.emplace_back();
+        }
+
+        const std::uint64_t taken = (grains[slot].handle >> 32U) + 1;
+        grain.handle = taken << 32U | slot;
+        grains[slot] = grain;
+        return grain.handle;
+    }
+
+    void destroyBody(HaylenHandle body) noexcept override {
+        at(body).alive = false;
+    }
+
+    bool isBodyValid(HaylenHandle body) noexcept override {
+        return getBodySlot(body) < grains.size() && at(body).alive && at(body).handle == body;
+    }
+
+    std::uint64_t getBodySlot(HaylenHandle body) noexcept override {
+        return body & 0xFFFFFFFFU;
+    }
+
+    Client::BodyType getBodyType(HaylenHandle body) noexcept override {
+        return at(body).type;
+    }
+
+    void setBodyType(HaylenHandle body, Client::BodyType value) noexcept override {
+        at(body).type = value;
+    }
+
+    Client::BodyTransform getBodyTransform(HaylenHandle body) noexcept override {
+        return at(body).place;
+    }
+
+    void setBodyTransform(HaylenHandle body, const Client::BodyTransform& value) override {
+        at(body).place = value;
+    }
+
+    void moveBody(HaylenHandle body, const Client::BodyTransform& target, float seconds) override {
+        Grain& grain = at(body);
+        grain.velocity = (target.position - grain.place.position) / seconds;
+        grain.value(Value::AngularVelocity) = (target.rotation - grain.place.rotation) / seconds;
+    }
+
+    Vec2 getBodyVector(HaylenHandle body, Client::BodyVector which) noexcept override {
+        return which == Client::BodyVector::LinearVelocity ? at(body).velocity : at(body).place.position;
+    }
+
+    void setBodyLinearVelocity(HaylenHandle body, Vec2 value) noexcept override {
+        at(body).velocity = value;
+    }
+
+    float getBodyValue(HaylenHandle body, Client::BodyValue which) noexcept override {
+        return at(body).value(which);
+    }
+
+    void setBodyValue(HaylenHandle body, Client::BodyValue which, float value) noexcept override {
+        at(body).value(which) = value;
+    }
+
+    bool hasBodyFlag(HaylenHandle body, Client::BodyFlag which) noexcept override {
+        return at(body).flag(which);
+    }
+
+    void enableBodyFlag(HaylenHandle body, Client::BodyFlag which) noexcept override {
+        at(body).flag(which) = true;
+    }
+
+    void disableBodyFlag(HaylenHandle body, Client::BodyFlag which) noexcept override {
+        at(body).flag(which) = false;
+    }
+
+    Client::MassData getMassData(HaylenHandle body) noexcept override {
+        const Grain& grain = at(body);
+        return {.mass = grain.mass, .inertia = grain.mass * grain.radius * grain.radius * 0.5F};
+    }
+
+    void pushBody(HaylenHandle body, const Client::Push& push) override {
+        Grain& grain = at(body);
+        if (push.kind == Client::PushKind::Force) {
+            grain.force += push.value;
+        } else {
+            grain.velocity += push.value / grain.mass;
+        }
+    }
+
+    void turnBody(HaylenHandle, const Client::Turn&) override {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend \"dust\" turns no body by a torque.");
+    }
+
+    void setBodyShape(HaylenHandle body, const Client::BodyShape& shape) override {
+        takeShape(at(body), shape.shape, shape.material.density, shape.filter.category);
+    }
+
+    haylen::math::Rect2D getBodyBounds(HaylenHandle body) noexcept override {
+        const Grain& grain = at(body);
+        return {grain.place.position.x - grain.radius, grain.place.position.y - grain.radius, grain.radius * 2.0F, grain.radius * 2.0F};
+    }
+
+    std::uint32_t getBodyCategory(HaylenHandle body) noexcept override {
+        return at(body).category;
+    }
+
+    void release() noexcept override {
+        delete this;
+    }
+
+  private:
+    using Value = Client::BodyValue;
+
+    // A body with its values and its flags in the order of their enums.
+    struct Grain {
+        HaylenHandle handle = 0;
+        Client::BodyType type{};
+        Client::BodyTransform place;
+        Vec2 velocity{};
+        Vec2 force{};
+        float radius = 0.0F;
+        float mass = 1.0F;
+        std::uint32_t category = 0;
+        std::array<float, 6> values{};
+        std::array<bool, 4> flags{false, true, false, true};
+        bool alive = false;
+
+        float& value(Value which) noexcept {
+            return values[static_cast<std::size_t>(which)];
+        }
+
+        bool& flag(Client::BodyFlag which) noexcept {
+            return flags[static_cast<std::size_t>(which)];
+        }
+    };
+
+    Grain& at(HaylenHandle body) noexcept {
+        return grains[body & 0xFFFFFFFFU];
+    }
+
+    static bool isMoving(const Grain& grain) noexcept {
+        const bool enabled = grain.flags[static_cast<std::size_t>(Client::BodyFlag::Enabled)];
+        return grain.alive && enabled && grain.type != Client::BodyType::Static;
+    }
+
+    // The world checked every value, and only a circle is dust.
+    void takeShape(Grain& grain, HaylenHandle handle, float density, std::uint32_t category) const {
+        const auto shape = shapes.getShape(handle);
+        if (shape.kind != haylen::physics2d::Shapes2DClient::ShapeKind::Circle) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_INVALID, "The backend \"dust\" simulates only circles. Give the body the shape of a circle.");
+        }
+
+        const float meters = shape.radius / settings.pixelsPerMeter;
+        grain.radius = shape.radius;
+        grain.mass = density > 0.0F ? density * std::numbers::pi_v<float> * meters * meters : 1.0F;
+        grain.category = category;
+    }
+
+    Client::Settings settings;
+    haylen::physics2d::Shapes2DClient shapes;
+    std::vector<Grain> grains;
+};
+```
+
+```cpp
+#include "haylen/2d/physics/Backend2DProvider.hpp"
+
+class DustBackend final : public haylen::physics2d::Backend2DProvider {
+  public:
+    explicit DustBackend(haylen::physics2d::Shapes2DClient lent) noexcept : shapes(lent) {}
+
+    std::string_view getName() noexcept override {
+        return "dust";
+    }
+
+    haylen::physics2d::Simulation2DClient createSimulation(const haylen::physics2d::Simulation2DClient::Settings& options) override {
+        return (new DustSimulation(options, shapes))->getClient();
+    }
+
+  private:
+    haylen::physics2d::Shapes2DClient shapes;
+};
+```
+
+```cpp
+const HaylenHandle added = backends.add(dust.getClient(), owner);
+```
+
+A backend that also casts rays names the capability and writes its functions. The engine refuses a world whose simulation lacks one of them, and a function of a capability that the backend does not name, with a sentence that says which.
+
+```cpp
+haylen::physics2d::PhysicsCapabilities2D getCapabilities() noexcept override {
+    haylen::physics2d::PhysicsCapabilities2D named;
+    named.rayQueries = true;
+    return named;
+}
+```
+
 ### A backend of 3D physics
 
-A solver for the dust, the sparks and the shells of an explosion, which fall by the thousands and touch nothing. It writes the functions that every backend has and names no capability, so an app that asks for a joint or a ray on it gets the error `unsupported` with the name of the backend. A backend also makes the shapes of its bodies. Every holder of a shape releases it once, so the shape counts its holders. The [guide of 3D physics](../3d/physics.md#capabilities-of-a-backend) lists the capabilities and the functions that each one adds.
+The same dust in 3D, where a backend also makes the shapes of its bodies. Every holder of a shape releases it once, so the shape counts its holders. The [guide of 3D physics](../3d/physics.md#capabilities-of-a-backend) lists the capabilities and the functions that each one adds.
 
 ```cpp
 #include <algorithm>
@@ -1265,16 +1545,6 @@ class DustBackend final : public haylen::physics3d::Backend3DProvider {
 
 ```cpp
 const HaylenHandle added = backends.add(dust.getClient(), owner);
-```
-
-A backend that also casts rays names the capability and writes its functions. The engine refuses a world whose simulation lacks one of them, and a function of a capability that the backend does not name, with a sentence that says which.
-
-```cpp
-haylen::physics3d::PhysicsCapabilities3D getCapabilities() noexcept override {
-    haylen::physics3d::PhysicsCapabilities3D named;
-    named.rayQueries = true;
-    return named;
-}
 ```
 
 ### A font format
