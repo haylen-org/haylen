@@ -162,20 +162,27 @@ vec3 path_attenuate(vec3 color, float crossed) {
     return pow(max(color, vec3(1e-4)), vec3(crossed));
 }
 
-// The plane of a triplanar projection that a point reads its textures on, picked by the random number at the weights that the raster blends the planes by, as texture coordinates in both sets.
-vec4 path_project(PathPoint point, vec4 projection, float random) {
+// Lays the textures of a point on a plane of a triplanar projection, picked by the random number at the weights that the raster blends the planes by: the texture coordinates of both sets, which run over the plane as those of `haylen_triplanar` do, and the axes that they grow along.
+void path_project(inout PathPoint point, vec4 projection, float random) {
     bool in_world = projection.x < 1.5;
     vec3 place = (in_world ? point.position : point.mesh_position) * projection.y;
-    vec3 facing = in_world ? point.normal : point.mesh_normal;
-    vec3 weights = pow(abs(facing), vec3(projection.z));
+    vec3 weights = pow(abs(in_world ? point.normal : point.mesh_normal), vec3(max(projection.z, 1.0)));
     float picked = random * (weights.x + weights.y + weights.z);
-    vec2 plane = vec2(facing.z < 0.0 ? -place.x : place.x, -place.y);
+    vec2 plane = place.xy;
+    vec3 across = vec3(1.0, 0.0, 0.0);
+    vec3 down = vec3(0.0, 1.0, 0.0);
     if (picked < weights.x) {
-        plane = vec2(facing.x < 0.0 ? place.z : -place.z, -place.y);
+        plane = place.zy;
+        across = vec3(0.0, 0.0, 1.0);
     } else if (picked < weights.x + weights.y) {
-        plane = vec2(place.x, facing.y < 0.0 ? -place.z : place.z);
+        plane = place.xz;
+        down = vec3(0.0, 0.0, 1.0);
     }
-    return vec4(plane, plane);
+
+    point.coordinates = vec4(plane, plane);
+    point.tangent = vec4(0.0);
+    point.along_u = in_world ? across : haylen_trace_turn(point.instance, 4u, vec4(across, 0.0));
+    point.along_v = in_world ? down : haylen_trace_turn(point.instance, 4u, vec4(down, 0.0));
 }
 
 // The base color with the alpha of the material at the point, which the test of the alpha and the surface share.
@@ -247,11 +254,7 @@ PathPoint path_find_point(HaylenTraceHit hit, vec3 origin, vec3 direction, float
     point.color = path_find_color(hit);
     vec4 projection = path_material(point.material, 7u);
     if (projection.x > 0.5) {
-        point.coordinates = path_project(point, projection, random);
-        point.tangent = vec4(0.0);
-        vec3 up = abs(point.face_normal.y) < 0.999 ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, -1.0);
-        point.along_u = cross(up, point.face_normal);
-        point.along_v = -cross(point.face_normal, point.along_u);
+        path_project(point, projection, random);
     }
     return point;
 }

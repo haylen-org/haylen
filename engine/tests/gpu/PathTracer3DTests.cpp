@@ -34,6 +34,8 @@
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
+#include "haylen/graphics/Image.hpp"
+#include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Math.hpp"
@@ -154,6 +156,32 @@ TEST_P(GpuPathTracer3DTest, ShowsTheSurfacesWhereTheRasterDrawsThem) {
     camera.projection = Camera3D::Projection::Frustum;
     camera.edges = {.left = -0.7F, .right = 0.3F, .bottom = -0.4F, .top = 0.6F};
     expectSameSurfaces(trace({.samples = 4, .denoise = false}), drawSurfaces(), "The frustum");
+}
+
+// A texture projected on the planes of the world or of a mesh shows on every side of a box as the raster shows it.
+TEST_P(GpuPathTracer3DTest, ProjectsTexturesAsTheRasterDoes) {
+    constexpr int kSide = 64;
+    graphics::Image image(kSide, kSide);
+    for (int y = 0; y < kSide; ++y) {
+        for (int x = 0; x < kSide; ++x) {
+            image.setPixel(x, y, {x < kSide / 2 ? 0.9F : 0.1F, y < kSide / 2 ? 0.8F : 0.2F, 0.5F, 1.0F});
+        }
+    }
+
+    graphics::Texture::Options options{.filter = graphics::Texture::Filter::Linear, .mipmaps = false, .colorSpace = graphics::Texture::ColorSpace::Srgb};
+    options.setWrap(graphics::Texture::Wrap::Repeat);
+    const graphics::Texture quarters = fixture->engine().getGraphics().createTexture(image, options);
+    camera.position = {1.6F, 1.8F, 2.6F};
+    for (const Material3D::Projection projection : {Material3D::Projection::World, Material3D::Projection::Object}) {
+        SCOPED_TRACE(core::EnumNames<Material3D::Projection>::name(projection));
+        for (const float side : {1.0F, -1.0F}) {
+            world = std::make_shared<RenderWorld3D>();
+            camera.position = {side * 1.6F, side * 1.8F, side * 2.6F};
+            camera.rotation = math::Quat::lookRotation(camera.position * -1.0F, math::Vec3::up());
+            static_cast<void>(add(Primitives3D::box({.size = {2.0F, 2.0F, 2.0F}}), {.model = Material3D::Model::Unlit, .baseColorTexture = quarters, .projection = projection, .projectionScale = 0.45F}));
+            expectSameSurfaces(trace({.samples = 4, .denoise = false}), drawSurfaces(), side > 0.0F ? "The front, the right and the top" : "The back, the left and the bottom");
+        }
+    }
 }
 
 // The fog of the view lies over the image of the paths and its background as over the surfaces that the view draws, by the distance and the height of each point.
