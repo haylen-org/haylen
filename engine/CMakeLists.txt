@@ -1903,6 +1903,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/CloudLayers3D.cpp
     src/3d/graphics/CloudVolumes3D.cpp
     src/3d/graphics/ColorLook3D.cpp
+    src/3d/graphics/ColorPass3D.cpp
     src/3d/graphics/ColorVision3D.cpp
     src/3d/graphics/ContactShadows3D.cpp
     src/3d/graphics/ContractAntialiasing3D.cpp
