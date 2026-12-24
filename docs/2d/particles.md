@@ -411,6 +411,8 @@ A trail is a ribbon behind a moving point. There are two kinds:
 
 Both draw as strokes with round ends and joins. Their width and colors go from the head to the tail, and their edges fade over one pixel at any width and zoom. The head moves on between the points a trail keeps, so the newest point can lie just behind it. When that point lies closer to the head than the ribbon is wide there, the head takes its place, so the ribbon never turns on a segment shorter than its width, which would dent its edge at the head.
 
+One `Trail` serves every swing of a blade. Set `emitting` to `false` between two swings: the last band keeps fading, and the next one starts where the tip is when `emitting` turns on again. What jumps to another place while its trail emits, such as a character that respawns, calls `trail:teleport(position)`, so no band crosses the way between the two places.
+
 ```lua
 local graphics2d = require('haylen.graphics2d')
 local input = require('haylen.input')

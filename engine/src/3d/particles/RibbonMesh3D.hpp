@@ -33,6 +33,9 @@ class RibbonMesh3D final {
         float along = 0.0F;
     };
 
+    // The points that a ribbon of several lines takes at most for each point of its lines, since every line has at least two points and an end of a line takes two more.
+    static constexpr std::size_t kRoomPerPoint = 2;
+
     // Makes room for ribbons of up to as many points each, which must be at least two.
     void reserve(graphics::Device& device, std::size_t ribbons, std::size_t points, Writer writer = Writer::Cpu);
 
@@ -40,6 +43,9 @@ class RibbonMesh3D final {
     void clear() noexcept;
     void start(std::optional<math::Vec3> alignment = {}) noexcept;
     void add(const Point& point);
+
+    // Ends the line of points inside the ribbon, so the next point starts another one and nothing draws between the two.
+    void endLine();
     void upload(graphics::Device& device);
 
     // Shows the first ribbons as a compute program of the frame writes them, inside the box, or none.
@@ -55,13 +61,14 @@ class RibbonMesh3D final {
     }
 
   private:
-    // Turns the points of the last ribbon along its line, or drops a ribbon of a single point.
+    // Turns the points of the last line along it, or drops a line of a single point.
     void finish();
 
     // Repeats the last point of the last ribbon up to the points of a ribbon, so its segments past the end have no area.
     void fill();
     [[nodiscard]] math::Vec3 getDirection(std::size_t point) const noexcept;
     void resize(std::size_t vertices);
+    void copyVertex(std::size_t from, std::size_t to) noexcept;
 
     graphics3d::Mesh3D mesh;
     graphics3d::MeshData3D data;
@@ -71,7 +78,8 @@ class RibbonMesh3D final {
     std::size_t pointCount = 0;
     Writer madeFor = Writer::Cpu;
 
-    // The first point of the ribbon that is being written and the points written so far.
+    // The first point of the ribbon that is being written, the first one of its last line and the points written so far.
+    std::size_t begin = 0;
     std::size_t first = 0;
     std::size_t written = 0;
     bool empty = true;

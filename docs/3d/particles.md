@@ -282,6 +282,8 @@ function Scene:update(dt)
 end
 ```
 
+One trail serves every swing of a sword. Set `emitting` to `false` between two swings: the last band keeps fading, and the next one starts where the tip is when `emitting` turns on again. What jumps to another place while its trail emits, such as a character that respawns, calls `slash:teleport(position)`, so no band crosses the way between the two places.
+
 This trail leaves the tread of a tire on the ground, with a tread of half a meter that repeats. It stays dark for most of its life and then fades:
 
 ```lua

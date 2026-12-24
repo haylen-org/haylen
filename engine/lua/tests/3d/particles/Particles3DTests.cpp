@@ -176,8 +176,11 @@ TEST_F(Particles3DTest, LeavesATrailBehindAMovingPoint) {
         end
 
         trail:configure({widthEnd = 0.1})
-        return trail.count .. ' ' .. trail:point(1).x .. ' ' .. trail:point(trail.count).x .. ' ' .. trail.config.textureMode .. ' ' .. tostring(trail.alive)
-    )"), "12 5.0 0.0 tile true");
+        local told = trail.count .. ' ' .. trail:point(1).x .. ' ' .. trail:point(trail.count).x .. ' ' .. trail.config.textureMode .. ' ' .. tostring(trail.alive)
+        trail:teleport({20, 0, 0})
+        trail:update(0)
+        return told .. ' ' .. trail:point(2).x .. ' ' .. trail:point(3).x
+    )"), "12 5.0 0.0 tile true 20.0 5.0");
     // clang-format on
 }
 

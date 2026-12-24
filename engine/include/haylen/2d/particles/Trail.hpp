@@ -15,7 +15,7 @@ class Renderer2D;
 
 namespace haylen::particles2d {
 
-// A ribbon that follows a moving point, such as a blade tip, a projectile or a streamer. It adds a point whenever its position moves `minDistance` away from the last one and drops the points older than its lifetime, and its width and colors go from the head to the tail. A trail that stops emitting keeps fading until its last point expires.
+// A ribbon that follows a moving point, such as a blade tip, a projectile or a streamer. It adds a point whenever its position moves `minDistance` away from the last one and drops the points older than its lifetime, and its width and colors go from the head to the tail. A trail that stops emitting keeps fading until its last point expires, and one that emits again starts a band of its own where it is then, beside what still fades.
 class Trail final {
   public:
     struct Options {
@@ -39,27 +39,44 @@ class Trail final {
         return points.size();
     }
     [[nodiscard]] bool isAlive() const noexcept {
-        return emitting || !points.empty();
+        return emits || !points.empty();
     }
     [[nodiscard]] const Options& getOptions() const noexcept {
         return options;
     }
     void setOptions(Options value);
 
+    // Moves the trail without a band over the way, as a jump to another place: the points it left keep fading where they are, and a band of its own starts at the position.
+    void teleport(math::Vec2 value) noexcept;
+
+    // Whether the trail adds points, while the points it left keep fading. A trail that emits again never joins its new points to those of before.
+    [[nodiscard]] bool isEmitting() const noexcept {
+        return emits;
+    }
+    void setEmitting(bool value) noexcept;
+
     math::Vec2 position{};
-    bool emitting = true;
 
   private:
+    // A point with its age in seconds and whether a band starts at it, which nothing joins to the older points.
     struct Point {
         math::Vec2 position{};
         float age = 0.0F;
+        bool starts = false;
     };
 
     static constexpr std::size_t kMaxPoints = 4096;
 
     static void validate(const Options& settings);
 
+    // Draws the band that the line holds and starts the next one.
+    void drawLine(graphics2d::Renderer2D& renderer) const;
+
     Options options;
+    bool emits = true;
+
+    // Whether the next point starts a band of its own.
+    bool lifted = false;
 
     // The points of the ribbon from the oldest to the newest.
     std::vector<Point> points;

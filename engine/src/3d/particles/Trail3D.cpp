@@ -87,6 +87,16 @@ void Trail3D::setPosition(math::Vec3 value) {
     position = value;
 }
 
+void Trail3D::teleport(math::Vec3 value) {
+    setPosition(value);
+    lifted = true;
+}
+
+void Trail3D::setEmitting(bool value) noexcept {
+    lifted = lifted || (value && !emits);
+    emits = value;
+}
+
 void Trail3D::setOptions(Options value) {
     check(value);
     if (value.maxPoints != points.size()) {
@@ -119,7 +129,7 @@ void Trail3D::update(float deltaSeconds) {
         --count;
     }
 
-    if (emitting) {
+    if (emits) {
         lead();
     }
 
@@ -131,7 +141,12 @@ void Trail3D::lead() {
     if (count == 0) {
         points[newest] = {.position = position};
         count = 1;
+    } else if (lifted) {
+        extend({.position = position, .way = at(0).way, .starts = true});
+        extend({.position = position, .way = at(0).way});
     }
+
+    lifted = false;
 
     // A single point is the one that stays, and a head starts from it.
     if (count == 1) {
@@ -176,6 +191,9 @@ void Trail3D::write() {
         const float stretched = length > 0.0F ? (point.way - tail) / length : 0.0F;
         const float along = tiles ? point.way / options.tileLength - base : stretched;
         ribbon->add({.position = point.position, .width = width, .color = ParticleLook3D::blend(options.colors, options.colorTimes, life), .along = along});
+        if (point.starts) {
+            ribbon->endLine();
+        }
     }
 
     ribbon->upload(kit->getDevice());
@@ -184,7 +202,7 @@ void Trail3D::write() {
 void Trail3D::show(graphics3d::RenderWorld3D& world) {
     world.remove(instance);
     material = kit->getMaterial({.surface = ParticleKit3D::Surface::Ribbon, .blend = options.blend, .lit = options.lit, .softDistance = options.softDistance, .renderOrder = options.renderOrder}, options.texture);
-    ribbon->reserve(kit->getDevice(), 1, points.size());
+    ribbon->reserve(kit->getDevice(), 1, points.size() * RibbonMesh3D::kRoomPerPoint);
     graphics3d::RenderWorld3D::InstanceOptions shown;
     shown.mesh = ribbon->getMesh();
     shown.materials = {*material};

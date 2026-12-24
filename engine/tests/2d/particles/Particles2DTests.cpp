@@ -1141,7 +1141,7 @@ TEST_F(Particles2DTest, TrailsDrawRibbonsBehindParticlesAndPoints) {
     }
 
     EXPECT_EQ(blade.getCount(), 4U);
-    blade.emitting = false;
+    blade.setEmitting(false);
     EXPECT_TRUE(blade.isAlive());
     blade.update(1.0F);
     EXPECT_EQ(blade.getCount(), 0U);
@@ -1194,6 +1194,38 @@ TEST_F(Particles2DTest, TrailsDrawRibbonsBehindParticlesAndPoints) {
     });
     // clang-format on
     EXPECT_EQ(crowdedVertices, smoothVertices);
+
+    // A trail that emits again somewhere else draws two ribbons with ends of their own, and none over the way between them.
+    Trail near({.lifetime = 5.0F, .minDistance = 10.0F, .widthEnd = 12.0F});
+    Trail far({.lifetime = 5.0F, .minDistance = 10.0F, .widthEnd = 12.0F});
+    Trail jumping({.lifetime = 5.0F, .minDistance = 10.0F, .widthEnd = 12.0F});
+    // clang-format off
+    const auto run = [](Trail& trail, float from) {
+        for (const float way : {0.0F, 40.0F, 80.0F}) {
+            trail.position = {from + way, 0.0F};
+            trail.update(0.05F);
+        }
+    };
+    // clang-format on
+    run(near, 0.0F);
+    near.setEmitting(false);
+    run(far, 500.0F);
+    run(jumping, 0.0F);
+    jumping.setEmitting(false);
+    jumping.position = {500.0F, 0.0F};
+    jumping.setEmitting(true);
+    run(jumping, 500.0F);
+
+    // clang-format off
+    const std::size_t apart = drawn([&](graphics2d::Renderer2D& renderer) {
+        near.draw(renderer);
+        far.draw(renderer);
+    });
+    const std::size_t jumped = drawn([&](graphics2d::Renderer2D& renderer) {
+        jumping.draw(renderer);
+    });
+    // clang-format on
+    EXPECT_EQ(jumped, apart);
 }
 
 TEST_F(Particles2DTest, SystemsMoveScaleAndRestartTheirEmitters) {

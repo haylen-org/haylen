@@ -20,7 +20,7 @@ namespace haylen::particles3d {
 class ParticleKit3D;
 class RibbonMesh3D;
 
-// A ribbon that follows a moving point, such as the streak of a sword, a comet or the marks of tires, and draws as a part of a render world. It adds a point whenever its position moves `minDistance` away from the last one and drops the points older than its lifetime, and its width and colors go over the life of each point, from the head to the tail. A trail that stops emitting keeps fading until its last point expires. The trails that `Particles3DPlugin::makeTrail` makes draw, and one made without the plugin only moves.
+// A ribbon that follows a moving point, such as the streak of a sword, a comet or the marks of tires, and draws as a part of a render world. It adds a point whenever its position moves `minDistance` away from the last one and drops the points older than its lifetime, and its width and colors go over the life of each point, from the head to the tail. A trail that stops emitting keeps fading until its last point expires, and one that emits again starts a band of its own where it is then, beside what still fades. The trails that `Particles3DPlugin::makeTrail` makes draw, and one made without the plugin only moves.
 class Trail3D final : public graphics3d::RenderWorld3D::Part {
   public:
     // Whether the ribbon turns toward the camera or keeps the plane that lies across `alignment`.
@@ -80,7 +80,7 @@ class Trail3D final : public graphics3d::RenderWorld3D::Part {
     // The points from the head at 0 to the tail. Throws `std::out_of_range` for an index past the count.
     [[nodiscard]] math::Vec3 getPoint(std::size_t index) const;
     [[nodiscard]] bool isAlive() const noexcept {
-        return emitting || count > 0;
+        return emits || count > 0;
     }
     [[nodiscard]] const Options& getOptions() const noexcept {
         return options;
@@ -96,8 +96,14 @@ class Trail3D final : public graphics3d::RenderWorld3D::Part {
     // Throws `std::invalid_argument` for a position that is not finite.
     void setPosition(math::Vec3 value);
 
-    // Whether the head leaves new points, while the points it left keep fading.
-    bool emitting = true;
+    // Moves the trail without a band over the way, as a jump to another place: the points it left keep fading where they are, and a band of its own starts at the position. Throws `std::invalid_argument` for a position that is not finite.
+    void teleport(math::Vec3 value);
+
+    // Whether the head leaves new points, while the points it left keep fading. A trail that emits again never joins its new points to those of before.
+    [[nodiscard]] bool isEmitting() const noexcept {
+        return emits;
+    }
+    void setEmitting(bool value) noexcept;
 
     void prepare(graphics3d::RenderWorld3D& world) override;
     [[nodiscard]] bool owns(graphics3d::MeshInstance3D shown) const noexcept override;
@@ -107,11 +113,12 @@ class Trail3D final : public graphics3d::RenderWorld3D::Part {
     void leave(graphics3d::RenderWorld3D& world) noexcept override;
 
   private:
-    // A point with its age in seconds and its way from the first point that the trail ever left, in meters.
+    // A point with its age in seconds, its way from the first point that the trail ever left, in meters, and whether a band starts at it, which nothing joins to the older points.
     struct Point {
         math::Vec3 position{};
         float age = 0.0F;
         float way = 0.0F;
+        bool starts = false;
     };
 
     static void check(const Options& settings);
@@ -126,6 +133,10 @@ class Trail3D final : public graphics3d::RenderWorld3D::Part {
     std::shared_ptr<ParticleKit3D> kit;
     Options options;
     math::Vec3 position{};
+    bool emits = true;
+
+    // Whether the next point starts a band of its own.
+    bool lifted = false;
 
     // The points in a ring from the newest, which the head moves, to the oldest.
     std::vector<Point> points;

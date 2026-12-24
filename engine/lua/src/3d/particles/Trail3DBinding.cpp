@@ -41,7 +41,8 @@ void Trail3DBinding::install(lua_State* L) {
     builder.method<&Trail3D::update>("update")
         .function("configure", &lua::Binding::native<&configure>)
         .function("point", &lua::Binding::native<&point>)
-        .field<&Trail3D::emitting>("emitting")
+        .method<&Trail3D::teleport>("teleport")
+        .accessor<&Trail3D::isEmitting, &Trail3D::setEmitting>("emitting")
         .property("config", &lua::Binding::native<&getConfig>)
         .meta("__eq", &lua::Binding::native<&lua::Userdata::equal<Trail3D>>)
         .install();

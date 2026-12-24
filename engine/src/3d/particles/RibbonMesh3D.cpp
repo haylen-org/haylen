@@ -46,6 +46,7 @@ void RibbonMesh3D::resize(std::size_t vertices) {
 void RibbonMesh3D::clear() noexcept {
     static constexpr float kFar = std::numeric_limits<float>::max();
     box = {.min = {kFar, kFar, kFar}, .max = {-kFar, -kFar, -kFar}};
+    begin = 0;
     first = 0;
     written = 0;
     across.reset();
@@ -56,12 +57,31 @@ void RibbonMesh3D::start(std::optional<math::Vec3> alignment) noexcept {
         finish();
     }
 
-    if (written > first) {
+    if (written > begin) {
         fill();
     }
 
+    begin = written;
     first = written;
     across = alignment;
+}
+
+// The points between two lines hold one side of the line before twice and then one side of the line after twice, so every triangle over the gap has two corners in one place and draws nothing.
+void RibbonMesh3D::endLine() {
+    if (written > first) {
+        finish();
+    }
+
+    if (written > begin) {
+        const std::size_t side = written * 2 - 1;
+        written += 2;
+        resize(written * 2);
+        for (std::size_t vertex = side + 1; vertex < written * 2; ++vertex) {
+            copyVertex(side, vertex);
+        }
+    }
+
+    first = written;
 }
 
 void RibbonMesh3D::add(const Point& point) {
@@ -116,12 +136,8 @@ void RibbonMesh3D::finish() {
         }
     }
 
-    if (!across) {
-        return;
-    }
-
     // A ribbon that lies across its alignment comes with its sides in place and a half width of 0, which the shader leaves as they are.
-    for (std::size_t point = first; point < written; ++point) {
+    for (std::size_t point = first; across && point < written; ++point) {
         const math::Vec4 tangent = data.tangents[point * 2];
         const math::Vec3 aside = math::Vec3::cross({tangent.x, tangent.y, tangent.z}, *across);
         const float length = aside.getLength();
@@ -131,22 +147,30 @@ void RibbonMesh3D::finish() {
         data.tangents[point * 2].w = 0.0F;
         data.tangents[point * 2 + 1].w = 0.0F;
     }
+
+    if (first > begin) {
+        copyVertex(first * 2, first * 2 - 2);
+        copyVertex(first * 2, first * 2 - 1);
+    }
 }
 
 void RibbonMesh3D::fill() {
     const std::size_t last = written - 1;
-    const std::size_t end = first + pointCount;
+    const std::size_t end = begin + pointCount;
     resize(end * 2);
     for (std::size_t vertex = written * 2; vertex < end * 2; ++vertex) {
-        const std::size_t source = last * 2 + vertex % 2;
-        data.positions[vertex] = data.positions[source];
-        data.normals[vertex] = data.normals[source];
-        data.tangents[vertex] = data.tangents[source];
-        data.uv0[vertex] = data.uv0[source];
-        data.colors[vertex] = data.colors[source];
+        copyVertex(last * 2 + vertex % 2, vertex);
     }
 
     written = end;
+}
+
+void RibbonMesh3D::copyVertex(std::size_t from, std::size_t to) noexcept {
+    data.positions[to] = data.positions[from];
+    data.normals[to] = data.normals[from];
+    data.tangents[to] = data.tangents[from];
+    data.uv0[to] = data.uv0[from];
+    data.colors[to] = data.colors[from];
 }
 
 void RibbonMesh3D::showWritten(std::size_t ribbons, const math::Box3D& bounds) {

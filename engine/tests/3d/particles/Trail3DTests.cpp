@@ -1,6 +1,8 @@
 #include <gtest/gtest.h>
 
+#include <cstddef>
 #include <stdexcept>
+#include <vector>
 
 #include "haylen/3d/particles/Trail3D.hpp"
 
@@ -27,12 +29,37 @@ TEST_F(Trail3DTest, KeepsAPointForEachDistanceUntilItsLifeEnds) {
     EXPECT_FLOAT_EQ(trail.getPoint(trail.getCount() - 1).x, 5.0F);
     EXPECT_THROW(static_cast<void>(trail.getPoint(trail.getCount())), std::out_of_range);
 
-    trail.emitting = false;
+    trail.setEmitting(false);
     trail.update(0.75F);
     EXPECT_TRUE(trail.isAlive());
     trail.update(1.0F);
     EXPECT_EQ(trail.getCount(), 0U);
     EXPECT_FALSE(trail.isAlive());
+}
+
+// The first point of a band lies where the trail is once it emits again or jumped, so its ribbon never crosses the way in between.
+TEST_F(Trail3DTest, StartsABandOfItsOwnOnceItEmitsAgainOrJumps) {
+    Trail3D trail({.lifetime = 60.0F, .minDistance = 0.5F});
+    for (const float place : {0.0F, 1.0F}) {
+        trail.setPosition({place, 0.0F, 0.0F});
+        trail.update(kStep);
+    }
+
+    trail.setEmitting(false);
+    trail.setPosition({10.0F, 0.0F, 0.0F});
+    trail.setEmitting(true);
+    trail.update(kStep);
+    trail.setPosition({11.0F, 0.0F, 0.0F});
+    trail.update(kStep);
+    trail.teleport({20.0F, 0.0F, 0.0F});
+    trail.update(kStep);
+
+    std::vector<float> places;
+    for (std::size_t index = 0; index < trail.getCount(); ++index) {
+        places.push_back(trail.getPoint(index).x);
+    }
+
+    EXPECT_EQ(places, (std::vector<float>{20.0F, 20.0F, 11.0F, 11.0F, 10.0F, 1.0F, 1.0F, 0.0F}));
 }
 
 TEST_F(Trail3DTest, KeepsItsNewestPointsAndItsOptionsWhenItRefusesOthers) {

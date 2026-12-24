@@ -831,7 +831,7 @@ scene.push({
 | --- | --- | --- | --- |
 | `x`, `y` | number | read and write | The point the trail follows. |
 | `position` | Vec2 | read and write | The same point as a vector. |
-| `emitting` | boolean | read and write | Whether the trail adds points. A trail that stops keeps fading until its last point expires. |
+| `emitting` | boolean | read and write | Whether the trail adds points. A trail that stops keeps fading until its last point expires, and one that starts again begins a band of its own at its position, which nothing joins to the band that still fades. |
 | `count` | integer | read | The points the trail keeps. |
 | `alive` | boolean | read | The value is `true` while the trail emits or keeps points. |
 | `config` | table | read | The options of the trail as a table that `particles2d.newTrail` takes. |
@@ -839,6 +839,10 @@ scene.push({
 ### trail:update(dt)
 
 Ages the points by `dt` seconds and adds a point when the position moved far enough.
+
+### trail:teleport(position)
+
+Moves the trail to `position` without a band over the way, for what it follows that jumps to another place. The points it left keep fading where they are, and the next update starts a band of its own there.
 
 ### trail:draw()
 
