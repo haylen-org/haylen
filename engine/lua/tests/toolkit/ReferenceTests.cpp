@@ -30,8 +30,8 @@ class ReferenceTest : public ::testing::Test {
 
     [[nodiscard]] static std::string readFile(const std::filesystem::path& path);
 
-    // Whether the text names the member as the reference writes it, after a dot, after a colon or in backticks.
-    [[nodiscard]] static bool mentions(std::string_view text, std::string_view name);
+    // The names that the text holds as the reference writes a member: after a dot, after a colon or in backticks.
+    [[nodiscard]] static std::set<std::string> readMembers(std::string_view text);
 
     [[nodiscard]] static bool isCamelCase(std::string_view name);
 
@@ -98,19 +98,21 @@ std::string ReferenceTest::readFile(const std::filesystem::path& path) {
     return {std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
 }
 
-bool ReferenceTest::mentions(std::string_view text, std::string_view name) {
-    for (std::size_t found = text.find(name); found != std::string_view::npos; found = text.find(name, found + 1)) {
-        const char before = found == 0 ? ' ' : text[found - 1];
-        const std::size_t end = found + name.size();
-        const char after = end < text.size() ? text[end] : ' ';
-        const bool marked = before == '.' || before == ':' || before == '`';
-        const bool whole = std::isalnum(static_cast<unsigned char>(after)) == 0 && after != '_';
-        if (marked && whole) {
-            return true;
+std::set<std::string> ReferenceTest::readMembers(std::string_view text) {
+    std::set<std::string> names;
+    std::size_t at = 0;
+    while ((at = text.find_first_of(".:`", at)) != std::string_view::npos) {
+        const std::size_t start = ++at;
+        while (at < text.size() && (std::isalnum(static_cast<unsigned char>(text[at])) != 0 || text[at] == '_')) {
+            ++at;
+        }
+
+        if (at > start) {
+            names.emplace(text.substr(start, at - start));
         }
     }
 
-    return false;
+    return names;
 }
 
 bool ReferenceTest::isCamelCase(std::string_view name) {
@@ -188,14 +190,14 @@ TEST_F(ReferenceTest, NamesEveryFieldOfAModuleOnItsPageInCamelCase) {
         collectNames(L, -1, names);
         lua_pop(L, 1);
 
-        const std::string page = readPage(module);
+        const std::set<std::string> page = readMembers(readPage(module));
         for (const std::string& name : names) {
             const bool isType = std::isupper(static_cast<unsigned char>(name.front())) != 0;
             if (!isType && !isCamelCase(name)) {
                 misnamed.insert(std::format("{}.{}", module, name));
             }
 
-            if (!mentions(page, name)) {
+            if (!page.contains(name)) {
                 undocumented.insert(std::format("{}.{}", module, name));
             }
         }
@@ -207,7 +209,7 @@ TEST_F(ReferenceTest, NamesEveryFieldOfAModuleOnItsPageInCamelCase) {
 
 // A property that a method `setX` also sets would give one state two ways in, so a setter that takes more than the value is a method named after what it does, such as `reparent`, and the property stays read-only.
 TEST_F(ReferenceTest, NamesEveryMemberOfABoundTypeInTheReferenceInCamelCaseAndOnce) {
-    const std::string reference = readReference();
+    const std::set<std::string> reference = readMembers(readReference());
     lua_State* L = fixture.lua();
 
     std::set<std::string> undocumented;
@@ -264,7 +266,7 @@ TEST_F(ReferenceTest, NamesEveryMemberOfABoundTypeInTheReferenceInCamelCaseAndOn
                 misnamed.insert(std::format("{}.{}", type, member));
             }
 
-            if (!mentions(reference, member)) {
+            if (!reference.contains(member)) {
                 undocumented.insert(std::format("{}.{}", type, member));
             }
         }

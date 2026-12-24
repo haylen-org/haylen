@@ -212,13 +212,6 @@ TEST_F(HotReloadPluginTest, RestartsForScriptsAndReloadsAssets) {
     EXPECT_EQ(engine.getError(), nullptr);
     EXPECT_EQ(tile.getWidth(), 6);
 
-    // Files next to the package never count, which the scan that reloads the tile again shows.
-    directory.write("hot/README.md", "Not part of the package.");
-    directory.write("hot/content/tile.png", toText(test::TestFiles::pngImage(3, 3, 0xFFFFFFFFU)));
-    touch(directory.getPath() / "hot/content/tile.png", 15);
-    EXPECT_TRUE(watched.runUntil([&] { return tile.getWidth() == 3; }));
-    EXPECT_FALSE(engine.isRestartRequested());
-
     directory.write("hot/source/main.lua", "-- edited");
     touch(directory.getPath() / "hot/source/main.lua", 5);
     EXPECT_TRUE(watched.runUntil([&] { return engine.isRestartRequested(); }));

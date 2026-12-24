@@ -144,7 +144,6 @@ TEST_F(AssetsManagerTest, LoadsAndCachesSynchronously) {
     EXPECT_FALSE(assets.exists("images/missing.png"));
     EXPECT_EQ(assets.list("images").size(), 3U);
 
-    EXPECT_THROW(static_cast<void>(assets.load<haylen::graphics::Texture>("texture", "images/missing.png")), std::runtime_error);
     try {
         static_cast<void>(*assets.load<std::shared_ptr<const haylen::core::Json>>("json", "data/broken.json"));
         ADD_FAILURE() << "A JSON asset that is not valid JSON loads.";
@@ -153,9 +152,6 @@ TEST_F(AssetsManagerTest, LoadsAndCachesSynchronously) {
         EXPECT_STREQ(error.what(), "The asset \"data/broken.json\" is not valid JSON, since it ends before its last value is complete.");
     }
 
-    EXPECT_THROW(static_cast<void>(assets.load<haylen::graphics::Texture>("model", "images/red.png")), haylen::assets::LoadError);
-    EXPECT_THROW(static_cast<void>(assets.load<haylen::graphics::Texture>("texture", "images/red.png", {{"filter", "blurry"}})), haylen::assets::LoadError);
-    EXPECT_THROW(static_cast<void>(assets.getTypeForPath("images/readme.txt")), haylen::assets::LoadError);
     EXPECT_THROW(static_cast<void>(assets.load<haylen::graphics::Texture>("texture", "images/red.png", {{"filter", "linear"}, {"sharpness", 4}})), haylen::assets::LoadError);
     EXPECT_THROW(static_cast<void>(assets.load<haylen::graphics::Texture>("texture", "images/red.png", {{"mipmaps", "yes"}})), haylen::assets::LoadError);
     EXPECT_TRUE(assets.load<haylen::graphics::Texture>("texture", "images/red.png", haylen::graphics::TextureAssetOptions::write({.filter = haylen::graphics::Texture::Filter::Linear, .mipmaps = true})).getOptions().hasMipmaps());

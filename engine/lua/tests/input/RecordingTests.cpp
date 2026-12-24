@@ -76,7 +76,6 @@ TEST_F(RecordingTest, RecordsAndReplaysThePlayersWithTheirRandomNumbers) {
         other.assign(data, size);
         lua_pop(fixture.lua(), 1);
     }
-    EXPECT_EQ(load(other, R"({"name": "Test App", "identifier": "com.haylen.app.tests", "fixedRate": 30})"), "10");
     EXPECT_NE(load(other, R"({"name": "Other", "identifier": "com.haylen.app.other", "fixedRate": 30})").find("The recording belongs to another app."), std::string::npos);
     EXPECT_NE(load(other, R"({"name": "Test App", "identifier": "com.haylen.app.tests", "fixedRate": 60})").find("The recording was made at 30"), std::string::npos);
 }

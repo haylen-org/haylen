@@ -1,13 +1,9 @@
 #include <gtest/gtest.h>
 
-#include <exception>
 #include <string>
 
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/core/Engine.hpp"
-#include "haylen/debug/DebugPlugin.hpp"
-#include "haylen/debug/Inspector.hpp"
-#include "haylen/debug/TypeInspector.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/GamepadButton.hpp"
 #include "haylen/input/Key.hpp"
@@ -187,35 +183,6 @@ TEST_F(Picking3DTest, PicksAndSteersWithTheKeysAndTheGamepad) {
     stick({0.0F, 0.0F});
     frames(2);
     EXPECT_NEAR(number("instance.transform:column(4).y"), raised, 0.001);
-}
-
-// The inspector edits a transform of 3D and a matrix as their numbers apart by commas, and refuses a text that holds another count of numbers.
-TEST_F(Picking3DTest, EditsTransformsAndMatricesAsTheirNumbers) {
-    // clang-format off
-    getFixture().runLua(R"(
-        node = tree:add({})
-        instance = world:add({mesh = triangle, materials = {material}})
-        debug.watch('node', node)
-        debug.watch('instance', instance)
-    )");
-    // clang-format on
-    haylen::debug::TypeInspector& inspector = getEngine().getService<haylen::debug::DebugPlugin>().getInspector();
-    inspector.set(haylen::debug::Inspector::splitPath("watched.node.transform"), "1, 2, 3, 0, 0, 0, 1, 2, 2, 2");
-    EXPECT_NEAR(number("node.y"), 2.0, 0.001);
-    EXPECT_NEAR(number("node.scale.z"), 2.0, 0.001);
-
-    inspector.set(haylen::debug::Inspector::splitPath("watched.instance.transform"), "1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 4, 5, 6, 1");
-    EXPECT_NEAR(number("instance.transform:column(4).y"), 5.0, 0.001);
-
-    std::string refused;
-    try {
-        inspector.set(haylen::debug::Inspector::splitPath("watched.node.transform"), "1, 2, 3");
-    } catch (const std::exception& error) {
-        refused = error.what();
-    }
-
-    EXPECT_NE(refused.find("The value at \"watched.node.transform\" takes 10 numbers apart by commas"), std::string::npos);
-    EXPECT_NEAR(number("node.x"), 1.0, 0.001);
 }
 
 } // namespace haylen::lua::debug

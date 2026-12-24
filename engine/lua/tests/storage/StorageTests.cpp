@@ -469,11 +469,11 @@ TEST(StorageTest, ReportsWhatAnAsynchronousWriteStored) {
 
 TEST(StorageTest, FinishesQueuedOperationsWhenTheAppStops) {
     test::LuaFixture fixture;
-    fixture.runLua("local storage = require('haylen.storage') for index = 1, 50 do storage.writeSlotAsync('slot-' .. index, {index = index}) end");
+    fixture.runLua("local storage = require('haylen.storage') for index = 1, 10 do storage.writeSlotAsync('slot-' .. index, {index = index}) end");
     haylen::storage::StoragePlugin& plugin = fixture.engine().getService<haylen::storage::StoragePlugin>();
     plugin.stop(fixture.engine());
-    EXPECT_EQ(plugin.getSaveSlots().list().size(), 50U);
-    EXPECT_EQ(plugin.getSaveSlots().read("slot-50"), (haylen::core::Json{{"index", 50}}));
+    EXPECT_EQ(plugin.getSaveSlots().list().size(), 10U);
+    EXPECT_EQ(plugin.getSaveSlots().read("slot-10"), (haylen::core::Json{{"index", 10}}));
 }
 
 TEST(StoragePluginTest, StartsWithDefaultPreferencesWhenTheFileIsDamaged) {

@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <exception>
 #include <memory>
 #include <span>
 #include <string>
@@ -72,6 +73,10 @@ class ScriptInspectorTest : public ::testing::Test {
             end
         )");
         // clang-format on
+    }
+
+    [[nodiscard]] double number(const std::string& expression) {
+        return std::stod(fixture.lua("return " + expression));
     }
 
     test::LuaFixture fixture;
@@ -181,6 +186,38 @@ TEST(InspectorKeyTest, ShowsTheWindowInDevelopmentWithItsKey) {
     fixture.frames(1);
     EXPECT_TRUE(plugin.isInspectorVisible());
     EXPECT_EQ(fixture.lua("return require('haylen.debug').inspectorKey()"), "f6");
+}
+
+// The inspector edits a transform of 3D and a matrix as their numbers apart by commas, and refuses a text that holds another count of numbers.
+TEST_F(ScriptInspectorTest, EditsTransformsAndMatricesAsTheirNumbers) {
+    // clang-format off
+    fixture.runLua(R"(
+        local graphics3d, m = require('haylen.graphics3d'), require('haylen.math')
+        nodesWorld = require('haylen.nodes').newWorld()
+        local triangle = graphics3d.newMesh({positions = {m.vec3(-1, -1, 0), m.vec3(1, -1, 0), m.vec3(0, 1, 0)}, indices = {1, 2, 3}})
+        node = require('haylen.nodes3d').tree(nodesWorld):add({})
+        instance = graphics3d.renderWorld(nodesWorld):add({mesh = triangle, materials = {graphics3d.newMaterial({})}})
+        debugging.watch('node', node)
+        debugging.watch('instance', instance)
+    )");
+    // clang-format on
+    haylen::debug::TypeInspector& inspector = fixture.engine().getService<haylen::debug::DebugPlugin>().getInspector();
+    inspector.set(haylen::debug::Inspector::splitPath("watched.node.transform"), "1, 2, 3, 0, 0, 0, 1, 2, 2, 2");
+    EXPECT_NEAR(number("node.y"), 2.0, 0.001);
+    EXPECT_NEAR(number("node.scale.z"), 2.0, 0.001);
+
+    inspector.set(haylen::debug::Inspector::splitPath("watched.instance.transform"), "1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 4, 5, 6, 1");
+    EXPECT_NEAR(number("instance.transform:column(4).y"), 5.0, 0.001);
+
+    std::string refused;
+    try {
+        inspector.set(haylen::debug::Inspector::splitPath("watched.node.transform"), "1, 2, 3");
+    } catch (const std::exception& error) {
+        refused = error.what();
+    }
+
+    EXPECT_NE(refused.find("The value at \"watched.node.transform\" takes 10 numbers apart by commas"), std::string::npos);
+    EXPECT_NEAR(number("node.x"), 1.0, 0.001);
 }
 
 } // namespace haylen::lua::debug

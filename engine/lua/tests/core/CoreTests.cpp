@@ -701,6 +701,9 @@ TEST(JobsTest, SplitsLongWorkAcrossFrames) {
     fixture.frames(1);
     EXPECT_NE(fixture.lua("return other"), "0");
 
+    // A budget that grows while the jobs run reaches their next frame.
+    fixture.runLua("jobs.setBudget(50)");
+
     // The budget is time, which a loaded machine gives the jobs less of, so the jobs take as many frames as the machine needs. Each frame still moves a job on, so the jobs end within as many frames as they take steps.
     const long long steps = 600000;
     long long done = std::stoll(fixture.lua("return progress + other"));

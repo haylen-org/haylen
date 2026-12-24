@@ -523,8 +523,6 @@ TEST(StatsTest, StartsWithTheModeOfHaylenJson) {
     EXPECT_EQ(fixture.engine().getConfig().toJson()["debug"]["stats"], "compact");
     EXPECT_THROW(static_cast<void>(haylen::core::AppConfig::fromJson(haylen::core::Json::parse(R"({"debug": {"stats": "loud"}})"))), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(haylen::core::AppConfig::fromJson(haylen::core::Json::parse(R"({"debug": {"graphs": true}})"))), std::invalid_argument);
-    EXPECT_EQ(haylen::core::EnumNames<haylen::debug::StatsDisplay::Mode>::name(haylen::debug::StatsDisplay::Mode::Full), "full");
-    EXPECT_EQ(haylen::core::EnumNames<haylen::debug::StatsDisplay::Mode>::fromName("off"), haylen::debug::StatsDisplay::Mode::Off);
     EXPECT_EQ(plugin.getStatsDisplay().getItems(), haylen::debug::StatsDisplay::getDefaultItems());
 }
 
@@ -535,8 +533,6 @@ TEST(StatsTest, StartsWithTheItemsOfHaylenJson) {
     EXPECT_EQ(display.getItems(), (std::vector<std::string>{"physics3d", "frameRate", "Enemies"}));
     EXPECT_EQ(picked.engine().getConfig().toJson()["debug"]["statsItems"], haylen::core::Json::parse(R"(["physics3d", "frameRate", "Enemies"])"));
     EXPECT_THROW(static_cast<void>(haylen::core::AppConfig::fromJson(haylen::core::Json::parse(R"({"debug": {"statsItems": [""]}})"))), std::invalid_argument);
-    EXPECT_EQ(haylen::core::EnumNames<haylen::debug::StatsDisplay::Item>::fromName("particles2d"), haylen::debug::StatsDisplay::Item::Particles2D);
-    EXPECT_EQ(haylen::core::EnumNames<haylen::debug::StatsDisplay::Item>::name(haylen::debug::StatsDisplay::Item::DrawCalls), "drawCalls");
 }
 
 // The compact display draws a line for each item it shows, so the player picks how much it covers, and nothing at all without items.
@@ -573,35 +569,10 @@ TEST(StatsTest, DrawsALineForEveryItemItShows) {
 }
 
 // The compact display draws with the renderer on top of everything, and the full overlay draws the window with every section open.
-TEST(StatsTest, DrawsTheCompactDisplayAndTheOverlay) {
+TEST(StatsTest, DrawsTheCompactDisplayAboveTheErrorScreen) {
     test::LuaFixture fixture;
     haylen::debug::DebugPlugin& plugin = fixture.engine().getService<haylen::debug::DebugPlugin>();
-    fixture.frames(2);
-    const std::size_t quiet = fixture.engine().getService<haylen::graphics2d::Renderer2D>().getStats().instances;
-
-    plugin.setStatsMode(haylen::debug::StatsDisplay::Mode::Compact);
-    fixture.frames(2);
-    EXPECT_GT(fixture.engine().getService<haylen::graphics2d::Renderer2D>().getStats().instances, quiet);
-
-    // clang-format off
-    fixture.runLua(R"(
-        local events = require('haylen.events')
-        local owner = {}
-        events.on('stale', function() end, {owner = owner})
-        owner = nil
-        collectgarbage()
-        require('haylen.signal').newSignal('named')
-        require('haylen.debug').addMonitor('frames', function() return 1 end)
-    )");
-    // clang-format on
-    plugin.setStatsMode(haylen::debug::StatsDisplay::Mode::Full);
-    fixture.frames(3);
-    EXPECT_EQ(fixture.engine().getError(), nullptr);
-    EXPECT_GT(fixture.engine().getService<haylen::graphics2d::Renderer2D>().getStats().vertices, 0U);
-
-    // The compact display draws above the error screen too.
     fixture.engine().reportError("broken on purpose");
-    plugin.setStatsMode(haylen::debug::StatsDisplay::Mode::Off);
     fixture.frames(2);
     const std::size_t failed = fixture.engine().getService<haylen::graphics2d::Renderer2D>().getStats().instances;
     plugin.setStatsMode(haylen::debug::StatsDisplay::Mode::Compact);

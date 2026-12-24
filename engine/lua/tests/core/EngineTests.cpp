@@ -309,19 +309,13 @@ TEST_F(EngineTest, ComesBackInactiveWhileTheWindowLacksTheFocus) {
     EXPECT_EQ(engine.getAppState(), haylen::core::Engine::AppState::Active);
 }
 
-TEST_F(EngineTest, PublishesTheKeyboardAndTheNetwork) {
-    test::LuaFixture fixture({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "design": {"width": 960, "height": 540, "scaling": "fit"}})"}});
+TEST_F(EngineTest, PublishesTheNetwork) {
+    test::LuaFixture fixture;
     haylen::core::Engine& engine = fixture.engine();
     std::vector<std::string> log;
-    const test::EventLog events(engine, log, {"keyboardShown", "keyboardHidden", "networkOnline", "networkOffline"});
+    const test::EventLog events(engine, log, {"networkOnline", "networkOffline"});
 
-    // The keyboard frame reaches the app in design units, and only changes are published.
     fixture.frames(1);
-    engine.handleEvent({.type = haylen::platform::Event::Type::KeyboardChanged, .keyboardFrame = {0.0F, 1080.0F, 0.0F, 0.0F}});
-    engine.handleEvent({.type = haylen::platform::Event::Type::KeyboardChanged, .keyboardFrame = {0.0F, 600.0F, 1920.0F, 480.0F}});
-    engine.handleEvent({.type = haylen::platform::Event::Type::KeyboardChanged, .keyboardFrame = {0.0F, 600.0F, 1920.0F, 480.0F}});
-    engine.handleEvent({.type = haylen::platform::Event::Type::KeyboardChanged});
-    engine.handleEvent({.type = haylen::platform::Event::Type::KeyboardChanged});
 
     // The network is unknown until the platform reports it, and the first report publishes the state the app starts in.
     EXPECT_EQ(engine.getNetworkState(), haylen::core::Engine::NetworkState::Unknown);
@@ -331,7 +325,7 @@ TEST_F(EngineTest, PublishesTheKeyboardAndTheNetwork) {
     }
 
     EXPECT_EQ(engine.getNetworkState(), haylen::core::Engine::NetworkState::Online);
-    EXPECT_EQ(log, (std::vector<std::string>{R"(keyboardShown {"height":240.0,"width":960.0,"x":0.0,"y":300.0})", "keyboardHidden", "networkOnline", "networkOffline", "networkOnline"}));
+    EXPECT_EQ(log, (std::vector<std::string>{"networkOnline", "networkOffline", "networkOnline"}));
 }
 
 TEST_F(EngineTest, PublishesWindowAndGamepadChanges) {

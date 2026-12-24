@@ -741,8 +741,9 @@ TEST(InputAppTest, EditsATextFieldTheAppDrawsTheSameWithAndWithoutANativeField) 
         return fixture.lua("return table.concat(heard, ' ')");
     };
     // clang-format on
-    EXPECT_EQ(play(true), "Z|1-1 Z\xC3\xB3|2-2 Z\xC3\xB3!|3-3 Z\xC3\xB3|2-2 Z\xC3\xB3|1-2 Z\xC3\xB3|0-2 A|1-1 Z\xC3\xB3|0-2 1|1-1 next previous cancel submit");
-    EXPECT_EQ(play(false), play(true));
+    const std::string native = play(true);
+    EXPECT_EQ(native, "Z|1-1 Z\xC3\xB3|2-2 Z\xC3\xB3!|3-3 Z\xC3\xB3|2-2 Z\xC3\xB3|1-2 Z\xC3\xB3|0-2 A|1-1 Z\xC3\xB3|0-2 1|1-1 next previous cancel submit");
+    EXPECT_EQ(play(false), native);
 }
 
 // An app that only shows back what it hears gets undo and redo for its field, as an edit like any other and never as an action.
