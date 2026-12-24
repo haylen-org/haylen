@@ -2113,6 +2113,20 @@ class HaylenPageStreams {
         this.nextKey = 1;
     }
 
+    // Starts a stream, or returns the one that is open with the same arguments, whose memory its pushes share. A stream that the engine refused opens again, so its reason reaches the log again.
+    start(kind, args) {
+        for (const stream of this.open.values()) {
+            if (stream.kind === kind && !stream.refused && stream.args.every((value, index) => value === args[index])) {
+                return stream;
+            }
+        }
+
+        const stream = { key: this.nextKey++, kind, args, opened: false, refused: false, room: 0, sent: 0 };
+        this.open.set(stream.key, stream);
+        this.page.whenReady(() => this.page.engine.openStream(stream.key, kind, args));
+        return stream;
+    }
+
     // The size of what a video stream copies, from the natural size of each kind of source.
     static sourceSize(source) {
         if (typeof VideoFrame !== "undefined" && source instanceof VideoFrame) {
@@ -2142,6 +2156,7 @@ class HaylenPageStreams {
     opened(key, opened, room) {
         const stream = this.open.get(key);
         stream.opened = opened;
+        stream.refused = !opened;
         stream.room = room;
     }
 
@@ -2153,9 +2168,7 @@ class HaylenPageStreams {
 
     // A video stream hands each source to the engine side, which draws it into a canvas of its size and hands the RGBA pixels to the engine, which keeps the newest frame for its texture. In the Worker mode the page transfers the source to the worker as a `VideoFrame`, so the page never reads its pixels. Pushes before the stream opened, and of a video without its first frame yet, are dropped and return `false`.
     openVideo(id, name) {
-        const stream = { key: this.nextKey++, opened: false, room: 0, sent: 0 };
-        this.open.set(stream.key, stream);
-        this.page.whenReady(() => this.page.engine.openStream(stream.key, "video", [id, name]));
+        const stream = this.start("video", [id, name]);
         return { push: (source, timestamp) => this.pushVideo(stream, source, timestamp) };
     }
 
@@ -2172,9 +2185,7 @@ class HaylenPageStreams {
     // An audio stream hands interleaved `Float32Array` samples to the ring of the engine, and `push` returns how many frames fit. The capacity defaults to one second of frames.
     openAudio(id, name, options) {
         const { sampleRate, channels, capacity } = { capacity: options.sampleRate, ...options };
-        const stream = { key: this.nextKey++, opened: false, room: 0, sent: 0 };
-        this.open.set(stream.key, stream);
-        this.page.whenReady(() => this.page.engine.openStream(stream.key, "audio", [id, name, sampleRate, channels, capacity]));
+        const stream = this.start("audio", [id, name, sampleRate, channels, capacity]);
         return { push: (samples) => this.pushAudio(stream, samples, channels) };
     }
 
