@@ -1,6 +1,8 @@
 #include "development/ModuleReloader.hpp"
 
 #include <array>
+#include <set>
+#include <string>
 #include <utility>
 
 #include "development/ModuleClosures.hpp"
@@ -86,6 +88,9 @@ ModuleReloader::Result ModuleReloader::reload(const std::string& file) {
     // A module may put its value in `package.loaded` itself before it ends, for the modules that require it back, so the live value stands there again after the run.
     pushLoaded();
     const int live = top + 4;
+
+    // The run records what the new top level requires, while what a function required later stays, since the function may require it again.
+    std::set<std::string> dependencies = std::exchange(module.dependencies, {});
     graph.beginLoad(state, file, owner);
     lua_pushvalue(state, chunk);
     lua_pushstring(state, name.c_str());
@@ -95,6 +100,7 @@ ModuleReloader::Result ModuleReloader::reload(const std::string& file) {
         Runtime::protectedCall(state, 2, 1);
     } catch (const haylen::core::AppError& error) {
         graph.endLoad(state, false);
+        module.dependencies = std::move(dependencies);
         setLoaded(live);
         abandon();
         return {.status = Status::Failed, .error = error};

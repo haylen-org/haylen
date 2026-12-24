@@ -1135,6 +1135,14 @@ TEST_F(ModuleReloadTest, RemovesAModuleThatNoCodeRequiresInPlace) {
     EXPECT_NE(lua("return select(2, pcall(require, 'gone'))").find("The module \"gone\" was not found."), std::string::npos);
 }
 
+TEST_F(ModuleReloadTest, RemovesAModuleThatTheNewCodeNoLongerRequires) {
+    start({{"source/gone.lua", "return {}"}, {"source/user.lua", "require('gone') return {}"}, {"source/main.lua", "require('user')"}});
+    edit({{"source/user.lua", "return {}"}});
+    applyAndReport({}, {"source/gone.lua"});
+    EXPECT_FALSE(restarted());
+    EXPECT_EQ(lua("return tostring(package.loaded.gone)"), "nil");
+}
+
 TEST_F(ModuleReloadTest, RestartsForRemovedModulesThatCodeRequires) {
     const std::vector<std::pair<std::map<std::string, std::string>, std::string>> cases{
         {{{"source/gone.lua", "return {}"}, {"source/main.lua", "require('gone')"}}, "The module file \"source/gone.lua\" was removed, and a file of the app that is no module, such as \"source/main.lua\", requires it, so the app restarts."},

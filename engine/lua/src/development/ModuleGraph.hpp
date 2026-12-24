@@ -21,8 +21,9 @@ class ModuleGraph final {
         std::vector<std::string> names;
         std::string source;
 
-        // The package paths of the modules that this one required, at its top level or later.
+        // The package paths of the modules that the top level of this one required in its last load, and of the ones that its functions required later.
         std::set<std::string> dependencies;
+        std::set<std::string> laterDependencies;
         bool restartOnChange = false;
 
         // Whether the last reload of the file failed, so the code that runs is older than the file until the file holds that code again or a reload applies.
@@ -105,6 +106,7 @@ class ModuleGraph final {
     static int finishFirstLoad(lua_State* L);
 
     void recordRequire(lua_State* L, const std::string& name);
+    [[nodiscard]] static bool dependsOnAny(const Module& module, const std::set<std::string, std::less<>>& paths);
     int load(lua_State* L, const std::string& name, const std::string& path);
     void abandonFirstLoad(lua_State* L, const std::string& path, int chunk, int owner, std::size_t depth);
 

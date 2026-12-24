@@ -44,8 +44,8 @@ std::vector<std::string> ModuleGraph::order(const std::vector<std::string>& path
         }
 
         if (const Module* module = find(path)) {
-            for (const std::string& required : module->dependencies) {
-                visit(required);
+            for (const std::set<std::string>* dependencies : {&module->dependencies, &module->laterDependencies}) {
+                std::ranges::for_each(*dependencies, visit);
             }
         }
 
@@ -71,7 +71,7 @@ std::vector<std::string> ModuleGraph::findDependents(const std::vector<std::stri
         grew = false;
         for (const std::string& path : loadOrder) {
             const Module& module = modules.at(path);
-            if (reached.contains(path) || std::ranges::none_of(module.dependencies, [&reached](const std::string& required) { return reached.contains(required); })) {
+            if (reached.contains(path) || !dependsOnAny(module, reached)) {
                 continue;
             }
 
@@ -83,6 +83,11 @@ std::vector<std::string> ModuleGraph::findDependents(const std::vector<std::stri
 
     std::ranges::sort(dependents, [this](const std::string& left, const std::string& right) { return std::ranges::find(loadOrder, left) < std::ranges::find(loadOrder, right); });
     return dependents;
+}
+
+bool ModuleGraph::dependsOnAny(const Module& module, const std::set<std::string, std::less<>>& paths) {
+    const auto holds = [&paths](const std::string& required) { return paths.contains(required); };
+    return std::ranges::any_of(module.dependencies, holds) || std::ranges::any_of(module.laterDependencies, holds);
 }
 
 std::string_view ModuleGraph::getLoading() const noexcept {
@@ -289,9 +294,12 @@ void ModuleGraph::recordRequire(lua_State* L, const std::string& name) {
         return;
     }
 
-    if (required->second != module->path) {
-        module->dependencies.insert(required->second);
+    if (required->second == module->path) {
+        return;
     }
+
+    const bool loads = getLoading() == module->path;
+    (loads ? module->dependencies : module->laterDependencies).insert(required->second);
 }
 
 bool ModuleGraph::isRequiredOutsideModules(std::string_view path) const {
