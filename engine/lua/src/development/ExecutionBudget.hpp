@@ -53,6 +53,9 @@ class ExecutionBudget final : public haylen::core::Engine::EntryObserver {
     // The share of the memory budget that the code that stops an app may take beyond what the state holds, as a divisor of the budget.
     static constexpr std::size_t kStopMemoryShare = 4;
 
+    // The share of the memory budget that the state may take past it until the app is cancelled, as a divisor of the budget. The code of the engine that hands the app a value, such as the table of an event, runs outside any protected call, where a refusal of memory would end the process.
+    static constexpr std::size_t kReserveMemoryShare = 4;
+
     [[nodiscard]] bool isExhausted() const noexcept {
         return exhausted;
     }
@@ -129,7 +132,7 @@ class ExecutionBudget final : public haylen::core::Engine::EntryObserver {
         friend bool operator==(const Refusal&, const Refusal&) = default;
     };
 
-    // Whether the allocator refused memory that no emergency collection made room for, and the refusal whose retry the next growth may be.
+    // Whether the state needs more memory than its budget, also after an emergency collection, and the refusal whose retry the next growth may be.
     bool memoryExhausted = false;
     std::optional<Refusal> refusal;
     std::string memoryStage;

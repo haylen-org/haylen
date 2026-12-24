@@ -98,7 +98,7 @@ void ExecutionBudget::finishApp() noexcept {
     }
 }
 
-// Lua passes the kind of a new object in place of its old size, so only a block that exists has a size to give back. A refusal runs the budget out unless the very next growth is its retry and succeeds, since only the emergency collection of Lua comes between a refusal and its retry, while a refusal that Lua raised as an error stays, whatever the app allocates after catching it.
+// Lua passes the kind of a new object in place of its old size, so only a block that exists has a size to give back. The first growth past the budget is refused, so Lua collects and asks again, and the budget runs out unless that retry fits, since only the emergency collection of Lua comes between a refusal and its retry. From then on the state takes its memory from the reserve, so the code that runs goes on to where the budget cancels the app, and only a growth past the reserve fails.
 void* ExecutionBudget::allocate(void* data, void* block, std::size_t oldSize, std::size_t newSize) {
     auto& budget = *static_cast<ExecutionBudget*>(data);
     const std::size_t previous = block != nullptr ? oldSize : 0;
@@ -109,13 +109,17 @@ void* ExecutionBudget::allocate(void* data, void* block, std::size_t oldSize, st
         budget.refusal.reset();
     }
 
-    if (grows && !budget.walking && budget.used - previous + newSize > budget.limits.memory) {
-        if (budget.cancelApp && !budget.memoryExhausted) {
-            budget.memoryExhausted = true;
-            budget.memoryStage = budget.readCurrentStage();
-            budget.refusal = asked;
-        }
+    const std::uint64_t wanted = budget.used - previous + newSize;
+    const bool exceeds = grows && !budget.walking && wanted > budget.limits.memory;
+    if (exceeds && budget.cancelApp && !budget.memoryExhausted) {
+        budget.memoryExhausted = true;
+        budget.memoryStage = budget.readCurrentStage();
+        budget.refusal = asked;
+        return nullptr;
+    }
 
+    const std::uint64_t reserve = budget.cancelApp ? budget.limits.memory / kReserveMemoryShare : 0;
+    if (exceeds && wanted > budget.limits.memory + reserve) {
         return nullptr;
     }
 
@@ -124,7 +128,7 @@ void* ExecutionBudget::allocate(void* data, void* block, std::size_t oldSize, st
         return nullptr;
     }
 
-    if (retry && !budget.exhausted) {
+    if (retry && !exceeds && !budget.exhausted) {
         budget.memoryExhausted = false;
     }
 

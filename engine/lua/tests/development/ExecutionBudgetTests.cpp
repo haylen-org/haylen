@@ -238,6 +238,22 @@ TEST_F(ExecutionBudgetTest, CancelsAnAppThatTakesMoreMemoryThanItsBudget) {
     }
 }
 
+// The engine hands the app its values outside any protected call, where a refusal of memory would end the process, so the app whose memory they fill stops with the error of its budget all the same.
+TEST_F(ExecutionBudgetTest, CancelsAnAppWhoseMemoryTheValuesOfTheEngineFill) {
+    fixture = std::make_unique<test::LuaFixture>(makeApp(R"("executionBudget": 30, "memoryBudget": 32)", "kept = {}"), nullptr, test::LuaFixture::Options{.development = true});
+    lua_State* L = fixture->lua();
+    lua_getglobal(L, "kept");
+    for (int index = 1; lua_gc(L, LUA_GCCOUNT) < 33 * 1024; ++index) {
+        const std::string text(1024 * 1024, static_cast<char>('A' + index));
+        lua_pushlstring(L, text.data(), text.size());
+        lua_rawseti(L, -2, index);
+    }
+    lua_pop(L, 1);
+
+    runUntilCancelled();
+    EXPECT_EQ(error().getCode(), haylen::core::AppError::Code::Memory);
+}
+
 // The code that stops an app whose memory ran out runs with its whole time and room for a share of the memory budget, so the unload of its scene ends what it holds.
 TEST_F(ExecutionBudgetTest, LetsTheStopOfAnAppWhoseMemoryRanOutRun) {
     const std::string main = "kept = {} require('haylen.scene').push({update = function() while os.clock() < budgetDeadline do kept[#kept + 1] = string.rep('x', 4096) .. #kept end end, unload = function() local made = {} for index = 1, 2000 do made[index] = string.rep('u', 512) .. index end print('Unloaded with ' .. #made .. ' texts.') end})";
