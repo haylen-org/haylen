@@ -822,6 +822,23 @@ ui.setTheme('brand', {transition = {duration = 'motion.medium', easing = 'motion
 local card = ui.card{style = {padding = 'space.medium', radius = 'radius.large', elevation = 'elevation.2'}}
 ```
 
+### Themes of plugins
+
+A theme lasts until its owner ends, and the theme added last under a name answers, so a plugin brings a theme of its own or replaces one of the app, or of the engine, by adding a theme under its name. The theme before it answers again once the owner of the new one ends. The UI keeps the name that the app chose: once the last theme of that name leaves, it draws the theme `dark` and the log says which theme is missing, and a theme that comes under the name shows again, so a plugin or a module that reloads never leaves the app in another theme. A node that names a theme in its `theme` property raises an error once no theme of the name is left.
+
+A script adds a theme with [`ui.addTheme`](../lua-api/ui.md#uiaddthemedefinition-base-options), C++ with `ui::Ui::addTheme`, and a plugin of any language with the service `haylen.ui.Themes` of the [plugin contract](../reference/contract.md), which takes the JSON text of a theme file.
+
+```cpp
+#include "haylen/ui/ThemesClient.hpp"
+
+// The theme starts as a copy of "dark" and takes the image of its panels from the content of the plugin.
+themes.add(R"({
+    "name": "harbor",
+    "colors": {"accent": "#FF2E9E62"},
+    "surfaces": {"panel": {"image": "@harbor-kit/images/panel.png", "slice": 24}}
+})", "dark", owner);
+```
+
 ### Colors, metrics and fonts
 
 Colors come in families of roles:

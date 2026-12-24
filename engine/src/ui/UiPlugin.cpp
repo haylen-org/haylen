@@ -90,6 +90,7 @@ void UiPlugin::start(core::Engine& engine) {
     navigationEffectsService.start(engine);
     presentationStylesService.start(engine);
     messageStylesService.start(engine);
+    themesService.start(engine);
     componentKindsService.start(engine);
     layersService.start(engine);
     accessibilityProvidersService.start(engine);
@@ -122,14 +123,16 @@ void UiPlugin::addThemeType(core::Engine& engine) {
         },
         .decode = [](assets::Manager::Request& request) { return readTheme(request); },
         .finalize = [this, &engine](core::Json document, const assets::Manager::Request& request) {
-            const std::string name = ui.addTheme(engine, core::JsonReader(document, request.path), request.options.at("base").get<std::string>());
-            return std::make_shared<ui::Theme>(*ui.findTheme(name));
+            auto theme = std::make_shared<ui::Theme>(ui.readTheme(engine, core::JsonReader(document, request.path), request.options.at("base").get<std::string>()));
+            ui.addTheme(*theme);
+            return theme;
         },
         .view = [](std::shared_ptr<ui::Theme> theme) { return std::shared_ptr<const ui::Theme>(std::move(theme)); },
         .reload = [this, &engine](const std::shared_ptr<ui::Theme>& theme, assets::Manager::Request& request) {
             const core::Json document = readTheme(request);
-            const std::string name = ui.addTheme(engine, core::JsonReader(document, request.path), request.options.at("base").get<std::string>());
-            *theme = *ui.findTheme(name);
+            ui::Theme changed = ui.readTheme(engine, core::JsonReader(document, request.path), request.options.at("base").get<std::string>());
+            ui.addTheme(changed);
+            *theme = std::move(changed);
         },
         .dependencies = [](const core::Json& document, const assets::Manager::Request& request) { return findThemeFiles(document, request); },
     }, getLifetime());

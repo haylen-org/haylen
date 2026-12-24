@@ -2410,7 +2410,7 @@
     {
       "name": "Themes",
       "kind": "singleton",
-      "documentation": "The themes that the GUIs draw with, among which the app picks the theme on screen by name.",
+      "documentation": "The themes that the GUIs draw with, among which the app picks the theme on screen by name. The UI keeps the name that the app picked, so it draws the theme `dark` once the last theme of that name leaves and shows a theme of the name again once one is added.",
       "lua": {
         "module": "haylen.ui"
       },
@@ -2428,6 +2428,52 @@
         }
       ],
       "functions": [
+        {
+          "name": "add",
+          "documentation": "Builds a theme from its definition on top of another one and adds it under the name of the definition until its owner ends or it is removed. The theme added last under a name answers, and the one before it answers again once that one leaves, those of the engine included. The images, the fonts and the sounds of the theme are on the device, since the call never waits for the network.",
+          "thread": "frame",
+          "errors": [
+            "failed",
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "definition",
+              "type": "string",
+              "documentation": "The JSON text of the theme, as a theme file holds it, whose files are asset paths, such as `@harbor-kit/images/panel.png`."
+            },
+            {
+              "name": "base",
+              "type": "string",
+              "documentation": "The name of the theme that it starts as a copy of, or an empty text for `dark`."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the theme, or 0 for a theme that stays until it is removed or another theme without an owner is added under its name."
+            }
+          ],
+          "returns": {
+            "type": "handle<Theme>",
+            "documentation": "The handle of the theme, which `remove` takes."
+          }
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a theme.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "theme",
+              "type": "handle<Theme>",
+              "documentation": "The handle of the theme."
+            }
+          ]
+        },
         {
           "name": "setActive",
           "documentation": "Puts the theme of a name on screen, as the default dark and light themes or a theme that the app added.",

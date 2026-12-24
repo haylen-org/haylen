@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 311 of the contract.
+The engine follows version 312 of the contract.
 
 ## The context ai
 
@@ -13520,12 +13520,14 @@ How a GUI mounts.
 
 ### `haylen.ui.Themes`
 
-A singleton service. The themes that the GUIs draw with, among which the app picks the theme on screen by name. The C++ layer calls it through `ui::ThemesClient` and implements it through `ui::ThemesProvider`.
+A singleton service. The themes that the GUIs draw with, among which the app picks the theme on screen by name. The UI keeps the name that the app picked, so it draws the theme `dark` once the last theme of that name leaves and shows a theme of the name again once one is added. The C++ layer calls it through `ui::ThemesClient` and implements it through `ui::ThemesProvider`.
 
 In Lua: the module `haylen.ui` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
+| `add(definition: string, base: string, owner: owner)` | `handle<Theme>` | `frame` | `failed`, `invalid`, `stale` | Builds a theme from its definition on top of another one and adds it under the name of the definition until its owner ends or it is removed. The theme added last under a name answers, and the one before it answers again once that one leaves, those of the engine included. The images, the fonts and the sounds of the theme are on the device, since the call never waits for the network. |
+| `remove(theme: handle<Theme>)` | Nothing | `frame` | `stale` | Removes a theme. |
 | `setActive(name: string, options: struct<Change>)` | Nothing | `frame` | `invalid`, `notFound`, `unsupported` | Puts the theme of a name on screen, as the default dark and light themes or a theme that the app added. |
 | `getActive()` | `string` | `frame` | None | Returns the name of the theme that the app chose. |
 | `isMoving()` | `bool` | `frame` | None | Tells whether a change between two themes still moves. |

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `e0de28c7f13588e4d7963e3f8cfaf3d938b569726bf19fe49f9dd55b320a49e4`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `53cefb2d26b746caa820375e08e8e2c7363bee614a8aae9a9125343a45919899`.
 #pragma once
 
 #include <functional>
@@ -13,6 +13,8 @@ namespace haylen::test {
 class FakeUiThemes final : public haylen::ui::ThemesProvider {
   public:
     struct Answers {
+        std::function<HaylenHandle(std::string_view definition, std::string_view base, HaylenOwner owner)> add;
+        std::function<void(HaylenHandle theme)> remove;
         std::function<void(std::string_view name, const haylen::ui::ThemesClient::Change& options)> setActive;
         std::function<std::string_view()> getActive;
         std::function<bool()> isMoving;
@@ -20,6 +22,21 @@ class FakeUiThemes final : public haylen::ui::ThemesProvider {
 
     Answers answers;
     std::vector<std::string_view> calls;
+
+    [[nodiscard]] HaylenHandle add(std::string_view definition, std::string_view base, HaylenOwner owner) override {
+        calls.emplace_back("add");
+        if (answers.add) {
+            return answers.add(definition, base, owner);
+        }
+        return {};
+    }
+
+    void remove(HaylenHandle theme) override {
+        calls.emplace_back("remove");
+        if (answers.remove) {
+            answers.remove(theme);
+        }
+    }
 
     void setActive(std::string_view name, const haylen::ui::ThemesClient::Change& options) override {
         calls.emplace_back("setActive");

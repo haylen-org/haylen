@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `6af831f8a9d1997ede8c2165fb84205bdcbb8aca8385c1d4d99bcdefc7966950`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c0154f8878534d995c12676853c30f53d9ec5e4a3c9179b769873705c466fa44`.
 #pragma once
 
 #include <exception>
@@ -13,7 +13,7 @@
 
 namespace haylen::lua::ui {
 
-// The provider of the service `haylen.ui.Themes` that a Lua table gives, calling the method of the table with the name of each function. The themes that the GUIs draw with, among which the app picks the theme on screen by name.
+// The provider of the service `haylen.ui.Themes` that a Lua table gives, calling the method of the table with the name of each function. The themes that the GUIs draw with, among which the app picks the theme on screen by name. The UI keeps the name that the app picked, so it draws the theme `dark` once the last theme of that name leaves and shows a theme of the name again once one is added.
 class ScriptedThemesProvider final : public haylen::ui::ThemesProvider, public haylen::lua::ScriptedProvider {
   public:
     ScriptedThemesProvider() noexcept : ScriptedProvider(kName) {}
@@ -22,6 +22,29 @@ class ScriptedThemesProvider final : public haylen::ui::ThemesProvider, public h
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] HaylenHandle add(std::string_view definition, std::string_view base, HaylenOwner owner) override {
+        HaylenHandle result{};
+        // clang-format off
+        runMethod("add", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, definition);
+            haylen::lua::Stack::push(L, base);
+            haylen::lua::ContractValues::pushOwner(L, owner);
+            callMethod(L, 3, 1);
+            result = haylen::lua::Stack::read<HaylenHandle>(L, -1);
+        });
+        // clang-format on
+        return result;
+    }
+
+    void remove(HaylenHandle theme) override {
+        // clang-format off
+        runMethod("remove", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, theme);
+            callMethod(L, 1, 0);
+        });
+        // clang-format on
     }
 
     void setActive(std::string_view name, const haylen::ui::ThemesClient::Change& options) override {

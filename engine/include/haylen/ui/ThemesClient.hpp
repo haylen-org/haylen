@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `e4a80faee6e9ce2fcdfa4859624061a50c34132db356d9f26a8776f0c1fd7b16`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `3452ac67e5a08766453e8b4aabea9aee9cc6ab3e277b87c45f4d308f053c9391`.
 #pragma once
 
 #include <cstdint>
@@ -11,7 +11,7 @@
 
 namespace haylen::ui {
 
-// The client of the service `haylen.ui.Themes`, which calls the table of its provider. The themes that the GUIs draw with, among which the app picks the theme on screen by name.
+// The client of the service `haylen.ui.Themes`, which calls the table of its provider. The themes that the GUIs draw with, among which the app picks the theme on screen by name. The UI keeps the name that the app picked, so it draws the theme `dark` once the last theme of that name leaves and shows a theme of the name again once one is added.
 class ThemesClient final {
   public:
     // How a change of theme reaches the screen.
@@ -44,6 +44,20 @@ class ThemesClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    [[nodiscard]] HaylenHandle add(std::string_view definition, std::string_view base, HaylenOwner owner) const {
+        HaylenHandle result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->add(self, haylen::core::ContractValues::toC(definition), haylen::core::ContractValues::toC(base), owner, &result, failure.getError());
+        failure.check(code, kName, "add");
+        return result;
+    }
+
+    void remove(HaylenHandle theme) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->remove(self, theme, failure.getError());
+        failure.check(code, kName, "remove");
     }
 
     void setActive(std::string_view name, const ThemesClient::Change& options) const {

@@ -19,6 +19,7 @@
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/core/Frames.hpp"
+#include "haylen/core/Log.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/core/SceneView.hpp"
 #include "haylen/core/Variant.hpp"
@@ -84,8 +85,9 @@ namespace haylen::ui {
 
 Ui::Ui() {
     for (ui::Theme theme : {ui::Theme::dark(), ui::Theme::light(), ui::Theme::darkHighContrast(), ui::Theme::lightHighContrast(), ui::Theme::debug()}) {
-        const std::string name = theme.getName();
-        themes.emplace(name, std::move(theme));
+        const auto added = std::make_shared<const ui::Theme>(std::move(theme));
+        themes.add(added->getName(), added, {});
+        answeredThemes.emplace(added->getName(), added);
     }
 }
 
@@ -179,8 +181,8 @@ void Ui::start(core::Engine& engine, core::Lifetime value, platform::NativeViews
     nativeViews = std::make_unique<ui::NativeViewCompositor>(engine, nativeViewsClient, ui::NativeViewCompositor::Destination{}, nativeViewNumbers);
     context->setNativeViews(nativeViews.get());
 
-    for (const auto& [name, theme] : themes) {
-        sounds->load(theme);
+    for (const auto& [name, theme] : answeredThemes) {
+        sounds->load(*theme);
     }
 
     setTheme(themeName);
@@ -423,6 +425,8 @@ void Ui::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
         applyTheme({.highContrast = settings.highContrast, .reducedTransparency = settings.reducedTransparency, .forcedColors = forced}, {});
     }
 
+    replacedThemes.clear();
+    noticeThemes();
     advanceThemeMotion(delta);
     const platform::TextCurve textCurve = textScale ? platform::TextCurve::uniform(*textScale) : settings.textCurve;
     const ui::StyleKey forcing = shownForcedColors ? ui::StyleKey::of(ui::StyleKey::Condition::ForcedColors) : ui::StyleKey();
@@ -1169,7 +1173,7 @@ void Ui::checkComponentStyles(const ui::Theme& theme) const {
     }
 }
 
-void Ui::addTheme(ui::Theme theme) {
+core::Connection Ui::addTheme(ui::Theme theme, core::Lifetime lifetime) {
     if (theme.getName() == ui::Theme::kDebugName) {
         throw std::invalid_argument("The theme name \"debug\" belongs to the windows of the debug tools. Give the theme another name.");
     }
@@ -1179,42 +1183,90 @@ void Ui::addTheme(ui::Theme theme) {
     }
 
     const std::string name = theme.getName();
-    const auto existing = themes.find(name);
-    const std::optional<ui::Theme::Changes> replaced = existing != themes.end() && backend ? std::optional(ui::Theme::compare(existing->second, theme)) : std::nullopt;
-    const auto added = themes.insert_or_assign(name, std::move(theme)).first;
+    const bool standing = !lifetime.hasOwner();
+    const auto added = std::make_shared<const ui::Theme>(std::move(theme));
+    core::Connection connection = themes.add(name, added, std::move(lifetime));
+    if (standing) {
+        core::Connection before = std::exchange(standingThemes[name], connection);
+        before.disconnect();
+    }
+
+    answeredThemes.try_emplace(name, added);
     if (sounds) {
-        sounds->load(added->second);
+        sounds->load(*added);
     }
 
-    if (backend && (name == themeName || name == themes.find(themeName)->second.getHighContrast())) {
-        setTheme(themeName);
-    }
+    noticeThemes();
+    return connection;
+}
 
-    // The nodes that draw a subtree with a registered theme of their own follow it when it is added again, such as from its file, on the screen and on every surface, also while it is the high contrast variant that does not show.
-    if (!replaced || !components) {
+void Ui::noticeThemes() {
+    const std::uint64_t revision = themes.getRevision();
+    if (!context || revision == themesRevision) {
         return;
     }
 
-    context->changeTheme(*replaced, *components);
+    themesRevision = revision;
+    const std::shared_ptr<const ui::Theme>& standard = *themes.find(kDefaultTheme);
+    for (auto& [name, answered] : answeredThemes) {
+        const std::shared_ptr<const ui::Theme>* found = themes.find(name);
+        const std::shared_ptr<const ui::Theme>& answering = found != nullptr ? *found : standard;
+        if (answered == answering) {
+            continue;
+        }
+
+        changeTheme(ui::Theme::compare(*answered, *answering));
+        replacedThemes.push_back(std::exchange(answered, answering));
+    }
+
+    const bool missing = themes.find(themeName) == nullptr;
+    if (missing && !themeMissing) {
+        core::Log::warning("The UI draws the theme \"{}\", since the theme \"{}\" that the app chose left. It shows again once a theme of that name is added.", kDefaultTheme, themeName);
+    }
+
+    themeMissing = missing;
+    if (findChosenTheme() != builtTheme || findVariantTheme() != builtVariant) {
+        applyTheme({.highContrast = shownHighContrast, .reducedTransparency = shownOpaque, .forcedColors = shownForcedColors}, {});
+    }
+}
+
+void Ui::changeTheme(const ui::Theme::Changes& changes) {
+    if (!components) {
+        return;
+    }
+
+    context->changeTheme(changes, *components);
     for (const std::unique_ptr<ui::SurfaceRunner>& runner : surfaces) {
-        runner->getContext().changeTheme(*replaced, *components);
+        runner->getContext().changeTheme(changes, *components);
     }
 }
 
 void Ui::setTheme(std::string_view name, const ThemeTransition& transition) {
-    const auto found = themes.find(name);
-    if (found == themes.end()) {
+    const ui::Theme* chosen = findTheme(name);
+    if (chosen == nullptr) {
         throw std::invalid_argument("The UI has no theme named \"" + std::string(name) + "\".");
     }
 
-    const std::string& variant = found->second.getHighContrast();
-    if (!variant.empty() && !themes.contains(variant)) {
+    const std::string& variant = chosen->getHighContrast();
+    if (!variant.empty() && findTheme(variant) == nullptr) {
         throw std::invalid_argument("The theme \"" + std::string(name) + "\" names the high contrast theme \"" + variant + "\", which the UI does not know.");
     }
 
-    themeName = found->first;
+    themeName = chosen->getName();
+    themeMissing = false;
     const platform::AccessibilitySettings settings{.highContrast = shownHighContrast, .reducedTransparency = shownOpaque, .forcedColors = shownForcedColors};
     applyTheme(settings, transition);
+}
+
+const std::shared_ptr<const ui::Theme>& Ui::findChosenTheme() const {
+    const std::shared_ptr<const ui::Theme>* chosen = themes.find(themeName);
+    return chosen != nullptr ? *chosen : *themes.find(kDefaultTheme);
+}
+
+std::shared_ptr<const ui::Theme> Ui::findVariantTheme() const {
+    const std::string& name = findChosenTheme()->getHighContrast();
+    const std::shared_ptr<const ui::Theme>* variant = shownHighContrast && !name.empty() ? themes.find(name) : nullptr;
+    return variant != nullptr ? *variant : nullptr;
 }
 
 void Ui::noticeLayoutSources() {
@@ -1255,10 +1307,11 @@ void Ui::applyTheme(const platform::AccessibilitySettings& settings, const Theme
     showTheme(changes);
 }
 
-ui::Theme Ui::buildShownTheme() const {
-    const ui::Theme& chosen = themes.find(themeName)->second;
-    const auto variant = shownHighContrast && !chosen.getHighContrast().empty() ? themes.find(chosen.getHighContrast()) : themes.end();
-    ui::Theme built = variant != themes.end() ? variant->second : chosen;
+ui::Theme Ui::buildShownTheme() {
+    builtTheme = findChosenTheme();
+    builtVariant = findVariantTheme();
+    const ui::Theme& chosen = *builtTheme;
+    ui::Theme built = builtVariant ? *builtVariant : chosen;
 
     // Higher contrast changes how the UI looks and never how it sounds, so the high contrast theme plays the sounds of the chosen theme.
     for (std::size_t index = 0; index < ui::Theme::kSoundCount; ++index) {
@@ -1317,27 +1370,24 @@ void Ui::advanceThemeMotion(float delta) {
 }
 
 const ui::Theme* Ui::findTheme(std::string_view name) const {
-    const auto found = themes.find(name);
-    return found != themes.end() ? &found->second : nullptr;
+    const std::shared_ptr<const ui::Theme>* found = themes.find(name);
+    return found != nullptr ? found->get() : nullptr;
 }
 
 std::vector<std::string> Ui::getThemes() const {
-    std::vector<std::string> names;
-    for (const auto& [name, theme] : themes) {
-        names.push_back(name);
-    }
-
+    std::vector<std::string> names = themes.getNames();
+    std::ranges::sort(names);
     return names;
 }
 
-std::string Ui::addTheme(core::Engine& engine, const core::JsonReader& definition, std::string_view base) {
-    const auto baseTheme = themes.find(base);
-    if (baseTheme == themes.end()) {
+ui::Theme Ui::readTheme(core::Engine& engine, const core::JsonReader& definition, std::string_view base) {
+    const ui::Theme* baseTheme = findTheme(base);
+    if (baseTheme == nullptr) {
         throw std::invalid_argument("The UI has no theme named \"" + std::string(base) + "\" to start from.");
     }
 
     // clang-format off
-    ui::Theme theme = ui::Theme::fromJson(definition, baseTheme->second, [&engine](std::string_view texture, graphics::Texture::Options options) {
+    ui::Theme theme = ui::Theme::fromJson(definition, *baseTheme, [&engine](std::string_view texture, graphics::Texture::Options options) {
         return engine.getAssets().load<graphics::Texture>("texture", texture, graphics::TextureAssetOptions::write(options));
     });
     // clang-format on
@@ -1363,8 +1413,13 @@ std::string Ui::addTheme(core::Engine& engine, const core::JsonReader& definitio
         }
     }
 
+    return theme;
+}
+
+std::string Ui::addTheme(core::Engine& engine, const core::JsonReader& definition, std::string_view base, core::Lifetime lifetime) {
+    ui::Theme theme = readTheme(engine, definition, base);
     std::string name = theme.getName();
-    addTheme(std::move(theme));
+    addTheme(std::move(theme), std::move(lifetime));
     return name;
 }
 

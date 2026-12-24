@@ -9,10 +9,12 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/ConnectionScope.hpp"
 #include "haylen/core/JsonReader.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LiveObjects.hpp"
+#include "haylen/core/NamedStack.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/Signal.hpp"
 #include "haylen/core/TypeBuilder.hpp"
@@ -260,8 +262,7 @@ class Ui final {
         ui::Theme::Bezier easing{.x1 = 0.2F, .y1 = 0.0F, .x2 = 0.0F, .y2 = 1.0F};
     };
 
-    // The theme the app chose. While the system asks for higher contrast the UI draws the high contrast theme that the chosen theme names with the sounds of the chosen theme, while it asks for reduced transparency it draws the surfaces of the theme opaque, and while it forces its own colors it draws the color roles of the theme in those colors, so `getTheme` returns the theme the UI draws. Throws for a theme whose high contrast theme the UI does not know. A theme starts loading its sounds in the background once it is added, and a theme added again under the name of the theme on screen takes its place at once.
-    void addTheme(ui::Theme theme);
+    // The theme the app chose. While the system asks for higher contrast the UI draws the high contrast theme that the chosen theme names with the sounds of the chosen theme, while it asks for reduced transparency it draws the surfaces of the theme opaque, and while it forces its own colors it draws the color roles of the theme in those colors, so `getTheme` returns the theme the UI draws. Throws for a theme whose high contrast theme the UI does not know. The UI keeps the name that the app chose: once the last theme of that name leaves, it draws the theme `kDefaultTheme` and the log says which name is missing, and a theme that comes under the name shows again.
     void setTheme(std::string_view name, const ThemeTransition& transition);
     void setTheme(std::string_view name) {
         setTheme(name, ThemeTransition{});
@@ -278,15 +279,24 @@ class Ui final {
         return shownTheme;
     }
 
-    // Returns a registered theme, or null for a name the UI does not know.
+    // The name of the theme that the UI starts with and draws in the place of one that left.
+    static constexpr std::string_view kDefaultTheme = "dark";
+
+    // Adds a theme under its name until its owner ends or the connection that it returns ends. The theme added last under a name answers, and the one before it answers again once that one leaves, those of the engine included, on the screen and for the nodes that name it. A theme without an owner takes the place of the one without an owner that its name had, so a theme that an app builds again and again never piles up. The sounds of the theme start loading in the background.
+    core::Connection addTheme(ui::Theme theme, core::Lifetime lifetime = {});
+
+    // Returns the theme that answers a name, or null for a name that none does. It stays valid until the frame ends.
     [[nodiscard]] const ui::Theme* findTheme(std::string_view name) const;
     [[nodiscard]] std::vector<std::string> getThemes() const;
 
-    // Registers a theme from the reader of its JSON definition on top of the theme named `base`, adds the fonts of its `fontFiles` that no family of the font library answers to the library for as long as the UI runs, and returns the theme name. Throws for a sound file that the package does not hold.
-    std::string addTheme(core::Engine& engine, const core::JsonReader& definition, std::string_view base = "dark");
+    // Reads a theme from its JSON definition on top of the theme named `base`, and adds the fonts of its `fontFiles` that no family of the font library answers to the library for as long as the UI runs. Throws for a sound file that the package does not hold.
+    [[nodiscard]] ui::Theme readTheme(core::Engine& engine, const core::JsonReader& definition, std::string_view base = kDefaultTheme);
+
+    // Reads a theme from its JSON definition, adds it under an owner and returns its name.
+    std::string addTheme(core::Engine& engine, const core::JsonReader& definition, std::string_view base = kDefaultTheme, core::Lifetime lifetime = {});
 
     // Loads a theme file as the asset `theme` on top of the theme named `base`, which registers it, and keeps the asset while the UI runs, so the theme builds again whenever its file changes. Returns the theme name.
-    std::string loadTheme(core::Engine& engine, std::string_view path, std::string_view base = "dark");
+    std::string loadTheme(core::Engine& engine, std::string_view path, std::string_view base = kDefaultTheme);
 
     // The direction of the whole UI, which mirrors its layouts and sets the direction its text reads in when right to left. The direction `Auto` follows the direction the localization catalog declares for the current language, and nodes with a direction of their own keep it.
     void setDirection(text::Direction value) noexcept {
@@ -366,7 +376,19 @@ class Ui final {
 
     // Builds the theme the UI draws from the chosen theme and the accessibility settings, and shows it at once or through a transition. Only the kinds of nodes that read a value that changed draw again.
     void applyTheme(const platform::AccessibilitySettings& settings, const ThemeTransition& transition);
-    [[nodiscard]] ui::Theme buildShownTheme() const;
+    [[nodiscard]] ui::Theme buildShownTheme();
+
+    // The theme that the app chose, or the default theme while none answers its name.
+    [[nodiscard]] const std::shared_ptr<const ui::Theme>& findChosenTheme() const;
+
+    // The high contrast theme of the chosen theme while the system asks for higher contrast, or null.
+    [[nodiscard]] std::shared_ptr<const ui::Theme> findVariantTheme() const;
+
+    // Shows the theme that answers each name once themes came or left.
+    void noticeThemes();
+
+    // Draws again what reads the values that differ between two themes, on the screen and on every surface.
+    void changeTheme(const ui::Theme::Changes& changes);
     void showTheme(const ui::Theme::Changes& changes);
     void advanceThemeMotion(float delta);
 
@@ -458,8 +480,23 @@ class Ui final {
     platform::NativeViewsClient nativeViewsService;
     std::unique_ptr<ui::NativeViewCompositor> nativeViews;
     std::uint64_t nativeViewNumbers = 1;
-    std::map<std::string, ui::Theme, std::less<>> themes;
-    std::string themeName = "dark";
+    core::NamedStack<std::shared_ptr<const ui::Theme>> themes;
+    std::optional<std::uint64_t> themesRevision;
+
+    // The connections of the themes without an owner by their names.
+    std::map<std::string, core::Connection, std::less<>> standingThemes;
+
+    // The theme that each name last answered with, where a name whose themes left holds the default theme, which tells what changes for the nodes that name it.
+    std::map<std::string, std::shared_ptr<const ui::Theme>, std::less<>> answeredThemes;
+
+    // The themes that gave their place in this frame, which what draws may still read.
+    std::vector<std::shared_ptr<const ui::Theme>> replacedThemes;
+    std::string themeName{kDefaultTheme};
+    bool themeMissing = false;
+
+    // The chosen theme and its high contrast theme that the theme on screen was built from.
+    std::shared_ptr<const ui::Theme> builtTheme;
+    std::shared_ptr<const ui::Theme> builtVariant;
     ui::Theme shownTheme = ui::Theme::dark();
     bool shownHighContrast = false;
     bool shownOpaque = false;

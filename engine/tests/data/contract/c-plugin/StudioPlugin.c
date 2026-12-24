@@ -5,9 +5,10 @@
 
 #include "haylen/contract/c/HaylenCore.h"
 #include "haylen/contract/c/HaylenText.h"
+#include "haylen/contract/c/HaylenUi.h"
 
 // The services that the plugin requires.
-enum { STUDIO_REQUIREMENTS = 2 };
+enum { STUDIO_REQUIREMENTS = 3 };
 
 // What the plugin keeps for one engine, which its definition points to: the services that it provides and requires and the owner of everything that it adds.
 typedef struct StudioState {
@@ -15,6 +16,7 @@ typedef struct StudioState {
     HaylenServiceRequirement requirements[STUDIO_REQUIREMENTS];
     HaylenObject lifetimes;
     HaylenObject icons;
+    HaylenObject themes;
     HaylenOwner owner;
 } StudioState;
 
@@ -41,6 +43,12 @@ static HaylenResult studioAddIcon(const StudioState* state, HaylenError* error) 
     return icons->add(state->icons.self, studioText("studio-badge"), &badge, state->owner, &added, error);
 }
 
+static HaylenResult studioAddTheme(const StudioState* state, HaylenError* error) {
+    const HaylenUiThemesTable* themes = (const HaylenUiThemesTable*)state->themes.table;
+    HaylenHandle added = 0;
+    return themes->add(state->themes.self, studioText("{\"name\": \"studio\", \"colors\": {\"accent\": \"#FF102030\"}}"), studioText("light"), state->owner, &added, error);
+}
+
 // Adds every entry under an owner of the plugin, which ends when the plugin stops or retires them.
 static HaylenResult studioStart(void* self, const HaylenKernel* kernel, HaylenError* error) {
     StudioState* state = (StudioState*)self;
@@ -54,6 +62,10 @@ static HaylenResult studioStart(void* self, const HaylenKernel* kernel, HaylenEr
     result = lifetimes->create(state->lifetimes.self, &owner, &state->owner, error);
     if (result == HAYLEN_RESULT_OK) {
         result = studioAddIcon(state, error);
+    }
+
+    if (result == HAYLEN_RESULT_OK) {
+        result = studioAddTheme(state, error);
     }
 
     return result;
@@ -90,6 +102,8 @@ HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_studio(const HaylenKernel* ker
     state->requirements[0].resolved = &state->lifetimes;
     state->requirements[1].service = studioText(HAYLEN_TEXT_ICONS_SERVICE);
     state->requirements[1].resolved = &state->icons;
+    state->requirements[2].service = studioText(HAYLEN_UI_THEMES_SERVICE);
+    state->requirements[2].resolved = &state->themes;
 
     memset(definition, 0, sizeof *definition);
     definition->contractVersion = HAYLEN_CONTRACT_VERSION;

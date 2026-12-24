@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `c2b0b5ec232109d38323ebd26355f95554b599efd9de652b83858a08d3e894c9`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `edbb5f92e2a8de5c105ec9611caf3442d1b98fcc671bff6c3a01c5c1da4d157d`.
 #pragma once
 
 #include <cstdint>
@@ -41,6 +41,8 @@ class ThemesProvider {
         return {};
     }
 
+    [[nodiscard]] virtual HaylenHandle add(std::string_view definition, std::string_view base, HaylenOwner owner) = 0;
+    virtual void remove(HaylenHandle theme) = 0;
     virtual void setActive(std::string_view name, const ThemesClient::Change& options) = 0;
     [[nodiscard]] virtual std::string_view getActive() noexcept = 0;
     [[nodiscard]] virtual bool isMoving() noexcept = 0;
@@ -49,6 +51,14 @@ class ThemesProvider {
     ThemesProvider() = default;
 
   private:
+    static HaylenResult addEntry(void* self, HaylenString definition, HaylenString base, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ThemesClient::kName, "add", {}}, [&] { *result = static_cast<ThemesProvider*>(self)->add(haylen::core::ContractValues::fromC(definition), haylen::core::ContractValues::fromC(base), owner); });
+    }
+
+    static HaylenResult removeEntry(void* self, HaylenHandle theme, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ThemesClient::kName, "remove", {}}, [&] { static_cast<ThemesProvider*>(self)->remove(theme); });
+    }
+
     static HaylenResult setActiveEntry(void* self, HaylenString name, const HaylenUiThemesChange* options, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ThemesClient::kName, "setActive", {{options == nullptr ? nullptr : &options->header, HAYLEN_UI_THEMES_CHANGE_TYPE, "haylen.ui.Themes.Change"}}}, [&] {
@@ -67,7 +77,7 @@ class ThemesProvider {
     }
 
     [[nodiscard]] static const HaylenUiThemesTable& getTable() noexcept {
-        static constexpr HaylenUiThemesTable table{.setActive = &ThemesProvider::setActiveEntry, .getActive = &ThemesProvider::getActiveEntry, .isMoving = &ThemesProvider::isMovingEntry};
+        static constexpr HaylenUiThemesTable table{.add = &ThemesProvider::addEntry, .remove = &ThemesProvider::removeEntry, .setActive = &ThemesProvider::setActiveEntry, .getActive = &ThemesProvider::getActiveEntry, .isMoving = &ThemesProvider::isMovingEntry};
         return table;
     }
 };

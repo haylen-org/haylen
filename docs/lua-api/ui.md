@@ -3247,7 +3247,7 @@ print('Titles draw at ' .. title.size .. ' with the weight ' .. title.weight .. 
 
 #### ui.theme()
 
-Returns the name of the theme that the app chose. It keeps returning it while the UI draws the high contrast theme of that theme.
+Returns the name of the theme that the app chose. It keeps returning it while the UI draws the high contrast theme of that theme, or the theme `dark` because no theme of the name is left.
 
 ```lua
 local ui = require('haylen.ui')
@@ -3284,9 +3284,9 @@ local name = ui.loadTheme('themes/wood.json', 'light')
 ui.setTheme(name)
 ```
 
-#### ui.addTheme(definition, base)
+#### ui.addTheme(definition, base, options)
 
-Registers a theme from a Lua table in the [theme file](#theme-files) format, the way `ui.loadTheme` registers a file. The theme starts as a copy of the registered theme `base`, which is `'dark'` by default. It returns the theme name and does not switch to it. It raises the errors of `ui.loadTheme`, and a `definition` that is not a table raises an argument error.
+Registers a theme from a Lua table in the [theme file](#theme-files) format, the way `ui.loadTheme` registers a file. The theme starts as a copy of the registered theme `base`, which is `'dark'` by default. It returns the theme name and does not switch to it. The table `options` takes `owner`, a table or a userdata, and the theme ends with its owner, or with the [default owner](../core/lifecycle.md#subscription-scopes) when the options name none. The theme added last under a name answers, and the one before it answers again once that one ends, while a theme without an owner takes the place of the one without an owner that its name had. The UI keeps the name that the app chose, so it draws the theme `dark` once the last theme of that name ends, with a line in the log, and shows a theme of the name again once one is added. It raises the errors of `ui.loadTheme`, and a `definition` that is not a table raises an argument error.
 
 ```lua
 local ui = require('haylen.ui')

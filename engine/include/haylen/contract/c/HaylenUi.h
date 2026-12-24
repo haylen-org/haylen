@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `d67caeb3ea61ac1ac53b7a16e58b980968a0fe76c38892ce7c5db1bd079bed8d`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `170099ca0ec046e31845059e8aacd706f94c618d157f32529a0457d558d1e11e`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -682,8 +682,12 @@ typedef struct HaylenUiGuisTable {
 // The qualified name by which plugins provide and require the service whose table is `HaylenUiThemesTable`.
 static const char HAYLEN_UI_THEMES_SERVICE[] = "haylen.ui.Themes";
 
-// The themes that the GUIs draw with, among which the app picks the theme on screen by name.
+// The themes that the GUIs draw with, among which the app picks the theme on screen by name. The UI keeps the name that the app picked, so it draws the theme `dark` once the last theme of that name leaves and shows a theme of the name again once one is added.
 typedef struct HaylenUiThemesTable {
+    // Builds a theme from its definition on top of another one and adds it under the name of the definition until its owner ends or it is removed. The theme added last under a name answers, and the one before it answers again once that one leaves, those of the engine included. The images, the fonts and the sounds of the theme are on the device, since the call never waits for the network.
+    HaylenResult (*add)(void* self, HaylenString definition, HaylenString base, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes a theme.
+    HaylenResult (*remove)(void* self, HaylenHandle theme, HaylenError* error);
     // Puts the theme of a name on screen, as the default dark and light themes or a theme that the app added.
     HaylenResult (*setActive)(void* self, HaylenString name, const HaylenUiThemesChange* options, HaylenError* error);
     // Returns the name of the theme that the app chose.

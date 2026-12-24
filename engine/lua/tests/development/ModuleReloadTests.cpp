@@ -415,6 +415,27 @@ TEST_F(ModuleReloadTest, EndsTheTextEffectsAndEasingsThatAModuleNoLongerRegister
     EXPECT_EQ(lua(registered), "nil false");
 }
 
+// The UI keeps the name of the theme that the app chose while the module that adds the theme reloads, so the app never stays in the default theme.
+TEST_F(ModuleReloadTest, KeepsTheChosenThemeWhileItsModuleReloads) {
+    const std::string look = "require('haylen.ui').addTheme({name = 'dusk', colors = {accent = '#FF102030'}})\nreturn {}";
+    const std::string shown = "local ui = require('haylen.ui') return ui.theme() .. ' ' .. ui.themeColor('accent'):toHex()";
+    start({{"source/look.lua", look}, {"source/main.lua", "standard = require('haylen.ui').themeColor('accent'):toHex()\nrequire('look')\nrequire('haylen.ui').setTheme('dusk')"}});
+    EXPECT_EQ(lua(shown), "dusk #FF102030");
+
+    recordLog();
+    edit({{"source/look.lua", "require('haylen.ui').addTheme({name = 'dusk', colors = {accent = '#FF405060'}})\nreturn {}"}});
+    EXPECT_EQ(lua(shown), "dusk #FF405060");
+    EXPECT_FALSE(logged("the theme \"dusk\" that the app chose left"));
+
+    edit({{"source/look.lua", "return {}"}});
+    EXPECT_EQ(lua(shown), "dusk " + lua("return standard"));
+    EXPECT_TRUE(logged("the theme \"dusk\" that the app chose left"));
+
+    edit({{"source/look.lua", look}});
+    EXPECT_EQ(lua(shown), "dusk #FF102030");
+    EXPECT_EQ(error(), "");
+}
+
 // Every name that a module adds passes to its next load, while the loads that fail after they added them, one after the other, leave the names with the code that runs.
 TEST_F(ModuleReloadTest, HandsTheNamesThatAModuleAddsToTheNextLoad) {
     const std::string names = R"(

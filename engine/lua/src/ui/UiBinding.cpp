@@ -1106,12 +1106,14 @@ int UiBinding::loadTheme(lua_State* L) {
     return 1;
 }
 
-// Registers a theme from a table in the theme file format with `addTheme(definition[, base])` and returns its name.
+// Registers a theme from a table in the theme file format with `addTheme(definition, base, {owner})` and returns its name.
 int UiBinding::addTheme(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
     const std::string base = lua_isnoneornil(L, 2) ? std::string("dark") : lua::Stack::read<std::string>(L, 2);
     const haylen::core::Json definition = lua::JsonConverter::read(L, 1);
-    lua::Stack::push(L, getUi(L).addTheme(lua::Runtime::getEngine(L), haylen::core::JsonReader::fromTable(definition, "ui.addTheme"), base));
+    const int owner = lua::Owners::pushOwner(L, lua::Options::find(L, 3, {kOwnerFields}));
+    const haylen::core::Lifetime lifetime = owner != 0 ? lua::Owners::getLifetime(L, owner) : haylen::core::Lifetime();
+    lua::Stack::push(L, getUi(L).addTheme(lua::Runtime::getEngine(L), haylen::core::JsonReader::fromTable(definition, "ui.addTheme"), base, lifetime));
     return 1;
 }
 
@@ -1270,7 +1272,7 @@ int UiBinding::on(lua_State* L) {
     }
 
     luaL_checktype(L, 2, LUA_TFUNCTION);
-    const int owner = lua::Owners::pushOwner(L, lua::Options::find(L, 3, {kEventFields}));
+    const int owner = lua::Owners::pushOwner(L, lua::Options::find(L, 3, {kOwnerFields}));
 
     haylen::core::Signal<haylen::ui::Gui&, const haylen::ui::NodeEvent&>::Options options;
     if (owner != 0) {
