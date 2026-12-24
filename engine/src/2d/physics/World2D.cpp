@@ -344,6 +344,14 @@ void World2D::recordMotion() {
     }
 }
 
+void World2D::restartMotion(std::uint64_t id) {
+    const std::size_t slot = simulation->getBodySlot(id);
+    if (slot < motions.size() && motions[slot].id == id) {
+        motions[slot].current = simulation->getBodyTransform(id);
+        motions[slot].previous = motions[slot].current;
+    }
+}
+
 Body2D::Transform World2D::blendMotion(const Body2D& body, float blend) const {
     const Body2D::Transform actual = simulation->getBodyTransform(body.getId());
     const std::size_t slot = simulation->getBodySlot(body.getId());
@@ -492,6 +500,7 @@ void World2D::writeTransforms(std::span<const Body2D> bodies, std::span<const fl
     Simulation2D& simulated = changeSimulation();
     for (std::size_t index = 0; index < bodies.size(); ++index) {
         simulated.setBodyTransform(bodies[index].getId(), {.position = {values[index * 3], values[index * 3 + 1]}, .rotation = values[index * 3 + 2]});
+        restartMotion(bodies[index].getId());
     }
 }
 

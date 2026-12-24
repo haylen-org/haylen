@@ -381,6 +381,9 @@ class World2D final {
     void releaseBrokenChains();
     void collectJointBreaks();
     void recordMotion();
+
+    // Starts the motion between steps of a body again where a teleport placed it, so it never draws on the way from where it was.
+    void restartMotion(std::uint64_t id);
     void readContacts(Simulation2D::Event kind, std::vector<ContactEvent2D>& target) const;
     void readContactEvents() const;
     void readSensors(Simulation2D::Event kind, std::vector<SensorEvent2D>& target) const;

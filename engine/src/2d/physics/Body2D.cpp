@@ -76,8 +76,10 @@ float Body2D::getRotation() const {
 }
 
 void Body2D::setTransform(math::Vec2 position, float rotation) {
-    Simulation2D& simulation = checkedWorld().changeSimulation();
+    World2D& owner = checkedWorld();
+    Simulation2D& simulation = owner.changeSimulation();
     simulation.setBodyTransform(id, ValueValidator2D::checkTransform({.position = position, .rotation = rotation}));
+    owner.restartMotion(id);
 }
 
 void Body2D::setPosition(math::Vec2 value) {

@@ -136,6 +136,7 @@ void Character2D::dropThrough(float seconds) {
 void Character2D::setPosition(math::Vec2 value) {
     CharacterMotion2D& moving = changeMotion();
     applyState(moving.setPosition(ValueValidator2D::checkBody("position", value)));
+    world.restartMotion(body.getId());
 }
 
 CharacterGround2D Character2D::getGround() const {

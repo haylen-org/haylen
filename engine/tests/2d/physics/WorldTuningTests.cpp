@@ -186,6 +186,11 @@ TEST_F(WorldTuning2DTest, InterpolatesBodiesBetweenSteps) {
     // A teleported body draws where it is, without a blend from where it was.
     body.setTransform({500.0F, 0.0F}, 0.0F);
     EXPECT_NEAR(world.getInterpolatedTransform(body, 0.5F).position.x, 500.0F, 1e-3F);
+
+    // The step after the teleport starts from the new place, so the blend never crosses the way between the two.
+    world.step(1.0F / 60.0F);
+    EXPECT_NEAR(world.getInterpolatedTransform(body, 0.0F).position.x, 500.0F, 1e-3F);
+    EXPECT_NEAR(world.getInterpolatedTransform(body, 0.5F).position.x, 500.5F, 1e-3F);
     World2D plain{{}, backend};
     Body2D other = plain.addBody();
     EXPECT_THROW(static_cast<void>(plain.getInterpolatedTransform(other, 0.5F)), std::logic_error);
