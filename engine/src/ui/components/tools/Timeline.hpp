@@ -87,8 +87,13 @@ class Timeline final : public Component {
     [[nodiscard]] bool isFocusable() const noexcept override {
         return true;
     }
-    [[nodiscard]] bool usesFocusDirection(FocusDirection) const noexcept override {
-        return true;
+    // Up from the playhead and down from the last clip or key leave the timeline, so the directions of a gamepad or a remote reach what lies around it.
+    [[nodiscard]] bool usesFocusDirection(FocusDirection direction) const noexcept override {
+        if (direction == FocusDirection::Up) {
+            return picked.has_value();
+        }
+
+        return direction != FocusDirection::Down || !lastPicked || picked != endPick;
     }
     [[nodiscard]] GestureInterest getGestureInterest(const PointerEvent& down) const override;
     [[nodiscard]] bool describeAccessibility(Context& context, platform::AccessibilityElement& element) const override;
@@ -220,6 +225,10 @@ class Timeline final : public Component {
 
     SidewaysScroll pan;
     std::optional<Target> picked;
+
+    // What down picked last, or nothing on tracks without clips and keys, and whether it got there.
+    std::optional<Target> endPick;
+    bool lastPicked = false;
     std::optional<Target> pressed;
     std::optional<Drag> drag;
     bool scrubbing = false;

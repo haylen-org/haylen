@@ -70,9 +70,7 @@ class ImageView final : public Component {
     [[nodiscard]] bool isFocusable() const noexcept override {
         return true;
     }
-    [[nodiscard]] bool usesFocusDirection(FocusDirection) const noexcept override {
-        return zoom > 1.0;
-    }
+    [[nodiscard]] bool usesFocusDirection(FocusDirection direction) const noexcept override;
     [[nodiscard]] GestureInterest getGestureInterest(const PointerEvent& down) const override;
     [[nodiscard]] bool describeAccessibility(Context& context, platform::AccessibilityElement& element) const override;
 
@@ -128,6 +126,10 @@ class ImageView final : public Component {
     // The size of the image in its pixels, the point of the image in the middle of the view, and the zoom and the place that the paint was recorded for.
     math::Vec2 natural;
     std::optional<math::Vec2> center;
+
+    // The first and the last place that the point in the middle of the view takes at this zoom, past which the image has nothing more to show.
+    math::Vec2 firstCenter;
+    math::Vec2 lastCenter;
     double paintedZoom = 1.0;
     math::Vec2 paintedCenter;
 

@@ -136,6 +136,7 @@ void Timeline::readTracks(PropertyReader& reader, std::string_view name, Invalid
     const std::string pressedId = pressed ? getItemId(*pressed) : std::string();
     tracks = std::move(parsed);
 
+    lastPicked = false;
     if (picked) {
         picked = findItem(picked->grip, pickedId);
     }
@@ -606,6 +607,8 @@ void Timeline::followKeys(Context& context, FocusDirection direction) {
         const std::ptrdiff_t place = found == listed.end() ? std::ptrdiff_t{-1} : found - listed.begin();
         const std::ptrdiff_t next = std::clamp<std::ptrdiff_t>(place + (direction == FocusDirection::Down ? 1 : -1), -1, static_cast<std::ptrdiff_t>(listed.size()) - 1);
         picked = next < 0 ? std::nullopt : std::optional<Target>(listed[static_cast<std::size_t>(next)]);
+        lastPicked = next == static_cast<std::ptrdiff_t>(listed.size()) - 1;
+        endPick = picked;
         context.playSound(Theme::Sound::Step);
         invalidatePaint();
         return;

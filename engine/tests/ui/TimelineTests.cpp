@@ -218,6 +218,8 @@ TEST_F(TimelineKindTest, PicksAndMovesWithTheArrowsOnceFocused) {
     EXPECT_EQ(keyed.at("key"), "flash");
     EXPECT_EQ(keyed.at("track"), "b");
     EXPECT_DOUBLE_EQ(keyed.at("time").get<double>(), 5.9);
+    EXPECT_FALSE(getComponent(*gui, "timeline").usesFocusDirection(FocusDirection::Down));
+    EXPECT_TRUE(getComponent(*gui, "timeline").usesFocusDirection(FocusDirection::Up));
 }
 
 TEST_F(TimelineKindTest, ReportsProblemsOfTheTracks) {

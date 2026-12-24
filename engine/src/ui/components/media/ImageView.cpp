@@ -291,10 +291,11 @@ void ImageView::followKeys(Context& context, const math::Rect2D& bounds, FocusDi
         return;
     }
 
+    // An image never mirrors, so the arrows move over it the same way in a right to left interface.
     const math::Vec2 step = bounds.getSize() * kKeyStep / scale;
     math::Vec2 moved = center.value_or(natural * 0.5F);
     if (direction == FocusDirection::Left || direction == FocusDirection::Right) {
-        moved.x += static_cast<float>(Widgets::getStep(context, direction)) * step.x;
+        moved.x += direction == FocusDirection::Right ? step.x : -step.x;
     } else {
         moved.y += direction == FocusDirection::Down ? step.y : -step.y;
     }
@@ -322,11 +323,32 @@ void ImageView::keepInView(const math::Rect2D& bounds) noexcept {
         return;
     }
 
-    math::Vec2 kept = center.value_or(natural * 0.5F);
+    const math::Vec2 middle = natural * 0.5F;
     const math::Vec2 half = bounds.getSize() * 0.5F / scale;
-    kept.x = natural.x * scale <= bounds.width ? natural.x * 0.5F : std::clamp(kept.x, half.x, natural.x - half.x);
-    kept.y = natural.y * scale <= bounds.height ? natural.y * 0.5F : std::clamp(kept.y, half.y, natural.y - half.y);
-    center = kept;
+    firstCenter = {std::min(half.x, middle.x), std::min(half.y, middle.y)};
+    lastCenter = {std::max(natural.x - half.x, middle.x), std::max(natural.y - half.y, middle.y)};
+    const math::Vec2 kept = center.value_or(middle);
+    center = {std::clamp(kept.x, firstCenter.x, lastCenter.x), std::clamp(kept.y, firstCenter.y, lastCenter.y)};
+}
+
+// A direction past the end of the image goes on to the control around the view, so a gamepad or a remote never stays inside a zoomed image.
+bool ImageView::usesFocusDirection(FocusDirection direction) const noexcept {
+    if (zoom <= 1.0 || !center) {
+        return false;
+    }
+
+    switch (direction) {
+    case FocusDirection::Left:
+        return center->x > firstCenter.x;
+    case FocusDirection::Right:
+        return center->x < lastCenter.x;
+    case FocusDirection::Up:
+        return center->y > firstCenter.y;
+    case FocusDirection::Down:
+        return center->y < lastCenter.y;
+    }
+
+    return false;
 }
 
 bool ImageView::describeAccessibility(Context& context, platform::AccessibilityElement& element) const {
