@@ -4,6 +4,7 @@ import hashlib
 import threading
 from collections.abc import Callable
 
+from haylen.core.errors.file_access_error import FileAccessError
 from haylen.core.errors.haylen_error import HaylenError
 from haylen.core.repository import Repository
 from haylen.development.development_server import DevelopmentServer
@@ -93,9 +94,11 @@ class RunBuilds:
         request = dataclasses.replace(self.request, spare=not self.request.spare)
         try:
             built = self.build(request)
-        except HaylenError as error:
+        except (HaylenError, OSError) as error:
             if not stopped.is_set():
-                self.terminal.error(error.message, error.details)
+                # A file that another program holds, such as an editor on Windows, stops this build alone, so the watch goes on.
+                failure = FileAccessError.of(error) if isinstance(error, OSError) else error
+                self.terminal.error(failure.message, failure.details)
                 self.terminal.info("The app goes on as it runs, and the next save of a native file builds it again.")
             return False
         if stopped.is_set():

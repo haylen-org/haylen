@@ -1,3 +1,5 @@
+import errno
+import os
 import threading
 
 from haylen.core.errors.build_error import BuildError
@@ -11,7 +13,7 @@ from tests.development.development_fixture import DevelopmentFixture
 
 class RunBuildsTest:
     class Pipeline:
-        """The pipeline of a run whose builds fail while the native file of the plugin holds the word "broken"."""
+        """The pipeline of a run whose builds fail while the native file of the plugin holds the word "broken", and which cannot read that file while it holds the word "locked", as an editor or a scanner of files holds one on Windows."""
 
         def __init__(self, fixture: DevelopmentFixture) -> None:
             self.fixture = fixture
@@ -31,7 +33,10 @@ class RunBuildsTest:
 
         def build(self, prepared):
             source = self.fixture.folder / "plugins" / "kit" / "native" / "Kit.cpp"
-            if "broken" in source.read_text(encoding="utf-8"):
+            text = source.read_text(encoding="utf-8")
+            if "locked" in text:
+                raise PermissionError(errno.EACCES, os.strerror(errno.EACCES), str(source))
+            if "broken" in text:
                 raise BuildError("The plugin does not compile.")
             return self.product
 
@@ -59,16 +64,17 @@ class RunBuildsTest:
         assert not stop.wait(1.5)
         assert len(pipeline.requests) == 1
 
-        source = fixture.write("plugins/kit/native/Kit.cpp", "broken\n")
-        DevelopmentFixture.wait(lambda: "the next save of a native file builds it again" in fixture.output.getvalue())
-        assert "The plugin does not compile." in fixture.output.getvalue()
+        for number, (text, problem) in enumerate((("locked\n", "Permission denied"), ("broken\n", "The plugin does not compile.")), start=1):
+            source = fixture.write("plugins/kit/native/Kit.cpp", text)
+            DevelopmentFixture.wait(lambda number=number: fixture.output.getvalue().count("the next save of a native file builds it again") == number)
+            assert problem in fixture.output.getvalue()
         assert not stop.is_set()
         assert builds.take() is None
 
         source.write_text("int kit();\n", encoding="utf-8")
         assert stop.wait(5)
         assert builds.take() == (pipeline.product, VerificationReport(checks=()))
-        assert [request.spare for request in pipeline.requests] == [False, True, True]
+        assert [request.spare for request in pipeline.requests] == [False, True, True, True]
         stopped.set()
 
     def test_a_native_file_saved_while_the_app_builds_builds_again_once_the_app_runs(self, tmp_path, monkeypatch):
