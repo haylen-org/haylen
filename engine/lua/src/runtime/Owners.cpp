@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/FailureList.hpp"
 #include "haylen/core/FrameQueue.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
@@ -398,24 +399,33 @@ std::vector<Owners::Scope*> Owners::pushHolding(lua_State* L) {
     return scopes;
 }
 
+// Everything that an owner holds ends with it, also when the end of one of them fails, and the first failure is raised once all ended.
 void Owners::cancelTasks(const std::vector<std::weak_ptr<Task>>& tasks) {
+    haylen::core::FailureList failures;
     for (const std::weak_ptr<Task>& held : tasks) {
         if (const std::shared_ptr<Task> task = held.lock()) {
-            task->cancel();
+            failures.attempt([&task] { task->cancel(); });
         }
     }
+
+    failures.raise();
 }
 
 void Owners::disconnectLinks(const std::vector<std::shared_ptr<haylen::core::Connection::Link>>& links) {
+    haylen::core::FailureList failures;
     for (const std::shared_ptr<haylen::core::Connection::Link>& link : links) {
-        link->disconnect();
+        failures.attempt([&link] { link->disconnect(); });
     }
+
+    failures.raise();
 }
 
 void Owners::endHeld(std::vector<std::weak_ptr<Task>> tasks, std::vector<std::shared_ptr<haylen::core::Connection::Link>> links, haylen::core::ConnectionScope& connections) {
-    cancelTasks(tasks);
-    connections.clear();
-    disconnectLinks(links);
+    haylen::core::FailureList failures;
+    failures.attempt([&tasks] { cancelTasks(tasks); });
+    failures.attempt([&connections] { connections.clear(); });
+    failures.attempt([&links] { disconnectLinks(links); });
+    failures.raise();
 }
 
 Owners::Function::Function(lua_State* L, int function, int owner) : state(Runtime::getMainThread(L)) {

@@ -6,6 +6,7 @@
 #include <string_view>
 #include <utility>
 
+#include "haylen/core/FailureList.hpp"
 #include "haylen/lua/CodedError.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
@@ -53,12 +54,15 @@ void Cancellation::add(std::shared_ptr<haylen::core::Connection::Link> link) {
     links.push_back(std::move(link));
 }
 
-// A call that a link gives up settles at once, so the links leave the list before they run.
+// A call that a link gives up settles at once, so the links leave the list before they run, and a call whose work fails to stop keeps no other from ending.
 void Cancellation::cancel() {
     cancelled = true;
+    haylen::core::FailureList failures;
     for (const std::shared_ptr<haylen::core::Connection::Link>& link : std::exchange(links, {})) {
-        link->disconnect();
+        failures.attempt([&link] { link->disconnect(); });
     }
+
+    failures.raise();
 }
 
 void Cancellation::check(lua_State* L, int options) {

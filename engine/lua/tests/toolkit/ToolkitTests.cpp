@@ -430,6 +430,30 @@ TEST(PromiseTest, DropsAResultThatArrivesAfterTheCallWasGivenUp) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
+// The scene raises as it unloads, which the cancellation stops the preload with, and the timer waits behind it.
+TEST(PromiseTest, GivesUpEveryCallWhenTheWorkOfOneFailsToStop) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        local scene = require('haylen.scene')
+        local timer = require('haylen.timer')
+        local cancellation = require('haylen').newCancellation()
+        local level = {load = function() timer.waitAsync(100):await() end, unload = function() error('The unload broke.') end}
+        results = {}
+        for _, promise in ipairs({scene.preloadAsync(level, nil, {cancel = cancellation}), timer.waitAsync(100, {cancel = cancellation})}) do
+            require('async').spawn(function()
+                local _, _, failure = promise:await()
+                results[#results + 1] = failure.code
+            end)
+        end
+        raised = select(2, pcall(cancellation.cancel, cancellation))
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return #results") == "2"; }));
+    EXPECT_EQ(fixture.lua("return table.concat(results, ' ')"), "cancelled cancelled");
+    EXPECT_NE(fixture.lua("return tostring(raised)").find("The unload broke."), std::string::npos);
+}
+
 // Varn copies the function that pushes the value every time a coroutine awaits, so a large reply must never be copied with it.
 TEST(PromiseTest, SharesTheResolvedValueWithEveryAwait) {
     test::LuaFixture fixture;

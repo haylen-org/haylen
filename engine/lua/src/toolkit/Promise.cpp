@@ -36,16 +36,15 @@ void Promise::push(lua_State* L) const {
     varn::async::Promise::push(L, promise);
 }
 
-// The link holds the pieces of the promise and not the promise, which holds the link.
+// The link holds the pieces of the promise and not the promise, which holds the link. The promise rejects before the work stops, so a stop that fails, such as the unload of a scene, never leaves it waiting, and whoever awaits it goes on only in a later turn of the event loop.
 void Promise::tie(lua_State* L, int options, std::string_view function, std::function<void()> stop) const {
     haylen::core::Failure cancelled{.code = "cancelled", .message = std::format("The call \"{}\" was cancelled.", function)};
     // clang-format off
     call->setGiveUp([target = promise, cancelled = std::move(cancelled), stop = std::move(stop)] {
+        rejectDescribed(target, cancelled, true);
         if (stop) {
             stop();
         }
-
-        rejectDescribed(target, cancelled, true);
     });
     // clang-format on
     Cancellation::tie(L, options, call);
