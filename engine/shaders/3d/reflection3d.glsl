@@ -266,7 +266,7 @@ void main() {
     float angle = 2.0 * kPi * random.y;
     vec3 direction = around_normal(n, vec3(cos(angle) * across, sin(angle) * across, sqrt(1.0 - random.x)));
     vec4 found = trace(origin, direction, start);
-    frag_color = vec4(found.rgb * kPi, found.a);
+    frag_color = vec4(min(found.rgb * kPi, vec3(65504.0)), found.a);
 #else
     float roughness = surface.b;
     if (roughness >= settings.z) {

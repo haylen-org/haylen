@@ -6017,7 +6017,7 @@ TEST_P(GpuRenderer3DTest, MirrorsAGlowingBoxInAPolishedFloorWithTheReflectionsOf
     const graphics3d::Material3D mirror = graphics3d::Material3D::create({.baseColor = math::Color::white(), .metallic = 1.0F, .roughness = 0.0F});
     const graphics3d::Material3D glow = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = {1.0F, 0.0F, 0.0F, 1.0F}});
     static_cast<void>(world->add({.mesh = makeWall(true), .materials = {mirror}, .transform = math::Mat4::compose({}, math::Quat::fromAxisAngle(math::Vec3::right(), -math::Math::kPi / 2.0F), {1.0F, 1.0F, 1.0F})}));
-    static_cast<void>(world->add({.mesh = makeCube(1.0F), .materials = {glow}, .transform = math::Mat4::compose({0.0F, 0.5F, -2.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+    const graphics3d::MeshInstance3D box = world->add({.mesh = makeCube(1.0F), .materials = {glow}, .transform = math::Mat4::compose({0.0F, 0.5F, -2.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})});
     camera.position = {0.0F, 1.0F, 2.0F};
     camera.lookAt({0.0F, 0.0F, -1.0F});
     camera.samples = 1;
@@ -6042,6 +6042,14 @@ TEST_P(GpuRenderer3DTest, MirrorsAGlowingBoxInAPolishedFloorWithTheReflectionsOf
     EXPECT_GT(seen.r, 0.5F);
     EXPECT_LT(seen.g, 0.05F);
     EXPECT_LT(reflected.getPixel(kSide / 2, kSide - 1).getLinear().r, 0.02F);
+
+    // A lamp in physical units under the exposure of a sunny day passes the brightest light that the frame before keeps, and the floor mirrors it as that light, 65504, instead of a light without end.
+    constexpr float kSunny = 1e-5F;
+    world->setMaterials(box, {graphics3d::Material3D::create({.baseColor = math::Color::black(), .emissiveColor = {1.0F, 0.0F, 0.0F, 1.0F}, .emissiveStrength = 1e9F})});
+    camera.exposure = kSunny;
+    const math::Color lamp = readScene({}, kSettleFrames).getPixel(static_cast<int>(mirrored.x), static_cast<int>(mirrored.y)).getLinear();
+    EXPECT_NEAR(lamp.r, seen.r * 65504.0F * kSunny, 0.05F);
+    EXPECT_LT(lamp.g, 0.05F);
 }
 
 // A rough white floor beside a glowing red wall takes red light that the wall bounces onto it with the global illumination of the screen, strongest near the wall, while the floor without it stays dark, and stays as dark on a device where the effect falls back to the light of the sky.

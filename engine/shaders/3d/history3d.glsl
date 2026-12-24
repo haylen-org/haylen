@@ -24,7 +24,9 @@ void main() {
     if (settings.y > 0.5) {
         color = haylen_expand_light(color);
     }
-    frag_color = vec4(color * settings.x, 1.0);
+
+    // The light over a small exposure, such as the one of a sunny day, passes the largest half float, and an effect that read a light without end would spread it over the view.
+    frag_color = vec4(min(color * settings.x, vec3(65504.0)), 1.0);
 }
 @end
 
