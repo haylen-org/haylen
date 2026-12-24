@@ -619,7 +619,7 @@ TEST_F(SkeletonModifier3DTest, CopiesTheTransformOfABoneOrOfItsTarget) {
     expectNear(posed.pose.getLocalTransforms()[2].position, held, 1e-6F);
 }
 
-// The prop of a character that a negative scale mirrors points where its target points, and a bone under a mirrored one turns by the turn that a modifier asks for.
+// The prop of a character that a negative scale mirrors points where its target points, one that copies a mirrored bone faces where that bone shows, and a bone under a mirrored one turns by the turn that a modifier asks for.
 TEST_F(SkeletonModifier3DTest, FollowsATargetOnAMirroredCharacter) {
     constexpr math::Quat kUneven{0.1F, 0.5F, 0.7F, 0.5F};
     for (const math::Vec3 mirror : {math::Vec3{-1.0F, 1.0F, 1.0F}, math::Vec3{1.0F, -1.0F, 1.0F}, math::Vec3{1.0F, 1.0F, -1.0F}}) {
@@ -635,6 +635,18 @@ TEST_F(SkeletonModifier3DTest, FollowsATargetOnAMirroredCharacter) {
         expectNear(drawn.getTranslation(), target.position, 1e-4F);
         expectNear(drawn.applyVector(math::Vec3::forward()), target.applyVector(math::Vec3::forward()), 1e-4F);
         expectNear(drawn.applyVector(math::Vec3::up()), target.applyVector(math::Vec3::up()), 1e-4F);
+
+        for (const std::size_t mirrored : {std::size_t{1}, std::size_t{2}}) {
+            Posed copied(neck());
+            copied.pose.getLocalTransforms()[1].rotation = kUneven;
+            copied.pose.getLocalTransforms()[mirrored].scale = mirror;
+            const math::Transform3D shown = copied.view().getModel(1);
+            CopyTransform3D asHead({.bone = "Prop", .source = "Head", .position = false});
+            copied.run(asHead, {});
+            const math::Transform3D prop = copied.view().getModel(2);
+            expectNear(prop.applyVector(math::Vec3::forward()), shown.applyVector(math::Vec3::forward()), 1e-4F);
+            expectNear(prop.applyVector(math::Vec3::up()), shown.applyVector(math::Vec3::up()), 1e-4F);
+        }
 
         Posed bent(neck());
         bent.pose.getLocalTransforms()[0].scale = mirror;
