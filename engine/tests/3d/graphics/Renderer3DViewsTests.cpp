@@ -810,6 +810,37 @@ TEST_F(Renderer3DViewsTest, ShowsTheImageOfTheFrameBeforeOnAMirrorThatSeesItself
     EXPECT_GE(countDrawingPasses(), 5);
 }
 
+// A mirror that comes into sight draws before the view that shows it, which keeps its picture and what it gathered over its frames, so nothing flickers as the mirror comes and leaves.
+TEST_F(Renderer3DViewsTest, KeepsTheHistoryOfAViewWhileAMirrorComesAndLeavesBeforeIt) {
+    const graphics::RenderTarget reflection = fixture.engine().getGraphics().createRenderTarget(64, 64, {}, {.depthFormat = gpu::Device::PixelFormat::Depth32Float});
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    bool mirrors = false;
+    // clang-format off
+    drawEachFrame([this, &reflection, &mirrors](core::Engine& engine) {
+        if (mirrors) {
+            engine.getFrameComposer().beginCapture(reflection);
+            getRenderer().render(world, right, {.feedsWorld = true});
+            engine.getFrameComposer().endCapture();
+        }
+
+        getRenderer().render(world, group);
+    });
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([this] { return fixture.engine().isFrameComplete() && getRenderer().getStats().stillViews == 1; }));
+
+    getGpu().holdPipelines(true);
+    for (const bool shown : {true, false, true}) {
+        mirrors = shown;
+        fixture.frames(1);
+        EXPECT_EQ(getRenderer().getStats().views, shown ? 2U : 1U);
+        EXPECT_EQ(getRenderer().getStats().stillViews, 1U) << "The view started its history over.";
+        EXPECT_EQ(getGpu().getLastFrame().passes.back().draws, 1) << "The view went blank.";
+    }
+
+    getGpu().holdPipelines(false);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 // A view that opens beside another one, such as a small map, waits for its own pipelines alone, so the view that the person already sees stays on the screen instead of going blank until they compiled.
 TEST_F(Renderer3DViewsTest, KeepsAViewOnTheScreenWhileAViewThatOpensBeforeItWaitsForItsPipelines) {
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));

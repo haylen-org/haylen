@@ -1105,8 +1105,39 @@ struct Renderer3D::State {
         std::array<graphics::GpuObject<gpu::Device::Image>, 3> added{};
     };
 
-    // A view of the frame, whose slot keeps its image, its list of draws and its list of lights for the views of later frames.
+    // What a view draws for, which tells apart the views that never take the slot of each other.
+    enum class ViewKind : std::uint8_t {
+        App,
+        Feeding,
+        Cells,
+        Capture,
+        SkyFace,
+        ProbeFace,
+        Impostor,
+        Preparation,
+        Pick,
+    };
+
+    // What a view shows, by which it finds the slot that it drew through in earlier frames, whatever views came or left before it: its kind, its world, its eye, whether it lands on the screen and otherwise the render target that it lands in. The impostors, the preparations and the picks keep nothing of their world.
+    struct ViewIdentity {
+        ViewKind kind = ViewKind::App;
+        std::weak_ptr<const RenderWorld3D> world{};
+        std::optional<Camera3D::Eye> eye{};
+        bool onScreen = false;
+        std::weak_ptr<graphics::RenderTargetResource> target{};
+
+        // Whether both show the same, also in another target, since an app may draw a view into two targets in turns.
+        [[nodiscard]] bool matches(const ViewIdentity& other) const noexcept;
+        [[nodiscard]] bool sharesTarget(const ViewIdentity& other) const noexcept;
+    };
+
+    // A view of the frame, whose slot keeps its images, its list of draws and its list of lights for the same view of later frames.
     struct View {
+        // The number of the slot, by which the effects keep their images of the view, what the slot shows and the last frame that a view took it in. The place of the slot in the list follows the order of the views of the frame.
+        std::size_t slot = 0;
+        ViewIdentity identity{};
+        std::uint64_t takenFrame = 0;
+
         std::shared_ptr<RenderWorld3D> world;
         Camera3D camera;
         std::size_t buffer = 0;
@@ -1313,7 +1344,7 @@ struct Renderer3D::State {
         std::vector<ReflectionEnvironment> reflectionEnvironments;
         std::vector<LightClusters3D::Light> clusterLights;
         LightClusters3D clusters;
-        std::optional<LightCulling3D> lightCulling;
+        std::unique_ptr<LightCulling3D> lightCulling;
 
         // Whether compute programs list the lights of the clusters of this frame, which the CPU does until they compiled.
         bool culledLights = false;
@@ -2443,6 +2474,15 @@ struct Renderer3D::State {
     void loadLtcTable();
     [[nodiscard]] math::Rect2D getDestination(std::size_t destination) const;
     [[nodiscard]] std::size_t addView(const std::shared_ptr<RenderWorld3D>& world, const Sight& sight, const math::Rect2D& destination, int samples, gpu::Device::PixelFormat format);
+
+    // Moves the slot of the next view of the frame to its place: the one that the same view drew through before, the first of them for views that show the same, or one that no view took lately.
+    View& takeSlot(const std::shared_ptr<RenderWorld3D>& world, const Sight& sight);
+    [[nodiscard]] ViewIdentity identify(const std::shared_ptr<RenderWorld3D>& world, const Sight& sight) const;
+    [[nodiscard]] std::size_t findFreeSlot() const noexcept;
+
+    // The frames that a slot keeps its images while no view takes it, about a second, so a view that comes back soon goes on with them.
+    static constexpr std::uint64_t kKeptSlotFrames = 60;
+
     // Where a view of a camera lands in the destination: the area that its viewport covers, its size in whole pixels, and the format and the samples of its image.
     struct Placement {
         math::Rect2D area;
@@ -5799,7 +5839,7 @@ void Renderer3D::State::runPostEffects(View& view, PostEffect3D::Stage stage) {
             .name = view.postEntries[index]->name,
             .settings = view.postEntries[index]->settings,
             .tier = deviceSupport.getTier(),
-            .view = static_cast<std::size_t>(&view - views.data()),
+            .view = view.slot,
             .frame = getEffectFrame(view),
             .width = images.shape.width,
             .height = images.shape.height,
@@ -5961,7 +6001,7 @@ void Renderer3D::State::antialias(View& view) {
         .shaders = shaders,
         .camera = view.camera,
         .tier = deviceSupport.getTier(),
-        .view = static_cast<std::size_t>(&view - views.data()),
+        .view = view.slot,
         .frame = getEffectFrame(view),
         .eyes = makeEyes(view, false, storage),
         .width = view.width,
@@ -8640,7 +8680,7 @@ void Renderer3D::State::prepareLightCulling(View& view) {
     }
 
     if (!view.lightCulling) {
-        view.lightCulling.emplace(device, *clustersShader, lightBudget + static_cast<std::uint32_t>(kMaxBoxes));
+        view.lightCulling = std::make_unique<LightCulling3D>(device, *clustersShader, lightBudget + static_cast<std::uint32_t>(kMaxBoxes));
     }
 
     view.culledLights = view.lightCulling->isReady();
@@ -11612,7 +11652,7 @@ void Renderer3D::State::runEffects(View& view) {
         .shaders = shaders,
         .camera = view.camera,
         .tier = deviceSupport.getTier(),
-        .view = static_cast<std::size_t>(&view - views.data()),
+        .view = view.slot,
         .frame = getEffectFrame(view),
         .stillFrames = view.stillFrames,
         .width = view.width,
@@ -14374,14 +14414,94 @@ gpu::Device::Pipeline Renderer3D::State::getBackgroundDepthPipeline(const View& 
     return skyShader->keepPipeline(key, std::move(made));
 }
 
-// A view takes the slot of the next view of the frame with what it draws through and where it lands, inside the scissor of its camera, and returns its slot.
-std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& world, const Sight& sight, const math::Rect2D& destination, int samples, gpu::Device::PixelFormat format) {
-    loadShaders();
-    if (viewCount == views.size()) {
-        views.emplace_back();
+bool Renderer3D::State::ViewIdentity::matches(const ViewIdentity& other) const noexcept {
+    const bool sameWorld = !world.owner_before(other.world) && !other.world.owner_before(world);
+    return kind == other.kind && sameWorld && eye == other.eye && onScreen == other.onScreen;
+}
+
+bool Renderer3D::State::ViewIdentity::sharesTarget(const ViewIdentity& other) const noexcept {
+    return !target.owner_before(other.target) && !other.target.owner_before(target);
+}
+
+Renderer3D::State::ViewIdentity Renderer3D::State::identify(const std::shared_ptr<RenderWorld3D>& world, const Sight& sight) const {
+    if (sight.picks) {
+        return {.kind = ViewKind::Pick};
+    }
+
+    if (sight.prepares) {
+        return {.kind = ViewKind::Preparation};
+    }
+
+    if (sight.impostor) {
+        return {.kind = ViewKind::Impostor};
+    }
+
+    if (sight.probeFace) {
+        return {.kind = ViewKind::ProbeFace, .world = world};
+    }
+
+    if (sight.skyFace) {
+        return {.kind = ViewKind::SkyFace, .world = world};
+    }
+
+    if (sight.capture != 0) {
+        return {.kind = ViewKind::Capture, .world = world, .eye = sight.eye};
+    }
+
+    const std::size_t destination = composer.getCurrentDestination();
+    ViewIdentity identity{.kind = sight.cells ? ViewKind::Cells : ViewKind::App, .world = world, .eye = sight.eye, .onScreen = destination == 0};
+    identity.kind = sight.feedsWorld ? ViewKind::Feeding : identity.kind;
+    if (destination != 0) {
+        identity.target = composer.getCaptureTarget(destination).getResource();
+    }
+
+    return identity;
+}
+
+// The slots of the views that the frame already holds come first in the list in the order of those views, and the others keep the order that they had, so views that show the same stay apart by their order among each other.
+Renderer3D::State::View& Renderer3D::State::takeSlot(const std::shared_ptr<RenderWorld3D>& world, const Sight& sight) {
+    const ViewIdentity identity = identify(world, sight);
+    const auto next = views.begin() + static_cast<std::ptrdiff_t>(viewCount);
+    auto taken = std::find_if(next, views.end(), [&identity](const View& view) { return view.identity.matches(identity) && view.identity.sharesTarget(identity); });
+    if (taken == views.end()) {
+        taken = std::find_if(next, views.end(), [&identity](const View& view) { return view.identity.matches(identity); });
+    }
+
+    // The slot of a view of the frame before stays, since that view may still come in this one.
+    if (taken == views.end()) {
+        taken = std::find_if(next, views.end(), [this](const View& view) { return view.takenFrame + 1 < frame; });
+    }
+
+    if (taken == views.end()) {
+        const std::size_t slot = findFreeSlot();
+        views.emplace_back().slot = slot;
+        taken = std::prev(views.end());
+    }
+
+    const auto place = views.begin() + static_cast<std::ptrdiff_t>(viewCount);
+    if (taken != place) {
+        std::rotate(place, taken, std::next(taken));
     }
 
     View& view = views[viewCount];
+    view.identity = identity;
+    view.takenFrame = frame;
+    return view;
+}
+
+std::size_t Renderer3D::State::findFreeSlot() const noexcept {
+    std::size_t slot = 0;
+    while (std::ranges::any_of(views, [slot](const View& view) { return view.slot == slot; })) {
+        ++slot;
+    }
+
+    return slot;
+}
+
+// A view takes its slot with what it draws through and where it lands, inside the scissor of its camera, and returns its place among the views of the frame.
+std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& world, const Sight& sight, const math::Rect2D& destination, int samples, gpu::Device::PixelFormat format) {
+    loadShaders();
+    View& view = takeSlot(world, sight);
     const Camera3D& given = *sight.camera;
     const DebugView3D shown = findDebugView(sight);
     const bool sameCamera = view.givenCamera == given && view.debugView == shown;
@@ -16508,7 +16628,7 @@ void Renderer3D::drawCaptures(bool appShown) {
     current.drawPreparations(*this);
     current.drawPicks(*this);
 
-    // The faces of probes and the views of impostors keep nothing between frames, so they take the slots after every other view and move none of them.
+    // The faces of probes and the views of impostors keep nothing between frames, so they draw after every other view.
     current.drawProbes(*this, !appShown);
     current.drawImpostors(*this);
 }
@@ -17686,7 +17806,7 @@ void Renderer3D::State::renderFace(View& view) {
     composer.popDebugGroup();
 }
 
-// The view draws its G-buffer and then each value of its surfaces over it, which the bake writes into its images. A cell whose pipelines still compile draws again in the next frame, and the draws it waits for blank no view of the app, so their count leaves the frame with it. The cells share the slots of the views, so none leaves a history to the next.
+// The view draws its G-buffer and then each value of its surfaces over it, which the bake writes into its images. A cell whose pipelines still compile draws again in the next frame, and the draws it waits for blank no view of the app, so their count leaves the frame with it. The cells take the slots of each other, so none leaves a history to the next.
 void Renderer3D::State::renderImpostor(View& view) {
     static constexpr std::array<DebugView3D, ImpostorBakes3D::kValues> kValues{DebugView3D::BaseColor, DebugView3D::Metallic, DebugView3D::Occlusion};
     composer.pushDebugGroup("haylen-impostor3d");
@@ -18486,6 +18606,8 @@ void Renderer3D::endFrame() noexcept {
         view.cells.reset();
     }
 
+    // The images of a slot that no view took for a while go back to the device.
+    std::erase_if(current.views, [&current](const State::View& view) { return view.takenFrame + State::kKeptSlotFrames < current.frame; });
     debugDraw.finishFrame();
     current.viewCount = 0;
     current.numberedViews = 0;
