@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `f08d08a5d7f4084444d113aa4764e80ff80bc100c38496678deb14f5a10dfd2b`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `360e2ebbe9449fa7c162d223e19f6fb4d57ff55d679ebe01b4a984c595b6c522`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -148,9 +148,6 @@ enum HaylenGraphicsTexturesFilter { HAYLEN_GRAPHICS_TEXTURES_FILTER_AUTOMATIC = 
 
 // What a lookup reads outside a texture along an axis.
 enum HaylenGraphicsTexturesWrap { HAYLEN_GRAPHICS_TEXTURES_WRAP_CLAMP = 0, HAYLEN_GRAPHICS_TEXTURES_WRAP_REPEAT = 1, HAYLEN_GRAPHICS_TEXTURES_WRAP_MIRROR = 2, HAYLEN_GRAPHICS_TEXTURES_WRAP_BORDER = 3 };
-
-// The color that a lookup with the wrap `border` reads outside a texture.
-enum HaylenGraphicsTexturesBorderColor { HAYLEN_GRAPHICS_TEXTURES_BORDER_COLOR_TRANSPARENT_BLACK = 0, HAYLEN_GRAPHICS_TEXTURES_BORDER_COLOR_OPAQUE_BLACK = 1, HAYLEN_GRAPHICS_TEXTURES_BORDER_COLOR_OPAQUE_WHITE = 2 };
 
 // What the values of a texture are.
 enum HaylenGraphicsTexturesColorSpace { HAYLEN_GRAPHICS_TEXTURES_COLOR_SPACE_AUTOMATIC = 0, HAYLEN_GRAPHICS_TEXTURES_COLOR_SPACE_SRGB = 1, HAYLEN_GRAPHICS_TEXTURES_COLOR_SPACE_DISPLAY_P3 = 2, HAYLEN_GRAPHICS_TEXTURES_COLOR_SPACE_LINEAR = 3 };
@@ -332,12 +329,6 @@ typedef struct HaylenGraphicsReadbacksPixels {
 
 // The id of the type of `HaylenGraphicsReadbacksPixels`, the hash of `haylen.graphics.Readbacks.Pixels`.
 static const uint64_t HAYLEN_GRAPHICS_READBACKS_PIXELS_TYPE = 0xDB090139BDFCEC44ULL;
-
-// How the samples of a depth become the one value of its texture.
-enum HaylenGraphicsRenderTargetsDepthResolve { HAYLEN_GRAPHICS_RENDER_TARGETS_DEPTH_RESOLVE_SAMPLE_ZERO = 0, HAYLEN_GRAPHICS_RENDER_TARGETS_DEPTH_RESOLVE_MIN = 1, HAYLEN_GRAPHICS_RENDER_TARGETS_DEPTH_RESOLVE_MAX = 2 };
-
-// What the handle of an image of the graphics API names.
-enum HaylenGraphicsRenderTargetsImageKind { HAYLEN_GRAPHICS_RENDER_TARGETS_IMAGE_KIND_TEXTURE = 0, HAYLEN_GRAPHICS_RENDER_TARGETS_IMAGE_KIND_CUBE = 1, HAYLEN_GRAPHICS_RENDER_TARGETS_IMAGE_KIND_FRAMEBUFFER = 2 };
 
 // The images of a render target.
 typedef struct HaylenGraphicsRenderTargetsOptions {

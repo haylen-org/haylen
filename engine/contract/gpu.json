@@ -421,8 +421,8 @@
       "documentation": "What the handle of an image that something outside the device owns names.",
       "values": [
         {"name": "texture", "documentation": "A flat texture or a layer of an array of textures."},
-        {"name": "cube", "documentation": "A face of a cube texture."},
-        {"name": "framebuffer", "documentation": "A framebuffer of OpenGL, OpenGL ES or WebGL2."}
+        {"name": "cube", "documentation": "A face of a cube texture, which the layer names."},
+        {"name": "framebuffer", "documentation": "A framebuffer of OpenGL, OpenGL ES or WebGL2 with the depth that its owner keeps."}
       ]
     },
     {
@@ -447,8 +447,8 @@
       "documentation": "How a depth resolve turns the samples of each pixel into one depth.",
       "values": [
         {"name": "sampleZero", "documentation": "The depth of the first sample."},
-        {"name": "min", "documentation": "The smallest depth."},
-        {"name": "max", "documentation": "The largest depth."}
+        {"name": "min", "documentation": "The smallest depth, on a device that resolves by it."},
+        {"name": "max", "documentation": "The largest depth, on a device that resolves by it."}
       ]
     },
     {

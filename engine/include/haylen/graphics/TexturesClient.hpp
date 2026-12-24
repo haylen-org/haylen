@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `c078b9c6e5cba979e6a13a8e80626b3fbea04a78489de0fd51dc6c36985743d9`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `bb58a0dcf7ec337464d9498c622d30898271dfa236be24fa87c8189570de21ef`.
 #pragma once
 
 #include <array>
@@ -12,6 +12,7 @@
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/gpu/BorderColor.hpp"
 #include "haylen/gpu/PixelFormat.hpp"
 #include "haylen/gpu/PlatformFrame.hpp"
 #include "haylen/gpu/TextureType.hpp"
@@ -42,13 +43,6 @@ class TexturesClient final {
         Repeat,
         Mirror,
         Border,
-    };
-
-    // The color that a lookup with the wrap `border` reads outside a texture.
-    enum class BorderColor : std::uint32_t {
-        TransparentBlack,
-        OpaqueBlack,
-        OpaqueWhite,
     };
 
     // What the values of a texture are.
@@ -92,7 +86,7 @@ class TexturesClient final {
         TexturesClient::Wrap wrapU{};
         TexturesClient::Wrap wrapV{};
         TexturesClient::Wrap wrapW{};
-        TexturesClient::BorderColor borderColor{};
+        haylen::gpu::BorderColor borderColor{};
         TexturesClient::Mipmaps mipmaps{};
         std::uint32_t anisotropy{};
         float lodBias{};
@@ -132,7 +126,7 @@ class TexturesClient final {
             result.wrapU = static_cast<TexturesClient::Wrap>(value.wrapU);
             result.wrapV = static_cast<TexturesClient::Wrap>(value.wrapV);
             result.wrapW = static_cast<TexturesClient::Wrap>(value.wrapW);
-            result.borderColor = static_cast<TexturesClient::BorderColor>(value.borderColor);
+            result.borderColor = static_cast<haylen::gpu::BorderColor>(value.borderColor);
             result.mipmaps = static_cast<TexturesClient::Mipmaps>(value.mipmaps);
             result.anisotropy = value.anisotropy;
             result.lodBias = value.lodBias;
@@ -547,10 +541,6 @@ template <> struct EnumNames<haylen::graphics::TexturesClient::Filter> : EnumTab
 
 template <> struct EnumNames<haylen::graphics::TexturesClient::Wrap> : EnumTable<haylen::graphics::TexturesClient::Wrap> {
     static constexpr std::array<Entry, 4> kNames{{{"clamp", Value::Clamp}, {"repeat", Value::Repeat}, {"mirror", Value::Mirror}, {"border", Value::Border}}};
-};
-
-template <> struct EnumNames<haylen::graphics::TexturesClient::BorderColor> : EnumTable<haylen::graphics::TexturesClient::BorderColor> {
-    static constexpr std::array<Entry, 3> kNames{{{"transparentBlack", Value::TransparentBlack}, {"opaqueBlack", Value::OpaqueBlack}, {"opaqueWhite", Value::OpaqueWhite}}};
 };
 
 template <> struct EnumNames<haylen::graphics::TexturesClient::ColorSpace> : EnumTable<haylen::graphics::TexturesClient::ColorSpace> {

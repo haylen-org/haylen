@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/gpu/BorderColor.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/math/Vec2.hpp"
 
@@ -35,11 +36,7 @@ class Texture final {
         Border,
     };
 
-    enum class BorderColor : std::uint8_t {
-        TransparentBlack,
-        OpaqueBlack,
-        OpaqueWhite,
-    };
+    using BorderColor = haylen::gpu::BorderColor;
 
     // The color space of the values of a texture: colors with the primaries of sRGB encoded with its curve, as the pixels of most images are, colors with the primaries of Display P3 encoded with the same curve, or values as they are, such as linear light, normals and the metallic, roughness and occlusion of a surface. An image of Display P3 reaches the GPU with its colors brought to the primaries of sRGB, as half floats whose curve continues past 0 and 1, so it keeps the colors that sRGB cannot show and holds `Srgb` values from then on.
     enum class ColorSpace : std::uint8_t {
@@ -197,10 +194,6 @@ template <> struct EnumNames<haylen::graphics::Texture::Filter> : EnumTable<hayl
 
 template <> struct EnumNames<haylen::graphics::Texture::Wrap> : EnumTable<haylen::graphics::Texture::Wrap> {
     static constexpr std::array<Entry, 4> kNames{{{"clamp", Value::Clamp}, {"repeat", Value::Repeat}, {"mirror", Value::Mirror}, {"border", Value::Border}}};
-};
-
-template <> struct EnumNames<haylen::graphics::Texture::BorderColor> : EnumTable<haylen::graphics::Texture::BorderColor> {
-    static constexpr std::array<Entry, 3> kNames{{{"transparentBlack", Value::TransparentBlack}, {"opaqueBlack", Value::OpaqueBlack}, {"opaqueWhite", Value::OpaqueWhite}}};
 };
 
 template <> struct EnumNames<haylen::graphics::Texture::ColorSpace> : EnumTable<haylen::graphics::Texture::ColorSpace> {

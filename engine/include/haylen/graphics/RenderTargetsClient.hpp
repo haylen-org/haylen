@@ -1,7 +1,6 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `2b48ed4586a5bf31b944a7bf04779ef0864c8534ab210e2538b0f9992c9e84ef`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `de39ac6dc235c93059b407d0da69baaab15dd46ffad14cb48d061ef4eb993db9`.
 #pragma once
 
-#include <array>
 #include <cstdint>
 #include <span>
 #include <string_view>
@@ -9,7 +8,8 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenGraphics.h"
 #include "haylen/core/ContractGuard.hpp"
-#include "haylen/core/EnumTable.hpp"
+#include "haylen/gpu/DepthResolve.hpp"
+#include "haylen/gpu/ExternalImageKind.hpp"
 #include "haylen/gpu/PixelFormat.hpp"
 #include "haylen/graphics/TexturesClient.hpp"
 
@@ -18,20 +18,6 @@ namespace haylen::graphics {
 // The client of the service `haylen.graphics.RenderTargets`, which calls the table of its provider. The render targets of plugins, images that passes draw into and that draws sample later, each with up to four colors and an optional depth. A target lives until it is released or its owner ends, and its textures as long as something still samples them. After another GPU device replaced a lost one, its handle stays valid and it comes back empty, as `describe` tells with `emptied` until something draws into it again.
 class RenderTargetsClient final {
   public:
-    // How the samples of a depth become the one value of its texture.
-    enum class DepthResolve : std::uint32_t {
-        SampleZero,
-        Min,
-        Max,
-    };
-
-    // What the handle of an image of the graphics API names.
-    enum class ImageKind : std::uint32_t {
-        Texture,
-        Cube,
-        Framebuffer,
-    };
-
     // The images of a render target.
     struct Options {
         std::uint32_t width{};
@@ -40,7 +26,7 @@ class RenderTargetsClient final {
         bool depth{};
         haylen::gpu::PixelFormat depthFormat{};
         bool depthTexture{};
-        RenderTargetsClient::DepthResolve depthResolve{};
+        haylen::gpu::DepthResolve depthResolve{};
         std::uint32_t samples{};
         bool memoryless{};
         bool quietLoss{};
@@ -73,7 +59,7 @@ class RenderTargetsClient final {
             result.depth = value.depth;
             result.depthFormat = static_cast<haylen::gpu::PixelFormat>(value.depthFormat);
             result.depthTexture = value.depthTexture;
-            result.depthResolve = static_cast<RenderTargetsClient::DepthResolve>(value.depthResolve);
+            result.depthResolve = static_cast<haylen::gpu::DepthResolve>(value.depthResolve);
             result.samples = value.samples;
             result.memoryless = value.memoryless;
             result.quietLoss = value.quietLoss;
@@ -85,7 +71,7 @@ class RenderTargetsClient final {
 
     // An image of the graphics API that something outside the engine owns.
     struct ExternalImage {
-        RenderTargetsClient::ImageKind kind{};
+        haylen::gpu::ExternalImageKind kind{};
         std::uint64_t handle{};
         std::uint32_t width{};
         std::uint32_t height{};
@@ -111,7 +97,7 @@ class RenderTargetsClient final {
         }
         [[nodiscard]] static ExternalImage fromC(const HaylenGraphicsRenderTargetsExternalImage& value) noexcept {
             ExternalImage result;
-            result.kind = static_cast<RenderTargetsClient::ImageKind>(value.kind);
+            result.kind = static_cast<haylen::gpu::ExternalImageKind>(value.kind);
             result.handle = value.handle;
             result.width = value.width;
             result.height = value.height;
@@ -297,15 +283,3 @@ class RenderTargetsClient final {
 };
 
 } // namespace haylen::graphics
-
-namespace haylen::core {
-
-template <> struct EnumNames<haylen::graphics::RenderTargetsClient::DepthResolve> : EnumTable<haylen::graphics::RenderTargetsClient::DepthResolve> {
-    static constexpr std::array<Entry, 3> kNames{{{"sampleZero", Value::SampleZero}, {"min", Value::Min}, {"max", Value::Max}}};
-};
-
-template <> struct EnumNames<haylen::graphics::RenderTargetsClient::ImageKind> : EnumTable<haylen::graphics::RenderTargetsClient::ImageKind> {
-    static constexpr std::array<Entry, 3> kNames{{{"texture", Value::Texture}, {"cube", Value::Cube}, {"framebuffer", Value::Framebuffer}}};
-};
-
-} // namespace haylen::core

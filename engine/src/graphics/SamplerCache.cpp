@@ -48,7 +48,7 @@ gpu::Device::SamplerDesc SamplerCache::describe(const Texture::Options& options)
         .maxLod = options.maxLod,
         .lodBias = options.lodBias,
         .maxAnisotropy = options.anisotropy.value_or(1),
-        .borderColor = toBorderColor(options.borderColor),
+        .borderColor = options.borderColor,
     };
 }
 
@@ -90,19 +90,6 @@ void SamplerCache::check(const Texture::Options& options) const {
 
 gpu::Device::Filter SamplerCache::toFilter(Texture::Filter filter) noexcept {
     return filter == Texture::Filter::Nearest ? gpu::Device::Filter::Nearest : gpu::Device::Filter::Linear;
-}
-
-gpu::Device::BorderColor SamplerCache::toBorderColor(Texture::BorderColor color) noexcept {
-    switch (color) {
-    case Texture::BorderColor::TransparentBlack:
-        return gpu::Device::BorderColor::TransparentBlack;
-    case Texture::BorderColor::OpaqueBlack:
-        return gpu::Device::BorderColor::OpaqueBlack;
-    case Texture::BorderColor::OpaqueWhite:
-        return gpu::Device::BorderColor::OpaqueWhite;
-    }
-
-    return gpu::Device::BorderColor::TransparentBlack;
 }
 
 gpu::Device::Wrap SamplerCache::toWrap(Texture::Wrap wrap) noexcept {

@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 331 of the contract.
+The engine follows version 332 of the contract.
 
 ## The context ai
 
@@ -3332,8 +3332,8 @@ What the handle of an image that something outside the device owns names.
 | Value | Description |
 | --- | --- |
 | `texture` | A flat texture or a layer of an array of textures. |
-| `cube` | A face of a cube texture. |
-| `framebuffer` | A framebuffer of OpenGL, OpenGL ES or WebGL2. |
+| `cube` | A face of a cube texture, which the layer names. |
+| `framebuffer` | A framebuffer of OpenGL, OpenGL ES or WebGL2 with the depth that its owner keeps. |
 
 #### The enum `Load` of gpu
 
@@ -3361,8 +3361,8 @@ How a depth resolve turns the samples of each pixel into one depth.
 | Value | Description |
 | --- | --- |
 | `sampleZero` | The depth of the first sample. |
-| `min` | The smallest depth. |
-| `max` | The largest depth. |
+| `min` | The smallest depth, on a device that resolves by it. |
+| `max` | The largest depth, on a device that resolves by it. |
 
 #### The enum `PipelineState` of gpu
 
@@ -3986,16 +3986,6 @@ What a lookup reads outside a texture along an axis.
 | `mirror` | The texture again, mirrored in every other repeat. |
 | `border` | The border color, on a device that has border colors. |
 
-#### The enum `Textures.BorderColor` of graphics
-
-The color that a lookup with the wrap `border` reads outside a texture.
-
-| Value | Description |
-| --- | --- |
-| `transparentBlack` | Black without alpha. |
-| `opaqueBlack` | Black. |
-| `opaqueWhite` | White. |
-
 #### The enum `Textures.ColorSpace` of graphics
 
 What the values of a texture are.
@@ -4056,7 +4046,7 @@ How a texture samples and what the engine keeps of it. A struct of zeros is the 
 | `wrapU` | `enum<Wrap>` | What a lookup reads past the left and the right edge. |
 | `wrapV` | `enum<Wrap>` | What a lookup reads past the top and the bottom edge. |
 | `wrapW` | `enum<Wrap>` | What a lookup reads past the first and the last slice of a volume. |
-| `borderColor` | `enum<BorderColor>` | The color of the wrap `border`. |
+| `borderColor` | `enum<gpu.BorderColor>` | The color of the wrap `border`. |
 | `mipmaps` | `enum<Mipmaps>` | Whether the texture keeps smaller levels. |
 | `anisotropy` | `u32` | The most samples along the longer side of a texture that tilts away, or 0 for the most of the device where every filter is linear and the texture keeps mipmaps, and one otherwise. |
 | `lodBias` | `f32` | What each lookup adds to its level of detail, which a negative value sharpens, on a device that takes a bias. |
@@ -4242,26 +4232,6 @@ In Lua: Scripts make render targets with `graphics.newRenderTarget` and read the
 | `fromInstance(instance: instance, owner: owner)` | `handle<RenderTarget>` | `frame` | `invalid`, `stale` | Returns a handle of a render target that C++ or a script handed over as an object of the registered type `RenderTarget`, such as one of `haylen.graphics`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps the render target takes its handle here. It fails with `invalid` for an object of another type. |
 | `release(target: handle<RenderTarget>)` | Nothing | `frame` | `stale` | Lets a target go, whose memory returns once nothing draws it. |
 
-#### The enum `RenderTargets.DepthResolve` of graphics
-
-How the samples of a depth become the one value of its texture.
-
-| Value | Description |
-| --- | --- |
-| `sampleZero` | The first sample. |
-| `min` | The smallest sample, on a device that resolves by it. |
-| `max` | The largest sample, on a device that resolves by it. |
-
-#### The enum `RenderTargets.ImageKind` of graphics
-
-What the handle of an image of the graphics API names.
-
-| Value | Description |
-| --- | --- |
-| `texture` | A texture or a layer of an array of textures. |
-| `cube` | A face of a cube texture, which the layer names. |
-| `framebuffer` | A framebuffer of OpenGL, OpenGL ES or WebGL2 with the depth that its owner keeps. |
-
 #### The struct `RenderTargets.Options` of graphics
 
 The images of a render target.
@@ -4274,7 +4244,7 @@ The images of a render target.
 | `depth` | `bool` | Whether the target has a depth. |
 | `depthFormat` | `enum<gpu.PixelFormat>` | The format of the depth, one of the depth formats, which only a target with `depth` reads. |
 | `depthTexture` | `bool` | Whether the depth stays as a texture that draws sample. |
-| `depthResolve` | `enum<DepthResolve>` | How several samples of the depth become the depth texture. |
+| `depthResolve` | `enum<gpu.DepthResolve>` | How several samples of the depth become the depth texture. |
 | `samples` | `u32` | The samples of each pixel, which smooth the edges of what draws, or 0 for one. |
 | `memoryless` | `bool` | Whether the samples and a depth without a texture live only inside each pass, which saves their memory on a GPU of tiles, so every pass into the target clears them. |
 | `quietLoss` | `bool` | Whether the event `GraphicsRestored` leaves the target out when it came back empty, for a target that its plugin draws again by itself. |
@@ -4286,7 +4256,7 @@ An image of the graphics API that something outside the engine owns.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `kind` | `enum<ImageKind>` | What the handle names. |
+| `kind` | `enum<gpu.ExternalImageKind>` | What the handle names. |
 | `handle` | `u64` | The image: the name of a texture or a framebuffer of OpenGL, OpenGL ES or WebGL2, an `id<MTLTexture>` of Metal, a `VkImage` of Vulkan, an `ID3D11Texture2D` or an `ID3D12Resource` of Direct3D or a `WGPUTexture` of WebGPU. |
 | `width` | `u32` | The width in pixels. |
 | `height` | `u32` | The height in pixels. |

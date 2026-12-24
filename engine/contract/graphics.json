@@ -628,15 +628,6 @@
           ]
         },
         {
-          "name": "BorderColor",
-          "documentation": "The color that a lookup with the wrap `border` reads outside a texture.",
-          "values": [
-            {"name": "transparentBlack", "documentation": "Black without alpha."},
-            {"name": "opaqueBlack", "documentation": "Black."},
-            {"name": "opaqueWhite", "documentation": "White."}
-          ]
-        },
-        {
           "name": "ColorSpace",
           "documentation": "What the values of a texture are.",
           "values": [
@@ -691,7 +682,7 @@
             {"name": "wrapU", "type": "enum<Wrap>", "documentation": "What a lookup reads past the left and the right edge."},
             {"name": "wrapV", "type": "enum<Wrap>", "documentation": "What a lookup reads past the top and the bottom edge."},
             {"name": "wrapW", "type": "enum<Wrap>", "documentation": "What a lookup reads past the first and the last slice of a volume."},
-            {"name": "borderColor", "type": "enum<BorderColor>", "documentation": "The color of the wrap `border`."},
+            {"name": "borderColor", "type": "enum<gpu.BorderColor>", "documentation": "The color of the wrap `border`."},
             {"name": "mipmaps", "type": "enum<Mipmaps>", "documentation": "Whether the texture keeps smaller levels."},
             {"name": "anisotropy", "type": "u32", "documentation": "The most samples along the longer side of a texture that tilts away, or 0 for the most of the device where every filter is linear and the texture keeps mipmaps, and one otherwise."},
             {"name": "lodBias", "type": "f32", "documentation": "What each lookup adds to its level of detail, which a negative value sharpens, on a device that takes a bias."},
@@ -1008,26 +999,6 @@
       "kind": "singleton",
       "documentation": "The render targets of plugins, images that passes draw into and that draws sample later, each with up to four colors and an optional depth. A target lives until it is released or its owner ends, and its textures as long as something still samples them. After another GPU device replaced a lost one, its handle stays valid and it comes back empty, as `describe` tells with `emptied` until something draws into it again.",
       "lua": {"reason": "Scripts make render targets with `graphics.newRenderTarget` and read them with `graphics.readTargetAsync`, which reach the device itself."},
-      "enums": [
-        {
-          "name": "DepthResolve",
-          "documentation": "How the samples of a depth become the one value of its texture.",
-          "values": [
-            {"name": "sampleZero", "documentation": "The first sample."},
-            {"name": "min", "documentation": "The smallest sample, on a device that resolves by it."},
-            {"name": "max", "documentation": "The largest sample, on a device that resolves by it."}
-          ]
-        },
-        {
-          "name": "ImageKind",
-          "documentation": "What the handle of an image of the graphics API names.",
-          "values": [
-            {"name": "texture", "documentation": "A texture or a layer of an array of textures."},
-            {"name": "cube", "documentation": "A face of a cube texture, which the layer names."},
-            {"name": "framebuffer", "documentation": "A framebuffer of OpenGL, OpenGL ES or WebGL2 with the depth that its owner keeps."}
-          ]
-        }
-      ],
       "structs": [
         {
           "name": "Options",
@@ -1039,7 +1010,7 @@
             {"name": "depth", "type": "bool", "documentation": "Whether the target has a depth."},
             {"name": "depthFormat", "type": "enum<gpu.PixelFormat>", "documentation": "The format of the depth, one of the depth formats, which only a target with `depth` reads."},
             {"name": "depthTexture", "type": "bool", "documentation": "Whether the depth stays as a texture that draws sample."},
-            {"name": "depthResolve", "type": "enum<DepthResolve>", "documentation": "How several samples of the depth become the depth texture."},
+            {"name": "depthResolve", "type": "enum<gpu.DepthResolve>", "documentation": "How several samples of the depth become the depth texture."},
             {"name": "samples", "type": "u32", "documentation": "The samples of each pixel, which smooth the edges of what draws, or 0 for one."},
             {"name": "memoryless", "type": "bool", "documentation": "Whether the samples and a depth without a texture live only inside each pass, which saves their memory on a GPU of tiles, so every pass into the target clears them."},
             {"name": "quietLoss", "type": "bool", "documentation": "Whether the event `GraphicsRestored` leaves the target out when it came back empty, for a target that its plugin draws again by itself."},
@@ -1050,7 +1021,7 @@
           "name": "ExternalImage",
           "documentation": "An image of the graphics API that something outside the engine owns.",
           "fields": [
-            {"name": "kind", "type": "enum<ImageKind>", "documentation": "What the handle names."},
+            {"name": "kind", "type": "enum<gpu.ExternalImageKind>", "documentation": "What the handle names."},
             {"name": "handle", "type": "u64", "documentation": "The image: the name of a texture or a framebuffer of OpenGL, OpenGL ES or WebGL2, an `id<MTLTexture>` of Metal, a `VkImage` of Vulkan, an `ID3D11Texture2D` or an `ID3D12Resource` of Direct3D or a `WGPUTexture` of WebGPU."},
             {"name": "width", "type": "u32", "documentation": "The width in pixels."},
             {"name": "height", "type": "u32", "documentation": "The height in pixels."},
