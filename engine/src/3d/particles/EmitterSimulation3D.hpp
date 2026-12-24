@@ -199,6 +199,9 @@ class EmitterSimulation3D final {
     void prepareModuleViews();
     void resetForces() noexcept;
 
+    // Lets the observers whose changes a new configuration took back make them again while their conditions hold.
+    void forgetChanges() noexcept;
+
     // Gives what moves the particles, on the CPU and on the GPU, the fields of the emitter where they stand now.
     void placeFields();
 

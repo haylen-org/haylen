@@ -168,7 +168,7 @@ Each action takes keys of its own:
 | Action | Keys | Meaning |
 | --- | --- | --- |
 | `'emit'` | `effect`, `overrides`, `count = 1`, `inheritVelocity = 0`, `inheritColor = false` | Spawns particles of another effect where the condition became true, with the keys of a sub-emitter. |
-| `'change'` | `change` | Replaces values of the emitter with those of the table `change`: `rate`, `gravity`, `damping`, `turbulence` and `emitting`. They hold until another observer replaces them, or until `restart` or `configure` takes them back. |
+| `'change'` | `change` | Replaces values of the emitter with those of the table `change`: `rate`, `gravity`, `damping`, `turbulence` and `emitting`. They hold until another observer replaces them, or until `restart` or `configure` takes them back, and an observer of `count` or `time` whose condition still holds then replaces them again in the next update. The value of `emitting` holds until `restart` or until the app sets it. |
 | `'sound'` | `sound`, `bus = 'sfx'`, `volume = 1`, `pitch = 1`, `pitchVariation = 0`, `voices = 4` | Plays a [`Sound`](audio.md) at the place, at most `voices` times in one update. |
 | `'event'` | none | Tells the listeners of [`observed`](#observed). |
 

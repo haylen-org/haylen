@@ -66,6 +66,15 @@ void EmitterSimulation3D::setConfig(EmitterConfig3D value) {
     take(std::move(value));
     prepare();
     resetForces();
+    forgetChanges();
+}
+
+void EmitterSimulation3D::forgetChanges() noexcept {
+    for (std::size_t watching = 0; watching < config.observers.size(); ++watching) {
+        if (config.observers[watching].action == EmitterConfig3D::Observer::Action::Change) {
+            heldByEmitter &= ~(1U << watching);
+        }
+    }
 }
 
 void EmitterSimulation3D::prepare() {

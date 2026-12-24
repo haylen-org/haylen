@@ -285,6 +285,21 @@ TEST_F(Emitter3DTest, ObserversActOnceTheirConditionComesTrue) {
     emitter.update(kStep);
     EXPECT_EQ(emitter.getCount(), 1U);
 
+    // A new configuration takes the change back as well, and the condition that still holds brings it again.
+    const EmitterConfig3D crowded{.rate = 32.0F, .lifetime = {5.0F, 5.0F}, .observers = {{.condition = Observer::Condition::Count, .above = 3.0F, .action = Observer::Action::Change, .change = {.rate = 0.0F}}}};
+    Emitter3D full(crowded);
+    for (int step = 0; step < 12; ++step) {
+        full.update(kStep);
+    }
+
+    ASSERT_EQ(full.getCount(), 4U);
+    full.setConfig(crowded);
+    for (int step = 0; step < 12; ++step) {
+        full.update(kStep);
+    }
+
+    EXPECT_EQ(full.getCount(), 5U);
+
     EmitterConfig3D wrong = config;
     wrong.observers[0].below = 1.0F;
     EXPECT_THROW(emitter.setConfig(wrong), std::invalid_argument);
