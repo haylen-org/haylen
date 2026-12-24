@@ -91,6 +91,7 @@ function Chats.send(conversation, text, post)
     timer.after(1.6, function()
         Chats.append(conversation, 'incoming', Chats.answers[(Chats.sent % #Chats.answers) + 1], 'Now')
         conversation.unread = Chats.reading == conversation and 0 or conversation.unread + 1
+        Chats.toTop(conversation)
         Chats.describe(conversation)
         events.emit('chatChanged', conversation)
         if Chats.reading ~= conversation then
@@ -112,10 +113,15 @@ end
 -- Marks a conversation as read while its chat shows.
 function Chats.read(conversation)
     Chats.reading = conversation
-    if conversation then
-        conversation.unread = 0
-        Chats.describe(conversation)
-        events.emit('chatChanged', conversation)
+    conversation.unread = 0
+    Chats.describe(conversation)
+    events.emit('chatChanged', conversation)
+end
+
+-- Tells that the chat of a conversation went away. The chat that takes its place shows before it leaves, so only the conversation that is being read stops.
+function Chats.stopReading(conversation)
+    if Chats.reading == conversation then
+        Chats.reading = nil
     end
 end
 

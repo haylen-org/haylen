@@ -108,7 +108,7 @@ function Chat:send(text)
 end
 
 function Chat:disappeared()
-    Chats.read(nil)
+    Chats.stopReading(self.conversation)
 end
 
 return Chat
