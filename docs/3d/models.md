@@ -256,7 +256,7 @@ Each step is off until the profile asks for it:
 
 Each level becomes a mesh of its own on a node that `MSFT_lod` names, with the share of the screen below which it draws, half the side of the view of the level before it. Positions and the offsets of morph targets keep their full precision, so a mesh never moves or cracks.
 
-A mesh of `EXT_mesh_manifold`, a closed solid that booleans and physics read, stays closed. Its vertices weld only where every value is the same. Its manifold follows the prepared vertices with the merges that join the vertices of each position, the indices of its primitives share one buffer view as the extension asks, and its levels of detail are plain meshes.
+A mesh of `EXT_mesh_manifold`, a closed solid that an app reads through `haylen.gltf`, stays closed. Its vertices weld only where every value is the same. Its manifold follows the prepared vertices with the merges that join the vertices of each position, the indices of its primitives share one buffer view as the extension asks, and its levels of detail are plain meshes.
 
 A mesh that the tool cannot keep exactly as it was stays as it is. Such a mesh draws points or lines, has no triangle with an area, holds an attribute that the meshes of Haylen do not keep or has a manifold that keeps apart vertices at one position.
 
