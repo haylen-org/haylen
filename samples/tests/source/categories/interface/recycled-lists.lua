@@ -1,6 +1,7 @@
 -- A list of mixed item types under sticky section headers that keeps the cells it scrolled past within a view behind it, a grid with full width headers and multiple selection that turns into a staggered grid, and a horizontal shelf that snaps to its tiles, all built from a few recycled cells, with buttons that insert, remove, move, shuffle and scroll to an item.
 local debug = require('haylen.debug')
 local haylen = require('haylen')
+local timer = require('haylen.timer')
 local ui = require('haylen.ui')
 
 local Test = require('harness.test')
@@ -9,10 +10,11 @@ local layout = require('categories.interface.layout')
 local RecycledLists = haylen.class('RecycledLists', Test)
 
 RecycledLists.code = [[
-ui.collection{id = 'list', reorderable = true, cacheAhead = 0.5, cacheBehind = 1, types = {
+ui.collection{id = 'list', reorderable = true, refreshable = true, cacheAhead = 0.5, cacheBehind = 1, types = {
     header = {template = ui.sectionTitle{part = 'title', bind = {text = 'title'}}, sticky = true, interactive = false},
     note = {template = ui.label{part = 'title', bind = {text = 'title'}}},
-}, onReorder = function(event) event.gui:collection('list'):move(event.from, event.to) end}
+}, onReorder = function(event) event.gui:collection('list'):move(event.from, event.to) end,
+    onRefresh = function() self:refresh() end}  -- Ends once the app sets "refreshing" back to false.
 local list = gui:collection('list')
 list:setItems(rows)  list:insert(1, {{id = 'new-1', type = 'note', title = 'New note'}})  list:scrollTo(150, {align = 'center'})]]
 
@@ -20,6 +22,7 @@ RecycledLists.sections = {'Harbor', 'Forest', 'Cliffs', 'Village', 'Caves', 'Lig
 RecycledLists.rowsPerSection = 40
 RecycledLists.tiles = 600
 RecycledLists.shelf = 40
+RecycledLists.refreshSeconds = 1.5
 
 -- Notes of one to four lines, so the tiles of the staggered grid take lengths of their own.
 RecycledLists.notes = {
@@ -106,7 +109,7 @@ function RecycledLists:columns()
                 ui.button{id = 'shuffle', text = 'Shuffle', onClick = function() self:shuffle() end},
                 ui.button{id = 'jump', text = 'Go to item 150', onClick = function() self.list:scrollTo(150, {align = 'center'}) end},
             },
-            ui.collection{id = 'list', grow = 1, height = layout.room(420), gap = 8, focusAlign = 'nearest', reorderable = true, cacheAhead = 0.5, cacheBehind = 1, types = {
+            ui.collection{id = 'list', grow = 1, height = layout.room(420), gap = 8, focusAlign = 'nearest', reorderable = true, refreshable = true, cacheAhead = 0.5, cacheBehind = 1, types = {
                 header = {template = ui.sectionTitle{part = 'title', bind = {text = 'title'}}, sticky = true, interactive = false},
                 note = {template = ui.panel{padding = {12, 16},
                     ui.row{gap = 16, ui.stack{width = layout.grown(104), ui.icon{image = 'sprites/vector/leaf.svg', size = 36, align = 'center'}}, ui.label{part = 'title', bind = {text = 'title'}, grow = 1}},
@@ -120,6 +123,7 @@ function RecycledLists:columns()
                 switch = {template = ui.settingsRow{part = 'row', bind = {label = 'title'}, ui.toggle{part = 'on', bind = {checked = 'on'}}}},
             },
                 onSelect = function(event) self.last = ' Pressed "' .. event.item .. '".' end,
+                onRefresh = function() self:refresh() end,
                 onReorder = function(event)
                     self.list:move(event.from, event.to)
                     self.last = string.format(' Dragged "%s" from place %d to place %d.', event.item, event.from, event.to)
@@ -162,15 +166,28 @@ function RecycledLists:columns()
     }
 end
 
-function RecycledLists:insertAbove()
+function RecycledLists:insertNotes(place)
     local added = {}
     for index = 1, 3 do
         self.added = self.added + 1
         added[index] = {id = 'new-' .. self.added, type = 'note', title = 'New note ' .. self.added}
     end
-    local first = self.list:visibleRange() or 1
-    self.list:insert(first, added)
+    self.list:insert(place, added)
+end
+
+function RecycledLists:insertAbove()
+    self:insertNotes(self.list:visibleRange() or 1)
     self.last = ' Inserted three notes above the first row in view, which stays where it was.'
+end
+
+-- A pull with a finger brings new notes after a while, as an answer of a server would.
+function RecycledLists:refresh()
+    self.last = ' The list refreshes.'
+    timer.after(RecycledLists.refreshSeconds, function()
+        self:insertNotes(1)
+        self.gui:set('list', {refreshing = false})
+        self.last = ' The refresh brought three notes to the top of the list.'
+    end, {owner = self})
 end
 
 function RecycledLists:removeFocused()

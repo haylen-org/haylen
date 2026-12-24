@@ -124,6 +124,27 @@ class CollectionTest : public ::testing::Test, public test::UiFixture {
         return cell->getRoot().getBounds();
     }
 
+    // Pulls a list down with a finger through distances from where it lands, a frame each, and lets go.
+    void pull(const Collection& list, const std::vector<float>& distances) {
+        const math::Vec2 start = list.getBounds().getCenter() - math::Vec2{0.0F, 200.0F};
+        math::Vec2 place = start;
+        touch(platform::Event::Type::TouchBegan, 1, start);
+        for (const float distance : distances) {
+            frames();
+            place = start + math::Vec2{0.0F, distance};
+            touch(platform::Event::Type::TouchMoved, 1, place);
+        }
+
+        frames();
+        touch(platform::Event::Type::TouchEnded, 1, place);
+        frames();
+    }
+
+    // How far the first row of a list lies under its top.
+    [[nodiscard]] static float getTop(const Collection& list) {
+        return getItemBounds(list, 0).y - list.getBounds().y;
+    }
+
     // The width the cells of a collection that scrolls take, which leave the lane of the scroll bar.
     // The first press of a player who could not see the ring only shows it, so tests that navigate show it with a direction that leads nowhere.
     void showRing() {
@@ -878,38 +899,77 @@ TEST_F(CollectionTest, ReportsTheVisibleRangeAndTheEndOfAScroll) {
     EXPECT_EQ(findLastEvent("scrollEnd").value.at("item"), "i100");
 }
 
+// The pull counts how far the finger went past the start, so it refreshes at the same place whatever the content does past its ends, while a shorter pull and one that goes back up ask for nothing.
 TEST_F(CollectionTest, PullsToRefreshWithATouchDrag) {
+    for (const std::string physics : {"bounce", "stretch", "clamp"}) {
+        auto gui = mountCollection(R"({"kind": "collection", "id": "list", "height": 600, "gap": 0, "refreshable": true, "scrollPhysics": ")" + physics + R"(", "types": {"row": {"template": {"kind": "label", "part": "title", "bind": {"text": "title"}, "height": 60}}}})");
+        Collection& list = gui->getCollection("list");
+        show(list, makeItems(100));
+        clearEvents();
+        pull(list, {40.0F, 80.0F});
+        frames(60);
+        pull(list, {100.0F, 200.0F, 100.0F, 20.0F});
+        frames(60);
+        EXPECT_EQ(countEvents("refresh"), 0U) << physics;
+        EXPECT_EQ(getTop(list), 0.0F) << physics;
+
+        // The rows rest under the ring until the app ends the refresh, and then glide back.
+        pull(list, {80.0F, 160.0F, 200.0F});
+        frames(60);
+        EXPECT_EQ(countEvents("refresh"), 1U) << physics;
+        EXPECT_GT(getTop(list), getMetric(Theme::Metric::ControlHeight)) << physics;
+        gui->set("list", {{"refreshing", false}});
+        frames(60);
+        EXPECT_EQ(getTop(list), 0.0F) << physics;
+        getUi().unmount(*gui);
+    }
+}
+
+// A person who pulls a list down wants to see the news, so rows inserted at the start show there, whether the app ends the refresh before or after it inserts them.
+TEST_F(CollectionTest, ShowsTheRowsThatARefreshInsertsAtItsStart) {
+    for (const bool endsFirst : {false, true}) {
+        auto gui = mountCollection(R"({"kind": "collection", "id": "list", "height": 600, "gap": 0, "refreshable": true, "types": {"row": {"template": {"kind": "label", "part": "title", "bind": {"text": "title"}, "height": 60}}}})");
+        Collection& list = gui->getCollection("list");
+        const std::shared_ptr<CountingSource> source = show(list, makeItems(100));
+        pull(list, {80.0F, 160.0F, 200.0F});
+        frames(60);
+        if (endsFirst) {
+            gui->set("list", {{"refreshing", false}});
+        }
+
+        source->insert(0, makeItems(3, 1001));
+        if (!endsFirst) {
+            gui->set("list", {{"refreshing", false}});
+        }
+
+        frames(60);
+        EXPECT_EQ(getTop(list), 0.0F) << endsFirst;
+        EXPECT_EQ(list.getScrollOffset(), 0.0) << endsFirst;
+        EXPECT_EQ(findDrawnText(getUi(), "i1001").origin.y + 180.0F, findDrawnText(getUi(), "i1").origin.y) << endsFirst;
+        getUi().unmount(*gui);
+    }
+}
+
+// The app refreshes by itself too, and a list away from its start keeps the rows that show where they are as the refresh begins and ends.
+TEST_F(CollectionTest, KeepsTheRowsInPlaceWhileAListAwayFromItsStartRefreshes) {
     auto gui = mountCollection(R"({"kind": "collection", "id": "list", "height": 600, "gap": 0, "refreshable": true, "types": {"row": {"template": {"kind": "label", "part": "title", "bind": {"text": "title"}, "height": 60}}}})");
     Collection& list = gui->getCollection("list");
-    show(list, makeItems(100));
-    const math::Vec2 start = list.getBounds().getCenter() - math::Vec2{0.0F, 200.0F};
-
-    // A pull shorter than the refresh distance springs back without asking.
-    touch(platform::Event::Type::TouchBegan, 1, start);
-
-    for (int step = 1; step <= 4; ++step) {
-        frames();
-        touch(platform::Event::Type::TouchMoved, 1, start + math::Vec2{0.0F, 20.0F * static_cast<float>(step)});
-    }
-
-    frames();
-    touch(platform::Event::Type::TouchEnded, 1, start + math::Vec2{0.0F, 80.0F});
+    const std::shared_ptr<CountingSource> source = show(list, makeItems(100));
+    gui->set("list", {{"refreshing", true}});
     frames(60);
-    EXPECT_EQ(countEvents("refresh"), 0U);
-    EXPECT_DOUBLE_EQ(list.getScrollOffset(), 0.0);
+    EXPECT_GT(getTop(list), 0.0F);
 
-    touch(platform::Event::Type::TouchBegan, 1, start);
-
-    for (int step = 1; step <= 8; ++step) {
-        frames();
-        touch(platform::Event::Type::TouchMoved, 1, start + math::Vec2{0.0F, 50.0F * static_cast<float>(step)});
-    }
-
-    frames();
-    touch(platform::Event::Type::TouchEnded, 1, start + math::Vec2{0.0F, 400.0F});
+    list.setScrollOffset(1200.0);
+    frames(5);
+    const float row = getItemBounds(list, 22).y;
+    source->insert(0, makeItems(3, 1001));
+    gui->set("list", {{"refreshing", false}});
     frames(60);
-    EXPECT_EQ(countEvents("refresh"), 1U);
-    EXPECT_DOUBLE_EQ(list.getScrollOffset(), 0.0);
+    EXPECT_EQ(getItemBounds(list, 25).y, row);
+    gui->set("list", {{"refreshing", true}});
+    frames(60);
+    EXPECT_EQ(getItemBounds(list, 25).y, row);
+    EXPECT_NEAR(list.getScrollOffset(), 1380.0, 0.5);
 }
 
 // A list that pulls to refresh inside a page lets the page scroll back to its start first, and then the pull stretches the list instead of the page.
@@ -936,7 +996,7 @@ TEST_F(CollectionTest, PullsToRefreshInsideAPageThatIsAtItsStart) {
 
     frames(20);
     EXPECT_NEAR(getBounds(*gui, "pageContent").y, top, 0.01F);
-    EXPECT_LT(list.getScrollOffset(), 0.0);
+    EXPECT_GT(getTop(list), 0.0F);
 
     touch(platform::Event::Type::TouchEnded, 1, start + math::Vec2{0.0F, 500.0F});
     frames(60);

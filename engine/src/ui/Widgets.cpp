@@ -662,11 +662,20 @@ math::Rect2D Widgets::paintProgress(Painter& painter, Context& context, const ma
 
 // The stroke is a band along the edge of a circle that reaches half its width past the radius, cut to three quarters of a turn.
 void Widgets::paintSpinner(Painter& painter, Context& context, math::Vec2 center, float radius, math::Color color) {
-    constexpr float kArc = std::numbers::pi_v<float> * 1.5F;
+    constexpr float kShare = 0.75F;
     const auto start = static_cast<float>(std::fmod(context.getTime() * 6.0, 2.0 * std::numbers::pi));
+    paintArc(painter, center, radius, start, kShare, color);
+}
+
+// The ring opens at its top and closes clockwise.
+void Widgets::paintRing(Painter& painter, math::Vec2 center, float radius, float share, math::Color color) {
+    paintArc(painter, center, radius, -std::numbers::pi_v<float> * 0.5F, share, color);
+}
+
+void Widgets::paintArc(Painter& painter, math::Vec2 center, float radius, float start, float share, math::Color color) {
     const float stroke = std::max(2.0F, radius * 0.2F);
     const float outer = radius + stroke * 0.5F;
-    painter.drawShape({.bounds = math::Rect2D::fromCenter(center, {outer * 2.0F, outer * 2.0F}), .radii = {outer, outer, outer, outer}, .startAngle = start, .sweep = kArc, .color = math::Color::transparent(), .borderWidth = stroke, .borderColor = color});
+    painter.drawShape({.bounds = math::Rect2D::fromCenter(center, {outer * 2.0F, outer * 2.0F}), .radii = {outer, outer, outer, outer}, .startAngle = start, .sweep = std::numbers::pi_v<float> * 2.0F * share, .color = math::Color::transparent(), .borderWidth = stroke, .borderColor = color});
 }
 
 // The mark is the corner of a rectangle turned by an eighth of a turn, whose border along two sides forms the two strokes, with the quarter of the rectangle around that corner kept. The short stroke runs a third of the size up and to the left of the corner and the long one twice as far up and to the right, as check marks are drawn.

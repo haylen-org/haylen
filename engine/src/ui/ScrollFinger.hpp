@@ -20,7 +20,7 @@ class ScrollFinger final {
     }
 
     // The room that the finger has along the axis of `scroller` before its content reaches an end, for content that moves the way the finger moves when `withFinger` and that takes a pull past its start when it `pulls`.
-    [[nodiscard]] static ScrollArbiter::DragRoom getRoom(const Scroller& scroller, bool withFinger, bool pulls) noexcept;
+    [[nodiscard]] static ScrollArbiter::DragRoom getRoom(const Scroller& scroller, bool withFinger, bool pulls, double pulled = 0.0) noexcept;
 
     // The speed of the press along one axis, in UI units per second.
     [[nodiscard]] static double getSpeed(const ScrollArbiter::Press& press, bool horizontal) noexcept;

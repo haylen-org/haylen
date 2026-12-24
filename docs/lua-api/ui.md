@@ -1903,8 +1903,8 @@ The player scrolls a collection in these ways:
 | `selectionFollowsFocus` | boolean | `false` | With single selection, selects the item that takes the focus, as TV lists do. |
 | `focusAlign` | string | `'nearest'` | Where an item that takes the focus scrolls to. The value `'nearest'` only brings it into view, and `'start'`, `'center'` and `'end'` align it with that part of the view. |
 | `rememberFocus` | boolean | `false` | A move that enters the collection from outside lands on the item that had the focus there last, while that item is near the view, instead of on the nearest item. |
-| `refreshable` | boolean | `false` | Lets a touch drag past the start of a vertical collection report `refresh`. |
-| `refreshing` | boolean | `false` | Shows the busy indicator at the start. A pull sets it, and the app sets it back to `false` with `gui:set` when the refresh ends. |
+| `refreshable` | boolean | `false` | Lets a finger pull a vertical collection down past its start to [refresh](../ui/ui.md#pull-to-refresh) it. |
+| `refreshing` | boolean | `false` | Whether a refreshable collection refreshes, which holds its rows under the busy ring. A pull sets it, the app may set it too, and the app sets it back to `false` with `gui:set` when the refresh ends. |
 | `endThreshold` | integer from 0 to 10000 | `5` | How many items from either end `endReached` and `startReached` report. |
 | `animateChanges` | boolean | `true` | Slides the items that a change moves, fades in the items it inserts and fades out the items it removes, for the items in view. An inserted item never shows under an item that moves: it slides in with the item before it, such as a new row at the end of a feed whose rows move up, and it fades in once no moving item covers its place. |
 | `reorderable` | boolean | `false` | Lets the player move items to other places, as [reordering](#reordering) describes. |
@@ -1920,7 +1920,7 @@ Indices count from 1 in every event.
 | `visibleChange` | `first`, `last` | The indices of the first and last items in view changed. It reports at most once per frame. |
 | `scrollEnd` | `offset`, `item` | Scrolling by the player or a `scrollTo` came to rest, with the first item in view whole. |
 | `endReached`, `startReached` | `count` | The items in view came within `endThreshold` items of the end or the start. It reports once per item count, so an app appends a page at a time. |
-| `refresh` | none | A pull at the start went past the theme `refreshDistance` and let go. |
+| `refresh` | none | The finger let go of a pull past the theme `refreshDistance`. |
 | `dragStart` | `item`, `index` | The player lifted an item of a reorderable collection with the pointer, or picked it up with accept. |
 | `reorder` | `item`, `from`, `to` | The player dropped the item that was at `from` on the place `to` of a reorderable collection. The call `collection:move(event.from, event.to)` makes the move. |
 | the event of a part | its values, `part`, `cell` | A part of a cell reported it, such as `click` of a button or `change` of a toggle. The value `part` is the name of the part, and `cell` is a table with the `item`, `index` and `type` of the item it shows. |
@@ -3655,7 +3655,7 @@ Metrics size the parts of the components. Both built-in themes share these value
 | `scrollFade` | `32` | The length of the fade to transparent along each edge of an area that scrolls where its content continues past the area. The value `0` draws none. |
 | `readingWidth` | `880` | The widest line of the title and the message of an empty state, which keeps a long message easy to read on a wide screen. |
 | `cellRadius` | `12` | The corner radius of the backgrounds of interactive collection cells and of the focus ring around them. |
-| `refreshDistance` | `120` | How far a pull at the start of a refreshable collection goes before it refreshes. |
+| `refreshDistance` | `120` | How far a finger pulls past the start of a refreshable collection until letting go refreshes it. |
 | `glassBlur` | `24` | The radius of the blur of [glass surfaces](#glass-surfaces). |
 | `glassSaturation` | `1.6` | How much richer glass surfaces make the colors behind them. |
 | `glassRim` | `0.5` | The strength of the rim of light along the edge of glass surfaces, from 0 to 1. |

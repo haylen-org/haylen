@@ -1416,7 +1416,7 @@ Code asks the collection what it shows: [`visibleRange()`](../lua-api/ui.md#coll
 
 ### Scrolling and the focus
 
-A collection scrolls like a `scroll`: with the wheel, the trackpad, a finger that flings it, and the scroll bar it asks for. With `snap`, it settles on items or whole views. A pull at the start of a `refreshable` list reports `refresh`, so the app can load new items.
+A collection scrolls like a `scroll`: with the wheel, the trackpad, a finger that flings it, and the scroll bar it asks for. With `snap`, it settles on items or whole views.
 
 The keyboard, gamepads and TV remotes move the focus between items with the directions. The actions `uiPagePrevious`, `uiPageNext`, `uiFirst` and `uiLast`, on Page Up, Page Down, Home, End and the shoulder buttons, page through the innermost collection around the focus. The collection binds the items around the focused one, so the focus moves on to items that do not show yet and scrolls them in. The property `focusAlign = 'center'` keeps the focused item in the middle of the view, as TV lists do. An item whose cell the wheel or a finger took out of view keeps the focus, and the next direction brings it back first. With `rememberFocus`, the focus that enters the collection lands on its last focused item. With `focusWrap` along the axis, the focus wraps from the last item to the first.
 
@@ -1429,6 +1429,38 @@ local gui = ui.mount(ui.collection{id = 'posters', axis = 'horizontal', height =
 }})
 gui:collection('posters'):setItems({{id = 'a', title = 'Harbor'}, {id = 'b', title = 'Lighthouse'}, {id = 'c', title = 'Reef'}})
 ```
+
+### Pull to refresh
+
+A list with `refreshable = true` refreshes as people know it from their phones. A finger pulls the list down past its start, and the rows give way like a rubber band. A ring in the gap above them closes as the finger goes. Once it is closed, letting go reports `refresh`. A finger that goes back up before it lets go refreshes nothing.
+
+The list then rests under the turning ring until the app sets `refreshing` back to `false`. Then the rows glide back up. The app may set `refreshing` to `true` as well, such as for a button that refreshes, since a mouse, the keys, a gamepad and a remote pull nothing.
+
+```lua
+local timer = require('haylen.timer')
+local ui = require('haylen.ui')
+
+-- The timer stands for the answer of a server.
+local gui
+gui = ui.mount(ui.collection{id = 'news', height = 640, refreshable = true, types = {
+    story = {template = ui.label{part = 'title', bind = {text = 'title'}}},
+}, onRefresh = function()
+    timer.after(1.5, function()
+        local news = gui:collection('news')
+        news:insert(1, {{id = 'n' .. news.count + 1, title = 'Story ' .. news.count + 1}})
+        gui:set('news', {refreshing = false})
+    end)
+end})
+gui:collection('news'):setItems({{id = 'n1', title = 'Story 1'}})
+```
+
+- The theme metric `refreshDistance` says how far the finger goes until the ring closes. It counts the finger, so it is the same on every system, whatever the [scroll physics](#scroll-physics) do past the ends.
+- A refresh that ends at once still shows its ring for half a second, so it never flickers.
+- Rows that the person scrolled to stay where they are as a refresh begins or ends. Only a list at its start glides.
+- Items that a refresh inserts at the start of a list that rests there show under the ring at once, in whichever order the app inserts them and ends the refresh. A list that the person scrolled away keeps the rows that show, as every insert does.
+- An empty list pulls too, together with the child that it shows without items.
+- With reduced motion, the ring comes and goes at its full size, and the rows move without a glide.
+- Screen readers hear that the list is busy while it refreshes.
 
 ### What a long list costs
 

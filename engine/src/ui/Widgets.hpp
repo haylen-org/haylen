@@ -169,6 +169,9 @@ class Widgets final {
     // Paints a spinner turned to the angle that the time gives, which a kind paints in its highlight again every frame it shows, asking for the frames with `Context::requestFrame`.
     static void paintSpinner(Painter& painter, Context& context, math::Vec2 center, float radius, math::Color color);
 
+    // Paints a share of the ring of a spinner from its top, such as the part of a pull that is done.
+    static void paintRing(Painter& painter, math::Vec2 center, float radius, float share, math::Color color);
+
     // Paints the check mark of a check box inside a box of the size, with square ends and a sharp corner.
     static void checkMark(Painter& painter, math::Vec2 origin, float size, math::Color color);
 
@@ -218,6 +221,8 @@ class Widgets final {
     [[nodiscard]] static SurfaceSet getSurfaces(ButtonVariant variant) noexcept;
 
   private:
+    static void paintArc(Painter& painter, math::Vec2 center, float radius, float start, float share, math::Color color);
+
     [[nodiscard]] static Interaction interactPart(Context& context, const math::Rect2D& bounds, float radius, std::string_view label, bool navigable, bool claims);
 
     // Where the icon and the label of a button lie before the direction of the UI mirrors them, whether the label wraps and whether it shows.

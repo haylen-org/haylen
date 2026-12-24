@@ -35,6 +35,7 @@ class CellTypes;
 class CollectionCell;
 class CollectionPlacement;
 class Painter;
+class PullToRefresh;
 class Scrollbar;
 class Scroller;
 class SizeCache;
@@ -424,6 +425,10 @@ class Collection : public Component {
     static constexpr float kSlideSpeed = 14.0F;
     static constexpr float kFadeSpeed = 6.0F;
     static constexpr float kScrollbarFade = 0.4F;
+
+    // The height of the gap that the ring of a refresh stands in and the radius of the ring, as shares of the height of a control.
+    static constexpr float kRefreshRest = 1.25F;
+    static constexpr float kRefreshRadius = 0.3F;
     static constexpr std::size_t kNotReported = std::numeric_limits<std::size_t>::max();
 
     // The types keep the definitions they were read from, which the cell templates compile without a way back.
@@ -438,7 +443,7 @@ class Collection : public Component {
         return axis == Axis::Vertical;
     }
     [[nodiscard]] float getGap(const Context& context) const;
-    [[nodiscard]] float getPaddingStart() const noexcept;
+    [[nodiscard]] double getPaddingStart() const noexcept;
     [[nodiscard]] float getPaddingEnd() const noexcept;
 
     // Returns the room the cells give up across the axis to the lane of the scroll bar while it shows, the part of the lane that the padding on the side of the bar leaves.
@@ -504,6 +509,13 @@ class Collection : public Component {
     [[nodiscard]] bool isMirrored() const noexcept;
     [[nodiscard]] bool pullsToRefresh() const noexcept;
     [[nodiscard]] double toOffset(double fingerMotion) const noexcept;
+
+    // Moves the content, or the pull past its start, by the share of the finger that the collection takes in this frame, as the finger takes the collection when it `grabs`.
+    void dragContent(Context& context, bool grabs);
+
+    // Opens or closes the gap of the refresh and moves the content with it, while the rows that show keep their place wherever the person scrolled away from the start.
+    void moveRefreshGap(Context& context);
+    void takeRefreshGap();
     void finishDrag(Context& context);
 
     // Lifts the pressed item once the mouse drags it or a finger holds it, and reports where it lands.
@@ -524,6 +536,7 @@ class Collection : public Component {
     void resolveScroll();
     void settle();
     [[nodiscard]] double findSnapPoint() const;
+    [[nodiscard]] double findSnapPoint(double offset) const;
 
     void bindWindow(Context& context);
     void drawContent(Context& context, const math::Rect2D& bounds);
@@ -592,6 +605,10 @@ class Collection : public Component {
     std::optional<Arrangement> builtLayout;
     float estimateFallback = 0.0F;
     std::unique_ptr<Scroller> scroller;
+    std::unique_ptr<PullToRefresh> pullToRefresh;
+
+    // The height of the gap over the first row that the content lies under now, which the ring of the refresh shows in.
+    double refreshGap = 0.0;
     std::unique_ptr<Scrollbar> scrollbar;
     std::vector<std::uint8_t> selected;
     std::vector<std::size_t> stickyItems;

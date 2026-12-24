@@ -1419,6 +1419,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/PresentationStyles.cpp
   src/ui/PresentationStylesService.cpp
   src/ui/PresentationView.cpp
+  src/ui/PullToRefresh.cpp
   src/ui/PropertyEditorsService.cpp
   src/ui/PropertyReader.cpp
   src/ui/PropertyWriter.cpp

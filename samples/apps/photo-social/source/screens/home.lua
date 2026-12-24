@@ -1,6 +1,7 @@
 -- The home tab: the row of stories and the feed of posts from the people the person follows. A phone shows the pictures as prints with a small margin under the wordmark, and a wide window shows the posts as cards in a column, with suggestions of people to follow beside it when there is room.
 local events = require('haylen.events')
 local haylen = require('haylen')
+local timer = require('haylen.timer')
 local ui = require('haylen.ui')
 
 local Page = require('page')
@@ -10,6 +11,8 @@ local Style = require('style')
 local Widgets = require('widgets')
 
 local Home = haylen.class('Home', Page)
+
+Home.refreshSeconds = 1.2
 
 function Home:tree()
     local space = Style.space
@@ -72,8 +75,11 @@ function Home:body(wide, roomy)
             end,
         },
         ui.divider{},
-        ui.collection{id = 'feed', grow = 1, gap = wide and space.l or 0, padding = wide and {space.l, 0, space.xl, 0} or {0, 0, space.l, 0}, rememberFocus = true,
+        ui.collection{id = 'feed', grow = 1, refreshable = true, gap = wide and space.l or 0, padding = wide and {space.l, 0, space.xl, 0} or {0, 0, space.l, 0}, rememberFocus = true,
             types = {post = Widgets.post(wide), gallery = Widgets.post(wide, true)},
+            onRefresh = function()
+                self:refresh()
+            end,
             onClick = function(event)
                 Widgets.onPostEvent(self, self.feed, event)
             end,
@@ -98,6 +104,13 @@ function Home:body(wide, roomy)
         self:side(),
         ui.spacer{grow = 1},
     }
+end
+
+-- The posts live in the app, so a refresh finds nothing new and ends after the time that a server would take.
+function Home:refresh()
+    timer.after(Home.refreshSeconds, function()
+        self.gui:set('feed', {refreshing = false})
+    end, {owner = self})
 end
 
 -- The column beside the feed on roomy windows: the person who uses the app and people to follow.

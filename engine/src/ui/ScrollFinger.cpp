@@ -70,9 +70,9 @@ bool ScrollFinger::take(Context& context, Scroller& scroller, ItemStack::Id id, 
     return true;
 }
 
-ScrollArbiter::DragRoom ScrollFinger::getRoom(const Scroller& scroller, bool withFinger, bool pulls) noexcept {
+ScrollArbiter::DragRoom ScrollFinger::getRoom(const Scroller& scroller, bool withFinger, bool pulls, double pulled) noexcept {
     const Scroller::Room room = scroller.getRoom();
-    return ScrollArbiter::DragRoom::along(room.start, scroller.getMaximum(), withFinger, pulls);
+    return ScrollArbiter::DragRoom::along(room.start - pulled, scroller.getMaximum(), withFinger, pulls);
 }
 
 double ScrollFinger::getSpeed(const ScrollArbiter::Press& press, bool horizontal) noexcept {

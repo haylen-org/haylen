@@ -24,6 +24,8 @@
 #include "haylen/ui/layout/LayoutContext.hpp"
 #include "haylen/ui/paint/DrawList.hpp"
 #include "haylen/ui/paint/Painter.hpp"
+#include "haylen/ui/style/StyleKey.hpp"
+#include "ui/PullToRefresh.hpp"
 #include "ui/ScrollArbiter.hpp"
 #include "ui/ScrollFade.hpp"
 #include "ui/ScrollFinger.hpp"
@@ -60,7 +62,7 @@ class Collection::FlagScope final {
     bool& flag;
 };
 
-Collection::Collection() : sizes(std::make_unique<SizeCache>()), placement(std::make_unique<LinePlacement>(std::make_unique<LinearLayout>(), *sizes)), scroller(std::make_unique<Scroller>()), scrollbar(std::make_unique<Scrollbar>()) {}
+Collection::Collection() : sizes(std::make_unique<SizeCache>()), placement(std::make_unique<LinePlacement>(std::make_unique<LinearLayout>(), *sizes)), scroller(std::make_unique<Scroller>()), pullToRefresh(std::make_unique<PullToRefresh>()), scrollbar(std::make_unique<Scrollbar>()) {}
 
 Collection::~Collection() = default;
 
@@ -650,10 +652,10 @@ float Collection::getGap(const Context& context) const {
     return gap.value_or(context.getMetric(Theme::Metric::ItemSpacing));
 }
 
-float Collection::getPaddingStart() const noexcept {
+double Collection::getPaddingStart() const noexcept {
     const math::Insets insets = padding.resolve(rightToLeft);
     if (isVertical()) {
-        return insets.top;
+        return insets.top + refreshGap;
     }
 
     return rightToLeft ? insets.right : insets.left;
@@ -690,7 +692,8 @@ float Collection::getMainLength() const noexcept {
 }
 
 double Collection::getScrollMaximum() const noexcept {
-    return getContentLength() + keyboardCover - getMainLength();
+    // The gap of a refresh scrolls away even over content that fits the view.
+    return std::max(getContentLength() + keyboardCover - getMainLength(), refreshGap);
 }
 
 std::size_t Collection::getCount() const {
@@ -903,6 +906,11 @@ std::optional<Collection::Hold> Collection::findHold() const {
         return Hold{.index = 0, .distance = 0.0, .end = true};
     }
 
+    // A list that refreshes at its start stays there, so what the refresh inserts shows under the ring. The gap still tells of a refresh that the app ended before it inserted.
+    if (pullsToRefresh() && (refreshing || refreshGap > 0.0) && scroller->getOffset() <= kSettleDistance) {
+        return std::nullopt;
+    }
+
     // The hold prefers the focused item, then the first measured item in view, so an item that grows when it is measured for the first time grows away from what the player already saw.
     const CollectionPlacement::Range shown = placement->findRange(getViewStart(), getViewStart() + getMainLength() - kSettleDistance);
     std::size_t index = shown.first;
@@ -984,7 +992,7 @@ void Collection::noteEntering(std::size_t first, std::size_t count) {
 
 // The content that glides, a scroll that aims at an item, a snap that waits for the content to rest and cells that slide or fade keep the frames coming.
 bool Collection::isMoving() const {
-    if (scroller->isMoving() || pendingScroll || !leavingCells.empty() || (snap != Snap::None && !dragging && idle < kSnapDelay)) {
+    if (scroller->isMoving() || pullToRefresh->isMoving() || pendingScroll || !leavingCells.empty() || (snap != Snap::None && !dragging && idle < kSnapDelay)) {
         return true;
     }
 
@@ -1224,7 +1232,7 @@ math::Vec2 Collection::measureContent(LayoutContext& layoutPass, const Constrain
         updateGeometry(context, std::max(0.0F, availableWidth - padding.getHorizontal() - getLaneReserve(context)));
     }
 
-    reportedLength = getContentLength();
+    reportedLength = std::max(0.0, getContentLength() - refreshGap);
     reportedTallest = tallest;
     if (showsPlaceholder) {
         return placeholders.front()->measure(layoutPass, Constraints::forWidth(availableWidth));
@@ -1248,7 +1256,7 @@ void Collection::arrangeContent(LayoutContext& layoutPass, const math::Rect2D& b
 
 // The cells learn their lengths only as the collection draws, so content of another length or a taller cell lays the collection out again from the next frame, when its size follows its content.
 void Collection::noteContentSize() {
-    const double length = getContentLength();
+    const double length = std::max(0.0, getContentLength() - refreshGap);
     if (length == reportedLength && tallest == reportedTallest) {
         return;
     }
@@ -1260,7 +1268,7 @@ void Collection::noteContentSize() {
 
 GestureInterest Collection::getGestureInterest(const PointerEvent&) const {
     const bool scrolls = scroller->getMaximum() > 0.0;
-    return {.dragSource = reorderable, .scrollsHorizontally = !isVertical() && scrolls, .scrollsVertically = isVertical() && scrolls, .gliding = scroller->isGliding(), .penScrolls = penScrolls};
+    return {.dragSource = reorderable, .scrollsHorizontally = !isVertical() && scrolls, .scrollsVertically = isVertical() && (scrolls || refreshable), .gliding = scroller->isGliding(), .penScrolls = penScrolls};
 }
 
 void Collection::render(Context& context, const math::Rect2D& bounds) {
@@ -1276,14 +1284,22 @@ void Collection::render(Context& context, const math::Rect2D& bounds) {
 
     if (getCount() == 0) {
         laneReserved = false;
+        moveRefreshGap(context);
+        if (pullsToRefresh()) {
+            takeInput(context);
+        }
+
         animate();
         if (isMoving()) {
             context.requestFrame();
         }
 
-        drawEmpty(context);
         context.pushClip(bounds);
+        context.pushTranslation({0.0F, static_cast<float>(refreshGap - scroller->getOffset())});
+        drawEmpty(context);
+        context.popTranslation();
         drawLeaving(context);
+        drawRefresh(context);
         context.popClip();
         report(context);
         noticeHiddenCells(context);
@@ -1294,6 +1310,7 @@ void Collection::render(Context& context, const math::Rect2D& bounds) {
     restoreKeptPlace();
     resolveSelection();
     restoreHold();
+    moveRefreshGap(context);
     takeInput(context);
     takePaging(context);
     resolveScroll();
@@ -1449,7 +1466,7 @@ void Collection::followPress(Context& context, bool underPointer) {
         if (pressed && press.touch && scroller->isGliding()) {
             scroller->stop();
             pendingScroll.reset();
-            arbiter.catchDrag(context.getId(this), viewport, !isVertical(), ScrollFinger::getRoom(*scroller, isMirrored(), pullsToRefresh()));
+            arbiter.catchDrag(context.getId(this), viewport, !isVertical(), ScrollFinger::getRoom(*scroller, isMirrored(), pullsToRefresh(), pullToRefresh->getPull()));
         }
     }
 
@@ -1490,15 +1507,13 @@ void Collection::followPress(Context& context, bool underPointer) {
         return;
     }
 
-    const ScrollArbiter::DragShare share = arbiter.takeDragShare(context.getId(this), ScrollFinger::getRoom(*scroller, isMirrored(), pullsToRefresh()));
-    scroller->drag(toOffset(share.distance), toOffset(ScrollFinger::getSpeed(press, !isVertical())), share.chained);
-    idle = 0.0F;
+    dragContent(context, false);
 }
 
 // A list that pulls to refresh takes the finger even while all its items show. The content catches up with the finger at once, and a field being edited keeps editing while the finger scrolls the list, while any other item lets the finger go.
 void Collection::takeFinger(Context& context) {
     ScrollArbiter& arbiter = context.getBackend().getScrollArbiter();
-    const ScrollArbiter::DragRoom room = ScrollFinger::getRoom(*scroller, isMirrored(), pullsToRefresh());
+    const ScrollArbiter::DragRoom room = ScrollFinger::getRoom(*scroller, isMirrored(), pullsToRefresh(), pullToRefresh->getPull());
     if ((scroller->getMaximum() <= 0.0 && !room.pulls) || !arbiter.takeDrag(context.getId(this), viewport, !isVertical(), room)) {
         return;
     }
@@ -1510,9 +1525,59 @@ void Collection::takeFinger(Context& context) {
     dragging = true;
     pendingScroll.reset();
 
-    const ScrollArbiter::DragShare share = arbiter.takeDragShare(context.getId(this), room);
-    scroller->grab(toOffset(share.distance), toOffset(ScrollFinger::getSpeed(arbiter.getPress(), !isVertical())), share.chained);
+    dragContent(context, true);
+}
+
+// The arbiter counts the pull as room before the start, so a finger that goes back closes it before the areas around the collection move.
+void Collection::dragContent(Context& context, bool grabs) {
+    ScrollArbiter& arbiter = context.getBackend().getScrollArbiter();
+    const ScrollArbiter::DragShare share = arbiter.takeDragShare(context.getId(this), ScrollFinger::getRoom(*scroller, isMirrored(), pullsToRefresh(), pullToRefresh->getPull()));
+    const double speed = toOffset(ScrollFinger::getSpeed(arbiter.getPress(), !isVertical()));
+    const double travel = toOffset(share.distance);
+    const double moved = pullsToRefresh() ? pullToRefresh->take(scroller->getRoom().start, travel) : travel;
+    const double kept = pullToRefresh->getPull() > 0.0 ? 0.0 : speed;
+    if (grabs) {
+        scroller->grab(moved, kept, share.chained);
+    } else {
+        scroller->drag(moved, kept, share.chained);
+    }
+
+    takeRefreshGap();
     idle = 0.0F;
+}
+
+void Collection::moveRefreshGap(Context& context) {
+    if (!pullsToRefresh()) {
+        pullToRefresh->reset();
+        takeRefreshGap();
+        return;
+    }
+
+    const float rest = context.getMetric(Theme::Metric::ControlHeight) * kRefreshRest;
+    pullToRefresh->setRange(context.getMetric(Theme::Metric::RefreshDistance), rest, getMainLength(), context.getConditions().has(StyleKey::Condition::ReducedMotion));
+    pullToRefresh->update(context.getDeltaSeconds(), refreshing, dragging);
+    takeRefreshGap();
+}
+
+// A gap that opens over a list away from its start pushes the content without moving what shows, and one that closes takes the room above the view first, so only a list at its start glides.
+void Collection::takeRefreshGap() {
+    const double next = pullToRefresh->getGap();
+    const double change = next - refreshGap;
+    if (change == 0.0) {
+        return;
+    }
+
+    const double offset = scroller->getOffset();
+    const double shift = change > 0.0 ? (offset > kSettleDistance ? change : 0.0) : -std::min(-change, std::max(0.0, offset));
+    if (change < 0.0) {
+        scroller->shift(shift);
+    }
+
+    refreshGap = next;
+    scroller->setRange(getScrollMaximum(), getMainLength());
+    if (change > 0.0 && shift > 0.0) {
+        scroller->shift(shift);
+    }
 }
 
 bool Collection::pullsToRefresh() const noexcept {
@@ -1665,12 +1730,13 @@ void Collection::paintCarryMarks(Painter& painter, Context& context, const Colle
 
 // A pull past the refresh distance at the start of a refreshable list asks the app to refresh it.
 void Collection::finishDrag(Context& context) {
-    const double pull = -scroller->getOverscroll();
+    const bool pulled = pullToRefresh->getPull() > 0.0;
+    const bool reached = pullToRefresh->release();
     const double velocity = context.getBackend().getScrollArbiter().takeReleaseVelocity(context.getId(this));
-    scroller->release(toOffset(velocity), 0.0F);
+    scroller->release(pulled ? 0.0 : toOffset(velocity), 0.0F);
     dragging = false;
 
-    if (pullsToRefresh() && !refreshing && pull >= context.getMetric(Theme::Metric::RefreshDistance)) {
+    if (pullsToRefresh() && !refreshing && reached) {
         refreshing = true;
         context.emit(*this, Refreshed{});
     }
@@ -1787,8 +1853,17 @@ void Collection::settle() {
     }
 }
 
+// The gap of a refresh is a place of its own at the start, and the snap places follow it.
 double Collection::findSnapPoint() const {
     const double offset = scroller->getOffset();
+    if (refreshGap <= 0.0 || snap == Snap::Center) {
+        return findSnapPoint(offset);
+    }
+
+    return offset < refreshGap * 0.5 ? 0.0 : refreshGap + findSnapPoint(std::max(0.0, offset - refreshGap));
+}
+
+double Collection::findSnapPoint(double offset) const {
     const double view = getMainLength();
     if (snap == Snap::Page) {
         return view > 0.0 ? std::round(offset / view) * view : offset;
@@ -2111,24 +2186,27 @@ void Collection::drawEmpty(Context& context) {
     }
 }
 
-// The busy indicator grows with a pull at the start and stays there while the collection refreshes.
+// The ring stands in the middle of the gap over the first row and scrolls away with it. It closes with the pull, and a closed ring tells that letting go refreshes.
 void Collection::drawRefresh(Context& context) {
-    const double pull = dragging ? -scroller->getOverscroll() : 0.0;
-    if (!refreshable || !isVertical() || (!refreshing && pull <= 0.0)) {
+    const PullToRefresh::Ring ring = pullToRefresh->getRing();
+    if (ring.presence <= 0.0F) {
         return;
     }
 
-    const float distance = context.getMetric(Theme::Metric::RefreshDistance);
-    const float reached = refreshing ? 1.0F : std::min(1.0F, static_cast<float>(pull) / std::max(1.0F, distance));
-    const float radius = context.getMetric(Theme::Metric::ControlHeight) * 0.3F;
-    const math::Vec2 center{viewport.getCenter().x, viewport.y + distance * 0.5F * reached};
+    const float radius = context.getMetric(Theme::Metric::ControlHeight) * kRefreshRadius * ring.presence;
+    const auto middle = static_cast<float>(refreshGap * 0.5 - scroller->getOffset());
+    const math::Vec2 center{viewport.getCenter().x, viewport.y + middle};
+    const math::Color accent = context.getColor(Theme::Color::Accent);
+    const math::Color color = accent.withAlpha(accent.a * ring.presence);
     DrawList& list = context.getFrameDrawList();
     Painter painter(list);
-    Surfaces::fill(painter, math::Rect2D::fromCenter(center, {radius * 3.2F, radius * 3.2F}), context.getColor(Theme::Color::Raised), radius * 1.6F);
-    const math::Color accent = context.getColor(Theme::Color::Accent);
-    Widgets::paintSpinner(painter, context, center, radius, accent.withAlpha(accent.a * reached));
+    if (ring.turning) {
+        Widgets::paintSpinner(painter, context, center, radius, color);
+    } else {
+        Widgets::paintRing(painter, center, radius, ring.closed, color);
+    }
+
     context.play(list);
-    context.requestFrame();
 }
 
 // The visible range, the ends of the items and the end of a scroll are reported when they change, at most once per frame.
@@ -2160,7 +2238,7 @@ void Collection::report(Context& context) {
     const bool scrolling = dragging || !scroller->isResting();
     if (moving && !scrolling && range) {
         const std::size_t first = std::min(findFirstFrom(getViewStart()), count - 1);
-        context.emit(*this, ScrollEnded{.offset = static_cast<float>(scroller->getOffset()), .item = std::string(source->getId(first))});
+        context.emit(*this, ScrollEnded{.offset = static_cast<float>(getScrollOffset()), .item = std::string(source->getId(first))});
     }
 
     moving = scrolling;
@@ -2238,6 +2316,10 @@ const NodeEvent::Cell& Collection::describeCell(CollectionCell& cell, const Comp
 
 bool Collection::describeAccessibility(Context&, platform::AccessibilityElement& element) const {
     element.role = platform::AccessibilityElement::Role::ScrollArea;
+    if (refreshable && refreshing) {
+        element.states |= platform::AccessibilityElement::Busy;
+    }
+
     return true;
 }
 
@@ -2321,14 +2403,14 @@ void Collection::scrollBy(double distance, bool animated) {
 }
 
 double Collection::getScrollOffset() const noexcept {
-    return scroller->getOffset();
+    return refreshGap > 0.0 ? std::max(0.0, scroller->getOffset() - refreshGap) : scroller->getOffset();
 }
 
 void Collection::setScrollOffset(double value) {
     checkFinite(value, "scroll offset");
     refreshRange();
     pendingScroll.reset();
-    scroller->jumpTo(value);
+    scroller->jumpTo(value > 0.0 ? value + refreshGap : value);
 }
 
 void Collection::focusItem(std::size_t index) {
