@@ -32,7 +32,7 @@ void CameraShake3D::setTrauma(float value) {
 }
 
 void CameraShake3D::apply(Camera3D& camera, float deltaTime, bool reducedMotion) {
-    time += deltaTime;
+    wave = std::fmod(wave + deltaTime * options.frequency, kNoisePeriod);
     trauma = std::max(0.0F, trauma - options.decay * deltaTime);
     const float shake = trauma * trauma;
     if (shake <= 0.0F || reducedMotion) {
@@ -40,9 +40,8 @@ void CameraShake3D::apply(Camera3D& camera, float deltaTime, bool reducedMotion)
     }
 
     // Each axis reads the noise along a line of its own, so the axes shake apart from each other.
-    const float t = time * options.frequency;
-    const math::Vec3 angles = math::Vec3{noise.perlin(math::Vec3{t, 0.0F, 0.0F}), noise.perlin(math::Vec3{t, 17.0F, 0.0F}), noise.perlin(math::Vec3{t, 34.0F, 0.0F})} * shake;
-    const math::Vec3 offset = math::Vec3{noise.perlin(math::Vec3{t, 51.0F, 0.0F}), noise.perlin(math::Vec3{t, 68.0F, 0.0F}), noise.perlin(math::Vec3{t, 85.0F, 0.0F})} * shake;
+    const math::Vec3 angles = math::Vec3{noise.perlin(math::Vec3{wave, 0.0F, 0.0F}), noise.perlin(math::Vec3{wave, 17.0F, 0.0F}), noise.perlin(math::Vec3{wave, 34.0F, 0.0F})} * shake;
+    const math::Vec3 offset = math::Vec3{noise.perlin(math::Vec3{wave, 51.0F, 0.0F}), noise.perlin(math::Vec3{wave, 68.0F, 0.0F}), noise.perlin(math::Vec3{wave, 85.0F, 0.0F})} * shake;
     const math::Quat yaw = math::Quat::fromAxisAngle(math::Vec3::up(), angles.x * options.maxAngles.x);
     const math::Quat pitch = math::Quat::fromAxisAngle(math::Vec3::right(), angles.y * options.maxAngles.y);
     const math::Quat roll = math::Quat::fromAxisAngle(math::Vec3::forward(), angles.z * options.maxAngles.z);

@@ -188,6 +188,24 @@ TEST_F(CameraControl3DTest, FlyKeepsItsPlaceUnderAShake) {
     EXPECT_EQ(camera.position, (math::Vec3{0.0F, 0.0F, 5.0F}));
 }
 
+// The noise of a shake repeats after 256 waves, so after ten days, a whole number of repeats, a shake moves in every frame as it did at first.
+TEST_F(CameraControl3DTest, ShakesAsFinelyAfterDays) {
+    const CameraShake3D::Options lasting{.decay = 0.0F};
+    CameraShake3D fresh{lasting};
+    CameraShake3D old{lasting};
+    fresh.setTrauma(1.0F);
+    old.setTrauma(1.0F);
+    Camera3D unused;
+    old.apply(unused, 864000.0F, false);
+    for (int frame = 0; frame < 30; ++frame) {
+        Camera3D expected;
+        Camera3D shaken;
+        fresh.apply(expected, kFrame, false);
+        old.apply(shaken, kFrame, false);
+        EXPECT_EQ(shaken.position, expected.position);
+    }
+}
+
 // The free flight turns around the axes of the camera itself, past straight up without a stop, and rolls to its right.
 TEST_F(CameraControl3DTest, FreeFlightTurnsPastTheVerticalAndRolls) {
     Camera3D camera;

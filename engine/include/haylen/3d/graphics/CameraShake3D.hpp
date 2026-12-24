@@ -33,10 +33,13 @@ class CameraShake3D final {
     void apply(Camera3D& camera, float deltaTime, bool reducedMotion);
 
   private:
+    // The waves after which the noise repeats, by which the place in the noise wraps, so a shake moves as finely after days as in its first second.
+    static constexpr float kNoisePeriod = 256.0F;
+
     Options options;
     math::Noise3D noise;
     float trauma = 0.0F;
-    float time = 0.0F;
+    float wave = 0.0F;
 };
 
 } // namespace haylen::graphics3d
