@@ -7331,6 +7331,43 @@ TEST_P(GpuRenderer3DTest, CastsTheShadowOfThePointsThatAShaderMarchesTo) {
     }
 }
 
+// A panel that its shader cuts by the direction that the camera sees it from casts the shadow of what an orthographic view shows of it far from its middle, where the rays run as they do in the middle and not toward the place of the camera.
+TEST_P(GpuRenderer3DTest, CastsTheShadowOfWhatAnOrthographicViewShowsOfAPanelFarFromItsMiddle) {
+    if (!castsShadows()) {
+        GTEST_SKIP() << kNoShadows;
+    }
+
+    camera.projection = graphics3d::Camera3D::Projection::Orthographic;
+    camera.orthographicSize = 14.0F;
+    camera.position = {0.0F, 6.0F, 4.0F};
+    camera.lookAt({});
+    graphics3d::MeshData3D data;
+    data.positions = {{-1.0F, 0.0F, 1.0F}, {1.0F, 0.0F, 1.0F}, {1.0F, 0.0F, -1.0F}, {-1.0F, 0.0F, -1.0F}};
+    data.normals.assign(4, {0.0F, 1.0F, 0.0F});
+    data.indices = {0, 1, 2, 0, 2, 3};
+    const graphics3d::Mesh3D panel = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), data);
+    addLit(panel, math::Mat4::compose({}, math::Quat::identity(), {20.0F, 1.0F, 20.0F}));
+
+    // The sun comes from the right at 45 degrees, so the panel 2 meters over the floor at 5 meters along x shades the floor at 3 meters.
+    graphics3d::Material3D::Options options{.model = graphics3d::Material3D::Model::Unlit, .doubleSided = true};
+    options.shader = graphics::Shader::parse(core::EmbeddedFiles::getFacingSurfaceShader());
+    const math::Vec3 place{5.0F, 2.0F, 0.0F};
+    static_cast<void>(world->add({.mesh = panel, .materials = {graphics3d::Material3D::create(options)}, .transform = math::Mat4::compose(place, math::Quat::identity(), {0.8F, 1.0F, 0.8F})}));
+    static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = math::Vec3{-1.0F, -1.0F, 0.0F}.getNormalized(), .castsShadows = true}));
+    const graphics::Image image = readScene();
+
+    // clang-format off
+    const auto lightAt = [&](math::Vec3 point) {
+        const math::Vec3 pixel = camera.project(point, {0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)});
+        return readLight(image, static_cast<int>(pixel.x), static_cast<int>(pixel.y));
+    };
+    // clang-format on
+    const float full = lightAt({-3.0F, 0.0F, 0.0F});
+    EXPECT_GT(full, 0.05F);
+    EXPECT_LT(lightAt(place), full * 0.1F) << "The view does not show the panel, which is red.";
+    EXPECT_LT(lightAt({3.0F, 0.0F, 0.0F}), full * 0.1F) << "The panel casts no shadow.";
+}
+
 // A shader that marches to a sphere writes the depth and the normal of its points into the G-buffer, so the ambient occlusion of every method and that of an effect material darken the floor beside the sphere inside its cube as they darken the floor beside a mesh of the same sphere. The sphere is red and the light is read in green, so the floor there shows only when the depth of the sphere, not the faces of its cube, hides it, and the radius of the occlusion reaches past the side of the sphere, whose points the horizons weigh less toward the end of the radius.
 TEST_P(GpuRenderer3DTest, DarkensTheFloorBesideTheSphereThatAShaderMarchesTo) {
     constexpr int kSide = 128;
