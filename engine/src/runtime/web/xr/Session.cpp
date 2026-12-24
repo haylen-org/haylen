@@ -428,7 +428,7 @@ void Session::removeAnchor(std::uint64_t anchor) {
     }
 }
 
-// The page answers 0 for a session without the feature "hitTest" or a ray that meets none of the kinds that a browser finds, planes, points and meshes, and -1 outside an animation frame of the session.
+// The page answers 0 for a session without the feature `hitTest` or a ray that meets none of the kinds that a browser finds, planes, points and meshes, and -1 outside an animation frame of the session.
 std::uint64_t Session::addHitTest(const haylen::xr::SessionClient::HitTest& test) {
     const std::array<float, 6> numbers{test.origin.x, test.origin.y, test.origin.z, test.direction.x, test.direction.y, test.direction.z};
     const std::string space(core::EnumNames<haylen::xr::SessionClient::Space>::name(test.space));

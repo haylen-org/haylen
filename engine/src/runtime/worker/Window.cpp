@@ -12,7 +12,7 @@
 // clang-format off
 EM_JS_DEPS(haylen_worker_window, "$specialHTMLTargets");
 
-// A worker has no document whose selector finds the canvas, so the canvas of the module answers to the selector "#canvas" through the targets of Emscripten.
+// A worker has no document whose selector finds the canvas, so the canvas of the module answers to the selector `#canvas` through the targets of Emscripten.
 EM_JS(void, haylen_js_name_canvas, (), {
     specialHTMLTargets["#canvas"] = Module.canvas;
 });

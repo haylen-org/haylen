@@ -22,7 +22,6 @@ class NativeViewMakersService final : public NativeViewMakersProvider {
     [[nodiscard]] HaylenHandle add(std::string_view plugin, std::string_view view, NativeViewMakerClient maker, HaylenOwner owner) override;
     void remove(HaylenHandle maker) override;
 
-    // Returns the maker of the view of the plugin, or nothing when no maker makes it.
     [[nodiscard]] std::optional<NativeViewMakerClient> find(std::string_view plugin, std::string_view view) const;
 
   private:

@@ -1,6 +1,5 @@
 #import "runtime/apple/HaylenRequirement+Runtime.h"
 
-// The kinds of requirements, which `kind` names.
 typedef NS_ENUM(NSInteger, HaylenRequirementKind) {
     HaylenRequirementKindInfoPlistKey,
     HaylenRequirementKindUsageDescription,

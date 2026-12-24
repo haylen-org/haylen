@@ -43,7 +43,6 @@ class Metrics final {
         return playing && !stopping;
     }
 
-    // The answer to a request of the path at the time.
     [[nodiscard]] Answer answer(std::string_view path, std::chrono::steady_clock::time_point now) const;
 
   private:

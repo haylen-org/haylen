@@ -54,7 +54,6 @@ class Jni final {
     [[nodiscard]] static JavaLocalRef<jbyteArray> toBytes(JNIEnv& env, std::string_view text);
     [[nodiscard]] static std::string toString(JNIEnv& env, jbyteArray bytes);
 
-    // Hands Java an array of floats.
     [[nodiscard]] static JavaLocalRef<jfloatArray> toFloatArray(JNIEnv& env, std::span<const float> values);
 
     // Copy an array of integers or of floats that Java hands over.

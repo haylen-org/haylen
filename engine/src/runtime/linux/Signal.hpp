@@ -16,7 +16,6 @@ class Signal final {
     // Finds the functions of GObject in the library of GIO, whose dependencies bring it, and returns whether it has them.
     [[nodiscard]] bool load(void* library);
 
-    // Connects the callback to the signal of the object.
     void connect(void* object, Reference reference, const char* name, Callback callback, void* data);
 
     // Disconnects the callback, and lets go of the object when the signal holds it.

@@ -69,7 +69,6 @@ class NativeViews final : public NativeViewsProvider {
   private:
     static constexpr const char* kWindowMissing = "The output of the GUI has no window that shows native views, since it closed.";
 
-    // The layer of the window of one output.
     struct OutputLayer {
         std::uint32_t output = 0;
         HaylenNativeViewsLayer* layer = nil;

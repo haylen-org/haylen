@@ -33,7 +33,7 @@ void BackgroundAudio::enterForeground() noexcept {
     follow();
 }
 
-// The system keeps only the playback session of the audio running in the background, which the app chooses with the "session" of "haylen.json".
+// The system keeps only the playback session of the audio running in the background, which the app chooses with `audio.session` of `haylen.json`.
 void BackgroundAudio::follow() {
     if (!enabled || frame == nil) {
         [timer invalidate];
