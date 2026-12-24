@@ -1,0 +1,90 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <span>
+#include <vector>
+
+#include "3d/graphics/CameraChecks3D.hpp"
+#include "3d/graphics/RendererState3D.hpp"
+#include "3d/graphics/ViewImages3D.hpp"
+#include "3d/graphics/ViewPlanner3D.hpp"
+#include "3d/graphics/ViewReadiness3D.hpp"
+#include "3d/graphics/ViewState3D.hpp"
+#include "3d/graphics/WorldBuffer3D.hpp"
+#include "3d/graphics/WorldRecords3D.hpp"
+#include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/ClipGroup3D.hpp"
+#include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/3d/graphics/Renderer3D.hpp"
+#include "haylen/core/Lifetime.hpp"
+#include "haylen/core/Result.hpp"
+#include "haylen/graphics/FrameSource.hpp"
+
+namespace haylen::graphics3d {
+
+// Draws what comes to a world out of sight until its programs compiled.
+class ViewPreparations3D final {
+  public:
+    // The side in pixels of the target of a preparation, whose pipelines are those of a view of any size, and the frames it draws once nothing waits, the second of which runs the steps that read the frame before.
+    static constexpr int kPreparedSide = 256;
+
+    // The parts that this one reads.
+    struct Parts {
+        RendererState3D& shared;
+        WorldRecords3D& worldRecords;
+        ViewImages3D& viewImages;
+        CameraChecks3D& cameraChecks;
+        ViewReadiness3D& readiness;
+        ViewPlanner3D& viewPlanner;
+    };
+
+    explicit ViewPreparations3D(const Parts& parts) noexcept : shared(parts.shared), worldRecords(parts.worldRecords), viewImages(parts.viewImages), cameraChecks(parts.cameraChecks), readiness(parts.readiness), viewPlanner(parts.viewPlanner) {}
+
+    void forgetPreparations();
+    void dropEndedPreparations();
+    void dropQualityJobs();
+    void addQualityJob(const ViewState3D& view);
+    void prepareWorld(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera, Renderer3D::PrepareCallback done, core::Lifetime owner);
+    void finishPreparedFrame(const ViewState3D& view);
+    void prepareComing();
+    void takeArrivals(WorldBuffer3D& buffer, std::size_t index);
+    void drawPreparations(graphics::FrameSource& source);
+
+    [[nodiscard]] const std::vector<ViewReadiness3D::PreparationJob>& getPreparations() const noexcept {
+        return preparations;
+    }
+
+  private:
+    static constexpr int kPreparedFrames = 2;
+
+    void prepareArrivals(const RenderWorld3D& world, std::size_t buffer, std::span<const std::uint32_t> places, std::uint64_t number);
+    void finishPreparation(ViewReadiness3D::PreparationJob job, const core::Result<void>& prepared);
+    [[nodiscard]] ViewReadiness3D::PreparationJob makePreparation(const ViewState3D& view, std::shared_ptr<RenderWorld3D> world);
+
+    // A world with one instance for each of the programs that the places draw through, or for every one of the world without places, and the lights that pick programs, so a preparation costs what its programs cost whatever the count of the instances of the world.
+    [[nodiscard]] std::shared_ptr<RenderWorld3D> gatherPrograms(const RenderWorld3D& world, std::optional<std::span<const std::uint32_t>> places);
+    static void copyInstance(RenderWorld3D& into, const RenderWorld3D::Instances& instances, std::uint32_t place);
+
+    // A group of one plane stands for the clip groups of an instance, since the programs follow whether planes cut it and what closes the cut, never where they lie.
+    [[nodiscard]] static ClipGroup3D copyClips(RenderWorld3D& into, const RenderWorld3D::Instances& instances, std::uint32_t place);
+    static void copyLights(RenderWorld3D& into, const RenderWorld3D& world);
+    void drawPreparation(ViewReadiness3D::PreparationJob& job, graphics::FrameSource& source);
+
+    RendererState3D& shared;
+    WorldRecords3D& worldRecords;
+    ViewImages3D& viewImages;
+    CameraChecks3D& cameraChecks;
+    ViewReadiness3D& readiness;
+    ViewPlanner3D& viewPlanner;
+
+    // The preparations in the order they were asked for.
+    std::vector<ViewReadiness3D::PreparationJob> preparations;
+
+    // The number of the last arrivals.
+    std::uint64_t arrivalNumber = 0;
+};
+
+} // namespace haylen::graphics3d

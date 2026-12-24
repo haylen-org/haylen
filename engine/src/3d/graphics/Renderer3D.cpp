@@ -18,7 +18,6 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
-#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -86,6 +85,7 @@
 #include "3d/graphics/ViewOutput3D.hpp"
 #include "3d/graphics/ViewPaths3D.hpp"
 #include "3d/graphics/ViewPlanner3D.hpp"
+#include "3d/graphics/ViewPreparations3D.hpp"
 #include "3d/graphics/ViewReadiness3D.hpp"
 #include "3d/graphics/ViewSight3D.hpp"
 #include "3d/graphics/ViewState3D.hpp"
@@ -192,10 +192,6 @@ struct Renderer3D::State {
         std::array<graphics::RenderTarget, 6> targets{};
         std::size_t drawn = 0;
     };
-
-    // The side in pixels of the target of a preparation, whose pipelines are those of a view of any size, and the frames it draws once nothing waits, the second of which runs the steps that read the frame before.
-    static constexpr int kPreparedSide = 256;
-    static constexpr int kPreparedFrames = 2;
 
     // A capture that waits or draws: what it draws, the size of its image, the resolution scale and the reach of its tiles, the tiles of the image in pixels, the core of each tile and the part with its guard band, the tile it draws, the step it takes, whether its camera adapts its exposure, its number, the number of the tile that draws and its frames so far, the target of the tile or of the view of the whole image, the exposure that the tiles read, the image it fills, what it changed, the callback that takes the image and its owner.
     struct CaptureJob {
@@ -318,10 +314,6 @@ struct Renderer3D::State {
     void forgetCaptures();
     void dropEndedCaptures();
     void finishSkyFace();
-    void forgetPreparations();
-    void dropEndedPreparations();
-    void dropQualityJobs();
-    void addQualityJob(const ViewState3D& view);
     void uploadDebugLines();
     void fillDrawings(const DebugDrawer& mark, const DebugDraw3D& drawn);
     [[nodiscard]] std::size_t addTransition(const Transition& transition);
@@ -334,29 +326,13 @@ struct Renderer3D::State {
     void drawCapture(CaptureJob& job, graphics::FrameSource& source);
     void readCapture(CaptureJob& job);
     void finishCaptureFrame(ViewState3D& view);
-    void finishPreparedFrame(const ViewState3D& view);
     void prepareQuality();
-    void prepareComing();
-    void takeArrivals(WorldBuffer3D& buffer, std::size_t index);
-    void prepareArrivals(const RenderWorld3D& world, std::size_t buffer, std::span<const std::uint32_t> places, std::uint64_t number);
-    void finishPreparation(ViewReadiness3D::PreparationJob job, const core::Result<void>& prepared);
-    [[nodiscard]] ViewReadiness3D::PreparationJob makePreparation(const ViewState3D& view, std::shared_ptr<RenderWorld3D> world);
-
-    // A world with one instance for each of the programs that the places draw through, or for every one of the world without places, and the lights that pick programs, so a preparation costs what its programs cost whatever the count of the instances of the world.
-    [[nodiscard]] std::shared_ptr<RenderWorld3D> gatherPrograms(const RenderWorld3D& world, std::optional<std::span<const std::uint32_t>> places);
-    static void copyInstance(RenderWorld3D& into, const RenderWorld3D::Instances& instances, std::uint32_t place);
-
-    // A group of one plane stands for the clip groups of an instance, since the programs follow whether planes cut it and what closes the cut, never where they lie.
-    [[nodiscard]] static ClipGroup3D copyClips(RenderWorld3D& into, const RenderWorld3D::Instances& instances, std::uint32_t place);
-    static void copyLights(RenderWorld3D& into, const RenderWorld3D& world);
     void finishQualityChange();
     void startAdaptation();
     void takeAdaptation();
     void noteUses() noexcept;
     void drawSkyFaces(SkyJob& job, graphics::FrameSource& source);
     static void giveSky(const SkyJob& job);
-    void drawPreparation(ViewReadiness3D::PreparationJob& job, graphics::FrameSource& source);
-    void drawPreparations(graphics::FrameSource& source);
     void drawNextSky(graphics::FrameSource& source);
     void drawNextCapture(graphics::FrameSource& source);
     void renderView(ViewState3D& view);
@@ -457,6 +433,7 @@ struct Renderer3D::State {
     ViewReadiness3D readiness;
     ViewPlanner3D viewPlanner;
     SurfacePicks3D surfacePicks;
+    ViewPreparations3D viewPreparations;
     std::optional<graphics::Shader> transitionShader;
     std::vector<TransitionDraw> transitions;
 
@@ -495,19 +472,15 @@ struct Renderer3D::State {
     std::vector<std::shared_ptr<ViewCells3D>> waitingCells;
     bool waitedForShaders = false;
 
-    // The captures, the skies and the preparations, each in the order they were asked for.
+    // The captures and the skies, each in the order they were asked for.
     std::vector<CaptureJob> captures;
     std::vector<SkyJob> skies;
-    std::vector<ViewReadiness3D::PreparationJob> preparations;
-
-    // The number of the last arrivals.
-    std::uint64_t arrivalNumber = 0;
     core::LifetimeSource reading;
     core::LifetimeSource captureReads;
     graphics::RenderTarget impostorTarget;
 };
 
-Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : shared(graphics, workers, frames, packages, settings), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, shared.deviceSupport.drawsMoments(), shared.deviceSupport.drawsTransmittance()), shadowCache(planner), environments(graphics, frames, packages, shared.deviceSupport.getTier(), std::min(settings.decalTextureSize, CloudLayers3D::kMaxShadowSide)), cloudVolumes(graphics, frames, packages), skyShaders(graphics), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getLayerWidth(), planner.getLayerHeight()), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles), radianceVolumes(graphics, frames, packages), impostors(graphics, frames, packages), lightmapBakes(graphics, frames, workers, packages), anchors(graphics, shared.deviceSupport, shared.degradations), sceneDepths(graphics), worldRecords(shared), extensions(shared), variants(shared), binder(shared, worldRecords), pipelines(shared, variants, binder), viewFog({.shared = shared, .shadowImages = shadowImages, .decalAtlas = decalAtlas, .lightLayers = lightLayers}), detailLevels(shared), viewOutput(shared), copyCulling(shared, worldRecords), viewImages(shared, variants), splatLayer(shared, binder), skyDrawer({.shared = shared, .environments = environments, .skyShaders = skyShaders, .binder = binder}), skyLights({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .skyShaders = skyShaders, .skyDrawer = skyDrawer}), cloudDrawer({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .binder = binder, .skyLights = skyLights}), maskDrawer({.shared = shared, .variants = variants, .binder = binder, .pipelines = pipelines, .splatLayer = splatLayer}), casterDrawer({.shared = shared, .shadowImages = shadowImages, .planner = planner, .variants = variants, .binder = binder, .pipelines = pipelines, .copyCulling = copyCulling}), stillness({.shared = shared, .variants = variants, .pipelines = pipelines, .skyLights = skyLights}), viewLights({.shared = shared, .decalAtlas = decalAtlas, .reflectionProbes = reflectionProbes, .lightProbeGrids = lightProbeGrids, .viewFog = viewFog}), worldLight({.shared = shared, .environments = environments, .lightLayers = lightLayers, .lightProbeGrids = lightProbeGrids, .radianceVolumes = radianceVolumes, .lightmapBakes = lightmapBakes}), targetDepth(shared, casterDrawer), postChain({.shared = shared, .lightLayers = lightLayers, .extensions = extensions, .viewOutput = viewOutput, .viewImages = viewImages, .maskDrawer = maskDrawer}), capDrawer({.shared = shared, .worldRecords = worldRecords, .detailLevels = detailLevels, .stillness = stillness}), screenShadowDrawer(shared, planner, casterDrawer), surfaceDrawer({.shared = shared, .shadowImages = shadowImages, .decalAtlas = decalAtlas, .lightLayers = lightLayers, .variants = variants, .binder = binder, .pipelines = pipelines, .viewImages = viewImages, .skyDrawer = skyDrawer, .stillness = stillness, .viewLights = viewLights}), viewCulling({.shared = shared, .extensions = extensions, .variants = variants, .pipelines = pipelines, .detailLevels = detailLevels, .copyCulling = copyCulling, .stillness = stillness, .capDrawer = capDrawer}), viewPaths({.shared = shared, .binder = binder, .viewLights = viewLights, .surfaceDrawer = surfaceDrawer}), debugViewDrawer({.shared = shared, .variants = variants, .binder = binder, .maskDrawer = maskDrawer, .surfaceDrawer = surfaceDrawer}), shadowMaps({.shared = shared, .shadowImages = shadowImages, .planner = planner, .shadowCache = shadowCache, .lightLayers = lightLayers, .casterDrawer = casterDrawer, .viewCulling = viewCulling}), transparencyDrawer({.shared = shared, .shadowImages = shadowImages, .variants = variants, .binder = binder, .pipelines = pipelines, .viewImages = viewImages, .splatLayer = splatLayer, .surfaceDrawer = surfaceDrawer, .shadowMaps = shadowMaps}), cameraChecks({.shared = shared, .viewImages = viewImages, .postChain = postChain, .debugViewDrawer = debugViewDrawer}), readiness({.shared = shared, .planner = planner, .worldRecords = worldRecords, .variants = variants, .pipelines = pipelines, .shadowMaps = shadowMaps, .cameraChecks = cameraChecks}), viewPlanner({.shared = shared, .anchors = anchors, .extensions = extensions, .viewImages = viewImages, .skyLights = skyLights, .postChain = postChain, .viewPaths = viewPaths, .debugViewDrawer = debugViewDrawer, .cameraChecks = cameraChecks, .readiness = readiness}), surfacePicks({.shared = shared, .worldRecords = worldRecords, .maskDrawer = maskDrawer, .cameraChecks = cameraChecks, .viewPlanner = viewPlanner}) {
+Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : shared(graphics, workers, frames, packages, settings), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, shared.deviceSupport.drawsMoments(), shared.deviceSupport.drawsTransmittance()), shadowCache(planner), environments(graphics, frames, packages, shared.deviceSupport.getTier(), std::min(settings.decalTextureSize, CloudLayers3D::kMaxShadowSide)), cloudVolumes(graphics, frames, packages), skyShaders(graphics), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getLayerWidth(), planner.getLayerHeight()), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles), radianceVolumes(graphics, frames, packages), impostors(graphics, frames, packages), lightmapBakes(graphics, frames, workers, packages), anchors(graphics, shared.deviceSupport, shared.degradations), sceneDepths(graphics), worldRecords(shared), extensions(shared), variants(shared), binder(shared, worldRecords), pipelines(shared, variants, binder), viewFog({.shared = shared, .shadowImages = shadowImages, .decalAtlas = decalAtlas, .lightLayers = lightLayers}), detailLevels(shared), viewOutput(shared), copyCulling(shared, worldRecords), viewImages(shared, variants), splatLayer(shared, binder), skyDrawer({.shared = shared, .environments = environments, .skyShaders = skyShaders, .binder = binder}), skyLights({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .skyShaders = skyShaders, .skyDrawer = skyDrawer}), cloudDrawer({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .binder = binder, .skyLights = skyLights}), maskDrawer({.shared = shared, .variants = variants, .binder = binder, .pipelines = pipelines, .splatLayer = splatLayer}), casterDrawer({.shared = shared, .shadowImages = shadowImages, .planner = planner, .variants = variants, .binder = binder, .pipelines = pipelines, .copyCulling = copyCulling}), stillness({.shared = shared, .variants = variants, .pipelines = pipelines, .skyLights = skyLights}), viewLights({.shared = shared, .decalAtlas = decalAtlas, .reflectionProbes = reflectionProbes, .lightProbeGrids = lightProbeGrids, .viewFog = viewFog}), worldLight({.shared = shared, .environments = environments, .lightLayers = lightLayers, .lightProbeGrids = lightProbeGrids, .radianceVolumes = radianceVolumes, .lightmapBakes = lightmapBakes}), targetDepth(shared, casterDrawer), postChain({.shared = shared, .lightLayers = lightLayers, .extensions = extensions, .viewOutput = viewOutput, .viewImages = viewImages, .maskDrawer = maskDrawer}), capDrawer({.shared = shared, .worldRecords = worldRecords, .detailLevels = detailLevels, .stillness = stillness}), screenShadowDrawer(shared, planner, casterDrawer), surfaceDrawer({.shared = shared, .shadowImages = shadowImages, .decalAtlas = decalAtlas, .lightLayers = lightLayers, .variants = variants, .binder = binder, .pipelines = pipelines, .viewImages = viewImages, .skyDrawer = skyDrawer, .stillness = stillness, .viewLights = viewLights}), viewCulling({.shared = shared, .extensions = extensions, .variants = variants, .pipelines = pipelines, .detailLevels = detailLevels, .copyCulling = copyCulling, .stillness = stillness, .capDrawer = capDrawer}), viewPaths({.shared = shared, .binder = binder, .viewLights = viewLights, .surfaceDrawer = surfaceDrawer}), debugViewDrawer({.shared = shared, .variants = variants, .binder = binder, .maskDrawer = maskDrawer, .surfaceDrawer = surfaceDrawer}), shadowMaps({.shared = shared, .shadowImages = shadowImages, .planner = planner, .shadowCache = shadowCache, .lightLayers = lightLayers, .casterDrawer = casterDrawer, .viewCulling = viewCulling}), transparencyDrawer({.shared = shared, .shadowImages = shadowImages, .variants = variants, .binder = binder, .pipelines = pipelines, .viewImages = viewImages, .splatLayer = splatLayer, .surfaceDrawer = surfaceDrawer, .shadowMaps = shadowMaps}), cameraChecks({.shared = shared, .viewImages = viewImages, .postChain = postChain, .debugViewDrawer = debugViewDrawer}), readiness({.shared = shared, .planner = planner, .worldRecords = worldRecords, .variants = variants, .pipelines = pipelines, .shadowMaps = shadowMaps, .cameraChecks = cameraChecks}), viewPlanner({.shared = shared, .anchors = anchors, .extensions = extensions, .viewImages = viewImages, .skyLights = skyLights, .postChain = postChain, .viewPaths = viewPaths, .debugViewDrawer = debugViewDrawer, .cameraChecks = cameraChecks, .readiness = readiness}), surfacePicks({.shared = shared, .worldRecords = worldRecords, .maskDrawer = maskDrawer, .cameraChecks = cameraChecks, .viewPlanner = viewPlanner}), viewPreparations({.shared = shared, .worldRecords = worldRecords, .viewImages = viewImages, .cameraChecks = cameraChecks, .readiness = readiness, .viewPlanner = viewPlanner}) {
     // clang-format off
     const auto refill = [this] {
         environments.refill();
@@ -550,7 +523,7 @@ void Renderer3D::State::forgetImages() {
     sessions.forget();
     forgetCaptures();
     surfacePicks.forgetPicks();
-    forgetPreparations();
+    viewPreparations.forgetPreparations();
 }
 
 void Renderer3D::State::forgetCaptures() {
@@ -577,33 +550,6 @@ void Renderer3D::State::finishSkyFace() {
     if (!skies.empty()) {
         ++skies.front().drawn;
     }
-}
-
-void Renderer3D::State::forgetPreparations() {
-    for (ViewReadiness3D::PreparationJob& job : preparations) {
-        job.ready = 0;
-    }
-
-    // The programs that a change of the quality prepared went with the device, so its views prepare again.
-    if (shared.qualityChange) {
-        dropQualityJobs();
-        shared.qualityChange->collected = false;
-        shared.qualityChange->programs.clear();
-    }
-}
-
-void Renderer3D::State::dropEndedPreparations() {
-    std::erase_if(preparations, [](const ViewReadiness3D::PreparationJob& job) { return job.owner.isEnded(); });
-}
-
-void Renderer3D::State::dropQualityJobs() {
-    std::erase_if(preparations, [](const ViewReadiness3D::PreparationJob& job) { return job.forQuality; });
-}
-
-void Renderer3D::State::addQualityJob(const ViewState3D& view) {
-    ViewReadiness3D::PreparationJob job = makePreparation(view, gatherPrograms(*view.world, std::nullopt));
-    job.forQuality = true;
-    preparations.push_back(std::move(job));
 }
 
 void Renderer3D::State::uploadDebugLines() {
@@ -1604,250 +1550,6 @@ void Renderer3D::State::finishCaptureFrame(ViewState3D& view) {
     }
 }
 
-// After a frame, a preparation whose view waited for a pipeline counts its frames again, and the second eye of a pair, which comes after the first, only starts the count over. The view belongs to the preparation in front, or to one that a callback of the frame ended.
-void Renderer3D::State::finishPreparedFrame(const ViewState3D& view) {
-    if (preparations.empty() || preparations.front().number != view.capture) {
-        return;
-    }
-
-    ViewReadiness3D::PreparationJob& job = preparations.front();
-    const bool second = view.partner && view.leader == *view.partner;
-    job.traits = second ? job.traits : view.traitsDigest;
-    if (view.waiting) {
-        job.ready = 0;
-    } else if (!second && ++job.ready == kPreparedFrames && !ViewReadiness3D::preparesWhole(job)) {
-        readiness.keepReady(job, view);
-    }
-}
-
-// Each camera and each set of lights that waits prepares once, for the first view that asks, before the worlds that the app prepares ahead, since a view on the screen waits for it.
-void Renderer3D::State::prepareComing() {
-    for (std::size_t index = 0; index < shared.viewCount; ++index) {
-        const ViewState3D& view = shared.views[index];
-        const std::uint64_t key = view.comingCamera != 0 ? view.comingCamera : view.comingLights;
-        const bool prepares = std::ranges::any_of(preparations, [key, &view](const ViewReadiness3D::PreparationJob& job) { return job.coming == key && job.source.lock() == view.world; });
-        if (key == 0 || prepares) {
-            continue;
-        }
-
-        ViewReadiness3D::PreparationJob job = makePreparation(view, gatherPrograms(*view.world, std::nullopt));
-        job.coming = key;
-        preparations.insert(preparations.begin(), std::move(job));
-    }
-}
-
-ViewReadiness3D::PreparationJob Renderer3D::State::makePreparation(const ViewState3D& view, std::shared_ptr<RenderWorld3D> world) {
-    ViewReadiness3D::PreparationJob job{.world = std::move(world), .camera = view.givenCamera, .number = ++shared.captureNumber, .source = view.world};
-    job.origin = job.world->getOrigin();
-    job.camera.viewport = {0.0F, 0.0F, 1.0F, 1.0F};
-    job.camera.scissor.reset();
-    job.camera.stereo.reset();
-    job.paired = view.partner.has_value();
-    if (view.grouped) {
-        job.group = view.group;
-        job.groupProjection = view.groupProjection;
-    }
-
-    return job;
-}
-
-// The instances that joined a world since the last frame show at once where no view shows the world yet, whose first picture waits for them, and where their programs are known. The others wait out of every pass until a preparation readied them, and the programs that no view saw yet prepare once a view shows the world.
-void Renderer3D::State::takeArrivals(WorldBuffer3D& buffer, std::size_t index) {
-    const std::shared_ptr<RenderWorld3D> world = buffer.world.lock();
-    const bool shows = shared.pipelineWaits.hasWaited() && std::ranges::any_of(std::span(shared.views).first(shared.viewCount), [index](const ViewState3D& view) { return view.buffer == index && view.shows; });
-    const RenderWorld3D::Instances instances = world->getInstances();
-    std::vector<std::uint32_t> coming;
-    if (shows) {
-        for (const MeshInstance3D instance : std::exchange(buffer.unseen, {})) {
-            if (!world->contains(instance)) {
-                continue;
-            }
-
-            const std::uint32_t place = instances.placesOfSlots[instance.slot];
-            if (!readiness.isReady(buffer, index, readiness.getSignature(instances, place))) {
-                coming.push_back(place);
-            }
-        }
-    }
-
-    const std::uint64_t number = arrivalNumber + 1;
-    std::optional<std::uint32_t> before;
-    std::uint64_t signature = 0;
-    for (const std::uint32_t place : world->getJoined()) {
-        signature = readiness.followSignature(instances, place, before, signature);
-        before = place;
-        const MeshInstance3D instance{.slot = instances.slots[place], .generation = instances.generations[instances.slots[place]]};
-        if (!shows) {
-            if (buffer.programs.insert(signature).second) {
-                buffer.unseen.push_back(instance);
-            }
-
-            continue;
-        }
-
-        if (buffer.programs.contains(signature)) {
-            continue;
-        }
-
-        if (readiness.isReady(buffer, index, signature)) {
-            buffer.programs.insert(signature);
-            continue;
-        }
-
-        const auto known = std::ranges::find(buffer.arrivals, signature, &WorldBuffer3D::Arrival::signature);
-        if (known == buffer.arrivals.end()) {
-            coming.push_back(place);
-        }
-
-        buffer.arrivals.push_back({.instance = instance, .signature = signature, .number = known != buffer.arrivals.end() ? known->number : number});
-        world->setAwaitsPipelines(instance, true);
-    }
-
-    world->clearJoined();
-    if (!coming.empty()) {
-        arrivalNumber = number;
-        prepareArrivals(*world, index, coming, number);
-    }
-}
-
-// The arrivals prepare for each way that the views on the screen draw their world.
-void Renderer3D::State::prepareArrivals(const RenderWorld3D& world, std::size_t buffer, std::span<const std::uint32_t> places, std::uint64_t number) {
-    const std::shared_ptr<RenderWorld3D> programs = gatherPrograms(world, places);
-    std::vector<std::uint64_t> prepared;
-    for (std::size_t index = 0; index < shared.viewCount; ++index) {
-        const ViewState3D& view = shared.views[index];
-        const std::uint64_t key = ViewState3D::fold(view.cameraKey, view.traitsDigest);
-        if (view.buffer != buffer || !view.shows || std::ranges::find(prepared, key) != prepared.end()) {
-            continue;
-        }
-
-        prepared.push_back(key);
-        ViewReadiness3D::PreparationJob job = makePreparation(view, programs);
-        job.arrival = number;
-        job.expected = view.traitsDigest;
-        job.like = ViewReadiness3D::getSurfaceTraits(view);
-        preparations.insert(preparations.begin(), std::move(job));
-    }
-}
-
-// Instances that bring something new to the passes of their view, such as the first surface that reads the depth, change the programs of every other surface too, so they wait for a preparation of the whole world as well.
-void Renderer3D::State::finishPreparation(ViewReadiness3D::PreparationJob job, const core::Result<void>& prepared) {
-    if (!prepared.isOk() && !job.done) {
-        core::Log::error("A 3D view could not prepare what comes to its world, so it draws it without. {}", prepared.getFailure().message);
-    }
-
-    const std::shared_ptr<RenderWorld3D> source = job.source.lock();
-    WorldBuffer3D* const buffer = worldRecords.findBuffer(job.source);
-    if (job.arrival != 0 && source) {
-        if (prepared.isOk() && ViewReadiness3D::preparesWhole(job)) {
-            job.world = gatherPrograms(*source, std::nullopt);
-            job.origin = job.world->getOrigin();
-            job.ready = 0;
-            job.whole = true;
-            preparations.insert(preparations.begin(), std::move(job));
-            return;
-        }
-
-        const bool prepares = std::ranges::any_of(preparations, [&job](const ViewReadiness3D::PreparationJob& other) { return other.arrival == job.arrival; });
-        if (!prepares && buffer != nullptr) {
-            const auto arrived = std::ranges::stable_partition(buffer->arrivals, [&job](const WorldBuffer3D::Arrival& arrival) { return arrival.number != job.arrival; });
-            for (const WorldBuffer3D::Arrival& arrival : arrived) {
-                buffer->programs.insert(arrival.signature);
-            }
-
-            ViewReadiness3D::showArrivals(*source, arrived);
-            buffer->arrivals.erase(arrived.begin(), arrived.end());
-        }
-    }
-
-    if (job.coming != 0 && buffer != nullptr) {
-        buffer->sights.insert(job.coming);
-    }
-
-    if (job.done) {
-        job.done(prepared);
-    }
-}
-
-std::shared_ptr<RenderWorld3D> Renderer3D::State::gatherPrograms(const RenderWorld3D& world, std::optional<std::span<const std::uint32_t>> places) {
-    const RenderWorld3D::Instances instances = world.getInstances();
-    auto gathered = std::make_shared<RenderWorld3D>();
-    std::unordered_set<std::uint64_t> taken;
-    std::optional<std::uint32_t> before;
-    std::uint64_t signature = 0;
-    const std::size_t count = places ? places->size() : instances.meshes.size();
-    for (std::size_t index = 0; index < count; ++index) {
-        const std::uint32_t place = places ? (*places)[index] : static_cast<std::uint32_t>(index);
-        signature = readiness.followSignature(instances, place, before, signature);
-        before = place;
-        if (taken.insert(signature).second) {
-            copyInstance(*gathered, instances, place);
-        }
-    }
-
-    copyLights(*gathered, world);
-    gathered->setEnvironment(world.getEnvironment());
-    gathered->setFog(world.getFog());
-    return gathered;
-}
-
-// The copies of a batch draw through the programs of one instance, and the mirrored ones through those of a mirrored instance.
-void Renderer3D::State::copyInstance(RenderWorld3D& into, const RenderWorld3D::Instances& instances, std::uint32_t place) {
-    RenderWorld3D::InstanceOptions options{
-        .mesh = instances.meshes[place],
-        .materials = instances.materials[place],
-        .attributes = instances.attributes[place],
-        .layers = instances.layers[place],
-        .stencil = instances.stencils[place],
-        .castsShadows = instances.castsShadows[place] != 0,
-        .receivesShadows = instances.receivesShadows[place] != 0,
-        .shadowOnly = instances.shadowOnly[place] != 0,
-        .clipGroup = copyClips(into, instances, place),
-        .outline = instances.outlines[place],
-        .dualQuaternions = instances.dualQuaternions[place] != 0,
-    };
-    for (const bool mirrored : {false, true}) {
-        if (instances.getCopyCount(place, mirrored) == 0) {
-            continue;
-        }
-
-        options.transform = math::Mat4::compose({}, math::Quat::identity(), {mirrored ? -1.0F : 1.0F, 1.0F, 1.0F});
-        const MeshInstance3D copy = into.add(options);
-        if (instances.splats[place]) {
-            into.setSplats(copy, *instances.splats[place]);
-        }
-    }
-}
-
-ClipGroup3D Renderer3D::State::copyClips(RenderWorld3D& into, const RenderWorld3D::Instances& instances, std::uint32_t place) {
-    const ClipGroup3D group = instances.clipGroups[place];
-    if (instances.clips->countPlanes(group, false) == 0) {
-        return {};
-    }
-
-    ClipPlanes3D planes;
-    instances.clips->gather(group, false, planes);
-    ClipGroups3D::Options options{.planes = {planes.getPlanes().front()}, .shadows = instances.clips->countPlanes(group, true) != 0};
-    if (const Material3D* const cap = instances.clips->findCap(group)) {
-        options.cap = *cap;
-    }
-
-    return into.addClipGroup(options);
-}
-
-// One light of each kind of shadow picks the same programs as all of them, so the preparation takes no more room of the shadow maps than those.
-void Renderer3D::State::copyLights(RenderWorld3D& into, const RenderWorld3D& world) {
-    std::vector<std::uint64_t> taken;
-    for (const lighting3d::Light3D& light : world.getLights()) {
-        const std::uint64_t filter = light.shadowFilter ? static_cast<std::uint64_t>(*light.shadowFilter) + 1 : 0;
-        const std::uint64_t kind = ViewState3D::fold(ViewState3D::fold(ViewState3D::fold(ViewState3D::fold(0, static_cast<std::uint64_t>(light.type)), light.castsShadows ? 1U : 0U), static_cast<std::uint64_t>(light.shadowMethod)), filter);
-        if (light.visible && std::ranges::find(taken, kind) == taken.end()) {
-            taken.push_back(kind);
-            static_cast<void>(into.addLight(light));
-        }
-    }
-}
-
 // Another filter of the shadows takes other variants of the surfaces and the casters, so each view that the app draws with shadows while the change waits prepares once for every set of programs, and a view of the app that comes later joins them. The captures, the picks, the faces of the probes and the cells wait for their pipelines on their own.
 void Renderer3D::State::prepareQuality() {
     if (!shared.qualityChange || shared.qualityChange->value.shadows.filter == shared.quality.shadows.filter) {
@@ -1869,7 +1571,7 @@ void Renderer3D::State::prepareQuality() {
         }
 
         shared.qualityChange->programs.push_back(programs);
-        addQualityJob(view);
+        viewPreparations.addQualityJob(view);
     }
 }
 
@@ -1880,13 +1582,13 @@ void Renderer3D::State::finishQualityChange() {
     }
 
     const bool ended = shared.qualityChange->owner.isEnded();
-    const bool prepared = shared.qualityChange->collected && std::ranges::none_of(preparations, &ViewReadiness3D::PreparationJob::forQuality);
+    const bool prepared = shared.qualityChange->collected && std::ranges::none_of(viewPreparations.getPreparations(), &ViewReadiness3D::PreparationJob::forQuality);
     if (!ended && !prepared && shared.qualityChange->value.shadows.filter != shared.quality.shadows.filter) {
         return;
     }
 
     const RendererState3D::QualityChange change = *std::exchange(shared.qualityChange, std::nullopt);
-    dropQualityJobs();
+    viewPreparations.dropQualityJobs();
     if (ended) {
         return;
     }
@@ -2074,7 +1776,7 @@ void Renderer3D::State::drawImpostors(graphics::FrameSource& source) {
         }
 
         if (!impostorTarget.isValid()) {
-            impostorTarget = shared.device.createRenderTarget(kPreparedSide, kPreparedSide, {}, {.announcesLoss = false});
+            impostorTarget = shared.device.createRenderTarget(ViewPreparations3D::kPreparedSide, ViewPreparations3D::kPreparedSide, {}, {.announcesLoss = false});
         }
 
         shared.stillParameters = shared.parameters;
@@ -2092,48 +1794,6 @@ void Renderer3D::State::drawImpostors(graphics::FrameSource& source) {
     } catch (const std::invalid_argument& error) {
         impostors.fail(core::Failure::from(error));
     }
-}
-
-// A preparation draws the world as a view of a capture does, away from the views of the app, into a small target that nobody reads, and the two eyes of a pair both draw there, since only what they compile counts. Its tile names no capture, so its effects leave what they measured for the capture that runs as it is.
-void Renderer3D::State::drawPreparation(ViewReadiness3D::PreparationJob& job, graphics::FrameSource& source) {
-    if (!job.target.isValid()) {
-        job.target = shared.device.createRenderTarget(kPreparedSide, kPreparedSide, {}, {.announcesLoss = false});
-    }
-
-    const math::DVec3 moved = ViewState3D::followCamera(*job.world, job.origin, job.camera);
-    if (job.group && moved != math::DVec3{}) {
-        job.group->shiftOrigin(moved);
-    }
-
-    constexpr auto kSide = static_cast<float>(kPreparedSide);
-    const auto [format, samples] = cameraChecks.checkCamera(job.camera);
-    ViewSight3D sight{
-        .camera = &job.camera,
-        .position = job.camera.position,
-        .width = kPreparedSide,
-        .height = kPreparedSide,
-        .viewMatrix = job.camera.getViewMatrix(),
-        .projection = job.camera.getProjectionMatrix({kSide, kSide}, shared.depth.depthRange, shared.depth.reversedDepth),
-        .area = {0.0F, 0.0F, kSide, kSide},
-        .tile = {.width = kPreparedSide, .height = kPreparedSide},
-        .capture = job.number,
-        .prepares = true,
-        .like = job.like,
-        .group = job.group ? &*job.group : nullptr,
-        .groupProjection = job.groupProjection,
-    };
-    // clang-format off
-    shared.captureInto(job.target, math::Color::transparent(), [&] {
-        const std::size_t first = viewPlanner.addView(job.world, sight, sight.area, samples, format);
-        shared.composer.addEntry(source, first, 0);
-        if (job.paired) {
-            sight.leader = first;
-            const std::size_t second = viewPlanner.addView(job.world, sight, sight.area, samples, format);
-            shared.composer.addEntry(source, second, 0);
-            viewImages.pairEyes(first, second);
-        }
-    });
-    // clang-format on
 }
 
 void Renderer3D::capture(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera, const CaptureOptions& options, CaptureCallback done, core::Lifetime owner) {
@@ -2257,44 +1917,7 @@ void Renderer3D::bakeLightmap(std::shared_ptr<RenderWorld3D> world, MeshInstance
 
 void Renderer3D::prepareWorld(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera, PrepareCallback done, core::Lifetime owner) {
     requireRunning();
-    State& current = *state;
-    if (!world) {
-        throw std::invalid_argument("The preparation of a 3D world needs a render world.");
-    }
-
-    if (camera.stereo) {
-        throw std::invalid_argument("The preparation of a 3D world draws one view, so it takes a camera without stereo.");
-    }
-
-    Camera3D drawn = camera;
-    drawn.viewport = {0.0F, 0.0F, 1.0F, 1.0F};
-    drawn.scissor.reset();
-    static_cast<void>(current.cameraChecks.checkCamera(drawn));
-    const math::DVec3 origin = world->getOrigin();
-    const std::weak_ptr<RenderWorld3D> source = world;
-    current.preparations.push_back({.world = std::move(world), .camera = std::move(drawn), .origin = origin, .number = ++current.shared.captureNumber, .done = owner.guard(std::move(done)), .owner = owner, .source = source});
-    current.shared.shaders.preload();
-}
-
-// A preparation ends in the frame after its last view drew, and the next one starts in the same frame.
-void Renderer3D::State::drawPreparations(graphics::FrameSource& source) {
-    if (!preparations.empty() && preparations.front().ready >= kPreparedFrames) {
-        ViewReadiness3D::PreparationJob job = std::move(preparations.front());
-        preparations.erase(preparations.begin());
-        finishPreparation(std::move(job), {});
-    }
-
-    if (preparations.empty()) {
-        return;
-    }
-
-    try {
-        drawPreparation(preparations.front(), source);
-    } catch (const std::invalid_argument& error) {
-        ViewReadiness3D::PreparationJob job = std::move(preparations.front());
-        preparations.erase(preparations.begin());
-        finishPreparation(std::move(job), core::Failure::from(error));
-    }
+    state->viewPreparations.prepareWorld(std::move(world), camera, std::move(done), owner);
 }
 
 void Renderer3D::pick(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera, const PickOptions& options, PickCallback done, core::Lifetime owner) {
@@ -2311,7 +1934,7 @@ void Renderer3D::drawCaptures(bool appShown) {
 
     current.worldLight.showApp(appShown);
     current.dropEndedCaptures();
-    current.dropEndedPreparations();
+    current.viewPreparations.dropEndedPreparations();
     current.surfacePicks.dropEndedPicks();
     current.lightmapBakes.collect();
     current.lightmapBakes.deliver();
@@ -2322,7 +1945,7 @@ void Renderer3D::drawCaptures(bool appShown) {
 
     current.drawNextSky(*this);
     current.drawNextCapture(*this);
-    current.drawPreparations(*this);
+    current.viewPreparations.drawPreparations(*this);
     current.surfacePicks.drawPicks(*this);
 
     // The faces of probes and the views of impostors keep nothing between frames, so they draw after every other view.
@@ -2367,7 +1990,7 @@ void Renderer3D::State::drawNextCapture(graphics::FrameSource& source) {
 }
 
 bool Renderer3D::isCapturing() const noexcept {
-    return !state->captures.empty() || !state->skies.empty() || !state->preparations.empty() || !state->surfacePicks.getPicks().empty();
+    return !state->captures.empty() || !state->skies.empty() || !state->viewPreparations.getPreparations().empty() || !state->surfacePicks.getPicks().empty();
 }
 
 bool Renderer3D::isReadingShaders() const noexcept {
@@ -3030,7 +2653,7 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
 
     for (std::size_t index = 0; index < current.shared.buffers.size(); ++index) {
         if (current.shared.buffers[index].drawn) {
-            current.takeArrivals(current.shared.buffers[index], index);
+            current.viewPreparations.takeArrivals(current.shared.buffers[index], index);
         }
     }
 
@@ -3632,7 +3255,7 @@ void Renderer3D::setQuality(const Quality3D& value, QualityCallback done, core::
     value.check(current.shared.shaders.getFeatures(), current.shared.lightBudget);
     const QualityCallback guarded = done ? owner.guard(std::move(done)) : QualityCallback();
     const std::optional<RendererState3D::QualityChange> replaced = std::exchange(current.shared.qualityChange, RendererState3D::QualityChange{.value = value, .done = guarded, .owner = std::move(owner)});
-    current.dropQualityJobs();
+    current.viewPreparations.dropQualityJobs();
     if (replaced && replaced->done) {
         replaced->done(false);
     }
@@ -4045,7 +3668,7 @@ void Renderer3D::endFrame() noexcept {
     current.shared.parameters.keepDrawn();
     current.endTransitions();
     current.prepareQuality();
-    current.prepareComing();
+    current.viewPreparations.prepareComing();
     current.settling = false;
 
     // A frame that failed drew none of the faces, preparations and captures that it planned, so the next one draws them again.
@@ -4069,7 +3692,7 @@ void Renderer3D::endFrame() noexcept {
         } else if (committed && view.skyFace && !view.waiting) {
             current.finishSkyFace();
         } else if (committed && view.prepares) {
-            current.finishPreparedFrame(view);
+            current.viewPreparations.finishPreparedFrame(view);
         } else if (committed && view.capture != 0 && !view.picks && !current.captures.empty() && !view.waiting) {
             current.finishCaptureFrame(view);
         }
