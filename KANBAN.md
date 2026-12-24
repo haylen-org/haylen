@@ -8902,11 +8902,7 @@ Um plugin acrescenta, muda ou substitui qualquer capacidade da engine, no 2D, no
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`. Em `haylen-tests`: `FilesServiceTest`, `StorageFilesTest`, `ContractServicesTest.APluginPausesSlowsRestartsAndQuitsTheApp`, `NativePartServicesTest` e `DrawLists2DTest`. Esperado: Um plugin lê os arquivos do app, guarda arquivos e saves, pausa e encerra o app, chama outros plugins e desenha em 2D com o próprio shader.
-- [ ] **Qualquer desktop:** `haylen engine test`. Em `haylen-lua-tests`: `ContentManagerTest.APluginBringsContentThroughTheContract`. Esperado: Um plugin traz um conteúdo que faltava no aparelho e sabe quando ele chegou.
-- [ ] **Qualquer desktop:** `haylen engine test`. Em `haylen-tests`: `StorageFilesTest.ACodecEncodesWhatTheStorageWritesAndReadsTheFilesOfBefore`, `StorageServicesTest` e `SaveSlotsTest`. Esperado: Com um plugin que codifica os saves, o texto não aparece no disco e os arquivos antigos continuam abrindo. Sem ele, nada muda.
-- [ ] **Linux:** `haylen engine test --sanitizer address` e `haylen engine test --sanitizer thread`, com as mesmas suítes. Esperado: Nenhum erro de memória nem de corrida nas respostas que chegam depois que o dono terminou.
-- [ ] **Windows com MSVC:** `haylen engine test`, a árvore inteira. Esperado: Os cabeçalhos novos do contrato compilam sem aviso.
+- [ ] **Qualquer desktop:** `haylen engine test`. Em `haylen-tests`: `ContractAssetsTest`, `CloudSavesTest` e `StorageFilesTest`. Esperado: Um plugin carrega e solta um grupo de assets, manda um save para a nuvem e o traz de volta.
 
 #### Attachments
 
@@ -9147,6 +9143,11 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 #### Acceptance criteria
 
 - [ ] O que a descrição pede está implementado, exportado para Lua quando é API, testado e documentado, sem nada silenciado nem mascarado.
+
+#### Testes pendentes
+
+- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: suíte `CloudSavesTest`. Esperado: Um serviço de saves na nuvem que falha só com um código, sem explicar o motivo, deixa esse código na mensagem que a pessoa lê.
+- [ ] **Qualquer desktop:** `haylen engine test`, os programas `haylen-tests` e `haylen-lua-tests` inteiros. Esperado: A engine compila sem os cinco arquivos de código vazios que saíram do `engine/CMakeLists.txt`, e todos os testes passam.
 
 #### Attachments
 
@@ -14668,6 +14669,10 @@ Um runtime do [KB-534](#kb-534) usa os lugares que aceitam vários donos, e cada
 
 - [ ] O que a descrição pede existe em C++ e em Lua, com testes de núcleo e de Lua que provam o comportamento, e sem chamada por item atravessando a fronteira do Lua nos caminhos quentes.
 - [ ] A referência e o guia do módulo mostram o recurso com exemplos completos, e um teste do projeto de testes o demonstra onde fizer sentido.
+
+#### Testes pendentes
+
+- [ ] **Mac M4 e qualquer desktop:** `haylen engine test`, as duas suítes inteiras. Primeiro `ResultTest`, `RemoteFileTest`, `StorageServicesTest`, `ContentManagerTest`, `UpdaterTest`, `ToolkitTest` e `ScriptedPluginTest`. Esperado: Tudo passa. Uma chamada assíncrona que falha entrega o mesmo código em C++, em Lua e num plugin, em toda plataforma.
 
 #### Attachments
 
