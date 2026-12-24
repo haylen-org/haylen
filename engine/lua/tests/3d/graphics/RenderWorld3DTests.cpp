@@ -205,7 +205,7 @@ TEST_F(RenderWorld3DTest, ClipGroupsReadAndWriteTheirWorld) {
         engine = world:add({mesh = mesh, materials = {graphics3d.newMaterial()}, clipGroup = open})
         wire = world:addLines({points = {{0, 0, 0}, {0, 1, 0}}})
         wire.clipGroup = open
-        node = require('haylen.nodes3d').tree(nodesWorld):add({y = 2})
+        node = require('haylen.nodes3d').tree(nodesWorld):add({position = {0, 2, 0}})
         part = node:addComponent('clipGroup3d', {planes = {m.vec4(0, 1, 0, 1)}, shadows = true})
         function meets(x) return tostring(world:raycast(m.ray3d(m.vec3(x, 0.1, 5), m.vec3(0, 0, -1))) ~= nil) end
     )");
