@@ -473,6 +473,7 @@ void Articulation3D::stop() {
     givenLinear = {};
     givenAngular = {};
     dynamics->clearVelocities();
+    dynamics->clearForces();
 }
 
 void Articulation3D::restLinks() {
@@ -627,7 +628,13 @@ std::size_t Articulation3D::getDegrees() const noexcept {
 }
 
 bool Articulation3D::hasParent() const {
-    return options.parent->isValid();
+    return options.parent->isValid() && options.parent->isEnabled();
+}
+
+bool Articulation3D::isParentElsewhere() const {
+    const Body::Transform base = dynamics->getTransform(0);
+    const Body::Transform stands = options.parent->getTransform();
+    return math::Vec3::distance(base.position, stands.position) > kStillDistance || std::abs(math::Quat::dot(base.rotation, stands.rotation)) < 1.0F - kStillTurn;
 }
 
 bool Articulation3D::isParentDynamic() const {
@@ -696,7 +703,7 @@ void Articulation3D::moveParent(float deltaSeconds) {
 // The world wakes the bodies that a body held once it leaves or changes, and the links are among them, so a tree that slept on the ground falls once the ground goes.
 bool Articulation3D::isDisturbed() {
     const bool woken = std::ranges::any_of(links, [](const Body& link) { return link.isAwake(); });
-    if (woken || (options.parent && options.parent->isAwake())) {
+    if (woken || (options.parent && (options.parent->isAwake() || isParentElsewhere()))) {
         return true;
     }
 

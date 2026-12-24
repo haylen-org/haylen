@@ -122,7 +122,7 @@ class Articulation3DTest : public ::testing::Test {
     [[nodiscard]] static float gapOnWall(const Articulation3D& arm, const Body& wall) {
         const Body::Transform link = arm.getLink(0).getTransform();
         const math::Vec3 onLink = link.position + link.rotation.rotate({-0.5F, 0.0F, 0.0F});
-        return (onLink - (wall.getPosition() + math::Vec3{0.5F, 0.0F, 0.0F})).getLength();
+        return (onLink - (wall.getPosition() + wall.getRotation().rotate({0.5F, 0.0F, 0.0F}))).getLength();
     }
 
     // Holds a plank of 5 kilograms by its left end to the world with a joint of the type, a hinge without room to turn, carries an arm of 150 kilograms that swings on its spring at the right end, and returns the most that the right end dropped.
@@ -557,6 +557,33 @@ TEST_F(Articulation3DTest, HoldsItsBaseOnAStaticBodyThatTheAppPlaces) {
     world.step(kStep);
     EXPECT_LT(gapOnWall(arm, wall), 1.0e-3F);
     EXPECT_EQ(wall.getPosition(), (math::Vec3{3.0F, 2.0F, 0.0F}));
+}
+
+TEST_F(Articulation3DTest, StandsStillWhileItsParentIsNotEnabledAndFollowsItOnceItIsBack) {
+    for (const Body::Type type : {Body::Type::Static, Body::Type::Kinematic, Body::Type::Dynamic}) {
+        SCOPED_TRACE(core::EnumNames<Body::Type>::name(type));
+        World world({}, backend);
+        Body wall = world.addBody({.type = type, .shape = box({1.0F, 1.0F, 1.0F}), .position = {0.0F, 2.0F, 0.0F}, .mass = 50.0F, .gravityScale = 0.0F});
+        Articulation3D arm(world, {.links = {{.joint = Articulation3D::JointType::Revolute, .shape = box({1.0F, 0.1F, 0.1F}), .position = {1.0F, 2.0F, 0.0F}, .mass = 2.0F, .point = {0.5F, 2.0F, 0.0F}, .axis = {0.0F, 0.0F, 1.0F}, .damping = 0.5F}}, .parent = wall});
+        world.step(kStep);
+        wall.setEnabled(false);
+        world.step(kStep);
+        const math::Vec3 left = arm.getLink(0).getPosition();
+        for (int step = 0; step < 60; ++step) {
+            world.step(kStep);
+        }
+
+        EXPECT_LT(math::Vec3::distance(arm.getLink(0).getPosition(), left), 1.0e-4F);
+        wall.setTransform({.position = {3.0F, 2.0F, 0.0F}});
+        wall.setEnabled(true);
+        for (int step = 0; step < 30; ++step) {
+            world.step(kStep);
+        }
+
+        EXPECT_LT(arm.getJointPosition(0), -0.1F);
+        EXPECT_LT(gapOnWall(arm, wall), 1.0e-3F);
+        EXPECT_NEAR(wall.getPosition().x, 3.0F, 0.5F);
+    }
 }
 
 TEST_F(Articulation3DTest, HoldsAHeavyArmLevelOnAPlankThatAJointHolds) {
