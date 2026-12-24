@@ -598,6 +598,8 @@ final class HaylenNativeViewHost extends FrameLayout {
     // The touches of the node over the picture of a view of the `texture` mode, which the host dispatches as the motion events of Android with every finger that is down.
     private static final class MotionEvents {
         private final ArrayList<Long> ids = new ArrayList<>();
+        // The pointer id of each finger, the lowest one free as it comes down, which it keeps until it lifts, as the fingers of Android do.
+        private final ArrayList<Integer> pointers = new ArrayList<>();
         private final ArrayList<float[]> positions = new ArrayList<>();
         private long downTime;
 
@@ -618,7 +620,13 @@ final class HaylenNativeViewHost extends FrameLayout {
                     downTime = now;
                 }
 
+                int pointer = 0;
+                while (pointers.contains(pointer)) {
+                    ++pointer;
+                }
+
                 ids.add(id);
+                pointers.add(pointer);
                 positions.add(new float[] {x, y});
                 index = ids.size() - 1;
                 send(target, ids.size() == 1 ? MotionEvent.ACTION_DOWN : MotionEvent.ACTION_POINTER_DOWN, index, now);
@@ -636,11 +644,13 @@ final class HaylenNativeViewHost extends FrameLayout {
                 case "up" -> {
                     send(target, ids.size() == 1 ? MotionEvent.ACTION_UP : MotionEvent.ACTION_POINTER_UP, index, now);
                     ids.remove(index);
+                    pointers.remove(index);
                     positions.remove(index);
                 }
                 case "cancel" -> {
                     send(target, MotionEvent.ACTION_CANCEL, index, now);
                     ids.clear();
+                    pointers.clear();
                     positions.clear();
                 }
                 default -> {}
@@ -653,7 +663,7 @@ final class HaylenNativeViewHost extends FrameLayout {
             MotionEvent.PointerCoords[] coords = new MotionEvent.PointerCoords[count];
             for (int pointer = 0; pointer < count; ++pointer) {
                 properties[pointer] = new MotionEvent.PointerProperties();
-                properties[pointer].id = pointer;
+                properties[pointer].id = pointers.get(pointer);
                 properties[pointer].toolType = MotionEvent.TOOL_TYPE_FINGER;
                 coords[pointer] = new MotionEvent.PointerCoords();
                 coords[pointer].x = positions.get(pointer)[0];
