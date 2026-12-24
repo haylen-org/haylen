@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include "haylen/3d/procedural/Boolean3DClient.hpp"
 #include "haylen/3d/procedural/Booleans3DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
@@ -25,9 +26,20 @@ TEST_F(Booleans3DServiceTest, TheBooleanAddedLastAnswersUntilItsOwnerEnds) {
 
     const HaylenOwner owner = lifetimes.create({});
     static_cast<void>(booleans.add(own.getClient(), owner));
-    EXPECT_EQ(booleans.getLatest().getObject().self, own.getObject().self);
+    const Boolean3DClient latest = booleans.getLatest();
+    latest.combine({}, {}, Boolean3DClient::Operation::Union, {}, {});
+    EXPECT_EQ(own.calls.size(), 1U);
+
+    // A job that keeps the boolean past its owner hears that it left, and the call never reaches the plugin.
     lifetimes.end(owner);
     EXPECT_EQ(booleans.getLatest().getObject().self, builtIn.self);
+    try {
+        latest.combine({}, {}, Boolean3DClient::Operation::Union, {}, {});
+        ADD_FAILURE() << "The boolean answered after its owner ended.";
+    } catch (const core::ContractError& failure) {
+        EXPECT_EQ(failure.getResult(), HAYLEN_RESULT_STALE);
+    }
+    EXPECT_EQ(own.calls.size(), 1U);
 }
 
 } // namespace haylen::procedural3d
