@@ -882,6 +882,39 @@ TEST_F(StateReplicatorTest, IgnoresWhatAPlayerWritesOnTheObjectsOfOthers) {
     EXPECT_NEAR(server.getValue(object, kAim).getNumber(), 4.0, 1e-9);
 }
 
+TEST_F(StateReplicatorTest, TakesAnObjectThatGoesBetweenThePacketsOfAStep) {
+    StateReplicator server({.schema = makeSchema(), .authority = true, .packetSize = 64});
+    StateReplicator client({.schema = makeSchema(), .localPlayer = 2, .packetSize = 64});
+    server.addPlayer(2);
+    client.addPlayer(1);
+    std::vector<std::uint32_t> objects;
+    for (int index = 0; index < 50; ++index) {
+        objects.push_back(server.addObject(0));
+    }
+
+    server.capture(1);
+    client.read(1, server.write(2));
+
+    // The object that comes takes the place of one that went, before its first state is captured.
+    for (const std::uint32_t object : objects) {
+        server.removeObject(object);
+    }
+
+    const std::uint32_t next = server.addObject(0);
+    carry(server, 1, client, 2);
+
+    // The confirmations of the player come back, and every object that went leaves it too.
+    for (std::uint64_t step = 2; step <= 20; ++step) {
+        server.capture(step);
+        carry(server, 1, client, 2);
+        client.update(static_cast<double>(step));
+        client.capture(step);
+        carry(client, 2, server, 1);
+    }
+
+    EXPECT_EQ(client.getObjects(), std::vector<std::uint32_t>{next});
+}
+
 TEST_F(StateReplicatorTest, AStepAllocatesNothingOnceWarm) {
     StateReplicator server({.schema = makeSchema(), .authority = true});
     StateReplicator client({.schema = makeSchema(), .localPlayer = 2});

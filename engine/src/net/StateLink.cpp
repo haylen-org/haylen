@@ -265,9 +265,15 @@ void StateLink::writeRemovals(std::size_t limit, SentPacket& packet) {
 
 void StateLink::writeObjects(std::size_t limit, SentPacket& packet) {
     for (; nextCandidate < candidates.size(); ++nextCandidate) {
+        // An app that sends the packets of a step over several frames may remove an object between them, whose removal goes with the next step.
         const std::size_t slot = candidates[nextCandidate].slot;
-        const StateObject& object = *context.objects.getSlot(slot);
+        const StateObject* prepared = context.objects.getSlot(slot);
         Sending& sending = sendings[slot];
+        if (prepared == nullptr || prepared->id != sending.id) {
+            continue;
+        }
+
+        const StateObject& object = *prepared;
         const std::size_t before = writer.getBitCount();
         writeObject(object, sending);
         if (writer.getBitCount() + 1 > limit && !packet.entries.empty()) {
