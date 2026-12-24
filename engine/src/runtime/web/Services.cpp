@@ -31,7 +31,6 @@
 #include "platform/NativeHandlesService.hpp"
 #include "platform/OutputsService.hpp"
 #include "platform/ScreensService.hpp"
-#include "platform/SdkShaders.hpp"
 #include "platform/SystemDisplaysService.hpp"
 #include "platform/SystemService.hpp"
 #include "platform/SystemVideoDecodersService.hpp"
@@ -337,7 +336,7 @@ std::shared_ptr<io::Package> Services::openBundledPackage() {
             char* location = haylen_js_package_address();
             std::string address(location);
             std::free(location);
-            return SdkShaders::mount(io::Package::open(kPagePackage, address.empty() ? Editor::editorLocation() : std::move(address)), SdkShaders::find());
+            return io::Package::open(kPagePackage, address.empty() ? Editor::editorLocation() : std::move(address));
         }
 
         core::Log::warning("The release build of the app ignores the package that the page hands over, since it plays only its own release.");
