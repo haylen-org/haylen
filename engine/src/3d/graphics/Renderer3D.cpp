@@ -1140,6 +1140,10 @@ struct Renderer3D::State {
     [[nodiscard]] bool waitsForShaders();
     [[nodiscard]] bool waitsForCaster(gpu::Device::Pipeline pipeline, std::uint32_t casterBits);
     void loadShaders();
+    void loadSurfaces();
+    void addBuiltInToneMappings();
+    void loadToneMappings();
+    void collectSubstitutes();
     void loadLtcTable();
     [[nodiscard]] std::size_t addView(const std::shared_ptr<RenderWorld3D>& world, const ViewSight3D& sight, const math::Rect2D& destination, int samples, gpu::Device::PixelFormat format);
 
@@ -1441,7 +1445,7 @@ struct Renderer3D::State {
     void assembleRecords(WorldBuffer3D& buffer, const RenderWorld3D::Instances& instances);
     [[nodiscard]] static std::uint32_t getBlocksGeneration(const RenderWorld3D::Instances& instances, std::uint32_t place) noexcept;
     [[nodiscard]] static std::vector<std::uint32_t> findReordered(const WorldBuffer3D& buffer, const RenderWorld3D& world);
-    void assignRecords(const RenderWorld3D::Instances& instances, std::uint32_t place);
+    [[nodiscard]] std::span<const std::uint32_t> assignRecords(const RenderWorld3D::Instances& instances, std::uint32_t place);
     [[nodiscard]] bool writeBatch(WorldBuffer3D& buffer, const RenderWorld3D::Instances& instances, std::uint32_t place);
     [[nodiscard]] graphics::Buffer::Options getRecordOptions(std::string_view label) const noexcept;
     void reserveIndices(std::size_t count);
@@ -2998,25 +3002,7 @@ bool Renderer3D::State::waitsForCaster(gpu::Device::Pipeline pipeline, std::uint
 
 // The programs are made once the shader packages of 3D are read, before the first view draws, and their stages start compiling on the queue of preparations where the device compiles a program when it is made.
 void Renderer3D::State::loadShaders() {
-    meshShader = shared.shaders.get("mesh3d");
-    librarySurfaces.push_back(*meshShader);
-    librarySurfaces.push_back(graphics::Shader::parse(core::EmbeddedFiles::getLibrary3DShader()));
-    if (shared.shaders.getFeatures().has(Features3D::kContours)) {
-        contourShader = shared.shaders.get("contour3d");
-        librarySurfaces.push_back(*contourShader);
-    }
-
-    if (shared.shaders.getFeatures().has(Features3D::kWireframes)) {
-        wireShader = shared.shaders.get("wire3d");
-        librarySurfaces.push_back(*wireShader);
-    }
-
-    for (const auto& [name, package] : Shaders3D::kSurfaces) {
-        if (!shared.shaders.getFeatures().findMissingPackage(package)) {
-            librarySurfaces.push_back(shared.shaders.get(package));
-        }
-    }
-
+    loadSurfaces();
     tilesShader = shared.shaders.get("shadowtiles3d");
     tilesShader->prepare(shared.device);
     if (computesClusters) {
@@ -3039,12 +3025,7 @@ void Renderer3D::State::loadShaders() {
     }
 
     exposureShader = shared.shaders.get("exposure3d");
-    for (const std::string_view name : kBuiltInToneMappings) {
-        graphics::Shader& tone = toneMappings.find(name)->second->value;
-        tone = shared.shaders.get(std::format("tone3d-{}", name));
-        tone.prepare(shared.device);
-    }
-
+    loadToneMappings();
     exposureShader->prepare(shared.device);
     if (shared.device.getGpu().getCapabilities().multisampledTextures) {
         resolveShader = shared.shaders.get("resolve3d");
@@ -4165,6 +4146,45 @@ void Renderer3D::State::antialias(ViewState3D& view) {
     view.additive = result.additive;
     view.resolved = view.settledFrames > 0 && !result.settling;
     view.settling = view.settling || result.settling;
+}
+
+void Renderer3D::State::addBuiltInToneMappings() {
+    for (const std::string_view name : kBuiltInToneMappings) {
+        static_cast<void>(ToneEntry::connect(toneMappings, std::string(name), graphics::Shader(), {}, "tone mapping"));
+    }
+}
+
+void Renderer3D::State::loadToneMappings() {
+    for (const std::string_view name : kBuiltInToneMappings) {
+        graphics::Shader& tone = toneMappings.find(name)->second->value;
+        tone = shared.shaders.get(std::format("tone3d-{}", name));
+        tone.prepare(shared.device);
+    }
+}
+
+void Renderer3D::State::loadSurfaces() {
+    meshShader = shared.shaders.get("mesh3d");
+    librarySurfaces.push_back(*meshShader);
+    librarySurfaces.push_back(graphics::Shader::parse(core::EmbeddedFiles::getLibrary3DShader()));
+    if (shared.shaders.getFeatures().has(Features3D::kContours)) {
+        contourShader = shared.shaders.get("contour3d");
+        librarySurfaces.push_back(*contourShader);
+    }
+
+    if (shared.shaders.getFeatures().has(Features3D::kWireframes)) {
+        wireShader = shared.shaders.get("wire3d");
+        librarySurfaces.push_back(*wireShader);
+    }
+
+    for (const auto& [name, package] : Shaders3D::kSurfaces) {
+        if (!shared.shaders.getFeatures().findMissingPackage(package)) {
+            librarySurfaces.push_back(shared.shaders.get(package));
+        }
+    }
+}
+
+void Renderer3D::State::collectSubstitutes() {
+    substitutes.collect(shared.frame);
 }
 
 // A view takes the passes whose connections are not blocked, in the order of their names, and keeps their materials for its frame.
@@ -7569,7 +7589,7 @@ template <typename Record> void Renderer3D::State::writeRecords(const graphics::
 }
 
 // Gives each copy that shows its record, the mirrored ones after the others, in the order of the blocks or in that of the app.
-void Renderer3D::State::assignRecords(const RenderWorld3D::Instances& instances, std::uint32_t place) {
+std::span<const std::uint32_t> Renderer3D::State::assignRecords(const RenderWorld3D::Instances& instances, std::uint32_t place) {
     const RenderWorld3D::Batch& batch = instances.batches[place];
     copyRecords.assign(batch.copies.transforms.size(), InstanceAssembly3D::Copies::kHidden);
     if (instances.drawsBlocks(place)) {
@@ -7580,7 +7600,7 @@ void Renderer3D::State::assignRecords(const RenderWorld3D::Instances& instances,
             }
         }
 
-        return;
+        return copyRecords;
     }
 
     const bool turned = instances.isMirrored(place);
@@ -7592,6 +7612,8 @@ void Renderer3D::State::assignRecords(const RenderWorld3D::Instances& instances,
             copyRecords[copy] = flips != turned ? mirrored++ : straight++;
         }
     }
+
+    return copyRecords;
 }
 
 // Writes the records of the copies of the batch at the place, the mirrored ones after the others, each placed by the matrix of its instance and tinted by both tints, with the matrix that the record of the copy held as that of the frame before, or its own for a copy new to the buffer, and returns whether a copy moved. A place without a batch keeps no buffer.
@@ -7643,20 +7665,20 @@ bool Renderer3D::State::writeBatch(WorldBuffer3D& buffer, const RenderWorld3D::I
     const InstanceAttributes3D::Range attributes = buffer.attributes.getRange(place);
     kept.firstAttribute = static_cast<float>(attributes.first);
     kept.blocks = getBlocksGeneration(instances, place);
-    assignRecords(instances, place);
+    const std::span<const std::uint32_t> recordsOfCopies = assignRecords(instances, place);
     for (std::size_t copy = 0; copy < count; ++copy) {
         if (!copies.isVisible(copy)) {
             continue;
         }
 
-        InstanceRecord3D& record = kept.records[copyRecords[copy]];
+        InstanceRecord3D& record = kept.records[recordsOfCopies[copy]];
         record.deform = directory;
         record.firstAttribute = static_cast<float>(attributes.first + static_cast<int>(copy) * attributes.step);
         record.attributeCount = attributes.getRecordCount();
         record.identity = getRecordIdentity(instances.slots[place], copy);
     }
 
-    const bool moves = InstanceAssembly3D::writeCopies({.model = instances.transforms[place], .tint = buffer.tints.getLinear()[place], .instanceData = instances.customData[place], .transforms = copies.transforms, .tints = kept.tints.getLinear(), .customData = copies.customData, .records = copyRecords, .placed = kept.transforms, .fresh = fresh}, kept.records);
+    const bool moves = InstanceAssembly3D::writeCopies({.model = instances.transforms[place], .tint = buffer.tints.getLinear()[place], .instanceData = instances.customData[place], .transforms = copies.transforms, .tints = kept.tints.getLinear(), .customData = copies.customData, .records = recordsOfCopies, .placed = kept.transforms, .fresh = fresh}, kept.records);
     const std::span<const InstanceRecord3D> written = kept.records;
     shared.device.writeBuffer(kept.buffer, 0, std::as_bytes(written));
     shared.stats.uploadedBytes += written.size_bytes();
@@ -12844,9 +12866,7 @@ void Renderer3D::start(graphics::Device& device, core::JobSystem& jobs, graphics
     static_cast<void>(addDebugDrawer("lights3d", [](DebugDraw3D& draw) { State::drawLights(draw); }));
     static_cast<void>(addDebugDrawer("bounds3d", [](DebugDraw3D& draw) { State::drawBounds(draw); }));
     static_cast<void>(addDebugDrawer("shadows3d", [this](DebugDraw3D& draw) { state->markShadows(draw); }));
-    for (const std::string_view name : State::kBuiltInToneMappings) {
-        static_cast<void>(State::ToneEntry::connect(state->toneMappings, std::string(name), graphics::Shader(), {}, "tone mapping"));
-    }
+    state->addBuiltInToneMappings();
 }
 
 void Renderer3D::stop() noexcept {
@@ -14122,11 +14142,11 @@ void Renderer3D::State::addPicked(ViewState3D& view, PickJob& job, std::span<con
     const bool culled = instances.culled[place] != 0;
     const math::Sphere3D sphere = view.world->getMeshSphere(place);
     const std::uint32_t first = DrawItem3D::getFirstCopy(draw, instances);
-    assignRecords(instances, place);
+    const std::span<const std::uint32_t> recordsOfCopies = assignRecords(instances, place);
     copiesOfRecords.resize(batch.shown);
-    for (std::uint32_t copy = 0; copy < copyRecords.size(); ++copy) {
+    for (std::uint32_t copy = 0; copy < recordsOfCopies.size(); ++copy) {
         if (batch.copies.isVisible(copy)) {
-            copiesOfRecords[copyRecords[copy]] = copy;
+            copiesOfRecords[recordsOfCopies[copy]] = copy;
         }
     }
 
@@ -15102,7 +15122,7 @@ void Renderer3D::beginFrame(graphics::FrameComposer&) {
     state->radianceVolumes.beginFrame(state->shared.frame);
     state->impostors.collect();
     state->lightmapBakes.collect();
-    state->substitutes.collect(state->shared.frame);
+    state->collectSubstitutes();
     state->meshEdges.collect(state->shared.frame);
 }
 
