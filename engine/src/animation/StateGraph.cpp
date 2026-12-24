@@ -13,7 +13,7 @@
 
 namespace haylen::animation {
 
-// Parses `expression := disjunction`, `disjunction := conjunction ("or" conjunction)*`, `conjunction := negation ("and" negation)*`, `negation := "not" negation | comparison` and `comparison := operand (operator operand)?`, where an operand is a number, `true`, `false`, a parameter, `name.x`, `name.y` or an expression in parentheses.
+// Parses `expression := disjunction`, `disjunction := conjunction ("or" conjunction)*`, `conjunction := negation ("and" negation)*`, `negation := "not" negation | comparison` and `comparison := operand (operator operand)?`, where an operand is a number, which may start with a minus, `true`, `false`, a parameter, `name.x`, `name.y` or an expression in parentheses.
 class StateGraph::Parser final {
   public:
     Parser(StateGraph& owner, const core::JsonReader& condition, std::string_view source) : graph(owner), reader(condition), text(source) {}
@@ -127,7 +127,18 @@ class StateGraph::Parser final {
             return inner;
         }
 
+        // A minus belongs to the number right after it.
+        const bool negative = position < text.size() && text[position] == '-';
+        if (negative) {
+            ++position;
+        }
+
         const std::string_view word = peekWord();
+        const bool number = !word.empty() && (std::isdigit(static_cast<unsigned char>(word.front())) != 0 || word.front() == '.');
+        if (negative && !number) {
+            fail("has an unexpected \"-\"");
+        }
+
         if (word.empty()) {
             fail(position < text.size() ? "has an unexpected \"" + std::string(text.substr(position, 1)) + "\"" : "ends too early");
         }
@@ -138,15 +149,15 @@ class StateGraph::Parser final {
             return add({.op = Term::Op::Constant, .constant = word == "true" ? 1.0F : 0.0F});
         }
 
-        if (std::isdigit(static_cast<unsigned char>(word.front())) != 0 || word.front() == '.') {
+        if (number) {
             const std::string digits(word);
             char* end = nullptr;
-            const float number = std::strtof(digits.c_str(), &end);
-            if (end != digits.c_str() + digits.size() || !std::isfinite(number)) {
+            const float value = std::strtof(digits.c_str(), &end);
+            if (end != digits.c_str() + digits.size() || !std::isfinite(value)) {
                 fail("has a number it cannot read, \"" + digits + "\"");
             }
 
-            return add({.op = Term::Op::Constant, .constant = number});
+            return add({.op = Term::Op::Constant, .constant = negative ? -value : value});
         }
 
         // A vector takes its component after a dot, and a trigger the condition reads is consumed when its transition fires.
