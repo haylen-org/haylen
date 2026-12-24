@@ -67,6 +67,7 @@ nodes::Component PathFollowerComponent3D::findPath(Follower& follower) const {
     const std::string& path = follower.settings.path;
     if (path.empty()) {
         follower.path = NodePlacer3D::findHolder(follower.node, *paths);
+        follower.found.clear();
     } else if (!follower.path.isValid() || follower.found != path) {
         follower.path = NodePlacer3D::findNode(follower.node, path);
         follower.found = path;
