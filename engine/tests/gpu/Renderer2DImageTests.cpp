@@ -1021,7 +1021,7 @@ TEST_P(GpuRenderer2DTest, DrawsAPremultipliedGlassAsTheStraightOne) {
     readScene("straight glass", drawGlasses(false), straight);
     readScene("premultiplied glass", drawGlasses(true), premultiplied);
     ASSERT_TRUE(straight.has_value() && premultiplied.has_value());
-    EXPECT_GT(straight->getPixel(24, 30).a, 0.3F) << "The glass does not show between the stripes.";
+    EXPECT_NEAR(straight->getPixel(24, 30).a, 0.6F * 0.3F, 0.01F) << "The glass between the stripes holds the alpha of its tint under the one of its fill.";
 
     // The read turns the colors into straight ones, which says little where a pixel is nearly transparent, so the comparison weighs them by their alpha again.
     float farthest = 0.0F;
