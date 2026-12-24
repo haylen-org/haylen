@@ -43,6 +43,11 @@ ModuleReloader::Result ModuleReloader::reload(const std::string& file) {
         return {.status = Status::Restart, .reason = "The module \"" + name + "\" restarts the app when it changes."};
     }
 
+    // Each name holds a value of its own, which the records of the module cannot tell apart.
+    if (module.names.size() > 1) {
+        return {.status = Status::Restart, .reason = "The module file \"" + file + "\" loaded under the names \"" + module.names[0] + "\" and \"" + module.names[1] + "\", so it cannot change in place. Require it under one name."};
+    }
+
     const int top = lua_gettop(state);
     const std::string chunkName = "@" + file;
     const int loaded = luaL_loadbufferx(state, source.data(), source.size(), chunkName.c_str(), "t");
@@ -170,7 +175,7 @@ ModuleReloader::Result ModuleReloader::reload(const std::string& file) {
     lua_pushglobaltable(state);
     ModuleGraph::setEnvironment(state, chunk);
 
-    Owners::release(state, previousOwner);
+    ModuleGraph::releaseOwners(state, previousOwner);
     ModuleGraph::setOwner(state, file, owner);
     ModuleGraph::pushCreators(state);
     replacements.push(state);

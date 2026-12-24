@@ -65,6 +65,9 @@ class ModuleGraph final {
     static void setOwner(lua_State* L, std::string_view path, int index);
     static void setSnapshot(lua_State* L, std::string_view path, int index);
 
+    // Releases the owner at index of the last load of a module and the owners of its earlier loads, such as those under another name.
+    static void releaseOwners(lua_State* L, int index);
+
     // Pushes the table of the registry that holds the owners, snapshots, kept values and their owners, which a walk of the heap leaves alone.
     static void pushStore(lua_State* L);
 

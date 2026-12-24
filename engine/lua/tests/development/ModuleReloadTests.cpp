@@ -1076,6 +1076,21 @@ TEST_F(ModuleReloadTest, RestartsWhenAModuleReturnsAnotherPlainValue) {
     EXPECT_TRUE(logged("The module \"level\" returns a string, which cannot change in place."));
 }
 
+// A file that code requires under two names loads twice, and what each load registered lives on, so a change of it restarts the app instead of changing one of the two.
+TEST_F(ModuleReloadTest, RestartsForAModuleRequiredUnderTwoNames) {
+    const std::string head = "require('haylen.events').on('ping', function() heard = (heard or 0) + 1 end) return ";
+    start({{"source/world/init.lua", head + "{size = 1}"}, {"source/main.lua", "require('world') require('world.init')"}});
+    fixture->runLua("collectgarbage() collectgarbage()");
+    fixture->frames(1);
+    fixture->runLua("require('haylen.events').emit('ping')");
+    EXPECT_EQ(lua("return heard"), "2");
+
+    recordLog();
+    edit({{"source/world/init.lua", head + "{size = 2}"}});
+    EXPECT_TRUE(restarted());
+    EXPECT_TRUE(logged("The module file \"source/world/init.lua\" loaded under the names \"world\" and \"world.init\", so it cannot change in place."));
+}
+
 // A removed module leaves the app in place only while no code of the app requires it, and what its top level registered ends with it.
 TEST_F(ModuleReloadTest, RemovesAModuleThatNoCodeRequiresInPlace) {
     start({{"source/gone.lua", "ticks = 0 require('haylen.timer').every(0.01, function() ticks = ticks + 1 end) return {}"}, {"source/main.lua", ""}});

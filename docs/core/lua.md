@@ -616,6 +616,7 @@ The player checks `haylen.json`, `source/`, `content/` and the `plugin.json` and
   - A module that now returns another kind of value, or another value that is neither a table nor a function, such as a string.
   - A module whose functions capture two different variables with the same name.
   - A module that called `hotReload.restartOnChange()`.
+  - A module that code requires under two names, such as `world` and `world.init`, since each name holds a value of its own.
   - A save that touches more than 32 loaded modules.
   - Every changed module while `lua.reload` of `haylen.json` is `"restart"`.
 - **Other files** never count: hidden files, backup files and files under `source/` that are not Lua, unless a [reload handler](#reload-handlers) takes them. So the swap and backup files that editors write change nothing. A file that is still being written waits for the next check, and a change saved while the app restarts reaches the app that starts.

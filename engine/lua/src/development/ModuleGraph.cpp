@@ -315,7 +315,7 @@ void ModuleGraph::remove(lua_State* L, const std::string& path) {
 
     // What the top level registered without an owner ends with the owner of the module, and what each kept value registered with the owner of that value.
     pushOwner(L, path);
-    Owners::release(L, -1);
+    releaseOwners(L, -1);
     lua_pop(L, 1);
     pushModuleTable(L, "keptOwners", path);
     lua_pushnil(L);
@@ -339,6 +339,17 @@ void ModuleGraph::remove(lua_State* L, const std::string& path) {
     modules.erase(found);
 }
 
+void ModuleGraph::releaseOwners(lua_State* L, int index) {
+    lua_pushvalue(L, index);
+    while (lua_istable(L, -1)) {
+        Owners::release(L, lua_gettop(L));
+        lua_rawgeti(L, -1, 1);
+        lua_remove(L, -2);
+    }
+
+    lua_pop(L, 1);
+}
+
 // Runs the top level of a module for the first time with a fresh owner and an environment that writes through to the globals while it records what the module writes, so its globals have a snapshot too. Each step runs in a protected call, so a load that fails, in a coroutine too, leaves no record, no registrations and no recording environment behind at once. The top level runs in a kept call, so its error rises again unchanged with the stack of where it rose. The table `package.loaded` takes the module only once the graph recorded it. The text is read before the module runs, so a save while its top level runs reaches the next reload.
 int ModuleGraph::load(lua_State* L, const std::string& name, const std::string& path) {
     FirstLoad run{.graph = this, .path = &path, .source = Runtime::getEngine(L).getPackage().readText(path)};
@@ -357,8 +368,11 @@ int ModuleGraph::load(lua_State* L, const std::string& name, const std::string& 
 
     recordRequire(L, name);
 
+    // A file that loads again, such as under another name, keeps the owner of the load before it, whose value the app may still hold.
     lua_newtable(L);
     const int owner = lua_gettop(L);
+    pushOwner(L, path);
+    lua_rawseti(L, owner, 1);
     const std::size_t depth = loading.size();
     lua_pushcfunction(L, &Binding::native<&beginFirstLoad>);
     lua_pushlightuserdata(L, &run);
@@ -434,7 +448,7 @@ void ModuleGraph::abandonFirstLoad(lua_State* L, const std::string& path, int ch
     }
 
     Owners::release(L, owner);
-    lua_pushnil(L);
+    lua_rawgeti(L, owner, 1);
     setOwner(L, path, -1);
     lua_pop(L, 1);
 
