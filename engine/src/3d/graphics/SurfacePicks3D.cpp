@@ -186,13 +186,13 @@ void SurfacePicks3D::collectPicked(ViewState3D& view) {
     job.surfaces.clear();
     collectPickedCaps(view, job, instances, frustum);
     for (const DrawItem3D& draw : view.draws) {
-        if (!DrawItem3D::coversMask(view, instances, draw) || DrawItem3D::isCloud(instances, draw)) {
+        if (!draw.coversMask(view, instances) || draw.isCloud(instances)) {
             continue;
         }
 
         for (std::uint32_t member = 0; member < draw.copies; ++member) {
             const std::uint32_t place = draw.copies > 1 ? view.stream.runPlaces[draw.first + member] : draw.place;
-            const DrawItem3D taken = DrawItem3D::takeCopy(draw, instances, member, place);
+            const DrawItem3D taken = draw.takeCopy(instances, member, place);
             addPicked(view, job, std::span(&taken, 1), instances, frustum);
         }
     }
@@ -226,9 +226,9 @@ void SurfacePicks3D::addPicked(ViewState3D& view, PickJob& job, std::span<const 
     const DrawItem3D& draw = draws.front();
     const std::uint32_t place = draw.place;
     const RenderWorld3D::Batch& batch = instances.batches[place];
-    const std::uint32_t submesh = DrawItem3D::isCap(draw) ? view.caps[draw.cap].submesh : draw.submesh;
+    const std::uint32_t submesh = draw.isCap() ? view.caps[draw.cap].submesh : draw.submesh;
     const Material3D& material = DrawItem3D::getMaterial(instances.materials[place], instances.meshes[place].getSubmeshes(draw.level)[submesh].material);
-    const bool fades = !DrawItem3D::isCap(draw) && material.getOptions().alphaMode == Material3D::AlphaMode::Blend && !material.hasShader();
+    const bool fades = !draw.isCap() && material.getOptions().alphaMode == Material3D::AlphaMode::Blend && !material.hasShader();
     const float alpha = fades ? material.getOptions().baseColor.a * instances.tints[place].a : 1.0F;
     const PickedSurface surface{.instance = {.slot = instances.slots[place], .generation = instances.generations[instances.slots[place]]}, .submesh = submesh};
     if (!batch.batched) {
@@ -242,7 +242,7 @@ void SurfacePicks3D::addPicked(ViewState3D& view, PickJob& job, std::span<const 
 
     const bool culled = instances.culled[place] != 0;
     const math::Sphere3D sphere = view.world->getMeshSphere(place);
-    const std::uint32_t first = DrawItem3D::getFirstCopy(draw, instances);
+    const std::uint32_t first = draw.getFirstCopy(instances);
     const std::span<const std::uint32_t> recordsOfCopies = worldRecords.assignRecords(instances, place);
     copiesOfRecords.resize(batch.shown);
     for (std::uint32_t copy = 0; copy < recordsOfCopies.size(); ++copy) {
@@ -251,7 +251,7 @@ void SurfacePicks3D::addPicked(ViewState3D& view, PickJob& job, std::span<const 
         }
     }
 
-    for (std::uint32_t taken = 0; taken < DrawItem3D::getDrawnCopies(draw, instances); ++taken) {
+    for (std::uint32_t taken = 0; taken < draw.getDrawnCopies(instances); ++taken) {
         const std::uint32_t record = draw.range.listed ? view.stream.runPlaces[first + taken] : first + taken;
         const std::uint32_t copy = copiesOfRecords[record];
         const math::Mat4& transform = batch.copies.transforms[copy];
@@ -304,7 +304,7 @@ void SurfacePicks3D::renderPick(ViewState3D& view) {
     MaskDrawer3D::MaskView mask = maskDrawer.makeMaskView(view, false);
     mask.depth = pickScene.get();
     const std::span<const DrawItem3D> draws = view.pickDraws;
-    const auto overlay = std::ranges::find(draws, DrawItem3D::Queue::Overlay, [](const DrawItem3D& draw) { return DrawItem3D::getDrawQueue(draw); });
+    const auto overlay = std::ranges::find(draws, DrawItem3D::Queue::Overlay, [](const DrawItem3D& draw) { return draw.getDrawQueue(); });
     const auto split = static_cast<std::size_t>(overlay - draws.begin());
     drawPickPass(view, job, mask, draws.first(split), 0, true);
     if (split < draws.size()) {

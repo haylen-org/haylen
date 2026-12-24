@@ -451,7 +451,7 @@ void SurfaceVariants3D::prepareLines(const ViewState3D& view) const {
             continue;
         }
 
-        const Material3D& material = DrawItem3D::getPartedMaterial(view, instances, draw);
+        const Material3D& material = draw.getPartedMaterial(view, instances);
         if (draw.part == DrawItem3D::Part::Wireframe) {
             if (!wireShader) {
                 throw std::invalid_argument(shared.shaders.getFeatures().describeMissing(Features3D::kWireframes));
@@ -482,7 +482,7 @@ void SurfaceVariants3D::prepareLines(const ViewState3D& view) const {
 std::uint64_t SurfaceVariants3D::getMaskBits(const ViewState3D& view, const DrawItem3D& draw, const Mesh3D& mesh, const Material3D& material, const MaskInk3D& ink) noexcept {
     const bool cuts = ink.texel != MaskInk3D::Texel::None && material.getOptions().alphaMode == Material3D::AlphaMode::Blend && !material.hasShader();
     const std::uint64_t pipelineBits = getPipelineBits(mesh, material, false, false);
-    return getSurfaceBits(mesh, material, cuts && (pipelineBits & (SurfaceBits3D::kTextureBit | SurfaceBits3D::kProjectedBit | SurfaceBits3D::kColorBit)) != 0 ? pipelineBits | SurfaceBits3D::kMaskBit : pipelineBits) | DrawItem3D::getDrawBits(draw, mesh) | (draw.clips != 0 ? SurfaceBits3D::kMaskBit : 0U) | ViewState3D::getViewBits(view);
+    return getSurfaceBits(mesh, material, cuts && (pipelineBits & (SurfaceBits3D::kTextureBit | SurfaceBits3D::kProjectedBit | SurfaceBits3D::kColorBit)) != 0 ? pipelineBits | SurfaceBits3D::kMaskBit : pipelineBits) | draw.getDrawBits(mesh) | (draw.clips != 0 ? SurfaceBits3D::kMaskBit : 0U) | view.getViewBits();
 }
 
 // A surface shader of the app gives its base color through its variant without light, where it has one, and no other value.
@@ -551,12 +551,12 @@ void SurfaceVariants3D::noteDebugShader(const ViewState3D& view, const graphics:
 std::uint64_t SurfaceVariants3D::getColorBits(const ViewState3D& view, const DrawItem3D& draw, const Mesh3D& mesh, const Material3D& material, bool adds) const {
     const ViewState3D& leader = shared.views[view.leader];
     const bool transmits = view.transmits && Material3D::isTransmissive(material.getOptions());
-    std::uint64_t bits = getPipelineBits(mesh, material, leader.shadows.hasTiles() || leader.keptTraits.maps, transmits) | DrawItem3D::getDrawBits(draw, mesh) | ViewState3D::getViewBits(view);
+    std::uint64_t bits = getPipelineBits(mesh, material, leader.shadows.hasTiles() || leader.keptTraits.maps, transmits) | draw.getDrawBits(mesh) | view.getViewBits();
     if (!transmits && !adds && !DrawItem3D::isSoft(material)) {
-        bits |= DrawItem3D::getCutBits(draw);
+        bits |= draw.getCutBits();
     }
 
-    if ((bits & SurfaceBits3D::kLitBit) != 0 && DrawItem3D::readsScreenLight(view)) {
+    if ((bits & SurfaceBits3D::kLitBit) != 0 && view.readsScreenLight()) {
         bits |= SurfaceBits3D::kOcclusionBit;
     }
 

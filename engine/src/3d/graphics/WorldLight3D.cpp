@@ -42,17 +42,17 @@ void WorldLight3D::updateScenes() {
         for (ViewState3D& view : std::span(shared.views).first(shared.viewCount)) {
             if (view.traces && view.buffer == index) {
                 view.lightList = tracedLights.size();
-                tracedLights.push_back(ViewState3D::getLights(view));
+                tracedLights.push_back(view.getLights());
             }
 
-            if ((view.seesLiveProbes || ViewState3D::readsVoxels(view)) && view.buffer == index && seer == nullptr) {
+            if ((view.seesLiveProbes || view.readsVoxels()) && view.buffer == index && seer == nullptr) {
                 seer = &view;
             }
         }
 
         const std::size_t probeLights = tracedLights.size();
         if (seer != nullptr) {
-            tracedLights.push_back(ViewState3D::getLights(*seer));
+            tracedLights.push_back(seer->getLights());
         }
 
         if (!buffer.drawn || tracedLights.empty()) {
@@ -72,7 +72,7 @@ void WorldLight3D::updateScenes() {
         const std::shared_ptr<RenderWorld3D> world = buffer.world.lock();
         buffer.scene->update(*world, tracedLights, seer != nullptr ? buffer.tracedChanged : buffer.changed, seer != nullptr, shared.frame);
         if (seer != nullptr) {
-            LiveProbes3D::World& probed = probeWorlds.emplace_back(LiveProbes3D::World{.address = world.get(), .scene = buffer.scene.get(), .number = buffer.sceneNumber, .lightList = probeLights, .irradiance = seer->lights.irradiance, .surroundings = LiveProbes3D::addSurroundings(seer->lights.irradiance, ViewState3D::getLights(*seer))});
+            LiveProbes3D::World& probed = probeWorlds.emplace_back(LiveProbes3D::World{.address = world.get(), .scene = buffer.scene.get(), .number = buffer.sceneNumber, .lightList = probeLights, .irradiance = seer->lights.irradiance, .surroundings = LiveProbes3D::addSurroundings(seer->lights.irradiance, seer->getLights())});
             if (seer->environment) {
                 const EnvironmentBaker3D::Bake& bake = *seer->environment;
                 probed.sky = LiveProbes3D::Sky{.cube = bake.cube, .turn = ViewState3D::getSkyTurn(seer->environmentRotation), .light = seer->ambientIntensity * bake.light, .level = static_cast<float>(bake.levels - 1) * 0.5F, .revision = bake.revision};
@@ -98,7 +98,7 @@ void WorldLight3D::planVoxels(std::string_view untracedReason) {
     for (ViewState3D& view : shown) {
         view.volume.reset();
         view.voxels.reset();
-        if (ViewState3D::readsVoxels(view)) {
+        if (view.readsVoxels()) {
             const math::Vec3 center = view.camera.position + view.camera.getForward() * view.needs.voxelCenterDistance;
             view.volume = radianceVolumes.claim(*view.world, view.world->getOrigin() + math::DVec3::fromVec3(center), view.needs.voxelSize, shared.quality.voxels.resolution);
         }

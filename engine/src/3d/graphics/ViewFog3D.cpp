@@ -48,7 +48,7 @@ void ViewFog3D::writeFog(ViewState3D& view, std::size_t globals) const {
         return;
     }
 
-    const std::span<const lighting3d::Light3D> lights = ViewState3D::getLights(view);
+    const std::span<const lighting3d::Light3D> lights = view.getLights();
     const auto candidates = std::span(view.lightCandidates).first(globals);
     // clang-format off
     const auto sun = std::ranges::find_if(candidates, [lights](const ViewState3D::LightCandidate& candidate) { return lights[candidate.place].type == lighting3d::Light3D::Type::Directional; });
@@ -137,7 +137,7 @@ void ViewFog3D::writeAir(ViewState3D& view) {
     block.airScattered = {};
     block.airToward = {};
     block.airLight = {};
-    const std::optional<lighting3d::Environment3D>& environment = ViewState3D::getEnvironment(view);
+    const std::optional<lighting3d::Environment3D>& environment = view.getEnvironment();
     if (!view.seesAir || !environment) {
         return;
     }

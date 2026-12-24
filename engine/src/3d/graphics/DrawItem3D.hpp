@@ -104,31 +104,30 @@ struct DrawItem3D {
 
     [[nodiscard]] static DrawItem3D::Queue getQueue(const Material3D& material) noexcept;
     [[nodiscard]] static DrawItem3D::Queue getDrawQueue(const Material3D& material) noexcept;
-    [[nodiscard]] static DrawItem3D::Queue getDrawQueue(const DrawItem3D& draw) noexcept;
+    [[nodiscard]] DrawItem3D::Queue getDrawQueue() const noexcept;
 
     // The material that a draw of a view draws with: the material of its submesh, or the material of the pass that it draws for.
-    [[nodiscard]] static const Material3D& getPartedMaterial(const ViewState3D& view, const RenderWorld3D::Instances& instances, const DrawItem3D& draw) noexcept;
+    [[nodiscard]] const Material3D& getPartedMaterial(const ViewState3D& view, const RenderWorld3D::Instances& instances) const noexcept;
 
     // What a draw of a cap draws with: the material of its face, or the one that marks its body, that of the body itself where its vertices move. The face and the wipe draw a quad of the size of the cap.
-    [[nodiscard]] static bool isCap(const DrawItem3D& draw) noexcept;
-    [[nodiscard]] static const Material3D& getCapMaterial(const ViewState3D& view, const RenderWorld3D::Instances& instances, const DrawItem3D& draw) noexcept;
+    [[nodiscard]] bool isCap() const noexcept;
+    [[nodiscard]] const Material3D& getCapMaterial(const ViewState3D& view, const RenderWorld3D::Instances& instances) const noexcept;
     [[nodiscard]] static const Material3D& getMarksMaterial() noexcept;
-    [[nodiscard]] static RenderState3D getCapState(const DrawItem3D& draw) noexcept;
-    [[nodiscard]] static RenderState3D getDrawState(const DrawItem3D& draw, const Material3D& material) noexcept;
-    [[nodiscard]] static bool coversMask(const ViewState3D& view, const RenderWorld3D::Instances& instances, const DrawItem3D& draw) noexcept;
-    [[nodiscard]] static const Material3D& getDrawMaterial(const ViewState3D& view, const RenderWorld3D::Instances& instances, const DrawItem3D& draw) noexcept;
+    [[nodiscard]] RenderState3D getCapState() const noexcept;
+    [[nodiscard]] RenderState3D getDrawState(const Material3D& material) const noexcept;
+    [[nodiscard]] bool coversMask(const ViewState3D& view, const RenderWorld3D::Instances& instances) const noexcept;
+    [[nodiscard]] const Material3D& getDrawMaterial(const ViewState3D& view, const RenderWorld3D::Instances& instances) const noexcept;
     [[nodiscard]] static std::uint32_t getDeformBits(const Mesh3D& mesh) noexcept;
     [[nodiscard]] static std::optional<DrawItem3D::IndexRange> getIndexRange(const Mesh3D& mesh, const MeshData3D::Submesh& submesh) noexcept;
     [[nodiscard]] static bool isMoments(lighting3d::Light3D::ShadowFilter filter) noexcept;
 
     // Whether the draw draws the mirrored copies of its instances, which its key tells, the bits that the draw itself gives its pipelines, for its mirrored copies and its contour, the front faces of the pipelines of a set of bits, and the first record of the copies that the draw of a batch draws.
-    [[nodiscard]] static bool isMirrored(const DrawItem3D& draw) noexcept;
-    [[nodiscard]] static std::uint64_t getDrawBits(const DrawItem3D& draw, const Mesh3D& mesh) noexcept;
-    [[nodiscard]] static std::uint64_t getCutBits(const DrawItem3D& draw) noexcept;
-    [[nodiscard]] static bool readsScreenLight(const ViewState3D& view) noexcept;
+    [[nodiscard]] bool isMirrored() const noexcept;
+    [[nodiscard]] std::uint64_t getDrawBits(const Mesh3D& mesh) const noexcept;
+    [[nodiscard]] std::uint64_t getCutBits() const noexcept;
     [[nodiscard]] static gpu::Device::FrontFace getFrontFace(std::uint64_t bits) noexcept;
-    [[nodiscard]] static std::uint32_t getFirstCopy(const DrawItem3D& draw, const RenderWorld3D::Instances& instances) noexcept;
-    [[nodiscard]] static std::uint32_t getDrawnCopies(const DrawItem3D& draw, const RenderWorld3D::Instances& instances) noexcept;
+    [[nodiscard]] std::uint32_t getFirstCopy(const RenderWorld3D::Instances& instances) const noexcept;
+    [[nodiscard]] std::uint32_t getDrawnCopies(const RenderWorld3D::Instances& instances) const noexcept;
     [[nodiscard]] static bool isSoft(const Material3D& material) noexcept;
     [[nodiscard]] static bool readsTime(const Material3D& material);
     [[nodiscard]] static std::uint64_t makeKey(DrawItem3D::Queue queue, std::uint64_t pipeline, const Mesh3D& mesh, const Material3D& material, float distance, bool clouded) noexcept;
@@ -142,19 +141,17 @@ struct DrawItem3D {
     [[nodiscard]] static std::uint64_t getInstanceTraits(const RenderWorld3D::Instances& instances, std::uint32_t place) noexcept;
 
     // The planes that cut a draw of a view, and what they do to an instance in its views and in its shadows.
-    [[nodiscard]] static ClipPlanes3D getDrawClip(const ViewState3D& view, const RenderWorld3D::Instances& instances, const DrawItem3D& draw, const Material3D& material);
+    [[nodiscard]] ClipPlanes3D getDrawClip(const ViewState3D& view, const RenderWorld3D::Instances& instances, const Material3D& material) const;
     [[nodiscard]] static ClipPlanes3D::Side getClipSide(const ClipPlanes3D& clip, const RenderWorld3D::Instances& instances, std::uint32_t place) noexcept;
     [[nodiscard]] static ClipPlanes3D::Side getCasterSide(const RenderWorld3D::Instances& instances, std::uint32_t place, const Material3D& material);
-    [[nodiscard]] static std::uint32_t getCullingCopies(const DrawItem3D& draw, const RenderWorld3D::Instances& instances);
-    [[nodiscard]] static bool isCloud(const RenderWorld3D::Instances& instances, const DrawItem3D& draw) noexcept;
+    [[nodiscard]] std::uint32_t getCullingCopies(const RenderWorld3D::Instances& instances) const;
+    [[nodiscard]] bool isCloud(const RenderWorld3D::Instances& instances) const noexcept;
     [[nodiscard]] static AppliedState3D::Receiver getReceiver(const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t receiverLayers) noexcept;
     [[nodiscard]] static bool focusesCaustics(const Material3D& material) noexcept;
-    [[nodiscard]] static MeshState3D getMeshState(const ViewState3D& view, const DrawItem3D& draw, const Material3D& material, bool adds) noexcept;
-    [[nodiscard]] static DrawItem3D takeCopy(const DrawItem3D& draw, const RenderWorld3D::Instances& instances, std::uint32_t member, std::uint32_t place);
-    [[nodiscard]] static bool isWeighted(const ViewState3D& view, const RenderWorld3D::Instances& instances, const DrawItem3D& draw, const Material3D& material) noexcept;
+    [[nodiscard]] MeshState3D getMeshState(const ViewState3D& view, const Material3D& material, bool adds) const noexcept;
+    [[nodiscard]] DrawItem3D takeCopy(const RenderWorld3D::Instances& instances, std::uint32_t member, std::uint32_t copyPlace) const;
+    [[nodiscard]] bool isWeighted(const ViewState3D& view, const RenderWorld3D::Instances& instances, const Material3D& material) const noexcept;
     [[nodiscard]] static bool sharesTag(std::span<const std::string> tags, std::span<const std::string> wanted) noexcept;
-    [[nodiscard]] static RenderState3D getViewState(const ViewState3D& view, const RenderState3D& render) noexcept;
-    [[nodiscard]] static bool testsStencil(const ViewState3D& view, const Material3D& material) noexcept;
 };
 
 } // namespace haylen::graphics3d

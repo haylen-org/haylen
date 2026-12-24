@@ -29,7 +29,7 @@ void SplatLayer3D::orderSplats() {
         }
 
         const SplatOrders3D::Sorts sorts = splatDrawer->getSorts(shared.composer, shared.jobs);
-        const Camera3D& camera = ViewState3D::getSightCamera(view);
+        const Camera3D& camera = view.getSightCamera();
         SplatKeys3D::Sight sight{.viewProjection = view.grouped ? view.planningViewProjection : view.steadyProjection * view.viewMatrix, .depthRange = shared.depth.depthRange, .eye = camera.position};
         if (camera.projection == Camera3D::Projection::Orthographic) {
             sight.along = camera.getForward();
@@ -37,7 +37,7 @@ void SplatLayer3D::orderSplats() {
 
         const RenderWorld3D::Instances instances = view.world->getInstances();
         for (const DrawItem3D& draw : view.draws) {
-            if (DrawItem3D::isCloud(instances, draw)) {
+            if (draw.isCloud(instances)) {
                 sight.model = instances.transforms[draw.place];
                 view.splatOrders.order(sorts, getInstanceKey(instances, draw.place), *instances.splats[draw.place], sight);
             }
@@ -61,7 +61,7 @@ std::size_t SplatLayer3D::findCloudsEnd(const ViewState3D& view, const RenderWor
     const SplatData3D::ColorSpace colorSpace = instances.splats[view.draws[first].place]->getColorSpace();
     const std::uint64_t side = view.draws[first].key & SurfaceBits3D::kBeforeClouds;
     std::size_t end = first + 1;
-    while (end < view.draws.size() && DrawItem3D::isCloud(instances, view.draws[end]) && (view.draws[end].key & SurfaceBits3D::kBeforeClouds) == side && instances.splats[view.draws[end].place]->getColorSpace() == colorSpace) {
+    while (end < view.draws.size() && view.draws[end].isCloud(instances) && (view.draws[end].key & SurfaceBits3D::kBeforeClouds) == side && instances.splats[view.draws[end].place]->getColorSpace() == colorSpace) {
         ++end;
     }
 
@@ -76,7 +76,7 @@ void SplatLayer3D::prepareSplats(ViewState3D& view) {
         return;
     }
 
-    const int layers = ViewState3D::getViews(view);
+    const int layers = view.getViews();
     const gpu::Device::PixelFormat format = shared.deviceSupport.getSplatFormat(view.samples);
     shared.degradations.add(Degradation3D::Kind::Splats, format == gpu::Device::PixelFormat::Rgba8 ? view.splatDraws : 0, shared.deviceSupport.getReason(Degradation3D::Kind::Splats), core::Log::Level::Info);
     const bool kept = view.splatLayer.isValid() && view.splatWidth == view.width && view.splatHeight == view.height && view.splatSampleCount == view.samples && view.splatLayers == layers;
@@ -96,7 +96,7 @@ void SplatLayer3D::prepareSplats(ViewState3D& view) {
 }
 
 SplatDrawer3D::Look SplatLayer3D::getSplatLook(const ViewState3D& view) const {
-    SplatDrawer3D::Look look{.views = ViewState3D::getViews(view), .width = view.width, .height = view.height, .depthNumbers = view.depthNumbers, .logDepth = view.logarithmicDepth ? view.logDepth : std::array<float, 4>{}, .lights = view.lightsBuffer.getGpuBuffer(), .fogCells = binder.getFogCells(view)};
+    SplatDrawer3D::Look look{.views = view.getViews(), .width = view.width, .height = view.height, .depthNumbers = view.depthNumbers, .logDepth = view.logarithmicDepth ? view.logDepth : std::array<float, 4>{}, .lights = view.lightsBuffer.getGpuBuffer(), .fogCells = binder.getFogCells(view)};
     if (view.camera.projection == Camera3D::Projection::Orthographic) {
         look.rays = math::Vec3{view.block.depthRow[0], view.block.depthRow[1], view.block.depthRow[2]};
     }
@@ -115,7 +115,7 @@ void SplatLayer3D::drawSplats(const ViewState3D& view, std::size_t first, std::s
     const bool resolves = view.samples > 1;
     const gpu::Device::ColorAttachment layer{.image = resolves ? view.splatSamples.get() : view.splatLayer.get(), .load = gpu::Device::Load::Clear, .store = resolves ? gpu::Device::Store::Discard : gpu::Device::Store::Store, .clear = math::Color::transparent(), .resolve = resolves ? view.splatLayer.get() : gpu::Device::Image{}};
     const gpu::Device::DepthStencilAttachment depthAttachment = shared.getViewDepth(view, false, false);
-    shared.composer.beginPass({.colors = std::span(&layer, 1), .depthStencil = depthAttachment, .label = "haylen-splats3d-pass", .views = ViewState3D::getViews(view)});
+    shared.composer.beginPass({.colors = std::span(&layer, 1), .depthStencil = depthAttachment, .label = "haylen-splats3d-pass", .views = view.getViews()});
     ++shared.stats.passes;
 
     const math::Rect2D pixels{0.0F, 0.0F, static_cast<float>(view.width), static_cast<float>(view.height)};
@@ -145,7 +145,7 @@ void SplatLayer3D::drawCloud(const ViewState3D& view, const DrawItem3D& draw, co
 
 // The layer covers the light of the view, or of both eyes at once, in the pass of its blended surfaces that runs.
 void SplatLayer3D::laySplats(const ViewState3D& view, SplatData3D::ColorSpace colorSpace, bool adds) {
-    splatDrawer->lay(shared.pipelineWaits, {.image = view.splatLayer.get(), .colorSpace = colorSpace, .compresses = view.compresses, .adds = adds, .format = view.format, .depthFormat = view.depthFormat, .samples = view.samples, .views = ViewState3D::getViews(view)});
+    splatDrawer->lay(shared.pipelineWaits, {.image = view.splatLayer.get(), .colorSpace = colorSpace, .compresses = view.compresses, .adds = adds, .format = view.format, .depthFormat = view.depthFormat, .samples = view.samples, .views = view.getViews()});
     ++shared.stats.drawCalls;
     ++shared.stats.pipelineChanges;
 }

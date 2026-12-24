@@ -43,8 +43,8 @@ void ShadowMaps3D::resizeAgain() {
 
 // The lights of the view that cast shadows take tiles of the shadow atlas: the first directional light its cascades, and each spot light a tile and each point light six, which the shadow cache places once every view planned, while the others light without shadows. The lights block keeps the first tile of each light plus 1 in the third number of its extras, 0 for a light without shadows.
 void ShadowMaps3D::planShadows(ViewState3D& view, std::size_t taken) const {
-    const std::span<const lighting3d::Light3D> lights = ViewState3D::getLights(view);
-    const Camera3D& sight = ViewState3D::getSightCamera(view);
+    const std::span<const lighting3d::Light3D> lights = view.getLights();
+    const Camera3D& sight = view.getSightCamera();
     planner.begin(view.shadows, sight, shared.getPlannedQuality(view).shadows, shared.getShadowShares(view));
     view.shadowLights = 0;
     view.shadowsCut = 0;
@@ -93,7 +93,7 @@ void ShadowMaps3D::cacheShadows() {
     shadowCache.begin(shared.quality.shadows);
     for (std::size_t index = 0; index < shared.viewCount; ++index) {
         ViewState3D& view = shared.views[index];
-        const std::span<const lighting3d::Light3D> lights = ViewState3D::getLights(view);
+        const std::span<const lighting3d::Light3D> lights = view.getLights();
         for (ShadowPlanner3D::Request& request : view.shadows.requests) {
             const lighting3d::Light3D& light = lights[request.light];
             request.entry = shadowCache.request({.world = view.world.get(), .light = request.light, .face = request.face}, light, view.buffer, request.texels, light.shadowMapSize ? 1.0F : view.shadows.shares.local);

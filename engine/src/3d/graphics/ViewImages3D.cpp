@@ -179,7 +179,7 @@ gpu::Device::Image ViewImages3D::drawScale(const ViewState3D& view, ScaleFilter 
     gpu::Device::Bindings bindings;
     bindings.textures[0] = source;
     bindings.samplers[0] = shared.device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
-    const int passViews = ViewState3D::getViews(view);
+    const int passViews = view.getViews();
     const auto index = static_cast<std::size_t>(filter);
     const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(shared.composer, *scaleShader, kScalePrograms[index], {}, view.format, gpu::Device::ColorMask::All, passViews);
     const gpu::Device::ColorAttachment color{.image = target, .load = gpu::Device::Load::DontCare};
@@ -286,7 +286,7 @@ bool ViewImages3D::canMergeEyes(const ViewState3D& first, const ViewState3D& sec
     const RenderWorld3D::Instances instances = first.world->getInstances();
     // clang-format off
     const auto draws = [this, &first, &instances](const DrawItem3D& draw) {
-        return drawsStereo(variants.getSurfaceShader(DrawItem3D::getDrawMaterial(first, instances, draw)));
+        return drawsStereo(variants.getSurfaceShader(draw.getDrawMaterial(first, instances)));
     };
     // clang-format on
     return std::ranges::all_of(first.capDraws, draws) && std::ranges::all_of(first.draws, draws);
@@ -519,7 +519,7 @@ gpu::Device::Image ViewImages3D::getAdded(const ViewState3D& view) {
     }
 
     const gpu::Device::ColorAttachment cleared{.image = view.cleared.light[0].get(), .load = gpu::Device::Load::Clear, .clear = math::Color::transparent()};
-    shared.composer.beginPass({.colors = std::span(&cleared, 1), .label = "haylen-added3d-pass", .views = ViewState3D::getViews(view)});
+    shared.composer.beginPass({.colors = std::span(&cleared, 1), .label = "haylen-added3d-pass", .views = view.getViews()});
     ++shared.stats.passes;
     shared.composer.endPass();
     return view.cleared.light[0].get();

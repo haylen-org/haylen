@@ -27,11 +27,11 @@ void SkyDrawer3D::loadSkyShader() {
 }
 
 void SkyDrawer3D::drawSky(ViewState3D& view) {
-    if (ViewState3D::showsBackground(view)) {
+    if (view.showsBackground()) {
         drawBackground(view);
     }
 
-    if (ViewState3D::fogsBackground(view)) {
+    if (view.fogsBackground()) {
         drawBackgroundFog(view);
     }
 }
@@ -52,7 +52,7 @@ void SkyDrawer3D::drawBackgroundFog(const ViewState3D& view) {
 
     const math::Vec3 forward = view.camera.getForward();
     const float parallel = view.camera.projection == Camera3D::Projection::Orthographic ? 1.0F : 0.0F;
-    const SkyFogBlock block{.toWorld = shared.getSkyToWorld(view).values, .place = ViewState3D::getSkyPlace(view), .facing = {forward.x, forward.y, forward.z, parallel}};
+    const SkyFogBlock block{.toWorld = shared.getSkyToWorld(view).values, .place = view.getSkyPlace(), .facing = {forward.x, forward.y, forward.z, parallel}};
     gpu.applyUniforms(ViewOutput3D::kOutputBlock, std::as_bytes(std::span(&block, 1)));
     if (view.eyeLayer == 0) {
         const SkyStereoDepthBlock eyes = makeSkyStereoBlock(view);
@@ -230,7 +230,7 @@ void SkyDrawer3D::drawPanoramaBackground(const ViewState3D& view) {
     gpu::Device::Bindings bindings;
     binder.bindTexture(bindings, 0, background.image);
     if (!stereo) {
-        SkyPanoramaBlock block{.place = ViewState3D::getSkyPlace(view), .image = image, .turn = getPanoramaTurn(background)};
+        SkyPanoramaBlock block{.place = view.getSkyPlace(), .image = image, .turn = getPanoramaTurn(background)};
         std::ranges::copy(shared.getSkyToWorld(view).values, block.toWorld.begin());
         const SkyDepthBlock far{.farDepth = {shared.depth.reversedDepth ? 0.0F : 1.0F, 0.0F, 0.0F, 0.0F}};
         gpu.applyBindings(bindings);
@@ -273,20 +273,20 @@ std::array<float, 4> SkyDrawer3D::getPanoramaTurn(const Camera3D::Background& ba
 // The background of the environment looks along the direction of each pixel of the view, through the projection and the turn of the view without its position, into the reflection cube at the level of its blur, turned by the rotation of the sky after its own and lit by its own intensity.
 void SkyDrawer3D::drawEnvironmentBackground(ViewState3D& view) {
     view.skyTarget = SkyShader3D::Target{.format = view.format, .depthFormat = view.depthFormat, .reversedDepth = shared.depth.reversedDepth, .samples = view.samples};
-    view.skyViews = ViewState3D::getViews(view);
-    if (ViewState3D::showsSkyShader(view) && drawSkyShader(view)) {
+    view.skyViews = view.getViews();
+    if (view.showsSkyShader() && drawSkyShader(view)) {
         return;
     }
 
     gpu::Device& gpu = shared.device.getGpu();
-    const lighting3d::Environment3D::Options& options = ViewState3D::getEnvironment(view)->getOptions();
+    const lighting3d::Environment3D::Options& options = view.getEnvironment()->getOptions();
     const lighting3d::Environment3D::Background& background = options.background;
     const math::Quat rotation = options.sky == lighting3d::Environment3D::Sky::Atmosphere ? math::Quat::identity() : (view.environmentRotation * background.rotation).getNormalized();
     const EnvironmentBaker3D::Bake& bake = *view.environment;
     const math::Mat4 toWorld = shared.getSkyToWorld(view);
 
     SkyEnvironmentBlock block{
-        .place = ViewState3D::getSkyPlace(view),
+        .place = view.getSkyPlace(),
         .settings = {background.intensity * view.exposure * (view.sky ? view.sky->scale * options.intensity : bake.light), view.compresses ? 1.0F : 0.0F, background.blur * static_cast<float>(bake.levels - 1), view.unsignedLight ? 1.0F : 0.0F},
         .turn = ViewState3D::getSkyTurn(rotation),
     };
@@ -295,7 +295,7 @@ void SkyDrawer3D::drawEnvironmentBackground(ViewState3D& view) {
 
     const bool holdsBodies = options.sky == lighting3d::Environment3D::Sky::Gradient || options.sky == lighting3d::Environment3D::Sky::Atmosphere;
     const bool stereo = view.eyeLayer == 0;
-    const bool cloudy = ViewState3D::showsClouds(view);
+    const bool cloudy = view.showsClouds();
     const gpu::Device::Pipeline pipeline = getSkyPipeline(view, cloudy ? SkyProgram::CloudyBodies : holdsBodies ? SkyProgram::Bodies : background.ground ? SkyProgram::Ground : SkyProgram::Environment);
     if (shared.waitsForPipeline(pipeline)) {
         return;
@@ -329,8 +329,8 @@ void SkyDrawer3D::drawEnvironmentBackground(ViewState3D& view) {
         const SkyBodiesBlock bodies = makeBodiesBlock(view, block);
         gpu.applyUniforms(ViewOutput3D::kOutputBlock, std::as_bytes(std::span(&bodies, 1)));
     } else if (background.ground) {
-        const math::Vec3 first = ViewState3D::getGroundEye(view, *background.ground);
-        const math::Vec3 second = stereo ? ViewState3D::getGroundEye(shared.views[*view.partner], *background.ground) : first;
+        const math::Vec3 first = view.getGroundEye(*background.ground);
+        const math::Vec3 second = stereo ? shared.views[*view.partner].getGroundEye(*background.ground) : first;
         const SkyGroundBlock ground{
             .environment = block,
             .ground = {background.ground->radius, background.ground->height, 0.0F, 0.0F},
@@ -352,22 +352,22 @@ bool SkyDrawer3D::awaitsSkyMotion(const ViewState3D& view, const graphics::Shade
 
 // The shader runs for each pixel, so its sky stays sharp at any size of the view. A view shows the cube of the sky while its program compiles, and one that never showed a sky waits for it. The first frame of a sky waits for the program of its motion too, since the temporal effects would smear a sky that moves without it, while a view that starts to follow motion under a sky that it shows goes on with that sky.
 bool SkyDrawer3D::drawSkyShader(ViewState3D& view) {
-    const lighting3d::Environment3D& environment = *ViewState3D::getEnvironment(view);
+    const lighting3d::Environment3D& environment = *view.getEnvironment();
     const lighting3d::Environment3D::Options& options = environment.getOptions();
     const std::array<math::Mat4, gpu::Device::kMultiviewViews> toWorld{shared.getSkyToWorld(view), view.skyViews > 1 ? shared.getSkyToWorld(shared.views[*view.partner]) : math::Mat4::identity()};
     const SkyShader3D::View shown{
         .toWorld = std::span(toWorld).first(static_cast<std::size_t>(view.skyViews)),
-        .place = ViewState3D::getSkyPlace(view),
+        .place = view.getSkyPlace(),
         .light = options.background.intensity * view.exposure * options.intensity,
         .compresses = view.compresses,
         .unsignedLight = view.unsignedLight,
     };
-    const bool shows = view.shownEnvironment == environment.getId() && !ViewState3D::keepsPicture(view);
+    const bool shows = view.shownEnvironment == environment.getId() && !view.keepsPicture();
     const bool awaitsMotion = awaitsSkyMotion(view, options.shader) && !shows;
     const gpu::Device::PipelineState progress = skyShaders.getState(options.shader, *view.skyTarget, view.skyViews);
     if (progress == gpu::Device::PipelineState::Compiling || awaitsMotion) {
         view.settling = true;
-        if (!view.shownEnvironment || ViewState3D::keepsPicture(view)) {
+        if (!view.shownEnvironment || view.keepsPicture()) {
             shared.pipelineWaits.add();
         }
         return false;
@@ -394,7 +394,7 @@ bool SkyDrawer3D::drawSkyShader(ViewState3D& view) {
 
 // The sun and the moon stay where the lights of the world come from while the background alone turns.
 SkyShader3D::Moment SkyDrawer3D::getSkyMoment(const ViewState3D& view) {
-    const math::Quat turn = ViewState3D::getEnvironment(view)->getOptions().background.rotation.getNormalized();
+    const math::Quat turn = view.getEnvironment()->getOptions().background.rotation.getNormalized();
     SkyBodies3D bodies = view.sight.bodies;
     bodies.turn(turn.getInverse());
     return {.time = view.skyTime, .lights = view.feedsWorld, .bodies = bodies, .rotation = (view.environmentRotation * turn).getNormalized()};
@@ -402,7 +402,7 @@ SkyShader3D::Moment SkyDrawer3D::getSkyMoment(const ViewState3D& view) {
 
 // The disk of a body gives a surface that faces it the light of the body, so it holds that light over the angle that it covers. A view that the world reads shows no body, since the surfaces take that light from the lights already. The air dims the disk as it stands at its middle, its bottom and its top, since a low one reddens toward the horizon. A blurred background spreads the disks as the roughness of its level spreads a reflection, and shows them through the mean of its clouds.
 SkyDrawer3D::SkyBodiesBlock SkyDrawer3D::makeBodiesBlock(const ViewState3D& view, const SkyEnvironmentBlock& environment) const {
-    const lighting3d::Environment3D::Options& options = ViewState3D::getEnvironment(view)->getOptions();
+    const lighting3d::Environment3D::Options& options = view.getEnvironment()->getOptions();
     const bool holdsAir = options.sky == lighting3d::Environment3D::Sky::Atmosphere;
     const AirOptics3D optics(options.atmosphere);
     const double height = view.sight.height;
@@ -451,7 +451,7 @@ SkyDrawer3D::SkyBodiesBlock SkyDrawer3D::makeBodiesBlock(const ViewState3D& view
     }
 
     const math::Vec3 overhead = optics.getThrough(height, 1.0);
-    block.starTurn = ViewState3D::getSkyTurn(ViewState3D::getStarRotation(view));
+    block.starTurn = ViewState3D::getSkyTurn(view.getStarRotation());
     block.starAir = {-std::log(std::max(overhead.x, kDarkestShare)), -std::log(std::max(overhead.y, kDarkestShare)), -std::log(std::max(overhead.z, kDarkestShare)), options.starIntensity * light * optics.getDarkness(view.sight)};
     return block;
 }
@@ -485,14 +485,14 @@ bool SkyDrawer3D::dimBodies(const SkySight3D& sight, const std::array<math::Vec3
 
 // The clear values of the G-buffer already say that a sky without motion stayed, so a view whose camera and sky hold still draws nothing here.
 void SkyDrawer3D::drawSkyMotion(ViewState3D& view) {
-    if (!ViewState3D::getSkyRotation(view)) {
+    if (!view.getSkyRotation()) {
         return;
     }
 
     const bool stereo = view.eyeLayer == 0;
     const SkyMotion first = findSkyMotion(view);
     const SkyMotion second = stereo ? findSkyMotion(shared.views[*view.partner]) : first;
-    const bool shaded = ViewState3D::showsSkyShader(view) && SkyShader3D::declaresMotion(ViewState3D::getEnvironment(view)->getOptions().shader, ViewState3D::getViews(view));
+    const bool shaded = view.showsSkyShader() && SkyShader3D::declaresMotion(view.getEnvironment()->getOptions().shader, view.getViews());
     const bool flowed = shaded && view.continues && view.previousSkyTime != view.skyTime;
     if (!first.moved && !second.moved && !flowed) {
         return;
@@ -505,8 +505,8 @@ void SkyDrawer3D::drawSkyMotion(ViewState3D& view) {
     }
 
     gpu::Device& gpu = shared.device.getGpu();
-    const lighting3d::Environment3D::Ground* ground = ViewState3D::findSkyGround(view);
-    const bool cloudy = ViewState3D::showsClouds(view);
+    const lighting3d::Environment3D::Ground* ground = view.findSkyGround();
+    const bool cloudy = view.showsClouds();
     const gpu::Device::Pipeline pipeline = getSkyMotionPipeline(view, cloudy ? SkyMotionProgram::Clouds : ground != nullptr ? SkyMotionProgram::Ground : SkyMotionProgram::Far);
     if (shared.waitsForPipeline(pipeline)) {
         return;
@@ -532,14 +532,14 @@ void SkyDrawer3D::drawSkyMotion(ViewState3D& view) {
 }
 
 bool SkyDrawer3D::drawSkyShaderMotion(const ViewState3D& view, const SkyMotion& first, const SkyMotion& second) {
-    const lighting3d::Environment3D::Options& options = ViewState3D::getEnvironment(view)->getOptions();
-    const auto count = static_cast<std::size_t>(ViewState3D::getViews(view));
+    const lighting3d::Environment3D::Options& options = view.getEnvironment()->getOptions();
+    const auto count = static_cast<std::size_t>(view.getViews());
     const std::array<math::Mat4, gpu::Device::kMultiviewViews> toWorld{shared.getSkyToWorld(view), count > 1 ? shared.getSkyToWorld(shared.views[*view.partner]) : math::Mat4::identity()};
     const std::array<math::Mat4, gpu::Device::kMultiviewViews> toPrevious{first.toPrevious, second.toPrevious};
     const SkyShader3D::Motion motion{
         .toWorld = std::span(toWorld).first(count),
         .toPrevious = std::span(toPrevious).first(count),
-        .place = ViewState3D::getSkyPlace(view),
+        .place = view.getSkyPlace(),
         .pixels = {static_cast<float>(view.width), static_cast<float>(view.height)},
         .timeBefore = view.continues ? view.previousSkyTime : view.skyTime,
     };
@@ -593,9 +593,9 @@ void SkyDrawer3D::applyGroundMotion(const ViewState3D& view, const std::array<fl
 
 // The way back turns a direction of the world to where the sky stood in the frame before and looks at it through the camera of that frame, with the jitter of this one, as the surfaces do. A sky on a ground hands over the point of its picture that the ray meets, which the eye of the frame before saw from its own place. A view that measured no motion in the frame before knows no place where the sky stood then, so its sky stays.
 SkyDrawer3D::SkyMotion SkyDrawer3D::findSkyMotion(ViewState3D& view) const {
-    const math::Quat rotation = ViewState3D::getSkyRotation(view).value_or(math::Quat::identity());
-    const lighting3d::Environment3D::Ground* ground = ViewState3D::findSkyGround(view);
-    const math::Vec3 eye = ground != nullptr ? ViewState3D::getGroundEye(view, *ground) : math::Vec3{};
+    const math::Quat rotation = view.getSkyRotation().value_or(math::Quat::identity());
+    const lighting3d::Environment3D::Ground* ground = view.findSkyGround();
+    const math::Vec3 eye = ground != nullptr ? view.getGroundEye(*ground) : math::Vec3{};
     const math::Quat rotationBefore = std::exchange(view.skyRotation, rotation);
     const math::Vec3 eyeBefore = std::exchange(view.groundEye, eye);
     const bool follows = std::exchange(view.skyMotionFrame, shared.frame) + 1 == shared.frame && view.continues;
@@ -607,14 +607,14 @@ SkyDrawer3D::SkyMotion SkyDrawer3D::findSkyMotion(ViewState3D& view) const {
     const math::Vec3 seenFrom = ground != nullptr ? math::Vec3{0.0F, ground->height, 0.0F} - (walked ? eyeBefore : eye) : math::Vec3{};
     const math::Mat4 before = ViewState3D::applyJitter(view.previousSteadyProjection, view.jitter, view.width, view.height) * ViewState3D::getTurn(view.previousViewMatrix);
     const math::Mat4 toPrevious = before * math::Mat4::compose(seenFrom, back, {1.0F, 1.0F, 1.0F});
-    if (!ViewState3D::showsClouds(view)) {
+    if (!view.showsClouds()) {
         view.skyClouds.reset();
         return {.toPrevious = toPrevious, .cloudsToPrevious = toPrevious, .moved = turned || walked || looked};
     }
 
     const CloudLayers3D::Places cloudsBefore = follows ? view.skyClouds.value_or(view.sight.clouds) : view.sight.clouds;
     view.skyClouds = view.sight.clouds;
-    const CloudLayers3D::WayBack clouds = CloudLayers3D::getWayBack(ViewState3D::getEnvironment(view)->getOptions(), view.sight.clouds, cloudsBefore);
+    const CloudLayers3D::WayBack clouds = CloudLayers3D::getWayBack(view.getEnvironment()->getOptions(), view.sight.clouds, cloudsBefore);
     const bool drifted = clouds.turn != math::Mat4::identity();
     return {.toPrevious = toPrevious, .cloudsToPrevious = before * clouds.turn, .side = clouds.side, .moved = turned || looked || drifted};
 }

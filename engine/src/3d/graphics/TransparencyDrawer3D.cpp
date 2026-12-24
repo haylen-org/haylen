@@ -39,7 +39,7 @@ void TransparencyDrawer3D::prepareTransparency(ViewState3D& view) {
     }
 
     gpu::Device& gpu = shared.device.getGpu();
-    const int layers = ViewState3D::getViews(view);
+    const int layers = view.getViews();
     const gpu::Device::TextureType type = layers > 1 ? gpu::Device::TextureType::Array : gpu::Device::TextureType::Flat;
     if (view.transmits) {
         view.copyFrame = shared.frame;
@@ -114,14 +114,14 @@ void TransparencyDrawer3D::drawWeighted(const ViewState3D& view) {
     const RenderWorld3D::Instances instances = view.world->getInstances();
 
     const gpu::Device::ColorAttachment sums{.image = resolves ? view.sumSamples.get() : view.weightedSums.get(), .load = gpu::Device::Load::Clear, .store = resolves ? gpu::Device::Store::Discard : gpu::Device::Store::Store, .clear = math::Color::transparent(), .resolve = resolves ? view.weightedSums.get() : gpu::Device::Image{}};
-    shared.composer.beginPass({.colors = std::span(&sums, 1), .depthStencil = depthAttachment, .label = "haylen-weighted3d-sums-pass", .views = ViewState3D::getViews(view)});
+    shared.composer.beginPass({.colors = std::span(&sums, 1), .depthStencil = depthAttachment, .label = "haylen-weighted3d-sums-pass", .views = view.getViews()});
     ++shared.stats.passes;
     gpu.applyViewport(pixels);
     gpu.applyScissor(pixels);
     AppliedState3D added;
     for (const DrawItem3D& draw : view.draws) {
-        const Material3D& material = DrawItem3D::getDrawMaterial(view, instances, draw);
-        if (DrawItem3D::isWeighted(view, instances, draw, material)) {
+        const Material3D& material = draw.getDrawMaterial(view, instances);
+        if (draw.isWeighted(view, instances, material)) {
             const MeshState3D meshState{.faces = material.getOptions().doubleSided ? MeshState3D::Faces::Both : MeshState3D::Faces::Front, .writesDepth = false, .alpha = MeshState3D::AlphaDraw::Weighted};
             surfaceDrawer.drawSurface(view, draw, meshState, added);
         }
@@ -130,14 +130,14 @@ void TransparencyDrawer3D::drawWeighted(const ViewState3D& view) {
     shared.composer.endPass();
 
     const gpu::Device::ColorAttachment revealed{.image = resolves ? view.revealSamples.get() : view.revealage.get(), .load = gpu::Device::Load::Clear, .store = resolves ? gpu::Device::Store::Discard : gpu::Device::Store::Store, .clear = math::Color::white(), .resolve = resolves ? view.revealage.get() : gpu::Device::Image{}};
-    shared.composer.beginPass({.colors = std::span(&revealed, 1), .depthStencil = depthAttachment, .label = "haylen-reveal3d-pass", .views = ViewState3D::getViews(view)});
+    shared.composer.beginPass({.colors = std::span(&revealed, 1), .depthStencil = depthAttachment, .label = "haylen-reveal3d-pass", .views = view.getViews()});
     ++shared.stats.passes;
     gpu.applyViewport(pixels);
     gpu.applyScissor(pixels);
     AppliedState3D multiplied;
     for (const DrawItem3D& draw : view.draws) {
-        const Material3D& material = DrawItem3D::getDrawMaterial(view, instances, draw);
-        if (DrawItem3D::isWeighted(view, instances, draw, material)) {
+        const Material3D& material = draw.getDrawMaterial(view, instances);
+        if (draw.isWeighted(view, instances, material)) {
             drawRevealage(view, draw, multiplied, Revealed::Revealage);
         }
     }
@@ -154,7 +154,7 @@ void TransparencyDrawer3D::drawReactive(const ViewState3D& view) {
     gpu::Device& gpu = shared.device.getGpu();
     const gpu::Device::ColorAttachment mask{.image = view.reactive.get(), .load = gpu::Device::Load::Clear, .store = gpu::Device::Store::Store, .clear = math::Color::transparent()};
     const gpu::Device::DepthStencilAttachment depthAttachment{.image = view.surfaceDepths[view.depthIndex].get(), .depthLoad = gpu::Device::Load::Keep, .depthStore = gpu::Device::Store::Store};
-    shared.composer.beginPass({.colors = std::span(&mask, 1), .depthStencil = depthAttachment, .label = "haylen-reactive3d-pass", .views = ViewState3D::getViews(view)});
+    shared.composer.beginPass({.colors = std::span(&mask, 1), .depthStencil = depthAttachment, .label = "haylen-reactive3d-pass", .views = view.getViews()});
     ++shared.stats.passes;
 
     const math::Rect2D pixels{0.0F, 0.0F, static_cast<float>(view.width), static_cast<float>(view.height)};
@@ -163,14 +163,14 @@ void TransparencyDrawer3D::drawReactive(const ViewState3D& view) {
     const RenderWorld3D::Instances instances = view.world->getInstances();
     AppliedState3D applied;
     for (const DrawItem3D& draw : view.draws) {
-        if (DrawItem3D::isCloud(instances, draw)) {
+        if (draw.isCloud(instances)) {
             splatLayer.drawCloud(view, draw, splatLayer.getSplatLook(view), SplatDrawer3D::Part::Coverage, {.format = ViewImages3D::kRevealageFormat, .depthFormat = view.depthFormat});
             applied = {};
             continue;
         }
 
-        const Material3D& material = DrawItem3D::getDrawMaterial(view, instances, draw);
-        if (DrawItem3D::getQueue(material) == DrawItem3D::Queue::Blend && DrawItem3D::getDrawQueue(draw) != DrawItem3D::Queue::Overlay && material.getOptions().reactive && !ViewState3D::isUntoned(material) && !ViewState3D::showsPaths(view, draw, material)) {
+        const Material3D& material = draw.getDrawMaterial(view, instances);
+        if (DrawItem3D::getQueue(material) == DrawItem3D::Queue::Blend && draw.getDrawQueue() != DrawItem3D::Queue::Overlay && material.getOptions().reactive && !ViewState3D::isUntoned(material) && !view.showsPaths(draw, material)) {
             drawRevealage(view, draw, applied, Revealed::Reactive);
         }
     }
@@ -184,14 +184,14 @@ void TransparencyDrawer3D::drawRevealage(const ViewState3D& view, const DrawItem
     const RenderWorld3D::Instances instances = view.world->getInstances();
     const Mesh3D& mesh = instances.meshes[draw.place];
     const MeshData3D::Submesh& submesh = mesh.getSubmeshes(draw.level)[draw.submesh];
-    const Material3D& material = DrawItem3D::getDrawMaterial(view, instances, draw);
+    const Material3D& material = draw.getDrawMaterial(view, instances);
     const std::optional<DrawItem3D::IndexRange> range = DrawItem3D::getIndexRange(mesh, submesh);
     if (!range) {
         return;
     }
 
     const std::uint64_t pipelineBits = SurfaceVariants3D::getPipelineBits(mesh, material, false, false);
-    const std::uint64_t bits = SurfaceVariants3D::getRevealBits(mesh, material, pipelineBits) | DrawItem3D::getDrawBits(draw, mesh) | ViewState3D::getViewBits(view);
+    const std::uint64_t bits = SurfaceVariants3D::getRevealBits(mesh, material, pipelineBits) | draw.getDrawBits(mesh) | view.getViewBits();
     const gpu::Device::Pipeline pipeline = getRevealPipeline(variants.getSurfaceShader(material), bits, mesh, view, revealed);
     if (pipeline != applied.pipeline) {
         if (shared.waitsForPipeline(pipeline)) {
@@ -224,13 +224,13 @@ void TransparencyDrawer3D::drawRevealage(const ViewState3D& view, const DrawItem
     }
 
     if (applied.material != &material || applied.version != material.getVersion() || applied.clips != draw.clips) {
-        binder.applyMaterial(pipeline, material, DrawItem3D::getAlphaDraw(material.getOptions(), 1), view.alphaNoise, view, view.block.viewProjection, DrawItem3D::getDrawClip(view, instances, draw, material));
+        binder.applyMaterial(pipeline, material, DrawItem3D::getAlphaDraw(material.getOptions(), 1), view.alphaNoise, view, view.block.viewProjection, draw.getDrawClip(view, instances, material));
         applied.material = &material;
         applied.version = material.getVersion();
         applied.clips = draw.clips;
     }
 
-    binder.drawIndices(*range, copies, ViewState3D::getViews(view) == 1);
+    binder.drawIndices(*range, copies, view.getViews() == 1);
     binder.countDraw(static_cast<std::size_t>(copies) * (range->count / 3));
 }
 
@@ -238,13 +238,13 @@ void TransparencyDrawer3D::drawRevealage(const ViewState3D& view, const DrawItem
 gpu::Device::Pipeline TransparencyDrawer3D::getRevealPipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, const ViewState3D& view, Revealed revealed) {
     const bool reactive = revealed == Revealed::Reactive;
     const int samples = reactive ? 1 : view.samples;
-    const std::uint64_t key = pipelines.getStateKey((reactive ? kReactiveKey : kRevealKey) | bits | (static_cast<std::uint64_t>(samples) << 21U), DrawItem3D::getViewState(view, {}));
+    const std::uint64_t key = pipelines.getStateKey((reactive ? kReactiveKey : kRevealKey) | bits | (static_cast<std::uint64_t>(samples) << 21U), view.getViewState({}));
     if (const gpu::Device::Pipeline found = shader.findPipeline(key); shared.pipelineWaits.serves(found)) {
         return found;
     }
 
     const std::string name = variants.getVariant(shader, bits, SurfaceVariants3D::Pass::Reveal);
-    const graphics::Shader::Program& program = shader.getProgram(shared.device, name, ViewState3D::getViews(view));
+    const graphics::Shader::Program& program = shader.getProgram(shared.device, name, view.getViews());
     const SurfacePipelines3D::VertexInputs inputs = pipelines.getVertexInputs(shader, name, mesh);
     using Factor = gpu::Device::BlendFactor;
     const Factor source = reactive ? Factor::One : Factor::Zero;
@@ -273,7 +273,7 @@ void TransparencyDrawer3D::copyLight(const ViewState3D& view) {
         viewImages.resolveView(view, 0);
     }
 
-    const int passViews = ViewState3D::getViews(view);
+    const int passViews = view.getViews();
     const ViewImages3D::ScaleBlock block{.settings = {1.0F, 1.0F, 1.0F, 0.0F}, .size = {1.0F / static_cast<float>(view.width), 1.0F / static_cast<float>(view.height), 0.0F, 0.0F}};
     gpu::Device::Bindings bindings;
     bindings.textures[0] = view.eyeLayer == 0 ? view.stereoColor.get() : view.target.getTexture().getResource()->getImage();
@@ -310,7 +310,7 @@ void TransparencyDrawer3D::layWeighted(const ViewState3D& view) {
         }
 
         const std::optional<std::string> name = weightedShader->findVariant("weighted3d", std::span(features).first(count));
-        const graphics::Shader::Program& program = weightedShader->getProgram(shared.device, name.value(), ViewState3D::getViews(view));
+        const graphics::Shader::Program& program = weightedShader->getProgram(shared.device, name.value(), view.getViews());
         pipeline = weightedShader->keepPipeline(key, shared.device.makePipeline({.program = program.program.get(), .colors = std::span(colors.data(), adds ? 2 : 1), .depthStencil = depthStencil, .sampleCount = view.samples, .compileQueue = shared.pipelineWaits.getQueue(), .label = "haylen-weighted3d"}));
     }
 

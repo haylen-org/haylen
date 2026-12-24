@@ -36,14 +36,14 @@ void ProbeFaces3D::prepareReflectionEnvironments(ViewState3D& view) {
 
         for (const ViewState3D::ReflectionEnvironment& reflection : leader.reflectionEnvironments) {
             if (reflection.listed) {
-                ViewState3D::takeReflectionEnvironment(view, reflection.environment);
+                view.takeReflectionEnvironment(reflection.environment);
             }
         }
     }
 
     std::erase_if(view.reflectionEnvironments, [](const ViewState3D::ReflectionEnvironment& reflection) { return !reflection.listed; });
     for (ViewState3D::ReflectionEnvironment& reflection : view.reflectionEnvironments) {
-        reflection.bake = environments.request(reflection.environment, SkySight3D::find(*view.world, reflection.environment.getOptions(), ViewState3D::getSkyEye(view)), shared.frame);
+        reflection.bake = environments.request(reflection.environment, SkySight3D::find(*view.world, reflection.environment.getOptions(), view.getSkyEye()), shared.frame);
         view.digest = ViewState3D::fold(view.digest, reflection.bake ? reflection.bake->revision : 0U);
     }
 }

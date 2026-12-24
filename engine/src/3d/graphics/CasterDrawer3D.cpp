@@ -122,7 +122,7 @@ void CasterDrawer3D::prepareCaster(const CasterPass& pass, const DrawItem3D& cas
         }
 
         const std::uint32_t bits = getCasterBits(pass, mesh, material, clips);
-        static_cast<void>(waitsForCaster(pipelines.getCasterPipeline(variants.getSurfaceShader(material), bits | DrawItem3D::getDrawBits(caster, mesh), mesh, pass.format, pass.samples, pass.label), bits));
+        static_cast<void>(waitsForCaster(pipelines.getCasterPipeline(variants.getSurfaceShader(material), bits | caster.getDrawBits(mesh), mesh, pass.format, pass.samples, pass.label), bits));
     }
 }
 
@@ -216,7 +216,7 @@ void CasterDrawer3D::drawCaster(CasterPass& pass, const DrawItem3D& caster) {
         return;
     }
 
-    const gpu::Device::Pipeline pipeline = pipelines.getCasterPipeline(variants.getSurfaceShader(material), bits | DrawItem3D::getDrawBits(caster, mesh), mesh, pass.format, pass.samples, pass.label);
+    const gpu::Device::Pipeline pipeline = pipelines.getCasterPipeline(variants.getSurfaceShader(material), bits | caster.getDrawBits(mesh), mesh, pass.format, pass.samples, pass.label);
     if (pipeline != pass.applied.pipeline) {
         if (waitsForCaster(pipeline, bits)) {
             return;
@@ -270,7 +270,7 @@ void CasterDrawer3D::drawCaster(CasterPass& pass, const DrawItem3D& caster) {
 
     if (pass.applied.material != &material || pass.applied.version != material.getVersion() || pass.applied.clips != caster.clips) {
         const MeshState3D::AlphaDraw alpha = getCasterAlphaDraw(options, pass.transmittance);
-        const ClipOwners3D owners = pass.shadows ? ClipOwners3D::ofShadow(pass.instances, caster.place, material) : ClipOwners3D::ofSurface(&ViewState3D::getSightCamera(*pass.view), pass.instances, caster.place, material);
+        const ClipOwners3D owners = pass.shadows ? ClipOwners3D::ofShadow(pass.instances, caster.place, material) : ClipOwners3D::ofSurface(&pass.view->getSightCamera(), pass.instances, caster.place, material);
         const ClipPlanes3D clip = caster.clips != 0 ? owners.gather() : ClipPlanes3D{};
         binder.applyMaterial(pipeline, material, alpha, pass.alphaNoise, *pass.view, pass.viewBlock.viewProjection, clip, {}, {AppliedState3D::kEveryLayer, true}, pass.ray);
         pass.applied.material = &material;

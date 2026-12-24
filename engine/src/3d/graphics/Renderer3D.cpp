@@ -342,9 +342,9 @@ void Renderer3D::State::prepareSurfaces(ViewState3D& view) {
         return;
     }
 
-    if (view.stepViews != ViewState3D::getViews(view)) {
+    if (view.stepViews != view.getViews()) {
         PostChain3D::releaseSteps(view);
-        view.stepViews = ViewState3D::getViews(view);
+        view.stepViews = view.getViews();
         view.pictured = false;
     }
 
@@ -358,7 +358,7 @@ void Renderer3D::State::prepareSurfaces(ViewState3D& view) {
     postChain.preparePostEffects(view);
     screenShadowDrawer.prepareScreenShadows(view);
     debugViewDrawer.prepareDebugView(view);
-    if (!ViewState3D::drawsGBuffer(view)) {
+    if (!view.drawsGBuffer()) {
         if (view.surfaceFrame + ViewState3D::kKeptFrames < shared.frame) {
             ViewImages3D::releaseSurfaces(view);
         }
@@ -367,7 +367,7 @@ void Renderer3D::State::prepareSurfaces(ViewState3D& view) {
     }
 
     const bool follows = std::exchange(view.surfaceFrame, shared.frame) + 1 == shared.frame;
-    const int layers = ViewState3D::getViews(view);
+    const int layers = view.getViews();
     const bool resized = view.surfaceWidth != view.width || view.surfaceHeight != view.height || view.surfaceViews != layers || view.surfaceDepthFormat != view.depthFormat;
     if (resized) {
         ViewImages3D::releaseSurfaces(view);
@@ -464,7 +464,7 @@ void Renderer3D::State::follow(ViewState3D& view, const ViewState3D& leader) con
     view.weightedDraws = 0;
     const RenderWorld3D::Instances instances = view.world->getInstances();
     for (const DrawItem3D& draw : view.draws) {
-        view.weightedDraws += DrawItem3D::isWeighted(view, instances, draw, DrawItem3D::getDrawMaterial(view, instances, draw)) ? 1U : 0U;
+        view.weightedDraws += draw.isWeighted(view, instances, draw.getDrawMaterial(view, instances)) ? 1U : 0U;
     }
 
     view.decals = leader.decals;
@@ -491,9 +491,9 @@ void Renderer3D::State::follow(ViewState3D& view, const ViewState3D& leader) con
 
 // A view takes the lights that can reach what it sees, at most the light budget and the lights of the quality: the lights without a position first, then those that shine strongest at the camera, by their intensity over the square of their distance from it, and counts the others as cut. Every tile of a capture takes the lights that reach its whole image, so all of them cut the same lights.
 void Renderer3D::State::chooseLights(ViewState3D& view) const {
-    const std::span<const lighting3d::Light3D> lights = view.picks ? std::span<const lighting3d::Light3D>{} : ViewState3D::getLights(view);
+    const std::span<const lighting3d::Light3D> lights = view.picks ? std::span<const lighting3d::Light3D>{} : view.getLights();
     const math::Frustum3D frustum = math::Frustum3D::fromMatrix(view.planningViewProjection, shared.depth.depthRange);
-    const math::Vec3 eye = ViewState3D::getSightCamera(view).position;
+    const math::Vec3 eye = view.getSightCamera().position;
     view.lightCandidates.clear();
 
     for (std::uint32_t place = 0; place < lights.size(); ++place) {
@@ -555,7 +555,7 @@ void Renderer3D::State::cullCopies(ViewState3D& view) {
     shared.composer.pushDebugGroup("haylen-culling3d");
 
     if (culling.has(InstanceCulling3D::Test::Planes)) {
-        shared.stats.testedCopies += culling.dispatch(shared.device, shared.composer, {.test = InstanceCulling3D::Test::Planes, .pipeline = copyCulling.getCullingPipeline(CopyCulling3D::CullingProgram::Frustum), .castsOnly = ViewState3D::getViews(view) == 2});
+        shared.stats.testedCopies += culling.dispatch(shared.device, shared.composer, {.test = InstanceCulling3D::Test::Planes, .pipeline = copyCulling.getCullingPipeline(CopyCulling3D::CullingProgram::Frustum), .castsOnly = view.getViews() == 2});
     }
 
     if (culling.has(InstanceCulling3D::Test::Occluders)) {

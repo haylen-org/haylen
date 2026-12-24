@@ -130,7 +130,7 @@ void ViewLights3D::chooseDecals(ViewState3D& view) const {
     }
 
     const math::Frustum3D frustum = math::Frustum3D::fromMatrix(view.planningViewProjection, shared.depth.depthRange);
-    const math::Vec3 eye = ViewState3D::getSightCamera(view).position;
+    const math::Vec3 eye = view.getSightCamera().position;
     for (std::uint32_t place = 0; place < decals.size(); ++place) {
         const RenderWorld3D::DecalOptions& decal = decals[place].options;
         const float distance = math::Vec3::distance(decal.position, eye);
@@ -192,7 +192,7 @@ template <typename Held, typename Options> std::size_t ViewLights3D::chooseBoxes
     }
 
     const math::Frustum3D frustum = math::Frustum3D::fromMatrix(view.planningViewProjection, shared.depth.depthRange);
-    const math::Vec3 eye = ViewState3D::getSightCamera(view).position;
+    const math::Vec3 eye = view.getSightCamera().position;
     for (std::uint32_t place = 0; place < held.size(); ++place) {
         const Options& box = held[place].*options;
         if (!box.visible || box.layers == 0) {
@@ -255,7 +255,7 @@ void ViewLights3D::chooseFogVolumes(ViewState3D& view) const {
         return;
     }
 
-    const Camera3D& camera = ViewState3D::getSightCamera(view);
+    const Camera3D& camera = view.getSightCamera();
     const math::Frustum3D frustum = math::Frustum3D::fromMatrix(view.planningViewProjection, shared.depth.depthRange);
     for (std::uint32_t place = 0; place < held.size(); ++place) {
         const lighting3d::FogVolume3D& volume = held[place].volume;
@@ -397,7 +397,7 @@ void ViewLights3D::requestCookieLayers(ViewState3D& view) {
     for (std::size_t index = 0; index < taken; ++index) {
         const std::uint32_t place = view.lightCandidates[index].place;
         const std::optional<LightPicture> picture = findLightPicture(view, place);
-        const graphics::Texture& cookie = picture ? picture->texture : ViewState3D::getLights(view)[place].cookie;
+        const graphics::Texture& cookie = picture ? picture->texture : view.getLights()[place].cookie;
         if (cookie.isValid()) {
             const std::size_t details = static_cast<std::size_t>(view.lightRecords[index].direction[3]) / kDetailStep;
             view.lightRecords[details].position[3] += static_cast<float>(decalAtlas.requestCookie(cookie, shared.frame));
@@ -414,7 +414,7 @@ std::optional<ViewLights3D::LightPicture> ViewLights3D::findLightPicture(const V
         }
     }
 
-    if (const RenderWorld3D::Caustics* caustics = SkyLights3D::findCaustics(*view.world, ViewState3D::getLights(view)[place])) {
+    if (const RenderWorld3D::Caustics* caustics = SkyLights3D::findCaustics(*view.world, view.getLights()[place])) {
         return LightPicture{.texture = caustics->picture, .area = caustics->area, .level = caustics->level, .offset = caustics->offset, .numbers = {caustics->start, caustics->scale, 1.0F / caustics->focus, 0.0F}};
     }
 
@@ -470,7 +470,7 @@ std::optional<LightRecord3D> ViewLights3D::getLightDetails(const lighting3d::Lig
 
 // The lights block of a view holds the lights it took from its eye: the lights without a position come first, and the clusters of the view list those with one. The records of its decals, of its reflection probes and then of its grids of light probes, which take theirs once those gave them their light, follow those of its lights, and after them come the details of the lights that have any.
 void ViewLights3D::writeLights(ViewState3D& view, std::size_t taken) const {
-    const std::span<const lighting3d::Light3D> lights = ViewState3D::getLights(view);
+    const std::span<const lighting3d::Light3D> lights = view.getLights();
     const math::Vec3 eye = view.camera.position;
     const auto globals = static_cast<std::size_t>(std::ranges::count_if(view.lightCandidates.begin(), view.lightCandidates.begin() + static_cast<std::ptrdiff_t>(taken), [](const ViewState3D::LightCandidate& candidate) { return !candidate.positional; }));
     LightsBlock3D& block = view.lights;
@@ -542,7 +542,7 @@ void ViewLights3D::prepareLightCulling(ViewState3D& view) {
 }
 
 void ViewLights3D::buildClusters(ViewState3D& view, std::size_t globals, std::size_t taken) const {
-    const std::span<const lighting3d::Light3D> lights = ViewState3D::getLights(view);
+    const std::span<const lighting3d::Light3D> lights = view.getLights();
     view.clusterLights.clear();
     for (std::size_t index = globals; index < taken; ++index) {
         const lighting3d::Light3D& light = lights[view.lightCandidates[index].place];

@@ -13,11 +13,11 @@
 namespace haylen::graphics3d {
 
 // The most pixels of the view that a meter of an instance covers, where its bounds come nearest to the camera.
-float ViewState3D::getPixelsPerMeter(const ViewState3D& view, const math::Sphere3D& bounds) noexcept {
-    const Camera3D& sight = getSightCamera(view);
-    const float pixels = std::max(view.projection.get(0, 0) * static_cast<float>(view.width), view.projection.get(1, 1) * static_cast<float>(view.height)) * 0.5F;
-    const bool perspective = view.projection.get(3, 3) == 0.0F;
-    return perspective ? pixels / std::max(math::Vec3::distance(bounds.center, sight.position) - bounds.radius, sight.nearPlane) : pixels;
+float ViewState3D::getPixelsPerMeter(const math::Sphere3D& bounds) const noexcept {
+    const Camera3D& viewer = getSightCamera();
+    const float pixels = std::max(projection.get(0, 0) * static_cast<float>(width), projection.get(1, 1) * static_cast<float>(height)) * 0.5F;
+    const bool perspective = projection.get(3, 3) == 0.0F;
+    return perspective ? pixels / std::max(math::Vec3::distance(bounds.center, viewer.position) - bounds.radius, viewer.nearPlane) : pixels;
 }
 
 // The largest scale that an instance gives its mesh. The joints of a skin may scale it too, so a skinned instance measures its posed bounds.
@@ -44,13 +44,13 @@ math::Rect2D ViewState3D::placePart(const math::Rect2D& part, const math::Rect2D
     return {destination.x + part.x * destination.width, destination.y + part.y * destination.height, part.width * destination.width, part.height * destination.height};
 }
 
-bool ViewState3D::readsVoxels(const ViewState3D& view) noexcept {
-    return !view.effects.empty() && view.needs.voxelSize > 0.0F;
+bool ViewState3D::readsVoxels() const noexcept {
+    return !effects.empty() && needs.voxelSize > 0.0F;
 }
 
 // Whether the image of the paths shows the surface of the draw, so the view draws only its depth.
-bool ViewState3D::showsPaths(const ViewState3D& view, const DrawItem3D& draw, const Material3D& material) noexcept {
-    return view.traced != nullptr && draw.part == DrawItem3D::Part::Surface && view.traced->replaces(draw.place, material);
+bool ViewState3D::showsPaths(const DrawItem3D& draw, const Material3D& material) const noexcept {
+    return traced != nullptr && draw.part == DrawItem3D::Part::Surface && traced->replaces(draw.place, material);
 }
 
 // Each pixel of jitter moves the view by two pixels of the range from -1 to 1, scaled by w so it holds at every depth, as the jitter of a camera does: the rows of clip space along x and y take the jitter times the row of w.
@@ -67,36 +67,36 @@ math::Mat4 ViewState3D::applyJitter(const math::Mat4& projection, math::Vec2 jit
 }
 
 // A view draws a G-buffer when its effects or the volumes and planar shadows of its lights read it, its soft or transmissive surfaces read its depth, its antialiasing follows the motion of its surfaces, an effect of its lens reads their depth, it measures the anchors of its camera, it draws the depth that the GPU simulates with, it shades its tiles at rates of their own or it shows a debug view.
-bool ViewState3D::drawsGBuffer(const ViewState3D& view) noexcept {
-    return view.like.surfaces || view.debugView != DebugView3D::None || view.softDraws > 0 || view.transmits || !view.effects.empty() || view.screenShadowCount > 0 || view.antialiasingNeeds.motion || view.antialiasingNeeds.reactive || view.postNeeds.depth || view.postNeeds.normals || view.postNeeds.motion || view.anchorCamera != nullptr || view.sceneDepth || !view.outlineDraws.empty() || view.debugTests || view.coarse || view.marchesClouds;
+bool ViewState3D::drawsGBuffer() const noexcept {
+    return like.surfaces || debugView != DebugView3D::None || softDraws > 0 || transmits || !effects.empty() || screenShadowCount > 0 || antialiasingNeeds.motion || antialiasingNeeds.reactive || postNeeds.depth || postNeeds.normals || postNeeds.motion || anchorCamera != nullptr || sceneDepth || !outlineDraws.empty() || debugTests || coarse || marchesClouds;
 }
 
 // The images that the effects of a stage write into.
-const ViewState3D::StepImages& ViewState3D::getStageImages(const ViewState3D& view, PostEffect3D::Stage stage) noexcept {
+const ViewState3D::StepImages& ViewState3D::getStageImages(PostEffect3D::Stage stage) const noexcept {
     if (stage == PostEffect3D::Stage::Display || stage == PostEffect3D::Stage::Output) {
-        return view.display;
+        return display;
     }
 
-    return stage == PostEffect3D::Stage::Lens && view.upscales ? view.lens : view.post;
+    return stage == PostEffect3D::Stage::Lens && upscales ? lens : post;
 }
 
 // The nine harmonics of the ambient light of the environment along the up axis, as `haylen_environment_irradiance` of the shader library adds them.
-math::Vec3 ViewState3D::getSkyIlluminance(const ViewState3D& view) noexcept {
-    math::Vec3 light{};
+math::Vec3 ViewState3D::getSkyIlluminance() const noexcept {
+    math::Vec3 sum{};
     for (const auto& [harmonic, share] : {std::pair{0U, 0.282095F}, std::pair{1U, 0.488603F}, std::pair{6U, -0.315392F}, std::pair{8U, -0.546274F}}) {
-        const std::array<float, 4>& color = view.lights.irradiance[harmonic];
-        light += math::Vec3{color[0], color[1], color[2]} * share;
+        const std::array<float, 4>& color = lights.irradiance[harmonic];
+        sum += math::Vec3{color[0], color[1], color[2]} * share;
     }
 
-    return {std::max(light.x, 0.0F), std::max(light.y, 0.0F), std::max(light.z, 0.0F)};
+    return {std::max(sum.x, 0.0F), std::max(sum.y, 0.0F), std::max(sum.z, 0.0F)};
 }
 
 // A view lists each environment that its draws reflect once a frame, and folds its number and version into its digest, so a change of the environment keeps the view from holding still.
-void ViewState3D::takeReflectionEnvironment(ViewState3D& view, const lighting3d::Environment3D& environment) {
-    auto found = std::ranges::find(view.reflectionEnvironments, environment, &ReflectionEnvironment::environment);
-    if (found == view.reflectionEnvironments.end()) {
-        view.reflectionEnvironments.push_back({.environment = environment});
-        found = std::prev(view.reflectionEnvironments.end());
+void ViewState3D::takeReflectionEnvironment(const lighting3d::Environment3D& reflected) {
+    auto found = std::ranges::find(reflectionEnvironments, reflected, &ReflectionEnvironment::environment);
+    if (found == reflectionEnvironments.end()) {
+        reflectionEnvironments.push_back({.environment = reflected});
+        found = std::prev(reflectionEnvironments.end());
     }
 
     if (found->listed) {
@@ -104,37 +104,37 @@ void ViewState3D::takeReflectionEnvironment(ViewState3D& view, const lighting3d:
     }
 
     found->listed = true;
-    view.digest = fold(fold(view.digest, environment.getId()), environment.getVersion());
+    digest = fold(fold(digest, reflected.getId()), reflected.getVersion());
 }
 
 // The environment that a material reflects in place of the environment of the view, once its bake of the frame is there.
-const ViewState3D::ReflectionEnvironment* ViewState3D::findReflectionEnvironment(const ViewState3D& view, const Material3D& material) noexcept {
-    const std::optional<lighting3d::Environment3D>& environment = material.getOptions().reflectionEnvironment;
-    if (!environment) {
+const ViewState3D::ReflectionEnvironment* ViewState3D::findReflectionEnvironment(const Material3D& material) const noexcept {
+    const std::optional<lighting3d::Environment3D>& reflected = material.getOptions().reflectionEnvironment;
+    if (!reflected) {
         return nullptr;
     }
 
-    const auto found = std::ranges::find(view.reflectionEnvironments, *environment, &ReflectionEnvironment::environment);
-    return found != view.reflectionEnvironments.end() && found->bake ? &*found : nullptr;
+    const auto found = std::ranges::find(reflectionEnvironments, *reflected, &ReflectionEnvironment::environment);
+    return found != reflectionEnvironments.end() && found->bake ? &*found : nullptr;
 }
 
 // The share of an instance is measured on the narrower side of the view, whose projection scale is the larger one, so a tall view and a wide view that see the same angle across their narrower side pick the same level. A view of a part of an image, whose projection enlarges the part, measures the share on the whole image, so the tiles of a capture and the pixel of a pick draw the levels of the whole view.
-float ViewState3D::getProjectionScale(const ViewState3D& view) noexcept {
-    const math::Mat4& projection = view.grouped ? view.groupProjection : view.projection;
-    const float across = static_cast<float>(view.width) / static_cast<float>(view.tile.width);
-    const float down = static_cast<float>(view.height) / static_cast<float>(view.tile.height);
-    return std::max(projection.get(0, 0) * across, projection.get(1, 1) * down);
+float ViewState3D::getProjectionScale() const noexcept {
+    const math::Mat4& matrix = grouped ? groupProjection : projection;
+    const float across = static_cast<float>(width) / static_cast<float>(tile.width);
+    const float down = static_cast<float>(height) / static_cast<float>(tile.height);
+    return std::max(matrix.get(0, 0) * across, matrix.get(1, 1) * down);
 }
 
-float ViewState3D::getShare(const ViewState3D& view, const math::Sphere3D& bounds, float scale) noexcept {
-    const Camera3D& sight = getSightCamera(view);
-    const math::Mat4& projection = view.grouped ? view.groupProjection : view.projection;
-    const bool perspective = projection.get(3, 3) == 0.0F;
-    return bounds.radius * scale / (perspective ? std::max(math::Vec3::distance(bounds.center, sight.position), sight.nearPlane) : 1.0F);
+float ViewState3D::getShare(const math::Sphere3D& bounds, float factor) const noexcept {
+    const Camera3D& viewer = getSightCamera();
+    const math::Mat4& matrix = grouped ? groupProjection : projection;
+    const bool perspective = matrix.get(3, 3) == 0.0F;
+    return bounds.radius * factor / (perspective ? std::max(math::Vec3::distance(bounds.center, viewer.position), viewer.nearPlane) : 1.0F);
 }
 
-const Camera3D& ViewState3D::getSightCamera(const ViewState3D& view) noexcept {
-    return view.grouped ? view.group : view.camera;
+const Camera3D& ViewState3D::getSightCamera() const noexcept {
+    return grouped ? group : camera;
 }
 
 // The rectangle in pixels from the top-left corner of the view that holds the box around the sphere, or the whole view when a corner of the box lies behind the camera.
@@ -161,23 +161,23 @@ math::Rect2D ViewState3D::getPixelBounds(const math::Mat4& viewProjection, const
 }
 
 // The opaque lit surfaces of a view shade once for several pixels of its tiles, while a surface that leaves points out, and one that writes its own depth, would leave out or move whole blocks of pixels.
-bool ViewState3D::shadesCoarsely(const ViewState3D& view, const MeshState3D& meshState, std::uint64_t bits) noexcept {
-    return view.coarse && meshState.alpha == MeshState3D::AlphaDraw::Solid && (bits & SurfaceBits3D::kLitBit) != 0 && (bits & (SurfaceBits3D::kMaskBit | SurfaceBits3D::kLogDepthBit)) == 0;
+bool ViewState3D::shadesCoarsely(const MeshState3D& meshState, std::uint64_t bits) const noexcept {
+    return coarse && meshState.alpha == MeshState3D::AlphaDraw::Solid && (bits & SurfaceBits3D::kLitBit) != 0 && (bits & (SurfaceBits3D::kMaskBit | SurfaceBits3D::kLogDepthBit)) == 0;
 }
 
 // A view draws one view in each pass, and the first eye of a pair that draws both eyes in one pass draws two.
-int ViewState3D::getViews(const ViewState3D& view) noexcept {
-    return view.eyeLayer == 0 ? gpu::Device::kMultiviewViews : 1;
+int ViewState3D::getViews() const noexcept {
+    return eyeLayer == 0 ? gpu::Device::kMultiviewViews : 1;
 }
 
 // The clear color of a view in linear light, premultiplied, which a view of 8 bits keeps compressed as its surfaces keep their light.
-math::Color ViewState3D::getClearLight(const ViewState3D& view) noexcept {
-    math::Color light = view.camera.clearColor.getLinear();
-    if (view.compresses) {
-        light = {light.r / (1.0F + light.r), light.g / (1.0F + light.g), light.b / (1.0F + light.b), light.a};
+math::Color ViewState3D::getClearLight() const noexcept {
+    math::Color clearLight = camera.clearColor.getLinear();
+    if (compresses) {
+        clearLight = {clearLight.r / (1.0F + clearLight.r), clearLight.g / (1.0F + clearLight.g), clearLight.b / (1.0F + clearLight.b), clearLight.a};
     }
 
-    return light.getPremultiplied();
+    return clearLight.getPremultiplied();
 }
 
 // How the fog of a view meets a surface, by the numbers of `haylen/3d/draw3d.glsl`: not at all for one that takes none or draws without tone mapping, over the light that the surface hides from what lies behind it, or, for a surface that changes the light behind it, which already holds its fog, only as less of that change.
@@ -210,27 +210,27 @@ bool ViewState3D::isUntoned(const Material3D& material) noexcept {
 }
 
 // The bits of the variants that every surface of a view takes: logarithmic depth, and the two eyes of a pass of two views.
-std::uint64_t ViewState3D::getViewBits(const ViewState3D& view) noexcept {
-    return (view.logarithmicDepth ? SurfaceBits3D::kLogDepthBit : 0U) | (view.eyeLayer == 0 ? SurfaceBits3D::kStereoBit : 0U);
+std::uint64_t ViewState3D::getViewBits() const noexcept {
+    return (logarithmicDepth ? SurfaceBits3D::kLogDepthBit : 0U) | (eyeLayer == 0 ? SurfaceBits3D::kStereoBit : 0U);
 }
 
 // The view shows its background image in the queue of the sky, unless the depth of the background drew it already, and the background of its environment.
-bool ViewState3D::showsBackground(const ViewState3D& view) noexcept {
-    const bool showsImage = view.camera.clear == Camera3D::Clear::Image && !view.camera.background.depth.isValid();
-    return showsImage || view.camera.clear == Camera3D::Clear::Environment;
+bool ViewState3D::showsBackground() const noexcept {
+    const bool showsImage = camera.clear == Camera3D::Clear::Image && !camera.background.depth.isValid();
+    return showsImage || camera.clear == Camera3D::Clear::Environment;
 }
 
 // The fog of the view lies in front of the background that the view clears to, and never over what another view or the 2D renderer drew behind it.
-bool ViewState3D::fogsBackground(const ViewState3D& view) noexcept {
-    if (view.camera.clear == Camera3D::Clear::None || view.camera.clear == Camera3D::Clear::Depth) {
+bool ViewState3D::fogsBackground() const noexcept {
+    if (camera.clear == Camera3D::Clear::None || camera.clear == Camera3D::Clear::Depth) {
         return false;
     }
 
-    if (!view.fog || !view.fogVolumes.empty()) {
-        return !view.fogVolumes.empty();
+    if (!fog || !fogVolumes.empty()) {
+        return !fogVolumes.empty();
     }
 
-    const lighting3d::Fog3D::Options& options = view.fog->getOptions();
+    const lighting3d::Fog3D::Options& options = fog->getOptions();
     return options.maxOpacity > 0.0F && options.backgroundOpacity > 0.0F;
 }
 
@@ -240,64 +240,64 @@ std::array<float, 4> ViewState3D::getSkyTurn(const math::Quat& rotation) noexcep
 }
 
 // The scale and offset that take a pixel of the view to its point in the clip space of the view. The projection of a tile of a capture is already that of its part of the whole image.
-std::array<float, 4> ViewState3D::getSkyPlace(const ViewState3D& view) noexcept {
-    return {2.0F / static_cast<float>(view.width), -2.0F / static_cast<float>(view.height), -1.0F, 1.0F};
+std::array<float, 4> ViewState3D::getSkyPlace() const noexcept {
+    return {2.0F / static_cast<float>(width), -2.0F / static_cast<float>(height), -1.0F, 1.0F};
 }
 
 // The place of the eye of a view from the middle of the ground of its background. The picture ends at the dome, so an eye that leaves it sees the picture from the edge.
-math::Vec3 ViewState3D::getGroundEye(const ViewState3D& view, const lighting3d::Environment3D::Ground& ground) noexcept {
-    const math::DVec3 origin = view.world->getOrigin();
-    const math::DVec3 eye = math::DVec3::fromVec3(view.camera.position) + origin - ground.center;
+math::Vec3 ViewState3D::getGroundEye(const lighting3d::Environment3D::Ground& ground) const noexcept {
+    const math::DVec3 worldOrigin = world->getOrigin();
+    const math::DVec3 eye = math::DVec3::fromVec3(camera.position) + worldOrigin - ground.center;
     const double away = eye.getLength();
     const double farthest = static_cast<double>(ground.radius) * kGroundReach;
     return (away > farthest ? eye * (farthest / away) : eye).toVec3();
 }
 
-bool ViewState3D::showsSkyShader(const ViewState3D& view) noexcept {
-    const std::optional<lighting3d::Environment3D>& environment = getEnvironment(view);
-    if (!view.environment || view.camera.clear != Camera3D::Clear::Environment) {
+bool ViewState3D::showsSkyShader() const noexcept {
+    const std::optional<lighting3d::Environment3D>& background = getEnvironment();
+    if (!background || camera.clear != Camera3D::Clear::Environment) {
         return false;
     }
 
-    const lighting3d::Environment3D::Options& options = environment->getOptions();
+    const lighting3d::Environment3D::Options& options = background->getOptions();
     return options.sky == lighting3d::Environment3D::Sky::Shader && options.background.blur == 0.0F && !options.background.ground;
 }
 
-bool ViewState3D::keepsPicture(const ViewState3D& view) noexcept {
-    return view.capture != 0 || view.prepares || view.skyFace || view.probeFace || view.cells;
+bool ViewState3D::keepsPicture() const noexcept {
+    return capture != 0 || prepares || skyFace || probeFace || cells;
 }
 
 // Each tile of a capture and each frame of it draws a picture of its own, so a capture keeps none.
-bool ViewState3D::keepsColors(const ViewState3D& view) noexcept {
-    return view.camera.clear == Camera3D::Clear::None && view.pictured && view.capture == 0;
+bool ViewState3D::keepsColors() const noexcept {
+    return camera.clear == Camera3D::Clear::None && pictured && capture == 0;
 }
 
-bool ViewState3D::keepsDepth(const ViewState3D& view) noexcept {
-    return keepsColors(view) && view.storedDepth;
+bool ViewState3D::keepsDepth() const noexcept {
+    return keepsColors() && storedDepth;
 }
 
-bool ViewState3D::showsClouds(const ViewState3D& view) noexcept {
-    return view.sky && CloudLayers3D::isVisible(getEnvironment(view)->getOptions());
+bool ViewState3D::showsClouds() const noexcept {
+    return sky && CloudLayers3D::isVisible(getEnvironment()->getOptions());
 }
 
-math::Vec3 ViewState3D::getSkyEye(const ViewState3D& view) noexcept {
-    return view.cells ? math::Vec3{} : view.camera.position;
+math::Vec3 ViewState3D::getSkyEye() const noexcept {
+    return cells ? math::Vec3{} : camera.position;
 }
 
-const std::optional<lighting3d::Environment3D>& ViewState3D::getEnvironment(const ViewState3D& view) noexcept {
-    return view.heldEnvironment ? view.heldEnvironment : getOwnEnvironment(view);
+const std::optional<lighting3d::Environment3D>& ViewState3D::getEnvironment() const noexcept {
+    return heldEnvironment ? heldEnvironment : getOwnEnvironment();
 }
 
-math::Quat ViewState3D::getWorldTurn(const ViewState3D& view) noexcept {
-    return view.camera.environment ? math::Quat::identity() : view.world->getEnvironmentRotation();
+math::Quat ViewState3D::getWorldTurn() const noexcept {
+    return camera.environment ? math::Quat::identity() : world->getEnvironmentRotation();
 }
 
-const std::optional<lighting3d::Environment3D>& ViewState3D::getOwnEnvironment(const ViewState3D& view) noexcept {
-    return view.camera.environment ? view.camera.environment : view.world->getEnvironment();
+const std::optional<lighting3d::Environment3D>& ViewState3D::getOwnEnvironment() const noexcept {
+    return camera.environment ? camera.environment : world->getEnvironment();
 }
 
-std::span<const lighting3d::Light3D> ViewState3D::getLights(const ViewState3D& view) noexcept {
-    return view.dimsLights ? std::span<const lighting3d::Light3D>(view.dimmedLights) : view.world->getLights();
+std::span<const lighting3d::Light3D> ViewState3D::getLights() const noexcept {
+    return dimsLights ? std::span<const lighting3d::Light3D>(dimmedLights) : world->getLights();
 }
 
 // The scale and offset of the texture coordinates of the image across the view: the image fills the view when stretched, fills its longer side and loses the edges of the other when it covers, and fills its shorter side with bars along the other when the view contains it.
@@ -330,33 +330,33 @@ math::Mat4 ViewState3D::getTurn(const math::Mat4& viewMatrix) noexcept {
 }
 
 // The sky of an atmosphere stands still in its world while its stars turn, and the stars are what shows where the sky moved to.
-std::optional<math::Quat> ViewState3D::getSkyRotation(const ViewState3D& view) {
-    const Camera3D::Background& background = view.camera.background;
-    if (view.camera.clear == Camera3D::Clear::Image && background.projection != Camera3D::BackgroundProjection::Flat) {
+std::optional<math::Quat> ViewState3D::getSkyRotation() const {
+    const Camera3D::Background& background = camera.background;
+    if (camera.clear == Camera3D::Clear::Image && background.projection != Camera3D::BackgroundProjection::Flat) {
         return math::Quat::fromAxisAngle(math::Vec3::up(), background.rotation);
     }
 
-    if (view.camera.clear != Camera3D::Clear::Environment || !view.environment) {
+    if (camera.clear != Camera3D::Clear::Environment || !environment) {
         return std::nullopt;
     }
 
-    const lighting3d::Environment3D::Options& options = getEnvironment(view)->getOptions();
+    const lighting3d::Environment3D::Options& options = getEnvironment()->getOptions();
     const bool holdsAir = options.sky == lighting3d::Environment3D::Sky::Atmosphere;
-    return holdsAir ? getStarRotation(view) : (view.environmentRotation * options.background.rotation).getNormalized();
+    return holdsAir ? getStarRotation() : (environmentRotation * options.background.rotation).getNormalized();
 }
 
 // The stars of an atmosphere turn with the rotation of its environment, and with that of the world where the world names it.
-math::Quat ViewState3D::getStarRotation(const ViewState3D& view) {
-    return (getWorldTurn(view) * getEnvironment(view)->getOptions().rotation).getNormalized();
+math::Quat ViewState3D::getStarRotation() const {
+    return (getWorldTurn() * getEnvironment()->getOptions().rotation).getNormalized();
 }
 
 // The ground that the picture behind a view lies on, or nothing for a sky that is far away on every side.
-const lighting3d::Environment3D::Ground* ViewState3D::findSkyGround(const ViewState3D& view) {
-    if (view.camera.clear != Camera3D::Clear::Environment || !view.environment) {
+const lighting3d::Environment3D::Ground* ViewState3D::findSkyGround() const {
+    if (camera.clear != Camera3D::Clear::Environment || !environment) {
         return nullptr;
     }
 
-    const std::optional<lighting3d::Environment3D::Ground>& ground = getEnvironment(view)->getOptions().background.ground;
+    const std::optional<lighting3d::Environment3D::Ground>& ground = getEnvironment()->getOptions().background.ground;
     return ground ? &*ground : nullptr;
 }
 
@@ -406,8 +406,8 @@ ViewTile3D ViewState3D::scaleTile(const ViewTile3D& tile, float scale) noexcept 
 }
 
 // The effects of a tile of a capture count the frames of the tile, so every tile draws the same noise and jitter in the same frame of its own, and the effects of a view of the screen count the frames of its slot, so a view draws the same sequence from its first frame whatever the engine drew before it.
-std::uint64_t ViewState3D::getEffectFrame(const ViewState3D& view) noexcept {
-    return view.capture != 0 ? view.tileFrame : view.slotFrame;
+std::uint64_t ViewState3D::getEffectFrame() const noexcept {
+    return capture != 0 ? tileFrame : slotFrame;
 }
 
 // The projection of a part of the whole image: the rows of clip space along x and y scale the part to the range from -1 to 1 and move its middle to the middle, times the row of w so the move holds at every depth, as the jitter of a camera does. The rows of an image run down from its top, and y runs up in clip space.
@@ -462,6 +462,24 @@ math::DVec3 ViewState3D::followCamera(const RenderWorld3D& world, math::DVec3& o
     }
 
     return offset;
+}
+
+bool ViewState3D::readsScreenLight() const noexcept {
+    return outputs.reflections || outputs.indirect || outputs.occlusion != gpu::Device::ColorMask::None || screenShadowCount > 0 || keptTraits.screen;
+}
+
+RenderState3D ViewState3D::getViewState(const RenderState3D& render) const noexcept {
+    RenderState3D drawn = render;
+    drawn.stencilDepth = stencilDepth;
+    if (!stencilDepth) {
+        drawn.stencil.reset();
+    }
+
+    return drawn;
+}
+
+bool ViewState3D::testsStencil(const Material3D& material) const noexcept {
+    return stencilDepth && material.getOptions().stencil.has_value();
 }
 
 } // namespace haylen::graphics3d

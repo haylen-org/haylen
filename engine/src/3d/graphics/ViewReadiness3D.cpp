@@ -79,7 +79,7 @@ bool ViewReadiness3D::drawsCamera(const Camera3D& camera) {
 
 // The first light of a view with a shadow, or the last one that leaves, gives every surface other programs. The view draws without the shadows that come and keeps the programs of those that left until the others are ready.
 void ViewReadiness3D::holdLights(ViewState3D& view, std::size_t taken) const {
-    const std::span<const lighting3d::Light3D> lights = ViewState3D::getLights(view);
+    const std::span<const lighting3d::Light3D> lights = view.getLights();
     ViewState3D::LightTraits traits;
     for (std::size_t index = 0; index < taken; ++index) {
         const lighting3d::Light3D& light = lights[view.lightCandidates[index].place];
@@ -172,7 +172,7 @@ SurfaceTraits3D ViewReadiness3D::getSurfaceTraits(const ViewState3D& view) noexc
         .transmissive = view.transmissiveDraws > 0,
         .soft = view.softDraws > 0,
         .splats = view.splatDraws > 0,
-        .surfaces = ViewState3D::drawsGBuffer(view),
+        .surfaces = view.drawsGBuffer(),
     };
 }
 

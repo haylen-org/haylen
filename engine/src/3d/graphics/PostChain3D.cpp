@@ -365,7 +365,7 @@ void PostChain3D::keepColors(const ViewState3D& view) {
 
     constexpr std::array<std::string_view, 1> kAdditive{"additive"};
     const std::span<const std::string_view> features = adds ? std::span<const std::string_view>(kAdditive) : std::span<const std::string_view>();
-    const int passViews = ViewState3D::getViews(view);
+    const int passViews = view.getViews();
     const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(shared.composer, *viewOutput.getPresentShader(), "present3d", features, shared.deviceSupport.getColorFormat(), gpu::Device::ColorMask::All, passViews);
     const ViewOutput3D::PresentBlock block{.settings = {0.0F, 0.0F, encodes ? 1.0F : 0.0F, 0.0F}, .area = {0.0F, 0.0F, static_cast<float>(view.areaWidth), static_cast<float>(view.areaHeight)}, .display = {view.peak, view.wideGamut ? 1.0F : 0.0F, 0.0F, 0.0F}};
     const gpu::Device::ColorAttachment colors{.image = view.colors.get(), .load = gpu::Device::Load::DontCare};
@@ -379,7 +379,7 @@ void PostChain3D::drawDisplay(ViewState3D& view) {
         return;
     }
 
-    const int passViews = ViewState3D::getViews(view);
+    const int passViews = view.getViews();
     const gpu::Device::Bindings bindings = viewOutput.makeOutputBindings(view);
     ViewOutput3D::OutputBlock block = ViewOutput3D::makeOutputBlock(view);
     block.settings = {0.0F, 0.0F, block.settings[2], 1.0F};
@@ -491,7 +491,7 @@ std::size_t PostChain3D::countEarlier(const ViewState3D& view, std::size_t index
 void PostChain3D::runPostEffects(ViewState3D& view, PostEffect3D::Stage stage) {
     const bool scene = stage == PostEffect3D::Stage::Scene;
     const bool shown = stage == PostEffect3D::Stage::Display || stage == PostEffect3D::Stage::Output;
-    const ViewState3D::StepImages& images = ViewState3D::getStageImages(view, stage);
+    const ViewState3D::StepImages& images = view.getStageImages(stage);
     const bool resized = images.shape.width != view.width || images.shape.height != view.height;
     const bool holds = scene ? view.history : shown ? view.continues : view.lightHolds;
     std::array<ViewEffect3D::Eye, gpu::Device::kMultiviewViews> storage{};
@@ -513,7 +513,7 @@ void PostChain3D::runPostEffects(ViewState3D& view, PostEffect3D::Stage stage) {
             .tier = shared.deviceSupport.getTier(),
             .view = view.slot,
             .images = EffectImages3D(shared.device, view.effectImages, {.kind = EffectImages3D::Kind::PostEffect, .name = view.postEntries[index]->name, .place = countEarlier(view, index), .continues = holds}),
-            .frame = ViewState3D::getEffectFrame(view),
+            .frame = view.getEffectFrame(),
             .width = images.shape.width,
             .height = images.shape.height,
             .pixelsPerPoint = resized ? shared.pixelsPerPoint : shared.getViewPixelsPerPoint(view),
@@ -525,10 +525,10 @@ void PostChain3D::runPostEffects(ViewState3D& view, PostEffect3D::Stage stage) {
             .additive = view.additive,
             .additiveOutput = additiveOutput,
             .eyes = eyes,
-            .lights = ViewState3D::getLights(view),
-            .skyIlluminance = ViewState3D::getSkyIlluminance(view),
+            .lights = view.getLights(),
+            .skyIlluminance = view.getSkyIlluminance(),
             .probeLight = view.litByProbes ? view.eyeLight.getTexture() : graphics::Texture{},
-            .depth = ViewState3D::drawsGBuffer(view) ? view.surfaceDepths[view.depthIndex].get() : gpu::Device::Image{},
+            .depth = view.drawsGBuffer() ? view.surfaceDepths[view.depthIndex].get() : gpu::Device::Image{},
             .farDepth = shared.depth.reversedDepth ? 0.0F : 1.0F,
             .normals = view.surfaceNormals.get(),
             .motion = view.motion.get(),
@@ -642,7 +642,7 @@ void PostChain3D::antialias(ViewState3D& view) {
         .tier = shared.deviceSupport.getTier(),
         .view = view.slot,
         .images = EffectImages3D(shared.device, view.effectImages, {.kind = EffectImages3D::Kind::Antialiasing, .name = view.camera.antialiasing, .continues = view.smooths}),
-        .frame = ViewState3D::getEffectFrame(view),
+        .frame = view.getEffectFrame(),
         .eyes = shared.makeEyes(view, false, storage),
         .width = view.width,
         .height = view.height,
@@ -696,7 +696,7 @@ void PostChain3D::runEffects(ViewState3D& view) {
         .tier = shared.deviceSupport.getTier(),
         .view = view.slot,
         .images = EffectImages3D(shared.device, view.effectImages, {.continues = view.history}),
-        .frame = ViewState3D::getEffectFrame(view),
+        .frame = view.getEffectFrame(),
         .stillFrames = view.stillFrames,
         .width = view.width,
         .height = view.height,
@@ -747,7 +747,7 @@ void PostChain3D::keepLight(const ViewState3D& view) {
     bindings.samplers[0] = shared.device.getSampler({.filter = filter, .mipmaps = false});
     const LuminanceBlock settings{.settings = {1.0F / view.exposure, view.compresses ? 1.0F : 0.0F, 0.0F, 0.0F}};
     const gpu::Device::ColorAttachment color{.image = view.previousLight.get(), .load = gpu::Device::Load::DontCare};
-    const int passViews = ViewState3D::getViews(view);
+    const int passViews = view.getViews();
     const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(shared.composer, *historyShader, "history3d", {}, ViewEffect3D::kLightFormat, gpu::Device::ColorMask::All, passViews);
     ScreenPass3D::draw(shared.device, shared.composer, color, view.width, view.height, pipeline, bindings, std::as_bytes(std::span(&settings, 1)), "haylen-history3d-pass", passViews);
     ++shared.stats.passes;
@@ -767,7 +767,7 @@ bool PostChain3D::canAdapt(const Camera3D& camera) const {
 // The light of the view goes into the logarithms of its luminance, which shrink to their average in one texel, and the exposure of the frame before moves toward the one that takes that average to middle gray, by the speeds of the camera over the time of the frame.
 void PostChain3D::adaptExposure(ViewState3D& view, bool waits) {
     // An exposure measures only a whole picture, and each of its passes reads the one before it.
-    const std::array<gpu::Device::Pipeline, 3> steps{getExposurePipeline("exposure3d_luminance", ViewState3D::getViews(view) > 1), getExposurePipeline("exposure3d_reduce", false), getExposurePipeline("exposure3d_adapt", false)};
+    const std::array<gpu::Device::Pipeline, 3> steps{getExposurePipeline("exposure3d_luminance", view.getViews() > 1), getExposurePipeline("exposure3d_reduce", false), getExposurePipeline("exposure3d_adapt", false)};
     const auto compiling = std::ranges::count_if(steps, [this](gpu::Device::Pipeline step) { return shared.waitsForPipeline(step); });
     if (compiling > 0 || waits) {
         return;
@@ -791,7 +791,7 @@ void PostChain3D::adaptExposure(ViewState3D& view, bool waits) {
     measure.samplers[0] = shared.device.getSampler({.filter = graphics::Texture::Filter::Linear});
     const float lookup = 1.0F / static_cast<float>(4 * kLuminanceSides[0]);
     const LuminanceBlock luminance{.settings = {lookup, lookup, view.compresses ? 1.0F : 0.0F, 0.0F}};
-    drawExposurePass(view.luminance[0], "exposure3d_luminance", ViewState3D::getViews(view) > 1, measure, std::as_bytes(std::span(&luminance, 1)));
+    drawExposurePass(view.luminance[0], "exposure3d_luminance", view.getViews() > 1, measure, std::as_bytes(std::span(&luminance, 1)));
 
     for (std::size_t index = 1; index < kLuminanceSides.size(); ++index) {
         gpu::Device::Bindings reduce;

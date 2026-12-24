@@ -40,7 +40,7 @@ void CloudDrawer3D::marchClouds(ViewState3D& view) {
 
 // The clouds take the light that the sky draws with.
 void CloudDrawer3D::layClouds(const ViewState3D& view, bool adds) {
-    const lighting3d::Environment3D::Options& options = ViewState3D::getEnvironment(view)->getOptions();
+    const lighting3d::Environment3D::Options& options = view.getEnvironment()->getOptions();
     std::array<CloudVolumes3D::Eye, gpu::Device::kMultiviewViews> eyes{};
     const CloudVolumes3D::Target target{
         .format = view.format,
@@ -50,7 +50,7 @@ void CloudDrawer3D::layClouds(const ViewState3D& view, bool adds) {
         .compresses = view.compresses,
         .unsignedLight = view.unsignedLight,
         .adds = adds,
-        .fog = ViewState3D::fogsBackground(view) ? std::optional(CloudVolumes3D::Fog{.lights = view.lightsBuffer.getGpuBuffer(), .cells = binder.getFogCells(view)}) : std::nullopt,
+        .fog = view.fogsBackground() ? std::optional(CloudVolumes3D::Fog{.lights = view.lightsBuffer.getGpuBuffer(), .cells = binder.getFogCells(view)}) : std::nullopt,
     };
     cloudVolumes.lay(view.cloudImages, makeCloudFrame(view, eyes), target);
     ++shared.stats.drawCalls;
@@ -58,8 +58,8 @@ void CloudDrawer3D::layClouds(const ViewState3D& view, bool adds) {
 }
 
 CloudVolumes3D::Frame CloudDrawer3D::makeCloudFrame(const ViewState3D& view, std::array<CloudVolumes3D::Eye, gpu::Device::kMultiviewViews>& eyes) const {
-    const auto count = static_cast<std::size_t>(ViewState3D::getViews(view));
-    const std::array<float, 4> place = ViewState3D::getSkyPlace(view);
+    const auto count = static_cast<std::size_t>(view.getViews());
+    const std::array<float, 4> place = view.getSkyPlace();
     for (std::size_t index = 0; index < count; ++index) {
         const ViewState3D& eye = index == 0 ? view : shared.views[*view.partner];
         const std::array<float, 16>& rows = eye.viewMatrix.values;
@@ -75,7 +75,7 @@ CloudVolumes3D::Frame CloudDrawer3D::makeCloudFrame(const ViewState3D& view, std
         };
     }
 
-    const lighting3d::Environment3D::Options& options = ViewState3D::getEnvironment(view)->getOptions();
+    const lighting3d::Environment3D::Options& options = view.getEnvironment()->getOptions();
     return {
         .eyes = std::span<const CloudVolumes3D::Eye>(eyes.data(), count),
         .width = view.width,
@@ -103,10 +103,10 @@ bool CloudDrawer3D::blends(const ViewState3D& view, const std::vector<Material3D
 
 // An instance draws whole, behind the clouds once enough of them lie between the eye and the point it sorts by to hide most of it, and before them again only once they became half as many, so one at their edge never flickers.
 bool CloudDrawer3D::isBehindClouds(ViewState3D& view, math::Vec3 point, std::uint64_t arrival) {
-    const lighting3d::Environment3D::Options& options = ViewState3D::getEnvironment(view)->getOptions();
+    const lighting3d::Environment3D::Options& options = view.getEnvironment()->getOptions();
     const std::size_t body = CloudVolumes3D::findVolume(options);
     const lighting3d::Environment3D::CloudLayer& layer = *options.clouds[body];
-    const math::Vec3 away = point - ViewState3D::getSightCamera(view).position;
+    const math::Vec3 away = point - view.getSightCamera().position;
     const auto base = static_cast<float>(view.sight.clouds[body].y);
     const float lowest = std::max(std::min(away.y, 0.0F), base);
     const float highest = std::min(std::max(away.y, 0.0F), base + layer.thickness);
@@ -131,12 +131,12 @@ std::size_t CloudDrawer3D::findCloudsCopied(const ViewState3D& view, const Rende
         return ViewState3D::kNoDraw;
     }
 
-    const auto first = std::ranges::find_if(view.draws, [](const DrawItem3D& draw) { return DrawItem3D::getDrawQueue(draw) >= DrawItem3D::Queue::Blend && (draw.key & SurfaceBits3D::kBeforeClouds) != 0; });
+    const auto first = std::ranges::find_if(view.draws, [](const DrawItem3D& draw) { return draw.getDrawQueue() >= DrawItem3D::Queue::Blend && (draw.key & SurfaceBits3D::kBeforeClouds) != 0; });
     const auto index = static_cast<std::size_t>(first - view.draws.begin());
-    if (index == 0 || index >= end || DrawItem3D::getDrawQueue(view.draws[index - 1]) != DrawItem3D::Queue::Blend) {
+    if (index == 0 || index >= end || view.draws[index - 1].getDrawQueue() != DrawItem3D::Queue::Blend) {
         return ViewState3D::kNoDraw;
     }
-    return Material3D::isTransmissive(DrawItem3D::getDrawMaterial(view, instances, *first).getOptions()) ? index : ViewState3D::kNoDraw;
+    return Material3D::isTransmissive(first->getDrawMaterial(view, instances).getOptions()) ? index : ViewState3D::kNoDraw;
 }
 
 } // namespace haylen::graphics3d

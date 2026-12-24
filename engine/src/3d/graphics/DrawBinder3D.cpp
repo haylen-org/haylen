@@ -69,7 +69,7 @@ int DrawBinder3D::bindMesh(gpu::Device::Bindings& bindings, const Mesh3D& mesh, 
 
     if (draw.shells > 0) {
         bindShells(bindings, records, buffer, stream, draw, instances);
-        return static_cast<int>(DrawItem3D::getDrawnCopies(draw, instances) * draw.shells);
+        return static_cast<int>(draw.getDrawnCopies(instances) * draw.shells);
     }
 
     // A draw whose copies the GPU culls reads the places that its task keeps, whose count the arguments of the task hold.
@@ -78,7 +78,7 @@ int DrawBinder3D::bindMesh(gpu::Device::Bindings& bindings, const Mesh3D& mesh, 
         bindings.storageBuffers[SurfaceSlots3D::kInstanceRecordsStorage] = stream.culling.getTasks()[task].records;
         bindings.vertexBuffers[records] = stream.culling.getKept().getGpuBuffer();
         bindings.vertexOffsets[records] = static_cast<int>(stream.culling.getTarget(task) * RecordStream3D::kInstanceIndexSize);
-        return static_cast<int>(DrawItem3D::getCullingCopies(draw, instances));
+        return static_cast<int>(draw.getCullingCopies(instances));
     }
 
     // The joined draws of a pool find their instances from the first instance of their arguments, which count from the start of the stream.
@@ -105,8 +105,8 @@ int DrawBinder3D::bindMesh(gpu::Device::Bindings& bindings, const Mesh3D& mesh, 
     }
 
     bindings.vertexBuffers[records] = (draw.range.listed ? stream.buffer : buffer.batches[draw.place].buffer).getGpuBuffer();
-    bindings.vertexOffsets[records] = static_cast<int>(DrawItem3D::getFirstCopy(draw, instances) * Renderer3D::kInstanceRecordSize);
-    return static_cast<int>(DrawItem3D::getDrawnCopies(draw, instances));
+    bindings.vertexOffsets[records] = static_cast<int>(draw.getFirstCopy(instances) * Renderer3D::kInstanceRecordSize);
+    return static_cast<int>(draw.getDrawnCopies(instances));
 }
 
 // The first of the joined draws of a pool draws all of them through their arguments. Returns the instances that the draw hands the GPU, which may cull some of them itself.
@@ -183,8 +183,8 @@ int DrawBinder3D::bindInstanceIndices(gpu::Device::Bindings& bindings, std::size
         bindings.vertexBuffers[slot] = stream.buffer.getGpuBuffer();
     }
 
-    bindings.vertexOffsets[slot] = static_cast<int>(DrawItem3D::getFirstCopy(draw, instances) * RecordStream3D::kInstanceIndexSize);
-    return static_cast<int>(DrawItem3D::getDrawnCopies(draw, instances));
+    bindings.vertexOffsets[slot] = static_cast<int>(draw.getFirstCopy(instances) * RecordStream3D::kInstanceIndexSize);
+    return static_cast<int>(draw.getDrawnCopies(instances));
 }
 
 // The shells of a draw read the entries of its stream on the modern tier, whose records lie in the storage buffer of its world or of its batch, and the records of the shells themselves on the portable one.

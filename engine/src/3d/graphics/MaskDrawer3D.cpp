@@ -59,7 +59,7 @@ void MaskDrawer3D::collectOutlines(ViewState3D& view) {
     }
 
     for (const DrawItem3D& draw : view.draws) {
-        if (!DrawItem3D::coversMask(view, instances, draw)) {
+        if (!draw.coversMask(view, instances)) {
             continue;
         }
 
@@ -70,7 +70,7 @@ void MaskDrawer3D::collectOutlines(ViewState3D& view) {
                 continue;
             }
 
-            view.outlineDraws.push_back(DrawItem3D::takeCopy(draw, instances, member, place));
+            view.outlineDraws.push_back(draw.takeCopy(instances, member, place));
             view.outlineStyles.push_back(view.outline.addStyle(*outline));
             const math::Rect2D reach = ViewState3D::getPixelBounds(steady, instances.bounds[place], view.width, view.height);
             if (!reach.isEmpty()) {
@@ -92,7 +92,7 @@ void MaskDrawer3D::prepareOutlines(ViewState3D& view) {
     }
 
     const int samples = shared.deviceSupport.drawsSamples(view.samples, SurfaceMask3D::kFormat) ? view.samples : 1;
-    view.outline.prepare(shared.device, view.width, view.height, samples, ViewState3D::getViews(view), getMaskDepthFormat(view));
+    view.outline.prepare(shared.device, view.width, view.height, samples, view.getViews(), getMaskDepthFormat(view));
 }
 
 // The mask draws through the projection of the view without the jitter of its antialiasing, so the outline holds still while the antialiasing gathers frames, and its own depth keeps the nearest outlined surface of each sample. The first eye of a pair that draws in one pass of two views draws the mask of both eyes at once.
@@ -103,7 +103,7 @@ void MaskDrawer3D::drawOutlines(ViewState3D& view) {
 
     gpu::Device& gpu = shared.device.getGpu();
     const gpu::Device::ColorAttachment color = view.outline.getMask().getColorAttachment();
-    shared.composer.beginPass({.colors = std::span(&color, 1), .depthStencil = view.outline.getMask().getDepthAttachment(shared.depth.reversedDepth ? 0.0F : 1.0F), .label = "haylen-outline3d-mask", .views = ViewState3D::getViews(view)});
+    shared.composer.beginPass({.colors = std::span(&color, 1), .depthStencil = view.outline.getMask().getDepthAttachment(shared.depth.reversedDepth ? 0.0F : 1.0F), .label = "haylen-outline3d-mask", .views = view.getViews()});
     ++shared.stats.passes;
 
     const math::Rect2D pixels{0.0F, 0.0F, static_cast<float>(view.width), static_cast<float>(view.height)};
@@ -142,7 +142,7 @@ MaskDrawer3D::MaskView MaskDrawer3D::makeMaskView(const ViewState3D& view, bool 
 gpu::Device::Pipeline MaskDrawer3D::getMaskPipeline(const ViewState3D& view, const DrawItem3D& draw, const MaskInk3D& ink, int samples) {
     const RenderWorld3D::Instances instances = view.world->getInstances();
     const Mesh3D& mesh = shared.getDrawMesh(instances, draw);
-    const Material3D& material = DrawItem3D::getPartedMaterial(view, instances, draw);
+    const Material3D& material = draw.getPartedMaterial(view, instances);
     return getOutlinePipeline(variants.getSurfaceShader(material), SurfaceVariants3D::getMaskBits(view, draw, mesh, material, ink), mesh, samples, ink.layers, getMaskState(view, draw));
 }
 
@@ -156,7 +156,7 @@ gpu::Device::PixelFormat MaskDrawer3D::getMaskDepthFormat(const ViewState3D& vie
 }
 
 RenderState3D MaskDrawer3D::getMaskState(const ViewState3D& view, const DrawItem3D& draw) const noexcept {
-    RenderState3D render = DrawItem3D::isCap(draw) ? DrawItem3D::getCapState(draw) : RenderState3D{};
+    RenderState3D render = draw.isCap() ? draw.getCapState() : RenderState3D{};
     render.stencilDepth = masksStencil(view);
     return render;
 }
@@ -167,7 +167,7 @@ void MaskDrawer3D::drawMaskSurface(const ViewState3D& view, const MaskView& mask
     const RenderWorld3D::Instances instances = view.world->getInstances();
     const Mesh3D& mesh = shared.getDrawMesh(instances, draw);
     const MeshData3D::Submesh& submesh = mesh.getSubmeshes(draw.level)[draw.submesh];
-    const Material3D& material = DrawItem3D::getPartedMaterial(view, instances, draw);
+    const Material3D& material = draw.getPartedMaterial(view, instances);
     std::optional<DrawItem3D::IndexRange> range = DrawItem3D::getIndexRange(mesh, submesh);
     if (!range) {
         return;
@@ -206,7 +206,7 @@ void MaskDrawer3D::drawMaskSurface(const ViewState3D& view, const MaskView& mask
         ++shared.stats.pipelineChanges;
     }
 
-    if (DrawItem3D::isCap(draw)) {
+    if (draw.isCap()) {
         shared.applyStencilReference(0, applied);
     }
 
@@ -239,14 +239,14 @@ void MaskDrawer3D::drawMaskSurface(const ViewState3D& view, const MaskView& mask
         const bool numbered = ink.texel != MaskInk3D::Texel::None;
         const float tolerance = options.overlay ? 1.0F : Outline3D::kDepthTolerance;
         const float cut = options.alphaMode == Material3D::AlphaMode::Blend ? ink.minAlpha : 0.0F;
-        binder.applyMaterial(pipeline, material, DrawItem3D::getAlphaDraw(options, 1), view.alphaNoise, view, mask.block.viewProjection, DrawItem3D::getDrawClip(view, instances, draw, material), {ink.value, numbered ? cut : tolerance, static_cast<float>(ink.texel), 0.0F});
+        binder.applyMaterial(pipeline, material, DrawItem3D::getAlphaDraw(options, 1), view.alphaNoise, view, mask.block.viewProjection, draw.getDrawClip(view, instances, material), {ink.value, numbered ? cut : tolerance, static_cast<float>(ink.texel), 0.0F});
         applied.material = &material;
         applied.version = material.getVersion();
         applied.ink = ink;
         applied.clips = draw.clips;
     }
 
-    binder.drawIndices(*range, copies, ViewState3D::getViews(view) == 1);
+    binder.drawIndices(*range, copies, view.getViews() == 1);
     binder.countDraw(static_cast<std::size_t>(copies) * (range->count / (lines ? 6 : 3)));
 }
 
@@ -332,14 +332,14 @@ void MaskDrawer3D::collectPostMasks(ViewState3D& view) {
         }
 
         for (const DrawItem3D& draw : view.draws) {
-            if (!DrawItem3D::coversMask(view, instances, draw)) {
+            if (!draw.coversMask(view, instances)) {
                 continue;
             }
 
             for (std::uint32_t member = 0; member < draw.copies; ++member) {
                 const std::uint32_t place = draw.copies > 1 ? stream.runPlaces[draw.first + member] : draw.place;
                 if (matches(place)) {
-                    pass.draws.push_back(DrawItem3D::takeCopy(draw, instances, member, place));
+                    pass.draws.push_back(draw.takeCopy(instances, member, place));
                 }
             }
         }
@@ -354,7 +354,7 @@ void MaskDrawer3D::preparePostMasks(ViewState3D& view) {
     const int samples = shared.deviceSupport.drawsSamples(view.samples, SurfaceMask3D::kFormat) ? view.samples : 1;
     for (std::size_t index = 0; index < view.postMasks.size(); ++index) {
         if (index < view.postMaskCount && view.eyeLayer != 1) {
-            view.postMasks[index].mask.prepare(shared.device, view.width, view.height, samples, ViewState3D::getViews(view), getMaskDepthFormat(view));
+            view.postMasks[index].mask.prepare(shared.device, view.width, view.height, samples, view.getViews(), getMaskDepthFormat(view));
         } else {
             view.postMasks[index].mask.release();
         }
@@ -368,7 +368,7 @@ void MaskDrawer3D::drawPostMasks(ViewState3D& view) {
     for (std::size_t index = 0; index < view.postMaskCount; ++index) {
         const ViewState3D::PostMaskPass& pass = view.postMasks[index];
         const gpu::Device::ColorAttachment color = pass.mask.getColorAttachment();
-        shared.composer.beginPass({.colors = std::span(&color, 1), .depthStencil = pass.mask.getDepthAttachment(shared.depth.reversedDepth ? 0.0F : 1.0F), .label = "haylen-post3d-mask", .views = ViewState3D::getViews(view)});
+        shared.composer.beginPass({.colors = std::span(&color, 1), .depthStencil = pass.mask.getDepthAttachment(shared.depth.reversedDepth ? 0.0F : 1.0F), .label = "haylen-post3d-mask", .views = view.getViews()});
         ++shared.stats.passes;
         gpu.applyViewport(pixels);
         gpu.applyScissor(pixels);
@@ -377,7 +377,7 @@ void MaskDrawer3D::drawPostMasks(ViewState3D& view) {
         const RenderWorld3D::Instances instances = view.world->getInstances();
         AppliedState3D applied;
         for (const DrawItem3D& draw : pass.draws) {
-            if (!DrawItem3D::isCloud(instances, draw)) {
+            if (!draw.isCloud(instances)) {
                 drawMaskSurface(view, mask, draw, {}, pass.mask.getSamples(), applied);
             }
         }
@@ -405,7 +405,7 @@ void MaskDrawer3D::drawMaskClouds(const ViewState3D& view, const ViewState3D::Po
     const RenderWorld3D::Instances instances = view.world->getInstances();
     const SplatDrawer3D::Target target{.format = SurfaceMask3D::kFormat, .depthFormat = getMaskDepthFormat(view), .samples = pass.mask.getSamples(), .sceneDepth = view.surfaceDepths[view.depthIndex].get(), .tolerance = Outline3D::kDepthTolerance};
     for (const DrawItem3D& draw : pass.draws) {
-        if (DrawItem3D::isCloud(instances, draw)) {
+        if (draw.isCloud(instances)) {
             splatLayer.drawCloud(view, draw, look, SplatDrawer3D::Part::Seen, target);
         }
     }
@@ -418,7 +418,7 @@ gpu::Device::Image MaskDrawer3D::mixPostMask(const ViewState3D& view, std::size_
         maskShader->prepare(shared.device);
     }
 
-    const ViewState3D::StepImages::Shape& shape = ViewState3D::getStageImages(view, view.postEffects[index]->getStage()).shape;
+    const ViewState3D::StepImages::Shape& shape = view.getStageImages(view.postEffects[index]->getStage()).shape;
     const auto spare = std::ranges::find_if(images, [&](const graphics::GpuObject<gpu::Device::Image>& image) { return image.get() != before && image.get() != after; });
     const gpu::Device::Image target = spare->get();
 
@@ -431,7 +431,7 @@ gpu::Device::Image MaskDrawer3D::mixPostMask(const ViewState3D& view, std::size_
     bindings.samplers[1] = shared.device.getSampler({.filter = graphics::Texture::Filter::Nearest});
     bindings.textures[2] = pass.mask.getImage();
     bindings.samplers[2] = shared.device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
-    const int layers = ViewState3D::getViews(view);
+    const int layers = view.getViews();
     const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(shared.composer, *maskShader, "mask3d", {}, shape.format, gpu::Device::ColorMask::All, layers);
     const gpu::Device::ColorAttachment color{.image = target, .load = gpu::Device::Load::DontCare};
     ScreenPass3D::draw(shared.device, shared.composer, color, shape.width, shape.height, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-post3d-mix-pass", layers);

@@ -71,7 +71,7 @@ void ClipCapDrawer3D::writeCaps(ViewState3D& view, const WorldBuffer3D& buffer) 
 
 // The first of the materials of an instance that asks for caps gives those of the whole instance, whose body is solid between the faces of all its submeshes. A cap shows from the cut side of its plane alone, which only the views of one eye know ahead.
 void ClipCapDrawer3D::listCaps(ViewState3D& view, const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t level, std::uint32_t capped, std::span<const DrawItem3D::CopyRange> ranges) const {
-    const Camera3D& sight = ViewState3D::getSightCamera(view);
+    const Camera3D& sight = view.getSightCamera();
     const Mesh3D& mesh = instances.meshes[place];
     const Material3D& surface = DrawItem3D::getMaterial(instances.materials[place], mesh.getSubmeshes(level)[capped].material);
     const ClipOwners3D owners = ClipOwners3D::ofSurface(&sight, instances, place, surface);
@@ -116,7 +116,7 @@ void ClipCapDrawer3D::listCaps(ViewState3D& view, const RenderWorld3D::Instances
 
     view.readsTime = view.readsTime || DrawItem3D::readsTime(material);
     if (const std::optional<lighting3d::Environment3D>& environment = material.getOptions().reflectionEnvironment) {
-        ViewState3D::takeReflectionEnvironment(view, *environment);
+        view.takeReflectionEnvironment(*environment);
     }
 }
 

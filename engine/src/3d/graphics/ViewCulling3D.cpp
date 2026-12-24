@@ -110,8 +110,8 @@ void ViewCulling3D::listDraw(ViewState3D& view, const DrawItem3D& draw, const Re
         detailLevels.askLevels(view, {.sphere = instances.bounds[draw.place], .scale = ViewState3D::getLargestScale(instances, draw.place), .mesh = &mesh, .slot = mesh.getSubmeshes(draw.level)[draw.submesh].material}, material);
     }
 
-    view.splatDraws += DrawItem3D::isCloud(instances, draw) ? listed : 0U;
-    view.weightedDraws += DrawItem3D::isWeighted(view, instances, draw, material) ? listed : 0U;
+    view.splatDraws += draw.isCloud(instances) ? listed : 0U;
+    view.weightedDraws += draw.isWeighted(view, instances, material) ? listed : 0U;
     view.blendedDraws += DrawItem3D::getQueue(material) == DrawItem3D::Queue::Blend && !ViewState3D::isUntoned(material) ? listed : 0U;
     view.untonedDraws += ViewState3D::isUntoned(material) ? listed : 0U;
     view.stencilDraws += material.getOptions().stencil ? listed : 0U;
@@ -119,7 +119,7 @@ void ViewCulling3D::listDraw(ViewState3D& view, const DrawItem3D& draw, const Re
     view.readsTime = view.readsTime || DrawItem3D::readsTime(material);
     view.softDraws += DrawItem3D::isSoft(material) ? listed : 0U;
     if (const std::optional<lighting3d::Environment3D>& environment = material.getOptions().reflectionEnvironment) {
-        ViewState3D::takeReflectionEnvironment(view, *environment);
+        view.takeReflectionEnvironment(*environment);
     }
 }
 
@@ -229,7 +229,7 @@ void ViewCulling3D::cull(ViewState3D& view) const {
     }
 
     for (std::size_t index = 0; index < view.lightCandidates.size() - view.lightsCut; ++index) {
-        shared.foldTexture(view.digest, ViewState3D::getLights(view)[view.lightCandidates[index].place].cookie);
+        shared.foldTexture(view.digest, view.getLights()[view.lightCandidates[index].place].cookie);
     }
 
     if (view.prepares) {
@@ -402,7 +402,7 @@ LodLevels3D::Shown ViewCulling3D::showBlockLevel(ViewState3D& view, const Render
     const CopyBlocks3D::Block& entry = copies.getBlocks()[block];
     const math::Sphere3D whole = RenderWorld3D::placeBounds(entry.bounds, instances.transforms[place]);
     math::Sphere3D largest = RenderWorld3D::placeBounds({.center = entry.bounds.center, .radius = entry.radius}, instances.transforms[place]);
-    const math::Vec3 toEye = ViewState3D::getSightCamera(view).position - whole.center;
+    const math::Vec3 toEye = view.getSightCamera().position - whole.center;
     const float distance = toEye.getLength();
     if (distance > 0.0F) {
         largest.center = largest.center + toEye * (std::clamp(whole.radius - largest.radius, 0.0F, distance) / distance);
@@ -410,7 +410,7 @@ LodLevels3D::Shown ViewCulling3D::showBlockLevel(ViewState3D& view, const Render
 
     LodLevels3D& levels = view.blockLevels.at(instances.slots[place]).levels;
     const LodLevels3D::Instance instance{.slot = block, .generation = copies.getGeneration(), .mesh = mesh.getId()};
-    const float share = ViewState3D::getShare(view, largest, ViewState3D::getProjectionScale(view)) * instances.lodBiases[place];
+    const float share = view.getShare(largest, view.getProjectionScale()) * instances.lodBiases[place];
     const std::uint32_t picked = LodLevels3D::pick(mesh.getLods(), share, levels.getLevel(instance, entry.level));
     const LodLevels3D::Shown shown = levels.choose(instance, std::max(picked, mesh.getLoadedLevel()), instances.teleported[place] != 0);
     if (shown.wanted == shown.level || holds) {
@@ -494,7 +494,7 @@ void ViewCulling3D::showGroups(ViewState3D& view, const RenderWorld3D::Instances
 LodPrograms3D::Readiness ViewCulling3D::askGroup(ViewState3D& view, const RenderWorld3D::Instances& instances, std::uint32_t slot, std::uint32_t level, bool shadowed) const {
     const LodGroups3D& groups = view.world->getLodGroups();
     const LodGroups3D::Group& group = groups.getGroups()[slot];
-    const std::uint32_t layers = ViewState3D::getSightCamera(view).layers;
+    const std::uint32_t layers = view.getSightCamera().layers;
     LodPrograms3D::Readiness readiness = LodPrograms3D::Readiness::Ready;
     for (const std::uint32_t member : group.instances) {
         const std::uint32_t place = instances.placesOfSlots[member];
@@ -545,18 +545,18 @@ void ViewCulling3D::answerLevels(ViewState3D& view) {
     // The levels ask ahead of their draws, so their programs compile in the background for a view that shows too.
     shared.pipelineWaits.setPatient(true);
     const RenderWorld3D::Instances instances = view.world->getInstances();
-    const std::uint64_t surfaceBits = ViewState3D::getViewBits(view) | (view.motion.isValid() ? SurfaceBits3D::kMotionBit : 0U);
+    const std::uint64_t surfaceBits = view.getViewBits() | (view.motion.isValid() ? SurfaceBits3D::kMotionBit : 0U);
     std::vector<std::string_view> features;
     for (const ViewState3D::AskedDraw& asked : leader.askedDraws) {
         LodPrograms3D::Asked& level = leader.lodPrograms.getAsked()[asked.level];
         const Mesh3D& mesh = instances.meshes[asked.draw.place];
-        const Material3D& material = DrawItem3D::getDrawMaterial(leader, instances, asked.draw);
+        const Material3D& material = asked.draw.getDrawMaterial(leader, instances);
         const graphics::Shader& shader = variants.getSurfaceShader(material);
         const RenderState3D render = RenderState3D::of(material.getOptions());
-        const MeshState3D meshState = DrawItem3D::getMeshState(view, asked.draw, material, false);
+        const MeshState3D meshState = asked.draw.getMeshState(view, material, false);
         const std::uint64_t color = variants.getColorBits(view, asked.draw, mesh, material);
-        const std::uint64_t surface = SurfaceVariants3D::getSurfaceBits(mesh, material, SurfaceVariants3D::getPipelineBits(mesh, material, false, false)) | DrawItem3D::getDrawBits(asked.draw, mesh);
-        const bool drawsSurface = ViewState3D::drawsGBuffer(view);
+        const std::uint64_t surface = SurfaceVariants3D::getSurfaceBits(mesh, material, SurfaceVariants3D::getPipelineBits(mesh, material, false, false)) | asked.draw.getDrawBits(mesh);
+        const bool drawsSurface = view.drawsGBuffer();
         const bool drawsDepth = meshState.depthTest == MeshState3D::DepthTest::Equal;
         const bool cuts = variants.findNearestVariant(shader, (color | SurfaceBits3D::kMaskBit) & SurfaceBits3D::kMeshVariantBits, SurfaceVariants3D::Pass::View, features).has_value();
         const bool cutsSurface = !(drawsSurface || drawsDepth) || variants.findNearestVariant(shader, (surface | SurfaceBits3D::kMaskBit | surfaceBits) & ~(SurfaceBits3D::kLayoutBits | SurfaceBits3D::kContourNormalsBit), SurfaceVariants3D::Pass::Surfaces, features).has_value();
@@ -574,7 +574,7 @@ void ViewCulling3D::answerLevels(ViewState3D& view) {
             }
 
             if (drawsDepth) {
-                level.waits = gpu.getPipelineState(pipelines.getSurfacePipeline(shader, surface | mask | ViewState3D::getViewBits(view), mesh, view, true, false, render)) == gpu::Device::PipelineState::Compiling || level.waits;
+                level.waits = gpu.getPipelineState(pipelines.getSurfacePipeline(shader, surface | mask | view.getViewBits(), mesh, view, true, false, render)) == gpu::Device::PipelineState::Compiling || level.waits;
             }
         }
 
@@ -594,10 +594,10 @@ std::uint64_t ViewCulling3D::foldPrograms(const ViewState3D& view) const {
 }
 
 std::uint64_t ViewCulling3D::foldTraits(const ViewState3D& view) const {
-    const bool screen = DrawItem3D::readsScreenLight(view);
-    const std::array<bool, 7> traits{view.shadows.hasTiles(), view.shadows.pcss, view.shadows.moments, screen, view.prepassed, view.stencilDepth, ViewState3D::drawsGBuffer(view) && view.motion.isValid()};
-    std::uint64_t digest = ViewState3D::fold(ViewState3D::fold(ViewState3D::fold(0, ViewState3D::getViewBits(view)), static_cast<std::uint64_t>(view.samples)), static_cast<std::uint64_t>(view.format));
-    digest = ViewState3D::fold(digest, ViewState3D::drawsGBuffer(view) ? 1U : 0U);
+    const bool screen = view.readsScreenLight();
+    const std::array<bool, 7> traits{view.shadows.hasTiles(), view.shadows.pcss, view.shadows.moments, screen, view.prepassed, view.stencilDepth, view.drawsGBuffer() && view.motion.isValid()};
+    std::uint64_t digest = ViewState3D::fold(ViewState3D::fold(ViewState3D::fold(0, view.getViewBits()), static_cast<std::uint64_t>(view.samples)), static_cast<std::uint64_t>(view.format));
+    digest = ViewState3D::fold(digest, view.drawsGBuffer() ? 1U : 0U);
     for (const bool trait : traits) {
         digest = ViewState3D::fold(digest, trait ? 1U : 0U);
     }
@@ -615,7 +615,7 @@ bool ViewCulling3D::listInstance(ViewState3D& view, const RenderWorld3D::Instanc
     const Mesh3D& mesh = instances.meshes[place];
     const std::vector<Material3D>& materials = instances.materials[place];
     const std::span<const MeshData3D::Submesh> submeshes = mesh.getSubmeshes(level);
-    const Camera3D& sight = ViewState3D::getSightCamera(view);
+    const Camera3D& sight = view.getSightCamera();
     const std::optional<math::Vec3>& sortPoint = instances.sortPoints[place];
     const math::Vec3 sorted = sortPoint ? (instances.transforms[place] * math::Vec4::fromVec3(*sortPoint, 1.0F)).getXyz() : instances.bounds[place].center;
     const float distance = math::Vec3::dot(sorted - sight.position, sight.getForward());
@@ -672,7 +672,7 @@ bool ViewCulling3D::listInstance(ViewState3D& view, const RenderWorld3D::Instanc
 
 // An instance that the clip planes cut away draws nothing, and one that they keep whole draws as if it had none. A preparation draws each instance whole and cut, since a plane may reach it later. The splats of a cloud take no planes.
 ClipPlanes3D::Side ViewCulling3D::listSubmesh(ViewState3D& view, const DrawItem3D& draw, const RenderWorld3D::Instances& instances, const Material3D& material, const Listed& listed) const {
-    const ClipOwners3D owners = ClipOwners3D::ofSurface(&ViewState3D::getSightCamera(view), instances, draw.place, material);
+    const ClipOwners3D owners = ClipOwners3D::ofSurface(&view.getSightCamera(), instances, draw.place, material);
     if (instances.splats[draw.place] || !owners.cuts()) {
         listParts(view, draw, instances, material, listed);
         return ClipPlanes3D::Side::Kept;
@@ -717,7 +717,7 @@ void ViewCulling3D::listParts(ViewState3D& view, DrawItem3D draw, const RenderWo
 
 // Opaque and masked surfaces fade between two levels, while the blended ones, those without tone mapping and those over every surface show the level that comes from its first step, as the contours and the wireframes do.
 void ViewCulling3D::listSurface(ViewState3D& view, DrawItem3D draw, const RenderWorld3D::Instances& instances, const Material3D& material, Listing listing, std::span<const DrawItem3D::CopyRange> ranges) const {
-    const bool fades = DrawItem3D::getDrawQueue(draw) <= DrawItem3D::Queue::Mask && !ViewState3D::isUntoned(material) && !DrawItem3D::isCloud(instances, draw);
+    const bool fades = draw.getDrawQueue() <= DrawItem3D::Queue::Mask && !ViewState3D::isUntoned(material) && !draw.isCloud(instances);
     if (listing == Listing::Shown) {
         draw.fade = fades ? draw.fade : std::int8_t{0};
         listDraw(view, draw, instances, material, ranges);
@@ -741,7 +741,7 @@ void ViewCulling3D::listSurface(ViewState3D& view, DrawItem3D draw, const Render
 
 // A view that prepares draws one instance for all those that share a mesh, materials, layers, shadows, a stencil and what cuts them, at every level of detail, whether it is hidden, far away or out of sight, so the work follows the assets of the world and never the count of its instances.
 void ViewCulling3D::listPrepared(ViewState3D& view, const RenderWorld3D::Instances& instances, bool shadowed) const {
-    const std::uint32_t layers = ViewState3D::getSightCamera(view).layers;
+    const std::uint32_t layers = view.getSightCamera().layers;
     std::unordered_set<std::uint64_t> listed;
     view.prepared.clear();
     for (std::uint32_t place = 0; place < instances.meshes.size(); ++place) {
@@ -781,7 +781,7 @@ void ViewCulling3D::listPrepared(ViewState3D& view, const RenderWorld3D::Instanc
         }
 
         // The levels of the mesh and of its group fade through programs of their own, which the preparation waits for too.
-        if (drawn && (grouped || !mesh.getLods().empty()) && ViewState3D::getSightCamera(view).lodFadeDuration > 0.0F && shared.shaders.getFeatures().has(Features3D::kAlphaMask)) {
+        if (drawn && (grouped || !mesh.getLods().empty()) && view.getSightCamera().lodFadeDuration > 0.0F && shared.shaders.getFeatures().has(Features3D::kAlphaMask)) {
             for (std::uint32_t level = 0; level <= mesh.getLods().size(); ++level) {
                 askLevel(view, instances, place, level, shadowed);
             }
@@ -793,7 +793,7 @@ void ViewCulling3D::listPrepared(ViewState3D& view, const RenderWorld3D::Instanc
 void ViewCulling3D::classify(ViewState3D& view, const RenderWorld3D::Instances& instances) const {
     const math::Mat4& viewProjection = view.grouped ? view.planningViewProjection : view.viewProjection;
     const math::Frustum3D frustum = math::Frustum3D::fromMatrix(viewProjection, shared.depth.depthRange);
-    const Camera3D& sight = ViewState3D::getSightCamera(view);
+    const Camera3D& sight = view.getSightCamera();
     view.verdicts.resize(instances.meshes.size());
     // clang-format off
     shared.jobs.parallelFor(0, view.verdicts.size(), kClassifiedInstances, [&](std::size_t begin, std::size_t end) {
@@ -867,7 +867,7 @@ void ViewCulling3D::addCaster(std::vector<DrawItem3D>& casters, RecordStream3D& 
     }
 
     for (const DrawItem3D::CopyRange& range : std::span<const DrawItem3D::CopyRange>(stream.castRanges).subspan(found->first, found->count)) {
-        if (range.mirrored == DrawItem3D::isMirrored(draw)) {
+        if (range.mirrored == draw.isMirrored()) {
             casters.push_back(draw);
             casters.back().range = range;
         }
@@ -1023,7 +1023,7 @@ bool ViewCulling3D::isPooled(const DrawItem3D& draw, const RenderWorld3D::Instan
 bool ViewCulling3D::sharesPool(const DrawItem3D& draw, const DrawItem3D& first, const RenderWorld3D::Instances& instances, std::uint32_t receiverLayers) {
     const Mesh3D& mesh = instances.meshes[draw.place];
     const Mesh3D& firstMesh = instances.meshes[first.place];
-    if (mesh.getPoolId() != firstMesh.getPoolId() || draw.pass != first.pass || draw.part != first.part || draw.fade != first.fade || draw.clips != first.clips || DrawItem3D::getDrawBits(draw, mesh) != DrawItem3D::getDrawBits(first, firstMesh)) {
+    if (mesh.getPoolId() != firstMesh.getPoolId() || draw.pass != first.pass || draw.part != first.part || draw.fade != first.fade || draw.clips != first.clips || draw.getDrawBits(mesh) != first.getDrawBits(firstMesh)) {
         return false;
     }
 
@@ -1041,8 +1041,8 @@ void ViewCulling3D::addShells(DrawItem3D& draw, std::span<const DrawItem3D> memb
     const std::uint32_t last = std::max(draw.shells - 1, 1U);
     for (const DrawItem3D& member : members) {
         const RenderWorld3D::Batch& batch = instances.batches[member.place];
-        const std::uint32_t first = batch.batched ? DrawItem3D::getFirstCopy(member, instances) : member.place;
-        const std::uint32_t copies = batch.batched ? DrawItem3D::getDrawnCopies(member, instances) : 1U;
+        const std::uint32_t first = batch.batched ? member.getFirstCopy(instances) : member.place;
+        const std::uint32_t copies = batch.batched ? member.getDrawnCopies(instances) : 1U;
         for (std::uint32_t copy = first; copy < first + copies; ++copy) {
             const std::uint32_t record = member.range.listed ? stream.runPlaces[copy] : copy;
             for (std::uint32_t shell = 0; shell < draw.shells; ++shell) {

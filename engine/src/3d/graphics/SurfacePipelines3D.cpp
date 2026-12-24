@@ -112,8 +112,8 @@ gpu::Device::Pipeline SurfacePipelines3D::getMeshPipeline(const graphics::Shader
     const int samples = view.samples;
     const gpu::Device::PixelFormat format = meshState.alpha == MeshState3D::AlphaDraw::Weighted ? DeviceSupport3D::kSumsFormat : view.format;
     const std::uint64_t stateBits = static_cast<std::uint64_t>(meshState.faces) | (meshState.writesDepth ? 1ULL << 2U : 0U) | (static_cast<std::uint64_t>(meshState.depthTest) << 3U) | (static_cast<std::uint64_t>(meshState.alpha) << 5U);
-    RenderState3D render = DrawItem3D::getViewState(view, meshState.render);
-    render.coarse = ViewState3D::shadesCoarsely(view, meshState, bits);
+    RenderState3D render = view.getViewState(meshState.render);
+    render.coarse = view.shadesCoarsely(meshState, bits);
     const std::uint64_t key = getStateKey(bits | (static_cast<std::uint64_t>(samples) << 21U) | (static_cast<std::uint64_t>(format) << 32U) | (stateBits << 42U) | (meshState.adds ? kAddsKey : 0U), render);
     if (const gpu::Device::Pipeline found = shader.findPipeline(key); shared.pipelineWaits.serves(found)) {
         return found;
@@ -280,7 +280,7 @@ gpu::Device::ColorMask SurfacePipelines3D::getWriteMask(Material3D::ColorWrite w
 // The pipelines of the G-buffer live with the surface shader, one for each set of surface bits, and draw the folded normal and the roughness with depth, one sample each, and the motion into a second image where the bits ask for it. Those of the depth prepass of a view draw depth alone into the samples and the format of the view, one for each set of surface bits, samples and format.
 gpu::Device::Pipeline SurfacePipelines3D::getSurfacePipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, const ViewState3D& view, bool prepass, bool adds, const RenderState3D& render) {
     // The depth passes take the test and the bias of the depth of the material and its stencil, so the depth they write is the one that its color pass tests, and none of its blending or channels. The stencil of the view changes only where the color of the surface draws, so the depth that comes first leaves it.
-    RenderState3D depthState = DrawItem3D::getViewState(view, {.depthTest = render.depthTest, .depthBias = render.depthBias, .depthBiasSlope = render.depthBiasSlope, .stencil = render.stencil, .marks = render.marks});
+    RenderState3D depthState = view.getViewState({.depthTest = render.depthTest, .depthBias = render.depthBias, .depthBiasSlope = render.depthBiasSlope, .stencil = render.stencil, .marks = render.marks});
     if (prepass && depthState.stencil) {
         depthState.stencil->writeMask = 0;
     }

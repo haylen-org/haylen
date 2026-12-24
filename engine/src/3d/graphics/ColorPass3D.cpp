@@ -22,7 +22,7 @@ void ColorPass3D::drawView(ViewState3D& view) {
     const bool weighing = view.weightedDraws > 0;
     gpu::Device::ColorAttachment color = shared.getViewColor(view, true, !view.split, view.transmits);
     const gpu::Device::DepthStencilAttachment depthAttachment = shared.getViewDepth(view, true, !view.split);
-    shared.composer.beginPass({.colors = std::span(&color, 1), .depthStencil = depthAttachment, .label = "haylen-view3d-pass", .views = ViewState3D::getViews(view), .shadingRates = view.measuredRates ? view.shadingRates.getImage() : gpu::Device::Image{}});
+    shared.composer.beginPass({.colors = std::span(&color, 1), .depthStencil = depthAttachment, .label = "haylen-view3d-pass", .views = view.getViews(), .shadingRates = view.measuredRates ? view.shadingRates.getImage() : gpu::Device::Image{}});
     ++shared.stats.passes;
 
     const math::Rect2D pixels{0.0F, 0.0F, static_cast<float>(view.width), static_cast<float>(view.height)};
@@ -35,7 +35,7 @@ void ColorPass3D::drawView(ViewState3D& view) {
 
     const bool prepassed = view.prepassed;
     if (prepassed) {
-        surfaceDrawer.drawDepthSurfaces(view, DrawItem3D::Queue::Opaque, ViewState3D::getViewBits(view), true);
+        surfaceDrawer.drawDepthSurfaces(view, DrawItem3D::Queue::Opaque, view.getViewBits(), true);
     }
 
     // The weighted surfaces draw in passes of their own after the pass of the view, and the overlays after them in the pass that lays them over the view.
@@ -44,7 +44,7 @@ void ColorPass3D::drawView(ViewState3D& view) {
     view.cloudsCopied = CloudDrawer3D::findCloudsCopied(view, instances, overlays);
     const std::size_t lastPass = weighing ? view.draws.size() : findLastPass(view, 0, overlays, DrawPass::View);
     AppliedState3D applied;
-    bool skyDrawn = !ViewState3D::showsBackground(view) && !ViewState3D::fogsBackground(view);
+    bool skyDrawn = !view.showsBackground() && !view.fogsBackground();
     if (view.traced != nullptr) {
         if (!skyDrawn) {
             skyDrawer.drawSky(view);
@@ -60,11 +60,11 @@ void ColorPass3D::drawView(ViewState3D& view) {
     bool cloudsLaid = !view.marchesClouds;
     for (std::size_t index = 0; index < overlays; ++index) {
         const DrawItem3D& draw = view.draws[index];
-        const Material3D& material = DrawItem3D::getDrawMaterial(view, instances, draw);
+        const Material3D& material = draw.getDrawMaterial(view, instances);
         const Material3D::Options& options = material.getOptions();
         const DrawItem3D::Queue queue = DrawItem3D::getQueue(material);
-        const DrawItem3D::Queue drawQueue = DrawItem3D::getDrawQueue(draw);
-        if (ViewState3D::isUntoned(material) || ViewState3D::showsPaths(view, draw, material)) {
+        const DrawItem3D::Queue drawQueue = draw.getDrawQueue();
+        if (ViewState3D::isUntoned(material) || view.showsPaths(draw, material)) {
             continue;
         }
 
@@ -74,7 +74,7 @@ void ColorPass3D::drawView(ViewState3D& view) {
             applied = {};
         }
 
-        if (weighing && DrawItem3D::isWeighted(view, instances, draw, material)) {
+        if (weighing && draw.isWeighted(view, instances, material)) {
             continue;
         }
 
@@ -98,7 +98,7 @@ void ColorPass3D::drawView(ViewState3D& view) {
 
         // The blended surfaces draw in a pass of their own where the transmissive ones read the light behind them, which the pass of the view ends to copy, where the view keeps the light that they add in the second color of its image, and where a cloud of splats draws, whose layer covers the view in a pass that starts there.
         const DrawPass pass = getDrawPass(view, material, drawQueue);
-        const bool cloud = DrawItem3D::isCloud(instances, draw);
+        const bool cloud = draw.isCloud(instances);
         const std::size_t cloudsEnd = cloud ? SplatLayer3D::findCloudsEnd(view, instances, index) : index;
         if (pass != current || cloud || reopens) {
             if (!reopens) {
@@ -126,11 +126,11 @@ void ColorPass3D::drawView(ViewState3D& view) {
             continue;
         }
 
-        MeshState3D meshState = DrawItem3D::getMeshState(view, draw, material, pass == DrawPass::Added);
+        MeshState3D meshState = draw.getMeshState(view, material, pass == DrawPass::Added);
 
         // A blended surface that draws its depth first draws its color only where that depth is its own, on its nearest layer, and a double-sided blended surface draws its back faces before its front faces unless it takes a single pass.
         if (queue == DrawItem3D::Queue::Blend && options.depthWrite == Material3D::DepthWrite::Prepass && drawQueue != DrawItem3D::Queue::Overlay) {
-            surfaceDrawer.drawDepthSurface(view, draw, ViewState3D::getViewBits(view), true, meshState.adds, applied);
+            surfaceDrawer.drawDepthSurface(view, draw, view.getViewBits(), true, meshState.adds, applied);
             meshState.depthTest = MeshState3D::DepthTest::Equal;
             meshState.writesDepth = false;
         } else if (queue == DrawItem3D::Queue::Blend && options.doubleSided && !options.singlePass) {
@@ -185,13 +185,13 @@ void ColorPass3D::layOverlays(const ViewState3D& view, std::size_t overlays, boo
     AppliedState3D overlaid;
     for (std::size_t index = overlays; index < view.draws.size(); ++index) {
         const DrawItem3D& draw = view.draws[index];
-        const Material3D& material = DrawItem3D::getDrawMaterial(view, instances, draw);
+        const Material3D& material = draw.getDrawMaterial(view, instances);
         const Material3D::Options& options = material.getOptions();
-        if (ViewState3D::isUntoned(material) || ViewState3D::showsPaths(view, draw, material)) {
+        if (ViewState3D::isUntoned(material) || view.showsPaths(draw, material)) {
             continue;
         }
 
-        const DrawPass pass = view.blendsAdded ? getDrawPass(view, material, DrawItem3D::getDrawQueue(draw)) : DrawPass::Light;
+        const DrawPass pass = view.blendsAdded ? getDrawPass(view, material, draw.getDrawQueue()) : DrawPass::Light;
         if (pass != current) {
             shared.composer.endPass();
             beginBlendedPass(view, pass, false, index == lastPass, "haylen-blended3d-pass");
@@ -209,7 +209,7 @@ void ColorPass3D::layOverlays(const ViewState3D& view, std::size_t overlays, boo
 
 // The place of the first overlay of a view that weighs, whose overlays draw after its weighted surfaces, past every draw of the other queues, which the order of the draws keeps before them.
 std::size_t ColorPass3D::findOverlays(const ViewState3D& view) {
-    const auto found = std::ranges::find_if(view.draws, [](const DrawItem3D& draw) { return DrawItem3D::getDrawQueue(draw) == DrawItem3D::Queue::Overlay; });
+    const auto found = std::ranges::find_if(view.draws, [](const DrawItem3D& draw) { return draw.getDrawQueue() == DrawItem3D::Queue::Overlay; });
     return static_cast<std::size_t>(found - view.draws.begin());
 }
 
@@ -230,14 +230,14 @@ std::size_t ColorPass3D::findLastPass(const ViewState3D& view, std::size_t first
     std::size_t last = first;
     for (std::size_t index = first; index < end; ++index) {
         const DrawItem3D& draw = view.draws[index];
-        const Material3D& material = DrawItem3D::getDrawMaterial(view, instances, draw);
-        if (ViewState3D::isUntoned(material) || ViewState3D::showsPaths(view, draw, material) || (view.weightedDraws > 0 && DrawItem3D::isWeighted(view, instances, draw, material))) {
+        const Material3D& material = draw.getDrawMaterial(view, instances);
+        if (ViewState3D::isUntoned(material) || view.showsPaths(draw, material) || (view.weightedDraws > 0 && draw.isWeighted(view, instances, material))) {
             continue;
         }
 
         // Each run of clouds of splats starts a pass, which lays its layer over the view.
-        const DrawPass drawn = getDrawPass(view, material, DrawItem3D::getDrawQueue(draw));
-        const bool cloud = DrawItem3D::isCloud(instances, draw);
+        const DrawPass drawn = getDrawPass(view, material, draw.getDrawQueue());
+        const bool cloud = draw.isCloud(instances);
         if (drawn != pass || cloud || index == view.cloudsCopied) {
             last = index;
             pass = drawn;
@@ -279,7 +279,7 @@ void ColorPass3D::beginBlendedPass(const ViewState3D& view, DrawPass pass, bool 
     }
 
     const gpu::Device::DepthStencilAttachment depthAttachment = shared.getViewDepth(view, false, last);
-    shared.composer.beginPass({.colors = std::span(colors.data(), count), .depthStencil = depthAttachment, .label = label, .views = ViewState3D::getViews(view)});
+    shared.composer.beginPass({.colors = std::span(colors.data(), count), .depthStencil = depthAttachment, .label = label, .views = view.getViews()});
     ++shared.stats.passes;
 
     const math::Rect2D pixels{0.0F, 0.0F, static_cast<float>(view.width), static_cast<float>(view.height)};

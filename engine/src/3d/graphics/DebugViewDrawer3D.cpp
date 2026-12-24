@@ -173,23 +173,23 @@ void DebugViewDrawer3D::drawDebugValues(const ViewState3D& view, gpu::Device::Im
     const RenderWorld3D::Instances instances = view.world->getInstances();
     AppliedState3D applied;
     for (const DrawItem3D& draw : view.capDraws) {
-        const Material3D* const substitute = draw.part == DrawItem3D::Part::CapFace ? variants.findSubstitute(view, draw, shared.getDrawMesh(instances, draw), DrawItem3D::getDrawMaterial(view, instances, draw)) : nullptr;
+        const Material3D* const substitute = draw.part == DrawItem3D::Part::CapFace ? variants.findSubstitute(view, draw, shared.getDrawMesh(instances, draw), draw.getDrawMaterial(view, instances)) : nullptr;
         if (substitute != nullptr) {
             surfaceDrawer.drawSurface(view, draw, *substitute, {.writesDepth = false, .depthTest = MeshState3D::DepthTest::Exact}, applied);
         }
     }
 
     for (const DrawItem3D& draw : view.draws) {
-        const bool covers = DrawItem3D::getDrawQueue(draw) <= DrawItem3D::Queue::Mask;
+        const bool covers = draw.getDrawQueue() <= DrawItem3D::Queue::Mask;
         if (!covers && (!colors || view.impostor)) {
             break;
         }
 
-        if (draw.part != DrawItem3D::Part::Surface || DrawItem3D::isCloud(instances, draw)) {
+        if (draw.part != DrawItem3D::Part::Surface || draw.isCloud(instances)) {
             continue;
         }
 
-        const Material3D& material = DrawItem3D::getDrawMaterial(view, instances, draw);
+        const Material3D& material = draw.getDrawMaterial(view, instances);
         const Material3D* const substitute = variants.findSubstitute(view, draw, instances.meshes[draw.place], material);
         if (substitute == nullptr) {
             continue;
@@ -199,7 +199,7 @@ void DebugViewDrawer3D::drawDebugValues(const ViewState3D& view, gpu::Device::Im
         DrawItem3D shown = draw;
         shown.fade = colors ? draw.fade : std::int8_t{0};
         shown.clips = colors ? draw.clips : 0U;
-        MeshState3D meshState = DrawItem3D::getMeshState(view, shown, *substitute, false);
+        MeshState3D meshState = shown.getMeshState(view, *substitute, false);
         meshState.writesDepth = false;
         if (covers) {
             meshState.depthTest = MeshState3D::DepthTest::Exact;
@@ -228,8 +228,8 @@ void DebugViewDrawer3D::drawDebugMask(ViewState3D& view) {
     const RenderWorld3D::Instances instances = view.world->getInstances();
     AppliedState3D applied;
     for (const DrawItem3D& draw : view.draws) {
-        const bool counted = DrawItem3D::coversMask(view, instances, draw) || (sums && draw.pass != 0 && draw.part == DrawItem3D::Part::Surface);
-        if (!counted || DrawItem3D::isCloud(instances, draw)) {
+        const bool counted = draw.coversMask(view, instances) || (sums && draw.pass != 0 && draw.part == DrawItem3D::Part::Surface);
+        if (!counted || draw.isCloud(instances)) {
             continue;
         }
 

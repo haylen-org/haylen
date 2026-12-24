@@ -82,7 +82,7 @@ void ViewPaths3D::planPaths(ViewState3D& view, const WorldBuffer3D& buffer) {
 
 // The image lies over the background, with the depth of the opaque surfaces that it shows, so what the view draws after it stands among them.
 void ViewPaths3D::drawPaths(const ViewState3D& view, AppliedState3D& applied) {
-    surfaceDrawer.drawDepthSurfaces(view, DrawItem3D::Queue::Mask, ViewState3D::getViewBits(view), true, true);
+    surfaceDrawer.drawDepthSurfaces(view, DrawItem3D::Queue::Mask, view.getViewBits(), true, true);
     view.tracer->draw(*pathPrograms, shared.pipelineWaits, {.format = view.format, .depthFormat = view.depthFormat, .samples = view.samples, .exposure = view.exposure, .compresses = view.compresses, .fitsGamut = view.unsignedLight, .lights = view.lightsBuffer.getGpuBuffer(), .fogCells = binder.getFogCells(view)});
     ++shared.stats.drawCalls;
     ++shared.stats.pipelineChanges;

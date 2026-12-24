@@ -159,9 +159,9 @@ std::size_t ViewPlanner3D::addView(const std::shared_ptr<RenderWorld3D>& world, 
     const bool showedPaths = std::exchange(view.traced, nullptr) != nullptr;
     const bool jitters = view.antialiasingNeeds.jitter && !(view.history && view.cameraKept && (view.resolved || showedPaths));
     view.jittered = jitters;
-    view.jitter = jitters ? view.antialiasing->getJitter(ViewState3D::getEffectFrame(view), enlarged) : math::Vec2{};
+    view.jitter = jitters ? view.antialiasing->getJitter(view.getEffectFrame(), enlarged) : math::Vec2{};
     static_assert(std::has_single_bit(ViewEffect3D::kNoiseFrames) && kAlphaNoiseStride % 2 == 1);
-    const std::uint64_t alphaStep = ViewState3D::getEffectFrame(view) % ViewEffect3D::kNoiseFrames * kAlphaNoiseStride % ViewEffect3D::kNoiseFrames;
+    const std::uint64_t alphaStep = view.getEffectFrame() % ViewEffect3D::kNoiseFrames * kAlphaNoiseStride % ViewEffect3D::kNoiseFrames;
     view.alphaNoise = jitters ? (static_cast<float>(alphaStep) + 0.5F) / static_cast<float>(ViewEffect3D::kNoiseFrames) : -1.0F;
     view.steadyProjection = sight.projection;
     view.viewMatrix = sight.viewMatrix;

@@ -56,29 +56,29 @@ void ViewStillness3D::foldCamera(ViewState3D& view) const {
     shared.device.requestLevels(view.camera.background.depth);
     view.digest = ViewState3D::fold(view.digest, view.environment ? view.environment->revision : 0U);
     if (view.camera.clear == Camera3D::Clear::Environment && view.environment) {
-        view.digest = ViewState3D::fold(view.digest, ViewState3D::getEnvironment(view)->getVersion());
+        view.digest = ViewState3D::fold(view.digest, view.getEnvironment()->getVersion());
     }
 
     // Clouds in the wind move behind a camera that holds still, and so does their shadow, but not in a capture, whose sky stays at its moment.
-    if (view.environment && !view.sight.captured && CloudLayers3D::isMoving(ViewState3D::getEnvironment(view)->getOptions())) {
+    if (view.environment && !view.sight.captured && CloudLayers3D::isMoving(view.getEnvironment()->getOptions())) {
         view.readsTime = true;
     }
 
     // A sky that a shader moves by the time moves behind a camera that holds still too, and so does its light where the environment asks for it.
-    if (view.environment && ViewState3D::getEnvironment(view)->getOptions().sky == lighting3d::Environment3D::Sky::Shader) {
-        const lighting3d::Environment3D::Options& options = ViewState3D::getEnvironment(view)->getOptions();
-        const bool showsTime = ViewState3D::showsSkyShader(view) && !skyLights.holdsSkyTime(view);
+    if (view.environment && view.getEnvironment()->getOptions().sky == lighting3d::Environment3D::Sky::Shader) {
+        const lighting3d::Environment3D::Options& options = view.getEnvironment()->getOptions();
+        const bool showsTime = view.showsSkyShader() && !skyLights.holdsSkyTime(view);
         view.digest = ViewState3D::fold(ViewState3D::fold(view.digest, options.shader.getVersion()), view.sharpSky ? 1U : 0U);
         view.readsTime = view.readsTime || (SkyShader3D::readsTime(options.shader) && (showsTime || (options.lightInterval > 0.0F && !view.sight.captured)));
     }
 
-    if (const std::optional<math::Quat> rotation = ViewState3D::getSkyRotation(view)) {
+    if (const std::optional<math::Quat> rotation = view.getSkyRotation()) {
         for (const float value : {rotation->x, rotation->y, rotation->z, rotation->w}) {
             view.digest = ViewState3D::fold(view.digest, std::bit_cast<std::uint32_t>(value));
         }
     }
 
-    const Camera3D& sight = ViewState3D::getSightCamera(view);
+    const Camera3D& sight = view.getSightCamera();
     view.digest = ViewState3D::fold(view.digest, static_cast<std::uint64_t>(sight.clipMode));
     for (const math::Plane3D& plane : sight.clipPlanes) {
         for (const float value : {plane.normal.x, plane.normal.y, plane.normal.z, plane.distance}) {

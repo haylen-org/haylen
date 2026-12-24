@@ -33,14 +33,14 @@ bool CopyCulling3D::hidesCopies(const ViewState3D& view) const noexcept {
 void CopyCulling3D::collectOccluders(ViewState3D& view, const RenderWorld3D::Instances& instances) const {
     std::vector<std::pair<float, std::uint32_t>>& shares = view.occluderShares;
     shares.clear();
-    const float scale = ViewState3D::getProjectionScale(view);
+    const float scale = view.getProjectionScale();
     for (std::uint32_t index = 0; index < view.draws.size(); ++index) {
         const DrawItem3D& draw = view.draws[index];
-        if (DrawItem3D::getDrawQueue(draw) != DrawItem3D::Queue::Opaque) {
+        if (draw.getDrawQueue() != DrawItem3D::Queue::Opaque) {
             break;
         }
 
-        const Material3D& material = DrawItem3D::getDrawMaterial(view, instances, draw);
+        const Material3D& material = draw.getDrawMaterial(view, instances);
         const Material3D::Options& options = material.getOptions();
         const bool plain = draw.pass == 0 && draw.part == DrawItem3D::Part::Surface && draw.shells == 0 && draw.fade == 0 && !instances.batches[draw.place].batched && !instances.splats[draw.place];
         if (!plain || draw.copies >= InstanceCulling3D::kMinCopies || ViewState3D::isUntoned(material) || !material.hasCaster() || !DrawItem3D::writesDepth(options) || options.depthTest != Material3D::DepthTest::Nearer || options.stencil) {
@@ -56,7 +56,7 @@ void CopyCulling3D::collectOccluders(ViewState3D& view, const RenderWorld3D::Ins
         float share = 0.0F;
         for (std::uint32_t member = 0; member < draw.copies; ++member) {
             const std::uint32_t place = draw.copies > 1 ? view.stream.runPlaces[draw.first + member] : draw.place;
-            share = std::max(share, ViewState3D::getShare(view, instances.bounds[place], scale));
+            share = std::max(share, view.getShare(instances.bounds[place], scale));
         }
 
         if (share >= kOccluderShare) {
@@ -87,7 +87,7 @@ void CopyCulling3D::askCulling(ViewState3D& view, const RenderWorld3D::Instances
         return;
     }
 
-    const auto many = [&](const DrawItem3D& draw) { return DrawItem3D::getCullingCopies(draw, instances) >= InstanceCulling3D::kMinCopies; };
+    const auto many = [&](const DrawItem3D& draw) { return draw.getCullingCopies(instances) >= InstanceCulling3D::kMinCopies; };
     const bool surfaces = std::ranges::any_of(view.draws, many);
     bool shadows = false;
     for (std::size_t tile = 0; tile < view.shadows.cascadeCount && !shadows; ++tile) {
@@ -122,12 +122,12 @@ void CopyCulling3D::listCulling(ViewState3D& view) const {
 
     const math::Frustum3D frustum = math::Frustum3D::fromMatrix(view.grouped ? view.planningViewProjection : view.viewProjection, shared.depth.depthRange);
     for (DrawItem3D& draw : view.draws) {
-        if (DrawItem3D::getDrawQueue(draw) > DrawItem3D::Queue::Mask) {
+        if (draw.getDrawQueue() > DrawItem3D::Queue::Mask) {
             break;
         }
 
         // A hidden surface with a stencil still changes the stencil where its test of depth fails.
-        const Material3D::Options& options = DrawItem3D::getDrawMaterial(view, instances, draw).getOptions();
+        const Material3D::Options& options = draw.getDrawMaterial(view, instances).getOptions();
         const bool hides = !view.occluderDraws.empty() && options.depthTest == Material3D::DepthTest::Nearer && !options.stencil;
         cullDraw(draw, view.stream, instances, frustum.getPlanes(), hides ? InstanceCulling3D::Test::Occluders : InstanceCulling3D::Test::Planes, false);
     }
@@ -144,7 +144,7 @@ void CopyCulling3D::listCulling(ViewState3D& view) const {
 
 void CopyCulling3D::cullDraw(DrawItem3D& draw, RecordStream3D& stream, const RenderWorld3D::Instances& instances, std::span<const math::Plane3D> planes, InstanceCulling3D::Test test, bool casts) {
     const bool batched = instances.batches[draw.place].batched;
-    const std::uint32_t copies = DrawItem3D::getCullingCopies(draw, instances);
+    const std::uint32_t copies = draw.getCullingCopies(instances);
     if (copies < InstanceCulling3D::kMinCopies || copies > InstanceCulling3D::kMaxCopies || (!batched && test == InstanceCulling3D::Test::Planes)) {
         return;
     }
@@ -156,24 +156,24 @@ void CopyCulling3D::cullDraw(DrawItem3D& draw, RecordStream3D& stream, const Ren
         return;
     }
 
-    InstanceCulling3D::Task task{.test = test, .casts = casts, .batched = batched, .listed = draw.range.listed, .place = draw.place, .first = batched ? DrawItem3D::getFirstCopy(draw, instances) : draw.first, .count = copies, .sphere = mesh.getSphere(), .planeCount = std::min(planes.size(), InstanceCulling3D::kMaxPlanes), .firstIndex = range->first, .indexCount = range->count};
+    InstanceCulling3D::Task task{.test = test, .casts = casts, .batched = batched, .listed = draw.range.listed, .place = draw.place, .first = batched ? draw.getFirstCopy(instances) : draw.first, .count = copies, .sphere = mesh.getSphere(), .planeCount = std::min(planes.size(), InstanceCulling3D::kMaxPlanes), .firstIndex = range->first, .indexCount = range->count};
     std::ranges::copy(planes.first(task.planeCount), task.planes.begin());
     draw.culling = stream.culling.add(task) + 1;
 }
 
 // A view of a group camera draws the occluders of the layers that the group sees through its own eye.
 void CopyCulling3D::drawOccluders(ViewState3D& view) const {
-    if (!ViewState3D::getSightCamera(view).occlusionCulling) {
+    if (!view.getSightCamera().occlusionCulling) {
         return;
     }
 
     const float aspect = static_cast<float>(view.width) / static_cast<float>(view.height);
-    view.occluders.draw({.viewMatrix = view.viewMatrix, .projection = view.projection, .depthRange = shared.depth.depthRange, .layers = ViewState3D::getSightCamera(view).layers, .aspect = aspect}, view.world->getOccluders(), shared.jobs);
+    view.occluders.draw({.viewMatrix = view.viewMatrix, .projection = view.projection, .depthRange = shared.depth.depthRange, .layers = view.getSightCamera().layers, .aspect = aspect}, view.world->getOccluders(), shared.jobs);
 }
 
 // The views that share the draws of the view leading them skip an instance only when the occluders hide it from the eye of every one of them. An instance with an outline or under a pass over every surface shows through what hides it, so occluders never skip it.
 bool CopyCulling3D::isOccluded(const ViewState3D& view, const RenderWorld3D::Instances& instances, std::uint32_t place, const math::Sphere3D& drawn) const noexcept {
-    if (!ViewState3D::getSightCamera(view).occlusionCulling || instances.outlines[place]) {
+    if (!view.getSightCamera().occlusionCulling || instances.outlines[place]) {
         return false;
     }
 

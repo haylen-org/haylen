@@ -32,7 +32,7 @@ void DetailLevels3D::askLevels(const ViewState3D& view, const TexturedSurface& s
 
     const float scale = options.projection == Material3D::Projection::World ? 1.0F : surface.scale;
     const float images = options.imageLayout == ImageLayout3D::Mono ? 1.0F : 2.0F;
-    const float pixels = ViewState3D::getPixelsPerMeter(view, surface.sphere) * scale * images;
+    const float pixels = view.getPixelsPerMeter(surface.sphere) * scale * images;
     const std::array<const graphics::Texture*, 5> textures{&options.baseColorTexture, &options.metallicRoughnessTexture, &options.normalTexture, &options.occlusionTexture, &options.emissiveTexture};
     const std::array<const Material3D::TextureTransform*, 5> transforms = Material3D::getTransforms(options);
     for (std::size_t index = 0; index < textures.size(); ++index) {
@@ -70,7 +70,7 @@ void DetailLevels3D::beginLevels(ViewState3D& view) const {
         view.levelsWorld = view.world;
     }
 
-    const float duration = ViewState3D::getSightCamera(view).lodFadeDuration;
+    const float duration = view.getSightCamera().lodFadeDuration;
     const bool fades = duration > 0.0F && shared.shaders.getFeatures().has(Features3D::kAlphaMask);
     view.askedDraws.clear();
     view.lodPrograms.begin();
@@ -91,14 +91,14 @@ LodLevels3D::Instance DetailLevels3D::getLevelsInstance(const RenderWorld3D::Ins
 }
 
 std::uint32_t DetailLevels3D::pickLevel(const ViewState3D& view, const RenderWorld3D::Instances& instances, std::uint32_t place) noexcept {
-    const float share = ViewState3D::getShare(view, instances.bounds[place], ViewState3D::getProjectionScale(view)) * instances.lodBiases[place];
+    const float share = view.getShare(instances.bounds[place], view.getProjectionScale()) * instances.lodBiases[place];
     const std::uint32_t current = view.levels.getLevel(getLevelsInstance(instances, place), std::as_const(*view.world).getLodLevels()[place]);
     return LodLevels3D::pick(instances.meshes[place].getLods(), share, current);
 }
 
 std::uint32_t DetailLevels3D::pickGroupLevel(const ViewState3D& view, std::uint32_t slot) noexcept {
     const LodGroups3D::Group& group = view.world->getLodGroups().getGroups()[slot];
-    const float share = ViewState3D::getShare(view, group.bounds, ViewState3D::getProjectionScale(view)) * group.options.lodBias;
+    const float share = view.getShare(group.bounds, view.getProjectionScale()) * group.options.lodBias;
     const std::uint32_t current = view.groupLevels.getLevel({.slot = slot, .generation = group.generation}, group.level);
     return std::max(LodLevels3D::pick(group.options.screenSizes, share, current), group.options.minLodLevel);
 }

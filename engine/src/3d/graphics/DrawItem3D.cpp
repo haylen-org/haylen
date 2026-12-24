@@ -38,44 +38,44 @@ DrawItem3D::Queue DrawItem3D::getDrawQueue(const Material3D& material) noexcept 
     return material.getOptions().overlay ? DrawItem3D::Queue::Overlay : getQueue(material);
 }
 
-DrawItem3D::Queue DrawItem3D::getDrawQueue(const DrawItem3D& draw) noexcept {
-    return static_cast<DrawItem3D::Queue>(draw.key >> 62U);
+DrawItem3D::Queue DrawItem3D::getDrawQueue() const noexcept {
+    return static_cast<DrawItem3D::Queue>(key >> 62U);
 }
 
 // The material of the instance or of the pass whose part a draw shows.
-const Material3D& DrawItem3D::getPartedMaterial(const ViewState3D& view, const RenderWorld3D::Instances& instances, const DrawItem3D& draw) noexcept {
-    if (isCap(draw)) {
-        return getCapMaterial(view, instances, draw);
+const Material3D& DrawItem3D::getPartedMaterial(const ViewState3D& view, const RenderWorld3D::Instances& instances) const noexcept {
+    if (isCap()) {
+        return getCapMaterial(view, instances);
     }
 
-    const std::uint32_t slot = instances.meshes[draw.place].getSubmeshes(draw.level)[draw.submesh].material;
-    return draw.pass != 0 ? view.passes[draw.pass - 1].material : getMaterial(instances.materials[draw.place], slot);
+    const std::uint32_t slot = instances.meshes[place].getSubmeshes(level)[submesh].material;
+    return pass != 0 ? view.passes[pass - 1].material : getMaterial(instances.materials[place], slot);
 }
 
-const Material3D& DrawItem3D::getDrawMaterial(const ViewState3D& view, const RenderWorld3D::Instances& instances, const DrawItem3D& draw) noexcept {
-    const Material3D& material = getPartedMaterial(view, instances, draw);
-    if (draw.part == DrawItem3D::Part::Contour) {
+const Material3D& DrawItem3D::getDrawMaterial(const ViewState3D& view, const RenderWorld3D::Instances& instances) const noexcept {
+    const Material3D& material = getPartedMaterial(view, instances);
+    if (part == DrawItem3D::Part::Contour) {
         return material.getContour();
     }
 
-    return draw.part == DrawItem3D::Part::Wireframe ? material.getWireframe() : material;
+    return part == DrawItem3D::Part::Wireframe ? material.getWireframe() : material;
 }
 
-bool DrawItem3D::isCap(const DrawItem3D& draw) noexcept {
-    return draw.part >= DrawItem3D::Part::CapMarks;
+bool DrawItem3D::isCap() const noexcept {
+    return part >= DrawItem3D::Part::CapMarks;
 }
 
-const Material3D& DrawItem3D::getCapMaterial(const ViewState3D& view, const RenderWorld3D::Instances& instances, const DrawItem3D& draw) noexcept {
-    if (draw.part == DrawItem3D::Part::CapFace) {
-        return view.caps[draw.cap].shape.getMaterial();
+const Material3D& DrawItem3D::getCapMaterial(const ViewState3D& view, const RenderWorld3D::Instances& instances) const noexcept {
+    if (part == DrawItem3D::Part::CapFace) {
+        return view.caps[cap].shape.getMaterial();
     }
 
-    if (draw.part == DrawItem3D::Part::CapWipe) {
+    if (part == DrawItem3D::Part::CapWipe) {
         return getMarksMaterial();
     }
 
-    const std::uint32_t slot = instances.meshes[draw.place].getSubmeshes(draw.level)[draw.submesh].material;
-    const Material3D& body = getMaterial(instances.materials[draw.place], slot);
+    const std::uint32_t slot = instances.meshes[place].getSubmeshes(level)[submesh].material;
+    const Material3D& body = getMaterial(instances.materials[place], slot);
     const bool moves = body.isDisplaced() || (body.hasShader() && body.getShells() == 0);
     return moves && getQueue(body) <= DrawItem3D::Queue::Mask ? body : getMarksMaterial();
 }
@@ -86,42 +86,42 @@ const Material3D& DrawItem3D::getMarksMaterial() noexcept {
 }
 
 // The front faces add 1 and the back faces take 1 away, whatever lies before them, so the pixels where the ray of the eye enters the body before the plane hold another value than 0. The numbers wrap, so bodies that lie in one another keep their count in any order. The face draws where the count is not 0 and sets it back to 0 even where another surface hides it.
-RenderState3D DrawItem3D::getCapState(const DrawItem3D& draw) noexcept {
+RenderState3D DrawItem3D::getCapState() const noexcept {
     using Compare = gpu::Device::CompareFunction;
     using Operation = gpu::Device::StencilOperation;
-    if (draw.part == DrawItem3D::Part::CapFace) {
+    if (part == DrawItem3D::Part::CapFace) {
         return {.stencil = Material3D::Stencil{.front = {.compare = Compare::NotEqual, .depthFail = Operation::Zero, .pass = Operation::Zero}}};
     }
 
-    if (draw.part == DrawItem3D::Part::CapWipe) {
+    if (part == DrawItem3D::Part::CapWipe) {
         return {.depthTest = Material3D::DepthTest::Always, .stencil = Material3D::Stencil{.front = {.pass = Operation::Zero}}, .marks = true};
     }
 
     return {.depthTest = Material3D::DepthTest::Always, .stencil = Material3D::Stencil{.front = {.pass = Operation::IncrementWrap}, .back = gpu::Device::StencilFace{.pass = Operation::DecrementWrap}}, .marks = true};
 }
 
-RenderState3D DrawItem3D::getDrawState(const DrawItem3D& draw, const Material3D& material) noexcept {
-    if (!isCap(draw)) {
+RenderState3D DrawItem3D::getDrawState(const Material3D& material) const noexcept {
+    if (!isCap()) {
         return RenderState3D::of(material.getOptions());
     }
 
-    const RenderState3D cap = getCapState(draw);
-    if (cap.marks) {
-        return cap;
+    const RenderState3D capState = getCapState();
+    if (capState.marks) {
+        return capState;
     }
 
     RenderState3D face = RenderState3D::of(material.getOptions());
-    face.stencil = cap.stencil;
+    face.stencil = capState.stencil;
     return face;
 }
 
 // The masks of outlines and effects take each surface of an instance once, without the passes that draw it again, its contour and the wireframe over it, while a wireframe that draws alone stands for the surface that it leaves out.
-bool DrawItem3D::coversMask(const ViewState3D& view, const RenderWorld3D::Instances& instances, const DrawItem3D& draw) noexcept {
-    if (draw.pass != 0 || draw.part == DrawItem3D::Part::Contour) {
+bool DrawItem3D::coversMask(const ViewState3D& view, const RenderWorld3D::Instances& instances) const noexcept {
+    if (pass != 0 || part == DrawItem3D::Part::Contour) {
         return false;
     }
 
-    return draw.part == DrawItem3D::Part::Surface || !getPartedMaterial(view, instances, draw).drawsSurface();
+    return part == DrawItem3D::Part::Surface || !getPartedMaterial(view, instances).drawsSurface();
 }
 
 std::uint32_t DrawItem3D::getDeformBits(const Mesh3D& mesh) noexcept {
@@ -145,20 +145,20 @@ std::optional<DrawItem3D::IndexRange> DrawItem3D::getIndexRange(const Mesh3D& me
     return DrawItem3D::IndexRange{.first = mesh.getFirstIndex() + first, .count = end - first, .arguments = counted ? arguments.getGpuBuffer() : gpu::Device::Buffer{}};
 }
 
-bool DrawItem3D::isMirrored(const DrawItem3D& draw) noexcept {
-    return (draw.key & ShadowPlanner3D::kMirroredKey) != 0;
+bool DrawItem3D::isMirrored() const noexcept {
+    return (key & ShadowPlanner3D::kMirroredKey) != 0;
 }
 
 // A contour draws the back faces of its mesh, which are the front faces of the mesh turned around, as those of a mirrored copy are, so a mirrored copy turns them twice. Its normals come from their own buffer where the mesh keeps one.
-std::uint64_t DrawItem3D::getDrawBits(const DrawItem3D& draw, const Mesh3D& mesh) noexcept {
-    const bool contour = draw.part == DrawItem3D::Part::Contour;
-    const std::uint64_t turned = isMirrored(draw) != contour ? SurfaceBits3D::kMirroredBit : 0U;
+std::uint64_t DrawItem3D::getDrawBits(const Mesh3D& mesh) const noexcept {
+    const bool contour = part == DrawItem3D::Part::Contour;
+    const std::uint64_t turned = isMirrored() != contour ? SurfaceBits3D::kMirroredBit : 0U;
     return turned | (contour && mesh.getContourNormals().isValid() ? SurfaceBits3D::kNormalBit | SurfaceBits3D::kContourNormalsBit : 0U);
 }
 
 // A surface that fades between two levels of detail or that clip planes cross leaves points out as a masked one does.
-std::uint64_t DrawItem3D::getCutBits(const DrawItem3D& draw) noexcept {
-    return draw.fade != 0 || draw.clips != 0 ? SurfaceBits3D::kMaskBit : 0U;
+std::uint64_t DrawItem3D::getCutBits() const noexcept {
+    return fade != 0 || clips != 0 ? SurfaceBits3D::kMaskBit : 0U;
 }
 
 // An instance that takes no culling may reach past its bounds, so its planes count as crossing it.
@@ -173,30 +173,26 @@ ClipPlanes3D::Side DrawItem3D::getCasterSide(const RenderWorld3D::Instances& ins
 }
 
 // The lit surfaces of a view read the light of the screen that its effects write and the shadows of its volumes and planes.
-bool DrawItem3D::readsScreenLight(const ViewState3D& view) noexcept {
-    return view.outputs.reflections || view.outputs.indirect || view.outputs.occlusion != gpu::Device::ColorMask::None || view.screenShadowCount > 0 || view.keptTraits.screen;
-}
-
 gpu::Device::FrontFace DrawItem3D::getFrontFace(std::uint64_t bits) noexcept {
     return (bits & SurfaceBits3D::kMirroredBit) != 0 ? gpu::Device::FrontFace::Clockwise : gpu::Device::FrontFace::CounterClockwise;
 }
 
 // The records of a batch hold its mirrored copies after the others, and a range that the stream lists starts among its places.
-std::uint32_t DrawItem3D::getFirstCopy(const DrawItem3D& draw, const RenderWorld3D::Instances& instances) noexcept {
-    if (draw.range.count > 0) {
-        return draw.range.first;
+std::uint32_t DrawItem3D::getFirstCopy(const RenderWorld3D::Instances& instances) const noexcept {
+    if (range.count > 0) {
+        return range.first;
     }
 
-    return isMirrored(draw) ? instances.getCopyCount(draw.place, false) : 0U;
+    return isMirrored() ? instances.getCopyCount(place, false) : 0U;
 }
 
 // How many records a draw covers: those of its run, or the copies of its batch that it takes.
-std::uint32_t DrawItem3D::getDrawnCopies(const DrawItem3D& draw, const RenderWorld3D::Instances& instances) noexcept {
-    if (!instances.batches[draw.place].batched) {
-        return draw.copies;
+std::uint32_t DrawItem3D::getDrawnCopies(const RenderWorld3D::Instances& instances) const noexcept {
+    if (!instances.batches[place].batched) {
+        return copies;
     }
 
-    return draw.range.count > 0 ? draw.range.count : instances.getCopyCount(draw.place, isMirrored(draw));
+    return range.count > 0 ? range.count : instances.getCopyCount(place, isMirrored());
 }
 
 bool DrawItem3D::isMoments(lighting3d::Light3D::ShadowFilter filter) noexcept {
@@ -274,26 +270,26 @@ const Material3D& DrawItem3D::getMaterial(const std::vector<Material3D>& materia
 }
 
 // How many copies of a draw the GPU may cull: those of a batch or of a run, but none of a draw in shells, of a contour, of a cloud, of the joined draws of a pool or of a mesh that bends, whose copies reach past the sphere of the mesh as it was made.
-std::uint32_t DrawItem3D::getCullingCopies(const DrawItem3D& draw, const RenderWorld3D::Instances& instances) {
-    if (draw.shells > 0 || draw.part == DrawItem3D::Part::Contour || draw.joined > 0 || draw.follows || instances.splats[draw.place] || getDeformBits(instances.meshes[draw.place]) != 0) {
+std::uint32_t DrawItem3D::getCullingCopies(const RenderWorld3D::Instances& instances) const {
+    if (shells > 0 || part == DrawItem3D::Part::Contour || joined > 0 || follows || instances.splats[place] || getDeformBits(instances.meshes[place]) != 0) {
         return 0;
     }
 
-    return getDrawnCopies(draw, instances);
+    return getDrawnCopies(instances);
 }
 
 // The planes that cut a draw of a view, those of its sight, its clip groups and its material, or none for a draw that no plane crosses.
-ClipPlanes3D DrawItem3D::getDrawClip(const ViewState3D& view, const RenderWorld3D::Instances& instances, const DrawItem3D& draw, const Material3D& material) {
-    if (isCap(draw)) {
-        const ClipCap3D& shape = view.caps[draw.cap].shape;
-        return draw.part == DrawItem3D::Part::CapMarks ? shape.getPlane() : draw.part == DrawItem3D::Part::CapFace ? shape.getCut() : ClipPlanes3D{};
+ClipPlanes3D DrawItem3D::getDrawClip(const ViewState3D& view, const RenderWorld3D::Instances& instances, const Material3D& material) const {
+    if (isCap()) {
+        const ClipCap3D& shape = view.caps[cap].shape;
+        return part == DrawItem3D::Part::CapMarks ? shape.getPlane() : part == DrawItem3D::Part::CapFace ? shape.getCut() : ClipPlanes3D{};
     }
 
-    return draw.clips != 0 ? ClipOwners3D::ofSurface(&ViewState3D::getSightCamera(view), instances, draw.place, material).gather() : ClipPlanes3D{};
+    return clips != 0 ? ClipOwners3D::ofSurface(&view.getSightCamera(), instances, place, material).gather() : ClipPlanes3D{};
 }
 
-bool DrawItem3D::isCloud(const RenderWorld3D::Instances& instances, const DrawItem3D& draw) noexcept {
-    return instances.splats[draw.place].has_value();
+bool DrawItem3D::isCloud(const RenderWorld3D::Instances& instances) const noexcept {
+    return instances.splats[place].has_value();
 }
 
 // The layers by which an instance takes the decals and the lights of a view are its own among those that some decals or lights ask for, and every other one, so the instances that take the same ones share one value.
@@ -308,15 +304,15 @@ bool DrawItem3D::focusesCaustics(const Material3D& material) noexcept {
 }
 
 // The draw of one instance of a run, with the shells of its material, which follow one another for each record that the draw covers.
-DrawItem3D DrawItem3D::takeCopy(const DrawItem3D& draw, const RenderWorld3D::Instances& instances, std::uint32_t member, std::uint32_t place) {
-    const std::uint32_t before = instances.batches[place].batched ? 0U : member;
-    return {.key = draw.key, .place = place, .submesh = draw.submesh, .level = draw.level, .order = draw.order, .shells = draw.shells, .firstShell = draw.firstShell + before * draw.shells, .range = draw.range, .clips = draw.clips};
+DrawItem3D DrawItem3D::takeCopy(const RenderWorld3D::Instances& instances, std::uint32_t member, std::uint32_t copyPlace) const {
+    const std::uint32_t before = instances.batches[copyPlace].batched ? 0U : member;
+    return {.key = key, .place = copyPlace, .submesh = submesh, .level = level, .order = order, .shells = shells, .firstShell = firstShell + before * shells, .range = range, .clips = clips};
 }
 
 // A blended surface that writes no depth takes the weighted transparency of a view that weighs, while one that writes its depth, or whose alpha comes from the shadows that fall on it, which the revealage cannot read, needs its place in the order and draws sorted in the pass of the view, as wireframes do too, and as overlays do after the weighted surfaces.
-bool DrawItem3D::isWeighted(const ViewState3D& view, const RenderWorld3D::Instances& instances, const DrawItem3D& draw, const Material3D& material) noexcept {
+bool DrawItem3D::isWeighted(const ViewState3D& view, const RenderWorld3D::Instances& instances, const Material3D& material) const noexcept {
     const Material3D::Options& options = material.getOptions();
-    return view.weighs && !ViewState3D::showsPaths(view, draw, material) && draw.part != DrawItem3D::Part::Wireframe && options.toneMapped && getQueue(material) == DrawItem3D::Queue::Blend && getDrawQueue(draw) != DrawItem3D::Queue::Overlay && !isCloud(instances, draw) && !writesDepth(options) && !Material3D::isTransmissive(options) && options.model != Material3D::Model::ShadowOnly && RenderState3D::of(options).isDefault();
+    return view.weighs && !view.showsPaths(*this, material) && part != DrawItem3D::Part::Wireframe && options.toneMapped && getQueue(material) == DrawItem3D::Queue::Blend && getDrawQueue() != DrawItem3D::Queue::Overlay && !isCloud(instances) && !writesDepth(options) && !Material3D::isTransmissive(options) && options.model != Material3D::Model::ShadowOnly && RenderState3D::of(options).isDefault();
 }
 
 // A pass that names tags draws the submeshes whose material holds one of them.
@@ -325,19 +321,19 @@ bool DrawItem3D::sharesTag(std::span<const std::string> tags, std::span<const st
 }
 
 // The state that a surface draws with in the pass of the view, where one that drew its depth before draws only where that depth is its own, and an overlay draws over every surface.
-MeshState3D DrawItem3D::getMeshState(const ViewState3D& view, const DrawItem3D& draw, const Material3D& material, bool adds) noexcept {
+MeshState3D DrawItem3D::getMeshState(const ViewState3D& view, const Material3D& material, bool adds) const noexcept {
     const Material3D::Options& options = material.getOptions();
-    if (isCap(draw)) {
-        const bool faces = draw.part == DrawItem3D::Part::CapFace;
-        return {.faces = faces ? MeshState3D::Faces::Front : MeshState3D::Faces::Both, .writesDepth = faces, .alpha = getAlphaDraw(options, view.samples, draw.clips != 0), .render = getDrawState(draw, material)};
+    if (isCap()) {
+        const bool faces = part == DrawItem3D::Part::CapFace;
+        return {.faces = faces ? MeshState3D::Faces::Front : MeshState3D::Faces::Both, .writesDepth = faces, .alpha = getAlphaDraw(options, view.samples, clips != 0), .render = getDrawState(material)};
     }
 
-    const DrawItem3D::Queue queue = getDrawQueue(draw);
-    MeshState3D meshState{.faces = options.doubleSided ? MeshState3D::Faces::Both : MeshState3D::Faces::Front, .writesDepth = writesDepth(options), .alpha = getAlphaDraw(options, view.samples, draw.clips != 0 && !adds), .adds = adds, .render = RenderState3D::of(options)};
+    const DrawItem3D::Queue queue = getDrawQueue();
+    MeshState3D meshState{.faces = options.doubleSided ? MeshState3D::Faces::Both : MeshState3D::Faces::Front, .writesDepth = writesDepth(options), .alpha = getAlphaDraw(options, view.samples, clips != 0 && !adds), .adds = adds, .render = RenderState3D::of(options)};
     if (queue == DrawItem3D::Queue::Overlay) {
         meshState.depthTest = MeshState3D::DepthTest::Always;
         meshState.writesDepth = false;
-    } else if (view.prepassed && queue == DrawItem3D::Queue::Opaque && meshState.writesDepth && !testsStencil(view, material)) {
+    } else if (view.prepassed && queue == DrawItem3D::Queue::Opaque && meshState.writesDepth && !view.testsStencil(material)) {
         meshState.depthTest = MeshState3D::DepthTest::Equal;
         meshState.writesDepth = false;
     }
@@ -346,20 +342,6 @@ MeshState3D DrawItem3D::getMeshState(const ViewState3D& view, const DrawItem3D& 
 }
 
 // Every pipeline of a view that holds a stencil draws into its format, and a surface tests its stencil only there.
-RenderState3D DrawItem3D::getViewState(const ViewState3D& view, const RenderState3D& render) noexcept {
-    RenderState3D drawn = render;
-    drawn.stencilDepth = view.stencilDepth;
-    if (!view.stencilDepth) {
-        drawn.stencil.reset();
-    }
-
-    return drawn;
-}
-
-bool DrawItem3D::testsStencil(const ViewState3D& view, const Material3D& material) noexcept {
-    return view.stencilDepth && material.getOptions().stencil.has_value();
-}
-
 // The attributes, the custom data, the pose, the kind of its skin and whether shadows fall on the instance reach the same programs as values.
 std::uint64_t DrawItem3D::getInstanceTraits(const RenderWorld3D::Instances& instances, std::uint32_t place) noexcept {
     const ClipGroup3D group = instances.clipGroups[place];

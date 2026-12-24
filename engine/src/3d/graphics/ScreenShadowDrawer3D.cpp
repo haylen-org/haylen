@@ -34,7 +34,7 @@ void ScreenShadowDrawer3D::assignContactShadows(ViewState3D& view, std::size_t t
         return;
     }
 
-    const std::span<const lighting3d::Light3D> lights = ViewState3D::getLights(view);
+    const std::span<const lighting3d::Light3D> lights = view.getLights();
     for (std::size_t index = 0; index < taken; ++index) {
         const lighting3d::Light3D& light = lights[view.lightCandidates[index].place];
         if (!light.contactShadows || !light.canCastShadows()) {
@@ -67,7 +67,7 @@ void ScreenShadowDrawer3D::assignScreenShadows(ViewState3D& view, std::size_t ta
         return;
     }
 
-    const std::span<const lighting3d::Light3D> lights = ViewState3D::getLights(view);
+    const std::span<const lighting3d::Light3D> lights = view.getLights();
     std::size_t channels = view.contactCount;
     for (std::size_t index = 0; index < taken; ++index) {
         const lighting3d::Light3D& light = lights[view.lightCandidates[index].place];
@@ -105,7 +105,7 @@ void ScreenShadowDrawer3D::prepareScreenShadows(ViewState3D& view) {
         return;
     }
 
-    view.screenStencil.prepare(shared.device, view.width, view.height, *shared.deviceSupport.getScreenStencilFormat(), ViewState3D::getViews(view));
+    view.screenStencil.prepare(shared.device, view.width, view.height, *shared.deviceSupport.getScreenStencilFormat(), view.getViews());
 }
 
 // The channels of the volumes and planar shadows start at full light, which the contact shadows of the view already wrote where they ran, and each light marks its shadows in the stencil and lowers its channel there. The volumes test against the depth of the G-buffer, which the stencil image takes once. The first eye of a pair that draws both eyes in one pass marks and lowers the shadows of both eyes in passes of two views, each eye with its own matrices and plane.
@@ -141,7 +141,7 @@ void ScreenShadowDrawer3D::drawScreenShadows(ViewState3D& view) {
         ++shared.stats.drawCalls;
     }
 
-    const std::span<const lighting3d::Light3D> lights = ViewState3D::getLights(view);
+    const std::span<const lighting3d::Light3D> lights = view.getLights();
     const bool volumes = std::ranges::any_of(casting, [&](const ViewState3D::ScreenShadow& shadow) { return lights[shadow.place].shadowMethod == lighting3d::Light3D::ShadowMethod::Volume; });
     if (volumes) {
         view.screenStencil.copyDepth(shared.device, shared.composer, *screenShadowsShader, target);
@@ -153,7 +153,7 @@ void ScreenShadowDrawer3D::drawScreenShadows(ViewState3D& view) {
     const math::Rect2D pixels{0.0F, 0.0F, static_cast<float>(view.width), static_cast<float>(view.height)};
     for (const ViewState3D::ScreenShadow& shadow : casting) {
         const lighting3d::Light3D& light = lights[shadow.place];
-        shared.composer.beginPass({.depthStencil = view.screenStencil.getMarkAttachment(), .label = "haylen-screenshadows3d-mark-pass", .views = ViewState3D::getViews(view)});
+        shared.composer.beginPass({.depthStencil = view.screenStencil.getMarkAttachment(), .label = "haylen-screenshadows3d-mark-pass", .views = view.getViews()});
         ++shared.stats.passes;
         gpu.applyViewport(pixels);
         gpu.applyScissor(pixels);

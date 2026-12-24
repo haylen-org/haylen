@@ -753,72 +753,75 @@ struct ViewState3D {
     [[nodiscard]] static std::uint32_t getWithout(const Renderer3D::ViewOptions& options) noexcept;
     [[nodiscard]] static ViewSight3D seeEye(const Camera3D& camera, Camera3D::Eye eye, const math::Rect2D& area, math::Vec2 size, const DepthConvention3D& depth);
     [[nodiscard]] static ViewTile3D scaleTile(const ViewTile3D& tile, float scale) noexcept;
-    [[nodiscard]] static std::uint64_t getEffectFrame(const ViewState3D& view) noexcept;
+    [[nodiscard]] std::uint64_t getEffectFrame() const noexcept;
     [[nodiscard]] static math::Mat4 cropProjection(const math::Mat4& projection, const math::Rect2D& part, int width, int height) noexcept;
 
     // Takes a camera that a job keeps along with every move of the origin of its world since the job last looked, and returns how far the origin moved.
     static math::DVec3 followCamera(const RenderWorld3D& world, math::DVec3& origin, Camera3D& camera);
     [[nodiscard]] static Camera3D makeSkyCamera(const Camera3D& camera, std::size_t face);
-    [[nodiscard]] static bool readsVoxels(const ViewState3D& view) noexcept;
-    [[nodiscard]] static bool showsPaths(const ViewState3D& view, const DrawItem3D& draw, const Material3D& material) noexcept;
-    [[nodiscard]] static bool shadesCoarsely(const ViewState3D& view, const MeshState3D& meshState, std::uint64_t bits) noexcept;
+    [[nodiscard]] bool readsVoxels() const noexcept;
+    [[nodiscard]] bool showsPaths(const DrawItem3D& draw, const Material3D& material) const noexcept;
+    [[nodiscard]] bool shadesCoarsely(const MeshState3D& meshState, std::uint64_t bits) const noexcept;
     [[nodiscard]] static math::Mat4 applyJitter(const math::Mat4& projection, math::Vec2 jitter, int width, int height) noexcept;
-    [[nodiscard]] static bool drawsGBuffer(const ViewState3D& view) noexcept;
-    [[nodiscard]] static const StepImages& getStageImages(const ViewState3D& view, PostEffect3D::Stage stage) noexcept;
-    [[nodiscard]] static math::Vec3 getSkyIlluminance(const ViewState3D& view) noexcept;
+    [[nodiscard]] bool drawsGBuffer() const noexcept;
+    [[nodiscard]] const StepImages& getStageImages(PostEffect3D::Stage stage) const noexcept;
+    [[nodiscard]] math::Vec3 getSkyIlluminance() const noexcept;
 
     [[nodiscard]] static OutputSpace getOutputSpace(graphics::Texture::ColorSpace space) noexcept;
-    static void takeReflectionEnvironment(ViewState3D& view, const lighting3d::Environment3D& environment);
-    [[nodiscard]] static const ReflectionEnvironment* findReflectionEnvironment(const ViewState3D& view, const Material3D& material) noexcept;
-    [[nodiscard]] static const Camera3D& getSightCamera(const ViewState3D& view) noexcept;
-    [[nodiscard]] static float getProjectionScale(const ViewState3D& view) noexcept;
-    [[nodiscard]] static float getShare(const ViewState3D& view, const math::Sphere3D& bounds, float scale) noexcept;
-    [[nodiscard]] static float getPixelsPerMeter(const ViewState3D& view, const math::Sphere3D& bounds) noexcept;
+    void takeReflectionEnvironment(const lighting3d::Environment3D& reflected);
+    [[nodiscard]] const ReflectionEnvironment* findReflectionEnvironment(const Material3D& material) const noexcept;
+    [[nodiscard]] const Camera3D& getSightCamera() const noexcept;
+    [[nodiscard]] float getProjectionScale() const noexcept;
+    [[nodiscard]] float getShare(const math::Sphere3D& bounds, float factor) const noexcept;
+    [[nodiscard]] float getPixelsPerMeter(const math::Sphere3D& bounds) const noexcept;
     [[nodiscard]] static float getLargestScale(const RenderWorld3D::Instances& instances, std::uint32_t place) noexcept;
     [[nodiscard]] static math::Rect2D getPixelBounds(const math::Mat4& viewProjection, const math::Sphere3D& sphere, int width, int height) noexcept;
-    [[nodiscard]] static bool showsBackground(const ViewState3D& view) noexcept;
-    [[nodiscard]] static bool fogsBackground(const ViewState3D& view) noexcept;
+    [[nodiscard]] bool showsBackground() const noexcept;
+    [[nodiscard]] bool fogsBackground() const noexcept;
     [[nodiscard]] static std::array<float, 4> getSkyTurn(const math::Quat& rotation) noexcept;
-    [[nodiscard]] static std::array<float, 4> getSkyPlace(const ViewState3D& view) noexcept;
-    [[nodiscard]] static math::Vec3 getGroundEye(const ViewState3D& view, const lighting3d::Environment3D::Ground& ground) noexcept;
+    [[nodiscard]] std::array<float, 4> getSkyPlace() const noexcept;
+    [[nodiscard]] math::Vec3 getGroundEye(const lighting3d::Environment3D::Ground& ground) const noexcept;
 
     // Whether the background of a view is a sky that a shader draws in the view, which a blurred one and one on a ground take from their cube instead.
-    [[nodiscard]] static bool showsSkyShader(const ViewState3D& view) noexcept;
+    [[nodiscard]] bool showsSkyShader() const noexcept;
 
     // Whether the picture of a view stays as it is, so the view waits for its own sky.
-    [[nodiscard]] static bool keepsPicture(const ViewState3D& view) noexcept;
+    [[nodiscard]] bool keepsPicture() const noexcept;
 
     // Whether the background of a view shows clouds, which a blurred one takes from its bake instead.
-    [[nodiscard]] static bool keepsColors(const ViewState3D& view) noexcept;
-    [[nodiscard]] static bool keepsDepth(const ViewState3D& view) noexcept;
-    [[nodiscard]] static bool showsClouds(const ViewState3D& view) noexcept;
-    [[nodiscard]] static const std::optional<lighting3d::Environment3D>& getEnvironment(const ViewState3D& view) noexcept;
+    [[nodiscard]] bool keepsColors() const noexcept;
+    [[nodiscard]] bool keepsDepth() const noexcept;
+    [[nodiscard]] bool showsClouds() const noexcept;
+    [[nodiscard]] const std::optional<lighting3d::Environment3D>& getEnvironment() const noexcept;
 
     // The environment that the app gives a view, which another one may stand in for.
-    [[nodiscard]] static const std::optional<lighting3d::Environment3D>& getOwnEnvironment(const ViewState3D& view) noexcept;
+    [[nodiscard]] const std::optional<lighting3d::Environment3D>& getOwnEnvironment() const noexcept;
 
     // The rotation that the world gives the environment of a view, which a camera with an environment of its own does without.
-    [[nodiscard]] static math::Quat getWorldTurn(const ViewState3D& view) noexcept;
+    [[nodiscard]] math::Quat getWorldTurn() const noexcept;
 
     // Where a view sees the sky of an atmosphere from. The cells of an image show models side by side, so all of them see it from the origin of their world, wherever the image has room for them.
-    [[nodiscard]] static math::Vec3 getSkyEye(const ViewState3D& view) noexcept;
+    [[nodiscard]] math::Vec3 getSkyEye() const noexcept;
 
     // The lights of the world of a view, with the sun and the moon as the air dims them for its eye.
-    [[nodiscard]] static std::span<const lighting3d::Light3D> getLights(const ViewState3D& view) noexcept;
+    [[nodiscard]] std::span<const lighting3d::Light3D> getLights() const noexcept;
     [[nodiscard]] static std::array<float, 4> getBackgroundFit(const Camera3D::Background& background, float viewAspect) noexcept;
-    [[nodiscard]] static int getViews(const ViewState3D& view) noexcept;
+    [[nodiscard]] int getViews() const noexcept;
     [[nodiscard]] static bool isUntoned(const Material3D& material) noexcept;
     [[nodiscard]] static float getFogKind(const Material3D::Options& options) noexcept;
-    [[nodiscard]] static std::uint64_t getViewBits(const ViewState3D& view) noexcept;
+    [[nodiscard]] std::uint64_t getViewBits() const noexcept;
 
     // The matrix of a view without the position of its camera.
     [[nodiscard]] static math::Mat4 getTurn(const math::Mat4& viewMatrix) noexcept;
 
     // The rotation of the background of a view in its world, whose turn shows, or nothing for a background that stands still in the view, such as a color or a flat image.
-    [[nodiscard]] static std::optional<math::Quat> getSkyRotation(const ViewState3D& view);
-    [[nodiscard]] static math::Quat getStarRotation(const ViewState3D& view);
-    [[nodiscard]] static const lighting3d::Environment3D::Ground* findSkyGround(const ViewState3D& view);
-    [[nodiscard]] static math::Color getClearLight(const ViewState3D& view) noexcept;
+    [[nodiscard]] std::optional<math::Quat> getSkyRotation() const;
+    [[nodiscard]] math::Quat getStarRotation() const;
+    [[nodiscard]] const lighting3d::Environment3D::Ground* findSkyGround() const;
+    [[nodiscard]] math::Color getClearLight() const noexcept;
+    [[nodiscard]] bool readsScreenLight() const noexcept;
+    [[nodiscard]] RenderState3D getViewState(const RenderState3D& render) const noexcept;
+    [[nodiscard]] bool testsStencil(const Material3D& material) const noexcept;
 };
 
 } // namespace haylen::graphics3d

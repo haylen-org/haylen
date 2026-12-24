@@ -28,7 +28,7 @@ void QualityChanges3D::prepareQuality() {
             continue;
         }
 
-        const std::uint64_t sight = ViewState3D::fold(ViewState3D::getSightCamera(view).layers, view.eyeLayer == 0 ? 1U : 0U);
+        const std::uint64_t sight = ViewState3D::fold(view.getSightCamera().layers, view.eyeLayer == 0 ? 1U : 0U);
         const std::uint64_t programs = ViewState3D::fold(ViewState3D::fold(viewCulling.foldPrograms(view), sight), std::hash<const RenderWorld3D*>{}(view.world.get()));
         if (std::ranges::find(shared.qualityChange->programs, programs) != shared.qualityChange->programs.end()) {
             continue;

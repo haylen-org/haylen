@@ -62,7 +62,7 @@ math::Rect2D RendererState3D::getDestination(std::size_t destination) const {
 
 // An image of a step between the surfaces of a view and its output holds one layer, or a layer for each eye of a view of two eyes, which the steps draw in passes of two views.
 graphics::GpuObject<gpu::Device::Image> RendererState3D::makeStepImage(const ViewState3D& view, int width, int height, gpu::Device::PixelFormat format, std::string_view label) {
-    const int layers = ViewState3D::getViews(view);
+    const int layers = view.getViews();
     const gpu::Device::TextureType type = layers > 1 ? gpu::Device::TextureType::Array : gpu::Device::TextureType::Flat;
     return device.makeImage({.type = type, .width = width, .height = height, .layers = layers, .format = format, .kind = gpu::Device::ImageKind::RenderTarget, .label = label});
 }
@@ -120,7 +120,7 @@ ViewEffect3D::Reconstruction RendererState3D::makeReconstruction(const ViewState
 
 // The eyes that the steps of a view see in the order of the layers of its images: the view, and the second eye of a pair that draws both eyes in one pass, with the projection that the frame drew through, which holds the jitter of the frame, or the steady projection without it.
 std::span<const ViewEffect3D::Eye> RendererState3D::makeEyes(const ViewState3D& view, bool steady, std::array<ViewEffect3D::Eye, gpu::Device::kMultiviewViews>& eyes) const noexcept {
-    const auto count = static_cast<std::size_t>(ViewState3D::getViews(view));
+    const auto count = static_cast<std::size_t>(view.getViews());
     for (std::size_t index = 0; index < count; ++index) {
         const ViewState3D& eye = index == 0 ? view : views[*view.partner];
         eyes[index] = {.viewMatrix = eye.viewMatrix, .projection = steady ? eye.steadyProjection : eye.projection, .reconstruction = makeReconstruction(eye)};
@@ -131,7 +131,7 @@ std::span<const ViewEffect3D::Eye> RendererState3D::makeEyes(const ViewState3D& 
 
 // The eyes of a view in the frame before, as many as it sees in this frame, which hold this frame where the view has no frame before.
 std::span<const ViewEffect3D::Eye> RendererState3D::makePreviousEyes(const ViewState3D& view, std::array<ViewEffect3D::Eye, gpu::Device::kMultiviewViews>& eyes) const noexcept {
-    const auto count = static_cast<std::size_t>(ViewState3D::getViews(view));
+    const auto count = static_cast<std::size_t>(view.getViews());
     for (std::size_t index = 0; index < count; ++index) {
         const ViewState3D& eye = index == 0 ? view : views[*view.partner];
         eyes[index] = {.viewMatrix = eye.previousViewMatrix, .projection = eye.previousProjection, .reconstruction = eye.previousReconstruction};
@@ -144,9 +144,9 @@ std::span<const ViewEffect3D::Eye> RendererState3D::makePreviousEyes(const ViewS
 gpu::Device::ColorAttachment RendererState3D::getViewColor(const ViewState3D& view, bool first, bool last, bool resolves) const {
     const Camera3D::Clear clear = view.camera.clear;
     const bool clearsColor = clear == Camera3D::Clear::Color || clear == Camera3D::Clear::Image || clear == Camera3D::Clear::Environment;
-    const math::Color background = clearsColor ? ViewState3D::getClearLight(view) : math::Color::transparent();
+    const math::Color background = clearsColor ? view.getClearLight() : math::Color::transparent();
     const gpu::Device::Image image = view.eyeLayer == 0 ? view.stereoColor.get() : view.target.getColorAttachment(0);
-    gpu::Device::ColorAttachment color{.image = image, .load = first && !ViewState3D::keepsColors(view) ? gpu::Device::Load::Clear : gpu::Device::Load::Keep, .clear = background};
+    gpu::Device::ColorAttachment color{.image = image, .load = first && !view.keepsColors() ? gpu::Device::Load::Clear : gpu::Device::Load::Keep, .clear = background};
     if (view.samples > 1 && !view.weighted && (last || resolves)) {
         color.store = last && view.target.getOptions().memoryless ? gpu::Device::Store::Discard : gpu::Device::Store::Store;
         color.resolve = view.target.getTexture().getResource()->getImage();
@@ -165,7 +165,7 @@ gpu::Device::DepthStencilAttachment RendererState3D::getViewDepth(const ViewStat
 
     gpu::Device::DepthStencilAttachment attachment{
         .image = image,
-        .depthLoad = first && !ViewState3D::keepsDepth(view) ? gpu::Device::Load::Clear : gpu::Device::Load::Keep,
+        .depthLoad = first && !view.keepsDepth() ? gpu::Device::Load::Clear : gpu::Device::Load::Keep,
         .depthStore = stores || !last || view.untonedDraws > 0 ? gpu::Device::Store::Store : gpu::Device::Store::Discard,
         .clearDepth = depth.reversedDepth ? 0.0F : 1.0F,
     };
@@ -179,9 +179,9 @@ gpu::Device::DepthStencilAttachment RendererState3D::getViewDepth(const ViewStat
 
 // The reference of a stencil goes with every pipeline, as the blocks of a draw do, and with every draw whose material names another.
 void RendererState3D::applyStencilReference(const ViewState3D& view, const DrawItem3D& draw, const Material3D& material, AppliedState3D& applied) {
-    if (DrawItem3D::isCap(draw)) {
+    if (draw.isCap()) {
         applyStencilReference(0, applied);
-    } else if (DrawItem3D::testsStencil(view, material)) {
+    } else if (view.testsStencil(material)) {
         applyStencilReference(material.getOptions().stencil->reference, applied);
     }
 }
@@ -196,11 +196,11 @@ void RendererState3D::applyStencilReference(std::uint8_t reference, AppliedState
 // A face of a sky or of a probe, a cell of a model atlas or an impostor, a view that traces its paths and one without a perspective show the flat form of the clouds, as every view does by a quality without volumes.
 bool RendererState3D::asksForCloudVolume(const ViewState3D& view) const noexcept {
     const bool shown = !view.skyFace && !view.probeFace && !view.impostor && !view.cells && !view.traces;
-    if (!shown || !quality.clouds.volumes || view.camera.projection == Camera3D::Projection::Orthographic || !ViewState3D::showsClouds(view)) {
+    if (!shown || !quality.clouds.volumes || view.camera.projection == Camera3D::Projection::Orthographic || !view.showsClouds()) {
         return false;
     }
 
-    const lighting3d::Environment3D::Options& options = ViewState3D::getEnvironment(view)->getOptions();
+    const lighting3d::Environment3D::Options& options = view.getEnvironment()->getOptions();
     return CloudVolumes3D::findVolume(options) < options.clouds.size();
 }
 

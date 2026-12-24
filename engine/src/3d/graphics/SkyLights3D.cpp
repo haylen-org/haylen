@@ -25,7 +25,7 @@ const RenderWorld3D::Caustics* SkyLights3D::findCaustics(const RenderWorld3D& wo
 
 // The camera names the environment of the view, or else its world does, and the view takes the bake of that environment, turned by the rotation of its sky and then, for the environment of the world, by the environment rotation of the world. A device that bakes no environments draws the view without one, which the log says once.
 void SkyLights3D::findEnvironment(ViewState3D& view) {
-    const bool named = ViewState3D::getEnvironment(view).has_value();
+    const bool named = view.getEnvironment().has_value();
     if (!named && view.camera.clear == Camera3D::Clear::Environment) {
         throw std::invalid_argument("A 3D camera that clears to the environment needs an environment, of its own or of the world it draws. Give the camera or the world an environment, or clear to a color.");
     }
@@ -51,13 +51,13 @@ void SkyLights3D::takeSky(ViewState3D& view) {
     view.sharpSky = false;
     takeEnvironment(view);
 
-    const std::optional<lighting3d::Environment3D>& own = ViewState3D::getOwnEnvironment(view);
+    const std::optional<lighting3d::Environment3D>& own = view.getOwnEnvironment();
     if (view.picks || !own || !EnvironmentBaker3D::canBake(shared.device.getGpu().getCapabilities())) {
         return;
     }
 
     const lighting3d::Environment3D::Options& options = own->getOptions();
-    const bool shows = ViewState3D::showsSkyShader(view);
+    const bool shows = view.showsSkyShader();
     if (shows && view.skyTarget) {
         const gpu::Device::PipelineState progress = skyShaders.getState(options.shader, *view.skyTarget, view.skyViews);
         view.sharpSky = progress == gpu::Device::PipelineState::Ready;
@@ -72,7 +72,7 @@ void SkyLights3D::takeSky(ViewState3D& view) {
     }
 
     const bool replaces = view.shownEnvironment && *view.shownEnvironment != own->getId();
-    if (!view.awaitsSky || !replaces || ViewState3D::keepsPicture(view)) {
+    if (!view.awaitsSky || !replaces || view.keepsPicture()) {
         return;
     }
 
@@ -112,7 +112,7 @@ void SkyLights3D::takeEnvironment(ViewState3D& view) {
     view.cloudShadows = {};
     view.dimsLights = false;
     view.marchesClouds = false;
-    const std::optional<lighting3d::Environment3D>& environment = ViewState3D::getEnvironment(view);
+    const std::optional<lighting3d::Environment3D>& environment = view.getEnvironment();
     if (view.picks || !environment) {
         view.environment.reset();
         return;
@@ -120,7 +120,7 @@ void SkyLights3D::takeEnvironment(ViewState3D& view) {
 
     const lighting3d::Environment3D::Options& options = environment->getOptions();
     const bool holdsAir = options.sky == lighting3d::Environment3D::Sky::Atmosphere;
-    view.sight = SkySight3D::find(*view.world, options, ViewState3D::getSkyEye(view), ViewState3D::getWorldTurn(view));
+    view.sight = SkySight3D::find(*view.world, options, view.getSkyEye(), view.getWorldTurn());
 
     // The tiles of a capture stand at one time, for the clouds, for their shadows and for the light of the sky alike.
     if (drawsCapture(view)) {
@@ -132,7 +132,7 @@ void SkyLights3D::takeEnvironment(ViewState3D& view) {
     view.environment = environments.request(*environment, view.sight, shared.frame);
     view.ambientIntensity = options.ambientIntensity;
     if (!holdsAir) {
-        view.environmentRotation = (ViewState3D::getWorldTurn(view) * options.rotation).getNormalized();
+        view.environmentRotation = (view.getWorldTurn() * options.rotation).getNormalized();
         return;
     }
 
@@ -166,7 +166,7 @@ void SkyLights3D::shadeLights(ViewState3D& view) {
 
         const lighting3d::Light3D& light = view.world->getLights()[bodies[index]->place];
         const bool throwsPicture = light.cookie.isValid() || findCaustics(*view.world, light) != nullptr;
-        view.cloudShadows[index] = environments.getClouds().findShadow(*ViewState3D::getEnvironment(view), view.sight, *bodies[index], throwsPicture);
+        view.cloudShadows[index] = environments.getClouds().findShadow(*view.getEnvironment(), view.sight, *bodies[index], throwsPicture);
         view.arriving[index] = view.arriving[index] * view.cloudShadows[index].light;
     }
 }

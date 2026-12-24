@@ -54,8 +54,8 @@ void TargetDepth3D::drawTargetDepth(const ViewState3D& view) {
     float nearest = std::numeric_limits<float>::max();
     float farthest = 0.0F;
     for (const DrawItem3D& draw : view.draws) {
-        const Material3D& material = DrawItem3D::getDrawMaterial(view, pass.instances, draw);
-        if (DrawItem3D::getDrawQueue(draw) > DrawItem3D::Queue::Mask) {
+        const Material3D& material = draw.getDrawMaterial(view, pass.instances);
+        if (draw.getDrawQueue() > DrawItem3D::Queue::Mask) {
             break;
         }
 
