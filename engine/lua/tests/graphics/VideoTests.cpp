@@ -243,24 +243,6 @@ TEST_F(VideoTest, PlaysItsSoundThroughABusOfTheMixer) {
     EXPECT_NE(fixture.lua("video.load('videos/intro.mp4', {bus = 'missing'})").find("The video plays its sound through the audio bus \"missing\", which does not exist."), std::string::npos);
 }
 
-// An app that leaves out the audio still shows its videos, which play as files without a sound track.
-TEST_F(VideoTest, PlaysWithoutTheAudioOfTheEngineAsAFileWithoutASoundTrack) {
-    test::LuaFixture silent({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "engine": {"remove": ["haylen.audio"]}})"}, {"content/videos/sign.mp4", "not a real video"}});
-    // clang-format off
-    silent.device().setVideoOpener([log = log](std::shared_ptr<haylen::io::PackageReader>, std::string_view) -> std::unique_ptr<haylen::platform::NativeVideoDecoder> {
-        return std::make_unique<test::FakeVideoDecoder>(test::FakeVideoDecoder::Settings{}, log);
-    });
-    // clang-format on
-    silent.runLua("sign = require('haylen.video').load('videos/sign.mp4', {bus = 'missing', autoplay = true, volume = 0.5}) sign:on('complete', function() ended = true end)");
-    ASSERT_TRUE(silent.frameUntil([&silent] { return std::stod(silent.lua("return sign.time")) > 0.0; }));
-    const double before = std::stod(silent.lua("return sign.time"));
-    silent.frames(6);
-    EXPECT_NEAR(std::stod(silent.lua("return sign.time")) - before, 6.0 / 60.0, 0.001);
-    ASSERT_TRUE(silent.frameUntil([&silent] { return silent.lua("return tostring(ended)") == "true"; }));
-    const std::scoped_lock lock(log->mutex);
-    EXPECT_EQ(log->soundTime, 0.0);
-}
-
 // A seek while the decoder reads the end of the sound for the time it leaves plays the sound of the new time.
 TEST_F(VideoTest, PlaysTheSoundOfASeekThatLandsWhileTheEndOfTheSoundDecodes) {
     loadIntro();
