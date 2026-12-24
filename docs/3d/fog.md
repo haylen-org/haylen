@@ -101,6 +101,8 @@ A device without compute programs, such as one that runs WebGL2, shows the fog o
 
 The fog covers the background that a view clears to, its color, its image or its environment. Along a ray that never ends, an even fog hides everything, and a mist hides the horizon and leaves the sky overhead clear, since a ray that climbs leaves the mist behind. The option `backgroundOpacity` scales what it hides there, and `0` keeps the background as it is.
 
+[Clouds with a body](environment.md#clouds-with-a-body) stand in the world, so the fog hides them by the meters to each one: a cloud overhead stays clear while those over the horizon sink into the haze. They are a part of the background, so `backgroundOpacity` scales what the fog hides of them too.
+
 A view that draws over something else, with a camera that clears only its depth or nothing, puts no fog over what was there. A view with a transparent background over the 2D of an app, or over the camera image of [augmented reality](../xr/augmented-reality.md), wants `backgroundOpacity = 0`, since the fog would otherwise cover the picture behind it.
 
 ## Surfaces in the fog

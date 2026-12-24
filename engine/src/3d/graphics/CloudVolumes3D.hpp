@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string_view>
 
@@ -58,8 +59,9 @@ class CloudVolumes3D final {
         bool drawn = false;
     };
 
-    // An eye of a view: the matrix that takes a point of its image in clip space on the near plane to the point of the world of a camera at the origin, the one that takes a direction of the world to clip space in the frame before, both without jitter, the direction that it looks along, the size of a pixel of the view at one meter, how the depth of clip space grows along a direction of the world with its start in the fourth number, and the numbers that read its depth.
+    // An eye of a view: its position, the matrix that takes a point of its image in clip space on the near plane to the point of the world of a camera at the origin, the one that takes a direction of the world to clip space in the frame before, both without jitter, the direction that it looks along, the size of a pixel of the view at one meter, how the depth of clip space grows along a direction of the world with its start in the fourth number, and the numbers that read its depth.
     struct Eye {
+        math::Vec3 position{};
         math::Mat4 toWorld{};
         math::Mat4 toPrevious{};
         math::Vec3 forward{};
@@ -88,7 +90,13 @@ class CloudVolumes3D final {
         float horizon = 0.0F;
     };
 
-    // How a view takes the light of the clouds: its format, the format of its depth, its count of samples, the factor of the light, whether it keeps its light compressed, whether its format holds no light below 0, and whether its pass also draws the light that the blended surfaces add, which the clouds dim.
+    // The fog that covers the background of a view: the block of its lights, which holds the numbers of the fog, and the cells of the grid that gathers it.
+    struct Fog {
+        gpu::Device::Buffer lights{};
+        gpu::Device::Buffer cells{};
+    };
+
+    // How a view takes the light of the clouds: its format, the format of its depth, its count of samples, the factor of the light, whether it keeps its light compressed, whether its format holds no light below 0, whether its pass also draws the light that the blended surfaces add, which the clouds dim, and the fog in front of the clouds, or none.
     struct Target {
         gpu::Device::PixelFormat format = gpu::Device::PixelFormat::Rgba16Float;
         gpu::Device::PixelFormat depthFormat = gpu::Device::PixelFormat::Depth32Float;
@@ -97,6 +105,7 @@ class CloudVolumes3D final {
         bool compresses = false;
         bool unsignedLight = false;
         bool adds = false;
+        std::optional<Fog> fog{};
     };
 
     // Whether a view gathers more of its clouds in the next frames, once it holds still, which clouds that drift never end, and the passes that it drew, each with one draw.
@@ -178,6 +187,7 @@ class CloudVolumes3D final {
         std::array<float, 4> place{};
         std::array<float, 4> size{};
         std::array<float, 4> settings{};
+        std::array<std::array<float, 4>, 2> positions{};
     };
 
     struct VeilBlock {
@@ -198,6 +208,7 @@ class CloudVolumes3D final {
     static constexpr std::array<std::string_view, 7> kPrograms{"cloudvolumes3d_billows", "cloudvolumes3d_wisps", "cloudvolumes3d_march", "cloudvolumes3d_gather", "cloudvolumes3d_motion", "cloudvolumes3d_lay", "cloudvolumes3d_veil"};
     static constexpr std::string_view kStereo = "stereo";
     static constexpr std::string_view kAdditive = "additive";
+    static constexpr std::string_view kFog = "fog";
     static constexpr gpu::Device::PixelFormat kNoiseFormat = gpu::Device::PixelFormat::R8;
     static constexpr gpu::Device::PixelFormat kCloudsFormat = gpu::Device::PixelFormat::Rgba16Float;
     static constexpr gpu::Device::PixelFormat kMetersFormat = gpu::Device::PixelFormat::Rg16Float;
@@ -220,6 +231,8 @@ class CloudVolumes3D final {
 
     static constexpr int kSettingsBlock = 0;
     static constexpr int kTurnBlock = 1;
+    static constexpr int kLightsBlock = 3;
+    static constexpr std::size_t kFogStorage = 5;
     static constexpr std::size_t kNoiseTextures = 5;
 
     [[nodiscard]] graphics::GpuObject<gpu::Device::Image> makeNoise(int side, int levels, std::string_view label);
