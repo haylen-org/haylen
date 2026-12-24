@@ -63,6 +63,7 @@
 #include "runtime/UserDataService.hpp"
 #include "support/LogListener.hpp"
 #include "support/PlainWindow.hpp"
+#include "support/ScaledWindow.hpp"
 #include "support/TemporaryDirectory.hpp"
 #include "support/TestApplication.hpp"
 
@@ -169,34 +170,6 @@ class PlayerTest : public ::testing::Test {
         gpu::Devices::add(gpu::Api::Port, std::make_unique<PortDevices>(std::move(make)), devices.getLifetime());
         Player::create(static_cast<int>(arguments.size()), arguments.data(), {});
     }
-
-    // The native window of a platform whose framebuffer holds a number of pixels in each unit of the window that the test changes.
-    class ScaledWindow final : public NativeWindow {
-      public:
-        void setScale(float value) noexcept {
-            scale = value;
-        }
-
-      protected:
-        [[nodiscard]] bool queryOpen() const noexcept override {
-            return true;
-        }
-        [[nodiscard]] void* queryHandle() const noexcept override {
-            return nullptr;
-        }
-        [[nodiscard]] void* queryDisplay() const noexcept override {
-            return nullptr;
-        }
-        [[nodiscard]] math::Vec2 queryFramebufferSize() const noexcept override {
-            return {64.0F, 64.0F};
-        }
-        [[nodiscard]] float queryScale() const noexcept override {
-            return scale;
-        }
-
-      private:
-        float scale = 1.0F;
-    };
 
     // The links of a platform that starts a process for every link, which cannot be listened for where the platform refuses them, as when the system refuses the channel that the links of later processes come through.
     class Links final : public platform::LinksProvider {
@@ -501,7 +474,7 @@ class PlayerTest : public ::testing::Test {
 
         const test::TemporaryDirectory folder;
         folder.write("haylen.json", R"({"name": "Banner"})");
-        ScaledWindow window;
+        test::ScaledWindow window;
         window.setScale(2.0F);
         Process::getCurrent().setWindow(&window);
         std::string program = "haylen";

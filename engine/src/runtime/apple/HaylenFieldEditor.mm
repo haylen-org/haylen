@@ -22,6 +22,7 @@ using haylen::platform::TextInput;
     BOOL choosing;
     BOOL rowMoves;
     BOOL applying;
+    NSUndoManager* history;
     NSMenu* menu;
     std::uint64_t menuField;
 }
@@ -33,6 +34,7 @@ using haylen::platform::TextInput;
     self.richText = NO;
     self.importsGraphics = NO;
     self.allowsUndo = YES;
+    history = [NSUndoManager new];
     self.automaticQuoteSubstitutionEnabled = NO;
     self.automaticDashSubstitutionEnabled = NO;
     self.automaticSpellingCorrectionEnabled = NO;
@@ -91,13 +93,14 @@ using haylen::platform::TextInput;
     self.inputContext.allowedInputSourceLocales = secure ? @[ NSAllRomanInputSourcesLocaleIdentifier ] : nil;
     self.contentType = [HaylenFieldEditor contentType:value.options.contentType];
 
-    if (value.id != field || value.revision != revision) {
+    const BOOL another = value.id != field;
+    if (another || value.revision != revision) {
         field = value.id;
         revision = value.revision;
         applying = YES;
         NSString* text = haylen::platform::apple::Strings::toNSString(value.text);
-        if (self.hasMarkedText || ![self.string isEqualToString:text]) {
-            self.string = text;
+        if (another || self.hasMarkedText || ![self.string isEqualToString:text]) {
+            [self replaceText:text];
         }
 
         const NSUInteger start = haylen::platform::apple::TextInput::toUtf16(text, value.selectionStart);
@@ -108,6 +111,18 @@ using haylen::platform::TextInput;
     if (window.firstResponder != self) {
         [window makeFirstResponder:self];
     }
+}
+
+// The steps that the view can undo hold places of the text that they changed, so they go with it: in another text they would fail outside of its end or type what the person wrote in another field, such as a password.
+- (void)replaceText:(NSString*)text {
+    [self breakUndoCoalescing];
+    self.string = text;
+    [history removeAllActions];
+}
+
+// The view keeps its history to itself, so the window has nothing to undo once no field edits, and the keys of undo and redo reach the app.
+- (NSUndoManager*)undoManagerForTextView:(NSTextView*)textView {
+    return history;
 }
 
 // A selection that the program sets has no end that the next extension moves, so the last character of the selection joins it through the command that extends it, after which the keys go on from that end.
