@@ -119,8 +119,13 @@ std::string MaterialShaderWriter::findLayer() const {
         {material.scatter.has_value(), "a scatter"},
         {material.retroreflection.has_value(), "a retroreflection"},
     }};
-    const auto* found = std::ranges::find(layers, true, &std::pair<bool, const char*>::first);
-    return found != layers.end() ? found->second : "";
+    for (const auto& [present, name] : layers) {
+        if (present) {
+            return name;
+        }
+    }
+
+    return {};
 }
 
 // A pointer names the material by its place, or by a value that a behavior graph finds as it runs, which may be any material.
