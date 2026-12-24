@@ -64,6 +64,10 @@ void VisibilityComponent3D::beginFrame() {
     std::swap(news, telling);
     std::exception_ptr failure;
     for (const Notice& notice : telling) {
+        if (notice.watch->removed) {
+            continue;
+        }
+
         try {
             (notice.entered ? notice.watch->entered : notice.watch->exited).emit();
         } catch (const std::exception&) {
@@ -107,6 +111,10 @@ VisibilityComponent3D::Pool::Pool(const VisibilityComponent3D& visibilityType, s
 }
 
 VisibilityComponent3D::Pool::~Pool() {
+    for (const std::shared_ptr<Watch>& watch : sight->watches) {
+        watch->removed = true;
+    }
+
     if (attached) {
         attached->removePart(*sight);
     }
@@ -120,6 +128,7 @@ void VisibilityComponent3D::Pool::add(const nodes::Node& node) {
 
 void VisibilityComponent3D::Pool::remove(std::size_t index) {
     std::vector<std::shared_ptr<Watch>>& watches = sight->watches;
+    watches[index]->removed = true;
     watches[index] = std::move(watches.back());
     watches.pop_back();
 }

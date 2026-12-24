@@ -96,4 +96,13 @@ TEST_F(Visibility3DTest, TellsWhenABoxComesOnTheScreenAndLeavesIt) {
     EXPECT_FALSE(visibility.isOnScreen());
 }
 
+// A frame draws the box before the next one tells of it, and the app may remove the node in between.
+TEST_F(Visibility3DTest, TellsNothingOfANodeThatIsGone) {
+    const Visibility3D visibility(guard.addComponent(app.engine().getService<nodes::NodesPlugin>().getComponentTypes().find("visibility3d")));
+    static_cast<void>(visibility.onEnter([this] { told.emplace_back("enter"); }));
+    ASSERT_TRUE(app.frameUntil([&visibility] { return visibility.isOnScreen(); }));
+    guard.destroy();
+    EXPECT_TRUE(play().empty());
+}
+
 } // namespace haylen::graphics3d

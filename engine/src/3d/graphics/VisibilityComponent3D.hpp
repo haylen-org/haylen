@@ -49,6 +49,9 @@ class VisibilityComponent3D final : public nodes::ComponentType {
         bool active = false;
         bool seen = false;
 
+        // Whether the component is gone, whose listeners then hear nothing more.
+        bool removed = false;
+
         core::Signal<> entered{};
         core::Signal<> exited{};
     };
