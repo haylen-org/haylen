@@ -781,7 +781,8 @@ int Graphics3DBinding::pick(lua_State* L) {
     options.pixels = camera.getViewArea(options.destination).getSize() * viewport.getPixelsPerUnit();
     const lua::Promise promise(engine);
     const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
-    const bool covered = !throughUi && engine.getService<haylen::ui::Ui>().isCovering(options.point);
+    const haylen::ui::Ui* const ui = throughUi ? nullptr : engine.findService<haylen::ui::Ui>();
+    const bool covered = ui != nullptr && ui->isCovering(options.point);
     if (!covered) {
         const auto held = std::make_shared<lua::Reference>(L, 1);
         // clang-format off
