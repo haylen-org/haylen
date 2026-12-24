@@ -206,7 +206,7 @@ Plugins of every language that calls C make and play state graphs through two se
 | Service | What it does |
 | --- | --- |
 | `haylen.animation.StateGraphs` | Makes a graph from the JSON of a [`.animgraph`](../lua-api/animation.md#state-graph-descriptions) file and tells its states and its parameters. |
-| `haylen.animation.StateGraphPlayers` | Sets the parameters and fires the triggers of a player, moves it, enters a state or travels to one, tells where it stands and calls listeners on its changes of state. |
+| `haylen.animation.StateGraphPlayers` | Makes the player of a character that the plugin animates by itself, sets the parameters and fires the triggers of a player, moves it, enters a state or travels to one, tells where it stands and calls listeners on its changes of state. |
 
 The function `makeStateGraphPlayer` of `haylen.animation2d.Animators2D`, `haylen.animation2d.SpriteAnimators2D` and `haylen.animation3d.Animators3D` makes the player of a character, so the code of a plugin is the same in both dimensions. A player moves only when its owner calls `update`, once in each update of the game and before the animator moves, such as in a hook of the stage `haylen.stage.preUpdate`:
 
@@ -241,6 +241,55 @@ void StudioPlugin::preUpdate(float deltaSeconds, float speed) {
 ```
 
 Scripts and plugins share graphs and players. The function `getInstance` of both services hands an object to scripts as the `StateGraph` or the `StateGraphPlayer` that they know, and `fromInstance` takes one of a script, so a plugin moves the character of an app by the graph of the app. The function `getValue` of `haylen.assets.Assets` gives the graph of an `.animgraph` file.
+
+The sprites of an `AnimatedBatch` play state graphs from Lua and from the C++ code of an app alone, since no service of the contract reaches the sprites of a batch.
+
+### Characters that a plugin animates
+
+A plugin with a character runtime of its own, such as one that plays the rigs of another format, takes the state graphs of the app too. It implements the interface `StateGraphTarget` for its character and hands it to `makePlayer` of `haylen.animation.StateGraphPlayers`. The player then picks the states, and the plugin plays what the states name:
+
+- The functions `hasClip`, `canBlend` and `getDuration` tell what the character can play. The player asks for every clip of the graph as it starts, so a graph that names a missing clip fails at once with the name.
+- The function `getPlayback` tells where the clip that plays stands, which the exit times of the transitions read.
+- The function `play` starts the clip of a state in a loop, with the seconds and the curve of its fade.
+- The function `blend` hands over the clips of the [blend trees](#blend-trees) with their weights in every update while a tree plays, and an empty list once the last tree ended. Each clip carries a `key` that stays the same from one update to the next, by which the plugin keeps the time of the clip. A target whose `canBlend` answers `false` never gets the call.
+
+This character of a plugin in C++ shows one clip at a time:
+
+```cpp
+#include "haylen/animation/StateGraphPlayersClient.hpp"
+#include "haylen/animation/StateGraphTargetProvider.hpp"
+
+class RigTarget final : public haylen::animation::StateGraphTargetProvider {
+  public:
+    explicit RigTarget(Rig& character) : rig(character) {}
+
+    bool hasClip(std::string_view clip) override {
+        return rig.hasMotion(clip);
+    }
+    bool canBlend() override {
+        return false;
+    }
+    float getDuration(std::string_view clip) override {
+        return rig.getMotionSeconds(clip);
+    }
+    haylen::animation::StateGraphTargetClient::Playback getPlayback() override {
+        return {.time = rig.getTime(), .elapsed = rig.getPlayedSeconds(), .cycleDuration = rig.getMotionSeconds(rig.getMotion())};
+    }
+    void play(const haylen::animation::StateGraphTargetClient::Play& options) override {
+        rig.playMotion(options.clip, options.share, options.fadeSeconds);
+    }
+    void blend(const haylen::animation::StateGraphTargetClient::Blend&) override {}
+
+  private:
+    Rig& rig;
+};
+
+void RigPlugin::addWalker(HaylenHandle graph) {
+    walker = haylen::animation::StateGraphPlayersClient(playersObject).makePlayer(graph, target.getClient(), owner);
+}
+```
+
+The plugin moves the rig itself in every frame, after `update` moved the player, since a player never advances what it plays on. The target serves until the owner ends, so keep it for as long as the plugin runs.
 
 ## From C++
 

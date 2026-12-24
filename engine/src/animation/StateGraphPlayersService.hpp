@@ -7,6 +7,7 @@
 #include "haylen/animation/StateGraphPlayer.hpp"
 #include "haylen/animation/StateGraphPlayersClient.hpp"
 #include "haylen/animation/StateGraphPlayersProvider.hpp"
+#include "haylen/animation/StateGraphTargetClient.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Variant.hpp"
 
@@ -16,13 +17,14 @@ class Engine;
 
 namespace haylen::animation {
 
-// The provider of `haylen.animation.StateGraphPlayers`, which moves the players that the animators of both dimensions make for plugins and those that scripts hand over, and keeps them by their handles until they are released or their owners end. A listener of a player may release it, so each call that moves one holds it.
+// The provider of `haylen.animation.StateGraphPlayers`, which moves the players that the animators of both dimensions make for plugins, those of the characters that plugins animate by themselves and those that scripts hand over, and keeps them by their handles until they are released or their owners end. A listener of a player may release it, so each call that moves one holds it.
 class StateGraphPlayersService final : public StateGraphPlayersProvider {
   public:
     // Takes the engine, whose kernel holds the owners of the handles and of the listeners, once the plugin starts.
     void start(core::Engine& owner) noexcept;
     void stop();
 
+    [[nodiscard]] HaylenHandle makePlayer(HaylenHandle graph, StateGraphTargetClient target, HaylenOwner owner) override;
     void setParameter(HaylenHandle player, std::string_view name, const core::Variant& value) override;
     [[nodiscard]] const core::Variant& getParameter(HaylenHandle player, std::string_view name) override;
     void trigger(HaylenHandle player, std::string_view name) override;

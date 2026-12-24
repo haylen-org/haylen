@@ -1,5 +1,6 @@
 #include "GaitsPlugin.h"
 
+#include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -9,9 +10,9 @@
 #include "haylen/contract/c/HaylenCore.h"
 
 // The services that the plugin requires, and the characters that it moves, one of each kind.
-enum { GAITS_REQUIREMENTS = 8, GAITS_CHARACTERS = 3 };
+enum { GAITS_REQUIREMENTS = 8, GAITS_CHARACTERS = 4 };
 
-// What the plugin keeps for one engine, which its definition points to: the services that it provides and requires, its hook, the owner of what it makes and hears, its graph, the players of its characters, its sprite animator with the node that shows it, the player of its timeline, and the changes of state, the steps and the camera that it heard.
+// What the plugin keeps for one engine, which its definition points to: the services that it provides and requires, its hook, the owner of what it makes and hears, its graph, the players of its characters, its sprite animator with the node that shows it, the player of its timeline, the puppet that it animates by itself, and the changes of state, the steps and the camera that it heard.
 typedef struct GaitsState {
     HaylenServiceProvision provisions[1];
     HaylenServiceRequirement requirements[GAITS_REQUIREMENTS];
@@ -32,6 +33,8 @@ typedef struct GaitsState {
     uint64_t spriteTree;
     uint64_t spriteNode;
     HaylenHandle scene;
+    TestGaitsPuppet puppet;
+    float puppetTime;
     uint32_t changes;
     uint32_t steps;
     uint64_t camera;
@@ -113,6 +116,102 @@ static HaylenResult gaitsPlayOnSprite(void* self, uint64_t tree, uint64_t node, 
 
     result = animators->makeStateGraphPlayer(state->spriteAnimators.self, state->sprite, state->graph, state->owner, &player, error);
     return result == HAYLEN_RESULT_OK ? gaitsKeep(state, player, error) : result;
+}
+
+static bool gaitsIs(HaylenString text, const char* name) {
+    return text.size == strlen(name) && memcmp(text.data, name, text.size) == 0;
+}
+
+static HaylenResult puppetHasClip(void* self, HaylenString clip, bool* result, HaylenError* error) {
+    (void)self;
+    (void)error;
+    *result = gaitsIs(clip, "stand") || gaitsIs(clip, "walk") || gaitsIs(clip, "run");
+    return HAYLEN_RESULT_OK;
+}
+
+static HaylenResult puppetCanBlend(void* self, bool* result, HaylenError* error) {
+    (void)self;
+    (void)error;
+    *result = true;
+    return HAYLEN_RESULT_OK;
+}
+
+static HaylenResult puppetGetDuration(void* self, HaylenString clip, float* result, HaylenError* error) {
+    (void)self;
+    (void)clip;
+    (void)error;
+    *result = 1.0F;
+    return HAYLEN_RESULT_OK;
+}
+
+static HaylenResult puppetGetPlayback(void* self, HaylenAnimationStateGraphTargetPlayback* result, HaylenError* error) {
+    const GaitsState* state = (const GaitsState*)self;
+    (void)error;
+    result->time = state->puppetTime;
+    result->elapsed = state->puppetTime;
+    result->cycleDuration = 1.0F;
+    return HAYLEN_RESULT_OK;
+}
+
+static HaylenResult puppetPlay(void* self, const HaylenAnimationStateGraphTargetPlay* options, HaylenError* error) {
+    GaitsState* state = (GaitsState*)self;
+    (void)error;
+    state->puppet.stands = gaitsIs(options->clip, "stand");
+    state->puppet.fadeSeconds = options->fadeSeconds;
+    state->puppetTime = options->share;
+    return HAYLEN_RESULT_OK;
+}
+
+static HaylenResult puppetBlend(void* self, const HaylenAnimationStateGraphTargetBlend* blend, HaylenError* error) {
+    GaitsState* state = (GaitsState*)self;
+    size_t index = 0;
+    (void)error;
+    state->puppet.walk = 0.0F;
+    state->puppet.run = 0.0F;
+    state->puppet.arms = 0.0F;
+    for (index = 0; index < blend->leavesCount; ++index) {
+        const HaylenAnimationStateGraphTargetLeaf* leaf = &blend->leaves[index];
+        if (gaitsIs(leaf->clip, "walk")) {
+            state->puppet.walk = leaf->weight;
+        } else if (gaitsIs(leaf->clip, "run") && leaf->maskCount == 1 && gaitsIs(leaf->mask[0].bone, "arms")) {
+            state->puppet.run = leaf->weight;
+            state->puppet.arms = leaf->mask[0].weight;
+        }
+    }
+
+    return HAYLEN_RESULT_OK;
+}
+
+static HaylenResult gaitsPlayOnPuppet(void* self, HaylenError* error) {
+    static const char document[] = "{\"parameters\": {\"speed\": 0},"
+                                   " \"states\": {\"stand\": {\"clip\": \"stand\"},"
+                                   " \"go\": {\"tree\": {\"node\": \"blend2\", \"by\": \"speed\", \"inputs\": [\"walk\", {\"node\": \"clip\", \"clip\": \"run\", \"mask\": {\"arms\": 0.5}}]}}},"
+                                   " \"initial\": \"stand\","
+                                   " \"transitions\": [{\"from\": \"stand\", \"to\": \"go\", \"when\": \"speed > 0.5\"}, {\"from\": \"go\", \"to\": \"stand\", \"when\": \"speed <= 0.5\", \"fade\": 0.25}]}";
+    static const HaylenAnimationStateGraphTargetTable target = {puppetHasClip, puppetCanBlend, puppetGetDuration, puppetGetPlayback, puppetPlay, puppetBlend};
+    GaitsState* state = (GaitsState*)self;
+    const HaylenAnimationStateGraphsTable* graphs = (const HaylenAnimationStateGraphsTable*)state->graphs.table;
+    const HaylenAnimationStateGraphPlayersTable* players = (const HaylenAnimationStateGraphPlayersTable*)state->players.table;
+    const HaylenObject puppet = {&target, state};
+    HaylenAnimationStateGraphsOptions options;
+    HaylenHandle graph = 0;
+    HaylenHandle player = 0;
+    HaylenResult result = HAYLEN_RESULT_OK;
+    memset(&options, 0, sizeof options);
+    options.header.type = HAYLEN_ANIMATION_STATE_GRAPHS_OPTIONS_TYPE;
+    options.document = gaitsText(document);
+    result = graphs->create(state->graphs.self, state->owner, &options, &graph, error);
+    if (result != HAYLEN_RESULT_OK) {
+        return result;
+    }
+
+    result = players->makePlayer(state->players.self, graph, puppet, state->owner, &player, error);
+    return result == HAYLEN_RESULT_OK ? gaitsKeep(state, player, error) : result;
+}
+
+static void gaitsGetPuppet(void* self, TestGaitsPuppet* puppet) {
+    const GaitsState* state = (const GaitsState*)self;
+    *puppet = state->puppet;
 }
 
 static HaylenResult gaitsHearCut(void* user, const HaylenStruct* arguments, HaylenError* error) {
@@ -207,9 +306,9 @@ static uint64_t gaitsGetCamera(void* self) {
     return state->camera;
 }
 
-// Moves the players and the timeline before the animators of the frame move, and then the sprite animator, whose frame the node shows.
+// Moves the players and the timeline before the animators of the frame move, and then the puppet and the sprite animator, whose frame the node shows.
 static HaylenResult gaitsUpdate(void* self, const HaylenStageContext* context, HaylenError* error) {
-    const GaitsState* state = (const GaitsState*)self;
+    GaitsState* state = (GaitsState*)self;
     const HaylenAnimationStateGraphPlayersTable* players = (const HaylenAnimationStateGraphPlayersTable*)state->players.table;
     const HaylenAnimation3DTimelinePlayers3DTable* scenes = (const HaylenAnimation3DTimelinePlayers3DTable*)state->timelinePlayers.table;
     const HaylenAnimation2DSpriteAnimators2DTable* sprites = (const HaylenAnimation2DSpriteAnimators2DTable*)state->spriteAnimators.table;
@@ -219,6 +318,7 @@ static HaylenResult gaitsUpdate(void* self, const HaylenStageContext* context, H
         result = players->update(state->players.self, state->characters[index], (float)context->delta, error);
     }
 
+    state->puppetTime += (float)context->delta;
     if (result == HAYLEN_RESULT_OK && state->scene != 0) {
         result = scenes->update(state->timelinePlayers.self, state->scene, (float)context->delta, error);
     }
@@ -270,7 +370,7 @@ static void gaitsRelease(void* self) {
 
 // The state of each definition holds everything that the definition points to, which `gaitsRelease` frees.
 HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_gaits(const HaylenKernel* kernel, HaylenPluginDefinition* definition) {
-    static const TestGaitsTable table = {gaitsPlayOn2D, gaitsPlayOn3D, gaitsPlayOnSprite, gaitsPlayScene, gaitsSetSpeed, gaitsRest, gaitsHalt, gaitsCountChanges, gaitsCountSteps, gaitsGetCamera};
+    static const TestGaitsTable table = {gaitsPlayOn2D, gaitsPlayOn3D, gaitsPlayOnSprite, gaitsPlayOnPuppet, gaitsPlayScene, gaitsSetSpeed, gaitsRest, gaitsHalt, gaitsCountChanges, gaitsCountSteps, gaitsGetCamera, gaitsGetPuppet};
     GaitsState* state = (GaitsState*)calloc(1, sizeof *state);
     (void)kernel;
     if (state == NULL) {

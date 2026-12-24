@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `ab1171c235fc3cfc23a745e478c9395f8555f55df1c91df212bc6e3fa6b59aa2`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `b93e7f2eb0b30e473cbaa150fb7780e0d9d102aafe9ea863dba085d44050d2d2`.
 #pragma once
 
 #include <functional>
@@ -14,6 +14,7 @@ namespace haylen::test {
 class FakeAnimationStateGraphPlayers final : public haylen::animation::StateGraphPlayersProvider {
   public:
     struct Answers {
+        std::function<HaylenHandle(HaylenHandle graph, haylen::animation::StateGraphTargetClient target, HaylenOwner owner)> makePlayer;
         std::function<void(HaylenHandle player, std::string_view name, const haylen::core::Variant& value)> setParameter;
         std::function<haylen::core::Variant(HaylenHandle player, std::string_view name)> getParameter;
         std::function<void(HaylenHandle player, std::string_view name)> trigger;
@@ -29,6 +30,14 @@ class FakeAnimationStateGraphPlayers final : public haylen::animation::StateGrap
 
     Answers answers;
     std::vector<std::string_view> calls;
+
+    [[nodiscard]] HaylenHandle makePlayer(HaylenHandle graph, haylen::animation::StateGraphTargetClient target, HaylenOwner owner) override {
+        calls.emplace_back("makePlayer");
+        if (answers.makePlayer) {
+            return answers.makePlayer(graph, target, owner);
+        }
+        return {};
+    }
 
     void setParameter(HaylenHandle player, std::string_view name, const haylen::core::Variant& value) override {
         calls.emplace_back("setParameter");

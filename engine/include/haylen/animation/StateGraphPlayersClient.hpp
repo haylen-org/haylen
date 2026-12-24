@@ -1,10 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `b8e1e1ec0199dd15b3d0835d4ac62e9138cb172b307c04442101b735104407f3`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `a841598ccd7e061a391434856f2c380ee5ae629944c67871233d99798babfab2`.
 #pragma once
 
 #include <array>
 #include <cstdint>
 #include <string_view>
 
+#include "haylen/animation/StateGraphTargetClient.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenAnimation.h"
 #include "haylen/core/ContractGuard.hpp"
@@ -14,7 +15,7 @@
 
 namespace haylen::animation {
 
-// The client of the service `haylen.animation.StateGraphPlayers`, which calls the table of its provider. The players of state graphs, each of which keeps the values of the parameters and the state of one character and switches the clips of what it plays on. The function `makeStateGraphPlayer` of `haylen.animation2d.Animators2D` and of `haylen.animation3d.Animators3D` makes a player on the animator of a node, that of `haylen.animation2d.SpriteAnimators2D` one on a sprite animator, and a player that a script made joins with `fromInstance`. A player moves only when `update` moves it, once in each update of the game and before its animator, and it never advances the clips, which the animator does. It lives until it is released or its owner ends, and for as long as a script holds it.
+// The client of the service `haylen.animation.StateGraphPlayers`, which calls the table of its provider. The players of state graphs, each of which keeps the values of the parameters and the state of one character and switches the clips of what it plays on. The function `makeStateGraphPlayer` of `haylen.animation2d.Animators2D` and of `haylen.animation3d.Animators3D` makes a player on the animator of a node, that of `haylen.animation2d.SpriteAnimators2D` one on a sprite animator, the function `makePlayer` here one on a target that the plugin wrote itself, and a player that a script made joins with `fromInstance`. A player moves only when `update` moves it, once in each update of the game and before its animator, and it never advances the clips, which the animator does. It lives until it is released or its owner ends, and for as long as a script holds it.
 class StateGraphPlayersClient final {
   public:
     // What a player reports.
@@ -91,6 +92,14 @@ class StateGraphPlayersClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    [[nodiscard]] HaylenHandle makePlayer(HaylenHandle graph, StateGraphTargetClient target, HaylenOwner owner) const {
+        HaylenHandle result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->makePlayer(self, graph, target.getObject(), owner, &result, failure.getError());
+        failure.check(code, kName, "makePlayer");
+        return result;
     }
 
     void setParameter(HaylenHandle player, std::string_view name, const haylen::core::Variant& value) const {

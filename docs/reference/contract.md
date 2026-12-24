@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 419 of the contract.
+The engine follows version 420 of the contract.
 
 ## The context ai
 
@@ -437,6 +437,70 @@ The layers of one animator in one update, with the view of their weights that th
 | `count` | `u32` | How many layers the animator blends, which is how many weights the blend node writes. |
 | `weights` | `view` | The weights of the layers in the order that the animator names them, a 32-bit float each, which the blend node sets from 0 to 1. |
 
+### `haylen.animation.StateGraphTarget`
+
+An interface. What the player of a state graph plays on, which a plugin that animates its characters by itself implements for each of them, such as a runtime of characters of another format. The player asks it for its clips and its time, tells it which clip a state plays and hands it the clips of blend trees with their weights, and the plugin moves the character as it always does, since a player never advances what it plays on. The C++ layer calls it through `animation::StateGraphTargetClient` and implements it through `animation::StateGraphTargetProvider`.
+
+In Lua: A player asks its target for the time of the clip in every update, which a call across the Lua boundary would make several calls for each character of every frame, so scripts play their graphs on the animators of the engine.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `hasClip(clip: string)` | `bool` | `frame` | `failed`, `unsupported` | Whether the character has a clip, which the player asks for every clip of its graph as it starts and as the graph is replaced. |
+| `canBlend()` | `bool` | `frame` | `failed`, `unsupported` | Whether the target blends the clips of blend trees. A graph with a state that plays a tree needs one that does. |
+| `getDuration(clip: string)` | `f32` | `frame` | `failed`, `unsupported` | Returns the seconds of one pass of a clip. |
+| `getPlayback()` | `struct<Playback>` | `frame` | `failed`, `unsupported` | Returns where the clip that `play` played last stands. |
+| `play(options: struct<Play>)` | Nothing | `frame` | `failed`, `unsupported` | Plays a clip in a loop as the player enters a state. |
+| `blend(blend: struct<Blend>)` | Nothing | `frame` | `failed`, `unsupported` | Blends the clips of the trees that play over the clip that `play` played last, in every update of the player while a tree plays, and once more without a clip when the last tree ended. Only a target that blends gets the call. |
+
+#### The struct `StateGraphTarget.Playback` of animation
+
+Where the clip that plays stands.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `time` | `f32` | The time in the clip, in seconds, whose share of one pass a blend space carries to the clip of the direction it changes to. |
+| `elapsed` | `f32` | The seconds of the clip that played since it started, which keep growing past the ends of a clip that loops and which the exit times of transitions measure. |
+| `cycleDuration` | `f32` | The seconds of one pass of the clip, which exit times are shares of, or 0 while no clip plays. |
+
+#### The struct `StateGraphTarget.Play` of animation
+
+The clip that a state plays, with the fade of the transition that led to it.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `clip` | `string` | The name of the clip. |
+| `share` | `f32` | The share of one pass that the clip starts at, 0 for its start. The clip plays in a loop from there. |
+| `fadeSeconds` | `f32` | The seconds over which the clip comes in over the clip before, or 0 to play it at once. |
+| `curve` | `string` | The easing curve that the share of the new clip grows along, such as `sineInOut`. |
+| `sync` | `bool` | Whether the clip that fades out keeps step with the new clip, at the same share of one pass. |
+
+#### The struct `StateGraphTarget.Leaf` of animation
+
+A clip of the blend trees that play, in one update.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `key` | `u64` | The number that names the clip of the tree across updates, by which the target keeps its time. A key that comes again after an update without it starts the clip anew. |
+| `clip` | `string` | The name of the clip. |
+| `weight` | `f32` | The weight of the clip among those that do not add to the pose, which the target divides by their sum for each bone, or how much of an additive clip is added. |
+| `speed` | `f32` | How fast the time of the clip moves. |
+| `loop` | `enum<Loop>` | What the clip does at its ends. |
+| `additive` | `bool` | Whether the clip adds to the pose of the others. |
+| `mask` | `list<struct<BoneWeight>>` | The bones that the clip moves, or none for every bone that it moves. |
+| `hasSeek` | `bool` | Whether the clip jumps to `seek` in this update. |
+| `seek` | `f32` | The time that the clip jumps to, in seconds. |
+| `hasGroup` | `bool` | Whether the clip keeps step with the clips of its `group`. |
+| `group` | `u64` | The number of the clips that keep step with the heaviest of them, at the same share of one pass. |
+
+#### The struct `StateGraphTarget.Blend` of animation
+
+The clips of the blend trees that play, in one update, which stay valid for the call alone.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `leaves` | `list<struct<Leaf>>` | The clips, first those of each tree that do not add to the pose, or none once no tree plays. |
+| `weight` | `f32` | The share of the pose that the clips take together over the clip that `play` played last, from 0 to 1. The target lets that clip go at 1, and 0 with no clips ends the blend. |
+
 ### `haylen.animation.Tracks`
 
 A registry service. The tracks that plugins add by name, which the clips of characters key under the name of the track. The C++ layer calls it through `animation::TracksClient` and implements it through `animation::TracksProvider`.
@@ -514,12 +578,13 @@ A parameter of a graph.
 
 ### `haylen.animation.StateGraphPlayers`
 
-A singleton service. The players of state graphs, each of which keeps the values of the parameters and the state of one character and switches the clips of what it plays on. The function `makeStateGraphPlayer` of `haylen.animation2d.Animators2D` and of `haylen.animation3d.Animators3D` makes a player on the animator of a node, that of `haylen.animation2d.SpriteAnimators2D` one on a sprite animator, and a player that a script made joins with `fromInstance`. A player moves only when `update` moves it, once in each update of the game and before its animator, and it never advances the clips, which the animator does. It lives until it is released or its owner ends, and for as long as a script holds it. The C++ layer calls it through `animation::StateGraphPlayersClient` and implements it through `animation::StateGraphPlayersProvider`.
+A singleton service. The players of state graphs, each of which keeps the values of the parameters and the state of one character and switches the clips of what it plays on. The function `makeStateGraphPlayer` of `haylen.animation2d.Animators2D` and of `haylen.animation3d.Animators3D` makes a player on the animator of a node, that of `haylen.animation2d.SpriteAnimators2D` one on a sprite animator, the function `makePlayer` here one on a target that the plugin wrote itself, and a player that a script made joins with `fromInstance`. A player moves only when `update` moves it, once in each update of the game and before its animator, and it never advances the clips, which the animator does. It lives until it is released or its owner ends, and for as long as a script holds it. The C++ layer calls it through `animation::StateGraphPlayersClient` and implements it through `animation::StateGraphPlayersProvider`.
 
 In Lua: Scripts make players with `graph:newPlayer` of a `StateGraph` of `haylen.animation`, which offer the same functions.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
+| `makePlayer(graph: handle<StateGraph>, target: object<StateGraphTarget>, owner: owner)` | `handle<StateGraphPlayer>` | `frame` | `invalid`, `stale`, `failed`, `unsupported` | Makes a player of a graph on a target that the plugin wrote, which the player keeps for as long as it lives. Fails with `invalid` for a graph whose clips the target lacks or whose trees it does not blend. The target serves until the owner ends, and a player that a script still holds then fails with the sentence that says so. |
 | `setParameter(player: handle<StateGraphPlayer>, name: string, value: variant)` | Nothing | `frame` | `invalid`, `stale` | Sets a parameter: a number, a boolean, a vector of two numbers, or `true` for a trigger, which stays set until a transition takes it. Fails with `invalid` for a parameter that the graph lacks and for a value of another kind or one that is not finite. |
 | `getParameter(player: handle<StateGraphPlayer>, name: string)` | `variant` | `frame` | `invalid`, `stale` | Returns the value of a parameter, which is `false` for a trigger. Fails with `invalid` for a parameter that the graph lacks. |
 | `trigger(player: handle<StateGraphPlayer>, name: string)` | Nothing | `frame` | `invalid`, `stale` | Fires a trigger, which stays set until a transition takes it. Fails with `invalid` for a parameter that the graph lacks or that is no trigger. |

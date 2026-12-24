@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `b6ae976d2e7bafa5fef66846a1d05a98ac48a7601e94adbd37b66892e1232ba5`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `d3226df98e300bf442ad2603510a04877928e99c86b8eb8daefe75bb64f0eb8d`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "haylen/animation/StateGraphPlayersClient.hpp"
+#include "haylen/animation/StateGraphTargetClient.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -41,6 +42,7 @@ class StateGraphPlayersProvider {
         return {};
     }
 
+    [[nodiscard]] virtual HaylenHandle makePlayer(HaylenHandle graph, StateGraphTargetClient target, HaylenOwner owner) = 0;
     virtual void setParameter(HaylenHandle player, std::string_view name, const haylen::core::Variant& value) = 0;
     [[nodiscard]] virtual const haylen::core::Variant& getParameter(HaylenHandle player, std::string_view name) = 0;
     virtual void trigger(HaylenHandle player, std::string_view name) = 0;
@@ -57,6 +59,10 @@ class StateGraphPlayersProvider {
     StateGraphPlayersProvider() = default;
 
   private:
+    static HaylenResult makePlayerEntry(void* self, HaylenHandle graph, HaylenObject target, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, StateGraphPlayersClient::kName, "makePlayer", {}}, [&] { *result = static_cast<StateGraphPlayersProvider*>(self)->makePlayer(graph, StateGraphTargetClient(target), owner); });
+    }
+
     static HaylenResult setParameterEntry(void* self, HaylenHandle player, HaylenString name, HaylenVariant value, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, StateGraphPlayersClient::kName, "setParameter", {}}, [&] { static_cast<StateGraphPlayersProvider*>(self)->setParameter(player, haylen::core::ContractValues::fromC(name), haylen::core::ContractValues::fromC(value)); });
     }
@@ -102,7 +108,7 @@ class StateGraphPlayersProvider {
     }
 
     [[nodiscard]] static const HaylenAnimationStateGraphPlayersTable& getTable() noexcept {
-        static constexpr HaylenAnimationStateGraphPlayersTable table{.setParameter = &StateGraphPlayersProvider::setParameterEntry, .getParameter = &StateGraphPlayersProvider::getParameterEntry, .trigger = &StateGraphPlayersProvider::triggerEntry, .update = &StateGraphPlayersProvider::updateEntry, .enter = &StateGraphPlayersProvider::enterEntry, .travel = &StateGraphPlayersProvider::travelEntry, .getState = &StateGraphPlayersProvider::getStateEntry, .listen = &StateGraphPlayersProvider::listenEntry, .getInstance = &StateGraphPlayersProvider::getInstanceEntry, .fromInstance = &StateGraphPlayersProvider::fromInstanceEntry, .release = &StateGraphPlayersProvider::releaseEntry};
+        static constexpr HaylenAnimationStateGraphPlayersTable table{.makePlayer = &StateGraphPlayersProvider::makePlayerEntry, .setParameter = &StateGraphPlayersProvider::setParameterEntry, .getParameter = &StateGraphPlayersProvider::getParameterEntry, .trigger = &StateGraphPlayersProvider::triggerEntry, .update = &StateGraphPlayersProvider::updateEntry, .enter = &StateGraphPlayersProvider::enterEntry, .travel = &StateGraphPlayersProvider::travelEntry, .getState = &StateGraphPlayersProvider::getStateEntry, .listen = &StateGraphPlayersProvider::listenEntry, .getInstance = &StateGraphPlayersProvider::getInstanceEntry, .fromInstance = &StateGraphPlayersProvider::fromInstanceEntry, .release = &StateGraphPlayersProvider::releaseEntry};
         return table;
     }
 };

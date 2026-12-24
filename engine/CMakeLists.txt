@@ -295,6 +295,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ai/UtilitySelectorsService.cpp
   src/animation/AnimationPlugin.cpp
   src/animation/BlendTree.cpp
+  src/animation/ContractStateGraphTarget.cpp
   src/animation/ContractStateGraphs.cpp
   src/animation/ModifierKinds.cpp
   src/animation/Playhead.cpp

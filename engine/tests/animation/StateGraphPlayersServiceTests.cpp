@@ -103,6 +103,31 @@ TEST_F(StateGraphPlayersServiceTest, OneGraphOfAPluginMovesTheCharactersOfBothDi
     EXPECT_EQ(getGaits().countChanges(gaitsObject.self), 8U);
 }
 
+TEST_F(StateGraphPlayersServiceTest, AGraphPlaysOnACharacterThatThePluginAnimatesByItself) {
+    ASSERT_EQ(getGaits().playOnPuppet(gaitsObject.self, &failure), HAYLEN_RESULT_OK) << message;
+    app.frames(2, 1.0 / 60.0);
+    TestGaitsPuppet puppet{};
+    getGaits().getPuppet(gaitsObject.self, &puppet);
+    EXPECT_TRUE(puppet.stands);
+    EXPECT_FLOAT_EQ(puppet.walk + puppet.run, 0.0F);
+
+    // The tree of the state `go` hands the puppet its clips with their weights and the mask of the run.
+    ASSERT_EQ(getGaits().setSpeed(gaitsObject.self, 0.75, &failure), HAYLEN_RESULT_OK) << message;
+    app.frames(2, 1.0 / 60.0);
+    getGaits().getPuppet(gaitsObject.self, &puppet);
+    EXPECT_FLOAT_EQ(puppet.walk, 0.25F);
+    EXPECT_FLOAT_EQ(puppet.run, 0.75F);
+    EXPECT_FLOAT_EQ(puppet.arms, 0.5F);
+
+    // The clip of the state `stand` comes in over the tree, whose weights end with the fade.
+    ASSERT_EQ(getGaits().setSpeed(gaitsObject.self, 0.0, &failure), HAYLEN_RESULT_OK) << message;
+    app.frames(10, 0.05);
+    getGaits().getPuppet(gaitsObject.self, &puppet);
+    EXPECT_TRUE(puppet.stands);
+    EXPECT_FLOAT_EQ(puppet.fadeSeconds, 0.25F);
+    EXPECT_FLOAT_EQ(puppet.walk + puppet.run, 0.0F);
+}
+
 TEST_F(StateGraphPlayersServiceTest, FailsInWordsForWhatAGraphOrAPlayerCannotHold) {
     const auto graphs = app.engine().getClient<StateGraphsClient>();
     EXPECT_NE(readFailure([&] { static_cast<void>(graphs.create(0, {.document = R"({"states": {"stand": {"clip": "stand"}}, "transitions": [{"from": "stand", "to": "swim"}]})"})); }).find("transitions[0].to"), std::string::npos);

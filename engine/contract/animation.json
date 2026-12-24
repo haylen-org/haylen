@@ -192,6 +192,114 @@
           ]
         }
       ]
+    },
+    {
+      "name": "StateGraphTarget",
+      "documentation": "What the player of a state graph plays on, which a plugin that animates its characters by itself implements for each of them, such as a runtime of characters of another format. The player asks it for its clips and its time, tells it which clip a state plays and hands it the clips of blend trees with their weights, and the plugin moves the character as it always does, since a player never advances what it plays on.",
+      "lua": {"reason": "A player asks its target for the time of the clip in every update, which a call across the Lua boundary would make several calls for each character of every frame, so scripts play their graphs on the animators of the engine."},
+      "structs": [
+        {
+          "name": "Playback",
+          "documentation": "Where the clip that plays stands.",
+          "fields": [
+            {"name": "time", "type": "f32", "documentation": "The time in the clip, in seconds, whose share of one pass a blend space carries to the clip of the direction it changes to."},
+            {"name": "elapsed", "type": "f32", "documentation": "The seconds of the clip that played since it started, which keep growing past the ends of a clip that loops and which the exit times of transitions measure."},
+            {"name": "cycleDuration", "type": "f32", "documentation": "The seconds of one pass of the clip, which exit times are shares of, or 0 while no clip plays."}
+          ]
+        },
+        {
+          "name": "Play",
+          "documentation": "The clip that a state plays, with the fade of the transition that led to it.",
+          "fields": [
+            {"name": "clip", "type": "string", "documentation": "The name of the clip."},
+            {"name": "share", "type": "f32", "documentation": "The share of one pass that the clip starts at, 0 for its start. The clip plays in a loop from there."},
+            {"name": "fadeSeconds", "type": "f32", "documentation": "The seconds over which the clip comes in over the clip before, or 0 to play it at once."},
+            {"name": "curve", "type": "string", "documentation": "The easing curve that the share of the new clip grows along, such as `sineInOut`."},
+            {"name": "sync", "type": "bool", "documentation": "Whether the clip that fades out keeps step with the new clip, at the same share of one pass."}
+          ]
+        },
+        {
+          "name": "Leaf",
+          "documentation": "A clip of the blend trees that play, in one update.",
+          "fields": [
+            {"name": "key", "type": "u64", "documentation": "The number that names the clip of the tree across updates, by which the target keeps its time. A key that comes again after an update without it starts the clip anew."},
+            {"name": "clip", "type": "string", "documentation": "The name of the clip."},
+            {"name": "weight", "type": "f32", "documentation": "The weight of the clip among those that do not add to the pose, which the target divides by their sum for each bone, or how much of an additive clip is added."},
+            {"name": "speed", "type": "f32", "documentation": "How fast the time of the clip moves."},
+            {"name": "loop", "type": "enum<Loop>", "documentation": "What the clip does at its ends."},
+            {"name": "additive", "type": "bool", "documentation": "Whether the clip adds to the pose of the others."},
+            {"name": "mask", "type": "list<struct<BoneWeight>>", "documentation": "The bones that the clip moves, or none for every bone that it moves."},
+            {"name": "hasSeek", "type": "bool", "documentation": "Whether the clip jumps to `seek` in this update."},
+            {"name": "seek", "type": "f32", "documentation": "The time that the clip jumps to, in seconds."},
+            {"name": "hasGroup", "type": "bool", "documentation": "Whether the clip keeps step with the clips of its `group`."},
+            {"name": "group", "type": "u64", "documentation": "The number of the clips that keep step with the heaviest of them, at the same share of one pass."}
+          ]
+        },
+        {
+          "name": "Blend",
+          "documentation": "The clips of the blend trees that play, in one update, which stay valid for the call alone.",
+          "fields": [
+            {"name": "leaves", "type": "list<struct<Leaf>>", "documentation": "The clips, first those of each tree that do not add to the pose, or none once no tree plays."},
+            {"name": "weight", "type": "f32", "documentation": "The share of the pose that the clips take together over the clip that `play` played last, from 0 to 1. The target lets that clip go at 1, and 0 with no clips ends the blend."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "hasClip",
+          "documentation": "Whether the character has a clip, which the player asks for every clip of its graph as it starts and as the graph is replaced.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "clip", "type": "string", "documentation": "The name of the clip."}
+          ],
+          "returns": {"type": "bool", "documentation": "Whether it has the clip."}
+        },
+        {
+          "name": "canBlend",
+          "documentation": "Whether the target blends the clips of blend trees. A graph with a state that plays a tree needs one that does.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [],
+          "returns": {"type": "bool", "documentation": "Whether it blends."}
+        },
+        {
+          "name": "getDuration",
+          "documentation": "Returns the seconds of one pass of a clip.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "clip", "type": "string", "documentation": "The name of the clip."}
+          ],
+          "returns": {"type": "f32", "documentation": "The seconds."}
+        },
+        {
+          "name": "getPlayback",
+          "documentation": "Returns where the clip that `play` played last stands.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [],
+          "returns": {"type": "struct<Playback>", "documentation": "The time of the clip."}
+        },
+        {
+          "name": "play",
+          "documentation": "Plays a clip in a loop as the player enters a state.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "options", "type": "struct<Play>", "documentation": "The clip and its fade."}
+          ]
+        },
+        {
+          "name": "blend",
+          "documentation": "Blends the clips of the trees that play over the clip that `play` played last, in every update of the player while a tree plays, and once more without a clip when the last tree ended. Only a target that blends gets the call.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "blend", "type": "struct<Blend>", "documentation": "The clips with their weights."}
+          ]
+        }
+      ]
     }
   ],
   "services": [
@@ -381,7 +489,7 @@
     {
       "name": "StateGraphPlayers",
       "kind": "singleton",
-      "documentation": "The players of state graphs, each of which keeps the values of the parameters and the state of one character and switches the clips of what it plays on. The function `makeStateGraphPlayer` of `haylen.animation2d.Animators2D` and of `haylen.animation3d.Animators3D` makes a player on the animator of a node, that of `haylen.animation2d.SpriteAnimators2D` one on a sprite animator, and a player that a script made joins with `fromInstance`. A player moves only when `update` moves it, once in each update of the game and before its animator, and it never advances the clips, which the animator does. It lives until it is released or its owner ends, and for as long as a script holds it.",
+      "documentation": "The players of state graphs, each of which keeps the values of the parameters and the state of one character and switches the clips of what it plays on. The function `makeStateGraphPlayer` of `haylen.animation2d.Animators2D` and of `haylen.animation3d.Animators3D` makes a player on the animator of a node, that of `haylen.animation2d.SpriteAnimators2D` one on a sprite animator, the function `makePlayer` here one on a target that the plugin wrote itself, and a player that a script made joins with `fromInstance`. A player moves only when `update` moves it, once in each update of the game and before its animator, and it never advances the clips, which the animator does. It lives until it is released or its owner ends, and for as long as a script holds it.",
       "lua": {"reason": "Scripts make players with `graph:newPlayer` of a `StateGraph` of `haylen.animation`, which offer the same functions."},
       "enums": [
         {
@@ -416,6 +524,18 @@
         }
       ],
       "functions": [
+        {
+          "name": "makePlayer",
+          "documentation": "Makes a player of a graph on a target that the plugin wrote, which the player keeps for as long as it lives. Fails with `invalid` for a graph whose clips the target lacks or whose trees it does not blend. The target serves until the owner ends, and a player that a script still holds then fails with the sentence that says so.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "failed", "unsupported"],
+          "parameters": [
+            {"name": "graph", "type": "handle<StateGraph>", "documentation": "The handle of the graph, which the player keeps, so the plugin may release it."},
+            {"name": "target", "type": "object<StateGraphTarget>", "documentation": "What the player plays on."},
+            {"name": "owner", "type": "owner", "documentation": "The owner of the player and of the target, or 0 for a target that outlives every player."}
+          ],
+          "returns": {"type": "handle<StateGraphPlayer>", "documentation": "The player, which enters the initial state at once."}
+        },
         {
           "name": "setParameter",
           "documentation": "Sets a parameter: a number, a boolean, a vector of two numbers, or `true` for a trigger, which stays set until a transition takes it. Fails with `invalid` for a parameter that the graph lacks and for a value of another kind or one that is not finite.",

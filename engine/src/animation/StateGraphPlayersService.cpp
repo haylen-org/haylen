@@ -4,6 +4,8 @@
 #include <memory>
 #include <utility>
 
+#include "animation/ContractStateGraphTarget.hpp"
+#include "animation/ContractStateGraphs.hpp"
 #include "core/ContractEnums.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractCallback.hpp"
@@ -21,6 +23,15 @@ void StateGraphPlayersService::start(core::Engine& owner) noexcept {
 
 void StateGraphPlayersService::stop() {
     players.stop();
+}
+
+HaylenHandle StateGraphPlayersService::makePlayer(HaylenHandle graph, StateGraphTargetClient target, HaylenOwner owner) {
+    if (!target.isPresent()) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "A state graph player needs a target that plays the clips of its states.");
+    }
+
+    const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
+    return ContractStateGraphs::makePlayer(*engine, graph, std::make_shared<ContractStateGraphTarget>(target, lifetime), owner);
 }
 
 StateGraph::Kind StateGraphPlayersService::findKind(const StateGraphPlayer& player, std::string_view name) {

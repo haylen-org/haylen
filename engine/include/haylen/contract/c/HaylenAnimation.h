@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `005ba71294c3559c2d6a5f9df7d11891eb34f6aab72966973d64ac1b4a243447`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `821d84b340fd20e7fe095e9b76cf6bb63ddad47d8e1d30fbc6996625f9806038`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -72,6 +72,61 @@ typedef struct HaylenAnimationBlendNodeStep {
 // The id of the type of `HaylenAnimationBlendNodeStep`, the hash of `haylen.animation.BlendNode.Step`.
 static const uint64_t HAYLEN_ANIMATION_BLEND_NODE_STEP_TYPE = 0x905C4658AC01B67FULL;
 
+// Where the clip that plays stands.
+typedef struct HaylenAnimationStateGraphTargetPlayback {
+    HaylenStruct header;
+    float time;
+    float elapsed;
+    float cycleDuration;
+} HaylenAnimationStateGraphTargetPlayback;
+
+// The id of the type of `HaylenAnimationStateGraphTargetPlayback`, the hash of `haylen.animation.StateGraphTarget.Playback`.
+static const uint64_t HAYLEN_ANIMATION_STATE_GRAPH_TARGET_PLAYBACK_TYPE = 0x2A9C9564731C6F6FULL;
+
+// The clip that a state plays, with the fade of the transition that led to it.
+typedef struct HaylenAnimationStateGraphTargetPlay {
+    HaylenStruct header;
+    HaylenString clip;
+    float share;
+    float fadeSeconds;
+    HaylenString curve;
+    bool sync;
+} HaylenAnimationStateGraphTargetPlay;
+
+// The id of the type of `HaylenAnimationStateGraphTargetPlay`, the hash of `haylen.animation.StateGraphTarget.Play`.
+static const uint64_t HAYLEN_ANIMATION_STATE_GRAPH_TARGET_PLAY_TYPE = 0x776E2D9E7ADEE504ULL;
+
+// A clip of the blend trees that play, in one update.
+typedef struct HaylenAnimationStateGraphTargetLeaf {
+    HaylenStruct header;
+    uint64_t key;
+    HaylenString clip;
+    float weight;
+    float speed;
+    uint32_t loop;
+    bool additive;
+    const HaylenAnimationBoneWeight* mask;
+    size_t maskCount;
+    bool hasSeek;
+    float seek;
+    bool hasGroup;
+    uint64_t group;
+} HaylenAnimationStateGraphTargetLeaf;
+
+// The id of the type of `HaylenAnimationStateGraphTargetLeaf`, the hash of `haylen.animation.StateGraphTarget.Leaf`.
+static const uint64_t HAYLEN_ANIMATION_STATE_GRAPH_TARGET_LEAF_TYPE = 0x8B41E402D97E483EULL;
+
+// The clips of the blend trees that play, in one update, which stay valid for the call alone.
+typedef struct HaylenAnimationStateGraphTargetBlend {
+    HaylenStruct header;
+    const HaylenAnimationStateGraphTargetLeaf* leaves;
+    size_t leavesCount;
+    float weight;
+} HaylenAnimationStateGraphTargetBlend;
+
+// The id of the type of `HaylenAnimationStateGraphTargetBlend`, the hash of `haylen.animation.StateGraphTarget.Blend`.
+static const uint64_t HAYLEN_ANIMATION_STATE_GRAPH_TARGET_BLEND_TYPE = 0xD920F8F97A70A661ULL;
+
 // What a parameter holds.
 enum HaylenAnimationStateGraphsKind { HAYLEN_ANIMATION_STATE_GRAPHS_KIND_NUMBER = 0, HAYLEN_ANIMATION_STATE_GRAPHS_KIND_BOOLEAN = 1, HAYLEN_ANIMATION_STATE_GRAPHS_KIND_TRIGGER = 2, HAYLEN_ANIMATION_STATE_GRAPHS_KIND_VECTOR = 3 };
 
@@ -144,6 +199,22 @@ typedef struct HaylenAnimationBlendNodeTable {
     HaylenResult (*evaluate)(void* self, const HaylenAnimationBlendNodeStep* step, HaylenError* error);
 } HaylenAnimationBlendNodeTable;
 
+// What the player of a state graph plays on, which a plugin that animates its characters by itself implements for each of them, such as a runtime of characters of another format. The player asks it for its clips and its time, tells it which clip a state plays and hands it the clips of blend trees with their weights, and the plugin moves the character as it always does, since a player never advances what it plays on.
+typedef struct HaylenAnimationStateGraphTargetTable {
+    // Whether the character has a clip, which the player asks for every clip of its graph as it starts and as the graph is replaced.
+    HaylenResult (*hasClip)(void* self, HaylenString clip, bool* result, HaylenError* error);
+    // Whether the target blends the clips of blend trees. A graph with a state that plays a tree needs one that does.
+    HaylenResult (*canBlend)(void* self, bool* result, HaylenError* error);
+    // Returns the seconds of one pass of a clip.
+    HaylenResult (*getDuration)(void* self, HaylenString clip, float* result, HaylenError* error);
+    // Returns where the clip that `play` played last stands.
+    HaylenResult (*getPlayback)(void* self, HaylenAnimationStateGraphTargetPlayback* result, HaylenError* error);
+    // Plays a clip in a loop as the player enters a state.
+    HaylenResult (*play)(void* self, const HaylenAnimationStateGraphTargetPlay* options, HaylenError* error);
+    // Blends the clips of the trees that play over the clip that `play` played last, in every update of the player while a tree plays, and once more without a clip when the last tree ended. Only a target that blends gets the call.
+    HaylenResult (*blend)(void* self, const HaylenAnimationStateGraphTargetBlend* blend, HaylenError* error);
+} HaylenAnimationStateGraphTargetTable;
+
 // The qualified name by which plugins provide and require the service whose table is `HaylenAnimationTracksTable`.
 static const char HAYLEN_ANIMATION_TRACKS_SERVICE[] = "haylen.animation.Tracks";
 
@@ -192,8 +263,10 @@ typedef struct HaylenAnimationStateGraphsTable {
 // The qualified name by which plugins provide and require the service whose table is `HaylenAnimationStateGraphPlayersTable`.
 static const char HAYLEN_ANIMATION_STATE_GRAPH_PLAYERS_SERVICE[] = "haylen.animation.StateGraphPlayers";
 
-// The players of state graphs, each of which keeps the values of the parameters and the state of one character and switches the clips of what it plays on. The function `makeStateGraphPlayer` of `haylen.animation2d.Animators2D` and of `haylen.animation3d.Animators3D` makes a player on the animator of a node, that of `haylen.animation2d.SpriteAnimators2D` one on a sprite animator, and a player that a script made joins with `fromInstance`. A player moves only when `update` moves it, once in each update of the game and before its animator, and it never advances the clips, which the animator does. It lives until it is released or its owner ends, and for as long as a script holds it.
+// The players of state graphs, each of which keeps the values of the parameters and the state of one character and switches the clips of what it plays on. The function `makeStateGraphPlayer` of `haylen.animation2d.Animators2D` and of `haylen.animation3d.Animators3D` makes a player on the animator of a node, that of `haylen.animation2d.SpriteAnimators2D` one on a sprite animator, the function `makePlayer` here one on a target that the plugin wrote itself, and a player that a script made joins with `fromInstance`. A player moves only when `update` moves it, once in each update of the game and before its animator, and it never advances the clips, which the animator does. It lives until it is released or its owner ends, and for as long as a script holds it.
 typedef struct HaylenAnimationStateGraphPlayersTable {
+    // Makes a player of a graph on a target that the plugin wrote, which the player keeps for as long as it lives. Fails with `invalid` for a graph whose clips the target lacks or whose trees it does not blend. The target serves until the owner ends, and a player that a script still holds then fails with the sentence that says so.
+    HaylenResult (*makePlayer)(void* self, HaylenHandle graph, HaylenObject target, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
     // Sets a parameter: a number, a boolean, a vector of two numbers, or `true` for a trigger, which stays set until a transition takes it. Fails with `invalid` for a parameter that the graph lacks and for a value of another kind or one that is not finite.
     HaylenResult (*setParameter)(void* self, HaylenHandle player, HaylenString name, HaylenVariant value, HaylenError* error);
     // Returns the value of a parameter, which is `false` for a trigger. Fails with `invalid` for a parameter that the graph lacks.
