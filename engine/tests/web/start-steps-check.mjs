@@ -15,7 +15,7 @@ class StartStepsCheck {
     static kEnded = "The start of the app no longer waits for ";
     static kEngine = "The runtime started the engine, which opens the graphics device of the app.";
     static kConfigurationFailure = "The app configuration could not be loaded.";
-    static kHeld = { heldRuntime: "*haylen.wasm*", failedConfiguration: "*config.json" };
+    static kHeld = { heldRuntime: "*haylen.wasm*", failedConfiguration: "*config.json*" };
 
     constructor(session, mode) {
         this.session = session;
