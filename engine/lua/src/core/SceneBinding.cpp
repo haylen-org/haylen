@@ -376,7 +376,8 @@ int SceneBinding::state(lua_State* L) {
 int SceneBinding::world(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
     const std::shared_ptr<lua::core::ScriptedScene> scene = lua::core::ScriptedScene::find(L, 1);
-    if (!scene || !scene->getWorld()) {
+    const haylen::core::Scene::State state = scene ? scene->getState() : haylen::core::Scene::State::Unloaded;
+    if (state == haylen::core::Scene::State::Created || state == haylen::core::Scene::State::Unloaded) {
         throw std::logic_error("The table is no scene that loads or runs, so it has no world. Call \"scene.world\" from the hooks of a scene, from its load until it unloads.");
     }
 

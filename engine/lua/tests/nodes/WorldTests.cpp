@@ -55,6 +55,7 @@ TEST_F(WorldTest, LoadsEntersPausesExitsAndUnloadsWithItsScene) {
     fixture.frames(2);
     EXPECT_EQ(fixture.lua("return tostring(level.world.destroyed) .. ' ' .. tostring(level.physics.destroyed) .. ' ' .. tostring(level.crate.valid) .. ' ' .. tostring(level.body.valid)"), "true true false false");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(scene.world, level) return message:match('The table.*')"), "The table is no scene that loads or runs, so it has no world. Call \"scene.world\" from the hooks of a scene, from its load until it unloads.");
+    EXPECT_EQ(fixture.lua("local waiting = Level.new() scene.push(waiting) local ok, message = pcall(scene.world, waiting) return message:match('The table is no scene')"), "The table is no scene");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(nodes2d.tree, level.world) return message:match('The world.*')"), "The world is destroyed, so it holds no trees or parts anymore. Use the world of the scene that runs, or make a new one with \"nodes.newWorld\".");
 }
 
