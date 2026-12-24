@@ -1,6 +1,7 @@
 #include "haylen/ui/FocusNavigator.hpp"
 
 #include <algorithm>
+#include <limits>
 #include <utility>
 
 #include "haylen/ui/Component.hpp"
@@ -397,16 +398,22 @@ void FocusNavigator::endDraw() {
     activeAtEnd = active != 0 ? active : heldId;
 
     if (find(drawn, focusId) == nullptr && focusedItem != 0 && (focusId == focusedItem || focusId == 0)) {
-        if (!hasTargets(focusedGui)) {
+        const bool draws = hasTargets(focusedGui);
+        if (!draws) {
             std::erase_if(parked, [this](const auto& entry) { return entry.first == focusedGui; });
             parked.emplace_back(focusedGui, focusedItem);
         }
 
         restore();
+        if (!cleared && draws && focusId == 0) {
+            focusNearest();
+        }
     }
 
+    cleared = false;
     focusOverlay();
     unpark();
+    enterSought();
 
     const Target* focused = find(drawn, focusId);
     const Node* node = focused != nullptr ? &drawn.nodes[focused->node] : nullptr;
@@ -460,6 +467,7 @@ void FocusNavigator::focus(TargetId item, const math::Rect2D& bounds) {
     }
 
     focusId = item;
+    given = 0;
     tabbedBackward = 0;
     focusedGui = currentGui;
     focusedPane = panes.getCurrent();
@@ -473,6 +481,7 @@ void FocusNavigator::focusPressed(TargetId item, const math::Rect2D& bounds) {
     }
 
     focusId = item;
+    given = 0;
     tabbedBackward = 0;
     focusedGui = currentGui;
     focusedPane = panes.getCurrent();
@@ -481,6 +490,10 @@ void FocusNavigator::focusPressed(TargetId item, const math::Rect2D& bounds) {
 
 void FocusNavigator::forget(const Gui& gui) {
     std::erase_if(parked, [&gui](const auto& entry) { return entry.first == &gui; });
+    if (sought == &gui) {
+        sought = nullptr;
+    }
+
     if (focusedGui == &gui) {
         focusedGui = nullptr;
     }
@@ -509,8 +522,14 @@ void FocusNavigator::parkFocus() {
     parked.emplace_back(focusedGui, focusedItem);
 }
 
+void FocusNavigator::seekFocus(const Gui& gui) noexcept {
+    sought = &gui;
+}
+
 void FocusNavigator::clear() {
     focusId = 0;
+    cleared = true;
+    sought = nullptr;
     history.clear();
 }
 
@@ -519,7 +538,7 @@ bool FocusNavigator::isFocusable() const noexcept {
 }
 
 bool FocusNavigator::hasFocusHere() const {
-    return focusId != 0 && focusedGui == currentGui && focusedPane == panes.getCurrent();
+    return focusId != 0 && focusId != given && focusedGui == currentGui && focusedPane == panes.getCurrent();
 }
 
 bool FocusNavigator::answerCancel(std::optional<Panes::Id> pane) {
@@ -868,6 +887,7 @@ void FocusNavigator::enter(bool backward) {
 
 void FocusNavigator::apply(const Target& target) {
     tabbedBackward = 0;
+    given = 0;
     reveal = target.id;
     revealMoved = {};
     remember(drawn, target);
@@ -943,6 +963,7 @@ FocusNavigator::Activation FocusNavigator::takeActivation(TargetId item, bool ta
 
 // The target takes the activation as a press of accept in the frame it draws next, so a text field that tab reaches starts editing.
 void FocusNavigator::activate(const Target& target) {
+    given = 0;
     activatedId = target.id;
 }
 
@@ -1013,6 +1034,54 @@ void FocusNavigator::restore() {
     }
 
     focusId = 0;
+}
+
+// A control that went away while its GUI still draws, such as a button that its own press disabled, hands the focus of a player who navigates to the control nearest to where it was, since no direction starts from nothing.
+void FocusNavigator::focusNearest() {
+    if (!ringVisible) {
+        return;
+    }
+
+    const math::Vec2 place = focusedBounds.getCenter();
+    const Target* nearest = nullptr;
+    float closest = std::numeric_limits<float>::max();
+    for (const Target& target : drawn.targets) {
+        if (target.play || !target.navigable || drawn.nodes[target.node].gui != focusedGui) {
+            continue;
+        }
+
+        const float distance = math::Vec2::distanceSquared(place, target.bounds.getCenter());
+        if (distance < closest) {
+            closest = distance;
+            nearest = &target;
+        }
+    }
+
+    if (nearest != nullptr) {
+        focusId = nearest->id;
+        revealNext = nearest->id;
+    }
+}
+
+// The first control waits until the GUI draws its controls, such as once the screen that brings it stands still, and a focus that went elsewhere meanwhile stays there.
+void FocusNavigator::enterSought() {
+    if (sought == nullptr || !hasTargets(sought)) {
+        return;
+    }
+
+    const Gui* gui = std::exchange(sought, nullptr);
+    const bool navigates = ringVisible || lastInput == input::InputDevice::Gamepad || !pointerAvailable;
+    if (!navigates || find(drawn, focusId) != nullptr) {
+        return;
+    }
+
+    const auto first = std::ranges::find_if(drawn.targets, [this, gui](const Target& target) { return target.navigable && drawn.nodes[target.node].gui == gui; });
+    if (first != drawn.targets.end()) {
+        focusId = first->id;
+        revealNext = first->id;
+        given = first->id;
+        ringVisible = true;
+    }
 }
 
 bool FocusNavigator::hasTargets(const Gui* gui) const noexcept {

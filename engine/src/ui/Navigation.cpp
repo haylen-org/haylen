@@ -244,8 +244,14 @@ void Navigation::unmountScreen(Screen& screen) {
     }
 }
 
+// The screen that comes takes the focus of a player who navigates, while a sheet that is not modal leaves the input to what lies under it.
 void Navigation::beginAppear(Screen& screen) {
     mountScreen(screen);
+    const std::shared_ptr<Presentation> presentation = screen.presentation.lock();
+    if (screen.gui && (!presentation || presentation->isModal())) {
+        ui.getFocus().seekFocus(*screen.gui);
+    }
+
     screen.state = Screen::State::Appearing;
     notify(screen, [&](Screen& target) { target.appear(engine); });
 

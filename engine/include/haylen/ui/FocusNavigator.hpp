@@ -171,6 +171,9 @@ class FocusNavigator final {
     // Keeps the focused control for its GUI, which gives it the focus back once it draws its controls again while the focus is on no control, such as the GUIs under a presentation that opens and takes the focus.
     void parkFocus();
 
+    // Gives the first control of a GUI that comes, such as the GUI of a screen that appears, to a player who navigates, once its controls draw while nothing has the focus. A control with autofocus takes the focus from it until the player moves on.
+    void seekFocus(const Gui& gui) noexcept;
+
     // Whether the component being drawn and every node around it can take the focus.
     [[nodiscard]] bool isFocusable() const noexcept;
 
@@ -378,7 +381,9 @@ class FocusNavigator final {
     void remember(const Frame& frame, const Target& next);
     void keepControl(const Target& next);
     void restore();
+    void focusNearest();
     void unpark();
+    void enterSought();
     void focusOverlay();
     void notify(TargetId node, Notice notice);
 
@@ -390,6 +395,13 @@ class FocusNavigator final {
 
     // The control that had the focus in each GUI that stopped drawing its controls, such as the GUI of a covered scene.
     std::vector<std::pair<const Gui*, TargetId>> parked;
+
+    // The GUI that came, whose first control `seekFocus` asks for, and that control once it took the focus and until the player acts on it.
+    const Gui* sought = nullptr;
+    TargetId given = 0;
+
+    // Whether the app took the focus away in this frame, so nothing gives it back.
+    bool cleared = false;
     std::vector<std::pair<TargetId, Notice>> notices;
     std::optional<std::pair<TargetId, FocusDirection>> pendingDirection;
     std::optional<std::pair<TargetId, Paging>> pendingPaging;

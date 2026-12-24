@@ -301,6 +301,60 @@ TEST_F(FocusTest, ForgetsAGuiThatWentAwayWithTheFocus) {
     EXPECT_EQ(getUi().getFocus().getFocusedGui(), second.get());
 }
 
+// A button that its own press disables hands the focus to the control nearest to it, since no direction of a gamepad starts from nothing, while a player of the mouse, who never navigated, only loses it.
+TEST_F(FocusTest, MovesTheFocusOfAControlThatGoesAwayToTheNearestOne) {
+    auto gui = mount(R"({"kind": "column", "id": "rows", "children": [{"kind": "button", "id": "far", "text": "Far"}, {"kind": "button", "id": "near", "text": "Near"}, {"kind": "button", "id": "buy", "text": "Buy", "autofocus": true}]})");
+    button(input::GamepadButton::DpadDown);
+    ASSERT_TRUE(isFocused(*gui, "buy"));
+    gui->set("buy", {{"enabled", false}});
+    frames(2);
+    EXPECT_TRUE(isFocused(*gui, "near"));
+    button(input::GamepadButton::DpadUp);
+    EXPECT_TRUE(isFocused(*gui, "far"));
+
+    // The control that a menu opened from may go away under the menu, which then closes without a control to go back to.
+    gui->replaceChildren("rows", core::Json::parse(R"([{"kind": "menuButton", "id": "more", "text": "More", "items": [{"id": "about", "text": "About"}]}, {"kind": "button", "id": "near", "text": "Near"}])"));
+    gui->command(getUi().getContext(), "more", "focus", core::Json::object());
+    frames(2);
+    button(input::GamepadButton::South);
+    frames(2);
+    gui->set("more", {{"enabled", false}});
+    frames(3);
+    EXPECT_TRUE(isFocused(*gui, "near"));
+
+    click(*gui, "near");
+    ASSERT_FALSE(isRingVisible());
+    gui->set("near", {{"visible", false}});
+    frames(2);
+    EXPECT_EQ(getUi().getFocus().getFocusedGui(), nullptr);
+}
+
+// A presentation whose screen asks for no focus gives its first control to a player who navigates, so a gamepad or a remote never faces a screen it cannot use, and a control with autofocus takes it even when it appears later.
+TEST_F(FocusTest, GivesTheFirstControlOfAScreenThatComesToAPlayerWhoNavigates) {
+    auto gui = mount(R"({"kind": "column", "children": [{"kind": "button", "id": "open", "text": "Open", "autofocus": true}]})");
+    std::vector<std::string> log;
+    const std::string body = R"({"kind": "column", "id": "body", "children": [{"kind": "button", "id": "first", "text": "First"}, {"kind": "button", "id": "second", "text": "Second"}]})";
+    const auto clicked = std::make_shared<test::RecordingScreen>(getUi(), "clicked", log, body);
+    const std::shared_ptr<Presentation> pointed = getUi().getNavigation().present(clicked, {});
+    frames(40);
+    EXPECT_EQ(getUi().getFocus().getFocusedGui(), nullptr);
+    pointed->dismiss();
+    frames(40);
+
+    button(input::GamepadButton::DpadDown);
+    const auto screen = std::make_shared<test::RecordingScreen>(getUi(), "screen", log, body);
+    const std::shared_ptr<Presentation> sheet = getUi().getNavigation().present(screen, {});
+    frames(40);
+    EXPECT_TRUE(isFocused(*screen->getGui(), "first"));
+
+    screen->getGui()->replaceChildren("body", core::Json::parse(R"([{"kind": "button", "id": "first", "text": "First"}, {"kind": "button", "id": "late", "text": "Late", "autofocus": true}])"));
+    frames(2);
+    EXPECT_TRUE(isFocused(*screen->getGui(), "late"));
+    sheet->dismiss();
+    frames(40);
+    EXPECT_TRUE(isFocused(*gui, "open"));
+}
+
 // A keyboard alone enters a GUI that focuses nothing by itself, as a screen reader user does, with Tab at its first control.
 TEST_F(FocusTest, TabsIntoAGuiThatFocusesNothing) {
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "label", "text": "Settings"}, {"kind": "button", "id": "play", "text": "Play"}, {"kind": "button", "id": "quit", "text": "Quit"}]})");
