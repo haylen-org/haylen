@@ -103,11 +103,14 @@ end
 
 The keys and gamepads pick a handle and steer it. Q or the west button of a gamepad picks the next handle, and the arrows, the pad and the left stick move it as a pointer would from its middle, at `steerSpeed` units each second. Releasing every steering key ends the drag.
 
-A controller or a hand of XR points with a ray of the world. The table that `gizmo:update` takes accepts a `ray` in place of the `pointer`, and `press`, `drag` and `hit` take a `Ray3D` in place of a point, so the same drag follows the ray. The engine has no hosts of XR yet, so an app gives these rays itself.
+A controller or a hand of XR points with a ray of the world. The table that `gizmo:update` takes accepts a `ray` in place of the `pointer`, and `press`, `drag` and `hit` take a `Ray3D` in place of a point, so the same drag follows the ray. The [controllers of a session](../xr/input.md#controllers-and-rays) hold the ray of each source of input in their list `rays`:
 
 ```lua
-local ray = m.ray3d(hand.position, hand.forward)
-gizmo:update(camera, dt, {ray = ray, down = hand.pinching})
+controllers:update(session, camera)
+local aim = controllers.rays[1]
+if aim then
+    gizmo:update(camera, dt, {ray = aim.ray, down = input.controlPressed('<xrRightHand>/trigger')})
+end
 ```
 
 Without an input table, `gizmo:update` reads the devices through the default bindings, the mouse or the first finger while the UI does not hold the pointer, the keys above and the first gamepad. The function `gizmo:readInput()` returns that table, so an app changes a part of it, such as the steering of its own action map, before it hands it over.
@@ -209,6 +212,9 @@ The gizmo itself, `graphics::Gizmo`, knows no dimension and no renderer. It sees
 
 ```cpp
 #include "haylen/3d/graphics/Gizmo3D.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/graphics/Viewport.hpp"
+#include "haylen/input/Input.hpp"
 
 haylen::graphics3d::Gizmo3D gizmo(engine.getGraphics(), {.modes = {.scale = false}, .space = haylen::graphics::Gizmo::Space::Local});
 gizmo.setWorld(world);
