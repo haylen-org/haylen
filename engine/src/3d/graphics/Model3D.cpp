@@ -339,6 +339,7 @@ std::size_t Model3D::addPart(State& made, const Part& part) {
     made.meshSplats.emplace_back();
     made.meshLines.emplace_back();
     made.meshPoints.emplace_back();
+    made.meshClouds.emplace_back();
     made.meshMaterials.push_back(part.materials);
     made.variantMaterials.emplace_back();
     made.meshWeights.emplace_back(part.mesh.getDeformation().morphTargetCount, 0.0F);
