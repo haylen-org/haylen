@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `bd1c7e3e64128872ab06efcb0344c685e3d5e4e1a22efc6d8239f54320ee14ff`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `a6fa810bf8dcd5997dcbe3677f36207d744a8f5ec2aba10e55d26c1d08613ba1`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -1979,7 +1979,7 @@ typedef struct HaylenPlatformAudioRouteTable {
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformAudioSessionTable`.
 static const char HAYLEN_PLATFORM_AUDIO_SESSION_SERVICE[] = "haylen.platform.AudioSession";
 
-// The audio session of the system, on a platform where the system decides how the sound of an app shares the speakers with the sound of other apps, such as the audio session of iOS, iPadOS, tvOS, visionOS and Mac Catalyst and the audio focus of Android. The audio plugin combines the requests of the owners of the app into one state, which it applies when it starts, whenever the state changes and once an interruption ends, so the system session follows the requests and the audio library of the engine never sets it.
+// The audio session of the system, on a platform where the system decides how the sound of an app shares the speakers with the sound of other apps, such as the audio session of iOS, iPadOS, tvOS, visionOS and Mac Catalyst, the audio focus of Android and the audio session of a web page in a browser that has one. The audio plugin combines the requests of the owners of the app into one state, which it applies when it starts, whenever the state changes and once an interruption ends, so the system session follows the requests and the audio library of the engine never sets it.
 typedef struct HaylenPlatformAudioSessionTable {
     // Sets the session of the system to the state, such as the category, the mode and the options of the audio session and its activation on Apple platforms, and the audio focus, the usage and the mode of the audio manager on Android. An inactive state lets the sound of other apps play, while the output of the app keeps running.
     HaylenResult (*apply)(void* self, const HaylenPlatformAudioSessionState* state, HaylenError* error);

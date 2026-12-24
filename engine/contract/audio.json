@@ -271,6 +271,15 @@
           "returns": {"type": "string", "documentation": "The sentence, or an empty text while the playback works."}
         },
         {
+          "name": "isInterrupted",
+          "optional": {"answers": false, "documentation": "The system never takes the sound of the playback away, or the platform reports its interruptions itself."},
+          "documentation": "Returns whether the system holds the sound of the playback now, such as for a phone call or an alarm, which the frame thread asks once per frame. The mixer pauses every voice once the answer turns true and resumes them once it turns false, as it does for an interruption of an output of the system.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "bool", "documentation": "Whether an interruption holds the sound."}
+        },
+        {
           "name": "release",
           "documentation": "Closes the playback, which reads the mix no more.",
           "thread": "any",

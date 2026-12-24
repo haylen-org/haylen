@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `2c5569911dc1eb6ee2363b1c837ab9480852c95e7c63fcfdcf741ebab07ceac9`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `2da6b2ea3e85eef1991e09b49c1cbc6ea0d3ca3f143a9b3caa3986050d227605`.
 #pragma once
 
 #include <cstdint>
@@ -48,6 +48,9 @@ class PlaybackProvider {
     [[nodiscard]] virtual std::string_view getFailure() noexcept {
         return {};
     }
+    [[nodiscard]] virtual bool isInterrupted() noexcept {
+        return false;
+    }
     virtual void release() noexcept = 0;
 
   protected:
@@ -74,12 +77,16 @@ class PlaybackProvider {
         return haylen::core::ContractGuard::call([&]() noexcept { return haylen::core::ContractValues::toC(static_cast<PlaybackProvider*>(self)->getFailure()); });
     }
 
+    static bool isInterruptedEntry(void* self) noexcept {
+        return haylen::core::ContractGuard::call([&]() noexcept { return static_cast<PlaybackProvider*>(self)->isInterrupted(); });
+    }
+
     static void releaseEntry(void* self) noexcept {
         haylen::core::ContractGuard::call([&]() noexcept { static_cast<PlaybackProvider*>(self)->release(); });
     }
 
     [[nodiscard]] static const HaylenAudioPlaybackTable& getTable() noexcept {
-        static constexpr HaylenAudioPlaybackTable table{.getFormat = &PlaybackProvider::getFormatEntry, .start = &PlaybackProvider::startEntry, .stop = &PlaybackProvider::stopEntry, .isLocked = &PlaybackProvider::isLockedEntry, .getFailure = &PlaybackProvider::getFailureEntry, .release = &PlaybackProvider::releaseEntry};
+        static constexpr HaylenAudioPlaybackTable table{.getFormat = &PlaybackProvider::getFormatEntry, .start = &PlaybackProvider::startEntry, .stop = &PlaybackProvider::stopEntry, .isLocked = &PlaybackProvider::isLockedEntry, .getFailure = &PlaybackProvider::getFailureEntry, .isInterrupted = &PlaybackProvider::isInterruptedEntry, .release = &PlaybackProvider::releaseEntry};
         return table;
     }
 };

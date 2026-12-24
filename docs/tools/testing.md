@@ -684,12 +684,15 @@ The steps run on WebGPU, whose views stack under overlays of their own, and on W
 
 A page learns its speakers from the destination of its audio context, which exists only once the app opened its output, so only a browser shows that the mix of an app takes the speakers of the page. So `haylen engine test --target web` then runs this check in a browser:
 
-1. It builds the release site of the app `engine/tests/data/web-audio-route` and serves it. The app keeps the layout of its mix following the output, as the default `auto` of `audio.channels` does, and logs the layout of its mix whenever it changes and every `audioRouteChanged` that it hears.
+1. It builds the release site of the app `engine/tests/data/web-audio-route` and serves it. The app keeps the layout of its mix following the output, as the default `auto` of `audio.channels` does, and logs the layout of its mix whenever it changes and every `audioRouteChanged`, `audioInterrupted` and `audioResumed` that it hears. The space key asks for the session of a music player.
 2. The driver `engine/tests/web/audio-route-check.mjs` opens the page in a headless Chrome whose audio contexts have a destination with the speakers that the driver names, six at first, since the fake audio device of the browser has two channels.
 3. The mix must take the layout `surround51`, and the page must hand the destination of its context the six channels of the output. The app must hear no route change, since these are the first speakers that the page learns.
 4. The driver gives the page eight speakers and tells it that the devices changed, as a browser does when the person plugs in speakers, and the app must hear a route change and the mix must take the layout `surround71`.
 5. The driver gives the page three speakers, and the app must hear a route change and the mix must take the layout `stereo`, the largest layout of the mixer that three speakers play.
 6. The driver gives the page two speakers, as headphones do, and the app must hear a route change while the mix keeps the layout `stereo`.
+7. The driver also gives the page an [audio session](../audio/audio.md#the-audio-session) like the one of Safari, since Chrome has none. The session must take the type `ambient` while the app plays nothing and `playback` once the app asks for it. The driver then interrupts the session and ends the interruption, and the app must hear both. It interrupts the session once more without an end, and the next key must bring the sound back.
+
+What the types do to the sound of a real iPhone, such as the silent switch and the music of another app, only a phone shows. That check is still open.
 
 The steps run on the page and in the Worker mode, whose page keeps the audio contexts and tells the worker its route.
 

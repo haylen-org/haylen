@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 484 of the contract.
+The engine follows version 485 of the contract.
 
 ## The context ai
 
@@ -1877,6 +1877,7 @@ In Lua: the module `haylen.audio` reaches it.
 | `stop()` | Nothing | `any` | None | Stops reading the mix, which no call of the playback reads after it returns. |
 | `isLocked()` | `bool` | `any` | None | Returns whether the playback waits for the person before it plays, where the platform keeps sound locked until a gesture. **Optional.** Without it, a call answers `false`. The sound plays as soon as the output starts. |
 | `getFailure()` | `string` | `any` | None | Returns the sentence that says why the playback stopped working, which leaves the app without sound until the output opens again. **Optional.** Without it, a call answers an empty value. The output counts as working. |
+| `isInterrupted()` | `bool` | `any` | None | Returns whether the system holds the sound of the playback now, such as for a phone call or an alarm, which the frame thread asks once per frame. The mixer pauses every voice once the answer turns true and resumes them once it turns false, as it does for an interruption of an output of the system. **Optional.** Without it, a call answers `false`. The system never takes the sound of the playback away, or the platform reports its interruptions itself. |
 | `release()` | Nothing | `any` | None | Closes the playback, which reads the mix no more. |
 
 #### The struct `Playback.Format` of audio
@@ -17608,7 +17609,7 @@ Whether headphones play the output.
 
 ### `haylen.platform.AudioSession`
 
-A singleton service. The audio session of the system, on a platform where the system decides how the sound of an app shares the speakers with the sound of other apps, such as the audio session of iOS, iPadOS, tvOS, visionOS and Mac Catalyst and the audio focus of Android. The audio plugin combines the requests of the owners of the app into one state, which it applies when it starts, whenever the state changes and once an interruption ends, so the system session follows the requests and the audio library of the engine never sets it. The C++ layer calls it through `platform::AudioSessionClient` and implements it through `platform::AudioSessionProvider`.
+A singleton service. The audio session of the system, on a platform where the system decides how the sound of an app shares the speakers with the sound of other apps, such as the audio session of iOS, iPadOS, tvOS, visionOS and Mac Catalyst, the audio focus of Android and the audio session of a web page in a browser that has one. The audio plugin combines the requests of the owners of the app into one state, which it applies when it starts, whenever the state changes and once an interruption ends, so the system session follows the requests and the audio library of the engine never sets it. The C++ layer calls it through `platform::AudioSessionClient` and implements it through `platform::AudioSessionProvider`.
 
 Without a provider: This platform plays the sound of every app along with the others, so the requests of the session change nothing of the system.
 

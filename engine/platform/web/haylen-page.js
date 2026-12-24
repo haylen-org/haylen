@@ -3666,8 +3666,20 @@ class HaylenPageAudio {
         }
 
         this.page.video.unlock();
+        if (this.page.audioSession.isInterrupted()) {
+            this.reclaim();
+            return;
+        }
+
         for (const shared of this.contexts.values()) {
             this.settle(shared);
+        }
+    }
+
+    // Asks for the sound that an interruption took. A browser may never tell the end by itself, such as after another tab took the speakers, and ends the interruption once the page plays again, while a call that still lasts keeps the sound. The promise of a resume that the browser holds back settles only once the context runs, so no other change of the context waits for it.
+    reclaim() {
+        for (const shared of new Set([...this.outputs.values()].map((output) => output.shared))) {
+            shared.context.resume().catch(HaylenPageAudio.reportFailure("resume"));
         }
     }
 
@@ -3679,6 +3691,59 @@ class HaylenPageAudio {
 
         if (navigator.mediaDevices) {
             this.page.listen(navigator.mediaDevices, "devicechange", () => this.moveRoute(this.contexts.values().next().value));
+        }
+    }
+}
+
+// The audio session of the page, `navigator.audioSession`, which decides how the sound of the app shares the speakers of a phone with other apps and whether the silent switch mutes it. A browser without it keeps the session that it picks itself and tells no interruption.
+class HaylenAudioSession {
+    constructor(page) {
+        this.page = page;
+        this.session = navigator.audioSession ?? null;
+        this.siteType = null;
+        this.refused = false;
+    }
+
+    isSupported() {
+        return this.session !== null;
+    }
+
+    isInterrupted() {
+        return this.session !== null && this.session.state === "interrupted";
+    }
+
+    // What the worker of the Worker mode reads of the session.
+    state() {
+        return { supported: this.isSupported(), interrupted: this.isInterrupted() };
+    }
+
+    // A browser whose permissions policy keeps the session from a page ignores the type without an error, so the page reads it back.
+    apply(type) {
+        this.siteType ??= this.session.type;
+        this.session.type = type;
+        if (this.session.type !== type && !this.refused) {
+            this.refused = true;
+            console.warn("The browser did not take the audio session of the app, so its sound shares the speakers as the browser decides. A page inside a frame takes it once the frame allows \"microphone\", as in allow=\"microphone\".");
+        }
+    }
+
+    follow() {
+        if (this.session === null) {
+            return;
+        }
+
+        this.page.listen(this.session, "statechange", () => {
+            if (this.page.worker !== null) {
+                this.page.worker.setState({ audioSession: this.state() });
+            }
+        });
+    }
+
+    // The site around an app that ended gets the session back that it had before.
+    dispose() {
+        if (this.siteType !== null) {
+            this.session.type = this.siteType;
+            this.siteType = null;
         }
     }
 }
@@ -7073,7 +7138,7 @@ class HaylenWorkerBridge {
             release: options.release ? { ...options.release, address: new URL(options.release.address, document.baseURI).href } : undefined,
         };
         const moved = [launch.packageData, launch.wasmBinary].map(HaylenWorkerBridge.bytesOf).filter((bytes) => bytes !== null);
-        const state = { ...this.pageState(), systemInfo: page.device.systemInfo(), languages: page.device.languages(), contentStore: page.contentStoreAddress(), canvasSelector: page.canvasSelector(), audioSupported: page.audio.isSupported(), audioLocks: [], audioRoute: page.audio.getRoute(), gamepads: { revision: 0, pads: [] } };
+        const state = { ...this.pageState(), systemInfo: page.device.systemInfo(), languages: page.device.languages(), contentStore: page.contentStoreAddress(), canvasSelector: page.canvasSelector(), audioSupported: page.audio.isSupported(), audioLocks: [], audioRoute: page.audio.getRoute(), audioSession: page.audioSession.state(), gamepads: { revision: 0, pads: [] } };
         this.heartbeat = performance.now();
         this.thread = new Worker(page.runtimeFile("haylen-worker.js"));
         this.thread.onmessage = (event) => this.receive(event.data);
@@ -7132,6 +7197,7 @@ class HaylenPage {
         this.textFields = new HaylenTextFields(this);
         this.input = new HaylenPageInput(this);
         this.audio = new HaylenPageAudio(this);
+        this.audioSession = new HaylenAudioSession(this);
         this.video = new HaylenPageVideos(this);
         this.gated = new HaylenGatedCalls(this);
         this.fullscreen = new HaylenFullscreen(this);
@@ -7278,6 +7344,7 @@ class HaylenPage {
         this.layout.release();
         await freed;
         await this.audio.dispose();
+        this.audioSession.dispose();
     }
 
     // Work that needs the WebAssembly runtime waits for it, and events wait for the first app, so plugins may call in while they load before the runtime starts.
@@ -7308,6 +7375,7 @@ class HaylenPage {
         this.listen(document, "freeze", () => this.callEngine("haylen_web_page_hidden", [], []));
         this.listen(document, "resume", () => this.reportVisibility());
         this.audio.follow();
+        this.audioSession.follow();
     }
 
     // The worker of the Worker mode stops its animation frames while the page hides, so it learns of the visibility of the page too.

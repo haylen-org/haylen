@@ -2627,7 +2627,7 @@
     {
       "name": "AudioSession",
       "kind": "singleton",
-      "documentation": "The audio session of the system, on a platform where the system decides how the sound of an app shares the speakers with the sound of other apps, such as the audio session of iOS, iPadOS, tvOS, visionOS and Mac Catalyst and the audio focus of Android. The audio plugin combines the requests of the owners of the app into one state, which it applies when it starts, whenever the state changes and once an interruption ends, so the system session follows the requests and the audio library of the engine never sets it.",
+      "documentation": "The audio session of the system, on a platform where the system decides how the sound of an app shares the speakers with the sound of other apps, such as the audio session of iOS, iPadOS, tvOS, visionOS and Mac Catalyst, the audio focus of Android and the audio session of a web page in a browser that has one. The audio plugin combines the requests of the owners of the app into one state, which it applies when it starts, whenever the state changes and once an interruption ends, so the system session follows the requests and the audio library of the engine never sets it.",
       "lua": {"reason": "The audio plugin applies the session that the requests of `haylen.audio` combine, so no script applies a session to the system itself."},
       "absent": "This platform plays the sound of every app along with the others, so the requests of the session change nothing of the system.",
       "enums": [

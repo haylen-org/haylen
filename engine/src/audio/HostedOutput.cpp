@@ -23,6 +23,10 @@ bool HostedOutput::isLocked() const noexcept {
     return playback.isPresent() && playback.isLocked();
 }
 
+bool HostedOutput::isInterrupted() const noexcept {
+    return playback.isPresent() && playback.isInterrupted();
+}
+
 std::optional<std::string> HostedOutput::getFailure() const {
     if (!playback.isPresent()) {
         return std::nullopt;

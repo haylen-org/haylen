@@ -104,6 +104,7 @@ void Device::restart() {
 void Device::update(float deltaSeconds) {
     checkFailure();
     checkRoute();
+    checkInterruption();
 
     if (opening == nullptr) {
         return;
@@ -154,6 +155,19 @@ void Device::checkRoute() {
 
     if (setup.output.isPresent() && connection != nullptr && hasOtherRoute()) {
         restart();
+    }
+}
+
+// The playback of a host tells whether the system holds its sound, and each change of that is an interruption that begins or ends, as the outputs of the system report theirs.
+void Device::checkInterruption() {
+    if (connection == nullptr || !connection->hosted) {
+        return;
+    }
+
+    const bool holds = connection->hosted->isInterrupted();
+    if (holds != held) {
+        held = holds;
+        report(holds ? Mixer::DeviceEvent::InterruptionBegan : Mixer::DeviceEvent::InterruptionEnded);
     }
 }
 

@@ -44,6 +44,7 @@
 #include "runtime/sdl/WindowService.hpp"
 #include "runtime/web/AccessibilitySettings.hpp"
 #include "runtime/web/AudioOutput.hpp"
+#include "runtime/web/AudioSession.hpp"
 #include "runtime/web/Battery.hpp"
 #include "runtime/web/Bridge.hpp"
 #include "runtime/web/ContentStore.hpp"
@@ -261,6 +262,10 @@ void Services::provide(RuntimePlugin& runtime, const std::shared_ptr<Page>& page
     runtime.provide(port::Provision::of(nativeCalls));
     runtime.provide(port::Provision::of(screens));
     runtime.provide(port::Provision::of(std::make_shared<AudioOutput>()));
+    if (AudioSession::isAvailable()) {
+        runtime.provide(port::Provision::of(std::make_shared<AudioSession>()));
+    }
+
     runtime.provide(port::Provision::of(std::make_shared<Formatter>()));
     runtime.addCapability(page);
     runtime.addCapability(std::make_shared<Editor>());

@@ -22,6 +22,10 @@ EM_JS(int, haylen_js_audio_route_changes, (), {
     return Module.haylenRuntime.mixer.getRouteChanges();
 });
 
+EM_JS(int, haylen_js_audio_interrupted, (), {
+    return Module.haylenRuntime.page.audioSession.isInterrupted() ? 1 : 0;
+});
+
 EM_JS(void, haylen_js_audio_open, (void* device, int channels, int sampleRate, int blockFrames, int bufferedFrames), {
     Module.haylenRuntime.mixer.open(device, channels, sampleRate, blockFrames, bufferedFrames);
 });
@@ -92,6 +96,10 @@ void AudioOutput::PagePlayback::stop() noexcept {
 
 bool AudioOutput::PagePlayback::isLocked() noexcept {
     return haylen_js_audio_locked(this) != 0;
+}
+
+bool AudioOutput::PagePlayback::isInterrupted() noexcept {
+    return haylen_js_audio_interrupted() != 0;
 }
 
 void AudioOutput::PagePlayback::release() noexcept {

@@ -1,11 +1,15 @@
 #include <gtest/gtest.h>
 
+#include <cstdint>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "audio/MixerFixture.hpp"
 #include "haylen/audio/Audio.hpp"
+#include "haylen/audio/MixClient.hpp"
+#include "haylen/audio/OutputProvider.hpp"
+#include "haylen/audio/PlaybackProvider.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/ScopedConnection.hpp"
@@ -16,6 +20,48 @@ namespace haylen::audio {
 
 class AudioInterruptionTest : public MixerFixture {
   protected:
+    // An output whose playback the system holds while `held` is true, which only the frame thread reads.
+    class HeldOutput final : public OutputProvider {
+      public:
+        [[nodiscard]] PlaybackClient open(const OutputClient::Request&, MixClient) override {
+            return playback.getClient();
+        }
+
+        [[nodiscard]] std::uint32_t getRouteChannels() noexcept override {
+            return 2;
+        }
+
+        [[nodiscard]] std::uint32_t getRouteChanges() noexcept override {
+            return 0;
+        }
+
+        bool held = false;
+
+      private:
+        class Playback final : public PlaybackProvider {
+          public:
+            explicit Playback(const bool& value) noexcept : held(value) {}
+
+            [[nodiscard]] PlaybackClient::Format getFormat() noexcept override {
+                return {.sampleRate = kRate, .channels = 2, .periodFrames = 256, .periods = 4};
+            }
+
+            void start() noexcept override {}
+            void stop() noexcept override {}
+
+            [[nodiscard]] bool isInterrupted() noexcept override {
+                return held;
+            }
+
+            void release() noexcept override {}
+
+          private:
+            const bool& held;
+        };
+
+        Playback playback{held};
+    };
+
     // Counts the audio events the engine publishes.
     void listen(core::Engine& engine) {
         connections.push_back(engine.getEvents().on<Mixer::AudioInterrupted>([this](const Mixer::AudioInterrupted&, core::EventBus::Event&) { published.emplace_back("audioInterrupted"); }));
@@ -144,6 +190,26 @@ TEST_F(AudioInterruptionTest, PlatformInterruptionsTakeTheSamePath) {
     EXPECT_TRUE(audio.isProcessPaused());
     engine.setPaused(false);
     EXPECT_FALSE(audio.isProcessPaused());
+}
+
+// The audio session of a web page tells an interruption through its playback, which pauses the sound without taking the app out of its active state, as the audio session of an iPhone does.
+TEST_F(AudioInterruptionTest, APlaybackThatTheSystemHoldsPausesTheSoundOfAnActiveApp) {
+    HeldOutput output;
+    test::EngineFixture fixture({}, nullptr, {.audioOutput = output.getClient()});
+    core::Engine& engine = fixture.engine();
+    Mixer& audio = engine.getService<Audio>().getMixer();
+    ASSERT_TRUE(fixture.frameUntil([&audio] { return audio.isOutputAvailable(); }));
+    listen(engine);
+
+    output.held = true;
+    fixture.frames(2);
+    EXPECT_TRUE(audio.isInterrupted());
+    EXPECT_EQ(engine.getAppState(), core::Engine::AppState::Active);
+
+    output.held = false;
+    ASSERT_TRUE(fixture.frameUntil([&audio] { return !audio.isInterrupted() && audio.isOutputAvailable(); }));
+    fixture.frames(2);
+    EXPECT_EQ(published, (std::vector<std::string>{"audioInterrupted", "audioResumed"}));
 }
 
 } // namespace haylen::audio

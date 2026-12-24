@@ -18,6 +18,28 @@ class AudioRouteCheck {
         check();
     })`;
 
+    // The audio session of the page, as Safari offers it, whose interruptions the driver starts and ends or a context that plays again ends, since the browser of the check has none.
+    static kSession = `{
+        class AudioSessionOfTheCheck extends EventTarget {
+            type = "auto";
+            state = "active";
+
+            become(state) {
+                this.state = state;
+                this.dispatchEvent(new Event("statechange"));
+            }
+        }
+        const session = new AudioSessionOfTheCheck();
+        Object.defineProperty(navigator, "audioSession", { configurable: true, value: session });
+        const resume = AudioContext.prototype.resume;
+        AudioContext.prototype.resume = function () {
+            if (session.state === "interrupted") {
+                session.become("active");
+            }
+            return resume.call(this);
+        };
+    }`;
+
     static kRouteChanged = "The audio route check heard a route change.";
 
     // The steps after the first layout, each a change of the devices of the page with the speakers that it leaves and the layout that the mix takes for them, or none when the mix keeps its layout.
@@ -29,7 +51,9 @@ class AudioRouteCheck {
 
     static async run([port, url]) {
         const session = await DevtoolsSession.attach(port);
+        await session.send("Emulation.setFocusEmulationEnabled", { enabled: true });
         await session.addScript(AudioRouteCheck.kSpeakers);
+        await session.addScript(AudioRouteCheck.kSession);
         await session.navigate(url);
 
         if (!(await session.stepOnLine("ready", "The audio route check is ready", { seconds: 60 }))) {
@@ -54,7 +78,45 @@ class AudioRouteCheck {
             }
         }
 
+        await AudioRouteCheck.followSession(session);
         DevtoolsSession.print(session.report());
+    }
+
+    // Whether the audio session of the page takes the type within the seconds, which the Worker mode sets through a message.
+    static takes(session, type) {
+        const wait = `new Promise((resolve) => {
+            const end = performance.now() + 10000;
+            const check = () => (navigator.audioSession.type === "${type}" || performance.now() > end ? resolve(navigator.audioSession.type) : setTimeout(check, 50));
+            check();
+        })`;
+        return session.evaluate(wait, { awaitPromise: true, seconds: 15 }).then((found) => found === type);
+    }
+
+    // An app that plays nothing keeps the session that lets other apps play, a request of the app changes it, and an interruption of the browser reaches the app once as it begins and once as it ends, also when only the next key of the person ends it.
+    static async followSession(session) {
+        if (!session.step("plays along with other apps", await AudioRouteCheck.takes(session, "ambient"))) {
+            return;
+        }
+
+        const key = { code: "Space", key: " ", windowsVirtualKeyCode: 32 };
+        await session.send("Input.dispatchKeyEvent", { type: "keyDown", ...key });
+        await session.send("Input.dispatchKeyEvent", { type: "keyUp", ...key });
+        if (!session.step("takes the session of a music player", await AudioRouteCheck.takes(session, "playback"))) {
+            return;
+        }
+
+        for (const [name, state, line] of [["hears an interruption", "interrupted", "heard an interruption."], ["hears its end", "active", "heard the end of the interruption."]]) {
+            const since = session.log.length;
+            await session.evaluate(`navigator.audioSession.become("${state}")`);
+            if (!(await session.stepOnLine(name, `The audio route check ${line}`, { since }))) {
+                return;
+            }
+        }
+
+        await session.evaluate('navigator.audioSession.become("interrupted")');
+        const since = session.log.length;
+        await session.pressLetter("q");
+        await session.stepOnLine("ends an interruption that the browser never ends at a key", "The audio route check heard the end of the interruption.", { since });
     }
 }
 

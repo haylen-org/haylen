@@ -48,6 +48,8 @@ class AudioOutput final : public audio::OutputProvider {
         void start() noexcept override;
         void stop() noexcept override;
         [[nodiscard]] bool isLocked() noexcept override;
+        // Whether the audio session of the page says that the system holds its sound, such as for a phone call, which only a browser with an audio session tells.
+        [[nodiscard]] bool isInterrupted() noexcept override;
         [[nodiscard]] std::string_view getFailure() noexcept override {
             return failure;
         }

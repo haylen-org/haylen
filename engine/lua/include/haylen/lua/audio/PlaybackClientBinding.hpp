@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `78a2cdde3f4c5a6ee8db844e15faea759f43cca0165e6605ddae2075c2a7d5cf`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `937fe9883932a55dfeb072292d12266fab9ab3a91bab3141dd923d836fff8bf1`.
 #pragma once
 
 #include <array>
@@ -18,12 +18,13 @@ class PlaybackClientBinding final {
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 7> methods{{
+        static constexpr std::array<luaL_Reg, 8> methods{{
             {"getFormat", &getFormat},
             {"start", &start},
             {"stop", &stop},
             {"isLocked", &isLocked},
             {"getFailure", &getFailure},
+            {"isInterrupted", &isInterrupted},
             {"release", &release},
             {nullptr, nullptr},
         }};
@@ -78,6 +79,17 @@ class PlaybackClientBinding final {
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::audio::PlaybackClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             const auto result = client.getFailure();
+            haylen::lua::Stack::push(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
+    static int isInterrupted(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::audio::PlaybackClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto result = client.isInterrupted();
             haylen::lua::Stack::push(L, result);
             return 1;
         });

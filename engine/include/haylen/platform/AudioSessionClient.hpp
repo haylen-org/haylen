@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `0a3a0ce857f747ffa13543d52abc28663227e7c0b4616284f263454a506ca2da`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `536b58a3f02b3ce80eaa73be0e8dda9eab957f36cd0c5947b114fcd008267e35`.
 #pragma once
 
 #include <array>
@@ -14,7 +14,7 @@
 
 namespace haylen::platform {
 
-// The client of the service `haylen.platform.AudioSession`, which calls the table of its provider. The audio session of the system, on a platform where the system decides how the sound of an app shares the speakers with the sound of other apps, such as the audio session of iOS, iPadOS, tvOS, visionOS and Mac Catalyst and the audio focus of Android. The audio plugin combines the requests of the owners of the app into one state, which it applies when it starts, whenever the state changes and once an interruption ends, so the system session follows the requests and the audio library of the engine never sets it.
+// The client of the service `haylen.platform.AudioSession`, which calls the table of its provider. The audio session of the system, on a platform where the system decides how the sound of an app shares the speakers with the sound of other apps, such as the audio session of iOS, iPadOS, tvOS, visionOS and Mac Catalyst, the audio focus of Android and the audio session of a web page in a browser that has one. The audio plugin combines the requests of the owners of the app into one state, which it applies when it starts, whenever the state changes and once an interruption ends, so the system session follows the requests and the audio library of the engine never sets it.
 class AudioSessionClient final {
   public:
     // How the sound of the app shares the speakers with the sound of other apps.

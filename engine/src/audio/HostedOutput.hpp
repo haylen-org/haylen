@@ -34,6 +34,7 @@ class HostedOutput final {
     }
 
     [[nodiscard]] bool isLocked() const noexcept;
+    [[nodiscard]] bool isInterrupted() const noexcept;
     [[nodiscard]] std::optional<std::string> getFailure() const;
 
   private:

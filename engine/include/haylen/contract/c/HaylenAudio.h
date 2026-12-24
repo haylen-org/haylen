@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `c8c045b3a7f963ce2e1e00589c99b1b71e501c4803d26c48f6847c701a8667e0`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `fa4546e9f3d1c5f9b1c6f8e194112e7cd0256d5cd6191399cc23cc066ccd6be7`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -482,6 +482,9 @@ typedef struct HaylenAudioPlaybackTable {
     // Returns the sentence that says why the playback stopped working, which leaves the app without sound until the output opens again.
     // The pointer may be null. The output counts as working.
     HaylenString (*getFailure)(void* self);
+    // Returns whether the system holds the sound of the playback now, such as for a phone call or an alarm, which the frame thread asks once per frame. The mixer pauses every voice once the answer turns true and resumes them once it turns false, as it does for an interruption of an output of the system.
+    // The pointer may be null. The system never takes the sound of the playback away, or the platform reports its interruptions itself.
+    bool (*isInterrupted)(void* self);
     // Closes the playback, which reads the mix no more.
     void (*release)(void* self);
 } HaylenAudioPlaybackTable;

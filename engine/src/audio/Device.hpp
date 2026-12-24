@@ -171,6 +171,7 @@ class Device final {
     void disconnect() noexcept;
     void checkFailure();
     void checkRoute();
+    void checkInterruption();
     [[nodiscard]] std::uint32_t getRouteChanges() const noexcept;
     [[nodiscard]] std::uint32_t getRouteChannels() const noexcept;
     [[nodiscard]] bool hasOtherRoute() const noexcept;
@@ -183,6 +184,8 @@ class Device final {
     std::shared_ptr<Connection> connection;
     std::optional<ChannelLayout> reported;
     std::uint32_t routeChanges = 0;
+    // Whether the playback of a host said last that the system holds its sound, also after the app ended the interruption by becoming active again.
+    bool held = false;
     float waited = 0.0F;
     bool warnRefusal = false;
     bool warnedWaiting = false;

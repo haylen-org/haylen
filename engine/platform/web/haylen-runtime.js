@@ -1824,6 +1824,7 @@ class HaylenPageLink {
         this.outputCanvases = new Map();
         this.roomTimer = null;
         this.audio = new HaylenPageAudioLink(this);
+        this.audioSession = new HaylenAudioSessionLink(this);
         this.video = new HaylenPageVideoLink(this);
         this.accessibility = new HaylenAccessibilityLink(this);
         this.textFields = new HaylenTextFieldsLink(this);
@@ -2172,6 +2173,25 @@ class HaylenPageAudioLink {
 
     getRoute() {
         return this.link.state.audioRoute;
+    }
+}
+
+// The audio session of the page in the Worker mode, whose support and interruptions the worker reads from the state of the page.
+class HaylenAudioSessionLink {
+    constructor(link) {
+        this.link = link;
+    }
+
+    apply(type) {
+        this.link.callPage("audioSession.apply", [type]);
+    }
+
+    isSupported() {
+        return this.link.state.audioSession.supported;
+    }
+
+    isInterrupted() {
+        return this.link.state.audioSession.interrupted;
     }
 }
 

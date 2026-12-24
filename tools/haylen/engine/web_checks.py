@@ -156,7 +156,7 @@ class WebChecks:
         "the Greek name of a month",
     ]
     CALENDAR_BROWSERS: ClassVar[dict[str, str]] = {"told": "tells the week of a language", "untold": "does not tell the week of a language"}
-    # The audio route check: the mix of an app that follows the output takes the layout of the speakers of the page, rounded down to a layout of the mixer, and follows the speakers that the person plugs in, while the page hands the destination of its context the channels of the output, on the page and in the Worker mode.
+    # The audio route check: the mix of an app that follows the output takes the layout of the speakers of the page, rounded down to a layout of the mixer, and follows the speakers that the person plugs in, while the page hands the destination of its context the channels of the output. The audio session of the page takes the requests of the app and tells it an interruption. Both hold on the page and in the Worker mode.
     AUDIO_ROUTE_STEPS: ClassVar[list[str]] = [
         "ready",
         "plays the speakers of the page",
@@ -167,6 +167,11 @@ class WebChecks:
         "rounds the speakers down to a layout of the mixer",
         "rounds the speakers down to a layout of the mixer in its layout",
         "tells headphones of the same speakers",
+        "plays along with other apps",
+        "takes the session of a music player",
+        "hears an interruption",
+        "hears its end",
+        "ends an interruption that the browser never ends at a key",
     ]
     # The clipboard check: a browser that starts a write of the clipboard only inside the handler of an input of the person, as Safari does, refuses the write that the app asks for on its own and takes the one that a tap of a finger on a tablet or a click of the mouse of a desktop on a button of the UI asks for, on the page and in the Worker mode.
     CLIPBOARD_STEPS: ClassVar[dict[str, list[str]]] = {
@@ -684,7 +689,7 @@ class WebChecks:
                 report = self.drive("audio-route-check.mjs", (), "the audio route check of the web", served.page(query))
                 WebChecks.check_steps(report, WebChecks.AUDIO_ROUTE_STEPS, f"The page of the audio route check{place}")
         self.context.terminal.success(
-            "The mix of the app took the layout of the speakers of the page, rounded down to a layout of the mixer, and followed the speakers that the person plugged in, the app heard a route change at every change of the devices and none for the first speakers, and the page handed the destination of its context the channels of the output, on the page and in the Worker mode."
+            "The mix of the app took the layout of the speakers of the page, rounded down to a layout of the mixer, and followed the speakers that the person plugged in, the app heard a route change at every change of the devices and none for the first speakers, the page handed the destination of its context the channels of the output, and its audio session took the request of the app and told it an interruption, on the page and in the Worker mode."
         )
 
     def calendar(self, api: str | None) -> None:
