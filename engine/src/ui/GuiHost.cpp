@@ -244,8 +244,12 @@ void GuiHost::drawGui(const Mounted& entry, bool inert) {
     drawScreenGui(entry, look, *area, pose, moved ? std::optional(*area) : std::nullopt, backend.getKeyboardOffset(), inert);
 }
 
-// An anchored GUI draws at the size it measures where its anchor put it in this frame, scaled around its pivot, faded by its spot and cut to the area of its viewer, with the arrow toward its point while it slides along the edge of the safe area, and nothing while its anchor hides it.
+// An anchored GUI draws at the size it measures where its anchor put it in this frame, scaled around its pivot, faded by its spot and cut to the area of its viewer, with the arrow toward its point while it slides along the edge of the safe area, and nothing, its leader and its arrow included, while it or its anchor hides.
 void GuiHost::drawAnchored(const Mounted& entry, bool inert) {
+    if (!entry.gui->isVisible()) {
+        return;
+    }
+
     const GuiAnchor::Spot& spot = entry.gui->getSpot();
     if (spot.moving) {
         context.requestFrame();

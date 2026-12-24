@@ -251,6 +251,11 @@ TEST_F(GuiAnchorTest, DrawsTheLeaderOfTheSpotWhileTheGuiStaysByItsPoint) {
     anchor->spot.leader = GuiAnchor::Leader{.point = {420.0F, 420.0F}};
     EXPECT_EQ(countInstances(), bare + 2);
 
+    // A GUI that the app hides takes its leader with it.
+    gui->setVisible(false);
+    EXPECT_EQ(countInstances(), 0U);
+    gui->setVisible(true);
+
     const math::Rect2D safe = getUi().getBackend().getSafeRect();
     anchor->spot.point = {safe.getRight() + 5000.0F, safe.getCenter().y};
     anchor->spot.clampToScreen = true;
