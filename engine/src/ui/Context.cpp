@@ -428,11 +428,11 @@ graphics::Texture Context::getImage(std::string_view path, math::Vec2 size) cons
 }
 
 graphics::Texture Context::getImageAtScale(std::string_view path, float scale) const {
-    return sources.images(path, scale);
+    return path.empty() ? graphics::Texture{} : sources.images(path, scale);
 }
 
 math::Vec2 Context::getImageSize(std::string_view path) const {
-    return sources.imageSizes(path);
+    return path.empty() ? math::Vec2{} : sources.imageSizes(path);
 }
 
 void Context::readPixel(std::string_view path, int x, int y, PixelRead done, core::Lifetime owner) const {

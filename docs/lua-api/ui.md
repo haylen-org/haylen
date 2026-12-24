@@ -5036,7 +5036,7 @@ The tables of properties name these types.
 | length | A non-negative number, or `'auto'` to let the content decide. |
 | insets | One number for every side, `{vertical, horizontal}`, `{top, right, bottom, left}`, or a table of the [sides](#sides) it sets, such as `{top = 8, start = 16}`. Every value is non-negative. |
 | sides | The forms of insets, where a side may be negative and a side that is not set stays free. |
-| image | A path relative to the package `content/` folder, the path of a file of a plugin, such as `@ocean-kit/icons/buoy.png`, or the name of an image made at run time, which [`ui.setImage`](#uisetimagename-source) gives. |
+| image | A path relative to the package `content/` folder, the path of a file of a plugin, such as `@ocean-kit/icons/buoy.png`, or the name of an image made at run time, which [`ui.setImage`](#uisetimagename-source) gives. An empty path names no picture, so nothing shows in its place. |
 | tone | `'neutral'`, `'accent'`, `'success'`, `'warning'`, `'danger'` or `'information'`. |
 | variant | `'default'`, `'primary'`, `'destructive'`, `'toolbar'`, `'icon'` or `'link'`, as [button](#uibuttonproperties) describes. |
 | items | A list of [items](#items). |

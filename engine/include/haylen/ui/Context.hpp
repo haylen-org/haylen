@@ -421,13 +421,13 @@ class Context final {
         return selectionBoxes;
     }
 
-    // Returns the texture that draws a picture over `size` UI units at the density of the screen and the scale of the transforms around it, or an empty texture while it loads.
+    // Returns the texture that draws a picture over `size` UI units at the density of the screen and the scale of the transforms around it, or an empty texture while it loads and for an empty path, which names no picture.
     [[nodiscard]] graphics::Texture getImage(std::string_view path, math::Vec2 size) const;
 
     // Returns the texture of a picture at a scale in pixels per unit of its natural size, for draws that size it themselves, such as rich text.
     [[nodiscard]] graphics::Texture getImageAtScale(std::string_view path, float scale) const;
 
-    // The natural size of a picture in UI units, zero while it loads.
+    // The natural size of a picture in UI units, zero while it loads and for an empty path.
     [[nodiscard]] math::Vec2 getImageSize(std::string_view path) const;
 
     // Reads the color of a pixel of a picture, from the pixels on the CPU at once while the app keeps the picture loaded as an `image` asset, and otherwise from the GPU as the UI draws its next frame, which hands the color over a frame or more later as delayed. A pixel outside the picture, or of a picture that still loads, has no color.

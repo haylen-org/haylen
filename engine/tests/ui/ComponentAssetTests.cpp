@@ -155,6 +155,18 @@ TEST_F(ComponentAssetTest, LoadsImagesWithTheFilterOfTheTheme) {
     EXPECT_EQ(loaded().getOptions().filter, graphics::Texture::Filter::Linear);
 }
 
+// A picture that the app has no file for yet, such as the cover of a song without one, shows nothing.
+TEST_F(ComponentAssetTest, ShowsNothingForAPictureWithoutAFile) {
+    auto gui = mount(R"({"kind": "column", "children": [{"kind": "icon"}, {"kind": "imageView", "width": 100, "height": 100}, {"kind": "image", "id": "cover", "image": "ui/icon.png"}, {"kind": "imageButton", "id": "open", "image": "ui/icon.png"}]})");
+    frames(3);
+    EXPECT_FALSE(test::UiFixture::inspect(getUi()).images.empty());
+    gui->set("cover", {{"image", ""}});
+    gui->set("open", {{"image", ""}});
+    frames(3);
+    EXPECT_TRUE(test::UiFixture::inspect(getUi()).images.empty());
+    EXPECT_EQ(getEngine().getError(), nullptr);
+}
+
 TEST_F(ComponentAssetTest, PressesImageButtons) {
     auto gui = mount(R"({"kind": "column", "padding": 20, "children": [{"kind": "imageButton", "id": "start", "image": "ui/icon.png", "hoverImage": "ui/panel.png", "text": "Go", "scale": 4}]})");
     ASSERT_TRUE(fixture->frameUntil([&] { return getBounds(*gui, "start").width == 64.0F; }));
