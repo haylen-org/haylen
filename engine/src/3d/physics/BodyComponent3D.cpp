@@ -1,6 +1,7 @@
 #include "3d/physics/BodyComponent3D.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -10,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "3d/nodes/NodePlacer3D.hpp"
 #include "3d/physics/ComponentValues3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/3d/physics/Backend.hpp"
@@ -113,6 +115,7 @@ BodyComponent3D::Pool::~Pool() {
 
 void BodyComponent3D::Pool::add(const nodes::Node& node) {
     entries.push_back({.node = nodes3d::Node3D::from(node)});
+    active.push_back(1);
     pending.push_back(entries.size() - 1);
 }
 
@@ -125,6 +128,7 @@ void BodyComponent3D::Pool::remove(std::size_t index) {
     std::erase(pending, index);
     if (index != last) {
         entries[index] = std::move(entries[last]);
+        active[index] = active[last];
         std::ranges::replace(pending, last, index);
         if (entries[index].body) {
             byBody[entries[index].body->getId()] = index;
@@ -132,6 +136,7 @@ void BodyComponent3D::Pool::remove(std::size_t index) {
     }
 
     entries.pop_back();
+    active.pop_back();
 }
 
 void BodyComponent3D::Pool::apply(std::size_t index) {
@@ -156,7 +161,7 @@ void BodyComponent3D::Pool::apply(std::size_t index) {
     }
 }
 
-// A tree that changes its world lets go of every body first. The run then builds what waits, moves the bodies that follow their nodes toward them and places the nodes of the bodies that move them.
+// A tree that changes its world lets go of every body first. The run then follows the nodes that turned on or off, builds what waits, reads where the nodes that bodies follow stand and places the nodes of the bodies that move them.
 void BodyComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
     const std::shared_ptr<World> world = worlds->find(tree);
     if (world != attached) {
@@ -169,8 +174,9 @@ void BodyComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
     }
 
     ++runCount;
+    followActive(batch);
     buildPending(world, batch);
-    follow(batch);
+    readGoals();
     placeAwake(*world, batch);
 }
 
@@ -186,12 +192,16 @@ BodyEvents3D::Signals& BodyComponent3D::Pool::getSignals(std::size_t index) {
 
 void BodyComponent3D::Pool::attach(const std::shared_ptr<World>& world) {
     if (attached) {
-        stepHook.disconnect();
+        followHook.disconnect();
+        reportHook.disconnect();
+        originHook.disconnect();
     }
 
     attached = world;
     if (attached) {
-        stepHook = attached->addStepHook(World::StepPhase::After, [this](float) { report(); });
+        followHook = attached->addStepHook(World::StepPhase::Before, [this](float stepSeconds) { follow(stepSeconds); });
+        reportHook = attached->addStepHook(World::StepPhase::After, [this](float) { report(); });
+        originHook = attached->addOriginHook([this](math::Vec3 offset) { shift(offset); });
     }
 }
 
@@ -269,6 +279,48 @@ void BodyComponent3D::Pool::release(Entry& entry) {
 
     entry.body.reset();
     entry.world.reset();
+    entry.goal.reset();
+}
+
+void BodyComponent3D::Pool::followActive(const Batch& batch) {
+    if (std::ranges::equal(active, batch.active)) {
+        return;
+    }
+
+    for (std::size_t index = 0; index < entries.size(); ++index) {
+        if (active[index] == batch.active[index]) {
+            continue;
+        }
+
+        active[index] = batch.active[index];
+        Entry& entry = entries[index];
+        entry.goal.reset();
+        if (!entry.body || !entry.body->isValid()) {
+            continue;
+        }
+
+        if (active[index] == 0) {
+            rest(entry);
+        } else {
+            resume(entry);
+        }
+    }
+}
+
+// The body stops as it leaves and not as it returns, so a velocity that the app gives it while its node is off moves it once the node turns on.
+void BodyComponent3D::Pool::rest(const Entry& entry) {
+    Body body = *entry.body;
+    body.setEnabled(false);
+    if (body.getType() != Body::Type::Static) {
+        body.setLinearVelocity({});
+        body.setAngularVelocity({});
+    }
+}
+
+void BodyComponent3D::Pool::resume(const Entry& entry) {
+    Body body = *entry.body;
+    body.setTransform({.position = entry.node.getWorldPosition(), .rotation = entry.node.getWorldRotation()});
+    body.setEnabled(true);
 }
 
 void BodyComponent3D::Pool::forget(std::size_t index) {
@@ -296,7 +348,7 @@ void BodyComponent3D::Pool::buildPending(const std::shared_ptr<World>& world, co
         entries[index].pending = false;
         try {
             build(index, world);
-        } catch (const std::invalid_argument&) {
+        } catch (...) {
             pending.insert(pending.end(), building.begin() + static_cast<std::ptrdiff_t>(place) + 1, building.end());
             building.clear();
             throw;
@@ -343,17 +395,38 @@ void BodyComponent3D::Pool::build(std::size_t index, const std::shared_ptr<World
     }
 }
 
-// A body moves to its node through its velocities over the time of the frame, so it pushes and carries what it meets in the next step.
-void BodyComponent3D::Pool::follow(const Batch& batch) {
-    if (batch.deltaSeconds <= 0.0F) {
-        return;
-    }
-
+void BodyComponent3D::Pool::readGoals() {
     for (const std::uint64_t id : following) {
         const std::size_t index = byBody.at(id);
         Entry& entry = entries[index];
-        if (batch.active[index] != 0 && entry.body->isValid()) {
-            entry.body->moveTo({.position = entry.node.getWorldPosition(), .rotation = entry.node.getWorldRotation()}, batch.deltaSeconds);
+        if (active[index] != 0) {
+            entry.goal = Body::Transform{.position = entry.node.getWorldPosition(), .rotation = entry.node.getWorldRotation()};
+        }
+    }
+}
+
+// A body moves through its velocities, so it pushes and carries what it meets. The steps that the frame still owes share the way, so the body moves evenly on a display slower than the steps and never passes its node on a faster one.
+void BodyComponent3D::Pool::follow(float stepSeconds) const {
+    if (stepSeconds <= 0.0F) {
+        return;
+    }
+
+    const auto owedSteps = clock != nullptr ? static_cast<float>(std::floor(clock->getInterpolation())) : 0.0F;
+    const float seconds = stepSeconds * (1.0F + owedSteps);
+    for (const std::uint64_t id : following) {
+        const Entry& entry = entries[byBody.at(id)];
+        if (entry.goal && entry.body->isValid()) {
+            Body body = *entry.body;
+            body.moveTo(*entry.goal, seconds);
+        }
+    }
+}
+
+void BodyComponent3D::Pool::shift(math::Vec3 offset) {
+    for (const std::uint64_t id : following) {
+        Entry& entry = entries[byBody.at(id)];
+        if (entry.goal) {
+            entry.goal->position -= offset;
         }
     }
 }
@@ -372,7 +445,7 @@ void BodyComponent3D::Pool::placeAwake(World& world, const Batch& batch) {
             continue;
         }
 
-        place(entry, true);
+        static_cast<void>(place(entry, true));
         entry.placedRun = runCount;
         placing.push_back(body.getId());
     }
@@ -383,9 +456,10 @@ void BodyComponent3D::Pool::placeAwake(World& world, const Batch& batch) {
             continue;
         }
 
-        Entry& entry = entries[found->second];
-        if (entry.placedRun != runCount && entry.body->isValid()) {
-            place(entry, false);
+        const Entry& entry = entries[found->second];
+        const bool rests = entry.placedRun != runCount && batch.active[found->second] != 0 && entry.body->isValid();
+        if (rests && !place(entry, false)) {
+            placing.push_back(id);
         }
     }
 
@@ -393,12 +467,17 @@ void BodyComponent3D::Pool::placeAwake(World& world, const Batch& batch) {
 }
 
 // A world that interpolates blends a body that moves between its last two steps, and a body that rests stands where it is.
-void BodyComponent3D::Pool::place(Entry& entry, bool blend) const {
+bool BodyComponent3D::Pool::place(const Entry& entry, bool blend) const {
     const Body& body = *entry.body;
     const bool interpolate = blend && entry.world->isInterpolating() && clock != nullptr;
     const Body::Transform shown = interpolate ? entry.world->getInterpolatedTransform(body, static_cast<float>(clock->getInterpolation())) : body.getTransform();
-    entry.node.setWorldPosition(shown.position);
-    entry.node.setWorldRotation(shown.rotation);
+    nodes3d::Node3D node = entry.node;
+    if (!nodes3d::NodePlacer3D::placeInWorld(node, shown.position)) {
+        return false;
+    }
+
+    node.setWorldRotation(shown.rotation);
+    return true;
 }
 
 bool BodyComponent3D::Pool::followsNode(const Settings& settings) noexcept {

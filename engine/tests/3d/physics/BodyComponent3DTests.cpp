@@ -114,6 +114,79 @@ TEST_F(BodyComponent3DTest, LeavesTheNodesOfSleepingBodiesAlone) {
     EXPECT_THROW(moved.set("friction", core::Variant::fromNumber(std::nan(""))), std::invalid_argument);
 }
 
+// A display four times as fast as the steps moves the node four times before each of them, and the body arrives where the node stood last instead of running past it.
+TEST_F(BodyComponent3DTest, FollowsItsNodeOnAFastDisplay) {
+    const nodes::Component lift = addBody({0.0F, 1.0F, 0.0F}, {{"type", "kinematic"}});
+    run(1);
+    const std::optional<Body> body = physics().findBody(lift);
+    ASSERT_TRUE(body.has_value());
+
+    nodes3d::Node3D node = nodes3d::Node3D::from(lift.getNode());
+    for (int step = 1; step <= 60; ++step) {
+        for (int frame = 1; frame <= 4; ++frame) {
+            node.setPosition({static_cast<float>(step) * 0.1F + static_cast<float>(frame) * 0.025F, 1.0F, 0.0F});
+            app.frames(1, kStep / 4.0);
+        }
+
+        world->step(static_cast<float>(kStep));
+        ASSERT_NEAR(body->getPosition().x, node.getWorldPosition().x, 1e-3F) << "Step " << step;
+    }
+}
+
+// The body of a node that is off neither moves nor is hit, what lay on it falls, and it comes back at rest where its node stands.
+TEST_F(BodyComponent3DTest, LeavesTheSimulationWhileItsNodeIsOff) {
+    const nodes::Component crate = addBody({0.0F, 40.0F, 0.0F});
+    const nodes::Component lift = addBody({10.0F, 5.0F, 0.0F}, {{"type", "kinematic"}});
+    const nodes::Component shelf = addBody({20.0F, 5.0F, 0.0F}, {{"type", "static"}, {"size", {2.0F, 0.2F, 2.0F}}});
+    const nodes::Component book = addBody({20.0F, 5.35F, 0.0F}, {{"size", {0.5F, 0.5F, 0.5F}}});
+    nodes3d::Node3D liftNode = nodes3d::Node3D::from(lift.getNode());
+    for (int step = 1; step <= 120; ++step) {
+        liftNode.setPosition({10.0F, 5.0F + static_cast<float>(step) * 0.05F, 0.0F});
+        run(1);
+    }
+
+    nodes3d::Node3D crateNode = nodes3d::Node3D::from(crate.getNode());
+    const std::optional<Body> crateBody = physics().findBody(crate);
+    const std::optional<Body> liftBody = physics().findBody(lift);
+    const std::optional<Body> bookBody = physics().findBody(book);
+    ASSERT_TRUE(crateBody && liftBody && bookBody);
+    ASSERT_LT(crateBody->getLinearVelocity().y, -5.0F);
+    ASSERT_FALSE(bookBody->isAwake());
+
+    crateNode.setEnabled(false);
+    liftNode.setEnabled(false);
+    nodes3d::Node3D::from(shelf.getNode()).setEnabled(false);
+    run(1);
+    const math::Vec3 left = crateBody->getPosition();
+    const math::Vec3 liftLeft = liftBody->getPosition();
+    run(120);
+    EXPECT_EQ(crateBody->getPosition(), left);
+    EXPECT_EQ(liftBody->getPosition(), liftLeft);
+    EXPECT_FALSE(world->raycast({.origin = left + math::Vec3{0.0F, 5.0F, 0.0F}, .direction = {0.0F, -1.0F, 0.0F}, .length = 6.0F}).has_value());
+    EXPECT_NEAR(bookBody->getPosition().y, 0.25F, 0.05F);
+
+    crateNode.setPosition({-10.0F, 30.0F, 0.0F});
+    crateNode.setEnabled(true);
+    run(1);
+    EXPECT_EQ(crateBody->getPosition(), (math::Vec3{-10.0F, 30.0F, 0.0F}));
+    EXPECT_EQ(crateBody->getLinearVelocity(), math::Vec3{});
+    run(30);
+    EXPECT_LT(crateNode.getWorldPosition().y, 29.5F);
+}
+
+// A parent scaled to nothing has no place for the node of a body, so the node waits and takes the place of its body once the parent grows, also after the body fell asleep.
+TEST_F(BodyComponent3DTest, PlacesItsNodeOnceItsParentGrowsFromNothing) {
+    nodes3d::Node3D parent = tree->add({});
+    const nodes3d::Node3D node = parent.add({.position = {0.0F, 2.0F, 0.0F}});
+    node.addComponent(physics().getBodyType());
+    run(1);
+    parent.setScale(math::Vec3{});
+    run(180);
+    parent.setScale({1.0F, 1.0F, 1.0F});
+    run(1);
+    EXPECT_NEAR(node.getWorldPosition().y, 0.5F, 0.05F);
+}
+
 // A kinematic body that syncs its node carries the node as its velocity moves it, a dynamic body that syncs to its node follows the node through its velocities, and a static body keeps the sync of its type.
 TEST_F(BodyComponent3DTest, SyncsTheWayItsPropertyChooses) {
     const nodes::Component cart = addBody({0.0F, 1.0F, 0.0F}, {{"type", "kinematic"}, {"sync", "body"}});

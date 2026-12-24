@@ -63,6 +63,16 @@ void NodePlacer3D::place(Node3D node, const Node3D& space, const math::Mat4& tar
     }
 }
 
+bool NodePlacer3D::placeInWorld(Node3D node, math::Vec3 position) {
+    const Node3D parent = node.getParent();
+    if (parent.isValid() && node.getInheritance().position && !parent.getWorldMatrix().isInvertible()) {
+        return false;
+    }
+
+    node.setWorldPosition(position);
+    return true;
+}
+
 void NodePlacer3D::checkPosition(std::string_view subject, math::Vec3 offset) {
     if (!offset.isFinite()) {
         throw std::invalid_argument(std::format("{} property \"offsetPosition\" takes finite numbers.", subject));

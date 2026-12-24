@@ -53,7 +53,7 @@ Every distance and position is in meters, every speed in meters per second, ever
 
 ### The body component
 
-The `body3d` component of a [3D node](nodes.md#component) builds a rigid body at the place of its node in the physics world of the [world](nodes.md#world) of its tree, which [`physics3d.world`](#physics3dworldworld-options) gives. A dynamic body moves its node after every update of the scene, blended between the last two steps in a world that interpolates, a kinematic body moves to its node over each frame, and a static body stays where it was built, unless the property `sync` chooses the other way. Only the nodes of awake bodies are placed, so bodies at rest cost nothing, as the [guide](../3d/physics.md#bodies-made-of-nodes) explains. A change of a property builds the body again at the place of its node, and a body whose node is off waits for its node to turn on.
+The `body3d` component of a [3D node](nodes.md#component) builds a rigid body at the place of its node in the physics world of the [world](nodes.md#world) of its tree, which [`physics3d.world`](#physics3dworldworld-options) gives. A dynamic body moves its node after every update of the scene, blended between the last two steps in a world that interpolates, a kinematic body moves to its node in the steps of the next frame, and a static body stays where it was built, unless the property `sync` chooses the other way. Only the nodes of awake bodies are placed, so bodies at rest cost nothing, as the [guide](../3d/physics.md#bodies-made-of-nodes) explains. A change of a property builds the body again at the place of its node. The body of a node that is off leaves the simulation, so it neither moves nor is hit. Once the node turns on again, the body stands where its node stands and starts at rest. A velocity that the app gives the body while the node is off moves it from there.
 
 ```lua
 local world = scene.world(self)
@@ -2464,7 +2464,7 @@ Makes a body and returns it. The table `options` needs `shape`, and every other 
 | `sensor` | boolean | `false` | Whether the body detects what enters it without pushing it, such as a trigger zone. |
 | `collideWithStatic` | boolean | `false` | Whether a kinematic body or a sensor also meets static and kinematic bodies, such as a trigger that finds the walls. |
 | `enhancedInternalEdgeRemoval` | boolean | the world option | Whether the body slides smoothly over the edges inside a mesh, which costs a little time. |
-| `enabled` | boolean | `true` | Whether the body takes part in the simulation. |
+| `enabled` | boolean | `true` | Whether the body takes part in the simulation. A disabled body leaves the simulation and stops colliding until it is enabled again. It keeps its velocity for that moment. |
 | `category` | string, integer or list | `1` | The categories of the body: the name of a category of `physics3d.categories`, an integer of 32 bits or a list of both. |
 | `mask` | string, integer or list | every category | The categories the body collides with, in the forms of `category`. |
 | `group` | integer | `0` | Bodies of the same positive group always collide and bodies of the same negative group never do, whatever their categories and masks. |

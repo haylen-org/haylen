@@ -81,6 +81,9 @@ class BodyComponent3D final : public nodes::ComponentType {
 
         // The listeners of the events of the body, which only a component that something listens to has.
         std::shared_ptr<BodyEvents3D::Signals> signals{};
+
+        // The place that a body that follows its node moves to in the next steps, which it has only while its node is on.
+        std::optional<Body::Transform> goal{};
     };
 
     class Pool final : public nodes::ComponentPool {
@@ -133,13 +136,22 @@ class BodyComponent3D final : public nodes::ComponentType {
         // Lets go of every body when the tree changes its world, so each builds again in the new one.
         void releaseAll();
         void release(Entry& entry);
+
+        // Follows the nodes that turned on or off since the run before: the body of a node that is off stops and leaves the simulation, and it returns at rest where its node stands.
+        void followActive(const Batch& batch);
+        static void rest(const Entry& entry);
+        static void resume(const Entry& entry);
         void build(std::size_t index, const std::shared_ptr<World>& world);
         void buildPending(const std::shared_ptr<World>& world, const Batch& batch);
-        // Moves the bodies that follow their nodes toward them over the time of the frame.
-        void follow(const Batch& batch);
-        // Places the nodes of the awake bodies that move their nodes, and once more the nodes placed in the run before whose bodies fell asleep since, at the place they rest.
+        // Reads where the nodes that bodies follow stand.
+        void readGoals();
+        // Moves the bodies that follow their nodes, which arrive with the last fixed step of the frame.
+        void follow(float stepSeconds) const;
+        // Moves the places that bodies go to with the origin of the world.
+        void shift(math::Vec3 offset);
+        // Places the nodes of the awake bodies that move their nodes, and once more the nodes placed in the run before whose bodies fell asleep since, at the place they rest. A node under a parent scaled to nothing takes its place once the parent grows again.
         void placeAwake(World& world, const Batch& batch);
-        void place(Entry& entry, bool blend) const;
+        [[nodiscard]] bool place(const Entry& entry, bool blend) const;
         void forget(std::size_t index);
 
         [[nodiscard]] static bool followsNode(const Settings& settings) noexcept;
@@ -149,8 +161,12 @@ class BodyComponent3D final : public nodes::ComponentType {
         const core::FrameClock* clock = nullptr;
         nodes3d::NodeTree3D& tree;
         std::vector<Entry> entries;
+        // Whether the node of each entry was on in the run before, by the index of the entry.
+        std::vector<std::uint8_t> active;
         std::shared_ptr<World> attached;
-        core::Connection stepHook;
+        core::Connection followHook;
+        core::Connection reportHook;
+        core::Connection originHook;
         std::size_t listenedCount = 0;
         std::unordered_map<std::uint64_t, std::size_t> byBody;
         std::vector<std::size_t> pending;

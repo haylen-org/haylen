@@ -24,6 +24,9 @@ class NodePlacer3D final {
     // Takes the node to a place in the space of another node, whichever parent it has. The parts say which of its position, its rotation and its scale it takes from there, and it keeps the others of its own. A node that stands there already does not change, one under a parent that is scaled to zero stays as it is, and a place scaled to zero scales the node and leaves its rotation.
     static void place(Node3D node, const Node3D& space, const math::Mat4& target, Inheritance3D parts);
 
+    // Takes the node to a position in the world, or leaves it as it is and returns false while its parent is scaled to nothing, so what moves a node goes on until the parent has room for it again.
+    static bool placeInWorld(Node3D node, math::Vec3 position);
+
     // Throw `std::invalid_argument` for an offset that is not finite and for a rotation without a length, with a sentence that starts with the subject, such as `The bone attachment`. The rotation comes back normalized.
     static void checkPosition(std::string_view subject, math::Vec3 offset);
     [[nodiscard]] static math::Quat checkRotation(std::string_view subject, const math::Quat& rotation);
