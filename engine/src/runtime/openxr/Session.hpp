@@ -185,6 +185,8 @@ class Session final : public haylen::xr::SessionProvider {
         std::uint32_t layer = 0;
     };
 
+    static constexpr std::size_t kSpaces = core::EnumNames<haylen::xr::SessionClient::Space>::kNames.size();
+
     // The formats that the views draw in, the first one that the runtime offers.
     static constexpr std::array<gpu::Device::PixelFormat, 2> kFormats{gpu::Device::PixelFormat::Rgba8Srgb, gpu::Device::PixelFormat::Rgba16Float};
 
@@ -240,7 +242,8 @@ class Session final : public haylen::xr::SessionProvider {
     haylen::xr::SessionClient::State state = haylen::xr::SessionClient::State::Idle;
     Handle<XrSession, &xrDestroySession> session;
     std::vector<XrReferenceSpaceType> offeredSpaces;
-    std::array<Handle<XrSpace, &xrDestroySpace>, 5> spaces;
+    std::array<Handle<XrSpace, &xrDestroySpace>, kSpaces> spaces;
+    std::array<std::array<haylen::xr::SessionClient::Location, kSpaces>, kSpaces> locations;
     std::vector<std::string> features;
     std::vector<XrEnvironmentBlendMode> blendModes;
     XrEnvironmentBlendMode blendMode = XR_ENVIRONMENT_BLEND_MODE_OPAQUE;

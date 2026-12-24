@@ -654,7 +654,9 @@ haylen::xr::SessionClient::Location Session::locate(haylen::xr::SessionClient::S
 
     XrSpaceLocation location{.type = XR_TYPE_SPACE_LOCATION, .next = nullptr, .locationFlags = 0, .pose = Conversions::kIdentity};
     gpu::openxr::Results::check(xrLocateSpace(findSpace(target), findSpace(base), frame.predictedDisplayTime, &location), "locate a space");
-    return Conversions::toLocation(location.locationFlags, location.pose);
+    haylen::xr::SessionClient::Location& last = locations[static_cast<std::size_t>(target)][static_cast<std::size_t>(base)];
+    last = Conversions::toLocation(location.locationFlags, location.pose, last.pose);
+    return last;
 }
 
 haylen::math::Vec2 Session::getBoundsPoint(std::uint32_t index) {

@@ -102,6 +102,8 @@ A session of XR. Its properties are read-only, besides `foveation` and `blendMod
 | `viewer` | table or nil | Where the head of the person is in the space of the session in the frame that the app updates, `{position, orientation}`: the middle of the views, turned as the first view. It is nil before the first frame. |
 | `bounds` | list of `Vec2` | The bounds of the area that the person set up to walk in, a polygon on the floor of the space `stage` whose points are its `x` and its `z` in meters. The list is empty where the runtime knows no bounds or the session did not ask for `stage`, as the [guide of the rendering of XR](../xr/rendering.md#comfort-and-the-play-area) explains. |
 
+A space, a source of input or an anchor that the runtime lost has `tracked` false and keeps the place and the turn that it had last.
+
 The function [`graphics3d.renderSession`](graphics3d.md#graphics3drendersessionworld-session-camera-options) draws a world through the views of the session into the images that its runtime shows.
 
 ### session:locate(space)

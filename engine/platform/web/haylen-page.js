@@ -5309,6 +5309,13 @@ class HaylenPageXr {
     // The gap between the tips of the thumb and the index finger past which a hand does not pinch at all, in meters.
     static kPinchGap = 0.04;
 
+    // The numbers of a location: whether its pose is tracked, its place and its turn.
+    static kLocationNumbers = 8;
+
+    // How far a mesh of the world moves, in meters, and turns, as the cosine of half the angle, before the page tells its pose again with everything the mesh holds.
+    static kMeshStep = 0.01;
+    static kMeshTurn = 0.99999;
+
     constructor(page) {
         this.page = page;
         this.sessions = new Map();
@@ -5397,7 +5404,7 @@ class HaylenPageXr {
             return;
         }
 
-        const entry = { session: null, context, api, binding: null, layer: null, colorFormat: "", composition: [], nextLayer: 1, inputs: new Map(), nextInput: 1, lingering: [], left: [], space, spaces: new Map(), names: new Map(), viewScale: 1, depthNear: 0, depthFar: 0, frame: null, pose: null, time: 0, held: false, closing: false, released: false, ended: false, hands: new Set(), planes: new Map(), meshes: new Map(), anchors: new Map(), hitTests: new Map(), nextTracked: 1, tracking: [], labels: [] };
+        const entry = { session: null, context, api, binding: null, layer: null, colorFormat: "", composition: [], nextLayer: 1, inputs: new Map(), nextInput: 1, lingering: [], left: [], space, spaces: new Map(), names: new Map(), viewScale: 1, depthNear: 0, depthFar: 0, frame: null, pose: null, time: 0, held: false, closing: false, released: false, ended: false, hands: new Set(), planes: new Map(), meshes: new Map(), anchors: new Map(), hitTests: new Map(), located: new Map(), nextTracked: 1, tracking: [], labels: [] };
         this.sessions.set(id, entry);
         const type = HaylenPageXr.kSpaces[space];
         const others = Object.values(HaylenPageXr.kSpaces).filter((other) => other !== type);
@@ -5645,7 +5652,12 @@ class HaylenPageXr {
         values.fill(0, 20, 28);
         HaylenPageXr.writeLocation(values, 3, aim);
         values[11] = source.gripSpace ? 1 : 0;
-        HaylenPageXr.writeLocation(values, 12, grip ?? aim);
+        if (source.gripSpace) {
+            HaylenPageXr.writeLocation(values, 12, grip);
+        } else {
+            values.copyWithin(12, 3, 3 + HaylenPageXr.kLocationNumbers);
+        }
+
         const gamepad = source.gamepad?.mapping === "xr-standard" ? source.gamepad : null;
         if (gamepad !== null) {
             const buttons = gamepad.buttons;
@@ -5927,7 +5939,7 @@ class HaylenPageXr {
         return entry === undefined ? 0 : entry.time;
     }
 
-    // Gathers what the session tracks in the frame as records of numbers, each starting with its kind, and answers how many numbers they hold, or -1 outside an animation frame. Hands, planes, anchors and the hits of hit tests tell their poses in every frame, while a mesh comes again only when the browser changed it.
+    // Gathers what the session tracks in the frame as records of numbers, each starting with its kind, and answers how many numbers they hold, or -1 outside an animation frame. Hands, planes, anchors and the hits of hit tests tell their poses in every frame, while a mesh, which holds much more, comes again only when the browser changed it or it moved.
     trackingSize(id) {
         const entry = this.sessions.get(id);
         if (entry === undefined || entry.frame === null) {
@@ -5966,13 +5978,12 @@ class HaylenPageXr {
         return entry.labels.length - 1;
     }
 
-    // Appends the location to the records of what the session tracks.
-    static pushLocation(values, pose) {
-        if (!pose) {
-            values.push(0, 0, 0, 0, 0, 0, 0, 1);
-            return;
-        }
+    static newLocation() {
+        return new Float64Array([0, 0, 0, 0, 0, 0, 0, 1]);
+    }
 
+    // Appends the location of a pose that the browser knows to the records of what the session tracks.
+    static pushLocation(values, pose) {
         const { position, orientation } = pose.transform;
         values.push(pose.emulatedPosition ? 0 : 1, position.x, position.y, position.z, orientation.x, orientation.y, orientation.z, orientation.w);
     }
@@ -5996,7 +6007,9 @@ class HaylenPageXr {
             const [thumb, index] = [joints[4], joints[9]];
             const gap = Math.hypot(thumb.transform.position.x - index.transform.position.x, thumb.transform.position.y - index.transform.position.y, thumb.transform.position.z - index.transform.position.z) - thumb.radius - index.radius;
             values.push(Math.min(Math.max(1 - gap / HaylenPageXr.kPinchGap, 0), 1));
-            HaylenPageXr.pushLocation(values, frame.getPose(source.targetRaySpace, base));
+            const aim = HaylenPageXr.input(entry, source).last.subarray(3, 3 + HaylenPageXr.kLocationNumbers);
+            HaylenPageXr.writeLocation(aim, 0, frame.getPose(source.targetRaySpace, base));
+            values.push(...aim);
             const [metacarpal, proximal] = [joints[10].transform, joints[11].transform];
             const palm = { emulatedPosition: false, transform: { position: { x: (metacarpal.position.x + proximal.position.x) / 2, y: (metacarpal.position.y + proximal.position.y) / 2, z: (metacarpal.position.z + proximal.position.z) / 2 }, orientation: metacarpal.orientation } };
             HaylenPageXr.pushLocation(values, palm);
@@ -6045,6 +6058,13 @@ class HaylenPageXr {
         }
     }
 
+    // Whether a pose left the location that the page told last by more than the unrest of the tracking, such as once the person centers the space of the session again.
+    static hasMoved(location, { position, orientation }) {
+        const distance = Math.hypot(position.x - location[1], position.y - location[2], position.z - location[3]);
+        const turn = Math.abs(orientation.x * location[4] + orientation.y * location[5] + orientation.z * location[6] + orientation.w * location[7]);
+        return distance > HaylenPageXr.kMeshStep || turn < HaylenPageXr.kMeshTurn;
+    }
+
     static trackMeshes(entry, frame, base) {
         const detected = frame.detectedMeshes ?? new Set();
         for (const [mesh, known] of entry.meshes) {
@@ -6055,17 +6075,17 @@ class HaylenPageXr {
         }
 
         for (const mesh of detected) {
-            const known = entry.meshes.get(mesh) ?? { key: entry.nextTracked++, changed: -1 };
+            const known = entry.meshes.get(mesh) ?? { key: entry.nextTracked++, changed: -1, location: HaylenPageXr.newLocation() };
             const pose = frame.getPose(mesh.meshSpace, base);
-            if (!pose || known.changed === mesh.lastChangedTime) {
+            if (!pose || (known.changed === mesh.lastChangedTime && !HaylenPageXr.hasMoved(known.location, pose.transform))) {
                 continue;
             }
 
             known.changed = mesh.lastChangedTime;
             entry.meshes.set(mesh, known);
+            HaylenPageXr.writeLocation(known.location, 0, pose);
             const values = entry.tracking;
-            values.push(HaylenPageXr.kRecords.mesh, known.key);
-            HaylenPageXr.pushLocation(values, pose);
+            values.push(HaylenPageXr.kRecords.mesh, known.key, ...known.location);
             values.push(HaylenPageXr.labelOf(entry, mesh.semanticLabel), mesh.vertices.length / 3, mesh.indices.length);
             for (const value of mesh.vertices) {
                 values.push(value);
@@ -6087,23 +6107,27 @@ class HaylenPageXr {
             }
 
             if (kept.anchor) {
-                entry.tracking.push(HaylenPageXr.kRecords.anchor, key);
-                HaylenPageXr.pushLocation(entry.tracking, frame.getPose(kept.anchor.anchorSpace, base));
+                HaylenPageXr.writeLocation(kept.location, 0, frame.getPose(kept.anchor.anchorSpace, base));
+                entry.tracking.push(HaylenPageXr.kRecords.anchor, key, ...kept.location);
             }
         }
     }
 
-    // A hit test tells its hits once the browser started it, each with its distance from the origin of the ray, which lies in the space of the ray as that space stands in the frame.
+    // A hit test tells its hits once the browser started it, each with its distance from the origin of the ray, which lies in the space of the ray as that space stands in the frame. A ray whose space the browser lost meets nothing.
     static trackHits(entry, frame, base) {
         for (const [key, kept] of entry.hitTests) {
-            const start = frame.getPose(kept.space, base);
-            if (!kept.source || !start) {
+            if (!kept.source) {
                 continue;
             }
 
             const values = entry.tracking;
             values.push(HaylenPageXr.kRecords.hits, key, 0);
             const count = values.length - 1;
+            const start = frame.getPose(kept.space, base);
+            if (!start) {
+                continue;
+            }
+
             const matrix = start.transform.matrix;
             const [x, y, z] = kept.origin;
             const origin = [0, 1, 2].map((row) => matrix[row] * x + matrix[4 + row] * y + matrix[8 + row] * z + matrix[12 + row]);
@@ -6174,7 +6198,7 @@ class HaylenPageXr {
         }
 
         const key = entry.nextTracked++;
-        const kept = { anchor: null, failed: false };
+        const kept = { anchor: null, failed: false, location: new Float64Array([0, ...values]) };
         entry.anchors.set(key, kept);
         const pose = new XRRigidTransform({ x: values[0], y: values[1], z: values[2] }, { x: values[3], y: values[4], z: values[5], w: values[6] });
         entry.frame.createAnchor(pose, entry.spaces.get(entry.space)).then(
@@ -6215,7 +6239,7 @@ class HaylenPageXr {
         return this.sessions.get(id)?.session?.environmentBlendMode ?? "opaque";
     }
 
-    // Answers 1 for a tracked pose, 0 for a pose that the browser emulates or lacks, -1 outside an animation frame and -2 for a space that the browser did not grant.
+    // Answers 1 for a tracked pose, 0 for a pose that the browser emulates or for one that it lacks, which keeps the place it had last, -1 outside an animation frame and -2 for a space that the browser did not grant.
     locate(id, target, base, values) {
         const entry = this.sessions.get(id);
         if (entry === undefined || entry.frame === null) {
@@ -6228,14 +6252,12 @@ class HaylenPageXr {
             return -2;
         }
 
-        const pose = entry.frame.getPose(targetSpace, baseSpace);
-        if (!pose) {
-            values.set([0, 0, 0, 0, 0, 0, 1]);
-            return 0;
-        }
-
-        HaylenPageXr.writePose(values, 0, pose.transform);
-        return pose.emulatedPosition ? 0 : 1;
+        const pair = target + " in " + base;
+        const location = entry.located.get(pair) ?? HaylenPageXr.newLocation();
+        entry.located.set(pair, location);
+        HaylenPageXr.writeLocation(location, 0, entry.frame.getPose(targetSpace, baseSpace));
+        values.set(location.subarray(1));
+        return location[0];
     }
 
     // The bounded floor space tells its bounds once the session runs and again after each reset, such as when the person set the area up again.
