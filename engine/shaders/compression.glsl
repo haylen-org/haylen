@@ -1,6 +1,10 @@
 // Encodes the pixels of one mip level of a flat texture into the blocks of 4 by 4 pixels of a compressed format, one invocation for each block, which `TextureCompressor` copies into the texture that samples them.
 // Each program serves the formats that share their kind of block: BC1 and BC3, BC4 and BC5, BC6H, BC7, ETC2 with and without alpha, EAC of one and two channels, and ASTC of 4 by 4 pixels.
+@include haylen/tone.glsl
+
 @block compression_run
+@include_block haylen_encode
+
 @sample_type compression_image unfilterable_float
 @sampler_type compression_sampler nonfiltering
 
@@ -34,15 +38,11 @@ vec4 readTexel(ivec2 place) {
     return texel;
 }
 
-vec3 encodeCurve(vec3 color) {
-    return mix(color * 12.92, 1.055 * pow(max(color, vec3(0.0031308)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), color));
-}
-
 void readColors(ivec2 block) {
     for (int index = 0; index < 16; ++index) {
         vec4 color = clamp(readTexel(block * 4 + ivec2(index & 3, index >> 2)), 0.0, 1.0);
         if (run_modes.y != 0) {
-            color.rgb = encodeCurve(color.rgb);
+            color.rgb = haylen_encode_srgb(color.rgb);
         }
 
         block_pixels[index] = vec4(color.rgb, run_modes.z != 0 ? color.a : 1.0);

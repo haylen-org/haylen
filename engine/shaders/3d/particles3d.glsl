@@ -1,5 +1,6 @@
 // The kernels of the particles of 3D that simulate on the GPU, which `particles3d::GpuEmitter3D` runs in the dispatches of the frame, step by step as the emitter updates, and which keep every particle in the order it was born, as the simulation on the CPU does. A step plans its dispatches, moves the particles, marks the ones that live and fires the sub-emitters of the hits, the lives and the deaths, scans the marks, compacts the particles that live into the other buffer of particles gives birth to the particles of the emission after them and samples the trails, and the births of a sub-emitter follow the step of its parent. A view then writes the particles as the copies of a batch, sorted for the viewer where their blending depends on the order, and the trails as the vertices of ribbons. The words of `particles3d_inputs` hold the settings of the emitter from the places that `particles3d_settings` names, and the words of `particles3d_state` hold the counts of the emitter, the sums of the scan, the particles that the emitter asks its sub-emitters to spawn and the lights that the CPU reads back. A move of the origin of the world shifts the particles that live in the world before anything else reads them.
 @include haylen/particles.glsl
+@include haylen/tone.glsl
 @include haylen/3d/particlekernel3d.glsl
 @include haylen/3d/copies3d.glsl
 @include haylen/3d/solid3d.glsl
@@ -158,6 +159,7 @@ const int kHeightHeader = 8;
 @block particles3d_reading
 @include_block particles_reading
 @include_block particles_life
+@include_block haylen_srgb
 
 vec3 setting_triple(int index) {
     return vec3(setting(index), setting(index + 1), setting(index + 2));
@@ -205,9 +207,7 @@ vec3 from_emitter_direction(vec3 direction) {
 }
 
 vec4 linear_color(vec4 color) {
-    vec3 low = color.rgb / 12.92;
-    vec3 high = pow(max((color.rgb + 0.055) / 1.055, vec3(0.0)), vec3(2.4));
-    return vec4(mix(high, low, vec3(lessThanEqual(color.rgb, vec3(0.04045)))), color.a);
+    return vec4(haylen_decode_srgb(color.rgb), color.a);
 }
 
 float life_of(Particle3D particle) {
