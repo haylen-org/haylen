@@ -9,6 +9,7 @@
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/platform/EventQueueClient.hpp"
 #include "haylen/platform/TextInput.hpp"
 #include "haylen/ui/TextInputSessionProvider.hpp"
 #include "haylen/ui/TextInputSessionsClient.hpp"
@@ -46,16 +47,14 @@ class EmbeddedTextInput final : public TextInput {
     }
 
   private:
-    // The field of the embedded app as a field that the app around it draws itself, whose edits, return key and end reach the embedded app.
+    // The field of the embedded app as a field that the app around it draws itself, whose edits, actions and end reach the embedded app.
     class Session final : public ui::TextInputSessionProvider {
       public:
         explicit Session(EmbeddedTextInput& value) noexcept : input(value) {}
 
         void edit(std::string_view text, std::int32_t selectionStart, std::int32_t selectionEnd) override;
-        void submit() override;
+        void act(EventQueueClient::TextAction action) override;
         void end() override;
-        void undo() override;
-        void redo() override;
 
       private:
         EmbeddedTextInput& input;

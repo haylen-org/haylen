@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `e2e6033c3b5e95760604565abbd3816dbd99ce376085debf210c277a8323bc35`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `92189612cdbe85a68afd934036353c88f355944d405c4fd0cf104dca3e2dd060`.
 #pragma once
 
 #include <cstdint>
@@ -8,6 +8,7 @@
 #include "haylen/contract/c/HaylenUi.h"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
+#include "haylen/platform/EventQueueClient.hpp"
 
 namespace haylen::ui {
 
@@ -32,28 +33,16 @@ class TextInputSessionClient final {
         failure.check(code, kName, "edit");
     }
 
-    void submit() const {
+    void act(haylen::platform::EventQueueClient::TextAction action) const {
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->submit(self, failure.getError());
-        failure.check(code, kName, "submit");
+        const HaylenResult code = table->act(self, static_cast<std::uint32_t>(action), failure.getError());
+        failure.check(code, kName, "act");
     }
 
     void end() const {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->end(self, failure.getError());
         failure.check(code, kName, "end");
-    }
-
-    void undo() const {
-        haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->undo(self, failure.getError());
-        failure.check(code, kName, "undo");
-    }
-
-    void redo() const {
-        haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->redo(self, failure.getError());
-        failure.check(code, kName, "redo");
     }
 
   private:

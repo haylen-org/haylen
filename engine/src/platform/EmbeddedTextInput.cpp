@@ -114,9 +114,10 @@ void EmbeddedTextInput::Session::edit(std::string_view text, std::int32_t select
     input.events.push_back(std::move(event));
 }
 
-void EmbeddedTextInput::Session::submit() {
+// The UI of the embedded app keeps the history of its field, moves between its rows and leaves the field, as it does over a native field.
+void EmbeddedTextInput::Session::act(EventQueueClient::TextAction action) {
     if (input.handle != 0 && input.field) {
-        input.pushAction(Action::Submit);
+        input.pushAction(static_cast<Action>(action));
     }
 }
 
@@ -130,19 +131,6 @@ void EmbeddedTextInput::Session::end() {
     input.owners->end(std::exchange(input.sessionOwner, 0));
     if (input.field) {
         input.pushAction(Action::Dismissed);
-    }
-}
-
-// The UI of the embedded app keeps the history of its field.
-void EmbeddedTextInput::Session::undo() {
-    if (input.handle != 0 && input.field) {
-        input.pushAction(Action::Undo);
-    }
-}
-
-void EmbeddedTextInput::Session::redo() {
-    if (input.handle != 0 && input.field) {
-        input.pushAction(Action::Redo);
     }
 }
 

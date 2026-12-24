@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `5f6335b9de3dee0ded7a5751bd05bd10198eacec4698ec26a0681e6f075c3197`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f8ddf3d53313dcc4b13e076a02949edde6c096dec624f2d971849c0219b4778b`.
 #pragma once
 
 #include <lua.hpp>
@@ -7,6 +7,7 @@
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/ScriptedProvider.hpp"
 #include "haylen/lua/Stack.hpp"
+#include "haylen/platform/EventQueueClient.hpp"
 #include "haylen/ui/TextInputSessionProvider.hpp"
 
 namespace haylen::lua::ui {
@@ -33,10 +34,11 @@ class ScriptedTextInputSessionProvider final : public haylen::ui::TextInputSessi
         // clang-format on
     }
 
-    void submit() override {
+    void act(haylen::platform::EventQueueClient::TextAction action) override {
         // clang-format off
-        runMethod("submit", [&](lua_State* L) {
-            callMethod(L, 0, 0);
+        runMethod("act", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, action);
+            callMethod(L, 1, 0);
         });
         // clang-format on
     }
@@ -44,22 +46,6 @@ class ScriptedTextInputSessionProvider final : public haylen::ui::TextInputSessi
     void end() override {
         // clang-format off
         runMethod("end", [&](lua_State* L) {
-            callMethod(L, 0, 0);
-        });
-        // clang-format on
-    }
-
-    void undo() override {
-        // clang-format off
-        runMethod("undo", [&](lua_State* L) {
-            callMethod(L, 0, 0);
-        });
-        // clang-format on
-    }
-
-    void redo() override {
-        // clang-format off
-        runMethod("redo", [&](lua_State* L) {
             callMethod(L, 0, 0);
         });
         // clang-format on

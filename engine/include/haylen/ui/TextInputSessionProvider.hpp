@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `41f196b659f120f40f4bbc62192cc82ef8d9a4d70a0a66e05d384a04a71d5146`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `aaace6ee04d8ab10cdb04efd9e348d57c16c5a10a91a370f7967dc8f9bcdeabc`.
 #pragma once
 
 #include <cstdint>
@@ -9,6 +9,7 @@
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
+#include "haylen/platform/EventQueueClient.hpp"
 #include "haylen/ui/TextInputSessionClient.hpp"
 
 namespace haylen::ui {
@@ -41,10 +42,8 @@ class TextInputSessionProvider {
     }
 
     virtual void edit(std::string_view text, std::int32_t selectionStart, std::int32_t selectionEnd) = 0;
-    virtual void submit() = 0;
+    virtual void act(haylen::platform::EventQueueClient::TextAction action) = 0;
     virtual void end() = 0;
-    virtual void undo() = 0;
-    virtual void redo() = 0;
 
   protected:
     TextInputSessionProvider() = default;
@@ -54,24 +53,16 @@ class TextInputSessionProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TextInputSessionClient::kName, "edit", {}}, [&] { static_cast<TextInputSessionProvider*>(self)->edit(haylen::core::ContractValues::fromC(text), selectionStart, selectionEnd); });
     }
 
-    static HaylenResult submitEntry(void* self, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TextInputSessionClient::kName, "submit", {}}, [&] { static_cast<TextInputSessionProvider*>(self)->submit(); });
+    static HaylenResult actEntry(void* self, uint32_t action, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TextInputSessionClient::kName, "act", {}}, [&] { static_cast<TextInputSessionProvider*>(self)->act(static_cast<haylen::platform::EventQueueClient::TextAction>(action)); });
     }
 
     static HaylenResult endEntry(void* self, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TextInputSessionClient::kName, "end", {}}, [&] { static_cast<TextInputSessionProvider*>(self)->end(); });
     }
 
-    static HaylenResult undoEntry(void* self, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TextInputSessionClient::kName, "undo", {}}, [&] { static_cast<TextInputSessionProvider*>(self)->undo(); });
-    }
-
-    static HaylenResult redoEntry(void* self, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TextInputSessionClient::kName, "redo", {}}, [&] { static_cast<TextInputSessionProvider*>(self)->redo(); });
-    }
-
     [[nodiscard]] static const HaylenUiTextInputSessionTable& getTable() noexcept {
-        static constexpr HaylenUiTextInputSessionTable table{.edit = &TextInputSessionProvider::editEntry, .submit = &TextInputSessionProvider::submitEntry, .end = &TextInputSessionProvider::endEntry, .undo = &TextInputSessionProvider::undoEntry, .redo = &TextInputSessionProvider::redoEntry};
+        static constexpr HaylenUiTextInputSessionTable table{.edit = &TextInputSessionProvider::editEntry, .act = &TextInputSessionProvider::actEntry, .end = &TextInputSessionProvider::endEntry};
         return table;
     }
 };

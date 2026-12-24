@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `514f1508a5c6319534e0b5ff03dc518aa55f3462b330d2e3aca29aaf3c0f51d4`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `2927a62b56618679399912391e51821568ef2284dc0f6c52a4978fd2b6265867`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -897,14 +897,10 @@ typedef struct HaylenUiPropertyEditorTable {
 typedef struct HaylenUiTextInputSessionTable {
     // Hears the text and the selection of the field after the person typed, composed, pasted, took an edit back or moved the caret.
     HaylenResult (*edit)(void* self, HaylenString text, int32_t selectionStart, int32_t selectionEnd, HaylenError* error);
-    // Hears that the person pressed the return key of a field of one line.
-    HaylenResult (*submit)(void* self, HaylenError* error);
-    // Hears that the editing ended without the plugin, such as when the person pressed escape, closed the on-screen keyboard or another field took the text input, after which the session no longer hears the field.
+    // Hears what the person asked for with a key, a gesture or a menu of the system besides an edit: the return key of a field of one line as `submit`, Tab as `next` and with Shift as `previous`, a choice of the list at the caret of a field that tells `choosing`, a move between the rows of a field that tells `rowMoves`, and `undo` and `redo` for a plugin that keeps the history of its field, which it tells with `canUndo` or `canRedo`. An action that the plugin does not know or does not want leaves the text and the editing as they are.
+    HaylenResult (*act)(void* self, uint32_t action, HaylenError* error);
+    // Hears that the editing ended without the plugin, the one call that ends it, such as when the person pressed escape, closed the on-screen keyboard or another field took the text input, after which the session no longer hears the field.
     HaylenResult (*end)(void* self, HaylenError* error);
-    // Hears that the person asked to take back the last edit of a field whose plugin keeps its history, which the plugin tells with `canUndo` or `canRedo` of the field.
-    HaylenResult (*undo)(void* self, HaylenError* error);
-    // Hears that the person asked to bring back the edit that was taken back last in a field whose plugin keeps its history.
-    HaylenResult (*redo)(void* self, HaylenError* error);
 } HaylenUiTextInputSessionTable;
 
 // A source of the language services of the code editors of a language, such as a client of the Language Server Protocol that a plugin brings: the suggestions that complete the word at the caret, the hint of a word, the signature of a call, the code actions of a selection, the edits that format the text and the diagnostics of the text. The editor asks it only for the services that its capabilities name, each request with an id, the revision of the text and the whole text, and the provider answers each request once through its callback on the frame thread, in the call or in a later frame. The editor cancels a request that a newer one or an edit left behind and drops its answer.
@@ -1185,7 +1181,7 @@ static const char HAYLEN_UI_TEXT_INPUT_SESSIONS_SERVICE[] = "haylen.ui.TextInput
 
 // The fields of text that plugins draw themselves, which take the text input of the platform from the fields of the GUIs while their session lasts, one at a time.
 typedef struct HaylenUiTextInputSessionsTable {
-    // Begins the session of a field, which ends the session of any other field of a plugin and the editing of the fields of the GUIs and asks the platform for its text input, until the session is removed, its owner ends or the editing ends. Where the platform has no native field, as on the desktops, the session edits the text from the characters and the keys of the window, with the input methods of the system, as a field of the GUIs does. The session keeps the history of the field, so an undo and a redo of the person reach the plugin as an edit, until the plugin tells `canUndo` or `canRedo` in the field. From then on the history is the one of the plugin, and the undo and the redo reach it as `undo` and `redo` of its session.
+    // Begins the session of a field, which ends the session of any other field of a plugin and the editing of the fields of the GUIs and asks the platform for its text input, until the session is removed, its owner ends or the editing ends. Where the platform has no native field, as on the desktops, the session edits the text from the characters and the keys of the window, with the input methods of the system, as a field of the GUIs does. The session keeps the history of the field, so an undo and a redo of the person reach the plugin as an edit, until the plugin tells `canUndo` or `canRedo` in the field. From then on the history is the one of the plugin, and its session hears the actions `undo` and `redo`.
     HaylenResult (*add)(void* self, const HaylenPlatformTextInputField* field, HaylenObject session, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
     // Tells the platform what changed of the field of a session, such as its text that the plugin changed itself, with a revision that grew, or its place.
     HaylenResult (*update)(void* self, HaylenHandle session, const HaylenPlatformTextInputField* field, HaylenError* error);

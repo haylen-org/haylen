@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `23f9fed98536b70392995548ebc43fc86d926275d057e77fbb0742c9b28de15e`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `19e1c68981ddf8c9b00efa21304e0053ef04a3a20cccf44b4eb97e8616651936`.
 #pragma once
 
 #include <functional>
@@ -14,10 +14,8 @@ class FakeUiTextInputSession final : public haylen::ui::TextInputSessionProvider
   public:
     struct Answers {
         std::function<void(std::string_view text, std::int32_t selectionStart, std::int32_t selectionEnd)> edit;
-        std::function<void()> submit;
+        std::function<void(haylen::platform::EventQueueClient::TextAction action)> act;
         std::function<void()> end;
-        std::function<void()> undo;
-        std::function<void()> redo;
     };
 
     Answers answers;
@@ -30,10 +28,10 @@ class FakeUiTextInputSession final : public haylen::ui::TextInputSessionProvider
         }
     }
 
-    void submit() override {
-        calls.emplace_back("submit");
-        if (answers.submit) {
-            answers.submit();
+    void act(haylen::platform::EventQueueClient::TextAction action) override {
+        calls.emplace_back("act");
+        if (answers.act) {
+            answers.act(action);
         }
     }
 
@@ -41,20 +39,6 @@ class FakeUiTextInputSession final : public haylen::ui::TextInputSessionProvider
         calls.emplace_back("end");
         if (answers.end) {
             answers.end();
-        }
-    }
-
-    void undo() override {
-        calls.emplace_back("undo");
-        if (answers.undo) {
-            answers.undo();
-        }
-    }
-
-    void redo() override {
-        calls.emplace_back("redo");
-        if (answers.redo) {
-            answers.redo();
         }
     }
 };

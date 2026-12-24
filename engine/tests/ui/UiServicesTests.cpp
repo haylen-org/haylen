@@ -37,6 +37,7 @@
 #include "haylen/platform/AccessibilityClient.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/platform/EventQueueClient.hpp"
 #include "haylen/platform/TextInput.hpp"
 #include "haylen/ui/AccessibilityElementsClient.hpp"
 #include "haylen/ui/AccessibilityProviderProvider.hpp"
@@ -366,20 +367,17 @@ class UiServicesTest : public ::testing::Test, public test::UiFixture {
             heard = text;
             caret = selectionEnd;
         }
-        void submit() override {
-            ++submits;
+        void act(platform::EventQueueClient::TextAction action) override {
+            using Action = platform::EventQueueClient::TextAction;
+            submits += action == Action::Submit ? 1 : 0;
+            undos += action == Action::Undo ? 1 : 0;
+            redos += action == Action::Redo ? 1 : 0;
         }
         void end() override {
             ++ends;
             if (ended) {
                 ended();
             }
-        }
-        void undo() override {
-            ++undos;
-        }
-        void redo() override {
-            ++redos;
         }
 
         std::function<void()> ended;

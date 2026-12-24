@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 445 of the contract.
+The engine follows version 446 of the contract.
 
 ## The context ai
 
@@ -21977,10 +21977,8 @@ In Lua: the module `haylen.plugins` reaches it.
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `edit(text: string, selectionStart: i32, selectionEnd: i32)` | Nothing | `frame` | `failed` | Hears the text and the selection of the field after the person typed, composed, pasted, took an edit back or moved the caret. |
-| `submit()` | Nothing | `frame` | `failed` | Hears that the person pressed the return key of a field of one line. |
-| `end()` | Nothing | `frame` | `failed` | Hears that the editing ended without the plugin, such as when the person pressed escape, closed the on-screen keyboard or another field took the text input, after which the session no longer hears the field. |
-| `undo()` | Nothing | `frame` | `failed` | Hears that the person asked to take back the last edit of a field whose plugin keeps its history, which the plugin tells with `canUndo` or `canRedo` of the field. |
-| `redo()` | Nothing | `frame` | `failed` | Hears that the person asked to bring back the edit that was taken back last in a field whose plugin keeps its history. |
+| `act(action: enum<platform.EventQueue.TextAction>)` | Nothing | `frame` | `failed` | Hears what the person asked for with a key, a gesture or a menu of the system besides an edit: the return key of a field of one line as `submit`, Tab as `next` and with Shift as `previous`, a choice of the list at the caret of a field that tells `choosing`, a move between the rows of a field that tells `rowMoves`, and `undo` and `redo` for a plugin that keeps the history of its field, which it tells with `canUndo` or `canRedo`. An action that the plugin does not know or does not want leaves the text and the editing as they are. |
+| `end()` | Nothing | `frame` | `failed` | Hears that the editing ended without the plugin, the one call that ends it, such as when the person pressed escape, closed the on-screen keyboard or another field took the text input, after which the session no longer hears the field. |
 
 ### `haylen.ui.LanguageProvider`
 
@@ -22726,7 +22724,7 @@ In Lua: the module `haylen.plugins` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `add(field: struct<platform.TextInput.Field>, session: object<TextInputSession>, owner: owner)` | `handle<TextInputSession>` | `frame` | `invalid`, `stale`, `unsupported` | Begins the session of a field, which ends the session of any other field of a plugin and the editing of the fields of the GUIs and asks the platform for its text input, until the session is removed, its owner ends or the editing ends. Where the platform has no native field, as on the desktops, the session edits the text from the characters and the keys of the window, with the input methods of the system, as a field of the GUIs does. The session keeps the history of the field, so an undo and a redo of the person reach the plugin as an edit, until the plugin tells `canUndo` or `canRedo` in the field. From then on the history is the one of the plugin, and the undo and the redo reach it as `undo` and `redo` of its session. |
+| `add(field: struct<platform.TextInput.Field>, session: object<TextInputSession>, owner: owner)` | `handle<TextInputSession>` | `frame` | `invalid`, `stale`, `unsupported` | Begins the session of a field, which ends the session of any other field of a plugin and the editing of the fields of the GUIs and asks the platform for its text input, until the session is removed, its owner ends or the editing ends. Where the platform has no native field, as on the desktops, the session edits the text from the characters and the keys of the window, with the input methods of the system, as a field of the GUIs does. The session keeps the history of the field, so an undo and a redo of the person reach the plugin as an edit, until the plugin tells `canUndo` or `canRedo` in the field. From then on the history is the one of the plugin, and its session hears the actions `undo` and `redo`. |
 | `update(session: handle<TextInputSession>, field: struct<platform.TextInput.Field>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Tells the platform what changed of the field of a session, such as its text that the plugin changed itself, with a revision that grew, or its place. |
 | `remove(session: handle<TextInputSession>)` | Nothing | `frame` | `stale` | Ends a session, which closes the text input of the platform while the field of the session still holds it. |
 

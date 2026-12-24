@@ -12,6 +12,7 @@
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/core/PluginSet.hpp"
+#include "haylen/input/AppTextField.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/input/Key.hpp"
 #include "haylen/io/MemoryPackage.hpp"
@@ -20,11 +21,13 @@
 #include "haylen/platform/EmbeddedRuntime.hpp"
 #include "haylen/platform/EmbeddedRuntimesPlugin.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/platform/TextInput.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Ui.hpp"
+#include "runtime/headless/TextInput.hpp"
 #include "support/TestApplication.hpp"
 #include "support/UiFixture.hpp"
 
@@ -43,6 +46,7 @@ class RuntimeViewTest : public ::testing::Test, public test::UiFixture {
             definition.setName("Child");
         }
         void start(core::Engine& engine) override {
+            test.child = &engine;
             static_cast<void>(engine.getService<input::Input>().listen([this](const platform::Event& event) { test.heard.push_back(event); }, test.listening.getLifetime()));
         }
 
@@ -76,6 +80,20 @@ class RuntimeViewTest : public ::testing::Test, public test::UiFixture {
         return found != heard.end() ? &*found : nullptr;
     }
 
+    // The actions of its field that the embedded app heard since the last call.
+    [[nodiscard]] std::vector<platform::TextInput::Action> takeActions() {
+        std::vector<platform::TextInput::Action> actions;
+        for (const platform::Event& event : heard) {
+            if (event.type == platform::Event::Type::TextAction) {
+                actions.push_back(event.textAction);
+            }
+        }
+
+        heard.clear();
+        return actions;
+    }
+
+    core::Engine* child = nullptr;
     std::vector<platform::Event> heard;
     core::LifetimeSource listening;
 };
@@ -121,6 +139,41 @@ TEST_F(RuntimeViewTest, HandsThePointerInPixelsOfTheSurfaceAndTakesTheFocus) {
     click(*gui, "other");
     frames(2);
     EXPECT_FALSE(runtime->isFocused());
+}
+
+// A field of the embedded app hears the up arrow and Tab as it would alone, and only escape ends its editing, whether the platform has a native field or the app around it edits from the keys.
+TEST_F(RuntimeViewTest, HandsTheFieldOfTheAppEveryActionOfTheKeys) {
+    using Action = platform::TextInput::Action;
+    const std::shared_ptr<platform::EmbeddedRuntime> runtime = create();
+    const std::shared_ptr<Gui> gui = mountView(*runtime, R"(, "width": 160, "height": 90)");
+    frames(2);
+    ASSERT_NE(child, nullptr);
+    child->getService<input::AppTextField>().edit({.text = "One\nTwo", .selectionStart = 5, .selectionEnd = 5, .options = {.keyboard = platform::TextInput::Keyboard::Multiline, .rowMoves = true}});
+    click(*gui, "app");
+    frames(2);
+    const platform::headless::TextInput& input = getFixture().device().getPlatformTextInput();
+    ASSERT_TRUE(input.isEditing());
+
+    getFixture().device().setNativeTextInput(true);
+    static_cast<void>(takeActions());
+    for (const Action action : {Action::MoveRowUp, Action::Next, Action::Previous}) {
+        getEngine().handleEvent({.type = platform::Event::Type::TextAction, .textEdit = {.field = input.getPublished().back().id}, .textAction = action});
+        frames(2);
+    }
+
+    EXPECT_EQ(takeActions(), (std::vector{Action::MoveRowUp, Action::Next, Action::Previous}));
+    EXPECT_TRUE(input.isEditing());
+
+    getFixture().device().setNativeTextInput(false);
+    key(input::Key::Up);
+    key(input::Key::Tab);
+    frames(2);
+    EXPECT_EQ(takeActions(), (std::vector{Action::MoveRowUp, Action::Next}));
+    EXPECT_TRUE(input.isEditing());
+    key(input::Key::Escape);
+    frames(2);
+    EXPECT_EQ(takeActions(), std::vector{Action::Dismissed});
+    EXPECT_FALSE(input.isEditing());
 }
 
 TEST_F(RuntimeViewTest, SizesTheAppToTheView) {

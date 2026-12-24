@@ -9,6 +9,7 @@
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/platform/EventQueueClient.hpp"
 #include "haylen/platform/Window.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Ui.hpp"
@@ -177,7 +178,7 @@ bool TextInputSessionsService::hearKey(const KeyEvent& event) {
     return made.taken;
 }
 
-// An action that neither submits nor steps through a history ends the editing, such as escape or the keyboard that the person closed.
+// Escape and the keyboard that the person closed end the editing, and every other action is for the plugin.
 void TextInputSessionsService::answer(const TextInputSessionClient& client, const input::FieldAnswer& made) {
     using Action = platform::TextInput::Action;
     if (made.edit) {
@@ -189,21 +190,12 @@ void TextInputSessionsService::answer(const TextInputSessionClient& client, cons
         return;
     }
 
-    switch (*made.action) {
-    case Action::Submit:
-    case Action::Next:
-        client.submit();
-        break;
-    case Action::Undo:
-        client.undo();
-        break;
-    case Action::Redo:
-        client.redo();
-        break;
-    default:
+    if (*made.action == Action::Cancel || *made.action == Action::Dismissed) {
         leave(false);
-        break;
+        return;
     }
+
+    client.act(static_cast<platform::EventQueueClient::TextAction>(*made.action));
 }
 
 void TextInputSessionsService::checkSelection(const platform::TextInputClient::Field& field) {

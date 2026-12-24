@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `01bb112aecb2db0e1c52d46b739dcb374c7814b2914a3c1a2f5923f6048ce4d5`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `eaba283ef750fdcc4a47b65c241355781b5f2237015d8fa23e4f3bd27a1e5a29`.
 #pragma once
 
 #include <array>
@@ -7,6 +7,7 @@
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/Stack.hpp"
+#include "haylen/platform/EventQueueClient.hpp"
 #include "haylen/ui/TextInputSessionClient.hpp"
 
 namespace haylen::lua::ui {
@@ -18,12 +19,10 @@ class TextInputSessionClientBinding final {
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 6> methods{{
+        static constexpr std::array<luaL_Reg, 4> methods{{
             {"edit", &edit},
-            {"submit", &submit},
+            {"act", &act},
             {"end", &end},
-            {"undo", &undo},
-            {"redo", &redo},
             {nullptr, nullptr},
         }};
         return methods.data();
@@ -44,11 +43,12 @@ class TextInputSessionClientBinding final {
         // clang-format on
     }
 
-    static int submit(lua_State* L) {
+    static int act(lua_State* L) {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::ui::TextInputSessionClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
-            client.submit();
+            const auto action = haylen::lua::Stack::read<haylen::platform::EventQueueClient::TextAction>(L, 2);
+            client.act(action);
             return 0;
         });
         // clang-format on
@@ -59,26 +59,6 @@ class TextInputSessionClientBinding final {
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::ui::TextInputSessionClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             client.end();
-            return 0;
-        });
-        // clang-format on
-    }
-
-    static int undo(lua_State* L) {
-        // clang-format off
-        return haylen::lua::Binding::guarded(L, [L] {
-            const haylen::ui::TextInputSessionClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
-            client.undo();
-            return 0;
-        });
-        // clang-format on
-    }
-
-    static int redo(lua_State* L) {
-        // clang-format off
-        return haylen::lua::Binding::guarded(L, [L] {
-            const haylen::ui::TextInputSessionClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
-            client.redo();
             return 0;
         });
         // clang-format on
