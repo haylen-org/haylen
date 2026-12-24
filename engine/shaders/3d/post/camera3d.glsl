@@ -135,7 +135,9 @@ float dof3d_blur(ivec2 pixel) {
     float distance = haylen_view_distance(depth, view_size, view_offsets, view_depth);
     if (focus.x > 0.5) {
         float circle = lens.y * lens.x * (distance - focus.y) / max(distance * (focus.y - lens.x), 1e-6);
-        float pixels = circle / lens.z / place.w * 0.5;
+
+        // The gather spreads the blur as a radius, half of the circle, on an image of half the size.
+        float pixels = circle / lens.z / place.w * 0.25;
         return clamp(pixels, -transitions.z, transitions.z);
     }
 
