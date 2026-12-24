@@ -2,7 +2,6 @@
 
 #include <array>
 #include <cstddef>
-#include <cstdint>
 #include <format>
 #include <memory>
 #include <optional>
@@ -14,19 +13,16 @@
 #include "gpu/NullDevice.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Frames.hpp"
-#include "haylen/debug/Counters.hpp"
 #include "haylen/graphics/Buffer.hpp"
 #include "haylen/graphics/ComputeProgram.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
-#include "haylen/graphics/FrameSource.hpp"
-#include "haylen/graphics/FrameTarget.hpp"
-#include "haylen/graphics/RenderGraph.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/platform/Window.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/FailingSource.hpp"
 #include "support/MaterialShaders.hpp"
 
 namespace haylen::graphics {
@@ -63,43 +59,8 @@ class ComputeProgramTest : public ::testing::Test {
         return dispatch;
     }
 
-    // A renderer that draws nothing and fails in the step of the frame that a test picks: while it prepares, before the frame took anything, or while its entry draws, once the queued work ran.
-    class FailingSource final : public FrameSource {
-      public:
-        enum class Step : std::uint8_t {
-            None,
-            Prepare,
-            Draw,
-        };
-
-        void beginFrame(FrameComposer&) override {}
-        void closeEntry() override {}
-        void prepare(FrameComposer&) override {
-            fail(Step::Prepare);
-        }
-        void upload(FrameComposer&) override {}
-        [[nodiscard]] bool readsScreen() const override {
-            return false;
-        }
-        void addOffscreenPasses(FrameComposer&, std::size_t) override {}
-        void addCompositePasses(FrameComposer&, std::size_t, FrameTarget& target) override {
-            target.addPass("failing-composite", [this](const RenderGraph&) { fail(Step::Draw); });
-        }
-        void endFrame() noexcept override {}
-        void reportStats(debug::Counters&) const override {}
-
-        Step failing = Step::None;
-
-      private:
-        void fail(Step step) const {
-            if (failing == step) {
-                throw std::runtime_error("The renderer failed.");
-            }
-        }
-    };
-
     // Plays a frame of the composer with the entry of the source.
-    void playFrame(FrameComposer& composer, FailingSource& source) {
+    void playFrame(FrameComposer& composer, test::FailingSource& source) {
         composer.beginFrame(fixture.engine().getService<Viewport>(), math::Color::black());
         static_cast<void>(composer.addEntry(source, 0, 0));
         composer.endFrame(false);
@@ -178,9 +139,9 @@ TEST_F(ComputeProgramTest, RunsTheDispatchesOfAFrameInOneComputePass) {
 TEST_F(ComputeProgramTest, RunsTheDispatchesOfAFrameThatFailsOnce) {
     const ComputeProgram program(graphics(), readShader(), "scatter");
     const ComputeProgram::Dispatch dispatch = makeDispatch(program);
-    for (const FailingSource::Step step : {FailingSource::Step::Prepare, FailingSource::Step::Draw}) {
+    for (const test::FailingSource::Step step : {test::FailingSource::Step::Prepare, test::FailingSource::Step::Draw}) {
         FrameComposer composer(graphics(), fixture.engine().getJobs());
-        FailingSource source;
+        test::FailingSource source;
         composer.addSource(source);
         source.failing = step;
         composer.dispatch(program, dispatch);
@@ -188,7 +149,7 @@ TEST_F(ComputeProgramTest, RunsTheDispatchesOfAFrameThatFailsOnce) {
         EXPECT_EQ(countDispatches(), 1);
         EXPECT_FALSE(composer.hasCommittedFrame());
 
-        source.failing = FailingSource::Step::None;
+        source.failing = test::FailingSource::Step::None;
         playFrame(composer, source);
         EXPECT_EQ(countDispatches(), 0);
         EXPECT_TRUE(composer.hasCommittedFrame());
@@ -202,7 +163,7 @@ TEST_F(ComputeProgramTest, RunsTheDispatchesAfterOneThatFails) {
     const ComputeProgram program(graphics(), readShader(), "scatter");
     const ComputeProgram::Dispatch dispatch = makeDispatch(program);
     FrameComposer composer(graphics(), fixture.engine().getJobs());
-    FailingSource source;
+    test::FailingSource source;
     composer.addSource(source);
     composer.dispatch(broken, makeDispatch(broken));
     composer.dispatch(program, dispatch);
@@ -220,8 +181,8 @@ TEST_F(ComputeProgramTest, RunsTheDispatchesOfAFrameThatJoinsAnotherOne) {
     const ComputeProgram::Dispatch dispatch = makeDispatch(program);
     FrameComposer outer(graphics(), fixture.engine().getJobs());
     FrameComposer inner(graphics(), fixture.engine().getJobs());
-    FailingSource around;
-    FailingSource embedded;
+    test::FailingSource around;
+    test::FailingSource embedded;
     outer.addSource(around);
     inner.addSource(embedded);
     int ran = 0;
@@ -232,21 +193,21 @@ TEST_F(ComputeProgramTest, RunsTheDispatchesOfAFrameThatJoinsAnotherOne) {
     });
     // clang-format on
 
-    around.failing = FailingSource::Step::Prepare;
+    around.failing = test::FailingSource::Step::Prepare;
     inner.dispatch(program, dispatch);
     playFrame(inner, embedded);
     EXPECT_THROW(playFrame(outer, around), std::runtime_error);
     EXPECT_EQ(ran, 1);
     EXPECT_FALSE(inner.isWaiting());
 
-    around.failing = FailingSource::Step::None;
-    embedded.failing = FailingSource::Step::Prepare;
+    around.failing = test::FailingSource::Step::None;
+    embedded.failing = test::FailingSource::Step::Prepare;
     inner.dispatch(program, dispatch);
     EXPECT_THROW(playFrame(inner, embedded), std::runtime_error);
     playFrame(outer, around);
     EXPECT_EQ(ran, 2);
 
-    embedded.failing = FailingSource::Step::None;
+    embedded.failing = test::FailingSource::Step::None;
     inner.dispatch(program, dispatch);
     playFrame(inner, embedded);
     inner.dropFrame();

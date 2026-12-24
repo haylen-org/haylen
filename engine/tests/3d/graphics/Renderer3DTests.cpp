@@ -97,6 +97,7 @@
 #include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/FailingSource.hpp"
 #include "support/LogListener.hpp"
 #include "support/MaterialShaders.hpp"
 
@@ -2157,6 +2158,126 @@ TEST_F(Renderer3DTest, BakesTheLightmapsOfAnInstanceOneAfterAnother) {
     ASSERT_TRUE(fixture.frameUntil([this] { return !getRenderer().isBakingLightmaps(); }));
     EXPECT_EQ(answers.size(), 1U);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
+// A frame that fails after it planned work for the light of a world, such as one whose pass of a plugin throws, sends none of it, so the frames after it send all of it again instead of leaving a side of a capture, a part of a grid, a sample of a bake or a block of a volume without its light.
+TEST_F(Renderer3DTest, SendsTheWorkOfTheLightAgainThatAFrameThatFailedPlanned) {
+    struct Case {
+        std::string_view name;
+        std::function<void()> prepare;
+        std::function<void()> change;
+        std::function<void()> undo;
+        std::function<std::size_t()> countWork;
+    };
+
+    using Update = lighting3d::LightProbeGrid3D::Update;
+    ReflectionProbeInstance3D probe;
+    LightProbeGridInstance3D grid;
+    MeshInstance3D floor;
+    lighting3d::LightProbeGrid3D options{.size = {4.0F, 4.0F, 4.0F}, .counts = {4, 4, 4}, .update = Update::Live};
+    // clang-format off
+    const auto isResting = [this] { return !getRenderer().isCapturingProbes() && !getRenderer().isBakingLightmaps(); };
+    const auto show = [this, &isResting] {
+        static_cast<void>(addAt({}, Material3D::create()));
+        renderWorldEachFrame();
+        EXPECT_TRUE(fixture.frameUntil([&isResting] { return !isResting(); }));
+    };
+    const auto countDispatches = [this] { return static_cast<std::size_t>(getGpu().getLastFrame().dispatches); };
+    const auto moveGrid = [&](float x) {
+        options.position = {x, 0.0F, 0.0F};
+        world->setLightProbeGrid(grid, options);
+    };
+
+    // The faces and the rays count themselves, a bake without a view sends every dispatch of its frames, whose pace a long frame time keeps from following the clock, and the budget of the voxels lights every block of the volume once in each frame, so the frames count its rounds.
+    // A reflection probe hears that it has to capture again as a view draws it, and the frame after that one draws the first faces.
+    const std::array<Case, 4> cases{
+        Case{
+            .name = "The faces of a reflection probe",
+            .prepare = [&] {
+                probe = world->addReflectionProbe({.size = {3.0F, 3.0F, 3.0F}, .resolution = 16, .facesPerFrame = 2});
+                show();
+            },
+            .change = [&] {
+                world->refreshReflectionProbe(probe);
+                fixture.frames(1);
+            },
+            .undo = [] {},
+            .countWork = [&] { return getRenderer().getStats().reflectionProbeFaces; },
+        },
+        Case{
+            .name = "The rays of a live grid whose light moves along",
+            .prepare = [&] {
+                grid = world->addLightProbeGrid(options);
+                show();
+            },
+            .change = [&] { moveGrid(2.0F); },
+            .undo = [&] { moveGrid(0.0F); },
+            .countWork = [&] { return getRenderer().getStats().lightProbeRays; },
+        },
+        Case{
+            .name = "The blocks of a volume of voxels",
+            .prepare = [&] {
+                getRenderer().setQuality({.voxels = {.resolution = Quality3D::Voxels::kMinResolution, .blocksPerFrame = Quality3D::Voxels::kMaxBlocks}});
+                camera.effects = {"voxelGlobalIllumination"};
+                show();
+            },
+            .change = [&] { camera.position.x = 4.0F; },
+            .undo = [&] { camera.position.x = 0.0F; },
+            .countWork = [] { return std::size_t{1}; },
+        },
+        Case{
+            .name = "The paths of a lightmap",
+            .prepare = [&] {
+                drawEachFrame([](core::Engine&) {});
+                fixture.frames(2);
+                MeshData3D data = Primitives3D::plane({.size = {4.0F, 4.0F}});
+                data.uv1 = data.uv0;
+                floor = world->add({.mesh = Mesh3D::create(fixture.engine().getGraphics(), data, {.dynamic = true}), .materials = {Material3D::create()}});
+            },
+            .change = [&] {
+                getRenderer().bakeLightmap(world, floor, {.width = 64, .height = 64, .samples = 16, .frameTime = 10.0F}, [](const std::optional<LightmapBake3D::Result>& result, const std::string& error) { EXPECT_TRUE(result) << error; });
+                EXPECT_TRUE(fixture.frameUntil([&] { return countDispatches() > 0; }));
+            },
+            .undo = [] {},
+            .countWork = countDispatches,
+        },
+    };
+    // clang-format on
+
+    test::FailingSource source;
+    fixture.engine().getFrameComposer().addSource(source);
+    for (const Case& entry : cases) {
+        SCOPED_TRACE(entry.name);
+        world = std::make_shared<RenderWorld3D>();
+        entry.prepare();
+        EXPECT_TRUE(fixture.frameUntil(isResting));
+        std::array<std::size_t, 2> work{};
+        for (const bool fails : {false, true}) {
+            entry.change();
+            if (fails) {
+                source.failing = test::FailingSource::Step::Upload;
+                fixture.frames(1);
+                source.failing = test::FailingSource::Step::None;
+                EXPECT_TRUE(fixture.engine().clearError());
+            }
+
+            fixture.frames(1);
+            // clang-format off
+            EXPECT_TRUE(fixture.frameUntil([&] {
+                work[fails ? 1 : 0] += entry.countWork();
+                return isResting();
+            }));
+            // clang-format on
+            entry.undo();
+            fixture.frames(1);
+            EXPECT_TRUE(fixture.frameUntil(isResting));
+        }
+
+        EXPECT_GT(work[0], 0U);
+        EXPECT_GE(work[1], work[0]);
+    }
+
+    fixture.engine().getFrameComposer().removeSource(source);
 }
 
 // The bake of a lightmap says at the call what it cannot bake.
