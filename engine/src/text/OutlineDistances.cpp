@@ -1,6 +1,7 @@
 #include "text/OutlineDistances.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <numeric>
 #include <ranges>
@@ -278,10 +279,10 @@ void OutlineDistances::correctSides(std::span<float> samples, int width, int hei
                 continue;
             }
 
-            double places[3];
-            int directions[3];
-            const int count = edge.segment->scanlineIntersections(places, directions, row);
-            for (int index = 0; index < count; ++index) {
+            std::array<double, 3> places{};
+            std::array<int, 3> directions{};
+            const auto count = static_cast<std::size_t>(edge.segment->scanlineIntersections(places.data(), directions.data(), row));
+            for (std::size_t index = 0; index < count; ++index) {
                 crossings.push_back({places[index], directions[index]});
             }
         }
