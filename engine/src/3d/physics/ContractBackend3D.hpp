@@ -8,6 +8,7 @@
 #include "haylen/3d/physics/Backend3DClient.hpp"
 #include "haylen/3d/physics/PhysicsCapabilities3D.hpp"
 #include "haylen/3d/physics/Simulation3D.hpp"
+#include "haylen/3d/physics/Simulation3DClient.hpp"
 #include "haylen/3d/physics/WorldSettings3D.hpp"
 #include "haylen/core/PluginCalls.hpp"
 
@@ -43,6 +44,9 @@ class ContractBackend3D final : public Backend3D {
     [[nodiscard]] std::shared_ptr<const SoftBodyShape3D> buildSoftBodyShape(const SoftBodyShape3D::Settings& settings) const override;
 
   private:
+    // Takes a simulation that the plugin made, inside the call that made it, and releases one that it refuses.
+    [[nodiscard]] std::unique_ptr<Simulation3D> hold(Simulation3DClient simulation) const;
+
     Backend3DClient client;
     std::shared_ptr<core::PluginCalls> calls = std::make_shared<core::PluginCalls>("The 3D physics backend of a plugin");
     std::string name;

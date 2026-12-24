@@ -126,8 +126,8 @@ class LuaValues:
             return f"push{self.list_helpers(context, owner, parsed, push=True)}(L, {expression});"
         raise InvalidManifestError(f'The value kind "{parsed.kind}" of the context "{context}" has no form in Lua.')
 
-    def read(self, context: str, owner: str | None, parsed: ContractType, index: str, storage: str, optional: bool = False) -> str:
-        """The expression that reads a value at `index` of the stack, whose texts, bytes, items and providers `storage` keeps, where `nil` stands for an `optional` object that is missing."""
+    def read(self, context: str, owner: str | None, parsed: ContractType, index: str, storage: str, optional: bool = False, borrowed: bool = False) -> str:
+        """The expression that reads a value at `index` of the stack, whose texts, bytes, items and providers `storage` keeps, where `nil` stands for an `optional` object that is missing and a `borrowed` object stays with the script."""
         if parsed.kind in LuaValues.STACK:
             if parsed.kind in LuaValues.MATH:
                 self.uses.add('"haylen/lua/TypeConverter.hpp"')
@@ -145,7 +145,7 @@ class LuaValues:
         if parsed.kind in LuaValues.OWN:
             return f"haylen::lua::ContractValues::read{LuaValues.OWN[parsed.kind]}(L, {index})"
         if parsed.kind == "object":
-            name = self.object_helper(context, owner, parsed)
+            name = self.object_helper(context, owner, parsed, borrowed)
             kept = f", {storage}" if self.kept(context, owner, parsed) else ""
             read = f"read{name}(L, {index}{kept})"
             return f"lua_isnoneornil(L, {index}) ? {self.cpp_type(context, owner, parsed)}() : {read}" if optional else read
@@ -316,10 +316,11 @@ class LuaValues:
         fields = ", ".join(LuaValues.literal(field) for field in path)
         return f"haylen::lua::ContractValues::handOver(L, {index}, {{{fields}}}, {LuaValues.literal(receiver)});"
 
-    def object_helper(self, context: str, owner: str | None, parsed: ContractType) -> str:
+    def object_helper(self, context: str, owner: str | None, parsed: ContractType, borrowed: bool = False) -> str:
         """Writes the helper that reads the client of an object of an interface, or a table that becomes a provider of the interface when Lua can implement it, which the storage keeps."""
         entry = self.entry(context, owner, parsed)
-        name = self.helper(context, owner, parsed) + "Object"
+        released = self.releases(entry.data) and not borrowed
+        name = self.helper(context, owner, parsed) + ("BorrowedObject" if borrowed else "Object")
         if f"read{name}" in self.helpers:
             return name
         cpp = self.cpp_type(context, owner, parsed)
@@ -336,7 +337,7 @@ class LuaValues:
         if refusal is None:
             self.uses |= {"<memory>", f'"{LuaValues.folder(entry.context)}/{ContractNames.scripted(entry.name)}.hpp"', '"haylen/lua/Reference.hpp"'}
             lines.append("    if (lua_istable(L, index)) {")
-            if self.lasting and not self.releases(entry.data):
+            if self.lasting and not released:
                 lines += [
                     f'        if (haylen::lua::ScriptedProvider* kept = storage.findProvider(L, index, "{qualified}")) {{',
                     f"            return {cpp}(kept->getProvidedObject());",
@@ -353,7 +354,7 @@ class LuaValues:
                 f"        auto provider = std::make_unique<{scripted}>();",
                 "        provider->bindTable(haylen::lua::Reference(L, index));",
                 "        const HaylenObject made = provider->getProvidedObject();",
-                f"        storage.{'keepUntilRelease' if self.lasting and self.releases(entry.data) else 'keepProvider'}(std::move(provider));",
+                f"        storage.{'keepUntilRelease' if self.lasting and released else 'keepProvider'}(std::move(provider));",
                 f"        return {cpp}(made);",
                 "    }",
                 f'    haylen::lua::ContractValues::refuseObject(L, index, "{qualified}");',

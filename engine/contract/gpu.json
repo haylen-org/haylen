@@ -2623,7 +2623,7 @@
           "thread": "frame",
           "errors": ["failed", "unsupported"],
           "parameters": [],
-          "returns": {"type": "object<GraphicsDevice>", "documentation": "The device."}
+          "returns": {"type": "object<GraphicsDevice>", "borrowed": true, "documentation": "The device."}
         },
         {
           "name": "getPreparationQueue",

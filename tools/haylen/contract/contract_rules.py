@@ -132,6 +132,13 @@ class ContractRules:
                 found.append(
                     f'The file `{file}` marks {place} of the type "{value["type"]}" as "taken", which only an object of an interface with the function "release" is. Remove the mark, or give the interface the function.'
                 )
+        for _, holder in self.description.holders(document):
+            for function in holder.get("functions", []):
+                returned = function.get("returns", {})
+                if "borrowed" in returned and not self.is_released(context, holder["name"], ContractType.parse(returned["type"])):
+                    found.append(
+                        f'The file `{file}` marks the result of the function "{holder["name"]}.{function["name"]}" of the type "{returned["type"]}" as "borrowed", which only an object of an interface with the function "release" is. Remove the mark, since such a result stays with its provider anyway.'
+                    )
         for parsed, text, owner, place in self.description.types_of(document):
             if parsed is None or (parsed.kind in ("object", "struct") and not place.startswith("the result")):
                 continue

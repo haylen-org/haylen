@@ -27,6 +27,7 @@
     "memberName": {"type": "string", "pattern": "^[a-z][A-Za-z0-9]*$"},
     "type": {"type": "string", "minLength": 1},
     "optional": {"const": true, "description": "Marks an object that may be missing, for which a script receives and gives `nil`. Only a value of the kind `object` takes the key."},
+    "borrowed": {"const": true, "description": "Marks an object that a call returns and that stays with who provides it, so the caller never releases it. Only an object of an interface with the function `release` takes the key, since every other object stays with its provider anyway."},
     "taken": {"const": true, "description": "Marks an object that the receiver of the call takes over and releases, also when the call fails, so the caller never uses it again. Only an object of an interface with the function `release` takes the key."},
     "enum": {
       "type": "object",
@@ -119,7 +120,7 @@
           "type": "object",
           "additionalProperties": false,
           "required": ["type", "documentation"],
-          "properties": {"type": {"$ref": "#/$defs/type"}, "optional": {"$ref": "#/$defs/optional"}, "documentation": {"$ref": "#/$defs/documentation"}}
+          "properties": {"type": {"$ref": "#/$defs/type"}, "optional": {"$ref": "#/$defs/optional"}, "borrowed": {"$ref": "#/$defs/borrowed"}, "documentation": {"$ref": "#/$defs/documentation"}}
         }
       }
     },

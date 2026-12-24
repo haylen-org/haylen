@@ -5,9 +5,12 @@
 #include <string>
 #include <string_view>
 
+#include "haylen/audio/SoundStreamClient.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/contract/c/HaylenAudio.h"
 #include "haylen/contract/c/HaylenTest.h"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/ContractGuard.hpp"
 #include "haylen/test/PainterClient.hpp"
 #include "haylen/test/PainterProvider.hpp"
 #include "haylen/test/PaintersClient.hpp"
@@ -118,6 +121,19 @@ TEST_F(ContractTablesTest, RefusesATableAtItsRegistrationThatLacksWhatTheInterfa
     EXPECT_EQ(refusalOf(HAYLEN_RESULT_INVALID, [&] { registry.add(painter, 1); }), subject + "all of the functions \"save\" and \"restore\" or none of them" + end);
 
     EXPECT_EQ(painters.added, 1U);
+}
+
+// Nobody receives the object of a call that fails, so it goes back to the plugin that made it, while a borrowed one stays with its provider.
+TEST_F(ContractTablesTest, ReleasesAReturnedObjectThatLacksWhatItsInterfaceRequires) {
+    int released = 0;
+    HaylenAudioSoundStreamTable table{};
+    table.release = [](void* self) { ++*static_cast<int*>(self); };
+    const HaylenObject stream{&table, &released};
+    EXPECT_EQ(refusalOf(HAYLEN_RESULT_FAILED, [&] { ContractGuard::Collector::requireWhole<audio::SoundStreamClient>(stream, "haylen.audio.Decoder", "open"); }), "The call \"open\" of \"haylen.audio.Decoder\" returned an object that is not whole. Its table needs the function \"getFormat\" of \"haylen.audio.SoundStream\". Report it to the author of the plugin that provides it.");
+    EXPECT_EQ(released, 1);
+
+    EXPECT_THROW(ContractGuard::Collector::requireWholeBorrowed<audio::SoundStreamClient>(stream, "haylen.audio.Decoder", "open"), ContractError);
+    EXPECT_EQ(released, 1);
 }
 
 } // namespace haylen::core

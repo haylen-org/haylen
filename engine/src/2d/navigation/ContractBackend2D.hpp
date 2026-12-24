@@ -12,17 +12,13 @@
 #include "haylen/2d/navigation/NavigationCapabilities2D.hpp"
 #include "haylen/core/PluginCalls.hpp"
 
-namespace haylen::core {
-class JobSystem;
-}
-
 namespace haylen::navigation2d {
 
 // A backend of 2D navigation that a plugin added through `haylen.navigation2d.Backends2D`, whose meshes and crowds reach the plugin through the contract.
 class ContractBackend2D final : public Backend2D {
   public:
     // Throws `std::invalid_argument` for a backend without a name, and for one whose reader of files does not match its capabilities.
-    ContractBackend2D(Backend2DClient backend, core::JobSystem& jobSystem);
+    explicit ContractBackend2D(Backend2DClient backend);
 
     [[nodiscard]] std::string_view getName() const noexcept override;
     [[nodiscard]] NavigationCapabilities2D getCapabilities() const noexcept override;
@@ -41,11 +37,10 @@ class ContractBackend2D final : public Backend2D {
     }
 
   private:
-    // Takes a mesh that the plugin made, on the thread that made it, and releases one that it refuses on the frame thread, as every mesh.
+    // Takes a mesh that the plugin made, on the thread that made it, and releases one that it refuses there. It runs inside the call that made the mesh, so the plugin waits for it before its backend leaves.
     [[nodiscard]] std::unique_ptr<NavMeshBackend2D> hold(NavMesh2DClient mesh) const;
 
     Backend2DClient client;
-    core::JobSystem* jobs;
     std::shared_ptr<core::PluginCalls> calls = std::make_shared<core::PluginCalls>("The 2D navigation backend of a plugin");
     std::string name;
     std::string described;

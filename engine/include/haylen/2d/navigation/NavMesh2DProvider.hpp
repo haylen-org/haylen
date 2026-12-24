@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `e5f2462006a4635b862323acc30ffc23f08221a49fb0dcc25fdf33b466da4ec3`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `325c581cba738ebec47aaad41aaebd85b104a7d99bf04a31347579f66690cd12`.
 #pragma once
 
 #include <cstdint>
@@ -285,7 +285,7 @@ class NavMesh2DProvider {
     }
 
     static void releaseEntry(void* self) noexcept {
-        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, NavMesh2DClient::kName, "release", {}}, [&]() noexcept { static_cast<NavMesh2DProvider*>(self)->release(); });
+        haylen::core::ContractGuard::call([&]() noexcept { static_cast<NavMesh2DProvider*>(self)->release(); });
     }
 
     // The table of every class holds the same required functions, by which the provider knows its own objects.

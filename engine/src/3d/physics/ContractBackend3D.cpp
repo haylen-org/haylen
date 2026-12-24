@@ -35,7 +35,10 @@ std::string_view ContractBackend3D::getName() const noexcept {
 
 std::unique_ptr<Simulation3D> ContractBackend3D::createSimulation(const WorldSettings3D& settings, core::JobSystem*) {
     const Simulation3DClient::Settings crossing = ContractTypes3D::toContract(settings);
-    const Simulation3DClient simulation = core::ContractError::asInvalidArgument([this, &crossing] { return calls->run([&] { return client.createSimulation(crossing); }); });
+    return core::ContractError::asInvalidArgument([this, &crossing] { return calls->run([&] { return hold(client.createSimulation(crossing)); }); });
+}
+
+std::unique_ptr<Simulation3D> ContractBackend3D::hold(Simulation3DClient simulation) const {
     if (const auto mismatch = simulation.findMismatch(capabilities)) {
         simulation.release();
         throw core::ContractError(HAYLEN_RESULT_FAILED, core::ContractCapabilities::describe(described, "simulation", *mismatch));
@@ -44,13 +47,12 @@ std::unique_ptr<Simulation3D> ContractBackend3D::createSimulation(const WorldSet
     return std::make_unique<ContractSimulation3D>(simulation, name, capabilities, described);
 }
 
-// The lists of the settings live on the stack of the call, since shapes are made on any thread.
+// The lists of the settings live on the stack of the call, since shapes are made on any thread, and the shape reads its facts inside the call that made it, for which the plugin waits before its backend leaves.
 std::shared_ptr<const CollisionShape3D> ContractBackend3D::buildShape(const CollisionShape3D::Settings& settings) const {
     core::ContractCapabilities::require(capabilities.mutableCompounds || !std::holds_alternative<CollisionShape3D::MutableCompound>(settings.geometry), described, Simulation3DClient::kWithoutMutableCompounds);
     ContractTypes3D::ShapeLists lists;
     const Backend3DClient::ShapeSettings crossing = ContractTypes3D::toContract(settings, lists);
-    const Shape3DClient shape = core::ContractError::asInvalidArgument([this, &crossing] { return calls->run([&] { return client.createShape(crossing); }); });
-    return std::make_shared<const ContractShape3D>(shape, settings, name);
+    return core::ContractError::asInvalidArgument([this, &crossing, &settings] { return calls->run([&] { return std::make_shared<const ContractShape3D>(client.createShape(crossing), settings, name); }); });
 }
 
 std::shared_ptr<const SoftBodyShape3D> ContractBackend3D::buildSoftBodyShape(const SoftBodyShape3D::Settings& settings) const {

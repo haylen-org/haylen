@@ -173,8 +173,8 @@ class ReferenceWriter:
 
     @staticmethod
     def value_type(value: dict[str, Any]) -> str:
-        """The type of a field, a parameter or a return, with `taken` before an object that the receiver of the call takes over and `or none` after one that may be missing."""
-        taken = "taken " if "taken" in value else ""
+        """The type of a field, a parameter or a return, with `taken` before an object that the receiver of the call takes over, `borrowed` before one that a call returns and its caller never releases, and `or none` after one that may be missing."""
+        taken = "taken " if "taken" in value else "borrowed " if "borrowed" in value else ""
         missing = " or none" if "optional" in value else ""
         return f"{taken}{value['type']}{missing}"
 

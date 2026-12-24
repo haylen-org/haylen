@@ -54,11 +54,24 @@ class ContractGuard final {
             }
         }
 
-        // Fails a call like `require` for an object whose table leaves out a function that its interface requires.
+        // Fails a call like `require` for an object whose table leaves out a function that its interface requires. The object came to the caller, which never receives it, so it goes back to the plugin through its `release` where it has one.
         template <typename Client> static void requireWhole(HaylenObject object, std::string_view holder, std::string_view function, std::string_view field = {}) {
             require(object, holder, function, field);
+            const Client returned(object);
+            if (const std::string_view missing = returned.findMissing(); !missing.empty()) {
+                if constexpr (requires { returned.release(); }) {
+                    returned.release();
+                }
+
+                refuse(Client::kName, missing, holder, function);
+            }
+        }
+
+        // Fails a call like `requireWhole` for an object that stays with its provider, which nobody but the provider releases.
+        template <typename Client> static void requireWholeBorrowed(HaylenObject object, std::string_view holder, std::string_view function, std::string_view field = {}) {
+            require(object, holder, function, field);
             if (const std::string_view missing = Client(object).findMissing(); !missing.empty()) {
-                throw ContractError(HAYLEN_RESULT_FAILED, "The call \"" + std::string(function) + "\" of \"" + std::string(holder) + "\" returned an object that is not whole. Its table needs " + std::string(missing) + " of \"" + std::string(Client::kName) + "\". Report it to the author of the plugin that provides it.");
+                refuse(Client::kName, missing, holder, function);
             }
         }
 
@@ -72,6 +85,10 @@ class ContractGuard final {
         }
 
       private:
+        [[noreturn]] static void refuse(std::string_view interfaceName, std::string_view missing, std::string_view holder, std::string_view function) {
+            throw ContractError(HAYLEN_RESULT_FAILED, "The call \"" + std::string(function) + "\" of \"" + std::string(holder) + "\" returned an object that is not whole. Its table needs " + std::string(missing) + " of \"" + std::string(interfaceName) + "\". Report it to the author of the plugin that provides it.");
+        }
+
         static void write(void* user, HaylenString text, HaylenString detail) noexcept {
             ContractGuard::call([&]() noexcept { static_cast<Collector*>(user)->keep(text, detail); });
         }

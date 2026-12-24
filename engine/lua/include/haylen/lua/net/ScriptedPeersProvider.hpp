@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c80a8b6c5543d3c66f828fdaf52da8a5f4e7d6515c40e257a882fc749bb11302`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `81c0595abef441f23df39dee2c64f152a796fe02deeb4e1d13d469147bb33cb6`.
 #pragma once
 
 #include <lua.hpp>
@@ -56,8 +56,7 @@ class ScriptedPeersProvider final : public haylen::net::PeersProvider, public ha
         runMethod("find", [&](lua_State* L) {
             haylen::lua::Stack::push(L, name);
             callMethod(L, 1, 1);
-            result = readNetPeerObject(L, -1, objects);
-            haylen::lua::ContractValues::handOver(L, -1, {}, "the caller of \"find\" of \"haylen.net.Peers\", which the function returned it to");
+            result = readNetPeerBorrowedObject(L, -1, objects);
         });
         // clang-format on
         return result;
@@ -69,16 +68,19 @@ class ScriptedPeersProvider final : public haylen::net::PeersProvider, public ha
     }
 
   private:
-    [[nodiscard]] static haylen::net::PeerClient readNetPeerObject(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
+    [[nodiscard]] static haylen::net::PeerClient readNetPeerBorrowedObject(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
         HaylenObject object{};
         if (haylen::lua::ContractValues::testObject(L, index, "haylen.net.Peer", object)) {
             return haylen::net::PeerClient(object);
         }
         if (lua_istable(L, index)) {
+            if (haylen::lua::ScriptedProvider* kept = storage.findProvider(L, index, "haylen.net.Peer")) {
+                return haylen::net::PeerClient(kept->getProvidedObject());
+            }
             auto provider = std::make_unique<haylen::lua::net::ScriptedPeerProvider>();
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
-            storage.keepUntilRelease(std::move(provider));
+            storage.keepProvider(std::move(provider));
             return haylen::net::PeerClient(made);
         }
         haylen::lua::ContractValues::refuseObject(L, index, "haylen.net.Peer");

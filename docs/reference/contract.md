@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 480 of the contract.
+The engine follows version 482 of the contract.
 
 ## The context ai
 
@@ -5631,7 +5631,7 @@ In Lua: Scripts read the graphics API, the capabilities and the capture tool of 
 | `getLanguage()` | `enum<Language>` | `frame` | None | Returns the shader language that the device runs, whose code of a shader package it reads. |
 | `getCapabilities()` | `struct<DeviceCapabilities>` | `frame` | None | Returns what the device can do. |
 | `getCaptureTool()` | `enum<CaptureTool>` | `frame` | `unsupported` | Returns the tool that captures the frames of the device, or `none` with the sentence that says what is missing in the message of the error `unsupported`. |
-| `getGraphicsDevice()` | `object<GraphicsDevice>` | `frame` | `failed`, `unsupported` | Returns the device itself, by which a plugin makes buffers, images, programs and pipelines and records passes, draws and dispatches in the frames of the app, such as inside the calls of a frame source. The object stays the same and valid while the plugin `haylen.graphics` runs and reaches the device that draws the app at each call, also once another one replaced a lost one. What the plugin made does not come back by itself, so the plugin makes it again when it hears `GraphicsRestored`, and an app whose new device has another graphics API or other capabilities starts again with its plugins. The frame and the window belong to the engine, so `commit`, `presentWithWindow`, `waitForDisplay`, `paceWindow`, `attachSurface`, `detachSurface` and the changes of a surface that the plugin did not add fail with `failed`, while `release` and `continueHandles` do nothing, since the device belongs to the engine. |
+| `getGraphicsDevice()` | `borrowed object<GraphicsDevice>` | `frame` | `failed`, `unsupported` | Returns the device itself, by which a plugin makes buffers, images, programs and pipelines and records passes, draws and dispatches in the frames of the app, such as inside the calls of a frame source. The object stays the same and valid while the plugin `haylen.graphics` runs and reaches the device that draws the app at each call, also once another one replaced a lost one. What the plugin made does not come back by itself, so the plugin makes it again when it hears `GraphicsRestored`, and an app whose new device has another graphics API or other capabilities starts again with its plugins. The frame and the window belong to the engine, so `commit`, `presentWithWindow`, `waitForDisplay`, `paceWindow`, `attachSurface`, `detachSurface` and the changes of a surface that the plugin did not add fail with `failed`, while `release` and `continueHandles` do nothing, since the device belongs to the engine. |
 | `getPreparationQueue()` | `object<GraphicsQueue>` | `frame` | `failed`, `unsupported` | Returns the queue of the engine that compiles the stages of programs, for `prepareProgram` of the device. |
 | `getPipelineQueue()` | `object<GraphicsQueue>` | `frame` | `failed`, `unsupported` | Returns the queue of the engine that compiles pipelines, which a pipeline names in its options to compile in the background while the frames go on. |
 
@@ -9486,7 +9486,7 @@ In Lua: A file reads from any thread, where Lua never runs, and scripts read the
 | `getSize(path: string)` | `u64` | `any` | `invalid`, `notFound`, `failed`, `waiting` | Answers the size of an asset. A file system that cannot wait for the answer of its source, such as a server seen from a page, fails with `waiting` until the answer arrived. |
 | `open(path: string)` | `object<PackageReader>` | `any` | `invalid`, `notFound`, `failed`, `waiting` | Opens an asset for reads in ranges. An asset that the delivery rules left on the content server fails with `failed` until a load or a preload brought it, and a file system that cannot wait for the answer of its source fails with `waiting` until the answer arrived. |
 | `list(folder: string, files: sink<Package.File>)` | Nothing | `any` | `invalid`, `failed` | Writes every asset under a folder, at any depth, in the order of their paths, or none for a folder that the app does not hold. |
-| `getPackage()` | `object<Package>` | `any` | `failed` | Returns the whole package of the app with its mounts, whose files go by their paths from the root of the package, such as `source/tiny/enemies.tiny` for a source that the runtime of a language loads. |
+| `getPackage()` | `borrowed object<Package>` | `any` | `failed` | Returns the whole package of the app with its mounts, whose files go by their paths from the root of the package, such as `source/tiny/enemies.tiny` for a source that the runtime of a language loads. |
 
 ### `haylen.io.Mounts`
 
@@ -10137,7 +10137,7 @@ An agent that reached a link in the last step.
 
 ### `haylen.navigation2d.NavMesh2D`
 
-An interface. The part of a navigation mesh that its backend holds: its triangles, links and obstacles, the queries over them and the rebuilds of its tiles. The engine checks every value before it reaches the mesh and calls it on the frame thread, except `encode`, `getFacts` and `readAreas`, which may run on any thread while nothing changes the mesh. A mesh of the engine that a plugin calls checks every value as the meshes of scripts do and fails with `invalid` for one out of its range. Every function that belongs to a capability is there exactly when the backend names the capability in `getCapabilities`. The C++ layer calls it through `navigation2d::NavMesh2DClient` and implements it through `navigation2d::NavMesh2DProvider`.
+An interface. The part of a navigation mesh that its backend holds: its triangles, links and obstacles, the queries over them and the rebuilds of its tiles. The engine checks every value before it reaches the mesh and calls it on the frame thread, except `encode`, `getFacts` and `readAreas`, which may run on any thread while nothing changes the mesh, and `release`. A mesh of the engine that a plugin calls checks every value as the meshes of scripts do and fails with `invalid` for one out of its range. Every function that belongs to a capability is there exactly when the backend names the capability in `getCapabilities`. The C++ layer calls it through `navigation2d::NavMesh2DClient` and implements it through `navigation2d::NavMesh2DProvider`.
 
 In Lua: Scripts reach the part of a mesh through the methods of the `NavMesh2D` that `haylen.navigation2d` makes, which checks every value before it reaches the backend.
 
@@ -10167,7 +10167,7 @@ In Lua: Scripts reach the part of a mesh through the methods of the `NavMesh2D` 
 | `readTriangles(triangles: sink<Triangle>)` | Nothing | `frame` | `unsupported` | Writes the triangles of the mesh into the sink, such as to draw the mesh. **Capability `triangles`.** A backend that names it gives the function, and every other one leaves it out. |
 | `drawDebug(target: object<debug.DebugDraw>)` | Nothing | `frame` | `invalid`, `unsupported` | Draws the triangles, links and obstacles through a debug drawing. **Capability `debugDrawing`.** A backend that names it gives the function, and every other one leaves it out. |
 | `createCrowd(options: struct<Crowd2D.Options>)` | `object<Crowd2D>` | `frame` | `invalid`, `unsupported` | Makes the part of a crowd that walks the mesh. **Capability `crowds`.** A backend that names it gives the function, and every other one leaves it out. |
-| `release()` | Nothing | `frame` | None | Lets go of the mesh, which its holder calls once, while the crowds of the mesh may stay. |
+| `release()` | Nothing | `any` | None | Lets go of the mesh, which its holder calls once, while the crowds of the mesh may stay. The engine calls it on the worker that made the mesh for one that it refuses and for one that is ready as the app stops, and a holder that still waits for `whenUpToDate` calls it on the frame thread. |
 
 #### The enum `NavMesh2D.PathStatus` of navigation2d
 
@@ -10627,7 +10627,7 @@ An agent that reached a link in the last step.
 
 ### `haylen.navigation3d.NavMesh3D`
 
-An interface. The part of a navigation mesh that its backend holds: its polygons, links and obstacles, the queries over them and the rebuilds of its tiles. The engine checks every value before it reaches the mesh and calls it on the frame thread, except `encode`, `getFacts` and `readAreas`, which may run on any thread while nothing changes the mesh. A mesh of the engine that a plugin calls checks every value as the meshes of scripts do and fails with `invalid` for one out of its range. Every function that belongs to a capability is there exactly when the backend names the capability in `getCapabilities`. The C++ layer calls it through `navigation3d::NavMesh3DClient` and implements it through `navigation3d::NavMesh3DProvider`.
+An interface. The part of a navigation mesh that its backend holds: its polygons, links and obstacles, the queries over them and the rebuilds of its tiles. The engine checks every value before it reaches the mesh and calls it on the frame thread, except `encode`, `getFacts` and `readAreas`, which may run on any thread while nothing changes the mesh, and `release`. A mesh of the engine that a plugin calls checks every value as the meshes of scripts do and fails with `invalid` for one out of its range. Every function that belongs to a capability is there exactly when the backend names the capability in `getCapabilities`. The C++ layer calls it through `navigation3d::NavMesh3DClient` and implements it through `navigation3d::NavMesh3DProvider`.
 
 In Lua: Scripts reach the part of a mesh through the methods of the `NavMesh3D` that `haylen.navigation3d` makes, which checks every value before it reaches the backend.
 
@@ -10657,7 +10657,7 @@ In Lua: Scripts reach the part of a mesh through the methods of the `NavMesh3D` 
 | `readTriangles(triangles: sink<Triangle>)` | Nothing | `frame` | `unsupported` | Writes the triangles of the surface of the mesh into the sink, such as to draw the mesh. **Capability `triangles`.** A backend that names it gives the function, and every other one leaves it out. |
 | `drawDebug(target: object<debug.DebugDraw>)` | Nothing | `frame` | `invalid`, `unsupported` | Draws the polygons, links and obstacles through a debug drawing. **Capability `debugDrawing`.** A backend that names it gives the function, and every other one leaves it out. |
 | `createCrowd(options: struct<Crowd3D.Options>)` | `object<Crowd3D>` | `frame` | `invalid`, `unsupported` | Makes the part of a crowd that walks the mesh. **Capability `crowds`.** A backend that names it gives the function, and every other one leaves it out. |
-| `release()` | Nothing | `frame` | None | Lets go of the mesh, which its holder calls once, while the crowds of the mesh may stay. |
+| `release()` | Nothing | `any` | None | Lets go of the mesh, which its holder calls once, while the crowds of the mesh may stay. The engine calls it on the worker that made the mesh for one that it refuses and for one that is ready as the app stops, and a holder that still waits for `whenUpToDate` calls it on the frame thread. |
 
 #### The enum `NavMesh3D.PathStatus` of navigation3d
 
@@ -11703,7 +11703,7 @@ In Lua: the module `haylen.net` reaches it.
 | --- | --- | --- | --- | --- |
 | `add(name: string, peer: object<Peer>, owner: owner)` | `handle<Peer>` | `frame` | `invalid`, `stale` | Shares a peer under a name and an owner, whose end removes it. |
 | `remove(peer: handle<Peer>)` | Nothing | `frame` | `stale` | Ends the sharing of a peer, which its holder does before it releases the peer. |
-| `find(name: string)` | `object<Peer>` | `frame` | `notFound` | Finds the shared peer of a name. The peer may leave at any time between two frames, so find it again in each frame that uses it. |
+| `find(name: string)` | `borrowed object<Peer>` | `frame` | `notFound` | Finds the shared peer of a name. The peer may leave at any time between two frames, so find it again in each frame that uses it. |
 
 ### `haylen.net.Matchmakers`
 

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `2d6af3972d2c5108366bb684bbaacbb54dff9dbc2a532d98c0acdcfb89e9c095`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `5dca5248d39a793e722481ad4d007450f92645d6228b1611366edec79589c867`.
 #pragma once
 
 #include <array>
@@ -28,7 +28,7 @@
 
 namespace haylen::navigation3d {
 
-// The client of the interface `haylen.navigation3d.NavMesh3D`, which calls the table of its provider. The part of a navigation mesh that its backend holds: its polygons, links and obstacles, the queries over them and the rebuilds of its tiles. The engine checks every value before it reaches the mesh and calls it on the frame thread, except `encode`, `getFacts` and `readAreas`, which may run on any thread while nothing changes the mesh. A mesh of the engine that a plugin calls checks every value as the meshes of scripts do and fails with `invalid` for one out of its range. Every function that belongs to a capability is there exactly when the backend names the capability in `getCapabilities`.
+// The client of the interface `haylen.navigation3d.NavMesh3D`, which calls the table of its provider. The part of a navigation mesh that its backend holds: its polygons, links and obstacles, the queries over them and the rebuilds of its tiles. The engine checks every value before it reaches the mesh and calls it on the frame thread, except `encode`, `getFacts` and `readAreas`, which may run on any thread while nothing changes the mesh, and `release`. A mesh of the engine that a plugin calls checks every value as the meshes of scripts do and fails with `invalid` for one out of its range. Every function that belongs to a capability is there exactly when the backend names the capability in `getCapabilities`.
 class NavMesh3DClient final {
   public:
     // How a path reaches its goal.

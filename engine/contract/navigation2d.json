@@ -336,7 +336,7 @@
     },
     {
       "name": "NavMesh2D",
-      "documentation": "The part of a navigation mesh that its backend holds: its triangles, links and obstacles, the queries over them and the rebuilds of its tiles. The engine checks every value before it reaches the mesh and calls it on the frame thread, except `encode`, `getFacts` and `readAreas`, which may run on any thread while nothing changes the mesh. A mesh of the engine that a plugin calls checks every value as the meshes of scripts do and fails with `invalid` for one out of its range. Every function that belongs to a capability is there exactly when the backend names the capability in `getCapabilities`.",
+      "documentation": "The part of a navigation mesh that its backend holds: its triangles, links and obstacles, the queries over them and the rebuilds of its tiles. The engine checks every value before it reaches the mesh and calls it on the frame thread, except `encode`, `getFacts` and `readAreas`, which may run on any thread while nothing changes the mesh, and `release`. A mesh of the engine that a plugin calls checks every value as the meshes of scripts do and fails with `invalid` for one out of its range. Every function that belongs to a capability is there exactly when the backend names the capability in `getCapabilities`.",
       "capabilities": "NavigationCapabilities2D",
       "lua": {"reason": "Scripts reach the part of a mesh through the methods of the `NavMesh2D` that `haylen.navigation2d` makes, which checks every value before it reaches the backend."},
       "enums": [
@@ -744,7 +744,7 @@
           ],
           "returns": {"type": "object<Crowd2D>", "documentation": "The crowd, which its holder releases once."}
         },
-        {"name": "release", "documentation": "Lets go of the mesh, which its holder calls once, while the crowds of the mesh may stay.", "thread": "frame", "errors": [], "parameters": []}
+        {"name": "release", "documentation": "Lets go of the mesh, which its holder calls once, while the crowds of the mesh may stay. The engine calls it on the worker that made the mesh for one that it refuses and for one that is ready as the app stops, and a holder that still waits for `whenUpToDate` calls it on the frame thread.", "thread": "any", "errors": [], "parameters": []}
       ]
     },
     {

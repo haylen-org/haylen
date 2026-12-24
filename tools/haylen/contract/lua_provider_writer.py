@@ -231,13 +231,13 @@ class LuaProviderWriter:
         local = None
         if returned is not None:
             storage = "objects" if returned.kind == "object" else "results"
-            value = values.read(context, owner, returned, "-1", storage, "optional" in function["returns"])
+            value = values.read(context, owner, returned, "-1", storage, "optional" in function["returns"], borrowed="borrowed" in function["returns"])
             if member is not None:
                 statements.append(f"{name}Result = {value};")
             else:
                 local = "result"
                 statements.append(f"result = {value};")
-            if returned.kind == "object" and LuaValues.releases(values.entry(context, owner, returned).data):
+            if returned.kind == "object" and "borrowed" not in function["returns"] and LuaValues.releases(values.entry(context, owner, returned).data):
                 qualified = ContractNames.qualified(context, None, owner)
                 statements.append(LuaValues.hand_over("-1", (), f'the caller of "{name}" of "{qualified}", which the function returned it to'))
 

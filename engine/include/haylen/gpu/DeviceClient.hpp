@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `e720987e952ecd8d80b6ad8488e3318ec39a28b8c370b17167f6f2dcd56206ac`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `c589d46bb4d9e393bf7d3a4ae26990621c8d620234fc5ce169619b2119620601`.
 #pragma once
 
 #include <cstdint>
@@ -76,7 +76,7 @@ class DeviceClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->getGraphicsDevice(self, &result, failure.getError());
         failure.check(code, kName, "getGraphicsDevice");
-        failure.requireWhole<GraphicsDeviceClient>(result, kName, "getGraphicsDevice");
+        failure.requireWholeBorrowed<GraphicsDeviceClient>(result, kName, "getGraphicsDevice");
         return GraphicsDeviceClient(result);
     }
 

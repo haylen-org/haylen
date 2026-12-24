@@ -534,7 +534,8 @@ class CppLayerWriter:
             lines += [f"        const HaylenResult code = {call};", f'        failure.check(code, kName, "{function["name"]}");']
             for path in self.description.required_objects(context, owner, function["returns"]) if returned is not None else []:
                 client = self.object_client(context, owner, function["returns"], path)
-                lines.append(f'        failure.requireWhole<{client}>(result{f".{path}" if path else ""}, kName, "{function["name"]}"{f', "{path}"' if path else ""});')
+                checked = "requireWholeBorrowed" if "borrowed" in function["returns"] else "requireWhole"
+                lines.append(f'        failure.{checked}<{client}>(result{f".{path}" if path else ""}, kName, "{function["name"]}"{f', "{path}"' if path else ""});')
         elif returned is not None and not out:
             lines.append(f"        return {self.from_c(context, owner, returned, call)};")
         else:

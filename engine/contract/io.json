@@ -162,7 +162,7 @@
           "thread": "any",
           "errors": ["failed"],
           "parameters": [],
-          "returns": {"type": "object<Package>", "documentation": "The package, which stays valid while the engine runs, whose `release` does nothing."}
+          "returns": {"type": "object<Package>", "borrowed": true, "documentation": "The package, which stays valid while the engine runs, whose `release` does nothing."}
         }
       ]
     },

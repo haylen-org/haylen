@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `2807ec32bb7741f2a0f909a91d86d1d3d2d0569a20752618a01b1950232ca443`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `5633f76692a775c6562e1d1a347925ec789dc9f7b8b967282b26dc2bb2d5adf7`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -384,7 +384,7 @@ typedef struct HaylenNavigation2DCrowd2DTable {
     void (*release)(void* self);
 } HaylenNavigation2DCrowd2DTable;
 
-// The part of a navigation mesh that its backend holds: its triangles, links and obstacles, the queries over them and the rebuilds of its tiles. The engine checks every value before it reaches the mesh and calls it on the frame thread, except `encode`, `getFacts` and `readAreas`, which may run on any thread while nothing changes the mesh. A mesh of the engine that a plugin calls checks every value as the meshes of scripts do and fails with `invalid` for one out of its range. Every function that belongs to a capability is there exactly when the backend names the capability in `getCapabilities`.
+// The part of a navigation mesh that its backend holds: its triangles, links and obstacles, the queries over them and the rebuilds of its tiles. The engine checks every value before it reaches the mesh and calls it on the frame thread, except `encode`, `getFacts` and `readAreas`, which may run on any thread while nothing changes the mesh, and `release`. A mesh of the engine that a plugin calls checks every value as the meshes of scripts do and fails with `invalid` for one out of its range. Every function that belongs to a capability is there exactly when the backend names the capability in `getCapabilities`.
 typedef struct HaylenNavigation2DNavMesh2DTable {
     // Writes the file of the mesh into the sink, in one piece or more, which `decode` of the backend reads.
     // The pointer is null unless the backend names the capability `files`.
@@ -453,7 +453,7 @@ typedef struct HaylenNavigation2DNavMesh2DTable {
     // Makes the part of a crowd that walks the mesh.
     // The pointer is null unless the backend names the capability `crowds`.
     HaylenResult (*createCrowd)(void* self, const HaylenNavigation2DCrowd2DOptions* options, HaylenObject* result, HaylenError* error);
-    // Lets go of the mesh, which its holder calls once, while the crowds of the mesh may stay.
+    // Lets go of the mesh, which its holder calls once, while the crowds of the mesh may stay. The engine calls it on the worker that made the mesh for one that it refuses and for one that is ready as the app stops, and a holder that still waits for `whenUpToDate` calls it on the frame thread.
     void (*release)(void* self);
 } HaylenNavigation2DNavMesh2DTable;
 

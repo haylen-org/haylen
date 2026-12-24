@@ -1751,7 +1751,7 @@
           "parameters": [
             {"name": "name", "type": "string", "documentation": "The name of the peer."}
           ],
-          "returns": {"type": "object<Peer>", "documentation": "The peer, which the caller never releases and which stays valid while it is shared."}
+          "returns": {"type": "object<Peer>", "borrowed": true, "documentation": "The peer, which the caller never releases and which stays valid while it is shared."}
         }
       ]
     },

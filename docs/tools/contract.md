@@ -160,7 +160,7 @@ A function of an interface that a provider may leave out carries the key `option
 
 A provider in C leaves the pointer of its table null, one in C++ does not override the function, and one in Lua has no method of that name. The client answers without a call, and the callbacks and the objects that the call hands over are released.
 
-The key `requiresOne` of an interface lists functions of which a provider gives at least one, and `together` functions of which it gives all or none. A registration, and a call that takes an object over, refuses a table that lacks a function that is not optional or that breaks one of the lists, with `invalid` and a sentence that names what is missing. An object of Lua that lacks a method that is not optional fails the call of that method with `unsupported`. In C++, the compiler asks for every function that is not optional, and no check of the lists runs, since the base class fills the whole table. An object that a call returns is checked for its required functions as it arrives, and one that lacks any fails the call with `failed`.
+The key `requiresOne` of an interface lists functions of which a provider gives at least one, and `together` functions of which it gives all or none. A registration, and a call that takes an object over, refuses a table that lacks a function that is not optional or that breaks one of the lists, with `invalid` and a sentence that names what is missing. An object of Lua that lacks a method that is not optional fails the call of that method with `unsupported`. In C++, the compiler asks for every function that is not optional, and no check of the lists runs, since the base class fills the whole table. An object that a call returns is checked for its required functions as it arrives. One that lacks any fails the call with `failed` and goes back through its `release`, on the thread of the call, unless it is `borrowed`.
 
 The functions of a large interface may belong to capabilities, such as those of a physics engine, which not every backend has. The key `capabilities` of the interface names a struct of the context whose boolean fields are the capabilities, each with the key `lacks`, the end of the sentence that says what a backend without it lacks. The key `capability` of a function names its field, or a list of fields of which each one brings the function. The backend returns the struct from a function, such as `getCapabilities`:
 
@@ -192,6 +192,12 @@ An object that the receiver of a call takes over carries the key `taken` with `t
 
 ```json
 {"name": "scene", "type": "object<Scene>", "taken": true, "documentation": "The scene."}
+```
+
+An object with the function `release` that a call returns belongs to the caller, which releases it once. An object that stays with its provider instead, such as the shared peer that `find` of `haylen.net.Peers` returns, carries the key `borrowed` with `true` on the `returns` of its function. The reference writes `borrowed` before its type, and its caller never releases it:
+
+```json
+"returns": {"type": "object<Peer>", "borrowed": true, "documentation": "The peer, which the caller never releases and which stays valid while it is shared."}
 ```
 
 Every struct starts with a `HaylenStruct` header with its type, its flags and `next`, a chain of extension structs, so a struct gains fields in a later version without breaking a plugin built against an earlier one. The type of a struct is the FNV-1a hash of its qualified name, such as `haylen.core.Memory.Usage`, in the constant `HAYLEN_CORE_MEMORY_USAGE_TYPE`.

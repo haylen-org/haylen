@@ -139,7 +139,7 @@ class SmallNavigationBackend2DTest : public ::testing::Test {
     // clang-format on
 };
 
-// The backend shows the function that reads files as it is added, and those of a mesh once it bakes one, which goes back to the plugin on the frame thread, also after a bake on a worker.
+// The backend shows the function that reads files as it is added, and those of a mesh once it bakes one, which goes back to the plugin, also after a bake on a worker.
 TEST_F(SmallNavigationBackend2DTest, RefusesABackendWhoseFunctionsDoNotMatchItsCapabilities) {
     EXPECT_EQ(failureOf(HAYLEN_RESULT_INVALID, [this] { small->add({.files = true}); }), "The 2D navigation backend \"small\" names the capability \"files\", and its table lacks the function \"decode\". Write the function, or leave the capability unnamed.");
 
