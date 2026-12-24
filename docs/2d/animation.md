@@ -335,7 +335,7 @@ A track is a value that animates with the bones, such as the glow of an aura, th
 }
 ```
 
-A blend node sets the weights of layers of an animator from a parameter that the app moves, such as walking and running by the speed of a character, or eight directions by a stick. The `blend` of an animator names the blend node and the layers it blends, and its `blendParameter` is the `Vec2` that the node reads. In every update, once the times of its clips moved and before they pose the character, the animator hands the node the weights of those layers as one data view, and the node writes a weight from 0 to 1 for each. A rollback through the snapshots keeps the parameter with the rest of the animator.
+A blend node sets the weights of layers of an animator from a parameter that the app moves, such as walking and running by the speed of a character, or eight directions by a stick. The `blend` of an animator names the blend node and the layers it blends, and its `blendParameter` is the `Vec2` that the node reads. In every update, before any animator moves, the animator hands the node the weights of those layers as one data view, and the node writes a weight from 0 to 1 for each. A rollback through the snapshots keeps the parameter with the rest of the animator.
 
 A script names tracks and blend nodes and never runs one, since a call across the Lua boundary for every update of every animator would cost more than the animation itself. Nothing allocates in an update once the animator has its blend. A track or a blend node that leaves while an animator still plays it fails that animator at its next update with a sentence that names it, so a plugin adds them with the owner of its lifetime.
 

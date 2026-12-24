@@ -144,6 +144,9 @@ class NodesPlugin final : public core::Plugin, private core::NamedEntries<Compon
 
     void run(Phase phase, float seconds);
     void run(const ComponentType& type, Phase phase, float seconds);
+
+    // Lets the pools of the type gather what their components ask before any tree runs the phase.
+    void gatherQuestions(const ComponentType& type, Phase phase, float seconds);
     void updateTrees(core::Engine& engine);
 
     // Makes an empty tree of the dimension for the world with the number.

@@ -6,6 +6,8 @@ void ComponentPool::apply(std::size_t) {}
 
 void ComponentPool::leave(std::size_t) {}
 
+void ComponentPool::gatherQuestions(Phase, const Batch&) {}
+
 void ComponentPool::copy(std::size_t index, const Node& node) {
     add(node);
     const std::size_t made = size() - 1;

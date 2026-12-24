@@ -7,6 +7,8 @@
 
 namespace haylen::nodes {
 
+void ComponentType::startPhase(Phase, float) const {}
+
 void ComponentType::finishPhase(Phase, float) const {}
 
 std::vector<ComponentType::Asset> ComponentType::getAssets(const core::Json& options) const {

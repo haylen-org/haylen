@@ -50,6 +50,9 @@ class ComponentPool {
     // Adds the copy of the component at the index for the node of a clone, after the components of the pool. The clone has every one of its nodes in the tree by then, parents first. The default adds a component and copies every property that can be written. A type whose components hold state that its values do not carry, such as what they did so far, overrides it to copy that state too.
     virtual void copy(std::size_t index, const Node& node);
 
+    // Gathers what the components of the batch ask of the code of the app before any tree runs the phase, which `ComponentType::startPhase` then asks, and runs none of that code itself. The default does nothing.
+    virtual void gatherQuestions(Phase phase, const Batch& batch);
+
     // Runs every component of the batch in a phase that the type names. A component whose node is off rests.
     virtual void run(Phase phase, const Batch& batch) = 0;
 

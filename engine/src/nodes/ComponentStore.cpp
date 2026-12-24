@@ -260,6 +260,13 @@ void ComponentStore::run(const ComponentType& type, Phase phase, float deltaSeco
     }
 }
 
+void ComponentStore::gatherQuestions(const ComponentType& type, Phase phase, float deltaSeconds) {
+    Pool* pool = findPool(type);
+    if (pool != nullptr && !pool->nodes.empty()) {
+        pool->components->gatherQuestions(phase, {.nodes = pool->nodes, .active = pool->active, .deltaSeconds = deltaSeconds});
+    }
+}
+
 void ComponentStore::run(Pool& pool, Phase phase, float deltaSeconds) {
     if (!pool.nodes.empty()) {
         pool.components->run(phase, {.nodes = pool.nodes, .active = pool.active, .deltaSeconds = deltaSeconds});

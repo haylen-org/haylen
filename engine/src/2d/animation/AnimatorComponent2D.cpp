@@ -43,6 +43,49 @@ std::unique_ptr<nodes::ComponentPool> AnimatorComponent2D::createPool(nodes::Nod
     return std::make_unique<Pool>(*this, queue);
 }
 
+void AnimatorComponent2D::startPhase(nodes::Phase, float seconds) const {
+    core::FailureList failures;
+    std::vector<std::shared_ptr<Blending>> asked = std::exchange(queue->blends, {});
+    for (const std::shared_ptr<Blending>& blending : asked) {
+        failures.attempt([&blending, seconds] { runBlend(*blending, seconds); });
+    }
+
+    asked.clear();
+    queue->blends = std::move(asked);
+    failures.raise();
+}
+
+// A blend that its animator replaced, or whose animator left, while a blend node ran asks nothing more and changes no layer.
+void AnimatorComponent2D::runBlend(Blending& blending, float deltaSeconds) {
+    if (blending.entry == nullptr) {
+        return;
+    }
+
+    const Entry& asker = *blending.entry;
+    if (blending.node.lifetime.isEnded()) {
+        throw std::logic_error(std::format("The blend node \"{}\" left its registry while the animator of \"{}\" still blended with it. Remove a blend node once the animators that blend with it ended.", blending.node.name, asker.node.getPath()));
+    }
+
+    blending.node.client.evaluate({.tree = asker.node.getTree().getKey(), .node = asker.node.getKey(), .parameter = asker.blendParameter, .deltaSeconds = asker.isHeld() ? 0.0F : deltaSeconds, .count = static_cast<std::uint32_t>(blending.weights.size()), .weights = blending.view.handle()});
+    if (blending.entry == nullptr) {
+        return;
+    }
+
+    Entry& entry = *blending.entry;
+    for (std::size_t index = 0; index < blending.weights.size(); ++index) {
+        const float weight = blending.weights[index];
+        const std::string& name = entry.blend->layers[index];
+        if (!(weight >= 0.0F && weight <= 1.0F)) {
+            throw std::logic_error(std::format("The blend node \"{}\" gave the layer \"{}\" the weight {}, while a weight is from 0 to 1.", blending.node.name, name, weight));
+        }
+
+        Layer& layer = entry.getLayer(name);
+        layer.settings.weight = weight;
+        layer.target = weight;
+        layer.rate = 0.0F;
+    }
+}
+
 // A track of a plugin may run code of the app, which may give an animator another skeleton or remove it, so nothing walks the animators or their tracks while the tracks take their values. A track that a plugin removes meanwhile hears nothing more, and an animator that still plays it fails in its next update. A track that fails keeps no other from its value.
 void AnimatorComponent2D::finishPhase(nodes::Phase, float) const {
     core::FailureList failures;
@@ -151,7 +194,7 @@ void AnimatorComponent2D::Playback::mix(core::Fnv1a<std::uint64_t>& hash) const 
 
 AnimatorComponent2D::Pool::~Pool() {
     for (const std::unique_ptr<Entry>& entry : entries) {
-        entry->listeners->alive = false;
+        entry->leave();
     }
 }
 
@@ -164,7 +207,7 @@ void AnimatorComponent2D::Pool::add(const nodes::Node& node) {
 }
 
 void AnimatorComponent2D::Pool::remove(std::size_t index) {
-    entries[index]->listeners->alive = false;
+    entries[index]->leave();
     entries[index] = std::move(entries.back());
     entries.pop_back();
 }
@@ -209,6 +252,15 @@ void AnimatorComponent2D::Pool::copy(std::size_t index, const nodes::Node& node)
     made.setBlend(source.blend);
 }
 
+void AnimatorComponent2D::Pool::gatherQuestions(nodes::Phase, const Batch& batch) {
+    for (std::size_t index = 0; index < batch.nodes.size(); ++index) {
+        const Entry& entry = *entries[index];
+        if (batch.active[index] != 0 && entry.blending && entry.pose && entry.isPlaying()) {
+            queue->blends.push_back(entry.blending);
+        }
+    }
+}
+
 void AnimatorComponent2D::Pool::run(nodes::Phase, const Batch& batch) {
     for (std::size_t index = 0; index < batch.nodes.size(); ++index) {
         Entry& entry = *entries[index];
@@ -249,6 +301,13 @@ bool AnimatorComponent2D::Pool::isAnimating(std::span<const std::uint8_t> active
     }
 
     return false;
+}
+
+void AnimatorComponent2D::Entry::leave() const noexcept {
+    listeners->alive = false;
+    if (blending) {
+        blending->entry = nullptr;
+    }
 }
 
 void AnimatorComponent2D::Entry::setClip(std::string value) {
@@ -392,10 +451,12 @@ void AnimatorComponent2D::Entry::setSkeleton(std::shared_ptr<const Skeleton2D> v
 
 void AnimatorComponent2D::Entry::setBlend(std::optional<Animator2D::Blend> value) {
     if (!value) {
+        if (blending) {
+            blending->entry = nullptr;
+        }
+
+        blending.reset();
         blend.reset();
-        blendNode.reset();
-        blendView = {};
-        blendWeights.clear();
         return;
     }
 
@@ -415,30 +476,17 @@ void AnimatorComponent2D::Entry::setBlend(std::optional<Animator2D::Blend> value
     }
 
     animation::AnimationPlugin::BlendNode found = animation->findBlendNode(value->node);
-    blendWeights.assign(value->layers.size(), 0.0F);
-    blendView = varn::dataview::DataView::wrap(blendWeights.data(), blendWeights.size() * sizeof(float), {});
-    blendNode = std::move(found);
+    auto made = std::make_shared<Blending>();
+    made->entry = this;
+    made->node = std::move(found);
+    made->weights.assign(value->layers.size(), 0.0F);
+    made->view = varn::dataview::DataView::wrap(made->weights.data(), made->weights.size() * sizeof(float), {});
+    if (blending) {
+        blending->entry = nullptr;
+    }
+
+    blending = std::move(made);
     blend = std::move(value);
-}
-
-void AnimatorComponent2D::Entry::runBlend(float deltaSeconds) {
-    if (blendNode->lifetime.isEnded()) {
-        throw std::logic_error(std::format("The blend node \"{}\" left its registry while the animator of \"{}\" still blended with it. Remove a blend node once the animators that blend with it ended.", blendNode->name, node.getPath()));
-    }
-
-    blendNode->client.evaluate({.tree = node.getTree().getKey(), .node = node.getKey(), .parameter = blendParameter, .deltaSeconds = deltaSeconds, .count = static_cast<std::uint32_t>(blendWeights.size()), .weights = blendView.handle()});
-    for (std::size_t index = 0; index < blendWeights.size(); ++index) {
-        const float weight = blendWeights[index];
-        const std::string& name = blend->layers[index];
-        if (!(weight >= 0.0F && weight <= 1.0F)) {
-            throw std::logic_error(std::format("The blend node \"{}\" gave the layer \"{}\" the weight {}, while a weight is from 0 to 1.", blendNode->name, name, weight));
-        }
-
-        Layer& layer = getLayer(name);
-        layer.settings.weight = weight;
-        layer.target = weight;
-        layer.rate = 0.0F;
-    }
 }
 
 void AnimatorComponent2D::Entry::queueTracks() const {
@@ -567,10 +615,6 @@ void AnimatorComponent2D::Entry::advance(float deltaSeconds) {
         } else if (weight > layer.target) {
             weight = std::max(layer.target, weight - layer.rate * step);
         }
-    }
-
-    if (blendNode) {
-        runBlend(step);
     }
 }
 

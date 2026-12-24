@@ -55,6 +55,49 @@ std::unique_ptr<nodes::ComponentPool> AnimatorComponent3D::createPool(nodes::Nod
     return std::make_unique<Pool>(*this, static_cast<nodes3d::NodeTree3D&>(tree), queue);
 }
 
+void AnimatorComponent3D::startPhase(nodes::Phase, float seconds) const {
+    core::FailureList failures;
+    std::vector<std::shared_ptr<Blending>> asked = std::exchange(queue->blends, {});
+    for (const std::shared_ptr<Blending>& blending : asked) {
+        failures.attempt([&blending, seconds] { runBlend(*blending, seconds); });
+    }
+
+    asked.clear();
+    queue->blends = std::move(asked);
+    failures.raise();
+}
+
+// A blend that its animator replaced, or whose animator left, while a blend node ran asks nothing more and changes no layer.
+void AnimatorComponent3D::runBlend(Blending& blending, float deltaSeconds) {
+    if (blending.animator == nullptr) {
+        return;
+    }
+
+    const Animator& asker = *blending.animator;
+    if (blending.node.lifetime.isEnded()) {
+        throw std::logic_error(std::format("The blend node \"{}\" left its registry while the animator of \"{}\" still blended with it. Remove a blend node once the animators that blend with it ended.", blending.node.name, asker.node.getPath()));
+    }
+
+    blending.node.client.evaluate({.tree = asker.node.getTree().getKey(), .node = asker.node.getKey(), .parameter = asker.blendParameter, .deltaSeconds = deltaSeconds, .count = static_cast<std::uint32_t>(blending.weights.size()), .weights = blending.view.handle()});
+    if (blending.animator == nullptr) {
+        return;
+    }
+
+    Animator& animator = *blending.animator;
+    for (std::size_t index = 0; index < blending.weights.size(); ++index) {
+        const float weight = blending.weights[index];
+        const std::string& name = animator.blend->layers[index];
+        if (!(weight >= 0.0F && weight <= 1.0F)) {
+            throw std::logic_error(std::format("The blend node \"{}\" gave the layer \"{}\" the weight {}, while a weight is from 0 to 1.", blending.node.name, name, weight));
+        }
+
+        Layer& layer = animator.getLayer(name);
+        layer.settings.weight = weight;
+        layer.target = weight;
+        layer.rate = 0.0F;
+    }
+}
+
 // A property may belong to an animator and a track of a plugin may run code of the app, and both may start another clip or remove an animator, so nothing walks the animators or their tracks while they take their values. A value that fails keeps no other from its place.
 void AnimatorComponent3D::finishPhase(nodes::Phase, float) const {
     core::FailureList failures;
@@ -231,10 +274,7 @@ AnimatorComponent3D::Pool::Pool(const AnimatorComponent3D& animatorType, nodes3d
 AnimatorComponent3D::Pool::~Pool() {
     shifted.disconnect();
     for (const std::unique_ptr<Animator>& animator : animators) {
-        animator->listeners->alive = false;
-        if (animator->modifiers) {
-            animator->modifiers->animator = nullptr;
-        }
+        animator->leave();
     }
 }
 
@@ -246,10 +286,7 @@ void AnimatorComponent3D::Pool::add(const nodes::Node& node) {
 }
 
 void AnimatorComponent3D::Pool::remove(std::size_t index) {
-    animators[index]->listeners->alive = false;
-    if (animators[index]->modifiers) {
-        animators[index]->modifiers->animator = nullptr;
-    }
+    animators[index]->leave();
     animators[index] = std::move(animators.back());
     animators.pop_back();
 }
@@ -292,7 +329,20 @@ void AnimatorComponent3D::Pool::copy(std::size_t index, const nodes::Node& node)
     made.setRootMotion(source.rootMotion);
 }
 
-// The blend nodes weigh the layers and the nodes, the tracks of plugins and the events take their values on the frame thread in the order of the animators, while the clips of each animator move and pose apart from the others, on the job system once there are enough of them.
+bool AnimatorComponent3D::Pool::isPlaying(const Animator& animator) noexcept {
+    return animator.player || animator.showsTree() || std::ranges::any_of(animator.layers, [](const Layer& layer) { return layer.player != nullptr; });
+}
+
+void AnimatorComponent3D::Pool::gatherQuestions(nodes::Phase, const Batch& batch) {
+    for (std::size_t index = 0; index < batch.nodes.size(); ++index) {
+        const Animator& animator = *animators[index];
+        if (batch.active[index] != 0 && animator.blending && isPlaying(animator)) {
+            queue->blends.push_back(animator.blending);
+        }
+    }
+}
+
+// The nodes, the tracks of plugins and the events take their values on the frame thread in the order of the animators, while the clips of each animator move and pose apart from the others, on the job system once there are enough of them.
 void AnimatorComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
     const float deltaSeconds = batch.deltaSeconds;
     moving.clear();
@@ -305,17 +355,13 @@ void AnimatorComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
             queue->modified.push_back(animator.modifiers);
         }
 
-        const bool layered = std::ranges::any_of(animator.layers, [](const Layer& layer) { return layer.player != nullptr; });
-        if (batch.active[index] == 0 || (!animator.player && !layered && !animator.showsTree())) {
+        if (batch.active[index] == 0 || !isPlaying(animator)) {
             animator.rootDelta = {};
             animator.queueRests(*queue);
             continue;
         }
 
         moving.push_back(index);
-        if (animator.blendNode) {
-            animator.runBlend(deltaSeconds);
-        }
         if (animator.root) {
             animator.captureRoot();
         }
@@ -439,6 +485,16 @@ bool AnimatorComponent3D::Pool::isAnimating(std::span<const std::uint8_t> active
 std::shared_ptr<const Clip3D> AnimatorComponent3D::Animator::findClip(std::string_view name) const noexcept {
     const auto found = std::ranges::find_if(clips, [name](const std::shared_ptr<const Clip3D>& held) { return held->getName() == name; });
     return found != clips.end() ? *found : nullptr;
+}
+
+void AnimatorComponent3D::Animator::leave() const noexcept {
+    listeners->alive = false;
+    if (modifiers) {
+        modifiers->animator = nullptr;
+    }
+    if (blending) {
+        blending->animator = nullptr;
+    }
 }
 
 void AnimatorComponent3D::Animator::setClip(std::string value) {
@@ -1438,10 +1494,12 @@ const AnimatorComponent3D::MorphWeights* AnimatorComponent3D::Animator::findMorp
 
 void AnimatorComponent3D::Animator::setBlend(std::optional<Animator3D::Blend> value) {
     if (!value) {
+        if (blending) {
+            blending->animator = nullptr;
+        }
+
+        blending.reset();
         blend.reset();
-        blendNode.reset();
-        blendView = {};
-        blendWeights.clear();
         return;
     }
 
@@ -1460,30 +1518,17 @@ void AnimatorComponent3D::Animator::setBlend(std::optional<Animator3D::Blend> va
     }
 
     animation::AnimationPlugin::BlendNode found = animation->findBlendNode(value->node);
-    blendWeights.assign(value->layers.size(), 0.0F);
-    blendView = varn::dataview::DataView::wrap(blendWeights.data(), blendWeights.size() * sizeof(float), {});
-    blendNode = std::move(found);
+    auto made = std::make_shared<Blending>();
+    made->animator = this;
+    made->node = std::move(found);
+    made->weights.assign(value->layers.size(), 0.0F);
+    made->view = varn::dataview::DataView::wrap(made->weights.data(), made->weights.size() * sizeof(float), {});
+    if (blending) {
+        blending->animator = nullptr;
+    }
+
+    blending = std::move(made);
     blend = std::move(value);
-}
-
-void AnimatorComponent3D::Animator::runBlend(float deltaSeconds) {
-    if (blendNode->lifetime.isEnded()) {
-        throw std::logic_error(std::format("The blend node \"{}\" left its registry while the animator of \"{}\" still blended with it. Remove a blend node once the animators that blend with it ended.", blendNode->name, node.getPath()));
-    }
-
-    blendNode->client.evaluate({.tree = node.getTree().getKey(), .node = node.getKey(), .parameter = blendParameter, .deltaSeconds = deltaSeconds, .count = static_cast<std::uint32_t>(blendWeights.size()), .weights = blendView.handle()});
-    for (std::size_t index = 0; index < blendWeights.size(); ++index) {
-        const float weight = blendWeights[index];
-        const std::string& name = blend->layers[index];
-        if (!(weight >= 0.0F && weight <= 1.0F)) {
-            throw std::logic_error(std::format("The blend node \"{}\" gave the layer \"{}\" the weight {}, while a weight is from 0 to 1.", blendNode->name, name, weight));
-        }
-
-        Layer& layer = getLayer(name);
-        layer.settings.weight = weight;
-        layer.target = weight;
-        layer.rate = 0.0F;
-    }
 }
 
 // The clip that fades out moves the value of each target that it keys from the value of the playing clip toward its own by the share of the fade that is left, as it does for the nodes, and a target that only one of the two clips keys blends with its rest in the place of the clip that leaves it unkeyed, as a node blends with its bind pose.

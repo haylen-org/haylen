@@ -70,6 +70,8 @@ class Animator2DTest : public ::testing::Test {
 
     // Moves the animators of a tree alone and hands out what they keyed, as a frame does.
     void update(nodes2d::NodeTree2D& tree, float seconds) {
+        tree.getComponents().gatherQuestions(*plugin().getAnimatorType(), nodes::Phase::Update, seconds);
+        plugin().getAnimatorType()->startPhase(nodes::Phase::Update, seconds);
         tree.getComponents().run(nodes::Phase::Update, seconds);
         plugin().getAnimatorType()->finishPhase(nodes::Phase::Update, seconds);
     }
@@ -124,6 +126,10 @@ class Animator2DTest : public ::testing::Test {
     class Stride final : public animation::BlendNodeProvider {
       public:
         void evaluate(const animation::BlendNodeClient::Step& step) override {
+            if (change) {
+                std::exchange(change, {})();
+            }
+
             const varn::dataview::DataView view = varn::dataview::DataView::share(step.weights);
             const std::span<float> weights(reinterpret_cast<float*>(view.data()), step.count);
             weights[0] = 1.0F - step.parameter.x;
@@ -131,6 +137,9 @@ class Animator2DTest : public ::testing::Test {
         }
 
         bool overshoots = false;
+
+        // What the plugin changes while it weighs the next layers.
+        std::function<void()> change;
     };
 
     // The result of a call of the contract, which is `HAYLEN_RESULT_OK` for a call that did not fail.
@@ -677,6 +686,27 @@ TEST_F(Animator2DTest, LetsATrackOfAPluginChangeTheAnimatorThatPlaysIt) {
     EXPECT_FALSE(leaving.isValid());
     EXPECT_EQ(glow.node, second.getKey());
     EXPECT_NEAR(staying.getTime(), 2.0F / 60.0F, 1e-4F);
+}
+
+// A blend node of a plugin may run code of the app too, which may remove the animator that asks it, and every other animator still blends.
+TEST_F(Animator2DTest, LetsABlendNodeRemoveTheAnimatorThatAsksIt) {
+    static_cast<void>(app.engine().getClient<animation::BlendNodesClient>().add("test.stride", stride.getClient(), 0));
+    std::vector<nodes2d::Node2D> characters;
+    std::vector<Animator2D> animators;
+    for (const char* name : {"First", "Second"}) {
+        Animator2D& animator = animators.emplace_back(addAnimator(characters.emplace_back(getTree()->add({.name = name}))));
+        animator.setSkeleton(hero());
+        animator.addLayer("wave", {.clip = "wave", .weight = 0.0F});
+        animator.addLayer("lift", {.clip = "lift", .weight = 0.0F});
+        animator.setBlend(Animator2D::Blend{.node = "test.stride", .layers = {"wave", "lift"}});
+        animator.setBlendParameter({0.25F, 0.0F});
+    }
+
+    stride.change = [&characters] { characters[0].destroy(); };
+    app.frames(1, 1.0 / 60.0);
+    EXPECT_EQ(app.engine().getError(), nullptr);
+    EXPECT_FALSE(animators[0].isValid());
+    EXPECT_FLOAT_EQ(animators[1].getLayerWeight("wave"), 0.75F);
 }
 
 } // namespace haylen::animation2d

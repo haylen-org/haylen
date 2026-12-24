@@ -172,8 +172,17 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         bool moving = false;
     };
 
-    // What the pools of every tree keep for the 3D animation plugin after the update phase: the values of properties and of tracks of plugins until the phase ends and the events until `deliverEvents`, each with the list that a delivery walks, and the modifiers of the animators that updated until `applyModifiers`, with the list that it walks, each of which the next one reuses.
+    // What an animator asks its blend node: the blend node, and the weights of the layers that it writes through a view of them, which the blend makes once. A blend node may run code of the app, so the animators ask in `startPhase`, before any pool walks its animators. The animator is null once it is gone or holds another blend.
+    struct Blending {
+        Animator* animator = nullptr;
+        animation::AnimationPlugin::BlendNode node{};
+        std::vector<float> weights{};
+        varn::dataview::DataView view{};
+    };
+
+    // What the pools of every tree keep for the 3D animation plugin around the update phase: the blends that ask their blend nodes before it, the values of properties and of tracks of plugins until the phase ends and the events until `deliverEvents`, each with the list that a delivery walks, and the modifiers of the animators that updated until `applyModifiers`, with the list that it walks, each of which the next one reuses.
     struct Queue {
+        std::vector<std::shared_ptr<Blending>> blends;
         std::vector<PropertyValue> propertyValues;
         std::vector<PropertyValue> writingProperties;
         std::vector<TrackValue> trackValues;
@@ -258,12 +267,10 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         math::Easing::Type fadeCurve = math::Easing::Type::Linear;
         bool fadeSync = false;
 
-        // The blend with its blend node, its parameter, and the weights that the blend node writes through a view of them, which the blend makes once.
+        // The blend with its parameter and what it asks its blend node, which a new blend makes.
         std::optional<Animator3D::Blend> blend{};
-        std::optional<animation::AnimationPlugin::BlendNode> blendNode{};
         math::Vec2 blendParameter{};
-        std::vector<float> blendWeights{};
-        varn::dataview::DataView blendView{};
+        std::shared_ptr<Blending> blending{};
 
         // The clips of the blend trees that a state graph player blends over the clip of the animator, which the leaves take the share `treeWeight` of together, and the weights of each part of each bone that the leaves sum up in an update, which every update reuses.
         std::vector<std::unique_ptr<TreeLeaf>> treeLeaves{};
@@ -281,6 +288,9 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         Animator3D::RootDelta rootDelta{};
 
         static void describe(core::TypeBuilder<Animator>& type);
+
+        // Tells what outlives the animator, its listeners, its modifiers and its blend, that it is gone.
+        void leave() const noexcept;
 
         // The name of the clip that plays, which plays from its start once the animator holds a clip of that name, or stops the animator while it holds none.
         [[nodiscard]] const std::string& getClip() const noexcept {
@@ -350,9 +360,6 @@ class AnimatorComponent3D final : public nodes::ComponentType {
 
         // Measures the motion of the root bone of the update, blended as the pose blends the clips, and moves the node by it unless the app takes it.
         void moveRoot(float deltaSeconds);
-
-        // Asks the blend node for the weights of the layers of the blend. Throws `std::logic_error` for a blend node that left its registry and for a weight outside 0 to 1.
-        void runBlend(float deltaSeconds);
 
         // Queues the value of each target of the tracks of plugins, from the playing clip and the clip that fades out, blended toward the rest of a target that only one of them keys. Throws `std::logic_error` for a track that left its registry.
         void queueTracks(Queue& waiting) const;
@@ -503,6 +510,7 @@ class AnimatorComponent3D final : public nodes::ComponentType {
             return animators[index].get();
         }
         void copy(std::size_t index, const nodes::Node& node) override;
+        void gatherQuestions(nodes::Phase phase, const Batch& batch) override;
         void run(nodes::Phase phase, const Batch& batch) override;
 
         // Whether an animator whose node is on plays a clip that moves: not paused, not at the end of a clip that plays once, and at a speed.
@@ -513,6 +521,9 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         }
 
       private:
+        // Whether the animator plays a clip, alone, on a layer or in a blend tree, so its update moves it.
+        [[nodiscard]] static bool isPlaying(const Animator& animator) noexcept;
+
         // The animators of a run that share their pose: their key, whose first animator poses the skeleton for the others.
         struct Shared {
             const Skeleton3D* skeleton = nullptr;
@@ -589,6 +600,9 @@ class AnimatorComponent3D final : public nodes::ComponentType {
     }
     [[nodiscard]] std::unique_ptr<nodes::ComponentPool> createPool(nodes::NodeTree& tree) const override;
 
+    // Asks the blend nodes of the animators that play for the weights of their layers, before any animator moves. A blend node that fails keeps no other from its weights, and the first failure is thrown once they all answered.
+    void startPhase(nodes::Phase phase, float seconds) const override;
+
     // Writes the properties and hands the tracks of plugins the values that the animators of every tree keyed in the phase, once no animator moves. A property or a track that fails keeps no other from its value, and the first failure is thrown once they all took theirs.
     void finishPhase(nodes::Phase phase, float seconds) const override;
 
@@ -599,6 +613,9 @@ class AnimatorComponent3D final : public nodes::ComponentType {
     void applyModifiers(const ModifierPose3D::Surroundings& around) const;
 
   private:
+    // Asks a blend node and gives the layers of its animator the weights. Throws `std::logic_error` for a blend node that left its registry and for a weight outside 0 to 1.
+    static void runBlend(Blending& blending, float deltaSeconds);
+
     void writeProperties(core::FailureList& failures) const;
     void writeTracks(core::FailureList& failures) const;
     static void writeProperty(const PropertyValue& written);

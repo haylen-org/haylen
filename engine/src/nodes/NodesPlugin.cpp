@@ -332,6 +332,8 @@ void NodesPlugin::run(Phase phase, float seconds) {
     }
 
     for (const std::shared_ptr<const ComponentType>& type : phaseTypes) {
+        gatherQuestions(*type, phase, seconds);
+        type->startPhase(phase, seconds);
         run(*type, phase, seconds);
         type->finishPhase(phase, seconds);
     }
@@ -342,6 +344,16 @@ void NodesPlugin::run(const ComponentType& type, Phase phase, float seconds) {
     forEachTree(true, [this, &type, phase, seconds](NodeTree& tree) {
         if (clock->canProcess(tree.getProcessMode())) {
             runType(tree, type, phase, seconds);
+        }
+    });
+    // clang-format on
+}
+
+void NodesPlugin::gatherQuestions(const ComponentType& type, Phase phase, float seconds) {
+    // clang-format off
+    forEachTree(true, [this, &type, phase, seconds](NodeTree& tree) {
+        if (clock->canProcess(tree.getProcessMode())) {
+            tree.getComponents().gatherQuestions(type, phase, seconds);
         }
     });
     // clang-format on

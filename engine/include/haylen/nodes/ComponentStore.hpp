@@ -110,6 +110,9 @@ class ComponentStore final {
     // Runs the pool of one type in a phase that the type names, or does nothing for a tree without components of it. The nodes plugin runs the trees of the worlds type by type, in the order the types registered.
     void run(const ComponentType& type, Phase phase, float deltaSeconds);
 
+    // Lets the pool of one type gather what its components ask before any tree runs the phase, as `ComponentPool::gatherQuestions` says, or does nothing for a tree without components of it.
+    void gatherQuestions(const ComponentType& type, Phase phase, float deltaSeconds);
+
     // Whether a component of the tree moves by itself, as its pool answers.
     [[nodiscard]] bool isAnimating() const;
 

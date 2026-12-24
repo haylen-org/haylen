@@ -431,7 +431,7 @@ animator:addClip(animation3d.newClip({name = 'charge', tracks = {glow}}))
 animator.clip = 'charge'
 ```
 
-The `blend` of an animator names a blend node and the override layers whose weights it sets, and its `blendParameter` is the `Vec2` that the node reads, such as the speed of a character in `x`. In every update, once the times of its clips moved and before the layers pose the bones, the animator hands the node the weights of those layers as one data view, the node writes a weight from 0 to 1 for each, and a rollback through the snapshots keeps the parameter. A blend node costs no call across the Lua boundary, so it suits a crowd where a [script node](#script-nodes) for each character would cost too much.
+The `blend` of an animator names a blend node and the override layers whose weights it sets, and its `blendParameter` is the `Vec2` that the node reads, such as the speed of a character in `x`. In every update, before any animator moves, the animator hands the node the weights of those layers as one data view, the node writes a weight from 0 to 1 for each, and a rollback through the snapshots keeps the parameter. A blend node costs no call across the Lua boundary, so it suits a crowd where a [script node](#script-nodes) for each character would cost too much.
 
 ```lua
 animator:addLayer('walk', {clip = 'walk', weight = 0})
@@ -630,7 +630,7 @@ scene.push({
 
 ## Performance
 
-Sampling, posing, palettes, skinning and morphing run in C++, and nothing allocates once their buffers exist. The animators of a tree move their clips and write their poses on the job system once 16 or more of them move, while their blend nodes, the nodes and tracks of plugins they move, their root motion and their events take their turns on the frame thread in the order of the animators, so no Lua runs on a worker. Animators that play one clip of one skeleton at the same time, without a crossfade or a layer, share one pose, which the first of them writes and the others copy, so a crowd that walks in step poses its skeleton once. The command `haylen engine bench --suite animation3d` measures a clip of 64 bones, a pose with its palette, a crowd of 500 characters of 64 joints on one thread and on the job system, and 10 thousand vertices skinned with matrices and with dual quaternions.
+Sampling, posing, palettes, skinning and morphing run in C++, and nothing allocates once their buffers exist. The animators of a tree move their clips and write their poses on the job system once 16 or more of them move, while the nodes and tracks of plugins they move, their root motion and their events take their turns on the frame thread in the order of the animators, after the blend nodes of every animator set their weights, so no Lua runs on a worker. Animators that play one clip of one skeleton at the same time, without a crossfade or a layer, share one pose, which the first of them writes and the others copy, so a crowd that walks in step poses its skeleton once. The command `haylen engine bench --suite animation3d` measures a clip of 64 bones, a pose with its palette, a crowd of 500 characters of 64 joints on one thread and on the job system, and 10 thousand vertices skinned with matrices and with dual quaternions.
 
 ## From C++
 

@@ -45,6 +45,8 @@ class AnimatorComponent2D final : public nodes::ComponentType {
         bool alive = true;
     };
 
+    struct Entry;
+
     // An event that an update passed, or the end of a clip that plays once when `event` is null, waiting for the listeners, with the skeleton that holds its clip.
     struct Pending {
         std::shared_ptr<Listeners> listeners{};
@@ -66,8 +68,17 @@ class AnimatorComponent2D final : public nodes::ComponentType {
         math::Vec4 value{};
     };
 
-    // The values of the tracks of plugins that the pools of every tree keep until the phase ends and the events until `deliverEvents`, each with the list that a delivery walks, which the next one reuses.
+    // What an animator asks its blend node: the blend node, and the weights of the layers that it writes through a view of them, which the blend makes once. A blend node may run code of the app, so the animators ask in `startPhase`, before any pool walks its animators. The animator is null once it is gone or holds another blend.
+    struct Blending {
+        Entry* entry = nullptr;
+        animation::AnimationPlugin::BlendNode node{};
+        std::vector<float> weights{};
+        varn::dataview::DataView view{};
+    };
+
+    // The blends that ask their blend nodes before the phase, the values of the tracks of plugins that the pools of every tree keep until the phase ends and the events until `deliverEvents`, each with the list that a delivery walks, which the next one reuses.
     struct Queue {
+        std::vector<std::shared_ptr<Blending>> blends;
         std::vector<TrackValue> trackValues;
         std::vector<TrackValue> writingTracks;
         std::vector<Pending> pending;
@@ -138,12 +149,10 @@ class AnimatorComponent2D final : public nodes::ComponentType {
         // The tracks of the channels of the skeleton, in the order of its channels, which the animator hands the values of its pose in every update.
         std::shared_ptr<const std::vector<animation::AnimationPlugin::Track>> tracks{};
 
-        // The blend with its blend node, its parameter, and the weights that the blend node writes through a view of them, which the blend makes once.
+        // The blend with its parameter and what it asks its blend node, which a new blend makes.
         std::optional<Animator2D::Blend> blend{};
-        std::optional<animation::AnimationPlugin::BlendNode> blendNode{};
         math::Vec2 blendParameter{};
-        std::vector<float> blendWeights{};
-        varn::dataview::DataView blendView{};
+        std::shared_ptr<Blending> blending{};
 
         // The clips of the blend trees that a state graph player blends over the clip of the animator, which take the share `treeWeight` of the pose together, with the weights of each bone that the clips sum up in an update and the shares they take, which every update reuses.
         std::vector<std::unique_ptr<TreeLeaf>> treeLeaves{};
@@ -156,6 +165,9 @@ class AnimatorComponent2D final : public nodes::ComponentType {
         Pose2D::Snapshot faded{};
 
         static void describe(core::TypeBuilder<Entry>& type);
+
+        // Tells what outlives the animator, its listeners and its blend, that it is gone.
+        void leave() const noexcept;
 
         // The name of the clip that plays, which plays from its start once the skeleton holds a clip of that name, or stops the animator while it holds none.
         [[nodiscard]] const std::string& getClip() const noexcept {
@@ -193,9 +205,6 @@ class AnimatorComponent2D final : public nodes::ComponentType {
 
         // Sets the blend or takes it away, with the errors of `Animator2D::setBlend`.
         void setBlend(std::optional<Animator2D::Blend> value);
-
-        // Asks the blend node for the weights of the layers of the blend. Throws `std::logic_error` for a blend node that left its registry and for a weight outside 0 to 1.
-        void runBlend(float deltaSeconds);
 
         // Queues the value of each target of the tracks in the pose. Throws `std::logic_error` for a track that left its registry.
         void queueTracks() const;
@@ -298,6 +307,7 @@ class AnimatorComponent2D final : public nodes::ComponentType {
             return entries[index].get();
         }
         void copy(std::size_t index, const nodes::Node& node) override;
+        void gatherQuestions(nodes::Phase phase, const Batch& batch) override;
         void run(nodes::Phase phase, const Batch& batch) override;
 
         // Whether an animator whose node is on plays a clip that moves, crossfades or fades the weight of a layer.
@@ -336,6 +346,9 @@ class AnimatorComponent2D final : public nodes::ComponentType {
     }
     [[nodiscard]] std::unique_ptr<nodes::ComponentPool> createPool(nodes::NodeTree& tree) const override;
 
+    // Asks the blend nodes of the animators that play for the weights of their layers, before any animator moves. A blend node that fails keeps no other from its weights, and the first failure is thrown once they all answered.
+    void startPhase(nodes::Phase phase, float seconds) const override;
+
     // Hands the tracks of plugins the values that the animators of every tree posed in the phase, once no animator moves. A track that fails keeps no other from its value, and the first failure is thrown once they all took theirs.
     void finishPhase(nodes::Phase phase, float seconds) const override;
 
@@ -343,6 +356,9 @@ class AnimatorComponent2D final : public nodes::ComponentType {
     void deliverEvents() const;
 
   private:
+    // Asks a blend node and gives the layers of its animator the weights. Throws `std::logic_error` for a blend node that left its registry and for a weight outside 0 to 1.
+    static void runBlend(Blending& blending, float deltaSeconds);
+
     static constexpr std::array<nodes::Phase, 1> kPhases{nodes::Phase::Update};
     static constexpr std::array<nodes::Dimension, 1> kDimensions{nodes::Dimension::TwoD};
 
