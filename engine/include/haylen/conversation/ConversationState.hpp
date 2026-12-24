@@ -84,6 +84,7 @@ class ConversationState final {
     // Emits the commands that ran on `commanded`, in order, once something listens, so the commands before the first listener wait for it. The state never emits while it runs steps, so a listener may advance it.
     void deliverCommands();
 
+    // Keeps the whole walk with the commands that wait for `deliverCommands`, which the restored state delivers first. A save inside a listener of a command keeps the commands after it.
     [[nodiscard]] core::Json save() const;
 
     // Rebuilds a state from `save`, and throws `std::invalid_argument` with the sentence that names the key of the save that does not fit the conversation.

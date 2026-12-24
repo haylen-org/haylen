@@ -162,7 +162,7 @@ print(#missing .. ' texts are not keys of the catalog yet.')
 
 ## Saving and resuming
 
-A walk can stop anywhere and come back later, even after the app quits. The method [`state:save`](../lua-api/conversation.md#statesave) returns a table of plain values with everything the walk knows, and [`talk:restore`](../lua-api/conversation.md#talkrestoresaved) builds a walk that stands exactly where the saved one stood, with the same line, choices, variables, visits and generator. The table goes straight into a save slot of [`haylen.storage`](storage.md).
+A walk can stop anywhere and come back later, even after the app quits. The method [`state:save`](../lua-api/conversation.md#statesave) returns a table of plain values with everything the walk knows, and [`talk:restore`](../lua-api/conversation.md#talkrestoresaved) builds a walk that stands exactly where the saved one stood, with the same line, choices, variables, visits and generator. A game may save inside a listener of a command: the commands that come after it are part of the save, and the restored walk hands them over first. The table goes straight into a save slot of [`haylen.storage`](storage.md).
 
 ```lua
 local assets = require('haylen.assets')

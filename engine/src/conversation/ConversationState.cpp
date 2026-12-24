@@ -288,9 +288,14 @@ core::Json ConversationState::save() const {
         offered.push_back(choice.index);
     }
 
+    core::Json waiting = core::Json::array();
+    for (const Command& command : commands) {
+        waiting.push_back({{"name", command.name}, {"arguments", command.arguments}});
+    }
+
     math::Random::State state{};
     random.save(state);
-    return {{"node", conversation->getNode(node).name}, {"step", step}, {"started", started}, {"finished", finished}, {"variables", variables}, {"visits", std::move(visited)}, {"chosen", chosen}, {"line", std::move(shown)}, {"offering", offering}, {"choices", std::move(offered)}, {"random", std::vector<std::string>{std::to_string(state[0]), std::to_string(state[1]), std::to_string(state[2]), std::to_string(state[3])}}};
+    return {{"node", conversation->getNode(node).name}, {"step", step}, {"started", started}, {"finished", finished}, {"variables", variables}, {"visits", std::move(visited)}, {"chosen", chosen}, {"commands", std::move(waiting)}, {"line", std::move(shown)}, {"offering", offering}, {"choices", std::move(offered)}, {"random", std::vector<std::string>{std::to_string(state[0]), std::to_string(state[1]), std::to_string(state[2]), std::to_string(state[3])}}};
 }
 
 std::shared_ptr<ConversationState> ConversationState::restore(std::shared_ptr<const Conversation> graph, const Extensions& added, const core::Json& saved) {
@@ -320,6 +325,11 @@ std::shared_ptr<ConversationState> ConversationState::restore(std::shared_ptr<co
     }
 
     state.chosen = readTexts(reader, "chosen");
+    for (const core::JsonReader& item : readList(reader, "commands")) {
+        const std::optional<core::JsonReader> arguments = item.find("arguments");
+        state.commands.push_back({.name = item.at("name").readText(), .arguments = arguments ? arguments->getValue() : core::Json()});
+    }
+
     if (const std::optional<core::JsonReader> shown = reader.find("line"); shown && !shown->getValue().is_null()) {
         state.line = Line{.speaker = shown->at("speaker").readText(), .text = shown->at("text").readText(), .tags = readTexts(*shown, "tags")};
     }

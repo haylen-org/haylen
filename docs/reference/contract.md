@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 448 of the contract.
+The engine follows version 449 of the contract.
 
 ## The context ai
 
@@ -2754,7 +2754,7 @@ In Lua: the module `haylen.conversation` reaches it.
 | `getVariable(walk: handle<Walk>, name: string)` | `variant` | `frame` | `stale` | Returns the value of a variable of a walk. |
 | `setVariable(walk: handle<Walk>, name: string, value: variant)` | Nothing | `frame` | `invalid`, `stale` | Sets a variable of a walk, which the conditions of the next steps read. |
 | `takeCommands(walk: handle<Walk>, commands: sink<Command>)` | Nothing | `frame` | `stale` | Writes the commands of the app that a walk ran since the last call, in the order they ran, and forgets them. |
-| `save(walk: handle<Walk>)` | `string` | `frame` | `stale` | Keeps the state of a walk as text, which `restore` takes, so a saved game resumes the conversation where it stood. The commands that `takeCommands` did not take yet are no part of it, so take them first. The text stays valid until the next call of the service. |
+| `save(walk: handle<Walk>)` | `string` | `frame` | `stale` | Keeps the state of a walk as text, which `restore` takes, so a saved game resumes the conversation where it stood. The commands that `takeCommands` did not take yet are part of it, and the restored walk hands them over first. The text stays valid until the next call of the service. |
 
 #### The struct `Conversations.Options` of conversation
 

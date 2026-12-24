@@ -332,7 +332,7 @@ print(state.line.key) -- smith.hello
 
 ### talk:restore(saved)
 
-Returns a new [`ConversationState`](#conversationstate) that resumes from the table `saved`, which [`state:save()`](#statesave) returned. It stands at the same node and step, with the same line, choices, variables, visits, used choices and generator. A save still fits a conversation that changed since, such as after an update of the app, while the node it stands at and the choices it offered still exist. Visits of nodes that the conversation lost are dropped, and a step past the end of its node counts as the end.
+Returns a new [`ConversationState`](#conversationstate) that resumes from the table `saved`, which [`state:save()`](#statesave) returned. It stands at the same node and step, with the same line, choices, variables, visits, used choices and generator. The commands that waited when it was saved reach the first listener of the new state, before those of its next steps. A save still fits a conversation that changed since, such as after an update of the app, while the node it stands at and the choices it offered still exist. Visits of nodes that the conversation lost are dropped, and a step past the end of its node counts as the end.
 
 A save that does not fit raises a sentence that names its key and the reason, such as these, or that the key is missing or needs another kind of value:
 
@@ -550,7 +550,7 @@ print(state:visits('greeting')) -- 2
 
 ### state:save()
 
-Returns a table of the whole walk: the node and step where it stands, the variables, the visits, the used choices, the line, the choices on offer and the state of the generator. It holds only plain values, so [`storage.writeSlot`](storage.md#storagewriteslotslot-data-summary) keeps it as it is, and [`talk:restore`](#talkrestoresaved) resumes it. Commands that no listener received yet are not part of it.
+Returns a table of the whole walk: the node and step where it stands, the variables, the visits, the used choices, the line, the choices on offer, the commands that no listener received yet and the state of the generator. It holds only plain values, so [`storage.writeSlot`](storage.md#storagewriteslotslot-data-summary) keeps it as it is, and [`talk:restore`](#talkrestoresaved) resumes it. A save inside a listener of [`'command'`](#events) keeps the commands after the one that the listener hears.
 
 ```lua
 local assets = require('haylen.assets')

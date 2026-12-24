@@ -325,6 +325,28 @@ TEST_F(ConversationTest, DeliversCommandsInOrderWhenAListenerAdvances) {
     EXPECT_EQ(lineOf(state).text, "y");
 }
 
+// A game that saves itself when a command arrives loses none of the commands after it.
+TEST_F(ConversationTest, ASaveInsideAListenerKeepsTheCommandsThatWait) {
+    const std::shared_ptr<const Conversation> forge = read(R"({"nodes": {"a": {"steps": [{"command": "first"}, {"command": "second", "arguments": {"item": "sword"}}, {"command": "third"}, {"text": "x"}]}}})");
+    ConversationState state(forge, extensions, haylen::core::Json(), 1);
+    state.start("a");
+    haylen::core::Json saved;
+    // clang-format off
+    const haylen::core::Connection saving = state.commanded.connect([&saved, &state](std::string_view name, const haylen::core::Json&) {
+        if (name == "first") {
+            saved = state.save();
+        }
+    });
+    // clang-format on
+    state.deliverCommands();
+
+    const std::shared_ptr<ConversationState> restored = ConversationState::restore(forge, extensions, haylen::core::Json::parse(saved.dump()));
+    std::vector<std::string> heard;
+    const haylen::core::Connection listening = restored->commanded.connect([&heard](std::string_view name, const haylen::core::Json& arguments) { heard.push_back(std::string(name) + " " + arguments.dump()); });
+    restored->deliverCommands();
+    EXPECT_EQ(heard, (std::vector<std::string>{R"(second {"item":"sword"})", "third {}"}));
+}
+
 TEST_F(ConversationTest, SavesAndRestoresWhereItStood) {
     const std::shared_ptr<const Conversation> smith = read(kSmith);
     ConversationState state(smith, extensions, haylen::core::Json(), 11);

@@ -453,7 +453,7 @@
         },
         {
           "name": "save",
-          "documentation": "Keeps the state of a walk as text, which `restore` takes, so a saved game resumes the conversation where it stood. The commands that `takeCommands` did not take yet are no part of it, so take them first. The text stays valid until the next call of the service.",
+          "documentation": "Keeps the state of a walk as text, which `restore` takes, so a saved game resumes the conversation where it stood. The commands that `takeCommands` did not take yet are part of it, and the restored walk hands them over first. The text stays valid until the next call of the service.",
           "thread": "frame",
           "errors": [
             "stale"
