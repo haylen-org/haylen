@@ -80,7 +80,8 @@ void Xr::start(core::Engine& value, core::LifetimesClient lifetimes, input::Devi
     runtimes->setLeaving([this](HaylenHandle handle) { forget(handle); });
     // clang-format off
     extensions.start(lifetimes, [this](HaylenHandle handle) {
-        for (const std::shared_ptr<Session>& session : sessions) {
+        const std::vector<std::shared_ptr<Session>> open = sessions;
+        for (const std::shared_ptr<Session>& session : open) {
             session->detach(handle);
         }
     });
@@ -122,11 +123,13 @@ void Xr::stop() noexcept {
     engine = nullptr;
 }
 
-// Every running session reads the frame of its runtime and its extensions before the app updates, so the app updates and draws with the poses that the runtime predicts for the moment this frame shows, and the crossings of the bounds and the changes of what the sessions track reach the listeners once every session began its frame, since a listener may open or close sessions.
+// Every running session reads the frame of its runtime and its extensions before the app updates, so the app updates and draws with the poses that the runtime predicts for the moment this frame shows, and the crossings of the bounds and the changes of what the sessions track reach the listeners once every session began its frame, since a listener may open or close sessions. A runtime or an extension may open another one while its frame begins, which begins its own with the next frame.
 void Xr::beginFrames() {
     crossings.clear();
     trackingChanges.clear();
-    for (const std::shared_ptr<Session>& session : sessions) {
+    const std::size_t count = sessions.size();
+    for (std::size_t index = 0; index < count; ++index) {
+        const std::shared_ptr<Session> session = sessions[index];
         if (session->isRunning()) {
             session->beginFrame();
         }
@@ -174,14 +177,18 @@ void Xr::publishTracking() {
 }
 
 void Xr::endFrames() {
-    for (const std::shared_ptr<Session>& session : sessions) {
+    const std::size_t count = sessions.size();
+    for (std::size_t index = 0; index < count; ++index) {
+        const std::shared_ptr<Session> session = sessions[index];
         session->endFrame();
     }
 }
 
 // A session whose owner ended and a session that its runtime ended let the runtime go here, outside the callbacks of the runtime, and leave the list, so nothing of either stays with the engine.
 void Xr::collect() {
-    for (const std::shared_ptr<Session>& session : sessions) {
+    const std::size_t count = sessions.size();
+    for (std::size_t index = 0; index < count; ++index) {
+        const std::shared_ptr<Session> session = sessions[index];
         if (session->getOwner().isEnded() || session->getState() == Session::State::Ended) {
             session->release();
         } else {
