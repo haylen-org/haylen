@@ -87,16 +87,17 @@ function Queue:clear()
     end)
 end
 
--- The entries of the songs after the one that plays, with ids from their place, since a song may come twice.
+-- The entries of the songs after the one that plays. A song may come twice, so its id also counts how often it came before, and an entry keeps its id and the focus as the songs around it move.
 function Queue:showQueue()
     local track = Player.current()
     self.gui:set('nowCover', {image = track and track.cover or Shell.blankCover})
     self.gui:set('nowName', {text = track and track.name or 'Nothing plays'})
     self.gui:set('nowArtist', {text = track and track.artistName or ''})
-    local entries = {}
+    local entries, seen = {}, {}
     for index = Player.index + 1, #Player.queue do
         local upcoming = Player.queue[index]
-        entries[#entries + 1] = {id = 'entry-' .. index .. '-' .. upcoming.id, type = 'entry', name = upcoming.name, artist = upcoming.artistName, cover = upcoming.cover, duration = upcoming.durationText}
+        seen[upcoming.id] = (seen[upcoming.id] or 0) + 1
+        entries[#entries + 1] = {id = upcoming.id .. '-' .. seen[upcoming.id], type = 'entry', name = upcoming.name, artist = upcoming.artistName, cover = upcoming.cover, duration = upcoming.durationText}
     end
     self.list:setItems(entries)
     self.gui:set('nextLabel', {text = #entries == 1 and 'Next up, 1 song' or string.format('Next up, %d songs', #entries)})
