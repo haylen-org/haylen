@@ -20,7 +20,7 @@ class DerivedThemes final {
   public:
     using Shared = std::shared_ptr<const Theme>;
     using Stack = core::NamedStack<Shared>;
-    using Builder = std::function<Theme(const core::JsonReader& definition, const Theme& base)>;
+    using Builder = std::function<Shared(const core::JsonReader& definition, const Theme& base)>;
 
     // Throws when the base that a theme of the name takes starts from a theme of that name itself.
     void requireNoCircle(const Stack& stack, std::string_view name, std::string_view base) const;

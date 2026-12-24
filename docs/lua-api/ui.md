@@ -3276,7 +3276,7 @@ print(table.concat(ui.themes(), ', '))
 
 #### ui.loadTheme(path, base)
 
-Loads a [theme file](#theme-files) from the package assets as the asset type `theme` of [`haylen.assets`](assets.md#asset-types) and registers the theme under its name. The theme starts from the registered theme `base`, which is `'dark'` by default, so the file lists only what it changes. It builds again whenever another theme answers the name of its base, such as after a hot reload of the file of the base, through any number of bases. Once no theme of that name is left, it keeps its look and the log says so, until one comes back. The images of its surfaces and the fonts that `fontFiles` lists load first, and the function registers those fonts. A theme with the name of a registered theme replaces it, and when that theme is active, the change shows at once. The UI keeps the asset while the app runs, so hot reload builds the theme again whenever its file changes. It returns the theme name and does not switch to it.
+Loads a [theme file](#theme-files) from the package assets as the asset type `theme` of [`haylen.assets`](assets.md#asset-types) and registers the theme under its name. The theme starts from the registered theme `base`, which is `'dark'` by default, so the file lists only what it changes. It builds again whenever another theme answers the name of its base, such as after a hot reload of the file of the base, through any number of bases. Once no theme of that name is left, it keeps its look and the log says so, until one comes back. The images of its surfaces and the fonts that `fontFiles` lists load first, and the theme brings [those fonts](#fonts). A theme with the name of a registered theme replaces it, and when that theme is active, the change shows at once. The UI keeps the asset while the app runs, so hot reload builds the theme again whenever its file changes. It returns the theme name and does not switch to it.
 
 These errors can happen:
 
@@ -3318,7 +3318,7 @@ A theme file is a JSON object in the package assets. It starts from a base theme
 | `colors` | object | [Color roles](#theme-colors) mapped to colors. |
 | `metrics` | object | [Metrics](#theme-metrics) mapped to non-negative numbers in design units. |
 | `fonts` | object | [Font roles](#theme-fonts) mapped to `{"font": name, "size": number, "bold": boolean, "italic": boolean, "ligatures": boolean}`, where every key is optional and the size is the size of the em square. |
-| `fontFiles` | object | Font names mapped to TrueType or OpenType files in the package assets. The function `ui.loadTheme` registers them, unless a font with that name already exists. |
+| `fontFiles` | object | Font names mapped to TrueType or OpenType files in the package assets. The theme brings them, unless the app or the engine has a font family of that name, and they leave with the theme. |
 | `surfaces` | object | [Surfaces](#theme-surfaces) mapped to nine-slice images, or to `null` to go back to flat colors. |
 | `sounds` | object | [Interactions](#theme-sounds) mapped to the sounds they play, or to `null` or `false` to play nothing. |
 | `imageFilter` | string | The texture filter of the pictures components show: `'nearest'`, the default, for pixel art at whole scales, `'pixelArt'` for pixel art at any scale, or `'linear'` for painted art that the screen scales. It covers the pictures of `image`, `icon`, `imageButton`, `avatar`, `circularProgress` and the touch controls. A switch to a theme with another filter loads the pictures again. |
@@ -3711,7 +3711,7 @@ A family gives every text component of the roles that name it its faces and fall
 - A theme role can name a family whose regular face is a TrueType or OpenType font, and the components take the TrueType faces and fallbacks of the family.
 - A bitmap font, or a family with a bitmap regular face, serves only `ui.richText` and `[font=name]` tags.
 
-The `fontFiles` of a theme add a family for each file whose name no family of the library answers, which lasts as long as the UI runs. A theme role whose name no family answers raises `The theme "<theme>" uses the font "<font>", which is neither a family of "graphics.addFontFamily" nor listed in "fontFiles".`.
+The `fontFiles` of a theme add a family for each file, which belongs to the theme and leaves with it. So a theme file that names another font file after a hot reload draws its text with that one. A name that a family of the app or of the engine answers keeps that family, and of two themes that bring a family of one name, the one added last answers. A theme role whose name no family answers raises `The theme "<theme>" uses the font "<font>", which is neither a family of "graphics.addFontFamily" nor listed in "fontFiles".`.
 
 ```lua
 local assets = require('haylen.assets')

@@ -876,6 +876,7 @@ set(HAYLEN_TEST_SOURCES
   ui/style/StyleWriterTests.cpp
   ui/style/ThemeTokenTests.cpp
   ui/TextEditorTests.cpp
+  ui/ThemeFontsTests.cpp
   ui/ThemeTests.cpp
   ui/ThemesServiceTests.cpp
   ui/TimePickerTests.cpp

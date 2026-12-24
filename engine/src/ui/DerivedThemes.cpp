@@ -79,7 +79,7 @@ void DerivedThemes::rebuild(Stack& stack, const Builder& build, Derived& derived
     }
 
     try {
-        auto built = std::make_shared<const Theme>(build(derived.reader, *base));
+        Shared built = build(derived.reader, *base);
         stack.replace(derived.theme, built);
         derived.theme = std::move(built);
     } catch (const std::exception& failure) {

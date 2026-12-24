@@ -74,6 +74,7 @@
 #include "ui/PresentationView.hpp"
 #include "ui/SoundLibrary.hpp"
 #include "ui/SurfaceRunner.hpp"
+#include "ui/ThemeFonts.hpp"
 #include "ui/VideoLibrary.hpp"
 #include "ui/components/BuiltInComponents.hpp"
 #include "ui/editing/TextEditMenuView.hpp"
@@ -84,7 +85,7 @@
 
 namespace haylen::ui {
 
-Ui::Ui() : derivedThemes(std::make_unique<ui::DerivedThemes>()) {
+Ui::Ui() : derivedThemes(std::make_unique<ui::DerivedThemes>()), themeFonts(std::make_unique<ui::ThemeFonts>()) {
     for (ui::Theme theme : {ui::Theme::dark(), ui::Theme::light(), ui::Theme::darkHighContrast(), ui::Theme::lightHighContrast(), ui::Theme::debug()}) {
         const auto added = std::make_shared<const ui::Theme>(std::move(theme));
         themes.add(added->getName(), added, {});
@@ -1207,35 +1208,34 @@ void Ui::checkComponentStyles(const ui::Theme& theme) const {
 }
 
 core::Connection Ui::addTheme(ui::Theme theme, core::Lifetime lifetime) {
-    core::Connection connection = placeTheme(std::move(theme), std::move(lifetime)).connection;
+    core::Connection connection = placeTheme(std::make_shared<const ui::Theme>(std::move(theme)), std::move(lifetime));
     noticeThemes();
     return connection;
 }
 
-Ui::AddedTheme Ui::placeTheme(ui::Theme theme, core::Lifetime lifetime) {
-    if (theme.getName() == ui::Theme::kDebugName) {
+core::Connection Ui::placeTheme(const std::shared_ptr<const ui::Theme>& theme, core::Lifetime lifetime) {
+    if (theme->getName() == ui::Theme::kDebugName) {
         throw std::invalid_argument("The theme name \"debug\" belongs to the windows of the debug tools. Give the theme another name.");
     }
 
     if (components) {
-        checkComponentStyles(theme);
+        checkComponentStyles(*theme);
     }
 
-    const std::string name = theme.getName();
+    const std::string& name = theme->getName();
     const bool standing = !lifetime.hasOwner();
-    const auto added = std::make_shared<const ui::Theme>(std::move(theme));
-    core::Connection connection = themes.add(name, added, std::move(lifetime));
+    core::Connection connection = themes.add(name, theme, std::move(lifetime));
     if (standing) {
         core::Connection before = std::exchange(standingThemes[name], connection);
         before.disconnect();
     }
 
-    answeredThemes.try_emplace(name, added);
+    answeredThemes.try_emplace(name, theme);
     if (sounds) {
-        sounds->load(*added);
+        sounds->load(*theme);
     }
 
-    return {.theme = added, .connection = std::move(connection)};
+    return connection;
 }
 
 void Ui::noticeThemes() {
@@ -1247,9 +1247,9 @@ void Ui::noticeThemes() {
     // The themes over the ones that changed build again first, so each name changes what shows once.
     // clang-format off
     derivedThemes->follow(themes, [this](const core::JsonReader& definition, const ui::Theme& base) {
-        ui::Theme built = buildTheme(*owner, definition, base);
-        checkComponentStyles(built);
-        sounds->load(built);
+        std::shared_ptr<const ui::Theme> built = buildTheme(*owner, definition, base);
+        checkComponentStyles(*built);
+        sounds->load(*built);
         return built;
     });
     // clang-format on
@@ -1434,42 +1434,36 @@ Ui::AddedTheme Ui::deriveTheme(core::Engine& engine, const core::JsonReader& def
     }
 
     const std::shared_ptr<const ui::Theme> from = *found;
-    ui::Theme theme = buildTheme(engine, definition, *from);
-    derivedThemes->requireNoCircle(themes, theme.getName(), base);
-    AddedTheme added = placeTheme(std::move(theme), std::move(lifetime));
-    derivedThemes->add(added.theme, from, definition, std::string(base), added.connection);
+    const std::shared_ptr<const ui::Theme> theme = buildTheme(engine, definition, *from);
+    derivedThemes->requireNoCircle(themes, theme->getName(), base);
+    core::Connection connection = placeTheme(theme, std::move(lifetime));
+    derivedThemes->add(theme, from, definition, std::string(base), connection);
     noticeThemes();
 
     // A theme that covers its own base builds again over the one that it covers, once the one of its name before it left.
-    const std::shared_ptr<const ui::Theme>* answering = themes.find(added.theme->getName());
-    return {.theme = answering != nullptr ? *answering : added.theme, .connection = std::move(added.connection)};
+    const std::shared_ptr<const ui::Theme>* answering = themes.find(theme->getName());
+    return {.theme = answering != nullptr ? *answering : theme, .connection = std::move(connection)};
 }
 
-ui::Theme Ui::buildTheme(core::Engine& engine, const core::JsonReader& definition, const ui::Theme& base) {
+std::shared_ptr<const ui::Theme> Ui::buildTheme(core::Engine& engine, const core::JsonReader& definition, const ui::Theme& base) {
     // clang-format off
-    ui::Theme theme = ui::Theme::fromJson(definition, base, [this, &engine](std::string_view path, graphics::Texture::Options options) {
+    ui::Theme read = ui::Theme::fromJson(definition, base, [this, &engine](std::string_view path, graphics::Texture::Options options) {
         return images->isVector(path) ? std::nullopt : std::optional(engine.getAssets().load<graphics::Texture>("texture", path, graphics::TextureAssetOptions::write(options)));
     });
     // clang-format on
     text::FontLibrary& library = engine.getService<text::FontLibrary>();
-    for (const auto& [name, file] : theme.getFontFiles()) {
-        if (!library.findFamily(name)) {
-            const text::FontFamily::Faces faces{.regular = engine.getAssets().load<std::shared_ptr<text::Font>>("font", file), .systemFonts = library.getSystemFonts()};
-            library.addFamily(name, std::make_shared<text::FontFamily>(faces), pluginLifetime);
-        }
-    }
-
+    const std::shared_ptr<const ui::Theme> theme = themeFonts->bring(library, std::move(read), [&engine](const std::string& file) { return engine.getAssets().load<std::shared_ptr<text::Font>>("font", file); });
     for (std::size_t index = 0; index < ui::Theme::kFontCount; ++index) {
-        const std::string& font = theme.getFont(static_cast<ui::Theme::Font>(index)).font;
+        const std::string& font = theme->getFont(static_cast<ui::Theme::Font>(index)).font;
         if (!library.findFamily(font)) {
-            throw std::invalid_argument("The theme \"" + theme.getName() + "\" uses the font \"" + font + "\", which is neither a family of \"graphics.addFontFamily\" nor listed in \"fontFiles\".");
+            throw std::invalid_argument("The theme \"" + theme->getName() + "\" uses the font \"" + font + "\", which is neither a family of \"graphics.addFontFamily\" nor listed in \"fontFiles\".");
         }
     }
 
     for (std::size_t index = 0; index < ui::Theme::kSoundCount; ++index) {
-        const ui::Theme::Cue* cue = theme.getSound(static_cast<ui::Theme::Sound>(index));
+        const ui::Theme::Cue* cue = theme->getSound(static_cast<ui::Theme::Sound>(index));
         if (cue != nullptr && !engine.getAssets().exists(cue->sound)) {
-            throw std::invalid_argument("The theme \"" + theme.getName() + "\" plays the sound file \"" + cue->sound + "\", which the package does not hold.");
+            throw std::invalid_argument("The theme \"" + theme->getName() + "\" plays the sound file \"" + cue->sound + "\", which the package does not hold.");
         }
     }
 
