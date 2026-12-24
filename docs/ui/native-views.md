@@ -253,6 +253,7 @@ A view of the `texture` mode draws itself into a bitmap every time it changes, w
 | Below Android 13 a view takes the smallest radius of its corners on every corner. | The outline of a view takes a path of its own only from Android 13. |
 | A view of the `texture` mode that holds a `SurfaceView` or a `TextureView` fails. | Those views draw outside the drawing of the view, so a bitmap never holds their pixels. |
 | A view fails when its activity goes away. | Every view belongs to the window of the activity that showed it. |
+| A view whose code throws fails with the message of the exception, and the log keeps its stack. | A plugin never takes the app down. |
 
 ## Windows and Linux
 

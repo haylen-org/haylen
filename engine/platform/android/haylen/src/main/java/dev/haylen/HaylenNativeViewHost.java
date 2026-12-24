@@ -26,6 +26,7 @@ import android.widget.FrameLayout;
 import dev.haylen.plugin.HaylenVideoStream;
 import dev.haylen.plugin.HaylenView;
 import java.util.ArrayList;
+import java.util.function.Consumer;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -119,11 +120,13 @@ final class HaylenNativeViewHost extends FrameLayout {
             return;
         }
 
+        boolean streamed = request.mode().equals("stream");
+        View shown = null;
         try {
             view = factory.make(request);
-        } catch (RuntimeException | LinkageError error) {
-            Log.e(TAG, "The native view \"" + request.name() + "\" of the plugin \"" + request.plugin() + "\" threw while it was made.", error);
-            fail("The native view \"" + request.name() + "\" of the plugin \"" + request.plugin() + "\" could not be made: " + error.getMessage());
+            shown = view == null || streamed ? null : view.view();
+        } catch (Exception | LinkageError error) {
+            failWith("could not be made", error);
             return;
         }
 
@@ -135,11 +138,10 @@ final class HaylenNativeViewHost extends FrameLayout {
             return;
         }
 
-        if (request.mode().equals("stream")) {
+        if (streamed) {
             return;
         }
 
-        View shown = view.view();
         if (shown == null) {
             fail("The native view \"" + request.name() + "\" of the plugin \"" + request.plugin() + "\" gives no view, which a view of the \"" + request.mode() + "\" mode needs.");
             return;
@@ -163,11 +165,35 @@ final class HaylenNativeViewHost extends FrameLayout {
         release();
     }
 
+    // Kotlin throws the checked exceptions of Java without declaring them, such as the `JSONException` of a parameter that is missing, so every exception of a plugin fails its view and none ends the app.
+    private void failWith(String what, Throwable error) {
+        String sentence = "The native view \"" + request.name() + "\" of the plugin \"" + request.plugin() + "\" " + what;
+        Log.e(TAG, sentence + ".", error);
+        fail(sentence + ": " + HaylenBridge.reason(error));
+    }
+
+    private void call(String method, Consumer<HaylenView> work) {
+        try {
+            work.accept(view);
+        } catch (Exception | LinkageError error) {
+            failWith("failed in \"" + method + "\"", error);
+        }
+    }
+
+    private boolean takesFocus(String entry) {
+        try {
+            return view.focus(entry);
+        } catch (Exception | LinkageError error) {
+            failWith("failed in \"focus\"", error);
+            return true;
+        }
+    }
+
     // Places the view where its node lies in this frame, after the transform of the node, which turns and scales the frame about its origin.
     void place(Frame value) {
         placed = value;
         order = value.order() * 2;
-        if (view == null || view.view() == null) {
+        if (view == null || frame.getChildCount() == 0) {
             return;
         }
 
@@ -194,7 +220,7 @@ final class HaylenNativeViewHost extends FrameLayout {
         setVisibility(value.visible() || texture ? VISIBLE : INVISIBLE);
         if (shown != value.visible()) {
             shown = value.visible();
-            view.setVisible(shown);
+            call("setVisible", held -> held.setVisible(shown));
         }
     }
 
@@ -224,7 +250,8 @@ final class HaylenNativeViewHost extends FrameLayout {
 
     void setParams(String json) {
         if (view != null) {
-            view.setParams(parse(json));
+            JSONObject params = parse(json);
+            call("setParams", held -> held.setParams(params));
         }
     }
 
@@ -236,7 +263,7 @@ final class HaylenNativeViewHost extends FrameLayout {
 
         JSONObject event = parse(json);
         if (request.mode().equals("stream")) {
-            view.pointer(event);
+            call("pointer", held -> held.pointer(event));
             return;
         }
 
@@ -251,7 +278,7 @@ final class HaylenNativeViewHost extends FrameLayout {
 
         JSONObject event = parse(json);
         if (request.mode().equals("stream")) {
-            view.key(event);
+            call("key", held -> held.key(event));
             return;
         }
 
@@ -274,7 +301,7 @@ final class HaylenNativeViewHost extends FrameLayout {
         }
 
         if (request.mode().equals("stream")) {
-            view.text(text);
+            call("text", held -> held.text(text));
             return;
         }
 
@@ -290,7 +317,7 @@ final class HaylenNativeViewHost extends FrameLayout {
     }
 
     void focus(boolean last) {
-        if (view == null || view.view() == null || view.focus(last ? "last" : "first")) {
+        if (view == null || frame.getChildCount() == 0 || takesFocus(last ? "last" : "first")) {
             return;
         }
 
@@ -323,7 +350,11 @@ final class HaylenNativeViewHost extends FrameLayout {
         if (view != null) {
             HaylenView ended = view;
             view = null;
-            ended.dispose();
+            try {
+                ended.dispose();
+            } catch (Exception | LinkageError error) {
+                Log.e(TAG, "The native view \"" + request.name() + "\" of the plugin \"" + request.plugin() + "\" failed in \"dispose\".", error);
+            }
         }
     }
 

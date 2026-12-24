@@ -198,7 +198,7 @@ final class HaylenPlugins {
             for (Loaded entry : stopping) {
                 try {
                     entry.plugin.stop(entry.context);
-                } catch (RuntimeException error) {
+                } catch (Exception | LinkageError error) {
                     Log.e(TAG, "The plugin \"" + entry.context.id() + "\" failed to stop.", error);
                 }
 
@@ -239,12 +239,12 @@ final class HaylenPlugins {
         notifyPlugins("onTrimMemory", plugin -> plugin.onTrimMemory(level));
     }
 
-    // Hands an event to every plugin in load order. A plugin that fails is logged, and the plugins after it still hear the event, so a plugin never takes the app down.
+    // Hands an event to every plugin in load order. A plugin that fails is logged, and the plugins after it still hear the event, so a plugin never takes the app down, also with a checked exception, which Kotlin throws without declaring it.
     private static void notifyPlugins(String event, Consumer<HaylenPlugin> call) {
         for (Loaded entry : state().loaded) {
             try {
                 call.accept(entry.plugin);
-            } catch (RuntimeException error) {
+            } catch (Exception | LinkageError error) {
                 Log.e(TAG, "The plugin \"" + entry.context.id() + "\" failed in \"" + event + "\".", error);
             }
         }
