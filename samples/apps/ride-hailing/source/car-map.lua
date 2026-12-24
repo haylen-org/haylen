@@ -90,7 +90,7 @@ function CarMap:init(drive, zoom, guidance)
     self.drive, self.zoomLevel, self.guidance = drive, zoom, guidance
     self.angle, self.units, self.night, self.panX, self.panY = nil, CarMap.straightUnits, nil, 0, 0
     self.recentering = false
-    self.previewTrip, self.overview = nil, 0
+    self.previewTrip, self.overview, self.overviewRoute = nil, 0, nil
     self.area = nil
     self.view = m.identity()
     self.camera = graphics2d.newCamera()
@@ -143,6 +143,11 @@ function CarMap:preview(trip)
     self.previewTrip = trip and self.guidance.routes[trip] and trip or nil
 end
 
+-- Returns the route of the trip that the driver previews, or `nil` without a preview and once the car reached the destination of that trip.
+function CarMap:previewRoute()
+    return self.previewTrip and self.guidance.routes[self.previewTrip]
+end
+
 -- Whether the route of the car shows, which it does while the guidance guides it.
 function CarMap:isGuiding()
     return self.guidance.guidedTrip ~= nil and self.drive:isDriving()
@@ -172,7 +177,10 @@ function CarMap:layout(dt, width, height, scale, area, display)
         self.angle = self.angle + turn * (1 - math.exp(-dt * CarMap.turnRate))
     end
 
-    local overview = self.previewTrip and 1 or 0
+    -- The camera leaves the route of a preview that closed from where it showed it, so the map glides back to the car.
+    local previewed = self:previewRoute()
+    self.overviewRoute = previewed or self.overviewRoute
+    local overview = previewed and 1 or 0
     self.overview = overview + (self.overview - overview) * math.exp(-dt * CarMap.previewRate)
     if math.abs(self.overview - overview) < 1e-3 then
         self.overview = overview
@@ -223,9 +231,8 @@ function CarMap:placeCamera()
     local anchorY = self.areaY + self.areaHeight * CarMap.carHeight + self.panY
 
     local blend = self.overview * self.overview * (3 - 2 * self.overview)
-    local trip = self.previewTrip and self.guidance.routes[self.previewTrip]
-    if blend > 0 and trip then
-        local left, top, right, bottom = CarMap.bounds(trip)
+    if blend > 0 then
+        local left, top, right, bottom = CarMap.bounds(self.overviewRoute)
         -- The trip keeps a margin on every side, and above it the room of the name of the destination over its pin.
         local margin = CarMap.previewMargin * self.scale
         local above = margin + CarMap.destinationRoom * self.scale
@@ -333,7 +340,7 @@ end
 -- The street of the car goes on its line, where it lasts while the car drives, never beside the route ahead, which ends at the next turn.
 function CarMap:collectCandidates()
     local guidance = self.guidance
-    local trip = self.previewTrip and guidance.routes[self.previewTrip]
+    local trip = self:previewRoute()
     if trip then
         self:addPointCandidate(guidance:place(self.previewTrip).name, trip[#trip - 1], trip[#trip])
         self:addRouteCandidates(trip, 1)
@@ -732,8 +739,9 @@ function CarMap:draw(output, dt, display)
     graphics2d.pushTransform(self.view)
     Rides.city:draw(self.colors, self.visible)
     self:drawTraffic()
-    if self.previewTrip then
-        self:drawTrip()
+    local previewed = self:previewRoute()
+    if previewed then
+        self:drawTrip(previewed)
     elseif self:isGuiding() then
         self:drawRoute()
     end
@@ -773,8 +781,7 @@ function CarMap:drawRoute()
 end
 
 -- Draws the whole previewed trip from the car to its destination.
-function CarMap:drawTrip()
-    local trip = self.guidance.routes[self.previewTrip]
+function CarMap:drawTrip(trip)
     local point, colors = self.point, self.colors
     self:drawLine(trip)
     graphics2d.drawCircle(trip[1], trip[2], 8 * point, colors.pinEdge)
