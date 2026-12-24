@@ -391,7 +391,7 @@ void X11Desktop::setPassthrough(Window::Passthrough mode, std::span<const math::
     XFlush(display);
 }
 
-// The window manager moves the window once the grab of the press ends, and keeps the release of the button from the app.
+// The window manager moves the window once the grab of the press ends, and keeps the release of the button from the window.
 void X11Desktop::startDrag() {
     ::Display* display = getDisplay();
     if (display == nullptr) {
@@ -463,7 +463,9 @@ void X11Desktop::update() {
     }
 }
 
+// The window takes the release that the window manager kept as the event that the server would have sent, so SDL lets go of the button, without which it drops the next press, and brings the release to the app like every other one.
 void X11Desktop::followDrag(::Display* display) {
+    const ::Window window = getWindow();
     ::Window root = 0;
     ::Window child = 0;
     int rootX = 0;
@@ -471,13 +473,26 @@ void X11Desktop::followDrag(::Display* display) {
     int x = 0;
     int y = 0;
     unsigned int buttons = 0;
-    XQueryPointer(display, getWindow(), &root, &child, &rootX, &rootY, &x, &y, &buttons);
+    XQueryPointer(display, window, &root, &child, &rootX, &rootY, &x, &y, &buttons);
     if ((buttons & Button1Mask) != 0) {
         return;
     }
 
     dragging = false;
-    Player::handleEvent({.type = Event::Type::MouseUp, .mouseButton = input::MouseButton::Left, .position = {static_cast<float>(x), static_cast<float>(y)}});
+    XEvent event{};
+    event.xbutton.type = ButtonRelease;
+    event.xbutton.window = window;
+    event.xbutton.root = root;
+    event.xbutton.time = CurrentTime;
+    event.xbutton.x = x;
+    event.xbutton.y = y;
+    event.xbutton.x_root = rootX;
+    event.xbutton.y_root = rootY;
+    event.xbutton.state = buttons | Button1Mask;
+    event.xbutton.button = Button1;
+    event.xbutton.same_screen = True;
+    XSendEvent(display, window, False, NoEventMask, &event);
+    XFlush(display);
 }
 
 void X11Desktop::readEvents() const {

@@ -206,7 +206,7 @@ void Desktop::update() {
     const bool pressed = NSEvent.pressedMouseButtons != 0;
 
     if (dragging && (NSEvent.pressedMouseButtons & 1U) == 0) {
-        finishDrag(pixel);
+        finishDrag();
     }
 
     // The window keeps the mouse it has while a button is down, so a press that starts over the app also ends there.
@@ -235,9 +235,12 @@ void Desktop::followPointer(math::Vec2 pixel, bool inside) {
     pointerInside = inside;
 }
 
-void Desktop::finishDrag(math::Vec2 pixel) {
+// The view takes the release that the window server kept as the event that AppKit would have sent, so SDL lets go of the button, without which it drops the next press, and brings the release to the app like every other one.
+void Desktop::finishDrag() {
     dragging = false;
-    Player::handleEvent({.type = Event::Type::MouseUp, .mouseButton = input::MouseButton::Left, .position = pixel});
+    NSWindow* window = getWindow();
+    NSEvent* release = [NSEvent mouseEventWithType:NSEventTypeLeftMouseUp location:window.mouseLocationOutsideOfEventStream modifierFlags:NSEvent.modifierFlags timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:window.windowNumber context:nil eventNumber:0 clickCount:1 pressure:0.0F];
+    [window.contentView mouseUp:release];
 }
 
 } // namespace haylen::platform::apple

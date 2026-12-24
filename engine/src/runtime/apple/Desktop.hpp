@@ -42,7 +42,7 @@ class Desktop final {
     [[nodiscard]] static std::vector<Display::Mode> getModes(CGDirectDisplayID display);
     [[nodiscard]] bool isOverRegion(math::Vec2 pixel) const;
     void followPointer(math::Vec2 pixel, bool inside);
-    void finishDrag(math::Vec2 pixel);
+    void finishDrag();
 
     NSEvent* lastMouseDown = nil;
     Window::Passthrough passthrough = Window::Passthrough::Off;
