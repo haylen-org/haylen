@@ -10,7 +10,6 @@
 #include "3d/physics/ArticulationIslands3D.hpp"
 #include "3d/physics/JointValidator3D.hpp"
 #include "3d/physics/PortableState3D.hpp"
-#include "3d/physics/QueryJobs3D.hpp"
 #include "3d/physics/QueryValidator3D.hpp"
 #include "3d/physics/WorldSlots3D.hpp"
 #include "haylen/3d/physics/Articulation3D.hpp"
@@ -21,6 +20,7 @@
 #include "haylen/core/Fnv1a.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Log.hpp"
+#include "physics/BatchReads.hpp"
 #include "physics/StepScope.hpp"
 
 namespace haylen::physics3d {
@@ -59,6 +59,10 @@ PhysicsWorld3D::PhysicsWorld3D(const WorldSettings3D& initial, Backend3D& source
     }
 
     simulation = source.createSimulation(settings, jobSystem);
+    if (jobSystem != nullptr) {
+        reads = std::make_unique<physics::BatchReads<RayBatch3D>>(*jobSystem);
+    }
+
     activeBodies.reserve(static_cast<std::size_t>(settings.maxBodies));
     if (settings.interpolate) {
         motions.resize(static_cast<std::size_t>(settings.maxBodies));
@@ -84,6 +88,9 @@ void PhysicsWorld3D::destroy() noexcept {
     }
 
     destroyHooks.clear();
+    if (reads) {
+        reads->end();
+    }
 
     WorldSlots3D::release(key);
     key = 0;
@@ -256,16 +263,10 @@ Simulation3D& PhysicsWorld3D::changeSimulation() {
     return simulated;
 }
 
-bool PhysicsWorld3D::PendingRead::isWaiting() const noexcept {
-    return batch->casting && batch->casts == cast;
-}
-
 void PhysicsWorld3D::finishReads() {
-    for (const PendingRead& read : pendingReads) {
-        read.jobs->finish();
+    if (reads) {
+        reads->finish();
     }
-
-    std::erase_if(pendingReads, [](const PendingRead& read) { return !read.isWaiting(); });
 }
 
 // A hook before the step may start a batch of queries, so the step finishes the reads after the hooks. The articulations solve after every hook before the step, so the pushes that those hooks give the bodies that carry them reach their trees in the same step, and their islands go in the order they were made.
@@ -421,10 +422,8 @@ void PhysicsWorld3D::shiftOrigin(math::Vec3 offset) {
 
     changeSimulation().shiftOrigin(offset);
     origin += math::DVec3::fromVec3(offset);
-    for (const PendingRead& read : pendingReads) {
-        if (read.isWaiting()) {
-            read.batch->shift(offset);
-        }
+    if (reads) {
+        reads->forEachWaiting([offset](RayBatch3D& batch) { batch.shift(offset); });
     }
 
     for (std::vector<ContactEvent3D>* contacts : {&contactBegins, &contactPersists, &contactEnds, &contactHits}) {
@@ -1086,43 +1085,20 @@ void PhysicsWorld3D::raycastBatch(RayBatch3D& batch, const PhysicsQueryFilter3D&
 
 // The batch keeps its own copy of the bodies it ignores, since the filter of the call ends before the batch.
 void PhysicsWorld3D::raycastBatchAsync(const std::shared_ptr<RayBatch3D>& batch, const PhysicsQueryFilter3D& filter, std::function<void()> completion, core::Lifetime owner) {
-    if (jobs == nullptr) {
+    if (!reads) {
         throw std::logic_error("A 3D physics world casts a ray batch in the background only with the job system of the engine.");
     }
 
     const math::Box3D bounds = prepareBatch(*batch);
     const Simulation3D::QueryFilter resolved = resolveFilter(filter);
-    std::erase_if(pendingReads, [](const PendingRead& read) { return !read.isWaiting(); });
     auto ignored = std::make_shared<const std::vector<Simulation3D::BodyId>>(resolved.ignored.begin(), resolved.ignored.end());
-    batch->casting = true;
-    ++batch->casts;
-
-    // clang-format off
-    std::function<void()> deliver = [batch, completion = std::move(completion), owner = std::move(owner)] {
-        batch->casting = false;
-        if (!owner.isEnded()) {
-            completion();
-        }
-    };
-    // clang-format on
-    QueryJobs3D::End end = [system = jobs, deliver] { system->postToFrame(deliver); };
-    if (batch->size() == 0) {
-        end();
-        return;
-    }
-
     const Simulation3D::QueryFilter owned{.mask = resolved.mask, .sensors = resolved.sensors, .ignored = *ignored};
     // clang-format off
-    QueryJobs3D::Chunk chunk = [this, batch, ignored, owned, bounds](std::size_t begin, std::size_t chunkEnd) {
-        castBatchRays(*batch, begin, chunkEnd, owned, bounds);
+    physics::BatchReads<RayBatch3D>::Chunk chunk = [this, ignored = std::move(ignored), owned, bounds](RayBatch3D& rays, std::size_t begin, std::size_t end) {
+        castBatchRays(rays, begin, end, owned, bounds);
     };
     // clang-format on
-    auto reads = std::make_shared<QueryJobs3D>(batch->size(), kBatchChunk, std::move(chunk), std::move(end));
-    pendingReads.push_back({.jobs = reads, .batch = batch, .cast = batch->casts});
-    const std::size_t workers = std::min(jobs->getWorkerCount(), (batch->size() + kBatchChunk - 1) / kBatchChunk);
-    for (std::size_t worker = 0; worker < workers; ++worker) {
-        jobs->schedule([reads] { reads->run(); });
-    }
+    reads->add(batch, kBatchChunk, std::move(chunk), std::move(completion), std::move(owner));
 }
 
 } // namespace haylen::physics3d

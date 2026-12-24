@@ -9,13 +9,13 @@
 #include <utility>
 
 #include "2d/physics/JointValidator2D.hpp"
-#include "2d/physics/QueryJobs2D.hpp"
 #include "2d/physics/ValueValidator2D.hpp"
 #include "2d/physics/WorldQueries2D.hpp"
 #include "2d/physics/WorldSlots2D.hpp"
 #include "haylen/core/Fnv1a.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/port/Contract.hpp"
+#include "physics/BatchReads.hpp"
 #include "physics/StepScope.hpp"
 
 namespace haylen::physics2d {
@@ -62,6 +62,10 @@ PhysicsWorld2D::PhysicsWorld2D(const WorldSettings2D& initial, Backend2D& source
     // A platform without threads besides the one of the frames, such as a page, steps every world on that thread.
     settings.threads = port::Contract::hasThreads() ? std::min(settings.threads, kMaxThreads) : 1;
     simulation = source.createSimulation(settings, jobSystem);
+    if (jobSystem != nullptr) {
+        reads = std::make_unique<physics::BatchReads<RayBatch2D>>(*jobSystem);
+    }
+
     settings = simulation->getSettings();
     key = WorldSlots2D::acquire();
 }
@@ -95,6 +99,9 @@ void PhysicsWorld2D::destroy() noexcept {
     }
 
     destroyHooks.clear();
+    if (reads) {
+        reads->end();
+    }
 
     WorldSlots2D::release(key);
     key = 0;
@@ -131,11 +138,9 @@ Simulation2D& PhysicsWorld2D::changeSimulation() {
 }
 
 void PhysicsWorld2D::finishReads() {
-    for (const std::shared_ptr<QueryJobs2D>& reads : pendingReads) {
+    if (reads) {
         reads->finish();
     }
-
-    pendingReads.clear();
 }
 
 void PhysicsWorld2D::configure(const WorldSettings2D& value) {

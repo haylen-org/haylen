@@ -1,7 +1,6 @@
 #pragma once
 
 #include <cstddef>
-#include <cstdint>
 #include <optional>
 #include <span>
 #include <vector>
@@ -9,6 +8,12 @@
 #include "haylen/3d/physics/RaycastHit3D.hpp"
 #include "haylen/math/Ray3D.hpp"
 #include "haylen/math/Vec3.hpp"
+
+namespace haylen::physics {
+
+template <typename Batch> class BatchReads;
+
+} // namespace haylen::physics
 
 namespace haylen::physics3d {
 
@@ -50,6 +55,7 @@ class RayBatch3D final {
 
   private:
     friend class PhysicsWorld3D;
+    friend class physics::BatchReads<RayBatch3D>;
 
     void requireIndex(std::size_t index) const;
     void requireIdle() const;
@@ -61,9 +67,6 @@ class RayBatch3D final {
     std::vector<math::Ray3D> rays;
     std::vector<std::optional<RaycastHit3D>> hits;
     bool casting = false;
-
-    // How many casts in the background the batch took, which tells one from the next.
-    std::uint64_t casts = 0;
 };
 
 } // namespace haylen::physics3d

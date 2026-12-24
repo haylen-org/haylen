@@ -1661,7 +1661,6 @@ haylen_add_plugin(haylen.physics2d CLASS haylen::physics2d::Physics2DPlugin HEAD
     src/2d/physics/PhysicsMaterial2D.cpp
     src/2d/physics/PathPredictor2D.cpp
     src/2d/physics/Physics2DPlugin.cpp
-    src/2d/physics/QueryJobs2D.cpp
     src/2d/physics/QueryValidator2D.cpp
     src/2d/physics/Ragdoll2D.cpp
     src/2d/physics/RayBatch2D.cpp
@@ -2352,7 +2351,6 @@ haylen_add_plugin(haylen.physics3d CLASS haylen::physics3d::Physics3DPlugin HEAD
     src/3d/physics/PhysicsGround3D.cpp
     src/3d/physics/PortableState3D.cpp
     src/3d/physics/PortableStateError3D.cpp
-    src/3d/physics/QueryJobs3D.cpp
     src/3d/physics/QueryValidator3D.cpp
     src/3d/physics/Ragdoll3D.cpp
     src/3d/physics/RagdollModifier3D.cpp

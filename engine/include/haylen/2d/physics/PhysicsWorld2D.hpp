@@ -49,7 +49,6 @@ class DebugDrawClient;
 namespace haylen::physics2d {
 
 class Character2D;
-class QueryJobs2D;
 class TopDownVehicle2D;
 class Vehicle2D;
 class WorldQueries2D;
@@ -430,8 +429,8 @@ class PhysicsWorld2D final {
     std::vector<Character2D*> characters;
     std::vector<Ragdoll2D> ragdolls;
 
-    // The batches of rays that the workers cast in the background.
-    std::vector<std::shared_ptr<QueryJobs2D>> pendingReads;
+    // The batches of rays that the workers cast in the background, which every change finishes first, or nothing without a job system.
+    std::unique_ptr<physics::BatchReads<RayBatch2D>> reads;
 
     debug::TrackedCount liveBodies{bodyCounter};
     debug::TrackedCount liveContacts{contactCounter};

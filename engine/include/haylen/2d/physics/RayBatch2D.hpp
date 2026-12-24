@@ -8,6 +8,12 @@
 #include "haylen/2d/physics/RaycastHit2D.hpp"
 #include "haylen/math/Ray2D.hpp"
 
+namespace haylen::physics {
+
+template <typename Batch> class BatchReads;
+
+} // namespace haylen::physics
+
 namespace haylen::physics2d {
 
 class WorldQueries2D;
@@ -48,6 +54,7 @@ class RayBatch2D final {
 
   private:
     friend class WorldQueries2D;
+    friend class physics::BatchReads<RayBatch2D>;
 
     void requireIndex(std::size_t index) const;
     void requireIdle() const;

@@ -5,9 +5,9 @@
 #include <stdexcept>
 #include <utility>
 
-#include "2d/physics/QueryJobs2D.hpp"
 #include "2d/physics/QueryValidator2D.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "physics/BatchReads.hpp"
 
 namespace haylen::physics2d {
 
@@ -243,43 +243,20 @@ void WorldQueries2D::raycastBatch(RayBatch2D& batch, const PhysicsQueryFilter2D&
 
 // The batch keeps its own copy of the bodies it ignores, since the filter of the call ends before the batch.
 void WorldQueries2D::raycastBatchAsync(const std::shared_ptr<RayBatch2D>& batch, const PhysicsQueryFilter2D& filter, std::function<void()> completion, core::Lifetime owner) {
-    core::JobSystem* jobs = world.getJobs();
-    if (jobs == nullptr) {
+    if (!world.reads) {
         throw std::logic_error("A 2D physics world casts a ray batch in the background only with the job system of the engine.");
     }
 
     prepareBatch(*batch, filter);
     const Simulation2D::QueryFilter resolved = resolveFilter(filter);
-    std::erase_if(world.pendingReads, [](const std::shared_ptr<QueryJobs2D>& reads) { return reads->isDone(); });
     auto ignoredIds = std::make_shared<const std::vector<Simulation2D::BodyId>>(resolved.ignored.begin(), resolved.ignored.end());
-    batch->casting = true;
-
-    // clang-format off
-    std::function<void()> deliver = [batch, completion = std::move(completion), owner = std::move(owner)] {
-        batch->casting = false;
-        if (!owner.isEnded()) {
-            completion();
-        }
-    };
-    // clang-format on
-    QueryJobs2D::End end = [system = jobs, deliver] { system->postToFrame(deliver); };
-    if (batch->size() == 0) {
-        end();
-        return;
-    }
-
     const Simulation2D::QueryFilter owned{.mask = resolved.mask, .sensors = resolved.sensors, .ignored = *ignoredIds};
     // clang-format off
-    QueryJobs2D::Chunk chunk = [this, batch, ignoredIds, owned](std::size_t begin, std::size_t chunkEnd) {
-        castBatchRays(*batch, begin, chunkEnd, owned);
+    physics::BatchReads<RayBatch2D>::Chunk chunk = [this, ignoredIds = std::move(ignoredIds), owned](RayBatch2D& rays, std::size_t begin, std::size_t end) {
+        castBatchRays(rays, begin, end, owned);
     };
     // clang-format on
-    auto reads = std::make_shared<QueryJobs2D>(batch->size(), kBatchChunk, std::move(chunk), std::move(end));
-    world.pendingReads.push_back(reads);
-    const std::size_t workers = std::min(jobs->getWorkerCount(), (batch->size() + kBatchChunk - 1) / kBatchChunk);
-    for (std::size_t worker = 0; worker < workers; ++worker) {
-        jobs->schedule([reads] { reads->run(); });
-    }
+    world.reads->add(batch, kBatchChunk, std::move(chunk), std::move(completion), std::move(owner));
 }
 
 } // namespace haylen::physics2d

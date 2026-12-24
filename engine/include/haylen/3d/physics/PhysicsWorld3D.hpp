@@ -49,7 +49,6 @@ namespace haylen::physics3d {
 class Articulation3D;
 class ArticulationIslands3D;
 class Character3D;
-class QueryJobs3D;
 class Ragdoll3D;
 class RigidCharacter3D;
 class TrackedVehicle3D;
@@ -349,16 +348,6 @@ class PhysicsWorld3D final {
         BreakLimits limits;
     };
 
-    // A batch of rays that the workers cast, whose hits reach the app at the next frame, and which moves with the origin until then.
-    struct PendingRead {
-        std::shared_ptr<QueryJobs3D> jobs;
-        std::shared_ptr<RayBatch3D> batch;
-        std::uint64_t cast = 0;
-
-        // Whether the hits of this cast still wait for the app.
-        [[nodiscard]] bool isWaiting() const noexcept;
-    };
-
     // A vertex of a soft body that follows a point of a body, in the space of the body.
     struct SoftAttachment {
         Simulation3D::SoftBodyId softBody = 0;
@@ -514,8 +503,8 @@ class PhysicsWorld3D final {
     std::vector<Simulation3D::BodyId> queryBodies;
     std::vector<Simulation3D::BodyId> ignoredIds;
 
-    // The batches that read the world in the background, which every change finishes first.
-    std::vector<PendingRead> pendingReads;
+    // The batches of rays that the workers cast in the background, which every change finishes first and whose hits move with the origin until the app hears of them, or nothing without a job system.
+    std::unique_ptr<physics::BatchReads<RayBatch3D>> reads;
     math::DVec3 origin;
     bool stepping = false;
     bool advancing = false;
