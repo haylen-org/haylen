@@ -119,8 +119,6 @@ class WorldBinding final {
     static int setRestitutionThreshold(lua_State* L);
     static int getHitThreshold(lua_State* L);
     static int setHitThreshold(lua_State* L);
-
-    // The bodies of the last list that a call read, which the frame thread reuses.
 };
 
 } // namespace haylen::lua::physics2d
