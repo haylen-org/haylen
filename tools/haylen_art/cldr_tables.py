@@ -1,6 +1,6 @@
-"""Writes the forms of numbers, dates and lists of every language of modern coverage of the Unicode CLDR into `engine/data/cldr-locales.json`, which the formatter of the headless platform reads, since that platform has no formatter of a system.
+"""Writes the forms of numbers, dates and lists of every language of modern coverage of the Unicode CLDR into `engine/data/cldr-locales.json`, which the formatter of the headless platform reads, since that platform has no formatter of a system, and the plural rules of every language of the CLDR into `engine/data/plural-rules.json`, which the engine reads on every platform.
 
-The tool downloads the pinned release of the JSON of the CLDR into `.tools/cldr`, checked against its SHA-256, and keeps of each locale what the formatter writes: the digits, marks and patterns of its default numbering system with its short compact forms and the symbols of the currencies that are not their code, the patterns of the dates and times of the Gregorian calendar with the names of its months, days, periods and eras, the day that starts its weeks, which the region of the locale or of its likely subtags settles, and its patterns of lists. Tags that name a locale through another, such as `en-US` for `en` and `zh-TW` for `zh-Hant-TW`, are aliases. It fails on a pattern that holds a field the formatter does not write, so the data and the formatter never disagree. Run it with `uv run python -m haylen_art.cldr_tables` to write the file, and with `--check` to build it again and fail when it differs from the file of the repository.
+The tool downloads the pinned release of the JSON of the CLDR into `.tools/cldr`, checked against its SHA-256, and keeps of each locale what the formatter writes: the digits, marks and patterns of its default numbering system with its short compact forms and the symbols of the currencies that are not their code, the patterns of the dates and times of the Gregorian calendar with the names of its months, days, periods and eras, the day that starts its weeks, which the region of the locale or of its likely subtags settles, and its patterns of lists. Tags that name a locale through another, such as `en-US` for `en` and `zh-TW` for `zh-Hant-TW`, are aliases. It fails on a pattern that holds a field the formatter does not write, so the data and the formatter never disagree. The languages that share their plural rules share one entry, and a language without an entry takes the rules of its tag without the last subtag, down to no rules at all, where every count is `other`. Run it with `uv run python -m haylen_art.cldr_tables` to write the files, and with `--check` to build them again and fail when one differs from the file of the repository.
 """
 
 import json
@@ -23,6 +23,7 @@ class CldrTables:
     URL = f"https://github.com/unicode-org/cldr-json/releases/download/{VERSION}/cldr-{VERSION}-json-full.zip"
     SHA256 = "3b1f5d684d29c541d3acf91fe834b3fe36ae0f34775e3ee50e93558bf14ca174"
     PATH = Repository.ENGINE / "data" / "cldr-locales.json"
+    PLURALS_PATH = Repository.ENGINE / "data" / "plural-rules.json"
     # The fields of the patterns of dates and times that the formatter of the headless platform writes.
     DATE_FIELDS = frozenset(
         {"G", "y", "yy", "M", "MM", "MMM", "MMMM", "L", "LL", "LLL", "LLLL", "d", "dd", "E", "EE", "EEE", "EEEE", "c", "cc", "ccc", "cccc", "a", "B", "h", "hh", "H", "HH", "m", "mm"}
@@ -31,6 +32,9 @@ class CldrTables:
     SPACING: ClassVar[dict[str, str]] = {"currencyMatch": "[[:^S:]&[:^Z:]]", "surroundingMatch": "[:digit:]", "insertBetween": "\u00a0"}
     WEEKDAYS = ("sun", "mon", "tue", "wed", "thu", "fri", "sat")
     STYLES = ("short", "medium", "long", "full")
+    # The conditions that the engine reads: relations of the operands `n`, `i`, `v`, `f`, `t` and `e`, joined by `and` and `or`.
+    RELATION = r"[nivfte]( % [1-9]\d*)? !?= \d+(\.\.\d+)?(,\d+(\.\.\d+)?)*"
+    CONDITION = re.compile(f"{RELATION}( (and|or) {RELATION})*")
 
     @staticmethod
     def archive() -> zipfile.ZipFile:
@@ -189,29 +193,60 @@ class CldrTables:
         return kept
 
     @staticmethod
-    def build() -> str:
-        with CldrTables.archive() as package:
-            coverage = CldrTables.read(package, "cldr-core/coverageLevels.json")["effectiveCoverageLevels"]
-            supplemental = "cldr-core/supplemental"
-            likely = CldrTables.read(package, f"{supplemental}/likelySubtags.json")["supplemental"]["likelySubtags"]
-            first_days = CldrTables.read(package, f"{supplemental}/weekData.json")["supplemental"]["weekData"]["firstDay"]
-            digits = CldrTables.read(package, f"{supplemental}/numberingSystems.json")["supplemental"]["numberingSystems"]
-            fractions = CldrTables.read(package, f"{supplemental}/currencyData.json")["supplemental"]["currencyData"]["fractions"]
-            rules = CldrTables.read(package, f"{supplemental}/dayPeriods.json")["supplemental"]["dayPeriodRuleSet"]
-            defaults = CldrTables.read(package, "cldr-core/defaultContent.json")["defaultContent"]
-            parents = CldrTables.read(package, f"{supplemental}/parentLocales.json")["supplemental"]["parentLocales"]["parentLocale"]
-            locales = sorted(locale for locale, level in coverage.items() if level == "modern")
-            entries = {}
-            for locale in locales:
-                entry = CldrTables.numbers(package, locale, digits)
-                entry["currencies"] = CldrTables.currencies(package, locale)
-                entry.update(CldrTables.dates(package, locale))
-                if any("B" in CldrTables.fields(pattern) for pattern in [*entry["dates"], entry["time"]]):
-                    entry["periods"] = CldrTables.periods(package, locale, rules)
-                region = CldrTables.region(locale, likely)
-                entry["firstDay"] = CldrTables.WEEKDAYS.index(first_days.get(region, first_days["001"]))
-                entry["lists"] = CldrTables.lists(package, locale)
-                entries[locale] = entry
+    def conditions(language: str, rules: dict) -> dict:
+        """The condition of each plural category of a language besides `other`, without the samples that follow it."""
+        conditions = {}
+        for key, rule in rules.items():
+            category = key.removeprefix("pluralRule-count-")
+            if category == "other":
+                continue
+            condition = rule.partition("@")[0].strip()
+            if not CldrTables.CONDITION.fullmatch(condition):
+                raise BuildError(f'The plural rule "{condition}" of the language "{language}" has a form that the engine does not read.')
+            conditions[category] = condition
+        return conditions
+
+    @staticmethod
+    def plurals(package: zipfile.ZipFile, name: str, kind: str) -> list[dict]:
+        rules = CldrTables.read(package, f"cldr-core/supplemental/{name}.json")["supplemental"][f"plurals-type-{kind}"]
+        languages = {language: CldrTables.conditions(language, entry) for language, entry in sorted(rules.items())}
+        shared = {}
+        for language, conditions in languages.items():
+            if conditions != languages.get(language.rpartition("-")[0], {}):
+                shared.setdefault(json.dumps(conditions), []).append(language)
+        return [{"languages": names, "rules": json.loads(conditions)} for conditions, names in shared.items()]
+
+    @staticmethod
+    def build_plurals(package: zipfile.ZipFile) -> str:
+        parts = [f'  "version": {json.dumps(CldrTables.VERSION)}']
+        for name, kind in (("plurals", "cardinal"), ("ordinals", "ordinal")):
+            entries = ",\n".join(f"    {json.dumps(entry)}" for entry in CldrTables.plurals(package, name, kind))
+            parts.append(f'  "{kind}": [\n{entries}\n  ]')
+        return "{\n" + ",\n".join(parts) + "\n}\n"
+
+    @staticmethod
+    def build_locales(package: zipfile.ZipFile) -> str:
+        coverage = CldrTables.read(package, "cldr-core/coverageLevels.json")["effectiveCoverageLevels"]
+        supplemental = "cldr-core/supplemental"
+        likely = CldrTables.read(package, f"{supplemental}/likelySubtags.json")["supplemental"]["likelySubtags"]
+        first_days = CldrTables.read(package, f"{supplemental}/weekData.json")["supplemental"]["weekData"]["firstDay"]
+        digits = CldrTables.read(package, f"{supplemental}/numberingSystems.json")["supplemental"]["numberingSystems"]
+        fractions = CldrTables.read(package, f"{supplemental}/currencyData.json")["supplemental"]["currencyData"]["fractions"]
+        rules = CldrTables.read(package, f"{supplemental}/dayPeriods.json")["supplemental"]["dayPeriodRuleSet"]
+        defaults = CldrTables.read(package, "cldr-core/defaultContent.json")["defaultContent"]
+        parents = CldrTables.read(package, f"{supplemental}/parentLocales.json")["supplemental"]["parentLocales"]["parentLocale"]
+        locales = sorted(locale for locale, level in coverage.items() if level == "modern")
+        entries = {}
+        for locale in locales:
+            entry = CldrTables.numbers(package, locale, digits)
+            entry["currencies"] = CldrTables.currencies(package, locale)
+            entry.update(CldrTables.dates(package, locale))
+            if any("B" in CldrTables.fields(pattern) for pattern in [*entry["dates"], entry["time"]]):
+                entry["periods"] = CldrTables.periods(package, locale, rules)
+            region = CldrTables.region(locale, likely)
+            entry["firstDay"] = CldrTables.WEEKDAYS.index(first_days.get(region, first_days["001"]))
+            entry["lists"] = CldrTables.lists(package, locale)
+            entries[locale] = entry
         currency_digits = {code: int(fraction["_digits"]) for code, fraction in sorted(fractions.items()) if code != "DEFAULT" and fraction["_digits"] != fractions["DEFAULT"]["_digits"]}
         lines = [f"  {json.dumps(locale)}: {json.dumps(entry, ensure_ascii=False)}" for locale, entry in CldrTables.inherit(entries, parents).items()]
         header = {"version": CldrTables.VERSION, "aliases": CldrTables.aliases(locales, defaults, likely), "currencyDigits": currency_digits}
@@ -221,19 +256,22 @@ class CldrTables:
     @staticmethod
     def main() -> None:
         try:
-            text = CldrTables.build()
+            with CldrTables.archive() as package:
+                tables = {CldrTables.PATH: CldrTables.build_locales(package), CldrTables.PLURALS_PATH: CldrTables.build_plurals(package)}
         except BuildError as error:
             print(error.message)
             sys.exit(1)
-        shown = CldrTables.PATH.relative_to(Repository.ROOT)
-        if sys.argv[1:] == ["--check"]:
-            if not CldrTables.PATH.exists() or CldrTables.PATH.read_text(encoding="utf-8") != text:
+        checks = sys.argv[1:] == ["--check"]
+        for path, text in tables.items():
+            shown = path.relative_to(Repository.ROOT)
+            if not checks:
+                path.write_text(text, encoding="utf-8")
+                print(f"Wrote the table `{shown}` from the CLDR {CldrTables.VERSION}.")
+            elif not path.exists() or path.read_text(encoding="utf-8") != text:
                 print(f"The table `{shown}` differs from what `haylen_art.cldr_tables` builds from the CLDR {CldrTables.VERSION}, so run it again.")
                 sys.exit(1)
-            print("The table of the locales is the one the tool builds.")
-            return
-        CldrTables.PATH.write_text(text, encoding="utf-8")
-        print(f"Wrote the forms of the locales of the CLDR {CldrTables.VERSION} in `{shown}`.")
+            else:
+                print(f"The table `{shown}` is the one the tool builds.")
 
 
 if __name__ == "__main__":

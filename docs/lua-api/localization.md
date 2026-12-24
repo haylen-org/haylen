@@ -377,7 +377,7 @@ Returns the plural category of `count`: `'zero'`, `'one'`, `'two'`, `'few'`, `'m
 | `ordinal` | boolean | `false` | Whether to use the ordinal rules. |
 | `language` | string | the current language | The language whose rules to use. |
 
-The rules of plurals cover `en`, `de`, `nl`, `sv`, `nb`, `no`, `nn`, `fi`, `et`, `it`, `ca`, `es`, `pt`, `fr`, `da`, `el`, `hu`, `tr`, `bg`, `hi`, `bn`, `ru`, `uk`, `be`, `pl`, `cs`, `sk`, `hr`, `sr`, `bs`, `sl`, `ro`, `lt`, `lv`, `ar`, `he`, `cy` and `ga`. Portuguese of Portugal, `pt-PT`, gives `one` to 1 alone, while other Portuguese gives it to 0 and 1. The ordinal rules cover `en`, `fr`, `it`, `sv`, `ca`, `hu`, `ro`, `vi` and `ms`. Every other language, such as Japanese, Chinese and Korean, uses `other` for every count.
+The rules are those of the Unicode CLDR, which cover every language that the CLDR knows, more than two hundred. A tag without rules of its own takes those of its language, so `pt-BR` takes the rules of `pt`, which give `one` to 0 and 1, while Portuguese of Portugal, `pt-PT`, has its own and gives `one` to 1 alone. Many languages use `other` for every count, such as Japanese, Chinese and Korean, and more of them, such as German, for every rank. A language that the CLDR does not know uses `other` too, unless [`localization.addPluralRules`](#localizationaddpluralruleslanguage-rules-options) adds its rules.
 
 ```lua
 local localization = require('haylen.localization')

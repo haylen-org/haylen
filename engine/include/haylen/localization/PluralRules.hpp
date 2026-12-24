@@ -1,39 +1,16 @@
 #pragma once
 
-#include <cstdint>
 #include <string_view>
 
 #include "haylen/localization/PluralRuleClient.hpp"
 
 namespace haylen::localization {
 
-// Picks the plural category of a count by the rules of a language, the categories of the Unicode plural rules: `zero`, `one`, `two`, `few`, `many` and `other`. Cardinal rules count things, as in "3 apples", and ordinal rules rank them, as in "3rd". A language without rules of its own, or without ordinal rules, uses `other` for every count. The language is a tag in the canonical form that `Catalog::normalizeTag` returns.
+// Picks the plural category of a count by the rules that the CLDR gives a language, the categories of the Unicode plural rules: `zero`, `one`, `two`, `few`, `many` and `other`. Cardinal rules count things, as in "3 apples", and ordinal rules rank them, as in "3rd". A tag without rules of its own takes those of its tag without the last subtag, so `pt-BR` takes the rules of `pt`, and a language without rules uses `other` for every count. The language is a tag in the canonical form that `Catalog::normalizeTag` returns.
 class PluralRules final {
   public:
     [[nodiscard]] static PluralRuleClient::Category select(std::string_view language, double count) noexcept;
     [[nodiscard]] static PluralRuleClient::Category selectOrdinal(std::string_view language, double count) noexcept;
-
-  private:
-    // The operands of the Unicode rules: the absolute value, its integer digits, the count of its visible fraction digits and those digits with and without trailing zeros, as the shortest decimal form of the count shows them.
-    struct Operands {
-        double n = 0.0;
-        std::uint64_t i = 0;
-        int v = 0;
-        std::uint64_t f = 0;
-        std::uint64_t t = 0;
-        bool integral = true;
-
-        [[nodiscard]] bool isIntegerIn(std::uint64_t modulo, std::uint64_t low, std::uint64_t high) const noexcept;
-        [[nodiscard]] bool equals(double value) const noexcept {
-            return n == value;
-        }
-    };
-
-    [[nodiscard]] static Operands operandsOf(double count) noexcept;
-    [[nodiscard]] static std::string_view baseOf(std::string_view language) noexcept;
-    [[nodiscard]] static bool inRange(std::uint64_t value, std::uint64_t low, std::uint64_t high) noexcept {
-        return value >= low && value <= high;
-    }
 };
 
 } // namespace haylen::localization

@@ -194,7 +194,7 @@ Plugins of every language read the catalog through `haylen.localization.Catalogs
 
 ## Plurals and placeholders
 
-A placeholder such as `{name}` takes the value of the argument of that name. A key whose value lists plural categories, such as `one` and `other`, picks its form from the argument `count`, by the rules of the language that holds the text. Russian, Arabic and Polish have more forms than English, and the rules of the engine know them. The [text section](../lua-api/localization.md#localizationtextkey-arguments) of the reference shows every case.
+A placeholder such as `{name}` takes the value of the argument of that name. A key whose value lists plural categories, such as `one` and `other`, picks its form from the argument `count`, by the rules of the language that holds the text. Russian, Arabic and Polish have more forms than English, and the engine holds the rules of every language of the CLDR, the data of Unicode about languages. The [text section](../lua-api/localization.md#localizationtextkey-arguments) of the reference shows every case.
 
 A language that the rules of the engine do not know, such as a language that a game invents for its world, gets rules of its own. The app adds them with `localization.addPluralRules`, and a plugin of any language adds them to `haylen.localization.PluralRules` of the [plugin contract](../reference/contract.md), each under an owner whose end removes them. Rules of a language also serve the languages under it without rules of their own, so rules of `pt` serve `pt-BR`, and rules added later answer first. The texts, `localization.pluralCategory` and the `selectPlural` and `selectOrdinal` of `haylen.localization.Catalogs` all pick their forms through them.
 
@@ -222,7 +222,7 @@ print(localization.formatList({'red', 'green', 'blue'}, {type = 'or'}))
 
 ## The formatter of each platform
 
-The service `haylen.localization.Formatter` of the plugin contract writes the numbers, dates and lists and tells the calendar of a language, and the runtime of each platform provides it from its system. The plural rules stay in the engine, because they are small and complete, and plugins add the rules of other languages through `haylen.localization.PluralRules`.
+The service `haylen.localization.Formatter` of the plugin contract writes the numbers, dates and lists and tells the calendar of a language, and the runtime of each platform provides it from its system. The plural rules stay in the engine, so a text takes the same form on every platform. They are the rules of every language of the CLDR, for counts and for ranks, and plugins add the rules of other languages through `haylen.localization.PluralRules`.
 
 | Platform | Formatter |
 | --- | --- |
@@ -233,7 +233,7 @@ The service `haylen.localization.Formatter` of the plugin contract writes the nu
 | Linux | The data of the CLDR, since the system has no formatter of its own. |
 | Headless | The data of the CLDR, so the tests write the same text on every machine. |
 
-The data of the CLDR is the file `engine/data/cldr-locales.json`, which the command `uv run python -m haylen_art.cldr_tables` writes from a release of the CLDR and `--check` writes again and compares. The library `haylen-cldr` carries it on every platform.
+The data of the CLDR is the file `engine/data/cldr-locales.json`, which the command `uv run python -m haylen_art.cldr_tables` writes from a release of the CLDR and `--check` writes again and compares. The library `haylen-cldr` carries it on every platform. The same command writes the plural rules into `engine/data/plural-rules.json`, where the languages that share their rules share one entry, and the engine itself carries that file.
 
 A plugin of the engine that provides `haylen.localization.Formatter` replaces the formatter of the platform for its engine, for the Lua functions, the date pickers and the time pickers alike, such as a plugin that brings a formatter of its own data:
 

@@ -705,6 +705,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/localization/LanguageTag.cpp
   src/localization/LocalizationPlugin.cpp
   src/localization/PluralRules.cpp
+  src/localization/PluralRuleTable.cpp
   src/localization/PluralRulesService.cpp
   src/math/Box3D.cpp
   src/math/Color.cpp
@@ -2390,6 +2391,7 @@ haylen_join_shaders(haylen-shaders haylen-engine)
 haylen_embed_file(haylen-engine "${CMAKE_CURRENT_SOURCE_DIR}/fonts/roboto-medium.ttf" getDefaultFont)
 haylen_embed_file(haylen-engine "${CMAKE_CURRENT_SOURCE_DIR}/fonts/space-mono-regular.ttf" getMonospaceFont)
 haylen_embed_file(haylen-engine "${CMAKE_CURRENT_SOURCE_DIR}/data/ltc-ggx.bin" getLtcTable)
+haylen_embed_file(haylen-engine "${CMAKE_CURRENT_SOURCE_DIR}/data/plural-rules.json" getPluralRules)
 haylen_embed_file(haylen-engine "${CMAKE_CURRENT_SOURCE_DIR}/data/highlight/lua.json" getLuaHighlightRules)
 haylen_embed_file(haylen-engine "${CMAKE_CURRENT_SOURCE_DIR}/data/highlight/json.json" getJsonHighlightRules)
 haylen_embed_file(haylen-engine "${CMAKE_CURRENT_SOURCE_DIR}/data/highlight/shader.json" getShaderHighlightRules)
