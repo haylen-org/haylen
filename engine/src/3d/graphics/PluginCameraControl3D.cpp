@@ -23,6 +23,7 @@ void PluginCameraControl3D::attach(const Camera3D& camera) {
 }
 
 void PluginCameraControl3D::update(Camera3D& camera, const Input& input, float deltaTime) {
+    checkFrame(input, deltaTime);
     if (lifetime.isEnded()) {
         return;
     }

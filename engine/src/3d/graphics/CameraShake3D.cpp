@@ -32,6 +32,10 @@ void CameraShake3D::setTrauma(float value) {
 }
 
 void CameraShake3D::apply(Camera3D& camera, float deltaTime, bool reducedMotion) {
+    if (!(std::isfinite(deltaTime) && deltaTime >= 0.0F)) {
+        throw std::invalid_argument("The time of an update of a camera shake must be a finite number of seconds of 0 or more.");
+    }
+
     wave = std::fmod(wave + deltaTime * options.frequency, kNoisePeriod);
     trauma = std::max(0.0F, trauma - options.decay * deltaTime);
     const float shake = trauma * trauma;

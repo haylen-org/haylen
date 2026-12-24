@@ -21,7 +21,7 @@ class CameraTransition3D final {
     CameraTransition3D(const Camera3D& from, const Options& options);
 
     // Moves the time of the transition on and blends the camera from the start into its place. The position and the turn are those that the control gave the camera in this frame. The field of view, the orthographic size, the exposure and the physical camera go to what the camera held before the transition wrote them, so an app sets them once, and a value that it changes later becomes the new goal.
-    // A blend between a physical camera and a plain one shows the plain one through the lens of the other, so what the view shows changes without a jump. Between two projections, or two axes of the field of view, the camera takes its lens at once and only the rest blends. An easing that passes its end moves only the position and the turn past it.
+    // A blend between a physical camera and a plain one shows the plain one through the lens of the other, so what the view shows changes without a jump. Between two projections, or two axes of the field of view, the camera takes its lens at once and only the rest blends. An easing that passes its end moves only the position and the turn past it. Throws `std::invalid_argument` for a time that is not a finite number of 0 or more.
     void apply(Camera3D& camera, float deltaTime);
 
     // Moves the place that the transition starts from to an origin moved by the offset.

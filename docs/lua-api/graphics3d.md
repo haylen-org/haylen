@@ -2747,7 +2747,7 @@ Moves the camera over the `dt` seconds of the frame, after the control takes the
 | `fast` | boolean | `false` | Whether the control goes faster. |
 | `reducedMotion` | boolean | the setting of the system | Whether the control leaves out the motion that the person did not ask for, such as the bob of a walk. |
 
-An unknown field raises `Unknown option "<key>".`
+An unknown field raises `Unknown option "<key>".` A `dt` below 0 or that is not finite raises `The time of an update of a camera control must be a finite number of seconds of 0 or more.`, a turn, a pan, a zoom, a move or a roll that is not finite raises `The rotation, the pan, the zoom, the move and the roll that a camera control takes must be finite.`, and a `focus` beside an `aspect` that is no finite number above 0 raises `The focus of the zoom of a camera control must be finite, with the aspect of the view, a finite number above 0.`, each before the control moves.
 
 ```lua
 local m = require('haylen.math')
@@ -2970,7 +2970,7 @@ shake:addTrauma(0.4)
 
 ### shake:apply(camera, dt, options)
 
-Moves the time of the shake on by `dt` seconds, fades the trauma and turns and moves the `Camera3D` by its shake. Call it once a frame after the control placed the camera, so the shake never adds up. The option `reducedMotion` fades the trauma and leaves the camera where it is, and takes the setting of the system when it is missing.
+Moves the time of the shake on by `dt` seconds, fades the trauma and turns and moves the `Camera3D` by its shake. Call it once a frame after the control placed the camera, so the shake never adds up. The option `reducedMotion` fades the trauma and leaves the camera where it is, and takes the setting of the system when it is missing. A `dt` below 0 or that is not finite raises `The time of an update of a camera shake must be a finite number of seconds of 0 or more.`
 
 ```lua
 orbit:update(dt)
@@ -3000,7 +3000,7 @@ local orbit = graphics3d.newOrbitControl(camera, {target = picked})
 
 ### transition:apply(camera, dt)
 
-Moves the time of the transition on by `dt` seconds and blends the `Camera3D` from the start of the transition into the place its control gave it in this frame. Call it after the control placed the camera. The lens and the exposure go to what the camera held before the transition wrote them, so set them once, and a value that you change later becomes the new goal.
+Moves the time of the transition on by `dt` seconds and blends the `Camera3D` from the start of the transition into the place its control gave it in this frame. Call it after the control placed the camera. The lens and the exposure go to what the camera held before the transition wrote them, so set them once, and a value that you change later becomes the new goal. A `dt` below 0 or that is not finite raises `The time of an update of a camera transition must be a finite number of seconds of 0 or more.`
 
 ```lua
 orbit:update(dt)
@@ -7926,6 +7926,11 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `The trauma of a camera shake must be finite.` | Raised by [CameraShake3D](#camerashake3d), as its section explains. |
 | `The limits of a camera shake must be finite numbers of 0 or more.` | Raised by `graphics3d.newCameraShake`, as its section explains. |
 | `The decay and the frequency of a camera shake must be finite numbers of 0 or more.` | Raised by `graphics3d.newCameraShake`, as its section explains. |
+| `The time of an update of a camera control must be a finite number of seconds of 0 or more.` | Raised by [`control:update`](#controlupdatedt-input), as its section explains. |
+| `The rotation, the pan, the zoom, the move and the roll that a camera control takes must be finite.` | Raised by [`control:update`](#controlupdatedt-input), as its section explains. |
+| `The focus of the zoom of a camera control must be finite, with the aspect of the view, a finite number above 0.` | Raised by [`control:update`](#controlupdatedt-input), as its section explains. |
+| `The time of an update of a camera shake must be a finite number of seconds of 0 or more.` | Raised by `shake:apply`, as its section explains. |
+| `The time of an update of a camera transition must be a finite number of seconds of 0 or more.` | Raised by `transition:apply`, as its section explains. |
 | `The trauma that a camera shake takes must be finite.` | Raised by `shake:addTrauma`, as its section explains. |
 | `The duration of a camera transition must be a finite number above 0.` | Raised by `graphics3d.newCameraTransition`, as its section explains. |
 | `The draw range of a mesh must take whole triangles within its <count> indices.` | Raised by [Mesh3D](#mesh3d), as its section explains. |

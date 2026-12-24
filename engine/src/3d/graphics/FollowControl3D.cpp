@@ -47,6 +47,7 @@ void FollowControl3D::attach(const Camera3D& camera) {
 }
 
 void FollowControl3D::update(Camera3D& camera, const Input& input, float deltaTime) {
+    checkFrame(input, deltaTime);
     goalAngles.x -= input.rotate.x * options.rotateSpeed;
     goalAngles.y = std::clamp(goalAngles.y - input.rotate.y * options.rotateSpeed, options.minPitch, options.maxPitch);
     options.distance = std::clamp(options.distance * std::pow(1.0F - options.zoomSpeed, input.zoom), options.minDistance, options.maxDistance);

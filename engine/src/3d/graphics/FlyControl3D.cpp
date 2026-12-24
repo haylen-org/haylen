@@ -36,6 +36,7 @@ void FlyControl3D::attach(const Camera3D& camera) {
 }
 
 void FlyControl3D::update(Camera3D& camera, const Input& input, float deltaTime) {
+    checkFrame(input, deltaTime);
     options.speed *= std::pow(1.0F + options.zoomSpeed, input.zoom);
 
     const float blend = getBlend(options.smoothing, deltaTime);

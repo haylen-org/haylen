@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include <format>
+#include <limits>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -131,6 +132,22 @@ TEST_F(CameraControl3DTest, OrbitZoomMovesTowardTheTarget) {
     orbit.update(camera, {.zoom = 2.0F}, kFrame);
 
     EXPECT_NEAR(orbit.getDistance(), 5.0F * 0.81F, 1e-4F);
+}
+
+TEST_F(CameraControl3DTest, RefusesAnInputThatIsNoNumberAndGoesOnFromWhereItWas) {
+    Camera3D camera = facingOrigin();
+    OrbitControl3D orbit{OrbitControl3D::Options{}};
+    orbit.attach(camera);
+
+    // The zoom of a pinch whose fingers met in one point is the logarithm of 0 divided by 0.
+    constexpr float kNoNumber = std::numeric_limits<float>::quiet_NaN();
+    EXPECT_THROW(orbit.update(camera, {.zoom = kNoNumber}, kFrame), std::invalid_argument);
+    EXPECT_THROW(orbit.update(camera, {.rotate = {kNoNumber, 0.0F}}, kFrame), std::invalid_argument);
+    EXPECT_THROW(orbit.update(camera, {}, kNoNumber), std::invalid_argument);
+
+    orbit.update(camera, {}, kFrame);
+
+    EXPECT_NEAR(camera.position.z, 5.0F, 1e-4F);
 }
 
 TEST_F(CameraControl3DTest, FlyMovesWhereTheCameraLooks) {

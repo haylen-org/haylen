@@ -21,6 +21,10 @@ float CameraTransition3D::getProgress() const noexcept {
 }
 
 void CameraTransition3D::apply(Camera3D& camera, float deltaTime) {
+    if (!(std::isfinite(deltaTime) && deltaTime >= 0.0F)) {
+        throw std::invalid_argument("The time of an update of a camera transition must be a finite number of seconds of 0 or more.");
+    }
+
     time += deltaTime;
     const float blend = math::Easing::apply(options.easing, getProgress());
     camera.position = math::Vec3::lerp(position, camera.position, blend);

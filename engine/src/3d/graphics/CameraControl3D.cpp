@@ -214,6 +214,20 @@ math::Vec2 CameraControl3D::getAngles(const math::Quat& turn) noexcept {
     return {yaw, pitch};
 }
 
+void CameraControl3D::checkFrame(const Input& input, float deltaTime) {
+    if (!(std::isfinite(deltaTime) && deltaTime >= 0.0F)) {
+        throw std::invalid_argument("The time of an update of a camera control must be a finite number of seconds of 0 or more.");
+    }
+
+    if (!input.rotate.isFinite() || !input.pan.isFinite() || !std::isfinite(input.zoom) || !input.move.isFinite() || !std::isfinite(input.roll)) {
+        throw std::invalid_argument("The rotation, the pan, the zoom, the move and the roll that a camera control takes must be finite.");
+    }
+
+    if (input.focus && !(input.focus->isFinite() && std::isfinite(input.aspect) && input.aspect > 0.0F)) {
+        throw std::invalid_argument("The focus of the zoom of a camera control must be finite, with the aspect of the view, a finite number above 0.");
+    }
+}
+
 void CameraControl3D::checkAmount(float value, const char* what) {
     if (!(std::isfinite(value) && value >= 0.0F)) {
         throw std::invalid_argument(std::format("The {} of a camera control must be a finite number of 0 or more.", what));

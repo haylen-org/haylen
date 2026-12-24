@@ -47,6 +47,7 @@ void RailControl3D::attach(const Camera3D& camera) {
 }
 
 void RailControl3D::update(Camera3D& camera, const Input& input, float deltaTime) {
+    checkFrame(input, deltaTime);
     math::Vec3 goal{};
     if (options.target) {
         const math::Spline3D::ClosestPoint closest = rail.getClosestPoint(*options.target);

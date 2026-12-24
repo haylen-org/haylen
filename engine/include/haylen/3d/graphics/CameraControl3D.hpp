@@ -51,7 +51,7 @@ class CameraControl3D {
     // Takes the place and the turn of the camera as its own, so the control starts where the camera is.
     virtual void attach(const Camera3D& camera) = 0;
 
-    // Moves the camera by the input of the frame over its time in seconds.
+    // Moves the camera by the input of the frame over its time in seconds. Every control of the engine throws `std::invalid_argument` as `checkFrame` does.
     virtual void update(Camera3D& camera, const Input& input, float deltaTime) = 0;
 
     // Moves the points of the world that the control keeps, such as its target and its position, to an origin moved by the offset. The camera moves with `Camera3D::shiftOrigin`.
@@ -96,6 +96,9 @@ class CameraControl3D {
     // The turn of a camera that looks along the yaw around `y` and the pitch above the horizon, in radians, and the angles of a turn.
     [[nodiscard]] static math::Quat getTurn(float yaw, float pitch);
     [[nodiscard]] static math::Vec2 getAngles(const math::Quat& turn) noexcept;
+
+    // Throws `std::invalid_argument` for a time that is not a finite number of 0 or more, for an input that is not finite and for a focus without an aspect that is a finite number above 0, before the control keeps any of it.
+    static void checkFrame(const Input& input, float deltaTime);
 
     // Throws `std::invalid_argument` for a value that is not a finite number of 0 or more, which the sentence names.
     static void checkAmount(float value, const char* what);

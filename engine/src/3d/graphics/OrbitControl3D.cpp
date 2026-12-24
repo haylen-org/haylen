@@ -179,6 +179,7 @@ void OrbitControl3D::turnFreely(math::Vec2 rotate) {
 }
 
 void OrbitControl3D::update(Camera3D& camera, const Input& input, float deltaTime) {
+    checkFrame(input, deltaTime);
     const float speed = input.fast ? options.fastFactor : 1.0F;
     const bool map = options.mode == Mode::Map;
     const math::Vec2 rotate = map ? input.pan : input.rotate;
