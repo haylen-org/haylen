@@ -241,6 +241,9 @@ class Input final {
         return glyphSets;
     }
 
+    // Returns the path of the image asset of the glyph of a control, with the labels and the name of the gamepad, from 1, whose control the prompt shows, or an empty text when no set has one. Throws `std::invalid_argument` for a binding that names no control and a gamepad beyond the players.
+    [[nodiscard]] std::string findGlyph(std::string_view binding, std::uint32_t gamepad);
+
     // The recognizers that turn the input of each frame into gestures.
     [[nodiscard]] Recognizers& getRecognizers() noexcept {
         return recognizers;

@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 389 of the contract.
+The engine follows version 390 of the contract.
 
 ## The context ai
 
@@ -7888,6 +7888,7 @@ In Lua: the module `haylen.input` reaches it.
 | --- | --- | --- | --- | --- |
 | `add(set: object<GlyphSet>, owner: owner)` | `handle<GlyphSet>` | `frame` | `stale` | Adds a set of glyphs under an owner, whose end removes it, before the sets that are already there. |
 | `remove(set: handle<GlyphSet>)` | Nothing | `frame` | `stale` | Removes a set of glyphs. |
+| `findGlyph(binding: string, gamepad: u32)` | `string` | `frame` | `invalid`, `failed` | Returns the picture of a control for a prompt that the plugin draws itself, from the sets of the app and of every plugin, with the labels and the name of the gamepad that the prompt names. |
 
 ### `haylen.input.VirtualGamepads`
 

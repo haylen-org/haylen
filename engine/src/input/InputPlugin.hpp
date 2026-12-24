@@ -88,7 +88,7 @@ class InputPlugin final : public core::Plugin, public PlayerInput {
     DevicesService devices{input};
     FiltersService filters{input.getFilters()};
     RecognizersService recognizers{input.getRecognizers()};
-    GlyphSetsService glyphSets{input.getGlyphSets()};
+    GlyphSetsService glyphSets{input};
     GamepadMappingsService gamepadMappings{input.getGamepadMappings()};
     TriggersService triggers{input.getTriggers()};
     ActionSourcesService actionSources{input.getActionSources()};

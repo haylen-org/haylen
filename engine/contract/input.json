@@ -2654,6 +2654,31 @@
               "documentation": "The handle of the set."
             }
           ]
+        },
+        {
+          "name": "findGlyph",
+          "documentation": "Returns the picture of a control for a prompt that the plugin draws itself, from the sets of the app and of every plugin, with the labels and the name of the gamepad that the prompt names.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "binding",
+              "type": "string",
+              "documentation": "The binding that names the control, such as `button:south`, `key:space` or `<wheel>/horn`."
+            },
+            {
+              "name": "gamepad",
+              "type": "u32",
+              "documentation": "The gamepad that the prompt shows the control of, from 1."
+            }
+          ],
+          "returns": {
+            "type": "string",
+            "documentation": "The path of the image asset of the glyph, which stays valid until the next call, or an empty text when no set has a glyph of the control."
+          }
         }
       ]
     },

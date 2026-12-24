@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `141b051dddc0d20f879913142aba0b4f455f065658ac69f7918331257e7fb5e5`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `2d8179e0b5c0d622afe5f1d6ca004eedc5c454acca9ee8ffd1299b622891d464`.
 #pragma once
 
 #include <lua.hpp>
@@ -45,6 +45,23 @@ class ScriptedGlyphSetsProvider final : public haylen::input::GlyphSetsProvider,
         });
         // clang-format on
     }
+
+    [[nodiscard]] std::string_view findGlyph(std::string_view binding, std::uint32_t gamepad) override {
+        results.clear();
+        std::string_view result{};
+        // clang-format off
+        runMethod("findGlyph", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, binding);
+            haylen::lua::Stack::push(L, gamepad);
+            callMethod(L, 2, 1);
+            result = results.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
+        });
+        // clang-format on
+        return result;
+    }
+
+  private:
+    haylen::lua::ContractValues::Storage results;
 };
 
 } // namespace haylen::lua::input

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `c77676149fca37cca97a1a82c4086c93ee98eff38434ee4df7a47d768f5c9538`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `3f926b1305cfe51311c35a171bad47ce309c9c62a1041c04f0fcc20c1b96e1c5`.
 #pragma once
 
 #include <functional>
@@ -15,6 +15,7 @@ class FakeInputGlyphSets final : public haylen::input::GlyphSetsProvider {
     struct Answers {
         std::function<HaylenHandle(haylen::input::GlyphSetClient set, HaylenOwner owner)> add;
         std::function<void(HaylenHandle set)> remove;
+        std::function<std::string_view(std::string_view binding, std::uint32_t gamepad)> findGlyph;
     };
 
     Answers answers;
@@ -33,6 +34,14 @@ class FakeInputGlyphSets final : public haylen::input::GlyphSetsProvider {
         if (answers.remove) {
             answers.remove(set);
         }
+    }
+
+    [[nodiscard]] std::string_view findGlyph(std::string_view binding, std::uint32_t gamepad) override {
+        calls.emplace_back("findGlyph");
+        if (answers.findGlyph) {
+            return answers.findGlyph(binding, gamepad);
+        }
+        return {};
     }
 };
 

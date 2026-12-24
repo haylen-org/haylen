@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `46a77d7d8642318b7b73fb0097528d06c0394a5fd48e9b820c95e106d3a4f6ea`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `f1f3530d4a742ab174096899ec93d8e503a5db8a6c0075efc70d6d87de268282`.
 #pragma once
 
 #include <cstdint>
@@ -7,6 +7,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenInput.h"
 #include "haylen/core/ContractGuard.hpp"
+#include "haylen/core/ContractValues.hpp"
 #include "haylen/input/GlyphSetClient.hpp"
 
 namespace haylen::input {
@@ -38,6 +39,14 @@ class GlyphSetsClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->remove(self, set, failure.getError());
         failure.check(code, kName, "remove");
+    }
+
+    [[nodiscard]] std::string_view findGlyph(std::string_view binding, std::uint32_t gamepad) const {
+        HaylenString result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->findGlyph(self, haylen::core::ContractValues::toC(binding), gamepad, &result, failure.getError());
+        failure.check(code, kName, "findGlyph");
+        return haylen::core::ContractValues::fromC(result);
     }
 
   private:

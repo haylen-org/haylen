@@ -2,10 +2,12 @@
 
 #include <algorithm>
 #include <cmath>
+#include <format>
 #include <stdexcept>
 #include <utility>
 
 #include "haylen/graphics/Viewport.hpp"
+#include "haylen/input/ActionMap.hpp"
 #include "haylen/input/ControlPath.hpp"
 #include "haylen/platform/Event.hpp"
 
@@ -358,6 +360,16 @@ const Touch* Input::findControlTouch(std::uint64_t id) const noexcept {
 
 const GamepadState& Input::getGamepad(std::size_t index) const noexcept {
     return index < kMaxGamepads ? gamepads[index] : kDisconnectedGamepad;
+}
+
+std::string Input::findGlyph(std::string_view binding, std::uint32_t gamepad) {
+    static_cast<void>(ActionMap::Binding::require(binding));
+    if (gamepad == 0 || gamepad > kMaxGamepads) {
+        throw std::invalid_argument(std::format("A glyph shows the control of a gamepad from 1 to {}, while it was asked for gamepad {}.", kMaxGamepads, gamepad));
+    }
+
+    const GamepadState& state = gamepads[gamepad - 1];
+    return glyphSets.find({.binding = binding, .gamepad = gamepad, .labels = state.labels, .gamepadName = state.name});
 }
 
 bool Input::isGamepadDown(std::size_t index, GamepadButton button) const noexcept {

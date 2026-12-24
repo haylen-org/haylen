@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `33fd0722d7fde650cbc6ff7dd683df034e4fa8f6c000f306003d16e73e029f55`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d325aa83aaad0942a9c0c8df582e04cbacc3f1955924bc31bbe813e479492d5e`.
 #pragma once
 
 #include <array>
@@ -22,9 +22,10 @@ class GlyphSetsClientBinding final {
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 3> methods{{
+        static constexpr std::array<luaL_Reg, 4> methods{{
             {"add", &add},
             {"remove", &remove},
+            {"findGlyph", &findGlyph},
             {nullptr, nullptr},
         }};
         return methods.data();
@@ -53,6 +54,20 @@ class GlyphSetsClientBinding final {
             const auto set = haylen::lua::Stack::read<HaylenHandle>(L, 2);
             client.remove(set);
             return 0;
+        });
+        // clang-format on
+    }
+
+    static int findGlyph(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::input::GlyphSetsClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
+            const auto binding = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
+            const auto gamepad = haylen::lua::Stack::read<std::uint32_t>(L, 3);
+            const auto result = client.findGlyph(binding, gamepad);
+            haylen::lua::Stack::push(L, result);
+            return 1;
         });
         // clang-format on
     }

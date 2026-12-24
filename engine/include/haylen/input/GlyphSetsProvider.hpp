@@ -1,12 +1,14 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `7c8b5893b4259ba725d20f1c550541e3717a824cb3486c0d21148cf4fba09df5`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `c34d132848ed84e65785d5bfe76841777cb540952ac124de8d599451aba9f9e6`.
 #pragma once
 
 #include <cstdint>
 #include <span>
+#include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
+#include "haylen/core/ContractValues.hpp"
 #include "haylen/input/GlyphSetClient.hpp"
 #include "haylen/input/GlyphSetsClient.hpp"
 
@@ -41,6 +43,7 @@ class GlyphSetsProvider {
 
     [[nodiscard]] virtual HaylenHandle add(GlyphSetClient set, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle set) = 0;
+    [[nodiscard]] virtual std::string_view findGlyph(std::string_view binding, std::uint32_t gamepad) = 0;
 
   protected:
     GlyphSetsProvider() = default;
@@ -54,8 +57,12 @@ class GlyphSetsProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, GlyphSetsClient::kName, "remove", {}}, [&] { static_cast<GlyphSetsProvider*>(self)->remove(set); });
     }
 
+    static HaylenResult findGlyphEntry(void* self, HaylenString binding, uint32_t gamepad, HaylenString* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, GlyphSetsClient::kName, "findGlyph", {}}, [&] { *result = haylen::core::ContractValues::toC(static_cast<GlyphSetsProvider*>(self)->findGlyph(haylen::core::ContractValues::fromC(binding), gamepad)); });
+    }
+
     [[nodiscard]] static const HaylenInputGlyphSetsTable& getTable() noexcept {
-        static constexpr HaylenInputGlyphSetsTable table{.add = &GlyphSetsProvider::addEntry, .remove = &GlyphSetsProvider::removeEntry};
+        static constexpr HaylenInputGlyphSetsTable table{.add = &GlyphSetsProvider::addEntry, .remove = &GlyphSetsProvider::removeEntry, .findGlyph = &GlyphSetsProvider::findGlyphEntry};
         return table;
     }
 };

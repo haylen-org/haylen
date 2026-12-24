@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `af5aa9eb565db3780a067085700959b1f6b18a43364e102e1e2061e3ce176760`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `a5aae447ad325d836dac89b85092c3eeb435e6ba3836eecd343680c41df6f893`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -651,6 +651,8 @@ typedef struct HaylenInputGlyphSetsTable {
     HaylenResult (*add)(void* self, HaylenObject set, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
     // Removes a set of glyphs.
     HaylenResult (*remove)(void* self, HaylenHandle set, HaylenError* error);
+    // Returns the picture of a control for a prompt that the plugin draws itself, from the sets of the app and of every plugin, with the labels and the name of the gamepad that the prompt names.
+    HaylenResult (*findGlyph)(void* self, HaylenString binding, uint32_t gamepad, HaylenString* result, HaylenError* error);
 } HaylenInputGlyphSetsTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenInputVirtualGamepadsTable`.
