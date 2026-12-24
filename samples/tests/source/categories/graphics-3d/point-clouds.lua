@@ -40,6 +40,7 @@ function PointClouds:enter()
     self.world = self:renderWorld()
     self.mark = self.world:addPoints({points = {m.vec3(0, 0, 0)}, size = 16, color = Stage3D.palette.soft.color, depthTest = false, visible = false})
     self:legend({{'soft', 'Found point'}})
+    self:apply()
     self:frame({
         hint = 'Lower the count of points: the scan keeps its shape, and each point grows to the gap that it closes. Points of one width show the gaps instead.',
         act = 'Find a point of the scan',
@@ -51,7 +52,6 @@ function PointClouds:enter()
         },
         focus = 'most',
     })
-    self:apply()
     self:scan()
 end
 
@@ -111,7 +111,7 @@ end
 
 -- Joins the solids into one mesh, splits its edges until its vertices stand as close as the points of the scan, and makes the cloud of those vertices, with everything that takes long on the workers.
 function PointClouds:scan()
-    local meshes, places = {}, {}
+    local parts = {}
     for index, solid in ipairs(PointClouds.solids()) do
         local color = m.color(Stage3D.palette[solid.color].color)
         local colors = collections.newFloatBuffer(solid.data.vertexCount * 4)
@@ -119,12 +119,12 @@ function PointClouds:scan()
             colors:set(place, color.r, color.g, color.b, 1)
         end
         solid.data:setAttribute('color', colors)
-        meshes[index], places[index] = solid.data, solid.place
+        parts[index] = {mesh = solid.data, transform = solid.place}
     end
 
     async.spawn(function()
         local tools = graphics3d.meshTools
-        local joined = tools.mergeAsync(meshes, places, {owner = self}):await()
+        local joined = tools.mergeAsync(parts, {owner = self}):await()
         local surface = joined and tools.tessellateAsync(joined, PointClouds.gap, {owner = self}):await()
         local data = surface and graphics3d.newPointCloudDataAsync({points = surface:values('position'), normals = surface:values('normal'), colors = surface:values('color')}, {owner = self}):await()
         if data then
