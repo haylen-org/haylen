@@ -81,7 +81,12 @@ final class HaylenEditText extends EditText {
                 scheduleReport();
             }
         });
+        // The return key of a physical keyboard reaches the listener with its event, and breaks the line of a field of several lines instead of ending its editing.
         setOnEditorActionListener((view, action, event) -> {
+            if (multiline && event != null) {
+                return false;
+            }
+
             if (editing) {
                 nativeTextAction(field, ACTION_SUBMIT);
             }
