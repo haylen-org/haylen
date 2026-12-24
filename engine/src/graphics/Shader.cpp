@@ -298,6 +298,7 @@ void Shader::replace(const Shader& fresh) {
     target.layouts = source.layouts;
     target.interfaces = source.interfaces;
     target.programs = source.programs;
+    target.constantFeatures = source.constantFeatures;
     target.decodes.clear();
     ++target.version;
 }

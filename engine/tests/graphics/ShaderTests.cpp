@@ -965,6 +965,11 @@ TEST_F(ShaderTest, HandsTheDeviceTheConstantsOfTheKeyOfAVariant) {
     EXPECT_EQ(vulkan.getProgramRecord(shader.getResource()->getProgram(vulkan, preparations, "sprite").program.get()).constants, 0U);
     EXPECT_EQ(vulkan.getProgramRecord(shader.getResource()->getProgram(vulkan, preparations, "sprite_fog_tint").program.get()).constants, 0b010U);
     EXPECT_EQ(vulkan.getProgramRecord(shader.getResource()->getProgram(vulkan, preparations, "sprite_tint_glow").program.get()).constants, 0b110U);
+
+    // A shader that reloads takes the constants of its new contents with their programs.
+    graphics::Shader edited = graphics::Shader::parse(test::ShaderPackages::write(test::ShaderPackages::small()));
+    edited.replace(shader);
+    EXPECT_EQ(vulkan.getProgramRecord(edited.getResource()->getProgram(vulkan, preparations, "sprite_tint_glow").program.get()).constants, 0b110U);
 }
 
 // A shader that reloads takes the code of its new package, so the next program runs the edited code.
