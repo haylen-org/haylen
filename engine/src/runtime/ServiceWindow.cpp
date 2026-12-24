@@ -52,6 +52,10 @@ void ServiceWindow::applyFullscreen(bool value, std::function<void(SystemAnswer 
     applyFullscreenTarget({}, std::move(callback));
 }
 
+void ServiceWindow::requireFullscreenTarget(const Fullscreen& value) const {
+    static_cast<void>(FullscreenTarget::resolve(ContractDisplays::read(systemDisplays), systemDisplays.getWindowDisplayId(), value));
+}
+
 // The engine finds the display and the mode among the displays of the platform, and the platform answers whether its window can take them.
 void ServiceWindow::applyFullscreenTarget(const Fullscreen& value, std::function<void(SystemAnswer answer)> callback) {
     const FullscreenTarget target = FullscreenTarget::resolve(ContractDisplays::read(systemDisplays), systemDisplays.getWindowDisplayId(), value);

@@ -54,6 +54,7 @@ void Window::setFullscreen(bool value, std::function<void(SystemAnswer answer)> 
 }
 
 void Window::enterFullscreen(const Fullscreen& value, std::function<void(SystemAnswer answer)> callback, core::Lifetime owner) {
+    requireFullscreenTarget(value);
     app.fullscreen = true;
     appFullscreenTarget = value;
     if (findNewest(Resource::Fullscreen) != nullptr) {

@@ -10,6 +10,7 @@
 #include "gpu/NullDevice.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/AppConfig.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/gpu/Surface.hpp"
@@ -532,6 +533,18 @@ TEST_F(WindowEngineTest, TakesCallsWhoseAnswerNobodyWants) {
 
     window.setFullscreen(false, {});
     EXPECT_FALSE(host.isFullscreen());
+}
+
+// A fullscreen on a display that is gone leaves nothing behind, so the window leaves the fullscreen of a plugin once its request ends.
+TEST_F(WindowEngineTest, KeepsNoFullscreenThatItRefused) {
+    test::LuaFixture fixture;
+    haylen::platform::Window& window = fixture.engine().getWindow();
+    haylen::core::Connection video = window.addFullscreen(true, {}, {});
+    EXPECT_TRUE(fixture.device().isFullscreen());
+    EXPECT_THROW(window.enterFullscreen({.display = "gone", .mode = {}}, {}), std::invalid_argument);
+
+    video.disconnect();
+    EXPECT_FALSE(fixture.device().isFullscreen());
 }
 
 // The engine paints the color behind the status bar on a canvas of its own, only while the status bar shows over the visible area.

@@ -178,6 +178,9 @@ void EmbeddedWindow::applyFullscreen(bool value, std::function<void(SystemAnswer
     callback({.state = SystemAnswer::State::Granted});
 }
 
+// The surface of an embedded app is no display, so `applyFullscreenTarget` refuses every target with its reason.
+void EmbeddedWindow::requireFullscreenTarget(const Fullscreen&) const {}
+
 void EmbeddedWindow::applyFullscreenTarget(const Fullscreen&, std::function<void(SystemAnswer answer)> callback) {
     callback(refuse("An embedded app goes fullscreen only on its own surface, so it names no display and no mode."));
 }

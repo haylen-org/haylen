@@ -171,7 +171,7 @@ class Window {
     // Adds a request of an orientation lock, which answers like `lockOrientation` once the window applied what the requests combine to.
     core::Connection addOrientationLock(Orientation value, const core::Lifetime& owner, std::function<void(SystemAnswer answer)> callback);
 
-    // The fold of a foldable or dual-screen device across the window where the platform reports one, which Android does through Jetpack WindowManager and browsers through the Viewport Segments and Device Posture APIs, and none elsewhere.
+    // The fold of a foldable or dual-screen device across the window where the platform reports one, which Android does through Jetpack WindowManager, the foldable iPhone through UIKit from iOS 27.1 and browsers through the Viewport Segments and Device Posture APIs, and none elsewhere.
     [[nodiscard]] virtual std::optional<Fold> getFold() const = 0;
 
     // Writes into `cutouts` the parts of the window that cutouts of the screen hide, such as the camera housing of a notch, a dynamic island or the hole of a camera, in framebuffer pixels: the regions of UIKit on iPhones from iOS 27.1, the cutouts of Android and the housing of the camera of a notched Mac. Other platforms report none, and the vector keeps its storage.
@@ -256,6 +256,9 @@ class Window {
     virtual void startDrag() = 0;
 
   protected:
+    // Throws `std::invalid_argument` for a display or a mode that `enterFullscreen` cannot take, before the window keeps it as the value of the app.
+    virtual void requireFullscreenTarget(const Fullscreen& value) const = 0;
+
     // What the window applies on the platform once it combined the values of the app and the requests, where the functions that answer always receive a callback.
     virtual void applyFullscreen(bool value, std::function<void(SystemAnswer answer)> callback) = 0;
     virtual void applyFullscreenTarget(const Fullscreen& value, std::function<void(SystemAnswer answer)> callback) = 0;

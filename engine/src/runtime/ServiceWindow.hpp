@@ -99,6 +99,7 @@ class ServiceWindow final : public Window {
     void endSplashScreen(float fadeOutSeconds);
 
   protected:
+    void requireFullscreenTarget(const Fullscreen& value) const override;
     void applyFullscreen(bool value, std::function<void(SystemAnswer answer)> callback) override;
     void applyFullscreenTarget(const Fullscreen& value, std::function<void(SystemAnswer answer)> callback) override;
     void applyMouseMode(MouseMode value, MouseModeOptions options, std::function<void(SystemAnswer answer)> callback) override;
