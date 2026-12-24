@@ -225,7 +225,9 @@ TEST_F(Procedural3DTest, MeltsBallsThatMove) {
     )");
     // clang-format on
     await("later");
-    fixture.runLua("drops:update(balls)");
+
+    // The drops build on the processor until their programs compiled in the background.
+    ASSERT_TRUE(fixture.frameUntil([this] { return lua("drops:update(balls) return tostring(drops.computed)") == "true"; }));
     EXPECT_EQ(lua("return tostring(melted.vertexCount > 500) .. ' ' .. tostring(same.vertexCount == melted.vertexCount) .. ' ' .. tostring(done[1].vertexCount == melted.vertexCount) .. ' ' .. tostring(melted:has('color')) .. ' ' .. tostring(procedural3d.metaballs({}))"), "true true true true nil");
     EXPECT_EQ(lua("return tostring(drops.computed and drops.mesh.written and drops.mesh.drawRange == nil) .. ' ' .. tostring(still.computed) .. ' ' .. still.maxTriangles .. ' ' .. still.mesh.vertexCount .. ' ' .. tostring(still.mesh.drawRange.indexCount > 500)"), "true false 5000 15000 true");
 
