@@ -152,7 +152,7 @@ class Player final {
     // Whether an app plays, which a stop or an app without its package ends.
     [[nodiscard]] static bool isPlaying() noexcept;
 
-    // Pauses or resumes the running app. A paused app keeps its last frame on screen, and the engine sees it as suspended until it resumes.
+    // Pauses or resumes the running app. A paused app keeps its last frame on screen, and the engine sees it as suspended until it resumes or another app takes its place.
     static void setPaused(bool value);
     [[nodiscard]] static bool isPaused() noexcept;
 
@@ -167,7 +167,7 @@ class Player final {
     // Queues a press of the back button of the activity from any thread, which the next frame hands to the app.
     static void postBack();
 
-    // Whether the next press of the back button of the platform goes to the system, which leaves the app. It goes there only from an app that nothing launched, that played its first frame and that does not take back, as the engine decides from its app and its open popups, so no single press ever ends a launched app or an app that still starts. It runs on the frame thread.
+    // Whether the next press of the back button of the platform goes to the system, which leaves the app. It goes there while no app runs and from an app that nothing launched, that played its first frame and that does not take back, as the engine decides from its app and its open popups, so no single press ever ends a launched app or an app that plays its first frame. It runs on the frame thread.
     [[nodiscard]] static bool isBackToSystem();
 
     // The engine of the running app, which the listeners of the reports of the player read, or null while no app runs. It runs on the frame thread.
