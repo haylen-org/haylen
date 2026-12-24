@@ -62,6 +62,7 @@ TEST_F(AnimatedBatch2DTest, ShowsTheFrameEverySpritePlaysScaledAndMirrored) {
     EXPECT_EQ(batch.getScale(0), math::Vec2(2.0F, 3.0F));
 }
 
+// A crowd that advances on the job system stands where one that advances on one thread stands, and its sprites show the same frames.
 TEST_F(AnimatedBatch2DTest, ShowsTheFramesOfLargeBatchesAdvancedOnTheJobSystem) {
     test::EngineFixture fixture;
     const graphics::Texture texture = fixture.engine().getGraphics().createTexture(graphics::Image(64, 16));
@@ -82,6 +83,8 @@ TEST_F(AnimatedBatch2DTest, ShowsTheFramesOfLargeBatchesAdvancedOnTheJobSystem) 
     }
 
     for (std::size_t index = 0; index < serial.size(); index += 97) {
+        EXPECT_EQ(serial.getAnimator().getFrame(index), parallel.getAnimator().getFrame(index));
+        EXPECT_EQ(serial.getAnimator().getTime(index), parallel.getAnimator().getTime(index));
         EXPECT_EQ(serial.get(index).source, parallel.get(index).source);
         EXPECT_EQ(serial.get(index).pivot, parallel.get(index).pivot);
     }

@@ -13,9 +13,7 @@
 #include "haylen/animation/Loop.hpp"
 #include "haylen/animation/StateGraph.hpp"
 #include "haylen/animation/StateGraphPlayer.hpp"
-#include "haylen/core/Engine.hpp"
 #include "haylen/core/JsonReader.hpp"
-#include "support/EngineFixture.hpp"
 
 namespace haylen::animation2d {
 
@@ -95,30 +93,6 @@ TEST_F(BatchAnimator2DTest, ReplacesAnimationsAndHearsEndsWhileListenersUpdate) 
     animator.completed.connect([&heard](std::span<const std::size_t> ended) { heard.assign(ended.begin(), ended.end()); });
     animator.update(0.5F);
     EXPECT_EQ(heard, (std::vector<std::size_t>{first, second}));
-}
-
-TEST_F(BatchAnimator2DTest, UpdatesLargeBatchesOnTheJobSystemLikeOnOneThread) {
-    test::EngineFixture fixture;
-    BatchAnimator2D serial;
-    BatchAnimator2D parallel;
-
-    for (BatchAnimator2D* animator : {&serial, &parallel}) {
-        animator->addAnimation("walk", makeStrip(animation::Loop::PingPong));
-
-        for (int index = 0; index < 10000; ++index) {
-            static_cast<void>(animator->add("walk", 0.5F + static_cast<float>(index % 7) * 0.25F));
-        }
-    }
-
-    for (int frame = 0; frame < 30; ++frame) {
-        serial.update(1.0F / 60.0F);
-        parallel.update(1.0F / 60.0F, &fixture.engine().getJobs());
-    }
-
-    for (std::size_t index = 0; index < serial.size(); index += 97) {
-        EXPECT_EQ(serial.getFrame(index), parallel.getFrame(index));
-        EXPECT_EQ(serial.getTime(index), parallel.getTime(index));
-    }
 }
 
 TEST_F(BatchAnimator2DTest, AStateGraphStaysOnItsMemberAsOthersLeave) {
