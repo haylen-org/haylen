@@ -589,7 +589,11 @@ The tags `[font=name]` name the families of the font library, which `graphics.ad
 | `linkHover` | `link`, `hovered` | The pointer entered a link, with `hovered` set to `true`, or left it, with `hovered` set to `false`. |
 
 ```lua
+local assets = require('haylen.assets')
+local graphics2d = require('haylen.graphics2d')
 local ui = require('haylen.ui')
+
+graphics2d.addTextIcon('confirm', assets.texture('ui/confirm.png'))
 
 ui.mount(ui.column{padding = 40, gap = 16,
     ui.richText{id = 'intro', text = '[b]Welcome![/b] Read the [url=rules]rules[/url] or [url=play]start playing[/url].\n[ul]Collect [color=gold]wood[/color]\nKeep the [wave]fire[/wave] burning[/ul]', revealSpeed = 40, onLink = function(event)
@@ -2122,7 +2126,7 @@ The timeline takes the focus as a whole. Up and down pick the clips and keys of 
 | `time` | number | `0` | The time of the playhead, within the duration. The person moves it afterwards, and tweens animate it. |
 | `zoom` | number from 1 to 1000 | `1` | How many times longer than the timeline its lanes are. |
 | `snap` | number | `0` | The step in seconds that every move snaps to, or `0` for none. |
-| `labelWidth` | number | `120` | The width of the labels of the tracks. |
+| `labelWidth` | number from 0 to 2000 | `120` | The width of the labels of the tracks. |
 | `text` | text | none | What the timeline shows, which screen readers read. |
 
 Its part `ruler` styles the band of the ruler. A track is a table with an `id` unique in the timeline, a `text` for its label and lists of `clips` and `keys`. A clip is a table with an `id`, a `start` and a `length` in seconds, and an optional `text` and `color`, and a key is a table with an `id`, a `time` in seconds and an optional `text`. The ids of the clips and keys are unique in the timeline.
@@ -3269,7 +3273,7 @@ Loads a [theme file](#theme-files) from the package assets as the asset type `th
 These errors can happen:
 
 - An unknown base raises `The UI has no theme named "<base>" to start from.`.
-- A font role that names an unknown font raises `The theme "<name>" uses the font "<font>", which is neither registered nor listed in "fontFiles".`.
+- A font role that names an unknown font raises `The theme "<name>" uses the font "<font>", which is neither a family of "graphics.addFontFamily" nor listed in "fontFiles".`.
 - A missing file raises the error of the asset system, and an invalid file raises the errors of [theme files](#theme-files).
 
 ```lua
@@ -3696,7 +3700,7 @@ A family gives every text component of the roles that name it its faces and fall
 - A theme role can name a family whose regular face is a TrueType or OpenType font, and the components take the TrueType faces and fallbacks of the family.
 - A bitmap font, or a family with a bitmap regular face, serves only `ui.richText` and `[font=name]` tags.
 
-The `fontFiles` of a theme add a family for each file whose name no family of the library answers, which lasts as long as the UI runs. A theme role whose name no TrueType family answers raises `The theme "<theme>" uses the font "<font>", which is neither a TrueType family of "graphics.addFontFamily" nor listed in "fontFiles".`.
+The `fontFiles` of a theme add a family for each file whose name no family of the library answers, which lasts as long as the UI runs. A theme role whose name no family answers raises `The theme "<theme>" uses the font "<font>", which is neither a family of "graphics.addFontFamily" nor listed in "fontFiles".`.
 
 ```lua
 local assets = require('haylen.assets')
@@ -4187,8 +4191,8 @@ Returns how the [gesture arenas](../ui/pointer.md#the-gesture-arena) of the last
 | --- | --- | --- |
 | `pointer` | integer | The id of the pointer among those of its device. The mouse is `0`. |
 | `device` | string | The value `'mouse'`, `'touch'` or `'pen'`. |
-| `reason` | string | Why the arena ended: `'claimed'` by a control that claims the pointer, `'caught'` by a finger on content that glides, `'slop'` once the pointer travelled past the slop, `'longPress'` once it was held still, `'released'` when it went up, `'cancelled'` when its presses ended without a winner and `'unwanted'` when no node wanted it. |
-| `gesture` | string | The gesture that won: `'tap'`, `'longPress'`, `'dragSource'`, `'claim'`, `'scrollHorizontal'`, `'scrollVertical'`, `'panHorizontal'` or `'panVertical'`. It is absent when no gesture won. |
+| `reason` | string | Why the arena ended: `'claimed'` by a control that claims the pointer, `'caught'` by a finger on content that glides, `'slop'` once the pointer travelled past the slop, `'longPress'` once it was held still, `'released'` when it went up, `'cancelled'` when its presses ended without a winner, `'unwanted'` when no node wanted it and `'pinched'` when two fingers started a pinch. |
+| `gesture` | string | The gesture that won: `'tap'`, `'longPress'`, `'dragSource'`, `'claim'`, `'scrollHorizontal'`, `'scrollVertical'`, `'panHorizontal'`, `'panVertical'` or `'pinch'`. It is absent when no gesture won. |
 | `id`, `kind` | string | The id and kind of the node whose gesture won, absent when no gesture won or the node is gone. |
 | `time` | number | The real time of the UI when the arena ended, in seconds. |
 
@@ -7469,12 +7473,11 @@ tween.to(menu:transform('play'), 0.4, {scale = math2d.vec2(1.1, 1.1)}, {repeatCo
 | `The theme has no token named "<name>".` | Raised by `ui.themeToken`, as its section explains. |
 | `The palette of the theme has no color named "<name>".` | Raised by `ui.themeToken`, as its section explains. |
 | `The UI has no theme named "<base>" to start from.` | Raised by `ui.loadTheme`, as its section explains. |
-| `The theme "<name>" uses the font "<font>", which is neither registered nor listed in "fontFiles".` | Raised by `ui.loadTheme`, as its section explains. |
+| `The theme "<name>" uses the font "<font>", which is neither a family of "graphics.addFontFamily" nor listed in "fontFiles".` | Raised by `ui.loadTheme` and by a theme that comes in use, as [Fonts](#fonts) explains. |
 | `The theme "<name>" styles the component "<kind>", which the UI does not know.` | Raised by [Theme files](#theme-files), as its section explains. |
 | `The theme has no color role named "<role>".` | Raised by `ui.themeColor`, as its section explains. |
 | `The theme has no metric named "<name>".` | Raised by `ui.themeMetric`, as its section explains. |
 | `A theme font needs a font name and a positive size.` | Raised by [Theme fonts](#theme-fonts), as its section explains. |
-| `The theme "<theme>" uses the font "<font>", which is neither a TrueType family of "graphics.addFontFamily" nor listed in "fontFiles".` | Raised by [Fonts](#fonts), as its section explains. |
 | `The theme has no font role named "<role>".` | Raised by `ui.themeFont`, as its section explains. |
 | `The theme has no surface named "<surface>".` | Raised by `ui.themeSurface`, as its section explains. |
 | `The UI sound "<path>" could not be loaded.` | Raised by [Theme sounds](#theme-sounds), as its section explains. |
@@ -7611,3 +7614,6 @@ tween.to(menu:transform('play'), 0.4, {scale = math2d.vec2(1.1, 1.1)}, {repeatCo
 | `The scale of a UI transform needs finite coordinates.` | Raised by [UiTransform](#uitransform), as its section explains. |
 | `The opacity of a UI transform is a finite number.` | Raised by [UiTransform](#uitransform), as its section explains. |
 | `The tint of a UI transform needs finite channels.` | Raised by [UiTransform](#uitransform), as its section explains. |
+| `The easing of a theme transition must be four numbers of a cubic Bezier, such as {0.2, 0, 0, 1}.` | Raised by `ui.setTheme` for an `easing` whose list holds another value. |
+| `The easing of a theme transition must keep its first and third numbers from 0 to 1, since time moves only forward.` | Raised by `ui.setTheme` for an `easing` out of range. |
+| `The forced colors of the UI are a table of the eight colors that a system forces, such as {canvas = '#FF000000', canvasText = '#FFFFFFFF', ...}, or "system" to follow the system.` | Raised by `ui.setForcedColors` for another value. |
