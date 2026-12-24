@@ -21,7 +21,7 @@ RectangleLights.height = 2.2
 RectangleLights.code = [[
 local panel = world:addLight({type = 'rectangle', intensity = 30, range = 12,
     size = m.vec2(2.4, 0.8), position = m.vec3(0, 2.2, 0)})
-panel.direction = m.vec3(0, -0.97, -0.25)
+panel.direction = m.vec3(0, -0.97, -0.26)
 panel.widthAxis = m.vec3(1, 0, 0)]]
 
 -- The three strips of the floor from left to right, each with its roughness and its name, and how thick they stand on the plinth in meters.
@@ -43,7 +43,7 @@ function RectangleLights:enter()
     local copper = graphics3d.newMaterial({baseColor = {r = 0.95, g = 0.64, b = 0.54, a = 1}, metallic = 1, roughness = 0.3})
     world:add({mesh = shapes.sphere(0.5), materials = {copper}, transform = m.compose({0, RectangleLights.stripHeight + 0.5, -1.4})})
 
-    -- The panel shows as a glowing quad on the side that the light leaves, which dims with the light.
+    -- The panel shows as a glowing quad, which dims with the light.
     self.glow = graphics3d.newMaterial({model = 'unlit', baseColor = {r = 1, g = 0.95, b = 0.85, a = 1}, doubleSided = true})
     self.quad = world:add({mesh = shapes.floor(1), materials = {self.glow}, castsShadows = false})
     -- The panel lights the scene almost alone, with a faint sky and no sun.
@@ -80,8 +80,10 @@ function RectangleLights:reshape(width, height)
     self:aim()
 end
 
+-- The handle, a tap and the slider of the height move the panel, and the slider follows the other two.
 function RectangleLights:movePanel(point)
     self.panel.position = point
+    self:set('height', {value = point.y})
     self:aim()
 end
 
@@ -100,7 +102,7 @@ function RectangleLights:brighten(intensity)
     self:aim()
 end
 
--- The panel faces down, turned around the vertical and tilted toward the camera, and its glowing quad follows it.
+-- The panel faces down, turned around the vertical and tilted away from the camera, and its glowing quad follows it.
 function RectangleLights:aim()
     local tilt = m.fromAxisAngle(m.right(), self.tilt)
     local spin = m.fromAxisAngle(m.up(), self.turn)
