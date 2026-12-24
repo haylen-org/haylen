@@ -71,6 +71,7 @@ TEST_F(Navigation2DTest, FindsPathsAndSteersAgents) {
     EXPECT_EQ(fixture.lua("twin.wanderDistance = 10 twin.wanderRadius = 80 twin.wanderJitter = 0 return twin.wanderDistance .. ' ' .. twin.wanderRadius .. ' ' .. twin.wanderJitter"), "10.0 80.0 0.0");
     EXPECT_EQ(fixture.lua("local a = agent:wander(0.1) local b = twin:wander(0.1) return a.x == b.x and a.y == b.y"), "false");
     EXPECT_NE(fixture.lua("twin.wanderRadius = 'wide'").find("number expected"), std::string::npos);
+    EXPECT_NE(fixture.lua("twin.position = {0 / 0, 0} return twin:wander(0.1)").find("The vector has no direction"), std::string::npos);
 
     EXPECT_NE(fixture.lua("grid:findPath({0, 0}, {1, 1}, {cheap = true})").find("Unknown option \"cheap\""), std::string::npos);
     EXPECT_NE(fixture.lua("grid:setWalkable({9, 9}, true)").find("outside the navigation grid"), std::string::npos);

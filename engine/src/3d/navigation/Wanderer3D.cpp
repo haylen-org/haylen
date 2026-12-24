@@ -12,7 +12,7 @@ math::Vec3 Wanderer3D::onGround(float yaw) noexcept {
     return {-math::Math::sin(yaw), 0.0F, -math::Math::cos(yaw)};
 }
 
-math::Vec3 Wanderer3D::steer(const SteeringAgent3D& agent, float deltaSeconds) noexcept {
+math::Vec3 Wanderer3D::steer(const SteeringAgent3D& agent, float deltaSeconds) {
     angle += random.range(-1.0F, 1.0F) * settings.jitter * deltaSeconds;
     const bool still = agent.velocity.x == 0.0F && agent.velocity.z == 0.0F;
     const float heading = still ? 0.0F : math::Math::atan2(-agent.velocity.x, -agent.velocity.z);

@@ -19,7 +19,8 @@ class Wanderer2D final {
 
     explicit Wanderer2D(std::uint64_t seed = 1, const Settings& value = kDefaultSettings);
 
-    [[nodiscard]] math::Vec2 steer(const SteeringAgent2D& agent, float deltaSeconds) noexcept;
+    // Throws as `SteeringAgent2D::seek` does for an agent whose position is not finite.
+    [[nodiscard]] math::Vec2 steer(const SteeringAgent2D& agent, float deltaSeconds);
 
     [[nodiscard]] const Settings& getSettings() const noexcept {
         return settings;

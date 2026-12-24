@@ -19,7 +19,8 @@ class Wanderer3D final {
 
     explicit Wanderer3D(std::uint64_t seed = 1, const Settings& value = kDefaultSettings);
 
-    [[nodiscard]] math::Vec3 steer(const SteeringAgent3D& agent, float deltaSeconds) noexcept;
+    // Throws as `SteeringAgent3D::seek` does for an agent whose position is not finite.
+    [[nodiscard]] math::Vec3 steer(const SteeringAgent3D& agent, float deltaSeconds);
 
     [[nodiscard]] const Settings& getSettings() const noexcept {
         return settings;
