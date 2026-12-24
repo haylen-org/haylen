@@ -118,6 +118,20 @@ TEST_F(RigTest, TurnsInStepsAndDarkensTheEdgesWhileThePersonMovesSmoothly) {
     EXPECT_THROW(rig.setOptions({.vignetteStrength = 2.0F}), std::invalid_argument);
 }
 
+// A person who looks at their feet, or a little past them, still walks ahead, and so does one who looks at the sky.
+TEST_F(RigTest, WalksAheadWhileTheHeadLooksStraightDownOrUp) {
+    ASSERT_NO_FATAL_FAILURE(open());
+    for (const float pitch : {-1.4F, -math::Math::kHalfPi, -1.65F, math::Math::kHalfPi, 1.65F}) {
+        Rig rig;
+        rig.setYaw(math::Math::kHalfPi);
+        runtime.headTurn = math::Quat::fromAxisAngle(math::Vec3::right(), pitch);
+        fixture.frames(1);
+        const math::Vec3 before = getHead(rig).position;
+        rig.move(*session, {0.0F, 1.0F}, 0.5F);
+        expectNear(getHead(rig).position, before + math::Vec3{-1.0F, 0.0F, 0.0F});
+    }
+}
+
 // A rig needs a frame of the session before it knows where the head is.
 TEST_F(RigTest, RefusesToSteerBeforeTheSessionDrewAFrame) {
     static_cast<void>(fixture.engine().getClient<RuntimesClient>().add(runtime.getClient(), 0));

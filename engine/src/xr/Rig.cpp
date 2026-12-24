@@ -158,10 +158,15 @@ Session::Pose Rig::requireViewer(const Session& session) const {
     return *viewer;
 }
 
-// The yaw of a turn is the angle about the vertical axis of the direction it looks along, measured from the forward axis toward the left.
+// The yaw of a turn is the angle about the vertical axis of the direction it looks along, measured from the forward axis toward the left. A head that looks almost straight down or up tells its heading by its top, which points ahead for one that looks down and back for one that looks up.
 float Rig::getHeadYaw(const math::Quat& orientation) noexcept {
     const math::Vec3 looking = orientation.rotate(math::Vec3::forward());
-    return math::Math::atan2(-looking.x, -looking.z);
+    if (std::abs(looking.y) < kSteepLook) {
+        return math::Math::atan2(-looking.x, -looking.z);
+    }
+
+    const math::Vec3 ahead = orientation.rotate(math::Vec3::up()) * (looking.y < 0.0F ? 1.0F : -1.0F);
+    return math::Math::atan2(-ahead.x, -ahead.z);
 }
 
 // Only the spaces whose origin lies on the floor tell the height of the head above it.

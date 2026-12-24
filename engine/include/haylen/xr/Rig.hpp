@@ -138,6 +138,9 @@ class Rig final {
     [[nodiscard]] static bool hasFloor(Session::Space space) noexcept;
     static void checkSeconds(float seconds);
 
+    // How much of the look of a head points up or down once its heading comes from the top of the head, about 78 degrees off the horizon.
+    static constexpr float kSteepLook = 0.98F;
+
     Options options;
     math::Vec3 position;
     float yaw = 0.0F;

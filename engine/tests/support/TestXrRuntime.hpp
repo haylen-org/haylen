@@ -90,7 +90,7 @@ class TestXrRuntime final : public xr::RuntimeProvider {
             }
 
             const float eye = index == 0 ? -0.032F : 0.032F;
-            const xr::SessionClient::Pose pose{.position = math::Vec3{(runtime.walks ? static_cast<float>(runtime.begins) : 0.0F) + eye, 1.6F, 0.0F}, .orientation = math::Quat::identity()};
+            const xr::SessionClient::Pose pose{.position = math::Vec3{(runtime.walks ? static_cast<float>(runtime.begins) : 0.0F) + eye, 1.6F, 0.0F}, .orientation = runtime.headTurn};
             return {.pose = pose, .fov = {-0.8F, 0.8F, 0.8F, -0.8F}, .width = 1024, .height = 1024, .scale = scale};
         }
 
@@ -557,6 +557,9 @@ class TestXrRuntime final : public xr::RuntimeProvider {
 
     // Whether the views move with every frame, and otherwise they stay where they are.
     bool walks = true;
+
+    // How the head of the person is turned in every view.
+    math::Quat headTurn = math::Quat::identity();
 
     // Whether the views draw into the two layers of the image, as a runtime with an array swapchain hands them out.
     bool layered = false;
