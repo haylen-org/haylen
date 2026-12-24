@@ -264,9 +264,9 @@ int NavMesh3DBinding::pushUpdated(lua_State* L, int options, std::string_view fu
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const std::shared_ptr<haylen::navigation3d::NavMesh3D>& mesh = lua::Userdata::checkShared<haylen::navigation3d::NavMesh3D>(L, 1);
     const lua::Promise promise(engine);
+    promise.tie(L, options, function);
     mesh->whenUpToDate([promise](haylen::core::Result<void> result) { promise.settle(std::move(result)); });
     engine.getService<haylen::navigation3d::Navigation3DPlugin>().keepUntilUpToDate(mesh);
-    promise.tie(L, options, function);
     promise.push(L);
     return 1;
 }
