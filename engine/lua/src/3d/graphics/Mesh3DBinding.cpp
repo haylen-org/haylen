@@ -45,20 +45,21 @@ int Mesh3DBinding::create(lua_State* L) {
         }
         luaL_checktype(L, 2, LUA_TTABLE);
         const lua::Options fields(L, 2, {kOptionFields});
-        return push(L, *data, 2, fields);
+        return push(L, *data, readDeformation(L, 2), 2, fields);
     }
 
     luaL_checktype(L, 1, LUA_TTABLE);
     const lua::Options fields(L, 1, {kAttributeFields, kSkinFields, kDataFields, kOptionFields});
-    const MeshData3D data = readData(L, 1, fields);
-    return push(L, data, 1, fields);
+    MeshData3D data = readSource(L, 1, fields);
+    Deformation deformation = readDeformation(L, 1);
+    prepare(data, readSteps(fields), deformation);
+    return push(L, data, deformation, 1, fields);
 }
 
-int Mesh3DBinding::push(lua_State* L, const MeshData3D& data, int options, const lua::Options& fields) {
+int Mesh3DBinding::push(lua_State* L, const MeshData3D& data, const Deformation& deformation, int options, const lua::Options& fields) {
     std::string label;
     Mesh3D::Options settings = readSettings(fields, label);
-    settings.skinWeights = readOption<haylen::animation3d::SkinWeights3D>(L, options, "skinWeights", "skin weights");
-    settings.morphTargets = readOption<haylen::animation3d::MorphTargets3D>(L, options, "morphTargets", "morph targets");
+    setDeformation(settings, deformation);
     settings.pool = readPool(L, options, settings);
 
     Mesh3D mesh = Mesh3D::create(lua::Runtime::getEngine(L).getGraphics(), data, settings);
@@ -124,14 +125,7 @@ int Mesh3DBinding::createAsync(lua_State* L) {
     }
 
     request->settings = readSettings(*fields, request->label);
-    if (const auto* skin = readOption<haylen::animation3d::SkinWeights3D>(L, options, "skinWeights", "skin weights")) {
-        request->skinWeights = *skin;
-    }
-
-    if (const auto* targets = readOption<haylen::animation3d::MorphTargets3D>(L, options, "morphTargets", "morph targets")) {
-        request->morphTargets = *targets;
-    }
-
+    request->deformation = readDeformation(L, options);
     if (const MeshPool3D* pool = readPool(L, options, request->settings)) {
         request->pool = *pool;
     }
@@ -144,7 +138,7 @@ int Mesh3DBinding::createAsync(lua_State* L) {
     // clang-format off
     engine.getJobs().run([request, contours = !engine.getGraphics().leavesOut(haylen::graphics3d::Features3D::kContours)] {
         if (request->steps) {
-            prepare(request->data, *request->steps);
+            prepare(request->data, *request->steps, request->deformation);
         }
 
         if (contours && request->settings.contour && !request->settings.dynamic) {
@@ -174,8 +168,7 @@ void Mesh3DBinding::finish(haylen::core::Engine& engine, const lua::Promise& pro
 
     request.settings.label = request.label;
     request.settings.contourNormals = &request.contourNormals;
-    request.settings.skinWeights = request.skinWeights ? &*request.skinWeights : nullptr;
-    request.settings.morphTargets = request.morphTargets ? &*request.morphTargets : nullptr;
+    setDeformation(request.settings, request.deformation);
     request.settings.pool = request.pool ? &*request.pool : nullptr;
     try {
         Mesh3D mesh = Mesh3D::create(engine.getGraphics(), request.data, request.settings);
@@ -219,7 +212,8 @@ template <typename T> const T* Mesh3DBinding::readOption(lua_State* L, int optio
 
 MeshData3D Mesh3DBinding::readData(lua_State* L, int index, const lua::Options& fields) {
     MeshData3D data = readSource(L, index, fields);
-    prepare(data, readSteps(fields));
+    Deformation deformation;
+    prepare(data, readSteps(fields), deformation);
     return data;
 }
 
@@ -268,21 +262,61 @@ Mesh3DBinding::Steps Mesh3DBinding::readSteps(const lua::Options& fields) {
     return steps;
 }
 
-void Mesh3DBinding::prepare(MeshData3D& data, const Steps& steps) {
+Mesh3DBinding::Deformation Mesh3DBinding::readDeformation(lua_State* L, int options) {
+    Deformation deformation;
+    if (const auto* skin = readOption<haylen::animation3d::SkinWeights3D>(L, options, "skinWeights", "skin weights")) {
+        deformation.skinWeights = *skin;
+    }
+
+    if (const auto* targets = readOption<haylen::animation3d::MorphTargets3D>(L, options, "morphTargets", "morph targets")) {
+        deformation.morphTargets = *targets;
+    }
+
+    return deformation;
+}
+
+void Mesh3DBinding::setDeformation(Mesh3D::Options& settings, const Deformation& deformation) noexcept {
+    settings.skinWeights = deformation.skinWeights ? &*deformation.skinWeights : nullptr;
+    settings.morphTargets = deformation.morphTargets ? &*deformation.morphTargets : nullptr;
+}
+
+void Mesh3DBinding::prepare(MeshData3D& data, const Steps& steps, Deformation& deformation) {
     if (steps.removeDegenerate) {
         data.removeDegenerateTriangles();
     }
 
+    const std::size_t count = data.getVertexCount();
+    std::vector<std::uint32_t> sources;
     if (steps.smoothingAngle) {
-        data.generateNormals(*steps.smoothingAngle);
+        sources = data.generateNormals(*steps.smoothingAngle);
     }
 
     if (steps.tangents) {
-        data.generateTangents();
+        std::vector<std::uint32_t> split = data.generateTangents();
+        if (!sources.empty()) {
+            std::ranges::for_each(split, [&sources](std::uint32_t& source) { source = sources[source]; });
+        }
+
+        sources = std::move(split);
     }
 
     data.validate();
     data.recomputeBounds();
+    if (sources.size() <= count) {
+        return;
+    }
+
+    // The options hold a value for each vertex of the table, so their count is checked against the vertices from before the steps.
+    std::optional<haylen::animation3d::SkinWeights3D>& skin = deformation.skinWeights;
+    std::optional<haylen::animation3d::MorphTargets3D>& targets = deformation.morphTargets;
+    Mesh3D::checkDeformation(count, skin ? &*skin : nullptr, targets ? &*targets : nullptr);
+    if (skin) {
+        skin = skin->gather(sources);
+    }
+
+    if (targets) {
+        targets = targets->gather(sources);
+    }
 }
 
 void Mesh3DBinding::readVertices(lua_State* L, int index, MeshData3D& data) {

@@ -123,6 +123,42 @@ MorphTargets3D MorphTargets3D::fromGltf(const gltf::Document& document, std::siz
     }
 }
 
+MorphTargets3D MorphTargets3D::gather(std::span<const std::uint32_t> sources) const {
+    for (const std::uint32_t source : sources) {
+        if (source >= vertexCount) {
+            throw std::invalid_argument(std::format("A vertex comes from vertex {} of the morph targets, which move a mesh of {} vertices.", source, vertexCount));
+        }
+    }
+
+    std::vector<Target> gathered;
+    gathered.reserve(targets.size());
+    std::vector<std::optional<std::size_t>> places;
+    for (const Target& target : targets) {
+        places.assign(vertexCount, std::nullopt);
+        for (std::size_t place = 0; place < target.vertices.size(); ++place) {
+            places[target.vertices[place]] = place;
+        }
+
+        Target& made = gathered.emplace_back(Target{.name = target.name});
+        const std::array<std::pair<const std::vector<math::Vec3>*, std::vector<math::Vec3>*>, 3> lists{{{&target.positions, &made.positions}, {&target.normals, &made.normals}, {&target.tangents, &made.tangents}}};
+        for (std::uint32_t vertex = 0; vertex < sources.size(); ++vertex) {
+            const std::optional<std::size_t> place = places[sources[vertex]];
+            if (!place) {
+                continue;
+            }
+
+            made.vertices.push_back(vertex);
+            for (const auto& [from, to] : lists) {
+                if (!from->empty()) {
+                    to->push_back((*from)[*place]);
+                }
+            }
+        }
+    }
+
+    return withSharedNames(sources.size(), std::move(gathered));
+}
+
 std::size_t MorphTargets3D::getMemorySize() const noexcept {
     std::size_t size = 0;
     for (const Target& target : targets) {

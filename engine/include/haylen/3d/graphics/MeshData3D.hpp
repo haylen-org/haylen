@@ -163,14 +163,14 @@ class MeshData3D final {
     // Takes out the triangles that repeat a vertex or whose corners lie on one line, keeping the order of the others, and moves the ranges of the submeshes and the levels with them. A mesh that loses its last triangle becomes an empty one, without vertices. Returns how many it took out.
     std::size_t removeDegenerateTriangles();
 
-    // Gives each corner of the triangles the normal of the faces around its position whose normals lie within the smoothing angle of its own face, each weighted by the angle of its corner there, so edges sharper than the angle stay sharp. A vertex whose corners take different normals splits into a vertex for each normal. The tangents go, since they follow the normals. Throws `std::invalid_argument` as `validate` does, and for an angle outside 0 to pi.
-    void generateNormals(float smoothingAngle);
+    // Gives each corner of the triangles the normal of the faces around its position whose normals lie within the smoothing angle of its own face, each weighted by the angle of its corner there, so edges sharper than the angle stay sharp. A vertex whose corners take different normals splits: it keeps its number with the first of them, and a new vertex after the others takes each other normal. Returns the vertex that each vertex came from, its own number for those that the mesh had, so what a caller keeps for each vertex follows the new ones. The tangents go, since they follow the normals. Throws `std::invalid_argument` as `validate` does, and for an angle outside 0 to pi.
+    std::vector<std::uint32_t> generateNormals(float smoothingAngle);
 
     // Moves each vertex along its normal by the red of the height image at its texture coordinates, read between the four nearest pixels and repeated past the edges, so the relief changes the shape of the mesh, its depth and its shadows, as a terrain from a height map or the stones of a wall do. The vertices at one position move together, along the mean of their normals and by the mean of their heights, so the edges that split vertices by their normals or texture coordinates stay closed. The normals and tangents go, since the faces turn, so a mesh that draws lit takes `generateNormals` after it, and the bounds follow. Throws `std::invalid_argument` as `validate` does, for a mesh without normals or the set of texture coordinates, an empty image, a scale or a midlevel that is not finite, or a set other than 0 and 1.
     void displace(const graphics::Image& heights, const Displacement& options);
 
-    // Computes the tangents of the vertices in the MikkTSpace convention from the positions, the normals and the first texture coordinates, the convention that normal maps are baked in, splitting a vertex whose corners take different tangents. The bitangent runs up the image, against the second coordinate, as the normal textures of glTF take it, so a mapping that is not mirrored takes a handedness of 1. Throws `std::invalid_argument` as `validate` does, and for a mesh without normals or first texture coordinates.
-    void generateTangents();
+    // Computes the tangents of the vertices in the MikkTSpace convention from the positions, the normals and the first texture coordinates, the convention that normal maps are baked in, splitting a vertex whose corners take different tangents and returning the vertex that each vertex came from as `generateNormals` does. The bitangent runs up the image, against the second coordinate, as the normal textures of glTF take it, so a mapping that is not mirrored takes a handedness of 1. Throws `std::invalid_argument` as `validate` does, and for a mesh without normals or first texture coordinates.
+    std::vector<std::uint32_t> generateTangents();
 
     // The normals that the contour of a material moves the vertices out along: for each vertex the mean of the faces around its position, each weighted by the angle of its corner there, so the vertices that share a position move together and a hard edge opens no gap. A mesh whose vertices share their normals wherever they share a position needs none, so it returns no normals for it.
     [[nodiscard]] std::vector<math::Vec3> makeContourNormals() const;
@@ -219,8 +219,8 @@ class MeshData3D final {
     [[nodiscard]] static bool isFinite(math::Color value) noexcept;
     void checkSubmeshes(std::span<const Submesh> ranges, std::string_view owner) const;
 
-    // Rebuilds the vertices so each corner takes its value of an attribute, sharing a vertex among the corners of one vertex that take the same value, and writes the values into the normals, or into the tangents for `tangentsOnly`.
-    void splitCorners(std::span<const CornerValue> corners, bool tangentsOnly);
+    // Gives each corner its value of an attribute, which goes into the normals, or into the tangents for `tangentsOnly`. The first value of a vertex takes its place, each other one takes a new vertex after the others, which the corners of the vertex with the same value share, and a vertex without corners stays as it is. Returns the vertex that each vertex came from.
+    std::vector<std::uint32_t> splitCorners(std::span<const CornerValue> corners, bool tangentsOnly);
 };
 
 } // namespace haylen::graphics3d

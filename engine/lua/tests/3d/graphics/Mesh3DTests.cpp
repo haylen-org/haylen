@@ -3,7 +3,9 @@
 #include <string>
 
 #include "support/GiveUpCheck.hpp"
+#include "support/GltfFiles.hpp"
 #include "support/LuaFixture.hpp"
+#include "support/TestFiles.hpp"
 
 namespace haylen::lua::graphics3d {
 
@@ -111,6 +113,46 @@ TEST_F(Mesh3DTest, MakesASkinnedAndMorphedMeshFromLists) {
     EXPECT_NE(lua("square.joints[2] = {0, -1, 0, 0} graphics3d.newMesh(square)").find("The joints of vertex 2 of a mesh are four whole numbers from 0 to 65535, the joints of its skin counted from 0."), std::string::npos);
     EXPECT_NE(lua("square.joints[2] = {0, 0, 0, 0} square.weights[2] = m.vec4(0, 0, 0, 0) graphics3d.newMesh(square)").find("The weights of vertex 2 of the mesh add up to 0"), std::string::npos);
     EXPECT_NE(lua("square.weights[2] = m.vec4(1, 0, 0, 0) square.dynamic = true graphics3d.newMesh(square)").find("A dynamic mesh takes no skin and no morph targets"), std::string::npos);
+}
+
+// The skin and the morph targets of a file hold a value for each vertex of the file. Flat normals split the vertices of the figure, and each corner of its triangles still bends and moves as the vertex of the file does.
+TEST_F(Mesh3DTest, KeepsTheSkinAndTheMorphTargetsOnTheVerticesThatItsNormalsSplit) {
+    fixture.package().setFile("content/character.glb", test::TestFiles::bytes(test::GltfFiles::getPackageFiles().at("content/character.glb")));
+    // clang-format off
+    fixture.runLua(R"(
+        animation3d = require('haylen.animation3d')
+        gltf = require('haylen.gltf')
+        document = gltf.read('character.glb')
+        skin = animation3d.skinFromGltf(document, document.skins[1], animation3d.skeletonFromGltf(document, document.skins[1]))
+        primitive = document.meshes[1].primitives[1]
+        numbers, indices, positions = document:readAccessor(primitive.attributes.POSITION), document:readUnsigned(primitive.indices), {}
+        for vertex = 1, #numbers / 3 do
+            positions[vertex] = m.vec3(numbers[vertex * 3 - 2], numbers[vertex * 3 - 1], numbers[vertex * 3])
+        end
+        for place = 1, #indices do
+            indices[place] = indices[place] + 1
+        end
+        options = {positions = positions, indices = indices, keepData = true}
+        options.skinWeights = animation3d.skinWeightsFromGltf(document, document.meshes[1], skin, {influences = 8})
+        options.morphTargets = animation3d.newMorphTargets(16, {{name = 'bulge', vertices = {2, 6}, positions = {1, 0, 0, 0, 0, 2}}})
+        palette = {m.compose({0, 0, 0}), m.compose({0, 5, 0}), m.compose({0, 0, 7})}
+        function corners(mesh)
+            local data, weights = mesh:data()
+            local posed = graphics3d.meshTools.pose(data, {1}, palette, weights)
+            local places, found = posed:attribute('position'), {}
+            for corner, vertex in ipairs(posed:indices()) do
+                found[corner] = places[vertex]
+            end
+            return found
+        end
+        whole = graphics3d.newMesh(options)
+        options.generateNormals = 0
+        split = graphics3d.newMesh(options)
+    )");
+    // clang-format on
+
+    EXPECT_EQ(lua("return whole.vertexCount .. ' ' .. tostring(split.vertexCount > 16)"), "16 true");
+    EXPECT_EQ(lua("local expected, found = corners(whole), corners(split) for corner = 1, 72 do if not found[corner]:approximately(expected[corner]) then return 'corner ' .. corner end end return #found"), "72");
 }
 
 // The data of a mesh generates its normals and tangents, lists its triangles, drops the ones without area and measures its bounds again, and a mesh takes bounds that code gives it.

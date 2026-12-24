@@ -54,7 +54,7 @@ A mesh is checked when it is made, and every mistake raises a sentence that name
 
 ## Normals and tangents
 
-A mesh without normals generates them with `generateNormals`, the smoothing angle in radians. Each corner takes the normals of the faces around its position whose directions lie within that angle of its own face, each weighted by the angle of its corner there, so a smooth surface stays smooth and an edge sharper than the angle stays sharp. A vertex whose corners take different normals splits in two, which is why a cube made of eight vertices comes out with twenty-four. The angle `math.pi` smooths everything, and `0` shades every face flat.
+A mesh without normals generates them with `generateNormals`, the smoothing angle in radians. Each corner takes the normals of the faces around its position whose directions lie within that angle of its own face, each weighted by the angle of its corner there, so a smooth surface stays smooth and an edge sharper than the angle stays sharp. A vertex whose corners take different normals splits: it keeps its number with the first of them, and a new vertex after the last one takes each other normal, which is why a cube made of eight vertices comes out with twenty-four. A new vertex has the other values of the vertex it came from, its joints, its weights and its morph targets too. The angle `math.pi` smooths everything, and `0` shades every face flat.
 
 ```lua
 local m = require('haylen.math')
@@ -248,16 +248,14 @@ local function readVectors(accessor)
     return vectors
 end
 
-local positions, normals = readVectors(primitive.attributes.POSITION), readVectors(primitive.attributes.NORMAL)
+local positions = readVectors(primitive.attributes.POSITION)
 local indices = document:readUnsigned(primitive.indices)
 for place = 1, #indices do
     indices[place] = indices[place] + 1
 end
-local knight = graphics3d.newMesh({positions = positions, normals = normals, indices = indices, skinWeights = weights, morphTargets = targets})
+local knight = graphics3d.newMesh({positions = positions, indices = indices, generateNormals = math.rad(40), skinWeights = weights, morphTargets = targets})
 print(knight.jointCount, knight.influenceCount, knight.morphTargetCount)
 ```
-
-The skin weights and the morph targets of a file follow the order of its vertices, so the mesh takes the vertices in that order too, with the normals of the file. The options `generateNormals` and `generateTangents` order the vertices anew, so they do not go together with `skinWeights` and `morphTargets`. The keys `joints` and `weights` follow the vertices and go with every option.
 
 A mesh made from lists takes its skin the same way, here two joints that share each vertex:
 
@@ -445,7 +443,7 @@ end
 
 ## From C++
 
-The mesh of the CPU is `haylen::graphics3d::MeshData3D` in `haylen/3d/graphics/MeshData3D.hpp`, a struct of arrays with `validate`, `removeDegenerateTriangles`, `generateNormals`, `generateTangents`, `recomputeBounds`, and `readVertices` and `readIndices` for bytes. `haylen::graphics3d::Mesh3D` of `haylen/3d/graphics/Mesh3D.hpp` takes it to the GPU with `Mesh3D::create` on the `graphics::Device` of the engine, and its accessors give the vertex buffers, their strides, the attributes with their offsets and formats and the index buffer, which renderers bind. The option `pool`, a pointer to a `haylen::graphics3d::MeshPool3D` of `haylen/3d/graphics/MeshPool3D.hpp`, lays the mesh in the buffers of the pool, where `getFirstIndex` tells the first of its indices. The `joints` and `weights` of the data, or the `skinWeights` and `morphTargets` of `Mesh3D::Options`, pointers to the `animation3d::SkinWeights3D` and `animation3d::MorphTargets3D` that the mesh reads while it is made, give it a skin and morph targets, and `isSkinned`, `hasMorphTargets` and `getDeformation` tell what it holds.
+The mesh of the CPU is `haylen::graphics3d::MeshData3D` in `haylen/3d/graphics/MeshData3D.hpp`, a struct of arrays with `validate`, `removeDegenerateTriangles`, `generateNormals`, `generateTangents`, `recomputeBounds`, and `readVertices` and `readIndices` for bytes. `haylen::graphics3d::Mesh3D` of `haylen/3d/graphics/Mesh3D.hpp` takes it to the GPU with `Mesh3D::create` on the `graphics::Device` of the engine, and its accessors give the vertex buffers, their strides, the attributes with their offsets and formats and the index buffer, which renderers bind. The option `pool`, a pointer to a `haylen::graphics3d::MeshPool3D` of `haylen/3d/graphics/MeshPool3D.hpp`, lays the mesh in the buffers of the pool, where `getFirstIndex` tells the first of its indices. The `joints` and `weights` of the data, or the `skinWeights` and `morphTargets` of `Mesh3D::Options`, pointers to the `animation3d::SkinWeights3D` and `animation3d::MorphTargets3D` that the mesh reads while it is made, give it a skin and morph targets, and `isSkinned`, `hasMorphTargets` and `getDeformation` tell what it holds. Those of the options hold a value for each vertex of the data, so for data that splits its vertices, pass them through their `gather` with the sources that `generateNormals` and `generateTangents` return, the vertex that each vertex came from.
 
 ```cpp
 #include "haylen/3d/graphics/Mesh3D.hpp"

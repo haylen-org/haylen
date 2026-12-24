@@ -7,6 +7,7 @@
 #include <cstring>
 #include <format>
 #include <limits>
+#include <numeric>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -376,7 +377,7 @@ int MeshData3D::wrapPixel(float value, int size) noexcept {
 }
 
 // Corners at one position take the faces around it, so the seams of the texture coordinates stay smooth, and a corner of a degenerate triangle, which has no face of its own, takes every face around it.
-void MeshData3D::generateNormals(float smoothingAngle) {
+std::vector<std::uint32_t> MeshData3D::generateNormals(float smoothingAngle) {
     validate();
     if (!(smoothingAngle >= 0.0F && smoothingAngle <= math::Math::kPi)) {
         throw std::invalid_argument("The smoothing angle of the normals of a mesh must be an angle from 0 to pi radians.");
@@ -442,10 +443,10 @@ void MeshData3D::generateNormals(float smoothingAngle) {
         groupBegin = groupEnd;
     }
 
-    splitCorners(values, false);
+    return splitCorners(values, false);
 }
 
-void MeshData3D::generateTangents() {
+std::vector<std::uint32_t> MeshData3D::generateTangents() {
     validate();
     if (normals.empty() || uv0.empty()) {
         throw std::invalid_argument("The tangents of a mesh come from its normals and its first texture coordinates, so the mesh needs both.");
@@ -457,7 +458,7 @@ void MeshData3D::generateTangents() {
         values[corner] = {getCorner(corner), tangentsOfCorners[corner]};
     }
 
-    splitCorners(values, true);
+    return splitCorners(values, true);
 }
 
 void MeshData3D::recomputeBounds() {
@@ -679,67 +680,78 @@ void MeshData3D::checkSubmeshes(std::span<const Submesh> ranges, std::string_vie
     }
 }
 
-void MeshData3D::splitCorners(std::span<const CornerValue> corners, bool tangentsOnly) {
+std::vector<std::uint32_t> MeshData3D::splitCorners(std::span<const CornerValue> corners, bool tangentsOnly) {
+    const std::size_t count = positions.size();
+    std::vector<std::uint32_t> sources(count);
+    std::iota(sources.begin(), sources.end(), 0U);
+
+    // A vertex that no triangle takes keeps the value it has, and a value along an axis where the mesh had none.
+    std::vector<math::Vec4> values(count, tangentsOnly ? math::Vec4{1.0F, 0.0F, 0.0F, 1.0F} : math::Vec4::fromVec3(math::Vec3::up(), 0.0F));
+    if (tangentsOnly && !tangents.empty()) {
+        values = tangents;
+    } else if (!tangentsOnly && !normals.empty()) {
+        std::ranges::transform(normals, values.begin(), [](math::Vec3 normal) { return math::Vec4::fromVec3(normal, 0.0F); });
+    }
+
+    std::vector<bool> taken(count, false);
     std::unordered_map<CornerKey3D, std::uint32_t, CornerKey3D::Hash> made;
     made.reserve(corners.size());
-    std::vector<std::uint32_t> sources;
-    sources.reserve(positions.size());
-    std::vector<math::Vec4> values;
-    values.reserve(positions.size());
     std::vector<std::uint32_t> rebuilt(corners.size());
-
     for (std::size_t corner = 0; corner < corners.size(); ++corner) {
-        const CornerKey3D key = CornerKey3D::ofValue(corners[corner].vertex, corners[corner].value);
-        const auto [found, added] = made.try_emplace(key, static_cast<std::uint32_t>(sources.size()));
-        if (added) {
-            sources.push_back(corners[corner].vertex);
-            values.push_back(corners[corner].value);
+        const auto& [vertex, value] = corners[corner];
+        const std::uint32_t place = taken[vertex] ? static_cast<std::uint32_t>(sources.size()) : vertex;
+        const auto [found, added] = made.try_emplace(CornerKey3D::ofValue(vertex, value), place);
+        rebuilt[corner] = found->second;
+        if (!added) {
+            continue;
         }
 
-        rebuilt[corner] = found->second;
+        if (taken[vertex]) {
+            sources.push_back(vertex);
+            values.push_back(value);
+        } else {
+            taken[vertex] = true;
+            values[vertex] = value;
+        }
     }
 
     // clang-format off
-    const auto remap = [&sources](auto& attribute) {
+    const auto extend = [added = std::span(sources).subspan(count)](auto& attribute) {
         if (attribute.empty()) {
             return;
         }
 
-        std::remove_reference_t<decltype(attribute)> moved(sources.size());
-        for (std::size_t vertex = 0; vertex < sources.size(); ++vertex) {
-            moved[vertex] = attribute[sources[vertex]];
+        attribute.reserve(attribute.size() + added.size());
+        for (const std::uint32_t source : added) {
+            attribute.push_back(attribute[source]);
         }
-
-        attribute = std::move(moved);
     };
     // clang-format on
-    remap(positions);
-    remap(normals);
-    remap(tangents);
-    remap(uv0);
-    remap(uv1);
-    remap(colors);
-    remap(joints);
-    remap(weights);
-    remap(barycentrics);
+    extend(positions);
+    extend(normals);
+    extend(tangents);
+    extend(uv0);
+    extend(uv1);
+    extend(colors);
+    extend(joints);
+    extend(weights);
+    extend(barycentrics);
     for (MorphTarget& target : morphTargets) {
-        remap(target.positions);
-        remap(target.normals);
-        remap(target.tangents);
+        extend(target.positions);
+        extend(target.normals);
+        extend(target.tangents);
     }
 
     if (tangentsOnly) {
         tangents = std::move(values);
     } else {
         normals.resize(values.size());
-        for (std::size_t vertex = 0; vertex < values.size(); ++vertex) {
-            normals[vertex] = values[vertex].getXyz();
-        }
-
+        std::ranges::transform(values, normals.begin(), &math::Vec4::getXyz);
         tangents.clear();
     }
 
     indices = std::move(rebuilt);
+    return sources;
 }
 
 } // namespace haylen::graphics3d

@@ -130,4 +130,23 @@ SkinWeights3D SkinWeights3D::fromGltf(const gltf::Document& document, std::size_
     }
 }
 
+SkinWeights3D SkinWeights3D::gather(std::span<const std::uint32_t> sources) const {
+    std::vector<std::uint16_t> gatheredJoints;
+    std::vector<float> gatheredWeights;
+    gatheredJoints.reserve(sources.size() * influences);
+    gatheredWeights.reserve(sources.size() * influences);
+    for (const std::uint32_t source : sources) {
+        if (source >= getVertexCount()) {
+            throw std::invalid_argument(std::format("A vertex comes from vertex {} of the skin weights, which hold {} vertices.", source, getVertexCount()));
+        }
+
+        const std::span<const std::uint16_t> named = getJoints().subspan(source * influences, influences);
+        const std::span<const float> shares = getWeights().subspan(source * influences, influences);
+        gatheredJoints.insert(gatheredJoints.end(), named.begin(), named.end());
+        gatheredWeights.insert(gatheredWeights.end(), shares.begin(), shares.end());
+    }
+
+    return {influences, std::move(gatheredJoints), std::move(gatheredWeights), jointCount};
+}
+
 } // namespace haylen::animation3d

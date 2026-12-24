@@ -556,6 +556,16 @@ bool Mesh3D::isPickable() const noexcept {
     return state->picking != nullptr;
 }
 
+void Mesh3D::checkDeformation(std::size_t vertexCount, const animation3d::SkinWeights3D* skinWeights, const animation3d::MorphTargets3D* morphTargets) {
+    if (skinWeights != nullptr && skinWeights->getVertexCount() != vertexCount) {
+        throw std::invalid_argument(std::format("The skin weights hold {} vertices, while the mesh has {}.", skinWeights->getVertexCount(), vertexCount));
+    }
+
+    if (morphTargets != nullptr && morphTargets->getVertexCount() != vertexCount) {
+        throw std::invalid_argument(std::format("The morph targets move a mesh of {} vertices, while the mesh has {}.", morphTargets->getVertexCount(), vertexCount));
+    }
+}
+
 // The joints and the morph targets of the data, or those of the options, reach the deformation image, which a mesh without either goes without.
 void Mesh3D::buildDeformation(graphics::Device& device, const MeshData3D& data, const Options& options) const {
     if (options.skinWeights != nullptr && !data.joints.empty()) {
@@ -567,13 +577,7 @@ void Mesh3D::buildDeformation(graphics::Device& device, const MeshData3D& data, 
     }
 
     const std::size_t count = data.getVertexCount();
-    if (options.skinWeights != nullptr && options.skinWeights->getVertexCount() != count) {
-        throw std::invalid_argument(std::format("The skin weights hold {} vertices, while the mesh has {}.", options.skinWeights->getVertexCount(), count));
-    }
-
-    if (options.morphTargets != nullptr && options.morphTargets->getVertexCount() != count) {
-        throw std::invalid_argument(std::format("The morph targets move a mesh of {} vertices, while the mesh has {}.", options.morphTargets->getVertexCount(), count));
-    }
+    checkDeformation(count, options.skinWeights, options.morphTargets);
 
     std::optional<animation3d::SkinWeights3D> dataSkin{};
     std::optional<animation3d::MorphTargets3D> dataMorphs{};

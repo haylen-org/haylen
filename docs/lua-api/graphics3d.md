@@ -2994,8 +2994,8 @@ Returns a new [`Mesh3D`](#mesh3d) on the GPU from the table `options`, or from a
 | `pool` | [`MeshPool3D`](#meshpool3d) | none | The pool that the mesh takes its place in, instead of buffers of its own. The pool gives the mesh its layout and indices of 32 bits, so `indexType` then only names the size of bytes of indices. The mesh holds the attributes of the pool and no other, and no skin or morph targets. |
 | `drawRange` | table | none | The indices that the mesh draws, as `mesh.drawRange` takes them. |
 | `label` | string | none | The name of the buffers in the tools that capture frames of the GPU. |
-| `skinWeights` | [`SkinWeights3D`](animation3d.md#skinweights3d) | none | The skin of a mesh without `joints` and `weights`, of 4 or 8 influences for each vertex, such as the skin of a glTF file. |
-| `morphTargets` | [`MorphTargets3D`](animation3d.md#morphtargets3d) | none | The morph targets of a mesh whose data holds none, such as the targets of a glTF file. |
+| `skinWeights` | [`SkinWeights3D`](animation3d.md#skinweights3d) | none | The skin of a mesh without `joints` and `weights`, of 4 or 8 influences for each vertex of the table or the data, such as the skin of a glTF file. The vertices that `generateNormals` and `generateTangents` split keep it. |
+| `morphTargets` | [`MorphTargets3D`](animation3d.md#morphtargets3d) | none | The morph targets of a mesh whose data holds none, for the vertices of the table or the data, such as the targets of a glTF file. The vertices that `generateNormals` and `generateTangents` split keep them. |
 
 A mesh that a check refuses raises the sentence that names the mistake, such as `A mesh needs the positions of its vertices.`, `The index at place 7 of a mesh names a vertex past the last of its 4 vertices.` or `A mesh draws triangles, so it takes its indices three by three, but it has 5.`, and the other sentences of the [checks of a mesh](../3d/meshes.md#the-checks-of-a-mesh). A list of indices with a 0 raises `A list of the indices of a mesh counts its vertices from 1.`
 
@@ -3317,7 +3317,7 @@ local edited = original:copy()
 
 ### data:generateNormals(angle)
 
-Generates the normals of the data with the smoothing angle `angle` in radians, from 0 to pi, `math.pi` by default, as the option `generateNormals` of `graphics3d.newMesh` does, and drops its tangents, which follow the normals.
+Generates the normals of the data with the smoothing angle `angle` in radians, from 0 to pi, `math.pi` by default, as the option `generateNormals` of `graphics3d.newMesh` does, and drops its tangents, which follow the normals. A vertex that splits keeps its number, and its new vertices come after the last one.
 
 ```lua
 local graphics3d = require('haylen.graphics3d')

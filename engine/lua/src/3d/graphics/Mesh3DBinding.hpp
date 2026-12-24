@@ -66,6 +66,12 @@ class Mesh3DBinding final {
         bool tangents = false;
     };
 
+    // The skin weights and the morph targets of the options of a mesh, which follow the vertices that the steps split.
+    struct Deformation {
+        std::optional<haylen::animation3d::SkinWeights3D> skinWeights{};
+        std::optional<haylen::animation3d::MorphTargets3D> morphTargets{};
+    };
+
     // What `newMeshAsync` keeps while the task pool prepares the data, without a value of the Lua state.
     struct Request {
         haylen::graphics3d::MeshData3D data;
@@ -73,8 +79,7 @@ class Mesh3DBinding final {
         haylen::graphics3d::Mesh3D::Options settings{};
         std::string label;
         std::vector<haylen::math::Vec3> contourNormals{};
-        std::optional<haylen::animation3d::SkinWeights3D> skinWeights{};
-        std::optional<haylen::animation3d::MorphTargets3D> morphTargets{};
+        Deformation deformation{};
         std::optional<haylen::graphics3d::MeshPool3D> pool{};
         std::optional<haylen::graphics3d::Mesh3D::DrawRange> drawRange{};
     };
@@ -84,11 +89,15 @@ class Mesh3DBinding final {
     static constexpr std::array<std::string_view, 16> kOptionFields{"dynamic", "written", "motion", "bounds", "pickable", "keepData", "keepContent", "shadowVolume", "contour", "layout", "indexType", "label", "drawRange", "skinWeights", "morphTargets", "pool"};
 
     // Makes the mesh of the data with the options of the table at the index and pushes it.
-    static int push(lua_State* L, const haylen::graphics3d::MeshData3D& data, int options, const lua::Options& fields);
+    static int push(lua_State* L, const haylen::graphics3d::MeshData3D& data, const Deformation& deformation, int options, const lua::Options& fields);
     static void finish(haylen::core::Engine& engine, const lua::Promise& promise, Request& request);
 
     [[nodiscard]] static Steps readSteps(const lua::Options& fields);
-    static void prepare(haylen::graphics3d::MeshData3D& data, const Steps& steps);
+    [[nodiscard]] static Deformation readDeformation(lua_State* L, int options);
+
+    // Runs the steps on the data and checks it. The new vertices of the steps take the joints, the weights and the moves of the vertices they came from.
+    static void prepare(haylen::graphics3d::MeshData3D& data, const Steps& steps, Deformation& deformation);
+    static void setDeformation(haylen::graphics3d::Mesh3D::Options& settings, const Deformation& deformation) noexcept;
 
     // Reads the options of the mesh that hold no userdata, whose label the string keeps.
     [[nodiscard]] static haylen::graphics3d::Mesh3D::Options readSettings(const lua::Options& fields, std::string& label);

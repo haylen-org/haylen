@@ -178,6 +178,9 @@ class Mesh3D final {
     [[nodiscard]] static Mesh3D create(graphics::Device& device, const MeshData3D& data, const Options& options);
     [[nodiscard]] static Mesh3D create(graphics::Device& device, const MeshData3D& data);
 
+    // Throws `std::invalid_argument` for skin weights or morph targets, each of which may be missing, of another count of vertices than the mesh, as `create` does.
+    static void checkDeformation(std::size_t vertexCount, const animation3d::SkinWeights3D* skinWeights, const animation3d::MorphTargets3D* morphTargets);
+
     [[nodiscard]] bool isValid() const noexcept {
         return state != nullptr;
     }

@@ -25,7 +25,7 @@ TEST_F(Primitives3DTest, MakesSolidsFromTheirOptions) {
     EXPECT_EQ(lua("return primitives.icosphere({subdivisions = 1}).indexCount"), "240");
     EXPECT_EQ(lua("return primitives.tetrahedron().indexCount .. ' ' .. primitives.octahedron({radius = 2}).indexCount"), "12 24");
     EXPECT_EQ(lua("return tostring(primitives.torusKnot():has('tangent')) .. ' ' .. tostring(primitives.plane({tangents = false}):has('tangent'))"), "true false");
-    EXPECT_EQ(lua("local room = primitives.sphere({widthSegments = 8, heightSegments = 4, arc = math.pi, inward = true}) return room.vertexCount .. ' ' .. room.indexCount"), "43 144");
+    EXPECT_EQ(lua("local room = primitives.sphere({widthSegments = 8, heightSegments = 4, arc = math.pi, inward = true}) return room.vertexCount .. ' ' .. room.indexCount"), "45 144");
 }
 
 TEST_F(Primitives3DTest, MakesMeshesFromOutlinesCurvesAndFunctions) {

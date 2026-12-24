@@ -117,19 +117,7 @@ void ModelData3D::addBarycentrics(Mesh& mesh, const MeshTools3D::BarycentricOpti
     }
 
     if (mesh.skinWeights) {
-        const std::size_t influences = mesh.skinWeights->getInfluenceCount();
-        std::vector<std::uint16_t> joints;
-        std::vector<float> weights;
-        joints.reserve(made.sources.size() * influences);
-        weights.reserve(made.sources.size() * influences);
-        for (const std::uint32_t source : made.sources) {
-            const std::span<const std::uint16_t> named = mesh.skinWeights->getJoints().subspan(source * influences, influences);
-            const std::span<const float> shares = mesh.skinWeights->getWeights().subspan(source * influences, influences);
-            joints.insert(joints.end(), named.begin(), named.end());
-            weights.insert(weights.end(), shares.begin(), shares.end());
-        }
-
-        mesh.skinWeights = animation3d::SkinWeights3D(influences, std::move(joints), std::move(weights), mesh.skinWeights->getJointCount());
+        mesh.skinWeights = mesh.skinWeights->gather(made.sources);
     }
 }
 
