@@ -19,6 +19,7 @@ Characters.actions = {
 
 Characters.jumpSpeed = 5
 Characters.start = m.vec3(-6, 0, 0)
+Characters.liftStart = m.vec3(3.2, 0.8, 0)
 Characters.liftSpeed = 1
 
 -- A character that falls this far below the floor, such as over a wall from the top of the lift, starts over.
@@ -42,7 +43,7 @@ function Characters:enter()
         local world = physics3d.world(self:nodesWorld(index))
         local floor, statics = Characters.course(world)
         local half = {world = world, floor = floor, statics = statics, pane = index}
-        half.lift = world:addBody({type = 'kinematic', shape = physics3d.newBox({1.6, 0.2, 2}), position = {3.2, 0.8, 0}})
+        half.lift = world:addBody({type = 'kinematic', shape = physics3d.newBox({1.6, 0.2, 2}), position = Characters.liftStart})
         half.crate = world:addBody({shape = physics3d.newBox({0.8, 0.8, 0.8}, {density = 150}), position = {6, 0.4, 0}, friction = 0.4})
         if index == 1 then
             half.character = world:addCharacter({shape = standing, position = Characters.start, stepHeight = self.stepHeight, maxSlopeAngle = math.rad(self.slope)})
@@ -124,10 +125,11 @@ function Characters:setSlope(value)
     end
 end
 
--- Puts both characters and both crates back at the start of the course.
+-- Puts both characters, both crates and both lifts back at the start of the course.
 function Characters:startOver()
     for _, half in ipairs(self.halves) do
         Characters.restart(half)
+        half.lift.position = Characters.liftStart
     end
     self.clock = 0
 end
