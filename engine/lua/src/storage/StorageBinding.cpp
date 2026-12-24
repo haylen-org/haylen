@@ -193,6 +193,12 @@ void StorageBinding::migrate(lua_State* L, const std::string& slot, int fromVers
 
         lua_pushvalue(L, migrations - 1);
         lua_call(L, 1, 1);
+
+        // A slot that reads as nothing looks like one that was never saved, which the app would write over.
+        if (lua_isnil(L, -1) && !lua_isnil(L, migrations - 1)) {
+            throw std::runtime_error(std::format("The migration from version {} returned nothing for the save slot \"{}\". Return the data of version {} from its function.", current, slot, current + 1));
+        }
+
         lua_replace(L, migrations - 1);
     }
 

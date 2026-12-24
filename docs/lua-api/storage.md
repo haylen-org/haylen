@@ -522,7 +522,7 @@ print('This app writes saves of version ' .. storage.saveVersion() .. '.')
 
 #### storage.addMigration(fromVersion, migration)
 
-Registers the function that turns the data of version `fromVersion` into the data of the next version. A second call for the same version replaces the function. The function takes the data and returns the new data, and it may not yield. A version below 1 raises `A save migration needs a version from 1 and a function.`.
+Registers the function that turns the data of version `fromVersion` into the data of the next version. A second call for the same version replaces the function. The function takes the data and returns the new data, and it may not yield. One that returns nothing fails the read with `The migration from version <version> returned nothing for the save slot "<slot>". Return the data of version <version> from its function.`, so a forgotten `return` never looks like a slot that was never saved. A version below 1 raises `A save migration needs a version from 1 and a function.`.
 
 A read of an older slot runs every step in order on the frame thread, also for `storage.readSlotAsync`. The stored slot keeps its old version until the app writes it again.
 
@@ -1031,6 +1031,7 @@ These messages come from the save slots.
 | `The save slot "<slot>" is damaged.` | The file of the slot and its backup are not valid JSON, nest their lists and objects more than 256 levels deep, lack a field, hold a revision below 0 or a version outside 1 to 2147483647, fail their checksum, or are refused by a plugin that [encodes the files](../core/storage.md#encoding-the-files). |
 | `The save slot "<slot>" has version <version>, which is newer than the version <version> this app reads.` | A newer version of the app wrote the slot. |
 | `The save slot "<slot>" has version <version> and no migration reaches version <version>.` | A step of the migrations is missing. |
+| `The migration from version <version> returned nothing for the save slot "<slot>". Return the data of version <version> from its function.` | The function of a migration ends without `return data`. |
 | `A save version is a whole number from 1.` | The function `storage.setSaveVersion` received a version below 1. |
 | `A save migration needs a version from 1 and a function.` | The function `storage.addMigration` received a version below 1. |
 | `The imported save slot "<slot>" is damaged.` | The function `storage.importSlot` received bytes that are not a whole slot, as `The save slot "<slot>" is damaged.` describes. |
