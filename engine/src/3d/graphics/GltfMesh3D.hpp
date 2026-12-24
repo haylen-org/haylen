@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "3d/graphics/GltfVertices3D.hpp"
 #include "haylen/3d/gltf/Document.hpp"
 #include "haylen/3d/graphics/ModelData3D.hpp"
 #include "haylen/3d/graphics/PointCloudData3D.hpp"
@@ -27,6 +28,12 @@ class GltfMesh3D final {
 
     // Reads the joints and weights of the vertices against a skin of `jointCount` joints, or none for 0, when no node bends the mesh with a skin, and the sets of texture coordinates that the materials of the file, read as those of the model, take. Without materials, the mesh holds the sets 0 and 1 of the file. Throws as `ModelData3D::fromGltf` does.
     [[nodiscard]] static Result read(const gltf::Document& document, std::size_t mesh, std::size_t jointCount, std::span<const ModelData3D::Material> materials);
+
+    // Reads the vertices from a reader of the vertices of several meshes, which decodes what they share once.
+    [[nodiscard]] static Result read(const gltf::Document& document, std::size_t mesh, std::size_t jointCount, std::span<const ModelData3D::Material> materials, GltfVertices3D& vertices);
+
+    // Whether a primitive draws triangles of its mesh, while the points of gaussian splats belong to its cloud.
+    [[nodiscard]] static bool isPart(const gltf::Mesh::Primitive& primitive) noexcept;
 
     // Whether a mode joins the vertices into triangles, the vertices of a primitive in the order that it joins them, and the values of an accessor of places, and of one of linear colors. Throw as `gltf::AccessorReader` does.
     [[nodiscard]] static bool drawsTriangles(gltf::Mesh::Primitive::Mode mode) noexcept;
@@ -63,19 +70,9 @@ class GltfMesh3D final {
     static void readLevels(const gltf::Document& document, const Levels& levels, std::size_t first, ModelData3D::Mesh& into);
 
   private:
-    // The joints and weights of the vertices of every part one after another, 8 for each vertex, or none unless a primitive gives its vertices more than one set of joints.
-    struct Influences {
-        std::vector<std::uint16_t> joints{};
-        std::vector<float> weights{};
-    };
-
-    static constexpr std::size_t kNarrowInfluences = 4;
-    static constexpr std::size_t kWideInfluences = 8;
-
     [[nodiscard]] static bool hasWideSkin(const gltf::Document& document, std::span<const std::size_t> meshes, std::size_t jointCount);
     static void separateSkin(ModelData3D::Mesh& mesh, std::size_t jointCount);
-    static void placeInfluences(ModelData3D::Mesh& mesh, Influences influences, std::size_t count, std::size_t jointCount);
-    static void addInfluences(const gltf::Document& document, const Part& part, std::size_t jointCount, std::span<const std::uint32_t> corners, Influences& into);
+    static void placeInfluences(ModelData3D::Mesh& mesh, GltfVertices3D::Influences influences, std::size_t count, std::size_t jointCount);
 
     // The sets of texture coordinates of the file that a primitive gives its part, which every material that draws it, in every variant and level of detail, takes alike.
     [[nodiscard]] static std::array<std::uint32_t, 2> findCoordinateSets(const gltf::Document& document, std::size_t mesh, std::size_t primitive, std::span<const ModelData3D::Material> materials);
@@ -84,22 +81,12 @@ class GltfMesh3D final {
     // Lists the primitives of triangles of a mesh with a slot for the material of each, without the primitives of points and lines.
     [[nodiscard]] static std::vector<Part> listParts(const gltf::Document& document, std::size_t mesh, std::span<const ModelData3D::Material> materials, Result& into);
     [[nodiscard]] static bool anyHasSet(const gltf::Document& document, const Levels& levels, std::size_t set);
-
-    // Reads a part, whose influences past 4 go to `influences` unless it is null.
-    [[nodiscard]] static MeshData3D readPart(const gltf::Document& document, const Part& part, std::size_t jointCount, Influences* influences);
-
-    // Takes the vertices that no triangle draws out of a mesh, such as those that only the finer levels of a file with vertices of all levels draw.
-    static void dropUnusedVertices(ModelData3D::Mesh& mesh);
-    static void readSkin(const gltf::Document& document, std::size_t mesh, std::size_t primitive, std::size_t jointCount, MeshData3D& part);
-    static void readTargets(const gltf::Document& document, const gltf::Mesh::Primitive& primitive, std::span<const std::string> names, MeshData3D& part);
-    [[nodiscard]] static std::vector<std::uint32_t> readTriangles(const gltf::Document& document, const gltf::Mesh::Primitive& primitive, std::size_t vertices);
     [[nodiscard]] static MeshData3D join(std::vector<MeshData3D>& parts, std::span<const Part> sources, bool firstSet, bool secondSet, const std::string& owner);
-    static void appendTargets(MeshData3D& joined, const MeshData3D& part, const std::vector<bool>& normals, const std::vector<bool>& tangents);
-    static void appendOffsets(std::vector<math::Vec3>& values, const std::vector<math::Vec3>& added, std::size_t count);
+    static void appendTargets(MeshData3D& joined, std::span<MeshData3D::MorphTarget> sources, std::size_t count, const std::vector<bool>& normals, const std::vector<bool>& tangents);
+
+    // Adds values at the end of others, which the first ones become as they are.
+    template <typename Value> static void append(std::vector<Value>& values, std::vector<Value> added);
     [[nodiscard]] static bool anyHas(std::span<const MeshData3D> parts, MeshData3D::Semantic semantic) noexcept;
-    [[nodiscard]] static std::vector<std::string> readTargetNames(const gltf::Mesh& mesh);
-    [[nodiscard]] static std::vector<math::Vec2> readVec2(const gltf::Document& document, std::size_t accessor);
-    [[nodiscard]] static std::vector<math::Vec4> readVec4(const gltf::Document& document, std::size_t accessor);
 };
 
 } // namespace haylen::graphics3d

@@ -9,6 +9,7 @@
 #include <numbers>
 #include <numeric>
 #include <optional>
+#include <set>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -477,6 +478,66 @@ TEST_F(Model3DTest, KeepsEightInfluencesOfASkin) {
         const std::string name = flat ? "flat-fan.glb" : "fan.glb";
         app.package().setFile("content/" + name, test::GltfFiles::glb(file));
         EXPECT_TRUE(load(name).getMeshes()[0].isSkinned());
+    }
+}
+
+// The primitives of a mesh that share one set of vertices, as the tools that write glTF let them, each keep only the vertices that their triangles draw, and every corner keeps its position, its normal, its influences and its morph targets.
+TEST_F(Model3DTest, KeepsOnlyTheVerticesThatEachPrimitiveDraws) {
+    for (const bool smooth : {true, false}) {
+        test::GltfFiles::File file = unpack("character-morph.glb");
+        core::Json& primitives = file.document["meshes"][0]["primitives"];
+        if (smooth) {
+            std::vector<float> normals;
+            for (std::size_t vertex = 0; vertex < 16; ++vertex) {
+                const float angle = static_cast<float>(vertex) * 0.1F;
+                normals.insert(normals.end(), {std::cos(angle), 0.0F, std::sin(angle)});
+            }
+
+            primitives[0]["attributes"]["NORMAL"] = test::GltfFiles::addAccessor(file, normals, "VEC3", 16);
+        }
+
+        const ModelData3D whole = make(file);
+        const MeshData3D& expected = whole.meshes[0].data;
+        const core::Json shared = primitives[0];
+        const core::Json indices = file.document["accessors"][shared["indices"].get<std::size_t>()];
+        const std::size_t size = indices["componentType"] == 5125 ? 4 : 2;
+        primitives = core::Json::array();
+        for (std::size_t part = 0; part < 3; ++part) {
+            core::Json own = indices;
+            own.erase("min");
+            own.erase("max");
+            own["count"] = 24;
+            own["byteOffset"] = indices.value("byteOffset", std::size_t{0}) + part * 24 * size;
+            file.document["accessors"].push_back(own);
+            core::Json primitive = shared;
+            primitive["indices"] = file.document["accessors"].size() - 1;
+            primitives.push_back(primitive);
+        }
+
+        const ModelData3D split = make(file);
+        const MeshData3D& mesh = split.meshes[0].data;
+        ASSERT_EQ(mesh.submeshes.size(), 3U);
+        ASSERT_EQ(mesh.getIndexCount(), expected.getIndexCount());
+        std::size_t drawn = 0;
+        for (std::size_t part = 0; part < 3; ++part) {
+            const std::set<std::uint32_t> corners(expected.indices.begin() + static_cast<std::ptrdiff_t>(part * 24), expected.indices.begin() + static_cast<std::ptrdiff_t>((part + 1) * 24));
+            drawn += corners.size();
+        }
+
+        EXPECT_EQ(mesh.getVertexCount(), drawn);
+        ASSERT_TRUE(whole.meshes[0].skinWeights && split.meshes[0].skinWeights);
+        const animation3d::SkinWeights3D& expectedSkin = *whole.meshes[0].skinWeights;
+        const animation3d::SkinWeights3D& skin = *split.meshes[0].skinWeights;
+        ASSERT_EQ(skin.getVertexCount(), mesh.getVertexCount());
+        for (std::uint32_t corner = 0; corner < mesh.getIndexCount(); ++corner) {
+            const std::uint32_t vertex = mesh.getCorner(corner);
+            const std::uint32_t source = expected.getCorner(corner);
+            EXPECT_EQ(mesh.positions[vertex], expected.positions[source]) << corner;
+            EXPECT_EQ(mesh.normals[vertex], expected.normals[source]) << corner;
+            EXPECT_EQ(mesh.morphTargets[0].positions[vertex], expected.morphTargets[0].positions[source]) << corner;
+            EXPECT_TRUE(std::ranges::equal(skin.getJoints().subspan(vertex * 8U, 8), expectedSkin.getJoints().subspan(source * 8U, 8))) << corner;
+            EXPECT_TRUE(std::ranges::equal(skin.getWeights().subspan(vertex * 8U, 8), expectedSkin.getWeights().subspan(source * 8U, 8))) << corner;
+        }
     }
 }
 

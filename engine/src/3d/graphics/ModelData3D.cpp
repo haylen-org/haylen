@@ -26,6 +26,7 @@
 #include "3d/graphics/GltfProbes3D.hpp"
 #include "3d/graphics/GltfSounds3D.hpp"
 #include "3d/graphics/GltfStrokes3D.hpp"
+#include "3d/graphics/GltfVertices3D.hpp"
 #include "3d/graphics/MeshDeformation3D.hpp"
 #include "3d/graphics/MeshStream3D.hpp"
 #include "3d/graphics/ModelMerger3D.hpp"
@@ -378,6 +379,14 @@ std::vector<std::vector<std::shared_ptr<const PointCloudData3D>>> ModelData3D::r
         }
     }
 
+    std::vector<std::size_t> whole;
+    for (std::size_t mesh = 0; mesh < document.meshes.size(); ++mesh) {
+        if (!document.meshes[mesh].source) {
+            whole.push_back(mesh);
+        }
+    }
+
+    GltfVertices3D vertices(document, whole);
     std::vector<std::vector<std::shared_ptr<const PointCloudData3D>>> others(document.meshes.size());
     meshes.reserve(document.meshes.size());
     for (std::size_t mesh = 0; mesh < document.meshes.size(); ++mesh) {
@@ -386,7 +395,7 @@ std::vector<std::vector<std::shared_ptr<const PointCloudData3D>>> ModelData3D::r
             continue;
         }
 
-        GltfMesh3D::Result read = GltfMesh3D::read(document, mesh, jointCounts[mesh], materials);
+        GltfMesh3D::Result read = GltfMesh3D::read(document, mesh, jointCounts[mesh], materials, vertices);
         skippedPrimitives += read.skippedPrimitives;
         if (!read.clouds.empty()) {
             read.mesh.cloud = read.clouds.front();

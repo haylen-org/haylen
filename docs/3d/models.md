@@ -40,7 +40,7 @@ local lamp = graphics3d.newModel({
 lamp:instantiate(tree)
 ```
 
-The data of a model leaves the CPU once its meshes are on the GPU. An app that reads the vertices later, or exports the model with changes of its own, loads it with the option `keepData = true`, which both ways of loading take, and pays for it with about as much memory as the meshes take on the GPU. The option `barycentrics = true` gives the meshes the coordinates that the [wireframe](materials.md#wireframes) of a material reads, and `edgeAngle` leaves out the edges of flat faces. The option `anisotropy` sets how many samples sharpen the textures of the model where the camera sees them at a flat angle, such as a floor, and a small number saves time on a weak GPU, while the default is the most that the device takes.
+The data of a model leaves the CPU once its meshes are on the GPU. An app that reads the vertices later, or exports the model with changes of its own, loads it with the option `keepData = true`, which both ways of loading take, and pays for it with about as much memory as the meshes take on the GPU. Each primitive of a mesh in the file becomes a submesh with only the vertices that its triangles draw, so the vertices that `mesh:data()` gives back may be fewer than those of the file and stand in another order. The option `barycentrics = true` gives the meshes the coordinates that the [wireframe](materials.md#wireframes) of a material reads, and `edgeAngle` leaves out the edges of flat faces. The option `anisotropy` sets how many samples sharpen the textures of the model where the camera sees them at a flat angle, such as a floor, and a small number saves time on a weak GPU, while the default is the most that the device takes.
 
 ### Streaming a model
 
