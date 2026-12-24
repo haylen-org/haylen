@@ -28,6 +28,11 @@ class SaveSlotsService final : public SaveSlotsProvider {
     void read(std::string_view slot, HaylenOwner owner, HaylenCallback answer) override;
     void remove(std::string_view slot, HaylenOwner owner, HaylenCallback answer) override;
     void list(HaylenOwner owner, HaylenCallback answer) override;
+    void exportSlot(std::string_view slot, HaylenOwner owner, HaylenCallback answer) override;
+    void importSlot(std::string_view slot, std::span<const std::byte> bytes, SaveSlotsClient::ImportPolicy policy, HaylenOwner owner, HaylenCallback answer) override;
+
+    // Reads a policy of the contract. Throws `core::ContractError` with `HAYLEN_RESULT_UNSUPPORTED` for a number that is none.
+    [[nodiscard]] static SaveSlots::ImportPolicy readPolicy(SaveSlotsClient::ImportPolicy policy);
 
   private:
     // Returns the info of a slot for the contract, which borrows its texts from the info and from the summary that the caller keeps.

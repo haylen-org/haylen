@@ -1,9 +1,11 @@
 #include "storage/SaveSlotsService.hpp"
 
 #include <optional>
+#include <span>
 #include <utility>
 #include <vector>
 
+#include "core/ContractEnums.hpp"
 #include "core/ContractFailure.hpp"
 #include "haylen/core/Result.hpp"
 #include "haylen/storage/StoredJson.hpp"
@@ -81,6 +83,36 @@ void SaveSlotsService::list(HaylenOwner owner, HaylenCallback answer) {
         }, alive.getLifetime()));
     });
     // clang-format on
+}
+
+void SaveSlotsService::exportSlot(std::string_view slot, HaylenOwner owner, HaylenCallback answer) {
+    // clang-format off
+    callbacks.begin(answer, *lifetimes, owner, [&](HaylenHandle pending) {
+        static_cast<void>(slots->exportSlotAsync(std::string(slot), [this, pending](const core::Result<std::optional<std::string>>& result) {
+            const auto failure = core::ContractFailure::of(result);
+            const bool found = result.isOk() && result.getValue().has_value();
+            const std::string_view bytes = found ? std::string_view(*result.getValue()) : std::string_view();
+            callbacks.answer(pending, SaveSlotsClient::Exported{.found = found, .bytes = std::as_bytes(std::span(bytes)), .code = failure.code, .message = failure.message});
+        }, alive.getLifetime()));
+    });
+    // clang-format on
+}
+
+void SaveSlotsService::importSlot(std::string_view slot, std::span<const std::byte> bytes, SaveSlotsClient::ImportPolicy policy, HaylenOwner owner, HaylenCallback answer) {
+    const SaveSlots::ImportPolicy asked = readPolicy(policy);
+    std::string file(reinterpret_cast<const char*>(bytes.data()), bytes.size());
+    // clang-format off
+    callbacks.begin(answer, *lifetimes, owner, [&](HaylenHandle pending) {
+        static_cast<void>(slots->importSlotAsync(std::string(slot), std::move(file), asked, [this, pending](const core::Result<bool>& result) {
+            const auto failure = core::ContractFailure::of(result);
+            callbacks.answer(pending, SaveSlotsClient::Imported{.replaced = result.isOk() && result.getValue(), .code = failure.code, .message = failure.message});
+        }, alive.getLifetime()));
+    });
+    // clang-format on
+}
+
+SaveSlots::ImportPolicy SaveSlotsService::readPolicy(SaveSlotsClient::ImportPolicy policy) {
+    return core::ContractEnums::convert<SaveSlots::ImportPolicy>(policy, "policy of an import");
 }
 
 SaveSlotsClient::Info SaveSlotsService::describe(const SaveSlots::Info& info, const std::string& summary) noexcept {

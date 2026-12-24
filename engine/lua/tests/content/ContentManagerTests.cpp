@@ -440,6 +440,8 @@ TEST_F(ContentManagerTest, APluginBringsContentThroughTheContract) {
     ASSERT_TRUE(frameUntil([this] { return hasStarted(); }));
     const auto downloads = engine->getClient<haylen::content::DownloadsClient>();
     EXPECT_FALSE(downloads.isLocal("levels/forest.json"));
+    engine->getAssets().defineGroup("forest", {{.path = "levels/forest.json"}});
+    EXPECT_FALSE(downloads.isGroupLocal("forest"));
 
     std::optional<std::string> finished;
     const std::array<HaylenString, 1> paths{haylen::core::ContractValues::toC("levels/forest.json")};
@@ -447,6 +449,7 @@ TEST_F(ContentManagerTest, APluginBringsContentThroughTheContract) {
     ASSERT_TRUE(frameUntil([&finished] { return finished.has_value(); }));
     EXPECT_EQ(*finished, "");
     EXPECT_TRUE(downloads.isLocal("levels/forest.json"));
+    EXPECT_TRUE(downloads.isGroupLocal("forest"));
     EXPECT_THROW(downloads.apply(), haylen::core::ContractError);
 }
 

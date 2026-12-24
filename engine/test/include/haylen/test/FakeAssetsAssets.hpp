@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `22a6d37388314380bbdd838fd2beef3b8bd185d6cc38db0dbf0f507e151770b3`.
+// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `28c8093aa8e52bffb79199b6485bd6b0e09c5725e47332c60a15353ff91f3024`.
 #pragma once
 
 #include <functional>
@@ -19,6 +19,12 @@ class FakeAssetsAssets final : public haylen::assets::AssetsProvider {
         std::function<HaylenHandle(std::string_view type, std::string_view name, std::span<const std::byte> bytes, const haylen::core::Variant& options, HaylenOwner owner)> decode;
         std::function<void(HaylenHandle asset)> release;
         std::function<HaylenInstance(HaylenHandle asset)> getValue;
+        std::function<void(std::string_view group, std::span<const HaylenAssetsAssetsGroupEntry> entries)> defineGroup;
+        std::function<void(std::string_view group, HaylenOwner owner, HaylenCallback events)> preloadGroup;
+        std::function<void(std::string_view group)> unloadGroup;
+        std::function<void(HaylenSink groups)> listGroups;
+        std::function<haylen::assets::AssetsClient::Group(std::string_view group)> getGroup;
+        std::function<void(std::string_view group, HaylenSink paths)> listGroupPaths;
     };
 
     Answers answers;
@@ -62,6 +68,51 @@ class FakeAssetsAssets final : public haylen::assets::AssetsProvider {
             return answers.getValue(asset);
         }
         return {};
+    }
+
+    void defineGroup(std::string_view group, std::span<const HaylenAssetsAssetsGroupEntry> entries) override {
+        calls.emplace_back("defineGroup");
+        if (answers.defineGroup) {
+            answers.defineGroup(group, entries);
+        }
+    }
+
+    void preloadGroup(std::string_view group, HaylenOwner owner, HaylenCallback events) override {
+        calls.emplace_back("preloadGroup");
+        if (answers.preloadGroup) {
+            answers.preloadGroup(group, owner, events);
+            return;
+        }
+        haylen::core::ContractCallback(events).release();
+    }
+
+    void unloadGroup(std::string_view group) override {
+        calls.emplace_back("unloadGroup");
+        if (answers.unloadGroup) {
+            answers.unloadGroup(group);
+        }
+    }
+
+    void listGroups(HaylenSink groups) override {
+        calls.emplace_back("listGroups");
+        if (answers.listGroups) {
+            answers.listGroups(groups);
+        }
+    }
+
+    [[nodiscard]] haylen::assets::AssetsClient::Group getGroup(std::string_view group) override {
+        calls.emplace_back("getGroup");
+        if (answers.getGroup) {
+            return answers.getGroup(group);
+        }
+        return {};
+    }
+
+    void listGroupPaths(std::string_view group, HaylenSink paths) override {
+        calls.emplace_back("listGroupPaths");
+        if (answers.listGroupPaths) {
+            answers.listGroupPaths(group, paths);
+        }
     }
 };
 

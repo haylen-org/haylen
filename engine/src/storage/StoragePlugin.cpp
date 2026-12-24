@@ -1,5 +1,4 @@
 #include "haylen/storage/StoragePlugin.hpp"
-#include "haylen/core/Result.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -25,8 +24,10 @@
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/NamedRegistry.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/io/FileSystemsClient.hpp"
 #include "haylen/platform/UserDataClient.hpp"
+#include "haylen/storage/CloudSavesClient.hpp"
 #include "haylen/storage/FileCodecClient.hpp"
 #include "haylen/storage/FilesClient.hpp"
 #include "haylen/storage/PreferencesClient.hpp"
@@ -37,6 +38,7 @@
 #include "haylen/storage/SharedContainerClient.hpp"
 #include "haylen/storage/UserStorage.hpp"
 #include "storage/AppGroup.hpp"
+#include "storage/CloudSavesService.hpp"
 #include "storage/FilesService.hpp"
 #include "storage/PreferencesService.hpp"
 #include "storage/ResumeStoreService.hpp"
@@ -46,7 +48,7 @@
 
 namespace haylen::storage {
 
-StoragePlugin::StoragePlugin() : preferencesService(std::make_unique<PreferencesService>()), filesService(std::make_unique<FilesService>()), slotsService(std::make_unique<SaveSlotsService>()), sections(std::make_unique<SettingsSectionsService>()), resume(std::make_unique<ResumeStoreService>()), saveBackends(std::make_unique<CloudSaves::Backends>("save backend", "cloud.saves", SaveBackendsClient::kName)) {}
+StoragePlugin::StoragePlugin() : preferencesService(std::make_unique<PreferencesService>()), filesService(std::make_unique<FilesService>()), slotsService(std::make_unique<SaveSlotsService>()), cloudService(std::make_unique<CloudSavesService>()), sections(std::make_unique<SettingsSectionsService>()), resume(std::make_unique<ResumeStoreService>()), saveBackends(std::make_unique<CloudSaves::Backends>("save backend", "cloud.saves", SaveBackendsClient::kName)) {}
 
 StoragePlugin::~StoragePlugin() = default;
 
@@ -56,6 +58,7 @@ void StoragePlugin::define(core::PluginDefinition& definition) {
     definition.provide(*this);
     definition.provide(FilesClient::kName, filesService->getObject());
     definition.provide(SaveSlotsClient::kName, slotsService->getObject());
+    definition.provide(CloudSavesClient::kName, cloudService->getObject());
     definition.provide(PreferencesClient::kName, preferencesService->getObject());
     definition.provide(SettingsSectionsClient::kName, sections->getObject());
     definition.provide(ResumeStoreClient::kName, resume->getObject());
@@ -106,6 +109,7 @@ void StoragePlugin::start(core::Engine& engine) {
     slotsService->start(*saveSlots, engine.getKernel().getLifetimes());
     saveBackends->start(core::LifetimesClient(lifetimesObject));
     cloudSaves = std::make_unique<CloudSaves>(*saveSlots, *saveBackends);
+    cloudService->start(*cloudSaves, engine.getKernel().getLifetimes());
     preferences = std::make_unique<Preferences>(engine.getStorage());
     sections->start(core::LifetimesClient(lifetimesObject), *preferences);
     preferencesService->start(*preferences);
@@ -205,6 +209,7 @@ void StoragePlugin::stop(core::Engine& engine) {
     io::FileSystemsClient(fileSystemsObject).remove(std::exchange(storageMount, 0));
     filesService->stop();
     slotsService->stop();
+    cloudService->stop();
     engine.getStorage().setCodec({});
     sharedStorages.clear();
     appGroups.clear();

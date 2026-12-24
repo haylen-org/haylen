@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `75a3d97bdc0a9027e8241ac454bf6bf97169719d4543fc15bd637a45d9d27ff3`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `267df8ffdc7528d9e46cd2307e877e2477bbf5b82e05768b4d21ee61dd99f190`.
 #pragma once
 
 #include <array>
@@ -21,9 +21,10 @@ class DownloadsClientBinding final {
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 8> methods{{
+        static constexpr std::array<luaL_Reg, 9> methods{{
             {"getState", &getState},
             {"isLocal", &isLocal},
+            {"isGroupLocal", &isGroupLocal},
             {"prefetch", &prefetch},
             {"check", &check},
             {"download", &download},
@@ -53,6 +54,19 @@ class DownloadsClientBinding final {
             haylen::lua::ContractValues::Storage storage;
             const auto path = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
             const auto result = client.isLocal(path);
+            haylen::lua::Stack::push(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
+    static int isGroupLocal(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::content::DownloadsClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
+            const auto group = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
+            const auto result = client.isGroupLocal(group);
             haylen::lua::Stack::push(L, result);
             return 1;
         });

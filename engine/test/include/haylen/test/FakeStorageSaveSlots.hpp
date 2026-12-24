@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `224111ada0bb0de76279a563625e1ef27a38b236fcbb5a9e746d2307de622d27`.
+// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `3473b6077774f3c0059803a8f565d339dd41175cd383cde270ed40444959f21d`.
 #pragma once
 
 #include <functional>
@@ -18,6 +18,8 @@ class FakeStorageSaveSlots final : public haylen::storage::SaveSlotsProvider {
         std::function<void(std::string_view slot, HaylenOwner owner, HaylenCallback answer)> read;
         std::function<void(std::string_view slot, HaylenOwner owner, HaylenCallback answer)> remove;
         std::function<void(HaylenOwner owner, HaylenCallback answer)> list;
+        std::function<void(std::string_view slot, HaylenOwner owner, HaylenCallback answer)> exportSlot;
+        std::function<void(std::string_view slot, std::span<const std::byte> bytes, haylen::storage::SaveSlotsClient::ImportPolicy policy, HaylenOwner owner, HaylenCallback answer)> importSlot;
     };
 
     Answers answers;
@@ -54,6 +56,24 @@ class FakeStorageSaveSlots final : public haylen::storage::SaveSlotsProvider {
         calls.emplace_back("list");
         if (answers.list) {
             answers.list(owner, answer);
+            return;
+        }
+        haylen::core::ContractCallback(answer).release();
+    }
+
+    void exportSlot(std::string_view slot, HaylenOwner owner, HaylenCallback answer) override {
+        calls.emplace_back("exportSlot");
+        if (answers.exportSlot) {
+            answers.exportSlot(slot, owner, answer);
+            return;
+        }
+        haylen::core::ContractCallback(answer).release();
+    }
+
+    void importSlot(std::string_view slot, std::span<const std::byte> bytes, haylen::storage::SaveSlotsClient::ImportPolicy policy, HaylenOwner owner, HaylenCallback answer) override {
+        calls.emplace_back("importSlot");
+        if (answers.importSlot) {
+            answers.importSlot(slot, bytes, policy, owner, answer);
             return;
         }
         haylen::core::ContractCallback(answer).release();

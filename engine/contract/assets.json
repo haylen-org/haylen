@@ -427,6 +427,16 @@
       "lua": {
         "reason": "Scripts load, preload, decode and release assets through `haylen.assets`, whose values hold each asset while a Lua value holds it."
       },
+      "enums": [
+        {
+          "name": "GroupEventKind",
+          "documentation": "What a preload of a group tells.",
+          "values": [
+            {"name": "progress", "documentation": "A part of the group finished."},
+            {"name": "loaded", "documentation": "Every asset of the group loaded or failed, which is the last event of the preload."}
+          ]
+        }
+      ],
       "structs": [
         {
           "name": "Loaded",
@@ -448,6 +458,40 @@
               "type": "string",
               "documentation": "The sentence of the failure, or an empty text."
             }
+          ]
+        },
+        {
+          "name": "GroupEntry",
+          "documentation": "What a group holds, one file or every file of a folder.",
+          "fields": [
+            {"name": "path", "type": "string", "documentation": "The path relative to the content folder, which ends with `/` for a folder."},
+            {"name": "type", "type": "string", "documentation": "The name of the asset type, or an empty text for the types of the extensions."},
+            {"name": "options", "type": "variant", "documentation": "The options of the loads, a map whose keys the type takes, or none for its defaults."}
+          ]
+        },
+        {
+          "name": "GroupEvent",
+          "documentation": "One event of the preload of a group, which stays valid while the callback runs.",
+          "fields": [
+            {"name": "kind", "type": "enum<GroupEventKind>", "documentation": "What happened."},
+            {"name": "progress", "type": "f32", "documentation": "The share of the group that finished, from 0 to 1. Assets that download first take the first half."},
+            {"name": "failures", "type": "list<string>", "documentation": "For `loaded`, a sentence that starts with the path for each asset that failed. An empty list means that the whole group loaded."}
+          ]
+        },
+        {
+          "name": "Group",
+          "documentation": "A group of assets and how far it is.",
+          "fields": [
+            {"name": "name", "type": "string", "documentation": "The name."},
+            {"name": "loaded", "type": "bool", "documentation": "Whether it finished loading and holds its assets."},
+            {"name": "progress", "type": "f32", "documentation": "The share of the group that finished, from 0 to 1."}
+          ]
+        },
+        {
+          "name": "GroupPath",
+          "documentation": "The path of one asset of a group.",
+          "fields": [
+            {"name": "path", "type": "string", "documentation": "The path relative to the content folder."}
           ]
         }
       ],
@@ -574,6 +618,65 @@
             "type": "instance",
             "documentation": "The value of the asset, which stays usable while the handle holds it."
           }
+        },
+        {
+          "name": "defineGroup",
+          "documentation": "Names a set of assets that load and leave together, such as those of a level, as the groups of scripts do, which share the names. A group of the same name takes the new entries, and one that is loaded keeps what it holds until it unloads.",
+          "thread": "frame",
+          "errors": ["invalid"],
+          "parameters": [
+            {"name": "group", "type": "string", "documentation": "The name of the group."},
+            {"name": "entries", "type": "list<struct<GroupEntry>>", "documentation": "What the group holds, which the call copies."}
+          ]
+        },
+        {
+          "name": "preloadGroup",
+          "documentation": "Loads a group in the background, after the content that is not on the device came down, and calls the callback on the frame thread as the group moves on and once it finished. The group holds its assets until `unloadGroup`, so later loads of them answer at once. The end of the owner drops the callback, and the group loads on for whoever else waits for it. A group that is loaded already answers `loaded` in a later frame.",
+          "thread": "frame",
+          "errors": ["invalid", "notFound", "stale", "failed"],
+          "parameters": [
+            {"name": "group", "type": "string", "documentation": "The name of the group."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end drops the callback, or 0 for one that lasts as long as the app."},
+            {"name": "events", "type": "callback<GroupEvent>", "documentation": "Runs with each event of the preload."}
+          ]
+        },
+        {
+          "name": "unloadGroup",
+          "documentation": "Lets go of the assets of a group, which leave memory unless something else holds them. The preloads that still wait for the group end with one failure that says so.",
+          "thread": "frame",
+          "errors": ["notFound"],
+          "parameters": [
+            {"name": "group", "type": "string", "documentation": "The name of the group."}
+          ]
+        },
+        {
+          "name": "listGroups",
+          "documentation": "Writes every group that the app and its plugins defined into the sink, sorted by name.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "groups", "type": "sink<Group>", "documentation": "The sink of the groups."}
+          ]
+        },
+        {
+          "name": "getGroup",
+          "documentation": "Returns how far a group is.",
+          "thread": "frame",
+          "errors": ["notFound"],
+          "parameters": [
+            {"name": "group", "type": "string", "documentation": "The name of the group."}
+          ],
+          "returns": {"type": "struct<Group>", "documentation": "The group, whose name stays valid until the next call."}
+        },
+        {
+          "name": "listGroupPaths",
+          "documentation": "Writes the path of every asset of a group into the sink, with its folders expanded.",
+          "thread": "frame",
+          "errors": ["notFound"],
+          "parameters": [
+            {"name": "group", "type": "string", "documentation": "The name of the group."},
+            {"name": "paths", "type": "sink<GroupPath>", "documentation": "The sink of the paths."}
+          ]
         }
       ]
     }

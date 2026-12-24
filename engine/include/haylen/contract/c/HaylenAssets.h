@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `f51f04f96a3869addd80e4220db09c4e579ff360fb8add181bf3537e16715149`.
+// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `481142388a7193ec1757339ef348ac1d002f341c5388da62a1f86c218426edae`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -69,6 +69,9 @@ typedef struct HaylenAssetsAssetRequest {
 // The id of the type of `HaylenAssetsAssetRequest`, the hash of `haylen.assets.Asset.Request`.
 static const uint64_t HAYLEN_ASSETS_ASSET_REQUEST_TYPE = 0xC3416735968DE3D6ULL;
 
+// What a preload of a group tells.
+enum HaylenAssetsAssetsGroupEventKind { HAYLEN_ASSETS_ASSETS_GROUP_EVENT_KIND_PROGRESS = 0, HAYLEN_ASSETS_ASSETS_GROUP_EVENT_KIND_LOADED = 1 };
+
 // How a load in the background ended.
 typedef struct HaylenAssetsAssetsLoaded {
     HaylenStruct header;
@@ -79,6 +82,49 @@ typedef struct HaylenAssetsAssetsLoaded {
 
 // The id of the type of `HaylenAssetsAssetsLoaded`, the hash of `haylen.assets.Assets.Loaded`.
 static const uint64_t HAYLEN_ASSETS_ASSETS_LOADED_TYPE = 0x214CEA9E07087A99ULL;
+
+// What a group holds, one file or every file of a folder.
+typedef struct HaylenAssetsAssetsGroupEntry {
+    HaylenStruct header;
+    HaylenString path;
+    HaylenString type;
+    HaylenVariant options;
+} HaylenAssetsAssetsGroupEntry;
+
+// The id of the type of `HaylenAssetsAssetsGroupEntry`, the hash of `haylen.assets.Assets.GroupEntry`.
+static const uint64_t HAYLEN_ASSETS_ASSETS_GROUP_ENTRY_TYPE = 0x10E3F6393797E141ULL;
+
+// One event of the preload of a group, which stays valid while the callback runs.
+typedef struct HaylenAssetsAssetsGroupEvent {
+    HaylenStruct header;
+    uint32_t kind;
+    float progress;
+    const HaylenString* failures;
+    size_t failuresCount;
+} HaylenAssetsAssetsGroupEvent;
+
+// The id of the type of `HaylenAssetsAssetsGroupEvent`, the hash of `haylen.assets.Assets.GroupEvent`.
+static const uint64_t HAYLEN_ASSETS_ASSETS_GROUP_EVENT_TYPE = 0x7A081C7B0309BDE5ULL;
+
+// A group of assets and how far it is.
+typedef struct HaylenAssetsAssetsGroup {
+    HaylenStruct header;
+    HaylenString name;
+    bool loaded;
+    float progress;
+} HaylenAssetsAssetsGroup;
+
+// The id of the type of `HaylenAssetsAssetsGroup`, the hash of `haylen.assets.Assets.Group`.
+static const uint64_t HAYLEN_ASSETS_ASSETS_GROUP_TYPE = 0x56CD8BC2EEDBA207ULL;
+
+// The path of one asset of a group.
+typedef struct HaylenAssetsAssetsGroupPath {
+    HaylenStruct header;
+    HaylenString path;
+} HaylenAssetsAssetsGroupPath;
+
+// The id of the type of `HaylenAssetsAssetsGroupPath`, the hash of `haylen.assets.Assets.GroupPath`.
+static const uint64_t HAYLEN_ASSETS_ASSETS_GROUP_PATH_TYPE = 0x0404188BC9232E30ULL;
 
 // Turns the files of a format into files that an existing asset type reads, such as an image of a studio into a KTX2 texture or a scene of an editor into a GLB model, so their loads keep the options, the cache, the value and the reloads of that type. The asset manager reads each file on the I/O pool, and the converter runs on a thread of the task pool, or on the frame thread for a load that answers at once, so it keeps no state of a file. The converter stays valid while it is added.
 typedef struct HaylenAssetsConverterTable {
@@ -144,6 +190,18 @@ typedef struct HaylenAssetsAssetsTable {
     HaylenResult (*release)(void* self, HaylenHandle asset, HaylenError* error);
     // Returns the value of an asset of a type of a plugin or of a type of the engine that shares its value, such as the texture of an asset of `texture`, which `Textures.fromInstance` takes, or the skeleton of one of `skeleton2d`, which `Skeletons2D.fromInstance` takes, or the sound of one of `sound`, which `haylen.audio.Sounds` hands the mixer, failing with `unsupported` for an asset of any other type of the engine. The value lives as long as the handle of the asset, and a plugin that keeps it for longer takes a handle of its own with `fromInstance`.
     HaylenResult (*getValue)(void* self, HaylenHandle asset, HaylenInstance* result, HaylenError* error);
+    // Names a set of assets that load and leave together, such as those of a level, as the groups of scripts do, which share the names. A group of the same name takes the new entries, and one that is loaded keeps what it holds until it unloads.
+    HaylenResult (*defineGroup)(void* self, HaylenString group, const HaylenAssetsAssetsGroupEntry* entries, size_t entriesCount, HaylenError* error);
+    // Loads a group in the background, after the content that is not on the device came down, and calls the callback on the frame thread as the group moves on and once it finished. The group holds its assets until `unloadGroup`, so later loads of them answer at once. The end of the owner drops the callback, and the group loads on for whoever else waits for it. A group that is loaded already answers `loaded` in a later frame.
+    HaylenResult (*preloadGroup)(void* self, HaylenString group, HaylenOwner owner, HaylenCallback events, HaylenError* error);
+    // Lets go of the assets of a group, which leave memory unless something else holds them. The preloads that still wait for the group end with one failure that says so.
+    HaylenResult (*unloadGroup)(void* self, HaylenString group, HaylenError* error);
+    // Writes every group that the app and its plugins defined into the sink, sorted by name.
+    HaylenResult (*listGroups)(void* self, HaylenSink groups, HaylenError* error);
+    // Returns how far a group is.
+    HaylenResult (*getGroup)(void* self, HaylenString group, HaylenAssetsAssetsGroup* result, HaylenError* error);
+    // Writes the path of every asset of a group into the sink, with its folders expanded.
+    HaylenResult (*listGroupPaths)(void* self, HaylenString group, HaylenSink paths, HaylenError* error);
 } HaylenAssetsAssetsTable;
 
 #ifdef __cplusplus

@@ -1,6 +1,7 @@
-// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `273fb6a47893bf0658dc0eda9f2d417279fdde074bb9860cca65cf063e4d2031`.
+// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `d18f888968f0e3f9cd2dd4439876c8b566633041f1c0eddc0ee45ce01562f4c8`.
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -10,6 +11,7 @@
 #include "haylen/contract/c/HaylenAssets.h"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Variant.hpp"
 
 namespace haylen::assets {
@@ -17,6 +19,12 @@ namespace haylen::assets {
 // The client of the service `haylen.assets.Assets`, which calls the table of its provider. The loads of assets of every type by their paths relative to the content folder, which share the cache, the delivery of the content and the reloads of development with the loads of scripts and of the engine, so a plugin holds an asset that a script loaded as the same asset.
 class AssetsClient final {
   public:
+    // What a preload of a group tells.
+    enum class GroupEventKind : std::uint32_t {
+        Progress,
+        Loaded,
+    };
+
     // How a load in the background ended.
     struct Loaded {
         HaylenHandle asset{};
@@ -38,6 +46,105 @@ class AssetsClient final {
             result.asset = value.asset;
             result.code = haylen::core::ContractValues::fromC(value.code);
             result.message = haylen::core::ContractValues::fromC(value.message);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // What a group holds, one file or every file of a folder.
+    struct GroupEntry {
+        std::string_view path{};
+        std::string_view type{};
+        haylen::core::Variant options{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenAssetsAssetsGroupEntry toC(const GroupEntry& value) {
+            HaylenAssetsAssetsGroupEntry result{};
+            result.header.type = HAYLEN_ASSETS_ASSETS_GROUP_ENTRY_TYPE;
+            result.header.next = value.next;
+            result.path = haylen::core::ContractValues::toC(value.path);
+            result.type = haylen::core::ContractValues::toC(value.type);
+            result.options = haylen::core::ContractValues::toC(value.options);
+            return result;
+        }
+        [[nodiscard]] static GroupEntry fromC(const HaylenAssetsAssetsGroupEntry& value) {
+            GroupEntry result;
+            result.path = haylen::core::ContractValues::fromC(value.path);
+            result.type = haylen::core::ContractValues::fromC(value.type);
+            result.options = haylen::core::ContractValues::fromC(value.options);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // One event of the preload of a group, which stays valid while the callback runs.
+    struct GroupEvent {
+        AssetsClient::GroupEventKind kind{};
+        float progress{};
+        std::span<const HaylenString> failures{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenAssetsAssetsGroupEvent toC(const GroupEvent& value) noexcept {
+            HaylenAssetsAssetsGroupEvent result{};
+            result.header.type = HAYLEN_ASSETS_ASSETS_GROUP_EVENT_TYPE;
+            result.header.next = value.next;
+            result.kind = static_cast<std::uint32_t>(value.kind);
+            result.progress = value.progress;
+            result.failures = value.failures.data();
+            result.failuresCount = value.failures.size();
+            return result;
+        }
+        [[nodiscard]] static GroupEvent fromC(const HaylenAssetsAssetsGroupEvent& value) noexcept {
+            GroupEvent result;
+            result.kind = static_cast<AssetsClient::GroupEventKind>(value.kind);
+            result.progress = value.progress;
+            result.failures = value.failuresCount == 0 ? std::span<const HaylenString>() : std::span<const HaylenString>(value.failures, value.failuresCount);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // A group of assets and how far it is.
+    struct Group {
+        std::string_view name{};
+        bool loaded{};
+        float progress{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenAssetsAssetsGroup toC(const Group& value) noexcept {
+            HaylenAssetsAssetsGroup result{};
+            result.header.type = HAYLEN_ASSETS_ASSETS_GROUP_TYPE;
+            result.header.next = value.next;
+            result.name = haylen::core::ContractValues::toC(value.name);
+            result.loaded = value.loaded;
+            result.progress = value.progress;
+            return result;
+        }
+        [[nodiscard]] static Group fromC(const HaylenAssetsAssetsGroup& value) noexcept {
+            Group result;
+            result.name = haylen::core::ContractValues::fromC(value.name);
+            result.loaded = value.loaded;
+            result.progress = value.progress;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // The path of one asset of a group.
+    struct GroupPath {
+        std::string_view path{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenAssetsAssetsGroupPath toC(const GroupPath& value) noexcept {
+            HaylenAssetsAssetsGroupPath result{};
+            result.header.type = HAYLEN_ASSETS_ASSETS_GROUP_PATH_TYPE;
+            result.header.next = value.next;
+            result.path = haylen::core::ContractValues::toC(value.path);
+            return result;
+        }
+        [[nodiscard]] static GroupPath fromC(const HaylenAssetsAssetsGroupPath& value) noexcept {
+            GroupPath result;
+            result.path = haylen::core::ContractValues::fromC(value.path);
             result.next = value.header.next;
             return result;
         }
@@ -91,9 +198,55 @@ class AssetsClient final {
         return result;
     }
 
+    void defineGroup(std::string_view group, std::span<const HaylenAssetsAssetsGroupEntry> entries) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->defineGroup(self, haylen::core::ContractValues::toC(group), entries.data(), entries.size(), failure.getError());
+        failure.check(code, kName, "defineGroup");
+    }
+
+    void preloadGroup(std::string_view group, HaylenOwner owner, HaylenCallback events) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->preloadGroup(self, haylen::core::ContractValues::toC(group), owner, events, failure.getError());
+        failure.check(code, kName, "preloadGroup");
+    }
+
+    void unloadGroup(std::string_view group) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->unloadGroup(self, haylen::core::ContractValues::toC(group), failure.getError());
+        failure.check(code, kName, "unloadGroup");
+    }
+
+    void listGroups(HaylenSink groups) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->listGroups(self, groups, failure.getError());
+        failure.check(code, kName, "listGroups");
+    }
+
+    [[nodiscard]] AssetsClient::Group getGroup(std::string_view group) const {
+        HaylenAssetsAssetsGroup result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getGroup(self, haylen::core::ContractValues::toC(group), &result, failure.getError());
+        failure.check(code, kName, "getGroup");
+        return AssetsClient::Group::fromC(result);
+    }
+
+    void listGroupPaths(std::string_view group, HaylenSink paths) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->listGroupPaths(self, haylen::core::ContractValues::toC(group), paths, failure.getError());
+        failure.check(code, kName, "listGroupPaths");
+    }
+
   private:
     const HaylenAssetsAssetsTable* table = nullptr;
     void* self = nullptr;
 };
 
 } // namespace haylen::assets
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::assets::AssetsClient::GroupEventKind> : EnumTable<haylen::assets::AssetsClient::GroupEventKind> {
+    static constexpr std::array<Entry, 2> kNames{{{"progress", Value::Progress}, {"loaded", Value::Loaded}}};
+};
+
+} // namespace haylen::core

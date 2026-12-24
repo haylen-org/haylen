@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `43b76f654a0192b572e3ade7318307722b7c44fde7b1c8e00969b851d3ffd442`.
+// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `3a1b54835bdfd676ddfbdd099a4995d21a4998f5acb4bce17b59d6ca90180e8a`.
 #pragma once
 
 #include <cstdint>
@@ -42,6 +42,7 @@ class DownloadsProvider {
 
     [[nodiscard]] virtual DownloadsClient::State getState() = 0;
     [[nodiscard]] virtual bool isLocal(std::string_view path) = 0;
+    [[nodiscard]] virtual bool isGroupLocal(std::string_view group) = 0;
     virtual void prefetch(std::span<const HaylenString> paths, HaylenOwner owner, HaylenCallback finished) = 0;
     virtual void check(HaylenOwner owner, HaylenCallback checked) = 0;
     virtual void download(HaylenOwner owner, HaylenCallback finished) = 0;
@@ -58,6 +59,10 @@ class DownloadsProvider {
 
     static HaylenResult isLocalEntry(void* self, HaylenString path, bool* result, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, DownloadsClient::kName, "isLocal", {}}, [&] { *result = static_cast<DownloadsProvider*>(self)->isLocal(haylen::core::ContractValues::fromC(path)); });
+    }
+
+    static HaylenResult isGroupLocalEntry(void* self, HaylenString group, bool* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, DownloadsClient::kName, "isGroupLocal", {}}, [&] { *result = static_cast<DownloadsProvider*>(self)->isGroupLocal(haylen::core::ContractValues::fromC(group)); });
     }
 
     static HaylenResult prefetchEntry(void* self, const HaylenString* paths, size_t pathsCount, HaylenOwner owner, HaylenCallback finished, HaylenError* error) noexcept {
@@ -81,7 +86,7 @@ class DownloadsProvider {
     }
 
     [[nodiscard]] static const HaylenContentDownloadsTable& getTable() noexcept {
-        static constexpr HaylenContentDownloadsTable table{.getState = &DownloadsProvider::getStateEntry, .isLocal = &DownloadsProvider::isLocalEntry, .prefetch = &DownloadsProvider::prefetchEntry, .check = &DownloadsProvider::checkEntry, .download = &DownloadsProvider::downloadEntry, .apply = &DownloadsProvider::applyEntry, .cancel = &DownloadsProvider::cancelEntry};
+        static constexpr HaylenContentDownloadsTable table{.getState = &DownloadsProvider::getStateEntry, .isLocal = &DownloadsProvider::isLocalEntry, .isGroupLocal = &DownloadsProvider::isGroupLocalEntry, .prefetch = &DownloadsProvider::prefetchEntry, .check = &DownloadsProvider::checkEntry, .download = &DownloadsProvider::downloadEntry, .apply = &DownloadsProvider::applyEntry, .cancel = &DownloadsProvider::cancelEntry};
         return table;
     }
 };

@@ -1,6 +1,8 @@
-// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `c35da4dfe0508e71d17e49d49fce5ca21a8572fa4fbdafe9ba5098691e4cccbb`.
+// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `cb7ee465666314d237a8603dc56894f7bcf43d6a833977d72f653c219492774e`.
 #pragma once
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <string_view>
@@ -9,12 +11,19 @@
 #include "haylen/contract/c/HaylenStorage.h"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
+#include "haylen/core/EnumTable.hpp"
 
 namespace haylen::storage {
 
 // The client of the service `haylen.storage.SaveSlots`, which calls the table of its provider. The save slots of the app, each one a JSON value with a summary, a save version, a revision, a checksum and a backup, which the scripts of `haylen.storage` read and write too. The calls run with the operations of the storage on the I/O pool and answer through their callbacks on the frame thread.
 class SaveSlotsClient final {
   public:
+    // When a slot that comes from outside the device takes the place of the slot of the device.
+    enum class ImportPolicy : std::uint32_t {
+        Replace,
+        KeepNewer,
+    };
+
     // What a slot tells without its data, for a menu that loads a game.
     struct Info {
         std::string_view slot{};
@@ -190,6 +199,61 @@ class SaveSlotsClient final {
         }
     };
 
+    // The answer of an export.
+    struct Exported {
+        bool found{};
+        std::span<const std::byte> bytes{};
+        std::string_view code{};
+        std::string_view message{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenStorageSaveSlotsExported toC(const Exported& value) noexcept {
+            HaylenStorageSaveSlotsExported result{};
+            result.header.type = HAYLEN_STORAGE_SAVE_SLOTS_EXPORTED_TYPE;
+            result.header.next = value.next;
+            result.found = value.found;
+            result.bytes = haylen::core::ContractValues::toC(value.bytes);
+            result.code = haylen::core::ContractValues::toC(value.code);
+            result.message = haylen::core::ContractValues::toC(value.message);
+            return result;
+        }
+        [[nodiscard]] static Exported fromC(const HaylenStorageSaveSlotsExported& value) noexcept {
+            Exported result;
+            result.found = value.found;
+            result.bytes = haylen::core::ContractValues::fromC(value.bytes);
+            result.code = haylen::core::ContractValues::fromC(value.code);
+            result.message = haylen::core::ContractValues::fromC(value.message);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // The answer of an import.
+    struct Imported {
+        bool replaced{};
+        std::string_view code{};
+        std::string_view message{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenStorageSaveSlotsImported toC(const Imported& value) noexcept {
+            HaylenStorageSaveSlotsImported result{};
+            result.header.type = HAYLEN_STORAGE_SAVE_SLOTS_IMPORTED_TYPE;
+            result.header.next = value.next;
+            result.replaced = value.replaced;
+            result.code = haylen::core::ContractValues::toC(value.code);
+            result.message = haylen::core::ContractValues::toC(value.message);
+            return result;
+        }
+        [[nodiscard]] static Imported fromC(const HaylenStorageSaveSlotsImported& value) noexcept {
+            Imported result;
+            result.replaced = value.replaced;
+            result.code = haylen::core::ContractValues::fromC(value.code);
+            result.message = haylen::core::ContractValues::fromC(value.message);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
     static constexpr std::string_view kName = "haylen.storage.SaveSlots";
 
     SaveSlotsClient() = default;
@@ -227,9 +291,29 @@ class SaveSlotsClient final {
         failure.check(code, kName, "list");
     }
 
+    void exportSlot(std::string_view slot, HaylenOwner owner, HaylenCallback answer) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->exportSlot(self, haylen::core::ContractValues::toC(slot), owner, answer, failure.getError());
+        failure.check(code, kName, "exportSlot");
+    }
+
+    void importSlot(std::string_view slot, std::span<const std::byte> bytes, SaveSlotsClient::ImportPolicy policy, HaylenOwner owner, HaylenCallback answer) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->importSlot(self, haylen::core::ContractValues::toC(slot), haylen::core::ContractValues::toC(bytes), static_cast<std::uint32_t>(policy), owner, answer, failure.getError());
+        failure.check(code, kName, "importSlot");
+    }
+
   private:
     const HaylenStorageSaveSlotsTable* table = nullptr;
     void* self = nullptr;
 };
 
 } // namespace haylen::storage
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::storage::SaveSlotsClient::ImportPolicy> : EnumTable<haylen::storage::SaveSlotsClient::ImportPolicy> {
+    static constexpr std::array<Entry, 2> kNames{{{"replace", Value::Replace}, {"keepNewer", Value::KeepNewer}}};
+};
+
+} // namespace haylen::core

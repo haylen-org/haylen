@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d8dd5dfbec493e74ead4ba68eaf966197bc7981beaa3482a3ef43b99fabcafab`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `83958402945de7f09889934b93afff4b672b0c5e70cfb3577d62ce0ef8dfbf16`.
 #pragma once
 
 #include <array>
@@ -181,6 +181,7 @@
 #include "haylen/lua/scenes/SceneTypesClientBinding.hpp"
 #include "haylen/lua/scenes/ScenesClientBinding.hpp"
 #include "haylen/lua/scenes/TransitionClientBinding.hpp"
+#include "haylen/lua/storage/CloudSavesClientBinding.hpp"
 #include "haylen/lua/storage/FilesClientBinding.hpp"
 #include "haylen/lua/storage/PreferencesClientBinding.hpp"
 #include "haylen/lua/storage/ResumeStoreClientBinding.hpp"
@@ -434,6 +435,7 @@ class ContractClients final {
         ContractValues::installObject(L, haylen::lua::storage::ResumeStoreClientBinding::kMetatable, haylen::lua::storage::ResumeStoreClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::storage::SharedContainerClientBinding::kMetatable, haylen::lua::storage::SharedContainerClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::storage::SaveBackendsClientBinding::kMetatable, haylen::lua::storage::SaveBackendsClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::storage::CloudSavesClientBinding::kMetatable, haylen::lua::storage::CloudSavesClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::storage::SettingsSectionClientBinding::kMetatable, haylen::lua::storage::SettingsSectionClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::storage::SaveBackendClientBinding::kMetatable, haylen::lua::storage::SaveBackendClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::text::LanguageSegmentersClientBinding::kMetatable, haylen::lua::text::LanguageSegmentersClientBinding::getMethods());

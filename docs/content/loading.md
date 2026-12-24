@@ -224,6 +224,28 @@ local island = assets.load('maps/island.heights')
 print(island.type, island.value.width)
 ```
 
+### Groups from a plugin
+
+A plugin loads many assets together through the same service, in the preload groups that scripts use, by the same names. The function `defineGroup` names files and folders, `preloadGroup` loads them behind a loading screen, and `unloadGroup` lets them go. The callback of a preload hears `progress` with the share that finished and at last `loaded`, with a sentence for each asset that failed. The end of its owner drops the callback, while the group loads on. The function `getGroup` tells how far a group is, `listGroups` writes every group, and `listGroupPaths` writes the files of one. Whether a group is on the device already tells `isGroupLocal` of [`haylen.content.Downloads`](content.md#the-downloads-from-a-plugin).
+
+```cpp
+#include "haylen/assets/AssetsClient.hpp"
+
+using haylen::assets::AssetsClient;
+
+const auto assets = engine.getClient<AssetsClient>();
+const std::array entries{AssetsClient::GroupEntry::toC({.path = "levels/castle/"}), AssetsClient::GroupEntry::toC({.path = "music/castle.ogg"})};
+assets.defineGroup("castle", entries);
+// clang-format off
+assets.preloadGroup("castle", owner, haylen::core::ContractCallback::make<AssetsClient::GroupEvent>([this](const AssetsClient::GroupEvent& event) {
+    showProgress(event.progress);
+    if (event.kind == AssetsClient::GroupEventKind::Loaded) {
+        openCastle(event.failures.empty());
+    }
+}));
+// clang-format on
+```
+
 ### Objects of the engine from a plugin
 
 The assets of a plugin can be objects of the engine, such as a texture that the plugin fills from a file of its own or a model that it makes of its meshes and materials. The type names the registered type of the object as the `value` of its description, such as `Texture`, and `getValue` of its asset returns the object, such as the instance that `Textures.getInstance` gives for the handle of a texture, `Sounds.getInstance` for a sound or `Models3D.getInstance` for a model. Every load then hands out an object like any other, to scripts, the UI, the mixer and every renderer.

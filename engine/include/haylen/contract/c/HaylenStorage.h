@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `8006efc631f9ca98ea2a2d8c3322a41659528eddaf170ce462f9be07c669295b`.
+// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `d0ec5c02acad01af3e13f925bfe60cc42236d88c7b3bf96bb1f087e9128c9528`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -98,6 +98,9 @@ typedef struct HaylenStorageFilesWriteOptions {
 // The id of the type of `HaylenStorageFilesWriteOptions`, the hash of `haylen.storage.Files.WriteOptions`.
 static const uint64_t HAYLEN_STORAGE_FILES_WRITE_OPTIONS_TYPE = 0x85D827EBA50944F7ULL;
 
+// When a slot that comes from outside the device takes the place of the slot of the device.
+enum HaylenStorageSaveSlotsImportPolicy { HAYLEN_STORAGE_SAVE_SLOTS_IMPORT_POLICY_REPLACE = 0, HAYLEN_STORAGE_SAVE_SLOTS_IMPORT_POLICY_KEEP_NEWER = 1 };
+
 // What a slot tells without its data, for a menu that loads a game.
 typedef struct HaylenStorageSaveSlotsInfo {
     HaylenStruct header;
@@ -171,6 +174,29 @@ typedef struct HaylenStorageSaveSlotsListing {
 // The id of the type of `HaylenStorageSaveSlotsListing`, the hash of `haylen.storage.SaveSlots.Listing`.
 static const uint64_t HAYLEN_STORAGE_SAVE_SLOTS_LISTING_TYPE = 0xF43B2C9C053E0789ULL;
 
+// The answer of an export.
+typedef struct HaylenStorageSaveSlotsExported {
+    HaylenStruct header;
+    bool found;
+    HaylenBytes bytes;
+    HaylenString code;
+    HaylenString message;
+} HaylenStorageSaveSlotsExported;
+
+// The id of the type of `HaylenStorageSaveSlotsExported`, the hash of `haylen.storage.SaveSlots.Exported`.
+static const uint64_t HAYLEN_STORAGE_SAVE_SLOTS_EXPORTED_TYPE = 0x131810F7A0184D5CULL;
+
+// The answer of an import.
+typedef struct HaylenStorageSaveSlotsImported {
+    HaylenStruct header;
+    bool replaced;
+    HaylenString code;
+    HaylenString message;
+} HaylenStorageSaveSlotsImported;
+
+// The id of the type of `HaylenStorageSaveSlotsImported`, the hash of `haylen.storage.SaveSlots.Imported`.
+static const uint64_t HAYLEN_STORAGE_SAVE_SLOTS_IMPORTED_TYPE = 0x796F35511A916B47ULL;
+
 // A part of the bytes that a codec answers.
 typedef struct HaylenStorageFileCodecChunk {
     HaylenStruct header;
@@ -189,6 +215,18 @@ typedef struct HaylenStorageResumeStoreRestored {
 
 // The id of the type of `HaylenStorageResumeStoreRestored`, the hash of `haylen.storage.ResumeStore.Restored`.
 static const uint64_t HAYLEN_STORAGE_RESUME_STORE_RESTORED_TYPE = 0x72E264001C8435D7ULL;
+
+// The answer of a listing.
+typedef struct HaylenStorageCloudSavesListing {
+    HaylenStruct header;
+    const HaylenString* slots;
+    size_t slotsCount;
+    HaylenString code;
+    HaylenString message;
+} HaylenStorageCloudSavesListing;
+
+// The id of the type of `HaylenStorageCloudSavesListing`, the hash of `haylen.storage.CloudSaves.Listing`.
+static const uint64_t HAYLEN_STORAGE_CLOUD_SAVES_LISTING_TYPE = 0x01B2888B52DD0824ULL;
 
 // A section of the settings that a subsystem or a plugin keeps for the person in the preferences of the app, under one key, such as the volumes of the audio buses. The section turns its state into JSON and back itself, so the storage knows nothing of it.
 typedef struct HaylenStorageSettingsSectionTable {
@@ -238,6 +276,10 @@ typedef struct HaylenStorageSaveSlotsTable {
     HaylenResult (*remove)(void* self, HaylenString slot, HaylenOwner owner, HaylenCallback answer, HaylenError* error);
     // Lists the slots of the device.
     HaylenResult (*list)(void* self, HaylenOwner owner, HaylenCallback answer, HaylenError* error);
+    // Reads the file of a slot as bytes, or its backup when the file is damaged, so a plugin moves the save to another device or shares it. Only `importSlot` reads the bytes.
+    HaylenResult (*exportSlot)(void* self, HaylenString slot, HaylenOwner owner, HaylenCallback answer, HaylenError* error);
+    // Writes the bytes of `exportSlot` as a slot, which reaches the disk before the answer. Bytes that are no whole slot, such as a file that was cut short, leave the slot of the device as it was and answer with the failure.
+    HaylenResult (*importSlot)(void* self, HaylenString slot, HaylenBytes bytes, uint32_t policy, HaylenOwner owner, HaylenCallback answer, HaylenError* error);
 } HaylenStorageSaveSlotsTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenStorageFileCodecTable`.
@@ -323,6 +365,21 @@ typedef struct HaylenStorageSaveBackendsTable {
     // Finds a backend by its name.
     HaylenResult (*find)(void* self, HaylenString name, HaylenObject* result, HaylenError* error);
 } HaylenStorageSaveBackendsTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenStorageCloudSavesTable`.
+static const char HAYLEN_STORAGE_CLOUD_SAVES_SERVICE[] = "haylen.storage.CloudSaves";
+
+// Moves the save slots of the app between the device and the backends of `SaveBackends`, such as the cloud saves of a store. Every call answers once through its callback on the frame thread, with the failure of the slot or of the backend. A backend that leaves before it answers fails the call.
+typedef struct HaylenStorageCloudSavesTable {
+    // Uploads a slot of the device to a backend, and answers with the failure for a slot that the device lacks.
+    HaylenResult (*push)(void* self, HaylenString backend, HaylenString slot, HaylenOwner owner, HaylenCallback answer, HaylenError* error);
+    // Downloads a slot from a backend and imports it by a policy. A backend that lacks the slot leaves the slot of the device as it is.
+    HaylenResult (*pull)(void* self, HaylenString backend, HaylenString slot, uint32_t policy, HaylenOwner owner, HaylenCallback answer, HaylenError* error);
+    // Lists the slots that a backend holds.
+    HaylenResult (*list)(void* self, HaylenString backend, HaylenOwner owner, HaylenCallback answer, HaylenError* error);
+    // Removes a slot from a backend and keeps the slot of the device.
+    HaylenResult (*remove)(void* self, HaylenString backend, HaylenString slot, HaylenOwner owner, HaylenCallback answer, HaylenError* error);
+} HaylenStorageCloudSavesTable;
 
 #ifdef __cplusplus
 }

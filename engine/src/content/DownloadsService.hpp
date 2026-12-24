@@ -26,6 +26,7 @@ class DownloadsService final : public DownloadsProvider {
 
     [[nodiscard]] DownloadsClient::State getState() override;
     [[nodiscard]] bool isLocal(std::string_view path) override;
+    [[nodiscard]] bool isGroupLocal(std::string_view group) override;
     void prefetch(std::span<const HaylenString> paths, HaylenOwner owner, HaylenCallback finished) override;
     void check(HaylenOwner owner, HaylenCallback checked) override;
     void download(HaylenOwner owner, HaylenCallback finished) override;

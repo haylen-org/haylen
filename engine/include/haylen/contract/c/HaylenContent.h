@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `9652b7feeb3057145128c38ace5471c61536aa3adcbf0031d389e1d858fb13d5`.
+// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `043097562cf42d5fbea76b8ecea79af94024078b4d46241d097b9df351b5ad9e`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -279,6 +279,8 @@ typedef struct HaylenContentDownloadsTable {
     HaylenResult (*getState)(void* self, HaylenContentDownloadsState* result, HaylenError* error);
     // Returns whether an asset is on the device and readable now, so loading it never waits.
     HaylenResult (*isLocal)(void* self, HaylenString path, bool* result, HaylenError* error);
+    // Returns whether every asset of a preload group is on the device, so loading the group never waits. The function `prefetch` brings the paths that `Assets.listGroupPaths` writes.
+    HaylenResult (*isGroupLocal)(void* self, HaylenString group, bool* result, HaylenError* error);
     // Brings assets that the device lacks, so later loads never wait for the network.
     HaylenResult (*prefetch)(void* self, const HaylenString* paths, size_t pathsCount, HaylenOwner owner, HaylenCallback finished, HaylenError* error);
     // Asks the channel for newer content.

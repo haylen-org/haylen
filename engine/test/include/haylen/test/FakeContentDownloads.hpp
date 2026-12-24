@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `f79ccd83f2b9e45f7b2e78c55a894d545323cc7434479815ebb0e5959996a7c5`.
+// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `6568cfa99d5583114244b976823ce516d62530f3287104fcac23cbdb3646ab89`.
 #pragma once
 
 #include <functional>
@@ -16,6 +16,7 @@ class FakeContentDownloads final : public haylen::content::DownloadsProvider {
     struct Answers {
         std::function<haylen::content::DownloadsClient::State()> getState;
         std::function<bool(std::string_view path)> isLocal;
+        std::function<bool(std::string_view group)> isGroupLocal;
         std::function<void(std::span<const HaylenString> paths, HaylenOwner owner, HaylenCallback finished)> prefetch;
         std::function<void(HaylenOwner owner, HaylenCallback checked)> check;
         std::function<void(HaylenOwner owner, HaylenCallback finished)> download;
@@ -38,6 +39,14 @@ class FakeContentDownloads final : public haylen::content::DownloadsProvider {
         calls.emplace_back("isLocal");
         if (answers.isLocal) {
             return answers.isLocal(path);
+        }
+        return {};
+    }
+
+    [[nodiscard]] bool isGroupLocal(std::string_view group) override {
+        calls.emplace_back("isGroupLocal");
+        if (answers.isGroupLocal) {
+            return answers.isGroupLocal(group);
         }
         return {};
     }

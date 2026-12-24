@@ -749,7 +749,7 @@ The calls that answer later hand their callback one `core::Result` with the valu
 
 ### The downloads from a plugin
 
-A plugin of any language reaches the downloads of the app through the service `haylen.content.Downloads` of the plugin contract, on the frame thread. The function `getState` tells what the content manager does with the bytes that it received, `isLocal` tells whether an asset is on the device, `prefetch` brings assets before a level needs them, and `check`, `download`, `apply` and `cancel` drive the [updates](#updates). An answer comes once through its callback with an empty message, or with the `code` of the failure, such as `networkOffline`, and the sentence that says why the work failed. The end of its owner drops the answer while the download goes on. An app without a content server fails `check` and `download` with `unsupported`.
+A plugin of any language reaches the downloads of the app through the service `haylen.content.Downloads` of the plugin contract, on the frame thread. The function `getState` tells what the content manager does with the bytes that it received, `isLocal` tells whether an asset is on the device, `isGroupLocal` whether a whole preload group is, `prefetch` brings assets before a level needs them, and `check`, `download`, `apply` and `cancel` drive the [updates](#updates). An answer comes once through its callback with an empty message, or with the `code` of the failure, such as `networkOffline`, and the sentence that says why the work failed. The end of its owner drops the answer while the download goes on. An app without a content server fails `check` and `download` with `unsupported`.
 
 ```cpp
 const auto downloads = engine.getClient<haylen::content::DownloadsClient>();

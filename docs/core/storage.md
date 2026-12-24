@@ -209,6 +209,19 @@ void pullAutosave(haylen::core::Engine& engine) {
 }
 ```
 
+A plugin of any language moves the slots of the app through the service `haylen.storage.CloudSaves` of the plugin contract, whose functions `push`, `pull`, `list` and `remove` answer through their callbacks. So a plugin with a button that syncs works with whatever backend the app has.
+
+```cpp
+const auto cloud = engine.getClient<haylen::storage::CloudSavesClient>();
+// clang-format off
+cloud.pull("game-services.saves", "autosave", haylen::storage::SaveSlotsClient::ImportPolicy::KeepNewer, owner, haylen::core::ContractCallback::make<haylen::storage::SaveSlotsClient::Imported>([](const haylen::storage::SaveSlotsClient::Imported& answer) {
+    if (!answer.code.empty()) {
+        haylen::core::Log::warning("{}", answer.message);
+    }
+}));
+// clang-format on
+```
+
 ## When data is durable
 
 A write on most platforms is on the disk when it returns. A browser is different: the files of a page live in memory and reach IndexedDB only when the engine copies them there. [`storage.flush`](../lua-api/storage.md#storageflush) makes that copy, and every write of a save slot does it by itself. On the other platforms a flush returns at once, so calling it after an important save costs nothing where it is not needed.
@@ -392,7 +405,8 @@ Plugins of every language reach the storage through the services of the [plugin 
 | Service | What it does |
 | --- | --- |
 | `haylen.storage.Files` | Reads, writes, removes and lists the files of the storage folder as bytes. Each call runs on the I/O pool in the order of the calls and answers through its callback on the frame thread, unless its owner ended first. A write with `durable` reaches the disk before it answers, as [When data is durable](#when-data-is-durable) describes. |
-| `haylen.storage.SaveSlots` | Writes, reads, removes and lists the [save slots](#save-slots) that the scripts use too, with the data and the summary as JSON text. A read answers with the data brought to the save version of the app by its migrations. |
+| `haylen.storage.SaveSlots` | Writes, reads, removes and lists the [save slots](#save-slots) that the scripts use too, with the data and the summary as JSON text. A read answers with the data brought to the save version of the app by its migrations. The functions `exportSlot` and `importSlot` hand a slot over as bytes, for a plugin that shares a save or moves it. |
+| `haylen.storage.CloudSaves` | Pushes, pulls, lists and removes the save slots in the backends of `haylen.storage.SaveBackends`, as [Copies on other devices](#copies-on-other-devices) describes. |
 | `haylen.storage.FileCodec` | Changes how the bytes of every file of the storage folder reach the disk, as [Encoding the files](#encoding-the-files) describes. No plugin of the engine provides it. |
 | `haylen.storage.Preferences` | Reads, writes, finds and removes a preference by its key, with the value as JSON text, returns every preference, clears them, tells whether changes wait for the disk and saves or loads them at once. A preference that is missing reads as `null`, and text that is not JSON fails with `invalid`. The module `haylen.preferences` reads and writes every preference through this service, so a plugin that provides it, and that the app chooses, keeps every preference of the scripts. |
 | `haylen.storage.SettingsSections` | Adds a section of the settings, an object of the interface `haylen.storage.SettingsSection` with its `capture` and `apply`, under a key of the preferences and an owner, and captures or applies every section. The section ends with its owner or with `remove`, and it runs with the sections of the subsystems of the engine. |

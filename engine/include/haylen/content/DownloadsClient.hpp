@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `5ff10e598e82ca6ac5ba33c0dbf51391470c5a515d076a3fb6ace5be9723b4ac`.
+// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `83cb1491159be11ac570e40148c2a37b5cd06dde392662d316c8ad0ebc8a14cd`.
 #pragma once
 
 #include <array>
@@ -141,6 +141,14 @@ class DownloadsClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->isLocal(self, haylen::core::ContractValues::toC(path), &result, failure.getError());
         failure.check(code, kName, "isLocal");
+        return result;
+    }
+
+    [[nodiscard]] bool isGroupLocal(std::string_view group) const {
+        bool result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->isGroupLocal(self, haylen::core::ContractValues::toC(group), &result, failure.getError());
+        failure.check(code, kName, "isGroupLocal");
         return result;
     }
 

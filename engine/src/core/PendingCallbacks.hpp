@@ -49,6 +49,20 @@ class PendingCallbacks final {
         }
     }
 
+    // Hands the callback of a handle an event before its answer, such as the progress of a load, or drops it once the owner ended.
+    template <typename Arguments> void tell(HaylenHandle handle, const Arguments& arguments) {
+        const std::shared_ptr<ContractCallback>* found = entries.find(handle);
+        if (found == nullptr) {
+            return;
+        }
+
+        // The callback may end its owner while it runs, so the call holds it.
+        const std::shared_ptr<ContractCallback> held = *found;
+        if (held->isPresent()) {
+            held->invoke(Arguments::toC(arguments).header);
+        }
+    }
+
     // Releases every callback that waits, such as when the plugin that answers them stops.
     void clear() {
         entries.clear();

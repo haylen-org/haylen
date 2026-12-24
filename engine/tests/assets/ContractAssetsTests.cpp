@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -8,6 +10,7 @@
 #include <vector>
 
 #include "NotesPlugin.h"
+#include "core/SinkCollector.hpp"
 #include "haylen/assets/AssetsClient.hpp"
 #include "haylen/assets/ContractAsset.hpp"
 #include "haylen/assets/LoadError.hpp"
@@ -22,6 +25,7 @@
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Names.hpp"
 #include "haylen/core/Variant.hpp"
+#include "support/ContractFailure.hpp"
 #include "support/EngineFixture.hpp"
 
 namespace haylen::assets {
@@ -156,6 +160,46 @@ TEST_F(ContractAssetsTest, APreloadCallsBackWithTheAssetOrTheFailure) {
     EXPECT_EQ(missing->asset, 0U);
     EXPECT_EQ(missing->code, "missing");
     EXPECT_NE(missing->message.find("notes/missing.note"), std::string::npos);
+}
+
+// A plugin loads the assets of a level together as a script does, hears how far they are, finds the group of the app by its name and lets it go.
+TEST_F(ContractAssetsTest, APluginLoadsAndUnloadsAGroup) {
+    fixture.frames(1);
+    const auto service = fixture.engine().getClient<AssetsClient>();
+    const std::array entries{AssetsClient::GroupEntry::toC({.path = "notes/", .type = "c-notes.note"}), AssetsClient::GroupEntry::toC({.path = "data.json"}), AssetsClient::GroupEntry::toC({.path = "missing.json"})};
+    service.defineGroup("level", entries);
+
+    std::vector<float> shares;
+    std::optional<std::vector<std::string>> failures;
+    // clang-format off
+    service.preloadGroup("level", 0, core::ContractCallback::make<AssetsClient::GroupEvent>([&shares, &failures](const AssetsClient::GroupEvent& event) {
+        shares.push_back(event.progress);
+        if (event.kind == AssetsClient::GroupEventKind::Loaded) {
+            failures.emplace();
+            for (const HaylenString& failure : event.failures) {
+                failures->emplace_back(core::ContractValues::fromC(failure));
+            }
+        }
+    }));
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([&failures] { return failures.has_value(); }));
+    ASSERT_EQ(failures->size(), 1U);
+    EXPECT_TRUE(failures->front().starts_with("missing.json: ")) << failures->front();
+    EXPECT_TRUE(std::ranges::is_sorted(shares));
+    EXPECT_EQ(shares.back(), 1.0F);
+    EXPECT_TRUE(service.getGroup("level").loaded);
+    EXPECT_TRUE(fixture.engine().getAssets().isGroupLoaded("level"));
+
+    std::vector<std::string> paths;
+    core::SinkCollector<AssetsClient::GroupPath> collector([&paths](const AssetsClient::GroupPath& item) { paths.emplace_back(item.path); });
+    service.listGroupPaths("level", collector.getSink());
+    collector.check();
+    EXPECT_EQ(paths, (std::vector<std::string>{"notes/two.note", "data.json", "missing.json"}));
+
+    service.unloadGroup("level");
+    EXPECT_FALSE(service.getGroup("level").loaded);
+    EXPECT_EQ(test::ContractFailure::codeOf([&] { service.unloadGroup("village"); }), "notFound");
+    EXPECT_EQ(test::ContractFailure::codeOf([&] { service.preloadGroup("village", 0, core::ContractCallback::make<AssetsClient::GroupEvent>([](const AssetsClient::GroupEvent&) {})); }), "notFound");
 }
 
 TEST_F(ContractAssetsTest, RefusesATypeWithoutTheIdOfItsPluginOrWithATakenName) {

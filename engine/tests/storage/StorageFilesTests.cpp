@@ -16,6 +16,7 @@
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Json.hpp"
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
@@ -26,7 +27,9 @@
 #include "haylen/storage/FileCodecClient.hpp"
 #include "haylen/storage/FileCodecProvider.hpp"
 #include "haylen/storage/FilesClient.hpp"
+#include "haylen/storage/SaveSlots.hpp"
 #include "haylen/storage/SaveSlotsClient.hpp"
+#include "haylen/storage/StoragePlugin.hpp"
 #include "haylen/storage/UserStorage.hpp"
 #include "support/ContractFailure.hpp"
 #include "support/EngineFixture.hpp"
@@ -125,6 +128,27 @@ TEST_F(StorageFilesTest, APluginKeepsFilesAndSlots) {
     EXPECT_EQ(answers.back(), "missing");
     EXPECT_THROW(files.read("../other/save.bin", 0, hearFile()), core::ContractError);
     EXPECT_THROW(slots.write({.slot = "hero", .data = "{"}, {}), core::ContractError);
+}
+
+// A plugin that shares a save hands on the bytes of its slot, and bytes that were cut short on the way leave the slot of the device as it was.
+TEST_F(StorageFilesTest, APluginExportsAndImportsASlotAsBytes) {
+    test::EngineFixture fixture({{"haylen.json", std::string(kManifest)}});
+    fixture.frames(1);
+    const auto slots = fixture.engine().getClient<SaveSlotsClient>();
+    SaveSlots& saves = fixture.engine().getService<StoragePlugin>().getSaveSlots();
+    saves.write("hero", {{"level", 3}});
+
+    std::vector<std::byte> bytes;
+    slots.exportSlot("hero", 0, core::ContractCallback::make<SaveSlotsClient::Exported>([&bytes](const SaveSlotsClient::Exported& answer) { bytes.assign(answer.bytes.begin(), answer.bytes.end()); }));
+    ASSERT_TRUE(fixture.frameUntil([&bytes] { return !bytes.empty(); }));
+
+    std::vector<std::string> answers;
+    const auto hearImport = [&answers] { return core::ContractCallback::make<SaveSlotsClient::Imported>([&answers](const SaveSlotsClient::Imported& answer) { answers.push_back(answer.replaced ? "replaced" : std::string(answer.code)); }); };
+    slots.importSlot("friend", bytes, SaveSlotsClient::ImportPolicy::Replace, 0, hearImport());
+    slots.importSlot("friend", std::span(bytes).first(bytes.size() / 2), SaveSlotsClient::ImportPolicy::Replace, 0, hearImport());
+    ASSERT_TRUE(fixture.frameUntil([&answers] { return answers.size() == 2; }));
+    EXPECT_EQ(answers, (std::vector<std::string>{"replaced", "failed"}));
+    EXPECT_EQ(saves.read("friend"), (core::Json{{"level", 3}}));
 }
 
 TEST_F(StorageFilesTest, ACodecEncodesWhatTheStorageWritesAndReadsTheFilesOfBefore) {

@@ -14,17 +14,21 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractCallback.hpp"
+#include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Result.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/storage/CloudSaves.hpp"
+#include "haylen/storage/CloudSavesClient.hpp"
 #include "haylen/storage/SaveBackendClient.hpp"
 #include "haylen/storage/SaveBackendProvider.hpp"
 #include "haylen/storage/SaveBackendsClient.hpp"
 #include "haylen/storage/SaveSlots.hpp"
+#include "haylen/storage/SaveSlotsClient.hpp"
 #include "haylen/storage/StoragePlugin.hpp"
+#include "support/ContractFailure.hpp"
 #include "support/EngineFixture.hpp"
 
 namespace haylen::storage {
@@ -153,6 +157,38 @@ TEST_F(CloudSavesTest, PushesPullsListsAndRemovesTheSlotsOfTheDevice) {
     EXPECT_TRUE(removed->isOk());
     EXPECT_TRUE(backend.stored.empty());
     EXPECT_TRUE(getSlots().read("hero").has_value());
+}
+
+// A plugin of any language moves the slots of the app through the service of the contract, in the backends that other plugins added.
+TEST_F(CloudSavesTest, APluginMovesTheSlotsThroughTheContract) {
+    getSlots().write("hero", {{"level", 3}});
+    const auto cloud = fixture.engine().getClient<CloudSavesClient>();
+    std::vector<std::string> answers;
+    const auto hearDone = [&answers] { return core::ContractCallback::make<SaveBackendClient::Done>([&answers](const SaveBackendClient::Done& done) { answers.push_back("done " + std::string(done.code)); }); };
+    const auto hearImport = [&answers] { return core::ContractCallback::make<SaveSlotsClient::Imported>([&answers](const SaveSlotsClient::Imported& answer) { answers.push_back(answer.replaced ? "replaced" : "kept"); }); };
+    const auto waitFor = [&](std::size_t count) { return fixture.frameUntil([&answers, count] { return answers.size() == count; }); };
+
+    cloud.push("test.cloud", "hero", 0, hearDone());
+    ASSERT_TRUE(waitFor(1));
+    // clang-format off
+    cloud.list("test.cloud", 0, core::ContractCallback::make<CloudSavesClient::Listing>([&answers](const CloudSavesClient::Listing& listing) {
+        for (const HaylenString& slot : listing.slots) {
+            answers.emplace_back(core::ContractValues::fromC(slot));
+        }
+    }));
+    // clang-format on
+    ASSERT_TRUE(waitFor(2));
+
+    ASSERT_TRUE(getSlots().remove("hero"));
+    cloud.pull("test.cloud", "hero", SaveSlotsClient::ImportPolicy::KeepNewer, 0, hearImport());
+    ASSERT_TRUE(waitFor(3));
+    EXPECT_EQ(getSlots().read("hero"), (core::Json{{"level", 3}}));
+    cloud.remove("test.cloud", "hero", 0, hearDone());
+    ASSERT_TRUE(waitFor(4));
+    cloud.remove("test.cloud", "hero", 0, hearDone());
+    ASSERT_TRUE(waitFor(5));
+    EXPECT_EQ(answers, (std::vector<std::string>{"done ", "hero", "replaced", "done ", "done notFound"}));
+    EXPECT_EQ(test::ContractFailure::codeOf([&] { cloud.push("test.missing", "hero", 0, hearDone()); }), "notFound");
 }
 
 TEST_F(CloudSavesTest, AnswersTheFailuresOfTheSlotAndOfTheBackendWithTheirCodeAndSentence) {

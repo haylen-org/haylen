@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ec235c370c7ffbaeb0aafe84504688c889a719ff9d232a5e5ef0c6e990820623`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3d84e92a6bb9e9e3e14acf4e9966a00c84d179d45654d3867ba8943059cdcb45`.
 #pragma once
 
 #include <array>
@@ -104,6 +104,7 @@
 #include "haylen/lua/scenes/ScriptedEffectsProvider.hpp"
 #include "haylen/lua/scenes/ScriptedSceneTypesProvider.hpp"
 #include "haylen/lua/scenes/ScriptedScenesProvider.hpp"
+#include "haylen/lua/storage/ScriptedCloudSavesProvider.hpp"
 #include "haylen/lua/storage/ScriptedFilesProvider.hpp"
 #include "haylen/lua/storage/ScriptedPreferencesProvider.hpp"
 #include "haylen/lua/storage/ScriptedResumeStoreProvider.hpp"
@@ -452,6 +453,9 @@ class ScriptedProviders final {
         }
         if (service == "haylen.storage.SaveBackends") {
             return std::make_unique<haylen::lua::storage::ScriptedSaveBackendsProvider>();
+        }
+        if (service == "haylen.storage.CloudSaves") {
+            return std::make_unique<haylen::lua::storage::ScriptedCloudSavesProvider>();
         }
         if (service == "haylen.text.LanguageSegmenters") {
             return std::make_unique<haylen::lua::text::ScriptedLanguageSegmentersProvider>();

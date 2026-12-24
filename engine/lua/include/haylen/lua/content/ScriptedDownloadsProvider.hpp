@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e1501612f5873d1acb89d3f049fc5f4bbb32b68573a2ac36cc82b0e9021183ab`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `16e522beeaea50c5014ba2108e1ed418cb63e4694a06ed761e739272db319a73`.
 #pragma once
 
 #include <cstddef>
@@ -44,6 +44,18 @@ class ScriptedDownloadsProvider final : public haylen::content::DownloadsProvide
         // clang-format off
         runMethod("isLocal", [&](lua_State* L) {
             haylen::lua::Stack::push(L, path);
+            callMethod(L, 1, 1);
+            result = haylen::lua::Stack::read<bool>(L, -1);
+        });
+        // clang-format on
+        return result;
+    }
+
+    [[nodiscard]] bool isGroupLocal(std::string_view group) override {
+        bool result{};
+        // clang-format off
+        runMethod("isGroupLocal", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, group);
             callMethod(L, 1, 1);
             result = haylen::lua::Stack::read<bool>(L, -1);
         });

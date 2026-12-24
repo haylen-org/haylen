@@ -24,13 +24,14 @@
 
 namespace haylen::storage {
 
+class CloudSavesService;
 class FilesService;
 class PreferencesService;
 class ResumeStoreService;
 class SaveSlotsService;
 class SettingsSectionsService;
 
-// Owns the save slots, the preferences, the settings that the subsystems keep in them, the resume store and the storages of the app groups of the app. Preferences load when the engine starts, and unsaved changes are written when the app stops and when it goes to the background, after the listeners of `appBackground` have run. The sections of the resume store that the run before left load when the engine starts, the kept ones are written when the app goes to the background, after those listeners, and removed when the app comes back or stops, and a restart keeps them. After them the user storage commits every file of the app, so what the app and those listeners saved is durable on a platform that saves on request, such as the browser. These writes and the commit run on the I/O pool behind the other operations of the user storage, under a hold of `haylen.platform.BackgroundHolds` where the platform suspends apps in the background, and the stop of the plugin waits for them, since the user storage ends with the engine. The storage of each app group that `storage.appGroups` of `haylen.json` lists opens the first time the app asks for it, in the folder that `haylen.storage.SharedContainer` of the platform answers, and saves and stops with the storage of the app. Plugins of every language reach the files, the save slots, the preferences, the sections of the settings and the resume store through `haylen.storage.Files`, `haylen.storage.SaveSlots`, `haylen.storage.Preferences`, `haylen.storage.SettingsSections` and `haylen.storage.ResumeStore`, the folders of the app groups through `haylen.storage.SharedContainer`, and add the stores of the save slots outside the device, such as cloud saves, to `haylen.storage.SaveBackends`. A plugin that provides `haylen.storage.FileCodec` encodes the files of the user storage from the start of the plugin until it stopped.
+// Owns the save slots, the preferences, the settings that the subsystems keep in them, the resume store and the storages of the app groups of the app. Preferences load when the engine starts, and unsaved changes are written when the app stops and when it goes to the background, after the listeners of `appBackground` have run. The sections of the resume store that the run before left load when the engine starts, the kept ones are written when the app goes to the background, after those listeners, and removed when the app comes back or stops, and a restart keeps them. After them the user storage commits every file of the app, so what the app and those listeners saved is durable on a platform that saves on request, such as the browser. These writes and the commit run on the I/O pool behind the other operations of the user storage, under a hold of `haylen.platform.BackgroundHolds` where the platform suspends apps in the background, and the stop of the plugin waits for them, since the user storage ends with the engine. The storage of each app group that `storage.appGroups` of `haylen.json` lists opens the first time the app asks for it, in the folder that `haylen.storage.SharedContainer` of the platform answers, and saves and stops with the storage of the app. Plugins of every language reach the files, the save slots, the preferences, the sections of the settings and the resume store through `haylen.storage.Files`, `haylen.storage.SaveSlots`, `haylen.storage.Preferences`, `haylen.storage.SettingsSections` and `haylen.storage.ResumeStore`, the folders of the app groups through `haylen.storage.SharedContainer`, add the stores of the save slots outside the device, such as cloud saves, to `haylen.storage.SaveBackends`, and move the slots to and from them through `haylen.storage.CloudSaves`. A plugin that provides `haylen.storage.FileCodec` encodes the files of the user storage from the start of the plugin until it stopped.
 class StoragePlugin final : public core::Plugin {
   public:
     static constexpr std::string_view kService = "haylen.storage.Storage";
@@ -103,6 +104,7 @@ class StoragePlugin final : public core::Plugin {
     std::unique_ptr<PreferencesService> preferencesService;
     std::unique_ptr<FilesService> filesService;
     std::unique_ptr<SaveSlotsService> slotsService;
+    std::unique_ptr<CloudSavesService> cloudService;
     std::unique_ptr<SettingsSectionsService> sections;
     std::unique_ptr<ResumeStoreService> resume;
     std::unique_ptr<CloudSaves::Backends> saveBackends;

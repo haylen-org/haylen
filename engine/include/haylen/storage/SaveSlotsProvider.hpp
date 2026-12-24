@@ -1,6 +1,7 @@
-// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `8598bf04601b03a21970e33a20faa03127244ec037ab27645ae609ae08c10322`.
+// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `9217f2fd5e5420b077703bc1739bab88b0ed4ecfc04774cd6f8b819f04614e6e`.
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <string_view>
@@ -49,6 +50,8 @@ class SaveSlotsProvider {
     virtual void read(std::string_view slot, HaylenOwner owner, HaylenCallback answer) = 0;
     virtual void remove(std::string_view slot, HaylenOwner owner, HaylenCallback answer) = 0;
     virtual void list(HaylenOwner owner, HaylenCallback answer) = 0;
+    virtual void exportSlot(std::string_view slot, HaylenOwner owner, HaylenCallback answer) = 0;
+    virtual void importSlot(std::string_view slot, std::span<const std::byte> bytes, SaveSlotsClient::ImportPolicy policy, HaylenOwner owner, HaylenCallback answer) = 0;
 
   protected:
     SaveSlotsProvider() = default;
@@ -80,8 +83,16 @@ class SaveSlotsProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SaveSlotsClient::kName, "list", {}}, [&] { static_cast<SaveSlotsProvider*>(self)->list(owner, answer); });
     }
 
+    static HaylenResult exportSlotEntry(void* self, HaylenString slot, HaylenOwner owner, HaylenCallback answer, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SaveSlotsClient::kName, "exportSlot", {}}, [&] { static_cast<SaveSlotsProvider*>(self)->exportSlot(haylen::core::ContractValues::fromC(slot), owner, answer); });
+    }
+
+    static HaylenResult importSlotEntry(void* self, HaylenString slot, HaylenBytes bytes, uint32_t policy, HaylenOwner owner, HaylenCallback answer, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SaveSlotsClient::kName, "importSlot", {}}, [&] { static_cast<SaveSlotsProvider*>(self)->importSlot(haylen::core::ContractValues::fromC(slot), haylen::core::ContractValues::fromC(bytes), static_cast<SaveSlotsClient::ImportPolicy>(policy), owner, answer); });
+    }
+
     [[nodiscard]] static const HaylenStorageSaveSlotsTable& getTable() noexcept {
-        static constexpr HaylenStorageSaveSlotsTable table{.write = &SaveSlotsProvider::writeEntry, .read = &SaveSlotsProvider::readEntry, .remove = &SaveSlotsProvider::removeEntry, .list = &SaveSlotsProvider::listEntry};
+        static constexpr HaylenStorageSaveSlotsTable table{.write = &SaveSlotsProvider::writeEntry, .read = &SaveSlotsProvider::readEntry, .remove = &SaveSlotsProvider::removeEntry, .list = &SaveSlotsProvider::listEntry, .exportSlot = &SaveSlotsProvider::exportSlotEntry, .importSlot = &SaveSlotsProvider::importSlotEntry};
         return table;
     }
 };

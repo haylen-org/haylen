@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `12fab124995d89a9a4f533bbf0eca7a53bf3514d73f1e67e680f154266a89ed7`.
+// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `eb7879dc22108dfc4d3b1daee847eb7d191d5318ae1281046fbebbe308435ef2`.
 #pragma once
 
 #include <cstddef>
@@ -47,6 +47,12 @@ class AssetsProvider {
     [[nodiscard]] virtual HaylenHandle decode(std::string_view type, std::string_view name, std::span<const std::byte> bytes, const haylen::core::Variant& options, HaylenOwner owner) = 0;
     virtual void release(HaylenHandle asset) = 0;
     [[nodiscard]] virtual HaylenInstance getValue(HaylenHandle asset) = 0;
+    virtual void defineGroup(std::string_view group, std::span<const HaylenAssetsAssetsGroupEntry> entries) = 0;
+    virtual void preloadGroup(std::string_view group, HaylenOwner owner, HaylenCallback events) = 0;
+    virtual void unloadGroup(std::string_view group) = 0;
+    virtual void listGroups(HaylenSink groups) = 0;
+    [[nodiscard]] virtual AssetsClient::Group getGroup(std::string_view group) = 0;
+    virtual void listGroupPaths(std::string_view group, HaylenSink paths) = 0;
 
   protected:
     AssetsProvider() = default;
@@ -72,8 +78,32 @@ class AssetsProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, AssetsClient::kName, "getValue", {}}, [&] { *result = static_cast<AssetsProvider*>(self)->getValue(asset); });
     }
 
+    static HaylenResult defineGroupEntry(void* self, HaylenString group, const HaylenAssetsAssetsGroupEntry* entries, size_t entriesCount, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, AssetsClient::kName, "defineGroup", {}}, [&] { static_cast<AssetsProvider*>(self)->defineGroup(haylen::core::ContractValues::fromC(group), entriesCount == 0 ? std::span<const HaylenAssetsAssetsGroupEntry>() : std::span<const HaylenAssetsAssetsGroupEntry>(entries, entriesCount)); });
+    }
+
+    static HaylenResult preloadGroupEntry(void* self, HaylenString group, HaylenOwner owner, HaylenCallback events, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, AssetsClient::kName, "preloadGroup", {}}, [&] { static_cast<AssetsProvider*>(self)->preloadGroup(haylen::core::ContractValues::fromC(group), owner, events); });
+    }
+
+    static HaylenResult unloadGroupEntry(void* self, HaylenString group, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, AssetsClient::kName, "unloadGroup", {}}, [&] { static_cast<AssetsProvider*>(self)->unloadGroup(haylen::core::ContractValues::fromC(group)); });
+    }
+
+    static HaylenResult listGroupsEntry(void* self, HaylenSink groups, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, AssetsClient::kName, "listGroups", {}}, [&] { static_cast<AssetsProvider*>(self)->listGroups(groups); });
+    }
+
+    static HaylenResult getGroupEntry(void* self, HaylenString group, HaylenAssetsAssetsGroup* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, AssetsClient::kName, "getGroup", {}}, [&] { *result = AssetsClient::Group::toC(static_cast<AssetsProvider*>(self)->getGroup(haylen::core::ContractValues::fromC(group))); });
+    }
+
+    static HaylenResult listGroupPathsEntry(void* self, HaylenString group, HaylenSink paths, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, AssetsClient::kName, "listGroupPaths", {}}, [&] { static_cast<AssetsProvider*>(self)->listGroupPaths(haylen::core::ContractValues::fromC(group), paths); });
+    }
+
     [[nodiscard]] static const HaylenAssetsAssetsTable& getTable() noexcept {
-        static constexpr HaylenAssetsAssetsTable table{.load = &AssetsProvider::loadEntry, .preload = &AssetsProvider::preloadEntry, .decode = &AssetsProvider::decodeEntry, .release = &AssetsProvider::releaseEntry, .getValue = &AssetsProvider::getValueEntry};
+        static constexpr HaylenAssetsAssetsTable table{.load = &AssetsProvider::loadEntry, .preload = &AssetsProvider::preloadEntry, .decode = &AssetsProvider::decodeEntry, .release = &AssetsProvider::releaseEntry, .getValue = &AssetsProvider::getValueEntry, .defineGroup = &AssetsProvider::defineGroupEntry, .preloadGroup = &AssetsProvider::preloadGroupEntry, .unloadGroup = &AssetsProvider::unloadGroupEntry, .listGroups = &AssetsProvider::listGroupsEntry, .getGroup = &AssetsProvider::getGroupEntry, .listGroupPaths = &AssetsProvider::listGroupPathsEntry};
         return table;
     }
 };

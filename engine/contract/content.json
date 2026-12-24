@@ -883,6 +883,16 @@
           "returns": {"type": "bool", "documentation": "Whether the asset is on the device."}
         },
         {
+          "name": "isGroupLocal",
+          "documentation": "Returns whether every asset of a preload group is on the device, so loading the group never waits. The function `prefetch` brings the paths that `Assets.listGroupPaths` writes.",
+          "thread": "frame",
+          "errors": ["notFound"],
+          "parameters": [
+            {"name": "group", "type": "string", "documentation": "The name of the group."}
+          ],
+          "returns": {"type": "bool", "documentation": "Whether the whole group is on the device."}
+        },
+        {
           "name": "prefetch",
           "documentation": "Brings assets that the device lacks, so later loads never wait for the network.",
           "thread": "frame",

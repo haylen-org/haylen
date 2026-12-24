@@ -1,14 +1,19 @@
 #include "assets/AssetsService.hpp"
 
+#include <algorithm>
 #include <cstdint>
 #include <format>
+#include <iterator>
 #include <stdexcept>
 #include <utility>
+#include <vector>
 
 #include "core/VariantJson.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/assets/AssetsClient.hpp"
+#include "haylen/assets/GroupManifest.hpp"
 #include "haylen/assets/Manager.hpp"
+#include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Failure.hpp"
 
 namespace haylen::assets {
@@ -86,12 +91,7 @@ HaylenInstance AssetsService::getValue(HaylenHandle asset) {
 
 AssetsService::Asked AssetsService::ask(std::string_view type, std::string_view path, const core::Variant& options) const {
     Asked asked;
-    try {
-        asked.options = core::VariantJson::toJson(options);
-    } catch (const std::invalid_argument& failure) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The options of the load of the asset \"{}\" are no map of named values. {}", path, failure.what()));
-    }
-
+    asked.options = readOptions(path, options);
     try {
         asked.type = type.empty() ? assets.getTypeForPath(path) : std::string(type);
         asked.contract = assets.handsOut<std::shared_ptr<ContractAsset>>(asked.type);
@@ -101,6 +101,85 @@ AssetsService::Asked AssetsService::ask(std::string_view type, std::string_view 
 
     asked.path = std::string(path);
     return asked;
+}
+
+core::Json AssetsService::readOptions(std::string_view path, const core::Variant& options) {
+    try {
+        return core::VariantJson::toJson(options);
+    } catch (const std::invalid_argument& failure) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The options of the load of the asset \"{}\" are no map of named values. {}", path, failure.what()));
+    }
+}
+
+template <typename Call> auto AssetsService::callGroup(Call&& call) {
+    try {
+        return call();
+    } catch (const std::invalid_argument& failure) {
+        throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, failure.what());
+    } catch (const LoadError& failure) {
+        throw toContractError(failure);
+    }
+}
+
+void AssetsService::defineGroup(std::string_view group, std::span<const HaylenAssetsAssetsGroupEntry> wanted) {
+    if (group.empty()) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "A group of assets needs a name, such as \"island\".");
+    }
+
+    std::vector<GroupManifest::Entry> read;
+    read.reserve(wanted.size());
+    for (const HaylenAssetsAssetsGroupEntry& item : wanted) {
+        const AssetsClient::GroupEntry entry = AssetsClient::GroupEntry::fromC(item);
+        if (entry.path.empty()) {
+            throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("An entry of the asset group \"{}\" has no path. Name a file, or a folder that ends with \"/\".", group));
+        }
+
+        read.push_back({.path = std::string(entry.path), .type = std::string(entry.type), .options = readOptions(entry.path, entry.options)});
+    }
+
+    assets.defineGroup(std::string(group), std::move(read));
+}
+
+void AssetsService::preloadGroup(std::string_view group, HaylenOwner owner, HaylenCallback events) {
+    using Kind = AssetsClient::GroupEventKind;
+    // clang-format off
+    preloads.begin(events, lifetimes, owner, [&](HaylenHandle pending) {
+        const auto moved = [this, pending](float share) { preloads.tell(pending, AssetsClient::GroupEvent{.kind = Kind::Progress, .progress = share}); };
+        const auto finished = [this, pending](const std::vector<std::string>& failures) {
+            std::vector<HaylenString> sentences;
+            std::ranges::transform(failures, std::back_inserter(sentences), [](const std::string& failure) { return core::ContractValues::toC(failure); });
+            preloads.answer(pending, AssetsClient::GroupEvent{.kind = Kind::Loaded, .progress = 1.0F, .failures = sentences});
+        };
+        callGroup([&] { assets.preload(group, moved, finished, lifetime.getLifetime()); });
+    });
+    // clang-format on
+}
+
+void AssetsService::unloadGroup(std::string_view group) {
+    callGroup([&] { assets.unloadGroup(group); });
+}
+
+void AssetsService::listGroups(HaylenSink groups) {
+    for (const std::string& name : assets.getGroups()) {
+        const HaylenAssetsAssetsGroup item = AssetsClient::Group::toC(describe(name));
+        groups.write(groups.user, &item);
+    }
+}
+
+AssetsClient::Group AssetsService::getGroup(std::string_view group) {
+    named = std::string(group);
+    return callGroup([this] { return describe(named); });
+}
+
+AssetsClient::Group AssetsService::describe(const std::string& name) const {
+    return {.name = name, .loaded = assets.isGroupLoaded(name), .progress = assets.getGroupProgress(name)};
+}
+
+void AssetsService::listGroupPaths(std::string_view group, HaylenSink paths) {
+    for (const std::string& path : callGroup([&] { return assets.getGroupPaths(group); })) {
+        const HaylenAssetsAssetsGroupPath item = AssetsClient::GroupPath::toC({.path = path});
+        paths.write(paths.user, &item);
+    }
 }
 
 AssetsService::Load AssetsService::start(const Asked& asked, const core::Lifetime& cancellation) {

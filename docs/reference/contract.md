@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 426 of the contract.
+The engine follows version 427 of the contract.
 
 ## The context ai
 
@@ -1567,6 +1567,21 @@ In Lua: Scripts load, preload, decode and release assets through `haylen.assets`
 | `decode(type: string, name: string, bytes: bytes, options: variant, owner: owner)` | `handle<Asset>` | `frame` | `invalid`, `notFound`, `failed`, `stale` | Makes an asset now from bytes in memory instead of a file of the package, such as a picture that the plugin downloaded or an effect of particles whose text it wrote, and holds it as `load` does. Each call makes an asset of its own, which no other load shares. It fails with `notFound` for a type that does not exist, with `invalid` for options that the type does not take and with `failed` for bytes that the type cannot read. |
 | `release(asset: handle<Asset>)` | Nothing | `frame` | `stale` | Lets an asset go, which leaves the cache once nothing else holds it. |
 | `getValue(asset: handle<Asset>)` | `instance` | `frame` | `stale`, `unsupported` | Returns the value of an asset of a type of a plugin or of a type of the engine that shares its value, such as the texture of an asset of `texture`, which `Textures.fromInstance` takes, or the skeleton of one of `skeleton2d`, which `Skeletons2D.fromInstance` takes, or the sound of one of `sound`, which `haylen.audio.Sounds` hands the mixer, failing with `unsupported` for an asset of any other type of the engine. The value lives as long as the handle of the asset, and a plugin that keeps it for longer takes a handle of its own with `fromInstance`. |
+| `defineGroup(group: string, entries: list<struct<GroupEntry>>)` | Nothing | `frame` | `invalid` | Names a set of assets that load and leave together, such as those of a level, as the groups of scripts do, which share the names. A group of the same name takes the new entries, and one that is loaded keeps what it holds until it unloads. |
+| `preloadGroup(group: string, owner: owner, events: callback<GroupEvent>)` | Nothing | `frame` | `invalid`, `notFound`, `stale`, `failed` | Loads a group in the background, after the content that is not on the device came down, and calls the callback on the frame thread as the group moves on and once it finished. The group holds its assets until `unloadGroup`, so later loads of them answer at once. The end of the owner drops the callback, and the group loads on for whoever else waits for it. A group that is loaded already answers `loaded` in a later frame. |
+| `unloadGroup(group: string)` | Nothing | `frame` | `notFound` | Lets go of the assets of a group, which leave memory unless something else holds them. The preloads that still wait for the group end with one failure that says so. |
+| `listGroups(groups: sink<Group>)` | Nothing | `frame` | `failed` | Writes every group that the app and its plugins defined into the sink, sorted by name. |
+| `getGroup(group: string)` | `struct<Group>` | `frame` | `notFound` | Returns how far a group is. |
+| `listGroupPaths(group: string, paths: sink<GroupPath>)` | Nothing | `frame` | `notFound` | Writes the path of every asset of a group into the sink, with its folders expanded. |
+
+#### The enum `Assets.GroupEventKind` of assets
+
+What a preload of a group tells.
+
+| Value | Description |
+| --- | --- |
+| `progress` | A part of the group finished. |
+| `loaded` | Every asset of the group loaded or failed, which is the last event of the preload. |
 
 #### The struct `Assets.Loaded` of assets
 
@@ -1577,6 +1592,44 @@ How a load in the background ended.
 | `asset` | `handle<Asset>` | The handle of the asset, which holds it until `release` or the end of the owner of the load, or 0 when the load failed. |
 | `code` | `string` | The code of the failure that apps compare, such as `unknownType`, which is empty when it worked. |
 | `message` | `string` | The sentence of the failure, or an empty text. |
+
+#### The struct `Assets.GroupEntry` of assets
+
+What a group holds, one file or every file of a folder.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `path` | `string` | The path relative to the content folder, which ends with `/` for a folder. |
+| `type` | `string` | The name of the asset type, or an empty text for the types of the extensions. |
+| `options` | `variant` | The options of the loads, a map whose keys the type takes, or none for its defaults. |
+
+#### The struct `Assets.GroupEvent` of assets
+
+One event of the preload of a group, which stays valid while the callback runs.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `kind` | `enum<GroupEventKind>` | What happened. |
+| `progress` | `f32` | The share of the group that finished, from 0 to 1. Assets that download first take the first half. |
+| `failures` | `list<string>` | For `loaded`, a sentence that starts with the path for each asset that failed. An empty list means that the whole group loaded. |
+
+#### The struct `Assets.Group` of assets
+
+A group of assets and how far it is.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The name. |
+| `loaded` | `bool` | Whether it finished loading and holds its assets. |
+| `progress` | `f32` | The share of the group that finished, from 0 to 1. |
+
+#### The struct `Assets.GroupPath` of assets
+
+The path of one asset of a group.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `path` | `string` | The path relative to the content folder. |
 
 ## The context audio
 
@@ -2533,6 +2586,7 @@ In Lua: the module `haylen.content` reaches it.
 | --- | --- | --- | --- | --- |
 | `getState()` | `struct<State>` | `frame` | `failed` | Returns what the content manager does now. |
 | `isLocal(path: string)` | `bool` | `frame` | `invalid` | Returns whether an asset is on the device and readable now, so loading it never waits. |
+| `isGroupLocal(group: string)` | `bool` | `frame` | `notFound` | Returns whether every asset of a preload group is on the device, so loading the group never waits. The function `prefetch` brings the paths that `Assets.listGroupPaths` writes. |
 | `prefetch(paths: list<string>, owner: owner, finished: callback<Finished>)` | Nothing | `frame` | `invalid`, `stale` | Brings assets that the device lacks, so later loads never wait for the network. |
 | `check(owner: owner, checked: callback<Checked>)` | Nothing | `frame` | `unsupported`, `stale`, `failed` | Asks the channel for newer content. |
 | `download(owner: owner, finished: callback<Finished>)` | Nothing | `frame` | `unsupported`, `stale`, `failed` | Installs the newer content of the channel as the content of the next start, checking first when no check found it. |
@@ -20075,6 +20129,17 @@ In Lua: the module `haylen.storage` reaches it.
 | `read(slot: string, owner: owner, answer: callback<Loaded>)` | Nothing | `frame` | `stale` | Reads a slot. |
 | `remove(slot: string, owner: owner, answer: callback<Removed>)` | Nothing | `frame` | `stale` | Removes a slot and its backup. |
 | `list(owner: owner, answer: callback<Listing>)` | Nothing | `frame` | `stale` | Lists the slots of the device. |
+| `exportSlot(slot: string, owner: owner, answer: callback<Exported>)` | Nothing | `frame` | `stale` | Reads the file of a slot as bytes, or its backup when the file is damaged, so a plugin moves the save to another device or shares it. Only `importSlot` reads the bytes. |
+| `importSlot(slot: string, bytes: bytes, policy: enum<ImportPolicy>, owner: owner, answer: callback<Imported>)` | Nothing | `frame` | `stale`, `unsupported` | Writes the bytes of `exportSlot` as a slot, which reaches the disk before the answer. Bytes that are no whole slot, such as a file that was cut short, leave the slot of the device as it was and answer with the failure. |
+
+#### The enum `SaveSlots.ImportPolicy` of storage
+
+When a slot that comes from outside the device takes the place of the slot of the device.
+
+| Value | Description |
+| --- | --- |
+| `replace` | Always. |
+| `keepNewer` | Only with a higher revision, or a later save when the revisions tie. |
 
 #### The struct `SaveSlots.Info` of storage
 
@@ -20139,6 +20204,27 @@ The answer of a listing.
 | Field | Type | Description |
 | --- | --- | --- |
 | `slots` | `list<struct<Info>>` | Every slot, the newest first and the damaged ones last, which stay valid while the callback runs. |
+| `code` | `string` | The code of the failure that apps compare, such as `failed`, which is empty when the call worked. |
+| `message` | `string` | Empty when the call worked, or the sentence that says why it failed. |
+
+#### The struct `SaveSlots.Exported` of storage
+
+The answer of an export.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `found` | `bool` | Whether the device holds the slot. |
+| `bytes` | `bytes` | The file of the slot, which stays valid while the callback runs. |
+| `code` | `string` | The code of the failure that apps compare, such as `failed`, which is empty when the call worked. |
+| `message` | `string` | Empty when the call worked, or the sentence that says why it failed. |
+
+#### The struct `SaveSlots.Imported` of storage
+
+The answer of an import.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `replaced` | `bool` | Whether the slot of the device holds the imported one now. |
 | `code` | `string` | The code of the failure that apps compare, such as `failed`, which is empty when the call worked. |
 | `message` | `string` | Empty when the call worked, or the sentence that says why it failed. |
 
@@ -20237,6 +20323,29 @@ In Lua: the module `haylen.storage` reaches it.
 | `add(name: string, backend: object<SaveBackend>, owner: owner)` | `handle<SaveBackend>` | `frame` | `invalid`, `stale` | Adds a backend under a name until its owner ends or it is removed. |
 | `remove(backend: handle<SaveBackend>)` | Nothing | `frame` | `stale` | Removes a backend, and a push or a pull that waits for its answer fails with a sentence that names the backend. |
 | `find(name: string)` | `object<SaveBackend>` | `frame` | `notFound` | Finds a backend by its name. |
+
+### `haylen.storage.CloudSaves`
+
+A singleton service. Moves the save slots of the app between the device and the backends of `SaveBackends`, such as the cloud saves of a store. Every call answers once through its callback on the frame thread, with the failure of the slot or of the backend. A backend that leaves before it answers fails the call. The C++ layer calls it through `storage::CloudSavesClient` and implements it through `storage::CloudSavesProvider`.
+
+In Lua: the module `haylen.storage` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `push(backend: string, slot: string, owner: owner, answer: callback<SaveBackend.Done>)` | Nothing | `frame` | `notFound`, `stale` | Uploads a slot of the device to a backend, and answers with the failure for a slot that the device lacks. |
+| `pull(backend: string, slot: string, policy: enum<SaveSlots.ImportPolicy>, owner: owner, answer: callback<SaveSlots.Imported>)` | Nothing | `frame` | `notFound`, `stale`, `unsupported` | Downloads a slot from a backend and imports it by a policy. A backend that lacks the slot leaves the slot of the device as it is. |
+| `list(backend: string, owner: owner, answer: callback<Listing>)` | Nothing | `frame` | `notFound`, `stale` | Lists the slots that a backend holds. |
+| `remove(backend: string, slot: string, owner: owner, answer: callback<SaveBackend.Done>)` | Nothing | `frame` | `notFound`, `stale` | Removes a slot from a backend and keeps the slot of the device. |
+
+#### The struct `CloudSaves.Listing` of storage
+
+The answer of a listing.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `slots` | `list<string>` | The names of the slots that the backend holds, which stay valid while the callback runs. |
+| `code` | `string` | The code of the failure that apps compare, such as `failed`, which is empty when the call worked. |
+| `message` | `string` | Empty when the call worked, or the sentence that says why it failed. |
 
 ## The context terrain3d
 

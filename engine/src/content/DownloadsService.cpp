@@ -46,6 +46,14 @@ bool DownloadsService::isLocal(std::string_view path) {
     return answer([this, path] { return manager->isLocal(path); });
 }
 
+bool DownloadsService::isGroupLocal(std::string_view group) {
+    try {
+        return manager->isGroupLocal(group);
+    } catch (const std::invalid_argument& refusal) {
+        throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, refusal.what());
+    }
+}
+
 void DownloadsService::prefetch(std::span<const HaylenString> paths, HaylenOwner owner, HaylenCallback finished) {
     std::vector<std::string> wanted;
     std::ranges::transform(paths, std::back_inserter(wanted), [](HaylenString path) { return std::string(core::ContractValues::fromC(path)); });
