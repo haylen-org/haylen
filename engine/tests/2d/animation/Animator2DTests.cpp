@@ -357,7 +357,7 @@ TEST_F(Animator2DTest, CrossfadesTheTransitionsOfAStateGraph) {
     EXPECT_EQ(animator.getLoop(), animation::Loop::Loop);
 }
 
-// A clip that turns at its ends and stands on its way back goes on that way as it fades out, and in a copy of its animator.
+// A clip that turns at its ends and stands on its way back goes on that way as it fades out, on a layer too, and in a copy of its animator.
 TEST_F(Animator2DTest, KeepsTheWayBackOfAClipThroughACrossfadeAndACopy) {
     const nodes2d::Node2D character = getTree()->add({.name = "Hero"});
     Animator2D animator = addAnimator(character, {{"clip", "lift"}, {"loop", "pingPong"}});
@@ -373,6 +373,15 @@ TEST_F(Animator2DTest, KeepsTheWayBackOfAClipThroughACrossfadeAndACopy) {
     app.frames(15, 1.0 / 60.0);
     EXPECT_NEAR(boneOf(animator, "body").position.y, -34.5F, 2e-2F);
     EXPECT_NEAR(copied.getTime(), 0.5F, 1e-3F);
+
+    Animator2D layered = addAnimator(getTree()->add({.name = "Rider"}), {{"clip", "wave"}});
+    layered.setSkeleton(hero());
+    layered.addLayer("seat", {.clip = "lift", .weight = 1.0F, .loop = animation::Loop::PingPong});
+    app.frames(75, 1.0 / 60.0);
+    Animator2D::StateGraphTarget seat(layered, "seat");
+    seat.play("wave", 0.0F, {.seconds = 0.5F});
+    app.frames(15, 1.0 / 60.0);
+    EXPECT_NEAR(boneOf(layered, "body").position.y, -34.5F, 2e-2F);
 }
 
 // A fade along an easing that starts slowly gives the new clip less of the pose early on, and a clip that plays once without holding its last pose lets go of it at its end.

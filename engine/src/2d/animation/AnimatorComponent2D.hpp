@@ -107,6 +107,12 @@ class AnimatorComponent2D final : public nodes::ComponentType {
         [[nodiscard]] float getMix() const noexcept;
         void stop() noexcept;
 
+        // Makes a player of the clip that plays which goes on from where it stands, on its way back too for a clip that turns at its ends, or null for no clip or a fade of zero seconds.
+        [[nodiscard]] std::unique_ptr<ClipPlayer2D> makeLeaving(const animation::StateGraph::Fade& given) const;
+
+        // Starts the fade from a clip that `makeLeaving` made to the clip that plays now, or leaves that clip alone when either is null.
+        void startFade(std::unique_ptr<ClipPlayer2D> leaving, const animation::StateGraph::Fade& given) noexcept;
+
         // Copies the places of the players and the fade into `saved`, reusing its memory.
         void save(Animator2D::State::Playback& saved) const;
 

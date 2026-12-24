@@ -160,6 +160,28 @@ void AnimatorComponent2D::Playback::stop() noexcept {
     sync = false;
 }
 
+std::unique_ptr<ClipPlayer2D> AnimatorComponent2D::Playback::makeLeaving(const animation::StateGraph::Fade& given) const {
+    if (!(given.seconds > 0.0F) || !player) {
+        return nullptr;
+    }
+
+    auto leaving = std::make_unique<ClipPlayer2D>(player->getSkeleton(), player->getClip().name, ClipPlayer2D::Options{});
+    leaving->restore(player->save());
+    leaving->setPaused(false);
+    return leaving;
+}
+
+void AnimatorComponent2D::Playback::startFade(std::unique_ptr<ClipPlayer2D> leaving, const animation::StateGraph::Fade& given) noexcept {
+    if (!leaving || !player) {
+        return;
+    }
+
+    fading = std::move(leaving);
+    fadeDuration = given.seconds;
+    curve = given.curve;
+    sync = given.sync;
+}
+
 void AnimatorComponent2D::Playback::save(Animator2D::State::Playback& saved) const {
     saved.player = player ? std::optional(player->save()) : std::nullopt;
     if (fading) {
@@ -450,25 +472,11 @@ void AnimatorComponent2D::Entry::start() {
     options.time.reset();
 }
 
-// The clip that played goes on in a player of its own from where it stands, on its way back too for a clip that turns at its ends. That player stands still only while the animator is paused, and the way it played carries over to the new clip as `start` carries it.
+// The clip that fades out stands still only while the animator is paused, and the way it played carries over to the new clip as `start` carries it.
 void AnimatorComponent2D::Entry::crossFade(std::string name, const animation::StateGraph::Fade& fade) {
-    std::unique_ptr<ClipPlayer2D> leaving;
-    if (fade.seconds > 0.0F && playback.player) {
-        const ClipPlayer2D& played = *playback.player;
-        leaving = std::make_unique<ClipPlayer2D>(played.getSkeleton(), played.getClip().name, ClipPlayer2D::Options{});
-        leaving->restore(played.save());
-        leaving->setPaused(false);
-    }
-
+    std::unique_ptr<ClipPlayer2D> leaving = playback.makeLeaving(fade);
     startClip(std::move(name));
-    if (!leaving || !playback.player) {
-        return;
-    }
-
-    playback.fading = std::move(leaving);
-    playback.fadeDuration = fade.seconds;
-    playback.curve = fade.curve;
-    playback.sync = fade.sync;
+    playback.startFade(std::move(leaving), fade);
 }
 
 // The tracks with their rests and the masks of the layers are found and the modifiers bind before anything changes, so a skeleton that keys a track that no plugin added or lacks a bone that a mask or a modifier names leaves the animator as it was.
@@ -646,22 +654,10 @@ void AnimatorComponent2D::Entry::startLayer(Layer& layer) {
 }
 
 void AnimatorComponent2D::Entry::crossFadeLayer(Layer& layer, std::string name, const animation::StateGraph::Fade& fade) {
-    std::unique_ptr<ClipPlayer2D> leaving;
-    if (fade.seconds > 0.0F && layer.playback.player) {
-        const ClipPlayer2D& played = *layer.playback.player;
-        leaving = std::make_unique<ClipPlayer2D>(played.getSkeleton(), played.getClip().name, ClipPlayer2D::Options{.loop = played.getLoop(), .speed = played.getSpeed(), .time = played.getTime()});
-    }
-
+    std::unique_ptr<ClipPlayer2D> leaving = layer.playback.makeLeaving(fade);
     layer.settings.clip = std::move(name);
     startLayer(layer);
-    if (!leaving || !layer.playback.player) {
-        return;
-    }
-
-    layer.playback.fading = std::move(leaving);
-    layer.playback.fadeDuration = fade.seconds;
-    layer.playback.curve = fade.curve;
-    layer.playback.sync = fade.sync;
+    layer.playback.startFade(std::move(leaving), fade);
 }
 
 AnimatorComponent2D::Layer* AnimatorComponent2D::Entry::findLayer(std::string_view name) noexcept {
