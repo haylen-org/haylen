@@ -267,6 +267,12 @@ TEST_F(ShadowMap2DTest, SkipsEdgesByCullModeAndMask) {
     EXPECT_TRUE(CastRow(light, frontOnly).shadows(light, inside));
     EXPECT_TRUE(light.isShadowedAt(inside, frontOnly));
 
+    // A box that turns around through a mirrored scale keeps lighting itself.
+    std::vector<Occluder> mirrored = backOnly;
+    mirrored.front().scale = {-1.0F, 1.0F};
+    EXPECT_FALSE(CastRow(light, mirrored).shadows(light, inside));
+    EXPECT_TRUE(CastRow(light, mirrored).shadows(light, behind));
+
     // Occluders whose mask shares no bit with the shadow mask of the light cast nothing, and open occluders skip the closing edge.
     Occluder masked = box(inside);
     masked.mask = 0b10;

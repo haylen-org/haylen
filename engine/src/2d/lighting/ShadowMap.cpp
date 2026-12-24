@@ -15,12 +15,17 @@ std::size_t ShadowMap::getSegmentCount(const Occluder& occluder) noexcept {
     return occluder.closed ? occluder.points.size() : occluder.points.size() - 1;
 }
 
-// Every frame draws its occluders again, so their points move into the world one by one, without a list of their own.
+// Every frame draws its occluders again, so their points move into the world one by one, without a list of their own. A mirrored occluder shows its edges wound the other way around, so its cull mode turns with it.
 void ShadowMap::appendSegments(const Occluder& occluder, std::vector<Segment>& segments) {
     const std::vector<math::Vec2>& points = occluder.points;
     const std::size_t count = getSegmentCount(occluder);
+    Occluder::Cull cull = occluder.cull;
+    if (cull != Occluder::Cull::Disabled && occluder.scale.x * occluder.scale.y < 0.0F) {
+        cull = cull == Occluder::Cull::Clockwise ? Occluder::Cull::CounterClockwise : Occluder::Cull::Clockwise;
+    }
+
     for (std::size_t index = 0; index < count; ++index) {
-        segments.push_back({.from = occluder.toWorld(points[index]), .to = occluder.toWorld(points[(index + 1) % points.size()]), .mask = occluder.mask, .cull = occluder.cull});
+        segments.push_back({.from = occluder.toWorld(points[index]), .to = occluder.toWorld(points[(index + 1) % points.size()]), .mask = occluder.mask, .cull = cull});
     }
 }
 

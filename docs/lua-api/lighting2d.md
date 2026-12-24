@@ -267,7 +267,7 @@ scene.push({
 | --- | --- | --- | --- |
 | `points` | list of Vec2 | empty | The outline, as a list of vectors or as a flat list of numbers, two per point. Reading it returns a list of vectors. |
 | `closed` | boolean | `true` | Joins the last point to the first. A closed occluder needs 3 points and an open one 2. |
-| `cull` | string | `'disabled'` | `'disabled'`, `'clockwise'` or `'counterClockwise'`: the edges that the light sees wound that way on the screen cast no shadow. |
+| `cull` | string | `'disabled'` | `'disabled'`, `'clockwise'` or `'counterClockwise'`: the edges that the light sees wound that way on the screen cast no shadow, where an occluder that a negative scale mirrors counts as before its mirroring. |
 | `mask` | integer | `1` | The bits that the shadow masks of lights test. |
 | `x`, `y`, `position` | number, Vec2 | `0` | Where the points go. |
 | `rotation` | number | `0` | Turns the points, in radians. |
