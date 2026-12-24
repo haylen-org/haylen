@@ -22,6 +22,8 @@ export class DevtoolsSession {
         this.stalled = null;
         // Tells whether a line of the console fails the check, and with which text, by default every error of the console.
         this.failsOn = (entry) => (entry.type === "error" ? entry.text : null);
+        // The start of the text of an exception that a check causes itself, so it does not fail the check.
+        this.expectedException = null;
         // Ends the check once a command went without an answer, by default with the report of the steps that it reached and the sentence that says which command, and the page then can no longer tell what it shows.
         this.onStall = () => DevtoolsSession.print(this.report());
         socket.onmessage = (event) => this.receive(JSON.parse(event.data));
@@ -168,7 +170,9 @@ export class DevtoolsSession {
     thrown(details) {
         const description = details.exception?.description ?? details.text;
         this.exceptions.push(`${description} at ${details.url ?? "the page"}:${details.lineNumber}:${details.columnNumber}`);
-        this.fail(description);
+        if (this.expectedException === null || !description.startsWith(this.expectedException)) {
+            this.fail(description);
+        }
     }
 
     // Keeps the first failure of the check.
