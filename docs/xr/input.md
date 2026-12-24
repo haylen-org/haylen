@@ -61,21 +61,25 @@ input.defineAction({name = 'move', type = 'vector', bindings = {'<xrLeftHand>/th
 
 ## Controllers and rays
 
-The function `graphics3d.newXrControllers(world, options)` of Lua, `graphics3d::XrControllers3D` in C++, shows the sources of input of a session in a render world and casts their rays, so an app points at what it shows without drawing a controller of its own. A controller that a hand holds shows the model that the runtime draws for it where the runtime has one, and otherwise a model of a controller made for Haylen at its grip. The model of the runtime is the one that the person knows from the system, a file of glTF that loads on the task pool, whose trigger, buttons and stick the runtime moves and hides in every frame. OpenXR gives it through `XR_EXT_render_model` and `XR_EXT_interaction_render_model`, while WebXR, visionOS and the runtimes `simulator` and `inline` have none, and a file that does not load leaves the model of Haylen with a warning in the log. An app that draws its controllers itself asks for the same models with `session:requestModels(extensions)` and reads them in `session.models` and `session:readModelData(id)`, `xr::Session::requestModels`, `getModels` and `readModelData` in C++. In the model of Haylen the trigger turns, the squeeze moves in, the thumbstick tilts and the buttons sink as the person presses them, and each control that a finger presses or touches lights up. A tracked hand, whose `hand` is `true`, shows no controller. The ray of every source starts at its aim and meets the first pickable mesh of the world within its length, and a beam shows it up to that mesh with a dot where it meets it, while the gaze and a finger on a screen show only the dot. Each frame, `controllers:update(session, camera)` places them through the camera that places the space of the session in the world, and `controllers.rays` lists what each ray met, the same hit that `world:raycast` reports, so a press of the trigger picks the mesh under the ray of its hand. Its meshes are not pickable, so no ray meets a controller.
+The function `graphics3d.newXrControllers(world, options)` of Lua, `graphics3d::XrControllers3D` in C++, shows the sources of input of a session in a render world and casts their rays, so an app points at what it shows without drawing a controller of its own. A controller that a hand holds shows the model that the runtime draws for it where the runtime has one, and otherwise a model of a controller made for Haylen at its grip. The model of the runtime is the one that the person knows from the system, a file of glTF that loads on the task pool, whose trigger, buttons and stick the runtime moves and hides in every frame. OpenXR gives it through `XR_EXT_render_model` and `XR_EXT_interaction_render_model`, while WebXR, visionOS and the runtimes `simulator` and `inline` have none, and a file that does not load leaves the model of Haylen with a warning in the log. An app that draws its controllers itself asks for the same models with `session:requestModels(extensions)` and reads them in `session.models` and `session:readModelData(id)`, `xr::Session::requestModels`, `getModels` and `readModelData` in C++. In the model of Haylen the trigger turns, the squeeze moves in, the thumbstick tilts and the buttons sink as the person presses them, and each control that a finger presses or touches lights up. A tracked hand, whose `hand` is `true`, shows no controller. The ray of every source starts at its aim and meets the first pickable mesh of the world within its length, and a beam shows it up to that mesh with a dot where it meets it, while the gaze and a finger on a screen show only the dot. Each frame, `controllers:update(session, camera)` places them through the camera that places the space of the session in the world, and `controllers.rays` lists what each ray met, the same hit that `world:raycast` reports, while the event `press` names the mesh under the ray of the hand that pressed. Its meshes are not pickable, so no ray meets a controller.
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
-local input = require('haylen.input')
 
 function Scene:enter()
     self.controllers = graphics3d.newXrControllers(self.world)
+    self.controllers:on('press', function(event)
+        if event.instance and event.button == 'trigger' and not event.taken then
+            self:pick(event.instance)
+        end
+    end, {owner = self})
 end
 
 function Scene:update(dt)
     self.controllers:update(self.session, self.camera)
     for _, ray in ipairs(self.controllers.rays) do
-        if ray.hit and input.controlPressed('<xrRightHand>/trigger') then
-            self:pick(ray.hit.instance)
+        if ray.hit then
+            self:markPoint(ray.source, ray.hit.point)
         end
     end
 end

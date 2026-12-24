@@ -4,17 +4,20 @@ This guide explains the runtime `compositorServices`, which shows the immersive 
 
 ## Turning it on
 
-An app on visionOS starts in its window, like on every other platform. An immersive session takes the app out of the window into an immersive space, a scene of the system that surrounds the person: with full immersion for the mode `immersiveVr`, which hides the room, and mixed with the room for the mode `immersiveAr`. The Apple backend adds the immersive spaces to the app for the modes that `xr.modes` of `haylen.json` names, and an app that names them runs from visionOS 26, whose scenes host the immersive spaces of a UIKit app.
+An app on visionOS starts in its window, like on every other platform. An immersive session takes the app out of the window into an immersive space, a scene of the system that surrounds the person: with full immersion for the mode `immersiveVr`, which hides the room, and mixed with the room for the mode `immersiveAr`. The Apple backend adds the immersive spaces to the app for the modes that `xr.modes` of `haylen.json` names, and an app that names them runs from visionOS 26, whose scenes host the immersive spaces of a UIKit app. Such an app sets `platforms.visionos.minimumSystemVersion` to `26.0` or newer, and its build stops with that sentence otherwise, since the tooling never raises the oldest system version of an app on its own.
 
 ```json
 {
     "xr": {
         "modes": ["immersiveVr", "immersiveAr"]
+    },
+    "platforms": {
+        "visionos": {"minimumSystemVersion": "26.0"}
     }
 }
 ```
 
-The platform hands the engine this runtime through the service `haylen.xr.SystemRuntime`, next to the runtimes of the engine, so an app asks for its sessions the way it does on every platform. The runtime grants a mode that the app holds a space for, and answers `unsupported` with the reason for a mode that `xr.modes` does not name and for a second session while one is open. On a visionOS older than 26 the platform has no runtime of XR, so every immersive mode is `unsupported`.
+The platform hands the engine this runtime through the service `haylen.xr.SystemRuntime`, next to the runtimes of the engine, so an app asks for its sessions the way it does on every platform. The runtime grants a mode that the app holds a space for, and answers `unsupported` with the reason for a mode that `xr.modes` does not name. On a visionOS older than 26 the platform has no runtime of XR, so every immersive mode is `unsupported`.
 
 ```lua
 local async = require('async')

@@ -73,7 +73,7 @@ A session goes through these states, and the bus publishes each change as `xrSes
 | `lost` | The runtime lost the device, such as a headset that the person unplugged. |
 | `ended` | The session ended and let its runtime go. |
 
-A session ends when the app closes it, when its owner ends, when the runtime ends it or when the engine stops. An ended session stays a valid object that reports `ended`, so the app never reads a freed session.
+A session ends when the app closes it, when its owner ends, when the runtime ends it or when the engine stops, and an immersive session also ends when the app loses its GPU device, since the images of the session belong to that device. An ended session stays a valid object that reports `ended`, so the app never reads a freed session.
 
 ## The frame
 

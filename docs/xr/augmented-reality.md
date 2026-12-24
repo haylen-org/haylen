@@ -30,7 +30,7 @@ local camera = graphics3d.newCamera({exposure = math.pi / 500, post = {toneMappi
 
 function Scene:render()
     if self.session and self.session.shown then
-        graphics3d.renderSession(world, self.session, camera)
+        graphics3d.renderSession(self.world, self.session, camera)
     end
 end
 ```

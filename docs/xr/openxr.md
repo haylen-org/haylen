@@ -57,7 +57,7 @@ A session of OpenXR has the spaces `viewer`, `local`, `localFloor`, `stage` and 
 
 The blend modes of the session are those that the headset offers, and the app picks one with `session.blendMode`. The frame rates come from `XR_FB_display_refresh_rate` where the runtime has it, so `session:requestFrameRate(rate)` asks the headset for one of `session.frameRates`, and a runtime without it keeps its own. The scale of the views shrinks the part of each image that the views draw into.
 
-The extensions that the engine enables where the runtime offers them are `XR_EXT_hand_tracking`, `XR_FB_display_refresh_rate`, `XR_EXT_local_floor`, `XR_MSFT_unbounded_reference_space`, `XR_EXT_render_model`, `XR_EXT_interaction_render_model` and those of the body, the face, the layers, the anchors and the foveation below, besides the binding of the graphics API. The list `xr.openXrExtensions` of `haylen.json` enables more, such as `XR_FB_passthrough`, which a plugin then reaches through the handles of the session, and the log names each one that the runtime does not offer.
+The extensions that the engine enables where the runtime offers them are `XR_EXT_hand_tracking`, `XR_FB_display_refresh_rate`, `XR_EXT_local_floor`, `XR_MSFT_unbounded_reference_space`, `XR_EXT_render_model`, `XR_EXT_interaction_render_model` and those of the body, the face, the layers, the anchors, the foveation and the spatial containers below, besides the binding of the graphics API. The list `xr.openXrExtensions` of `haylen.json` enables more, such as `XR_FB_passthrough`, which a plugin then reaches through the handles of the session, and the log names each one that the runtime does not offer.
 
 ## Layers, anchors and foveation
 

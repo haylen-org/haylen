@@ -76,10 +76,19 @@ local xr = require('haylen.xr')
 
 function Scene:enter()
     self.rig = xr.newRig({turning = 'snap', eyeHeight = 1.7})
-    self.rig:recenter(self.session, m.vec3(0, 0, 0), 0, 'standing')
 end
 
 function Scene:update(dt)
+    -- The rig moves around the head of the person, which the session knows from its first frame on.
+    if not self.session.viewer then
+        return
+    end
+
+    if not self.placed then
+        self.placed = true
+        self.rig:recenter(self.session, m.vec3(0, 0, 0), 0, 'standing')
+    end
+
     local dx, dy = input.vector('move')
     self.rig:updateTurn(self.session, input.value('turn'), dt)
     self.rig:move(self.session, m.vec2(dx, -dy), dt)

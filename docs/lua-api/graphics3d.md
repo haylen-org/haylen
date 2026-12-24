@@ -6692,8 +6692,8 @@ Places the models, the beams and the dots of the sources of the frame of the `Se
 ```lua
 controllers:update(session, camera)
 for _, ray in ipairs(controllers.rays) do
-    if ray.hit and input.controlPressed('<xrRightHand>/trigger') then
-        self:select(ray.hit.instance)
+    if ray.hit then
+        self:markPoint(ray.source, ray.hit.point)
     end
 end
 graphics3d.renderSession(world, session, camera)
