@@ -115,8 +115,8 @@ void Player::prepare(int argc, char** argv, const Options& options) {
     }
 
     // clang-format off
-    runtime.pending = runtime.load([&runtime, path = launchOptions.package] {
-        return runtime.launches.mountShaders(path.empty() ? Process::getCurrent().openBundledPackage() : io::Package::open(path));
+    runtime.pending = runtime.load([path = launchOptions.package] {
+        return path.empty() ? Process::getCurrent().openBundledPackage() : std::shared_ptr<io::Package>(io::Package::open(path));
     });
     // clang-format on
     runtime.package = runtime.pending.package;
@@ -176,7 +176,7 @@ void Player::restart(std::shared_ptr<io::Package> source) {
 void Player::restart(const std::function<std::shared_ptr<io::Package>()>& open) {
     Player& runtime = getCurrent();
     runtime.endLaunched();
-    runtime.replace(runtime.load([&runtime, open] { return runtime.launches.mountShaders(open()); }));
+    runtime.replace(runtime.load(open));
 }
 
 void Player::restart() {
@@ -712,7 +712,7 @@ void Player::launchPackage(const core::Engine::Launch& request) {
     }
 
     // A launcher that downloaded the package names the address it came from, which names the app whose `haylen.json` names no identifier.
-    replace(load([this, path = request.package, address = request.address] { return launches.mountShaders(io::Package::open(path, address)); }));
+    replace(load([path = request.package, address = request.address] { return std::shared_ptr<io::Package>(io::Package::open(path, address)); }));
 }
 
 // The session of the launched app lasts until its engine closed, since the plugins of that engine hold it.
@@ -821,7 +821,9 @@ void Player::launch() {
             return;
         }
 
-        engine = std::make_unique<core::Engine>(getEngineSetup(), std::move(openedDevice), std::move(app.package), std::move(app.config), std::move(app.application), std::move(*app.plugins));
+        // The packages of 3D join the package here alone, so what a restart keeps holds the files of the app and nothing else, and files that a page wrote since the last start count.
+        std::shared_ptr<io::Package> mounted = app.playing ? launches.mountShaders(std::move(app.package)) : std::move(app.package);
+        engine = std::make_unique<core::Engine>(getEngineSetup(), std::move(openedDevice), std::move(mounted), std::move(app.config), std::move(app.application), std::move(*app.plugins));
         played = false;
         frameHeld = false;
         heldSeconds = 0.0;
