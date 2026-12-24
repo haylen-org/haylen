@@ -4,6 +4,7 @@ import io
 import json
 import sys
 import threading
+from collections.abc import Callable
 from pathlib import Path
 from unittest import mock
 
@@ -36,6 +37,13 @@ class DevelopmentServerTest:
             if not data:
                 raise ConnectionResetError(54, "Connection reset by peer")
             return data
+
+    @staticmethod
+    def read_unlocked(path: Path, read: Callable[..., object], locked: set[Path], *arguments: object, **options: object) -> object:
+        """Reads a file unless it is locked, as Windows refuses to open a file that an editor holds alone while it writes it."""
+        if path in locked:
+            raise PermissionError(13, "Permission denied", str(path))
+        return read(path, *arguments, **options)
 
     @staticmethod
     def answer_line(server: DevelopmentServer, app: mock.Mock, answer: dict, report: dict | None, message: dict) -> None:
@@ -297,6 +305,29 @@ print(json.dumps({"message": "result", "result": {"files": [source.stem + ".glb"
         message, contents = server.batch(["content/sprite.png"], [])
         assert (message["files"], contents) == ([], [])
         assert server.scan() == ([], ["content/sprite.png"])
+
+    def test_a_file_that_the_machine_locks_for_a_moment_reaches_the_app_once_it_opens(self, tmp_path, monkeypatch):
+        fixture = DevelopmentFixture(tmp_path, monkeypatch)
+        server = fixture.server()
+        client = mock.MagicMock()
+        server.clients.append(client)
+        locked = {fixture.write("content/data.json", "[1]"), fixture.write("content/data.json.id", "data")}
+        fixture.write("source/level.lua", "return {edited = true}")
+
+        for name in ("read_bytes", "read_text"):
+            monkeypatch.setattr(Path, name, functools.partialmethod(DevelopmentServerTest.read_unlocked, getattr(Path, name), locked))
+        server.update()
+        server.update()
+        assert [[file["path"] for file in call.args[0]["files"]] for call in client.send_batch.call_args_list] == [["source/level.lua"]]
+        output = fixture.output.getvalue()
+        assert output.count("data.json could not be read: Permission denied.") == 1
+        assert output.count("data.json.id: Permission denied. It tries again until it can.") == 1
+
+        locked.clear()
+        server.update()
+        sent = [file["path"] for file in client.send_batch.call_args.args[0]["files"]]
+        assert "content/data.json" in sent
+        assert PackageLayout.ASSET_IDS in sent
 
     def test_a_file_that_an_editor_takes_away_to_write_it_again_never_goes_away_in_the_app(self, tmp_path, monkeypatch):
         fixture = DevelopmentFixture(tmp_path, monkeypatch)

@@ -28,8 +28,9 @@ class SourceImport:
         self.imported = current
         try:
             return bool(self.work())
-        except FileNotFoundError:
-            # A source that goes away while the step reads it moves the stamp, and any other missing file is a failure of the step.
-            if self.stamp(layout) == current:
-                raise
-            return False
+        except OSError as error:
+            # The next pass runs the step again. A source that goes away while the step reads it moved the stamp, and any other missing file is a failure of the step.
+            self.imported = None
+            if isinstance(error, FileNotFoundError) and self.stamp(layout) != current:
+                return False
+            raise

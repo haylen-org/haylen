@@ -80,6 +80,9 @@ class DevelopmentServer:
         self.layout_stamp = self.manifest_stamp()
         self.layout_problem = ""
         self.manifest = dict(manifest)
+        # The files that this machine did not let the server read, such as one that an editor on Windows still holds, which count as changed until the server reads them, and the steps of the watcher that such a file stops with the sentence that the terminal showed once.
+        self.unreadable: set[str] = set()
+        self.stopped_steps: dict[SourceImport, str] = {}
         self.session = os.urandom(8).hex()
         # A token of hexadecimal digits, which a person also types on the remote of a TV.
         self.token = os.urandom(6).hex()
@@ -263,7 +266,7 @@ class DevelopmentServer:
         """Returns the watched files that changed and that went away since the last scan. The files that are still being written, and the ones that an editor only took away to write them again, keep their stamps for the next scan, and the files that no rule names keep theirs for the first scan with a rule that does."""
         self.refresh_layout()
         current = self.snapshot()
-        changed = sorted(path for path, stamp in current.items() if self.files.get(path) != stamp and self.is_watched(path))
+        changed = sorted(path for path, stamp in current.items() if (self.files.get(path) != stamp or path in self.unreadable) and self.is_watched(path))
         removed = sorted(path for path in self.files if path not in current and self.is_watched(path))
 
         if changed or removed:
@@ -281,24 +284,41 @@ class DevelopmentServer:
     def push(self) -> bool:
         """Scans the package and sends the connected apps what changed, and returns whether anything did."""
         with self.scanning:
-            changed, removed = self.scan()
-            if changed or removed:
-                self.broadcast(changed, removed)
-            return bool(changed or removed)
+            return self.push_changes()
+
+    def push_changes(self) -> bool:
+        changed, removed = self.scan()
+        if changed or removed:
+            self.broadcast(changed, removed)
+        return bool(changed or removed)
+
+    def read(self, path: str) -> bytes | None:
+        """Reads a watched file by its package path, or returns nothing for one that went away and for one that this machine does not let the server read now, which the terminal shows once and the next scan tries again."""
+        disk = self.layout.to_disk(path)
+        try:
+            content = disk.read_bytes()
+        except FileNotFoundError:
+            self.unreadable.discard(path)
+            return None
+        except OSError as error:
+            if path not in self.unreadable:
+                self.terminal.error(f"The file `{Repository.shown(disk)}` could not be read: {error.strerror}. The running app takes it once the development server can read it.")
+            self.unreadable.add(path)
+            return None
+        self.unreadable.discard(path)
+        return content
 
     def batch(self, changed: list[str], removed: list[str]) -> tuple[dict, list[bytes]]:
-        """Reads the files of a batch, leaving out the files that are larger than the engine accepts, which the developer then ships with the build, and the files that went away since the scan, which the next scan names as removed."""
+        """Reads the files of a batch, leaving out the files that are larger than the engine accepts, which the developer then ships with the build, the files that the server cannot read now, which the next scan names again, and the files that went away since the scan, which the next scan names as removed."""
         files: list[dict] = []
         contents: list[bytes] = []
         for path in changed:
-            disk = self.layout.to_disk(path)
-            try:
-                content = disk.read_bytes()
-            except FileNotFoundError:
+            content = self.read(path)
+            if content is None:
                 continue
             if len(content) > DevelopmentServer.MAX_FILE:
                 self.terminal.error(
-                    f"The file `{Repository.shown(disk)}` is larger than the {DevelopmentServer.MAX_FILE} bytes that the development server pushes, so the running app keeps its old version until the app runs again."
+                    f"The file `{Repository.shown(self.layout.to_disk(path))}` is larger than the {DevelopmentServer.MAX_FILE} bytes that the development server pushes, so the running app keeps its old version until the app runs again."
                 )
                 continue
             files.append({"path": path, "size": len(content)})
@@ -309,25 +329,31 @@ class DevelopmentServer:
         """Returns the batch that brings an app that just connected up to date, or nothing when it is up to date."""
         if hello.get("session") == self.session and hello.get("revision") == self.revision:
             return None
-        current = DevelopmentServer.hash_files({path: self.layout.to_disk(path) for path in self.files if self.is_watched(path)})
+        contents = {path: self.read(path) for path in self.files if self.is_watched(path)}
+        current = {path: hashlib.sha256(content).hexdigest() for path, content in contents.items() if content is not None}
         if hello.get("session") not in ("", self.session):
             return self.batch(sorted(current), [])
 
         changed = sorted(path for path, digest in current.items() if self.manifest.get(path) != digest)
-        removed = sorted(path for path in self.manifest if path not in current and self.is_watched(path))
+        removed = sorted(path for path in self.manifest if path not in current and path not in self.unreadable and self.is_watched(path))
         return self.batch(changed, removed)
 
     def broadcast(self, changed: list[str], removed: list[str]) -> None:
+        """Sends the connected apps a batch of the files that the server could read, and nothing when that leaves the batch empty."""
+        message, contents = self.batch(changed, removed)
+        if not message["files"] and not removed:
+            return
         with self.lock:
             self.revision += 1
-            message, contents = self.batch(changed, removed)
+            message["revision"] = self.revision
             clients = list(self.clients)
 
         for client in clients:
             if not client.send_batch(message, contents):
                 self.drop(client)
         apps = "app" if len(clients) == 1 else "apps"
-        self.terminal.info(f"Sent {DevelopmentServer.quoted([*changed, *removed])} to {len(clients)} connected {apps}.")
+        sent = [*(file["path"] for file in message["files"]), *removed]
+        self.terminal.info(f"Sent {DevelopmentServer.quoted(sent)} to {len(clients)} connected {apps}.")
 
     def drop(self, client: DevelopmentClient) -> None:
         with self.lock:
@@ -342,16 +368,30 @@ class DevelopmentServer:
         while not self.stopped.wait(DevelopmentServer.WATCH_SECONDS):
             self.update()
 
+    def run_step(self, step: SourceImport) -> bool:
+        """Runs one step of a pass and returns whether its work asks the apps to resume. A step that stops at a file which this machine does not let it read or write now shows the file once, runs again in the next pass and keeps no other step and no saved file waiting."""
+        try:
+            resumes = step.update(self.layout)
+        except OSError as error:
+            named = f"the file `{Repository.shown(Path(error.filename))}`" if error.filename else "a file of the app"
+            problem = f"The development server could not read or write {named}: {error.strerror}. It tries again until it can."
+            if self.stopped_steps.get(step) != problem:
+                self.terminal.error(problem)
+            self.stopped_steps[step] = problem
+            return False
+        self.stopped_steps.pop(step, None)
+        return resumes
+
     def update(self) -> None:
         """Runs one pass of the watcher. It runs the tool extensions of the plugins on the files that they take, compiles the shaders, converts the models of other formats, prepares the assets of the profiles of `haylen.json` and joins the ids of the assets, each step only once its files changed, and pushes what the developer saved with what the steps wrote, the compiled packages, the converted models, the prepared assets, the index of the ids and the files of the extensions."""
         with DevelopmentServer.IMPORTS:
             if self.assets is not None:
-                self.extension_import.update(self.layout)
+                self.run_step(self.extension_import)
             self.write_saves()
-            recovered = self.shader_import.update(self.layout)
-            self.model_import.update(self.layout)
-            self.asset_import.update(self.layout)
-            self.id_import.update(self.layout)
+            recovered = self.run_step(self.shader_import)
+            self.run_step(self.model_import)
+            self.run_step(self.asset_import)
+            self.run_step(self.id_import)
         self.push()
         self.answer_saves()
 
@@ -697,14 +737,14 @@ class DevelopmentServer:
 
     def welcome(self, client: DevelopmentClient, hello: Mapping[str, object]) -> None:
         """Takes an app that said hello into the connected apps with its rules, brings it up to date and lets the editor debug it. The other apps hear of the changes that no scan saw yet first, so no later scan sends the new app what it caught up with here."""
-        self.take_rules(hello)
-        self.push()
-        with client.turn():
-            with self.lock:
-                update = self.catch_up(hello)
-                self.clients.append(client)
+        with self.scanning:
+            self.rules = DevelopmentServer.read_rules(hello)
+            self.push_changes()
+            update = self.catch_up(hello)
             if update is not None and (update[0]["files"] or update[0]["removed"]):
                 client.send_batch(*update)
+            with self.lock:
+                self.clients.append(client)
         self.terminal.info("An app connected to the development server.")
         if self.debugger is not None:
             self.debugger.app_connected(client)
