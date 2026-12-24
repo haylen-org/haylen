@@ -46,7 +46,7 @@ HaylenWaves haylen_waves(vec2 rest, float cell, bool previous) {
         lift += shown * shape.w * sine;
 
         // A crest leans the way its wave runs, so its sharpness falls at once in front of it and slowly behind it, where its foam trails.
-        crest += shown * shape.w * sin(angle + 0.45 * (1.0 - sine));
+        crest += shown * shape.w * sin(angle + 0.75 * (1.0 - sine));
     }
 
     // What pushes the water, such as a boat or a person who wades through it, sinks it under its middle and lifts it in a ring around it, where it foams.

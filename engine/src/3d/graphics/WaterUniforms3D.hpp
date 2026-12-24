@@ -52,7 +52,7 @@ class WaterUniforms3D final {
 
     // The ripples and the octaves of the foam of the shader: how fast the phase of each ripple turns along `x` and `z`, and how many cells of noise lie in the size of a ripple.
     static constexpr std::array<math::Vec2, 4> kRipples{{{1.7F, 0.0F}, {0.0F, 2.3F}, {3.1F, 3.1F}, {2.7F, -2.7F}}};
-    static constexpr std::array<float, 3> kFoamCells{2.0F, 5.3F, 11.0F};
+    static constexpr std::array<float, 3> kFoamCells{1.3F, 5.3F, 14.7F};
 
     // Writes how far the ripples and the noise of the foam lie from those of the zero of the waves.
     static void writePlace(Material3D& material, const math::DVec3& origin);

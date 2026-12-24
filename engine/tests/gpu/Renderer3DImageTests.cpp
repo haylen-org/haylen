@@ -8550,7 +8550,7 @@ TEST_P(GpuRenderer3DTest, FoamsOnlyTheCrestsThatPassWhereItsFoamStarts) {
     EXPECT_GT(countChangedPixels(readScene(), unfoamed), kSize * kSize / 20);
 }
 
-// A crest far sharper than where the foam starts foams whole, as a whitecap, while a crest that barely passes it shows foam only in patches of its noise, so the foam never keeps a fixed pattern of holes whatever the crest.
+// A crest far sharper than where the foam starts foams whole, as a whitecap, while a mild one shows foam only in patches of its noise, so the foam never keeps a fixed pattern of holes whatever the crest.
 TEST_P(GpuRenderer3DTest, FoamsTheSharpestCrestsWholeAndTheMildOnesInPatches) {
     constexpr int kCells = 16;
     constexpr float kSide = 40.0F;
@@ -8567,8 +8567,8 @@ TEST_P(GpuRenderer3DTest, FoamsTheSharpestCrestsWholeAndTheMildOnesInPatches) {
     camera.lookAt({});
     const graphics::Image unfoamed = readScene();
 
-    // A flat sea has a sharpness of 0 everywhere, so a start far under 0 makes every point a sharp crest and a start just under 0 a mild one.
-    const std::array starts{-10.0F, -0.06F};
+    // A flat sea has a sharpness of 0 everywhere, so a start far under 0 makes every point a sharp crest and a start a little under 0 a mild one, past the thin film that the foam starts as.
+    const std::array starts{-10.0F, -0.12F};
     std::array<int, 2> foamPixels{};
     for (std::size_t index = 0; index < starts.size(); ++index) {
         const std::array foam{1.0F, 1.0F, 1.0F, starts[index]};
