@@ -1078,7 +1078,7 @@ The library ngtcp2 clears the secrets of a connection on Windows with `SecureZer
 
 #### libdatachannel-sctp-lock.patch
 
-The SCTP of the data channels, usrsctp, runs its timers on a thread of its own, while the threads of libdatachannel send, receive and close. It guards its data with many locks, but it reads some values under another lock than the one they are written under, or under none. So a timer that goes off while another thread starts it again can act on half of its last values and half of the next ones. The patch puts one lock around every call of libdatachannel into usrsctp. It also runs the timers from a thread of libdatachannel under that lock, through the functions `usrsctp_init_nothreads` and `usrsctp_handle_timers` that usrsctp offers for it.
+The SCTP of the data channels, usrsctp, runs its timers on a thread of its own, while the threads of libdatachannel send, receive and close. It guards its data with many locks, but it reads some values under another lock than the one they are written under, or under none. So a timer that goes off while another thread starts it again can act on half of its last values and half of the next ones. The patch puts one lock around every call of libdatachannel into usrsctp. It also runs the timers from a thread of libdatachannel under that lock, through the functions `usrsctp_init_nothreads` and `usrsctp_handle_timers` that usrsctp offers for it. The timers run until usrsctp is done with its last connection, and they stop under the same lock, since usrsctp then frees what a timer reads.
 
 #### libdatachannel-stored-calls.patch
 
