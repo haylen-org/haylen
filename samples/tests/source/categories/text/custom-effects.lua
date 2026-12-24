@@ -11,7 +11,7 @@ local CustomEffects = haylen.class('CustomEffects', TextTest)
 
 CustomEffects.code = [[
 graphics2d.addTextEffect('bounce', {stagger = 0.08, keys = {
-    {time = 0, easing = 'sineOut'}, {time = 0.3, offsetY = -20, easing = 'sineIn'}, {time = 0.6}, {time = 1.2}}})
+    {time = 0, easing = 'sineOut'}, {time = 0.3, offsetY = -20, easing = 'sineIn'}, {time = 0.6}, {time = 1.2}}}, {owner = self})
 graphics2d.addTextIcon('coin', assets.texture('text/coin.png', {filter = 'linear'}))
 local line = graphics2d.newRichText('[bounce]Treasure found[/bounce] [icon=coin]', {family = family, size = 52})]]
 
@@ -107,7 +107,7 @@ end
 function CustomEffects:init(entry)
     CustomEffects.super.init(self, entry)
     for _, name in ipairs({'ghost', 'bounce', 'glitch', 'heartbeat', 'drop', 'blink', 'sparkle'}) do
-        graphics2d.addTextEffect(name, CustomEffects[name])
+        graphics2d.addTextEffect(name, CustomEffects[name], {owner = self})
     end
     graphics2d.addTextIcon('coin', assets.texture('text/coin.png', {filter = 'linear'}))
     graphics2d.addTextIcon('heart', assets.texture('text/heart.png', {filter = 'linear'}))

@@ -48,10 +48,8 @@ function TextEditor:enter()
     }
 end
 
+-- The search of the field, whose empty text finds nothing.
 function TextEditor:search()
-    if self.query == '' then
-        return nil
-    end
     return {query = self.query, regex = self.regex}
 end
 

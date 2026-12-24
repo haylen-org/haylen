@@ -45,7 +45,7 @@ RichTextEditor.sizes = {
 
 function RichTextEditor:enter()
     self:frame{
-        hint = 'Select some text and press a button of the panel to style it, or press a button with the caret alone to style what you type next. Undo and redo step through every change of style, and the markup under the panel follows each one.',
+        hint = 'Select some text and press a button of the panel to style it, or press a button with the caret alone to style what you type next. Undo and redo step through every change of style, and the markup under the buttons follows each one.',
         code = RichTextEditor.code,
         content = {ui.richTextEditor{id = 'notes', grow = 1, markup = RichTextEditor.markup, onFormat = function(event)
             self:showStyles(event)
