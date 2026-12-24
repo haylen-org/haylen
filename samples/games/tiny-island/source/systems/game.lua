@@ -240,7 +240,7 @@ function game:chop(target, strength)
     end
 end
 
--- Damages every raider and sheep in an area and pushes it away. The table `shape` gives the `reach`, and with a `direction` only what is in front counts, along a band of half the given `width` when there is one. A move that lasts several frames passes the set of targets it already hit, so each takes the blow once.
+-- Damages every raider and sheep in an area and pushes it away. The table `shape` gives the `reach`, and with a `direction` only what is in front counts, along a band that reaches the given `width` to each side when there is one. A move that lasts several frames passes the set of targets it already hit, so each takes the blow once.
 function game:strike(x, y, shape, damage, push, hit)
     local reach = shape.reach
     local direction = shape.direction
