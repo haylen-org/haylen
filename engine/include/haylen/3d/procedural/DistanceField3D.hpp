@@ -127,7 +127,7 @@ class DistanceField3D final {
     // The distance at a place, blended between the samples around it, or nothing outside the field.
     [[nodiscard]] std::optional<float> getDistance(math::Vec3 point) const noexcept;
 
-    // The direction of length 1 in which the distance grows the fastest at a place, which points out of the solid, or zero where the samples around the place hold one distance, as those farther than the band do. A place outside the field takes the one of the nearest place in it.
+    // The direction of length 1 in which the distance grows the fastest at a place, which points out of the solid, or zero where the samples around the place hold one distance, as those farther than the band do. A place outside the field takes the one of the nearest place in it, and one that is not finite has none.
     [[nodiscard]] math::Vec3 getNormal(math::Vec3 point) const noexcept;
 
     // Counts the changes of the samples, so whoever keeps a copy of them, such as the GPU, knows when to take them again.

@@ -41,6 +41,11 @@ TEST_F(DistanceField3DTest, RaysMeetTheSolidWhereAPlayerDigs) {
     EXPECT_FALSE(field.raycast({{0.0F, 8.0F, 0.0F}, {0.0F, -1.0F, 0.0F}, 5.5F}).has_value());
 }
 
+// The arithmetic of a script may give a place that is no number, which ends no app.
+TEST_F(DistanceField3DTest, HasNoDirectionAtAPlaceThatIsNoNumber) {
+    EXPECT_TRUE(makeBead().getNormal({std::nanf(""), 0.0F, 0.0F}).isZero());
+}
+
 // The corners of the mesh stand on rows of samples, where a ray along the row would graze them.
 TEST_F(DistanceField3DTest, TakesTheInsideOfAClosedMesh) {
     // Two octahedrons, of which the second one reaches into the first one and past the side of the field.

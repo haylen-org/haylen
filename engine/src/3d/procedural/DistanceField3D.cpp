@@ -546,6 +546,10 @@ float DistanceField3D::measure(math::Vec3 point) const noexcept {
 
 // The slope of the blend along each side of the cell, which the four edges of that side give.
 math::Vec3 DistanceField3D::getNormal(math::Vec3 point) const noexcept {
+    if (!point.isFinite()) {
+        return {};
+    }
+
     const Corner corner = findCorner(point);
     const spatial3d::Cell3D& cell = corner.cell;
     const math::Vec3& share = corner.share;

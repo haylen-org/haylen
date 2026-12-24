@@ -189,7 +189,7 @@ print(ball:distanceAt({2.5, 0, 0}), ball:distanceAt({9, 0, 0})) -- 0.5 nil
 
 ### field:normalAt(point)
 
-Returns the direction out of the solid at a place as a `Vec3` of length 1, or a zero vector where the samples around the place all hold the band. A place outside the field takes the direction of the nearest place in it.
+Returns the direction out of the solid at a place as a `Vec3` of length 1, or a zero vector where the samples around the place all hold the band. A place outside the field takes the direction of the nearest place in it, and a place that is not finite gives a zero vector.
 
 ### field:fill(callback)
 
