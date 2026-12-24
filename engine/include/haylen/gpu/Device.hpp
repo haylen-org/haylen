@@ -981,7 +981,7 @@ class Device {
     // The layout of the pixels that the copy of a render target hands over, whatever the format of the image: four bytes a pixel, which clamp each channel to the range from 0 to 1, or four floats of 32 bits a pixel in the byte order of the machine, which keep each channel as the format stores it, above 1, below 0, infinite or not a number. Both give red, green, blue and alpha in that order, and a channel the format lacks reads as a sampler reads it, zero for color and one for alpha.
     using ReadbackLayout = haylen::gpu::ReadbackLayout;
 
-    // A copy to memory the CPU reads, which `poll` hands over once the GPU finished it, and never again. The pixels of a render target come in the `ReadbackLayout` that the read names, from its top row, and a multisampled image is read through its resolve image. The bytes of a buffer come as they are.
+    // A copy to memory the CPU reads, which `poll` hands over once the GPU finished it, and never again. For a copy that the GPU never finishes, as on a lost device, `poll` throws `std::runtime_error` once. The pixels of a render target come in the `ReadbackLayout` that the read names, from its top row, and a multisampled image is read through its resolve image. The bytes of a buffer come as they are.
     class Readback {
       public:
         virtual ~Readback() = default;
@@ -1029,7 +1029,7 @@ class Device {
     // The bytes of memory that the device holds for later beyond what its objects take, such as memory blocks that hold no object and the chunks of its upload rings that its last frames left empty, which `trim` gives back. A reader may ask in every frame, since the answer allocates nothing.
     [[nodiscard]] virtual std::size_t getSpareBytes() const noexcept = 0;
 
-    // Whether the device stopped working, such as after a reset of the GPU or a lost context, after which the platform creates a new device that takes over the objects of the lost one. A lost device records nothing and fails its reads, without throwing. Each object that it is asked to make or to import takes a handle of its own that names nothing there, under which the new device makes the object.
+    // Whether the device stopped working, such as after a reset of the GPU or a lost context, after which the platform creates a new device that takes over the objects of the lost one. A lost device records nothing and throws nothing for it, a read answers a `Readback` that fails as it is polled, and `getPipelineState` answers `Ready` for every pipeline, so nothing waits for one. Each object that it is asked to make or to import takes a handle of its own that names nothing there, under which the new device makes the object.
     [[nodiscard]] virtual bool isLost() const noexcept = 0;
 
     [[nodiscard]] virtual Buffer makeBuffer(const BufferDesc& desc) = 0;
@@ -1158,7 +1158,7 @@ class Device {
     // Gives back to the system the memory that the device holds for later, outside a pass. What the GPU finished with goes at once and the rest as the frames in flight finish, so a trim never waits for the GPU. While no frame is in flight or open, the objects destroyed since the last frame go at once too. A device that holds nothing for later says why in its code.
     virtual void trim() = 0;
 
-    // Makes the swapchain follow a new size of the drawable and of its window in pixels, from the next frame.
+    // Makes the swapchain follow a new size of the drawable and of its window in pixels, from the next frame, outside a pass.
     virtual void resizeSurface(const Surface::Size& size) = 0;
 
     // Makes the swapchains of the window and of every surface beyond it wait for the refresh of their display before they show a frame, or show it without the wait, from the next frame, since one surface that waits would hold back the others. A surface that comes later follows the `vsync` of its `Surface`. A device whose graphics API always waits says why in its code.
@@ -1171,7 +1171,7 @@ class Device {
     // Makes a swapchain on a surface beyond the window, such as a window of the app on another display, with the color format, the samples and the depth and stencil of the swapchain of the window, so the swapchain pipelines draw into it too. Returns its number from 1, which swapchain passes name, and which no other surface takes while it lives. Throws `std::runtime_error` when the device cannot draw into the surface.
     [[nodiscard]] virtual int addSurface(const Surface& surface) = 0;
 
-    // Makes the swapchain of a surface that `addSurface` made follow a new size of its drawable and of its window in pixels, from the next frame.
+    // Makes the swapchain of a surface that `addSurface` made follow a new size of its drawable and of its window in pixels, from the next frame, outside a pass.
     virtual void resizeSurface(int surface, const Surface::Size& size) = 0;
 
     // Lets go of a surface that `addSurface` made, whose objects the frames in flight still draw into wait for them, between a commit and the first pass of the next frame into it.

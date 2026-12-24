@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `3b951797e3cd8f1852bab08d673a57618da12a3325207298fc5e1d337db1329f`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `c13aff37e824a8a3116ef5db0080957f458f84fc4979dd9eba66b1ce316787a1`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -1120,7 +1120,7 @@ typedef struct HaylenGpuGraphicsDeviceTable {
     HaylenResult (*readPools)(void* self, HaylenSink pools, HaylenError* error);
     // Returns the bytes of memory that the device holds for later beyond what its objects take, which `trim` gives back.
     uint64_t (*getSpareBytes)(void* self);
-    // Whether the device stopped working, such as after a reset of the GPU, after which the platform makes a new one that takes over its objects. A lost device records nothing and fails its reads, and each object that it is asked to make takes a handle of its own, under which the new device makes it.
+    // Whether the device stopped working, such as after a reset of the GPU, after which the platform makes a new one that takes over its objects. A lost device records nothing, a read answers a copy that fails as it is polled, every pipeline reads as `ready`, and each object that it is asked to make takes a handle of its own, under which the new device makes it.
     bool (*isLost)(void* self);
     // Makes a buffer.
     HaylenResult (*makeBuffer)(void* self, const HaylenGpuGraphicsDeviceBufferOptions* options, HaylenHandle* result, HaylenError* error);
@@ -1242,7 +1242,7 @@ typedef struct HaylenGpuGraphicsDeviceTable {
     HaylenResult (*paceWindow)(void* self, int32_t framesPerSecond, HaylenObject pacer, bool* result, HaylenError* error);
     // Gives back to the system the memory that the device holds for later, outside a pass and without waiting for the GPU.
     HaylenResult (*trim)(void* self, HaylenError* error);
-    // Makes the swapchain of a surface follow a new size from the next frame.
+    // Makes the swapchain of a surface follow a new size from the next frame, outside a pass.
     HaylenResult (*resizeSurface)(void* self, int32_t surface, const HaylenGpuGraphicsDeviceSize* size, HaylenError* error);
     // Makes the swapchains of the window and of every surface beyond it wait for the refresh of their display before they show a frame, or show it without the wait, from the next frame. A surface that comes later follows the `vsync` of its `Surface`.
     HaylenResult (*setVsync)(void* self, bool value, HaylenError* error);
@@ -1288,9 +1288,9 @@ typedef struct HaylenGpuGraphicsPreparationTable {
 
 // A copy of an image or a buffer to memory that the processor reads.
 typedef struct HaylenGpuGraphicsReadbackTable {
-    // Returns the copy once the GPU finished it, without waiting, which the caller asks no more after that.
+    // Returns the copy once the GPU finished it, without waiting, which the caller asks no more after that. A copy that the GPU never finishes, as on a lost device, fails with `failed` once.
     HaylenResult (*poll)(void* self, HaylenGpuGraphicsReadbackCopy* result, HaylenError* error);
-    // Lets go of the copy.
+    // Lets go of the copy, also before the GPU finished it.
     void (*release)(void* self);
 } HaylenGpuGraphicsReadbackTable;
 

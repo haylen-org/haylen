@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 442 of the contract.
+The engine follows version 443 of the contract.
 
 ## The context ai
 
@@ -4763,7 +4763,7 @@ In Lua: A device starts before any script of the app runs and draws every frame,
 | `getInputAge()` | `f64` | `frame` | None | Returns the seconds from the moment the platform read the input of the last frame that the window showed until the display showed it, where the graphics API reports it. |
 | `readPools(pools: sink<Pool>)` | Nothing | `frame` | `failed` | Writes how many objects of each kind exist. |
 | `getSpareBytes()` | `u64` | `frame` | None | Returns the bytes of memory that the device holds for later beyond what its objects take, which `trim` gives back. |
-| `isLost()` | `bool` | `frame` | None | Whether the device stopped working, such as after a reset of the GPU, after which the platform makes a new one that takes over its objects. A lost device records nothing and fails its reads, and each object that it is asked to make takes a handle of its own, under which the new device makes it. |
+| `isLost()` | `bool` | `frame` | None | Whether the device stopped working, such as after a reset of the GPU, after which the platform makes a new one that takes over its objects. A lost device records nothing, a read answers a copy that fails as it is polled, every pipeline reads as `ready`, and each object that it is asked to make takes a handle of its own, under which the new device makes it. |
 | `makeBuffer(options: struct<BufferOptions>)` | `handle<Buffer>` | `frame` | `failed`, `invalid`, `unsupported` | Makes a buffer. |
 | `makeImage(options: struct<ImageOptions>)` | `handle<Image>` | `frame` | `failed`, `invalid`, `unsupported` | Makes an image. |
 | `makeSampler(options: struct<SamplerOptions>)` | `handle<Sampler>` | `frame` | `failed`, `invalid`, `unsupported` | Makes a sampler. |
@@ -4824,7 +4824,7 @@ In Lua: A device starts before any script of the app runs and draws every frame,
 | `canTakeFrame()` | `bool` | `frame` | None | Whether the GPU can take another frame without the device waiting for its frames in flight, which a device that waits by itself always answers with `true`. |
 | `paceWindow(framesPerSecond: i32, pacer: object<GraphicsPacer> or none)` | `bool` | `frame` | `failed`, `invalid` | Paces the frames of the window where the graphics API does so itself, such as through a display link, by calling `play` of the pacer whenever the window can take another frame. |
 | `trim()` | Nothing | `frame` | `failed` | Gives back to the system the memory that the device holds for later, outside a pass and without waiting for the GPU. |
-| `resizeSurface(surface: i32, size: struct<Size>)` | Nothing | `frame` | `failed`, `invalid`, `unsupported` | Makes the swapchain of a surface follow a new size from the next frame. |
+| `resizeSurface(surface: i32, size: struct<Size>)` | Nothing | `frame` | `failed`, `invalid`, `unsupported` | Makes the swapchain of a surface follow a new size from the next frame, outside a pass. |
 | `setVsync(value: bool)` | Nothing | `frame` | `failed` | Makes the swapchains of the window and of every surface beyond it wait for the refresh of their display before they show a frame, or show it without the wait, from the next frame. A surface that comes later follows the `vsync` of its `Surface`. |
 | `detachSurface()` | Nothing | `frame` | `failed`, `invalid` | Lets go of the window while the platform has none, such as an app of Android in the background, keeping every object. |
 | `attachSurface(surface: struct<Surface>)` | Nothing | `frame` | `failed`, `invalid`, `unsupported` | Takes the new window after `detachSurface`. A device of OpenGL, OpenGL ES or WebGL2 keeps its objects in the context of the first window, so the new one names the same context. |
@@ -5485,8 +5485,8 @@ In Lua: A device starts before any script of the app runs and draws every frame,
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `poll()` | `struct<Copy>` | `frame` | `failed` | Returns the copy once the GPU finished it, without waiting, which the caller asks no more after that. |
-| `release()` | Nothing | `frame` | None | Lets go of the copy. |
+| `poll()` | `struct<Copy>` | `frame` | `failed` | Returns the copy once the GPU finished it, without waiting, which the caller asks no more after that. A copy that the GPU never finishes, as on a lost device, fails with `failed` once. |
+| `release()` | Nothing | `frame` | None | Lets go of the copy, also before the GPU finished it. |
 
 #### The struct `GraphicsReadback.Copy` of gpu
 

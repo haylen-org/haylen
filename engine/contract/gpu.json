@@ -1548,7 +1548,7 @@
         },
         {
           "name": "isLost",
-          "documentation": "Whether the device stopped working, such as after a reset of the GPU, after which the platform makes a new one that takes over its objects. A lost device records nothing and fails its reads, and each object that it is asked to make takes a handle of its own, under which the new device makes it.",
+          "documentation": "Whether the device stopped working, such as after a reset of the GPU, after which the platform makes a new one that takes over its objects. A lost device records nothing, a read answers a copy that fails as it is polled, every pipeline reads as `ready`, and each object that it is asked to make takes a handle of its own, under which the new device makes it.",
           "thread": "frame",
           "errors": [],
           "parameters": [],
@@ -2109,7 +2109,7 @@
         },
         {
           "name": "resizeSurface",
-          "documentation": "Makes the swapchain of a surface follow a new size from the next frame.",
+          "documentation": "Makes the swapchain of a surface follow a new size from the next frame, outside a pass.",
           "thread": "frame",
           "errors": ["failed", "invalid", "unsupported"],
           "parameters": [
@@ -2306,7 +2306,7 @@
       "functions": [
         {
           "name": "poll",
-          "documentation": "Returns the copy once the GPU finished it, without waiting, which the caller asks no more after that.",
+          "documentation": "Returns the copy once the GPU finished it, without waiting, which the caller asks no more after that. A copy that the GPU never finishes, as on a lost device, fails with `failed` once.",
           "thread": "frame",
           "errors": ["failed"],
           "parameters": [],
@@ -2314,7 +2314,7 @@
         },
         {
           "name": "release",
-          "documentation": "Lets go of the copy.",
+          "documentation": "Lets go of the copy, also before the GPU finished it.",
           "thread": "frame",
           "errors": [],
           "parameters": []
