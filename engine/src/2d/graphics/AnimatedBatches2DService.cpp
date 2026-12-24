@@ -264,6 +264,10 @@ void AnimatedBatches2DService::step(HaylenHandle batch, std::uint32_t ticks) {
 // A listener may move the batch again, so each call hands over a list of its own.
 void AnimatedBatches2DService::listen(HaylenHandle batch, HaylenCallback heard, HaylenOwner owner) {
     core::ContractCallback callback(heard);
+    if (!callback.isPresent()) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "A listener of an animated batch needs a callback.");
+    }
+
     const std::shared_ptr<AnimatedBatch2D> crowd = batches.get(batch);
     const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
     const auto held = std::make_shared<core::HeldCallback>(lifetime, std::move(callback));
