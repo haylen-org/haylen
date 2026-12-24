@@ -15,28 +15,35 @@ Entry.__index = Entry
 -- Takes the mode, the way in, `host`, `join` or `enter`, the invite code of a join, the address of the server and what the others see of the player.
 function Entry.new(request, server, profile, owner)
     local self = setmetatable({request = request, server = server, profile = profile, owner = owner}, Entry)
-    if request.way == 'enter' then
-        self.match = Prediction.new(self:connect('arena'), profile)
-    else
-        self:meet()
+    local peer = self:connect(request.way == 'enter' and 'arena' or 'lobby')
+    if peer and request.way == 'enter' then
+        self.match = Prediction.new(peer, profile)
+    elseif peer then
+        self:meet(peer)
     end
     return self
 end
 
--- Pages reach the server over WebSocket, and native apps over UDP, which loses no time on packets that came too late.
+-- Pages reach the server over WebSocket, and native apps over UDP, which loses no time on packets that came too late. The player types the address, so one that no server can have fails like a server that does not answer, and gives no peer.
 function Entry:connect(place)
     if haylen.platform == 'web' or Address.isWhole(self.server) then
-        self.socket = net.connectWebSocket(Address.socket(self.server, place), {owner = self.owner})
-        return self.socket:addPeer()
+        local valid, socket = pcall(net.connectWebSocket, Address.socket(self.server, place), {owner = self.owner})
+        if not valid then
+            self:fail('server', socket)
+            return nil
+        end
+
+        self.socket = socket
+        return socket:addPeer()
     end
 
     self.session = net.newUdpSession({host = self.server, port = Address[place .. 'Session']})
     return self.session:addPeer()
 end
 
-function Entry:meet()
+function Entry:meet(peer)
     self.connection = net.connectLobbies(Entry.lobbies, {
-        peer = self:connect('lobby'),
+        peer = peer,
         playerName = self.profile.name,
         iceServers = {{urls = {'stun:' .. Address.host(self.server) .. ':' .. Address.lobbySession}}},
         owner = self.owner,
