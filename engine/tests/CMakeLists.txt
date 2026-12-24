@@ -345,6 +345,7 @@ set(HAYLEN_TEST_SOURCES
   ai/PerceptionTests.cpp
   ai/StateMachineTests.cpp
   animation/BlendTreeTests.cpp
+  animation/PlayheadTests.cpp
   animation/StateGraphPlayerTests.cpp
   animation/StateGraphPlayersServiceTests.cpp
   assets/AssetIdsTests.cpp

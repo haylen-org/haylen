@@ -58,6 +58,7 @@ class Playhead final {
     [[nodiscard]] Loop getLoop() const noexcept {
         return loop;
     }
+    // Goes on from the time in the clip with another mode, forward along a clip that turns at the ends. The mode that the playhead has already changes nothing.
     void setLoop(Loop value) noexcept;
 
     // Whether a playhead of `Loop::Once` reached the end it plays toward, which a playhead that starts or whose time was set at that end reaches with its next move.

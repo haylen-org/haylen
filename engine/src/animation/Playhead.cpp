@@ -62,6 +62,10 @@ void Playhead::setTime(float value) noexcept {
 }
 
 void Playhead::setLoop(Loop value) noexcept {
+    if (value == loop) {
+        return;
+    }
+
     phase = getTime();
     loop = value;
     finished = finished && loop == Loop::Once;
