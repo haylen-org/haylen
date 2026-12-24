@@ -133,6 +133,8 @@ end)
 
 The pieces lie in the space of the map, so they stand right below the node of the map. Hide the component and leave it on, and its colliders stay. Each piece casts shadows or not as a whole, as its own component says, so the `castsShadows` of a single tile does not reach it.
 
+To bake the light of the lamps and of the sky into a finished map, write the pieces into a GLB file and run `haylen app bake lightmaps`, as the [lightmaps guide](lightmaps.md#tile-maps-and-meshes-from-code) shows. The option `lightmap` is only for an app that computes the light itself.
+
 ## From C++
 
 The classes live in `haylen/3d/terrain/`: `Tileset3D`, `TileMap3D`, `TileOrientation3D` and `TileMapBake3D`. The component is of the type `terrain3d::Terrain3DPlugin::getTileMapType`, whose plugin gives it a map with `setTileMap`.

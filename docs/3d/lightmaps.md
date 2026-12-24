@@ -1,6 +1,6 @@
 # 💡 3D lightmaps
 
-This guide explains lightmaps, the images that hold the light of a place that stands still: what a bake computes, how to bake the scene of a glTF file from the command line, which things take a lightmap, what stays real time, how one material lights many copies, how the same bake lights what moves and what lightmaps cost. The [materials guide](materials.md#relief-details-and-baked-light) lists the options of a material that read them, and the [light probes](light-probes.md) light what moves.
+This guide explains lightmaps, the images that hold the light of a place that stands still: what a bake computes, how to bake the scene of a glTF file from the command line, which things take a lightmap, how a tile map and the meshes of your code take one, what stays real time, how one material lights many copies, how the same bake lights what moves and what lightmaps cost. The [materials guide](materials.md#relief-details-and-baked-light) lists the options of a material that read them, and the [light probes](light-probes.md) light what moves.
 
 ## Why a lightmap
 
@@ -66,6 +66,65 @@ What stays out throws no baked shadow and no baked light either, since it will s
 A light whose intensity, color or place an animation changes stays in real time by itself. Name a light that the app switches with `--real-time`, such as `--real-time Lamp`.
 
 A mesh needs a second set of texture coordinates in which no two triangles share a place. The bake keeps the set of the file when it is good: every triangle lies inside the image, none lies over another, and the parts of the mesh keep at least three texels between them at the density of the bake, so no light runs from one part into another. It makes a set for every other mesh. A material that reads the second set for its own textures keeps the set of the file. The command then leaves out a mesh whose triangles overlap in it, and names one whose parts lie too close. A surface that shows both sides takes the light of its front on both.
+
+## Tile maps and meshes from code
+
+A bake reads a glTF file, so a level that your code builds goes into one first. This holds for a [tile map](tile-maps.md) and for every mesh that you make with [`graphics3d.newMesh`](meshes.md). The function [`graphics3d.writeModelAsync`](models.md#writing-nodes-into-a-glb-file) writes the nodes with their meshes, materials and lights. Run it once on your machine, as a step of making the level:
+
+```lua
+local async = require('async')
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+local nodes3d = require('haylen.nodes3d')
+local scene = require('haylen.scene')
+local storage = require('haylen.storage')
+
+local Hall = {}
+
+function Hall.write(owner, map)
+    async.spawn(function()
+        local hall = nodes3d.tree(scene.world(owner)):add({name = 'Hall'})
+        for index, piece in ipairs(map:bakeAsync({pieceCells = 16, owner = owner}):await()) do
+            local node = hall:add({name = 'Piece ' .. index})
+            graphics3d.setMesh(node:addComponent('mesh3d'), graphics3d.newMesh(piece.mesh, {keepData = true}), piece.materials)
+        end
+
+        hall:add({name = 'Lamp', position = m.vec3(4, 2.5, 4)}):addComponent('light3d', {type = 'point', intensity = 40, range = 12})
+        graphics3d.writeModelAsync(hall, 'exports/hall.glb', {owner = owner}):await()
+        print('Wrote ' .. storage.root() .. '/exports/hall.glb')
+    end)
+end
+
+return Hall
+```
+
+A mesh of your own takes a node under `hall` in the same way. Keep its data on the CPU, since the export reads it there:
+
+```lua
+local pillar = graphics3d.newMesh(graphics3d.primitives.cylinder({topRadius = 0.3, bottomRadius = 0.3, height = 3}), {keepData = true})
+local node = hall:add({name = 'Pillar', position = m.vec3(2, 1.5, 2)})
+graphics3d.setMesh(node:addComponent('mesh3d'), pillar, {graphics3d.newMaterial({baseColor = '#D8C8A8'})})
+```
+
+Copy the file into the content of the app, such as `models/hall.glb`, and bake it like any other model:
+
+```sh
+haylen app bake lightmaps samples/my-game --model models/hall.glb
+```
+
+The game then shows the baked file where the map stood. The map stays for its colliders and for the questions of your code, and draws nothing:
+
+```lua
+level:set('visible', false)
+local hall = assets.load('models/hall-lit.glb'):instantiate(tree)
+```
+
+Four things to know:
+
+- Leave the option `lightmap` of `map:bake` out. The bake makes the coordinates itself, with the room between the parts that its own density needs.
+- Every piece takes one part of a page. When the command says that a mesh does not fit, make the pieces smaller with `pieceCells`, or raise `--size`.
+- The export writes no tile map by itself, only meshes, so the pieces are what it takes.
+- A level that changes while the app runs, or that the app makes anew for each player, has no file to bake. Light it with [light probes](light-probes.md), or [bake from Lua](#baking-from-lua).
 
 ## Mixed lights
 
