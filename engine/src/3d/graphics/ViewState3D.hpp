@@ -254,6 +254,9 @@ struct ViewState3D {
     static constexpr double kGroundReach = 0.98;
     static constexpr std::size_t kNoDraw = std::numeric_limits<std::size_t>::max();
 
+    // The frames, about a second, that a slot keeps its images while no view takes it, and a view those of what it stopped drawing, so what comes back soon goes on with them.
+    static constexpr std::uint64_t kKeptFrames = 60;
+
     // The number of the slot, by which the effects keep their images of the view, what the slot shows and the last frame that a view took it in. The place of the slot in the list follows the order of the views of the frame.
     std::size_t slot = 0;
     Identity identity{};
@@ -286,7 +289,7 @@ struct ViewState3D {
     // Whether a draw of the view reads the time of the world, which keeps the view from holding still while the time goes on.
     bool readsTime = false;
 
-    // Whether the camera weighs the blended surfaces and the device draws weighted transparency, the count of the draws that it weighs in the frame, whether the view draws its surfaces in more than one pass, so its pass keeps its samples and its depth for the passes after it, and the images of weighted transparency: the sums of light and alpha and the revealage, of one sample and a layer for each eye that the view draws, and their images of the samples of the view, which resolve into them.
+    // Whether the camera weighs the blended surfaces and the device draws weighted transparency, the count of the draws that it weighs in the frame, whether the view draws its surfaces in more than one pass, so its pass keeps its samples and its depth for the passes after it, and the images of weighted transparency: the sums of light and alpha and the revealage, of one sample and a layer for each eye that the view draws, and their images of the samples of the view, which resolve into them, with the frame that drew them last.
     bool weighs = false;
     std::size_t weightedDraws = 0;
     std::size_t softDraws = 0;
@@ -301,6 +304,7 @@ struct ViewState3D {
     int weightedHeight = 0;
     int weightedSamples = 0;
     int weightedLayers = 0;
+    std::uint64_t weightedFrame = 0;
 
     // The count of the draws of blended surfaces in the frame. A view whose camera clears only its depth keeps the light that its blended surfaces and the effects that add light add to what lies behind it, which `additive` names as `light` names the light, through its effects, its antialiasing and its scale, in the images of each step: its blended surfaces draw it into a second color of the image of the view in a pass of their own, and without them it starts as a cleared image.
     std::size_t blendedDraws = 0;
@@ -320,7 +324,7 @@ struct ViewState3D {
     gpu::Device::PixelFormat depthFormat = gpu::Device::PixelFormat::Depth32Float;
     gpu::Device::PixelFormat targetDepthFormat = gpu::Device::PixelFormat::Depth32Float;
 
-    // The count of the draws of transmissive surfaces in the frame, whether the device lets them transmit, and the copy of the light of the view behind them, with its mip levels and a layer for each eye that the view draws.
+    // The count of the draws of transmissive surfaces in the frame, whether the device lets them transmit, and the copy of the light of the view behind them, with its mip levels, a layer for each eye that the view draws and the frame that took it last.
     std::size_t transmissiveDraws = 0;
     bool transmits = false;
     graphics::GpuObject<gpu::Device::Image> lightCopy;
@@ -328,6 +332,7 @@ struct ViewState3D {
     int copyHeight = 0;
     int copyLevels = 0;
     int copyLayers = 0;
+    std::uint64_t copyFrame = 0;
     gpu::Device::PixelFormat copyFormat = gpu::Device::PixelFormat::Rgba16Float;
 
     // The count of the draws of clouds of splats in the frame, the orders in which the clouds of the view draw, which the view leading a group camera keeps for the views of the group, and the layer that the splats of a run of clouds blend in before it covers the light of the view, of one sample and a layer for each eye that the view draws, with its image of the samples of the view, which resolves into it.
@@ -565,7 +570,7 @@ struct ViewState3D {
     bool masksColors = false;
     StepImages display;
 
-    // What the effects of the view read and write, the lights with contact shadows in the order of their channels, and the G-buffer with the images of the light of the screen: two depth images that take turns, so the one of the frame before stays for the motion, the image of normals, the motion image, the light of the frame before, and the occlusion, reflections and indirect light, with their size and the count of their layers, one for each eye that the view draws.
+    // What the effects of the view read and write, the lights with contact shadows in the order of their channels, and the G-buffer with the images of the light of the screen: two depth images that take turns, so the one of the frame before stays for the motion, the image of normals, the motion image, the light of the frame before, and the occlusion, reflections and indirect light, with their size, the count of their layers, one for each eye that the view draws, and the frame that drew them last.
     ViewEffect3D::Needs needs;
     ViewEffect3D::Outputs outputs;
     std::array<ViewEffect3D::ContactLight, 3> contactLights{};
@@ -597,6 +602,7 @@ struct ViewState3D {
     int surfaceWidth = 0;
     int surfaceHeight = 0;
     int surfaceViews = 1;
+    std::uint64_t surfaceFrame = 0;
     gpu::Device::PixelFormat surfaceDepthFormat = gpu::Device::PixelFormat::Depth32Float;
 
     // The shading rates of the tiles of the view, whether its opaque lit surfaces follow them and whether the frame measured them, so its pass takes them.

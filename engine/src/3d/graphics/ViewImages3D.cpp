@@ -313,6 +313,16 @@ bool ViewImages3D::drawsStereo(const graphics::Shader& shader) {
     return draws;
 }
 
+void ViewImages3D::releaseSurfaces(ViewState3D& view) {
+    view.surfaceDepths = {};
+    view.surfaceNormals = {};
+    view.motion = {};
+    view.previousLight = {};
+    view.occlusion = {};
+    view.reflections = {};
+    view.indirect = {};
+}
+
 // The first eye of a pair that draws both eyes in one pass draws into a color and a depth of two layers, and into a second color of two layers for the light that its blended surfaces add where it keeps it, which it keeps while its size and format stay, and which go once the eyes draw apart.
 void ViewImages3D::prepareStereoImages(ViewState3D& view) {
     if (view.eyeLayer != 0) {

@@ -27,7 +27,7 @@
 
 namespace haylen::graphics3d {
 
-// A view that weighs blended surfaces keeps the images of its weighted transparency at its size, with images of its samples that live in the memory of the tiles of a tile GPU for the passes that resolve them. The second eye of a pair that draws in one pass of two views keeps none, since the images of the first hold a layer for each eye.
+// A view that weighs blended surfaces keeps the images of its weighted transparency at its size, with images of its samples that live in the memory of the tiles of a tile GPU for the passes that resolve them. The second eye of a pair that draws in one pass of two views keeps none, since the images of the first hold a layer for each eye, and a view gives back the images that it did not draw into for a while.
 void TransparencyDrawer3D::prepareTransparency(ViewState3D& view) {
     if (view.eyeLayer == 1) {
         view.lightCopy = {};
@@ -42,6 +42,8 @@ void TransparencyDrawer3D::prepareTransparency(ViewState3D& view) {
     const int layers = ViewState3D::getViews(view);
     const gpu::Device::TextureType type = layers > 1 ? gpu::Device::TextureType::Array : gpu::Device::TextureType::Flat;
     if (view.transmits) {
+        view.copyFrame = shared.frame;
+
         // The copy keeps a mip level down to one pixel where the device makes the smaller levels of the format of the view, and the shadows of a frame without an atlas read a stand-in of one texel, which no light reads.
         const bool levels = gpu.getCapabilities().getFormat(view.format).mipmaps;
         shared.degradations.add(Degradation3D::Kind::TransmissionBlur, levels ? 0 : view.transmissiveDraws, shared.deviceSupport.getReason(Degradation3D::Kind::TransmissionBlur), core::Log::Level::Info);
@@ -63,11 +65,22 @@ void TransparencyDrawer3D::prepareTransparency(ViewState3D& view) {
         shadowMaps.prepareShadowSampler();
         viewImages.prepareScaleShader();
         shared.prepareScreenTexels();
+    } else if (view.copyFrame + ViewState3D::kKeptFrames < shared.frame) {
+        view.lightCopy = {};
     }
 
     if (view.weightedDraws == 0) {
+        if (view.weightedFrame + ViewState3D::kKeptFrames < shared.frame) {
+            view.weightedSums = {};
+            view.revealage = {};
+            view.sumSamples = {};
+            view.revealSamples = {};
+        }
+
         return;
     }
+
+    view.weightedFrame = shared.frame;
 
     if (!weightedShader) {
         weightedShader = shared.shaders.get("weighted3d");
