@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <set>
 #include <string>
@@ -74,6 +75,12 @@ class Updater final {
     [[nodiscard]] static std::vector<Catalog::Chunk> getChunks(const Catalog& catalog, Delivery delivery, const core::AppConfig::Content& rules);
 
   private:
+    // The way of an answer of a key provider to the frame thread. The answer comes from any thread and maybe after the app ended, so the job system leaves it as the updater goes away.
+    struct AnswerPath {
+        std::mutex mutex;
+        core::JobSystem* jobs = nullptr;
+    };
+
     void fetch(const std::string& url, std::uint64_t maximumSize, std::function<void(core::Result<std::vector<std::uint8_t>, Error> bytes)> done);
     void readOffer(std::uint64_t generation, const Digest& manifest, std::vector<std::uint8_t> bytes, bool keyRequested, Found done);
     void requestKey(std::uint64_t generation, const Digest& manifest, std::vector<std::uint8_t> bytes, const Digest& key, Found done);
@@ -93,6 +100,7 @@ class Updater final {
     std::string baseUrl;
     std::string channel;
     core::LifetimeSource lifetime;
+    std::shared_ptr<AnswerPath> answers = std::make_shared<AnswerPath>();
     std::shared_ptr<std::atomic<bool>> stopping = std::make_shared<std::atomic<bool>>(false);
     std::vector<std::shared_ptr<Transport::Transfer>> transfers;
 

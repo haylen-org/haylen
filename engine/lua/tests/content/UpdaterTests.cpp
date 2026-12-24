@@ -348,6 +348,28 @@ TEST_F(UpdaterTest, AsksTheKeyProviderForTheKeyOfAnUpdate) {
     EXPECT_EQ(readText(*client->package, "content/data/config.json"), R"({"level": 2})");
 }
 
+// A slow sign-in answers for the key of an update after the player left the game, whose jobs are gone by then. The answer changes nothing, and the next start takes the key that the provider holds now.
+TEST_F(UpdaterTest, TakesTheKeyOfAnUpdateThatArrivesOnceTheAppEnded) {
+    const haylen::content::KeyProvider::Key rotatedKey = test::ReleaseFixture::makeKey(2);
+    auto rotated = std::make_shared<haylen::content::KeyRing>(*release.getKeys());
+    publish(makeUpdate(2), rotated, rotated->add(rotatedKey));
+
+    auto service = std::make_shared<test::ServiceKeyProvider>();
+    service->allow(rotatedKey);
+    service->holdAnswers();
+    std::unique_ptr<Client> ended = connect(release.getKeys(), service);
+    ended->updater->check([](const Checked&) { ADD_FAILURE() << "An updater that is gone never answers."; });
+    ASSERT_TRUE(pumpUntil([&service] { return service->getRequests() == 1; }));
+    ended.reset();
+    jobSystems.clear();
+
+    service->releaseAnswers();
+    ASSERT_TRUE(pumpUntil([&service] { return !service->getKeyIds().empty(); }));
+    const std::unique_ptr<Client> client = connect(release.getKeys(), service);
+    static_cast<void>(requireOffer(*client));
+    EXPECT_EQ(service->getRequests(), 1);
+}
+
 // A connection that drops while the manifest of an update downloads leaves the content as it was, and the next check finds the update again.
 TEST_F(UpdaterTest, KeepsTheContentWhenTheDownloadOfTheManifestStops) {
     publish(makeUpdate(2));

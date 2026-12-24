@@ -18,6 +18,7 @@
 namespace haylen::content {
 
 Updater::Updater(std::shared_ptr<ReleasePackage> releasePackage, core::JobSystem& jobSystem, Transport& contentTransport, Downloader& recordDownloader, const core::AppConfig::Content& contentSettings) : release(std::move(releasePackage)), jobs(jobSystem), transport(contentTransport), downloader(recordDownloader), settings(contentSettings) {
+    answers->jobs = &jobs;
     if (settings.updates) {
         baseUrl = settings.updates->baseUrl;
         channel = settings.updates->channel;
@@ -27,6 +28,10 @@ Updater::Updater(std::shared_ptr<ReleasePackage> releasePackage, core::JobSystem
 Updater::~Updater() {
     stopping->store(true);
     lifetime.end();
+    {
+        const std::scoped_lock lock(answers->mutex);
+        answers->jobs = nullptr;
+    }
 
     cancelDownloads();
 }
@@ -180,8 +185,13 @@ void Updater::readOffer(std::uint64_t generation, const Digest& manifest, std::v
 
 void Updater::requestKey(std::uint64_t generation, const Digest& manifest, std::vector<std::uint8_t> bytes, const Digest& key, Found done) {
     // clang-format off
-    release->acquireKey(key, [this, &pool = jobs, owner = lifetime.getLifetime(), generation, manifest, bytes = std::move(bytes), key, started = cancels, done = std::move(done)](bool given) mutable {
-        pool.postToFrame([this, owner, generation, manifest, bytes = std::move(bytes), key, started, given, done = std::move(done)]() mutable {
+    release->acquireKey(key, [this, path = answers, owner = lifetime.getLifetime(), generation, manifest, bytes = std::move(bytes), key, started = cancels, done = std::move(done)](bool given) mutable {
+        const std::scoped_lock lock(path->mutex);
+        if (path->jobs == nullptr) {
+            return;
+        }
+
+        path->jobs->postToFrame([this, owner, generation, manifest, bytes = std::move(bytes), key, started, given, done = std::move(done)]() mutable {
             if (owner.isEnded()) {
                 return;
             }
