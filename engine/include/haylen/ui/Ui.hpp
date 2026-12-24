@@ -212,7 +212,7 @@ class Ui final {
     // A place where GUIs drew in the last frame, the screen, which has no surface, or a surface, with the context that they draw with.
     struct View {
         ui::Context* context = nullptr;
-        std::shared_ptr<ui::Surface> surface;
+        std::shared_ptr<ui::Surface> surface{};
     };
 
     // Replaces the list by the screen and then every surface that drew in the last frame, in the order they were made.
