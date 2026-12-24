@@ -203,6 +203,12 @@ std::optional<SaveSlots::Stored> SaveSlots::readStored(std::string_view slot) co
     return load(slot);
 }
 
+void SaveSlots::requireKnownVersion(std::string_view slot, int saved, int known) {
+    if (saved > known) {
+        throw std::runtime_error(std::format("The save slot \"{}\" has version {}, which is newer than the version {} this app reads.", slot, saved, known));
+    }
+}
+
 core::Json SaveSlots::migrate(std::string_view slot, core::Json data, int fromVersion) const {
     std::map<int, Migration> steps;
     int target = 1;
@@ -211,10 +217,7 @@ core::Json SaveSlots::migrate(std::string_view slot, core::Json data, int fromVe
         steps = migrations;
         target = version;
     }
-    if (fromVersion > target) {
-        throw std::runtime_error(std::format("The save slot \"{}\" has version {}, which is newer than the version {} this app reads.", slot, fromVersion, target));
-    }
-
+    requireKnownVersion(slot, fromVersion, target);
     for (int current = fromVersion; current < target; ++current) {
         const auto step = steps.find(current);
         if (step == steps.end()) {
@@ -291,6 +294,7 @@ std::optional<std::string> SaveSlots::exportSlot(std::string_view slot) const {
     return sound ? std::optional(std::move(sound->text)) : std::nullopt;
 }
 
+// A slot that a newer version of the app wrote stays out, since this one could not read it and would lose the slot that it replaces.
 bool SaveSlots::importSlot(std::string_view slot, std::string_view bytes, ImportPolicy policy) {
     const std::optional<core::Json> imported = parse(bytes);
     if (!imported) {
@@ -298,6 +302,7 @@ bool SaveSlots::importSlot(std::string_view slot, std::string_view bytes, Import
     }
 
     const std::string path = pathOf(slot);
+    requireKnownVersion(slot, imported->at("version").get<int>(), getVersion());
     const std::scoped_lock lock(writing);
     const std::optional<Sound> sound = findSound(slot);
     if (policy == ImportPolicy::KeepNewer && sound) {

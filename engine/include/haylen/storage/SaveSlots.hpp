@@ -83,7 +83,7 @@ class SaveSlots final {
     // Returns the file of a slot as it is stored, or its backup when the file is damaged, for cloud saves to move it to another device. Throws `std::runtime_error` for a slot whose file and backup are damaged.
     [[nodiscard]] std::optional<std::string> exportSlot(std::string_view slot) const;
 
-    // Takes a file that `exportSlot` returned and returns whether it replaced the slot. Throws `std::invalid_argument` for bytes that are not a whole slot.
+    // Takes a file that `exportSlot` returned and returns whether it replaced the slot. Throws `std::invalid_argument` for bytes that are not a whole slot, and `std::runtime_error` for a slot of a newer version than the app reads, which leaves the slot of the device as it is.
     bool importSlot(std::string_view slot, std::string_view bytes, ImportPolicy policy);
 
     // Throws at once for data or a summary that JSON text cannot hold, answers the other failures of `write`, such as a bad slot name, and makes the slot durable before it answers.
@@ -116,6 +116,7 @@ class SaveSlots final {
 
     // Parses a stored file and returns it when its fields and its checksum hold.
     [[nodiscard]] static std::optional<core::Json> parse(std::string_view text);
+    static void requireKnownVersion(std::string_view slot, int saved, int known);
     [[nodiscard]] static Info infoOf(std::string_view slot, const core::Json& saved, bool recovered);
 
     // Throws `std::invalid_argument` for data or a summary that JSON text cannot hold.

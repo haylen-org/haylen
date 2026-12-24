@@ -586,7 +586,7 @@ end)
 
 #### storage.importSlot(slot, bytes, options)
 
-Writes `bytes`, which `storage.exportSlot` returned on some device, as the slot. Returns whether it wrote them. Bytes that are not a whole slot raise `The imported save slot "<slot>" is damaged.`. The table `options` is optional.
+Writes `bytes`, which `storage.exportSlot` returned on some device, as the slot. Returns whether it wrote them. Bytes that are not a whole slot raise `The imported save slot "<slot>" is damaged.`. A slot of a newer [save version](#save-versions-and-migrations) raises `The save slot "<slot>" has version <version>, which is newer than the version <version> this app reads.` and leaves the slot of the device as it is, so a player who has not updated the app yet keeps a save that it reads. Set the save version before the first import. The table `options` is optional.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -1029,7 +1029,7 @@ These messages come from the save slots.
 | `The save slot name "<slot>" must use 1 to 64 letters, digits, dashes or underscores.` | The slot name is empty, too long or has other characters. |
 | `A save summary must be a JSON object.` | The summary is not a table, or it is a list. |
 | `The save slot "<slot>" is damaged.` | The file of the slot and its backup are not valid JSON, nest their lists and objects more than 256 levels deep, lack a field, hold a revision below 0 or a version outside 1 to 2147483647, fail their checksum, or are damaged for a plugin that [encodes the files](../core/storage.md#encoding-the-files). |
-| `The save slot "<slot>" has version <version>, which is newer than the version <version> this app reads.` | A newer version of the app wrote the slot. |
+| `The save slot "<slot>" has version <version>, which is newer than the version <version> this app reads.` | A newer version of the app wrote the slot that the app reads, imports or pulls. |
 | `The save slot "<slot>" has version <version> and no migration reaches version <version>.` | A step of the migrations is missing. |
 | `The migration from version <version> returned nothing for the save slot "<slot>". Return the data of version <version> from its function.` | The function of a migration ends without `return data`. |
 | `A save version is a whole number from 1.` | The function `storage.setSaveVersion` received a version below 1. |

@@ -399,6 +399,26 @@ TEST(SaveSlotsTest, ImportsOnlyNewerRevisionsUnlessAskedToReplace) {
     EXPECT_EQ(core::EnumNames<SaveSlots::ImportPolicy>::name(SaveSlots::ImportPolicy::Replace), "replace");
 }
 
+// A device that still runs an older version of the app keeps the progress that it can read.
+TEST(SaveSlotsTest, KeepsItsSlotWhenTheCopyComesFromANewerVersionOfTheApp) {
+    const test::TemporaryDirectory phoneFolder;
+    const test::TemporaryDirectory tabletFolder;
+    core::JobSystem jobs{[](const std::string& error) { ADD_FAILURE() << error; }};
+    UserStorage phoneStorage(jobs, phoneFolder.getPath());
+    UserStorage tabletStorage(jobs, tabletFolder.getPath());
+    SaveSlots phone(phoneStorage);
+    SaveSlots tablet(tabletStorage);
+    phone.write("slot", {{"day", 1}});
+    tablet.setVersion(2);
+    tablet.write("slot", {{"day", 4}});
+    tablet.write("slot", {{"day", 5}});
+    const std::optional<std::string> newer = tablet.exportSlot("slot");
+    ASSERT_TRUE(newer.has_value());
+
+    EXPECT_THROW(static_cast<void>(phone.importSlot("slot", *newer, SaveSlots::ImportPolicy::KeepNewer)), std::runtime_error);
+    EXPECT_EQ(phone.read("slot"), (haylen::core::Json{{"day", 1}}));
+}
+
 // The checksum of a slot finds damage, not intent, so anyone can sign bytes that hold any field.
 class SaveSlotsForgeryTest : public ::testing::Test {
   protected:
