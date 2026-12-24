@@ -58,7 +58,7 @@ class Node {
     [[nodiscard]] bool hasTag(std::string_view tag) const;
     [[nodiscard]] std::vector<std::string> getTags() const;
 
-    // The parent is invalid for a node at the root of its tree. A node moves under a new parent of its tree after the children it has, keeping its local transform, or its place in the world with `keepWorld`. A node cannot move under itself or under one of its descendants, which throws `std::invalid_argument` and leaves the tree as it was.
+    // The parent is invalid for a node at the root of its tree. A node moves under a new parent of its tree after the children it has, keeping its local transform, or its place in the world with `keepWorld`. A node cannot move under itself or under one of its descendants, which throws `std::invalid_argument` and leaves the tree as it was. Under the parent that it has, it becomes the last child without an event.
     [[nodiscard]] Node getParent() const;
     void setParent(const Node& value, bool keepWorld = false);
     [[nodiscard]] std::vector<Node> getChildren() const;

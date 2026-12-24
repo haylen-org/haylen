@@ -408,7 +408,7 @@ Returns a list of the children, in order.
 
 ### node:reparent(parent, options)
 
-Moves the node and its subtree under `parent`, a node of the same tree, or to the root with `nil`, after the children the parent has. The node keeps its local transform, so it takes the same place relative to its new parent, unless the optional table `options` sets `keepWorld`, which keeps the place of the node in the world instead. A move under itself or one of its descendants raises `A node cannot move under itself or under one of its descendants.`, and a move with `keepWorld` under a parent scaled to nothing raises `A node cannot keep its place in the world under a parent scaled to nothing.`, both before anything changes.
+Moves the node and its subtree under `parent`, a node of the same tree, or to the root with `nil`, after the children the parent has. Under the parent that it has, it becomes the last child without an event. The node keeps its local transform, so it takes the same place relative to its new parent, unless the optional table `options` sets `keepWorld`, which keeps the place of the node in the world instead. A move under itself or one of its descendants raises `A node cannot move under itself or under one of its descendants.`, and a move with `keepWorld` under a parent scaled to nothing raises `A node cannot keep its place in the world under a parent scaled to nothing.`, both before anything changes.
 
 ```lua
 local m = require('haylen.math')

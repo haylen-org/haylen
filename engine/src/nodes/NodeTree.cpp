@@ -417,6 +417,11 @@ void NodeTree::setParent(std::uint32_t index, std::int32_t parent, bool keepWorl
     const bool wasEnabled = isEnabledAt(static_cast<std::int32_t>(index));
     moveSlot(index, parent, keepWorld);
 
+    // A node that its own parent takes again only becomes its last child, so no listener takes it for one that left.
+    if (previous == parent) {
+        return;
+    }
+
     const Node node = handle(static_cast<std::int32_t>(index));
     const std::uint64_t left = previous == kNone ? 0 : handle(previous).getKey();
     const std::uint64_t joined = parent == kNone ? 0 : handle(parent).getKey();

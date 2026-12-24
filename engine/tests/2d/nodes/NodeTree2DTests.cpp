@@ -78,6 +78,22 @@ TEST_F(NodeTree2DTest, KeepsItsPlaceInTheWorldUnderANewParentWhenAsked) {
     EXPECT_EQ(node.getParent(), parent);
 }
 
+TEST_F(NodeTree2DTest, OnlyMovesANodeToTheEndUnderTheParentThatItHas) {
+    const std::shared_ptr<NodeTree2D> tree = NodeTree2D::create();
+    const Node2D hand = tree->add({.name = "hand"});
+    Node2D first = hand.add({.name = "first"});
+    const Node2D second = hand.add({.name = "second"});
+    int heard = 0;
+    for (const nodes::NodeEvent event : {nodes::NodeEvent::ParentChanged, nodes::NodeEvent::ChildAdded, nodes::NodeEvent::ChildRemoved}) {
+        static_cast<void>(hand.on(event, [&heard](const nodes::Node&) { ++heard; }));
+        static_cast<void>(first.on(event, [&heard](const nodes::Node&) { ++heard; }));
+    }
+
+    first.setParent(hand);
+    EXPECT_EQ(hand.getChildren(), (std::vector<Node2D>{second, first}));
+    EXPECT_EQ(heard, 0);
+}
+
 // A character that faces left through a negative scale stays upright however its place in the world changes, so the app turns it back with its scale alone.
 TEST_F(NodeTree2DTest, KeepsAMirroredNodeUprightThroughItsWorldState) {
     const std::shared_ptr<NodeTree2D> tree = NodeTree2D::create();
