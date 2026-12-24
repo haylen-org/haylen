@@ -22,7 +22,7 @@ class FileSystemsService final : public FileSystemsProvider {
   public:
     FileSystemsService(MountedPackage& target, const core::LifetimesService& owners);
 
-    [[nodiscard]] HaylenHandle add(std::string_view scheme, PackageClient files, HaylenOwner owner) override;
+    [[nodiscard]] HaylenHandle add(std::string_view scheme, std::string_view name, PackageClient files, HaylenOwner owner) override;
     void remove(HaylenHandle fileSystem) override;
 
   private:

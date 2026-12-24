@@ -13,7 +13,10 @@
 #include "core/SinkCollector.hpp"
 #include "haylen/content/Error.hpp"
 #include "haylen/core/JsonValidator.hpp"
+#include "haylen/io/MemoryReader.hpp"
+#include "haylen/io/PackageReader.hpp"
 #include "haylen/io/Path.hpp"
+#include "storage/StorageFileReader.hpp"
 
 namespace haylen::storage {
 
@@ -127,6 +130,20 @@ std::string UserStorage::readText(std::string_view path) const {
     return std::string(bytes.begin(), bytes.end());
 }
 
+std::unique_ptr<io::PackageReader> UserStorage::openReader(std::string_view path) const {
+    if (codec.isPresent()) {
+        return std::make_unique<io::MemoryReader>(std::make_shared<const std::vector<std::uint8_t>>(read(path)));
+    }
+
+    const std::filesystem::path file = resolve(path);
+    std::error_code error;
+    if (!std::filesystem::is_regular_file(file, error)) {
+        throw std::runtime_error("The storage file \"" + std::string(path) + "\" was not found.");
+    }
+
+    return std::make_unique<StorageFileReader>(file, std::string(path));
+}
+
 // A failed write leaves the previous file and no temporary file behind, and its error names the relative path rather than the folder of the user.
 void UserStorage::write(std::string_view path, std::span<const std::uint8_t> bytes, Durability durability) {
     const std::filesystem::path file = resolve(path);
@@ -181,14 +198,12 @@ bool UserStorage::replace(const std::filesystem::path& file, const std::filesyst
         }
     }
 
-    // Windows refuses to replace or remove a file that another thread is replacing or reading, so those steps wait for each other. A file that another program holds fails the write.
+    // Windows refuses to replace or remove a file that another thread is replacing or reading whole, so those steps wait for each other, while a reader of ranges keeps the file it opened. A file that another program holds fails the write.
     {
         const std::scoped_lock lock(mutex);
-        std::filesystem::rename(temporary, file, error);
-    }
-
-    if (error) {
-        return false;
+        if (!content::StoreFile::replace(temporary, file)) {
+            return false;
+        }
     }
 
     if (durability == Durability::Durable) {

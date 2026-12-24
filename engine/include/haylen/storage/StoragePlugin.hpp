@@ -81,6 +81,7 @@ class StoragePlugin final : public core::Plugin {
         std::vector<Write> writes;
     };
 
+    static constexpr std::string_view kId = "haylen.storage";
     static constexpr std::string_view kHoldReason = "The storage writes the preferences and the resume state of the app and makes its files durable.";
     static constexpr std::string_view kPreferences = "the preferences";
     static constexpr std::string_view kFiles = "the files of the app";
@@ -111,7 +112,10 @@ class StoragePlugin final : public core::Plugin {
     HaylenObject userDataObject{};
     HaylenObject sharedContainerObject{};
     HaylenObject codecObject{};
+    HaylenObject fileSystemsObject{};
     core::Engine* running = nullptr;
+    // The mount of the file system of the scheme `storage`.
+    HaylenHandle storageMount = 0;
     std::vector<std::string> appGroups;
     std::map<std::string, std::unique_ptr<UserStorage>, std::less<>> sharedStorages;
 

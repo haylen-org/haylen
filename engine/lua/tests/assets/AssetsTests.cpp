@@ -72,6 +72,27 @@ TEST_F(AssetsTest, LoadsAssetsByTheirIds) {
 }
 
 // A source of Lua answers on every load whether a file is on the device and brings the others through its done function, while a failure fails the load, and every file is on the device once its connection ends.
+TEST_F(AssetsTest, MountsAFolderOfTheDiskUntilItsOwnerOrItsConnectionEnds) {
+    // clang-format off
+    fixture.runLua(R"(
+        storage = require('haylen.storage')
+        storage.writeText('mods/castle/content/data/notes.txt', 'castle')
+        storage.writeText('mods/island/content/data/notes.txt', 'island')
+        root = storage.root()
+        castle = {}
+        assets.addPackage(root .. '/mods/castle', {owner = castle})
+        island = assets.addPackage(root .. '/mods/island')
+    )");
+    // clang-format on
+    EXPECT_EQ(lua("return assets.text('data/notes.txt')"), "island");
+    EXPECT_EQ(lua("island:disconnect() return assets.text('data/notes.txt')"), "castle");
+    lua("castle = nil collectgarbage() collectgarbage()");
+    fixture.frames(1);
+    EXPECT_EQ(lua("return assets.text('data/notes.txt')"), "notes");
+    EXPECT_NE(lua("assets.addPackage('mods/castle')").find("is not absolute"), std::string::npos);
+    EXPECT_NE(lua("assets.addPackage(root .. '/mods/harbor')").find("No package is at"), std::string::npos);
+}
+
 TEST_F(AssetsTest, BringsAssetsThroughASourceOfLua) {
     // clang-format off
     lua(R"(

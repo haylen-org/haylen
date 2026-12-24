@@ -3,7 +3,10 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <cstddef>
+#include <cstring>
 #include <string>
+#include <vector>
 
 #include "haylen/content/Error.hpp"
 
@@ -104,6 +107,33 @@ bool StoreFile::isRemoved() const {
     }
 
     return info.DeletePending != 0 || info.NumberOfLinks == 0;
+}
+
+// Only a move with the semantics of POSIX takes the place of a file that a reader still has open. A file system without them, such as the one of a memory card, replaces a file that nothing has open.
+bool StoreFile::replace(const std::filesystem::path& source, const std::filesystem::path& target) {
+    HANDLE moved = CreateFileW(source.c_str(), DELETE | SYNCHRONIZE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (moved == INVALID_HANDLE_VALUE) {
+        return false;
+    }
+
+    // The structure ends with the name of the target, whose length follows it.
+    const std::wstring name = std::filesystem::absolute(target).make_preferred().wstring();
+    const std::size_t nameBytes = name.size() * sizeof(wchar_t);
+    std::vector<std::byte> memory(sizeof(FILE_RENAME_INFO) + nameBytes);
+    auto* info = reinterpret_cast<FILE_RENAME_INFO*>(memory.data());
+    info->Flags = FILE_RENAME_FLAG_REPLACE_IF_EXISTS | FILE_RENAME_FLAG_POSIX_SEMANTICS;
+    info->FileNameLength = static_cast<DWORD>(nameBytes);
+    std::memcpy(info->FileName, name.data(), nameBytes);
+    const bool replaced = SetFileInformationByHandle(moved, FileRenameInfoEx, info, static_cast<DWORD>(memory.size())) != 0;
+    const DWORD code = GetLastError();
+    CloseHandle(moved);
+
+    if (replaced) {
+        return true;
+    }
+
+    const bool unsupported = code == ERROR_INVALID_PARAMETER || code == ERROR_NOT_SUPPORTED || code == ERROR_INVALID_FUNCTION;
+    return unsupported && MoveFileExW(source.c_str(), target.c_str(), MOVEFILE_REPLACE_EXISTING) != 0;
 }
 
 void StoreFile::syncFolder(const std::filesystem::path&) {}

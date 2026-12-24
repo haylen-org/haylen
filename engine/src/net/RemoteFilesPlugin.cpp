@@ -19,7 +19,7 @@ RemoteFilesPlugin::RemoteFilesPlugin() = default;
 RemoteFilesPlugin::~RemoteFilesPlugin() = default;
 
 void RemoteFilesPlugin::define(core::PluginDefinition& definition) {
-    definition.setId("haylen.net.remote-files");
+    definition.setId(kId);
     definition.setName("Files of the network");
     definition.provide(*this);
     definition.require(io::FileSystemsClient::kName, fileSystemsObject);
@@ -33,8 +33,8 @@ void RemoteFilesPlugin::start(core::Engine& engine) {
     const std::string refusal = storage.isAvailable() ? std::string() : std::string("The storage of the app is unavailable, so files of the network have no room for their caches.");
     files = std::make_shared<RemoteFiles>(RemoteFiles::Setup{.jobs = engine.getJobs(), .client = engine.getService<NetPlugin>().getHttp(), .owner = getLifetime(), .folder = refusal.empty() ? storage.getRoot() : std::filesystem::path(), .refusal = refusal, .waits = port::Contract::hasThreads()});
     const io::FileSystemsClient fileSystems(fileSystemsObject);
-    httpFiles = fileSystems.add("http", RemoteFileSystem::lend(files), 0);
-    httpsFiles = fileSystems.add("https", RemoteFileSystem::lend(files), 0);
+    httpFiles = fileSystems.add("http", kId, RemoteFileSystem::lend(files), 0);
+    httpsFiles = fileSystems.add("https", kId, RemoteFileSystem::lend(files), 0);
 }
 
 void RemoteFilesPlugin::update(core::Engine&, const core::Plugin::StageContext&) {

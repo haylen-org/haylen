@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `2eb0f91609e9242c449fbc038434d3212b27f4a340722cea910ce7fc79d30b30`.
+// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `d171cefd43bcfc1aecdf69815aa71b8c21beb9d956b06b5f2c686bc903af6278`.
 #pragma once
 
 #include <cstdint>
@@ -41,15 +41,15 @@ class FileSystemsProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(std::string_view scheme, PackageClient fileSystem, HaylenOwner owner) = 0;
+    [[nodiscard]] virtual HaylenHandle add(std::string_view scheme, std::string_view name, PackageClient fileSystem, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle fileSystem) = 0;
 
   protected:
     FileSystemsProvider() = default;
 
   private:
-    static HaylenResult addEntry(void* self, HaylenString scheme, HaylenObject fileSystem, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, FileSystemsClient::kName, "add", {}}, [&] { *result = static_cast<FileSystemsProvider*>(self)->add(haylen::core::ContractValues::fromC(scheme), PackageClient(fileSystem), owner); });
+    static HaylenResult addEntry(void* self, HaylenString scheme, HaylenString name, HaylenObject fileSystem, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, FileSystemsClient::kName, "add", {}}, [&] { *result = static_cast<FileSystemsProvider*>(self)->add(haylen::core::ContractValues::fromC(scheme), haylen::core::ContractValues::fromC(name), PackageClient(fileSystem), owner); });
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle fileSystem, HaylenError* error) noexcept {

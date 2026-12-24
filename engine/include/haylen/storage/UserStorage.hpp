@@ -23,6 +23,10 @@
 #include "haylen/core/TaskHandle.hpp"
 #include "haylen/storage/FileCodecClient.hpp"
 
+namespace haylen::io {
+class PackageReader;
+}
+
 namespace haylen::storage {
 
 // Private, writable files of the current user and app. Writes are atomic, and `flush` makes them durable on platforms that buffer storage, such as the browser. A durable write also flushes the file and its folder to the disk before and after it replaces the file, so a loss of power leaves the old file or the new one, never an empty one. Temporary files that a crash left behind go when the storage opens, once they are old enough that no other process still writes them. Every call may run on any thread, and two writes of the same file never mix, also from another process, such as another app of an app group. A storage whose platform keeps the user data from the app, such as a web page whose user data another tab of the site holds, refuses every call with the sentence of the platform. Each operation has an asynchronous form, which runs on the I/O pool one at a time in the order it was queued and answers on the frame thread, so the frame thread never waits for the disk.
@@ -56,6 +60,9 @@ class UserStorage final {
     [[nodiscard]] bool exists(std::string_view path) const;
     [[nodiscard]] std::vector<std::uint8_t> read(std::string_view path) const;
     [[nodiscard]] std::string readText(std::string_view path) const;
+
+    // Opens a file to read it in ranges, so a file of any size streams in bounded memory. The reader goes on with the bytes that the file had when it opened, also once a write replaced it or it was removed. A storage with a codec decodes the whole file first and reads it from memory.
+    [[nodiscard]] std::unique_ptr<io::PackageReader> openReader(std::string_view path) const;
     void write(std::string_view path, std::span<const std::uint8_t> bytes, Durability durability = Durability::Atomic);
     void writeText(std::string_view path, std::string_view text, Durability durability = Durability::Atomic);
 

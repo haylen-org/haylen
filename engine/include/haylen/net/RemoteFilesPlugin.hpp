@@ -28,6 +28,8 @@ class RemoteFilesPlugin final : public core::Plugin {
     }
 
   private:
+    static constexpr std::string_view kId = "haylen.net.remote-files";
+
     void update(core::Engine& engine, const core::Plugin::StageContext& stage);
 
     HaylenObject fileSystemsObject{};

@@ -624,7 +624,7 @@ The services `haylen.graphics3d.Materials3D` and `Parameters3D` make materials a
 | `haylen.content.Stores` | Where the downloaded content stays. | - | [Below](#a-store-of-the-content) |
 | `haylen.content.UpdateScreens` | Screens that cover the first download. | - | [The update screen](../content/content.md#the-update-screen) |
 | `haylen.io.FileSystems` | File systems by scheme. | - | [File systems of plugins](architecture.md#file-systems-of-plugins) |
-| `haylen.io.Mounts` | Packages over the package of the app, such as mods. | - | [Mounted packages](architecture.md#mounted-packages) |
+| `haylen.io.Mounts` | Packages over the package of the app, such as mods, as an object of the plugin or as a folder or a zip file of the disk. | - | [Mounted packages](architecture.md#mounted-packages) |
 | `haylen.net.Authenticators` | Ways to sign the player in. | `contributes` | [Below](#an-authenticator) |
 | `haylen.net.HttpInterceptors` | Steps of every HTTP request. | `contributes` | [Interceptors](../network/networking.md#interceptors) |
 | `haylen.net.Matchmakers` | Places where players meet before a match. | `contributes` | [Below](#a-matchmaker) |

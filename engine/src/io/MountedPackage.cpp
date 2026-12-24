@@ -31,8 +31,9 @@ void MountedPackage::checkScheme(std::string_view scheme) const {
         throw std::invalid_argument(std::format("The scheme \"{}\" of a file system is no scheme of addresses. Name it with lowercase letters, digits, \"+\", \"-\" and \".\", starting with a letter, such as \"picked-file\".", scheme));
     }
 
-    if (fileSystems.contains(scheme)) {
-        throw std::invalid_argument(std::format("Another file system reads the addresses of the scheme \"{}\". Give the file system a scheme of its own.", scheme));
+    const auto holder = fileSystems.find(scheme);
+    if (holder != fileSystems.end()) {
+        throw std::invalid_argument(std::format("The file system \"{}\" reads the addresses of the scheme \"{}\". Give yours a scheme of its own.", holder->second->getName(), scheme));
     }
 }
 

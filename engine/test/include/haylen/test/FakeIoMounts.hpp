@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `f3bb21f3fb79325d4c2ad62ef049bc19f33da8a6f93ebfe18c468836e85b4b81`.
+// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `6e0a17bf7a6113a127636227b91f2387f89366f5ebf3b5dfdf4028c48dea8535`.
 #pragma once
 
 #include <functional>
@@ -14,6 +14,7 @@ class FakeIoMounts final : public haylen::io::MountsProvider {
   public:
     struct Answers {
         std::function<HaylenHandle(std::string_view name, haylen::io::PackageClient package, HaylenOwner owner)> add;
+        std::function<HaylenHandle(std::string_view path, HaylenOwner owner)> addPath;
         std::function<void(HaylenHandle mount)> remove;
     };
 
@@ -24,6 +25,14 @@ class FakeIoMounts final : public haylen::io::MountsProvider {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(name, package, owner);
+        }
+        return {};
+    }
+
+    [[nodiscard]] HaylenHandle addPath(std::string_view path, HaylenOwner owner) override {
+        calls.emplace_back("addPath");
+        if (answers.addPath) {
+            return answers.addPath(path, owner);
         }
         return {};
     }

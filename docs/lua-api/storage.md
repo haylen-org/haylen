@@ -30,6 +30,31 @@ Every path is relative to the storage folder, such as `'data/progress.json'`. Sl
 - An empty path raises `A storage path cannot be empty.`.
 - A path with the `.tmp` extension raises `The storage path "<path>" ends with ".tmp", which the storage keeps for the temporary files of its writes.`.
 
+#### Addresses
+
+Every function that takes the path of an asset takes the address of a file of the storage too: `storage://` followed by its path, such as `'storage://photos/7.png'`. So images, sounds, videos, fonts and JSON files that the app keeps load through [`haylen.assets`](assets.md) like the files of its package, and a long sound or a video streams from the disk in small parts.
+
+```lua
+local assets = require('haylen.assets')
+local async = require('async')
+local audio = require('haylen.audio')
+
+async.spawn(function()
+    local episode = assets.loadAsync('storage://podcasts/12.mp3', 'sound', {stream = true}):await()
+    if episode then
+        audio.play(episode, {bus = 'music'})
+    end
+end)
+```
+
+- An address never leaves the storage folder. A `..` that leaves it or an absolute path raises `The address "<address>" leaves the storage of the app. Name a file by its path inside the storage, such as "storage://podcasts/12.mp3".`, and an escaped slash, such as `%2F`, raises `The address "<address>" holds an escaped slash. Write the path in the storage with plain slashes, such as "storage://podcasts/12.mp3".`.
+- A missing file raises `The storage of the app holds no file at the address "<address>".`.
+- A link that leads out of the folder raises `The address "<address>" names a link that leads out of the storage of the app. Copy the file into the storage.`.
+- A write or a removal never disturbs what already reads the file, which goes on with the bytes it opened, as the [storage guide](../core/storage.md#files-as-assets) explains.
+- The files of an [app group](#storagesharedgroup) have no address.
+
+#### Temporary files
+
 Every write goes to a temporary sibling file with the `.tmp` extension first. The storage removes the temporary files that a crash left behind when the app starts, once they are more than an hour old, since a younger one may belong to another app that writes the same folder.
 
 ### JSON values

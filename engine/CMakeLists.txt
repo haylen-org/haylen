@@ -741,6 +741,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/io/FileReader.cpp
   src/io/FileSystemsService.cpp
   src/io/FilesService.cpp
+  src/io/FolderBounds.cpp
   src/io/LentPackageReader.cpp
   src/io/MemoryPackage.cpp
   src/io/MemoryReader.cpp
@@ -1077,6 +1078,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/storage/SaveSlots.cpp
   src/storage/SaveSlotsService.cpp
   src/storage/SettingsSectionsService.cpp
+  src/storage/StorageFileReader.cpp
+  src/storage/StorageFileSystem.cpp
   src/storage/StoragePlugin.cpp
   src/storage/StoredJson.cpp
   src/storage/UserStorage.cpp

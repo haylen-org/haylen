@@ -37,6 +37,18 @@ storage.writeText('logs/last-run.txt', 'Run ' .. stats.runs .. ' finished.')
 print(#storage.list('logs') .. ' log files.')
 ```
 
+### Files as assets
+
+The address `storage://` with the path of a file names that file wherever the engine takes the path of an asset. So a photo that the app downloaded loads with `assets.loadAsync('storage://photos/7.png')`, and a podcast streams with `assets.loadAsync('storage://podcasts/12.mp3', 'sound', {stream = true})`. The engine reads such a file in ranges, so a file of any size plays in little memory. Plugins of every language read the same addresses through `haylen.io.Files`.
+
+What reads a file keeps the file that it opened:
+
+- **The app writes the file again.** The write puts a whole new file in its place, and the old bytes stay for whoever reads them. A sound plays its old file to the end, and the next load reads the new one, once nothing holds the old sound.
+- **The app removes the file.** The sound that streams from it still plays to its end, and the disk frees the room after that.
+- **Something else writes into the file itself**, such as `fs.writeFile` of the module `fs`. The reader then meets the new bytes, and a file that became shorter ends the voice with the error `The storage file "<path>" became shorter while it was read. Write it through "haylen.storage", which puts a whole new file in its place and leaves the one that is read as it was.`.
+
+Two cases bring the whole file into memory. A page keeps every file of its storage in memory while it runs and copies the changes to the database of the browser, so a read in ranges there never waits, and a large library belongs on the server of the app instead. And a storage with a [codec](#encoding-the-files) decodes a file whole, since only the codec knows how its bytes lie, so the sound or the video then streams from memory.
+
 ### Frame thread or I/O pool
 
 Every file and slot function comes in two forms. The plain form, such as `storage.readJson`, works on the frame thread and returns when the disk is done. It suits small files read at a calm moment, such as the start of a scene. The form with the suffix `Async`, such as `storage.readJsonAsync`, does the same work on the I/O pool, a set of threads for slow input and output, and returns a promise at once. Use it for large files and for saves in the middle of play, so the frame never waits for the disk.

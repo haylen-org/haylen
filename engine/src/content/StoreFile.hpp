@@ -36,6 +36,9 @@ class StoreFile final {
     // Whether the platform removed the file from its folder while it was open, which keeps its bytes for this process alone until it closes.
     [[nodiscard]] bool isRemoved() const;
 
+    // Moves a file into the place of another one, or to a free place, in one step, and returns whether it did. Whoever has the replaced file open goes on reading its bytes.
+    [[nodiscard]] static bool replace(const std::filesystem::path& source, const std::filesystem::path& target);
+
     // Makes the entries of a folder durable, so a file created in it survives a loss of power. Windows keeps them with the files.
     static void syncFolder(const std::filesystem::path& folder);
 

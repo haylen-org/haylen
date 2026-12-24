@@ -31,6 +31,9 @@ class Package {
     [[nodiscard]] static std::unique_ptr<Package> openZip(std::vector<std::uint8_t> bytes, std::string name, std::optional<std::string> location = std::nullopt);
     [[nodiscard]] static std::unique_ptr<Package> open(const std::filesystem::path& path, std::optional<std::string> location = std::nullopt);
 
+    // Opens a folder or a zip archive that comes from someone else than the developer of the app, such as a mod, like `open`, where a link that leads out of the folder names no file.
+    [[nodiscard]] static std::unique_ptr<Package> openForeign(const std::filesystem::path& path);
+
     [[nodiscard]] virtual std::string_view getName() const noexcept = 0;
     [[nodiscard]] virtual bool exists(std::string_view path) const = 0;
     [[nodiscard]] virtual std::uint64_t getFileSize(std::string_view path) const = 0;

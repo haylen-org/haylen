@@ -9,6 +9,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <vector>
 
 #include "haylen/contract/HaylenContract.h"
@@ -19,12 +20,18 @@
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/core/PluginSet.hpp"
+#include "haylen/io/FileSystemsClient.hpp"
+#include "haylen/io/MemoryPackage.hpp"
+#include "haylen/io/Package.hpp"
 #include "haylen/storage/FileCodecClient.hpp"
 #include "haylen/storage/FileCodecProvider.hpp"
 #include "haylen/storage/FilesClient.hpp"
 #include "haylen/storage/SaveSlotsClient.hpp"
 #include "haylen/storage/UserStorage.hpp"
+#include "support/ContractFailure.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/PluginPackage.hpp"
+#include "support/TemporaryDirectory.hpp"
 #include "support/TestApplication.hpp"
 
 namespace haylen::storage {
@@ -130,6 +137,52 @@ TEST_F(StorageFilesTest, ACodecEncodesWhatTheStorageWritesAndReadsTheFilesOfBefo
 
     std::ofstream(storage.getRoot() / "old.txt", std::ios::binary) << "from before";
     EXPECT_EQ(storage.readText("old.txt"), "from before");
+    EXPECT_EQ(fixture.engine().getPackage().readAssetText("storage://notes.txt"), "secret plan");
+}
+
+TEST_F(StorageFilesTest, AnAddressReadsAFileOfTheStorageAsAnAsset) {
+    test::EngineFixture fixture({{"haylen.json", std::string(kManifest)}});
+    fixture.frames(1);
+    const io::Package& package = fixture.engine().getPackage();
+    fixture.engine().getStorage().writeText("replays/last.txt", "jump");
+    EXPECT_EQ(package.readAssetText("storage://replays/last.txt"), "jump");
+    EXPECT_EQ(package.listAssets("storage://replays"), std::vector<std::string>{"storage://replays/last.txt"});
+    EXPECT_FALSE(package.assetExists("storage://replays/first.txt"));
+    EXPECT_EQ(test::ContractFailure::codeOf([&] { static_cast<void>(package.readAssetText("storage://replays/first.txt")); }), "notFound");
+
+    // An address never leaves the storage.
+    for (const std::string_view address : {"storage://../other/save.txt", "storage://replays/../../save.txt", "storage:///etc/hosts", "storage://C:/save.txt", "storage://replays%2F..%2Fsave.txt", "storage://replays%5clast.txt"}) {
+        EXPECT_EQ(test::ContractFailure::codeOf([&] { static_cast<void>(package.readAssetText(address)); }), "invalid") << address;
+    }
+
+    // The scheme belongs to the storage, whose name a plugin that asks for it reads.
+    io::MemoryPackage files{"other-storage", {}};
+    test::PluginPackage other{files};
+    try {
+        static_cast<void>(fixture.engine().getClient<io::FileSystemsClient>().add("storage", "other-storage", other.getClient(), 0));
+        FAIL() << "A plugin took the scheme of the storage.";
+    } catch (const core::ContractError& error) {
+        EXPECT_NE(std::string(error.what()).find("\"haylen.storage\""), std::string::npos) << error.what();
+    }
+}
+
+TEST_F(StorageFilesTest, AnAddressFollowsNoLinkOutOfTheStorage) {
+    test::EngineFixture fixture({{"haylen.json", std::string(kManifest)}});
+    fixture.frames(1);
+    const io::Package& package = fixture.engine().getPackage();
+    const test::TemporaryDirectory outside;
+    outside.write("diary.txt", "private");
+    UserStorage& storage = fixture.engine().getStorage();
+    storage.writeText("notes.txt", "mine");
+    std::error_code error;
+    std::filesystem::create_symlink(outside.getPath() / "diary.txt", storage.getRoot() / "diary.txt", error);
+    if (error) {
+        GTEST_SKIP() << "The system lets this account make no symbolic link.";
+    }
+
+    EXPECT_FALSE(package.assetExists("storage://diary.txt"));
+    EXPECT_EQ(test::ContractFailure::codeOf([&] { static_cast<void>(package.readAssetText("storage://diary.txt")); }), "invalid");
+    EXPECT_EQ(package.listAssets("storage://"), std::vector<std::string>{"storage://notes.txt"});
 }
 
 } // namespace haylen::storage

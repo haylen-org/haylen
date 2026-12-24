@@ -23,6 +23,7 @@ class MountsService final : public MountsProvider {
     MountsService(MountedPackage& target, const core::LifetimesService& owners);
 
     [[nodiscard]] HaylenHandle add(std::string_view name, PackageClient files, HaylenOwner owner) override;
+    [[nodiscard]] HaylenHandle addPath(std::string_view path, HaylenOwner owner) override;
     void remove(HaylenHandle mount) override;
 
   private:

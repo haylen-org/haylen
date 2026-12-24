@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `7b86d212a9519828994c58cbc6922fe325625d5d81f763f9a47b31b0087f87e4`.
+// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `50484382a4d14c2d758c0285c93f08845d9714b2c83d2a0d8b534e6c9416003f`.
 #pragma once
 
 #include <cstdint>
@@ -12,7 +12,7 @@
 
 namespace haylen::io {
 
-// The client of the service `haylen.io.Mounts`, which calls the table of its provider. The packages that plugins mount over the package of the app, such as a mod or the content that a user made, whose files cover the files of the same paths in the package of the app and in the packages mounted before them. A mount covers the files that the app reads after it, so an asset that already loaded keeps what it read.
+// The client of the service `haylen.io.Mounts`, which calls the table of its provider. The packages that plugins mount over the package of the app, such as a mod or the content that a user made, each one a package that the plugin writes or a folder or a zip file of the disk, whose files cover the files of the same paths in the package of the app and in the packages mounted before them. A mount covers the files that the app reads after it, so an asset that already loaded keeps what it read.
 class MountsClient final {
   public:
     static constexpr std::string_view kName = "haylen.io.Mounts";
@@ -32,6 +32,14 @@ class MountsClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->add(self, haylen::core::ContractValues::toC(name), package.getObject(), owner, &result, failure.getError());
         failure.check(code, kName, "add");
+        return result;
+    }
+
+    [[nodiscard]] HaylenHandle addPath(std::string_view path, HaylenOwner owner) const {
+        HaylenHandle result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->addPath(self, haylen::core::ContractValues::toC(path), owner, &result, failure.getError());
+        failure.check(code, kName, "addPath");
         return result;
     }
 

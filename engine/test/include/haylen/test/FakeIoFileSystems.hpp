@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `98004491c00b0ae3c8a3db93e7e40214d567d66de8beb5a69e03fb7d1a876dcb`.
+// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `cb5e271940597d8fa88a5c0ec7eca33778ff706bb41c29fd0e85c24013ae0202`.
 #pragma once
 
 #include <functional>
@@ -13,17 +13,17 @@ namespace haylen::test {
 class FakeIoFileSystems final : public haylen::io::FileSystemsProvider {
   public:
     struct Answers {
-        std::function<HaylenHandle(std::string_view scheme, haylen::io::PackageClient fileSystem, HaylenOwner owner)> add;
+        std::function<HaylenHandle(std::string_view scheme, std::string_view name, haylen::io::PackageClient fileSystem, HaylenOwner owner)> add;
         std::function<void(HaylenHandle fileSystem)> remove;
     };
 
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(std::string_view scheme, haylen::io::PackageClient fileSystem, HaylenOwner owner) override {
+    [[nodiscard]] HaylenHandle add(std::string_view scheme, std::string_view name, haylen::io::PackageClient fileSystem, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
-            return answers.add(scheme, fileSystem, owner);
+            return answers.add(scheme, name, fileSystem, owner);
         }
         return {};
     }

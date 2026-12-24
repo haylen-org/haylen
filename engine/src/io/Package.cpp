@@ -76,6 +76,17 @@ std::unique_ptr<Package> Package::open(const std::filesystem::path& path, std::o
     return openZip(path, std::move(location));
 }
 
+std::unique_ptr<Package> Package::openForeign(const std::filesystem::path& path) {
+    std::error_code error;
+    if (!std::filesystem::is_directory(path, error)) {
+        return openZip(path);
+    }
+
+    std::filesystem::path resolved = std::filesystem::canonical(path);
+    std::string named = resolvedText(resolved);
+    return std::make_unique<DirectoryPackage>(std::move(resolved), std::move(named), DirectoryPackage::Links::Inside);
+}
+
 std::string Package::resolvedText(const std::filesystem::path& resolved) {
     const std::u8string text = resolved.u8string();
     return {reinterpret_cast<const char*>(text.data()), text.size()};
@@ -152,6 +163,11 @@ std::string Package::readAssetText(std::string_view path) const {
 
 // The folder is normalized on its own like every asset path, so `..` never climbs out of the content folder, and the files of the content of a plugin keep the prefix of the plugin.
 std::vector<std::string> Package::listAssets(std::string_view directory) const {
+    // The file system of an address writes the addresses of its files.
+    if (!Path::scheme(directory).empty()) {
+        return list(directory);
+    }
+
     const std::string folder = Path::assetFolder(directory);
     checkPlugin(directory);
     std::vector<std::string> assets = list(folder);

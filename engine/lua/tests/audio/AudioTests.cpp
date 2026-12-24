@@ -17,6 +17,23 @@ namespace haylen::lua::audio {
 
 class AudioTest : public haylen::audio::MixerFixture {};
 
+TEST_F(AudioTest, StreamsASoundOfTheStorageByItsAddress) {
+    const std::vector<std::uint8_t> talk = test::TestFiles::wav(kRate, 2, makeSignal(48000, 2, 0.25F));
+    test::LuaFixture fixture({{"content/talk.wav", std::string(talk.begin(), talk.end())}});
+    // clang-format off
+    fixture.runLua(R"(
+        assets = require('haylen.assets')
+        storage = require('haylen.storage')
+        storage.writeText('podcasts/12.wav', assets.bytes('talk.wav'))
+        require('async').spawn(function() episode = assets.loadAsync('storage://podcasts/12.wav', 'sound', {stream = true}):await() end)
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return episode ~= nil") == "true"; }));
+    EXPECT_EQ(fixture.lua("return tostring(episode.streamed) .. ' ' .. episode.frameCount"), "true 48000");
+    EXPECT_EQ(fixture.lua("return table.concat(assets.list('storage://podcasts'), ',')"), "storage://podcasts/12.wav");
+    EXPECT_NE(fixture.lua("assets.load('storage://../12.wav', 'sound')").find("leaves the storage of the app"), std::string::npos);
+}
+
 TEST_F(AudioTest, PlaysSoundsFromLua) {
     const std::vector<std::uint8_t> hit = test::TestFiles::wav(kRate, 1, makeSignal(4800, 1, 0.5F));
     const std::vector<std::uint8_t> theme = test::TestFiles::wav(kRate, 2, makeSignal(48000, 2, 0.25F));

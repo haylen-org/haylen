@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `2d42d827d6f61a9b33bc3316670251efe64d5c22f8f68a36c7e609f89f9c15bc`.
+// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `5a5ca89d71e0ef9fa03810e5617544c1a5ed7b732fc9eb4b88bba82bb46118bf`.
 #pragma once
 
 #include <cstdint>
@@ -42,6 +42,7 @@ class MountsProvider {
     }
 
     [[nodiscard]] virtual HaylenHandle add(std::string_view name, PackageClient package, HaylenOwner owner) = 0;
+    [[nodiscard]] virtual HaylenHandle addPath(std::string_view path, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle mount) = 0;
 
   protected:
@@ -52,12 +53,16 @@ class MountsProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MountsClient::kName, "add", {}}, [&] { *result = static_cast<MountsProvider*>(self)->add(haylen::core::ContractValues::fromC(name), PackageClient(package), owner); });
     }
 
+    static HaylenResult addPathEntry(void* self, HaylenString path, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MountsClient::kName, "addPath", {}}, [&] { *result = static_cast<MountsProvider*>(self)->addPath(haylen::core::ContractValues::fromC(path), owner); });
+    }
+
     static HaylenResult removeEntry(void* self, HaylenHandle mount, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MountsClient::kName, "remove", {}}, [&] { static_cast<MountsProvider*>(self)->remove(mount); });
     }
 
     [[nodiscard]] static const HaylenIoMountsTable& getTable() noexcept {
-        static constexpr HaylenIoMountsTable table{.add = &MountsProvider::addEntry, .remove = &MountsProvider::removeEntry};
+        static constexpr HaylenIoMountsTable table{.add = &MountsProvider::addEntry, .addPath = &MountsProvider::addPathEntry, .remove = &MountsProvider::removeEntry};
         return table;
     }
 };

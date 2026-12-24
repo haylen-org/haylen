@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `35b3e526a46779ce155864fcbe152b3388347fa0dfbe827b2ae511cefc756c62`.
+// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `9694532e846f840d743ae91469651e8f381e135d08c7eb1b6fb63dd7670a84ee`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -48,7 +48,7 @@ typedef struct HaylenIoPackageReaderTable {
 // The qualified name by which plugins provide and require the service whose table is `HaylenIoFilesTable`.
 static const char HAYLEN_IO_FILES_SERVICE[] = "haylen.io.Files";
 
-// The files of the app that plays, with the packages that plugins mount over it and the file systems that they mount by scheme, which plugins and language runtimes read in ranges from any thread, so a file of any size streams in bounded memory, such as the bank of a sound engine or the next source of a language. The content of a protected release arrives as it was before the release protected it.
+// The files of the app that plays, with the packages that plugins mount over it and the file systems of each scheme, which plugins and language runtimes read in ranges from any thread, so a file of any size streams in bounded memory, such as the bank of a sound engine or the next source of a language. The content of a protected release arrives as it was before the release protected it.
 typedef struct HaylenIoFilesTable {
     // Answers whether the app holds an asset, or fails with `invalid` for a path that names none.
     HaylenResult (*exists)(void* self, HaylenString path, bool* result, HaylenError* error);
@@ -65,10 +65,12 @@ typedef struct HaylenIoFilesTable {
 // The qualified name by which plugins provide and require the service whose table is `HaylenIoMountsTable`.
 static const char HAYLEN_IO_MOUNTS_SERVICE[] = "haylen.io.Mounts";
 
-// The packages that plugins mount over the package of the app, such as a mod or the content that a user made, whose files cover the files of the same paths in the package of the app and in the packages mounted before them. A mount covers the files that the app reads after it, so an asset that already loaded keeps what it read.
+// The packages that plugins mount over the package of the app, such as a mod or the content that a user made, each one a package that the plugin writes or a folder or a zip file of the disk, whose files cover the files of the same paths in the package of the app and in the packages mounted before them. A mount covers the files that the app reads after it, so an asset that already loaded keeps what it read.
 typedef struct HaylenIoMountsTable {
     // Mounts a package over the package of the app and the packages mounted before it, under an owner whose end removes the mount.
     HaylenResult (*add)(void* self, HaylenString name, HaylenObject package, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Mounts a folder or a zip file of the disk, such as a mod that a store installed, as `add` mounts the package of a plugin, over the package of the app and the packages mounted before it. The files keep their paths from the root of the package, such as `content/textures/hero.png`. A path that leaves the folder and a link that leads out of it name no file, so a mod reads nothing of the machine besides its own files.
+    HaylenResult (*addPath)(void* self, HaylenString path, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
     // Removes a mount, so the files of its package no longer cover others.
     HaylenResult (*remove)(void* self, HaylenHandle mount, HaylenError* error);
 } HaylenIoMountsTable;
@@ -76,10 +78,10 @@ typedef struct HaylenIoMountsTable {
 // The qualified name by which plugins provide and require the service whose table is `HaylenIoFileSystemsTable`.
 static const char HAYLEN_IO_FILE_SYSTEMS_SERVICE[] = "haylen.io.FileSystems";
 
-// The file systems that plugins mount by scheme, each of which reads the files of the addresses of its scheme, such as a file that the person picked on Android by its `content://` address, a file of Apple platforms that a security-scoped URL opens or a file handle of the browser. An asset and every read of the files of the app take such an address in place of a path, and the engine hands the address to the file system as it is, which streams its bytes without a copy of the whole file.
+// The file systems that plugins mount by scheme, each of which reads the files of the addresses of its scheme, as the engine reads `http`, `https` and, for the files that the app keeps, `storage`, such as a file that the person picked on Android by its `content://` address, a file of Apple platforms that a security-scoped URL opens or a file handle of the browser. An asset and every read of the files of the app take such an address in place of a path, and the engine hands the address to the file system as it is, which streams its bytes without a copy of the whole file.
 typedef struct HaylenIoFileSystemsTable {
-    // Mounts a file system for the addresses of a scheme that no other file system reads, under an owner whose end removes it.
-    HaylenResult (*add)(void* self, HaylenString scheme, HaylenObject fileSystem, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Mounts a file system for the addresses of a scheme that no other file system reads, under an owner whose end removes it. A scheme that another one reads fails with `invalid` and the name of the one that holds it.
+    HaylenResult (*add)(void* self, HaylenString scheme, HaylenString name, HaylenObject fileSystem, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
     // Removes a file system, so no file system reads the addresses of its scheme.
     HaylenResult (*remove)(void* self, HaylenHandle fileSystem, HaylenError* error);
 } HaylenIoFileSystemsTable;

@@ -69,6 +69,7 @@ class AssetsBinding final {
     static int cachedCount(lua_State* L);
     static int loaded(lua_State* L);
     static int pendingCount(lua_State* L);
+    static int addPackage(lua_State* L);
     static int addSource(lua_State* L);
     static int addExtensions(lua_State* L);
     static int addType(lua_State* L);

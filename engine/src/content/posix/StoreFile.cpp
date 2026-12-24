@@ -5,6 +5,7 @@
 #include <unistd.h>
 
 #include <cerrno>
+#include <cstdio>
 #include <cstring>
 #include <string>
 
@@ -100,6 +101,10 @@ bool StoreFile::isRemoved() const {
     }
 
     return status.st_nlink == 0;
+}
+
+bool StoreFile::replace(const std::filesystem::path& source, const std::filesystem::path& target) {
+    return std::rename(source.c_str(), target.c_str()) == 0;
 }
 
 void StoreFile::syncFolder(const std::filesystem::path& folder) {

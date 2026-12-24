@@ -25,6 +25,7 @@
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/NamedRegistry.hpp"
+#include "haylen/io/FileSystemsClient.hpp"
 #include "haylen/platform/UserDataClient.hpp"
 #include "haylen/storage/FileCodecClient.hpp"
 #include "haylen/storage/FilesClient.hpp"
@@ -41,6 +42,7 @@
 #include "storage/ResumeStoreService.hpp"
 #include "storage/SaveSlotsService.hpp"
 #include "storage/SettingsSectionsService.hpp"
+#include "storage/StorageFileSystem.hpp"
 
 namespace haylen::storage {
 
@@ -49,7 +51,7 @@ StoragePlugin::StoragePlugin() : preferencesService(std::make_unique<Preferences
 StoragePlugin::~StoragePlugin() = default;
 
 void StoragePlugin::define(core::PluginDefinition& definition) {
-    definition.setId("haylen.storage");
+    definition.setId(kId);
     definition.setName("Storage");
     definition.provide(*this);
     definition.provide(FilesClient::kName, filesService->getObject());
@@ -63,6 +65,7 @@ void StoragePlugin::define(core::PluginDefinition& definition) {
     definition.require(platform::UserDataClient::kName, userDataObject);
     definition.require(SharedContainerClient::kName, sharedContainerObject, core::PluginDefinition::Need::Optional);
     definition.require(FileCodecClient::kName, codecObject, core::PluginDefinition::Need::Optional);
+    definition.require(io::FileSystemsClient::kName, fileSystemsObject);
     definition.readSection(kSection);
 }
 
@@ -97,6 +100,7 @@ void StoragePlugin::start(core::Engine& engine) {
     readSection(engine);
     owner = core::LifetimesClient(lifetimesObject).create({});
     engine.getStorage().setCodec(FileCodecClient(codecObject));
+    storageMount = io::FileSystemsClient(fileSystemsObject).add(StorageFileSystem::kScheme, kId, StorageFileSystem::lend(engine.getStorage()), 0);
     saveSlots = std::make_unique<SaveSlots>(engine.getStorage());
     filesService->start(engine.getStorage(), engine.getKernel().getLifetimes());
     slotsService->start(*saveSlots, engine.getKernel().getLifetimes());
@@ -198,6 +202,7 @@ void StoragePlugin::stop(core::Engine& engine) {
         writes->finish();
     }
 
+    io::FileSystemsClient(fileSystemsObject).remove(std::exchange(storageMount, 0));
     filesService->stop();
     slotsService->stop();
     engine.getStorage().setCodec({});

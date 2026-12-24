@@ -133,6 +133,29 @@ Some audio stays with the media player of the platform, which a plugin brings: A
 
 A remote sound plays on in the background like every sound, in an app that declares that it plays there, as [playing in the background](#playing-in-the-background) describes. The voice goes on when the window of the app goes away, such as the scene of an iPhone that the person closed while a station plays.
 
+### Sounds of the storage
+
+A sound that the app keeps in its [storage](../core/storage.md#files-as-assets), such as a podcast that the person downloaded, loads by its address and streams like a sound of the package:
+
+```lua
+local assets = require('haylen.assets')
+local async = require('async')
+local audio = require('haylen.audio')
+
+async.spawn(function()
+    local episode, message = assets.loadAsync('storage://podcasts/12.mp3', 'sound', {stream = true}):await()
+    if episode then
+        audio.play(episode, {bus = 'music'})
+    else
+        print('The episode does not play: ' .. message)
+    end
+end)
+```
+
+Load a long file this way and not with `audio.newSound`. The function `audio.newSound` takes bytes, so the app would first read the whole file into the memory of Lua, and it opens the sound on the frame thread, which waits meanwhile. The address opens the file on a worker thread and keeps only the window and the ring of each voice, whatever the length of the file.
+
+The voice plays the file that it opened. When the app writes the file again or removes it, the voice still plays the old one to its end. Code that cuts the file in place, without the module `haylen.storage`, ends the voice with an engine error that names the file.
+
 ### Sounds made at run time
 
 A sound can also come from bytes in memory, such as a recording that a plugin returns, or audio that the app downloaded or made itself. The function [`audio.newSound(bytes, options)`](../lua-api/audio.md#audionewsoundbytes-options) decodes the bytes of a WAV, Ogg Vorbis, MP3 or FLAC file, or streams them with `stream = true`. It also takes raw samples, as 32-bit floats or 16-bit integers, with their sample rate and channels.

@@ -31,10 +31,10 @@ class MountedPackage final : public Package {
     // Whether a mounted package holds the file, whose bytes the package of the app then never gives. Mounts change on the frame thread, which alone asks.
     [[nodiscard]] bool isCovered(std::string_view path) const;
 
-    // Throws `std::invalid_argument` for a text that is no scheme and for a scheme that a mounted file system reads.
+    // Throws `std::invalid_argument` for a text that is no scheme and for a scheme that a mounted file system reads, which the sentence names.
     void checkScheme(std::string_view scheme) const;
 
-    // Mounts the file system of a scheme that `checkScheme` takes, and throws as it does for any other.
+    // Mounts the file system of a scheme that `checkScheme` takes under the name of the file system, and throws as it does for any other.
     void mountFileSystem(std::string scheme, std::shared_ptr<const Package> fileSystem);
 
     // Removes the mount of the file system, which goes once no read holds it anymore.

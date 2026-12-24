@@ -12,7 +12,13 @@ local assets = require('haylen.assets')
 
 Every path is relative to the `content/` folder of the app package and never includes the `content/` prefix. So the file `content/images/hero.png` loads as `'images/hero.png'`. Slashes and backslashes both separate folders.
 
-A path may also be the address of a file of a file system that a plugin mounts, such as `'picked://shots/12'` for a picture that the person picked, which the plugin reads as it is, as [file systems of plugins](../core/architecture.md#file-systems-of-plugins) describes. Such a file is always on the device.
+A path may also be an address, whose scheme names the file system that reads the file:
+
+| Scheme | Files |
+| --- | --- |
+| `storage` | The files that the app keeps in its [storage](storage.md#addresses), such as `'storage://podcasts/12.mp3'`. |
+| `http`, `https` | The files of a server, which only an asynchronous load reads, as [file systems of plugins](../core/architecture.md#file-systems-of-plugins) describes. |
+| Any other | The files of a [file system of a plugin](../core/architecture.md#file-systems-of-plugins), such as `'picked://shots/12'` for a picture that the person picked, which the plugin reads as it is. |
 
 - An absolute path raises `The path "<path>" must be relative.`.
 - A `..` segment that leaves the folder raises `The path "<path>" must stay inside its root folder.`.
@@ -570,6 +576,32 @@ local island = assets.load('maps/island.heights', 'maps.heightMap')
 print(island.type, island.path, island.value.width)
 ```
 
+### Packages over the app
+
+A folder or a zip file of the disk mounts over the package of the app, such as a mod that the person installed or a level pack that a store delivered. Its files cover the files of the app with the same paths.
+
+#### assets.addPackage(path, options)
+
+Mounts the folder or the zip file at the absolute `path` and returns a [`Connection`](signal.md#connection) that removes it. The package holds its files at the paths of an app package, so its `content/textures/hero.png` covers the hero of the app, and its `source/levels/cave.lua` the module `levels.cave`. The package mounted last covers the ones before it, and [`assets.list`](#assetslistfolder) lists the files of every one. A mount covers what loads after it, so mount the packages before the scene that uses them, and call [`assets.reload`](#assetsreloadpath) for what is in use. The table `options` takes `owner`, whose end removes the package, and any other key raises `Unknown option "<key>".`.
+
+The app reads nothing of the machine besides the files of the package: a path with `..` out of the folder is refused, and a link that leads out of it names no file. A mod still runs its Lua modules with the rights of the app, so mount only what the person chose to install.
+
+```lua
+local assets = require('haylen.assets')
+local storage = require('haylen.storage')
+
+local mods = {}
+
+function mods:start()
+    for _, name in ipairs({'castle', 'harbor.zip'}) do
+        local mod = assets.addPackage(storage.root() .. '/mods/' .. name, {owner = self})
+        print(name, mod.connected)
+    end
+end
+
+return mods
+```
+
 ### Sources
 
 A source tells the assets which files are on the device and brings the others, such as the files of a catalog that a script downloads from a server of the app. The content plugin is the source of every app, as [delivery](../content/loading.md#delivery) describes, and a source added later answers in its place while it lives.
@@ -1107,6 +1139,10 @@ end)
 | `Font data is not a valid TrueType or OpenType font.` | A `.ttf` or `.otf` file has no glyphs, no character map, no outlines or no ascender above its descender, as the [text guide](../graphics/text.md#fonts-from-any-package) explains. |
 | `The face of a TrueType font is an index from 0.` | The `face` of a font is negative. |
 | `The font data holds <count> faces, so it has no face <face>.` | The `face` of a font is past the faces of its collection. |
+| `The path "<path>" of a mounted package is not absolute. Name the whole path of its folder or of its zip file.` | The path of `assets.addPackage` is relative. |
+| `No package is at "<path>". Mount a folder or a zip file with the files of a package, such as "content/textures/hero.png".` | Nothing lies at the path of `assets.addPackage`. |
+| `The package archive "<name>" is damaged or is not a zip file. Make it again, such as with "haylen app zip".` | The file of `assets.addPackage` is no zip file. |
+| `The package file "<file>" is a link that leads out of the folder of its package, which the app does not follow. Put the file itself into the folder.` | A folder of `assets.addPackage` holds a link to a file outside it, and the app read it. |
 | `An asset source needs the function "isLocal", which tells whether the file of an asset is on the device.` | The table of `assets.addSource` has no function `isLocal`. |
 | `An asset source needs the function "acquire", which brings the files of the assets that are not on the device.` | The table of `assets.addSource` has no function `acquire`. |
 | `The function "isLocal" of an asset source must return true or false.` | The function `isLocal` of a source returned another value, which fails the load that asked. |

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `81d64de091dc099aab7db5beab7a24ef662eee269f71f7d824cd9ec379a0391e`.
+// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `2767de9a29bb1bd6c2d5fefc08d5ea13c673448eff124f63ce4f784829abdad9`.
 #pragma once
 
 #include <cstdint>
@@ -13,7 +13,7 @@
 
 namespace haylen::io {
 
-// The client of the service `haylen.io.Files`, which calls the table of its provider. The files of the app that plays, with the packages that plugins mount over it and the file systems that they mount by scheme, which plugins and language runtimes read in ranges from any thread, so a file of any size streams in bounded memory, such as the bank of a sound engine or the next source of a language. The content of a protected release arrives as it was before the release protected it.
+// The client of the service `haylen.io.Files`, which calls the table of its provider. The files of the app that plays, with the packages that plugins mount over it and the file systems of each scheme, which plugins and language runtimes read in ranges from any thread, so a file of any size streams in bounded memory, such as the bank of a sound engine or the next source of a language. The content of a protected release arrives as it was before the release protected it.
 class FilesClient final {
   public:
     static constexpr std::string_view kName = "haylen.io.Files";

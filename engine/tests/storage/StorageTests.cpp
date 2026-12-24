@@ -9,8 +9,10 @@
 #include <functional>
 #include <iterator>
 #include <limits>
+#include <memory>
 #include <mutex>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -18,6 +20,7 @@
 
 #include "haylen/core/Fnv1a.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/io/PackageReader.hpp"
 #include "haylen/storage/Preferences.hpp"
 #include "haylen/storage/ResumeState.hpp"
 #include "haylen/storage/SaveSlots.hpp"
@@ -625,6 +628,41 @@ TEST(UserStorageTest, ReadsAndWritesOfTheSameFileOnTwoThreadsNeverMix) {
     writer.join();
     EXPECT_EQ(failure, "");
     EXPECT_EQ(storage.list(""), (std::vector<std::string>{"shared.bin"}));
+}
+
+// A sound that streams from the storage plays the file it opened to its end, whatever the app writes meanwhile.
+TEST(UserStorageTest, AReaderKeepsTheFileItOpenedOverAWriteAndARemoval) {
+    const test::TemporaryDirectory directory;
+    core::JobSystem jobs{[](const std::string& error) { ADD_FAILURE() << error; }};
+    UserStorage storage(jobs, directory.getPath());
+    // clang-format off
+    const auto readAll = [](io::PackageReader& reader) {
+        std::string text(static_cast<std::size_t>(reader.getSize()), ' ');
+        EXPECT_EQ(reader.read(0, std::span(reinterpret_cast<std::uint8_t*>(text.data()), text.size())), text.size());
+        return text;
+    };
+    // clang-format on
+
+    storage.writeText("take.wav", "the first take");
+    const std::unique_ptr<io::PackageReader> first = storage.openReader("take.wav");
+    storage.writeText("take.wav", "second");
+    const std::unique_ptr<io::PackageReader> second = storage.openReader("take.wav");
+    EXPECT_TRUE(storage.remove("take.wav"));
+    EXPECT_EQ(readAll(*first), "the first take");
+    EXPECT_EQ(readAll(*second), "second");
+    EXPECT_THROW(static_cast<void>(storage.openReader("take.wav")), std::runtime_error);
+
+    // Code that writes the file itself, without the storage, may cut it under a reader, which says so.
+    storage.writeText("cut.wav", "a long recording");
+    const std::unique_ptr<io::PackageReader> cut = storage.openReader("cut.wav");
+    std::filesystem::resize_file(directory.getPath() / "cut.wav", 4);
+    std::vector<std::uint8_t> bytes(16);
+    try {
+        static_cast<void>(cut->read(0, bytes));
+        FAIL() << "A reader read bytes that its file no longer holds.";
+    } catch (const std::runtime_error& error) {
+        EXPECT_NE(std::string(error.what()).find("\"cut.wav\" became shorter"), std::string::npos) << error.what();
+    }
 }
 
 } // namespace haylen::storage
