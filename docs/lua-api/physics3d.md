@@ -311,7 +311,7 @@ A call with options while the physics world lives raises `The world already has 
 | `maxBodies` | integer | `10240` | The most bodies the world holds, from 1 to 8388607. |
 | `maxBodyPairs` | integer | `65536` | The most pairs of bodies whose bounds touch in one step, from 1 to 8388607. |
 | `maxContactConstraints` | integer | `20480` | The most contacts the world solves in one step, from 1 to 8388607. |
-| `threads` | integer | The workers of the engine, up to 4 | The threads that a step runs on, from 1 to 64, while enough bodies are awake. |
+| `threads` | integer | The workers of the engine, up to 4 | The most threads that a step runs on, from 1 to 64, while enough bodies are awake. A step with many `collisionSteps` runs on fewer, as the [guide](../3d/physics.md#threads) explains. |
 | `interpolate` | boolean | `false` | Whether the world keeps the transforms of the last two steps of the bodies that move, so they draw smoothly between fixed steps. |
 | `enhancedInternalEdgeRemoval` | boolean | `false` | Whether new bodies slide smoothly over the edges inside meshes unless they set their own. |
 | `backend` | string | The selected backend | The name of the [backend](#backends-and-categories) that simulates the world, which takes only shapes of that backend. A name that no backend has raises `No 3D physics backend is named "<name>". The registered backends are "<names>".`. |

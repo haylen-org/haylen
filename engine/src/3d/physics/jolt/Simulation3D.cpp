@@ -74,7 +74,7 @@ void Simulation3D::configure(const WorldSettings3D& settings) {
 
 Simulation3D::StepReport Simulation3D::step(float deltaSeconds) {
     const bool parallel = system.GetNumActiveBodies(JPH::EBodyType::RigidBody) >= kParallelBodies || softBodies.countActiveVertices() >= kParallelSoftVertices;
-    jobs->setParallel(parallel);
+    jobs->setParallel(parallel, collisionSteps);
     stepThreads = jobs->GetMaxConcurrency();
 
     subStep = deltaSeconds / static_cast<float>(collisionSteps);

@@ -110,6 +110,20 @@ TEST_F(Simulation3DTest, StepsAPileOnTheWorkersOfTheEngineTheSameWayEveryRun) {
     EXPECT_EQ(hashes[0], hashes[1]);
 }
 
+// The jobs of every collision step live at once, so with many of them the threads that a world asks for would need more jobs than a step holds.
+TEST_F(Simulation3DTest, StepsInManyPartsOnTheThreadsWhoseJobsFit) {
+    if (jobs.getWorkerCount() == 0) {
+        GTEST_SKIP() << "This platform runs no worker besides the thread of the frames.";
+    }
+
+    Simulation3D simulation({.collisionSteps = 16, .threads = 64}, &jobs);
+    addGround(simulation);
+    addPile(simulation);
+    static_cast<void>(simulation.step(kStep));
+    EXPECT_GT(simulation.getStats().stepThreads, 1);
+    EXPECT_LT(simulation.getStats().stepThreads, 64);
+}
+
 // A ray down through a box above the ground finds the box with a filter that takes its category, and the ground below it with one that does not.
 TEST_F(Simulation3DTest, FindsWithAQueryOnlyTheBodiesWhoseCategoryItsMaskTakes) {
     Simulation3D simulation({}, nullptr);

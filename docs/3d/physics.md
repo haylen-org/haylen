@@ -118,6 +118,8 @@ A body that rests for `timeBeforeSleep` seconds, with every point slower than `s
 
 A world steps on the job system of the engine, which runs on the worker threads of Varn. The thread that steps the world takes part too, and runs every job that no worker started yet, so a step never waits behind other work that the workers run, such as an image that decodes. Waking the workers costs more than a small world saves, so a world steps on its `threads` only while a thousand bodies or more are awake, and on the thread that steps it otherwise. A page in the browser has no worker, so its worlds step on the thread of the frames.
 
+Every `collisionSteps` of a step needs jobs of its own, more of them for each thread, and one step holds a bounded number of jobs. So a world with many collision steps runs on fewer threads than it asks for: at most 7 with 16 collision steps, 3 with 32 and 1 with 64, and never more than 32. The field `stepThreads` of `world:stats()` tells how many the last step took. The result of the step stays the same.
+
 Lua never runs on a worker. A step finishes before `world:step` returns, so everything a script reads after it is the state of the finished step.
 
 ## Memory

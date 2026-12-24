@@ -1,5 +1,10 @@
 #include "3d/physics/jolt/StepJobs3D.hpp"
 
+#include <Jolt/Jolt.h>
+
+#include <Jolt/Physics/PhysicsUpdateContext.h>
+
+#include <algorithm>
 #include <stdexcept>
 
 #include "haylen/core/JobSystem.hpp"
@@ -12,15 +17,22 @@ StepJobs3D::StepJobs3D(core::JobSystem* jobSystem, int threadCount) : JobSystemW
 
 StepJobs3D::~StepJobs3D() = default;
 
-void StepJobs3D::setParallel(bool value) noexcept {
-    parallel = value && threads > 1 && system != nullptr && system->getWorkerCount() > 0;
+void StepJobs3D::setParallel(bool value, int collisionSteps) noexcept {
+    if (!value || system == nullptr || system->getWorkerCount() == 0) {
+        stepThreads = 1;
+        return;
+    }
+
+    const int room = static_cast<int>(kMaxJobs) / collisionSteps;
+    const int fitting = std::max((room - kSingleJobs) / kThreadJobs, 1);
+    stepThreads = std::min({threads, fitting, JPH::PhysicsUpdateContext::cMaxConcurrency});
 }
 
 int StepJobs3D::GetMaxConcurrency() const noexcept {
-    return parallel ? threads : 1;
+    return stepThreads;
 }
 
-// Jolt sizes the jobs of one step within the free list, so a full list is a defect that ends the app with its reason.
+// The threads of a step keep its jobs within the free list, so a full list is a defect that ends the app with its reason.
 StepJobs3D::Job* StepJobs3D::allocateJob(const char* name, JPH::ColorArg color, const JobFunction& function, JPH::uint32 dependencies) {
     const JPH::uint32 index = jobs.ConstructObject(name, color, this, function, dependencies);
     if (index == JPH::FixedSizeFreeList<Job>::cInvalidObjectIndex) {
@@ -54,7 +66,7 @@ void StepJobs3D::CreateJobs(const char* name, JPH::ColorArg color, const JobFunc
 
 // A job that is not posted waits in its barrier, where the thread that steps the world runs it.
 void StepJobs3D::QueueJob(Job* job) noexcept {
-    if (!parallel) {
+    if (stepThreads == 1) {
         return;
     }
 

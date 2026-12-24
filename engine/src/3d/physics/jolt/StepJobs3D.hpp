@@ -23,11 +23,8 @@ class StepJobs3D final : public JPH::JobSystemWithBarrier, public std::enable_sh
     StepJobs3D(const StepJobs3D&) = delete;
     StepJobs3D& operator=(const StepJobs3D&) = delete;
 
-    // Decides before a step whether its jobs go to the workers of the engine.
-    void setParallel(bool value) noexcept;
-    [[nodiscard]] bool isParallel() const noexcept {
-        return parallel;
-    }
+    // Decides before a step of so many collision steps whether its jobs go to the workers of the engine. Jolt makes the jobs of every collision step at once and more of them for each thread, so many collision steps run on fewer threads than the world asked for.
+    void setParallel(bool value, int collisionSteps) noexcept;
 
     [[nodiscard]] int GetMaxConcurrency() const noexcept override;
     JobHandle CreateJob(const char* name, JPH::ColorArg color, const JobFunction& function, JPH::uint32 dependencies) noexcept override;
@@ -51,11 +48,15 @@ class StepJobs3D final : public JPH::JobSystemWithBarrier, public std::enable_sh
     static constexpr JPH::uint kMaxJobs = 2048;
     static constexpr JPH::uint kMaxBarriers = 8;
 
+    // The room for the jobs that Jolt makes for one collision step, those that come once and those that come once for each thread, with some to spare for the ones that a step adds while it runs.
+    static constexpr int kSingleJobs = 16;
+    static constexpr int kThreadJobs = 16;
+
     [[nodiscard]] Job* allocateJob(const char* name, JPH::ColorArg color, const JobFunction& function, JPH::uint32 dependencies);
 
     core::JobSystem* system = nullptr;
     int threads = 1;
-    bool parallel = false;
+    int stepThreads = 1;
     JPH::FixedSizeFreeList<Job> jobs;
 };
 
