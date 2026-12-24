@@ -9,16 +9,19 @@ class ClipboardCheck {
     static kPlace = /The button "copy" lies at ([0-9.]+) and ([0-9.]+) of the canvas\./;
     // The browser starts a write of the clipboard only inside the handler of an input of the person, as Safari does, which is stricter than the active input that Chromium and Firefox ask for.
     static kWatch = `{
+            window.clipboardRefused = false;
             const refuse = () => Promise.reject(new DOMException("The browser wants to be inside the handler of an input of the person.", "NotAllowedError"));
             const write = Clipboard.prototype.write;
             const writeText = Clipboard.prototype.writeText;
             Clipboard.prototype.write = function (items) {
-                return window.event?.isTrusted ? write.call(this, items) : refuse();
+                return window.event?.isTrusted && !window.clipboardRefused ? write.call(this, items) : refuse();
             };
             Clipboard.prototype.writeText = function (text) {
                 return window.event?.isTrusted ? writeText.call(this, text) : refuse();
             };
         }`;
+    // How long the browser takes at most to report a promise that nothing heard.
+    static kReportMilliseconds = 500;
     static kCopied = "Copied by the button of the app.";
     // The pause between the press and the release of a tap or a click, longer than a frame.
     static kPressMilliseconds = 60;
@@ -77,7 +80,20 @@ class ClipboardCheck {
         const since = session.log.length;
         await this.press(button);
         const written = await session.waitForLine('The write of "button" reached the clipboard.', { since });
-        session.step(this.touch ? "copied by a tap" : "copied by a click", written && (await this.clipboard()) === ClipboardCheck.kCopied);
+        if (!session.step(this.touch ? "copied by a tap" : "copied by a click", written && (await this.clipboard()) === ClipboardCheck.kCopied)) {
+            return;
+        }
+
+        // A browser that refuses every write never reads the text of a reservation, which the next key ends, and the page must report no error for it.
+        await session.evaluate("window.clipboardRefused = true");
+        for (const code of ["KeyQ", "KeyW"]) {
+            const key = { code, key: code.slice(-1).toLowerCase(), windowsVirtualKeyCode: code.charCodeAt(3) };
+            await session.send("Input.dispatchKeyEvent", { type: "keyDown", ...key });
+            await session.send("Input.dispatchKeyEvent", { type: "keyUp", ...key });
+        }
+
+        await DevtoolsSession.pause(ClipboardCheck.kReportMilliseconds);
+        session.step("pressed keys while the browser refuses", session.failure === null && (await this.clipboard()) === ClipboardCheck.kCopied);
     }
 
     static async run([port, url, mode]) {

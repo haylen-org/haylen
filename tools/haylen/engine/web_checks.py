@@ -170,8 +170,8 @@ class WebChecks:
     ]
     # The clipboard check: a browser that starts a write of the clipboard only inside the handler of an input of the person, as Safari does, refuses the write that the app asks for on its own and takes the one that a tap of a finger on a tablet or a click of the mouse of a desktop on a button of the UI asks for, on the page and in the Worker mode.
     CLIPBOARD_STEPS: ClassVar[dict[str, list[str]]] = {
-        "touch": ["ready", "refused without an input of the person", "found the button", "copied by a tap"],
-        "mouse": ["ready", "refused without an input of the person", "found the button", "copied by a click"],
+        "touch": ["ready", "refused without an input of the person", "found the button", "copied by a tap", "pressed keys while the browser refuses"],
+        "mouse": ["ready", "refused without an input of the person", "found the button", "copied by a click", "pressed keys while the browser refuses"],
     }
     CLIPBOARD_BROWSERS: ClassVar[dict[str, str]] = {"touch": "emulates a tablet with a touch screen", "mouse": "clicks with the mouse of a desktop"}
     # The gamepads check: two gamepads of the Gamepad API that press different buttons take a slot each, the second one keeps its slot while the first one is gone, and the first one takes its slot again once it connects again, with the runtime on the page and in the Worker mode.

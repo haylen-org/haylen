@@ -605,7 +605,8 @@ A browser lets a page write the clipboard only during an input of the person. Ch
 2. The driver `engine/tests/web/clipboard-check.mjs` opens the page in a headless Chrome whose clipboard starts a write only inside the handler of an input of the person, as Safari does.
 3. The write that the app asks for on its own must fail with the code `denied` and leave the clipboard alone.
 4. A finger taps the button in a browser that emulates a tablet with a touch screen, and the mouse clicks it in a browser of a desktop. The write must reach the clipboard each time.
-5. Each browser opens the page on the page and in the Worker mode.
+5. The browser then refuses every write, and the driver presses two keys, whose reservations no write uses. The clipboard must stay as it is, and the page must report no error.
+6. Each browser opens the page on the page and in the Worker mode.
 
 The option `--browser firefox` runs the same check in a headless Firefox instead, which `HAYLEN_FIREFOX` names when it is not installed where Firefox installs itself. The driver `engine/tests/web/firefox-clipboard-check.mjs` talks to Firefox through WebDriver BiDi, so the rules of Firefox itself decide each write. It reads the line of the app and finds the buttons through the mirror of the UI for screen readers, which places an element over each component, and presses the canvas under each element with a finger and with the mouse. After the copy button, it presses the button that stops the app and then the copy button of the error screen, whose label must turn to `Report copied`. Firefox keeps WebGL off on a renderer that it does not trust, such as the software renderer of a machine without a GPU, so its profile forces WebGL on.
 

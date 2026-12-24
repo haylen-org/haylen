@@ -4322,6 +4322,8 @@ class HaylenClipboard {
             reservation.resolve = resolve;
             reservation.reject = reject;
         });
+        // The rejection of a release only tells the browser to write nothing, and a browser that refused the write never reads the text, so the page hears it itself instead of leaving it as an error of the page.
+        blob.catch(() => undefined);
         // The outcome is the error of the write, or null once it reached the clipboard, which the write of the app that uses the reservation answers with.
         reservation.outcome = navigator.clipboard.write([new ClipboardItem({ "text/plain": blob })]).then(
             () => null,
