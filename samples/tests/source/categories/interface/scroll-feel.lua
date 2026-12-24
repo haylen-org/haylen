@@ -1,4 +1,4 @@
--- The scroll physics side by side: a list that bounces, one that stretches, one that stops at its ends one with the feel of the platform that runs the test, and a list inside a page that hands the finger to the page at its ends, each to be flicked and pulled past its ends with a finger, a wheel or a trackpad.
+-- The scroll physics side by side: a list that bounces, one that stretches, one that stops at its ends, one with the feel of the platform that runs the test, and a list inside a page that hands the finger to the page at its ends, each to be flicked and pulled past its ends with a finger, a wheel or a trackpad.
 local haylen = require('haylen')
 local ui = require('haylen.ui')
 
