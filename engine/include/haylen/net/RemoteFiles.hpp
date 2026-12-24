@@ -70,7 +70,7 @@ class RemoteFiles final {
     // A file that an open started where reads cannot wait, until its server answered or an open heard that its timeout passed.
     struct Arriving {
         std::string address;
-        std::shared_ptr<RemoteFile> file;
+        std::shared_ptr<RemoteFile> file{};
         std::chrono::steady_clock::time_point deadline;
     };
 
