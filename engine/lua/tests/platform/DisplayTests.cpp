@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <cstddef>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -12,6 +13,7 @@
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Output.hpp"
 #include "haylen/platform/Outputs.hpp"
+#include "platform/ProvidedDisplays.hpp"
 #include "runtime/Process.hpp"
 #include "runtime/headless/Device.hpp"
 #include "support/AllocationTracker.hpp"
@@ -295,6 +297,32 @@ TEST_F(DisplayTest, ShowsAnOutputOnADisplayOfAPlugin) {
     haylen::platform::Process::getCurrent().getProvidedDisplays().remove("maps.car");
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return output.state .. ' ' .. output.ending"), "closed disconnected");
+}
+
+// A car that disconnects and connects again while the phone is locked runs no frame in between, and the app hears both.
+TEST_F(DisplayTest, ListsADisplayOfAPluginThatComesBackBeforeAFrame) {
+    test::LuaFixture fixture;
+    haylen::platform::ProvidedDisplays& provided = haylen::platform::Process::getCurrent().getProvidedDisplays();
+    haylen::platform::Display car{.id = "maps.car", .name = "Car", .bounds = {0.0F, 0.0F, 800.0F, 480.0F}, .workArea = {0.0F, 0.0F, 800.0F, 480.0F}};
+    car.plugin = "maps";
+    haylen::gpu::Surface surface;
+    surface.layer = &car;
+    surface.size = {.width = 800, .height = 480, .windowWidth = 800, .windowHeight = 480};
+    provided.add(car, surface);
+    fixture.frames(1);
+    fixture.runLua("display = require('haylen.display') heard = {} output = display.open('maps.car')");
+    fixture.frames(1);
+    fixture.runLua("events = require('haylen.events') for _, name in ipairs({'displayDisconnected', 'outputClosed', 'displayConnected'}) do events.on(name, function() heard[#heard + 1] = name end) end");
+
+    provided.remove("maps.car");
+    provided.add(car, surface);
+    EXPECT_THROW(provided.add(car, surface), std::invalid_argument);
+    fixture.frames(2);
+    EXPECT_EQ(fixture.lua("return output.state .. ' ' .. table.concat(heard, ', ')"), "closed displayDisconnected, outputClosed, displayConnected");
+    fixture.runLua("output = display.open('maps.car')");
+    fixture.frames(1);
+    EXPECT_EQ(fixture.lua("return output.state"), "shown");
+    provided.remove("maps.car");
 }
 
 // A display that leaves the list ends its output whatever the platform reported, such as a monitor turned off that SDL still lists as connected.

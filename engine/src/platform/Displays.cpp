@@ -21,7 +21,9 @@ Displays::~Displays() {
 std::vector<Display> Displays::read() const {
     std::vector<Display> all = ContractDisplays::read(system);
     for (const Provided& entry : plugins.getAll()) {
-        all.push_back(entry.display);
+        if (!entry.waiting) {
+            all.push_back(entry.display);
+        }
     }
 
     return all;
@@ -52,6 +54,7 @@ void Displays::requestEveryScreen(std::function<void(SystemAnswer answer)> callb
 
 void Displays::refresh() {
     const std::vector<Display> previous = std::exchange(displays, read());
+    plugins.listWaiting();
     unlisted = system.hasUnlistedDisplays();
     for (const Display& display : previous) {
         if (find(display.id) == nullptr) {

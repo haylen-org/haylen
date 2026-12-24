@@ -25,6 +25,8 @@ import dev.haylen.plugin.HaylenVideoStream;
 import dev.haylen.plugin.HaylenViews;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import org.json.JSONObject;
 
 // The context of one plugin, which keeps the connections of what the plugin added, so a plugin whose start fails leaves nothing behind.
@@ -41,6 +43,9 @@ final class HaylenRuntimePluginContext implements HaylenPluginContext {
     private final HaylenRuntimeViews views;
     private final HaylenRuntimeRequirements requirements;
     private final List<HaylenConnection> connections = new ArrayList<>();
+
+    // The names of the displays that the plugin added and did not remove.
+    private final Set<String> displays = ConcurrentHashMap.newKeySet();
     private int covers;
 
     HaylenRuntimePluginContext(String id, Application application, JSONObject parameters) {
@@ -176,7 +181,11 @@ final class HaylenRuntimePluginContext implements HaylenPluginContext {
         }
 
         HaylenEngine.load(application);
-        return new HaylenRuntimeDisplay(id + "." + name, id, title, surface, width, height, density);
+        if (!displays.add(name)) {
+            throw new IllegalArgumentException("The display \"" + id + "." + name + "\" exists already. Remove it before adding it again.");
+        }
+
+        return new HaylenRuntimeDisplay(id + "." + name, id, title, surface, width, height, density, () -> displays.remove(name));
     }
 
     @Override

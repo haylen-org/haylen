@@ -32,6 +32,9 @@ class Displays final {
         Display display;
         gpu::Surface surface;
         bool foreground = true;
+
+        // Whether the app still lists a display that had the id and left since its last frame, so this one joins the list in the frame after the app heard that the other one left.
+        bool waiting = false;
     };
 
     // The events of the displays, which carry the id and the name of the display, valid while the event is delivered.

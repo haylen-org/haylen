@@ -10,11 +10,13 @@ final class HaylenRuntimeDisplay implements HaylenDisplay {
     private final String id;
     private final byte[] idBytes;
     private final float density;
+    private final Runnable gone;
     private boolean removed;
 
-    HaylenRuntimeDisplay(String id, String plugin, String title, Surface surface, int width, int height, float density) {
+    HaylenRuntimeDisplay(String id, String plugin, String title, Surface surface, int width, int height, float density, Runnable gone) {
         this.id = id;
         this.density = density;
+        this.gone = gone;
         idBytes = id.getBytes(StandardCharsets.UTF_8);
         nativeAdd(idBytes, plugin.getBytes(StandardCharsets.UTF_8), title.getBytes(StandardCharsets.UTF_8), surface, width, height, density);
     }
@@ -67,6 +69,7 @@ final class HaylenRuntimeDisplay implements HaylenDisplay {
 
         removed = true;
         nativeRemove(idBytes);
+        gone.run();
     }
 
     private static native void nativeAdd(byte[] id, byte[] plugin, byte[] title, Surface surface, int width, int height, float density);

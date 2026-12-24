@@ -48,6 +48,11 @@ using haylen::platform::VideoStream;
 @implementation HaylenPluginContext {
     NSInteger covers;
     std::shared_ptr<haylen::platform::apple::Bridge> bridge;
+
+#if !TARGET_OS_OSX
+    // The displays of the plugin by their ids, each for as long as the plugin keeps it.
+    NSMapTable<NSString*, HaylenDisplay*>* displays;
+#endif
 }
 
 @synthesize identifier;
@@ -64,6 +69,9 @@ using haylen::platform::VideoStream;
     self.overlay = [[HaylenOverlay alloc] initWithIdentifier:plugin layer:layer];
     self.requirements = [[HaylenRequirements alloc] initWithOwner:[NSString stringWithFormat:@"The plugin \"%@\"", plugin]];
     self.views = [[HaylenViews alloc] initWithPlugin:plugin];
+#if !TARGET_OS_OSX
+    displays = [NSMapTable strongToWeakObjectsMapTable];
+#endif
     return self;
 }
 
@@ -145,7 +153,14 @@ using haylen::platform::VideoStream;
         }
 
         NSString* full = [NSString stringWithFormat:@"%@.%@", self.identifier, name];
-        return [[HaylenDisplay alloc] initWithIdentifier:full plugin:self.identifier title:title view:view];
+        HaylenDisplay* former = [displays objectForKey:full];
+        if (former != nil && !former.isRemoved) {
+            throw std::invalid_argument("The display \"" + std::string(full.UTF8String) + "\" exists already. Remove it before adding it again.");
+        }
+
+        HaylenDisplay* display = [[HaylenDisplay alloc] initWithIdentifier:full plugin:self.identifier title:title view:view];
+        [displays setObject:display forKey:full];
+        return display;
     });
     // clang-format on
 }

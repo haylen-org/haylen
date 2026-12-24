@@ -11,6 +11,7 @@ namespace haylen::platform {
 void ProvidedDisplays::attach(const Displays& value) noexcept {
     news.clear();
     running = &value;
+    listWaiting();
 }
 
 void ProvidedDisplays::detach(const Displays& value) noexcept {
@@ -28,14 +29,14 @@ void ProvidedDisplays::add(Display display, const gpu::Surface& surface) {
         throw std::invalid_argument("The display \"" + display.id + "\" of the plugin \"" + display.plugin + "\" needs an id that starts with \"" + display.plugin + ".\".");
     }
 
-    const bool taken = find(display.id) != nullptr || (running != nullptr && running->find(display.id) != nullptr);
-    if (taken) {
+    const Display* listed = running != nullptr ? running->find(display.id) : nullptr;
+    if (find(display.id) != nullptr || (listed != nullptr && listed->origin == Display::Origin::System)) {
         throw std::invalid_argument("The display \"" + display.id + "\" exists already, so a plugin provides it once.");
     }
 
     display.origin = Display::Origin::Plugin;
     display.primary = false;
-    provided.push_back({.display = std::move(display), .surface = surface});
+    provided.push_back({.display = std::move(display), .surface = surface, .waiting = listed != nullptr});
     announce();
 }
 
@@ -96,6 +97,17 @@ void ProvidedDisplays::announce() {
     const bool queued = std::ranges::any_of(news, [](const Event& event) { return event.type == Event::Type::DisplaysChanged; });
     if (!queued) {
         news.push_back({.type = Event::Type::DisplaysChanged});
+    }
+}
+
+void ProvidedDisplays::listWaiting() {
+    bool joined = false;
+    for (Displays::Provided& entry : provided) {
+        joined = std::exchange(entry.waiting, false) || joined;
+    }
+
+    if (joined) {
+        announce();
     }
 }
 

@@ -19,6 +19,9 @@ NS_ASSUME_NONNULL_BEGIN
 // Follows the view of the display into a window or out of it, which gives the display its scale and the refreshes of its frames.
 - (void)moveToWindow;
 
+// Whether the plugin removed the display, whose name is then free.
+@property(nonatomic, readonly, getter=isRemoved) BOOL removed;
+
 // The view of the display while it shows the app in a window, or `nil`.
 @property(nonatomic, readonly, nullable) UIView* showingView;
 

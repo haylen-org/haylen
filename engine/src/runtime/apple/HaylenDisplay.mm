@@ -62,6 +62,10 @@ using haylen::platform::Theme;
     BoundaryGuard::run(__func__, [] { Process::getCurrent().getCapabilities().get<haylen::platform::apple::DisplayFrames>().follow(); });
 }
 
+- (BOOL)isRemoved {
+    return view == nil;
+}
+
 - (UIView*)showingView {
     return shown && view.window != nil ? view : nil;
 }
