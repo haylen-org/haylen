@@ -811,6 +811,12 @@ TEST_F(InputTest, MappingsNameTheFaceButtonsOfGamepadsByTheirUsbIds) {
     lua("product:disconnect() maker:disconnect()");
     fixture.frames(1);
     EXPECT_EQ(lua("return input.gamepadLabels(1) .. ' ' .. input.gamepadLabels(2)"), "letters unknown");
+
+    // The ids of the gamepad that the person holds name it in a mapping, and a slot without ids gives none.
+    lua("held = input.gamepadIds(1) input.addGamepadMapping({vendor = held.vendor, product = held.product, labels = 'shapes'})");
+    fixture.frames(1);
+    EXPECT_EQ(lua("return held.vendor .. ' ' .. held.product .. ' ' .. tostring(input.gamepadIds(3))"), "11720 12550 nil");
+    EXPECT_EQ(lua("return input.gamepadLabels(1) .. ' ' .. input.gamepadLabels(2)"), "shapes unknown");
     EXPECT_NE(lua("input.addGamepadMapping({vendor = 0, labels = 'shapes'})").find("A gamepad mapping needs the USB vendor id of the maker from 1 to 0xFFFF, not 0."), std::string::npos);
     EXPECT_NE(lua("input.addGamepadMapping({vendor = 1, product = 0x10000, labels = 'shapes'})").find("not 65536."), std::string::npos);
     EXPECT_NE(lua("input.addGamepadMapping({vendor = 1, layout = 'shapes'})").find("Unknown option \"layout\"."), std::string::npos);

@@ -686,9 +686,23 @@ Returns how the gamepad labels its face buttons, so prompts show what the player
 
 Bindings keep naming the buttons by their place, so `button:south` is the bottom button whatever its label says. Apple platforms read the symbol of the bottom button. Windows reads only gamepads with letters. Android, Linux and browsers tell the labels from the maker of the gamepad, which leaves gamepads of other makers `'unknown'`. A mapping of [`input.addGamepadMapping`](#inputaddgamepadmappingmapping) tells the labels of the gamepads that these rules miss or get wrong.
 
+#### input.gamepadIds(index)
+
+Returns the USB ids of the gamepad as a table with `vendor`, the id of its maker, and `product`, the id of the gamepad or `0` where the system reports only the maker. They are the keys that [`input.addGamepadMapping`](#inputaddgamepadmappingmapping) takes. It returns `nil` when no gamepad is connected and for one whose system reports no ids, such as a gamepad that Apple platforms read through the GameController framework and a [virtual gamepad](#virtualgamepad).
+
+```lua
+local input = require('haylen.input')
+
+-- The player says that the button at the bottom of the gamepad in hand shows a B.
+local ids = input.gamepadIds(1)
+if ids then
+    input.addGamepadMapping({vendor = ids.vendor, product = ids.product, labels = 'swappedLetters'})
+end
+```
+
 #### input.addGamepadMapping(mapping)
 
-Tells how the gamepads of a maker, or of one product of it, label their face buttons, and returns a [`Connection`](signal.md#connection) of `haylen.signal` that removes the mapping. The key `vendor` is the USB vendor id of the maker, from `1` to `0xFFFF`, the key `product` is the USB product id of the gamepad, up to `0xFFFF`, or `0` and missing for every gamepad of the maker, and the key `labels` is one of the values of `input.gamepadLabels`. The key `owner` ends the mapping with its owner. A gamepad that a mapping names takes its labels from the mapping added last that names it, before the labels that its system reports, from its next frame on. Gamepads whose system reports no USB ids, such as those that Apple platforms read through the GameController framework, keep their own labels. An unknown key raises `Unknown option "<key>".`, and an id outside its range raises `A gamepad mapping needs the USB vendor id of the maker from 1 to 0xFFFF, not <vendor>.` or `A gamepad mapping needs a USB product id of at most 0xFFFF, or 0 for every gamepad of the maker, not <product>.`. Plugins add their mappings through `haylen.input.GamepadMappings` of the contract.
+Tells how the gamepads of a maker, or of one product of it, label their face buttons, and returns a [`Connection`](signal.md#connection) of `haylen.signal` that removes the mapping. The key `vendor` is the USB vendor id of the maker, from `1` to `0xFFFF`, the key `product` is the USB product id of the gamepad, up to `0xFFFF`, or `0` and missing for every gamepad of the maker, and the key `labels` is one of the values of `input.gamepadLabels`. The key `owner` ends the mapping with its owner. A gamepad that a mapping names takes its labels from the mapping added last that names it, before the labels that its system reports, from its next frame on. Gamepads whose system reports no USB ids, such as those that Apple platforms read through the GameController framework, keep their own labels, and [`input.gamepadIds`](#inputgamepadidsindex) tells the ids of a connected one. An unknown key raises `Unknown option "<key>".`, and an id outside its range raises `A gamepad mapping needs the USB vendor id of the maker from 1 to 0xFFFF, not <vendor>.` or `A gamepad mapping needs a USB product id of at most 0xFFFF, or 0 for every gamepad of the maker, not <product>.`. Plugins add their mappings through `haylen.input.GamepadMappings` of the contract.
 
 ```lua
 local input = require('haylen.input')

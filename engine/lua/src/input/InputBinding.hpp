@@ -104,6 +104,7 @@ class InputBinding final {
     static int gamepadConnected(lua_State* L);
     static int gamepadName(lua_State* L);
     static int gamepadLabels(lua_State* L);
+    static int gamepadIds(lua_State* L);
     static int rumble(lua_State* L);
     static int devices(lua_State* L);
     static int control(lua_State* L);
