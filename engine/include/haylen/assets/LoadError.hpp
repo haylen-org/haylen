@@ -6,11 +6,13 @@
 
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/core/Failure.hpp"
+#include "haylen/core/FailureSource.hpp"
 
 namespace haylen::assets {
 
 // Why an asset did not load: the reason that code acts on, and a sentence for the person that names the asset and says what to do.
-class LoadError final : public std::runtime_error {
+class LoadError final : public std::runtime_error, public core::FailureSource {
   public:
     enum class Problem {
         // No asset type has the name, or none handles the extension of the file.
@@ -40,6 +42,9 @@ class LoadError final : public std::runtime_error {
     [[nodiscard]] Problem getProblem() const noexcept {
         return problem;
     }
+
+    // The failure whose code is the name of the problem, such as `notLocal`.
+    [[nodiscard]] core::Failure getFailure() const override;
 
   private:
     Problem problem;

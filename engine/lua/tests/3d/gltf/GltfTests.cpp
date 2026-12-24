@@ -231,7 +231,7 @@ TEST_F(GltfTest, ReadsAsynchronouslyAfterTheFilesComeOntoTheDevice) {
         [&delivered, &requests, &jobs](std::vector<std::string> paths, haylen::assets::Source::Progress, haylen::assets::Source::Completion done) {
             requests.push_back(paths);
             delivered.insert(delivered.end(), paths.begin(), paths.end());
-            jobs.postToFrame([done = std::move(done)] { done(""); });
+            jobs.postToFrame([done = std::move(done)] { done({}); });
         }), {});
     fixture.runLua(R"(
         gltf = require('haylen.gltf')

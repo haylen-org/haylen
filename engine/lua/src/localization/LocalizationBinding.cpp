@@ -19,6 +19,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Failure.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/localization/Catalog.hpp"
 #include "haylen/localization/CatalogsClient.hpp"
@@ -71,13 +72,8 @@ int LocalizationBinding::loadFolderAsync(lua_State* L) {
 
     const lua::Promise promise(owner);
     // clang-format off
-    owner.getService<haylen::localization::LocalizationPlugin>().loadFolderAsync(folder, [promise](std::vector<std::string> languages, const haylen::assets::LoadError* error) {
-        if (error) {
-            promise.reject(haylen::core::Failure{.code = std::string(haylen::core::EnumNames<haylen::assets::LoadError::Problem>::name(error->getProblem())), .message = error->what()});
-            return;
-        }
-
-        promise.resolve(haylen::core::Json(std::move(languages)));
+    owner.getService<haylen::localization::LocalizationPlugin>().loadFolderAsync(folder, [promise](haylen::core::Result<std::vector<std::string>, haylen::assets::LoadError> languages) {
+        promise.settle(std::move(languages), [](lua_State* state, const std::vector<std::string>& names) { lua::Stack::push(state, names); });
     });
     // clang-format on
     promise.tie(L, 2, "localization.loadFolderAsync");

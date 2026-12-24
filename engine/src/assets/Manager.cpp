@@ -21,6 +21,7 @@
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/JsonValidator.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/debug/TraceSpan.hpp"
 #include "haylen/io/MemoryReader.hpp"
 #include "haylen/io/Package.hpp"
@@ -697,9 +698,9 @@ void Manager::restore() {
     // clang-format off
     for (Restore& restore : live) {
         const Request request{.type = restore.type, .path = restore.path, .options = cache.at(restore.key).options, .restores = true};
-        startLoad(request, {.done = [this, restore = std::move(restore)](const std::shared_ptr<void>& made, const std::optional<LoadError>& error) {
+        startLoad(request, {.done = [this, restore = std::move(restore)](const Loaded& made) {
             restoring -= restore.holds ? 1U : 0U;
-            finishRestore(restore, made, error);
+            finishRestore(restore, made);
         }});
     }
     // clang-format on
@@ -721,14 +722,14 @@ void Manager::reportLeft(std::string_view type, std::string_view path) {
 }
 
 // A type that left while its asset loaded has nothing to restore it with, so the asset stays as the lost GPU device left it, and one that a reload changed meanwhile holds its new contents already.
-void Manager::finishRestore(const Restore& restore, const std::shared_ptr<void>& made, const std::optional<LoadError>& error) const {
+void Manager::finishRestore(const Restore& restore, const Loaded& made) const {
     const auto cached = cache.find(restore.key);
     if (cached != cache.end() && cached->second.reloads != restore.reloads) {
         return;
     }
 
-    if (error) {
-        core::Log::error("The asset \"{}\" did not come back after the graphics device was lost. {}", restore.path, error->what());
+    if (!made.isOk()) {
+        core::Log::error("The asset \"{}\" did not come back after the graphics device was lost. {}", restore.path, made.getFailure().what());
         return;
     }
 
@@ -739,7 +740,7 @@ void Manager::finishRestore(const Restore& restore, const std::shared_ptr<void>&
     }
 
     try {
-        source->type.restore(restore.asset, made);
+        source->type.restore(restore.asset, made.getValue());
     } catch (const std::exception& failure) {
         core::Log::error("The asset \"{}\" did not come back after the graphics device was lost. {}", restore.path, core::ExceptionText::describe(failure));
     }
@@ -931,7 +932,7 @@ void Manager::startLoad(Request request, Waiter waiter) {
 
     // Callbacks always run later on the frame thread, so callers never see them run inside the call itself.
     if (std::shared_ptr<void> cached = findCached(key)) {
-        jobs.postToFrame([done = std::move(waiter.done), cached] { done(cached, std::nullopt); });
+        jobs.postToFrame([done = std::move(waiter.done), cached] { done(cached); });
         return;
     }
 
@@ -976,7 +977,7 @@ void Manager::bringFiles(const std::shared_ptr<Request>& loading, const std::str
     }
 
     // clang-format off
-    acquire(files, {}, [this, owner = lifetime.getLifetime(), loading, key, source, beside](const std::string& error) {
+    acquire(files, {}, [this, owner = lifetime.getLifetime(), loading, key, source, beside](const core::Result<void>& brought) {
         if (owner.isEnded()) {
             return;
         }
@@ -986,11 +987,12 @@ void Manager::bringFiles(const std::shared_ptr<Request>& loading, const std::str
             return;
         }
 
-        if (error.empty()) {
+        if (brought.isOk()) {
             readAndDecode(loading, key, source);
             return;
         }
 
+        const std::string& error = brought.getFailure().message;
         const std::string message = beside.empty() ? error : "The asset \"" + loading->path + "\" needs files that did not come down: " + beside + ". " + error;
         jobs.postToFrame([this, owner, key, loading, source, message] {
             if (!owner.isEnded()) {
@@ -1122,15 +1124,15 @@ void Manager::queueUpload(Upload upload) {
     auto waiting = std::make_shared<Upload>(std::move(upload));
     auto left = std::make_shared<std::size_t>(needed.size());
     // clang-format off
-    const auto arrive = [this, owner = lifetime.getLifetime(), waiting, left](std::shared_ptr<void> asset, const std::optional<LoadError>& error) {
+    const auto arrive = [this, owner = lifetime.getLifetime(), waiting, left](const Loaded& asset) {
         if (owner.isEnded()) {
             return;
         }
 
-        if (asset) {
-            waiting->held.push_back(std::move(asset));
+        if (asset.isOk()) {
+            waiting->held.push_back(asset.getValue());
         } else if (!waiting->error) {
-            waiting->error = error;
+            waiting->error = asset.getFailure();
         }
 
         if (--*left == 0) {
@@ -1150,7 +1152,7 @@ void Manager::queueUpload(Upload upload) {
             pending[waiting->key].needs.push_back(neededKey);
             startLoad(std::move(request), {.done = arrive});
         } catch (const LoadError& failure) {
-            arrive(nullptr, failure);
+            arrive(failure);
         }
     }
 }
@@ -1318,7 +1320,7 @@ void Manager::resumeParked() {
     resuming.clear();
 }
 
-void Manager::acquireAsync(std::vector<std::string> paths, std::function<void(std::string)> callback, core::Lifetime owner) {
+void Manager::acquireAsync(std::vector<std::string> paths, std::function<void(core::Result<void, LoadError>)> callback, core::Lifetime owner) {
     callback = owner.guard(std::move(callback));
     std::vector<std::string> missing;
     for (std::string& path : paths) {
@@ -1334,9 +1336,9 @@ void Manager::acquireAsync(std::vector<std::string> paths, std::function<void(st
     }
 
     // clang-format off
-    acquire(std::move(missing), {}, [owner = lifetime.getLifetime(), callback = std::move(callback)](const std::string& error) {
+    acquire(std::move(missing), {}, [owner = lifetime.getLifetime(), callback = std::move(callback)](const core::Result<void>& brought) {
         if (!owner.isEnded()) {
-            callback(error);
+            callback(brought.isOk() ? core::Result<void, LoadError>() : core::Result<void, LoadError>(LoadError(LoadError::Problem::Download, brought.getFailure().message)));
         }
     });
     // clang-format on
@@ -1369,7 +1371,7 @@ void Manager::requireLocal(std::string_view path) const {
     }
 }
 
-void Manager::finish(const std::string& key, const std::shared_ptr<void>& asset, const std::optional<LoadError>& error) {
+void Manager::finish(const std::string& key, const Loaded& asset) {
     std::vector<Waiter> waiters;
     if (const auto found = pending.find(key); found != pending.end()) {
         waiters = std::move(found->second.waiters);
@@ -1378,7 +1380,7 @@ void Manager::finish(const std::string& key, const std::shared_ptr<void>& asset,
 
     core::FailureList failures;
     for (const Waiter& waiter : waiters) {
-        failures.attempt([&] { waiter.done(asset, error); });
+        failures.attempt([&] { waiter.done(asset); });
     }
 
     failures.raise();
@@ -1428,17 +1430,17 @@ void Manager::readBytes(std::string path, std::optional<std::pair<std::uint64_t,
 
     // Bytes that are not on the device come down first, as for any asynchronous load.
     // clang-format off
-    acquire({reading->path}, {}, [this, owner = lifetime.getLifetime(), reading](const std::string& error) {
+    acquire({reading->path}, {}, [this, owner = lifetime.getLifetime(), reading](const core::Result<void>& brought) {
         if (owner.isEnded()) {
             return;
         }
 
-        if (error.empty()) {
+        if (brought.isOk()) {
             startReading(reading);
             return;
         }
 
-        reading->done({}, error);
+        reading->done(LoadError(LoadError::Problem::Download, brought.getFailure().message));
     });
     // clang-format on
 }
@@ -1447,7 +1449,7 @@ void Manager::readBytes(std::string path, std::optional<std::pair<std::uint64_t,
 void Manager::startReading(std::shared_ptr<Reading> reading) {
     // clang-format off
     jobs.schedule([this, owner = lifetime.getLifetime(), reading = std::move(reading)]() mutable {
-        std::string error;
+        std::optional<LoadError> error;
         bool waiting = false;
         try {
             readRange(*reading);
@@ -1455,7 +1457,7 @@ void Manager::startReading(std::shared_ptr<Reading> reading) {
             reading->offset = stopped.getOffset();
             waiting = true;
         } catch (const std::exception& failure) {
-            error = explain(failure, reading->path);
+            error = LoadError(findReadProblem(reading->path), explain(failure, reading->path));
         }
 
         jobs.postToFrame([this, owner, reading = std::move(reading), error = std::move(error), waiting] {
@@ -1469,7 +1471,8 @@ void Manager::startReading(std::shared_ptr<Reading> reading) {
                 return;
             }
 
-            reading->done(error.empty() ? std::move(reading->bytes) : std::vector<std::uint8_t>{}, error);
+            using Bytes = core::Result<std::vector<std::uint8_t>, LoadError>;
+            reading->done(error ? Bytes(*error) : Bytes(std::move(reading->bytes)));
         });
     }, {.pool = core::JobSystem::Pool::Io});
     // clang-format on
@@ -1523,7 +1526,7 @@ void Manager::resumeReadings() {
         if (!reading->reader || !reading->reader->isWaiting(reading->offset)) {
             startReading(reading);
         } else if (now >= reading->deadline) {
-            failures.attempt([&] { reading->done({}, describeLate(reading->path)); });
+            failures.attempt([&] { reading->done(LoadError(LoadError::Problem::Unreadable, describeLate(reading->path))); });
         } else {
             parkedReadings.push_back(reading);
         }
@@ -1686,14 +1689,15 @@ void Manager::preload(std::string_view name, GroupProgress progress, GroupComple
             target.downloaded = fraction;
             reportGroupProgress(target);
         }
-    }, [this, owner = lifetime.getLifetime(), groupName, generation, requests = std::move(requests)](const std::string& error) mutable {
+    }, [this, owner = lifetime.getLifetime(), groupName, generation, requests = std::move(requests)](const core::Result<void>& brought) mutable {
         if (owner.isEnded() || groups.at(groupName).generation != generation) {
             return;
         }
 
         Group& target = groups.at(groupName);
         target.downloaded = 1.0F;
-        if (!error.empty()) {
+        if (!brought.isOk()) {
+            const std::string& error = brought.getFailure().message;
             std::erase_if(requests, [this, &target, &error](const Request& request) {
                 if (isLocal(request.path)) {
                     return false;
@@ -1719,16 +1723,16 @@ void Manager::loadGroup(const std::string& groupName, std::uint64_t generation, 
     for (Request& request : requests) {
         const std::string path = request.path;
         // clang-format off
-        const auto arrive = [this, groupName, generation, path](std::shared_ptr<void> asset, const std::optional<LoadError>& error) {
+        const auto arrive = [this, groupName, generation, path](const Loaded& asset) {
             Group& target = groups.at(groupName);
             if (target.generation != generation) {
                 return;
             }
 
-            if (asset) {
-                target.held.push_back(std::move(asset));
-            } else if (error) {
-                target.errors.push_back(path + ": " + error->what());
+            if (asset.isOk()) {
+                target.held.push_back(asset.getValue());
+            } else {
+                target.errors.push_back(path + ": " + asset.getFailure().what());
             }
 
             ++target.completed;
@@ -1749,7 +1753,7 @@ void Manager::loadGroup(const std::string& groupName, std::uint64_t generation, 
         try {
             startLoad(std::move(request), {.done = arrive, .isWanted = isLoading});
         } catch (const LoadError& failure) {
-            arrive(nullptr, failure);
+            arrive(failure);
         }
     }
 }
@@ -1913,7 +1917,7 @@ bool Manager::finalizePending() {
             }
         }
 
-        finish(upload.key, asset, upload.error);
+        finish(upload.key, upload.error ? Loaded(*upload.error) : Loaded(std::move(asset)));
         finished = true;
     } while (std::chrono::steady_clock::now() < deadline);
 

@@ -31,6 +31,7 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/core/JsonReader.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/TextureAssetOptions.hpp"
@@ -458,7 +459,7 @@ TEST_F(AssetsManagerTest, LoadsAsynchronouslyOnWorkers) {
     bool unowned = false;
     const haylen::assets::Handle<std::shared_ptr<const haylen::core::Json>> ownedLoad = assets.loadAsync<std::shared_ptr<const haylen::core::Json>>("json", "data/broken.json");
     ownedLoad.onDone([&owned](const haylen::assets::Handle<std::shared_ptr<const haylen::core::Json>>&) { owned = true; }, owner.getLifetime());
-    assets.bytesAsync("images/red.png", [&owned](std::vector<std::uint8_t>, std::string) { owned = true; }, owner.getLifetime());
+    assets.bytesAsync("images/red.png", [&owned](const haylen::core::Result<std::vector<std::uint8_t>, haylen::assets::LoadError>&) { owned = true; }, owner.getLifetime());
     const haylen::assets::Handle<std::shared_ptr<const haylen::core::Json>> unownedLoad = assets.loadAsync<std::shared_ptr<const haylen::core::Json>>("json", "data/broken.json");
     unownedLoad.onDone([&unowned](const haylen::assets::Handle<std::shared_ptr<const haylen::core::Json>>&) { unowned = true; }, {});
     owner.end();
@@ -609,7 +610,7 @@ TEST_F(AssetsManagerTest, ReportsOneProgressForAGroupWhoseAssetsDownloadFirst) {
     EXPECT_FLOAT_EQ(assets.getGroupProgress("menu"), 0.25F);
 
     delivered = true;
-    downloaded("");
+    downloaded({});
     EXPECT_FLOAT_EQ(assets.getGroupProgress("menu"), 0.5F);
     ASSERT_TRUE(fixture.frameUntil([&loaded] { return loaded; }));
     EXPECT_FLOAT_EQ(reported.back(), 1.0F);
@@ -628,21 +629,23 @@ TEST_F(AssetsManagerTest, BringsTheFilesThatALoaderReadsOntoTheDevice) {
         [](std::string_view path) { return path != "data/config.json" && path != "images/tile.png"; },
         [&requests, &failure, &jobs](std::vector<std::string> paths, haylen::assets::Source::Progress, haylen::assets::Source::Completion done) {
             requests.push_back(std::move(paths));
-            jobs.postToFrame([&failure, done = std::move(done)] { done(failure); });
+            jobs.postToFrame([&failure, done = std::move(done)] { done(haylen::core::Failure{.message = failure}); });
         }), {});
     // clang-format on
 
-    std::optional<std::string> local;
-    assets.acquireAsync({"preload.json"}, [&local](const std::string& error) { local = error; });
-    EXPECT_EQ(local, std::string());
+    bool local = false;
+    assets.acquireAsync({"preload.json"}, [&local](const haylen::core::Result<void, haylen::assets::LoadError>& brought) { local = brought.isOk(); });
+    EXPECT_TRUE(local);
     EXPECT_TRUE(requests.empty());
 
-    std::optional<std::string> missing;
-    assets.acquireAsync({"data/config.json", "./data/config.json", "images/tile.png", "preload.json"}, [&missing](const std::string& error) { missing = error; });
+    std::optional<haylen::core::Result<void, haylen::assets::LoadError>> missing;
+    assets.acquireAsync({"data/config.json", "./data/config.json", "images/tile.png", "preload.json"}, [&missing](const haylen::core::Result<void, haylen::assets::LoadError>& brought) { missing = brought; });
     ASSERT_EQ(requests.size(), 1U);
     EXPECT_EQ(requests[0], (std::vector<std::string>{"data/config.json", "images/tile.png"}));
     ASSERT_TRUE(fixture.frameUntil([&missing] { return missing.has_value(); }));
-    EXPECT_EQ(missing, "The download failed.");
+    ASSERT_FALSE(missing->isOk());
+    EXPECT_EQ(missing->getFailure().getProblem(), haylen::assets::LoadError::Problem::Download);
+    EXPECT_STREQ(missing->getFailure().what(), "The download failed.");
 
     EXPECT_THROW(assets.requireLocal("data/config.json"), std::runtime_error);
     EXPECT_NO_THROW(assets.requireLocal("preload.json"));

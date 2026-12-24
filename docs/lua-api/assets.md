@@ -365,7 +365,7 @@ end
 
 #### assets.bytesAsync(path, offset, count, options)
 
-Reads a file, or the range of `count` bytes at `offset`, like [`assets.bytes`](#assetsbytespath-offset-count), but on the I/O pool, so a large read never holds a frame up. It returns a promise that resolves to the bytes as a Lua string. A file that downloads on demand in a protected release comes down first, as `assets.loadAsync` brings it, and a file whose source sends its bytes later, such as an `http` or `https` address on a page, is read on in later frames as they arrive. The promise rejects with the message of `assets.bytes` for a file that does not exist, with that of `content.prefetchAsync` for a download that fails, with `The bytes of the asset "<path>" did not arrive in 30 seconds.` for bytes that stop arriving, and for more than one gibibyte with `The asset "<path>" holds <size> bytes, more than a whole read allows. Read it in ranges instead.` or `The range of <count> bytes of the asset "<path>" is more than one read allows. Read it in smaller ranges instead.`.
+Reads a file, or the range of `count` bytes at `offset`, like [`assets.bytes`](#assetsbytespath-offset-count), but on the I/O pool, so a large read never holds a frame up. It returns a promise that resolves to the bytes as a Lua string. A file that downloads on demand in a protected release comes down first, as `assets.loadAsync` brings it, and a file whose source sends its bytes later, such as an `http` or `https` address on a page, is read on in later frames as they arrive. The promise rejects with a code of [`assets.loadAsync`](#assetsloadasyncpath-type-options): with `missing` and the message of `assets.bytes` for a file that does not exist, with `download` and the message of `content.prefetchAsync` for a download that fails, and with `unreadable` for every other failure, with `The bytes of the asset "<path>" did not arrive in 30 seconds.` for bytes that stop arriving, and for more than one gibibyte with `The asset "<path>" holds <size> bytes, more than a whole read allows. Read it in ranges instead.` or `The range of <count> bytes of the asset "<path>" is more than one read allows. Read it in smaller ranges instead.`.
 
 The table `options` is optional, and it takes the place of `offset` for a read of the whole file, as in `assets.bytesAsync(path, {owner = self})`. A read that the call gave up still runs to its end on the I/O pool, its bytes never reach the app, and the promise rejects with the message `The call "assets.bytesAsync" was cancelled.`. An unknown option raises `Unknown option "<key>".`.
 
@@ -655,7 +655,7 @@ return plugin
 
 #### assets.acquireAsync(paths, options)
 
-Brings the files of the list `paths` that are not on the device through the source, without loading them, such as the files that a loader of a plugin reads beside an asset. It returns a promise that resolves once every file is on the device, at once when they all are, and rejects with the code `download` and the reason of the source when a file did not come down. The table `options` takes the keys of the call, and any other key raises `Unknown option "<key>".`:
+Brings the files of the list `paths` that are not on the device through the source, without loading them, such as the files that a loader of a plugin reads beside an asset. It returns a promise that resolves with `true` once every file is on the device, at once when they all are, and rejects with the code `download` and the reason of the source when a file did not come down. The table `options` takes the keys of the call, and any other key raises `Unknown option "<key>".`:
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -667,8 +667,8 @@ local async = require('async')
 local assets = require('haylen.assets')
 
 async.spawn(function()
-    local _, message = assets.acquireAsync({'music/theme.ogg', 'music/boss.ogg'}):await()
-    if message then
+    local brought, message = assets.acquireAsync({'music/theme.ogg', 'music/boss.ogg'}):await()
+    if not brought then
         print(message)
     end
 end)

@@ -19,6 +19,7 @@
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -84,7 +85,7 @@ class WorldCells3DTest : public ::testing::Test {
         ASSERT_TRUE(fixture.frameUntil([this] { return static_cast<bool>(download); }));
         remote = error.empty() ? std::string() : remote;
         // clang-format off
-        fixture.engine().getJobs().postToFrame([done = std::exchange(download, nullptr), error] { done(error); });
+        fixture.engine().getJobs().postToFrame([done = std::exchange(download, nullptr), error] { done(error.empty() ? core::Result<void>() : core::Result<void>(core::Failure{.message = error})); });
         // clang-format on
     }
 

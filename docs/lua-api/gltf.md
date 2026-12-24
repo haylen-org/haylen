@@ -45,7 +45,7 @@ end
 
 ### gltf.readAsync(path, options)
 
-Reads the same as `gltf.read` off the frame thread and returns a promise of the `Document`. It first brings the file onto the device, then the files beside it that the document names, opens and loads them on the I/O pool and checks the data on the task pool. A file that did not reach the device rejects the promise with the code `download`, and any other failure with the code `failed` and the sentence of the reader.
+Reads the same as `gltf.read` off the frame thread and returns a promise of the `Document`. It first brings the file onto the device, then the files beside it that the document names, opens and loads them on the I/O pool and checks the data on the task pool. A file that could not be brought or read rejects the promise with a code of [`assets.loadAsync`](assets.md#assetsloadasyncpath-type-options), such as `missing`, `download` or `unreadable`, and a document that the reader refuses with the code `failed` and the sentence of the reader.
 
 The optional table `options` takes:
 

@@ -23,6 +23,7 @@
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/io/FileSystemsClient.hpp"
 #include "haylen/io/MemoryReader.hpp"
@@ -185,9 +186,9 @@ TEST_F(FileSystemsServiceTest, AnAsynchronousLoadGoesOnOnceTheBytesOfItsFileArri
     const assets::Handle<graphics::Texture> photo = engine.getAssets().loadAsync<graphics::Texture>("texture", ArrivingFiles::kPhoto);
     std::optional<std::vector<std::uint8_t>> tail;
     // clang-format off
-    engine.getAssets().bytesAsync(ArrivingFiles::kPhoto, 8, arriving.photo.size(), [&tail](std::vector<std::uint8_t> bytes, const std::string& error) {
-        EXPECT_EQ(error, "");
-        tail = std::move(bytes);
+    engine.getAssets().bytesAsync(ArrivingFiles::kPhoto, 8, arriving.photo.size(), [&tail](core::Result<std::vector<std::uint8_t>, assets::LoadError> bytes) {
+        ASSERT_TRUE(bytes.isOk()) << bytes.getFailure().what();
+        tail = std::move(bytes).getValue();
     });
     // clang-format on
     fixture.frames(5);

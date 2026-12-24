@@ -12,7 +12,6 @@
 #include <string>
 #include <string_view>
 #include <utility>
-#include <variant>
 #include <vector>
 
 #include "core/FloatBufferBinding.hpp"
@@ -34,6 +33,7 @@
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/ImageDecoders.hpp"
 #include "haylen/io/Path.hpp"
@@ -113,18 +113,12 @@ int GltfBinding::readAsync(lua_State* L) {
         reader->loadResources();
         return reader;
     };
-    const auto settle = [&engine, main, promise, lifetime, limits](const SharedReader& reader, const std::optional<assets::LoadError>& error) {
-        if (!error) {
-            finishAsync(engine, main, promise, lifetime, reader, limits);
-            return;
+    const auto settle = [&engine, main, promise, lifetime, limits](const haylen::core::Result<SharedReader, assets::LoadError>& reader) {
+        if (reader.isOk()) {
+            finishAsync(engine, main, promise, lifetime, reader.getValue(), limits);
+        } else {
+            promise.reject(reader.getFailure().getFailure());
         }
-
-        if (error->getProblem() == assets::LoadError::Problem::Download) {
-            promise.reject(haylen::core::Failure{.code = std::string(haylen::core::EnumNames<assets::LoadError::Problem>::name(error->getProblem())), .message = error->what()});
-            return;
-        }
-
-        promise.reject(error->what());
     };
     // clang-format on
     engine.getAssets().readAsync<haylen::gltf::Reader>(path, readDocument, settle, lifetime);

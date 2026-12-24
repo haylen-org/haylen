@@ -16,6 +16,7 @@
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/localization/Catalog.hpp"
 #include "haylen/localization/LanguageFile.hpp"
 
@@ -42,7 +43,7 @@ class LocalizationPlugin final : public core::Plugin {
     void beginFrame(core::Engine& engine, const core::Plugin::StageContext& context);
 
     // The answer of a folder that loads in the background: the languages of its files in their canonical form, or the error of the first file that failed, in which case no file of the folder joined the catalog.
-    using FolderCallback = std::function<void(std::vector<std::string> languages, const assets::LoadError* error)>;
+    using FolderCallback = std::function<void(core::Result<std::vector<std::string>, assets::LoadError> languages)>;
 
     // Adds every JSON file of a content folder as the language its file is named after, such as `locale/pt-BR.json` or `locale/pt_BR.json`, and returns those languages in their canonical form. Throws before it adds any file when a file of the folder is not on the device, since a synchronous load never waits for a download.
     std::vector<std::string> loadFolder(std::string_view folder);

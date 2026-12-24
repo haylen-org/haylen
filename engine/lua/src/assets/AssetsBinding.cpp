@@ -22,11 +22,11 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/core/Failure.hpp"
-#include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/JsonReader.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/VectorImage.hpp"
@@ -143,9 +143,8 @@ int AssetsBinding::bytesAsync(lua_State* L) {
 
     const lua::Promise promise(engine);
     // clang-format off
-    auto settle = [promise](std::vector<std::uint8_t> data, std::string error) {
-        using Bytes = haylen::core::Result<std::vector<std::uint8_t>>;
-        promise.settle(error.empty() ? Bytes(std::move(data)) : Bytes(haylen::core::Failure{.message = std::move(error)}), &pushBytes);
+    auto settle = [promise](haylen::core::Result<std::vector<std::uint8_t>, haylen::assets::LoadError> bytes) {
+        promise.settle(std::move(bytes), &pushBytes);
     };
     // clang-format on
     const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
@@ -505,25 +504,15 @@ int AssetsBinding::dependencies(lua_State* L) {
     return 1;
 }
 
-// Brings the files of the list that are not on the device with `acquireAsync(paths, {owner, cancel})`, and returns a promise that resolves once every file is on the device and rejects with the code `download` and the reason of a file that did not come down.
+// Brings the files of the list that are not on the device with `acquireAsync(paths, {owner, cancel})`, and returns a promise that resolves with `true` once every file is on the device and rejects with the code `download` and the reason of a file that did not come down.
 int AssetsBinding::acquireAsync(lua_State* L) {
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     auto paths = lua::Stack::read<std::vector<std::string>>(L, 1);
     lua::Promise::checkOptions(L, 2);
 
     const lua::Promise promise(engine);
-    // clang-format off
-    auto settle = [promise](std::string error) {
-        if (error.empty()) {
-            promise.resolve(haylen::core::Json());
-            return;
-        }
-
-        promise.reject(haylen::core::Failure{.code = std::string(haylen::core::EnumNames<haylen::assets::LoadError::Problem>::name(haylen::assets::LoadError::Problem::Download)), .message = std::move(error)});
-    };
-    // clang-format on
     const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
-    engine.getAssets().acquireAsync(std::move(paths), std::move(settle), cancellation->getLifetime());
+    engine.getAssets().acquireAsync(std::move(paths), [promise](const haylen::core::Result<void, haylen::assets::LoadError>& brought) { promise.settle(brought); }, cancellation->getLifetime());
     promise.tie(L, 2, "assets.acquireAsync", [cancellation] { cancellation->end(); });
     promise.push(L);
     return 1;

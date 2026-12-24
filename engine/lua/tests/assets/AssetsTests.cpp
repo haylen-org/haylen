@@ -134,7 +134,7 @@ TEST_F(AssetsTest, BringsAssetsThroughASourceOfLua) {
     lua("async.spawn(function() local value, message = assets.acquireAsync({'images/tree.png'}):await() acquired = tostring(value) .. ' ' .. tostring(message) end)");
     ASSERT_TRUE(waitFor("#requests == 4"));
     lua("requests[4]()");
-    ASSERT_TRUE(waitFor("acquired == 'nil nil'"));
+    ASSERT_TRUE(waitFor("acquired == 'true nil'"));
     EXPECT_EQ(lua("assets.requireLocal('images/tree.png') return 'local'"), "local");
 
     EXPECT_NE(lua("assets.addSource({isLocal = function() return true end})").find("An asset source needs the function \"acquire\""), std::string::npos);

@@ -20,6 +20,7 @@
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/LifetimesClient.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/Input.hpp"
@@ -142,7 +143,7 @@ void ContentPlugin::AssetSource::acquire(std::vector<std::string> paths, Progres
             progress(brought.totalBytes == 0 ? 1.0F : static_cast<float>(brought.receivedBytes) / static_cast<float>(brought.totalBytes));
         }
     }, [done = std::move(done)](std::optional<Error> error) {
-        done(error ? error->what() : std::string());
+        done(error ? core::Result<void>(core::Failure::from(*error)) : core::Result<void>());
     });
     // clang-format on
 }

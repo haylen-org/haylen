@@ -31,6 +31,7 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/core/TypeRegistry.hpp"
@@ -317,8 +318,8 @@ class Manager final {
     // Reads at most `size` bytes of a file at an offset, fewer when the file ends first, so files of any size are read in parts.
     [[nodiscard]] std::vector<std::uint8_t> bytes(std::string_view path, std::uint64_t offset, std::size_t size) const;
 
-    // Read a whole file or a range of it on the I/O pool, after the bytes that are not on the device came down, and call back on the frame thread with the bytes or the error message. A file whose source sends its bytes later, such as one of the network on a page, is read on as they arrive.
-    using BytesCallback = std::function<void(std::vector<std::uint8_t>, std::string)>;
+    // Read a whole file or a range of it on the I/O pool, after the bytes that are not on the device came down, and call back on the frame thread with the bytes or the error. A file whose source sends its bytes later, such as one of the network on a page, is read on as they arrive.
+    using BytesCallback = std::function<void(core::Result<std::vector<std::uint8_t>, LoadError>)>;
     void bytesAsync(std::string_view path, BytesCallback callback, core::Lifetime owner = {});
     void bytesAsync(std::string_view path, std::uint64_t offset, std::size_t size, BytesCallback callback, core::Lifetime owner = {});
     [[nodiscard]] std::uint64_t getFileSize(std::string_view path) const;
@@ -385,15 +386,16 @@ class Manager final {
     }
 
     // Reads a file in the background with a function of the caller instead of the decoder of a type, such as a tool that walks through a document, outside the cache and its events. The function runs on the I/O pool as the decoder of a type that streams does, with a reader of the file, and the files beside it come down as for any asset. Calls back on the frame thread with what the function returned, or with the error that ended the read, and never after the owner ended.
-    template <typename T> void readAsync(std::string_view path, std::function<std::shared_ptr<T>(Request&)> read, std::function<void(std::shared_ptr<T>, const std::optional<LoadError>&)> callback, core::Lifetime owner = {}) {
+    template <typename T> void readAsync(std::string_view path, std::function<std::shared_ptr<T>(Request&)> read, std::function<void(core::Result<std::shared_ptr<T>, LoadError>)> callback, core::Lifetime owner = {}) {
         auto source = std::make_shared<TypeEntry>();
         // clang-format off
         source->type.streams = [](const core::Json&) { return true; };
         source->type.decode = [read = std::move(read)](Request& request) -> std::shared_ptr<void> { return read(request); };
         source->type.finalize = [](std::shared_ptr<void> decoded, const Request&) { return decoded; };
-        const auto done = [callback = std::move(callback), owner](const std::shared_ptr<void>& decoded, const std::optional<LoadError>& error) {
+        const auto done = [callback = std::move(callback), owner](const Loaded& decoded) {
             if (!owner.isEnded()) {
-                callback(std::static_pointer_cast<T>(decoded), error);
+                using Read = core::Result<std::shared_ptr<T>, LoadError>;
+                callback(decoded.isOk() ? Read(std::static_pointer_cast<T>(decoded.getValue())) : Read(decoded.getFailure()));
             }
         };
         // clang-format on
@@ -402,8 +404,8 @@ class Manager final {
         startApart(std::move(request), source, {.done = done, .isWanted = [owner] { return !owner.isEnded(); }});
     }
 
-    // Brings the files of the content folder that are not on the device, such as the files that a model names beside it, and calls back on the frame thread with an error message, empty once every file is on the device. Files that are all on the device call back at once.
-    void acquireAsync(std::vector<std::string> paths, std::function<void(std::string)> callback, core::Lifetime owner = {});
+    // Brings the files of the content folder that are not on the device, such as the files that a model names beside it, and calls back on the frame thread with the error of a file that did not come down, or with none once every file is on the device. Files that are all on the device call back at once.
+    void acquireAsync(std::vector<std::string> paths, std::function<void(core::Result<void, LoadError>)> callback, core::Lifetime owner = {});
 
     // Throws for an asset whose bytes are not on the device, which a synchronous read never waits for.
     void requireLocal(std::string_view path) const;
@@ -652,7 +654,8 @@ class Manager final {
     };
 
     // What a load hands the parts of the manager that wait for it: the asset, or the error that ended the load.
-    using Done = std::function<void(std::shared_ptr<void>, const std::optional<LoadError>&)>;
+    using Loaded = core::Result<std::shared_ptr<void>, LoadError>;
+    using Done = std::function<void(const Loaded&)>;
 
     // A part that waits for a load, and whether it still wants it, which a handle that went away or a group that unloaded no longer does. A waiter without `isWanted` always wants the load.
     struct Waiter {
@@ -741,19 +744,19 @@ class Manager final {
             const auto state = weak.lock();
             return state != nullptr && state->state == LoadState::Loading;
         };
-        const auto done = [weak, view](const std::shared_ptr<void>& asset, const std::optional<LoadError>& error) {
+        const auto done = [weak, view](const Loaded& asset) {
             const auto state = weak.lock();
             if (state == nullptr || state->state != LoadState::Loading) {
                 return;
             }
 
             const Handle<T> handle(state);
-            handle.settle(asset ? std::optional<T>((*view)(asset)) : std::nullopt, error);
+            handle.settle(asset.isOk() ? core::Result<T, LoadError>((*view)(asset.getValue())) : core::Result<T, LoadError>(asset.getFailure()));
         };
         const auto cancel = [weak, loaded] {
             const auto state = weak.lock();
             if (state != nullptr && state->state == LoadState::Loading) {
-                Handle<T>(state).settle(std::nullopt, LoadError(LoadError::Problem::Cancelled, "The load of the asset \"" + loaded + "\" was cancelled before it finished."));
+                Handle<T>(state).settle(LoadError(LoadError::Problem::Cancelled, "The load of the asset \"" + loaded + "\" was cancelled before it finished."));
             }
         };
         // clang-format on
@@ -908,7 +911,7 @@ class Manager final {
 
     // Tells the log of an asset that a lost GPU device left empty because its type left with its plugin.
     static void reportLeft(std::string_view type, std::string_view path);
-    void finishRestore(const Restore& restore, const std::shared_ptr<void>& made, const std::optional<LoadError>& error) const;
+    void finishRestore(const Restore& restore, const Loaded& made) const;
     void readAndDecode(const std::shared_ptr<Request>& loading, const std::string& key, const std::shared_ptr<const TypeEntry>& source);
 
     // Takes what a decoder made to its finalizer, or brings the files that it lacked and decodes again.
@@ -960,7 +963,7 @@ class Manager final {
     [[nodiscard]] static float getProgress(const Group& group) noexcept;
     void reportGroupProgress(Group& group) const;
     // Hands the end of a load to every part that waits for it, even when one fails, and then throws the first failure.
-    void finish(const std::string& key, const std::shared_ptr<void>& asset, const std::optional<LoadError>& error);
+    void finish(const std::string& key, const Loaded& asset);
 
     // Drops every pending callback and group listener without running them, before the systems they point into shut down.
     void cancelAll() noexcept;

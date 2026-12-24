@@ -201,16 +201,9 @@ std::vector<std::string> LocalizationPlugin::loadFolder(std::string_view folder)
 
 void LocalizationPlugin::loadFolderAsync(std::string_view folder, FolderCallback callback, core::Lifetime lifetime) {
     const std::vector<std::string> paths = getLanguageFiles(folder);
-    // clang-format off
-    FolderCallback answer = [callback = std::move(callback), lifetime = std::move(lifetime)](std::vector<std::string> languages, const assets::LoadError* error) {
-        if (!lifetime.isEnded()) {
-            callback(std::move(languages), error);
-        }
-    };
-    // clang-format on
-    auto load = std::make_shared<FolderLoad>(FolderLoad{.folder = std::string(folder), .paths = paths, .handles = {}, .remaining = paths.size(), .callback = std::move(answer)});
+    auto load = std::make_shared<FolderLoad>(FolderLoad{.folder = std::string(folder), .paths = paths, .handles = {}, .remaining = paths.size(), .callback = lifetime.guard(std::move(callback))});
     if (paths.empty()) {
-        load->callback({}, nullptr);
+        load->callback(std::vector<std::string>{});
         return;
     }
 
@@ -240,7 +233,7 @@ void LocalizationPlugin::finishFolder(const std::shared_ptr<FolderLoad>& load) {
     std::vector<File> loaded;
     for (const assets::Handle<File>& handle : load->handles) {
         if (const assets::LoadError* error = handle.getError()) {
-            load->callback({}, error);
+            load->callback(*error);
             return;
         }
 
@@ -251,12 +244,11 @@ void LocalizationPlugin::finishFolder(const std::shared_ptr<FolderLoad>& load) {
     try {
         languages = addFiles(load->folder, load->paths, loaded);
     } catch (const std::exception& failure) {
-        const assets::LoadError error(assets::LoadError::Problem::Unreadable, core::ExceptionText::describe(failure));
-        load->callback({}, &error);
+        load->callback(assets::LoadError(assets::LoadError::Problem::Unreadable, core::ExceptionText::describe(failure)));
         return;
     }
 
-    load->callback(std::move(languages), nullptr);
+    load->callback(std::move(languages));
 }
 
 std::vector<std::string> LocalizationPlugin::addFiles(std::string_view folder, std::span<const std::string> paths, std::span<const File> loaded) {

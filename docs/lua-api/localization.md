@@ -72,7 +72,7 @@ print('Loaded ' .. table.concat(languages, ', ') .. '.')
 
 #### localization.loadFolderAsync(folder, options)
 
-Loads a folder like [`localization.loadFolder`](#localizationloadfolderfolder), but first brings the files that are not on the device, as [`haylen.content`](content.md) brings assets, and returns a promise. The promise resolves with the list of languages once every file is added. A download that fails, or a file that `localization.loadFolder` refuses, rejects the promise with its message, and no file of the folder joins the catalog. A folder whose files are all on the device loads in the next frame.
+Loads a folder like [`localization.loadFolder`](#localizationloadfolderfolder), but first brings the files that are not on the device, as [`haylen.content`](content.md) brings assets, and returns a promise. The promise resolves with the list of languages once every file is added. A download that fails, or a file that `localization.loadFolder` refuses, rejects the promise with its message and the code of [`assets.loadAsync`](assets.md#assetsloadasyncpath-type-options), such as `download`, and no file of the folder joins the catalog. A folder whose files are all on the device loads in the next frame.
 
 The table `options` is optional, and an unknown option raises `Unknown option "<key>".`. A call that its owner or its cancellation gives up rejects with the message `The call "localization.loadFolderAsync" was cancelled.`, while the files of the folder still come down to the device and their languages still load.
 

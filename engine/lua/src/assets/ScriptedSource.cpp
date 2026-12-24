@@ -8,6 +8,7 @@
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Table.hpp"
@@ -98,7 +99,7 @@ void ScriptedSource::Request::finish(std::string error) {
 
     Completion answer = std::exchange(done, nullptr);
     progress = nullptr;
-    jobs.postToFrame([answer = std::move(answer), error = std::move(error)] { answer(error); });
+    jobs.postToFrame([answer = std::move(answer), error = std::move(error)] { answer(error.empty() ? haylen::core::Result<void>() : haylen::core::Result<void>(haylen::core::Failure{.message = error})); });
 }
 
 std::shared_ptr<ScriptedSource::Request>& ScriptedSource::getRequest(lua_State* L) {

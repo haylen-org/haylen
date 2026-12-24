@@ -12,6 +12,7 @@
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/core/ScopedConnection.hpp"
 
 namespace haylen::assets {
@@ -27,18 +28,19 @@ template <typename T> class Handle final {
 
     // The asset of a load that is ready. Throws the error of a load that failed, and `std::logic_error` while the load runs.
     [[nodiscard]] const T& get() const {
-        if (shared->error) {
-            throw *shared->error;
-        }
-        if (!shared->value) {
+        if (!shared->result) {
             throw std::logic_error("The asset is still loading. Wait for it with \"onDone\" before reading it.");
         }
 
-        return *shared->value;
+        if (!shared->result->isOk()) {
+            throw shared->result->getFailure();
+        }
+
+        return shared->result->getValue();
     }
 
     [[nodiscard]] const LoadError* getError() const noexcept {
-        return shared->error ? &*shared->error : nullptr;
+        return shared->state == LoadState::Failed ? &shared->result->getFailure() : nullptr;
     }
 
     // Calls back on the frame thread once the load is ready or failed, or in a later frame for a load that ended already, unless the owner ended or the connection was disconnected by then.
@@ -57,8 +59,7 @@ template <typename T> class Handle final {
     struct Shared {
         core::JobSystem* jobs = nullptr;
         LoadState state = LoadState::Loading;
-        std::optional<T> value{};
-        std::optional<LoadError> error{};
+        std::optional<core::Result<T, LoadError>> result{};
         LoadListeners listeners{};
         core::ScopedConnection cancelling{};
     };
@@ -66,11 +67,10 @@ template <typename T> class Handle final {
     explicit Handle(std::shared_ptr<Shared> state) : shared(std::move(state)) {}
 
     // Ends the load with the asset or the error, then calls the listeners that wait, as `LoadListeners::call` does.
-    void settle(std::optional<T> value, std::optional<LoadError> error) const {
+    void settle(core::Result<T, LoadError> result) const {
         shared->cancelling.disconnect();
-        shared->state = value ? LoadState::Ready : LoadState::Failed;
-        shared->value = std::move(value);
-        shared->error = std::move(error);
+        shared->state = result.isOk() ? LoadState::Ready : LoadState::Failed;
+        shared->result = std::move(result);
         shared->listeners.call(shared);
     }
 

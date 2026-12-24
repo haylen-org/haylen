@@ -71,13 +71,9 @@ void AssetsModule::addScriptedForm(const std::string& type) {
 }
 
 void AssetsModule::reject(const Promise& promise, const haylen::assets::LoadError& error, const std::string& path) {
-    const haylen::assets::LoadError::Problem problem = error.getProblem();
-    haylen::core::Failure failure{
-        .code = std::string(haylen::core::EnumNames<haylen::assets::LoadError::Problem>::name(problem)),
-        .message = error.what(),
-        .data = {{"path", path}},
-    };
-    if (problem == haylen::assets::LoadError::Problem::Cancelled) {
+    haylen::core::Failure failure = error.getFailure();
+    failure.data = {{"path", path}};
+    if (error.getProblem() == haylen::assets::LoadError::Problem::Cancelled) {
         promise.rejectHandled(std::move(failure));
         return;
     }
