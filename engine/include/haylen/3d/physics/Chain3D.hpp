@@ -77,7 +77,7 @@ class Chain3D final {
     // Turns the tethers off, so the chain stretches as its joints alone let it, and on again. Throws `std::logic_error` for a chain made without tethers or once it is destroyed.
     void setTethered(bool value);
 
-    // How much longer than at rest the chain hangs, in meters: the sum of the gaps that its joints opened between the ends they join. Throws `std::logic_error` once the chain is destroyed.
+    // How much longer than at rest the chain hangs, in meters: the sum of the gaps that its joints opened between the ends they join, where a joint that broke or left counts for none. Throws `std::logic_error` once the chain is destroyed.
     [[nodiscard]] float getStretch() const;
 
   private:
@@ -102,6 +102,8 @@ class Chain3D final {
     [[nodiscard]] static math::Vec3 pointOf(const Anchor& anchor);
     [[nodiscard]] math::Vec3 endOf(const Body& link, float side) const;
 
+    void shift(math::Vec3 offset);
+
     // Takes out the tethers past the first joint that went, after each step.
     void cutBroken();
 
@@ -119,6 +121,7 @@ class Chain3D final {
     // How many links from the start keep their tethers, which shrinks when a joint of the chain goes.
     std::size_t cut = 0;
     std::uint64_t hook = 0;
+    std::uint64_t originHook = 0;
 };
 
 } // namespace haylen::physics3d

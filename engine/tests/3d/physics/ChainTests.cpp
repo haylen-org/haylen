@@ -122,6 +122,23 @@ TEST_F(Chain3DTest, LaysItsLinksFromStartToEndAndTurnsItsTethersOffAndOn) {
     EXPECT_THROW(static_cast<void>(chain.getStretch()), std::logic_error);
 }
 
+TEST_F(Chain3DTest, MeasuresItsStretchWithAMovedOriginAndPastAJointThatLeft) {
+    World world({}, backend);
+    const Chain3D chain(world, {.start = kTop, .end = kBottom, .links = 6, .radius = 0.05F, .pinStart = true});
+    world.shiftOrigin({1000.0F, 0.0F, 0.0F});
+    EXPECT_NEAR(chain.getStretch(), 0.0F, 1.0e-3F);
+
+    std::optional<Joint> middle = chain.getJoint(3);
+    ASSERT_TRUE(middle);
+    middle->destroy();
+    for (int step = 0; step < 60; ++step) {
+        world.step(kStep);
+    }
+
+    EXPECT_LT(chain.getLink(5).getPosition().y, kBottom.y - 2.0F);
+    EXPECT_LT(chain.getStretch(), 0.1F);
+}
+
 TEST_F(Chain3DTest, LetsThePiecesPastAJointThatBreaksFallApart) {
     World world({}, backend);
     const Body weight = world.addBody({.shape = backend.createShape({.geometry = CollisionShape3D::Sphere{.radius = kRadius}}), .position = kBottom - math::Vec3{0.0F, kRadius, 0.0F}, .mass = 20.0F});

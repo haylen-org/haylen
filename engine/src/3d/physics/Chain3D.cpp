@@ -18,6 +18,7 @@ Chain3D::Chain3D(World& owner, Options settings) : world(owner), options(std::mo
 
     check();
     build();
+    originHook = world.addOriginHook([this](math::Vec3 offset) { shift(offset); });
 }
 
 Chain3D::~Chain3D() {
@@ -153,6 +154,8 @@ void Chain3D::destroy() noexcept {
     tethered = false;
     world.removeStepHook(hook);
     hook = 0;
+    world.removeOriginHook(originHook);
+    originHook = 0;
     if (endTether && endTether->isValid()) {
         endTether->destroy();
     }
@@ -212,19 +215,29 @@ float Chain3D::getStretch() const {
     requireLive();
     float stretch = 0.0F;
     for (std::size_t index = 0; index < links.size(); ++index) {
-        const Body& body = links[index].body;
-        if (index > 0) {
-            stretch += (endOf(links[index - 1].body, -1.0F) - endOf(body, 1.0F)).getLength();
-        } else if (options.startBody || options.pinStart) {
-            stretch += (pointOf(first) - endOf(body, 1.0F)).getLength();
+        const Link& link = links[index];
+        if (!link.joint || !link.joint->isValid()) {
+            continue;
         }
+
+        const math::Vec3 before = index > 0 ? endOf(links[index - 1].body, -1.0F) : pointOf(first);
+        stretch += (before - endOf(link.body, 1.0F)).getLength();
     }
 
-    if (options.endBody || options.pinEnd) {
+    if (endJoint && endJoint->isValid()) {
         stretch += (endOf(links.back().body, -1.0F) - pointOf(last)).getLength();
     }
 
     return stretch;
+}
+
+// An end pinned to the world lies at a point of the world, so it moves with its origin.
+void Chain3D::shift(math::Vec3 offset) {
+    for (Anchor* anchor : {&first, &last}) {
+        if (!anchor->body) {
+            anchor->local -= offset;
+        }
+    }
 }
 
 // The joint of a link ties it to everything before it, so once that joint goes, the link and every link past it have nothing that holds them to the start, and their tethers and the tether of the end go with it. Only the links that still hang from the start are looked at, so a joint is found the step after it went whenever it breaks.

@@ -2173,7 +2173,7 @@ Takes the links and joints of the chain out of the world at once. Destroying a d
 | --- | --- | --- | --- |
 | `linkCount` | integer | read | The links. |
 | `linkLength`, `length` | number | read | The length of a link and of the whole chain at rest, in meters. |
-| `stretch` | number | read | How much longer than at rest the chain hangs: the sum of the gaps that its joints opened between the ends they join, in meters. |
+| `stretch` | number | read | How much longer than at rest the chain hangs: the sum of the gaps that its joints opened between the ends they join, in meters. A joint that broke or left counts for none. |
 | `tethered` | boolean | read and write | Whether the tethers hold the chain at its length. A chain made without tethers, or one that hangs free, raises `This 3D chain was made without tethers, or hangs free, so it has none to turn on or off.` when it is set. |
 | `valid` | boolean | read | Whether the chain and its world live. |
 
