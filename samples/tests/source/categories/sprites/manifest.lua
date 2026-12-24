@@ -2,7 +2,7 @@
 return {
     prefix = 'SPR',
     title = 'Sprites',
-    description = 'Sprites, atlases, animation, batches, pools, render targets, shapes, paths and text of the 2D renderer.',
+    description = 'Sprites, atlases, animation, batches, pools, render targets, shapes, paths, blend modes and screen captures of the 2D renderer.',
     tests = {
         {code = 'SPR-001', dimension = '2d', title = 'Sprite basics', description = 'Pivot, rotation, scale, flips, tint and flash on one sprite.', module = 'basics'},
         {code = 'SPR-002', dimension = '2d', title = 'Atlases and sheets', description = 'A hash atlas with trimmed frames, an array atlas with tags and a slice, and a grid sheet.', module = 'atlases'},

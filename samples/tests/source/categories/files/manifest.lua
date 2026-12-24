@@ -2,7 +2,7 @@
 return {
     prefix = 'FIL',
     title = 'Files and storage',
-    description = 'The files of the package, the user folder through "haylen.storage" and Varn "fs", save slots, the state an app resumes and the folder of an app group.',
+    description = 'The files of the package, the user folder through "haylen.storage", save slots, the state an app resumes and the folder of an app group.',
     tests = {
         {code = 'FIL-001', dimension = '2d', title = 'Package files', description = 'Text, JSON and binary files read from the content folder of the package.', module = 'package'},
         {code = 'FIL-002', dimension = '2d', title = 'User folder with storage', description = 'Write, read, append, list, "exists", sizes and remove, synchronously with "haylen.storage".', module = 'storage'},

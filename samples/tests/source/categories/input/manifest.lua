@@ -2,7 +2,7 @@
 return {
     prefix = 'INP',
     title = 'Input',
-    description = 'The keyboard, the mouse, touches, gestures, gamepads with their motion sensors, virtual gamepads and emitted input, the action map, remapping, touch controls and a hero that every device moves.',
+    description = 'The keyboard, the mouse, pens, touches, gestures, gamepads with their motion sensors, the action map, remapping, touch controls, several players, replays and an autopilot that plays with emitted input.',
     tests = {
         {code = 'INP-001', dimension = '2d', title = 'Keyboard', description = 'Keys held, pressed and released, modifiers, key events with repeats and the text typed with the layout of the platform.', module = 'keyboard'},
         {code = 'INP-002', dimension = '2d', title = 'Mouse', description = 'Buttons, the wheel and the trackpad with their units and the scroll speed, the movement of a frame, cursor shapes, the modes of the mouse with their refusals, the raw movement of a locked mouse and a finger acting as the mouse.', module = 'mouse', platforms = {'macos', 'windows', 'linux', 'ios', 'android', 'web', 'headless'}, unsupported = {tvos = 'Apple TV has no mouse or pointer, so there are no buttons, wheel, cursor or mouse modes to show.'}},

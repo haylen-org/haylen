@@ -2,7 +2,7 @@
 return {
     prefix = 'SCN',
     title = 'Scenes and transitions',
-    description = 'The scene stack with every transition effect, custom effects, loading with progress and errors, every hook, transparent overlays and the game pause.',
+    description = 'The scene stack with every transition effect, custom effects, loading with progress and errors, every hook, transparent overlays and a scene of 3D.',
     tests = {
         {code = 'SCN-001', dimension = '2d', title = 'Transition gallery', description = 'Every built-in effect, with pickers for the direction, the easing, the duration and the color.', module = 'transitions'},
         {code = 'SCN-002', dimension = '2d', title = 'Custom effect', description = 'A transition effect written in Lua that draws both scenes itself.', module = 'custom-effect'},
