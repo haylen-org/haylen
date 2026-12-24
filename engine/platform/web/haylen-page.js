@@ -3990,6 +3990,7 @@ class HaylenFullscreen {
 class HaylenPointerLock {
     static kWaitMilliseconds = 5000;
     static kRefusal = "The browser locks the pointer only during a click or a key of the person, so the app locks it from one.";
+    static kReplaced = "The app let the pointer go before the browser locked it.";
     static kNoRawMovement = "The browser gives no raw movement of the mouse, since its Pointer Lock API lacks the option \"unadjustedMovement\".";
 
     constructor(page) {
@@ -4048,7 +4049,13 @@ class HaylenPointerLock {
         );
     }
 
+    // A lock that the browser grants after the app let the pointer go ends at once, or the pointer would stay in an app that shows its cursor.
     granted(raw) {
+        if (!this.wanted) {
+            document.exitPointerLock();
+            return { state: "denied", message: HaylenPointerLock.kReplaced };
+        }
+
         this.raw = raw;
         this.report();
         return { state: "granted" };
