@@ -139,7 +139,7 @@ TEST_F(DatePickerTest, KeepsTheDaysOutsideTheRangeFromBeingPicked) {
     pressElement("Wednesday, December 9, 2026");
     pressElement("Next month");
     EXPECT_TRUE(hasDrawnText("December 2026"));
-    EXPECT_TRUE(std::ranges::none_of(getEventNames(), [](const std::string& name) { return name == "change"; }));
+    EXPECT_EQ(countEvents("date:change"), 0U);
 
     // A calendar without a date opens on the month of the range.
     getUi().unmount(*gui);

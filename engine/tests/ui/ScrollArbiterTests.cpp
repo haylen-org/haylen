@@ -340,7 +340,7 @@ TEST_F(ScrollArbiterTest, ScrollsAPageWhenAFingerSwipesOverADraggableRow) {
     const float top = getBounds(*gui, "rows").y;
     swipe(inside + math::Vec2{0.0F, 100.0F}, inside - math::Vec2{0.0F, 100.0F});
     EXPECT_LT(getBounds(*gui, "rows").y, top - 150.0F);
-    EXPECT_EQ(std::ranges::count(getEventNames(), std::string("rows:dragStart")), 0);
+    EXPECT_EQ(countEvents("rows:dragStart"), 0U);
 }
 
 // The mouse that a finger drives for the app never takes the drag from the UI, so the finger still scrolls the page.

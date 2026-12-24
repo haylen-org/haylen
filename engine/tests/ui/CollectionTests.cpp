@@ -143,8 +143,7 @@ class CollectionTest : public ::testing::Test, public test::UiFixture {
     }
 
     [[nodiscard]] std::size_t countEvents(std::string_view name) const {
-        const std::vector<std::string> names = getEventNames();
-        return static_cast<std::size_t>(std::ranges::count(names, "list:" + std::string(name)));
+        return UiFixture::countEvents("list:" + std::string(name));
     }
 };
 
@@ -294,26 +293,25 @@ TEST_F(CollectionTest, ReplacesUpdatesAndMovesItemsFromCpp) {
     const CollectionCell* cell = list.findCell(2);
     ASSERT_NE(cell, nullptr);
 
-    std::size_t reads = source->reads;
+    // The places of the texts on the screen, since the cell of an item draws its title.
+    const auto getTop = [this](std::string_view title) { return findDrawnText(getUi(), title).origin.y; };
+    const float third = getTop("i3");
     source->update(2, "title", "Changed");
     frames(2);
-    EXPECT_GT(source->reads, reads);
     EXPECT_EQ(list.findCell(2), cell);
-    EXPECT_EQ(source->getItem(2).fields.at("title"), "Changed");
+    EXPECT_EQ(getTop("Changed"), third);
 
-    reads = source->reads;
     source->replace(2, {.id = "i3", .type = "row", .fields = {{"title", "Same id"}}});
     frames(2);
-    EXPECT_GT(source->reads, reads);
-    EXPECT_EQ(source->getItem(2).fields.at("title"), "Same id");
+    EXPECT_EQ(getTop("Same id"), third);
     source->replace(3, {.id = "other", .type = "row", .fields = {{"title", "Other"}}});
-    frames(2);
-    EXPECT_EQ(source->getId(3), "other");
+    frames(60);
+    EXPECT_NEAR(getTop("Other"), third + 60.0F, 0.5F);
 
     source->move(5, 1);
-    frames(2);
-    EXPECT_EQ(source->getId(1), "i6");
-    EXPECT_EQ(source->getId(2), "i2");
+    frames(60);
+    EXPECT_NEAR(getTop("i6"), third - 60.0F, 0.5F);
+    EXPECT_NEAR(getTop("i2"), third, 0.5F);
 
     EXPECT_THROW(source->replace(30, {.id = "far"}), std::out_of_range);
     EXPECT_THROW(source->replace(4, {.id = "i1"}), std::invalid_argument);
@@ -944,27 +942,6 @@ TEST_F(CollectionTest, PullsToRefreshInsideAPageThatIsAtItsStart) {
     frames(60);
     EXPECT_EQ(countEvents("refresh"), 1U);
     EXPECT_NEAR(getBounds(*gui, "pageContent").y, top, 0.01F);
-}
-
-TEST_F(CollectionTest, FlingsWithATouchDragAlongItsAxis) {
-    auto gui = mountCollection(kRows);
-    Collection& list = gui->getCollection("list");
-    show(list, makeItems(1000));
-    const math::Vec2 start = list.getBounds().getCenter() + math::Vec2{0.0F, 200.0F};
-    touch(platform::Event::Type::TouchBegan, 1, start);
-
-    for (int step = 1; step <= 6; ++step) {
-        frames();
-        touch(platform::Event::Type::TouchMoved, 1, start - math::Vec2{0.0F, 60.0F * static_cast<float>(step)});
-    }
-
-    frames();
-    const double released = list.getScrollOffset();
-    EXPECT_GT(released, 200.0);
-    touch(platform::Event::Type::TouchEnded, 1, start - math::Vec2{0.0F, 360.0F});
-    frames(120);
-    EXPECT_GT(list.getScrollOffset(), released + 300.0);
-    EXPECT_EQ(countEvents("select"), 0U);
 }
 
 // The list takes a finger in the frame after it passes the slop and moves at once by everything the finger travelled past the slop, so it follows the finger one to one.

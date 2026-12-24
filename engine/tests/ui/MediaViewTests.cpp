@@ -107,7 +107,7 @@ class MediaViewTest : public ::testing::Test, public test::UiFixture {
     }
 
     [[nodiscard]] bool wasReported(std::string_view event) const {
-        return std::ranges::count(getEventNames(), "view:" + std::string(event)) > 0;
+        return countEvents("view:" + std::string(event)) > 0;
     }
 
     // Runs frames until the view reported the pixel at a place of the image, which a read from the GPU hands to a worker that decodes it.

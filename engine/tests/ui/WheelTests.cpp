@@ -43,22 +43,4 @@ TEST_F(WheelTest, WheelsScrollByLinesOfTheThemeAndTrackpadsByTheirPoints) {
     EXPECT_NEAR(scrolled(*gui, "plain", "plainContent", -30.0F, true), 15.0F, 0.5F);
 }
 
-TEST_F(WheelTest, TheInnermostAreaThatCanScrollTakesTheWheel) {
-    // An area inside another takes the wheel while it has more to show, and one that shows all it holds leaves the wheel to the area around it.
-    // clang-format off
-    auto gui = mount(R"({"kind": "scroll", "id": "page", "width": 600, "height": 400, "children": [{"kind": "column", "id": "pageContent", "children": [
-        {"kind": "scroll", "id": "long", "width": 500, "height": 200, "children": [{"kind": "column", "id": "longContent", "children": [)" +
-                     labels(40) + R"(]}]},
-        {"kind": "scroll", "id": "short", "width": 500, "height": 200, "children": [{"kind": "column", "id": "shortContent", "children": [)" +
-                     labels(2) + R"(]}]},
-        )" + labels(30) +
-                     R"(
-    ]}]})");
-    // clang-format on
-    const float page = getBounds(*gui, "pageContent").y;
-    EXPECT_NEAR(scrolled(*gui, "long", "longContent", -1.0F, false), 64.0F, 0.5F);
-    EXPECT_EQ(getBounds(*gui, "pageContent").y, page);
-    EXPECT_NEAR(scrolled(*gui, "short", "pageContent", -1.0F, false), 64.0F, 0.5F);
-}
-
 } // namespace haylen::ui

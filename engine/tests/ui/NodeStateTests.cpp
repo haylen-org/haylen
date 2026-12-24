@@ -58,25 +58,6 @@ TEST_F(NodeStateTest, MarksOnlyWhatAChangedPropertyInvalidates) {
     EXPECT_TRUE(gui.getRoot().getInvalidation().has(Invalidation::kStructure));
 }
 
-TEST_F(NodeStateTest, ClearsTheMarksWhenTheGuiDraws) {
-    auto gui = mount(R"({"kind": "column", "children": [{"kind": "label", "id": "title", "text": "Hello"}]})");
-    frames(2);
-    gui->set("title", core::Json{{"color", "accent"}});
-    EXPECT_FALSE(gui->getChangedNodes().empty());
-    frames(1);
-    EXPECT_TRUE(getComponent(*gui, "title").getInvalidation().isEmpty());
-}
-
-TEST_F(NodeStateTest, FindsNodesByHandleUntilTheyLeave) {
-    auto gui = mount(R"({"kind": "column", "id": "root", "children": [{"kind": "label", "id": "old"}]})");
-    const NodeHandle old = getComponent(*gui, "old").getHandle();
-    EXPECT_EQ(gui->findNode(old), &getComponent(*gui, "old"));
-
-    gui->replaceChildren("root", core::Json::parse(R"([{"kind": "label", "id": "new"}])"));
-    EXPECT_EQ(gui->findNode(old), nullptr);
-    EXPECT_EQ(gui->findNode(getComponent(*gui, "new").getHandle()), &getComponent(*gui, "new"));
-}
-
 // A node that the GUI builds again in the same place goes on where the node it replaces was: its focus, the place of its scroll and the sections the person opened.
 TEST_F(NodeStateTest, KeepsFocusScrollAndOpenSectionsAcrossARebuild) {
     // clang-format off

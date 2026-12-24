@@ -92,11 +92,14 @@ TEST_F(ChartTest, RunsTheValuesFromTheRightInARightToLeftUi) {
 }
 
 TEST_F(ChartTest, StandsTheBarsOnTheBaselineOfZero) {
-    mountChart(R"("series": [{"id": "balance", "type": "bar", "color": ")" + std::string(kBarColor) + R"(", "values": [2, -2]}])");
+    auto gui = mountChart(R"("series": [{"id": "balance", "type": "bar", "color": ")" + std::string(kBarColor) + R"(", "values": [2, -2]}])");
     const std::vector<math::Rect2D> bars = getBars();
     ASSERT_EQ(bars.size(), 2U);
-    EXPECT_NEAR(bars[0].getBottom(), bars[1].y, 0.5F);
-    EXPECT_NEAR(bars[0].height, bars[1].height, 0.5F);
+    const math::Rect2D plot = getPlot(*gui);
+    EXPECT_NEAR(bars[0].y, plot.y, 0.5F);
+    EXPECT_NEAR(bars[0].getBottom(), plot.getCenter().y, 0.5F);
+    EXPECT_NEAR(bars[1].y, plot.getCenter().y, 0.5F);
+    EXPECT_NEAR(bars[1].getBottom(), plot.getBottom(), 0.5F);
     EXPECT_LT(bars[0].x, bars[1].x);
 }
 
@@ -116,11 +119,12 @@ TEST_F(ChartTest, FillsAnAreaFromTheBaselineOfZero) {
 }
 
 TEST_F(ChartTest, CountsTheSamplesOfAHistogramIntoBinsOfEqualWidth) {
-    mountChart(R"("bins": 3, "series": [{"id": "ages", "type": "histogram", "color": ")" + std::string(kBarColor) + R"(", "values": [1, 2, 2, 3, 3, 3]}])");
+    auto gui = mountChart(R"("bins": 3, "series": [{"id": "ages", "type": "histogram", "color": ")" + std::string(kBarColor) + R"(", "values": [1, 2, 2, 3, 3, 3]}])");
     const std::vector<math::Rect2D> bars = getBars();
     ASSERT_EQ(bars.size(), 3U);
     EXPECT_NEAR(bars[1].height, bars[0].height * 2.0F, 0.5F);
     EXPECT_NEAR(bars[2].height, bars[0].height * 3.0F, 0.5F);
+    EXPECT_NEAR(bars[2].height, getPlot(*gui).height, 0.5F);
     EXPECT_NEAR(bars[0].width, bars[2].width, 0.01F);
     EXPECT_LT(bars[0].x, bars[1].x);
 }

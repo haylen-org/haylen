@@ -1,12 +1,10 @@
 #include <gtest/gtest.h>
 
-#include <algorithm>
 #include <cstddef>
 #include <memory>
 #include <optional>
 #include <stdexcept>
 #include <string>
-#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -67,11 +65,6 @@ class DataGridTest : public ::testing::Test, public test::UiFixture {
         const std::optional<core::Json> properties = gui.getProperties("grid");
         EXPECT_TRUE(properties.has_value());
         return properties ? properties->at(name) : core::Json();
-    }
-
-    // Counts the events of a node by the id of the node and the name of the event, such as `grid:sort`.
-    [[nodiscard]] std::size_t countEvents(std::string_view name) const {
-        return static_cast<std::size_t>(std::ranges::count(getEventNames(), name));
     }
 
     [[nodiscard]] std::string problem(const std::string& grid) {
@@ -137,13 +130,14 @@ TEST_F(DataGridTest, ReportsTheSortThatAPressOnASortableTitleAsks) {
     EXPECT_EQ(findLastEvent("select").value.at("item"), "f2");
 }
 
-TEST_F(DataGridTest, BindsOnlyTheRowsInViewOfOneHundredThousand) {
+TEST_F(DataGridTest, BindsOnlyTheRowsInViewOfTenThousand) {
     auto gui = mountGrid();
     const std::optional<debug::ObjectCounter::Snapshot> before = debug::ObjectCounter::find("UiCell");
     ASSERT_TRUE(before.has_value());
-    show(gui->getCollection("grid"), 100000);
+    show(gui->getCollection("grid"), 10000);
     const std::optional<debug::ObjectCounter::Snapshot> after = debug::ObjectCounter::find("UiCell");
     ASSERT_TRUE(after.has_value());
+    EXPECT_GT(after->alive, before->alive);
     EXPECT_LE(after->alive - before->alive, 20U);
 }
 

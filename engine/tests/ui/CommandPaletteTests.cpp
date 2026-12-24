@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <array>
-#include <cstddef>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -74,11 +73,6 @@ class CommandPaletteTest : public ::testing::Test, public test::UiFixture {
         const std::optional<core::Json> properties = gui.getProperties("palette");
         EXPECT_TRUE(properties.has_value());
         return properties ? properties->at("recent") : core::Json();
-    }
-
-    // Counts the events of a node by the id of the node and the name of the event, such as `palette:run`.
-    [[nodiscard]] std::size_t countEvents(std::string_view name) const {
-        return static_cast<std::size_t>(std::ranges::count(getEventNames(), name));
     }
 
     [[nodiscard]] std::string problem(const std::string& properties) {

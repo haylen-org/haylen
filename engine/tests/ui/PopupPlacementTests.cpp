@@ -72,13 +72,4 @@ TEST_F(PopupPlacementTest, PointsItsArrowAtTheMiddleOfTheAnchor) {
     EXPECT_EQ(place({400.0F, 300.0F, 40.0F, 100.0F}, {200.0F, 50.0F}, Side::Right, Align::Center).arrow, 25.0F);
 }
 
-// The area of a phone with the on-screen keyboard open ends at the top of the keyboard, so a list under a field low on the screen opens above it.
-TEST_F(PopupPlacementTest, StaysAboveTheKeyboardOfAPhone) {
-    const math::Rect2D aboveKeyboard{0.0F, 40.0F, 390.0F, 420.0F};
-    const PopupPlacement::Placement placement = place({20.0F, 380.0F, 350.0F, 44.0F}, {350.0F, 240.0F}, Side::Bottom, Align::Start, aboveKeyboard);
-    EXPECT_EQ(placement.side, Side::Top);
-    EXPECT_LE(placement.frame.getBottom(), 380.0F);
-    EXPECT_TRUE(aboveKeyboard.contains(placement.frame));
-}
-
 } // namespace haylen::ui

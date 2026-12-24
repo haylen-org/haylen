@@ -977,14 +977,14 @@ TEST_F(UiServicesTest, AddsALayerThatTakesThePointerAndPaints) {
     EXPECT_GT(cover.draws, 0);
 
     click(cover.area.getCenter());
-    EXPECT_EQ(std::ranges::count(getEventNames(), std::string("play:click")), 0);
+    EXPECT_EQ(countEvents("play:click"), 0U);
     EXPECT_TRUE(std::ranges::find(cover.phases, LayerClient::PointerPhase::Down) != cover.phases.end());
     EXPECT_TRUE(std::ranges::find(cover.phases, LayerClient::PointerPhase::Up) != cover.phases.end());
 
     layers.remove(handle);
     EXPECT_EQ(resultOf([&] { layers.remove(handle); }), HAYLEN_RESULT_STALE);
     click(cover.area.getCenter());
-    EXPECT_EQ(std::ranges::count(getEventNames(), std::string("play:click")), 1);
+    EXPECT_EQ(countEvents("play:click"), 1U);
 }
 
 // The elements of a provider lie under a group with its label, and the actions of a screen reader on them reach the provider by the ids it gave them.

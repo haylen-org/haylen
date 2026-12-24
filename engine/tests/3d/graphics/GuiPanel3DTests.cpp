@@ -5,10 +5,8 @@
 #include <memory>
 #include <optional>
 #include <stdexcept>
-#include <string>
 #include <string_view>
 #include <utility>
-#include <vector>
 
 #include "core/VariantJson.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
@@ -309,8 +307,7 @@ TEST_F(GuiPanel3DTest, HoldsAPressUntilItEnds) {
         EXPECT_FALSE(world->hasPointers());
     }
 
-    const std::vector<std::string> heard = getEventNames();
-    EXPECT_EQ(std::ranges::count(heard, "click"), 0);
+    EXPECT_EQ(countEvents("one:click") + countEvents("two:click"), 0U);
 }
 
 // Screen readers find the button of the panel where the camera shows it and press it, and a decorative panel gives them nothing.

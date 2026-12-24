@@ -86,17 +86,17 @@ TEST_F(ImmediateGuiTest, TakesThePointerAndTheKeysFromTheGuisUnderIt) {
     click(Plugin::kButton.getCenter());
     frames(2);
     EXPECT_EQ(getState().clicks, 1);
-    EXPECT_EQ(std::ranges::count(getEventNames(), std::string("under:click")), 0);
+    EXPECT_EQ(countEvents("under:click"), 0U);
     EXPECT_TRUE(getUi().isUsingPointer());
 
     key(input::Key::Space);
     EXPECT_EQ(getState().acceptPresses, 1);
-    EXPECT_EQ(std::ranges::count(getEventNames(), std::string("under:click")), 0);
+    EXPECT_EQ(countEvents("under:click"), 0U);
 
     // A press on empty space of the GUI of the app reaches it.
     click({200.0F, 900.0F});
     frames(2);
-    EXPECT_EQ(std::ranges::count(getEventNames(), std::string("under:click")), 1);
+    EXPECT_EQ(countEvents("under:click"), 1U);
 }
 
 // A press on the field edits it in the native field of the platform, whose edits and submit reach the GUI.

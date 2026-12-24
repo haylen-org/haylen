@@ -18,7 +18,6 @@
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
-#include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Theme.hpp"
@@ -27,10 +26,8 @@
 #include "haylen/ui/paint/DrawListPlayer.hpp"
 #include "haylen/ui/paint/PaintLayer.hpp"
 #include "haylen/ui/paint/Painter.hpp"
-#include "haylen/ui/paint/Panes.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/UiFixture.hpp"
-#include "ui/GuiHost.hpp"
 
 namespace haylen::ui {
 
@@ -114,18 +111,6 @@ TEST_F(PaintTest, KeepsThePaintListOfANodeUntilAPropertyChanges) {
     EXPECT_EQ(findPaintedText(title.getPaint()), "Lighthouse");
 }
 
-// The GUIs paint into the pane they draw in, which reaches the screen with what they painted.
-TEST_F(PaintTest, PaintsTheGuisIntoTheirPanes) {
-    auto gui = mountControls();
-    frames(2);
-
-    const Backend& backend = getUi().getBackend();
-    const Panes::Pane* pane = backend.findPane(GuiHost::kGuisPane);
-    ASSERT_NE(pane, nullptr);
-    EXPECT_FALSE(pane->commands.empty());
-    EXPECT_EQ(findDrawnText(getUi(), "Harbor").content, "Harbor");
-}
-
 // A frame that draws what the frame before it drew records no paint and allocates nothing more than a frame without the GUI.
 TEST_F(PaintTest, RecordsAndAllocatesNothingInARepeatedFrame) {
     frames(5);
@@ -141,12 +126,13 @@ TEST_F(PaintTest, RecordsAndAllocatesNothingInARepeatedFrame) {
 // A GUI that arranges, records or moves more than plain controls allocates nothing more than a frame without it once it rests.
 TEST_F(PaintTest, AllocatesNothingForAnyKindOfGuiAtRest) {
     // clang-format off
-    static constexpr std::array<std::string_view, 5> kGuis{
+    static constexpr std::array<std::string_view, 6> kGuis{
         R"({"kind": "chart", "width": 400, "height": 200, "axes": true, "legend": true, "series": [{"id": "visits", "values": [0, 5, 10, 3, 8]}, {"id": "sales", "type": "bar", "values": [4, 2, 6, 1, 7]}]})",
         R"({"kind": "splitter", "width": 420, "height": 100, "handle": "grip", "children": [{"kind": "spacer", "id": "a"}, {"kind": "spacer", "id": "b"}, {"kind": "spacer", "id": "c"}]})",
         R"({"kind": "timeline", "width": 520, "duration": 10, "labelWidth": 120, "tracks": [{"id": "music", "text": "Music", "clips": [{"id": "intro", "start": 2, "length": 3, "text": "Intro"}]}, {"id": "lights", "text": "Lights", "keys": [{"id": "flash", "time": 6, "text": "Flash"}]}]})",
         R"({"kind": "treeTable", "width": 400, "height": 300, "columns": [{"key": "name", "text": "Name"}, {"key": "size", "text": "Size", "width": 100}], "expanded": ["docs"], "items": [{"id": "docs", "name": "Docs", "size": 3, "children": [{"id": "a", "name": "Alpha", "size": 1}, {"id": "b", "name": "Beta", "size": 2}]}]})",
         R"({"kind": "button", "text": "Play", "style": {"transition": {"duration": 0.2}, "hovered": {"background": "#2E7D32"}}})",
+        R"({"kind": "scroll", "width": 400, "height": 120, "children": [{"kind": "column", "children": [{"kind": "label", "text": "One"}, {"kind": "label", "text": "Two"}, {"kind": "label", "text": "Three"}, {"kind": "label", "text": "Four"}, {"kind": "label", "text": "Five"}]}]})",
     };
     // clang-format on
     frames(10);
@@ -251,7 +237,6 @@ TEST_F(PaintTest, ScalesANodeEveryFrameWithoutRecordingOrAllocating) {
     EXPECT_EQ(countRecords(*gui), records);
 }
 
-// The line under the header of a table lies inside the header, so the highlight of a selected first row, which paints under the content, shows whole and the line never cuts into it.
 TEST_F(PaintTest, RecordsAPolylineOnlyWithTwoPointsAWidthAndAColor) {
     DrawList list;
     Painter painter(list);
@@ -266,6 +251,7 @@ TEST_F(PaintTest, RecordsAPolylineOnlyWithTwoPointsAWidthAndAColor) {
     EXPECT_EQ(list.size(), 1U);
 }
 
+// The line under the header of a table lies inside the header, so the highlight of a selected first row, which paints under the content, shows whole and the line never cuts into it.
 TEST_F(PaintTest, KeepsTheHeaderLineOfATableOutOfItsRows) {
     // clang-format off
     auto gui = mount(R"({"kind": "column", "padding": 40, "children": [

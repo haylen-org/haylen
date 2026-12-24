@@ -1,6 +1,5 @@
 #include <gtest/gtest.h>
 
-#include <algorithm>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -92,8 +91,7 @@ class GuiLayerTest : public ::testing::Test, public test::UiFixture {
     }
 
     [[nodiscard]] bool hasEvent(const std::string& name) const {
-        const std::vector<std::string> names = getEventNames();
-        return std::ranges::find(names, name) != names.end();
+        return countEvents(name) > 0;
     }
 
     [[nodiscard]] HoverProbe& getProbe(const Gui& gui, std::string_view id) {
@@ -158,28 +156,6 @@ TEST_F(GuiLayerTest, AStickClaimsItsFingerWhileASecondFingerTapsAButton) {
     touch(platform::Event::Type::TouchEnded, 1, center + math::Vec2{600.0F, 0.0F});
     frames();
     EXPECT_EQ(getEngine().getService<input::VirtualInput>().getStick("move"), math::Vec2());
-}
-
-// A stick that hides while a finger holds it hears the finger cancelled and never follows it again, even once it shows while the finger is still down.
-TEST_F(GuiLayerTest, AControlThatHidesLetsGoOfItsFinger) {
-    auto gui = mount(R"({"kind": "row", "padding": 40, "children": [{"kind": "touchStick", "id": "stick", "action": "move", "radius": 100, "deadZone": 0}]})");
-    frames(2);
-    const math::Vec2 center = getBounds(*gui, "stick").getCenter();
-    touch(platform::Event::Type::TouchBegan, 1, center);
-    frames();
-    touch(platform::Event::Type::TouchMoved, 1, center + math::Vec2{300.0F, 0.0F});
-    frames();
-    EXPECT_GT(getEngine().getService<input::VirtualInput>().getStick("move").x, 0.9F);
-
-    gui->set("stick", {{"visible", false}});
-    frames();
-    gui->set("stick", {{"visible", true}});
-    frames();
-    touch(platform::Event::Type::TouchMoved, 1, center + math::Vec2{0.0F, 300.0F});
-    frames();
-    EXPECT_EQ(getEngine().getService<input::VirtualInput>().getStick("move"), math::Vec2());
-    touch(platform::Event::Type::TouchEnded, 1, center + math::Vec2{0.0F, 300.0F});
-    frames();
 }
 
 TEST_F(GuiLayerTest, ADragThatStartsOnAButtonScrollsTheListAndPressesNothing) {
@@ -299,7 +275,7 @@ TEST_F(GuiLayerTest, AWindowComesToTheFrontWhenPressed) {
     clearEvents();
     click({first.x + 20.0F, first.y + 20.0F});
     click(overlap.getCenter());
-    EXPECT_EQ(std::ranges::count(getEventNames(), std::string("first:click")), 2);
+    EXPECT_EQ(countEvents("first:click"), 2U);
     EXPECT_FALSE(hasEvent("second:click"));
 
     // A window that opens again comes to the front too.

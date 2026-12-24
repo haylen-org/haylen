@@ -1,6 +1,5 @@
 #include <gtest/gtest.h>
 
-#include <algorithm>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -202,7 +201,7 @@ TEST_F(TextSessionTest, MovesTheEnterKeyToTheNextFieldThatTakesText) {
     ui.key(input::Key::Enter);
     ui.frames(3);
     EXPECT_TRUE(ui.isFocused(*gui, "city"));
-    EXPECT_EQ(std::ranges::count(ui.getEventNames(), "name:submit"), 0);
+    EXPECT_EQ(ui.countEvents("name:submit"), 0U);
 
     ui.key(input::Key::Enter);
     ui.frames(3);

@@ -88,11 +88,12 @@ TEST_F(UiRedrawTest, ScrollThatGlidesDrawsUntilItRests) {
     EXPECT_EQ(drawn(60), 0U);
 }
 
+// The knob asks for frames of its own, past those that the press alone draws.
 TEST_F(UiRedrawTest, ToggleDrawsWhileItsKnobSlides) {
     auto gui = mount(R"({"kind": "column", "padding": 20, "children": [{"kind": "toggle", "id": "sound", "checked": true}]})");
     frames(10);
     click(*gui, "sound");
-    EXPECT_GT(drawn(getTransitionFrames()), 0U);
+    EXPECT_GT(drawn(getTransitionFrames()), 1U + kSettle);
     frames(getTransitionFrames());
     EXPECT_EQ(drawn(30), 0U);
 }

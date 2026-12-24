@@ -133,7 +133,7 @@ TEST_F(StaggeredPlacementTest, FillsTheLanesWithoutHoles) {
     EXPECT_DOUBLE_EQ(placement.getTotal(), *longest - kGap);
 }
 
-// The range of a stretch holds every item that reaches into it, and widening it adds the next item of every lane on both sides.
+// The range of a stretch holds every item that reaches into it from the first to the last one that do, and widening it adds the next item of every lane on both sides.
 TEST_F(StaggeredPlacementTest, FindsTheItemsOfAStretchAndTheirNeighbors) {
     constexpr std::size_t kLanes = 3;
     const std::vector<float> lengths = makeLengths(3000, 5);
@@ -157,6 +157,9 @@ TEST_F(StaggeredPlacementTest, FindsTheItemsOfAStretchAndTheirNeighbors) {
                 EXPECT_LE(index, range.last);
             }
         }
+
+        EXPECT_GT(getEnd(range.first), start);
+        EXPECT_LE(placement.getOffset(range.last), end);
 
         const CollectionPlacement::Range wide = placement.widen(range);
         for (std::size_t lane = 0; lane < kLanes; ++lane) {

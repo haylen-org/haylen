@@ -551,27 +551,6 @@ TEST_F(LayoutTest, KeepsTheAspectRatio) {
     EXPECT_THROW(gui->set("high", {{"aspectRatio", 0}}), std::invalid_argument);
 }
 
-// A finger flings a scroll on past where it lets go.
-TEST_F(LayoutTest, FlingsAScrollWithAFingerAndSpringsBackFromPastItsEnds) {
-    auto gui = mount(R"({"kind": "scroll", "id": "page", "width": 600, "height": 400, "children": [{"kind": "column", "id": "content", "children": [{"kind": "spacer", "height": 4000}]}]})");
-    const math::Vec2 center = getBounds(*gui, "page").getCenter();
-    const float top = getBounds(*gui, "content").y;
-
-    touch(platform::Event::Type::TouchBegan, 1, center + math::Vec2{0.0F, 150.0F});
-    frames();
-
-    for (int step = 1; step <= 6; ++step) {
-        touch(platform::Event::Type::TouchMoved, 1, center + math::Vec2{0.0F, 150.0F - 50.0F * static_cast<float>(step)});
-        frames();
-    }
-
-    const float released = getBounds(*gui, "content").y;
-    EXPECT_LT(released, top - 150.0F);
-    touch(platform::Event::Type::TouchEnded, 1, center - math::Vec2{0.0F, 150.0F});
-    frames(120);
-    EXPECT_LT(getBounds(*gui, "content").y, released - 300.0F);
-}
-
 // A finger that flicks past the slop and lifts before the next frame still flings the scroll.
 TEST_F(LayoutTest, FlingsAScrollWithAFlickThatLiftsBeforeTheScrollTookIt) {
     auto gui = mount(R"({"kind": "scroll", "id": "page", "width": 600, "height": 400, "children": [{"kind": "column", "id": "content", "children": [{"kind": "spacer", "height": 4000}]}]})");

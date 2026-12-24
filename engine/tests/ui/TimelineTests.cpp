@@ -1,12 +1,9 @@
 #include <gtest/gtest.h>
 
-#include <algorithm>
-#include <cstddef>
 #include <memory>
 #include <optional>
 #include <stdexcept>
 #include <string>
-#include <string_view>
 
 #include "haylen/2d/graphics/Shape2D.hpp"
 #include "haylen/core/Json.hpp"
@@ -68,11 +65,6 @@ class TimelineKindTest : public ::testing::Test, public test::UiFixture {
         const std::optional<core::Json> properties = gui.getProperties("timeline");
         EXPECT_TRUE(properties.has_value());
         return properties ? properties->at("tracks") : core::Json();
-    }
-
-    // Counts the events of a node by the id of the node and the name of the event, such as `grid:sort`.
-    [[nodiscard]] std::size_t countEvents(std::string_view name) const {
-        return static_cast<std::size_t>(std::ranges::count(getEventNames(), name));
     }
 
     [[nodiscard]] std::string problem(const std::string& properties) {

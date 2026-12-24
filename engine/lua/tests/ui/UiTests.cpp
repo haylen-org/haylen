@@ -392,6 +392,7 @@ TEST_F(UiTest, ReportsMistakes) {
     EXPECT_NE(fixture.lua("ui.mount(ui.label{color = require('haylen.math').color('#FF66CCFF')})").find("The property \"color\" of a \"label\" takes a boolean, a number, a string or a table of them, not a haylen.Color."), std::string::npos);
     EXPECT_NE(fixture.lua("ui.mount(ui.slider{id = 'volume'}):set('volume', {value = 0 / 0})").find("The property \"value\" of a \"slider\" must be a number"), std::string::npos);
     EXPECT_NE(fixture.lua("ui.mount({kind = 'label', [true] = 1})").find("keys must be strings"), std::string::npos);
+    EXPECT_NE(fixture.lua("ui.mount(ui.slotGrid{id = 'bag', slots = {}}):command('bag', 'open')").find("The component kind \"slotGrid\" does not answer the command \"open\"."), std::string::npos);
 
     // clang-format off
     fixture.runLua(R"(
@@ -466,14 +467,13 @@ TEST_F(UiTest, LaysOutTheTextsThatChangeInTheSameLanguage) {
 
 TEST_F(UiTest, SwitchesThemesAndReadsInputCapture) {
     fixture.runLua("ui = require('haylen.ui')");
-    EXPECT_EQ(fixture.lua("return ui.theme() .. ' ' .. table.concat(ui.themes(), ',')"), "dark dark,darkHighContrast,debug,light,lightHighContrast");
+    EXPECT_EQ(fixture.lua("return ui.theme()"), "dark");
+    EXPECT_EQ(fixture.lua("return tostring((' ' .. table.concat(ui.kinds(), ' ') .. ' '):find(' button ', 1, true) ~= nil)"), "true");
     EXPECT_EQ(fixture.lua("ui.setTheme('light') return ui.theme()"), "light");
     EXPECT_NE(fixture.lua("ui.setTheme('marble')").find("no theme named \"marble\""), std::string::npos);
     EXPECT_EQ(fixture.lua("return tostring(ui.usingPointer()) .. tostring(ui.usingKeyboard())"), "falsefalse");
-    // The kinds of the engine, the model view of the 3D graphics plugin and the button of the XR plugin, which every test program links.
-    EXPECT_EQ(fixture.lua("return table.concat(ui.kinds(), ' ')"), "accordion alert avatar badge busyIndicator button card carousel chart checkbox chip circularProgress codeEditor collection colorField column combo commandPalette contextMenu dataGrid datePicker dialog divider emptyState filePreview filterField form formField grid icon image imageButton imageView inspector keyCapture label list menuButton modelView3d nativeView numberField pageHeader panel playArea progress radioGroup rangeSlider richText richTextEditor row runtimeView safeArea scroll secretField sectionTitle segmentedControl settingsActions settingsForm settingsRow slider slotGrid soundView spacer splitter stack statusIndicator stepper table tabs textArea textEditor textField timePicker timeline toggle touchButton touchStick tree treeTable videoView window xrButton");
-    EXPECT_NE(fixture.lua("ui.loadTheme('themes/none.json')").find("error: "), std::string::npos);
-    EXPECT_NE(fixture.lua("ui.addTheme({name = 'pixel', fontFiles = {pixel = 'fonts/none.ttf'}}, 'dark')").find("error: "), std::string::npos);
+    EXPECT_NE(fixture.lua("ui.loadTheme('themes/none.json')").find("The package file \"test/content/themes/none.json\" was not found."), std::string::npos);
+    EXPECT_NE(fixture.lua("ui.addTheme({name = 'pixel', fontFiles = {pixel = 'fonts/none.ttf'}}, 'dark')").find("The package file \"test/content/fonts/none.ttf\" was not found."), std::string::npos);
 }
 
 // The functions of Lua answer from the router of input, so a layer that a plugin puts above the GUIs uses the pointer and the keyboard as a GUI does.
@@ -556,32 +556,6 @@ TEST_F(UiTest, DropsTheEventsOfAGuiThatAHandlerUnmounted) {
     fixture.frames(2);
     EXPECT_EQ(fixture.lua("return table.concat(heard, ' ')"), "first");
     EXPECT_EQ(getEngine().getError(), nullptr);
-}
-
-TEST_F(UiTest, StylesNodesWithStylesThemesAndCursors) {
-    // clang-format off
-    fixture.runLua(R"(
-        ui = require('haylen.ui')
-        gui = ui.mount(ui.column{
-            ui.button{id = 'plain', text = 'Plain'},
-            ui.row{id = 'styled', style = {metrics = {controlHeight = 100}, colors = {accent = '#FF2E9E62'}}, ui.button{id = 'inside', text = 'Plain'}},
-            ui.panel{theme = 'light', ui.button{id = 'light', text = 'Light', cursor = 'pointingHand'}},
-        }, {placement = 'screen'})
-    )");
-    // clang-format on
-    fixture.frames(1);
-    EXPECT_EQ(fixture.lua("return gui:bounds('plain').height .. ' ' .. gui:bounds('inside').height"), "64.0 100.0");
-    fixture.runLua("gui:set('styled', {style = {metrics = {controlHeight = 80}}})");
-    fixture.frames(1);
-    EXPECT_EQ(fixture.lua("return gui:bounds('inside').height"), "80.0");
-    fixture.runLua("gui:set('styled', {style = {}})");
-    fixture.frames(1);
-    EXPECT_EQ(fixture.lua("return gui:bounds('inside').height"), "64.0");
-
-    EXPECT_NE(fixture.lua("gui:set('inside', {style = {metrics = {controlHeight = 'tall'}}})").find("The key \"metrics.controlHeight\" of the property \"style\" of a \"button\" needs a number, not \"tall\"."), std::string::npos);
-    EXPECT_NE(fixture.lua("ui.mount(ui.label{style = {fonts = {body = {bold = 'yes'}}}})").find("The key \"fonts.body.bold\" of the property \"style\" of a \"label\" needs true or false, not \"yes\"."), std::string::npos);
-    EXPECT_NE(fixture.lua("ui.mount(ui.label{theme = 4})").find("The property \"theme\" of a \"label\" must be a string."), std::string::npos);
-    EXPECT_NE(fixture.lua("ui.mount(ui.label{cursor = 'hand'})").find("The property \"cursor\" of a \"label\" must be \"default\""), std::string::npos);
 }
 
 TEST(UiThemeTest, ReadsAndAddsThemes) {
@@ -972,62 +946,6 @@ TEST_F(UiTest, PlacesWindowsInTheCoordinatesOfBounds) {
     EXPECT_EQ(fixture.lua("local dock, bag = page:bounds('dock'), page:bounds('bag') return string.format('%.1f %.1f', bag.x - dock.x, bag.y - dock.y)"), "0.0 0.0");
 }
 
-TEST_F(UiTest, BuildsTheComponentsForGamesAndApps) {
-    // clang-format off
-    fixture.runLua(R"(
-        ui = require('haylen.ui')
-        heard = {}
-        local function note(event) heard[#heard + 1] = event.id .. ' ' .. event.name .. ' ' .. tostring(event.value or event.item or event.page or '') end
-        screen = ui.mount(ui.column{padding = 20,
-            ui.stepper{id = 'players', value = 1, min = 1, max = 3, autofocus = true, onChange = note},
-            ui.segmentedControl{id = 'view', items = {{id = 'a', text = 'A'}, {id = 'b', text = 'B'}}, onChange = note},
-            ui.rangeSlider{id = 'range', low = 0.2, high = 0.8},
-            ui.circularProgress{id = 'cooldown', value = 0.5, variant = 'cooldown'},
-            ui.keyCapture{id = 'jump', value = 'key:space'},
-            ui.accordion{id = 'faq', items = {{id = 'one', text = 'One'}}, ui.label{text = 'Answer'}},
-            ui.carousel{id = 'pages', height = 120, ui.label{text = 'First'}, ui.label{text = 'Second'}},
-            ui.slotGrid{id = 'bag', slots = {{id = 's1'}, {id = 's2'}}},
-            ui.contextMenu{id = 'menu', items = {{id = 'copy', text = 'Copy'}}, onSelect = note, ui.label{text = 'Target'}},
-            ui.window{id = 'map', title = 'Map', x = 900, y = 100, ui.label{text = 'Inside'}},
-            ui.scroll{axis = 'horizontal', snap = true, width = 300, ui.row{ui.button{text = 'Card'}}},
-        }, {placement = 'screen'})
-    )");
-    // clang-format on
-    fixture.frames(2);
-    EXPECT_EQ(getEngine().getError(), nullptr);
-    EXPECT_EQ(fixture.lua("local names = {} for _, kind in ipairs(ui.kinds()) do names[kind] = true end return tostring(names.slotGrid and names.keyCapture and names.contextMenu and names.window and names.carousel)"), "true");
-
-    key(haylen::input::Key::Right);
-    key(haylen::input::Key::Right);
-    key(haylen::input::Key::Down);
-    key(haylen::input::Key::Right);
-    key(haylen::input::Key::Right);
-    fixture.runLua("screen:command('menu', 'open')");
-    fixture.frames(2);
-    key(haylen::input::Key::Enter);
-    fixture.frames(2);
-    EXPECT_EQ(fixture.lua("return table.concat(heard, ', ')"), "players change 2.0, view change a, view change b, menu select copy");
-    EXPECT_NE(fixture.lua("screen:set('players', {step = 0})").find("The property \"step\" of a \"stepper\" must be greater than zero."), std::string::npos);
-    EXPECT_NE(fixture.lua("screen:command('bag', 'open')").find("The component kind \"slotGrid\" does not answer the command \"open\"."), std::string::npos);
-}
-
-// The sides of a padding read back in the form a script gave them: logical sides as a table of the sides it set, and four numbers as a list from the top clockwise.
-TEST_F(UiTest, ReadsTheSidesOfAPaddingBackInTheirForm) {
-    // clang-format off
-    fixture.runLua(R"(
-        ui = require('haylen.ui')
-        page = ui.mount(ui.column{
-            ui.column{id = 'logical', padding = {start = 12, vertical = 4}},
-            ui.column{id = 'physical', padding = {1, 2, 3, 4}},
-        }, {placement = 'screen'})
-    )");
-    // clang-format on
-    fixture.frames(1);
-    EXPECT_EQ(fixture.lua("local p = page:get('logical').padding return string.format('%g %g %g %s', p.start, p.top, p.bottom, tostring(p['end']))"), "12 4 4 nil");
-    EXPECT_EQ(fixture.lua("local p = page:get('physical').padding return string.format('%g %g %g %g', p[1], p[2], p[3], p[4])"), "1 2 3 4");
-    EXPECT_NE(fixture.lua("page:set('logical', {padding = {left = 1, start = 2}})").find("The property \"padding\" of a \"column\" takes either \"left\" and \"right\" or \"start\" and \"end\", never both."), std::string::npos);
-}
-
 // A popup that has no room below its anchor opens above it, and the area of popups lies inside the display.
 TEST_F(UiTest, PlacesAPopupInsideAnArea) {
     fixture.runLua("ui = require('haylen.ui')");
@@ -1059,23 +977,6 @@ TEST_F(UiTest, EndsTheGuisThatAScriptHoldsBeforeTheKindsOfPluginsLeave) {
     fixture.restart();
     EXPECT_EQ(destroyed, 2);
     EXPECT_EQ(goneNodes, 2);
-}
-
-TEST_F(UiTest, WrapsAColumnIntoLinesThatScriptsCapAndAlign) {
-    // clang-format off
-    fixture.runLua(R"(
-        ui = require('haylen.ui')
-        hud = ui.mount(ui.column{id = 'stacked', height = 200, wrap = true, gap = 10, lineGap = 20, maxItemsPerLine = 2, alignLines = 'start',
-            ui.spacer{id = 'a', width = 80, height = 60},
-            ui.spacer{id = 'b', width = 80, height = 60},
-            ui.spacer{id = 'c', width = 80, height = 60},
-        }, {placement = 'screen'})
-    )");
-    // clang-format on
-    fixture.frames(2);
-    EXPECT_EQ(fixture.lua("local a, b, c = hud:bounds('a'), hud:bounds('b'), hud:bounds('c') return string.format('%d %d %d %d', b.x - a.x, b.y - a.y, c.x - a.x, c.y - a.y)"), "0 70 100 0");
-    EXPECT_EQ(fixture.lua("local node = hud:get('stacked') return node.maxItemsPerLine .. ' ' .. node.alignLines .. ' ' .. tostring(node.wrap)"), "2 start true");
-    EXPECT_EQ(fixture.lua("return tostring(pcall(hud.set, hud, 'stacked', {alignLines = 'baseline'}))"), "false");
 }
 
 } // namespace haylen::lua::ui

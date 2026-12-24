@@ -2,11 +2,14 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <initializer_list>
 #include <memory>
 #include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Json.hpp"
@@ -15,6 +18,8 @@
 #include "haylen/ui/Collection.hpp"
 #include "haylen/ui/ComponentRegistry.hpp"
 #include "haylen/ui/Gui.hpp"
+#include "haylen/ui/Theme.hpp"
+#include "haylen/ui/paint/DrawListPlayer.hpp"
 #include "haylen/ui/tools/PropertyEditors.hpp"
 #include "support/UiFixture.hpp"
 
@@ -24,7 +29,7 @@ class InspectorTest : public ::testing::Test, public test::UiFixture {
   protected:
     // A number with a range, a unit and a hint, a color and a read-only text, in two groups.
     // clang-format off
-    static constexpr const char* kInspector = R"({"kind": "inspector", "id": "inspector", "height": 400, "properties": [
+    static constexpr const char* kInspector = R"({"kind": "inspector", "id": "inspector", "height": 700, "properties": [
         {"name": "speed", "type": "number", "group": "Motion", "min": 0, "max": 10, "unit": "m/s", "hint": "How fast the boat sails."},
         {"name": "tint", "type": "color", "group": "Look"},
         {"name": "title", "type": "string", "group": "Look", "readOnly": true}
@@ -41,6 +46,24 @@ class InspectorTest : public ::testing::Test, public test::UiFixture {
     void change(const Gui& gui, std::size_t row, std::string_view field, const core::Json& value) {
         gui.getCollection("inspector").getSource()->setValue(row, field, value);
         frames(1);
+    }
+
+    // The texts of the last frame that are one of the names, from the top down.
+    [[nodiscard]] std::vector<std::string> getNames(std::initializer_list<std::string_view> names) {
+        std::vector<std::pair<float, std::string>> found;
+        for (const DrawListPlayer::DrawnText& text : inspect(getUi()).texts) {
+            if (std::ranges::find(names, text.content) != names.end()) {
+                found.emplace_back(text.origin.y, text.content);
+            }
+        }
+
+        std::ranges::sort(found);
+        std::vector<std::string> sorted;
+        for (const auto& [top, name] : found) {
+            sorted.push_back(name);
+        }
+
+        return sorted;
     }
 
     [[nodiscard]] static core::Json getValues(const Gui& gui) {
@@ -60,39 +83,22 @@ class InspectorTest : public ::testing::Test, public test::UiFixture {
     }
 };
 
-// Every group starts with a row of its name, and each property shows in the editor of its type with its hint.
+// Every group starts with a row of its name, and each property shows its name with its unit, and its hint under the pointer.
 TEST_F(InspectorTest, ShowsTheRowsOfGroupsAndProperties) {
     auto gui = mountInspector();
-    const auto& source = *gui->getCollection("inspector").getSource();
-    ASSERT_EQ(source.getCount(), 5U);
-    EXPECT_EQ(source.getId(0), "#group/speed");
-    EXPECT_EQ(source.getId(1), "speed");
-    EXPECT_EQ(source.getId(2), "#group/tint");
-    EXPECT_EQ(source.getId(3), "tint");
-    EXPECT_EQ(source.getId(4), "title");
+    EXPECT_EQ(getNames({"Motion", "speed", "Look", "tint", "title"}), (std::vector<std::string>{"Motion", "speed", "Look", "tint", "title"}));
 
-    core::Json value;
-    source.readValue(1, "unit", value);
-    EXPECT_EQ(value, "m/s");
-    source.readValue(1, "max", value);
-    EXPECT_EQ(value, 10.0);
-    source.readValue(1, "hint", value);
-    EXPECT_EQ(value, "How fast the boat sails.");
-    source.readValue(3, "hint", value);
-    EXPECT_EQ(value, "");
-    source.readValue(4, "editable", value);
-    EXPECT_EQ(value, false);
+    const math::Vec2 speed = findDrawnText(getUi(), "speed").origin;
+    EXPECT_NEAR(findDrawnText(getUi(), "m/s").origin.y, speed.y, 1.0F);
+    pointer(platform::Event::Type::MouseMove, speed + math::Vec2{4.0F, 4.0F});
+    frames(static_cast<int>(getMetric(Theme::Metric::TooltipDelay) * 60.0F) + 5);
+    EXPECT_EQ(getNames({"How fast the boat sails."}).size(), 1U);
 }
 
 // A group whose properties do not follow each other shows its title above each part of it.
 TEST_F(InspectorTest, ShowsAGroupThatComesBackFurtherDown) {
-    auto gui = mountInspector(R"({"kind": "inspector", "id": "inspector", "height": 400, "properties": [{"name": "a", "type": "number", "group": "One"}, {"name": "b", "type": "number", "group": "Two"}, {"name": "c", "type": "number", "group": "One"}]})");
-    const auto& source = *gui->getCollection("inspector").getSource();
-    ASSERT_EQ(source.getCount(), 6U);
-
-    core::Json label;
-    source.readValue(4, "label", label);
-    EXPECT_EQ(label, "One");
+    auto gui = mountInspector(R"({"kind": "inspector", "id": "inspector", "height": 700, "properties": [{"name": "a", "type": "number", "group": "One"}, {"name": "b", "type": "number", "group": "Two"}, {"name": "c", "type": "number", "group": "One"}]})");
+    EXPECT_EQ(getNames({"One", "Two", "a", "b", "c"}), (std::vector<std::string>{"One", "a", "Two", "b", "One", "c"}));
 }
 
 // An edit changes the value at once and reports it with the events of the next frame, quick edits of one property take one undo, and redo applies them again.
@@ -138,7 +144,7 @@ TEST_F(InspectorTest, KeepsTheValueOfChangesThatMakeNoValue) {
     change(*gui, 1, "value", "fast");
     EXPECT_EQ(getValues(*gui).at("title"), "Boat");
     EXPECT_EQ(getValues(*gui).at("speed"), 2);
-    EXPECT_EQ(std::ranges::count(getEventNames(), "inspector:edit"), 0);
+    EXPECT_EQ(countEvents("inspector:edit"), 0U);
 
     // The row shows the value again in the frame after the refused change.
     frames(1);

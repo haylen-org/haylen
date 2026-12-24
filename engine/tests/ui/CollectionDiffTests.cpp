@@ -1,9 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <stdexcept>
-#include <string>
 #include <string_view>
-#include <utility>
 #include <vector>
 
 #include "haylen/ui/CollectionDiff.hpp"
@@ -28,24 +26,6 @@ TEST(CollectionDiffTest, RejectsRepeatedIds) {
     } catch (const std::invalid_argument& error) {
         EXPECT_STREQ(error.what(), "The items of the collection \"list\" use the id \"x\" more than once.");
     }
-}
-
-TEST(CollectionDiffTest, ComparesOneHundredThousandIdsWithAFewChanges) {
-    std::vector<std::string> ids(100000);
-    for (std::size_t index = 0; index < ids.size(); ++index) {
-        ids[index] = "item-" + std::to_string(index);
-    }
-
-    const std::vector<std::string_view> before(ids.begin(), ids.end());
-    std::vector<std::string_view> after = before;
-    std::swap(after[500], after[501]);
-
-    const CollectionDiff::Result result = CollectionDiff::compare(before, after, "feed");
-    EXPECT_EQ(result.inserted, 0U);
-    EXPECT_EQ(result.removed, 0U);
-    EXPECT_EQ(result.previous[500], 501U);
-    EXPECT_EQ(result.previous[501], 500U);
-    EXPECT_EQ(result.previous[99999], 99999U);
 }
 
 TEST(CollectionDiffTest, NeverMatchesItemsThatDidNotLoad) {

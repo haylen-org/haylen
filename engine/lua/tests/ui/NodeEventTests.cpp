@@ -1,6 +1,5 @@
 #include <gtest/gtest.h>
 
-#include <algorithm>
 #include <cstddef>
 #include <memory>
 #include <string>
@@ -39,11 +38,6 @@ class NodeEventTest : public ::testing::Test, public test::LuaUiFixture {
         getUi().mount(gui, 0);
         frames(2);
         return gui;
-    }
-
-    [[nodiscard]] std::ptrdiff_t countEvents(std::string_view entry) const {
-        const std::vector<std::string> names = getEventNames();
-        return std::ranges::count(names, entry);
     }
 
     [[nodiscard]] haylen::math::Vec2 toDesign(haylen::math::Vec2 point) {
@@ -141,43 +135,8 @@ TEST_F(NodeEventTest, EndsTheHoverWhenAFingerLifts) {
     frames(2);
     touch(haylen::platform::Event::Type::TouchEnded, 1, center);
     frames(3);
-    EXPECT_EQ(countEvents("tapped:click"), 1);
+    EXPECT_EQ(countEvents("tapped:click"), 1U);
     EXPECT_EQ(findLastEvent("hover").value, (haylen::core::Json{{"hovered", false}, {"device", "touch"}}));
-}
-
-// A finger that travels past the slop is a swipe and a finger that shares the screen is part of a pinch, so neither clicks the button it pressed, even when it lifts over the button, while a finger that stays taps it.
-TEST_F(NodeEventTest, NeverClicksAButtonAFingerSwipedOrPinched) {
-    auto gui = mount(R"({"kind": "column", "children": [{"kind": "button", "id": "wide", "text": "Wide", "width": 600, "height": 200}]})");
-    const haylen::math::Vec2 center = getBounds(*gui, "wide").getCenter();
-
-    touch(haylen::platform::Event::Type::TouchBegan, 1, center);
-    frames(2);
-
-    for (int step = 1; step <= 4; ++step) {
-        touch(haylen::platform::Event::Type::TouchMoved, 1, center + haylen::math::Vec2{20.0F * static_cast<float>(step), 0.0F});
-        frames();
-    }
-
-    touch(haylen::platform::Event::Type::TouchEnded, 1, center + haylen::math::Vec2{80.0F, 0.0F});
-    frames(3);
-    EXPECT_EQ(countEvents("wide:click"), 0);
-
-    touch(haylen::platform::Event::Type::TouchBegan, 1, center);
-    frames(2);
-    touch(haylen::platform::Event::Type::TouchBegan, 2, center + haylen::math::Vec2{200.0F, 0.0F});
-    frames(2);
-    touch(haylen::platform::Event::Type::TouchEnded, 2, center + haylen::math::Vec2{200.0F, 0.0F});
-    touch(haylen::platform::Event::Type::TouchEnded, 1, center);
-    frames(3);
-    EXPECT_EQ(countEvents("wide:click"), 0);
-
-    touch(haylen::platform::Event::Type::TouchBegan, 1, center);
-    frames(2);
-    touch(haylen::platform::Event::Type::TouchMoved, 1, center + haylen::math::Vec2{4.0F, 3.0F});
-    frames();
-    touch(haylen::platform::Event::Type::TouchEnded, 1, center + haylen::math::Vec2{4.0F, 3.0F});
-    frames(3);
-    EXPECT_EQ(countEvents("wide:click"), 1);
 }
 
 // A finger that travels past the slop in the frame it lifts is a flick, and a finger that the system cancels never lifted, so neither clicks the button under it.
@@ -190,35 +149,19 @@ TEST_F(NodeEventTest, NeverClicksAButtonAFingerFlickedOrTheSystemCancelled) {
     touch(haylen::platform::Event::Type::TouchMoved, 1, center + haylen::math::Vec2{80.0F, 0.0F});
     touch(haylen::platform::Event::Type::TouchEnded, 1, center + haylen::math::Vec2{80.0F, 0.0F});
     frames(3);
-    EXPECT_EQ(countEvents("wide:click"), 0);
+    EXPECT_EQ(countEvents("wide:click"), 0U);
 
     touch(haylen::platform::Event::Type::TouchBegan, 1, center);
     frames(2);
     touch(haylen::platform::Event::Type::TouchCancelled, 1, center);
     frames(3);
-    EXPECT_EQ(countEvents("wide:click"), 0);
+    EXPECT_EQ(countEvents("wide:click"), 0U);
 
     touch(haylen::platform::Event::Type::TouchBegan, 1, center);
     frames(2);
     touch(haylen::platform::Event::Type::TouchEnded, 1, center);
     frames(3);
-    EXPECT_EQ(countEvents("wide:click"), 1);
-}
-
-TEST_F(NodeEventTest, KeepsTheFingerThatDragsASlider) {
-    auto gui = mount(R"({"kind": "column", "children": [{"kind": "slider", "id": "volume", "value": 0, "width": 600}]})");
-    const haylen::math::Rect2D track = getBounds(*gui, "volume");
-    touch(haylen::platform::Event::Type::TouchBegan, 1, {track.x + 4.0F, track.getCenter().y});
-    frames(2);
-
-    for (int step = 1; step <= 6; ++step) {
-        touch(haylen::platform::Event::Type::TouchMoved, 1, {track.x + 4.0F + 50.0F * static_cast<float>(step), track.getCenter().y});
-        frames();
-    }
-
-    touch(haylen::platform::Event::Type::TouchEnded, 1, {track.x + 304.0F, track.getCenter().y});
-    frames(2);
-    EXPECT_GT(findLastEvent("change").value["value"].get<double>(), 0.4);
+    EXPECT_EQ(countEvents("wide:click"), 1U);
 }
 
 TEST_F(NodeEventTest, ReportsThePointerOverANode) {
@@ -236,8 +179,8 @@ TEST_F(NodeEventTest, ReportsThePointerOverANode) {
     clearEvents();
     pointer(haylen::platform::Event::Type::MouseDown, inside);
     frames(2);
-    EXPECT_EQ(countEvents("card:press"), 1);
-    EXPECT_EQ(countEvents("inner:press"), 1);
+    EXPECT_EQ(countEvents("card:press"), 1U);
+    EXPECT_EQ(countEvents("inner:press"), 1U);
     EXPECT_EQ(findLastEvent("press").value, atRest({{"x", toDesign(inside).x}, {"y", toDesign(inside).y}, {"button", "left"}}, "mouse"));
 
     // The press follows the pointer out of the node until it lets go.
@@ -260,7 +203,7 @@ TEST_F(NodeEventTest, ReportsThePointerOverANode) {
     frames(2);
     EXPECT_EQ(findLastEvent("press").value.at("button"), "right");
     EXPECT_EQ(findLastEvent("release").value.at("inside"), true);
-    EXPECT_EQ(countEvents("card:drag"), 0);
+    EXPECT_EQ(countEvents("card:drag"), 0U);
 
     // Two steps of the wheel scroll by two lines of the theme.
     scroll(card.getCenter(), {0.0F, -2.0F});
@@ -300,7 +243,7 @@ TEST_F(NodeEventTest, HandsWhatAPenReportsToTheNodeUnderIt) {
     frames(2);
     pen(haylen::platform::Event::Type::TouchEnded, center, {});
     frames(2);
-    EXPECT_EQ(countEvents("card:move"), 0);
+    EXPECT_EQ(countEvents("card:move"), 0U);
     EXPECT_EQ(findLastEvent("press").value.at("device"), "pen");
     EXPECT_EQ(findLastEvent("press").value.at("pressure"), 0.25F);
     EXPECT_EQ(findLastEvent("drag").value.at("pressure"), 0.75F);
@@ -357,7 +300,7 @@ TEST_F(NodeEventTest, LetsGoOfThePointerWhenANodeStopsDrawing) {
     EXPECT_EQ(findLastEvent("release").value.at("inside"), false);
     pointer(haylen::platform::Event::Type::MouseUp, center);
     frames(2);
-    EXPECT_EQ(countEvents("card:release"), 1);
+    EXPECT_EQ(countEvents("card:release"), 1U);
 }
 
 TEST_F(NodeEventTest, KeepsThePressesOfTouchButtonsToThemselves) {

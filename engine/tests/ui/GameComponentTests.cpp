@@ -721,7 +721,7 @@ TEST_F(GameComponentTest, ChoosesTheRowsOfADraggableListBeforeCarryingThem) {
 
 TEST_F(GameComponentTest, DrawsAndRegistersOnlyTheRowsOfAListInView) {
     // clang-format off
-    const auto targets = [this](int rows) {
+    const auto countRows = [this](int rows) {
         core::Json items = core::Json::array();
         for (int index = 0; index < rows; ++index) {
             items.push_back({{"id", "i" + std::to_string(index)}, {"text", "Row " + std::to_string(index)}});
@@ -729,12 +729,16 @@ TEST_F(GameComponentTest, DrawsAndRegistersOnlyTheRowsOfAListInView) {
 
         auto gui = mount(core::Json{{"kind", "scroll"}, {"id", "box"}, {"height", 300}, {"align", "start"}, {"children", {{{"kind", "list"}, {"id", "list"}, {"draggable", true}, {"items", items}}}}}.dump());
         frames(2);
-        const std::size_t count = getUi().getFocus().getTargetCount();
+        const std::pair<std::size_t, std::size_t> counts{getUi().getFocus().getTargetCount(), inspect(getUi()).texts.size()};
         getUi().unmount(*gui);
-        return count;
+        return counts;
     };
     // clang-format on
-    EXPECT_EQ(targets(20), targets(2000));
+    const auto [targets, texts] = countRows(20);
+    EXPECT_GT(targets, 0U);
+    EXPECT_GT(texts, 0U);
+    EXPECT_LT(texts, 20U);
+    EXPECT_EQ(countRows(2000), (std::pair{targets, texts}));
 
     // The focus walks past the rows in view, which come into view as it reaches them.
     core::Json items = core::Json::array();
@@ -1145,7 +1149,7 @@ TEST_F(GameComponentTest, ShowsTheHoverOfAChip) {
     frames(2);
     const math::Rect2D pill = getBounds(*gui, "pill");
     // clang-format off
-    const auto fillOf = [this, pill] {
+    const auto fillOf = [this, pill]() -> std::optional<math::Color> {
         const DrawListPlayer::Drawn painted = inspect(getUi());
         for (const graphics2d::Shape2D& shape : painted.shapes) {
             if (shape.bounds == pill) {
@@ -1153,14 +1157,17 @@ TEST_F(GameComponentTest, ShowsTheHoverOfAChip) {
             }
         }
 
-        return math::Color::transparent();
+        return std::nullopt;
     };
     // clang-format on
-    const math::Color resting = fillOf();
+    const std::optional<math::Color> resting = fillOf();
+    ASSERT_TRUE(resting.has_value());
 
     pointer(platform::Event::Type::MouseMove, pill.getCenter());
     frames(2);
-    EXPECT_NE(fillOf(), resting);
+    const std::optional<math::Color> hovered = fillOf();
+    ASSERT_TRUE(hovered.has_value());
+    EXPECT_NE(*hovered, *resting);
 }
 
 // Segments whose labels fit with less than the tab padding start on whole units, and the unit a segment may lose to that comes out of the padding, so no label loses a letter wherever the control lands.
@@ -1387,7 +1394,7 @@ TEST_F(GameComponentTest, TypesTheColorIntoTheTextFieldOfThePicker) {
     const DrawListPlayer::Drawn partial = inspect(getUi());
     EXPECT_TRUE(std::ranges::any_of(partial.texts, [&danger](const DrawListPlayer::DrawnText& drawn) { return drawn.content == "#3366" && drawn.style.color == danger; }));
     EXPECT_TRUE(std::ranges::any_of(partial.texts, [](const DrawListPlayer::DrawnText& drawn) { return drawn.content == "#FFFF0000"; }));
-    EXPECT_EQ(std::ranges::count(getEventNames(), "tint:change"), 0);
+    EXPECT_EQ(countEvents("tint:change"), 0U);
 
     type(U"99");
     frames();
@@ -1399,7 +1406,7 @@ TEST_F(GameComponentTest, TypesTheColorIntoTheTextFieldOfThePicker) {
     const DrawListPlayer::Drawn ended = inspect(getUi());
     EXPECT_FALSE(std::ranges::any_of(ended.texts, [](const DrawListPlayer::DrawnText& drawn) { return drawn.content == "#336699x"; }));
     EXPECT_EQ(std::ranges::count(ended.texts, std::string("#FF336699"), &DrawListPlayer::DrawnText::content), 2);
-    EXPECT_EQ(std::ranges::count(getEventNames(), "tint:change"), 1);
+    EXPECT_EQ(countEvents("tint:change"), 1U);
 }
 
 } // namespace haylen::ui

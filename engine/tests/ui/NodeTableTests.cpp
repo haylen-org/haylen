@@ -26,17 +26,6 @@ class NodeTableTest : public ::testing::Test {
     std::vector<std::unique_ptr<Component>> labels;
 };
 
-TEST_F(NodeTableTest, FindsTheNodeOfEachHandle) {
-    NodeTable table;
-    const NodeHandle first = table.add(*labels[0]);
-    const NodeHandle second = table.add(*labels[1]);
-    EXPECT_EQ(table.find(first), labels[0].get());
-    EXPECT_EQ(table.find(second), labels[1].get());
-    EXPECT_EQ(table.size(), 2U);
-    EXPECT_EQ(table.find(NodeHandle()), nullptr);
-    EXPECT_EQ(table.find({.index = 7, .generation = 1}), nullptr);
-}
-
 // A slot that a node frees takes the next node with a new generation, so the handle of the node that left never reaches the node that came.
 TEST_F(NodeTableTest, ReusesSlotsAndRefusesStaleHandles) {
     NodeTable table;

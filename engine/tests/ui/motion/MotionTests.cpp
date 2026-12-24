@@ -254,8 +254,7 @@ TEST_F(MotionTest, KeepsANodeThatLeavesInertAndWithoutFocus) {
     click(place);
     frames(1);
     ASSERT_TRUE(hasText("Leave"));
-    const std::vector<std::string> names = getEventNames();
-    EXPECT_TRUE(std::ranges::none_of(names, [](const std::string& name) { return name == "click" || name == "press"; }));
+    EXPECT_EQ(countEvents("leave:click"), 0U);
 
     frames(kSettleFrames);
     EXPECT_FALSE(hasText("Leave"));

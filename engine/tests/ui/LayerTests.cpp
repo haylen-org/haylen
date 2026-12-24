@@ -102,8 +102,7 @@ class LayerTest : public ::testing::Test, public test::UiFixture {
     }
 
     [[nodiscard]] int countClicks() const {
-        const std::vector<std::string> names = getEventNames();
-        return static_cast<int>(std::ranges::count(names, std::string("play:click")));
+        return static_cast<int>(countEvents("play:click"));
     }
 
     core::LifetimeSource owner;

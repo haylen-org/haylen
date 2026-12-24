@@ -148,19 +148,6 @@ TEST_F(CollectionTest, EstimatesTheTypesThatJoinADrawnCollection) {
     EXPECT_EQ(getEngine().getError(), nullptr);
 }
 
-// A staggered grid ends where its longest lane ends, shorter than a grid of the same items whose lines take their tallest cells.
-TEST_F(CollectionTest, PlacesTheCellsOfAStaggeredGridInLanes) {
-    fixture.runLua("ui = require('haylen.ui') items = {} for i, size in ipairs({150, 60, 60, 60, 60, 150}) do items[i] = {id = 'i' .. i, size = size} end");
-    fixture.runLua("gui = ui.mount(ui.column{ui.collection{id = 'list', height = 600, gap = 0, layout = 'staggered', lanes = 3, types = {cell = {template = ui.label{bind = {height = 'size'}}}}}}, {placement = 'screen'}) list = gui:collection('list') list:setItems(items)");
-    fixture.frames(3);
-    EXPECT_EQ(fixture.lua("return list.contentLength"), "270.0");
-
-    fixture.runLua("gui:set('list', {layout = 'grid'})");
-    fixture.frames(3);
-    EXPECT_EQ(fixture.lua("return list.contentLength"), "300.0");
-    EXPECT_EQ(getEngine().getError(), nullptr);
-}
-
 TEST_F(CollectionTest, ReportsTheErrorsOfItsMethods) {
     mountRows(100);
     const auto error = [this](const std::string& source) { return fixture.lua(source); };
@@ -529,6 +516,7 @@ TEST_F(CollectionTest, KeepsThePagesInViewWhenMoreShowThanItKeeps) {
     fixture.frames(10);
     const std::string settled = fixture.lua("return loads");
     fixture.frames(30);
+    EXPECT_GT(std::stoi(settled), 0);
     EXPECT_EQ(fixture.lua("return loads"), settled);
 }
 
@@ -622,55 +610,6 @@ TEST_F(CollectionTest, ShowsTheRowsOfATreeTableFromItsProperties) {
     fixture.runLua("gui:set('list', {expanded = {}})");
     fixture.frames(2);
     EXPECT_EQ(fixture.lua("return list.count .. ' ' .. list:indexOf('music')"), "2 2");
-    EXPECT_EQ(getEngine().getError(), nullptr);
-}
-
-// A grid that selects cells moves along them with the arrows, reports the cell it selects and turns an editable check cell, so the app writes the value into its list.
-TEST_F(CollectionTest, SelectsAndEditsTheCellsOfADataGrid) {
-    // clang-format off
-    fixture.runLua(R"(
-        ui = require('haylen.ui')
-        files = {{id = 'f1', name = 'File 1', done = false}, {id = 'f2', name = 'File 2', done = true}}
-        gui = ui.mount(ui.column{ui.dataGrid{id = 'list', width = 400, height = 600, selection = 'single', selectionUnit = 'cell',
-            onSelect = function(event) selected = event.item .. ' ' .. event.column end,
-            onEdit = function(event) edited = event.item .. ' ' .. event.column .. ' ' .. tostring(event.checked) end,
-            columns = {{key = 'name', text = 'Name', pin = 'start', width = 200}, {key = 'done', text = 'Done', type = 'check', editable = true, width = 80}}}}, {placement = 'screen'})
-        list = gui:collection('list')
-        list:setItems(files)
-    )");
-    // clang-format on
-    fixture.frames(3);
-
-    fixture.runLua("list:focus(2)");
-    fixture.frames(2);
-    key(haylen::input::Key::Enter);
-    EXPECT_EQ(fixture.lua("return selected .. ', ' .. gui:get('list').selectedColumn"), "f2 name, name");
-
-    key(haylen::input::Key::Right);
-    key(haylen::input::Key::Enter);
-    EXPECT_EQ(fixture.lua("return edited"), "f2 done false");
-    EXPECT_EQ(getEngine().getError(), nullptr);
-}
-
-// A tree table asks for the children of an open item that has them elsewhere, and shows them once the app gives them in its items.
-TEST_F(CollectionTest, LoadsTheChildrenOfATreeTableWhenAnItemOpens) {
-    // clang-format off
-    fixture.runLua(R"(
-        ui = require('haylen.ui')
-        local function load(event)
-            asked = event.item
-            gui:set('list', {items = {{id = 'remote', name = 'Remote', children = {{id = 'r1', name = 'One'}}}}})
-        end
-        gui = ui.mount(ui.column{ui.treeTable{id = 'list', height = 600, onLoad = load, columns = {{key = 'name', text = 'Name'}}, items = {{id = 'remote', name = 'Remote', hasChildren = true}}}}, {placement = 'screen'})
-        list = gui:collection('list')
-    )");
-    // clang-format on
-    fixture.frames(3);
-    EXPECT_EQ(fixture.lua("return list.count .. ' ' .. tostring(asked)"), "1 nil");
-
-    fixture.runLua("gui:set('list', {expanded = {'remote'}})");
-    fixture.frames(4);
-    EXPECT_EQ(fixture.lua("return list.count .. ' ' .. asked .. ' ' .. list:indexOf('r1')"), "2 remote 2");
     EXPECT_EQ(getEngine().getError(), nullptr);
 }
 

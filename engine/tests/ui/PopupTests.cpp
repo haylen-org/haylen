@@ -5,7 +5,6 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
-#include <vector>
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/math/Rect2D.hpp"
@@ -29,8 +28,7 @@ class PopupTest : public ::testing::Test, public test::UiFixture {
     }
 
     [[nodiscard]] bool hasEvent(const std::string& name) const {
-        const std::vector<std::string> names = getEventNames();
-        return std::ranges::find(names, name) != names.end();
+        return countEvents(name) > 0;
     }
 
     [[nodiscard]] math::Rect2D getOpenFrame() {

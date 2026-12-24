@@ -212,6 +212,8 @@ TEST_F(ComponentStyleTest, ReportsTheProblemsOfAStyle) {
         {R"({"hovered": {"label": {}}})", R"(The property "style.hovered.label" of a "button" is not a style value. A block holds values only and joins states and conditions with a dot, such as "selected.hovered".)"},
         {R"({"label": 1})", R"(The property "style.label" of a "button" must be a table, since a key that is not a style value, a state or a condition names a part.)"},
         {R"({"label": {"wobble": 1}})", R"(The property "style.label.wobble" of a "button" is not a style value, a state or a condition.)"},
+        {R"({"appear": 0})", R"(The property "style.appear" of a "button" must be a table of the style values the node moves from as it appears or to as it disappears.)"},
+        {R"({"disappear": {"opacity": 0, "transition": {"duration": 0.2}}})", R"(The property "style.disappear.transition" of a "button" is not a style value that a node appears from or disappears to.)"},
         {R"({"sizes": {}})", R"(The property "style.sizes" of a "button" names no part of a "button", whose parts are "focusRing", "icon" and "label".)"},
     };
     // clang-format on

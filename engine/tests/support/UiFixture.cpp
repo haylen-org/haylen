@@ -235,4 +235,12 @@ std::vector<std::string> UiFixture::getEventNames() const {
     return names;
 }
 
+std::size_t UiFixture::countEvents(std::string_view entry) const {
+    if (entry.find(':') == std::string_view::npos) {
+        throw std::logic_error("The event \"" + std::string(entry) + "\" names no node. Put the id of the node in front, such as \"play:click\".");
+    }
+
+    return static_cast<std::size_t>(std::ranges::count(getEventNames(), entry));
+}
+
 } // namespace haylen::test

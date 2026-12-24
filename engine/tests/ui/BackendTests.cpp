@@ -65,22 +65,6 @@ class BackendTest : public ::testing::Test {
     NavigationInput navigation;
 };
 
-// A press and a release that come between two frames press in one frame and let go in the next, so the components see the press.
-TEST_F(BackendTest, SpreadsAPressAndAReleaseOfOneFrameOverTwoFrames) {
-    frame();
-    EXPECT_EQ(backend->getDisplayRect(), (math::Rect2D{0.0F, 0.0F, 1920.0F, 1080.0F}));
-    send(PointerEvent::Kind::Move, {150.0F, 130.0F});
-    frame();
-    send(PointerEvent::Kind::Down, {150.0F, 130.0F});
-    send(PointerEvent::Kind::Up, {150.0F, 130.0F});
-    frame();
-    EXPECT_TRUE(getPointer().hasBegun());
-    EXPECT_FALSE(getPointer().hasLifted());
-    EXPECT_EQ(getPointer().getButton().clicks, 1);
-    frame();
-    EXPECT_TRUE(getPointer().hasLifted());
-}
-
 // A press where the pointer only arrives, as the click of a pen or a remote desktop that moves and presses at once, lands in the frame after the pointer arrived, so the item under the pointer hovers first and takes the press.
 TEST_F(BackendTest, HoversWhereAPressArrivesBeforeThePressLands) {
     send(PointerEvent::Kind::Down, {150.0F, 130.0F});

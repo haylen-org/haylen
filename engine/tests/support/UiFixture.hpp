@@ -89,6 +89,9 @@ class UiFixture {
     // The id of the collection item that holds the focus, empty outside collections.
     [[nodiscard]] std::string getFocusedItem();
     [[nodiscard]] std::vector<std::string> getEventNames() const;
+
+    // How often a node reported an event, by the id of the node and the name of the event, such as `play:click`. A name without a node throws, since no event has one and a test that waits for none would always pass.
+    [[nodiscard]] std::size_t countEvents(std::string_view entry) const;
     [[nodiscard]] const RecordedEvent& getLastEvent() const;
     [[nodiscard]] const RecordedEvent& findLastEvent(std::string_view name) const;
     // Stops copying the events, for a test that measures what delivering them costs.

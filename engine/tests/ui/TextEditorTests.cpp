@@ -322,7 +322,7 @@ TEST_F(TextEditorTest, ReplacesTheGroupsOfARegularExpression) {
 // A long document searches on the task pool, and its matches arrive in a later frame.
 TEST_F(TextEditorTest, SearchesALongDocumentOnTheTaskPool) {
     auto gui = mountEditor({{"value", makeLines(20000)}, {"search", {{"query", "Line 1999"}}}});
-    for (int frame = 0; frame < 300 && std::ranges::count(getEventNames(), "editor:search") == 0; ++frame) {
+    for (int frame = 0; frame < 300 && countEvents("editor:search") == 0; ++frame) {
         frames();
     }
 

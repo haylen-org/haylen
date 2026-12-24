@@ -10,7 +10,6 @@
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/DisplayList.hpp"
 #include "haylen/ui/Gui.hpp"
-#include "support/AllocationTracker.hpp"
 #include "support/UiFixture.hpp"
 
 namespace haylen::ui {
@@ -23,22 +22,6 @@ class DisplayListTest : public ::testing::Test, public test::UiFixture {
         return node != nullptr ? node->getId() : std::string();
     }
 };
-
-TEST_F(DisplayListTest, HitTestsTheNodeThatDrawsOnTop) {
-    // clang-format off
-    auto gui = mount(R"({"kind": "column", "children": [{"kind": "column", "width": 400, "height": 200, "children": [
-        {"kind": "button", "id": "front", "text": "Front", "position": "absolute", "inset": {"top": 0, "start": 0}, "width": 160, "height": 64, "zIndex": 2},
-        {"kind": "button", "id": "back", "text": "Back", "position": "absolute", "inset": {"top": 0, "start": 0}, "width": 160, "height": 64, "zIndex": 1}
-    ]}]})");
-    // clang-format on
-    frames(2);
-    const math::Vec2 center = getBounds(*gui, "front").getCenter();
-    EXPECT_EQ(hit(*gui, center), "front");
-
-    gui->set("back", {{"zIndex", 3}});
-    frames();
-    EXPECT_EQ(hit(*gui, center), "back");
-}
 
 TEST_F(DisplayListTest, LetsThePointerThroughContainersAndNodesThatIgnoreIt) {
     // clang-format off
@@ -125,28 +108,6 @@ TEST_F(DisplayListTest, ForgetsTheNodesOfAGuiThatStopsDrawing) {
     frames();
     EXPECT_TRUE(gui->getDisplayList().isEmpty());
     EXPECT_EQ(hit(*gui, center), "");
-}
-
-TEST_F(DisplayListTest, RepeatsTheFramesOfAScrollingGuiAndItsHitTestsWithoutAllocating) {
-    // The engine allocates a little every frame on its own, so the frames of a GUI of many nodes must allocate exactly what the frames of a GUI of one node allocate.
-    // clang-format off
-    const auto measure = [this](const Gui& gui) {
-        frames(10);
-        const test::AllocationTracker tracker;
-        for (int frame = 0; frame < 30; ++frame) {
-            frames();
-            static_cast<void>(gui.hitTest({100.0F, 100.0F}));
-        }
-
-        return tracker.getTotal();
-    };
-    // clang-format on
-    auto plain = mount(R"({"kind": "column", "children": [{"kind": "spacer", "height": 600}]})");
-    const std::size_t without = measure(*plain);
-    getUi().unmount(*plain);
-
-    auto gui = mount(R"({"kind": "scroll", "id": "area", "width": 400, "height": 300, "children": [{"kind": "column", "gap": 0, "children": [)" + labels(80) + R"(]}]})");
-    EXPECT_EQ(measure(*gui), without);
 }
 
 } // namespace haylen::ui

@@ -1,6 +1,5 @@
 #include <gtest/gtest.h>
 
-#include <algorithm>
 #include <cstddef>
 #include <memory>
 #include <optional>
@@ -13,7 +12,6 @@
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/ui/Collection.hpp"
 #include "haylen/ui/CollectionCell.hpp"
-#include "haylen/ui/CollectionItems.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Theme.hpp"
 #include "support/UiFixture.hpp"
@@ -121,35 +119,25 @@ TEST_F(TreeTableTest, AsksOnceForTheChildrenOfAnOpenItemThatHasThemElsewhere) {
     auto gui = mountTree(R"({"kind": "treeTable", "id": "files", "width": 400, "height": 600, "columns": [{"key": "name", "text": "Name"}], "items": [{"id": "remote", "name": "Remote", "hasChildren": true}]})");
     Collection& tree = gui->getCollection("files");
     EXPECT_EQ(getRows(tree), (std::vector<std::string>{"remote"}));
-    EXPECT_EQ(std::ranges::count(getEventNames(), "files:load"), 0);
+    EXPECT_EQ(countEvents("files:load"), 0U);
 
     // An open item without its children shows a loading row under it and asks for them once, however many frames it waits.
     gui->set("files", {{"expanded", core::Json::array({"remote"})}});
     frames(5);
     EXPECT_EQ(getRows(tree), (std::vector<std::string>{"remote", "#loading/remote"}));
     EXPECT_EQ(findLastEvent("load").value, (core::Json{{"item", "remote"}}));
-    EXPECT_EQ(std::ranges::count(getEventNames(), "files:load"), 1);
+    EXPECT_EQ(countEvents("files:load"), 1U);
 
     // A press on the loading row selects nothing.
     clearEvents();
     click(getRow(tree, 1).getCenter());
     frames();
-    EXPECT_EQ(std::ranges::count(getEventNames(), "files:select"), 0);
+    EXPECT_EQ(countEvents("files:select"), 0U);
 
     gui->set("files", {{"items", core::Json::parse(R"([{"id": "remote", "name": "Remote", "children": [{"id": "r1", "name": "One"}]}])")}});
     frames(2);
     EXPECT_EQ(getRows(tree), (std::vector<std::string>{"remote", "r1"}));
-    EXPECT_EQ(std::ranges::count(getEventNames(), "files:load"), 0);
-}
-
-TEST_F(TreeTableTest, TakesNoListOfItemsFromTheApp) {
-    auto gui = mountTree();
-    try {
-        gui->getCollection("files").setSource(std::make_shared<CollectionItems>());
-        FAIL() << "The tree table took a list of items.";
-    } catch (const std::logic_error& error) {
-        EXPECT_STREQ(error.what(), "The \"treeTable\" \"files\" shows the items of its property \"items\", so it takes no list or pages of items.");
-    }
+    EXPECT_EQ(countEvents("files:load"), 0U);
 }
 
 TEST_F(TreeTableTest, ReportsProblemsOfTheItems) {

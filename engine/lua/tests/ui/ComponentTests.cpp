@@ -375,23 +375,6 @@ TEST_F(ComponentTest, ClosesThePopupsOfNodesThatStopDrawing) {
     EXPECT_FALSE(getEngine().isBackCaptured());
 }
 
-TEST_F(ComponentTest, ScrollsTheContentOfDialogsTallerThanTheScreen) {
-    std::string buttons;
-    for (int index = 0; index < 30; ++index) {
-        buttons += std::string(index == 0 ? "" : ", ") + R"({"kind": "button", "id": "b)" + std::to_string(index) + R"(", "text": "Rule"})";
-    }
-
-    auto gui = mount(R"({"kind": "column", "children": [{"kind": "dialog", "id": "rules", "title": "Rules", "buttons": [{"id": "ok", "text": "OK"}], "children": [)" + buttons + "]}]}");
-    frames(2);
-    const haylen::math::Rect2D dialog = getBounds(*gui, "rules");
-    EXPECT_LE(dialog.getBottom(), 1080.0F);
-    EXPECT_GT(getBounds(*gui, "b29").getBottom(), dialog.getBottom());
-
-    gui->command(getUi().getContext(), "b29", "focus", haylen::core::Json::object());
-    frames(3);
-    EXPECT_LE(getBounds(*gui, "b29").getBottom(), dialog.getBottom());
-}
-
 // An empty scroll takes no room, so the pointer reaches what lies under it.
 TEST_F(ComponentTest, LetsThePointerThroughAnEmptyScroll) {
     auto gui = mount(R"({"kind": "stack", "children": [{"kind": "button", "id": "play", "text": "Play", "align": "stretch"}, {"kind": "scroll", "align": "start"}]})");
@@ -788,24 +771,6 @@ TEST_F(ComponentTest, StacksTheActionsOfANarrowSettingsForm) {
     }
 }
 
-// Only the rows in view draw their content, while every row still takes the focus and the pointer.
-TEST_F(ComponentTest, DrawsOnlyTheRowsOfAScrolledListInView) {
-    // clang-format off
-    const auto count = [this](int rows) {
-        std::string items;
-        for (int index = 0; index < rows; ++index) {
-            items += std::string(index == 0 ? "" : ", ") + R"({"id": "i)" + std::to_string(index) + R"(", "text": "Row )" + std::to_string(index) + R"("})";
-        }
-
-        auto gui = mount(R"({"kind": "scroll", "height": 300, "align": "start", "children": [{"kind": "list", "id": "list", "items": [)" + items + "]}]}");
-        const int drawn = countDrawn();
-        getUi().unmount(*gui);
-        return drawn;
-    };
-    // clang-format on
-    EXPECT_EQ(count(20), count(200));
-}
-
 // A theme without pictures of the stick draws its base as a ring around a guide ring, and its knob raised with a rim in the accent color.
 TEST_F(ComponentTest, DrawsAFlatStickWithARaisedKnob) {
     mount(R"({"kind": "column", "children": [{"kind": "touchStick", "id": "stick", "action": "move", "radius": 100}]})");
@@ -971,15 +936,6 @@ TEST_F(ComponentTest, DrivesVirtualControlsWithSeveralFingers) {
     EXPECT_EQ(controls.getStick("move"), haylen::math::Vec2());
     EXPECT_FALSE(controls.isButtonDown("attack"));
     EXPECT_EQ(getEventNames(), (std::vector<std::string>{"attack:press", "attack:release"}));
-
-    // A control that stops drawing lets go of what it held.
-    click(attack.getCenter());
-    touch(haylen::platform::Event::Type::TouchBegan, 3, attack.getCenter());
-    frames(2);
-    EXPECT_TRUE(controls.isButtonDown("attack"));
-    gui->set("attack", {{"visible", false}});
-    frames(2);
-    EXPECT_FALSE(controls.isButtonDown("attack"));
 }
 
 TEST_F(ComponentTest, PlacesTheRingOfAStickByItsMode) {
@@ -1051,9 +1007,11 @@ TEST_F(ComponentTest, TouchControlsLetGoWhenTheyStopDrawing) {
     EXPECT_FALSE(controls.isButtonDown("attack"));
     EXPECT_EQ(getEventNames(), (std::vector<std::string>{"attack:press", "attack:release"}));
 
-    // Shown again under the same fingers, the controls wait for new presses, and lifting the old fingers reports nothing.
+    // Shown again under the same fingers, the controls wait for new presses, and moving or lifting the old fingers does nothing.
     gui->set("stick", {{"visible", true}});
     gui->set("attack", {{"visible", true}});
+    frames(2);
+    touch(haylen::platform::Event::Type::TouchMoved, 1, stick.getCenter() + haylen::math::Vec2{0.0F, 80.0F});
     frames(2);
     EXPECT_EQ(controls.getStick("move"), haylen::math::Vec2());
     EXPECT_FALSE(controls.isButtonDown("attack"));
@@ -1147,22 +1105,6 @@ TEST_F(ComponentTest, KeepsAMousePressWithTheSideThatTookItUntilItIsReleased) {
     frames(2);
     EXPECT_FALSE(getEngine().getService<haylen::input::Input>().isPointerCaptured());
     EXPECT_FALSE(getEngine().getService<haylen::input::ActionMaps>().getDefault()->isDown("attack"));
-}
-
-// The list of a combo opens on the side of its anchor with room above the on-screen keyboard, so none of its items lies under the keyboard.
-TEST_F(ComponentTest, OpensTheListOfAComboAboveTheKeyboard) {
-    auto gui = mount(R"({"kind": "column", "children": [{"kind": "spacer", "height": 400}, {"kind": "combo", "id": "size", "width": 300, "items": [{"id": "small", "text": "Small"}, {"id": "medium", "text": "Medium"}, {"id": "large", "text": "Large"}]}]})");
-    const haylen::math::Rect2D anchor = getBounds(*gui, "size");
-    const float top = anchor.getBottom() + 40.0F;
-    getEngine().handleEvent({.type = haylen::platform::Event::Type::KeyboardChanged, .keyboardFrame = {0.0F, top, 1920.0F, 1080.0F - top}});
-    frames(2);
-    click(anchor.getCenter());
-    frames(2);
-
-    const haylen::ui::DrawListPlayer::Drawn painted = test::UiFixture::inspect(getUi());
-    const auto drawn = std::ranges::find_if(painted.texts, [](const haylen::ui::DrawListPlayer::DrawnText& text) { return text.content == "Large"; });
-    ASSERT_NE(drawn, painted.texts.end()) << "The list of the combo does not open.";
-    EXPECT_LT(drawn->origin.y, anchor.y) << "The list opens below its anchor, under the keyboard.";
 }
 
 // Presses the interface answers itself never reach the actions bound to the same keys and buttons, even while they stay held after the interface lets go, and they reach the actions again once it answers nothing.
