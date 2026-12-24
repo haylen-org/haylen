@@ -21,7 +21,7 @@ A material says how a surface draws. Its base color, in sRGB like every color of
 | Mode | Use | How it draws |
 | --- | --- | --- |
 | `'opaque'` | Most surfaces. | The alpha is ignored and the surface hides what lies behind it. |
-| `'mask'` | Leaves, fences and grass. | The surface draws only where its alpha reaches `alphaCutoff` and hides what lies behind it there, with the edges of its cut smoothed by the samples of the view, as the [rendering guide](rendering.md#smooth-edges) explains. |
+| `'mask'` | Leaves, fences and grass. | The surface draws only where its alpha reaches `alphaCutoff`, nowhere with a cutoff above 1, and hides what lies behind it there, with the edges of its cut smoothed by the samples of the view, as the [rendering guide](rendering.md#smooth-edges) explains. |
 | `'hashed'` | Hair, fur and objects that fade among others. | The surface draws each point where its alpha reaches a threshold of noise, so the share of its points that draws follows its alpha, and temporal antialiasing averages the grain, as [Hashed alpha](#hashed-alpha) explains. |
 | `'blend'` | Glass, smoke and fading objects. | The surface draws over what lies behind it, and the renderer sorts these surfaces from back to front. Its `depthWrite` and `doubleSided` say how its layers show, as [Transparency](#transparency) explains. |
 

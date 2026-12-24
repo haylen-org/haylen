@@ -2864,6 +2864,10 @@ struct Renderer3D::State {
 
     // The pixels of a tile of the shadow atlas that a texture whose holes let light through covers at most.
     static constexpr float kCutoutPixels = 256.0F;
+
+    // The cutoff of a masked surface that shows nowhere, past what the smoothed edges of any texture reach.
+    static constexpr float kHidingCutoff = 4.0F;
+
     static constexpr std::uint32_t kMaxOccluderIndices = 300'000;
 
     // The instances of a world that one job tests at a time.
@@ -3906,8 +3910,9 @@ void Renderer3D::State::applyMaterial(gpu::Device::Pipeline pipeline, const Mate
 
         const Camera3D::Eye secondEye = view.eyeLayer == 0 ? views[*view.partner].camera.stereoEye : view.camera.stereoEye;
 
-        // Only a masked surface has a cutoff, and one below every alpha keeps the whole of the others in the programs that cut.
-        const float cutoff = options.alphaMode == Material3D::AlphaMode::Mask ? options.alphaCutoff : -1.0F;
+        // Only a masked surface has a cutoff, and one below every alpha keeps the whole of the others in the programs that cut. A cutoff above 1 lies so far past every alpha that the smoothed edges of a texture reach it nowhere.
+        const float reached = options.alphaCutoff > 1.0F ? kHidingCutoff : options.alphaCutoff;
+        const float cutoff = options.alphaMode == Material3D::AlphaMode::Mask ? reached : -1.0F;
         DrawBlock block{.settings = {cutoff, options.softDistance, static_cast<float>(alpha), noise}, .eye = view.block.eye, .time = view.block.time, .depth = view.depthNumbers, .outline = outline, .clipDepth = clipDepth, .clipW = clipW, .ray = ray ? *ray : getRay(viewProjection)};
         block.eyeSides = {static_cast<float>(view.camera.stereoEye), static_cast<float>(secondEye), static_cast<float>(view.width) / static_cast<float>(view.lightWidth), getFogKind(options)};
         const bool blends = options.alphaMode == Material3D::AlphaMode::Blend;

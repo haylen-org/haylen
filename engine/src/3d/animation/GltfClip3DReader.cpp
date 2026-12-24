@@ -170,6 +170,11 @@ void GltfClip3DReader::addPointer(std::size_t channel, const gltf::AnimationPoin
             return;
         }
     case Object::Material: {
+        // An index of refraction of 0 stands for a surface without one, which `KHR_materials_ior` keeps from any animation.
+        if (pointer.property == Property::Ior && document.materials[pointer.index].ior == 0.0F) {
+            return;
+        }
+
         const gltf::Accessor::Type type = pointer.getType();
         const Track3D::Type keyType = type == gltf::Accessor::Type::Vec4 ? Track3D::Type::Vec4 : type == gltf::Accessor::Type::Vec3 ? Track3D::Type::Vec3 : type == gltf::Accessor::Type::Vec2 ? Track3D::Type::Vec2 : Track3D::Type::Number;
         tracks.push_back(readChannel(channel, {.target = source.channels[channel].pointer, .property = std::string(Clip3D::kMaterialTrack), .type = keyType, .expected = type, .range = gltf::PointerRange::find(pointer.property)}));

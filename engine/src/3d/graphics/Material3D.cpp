@@ -620,8 +620,8 @@ void Material3D::check(const Options& options) {
         throw std::invalid_argument("The emissive color of a material must hold finite numbers.");
     }
 
-    if (!(options.alphaCutoff >= 0.0F && options.alphaCutoff <= 1.0F)) {
-        throw std::invalid_argument("The alpha cutoff of a material must lie from 0 to 1.");
+    if (!(std::isfinite(options.alphaCutoff) && options.alphaCutoff >= 0.0F)) {
+        throw std::invalid_argument("The alpha cutoff of a material must be a finite number of 0 or more.");
     }
 
     if (!(options.metallic >= 0.0F && options.metallic <= 1.0F)) {

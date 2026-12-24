@@ -687,7 +687,7 @@
             {
               "name": "alphaCutoff",
               "type": "f32",
-              "documentation": "The alpha from 0 to 1 that a masked surface draws from."
+              "documentation": "The alpha that a masked surface draws from, where a cutoff above 1 hides the whole surface."
             },
             {
               "name": "doubleSided",

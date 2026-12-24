@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 306 of the contract.
+The engine follows version 307 of the contract.
 
 ## The context ai
 
@@ -4103,7 +4103,7 @@ How a material draws.
 | `emissiveColor` | `color` | The color of the light that the surface gives off. |
 | `emissiveStrength` | `f32` | The strength that multiplies the emissive color, 0 or more. |
 | `alphaMode` | `enum<AlphaMode>` | How the alpha of the surface draws. |
-| `alphaCutoff` | `f32` | The alpha from 0 to 1 that a masked surface draws from. |
+| `alphaCutoff` | `f32` | The alpha that a masked surface draws from, where a cutoff above 1 hides the whole surface. |
 | `doubleSided` | `bool` | Whether the back faces of the surface draw too. |
 | `singlePass` | `bool` | Whether a double-sided blended surface draws both of its faces in one draw, for a surface that never covers itself, such as a flat sheet. |
 | `blend` | `enum<Blend>` | How a blended surface lays its light over what lies behind it, which a surface of another alpha mode keeps `normal`. |

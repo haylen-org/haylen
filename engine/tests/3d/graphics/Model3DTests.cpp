@@ -228,8 +228,7 @@ TEST_F(Model3DTest, ReadsTheCutoffsAndIndicesPastTheRangeOfAMaterial) {
     file.document["materials"] = {{{"alphaMode", "MASK"}, {"alphaCutoff", 1.5}}, {{"alphaCutoff", 1.5}}, {{"extensions", {{"KHR_materials_ior", {{"ior", 0}}}}}}};
     const ModelData3D data = make(file);
     ASSERT_EQ(data.materials.size(), 3U);
-    EXPECT_FLOAT_EQ(data.materials[0].options.baseColor.a, 0.0F);
-    EXPECT_FLOAT_EQ(data.materials[1].options.baseColor.a, 1.0F);
+    EXPECT_FLOAT_EQ(data.materials[0].options.alphaCutoff, 1.5F);
     EXPECT_GT(data.materials[2].options.ior, 1000.0F);
     for (const ModelData3D::Material& material : data.materials) {
         EXPECT_NO_THROW(static_cast<void>(Material3D::create(material.options)));
@@ -1060,7 +1059,7 @@ TEST_F(Model3DTest, PlacesACharacterInATree) {
     EXPECT_EQ(renderWorld->size(), 1U);
 }
 
-// A spline that swings past the values of a material between two keys plays the nearest one without a word, and a key of the file outside them plays the same way with one warning.
+// A spline that swings past the values of a material between two keys plays the nearest one without a word, and a key of the file outside them plays the same way with one warning. A cutoff above 1 is no such key, and an index of refraction of 0 takes no animation.
 TEST_F(Model3DTest, KeepsAnAnimatedMaterialInsideItsValues) {
     test::GltfFiles::File file = test::GltfFiles::triangle();
     constexpr std::array<float, 2> kTimes{0.0F, 1.0F};
@@ -1072,14 +1071,20 @@ TEST_F(Model3DTest, KeepsAnAnimatedMaterialInsideItsValues) {
     core::Json& document = file.document;
     document["accessors"][times]["min"] = {0.0};
     document["accessors"][times]["max"] = {1.0};
-    document["materials"] = core::Json::array({core::Json::object()});
+    document["materials"] = core::Json::array({core::Json{{"alphaMode", "MASK"}, {"extensions", {{"KHR_materials_ior", {{"ior", 0}}}}}}});
     document["meshes"][0]["primitives"][0]["material"] = 0;
-    document["extensionsUsed"] = {"KHR_animation_pointer"};
-    const core::Json target{{"path", "pointer"}, {"extensions", {{"KHR_animation_pointer", {{"pointer", "/materials/0/pbrMetallicRoughness/roughnessFactor"}}}}}};
-    const core::Json channels = core::Json::array({core::Json{{"sampler", 0}, {"target", target}}});
+    document["extensionsUsed"] = {"KHR_animation_pointer", "KHR_materials_ior"};
+    // clang-format off
+    const auto key = [](const char* property) {
+        const std::string pointer = std::string("/materials/0/") + property;
+        return core::Json{{"sampler", 0}, {"target", {{"path", "pointer"}, {"extensions", {{"KHR_animation_pointer", {{"pointer", pointer}}}}}}}};
+    };
+    // clang-format on
+    const core::Json channels = core::Json::array({key("pbrMetallicRoughness/roughnessFactor")});
     document["animations"] = core::Json::array();
     document["animations"].push_back({{"name", "Swing"}, {"samplers", core::Json::array({core::Json{{"input", times}, {"output", swinging}, {"interpolation", "CUBICSPLINE"}}})}, {"channels", channels}});
     document["animations"].push_back({{"name", "Wrong"}, {"samplers", core::Json::array({core::Json{{"input", times}, {"output", wrong}}})}, {"channels", channels}});
+    document["animations"].push_back({{"name", "Hide"}, {"samplers", core::Json::array({core::Json{{"input", times}, {"output", wrong}}})}, {"channels", core::Json::array({key("alphaCutoff"), key("extensions/KHR_materials_ior/ior")})}});
     app.package().setFile("content/paint.glb", test::GltfFiles::glb(file));
 
     std::vector<std::string> warnings;
@@ -1094,16 +1099,19 @@ TEST_F(Model3DTest, KeepsAnAnimatedMaterialInsideItsValues) {
     animation3d::Animator3D animator(root.findComponent(app.engine().getService<animation3d::Animation3DPlugin>().getAnimatorType()));
     animator.setPaused(true);
     // clang-format off
-    const auto showRoughness = [&](const char* clip, float time) {
+    const auto show = [&](const char* clip, float time) {
         animator.setClip(clip);
         animator.setTime(time);
         app.frames(1);
-        return renderWorld->getInstances().materials[0][0].getOptions().roughness;
+        return renderWorld->getInstances().materials[0][0].getOptions();
     };
     // clang-format on
-    EXPECT_EQ(showRoughness("Swing", 0.5F), 1.0F);
-    EXPECT_EQ(showRoughness("Wrong", 0.75F), 1.0F);
-    EXPECT_EQ(showRoughness("Wrong", 0.0F), 0.5F);
+    EXPECT_EQ(show("Swing", 0.5F).roughness, 1.0F);
+    EXPECT_EQ(show("Wrong", 0.75F).roughness, 1.0F);
+    EXPECT_EQ(show("Wrong", 0.0F).roughness, 0.5F);
+    const Material3D::Options hidden = show("Hide", 0.75F);
+    EXPECT_FLOAT_EQ(hidden.alphaCutoff, 1.25F);
+    EXPECT_GT(hidden.ior, 1000.0F);
     ASSERT_EQ(app.engine().getError(), nullptr) << app.engine().getError()->what();
     listener.stop();
     ASSERT_EQ(warnings.size(), 1U);

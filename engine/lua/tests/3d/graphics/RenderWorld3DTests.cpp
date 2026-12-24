@@ -455,7 +455,7 @@ TEST_F(RenderWorld3DTest, AnswersWithClearSentencesForWrongValues) {
     fixture.runLua("instance = world:add({mesh = mesh, materials = {material}}) otherWorld = nodes.newWorld() other = graphics3d.renderWorld(otherWorld) instances = world:newInstanceList({instance})");
 
     EXPECT_NE(lua("graphics3d.newMaterial({alphaCuttof = 1})").find("Unknown option \"alphaCuttof\"."), std::string::npos);
-    EXPECT_NE(lua("material.alphaCutoff = 2").find("The alpha cutoff of a material must lie from 0 to 1."), std::string::npos);
+    EXPECT_NE(lua("material.alphaCutoff = -1").find("The alpha cutoff of a material must be a finite number of 0 or more."), std::string::npos);
     EXPECT_NE(lua("world:add({mesh = mesh})").find("A mesh instance needs at least one material."), std::string::npos);
     EXPECT_NE(lua("world:add({materials = {material}})").find("A mesh instance needs a mesh."), std::string::npos);
     EXPECT_NE(lua("world:add({mesh = mesh, materials = {material, mesh}})").find("The item 2 of \"materials\" is not a material."), std::string::npos);

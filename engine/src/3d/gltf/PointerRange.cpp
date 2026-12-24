@@ -11,7 +11,6 @@ std::optional<PointerRange> PointerRange::find(AnimationPointer::Property proper
     switch (property) {
     case Property::MetallicFactor:
     case Property::RoughnessFactor:
-    case Property::AlphaCutoff:
     case Property::OcclusionStrength:
     case Property::TransmissionFactor:
     case Property::ClearcoatFactor:
@@ -25,6 +24,7 @@ std::optional<PointerRange> PointerRange::find(AnimationPointer::Property proper
     case Property::RetroreflectionFactor:
         return PointerRange{.min = 0.0F, .max = 1.0F, .words = "lie from 0 to 1"};
     case Property::BaseColorFactor:
+    case Property::AlphaCutoff:
     case Property::EmissiveFactor:
     case Property::EmissiveStrength:
     case Property::Dispersion:
