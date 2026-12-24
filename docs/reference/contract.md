@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 432 of the contract.
+The engine follows version 433 of the contract.
 
 ## The context ai
 
@@ -22556,7 +22556,7 @@ A route.
 | `path` | `string` | The segments of its path, each a literal or a parameter such as `{id}` or `{id:integer}`. |
 | `query` | `list<struct<Parameter>>` | The parameters of the query that the route reads. |
 | `tab` | `string` | The id of the tab that the route shows in, or an empty text for the tab of its nearest parent that names one, or else the selected tab. |
-| `parent` | `string` | The name of the route whose screens lie under the screen of this one, made from the same parameters, or an empty text. |
+| `parent` | `string` | The name of the route whose screens lie under the screen of this one, made from the parameters of this one that its own path and query declare, or an empty text. |
 | `detail` | `bool` | Whether the screen shows as the detail of the split that the screen under it holds. |
 | `selectsTab` | `bool` | Whether the route only selects its tab and shows the root of the tab, and so makes no screen. |
 | `presented` | `bool` | Whether the screen shows over everything as `presentation` says instead of in a stack. |

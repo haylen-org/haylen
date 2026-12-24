@@ -5724,7 +5724,7 @@ Creates the routes of the app and returns its [`Router`](#router). A route turns
 | `path` | string | The segments of the location, such as `'artist/{id}'`. A segment in braces is a parameter: `{id}` reads text, and `{id:integer}`, `{price:number}` and `{on:boolean}` read their type. A segment that does not read as its type makes the route not match. |
 | `query` | table | The query parameters the route reads and their types, such as `{sort = 'string', page = 'integer'}`. A link may leave them out, and the route ignores the others. Another value raises `The option "query" of "<function>" is invalid: table expected, got <type>.`. |
 | `tab` | string | The tab the route shows in. Without it, the route shows in the selected tab. |
-| `parent` | string | The route whose screens lie under the screen of this one, made from the same parameters, so the stack holds what the person would have reached by hand. |
+| `parent` | string | The route whose screens lie under the screen of this one, made from the parameters of this one that its own `path` and `query` declare, so the stack holds what the person would have reached by hand. |
 | `detail` | boolean | Shows the screen as the detail of the [split](#uinewnavigationsplitoptions) that the screen under it holds. |
 | `present` | table | Presents the screen with these [options of `ui.present`](#uipresentscreen-options) instead of showing it in a stack. |
 | `screen` | function | Makes the screen from the table of the parameters. A route without it selects its tab and shows the root of the tab. |

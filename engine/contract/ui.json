@@ -4565,7 +4565,7 @@
             {
               "name": "parent",
               "type": "string",
-              "documentation": "The name of the route whose screens lie under the screen of this one, made from the same parameters, or an empty text."
+              "documentation": "The name of the route whose screens lie under the screen of this one, made from the parameters of this one that its own path and query declare, or an empty text."
             },
             {
               "name": "detail",

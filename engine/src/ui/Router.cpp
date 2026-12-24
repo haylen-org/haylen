@@ -389,8 +389,26 @@ std::string Router::locate(const Route& route, const core::Json& parameters) con
     return location;
 }
 
+// A route gets the parameters that it declares alone, so the screen of a parent is the same under the screen of a link, opened by itself and restored from its own location.
+core::Json Router::getOwn(const Route& route, const core::Json& parameters) const {
+    core::Json own = core::Json::object();
+    for (const Segment& segment : patterns[static_cast<std::size_t>(&route - options.routes.data())]) {
+        if (segment.parameter) {
+            own[segment.text] = parameters.at(segment.text);
+        }
+    }
+
+    for (const auto& [name, type] : route.query) {
+        if (const auto given = parameters.find(name); given != parameters.end()) {
+            own[name] = *given;
+        }
+    }
+
+    return own;
+}
+
 std::shared_ptr<Screen> Router::make(const Route& route, const core::Json& parameters) {
-    std::shared_ptr<Screen> screen = route.screen(parameters);
+    std::shared_ptr<Screen> screen = route.screen(getOwn(route, parameters));
     if (!screen) {
         throw std::logic_error("The route \"" + route.name + "\" made no screen.");
     }

@@ -55,7 +55,7 @@ class Router final : public std::enable_shared_from_this<Router> {
         // The tab the route shows in, when the router has tabs. Without one, it shows in the tab of its nearest parent that names one, or in the selected tab.
         std::string tab{};
 
-        // The route whose screens lie under the screen of this one, made from the same parameters.
+        // The route whose screens lie under the screen of this one, made from the parameters of this one that its own path and query declare.
         std::string parent{};
 
         // Shows the screen as the detail of the split that the screen under it holds.
@@ -164,6 +164,7 @@ class Router final : public std::enable_shared_from_this<Router> {
     [[nodiscard]] Match require(std::string_view link) const;
 
     // Makes the screen of a route and keeps its location.
+    [[nodiscard]] core::Json getOwn(const Route& route, const core::Json& parameters) const;
     [[nodiscard]] std::shared_ptr<Screen> make(const Route& route, const core::Json& parameters);
 
     // The tab of a route or of its nearest parent that names one, or an empty text.
