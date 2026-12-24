@@ -41,6 +41,12 @@ const TileMapComponent3D::Entry& TileMapComponent3D::getEntry(const nodes::Compo
     return poolOf(component, index).at(index);
 }
 
+void TileMapComponent3D::tellReload(const std::shared_ptr<TileMap3D>& map) const {
+    if (services.reloads) {
+        services.reloads->emit(map);
+    }
+}
+
 // The store makes pools only for the trees of the dimensions that the type supports, which is 3D alone.
 std::unique_ptr<nodes::ComponentPool> TileMapComponent3D::createPool(nodes::NodeTree& tree) const {
     return std::make_unique<Pool>(*this, static_cast<nodes3d::NodeTree3D&>(tree));
@@ -55,6 +61,15 @@ TileMapComponent3D::Pool::Pool(const TileMapComponent3D& mapType, nodes3d::NodeT
             }
         }
     }, {.priority = nodes3d::NodeTree3D::kPartPriority});
+    if (services.reloads) {
+        reloaded = core::ScopedConnection(services.reloads->connect([this](const std::shared_ptr<TileMap3D>& map) {
+            for (Entry& entry : entries) {
+                if (entry.map) {
+                    entry.file.hear(map, *entry.map);
+                }
+            }
+        }));
+    }
     // clang-format on
 }
 
@@ -99,7 +114,16 @@ void TileMapComponent3D::Pool::apply(std::size_t index) {
         return;
     }
 
-    take(entry, entry.settings.map.empty() ? nullptr : std::make_shared<TileMap3D>(*services.assets.load<std::shared_ptr<TileMap3D>>("tileMap3d", entry.settings.map)));
+    std::shared_ptr<TileMap3D> own;
+    CopiedAsset3D<TileMap3D> file;
+    if (!entry.settings.map.empty()) {
+        const auto loaded = services.assets.load<std::shared_ptr<TileMap3D>>("tileMap3d", entry.settings.map);
+        own = std::make_shared<TileMap3D>(*loaded);
+        file = services.reloads ? CopiedAsset3D<TileMap3D>(loaded, *own) : CopiedAsset3D<TileMap3D>();
+    }
+
+    take(entry, std::move(own));
+    entry.file = std::move(file);
     entry.loadedMap = entry.settings.map;
 }
 
@@ -118,6 +142,7 @@ void TileMapComponent3D::Pool::copy(std::size_t index, const nodes::Node& node) 
     const Entry& copied = entries[index];
     made.settings = copied.settings;
     made.loadedMap = copied.loadedMap;
+    made.file = copied.file;
     take(made, copied.map ? std::make_shared<TileMap3D>(*copied.map) : nullptr);
     apply(entries.size() - 1);
 }
@@ -134,6 +159,7 @@ void TileMapComponent3D::Pool::setMap(std::size_t index, std::shared_ptr<TileMap
 
     Entry& entry = entries[index];
     take(entry, std::move(value));
+    entry.file = {};
     entry.settings.map.clear();
     entry.loadedMap.clear();
 }

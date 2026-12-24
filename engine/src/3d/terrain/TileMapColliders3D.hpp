@@ -84,6 +84,7 @@ class TileMapColliders3D final {
     std::map<std::int32_t, TileShape> shapes;
     std::optional<Placement> placement;
     std::uint64_t heldCells = 0;
+    std::shared_ptr<const Tileset3D> heldTileset;
     std::uint64_t heldTiles = 0;
 };
 

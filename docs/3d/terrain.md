@@ -23,7 +23,7 @@ print(valley:heightAt(0, 0))
 
 The `terrain3d` component draws a terrain at a node of a scene. It picks the detail that each view needs, builds the meshes off the frame thread, hands them to the GPU within the upload budget of the frame and shows them together, so the ground never opens a gap. It also builds the colliders of the ground when its property `collider` is `true`. The app brings the shape of the ground, its paint and the tiles that load.
 
-The terrain comes from a [`.terrain3d` file](../lua-api/terrain3d.md#terrain-files), a small JSON file that names the files of the heights, the holes, the paint and the density maps. The component loads a copy, so an edit of one ground leaves the others that use the file as they are.
+The terrain comes from a [`.terrain3d` file](../lua-api/terrain3d.md#terrain-files), a small JSON file that names the files of the heights, the holes, the paint and the density maps. The component loads a copy, so an edit of one ground leaves the others that use the file as they are. In development, a changed file changes that copy in place, unless the app edited it, which then stays as the app left it.
 
 ```lua
 local nodes3d = require('haylen.nodes3d')

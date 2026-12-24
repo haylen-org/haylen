@@ -290,6 +290,7 @@ set(HAYLEN_TEST_SOURCES
   3d/particles/GpuSimulation3DTests.cpp
   3d/particles/Trail3DTests.cpp
   3d/terrain/Terrain3DTests.cpp
+  3d/terrain/CopiedAsset3DTests.cpp
   3d/terrain/TerrainComponent3DTests.cpp
   3d/terrain/TerrainLod3DTests.cpp
   3d/terrain/TerrainScatter3DTests.cpp

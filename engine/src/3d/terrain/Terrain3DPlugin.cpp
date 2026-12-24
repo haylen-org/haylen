@@ -40,13 +40,20 @@ void Terrain3DPlugin::start(core::Engine& engine) {
         .normalize = [](const core::Json&) { return core::Json::object(); },
         .decode = [](assets::Manager::Request& request) { return TerrainFile3D::read(request.bytes, request.path, *request.package); },
         .finalize = [](std::shared_ptr<Terrain3D> terrain, const assets::Manager::Request&) { return terrain; },
+        .reload = [this](const std::shared_ptr<Terrain3D>& terrain, assets::Manager::Request& request) {
+            terrain->assign(*TerrainFile3D::read(request.bytes, request.path, *request.package));
+            terrains->tellReload(terrain);
+        },
     }, getLifetime());
     // clang-format on
 
+    // Files change in development alone, so the components keep the assets they copied only there.
+    const bool develops = engine.getDevelopmentSession() != nullptr;
+
     // An app that leaves out the nodes has no trees, so the type joins no registry of component types.
     const TerrainChunks3D::Services drawing{.device = engine.getGraphics(), .jobs = engine.getJobs(), .frames = engine.getFrames(), .assets = engine.getAssets()};
-    terrains = std::make_shared<TerrainComponent3D>(engine.getTypes(), TerrainComponent3D::Services{.drawing = drawing, .assets = engine.getAssets(), .graphics = engine.getService<graphics3d::Graphics3DPlugin>(), .physics = engine.findService<physics3d::Physics3DPlugin>()});
-    maps = std::make_shared<TileMapComponent3D>(engine.getTypes(), TileMapComponent3D::Services{.assets = engine.getAssets(), .graphics = engine.getService<graphics3d::Graphics3DPlugin>(), .physics = engine.findService<physics3d::Physics3DPlugin>()});
+    terrains = std::make_shared<TerrainComponent3D>(engine.getTypes(), TerrainComponent3D::Services{.drawing = drawing, .assets = engine.getAssets(), .graphics = engine.getService<graphics3d::Graphics3DPlugin>(), .physics = engine.findService<physics3d::Physics3DPlugin>(), .reloads = develops ? std::make_shared<TerrainComponent3D::Reloads>() : nullptr});
+    maps = std::make_shared<TileMapComponent3D>(engine.getTypes(), TileMapComponent3D::Services{.assets = engine.getAssets(), .graphics = engine.getService<graphics3d::Graphics3DPlugin>(), .physics = engine.findService<physics3d::Physics3DPlugin>(), .reloads = develops ? std::make_shared<TileMapComponent3D::Reloads>() : nullptr});
     addTileTypes(engine);
     if (nodes::NodesPlugin* plugin = engine.findService<nodes::NodesPlugin>()) {
         plugin->getComponentTypes().add(terrains);
@@ -54,7 +61,7 @@ void Terrain3DPlugin::start(core::Engine& engine) {
     }
 }
 
-// A tileset that hot reload reads again changes in place, so every map shows it, while the map of a file is what its cells held as it loaded.
+// A tileset that hot reload reads again changes in place, so every map shows it.
 void Terrain3DPlugin::addTileTypes(core::Engine& engine) {
     assets::Manager& manager = engine.getAssets();
     // clang-format off
@@ -73,6 +80,10 @@ void Terrain3DPlugin::addTileTypes(core::Engine& engine) {
         .normalize = [](const core::Json&) { return core::Json::object(); },
         .decode = [](assets::Manager::Request& request) { return TileMapFile3D::read(request.bytes, request.path); },
         .finalize = [&manager](TileMapFile3D file, const assets::Manager::Request& request) { return file.create(manager, request.path); },
+        .reload = [this, &manager](const std::shared_ptr<TileMap3D>& map, assets::Manager::Request& request) {
+            map->assign(*TileMapFile3D::read(request.bytes, request.path).create(manager, request.path));
+            maps->tellReload(map);
+        },
         .dependencies = [](const TileMapFile3D& file, const assets::Manager::Request&) { return file.getDependencies(); },
     }, getLifetime());
     // clang-format on

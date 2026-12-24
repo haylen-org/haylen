@@ -122,6 +122,9 @@ class TileMap3D final {
     void setTiles(const procedural3d::TileGrid3D& grid, const spatial3d::Cell& corner);
     void clear();
 
+    // Takes the tileset, the size of the cells and every cell of another map and stays at its transform. Every revision grows, so whatever follows the map takes it again.
+    void assign(const TileMap3D& other);
+
     // How many cells hold a tile, and the lowest and the highest cell of the box around them, or nothing for an empty map.
     [[nodiscard]] std::size_t size() const noexcept;
     [[nodiscard]] std::optional<std::pair<spatial3d::Cell, spatial3d::Cell>> getExtent() const;

@@ -9,6 +9,7 @@
 #include <string_view>
 #include <vector>
 
+#include "3d/terrain/CopiedAsset3D.hpp"
 #include "3d/terrain/TerrainChunks3D.hpp"
 #include "3d/terrain/TerrainGround3D.hpp"
 #include "3d/terrain/TerrainSource3D.hpp"
@@ -19,6 +20,8 @@
 #include "haylen/3d/terrain/TerrainLod3D.hpp"
 #include "haylen/3d/terrain/TerrainSurface3D.hpp"
 #include "haylen/core/Connection.hpp"
+#include "haylen/core/ScopedConnection.hpp"
+#include "haylen/core/Signal.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/nodes/Component.hpp"
@@ -65,10 +68,13 @@ class TerrainComponent3D final : public nodes::ComponentType {
         std::string loadedTerrain{};
         std::string loadedMaterial{};
         TerrainSource3D source{};
+        CopiedAsset3D<Terrain3D> file{};
         graphics3d::Material3D material{};
         std::shared_ptr<TerrainChunks3D> chunks{};
         std::unique_ptr<TerrainGround3D> ground{};
     };
+
+    using Reloads = core::Signal<const std::shared_ptr<Terrain3D>&>;
 
     // What the pools of the type work with, which lives as long as the plugin runs, where an app that leaves out 3D physics has no plugin of it.
     struct Services {
@@ -76,6 +82,9 @@ class TerrainComponent3D final : public nodes::ComponentType {
         assets::Manager& assets;
         const graphics3d::Graphics3DPlugin& graphics;
         const physics3d::Physics3DPlugin* physics = nullptr;
+
+        // Tells the pools of the assets whose files were read again, in development alone.
+        std::shared_ptr<Reloads> reloads{};
     };
 
     class Pool final : public nodes::ComponentPool {
@@ -126,6 +135,7 @@ class TerrainComponent3D final : public nodes::ComponentType {
 
         // Moves the ground with the origin of the tree, so its heights answer at the new positions at once, while the worlds move what they hold.
         core::Connection shifted;
+        core::ScopedConnection reloaded;
     };
 
     // Registers the values of a terrain in the types of the engine.
@@ -135,6 +145,9 @@ class TerrainComponent3D final : public nodes::ComponentType {
     static void setSource(const nodes::Component& component, TerrainSource3D value);
     static void setMaterial(const nodes::Component& component, graphics3d::Material3D value);
     [[nodiscard]] static const Entry& getEntry(const nodes::Component& component);
+
+    // Hands the new contents of an asset to the components that copied it and whose copy the app left as it was.
+    void tellReload(const std::shared_ptr<Terrain3D>& terrain) const;
 
     [[nodiscard]] std::string_view getName() const noexcept override {
         return "terrain3d";

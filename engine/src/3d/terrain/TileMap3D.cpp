@@ -207,6 +207,16 @@ void TileMap3D::clear() {
     ++revision;
 }
 
+void TileMap3D::assign(const TileMap3D& other) {
+    tiles = other.tiles;
+    cellSize = other.cellSize;
+    chunks = other.chunks;
+    ++revision;
+    for (auto& [place, chunk] : chunks) {
+        chunk.revision = ++revision;
+    }
+}
+
 std::size_t TileMap3D::size() const noexcept {
     std::size_t count = 0;
     for (const auto& [place, chunk] : chunks) {

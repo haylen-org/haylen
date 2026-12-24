@@ -97,6 +97,19 @@ void Terrain3D::setHeights(std::span<const std::uint16_t> samples) {
     changed(0, 0, options.resolution - 1, options.resolution - 1);
 }
 
+void Terrain3D::assign(const Terrain3D& other) {
+    const std::uint32_t passed = revision + 1;
+    const math::Vec3 position = options.position;
+    *this = other;
+    options.position = position;
+    revision += passed;
+    for (std::vector<Range>& level : ranges) {
+        for (Range& range : level) {
+            range.revision += passed;
+        }
+    }
+}
+
 void Terrain3D::setHeights(std::span<const std::uint8_t> bytes, HeightFormat format) {
     const std::size_t width = format == HeightFormat::Uint16 ? sizeof(std::uint16_t) : sizeof(float);
     checkBytes(bytes.size(), heights.size() * width, "heights");

@@ -12,10 +12,12 @@ void TileMapBatches3D::setMap(std::shared_ptr<const TileMap3D> value) {
 
 // Another map, a tile that changed and another look of the shadows or the layers draw every chunk again, while a map that holds still costs a few comparisons.
 void TileMapBatches3D::prepare(graphics3d::RenderWorld3D& world) {
-    const std::uint64_t tiles = map ? map->getTileset()->getRevision() : 0;
-    if (stale || tiles != shownTiles || look.layers != shownLook.layers || look.castsShadows != shownLook.castsShadows) {
+    const std::shared_ptr<const Tileset3D> tileset = map ? map->getTileset() : nullptr;
+    const std::uint64_t tiles = tileset ? tileset->getRevision() : 0;
+    if (stale || tileset != shownTileset || tiles != shownTiles || look.layers != shownLook.layers || look.castsShadows != shownLook.castsShadows) {
         leave(world);
         stale = false;
+        shownTileset = tileset;
         shownTiles = tiles;
         shownLook = look;
     }

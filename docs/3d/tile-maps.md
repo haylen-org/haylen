@@ -58,7 +58,7 @@ A tool that lets people turn a tile freely finds the nearest orientation with [`
 
 ## Maps of nodes
 
-The `tileMap3d` component shows a map at a node, turned and scaled with it. The map comes from a [`.tilemap3d` file](../lua-api/terrain3d.md#tile-map-files) that names its tileset, or from code:
+The `tileMap3d` component shows a map at a node, turned and scaled with it. The map comes from a [`.tilemap3d` file](../lua-api/terrain3d.md#tile-map-files) that names its tileset, or from code. The component loads a copy of the map of the file. In development, a changed file changes that copy in place, unless the app edited it, which then stays as the app left it.
 
 ```lua
 local nodes3d = require('haylen.nodes3d')

@@ -91,6 +91,12 @@ const TerrainComponent3D::Entry& TerrainComponent3D::getEntry(const nodes::Compo
     return poolOf(component, index).at(index);
 }
 
+void TerrainComponent3D::tellReload(const std::shared_ptr<Terrain3D>& terrain) const {
+    if (services.reloads) {
+        services.reloads->emit(terrain);
+    }
+}
+
 // The store makes pools only for the trees of the dimensions that the type supports, which is 3D alone.
 std::unique_ptr<nodes::ComponentPool> TerrainComponent3D::createPool(nodes::NodeTree& tree) const {
     return std::make_unique<Pool>(*this, static_cast<nodes3d::NodeTree3D&>(tree));
@@ -103,6 +109,15 @@ TerrainComponent3D::Pool::Pool(const TerrainComponent3D& terrainType, nodes3d::N
             entry.source.setPosition(entry.node.getWorldPosition());
         }
     }, {.priority = nodes3d::NodeTree3D::kPartPriority});
+    if (services.reloads) {
+        reloaded = core::ScopedConnection(services.reloads->connect([this](const std::shared_ptr<Terrain3D>& terrain) {
+            for (Entry& entry : entries) {
+                if (const std::shared_ptr<Terrain3D>& own = entry.source.getTerrain()) {
+                    entry.file.hear(terrain, *own);
+                }
+            }
+        }));
+    }
     // clang-format on
 }
 
@@ -146,12 +161,17 @@ void TerrainComponent3D::Pool::apply(std::size_t index) {
     const Settings& settings = entry.settings;
     check(settings, services.physics != nullptr);
     if (settings.terrain != entry.loadedTerrain) {
-        TerrainSource3D loaded;
+        TerrainSource3D own;
+        CopiedAsset3D<Terrain3D> file;
         if (!settings.terrain.empty()) {
-            loaded = TerrainSource3D(std::make_shared<Terrain3D>(*services.assets.load<std::shared_ptr<Terrain3D>>("terrain3d", settings.terrain)));
+            const auto loaded = services.assets.load<std::shared_ptr<Terrain3D>>("terrain3d", settings.terrain);
+            const auto copied = std::make_shared<Terrain3D>(*loaded);
+            own = TerrainSource3D(copied);
+            file = services.reloads ? CopiedAsset3D<Terrain3D>(loaded, *copied) : CopiedAsset3D<Terrain3D>();
         }
 
-        take(entry, std::move(loaded));
+        take(entry, std::move(own));
+        entry.file = std::move(file);
         entry.loadedTerrain = settings.terrain;
     }
     if (settings.material != entry.loadedMaterial) {
@@ -183,6 +203,7 @@ void TerrainComponent3D::Pool::copy(std::size_t index, const nodes::Node& node) 
     made.settings = copied.settings;
     made.loadedTerrain = copied.loadedTerrain;
     made.loadedMaterial = copied.loadedMaterial;
+    made.file = copied.file;
     made.material = copied.material;
     take(made, copied.source.clone());
     apply(entries.size() - 1);
@@ -200,6 +221,7 @@ void TerrainComponent3D::Pool::setSource(std::size_t index, TerrainSource3D valu
 
     Entry& entry = entries[index];
     take(entry, std::move(value));
+    entry.file = {};
     entry.settings.terrain.clear();
     entry.loadedTerrain.clear();
 }

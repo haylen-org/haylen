@@ -52,6 +52,7 @@ class TileMapBatches3D final : public graphics3d::RenderWorld3D::Part {
     Look shownLook{};
     math::Mat4 shownTransform = math::Mat4::identity();
     std::uint64_t shownCells = 0;
+    std::shared_ptr<const Tileset3D> shownTileset;
     std::uint64_t shownTiles = 0;
     bool stale = false;
 };

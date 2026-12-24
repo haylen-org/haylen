@@ -9,6 +9,7 @@
 #include <string_view>
 #include <vector>
 
+#include "3d/terrain/CopiedAsset3D.hpp"
 #include "3d/terrain/TileMapBatches3D.hpp"
 #include "3d/terrain/TileMapColliders3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
@@ -16,6 +17,8 @@
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/3d/terrain/TileMap3D.hpp"
 #include "haylen/core/Connection.hpp"
+#include "haylen/core/ScopedConnection.hpp"
+#include "haylen/core/Signal.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/nodes/Component.hpp"
@@ -56,15 +59,21 @@ class TileMapComponent3D final : public nodes::ComponentType {
         Settings settings{};
         std::string loadedMap{};
         std::shared_ptr<TileMap3D> map{};
+        CopiedAsset3D<TileMap3D> file{};
         std::shared_ptr<TileMapBatches3D> batches{};
         std::unique_ptr<TileMapColliders3D> colliders{};
     };
+
+    using Reloads = core::Signal<const std::shared_ptr<TileMap3D>&>;
 
     // What the pools of the type work with, which lives as long as the plugin runs, where an app that leaves out 3D physics has no plugin of it.
     struct Services {
         assets::Manager& assets;
         const graphics3d::Graphics3DPlugin& graphics;
         const physics3d::Physics3DPlugin* physics = nullptr;
+
+        // Tells the pools of the assets whose files were read again, in development alone.
+        std::shared_ptr<Reloads> reloads{};
     };
 
     class Pool final : public nodes::ComponentPool {
@@ -115,6 +124,7 @@ class TileMapComponent3D final : public nodes::ComponentType {
 
         // Moves the maps with the origin of the tree, so their cells answer at the new positions at once, while the worlds move what they hold.
         core::Connection shifted;
+        core::ScopedConnection reloaded;
     };
 
     // Registers the values of a tile map in the types of the engine.
@@ -123,6 +133,9 @@ class TileMapComponent3D final : public nodes::ComponentType {
     // Gives a component of this type its map, which saving leaves out, and returns the entry of a component. Throw as `nodes::ComponentStore::locate` does, and `std::invalid_argument` for a map that another component of the tree holds.
     static void setMap(const nodes::Component& component, std::shared_ptr<TileMap3D> value);
     [[nodiscard]] static const Entry& getEntry(const nodes::Component& component);
+
+    // Hands the new contents of an asset to the components that copied it and whose copy the app left as it was.
+    void tellReload(const std::shared_ptr<TileMap3D>& map) const;
 
     [[nodiscard]] std::string_view getName() const noexcept override {
         return "tileMap3d";

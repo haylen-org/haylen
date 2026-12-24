@@ -109,6 +109,9 @@ class Terrain3D final {
     // Moves the sample of the smallest x and z to the point, such as with the origin of a large world, while the samples and the meshes of the chunks stay as they are. Throws `std::invalid_argument` for a point that is not finite.
     void setPosition(math::Vec3 value);
 
+    // Takes the samples and every other option of another terrain and stays in its place. Every revision grows, so whatever follows the terrain takes it again.
+    void assign(const Terrain3D& other);
+
     // The meters between two samples.
     [[nodiscard]] float getSpacing() const noexcept {
         return spacing;

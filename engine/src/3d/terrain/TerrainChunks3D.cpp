@@ -277,6 +277,11 @@ void TerrainChunks3D::refresh(Paint& paint) {
         return;
     }
 
+    // A terrain that took another one may hold more layers than the surface describes.
+    if (paint.surface->getOptions().layers.size() < static_cast<std::size_t>(paint.terrain->getOptions().layers)) {
+        paint.surface->setOptions(getSurface(*paint.terrain));
+    }
+
     paint.surface->update(services.device, paint.terrain, paint.material);
     paint.taken = true;
     paint.version = version;

@@ -85,9 +85,10 @@ void TileMapColliders3D::update(const std::shared_ptr<physics3d::World>& world, 
         leave(true);
         return;
     }
-    if (heldTiles != map->getTileset()->getRevision()) {
+    if (heldTileset != map->getTileset() || heldTiles != map->getTileset()->getRevision()) {
         shapes.clear();
         heldCells = 0;
+        heldTileset = map->getTileset();
         heldTiles = map->getTileset()->getRevision();
         for (auto& [place, block] : blocks) {
             block.revision = 0;
