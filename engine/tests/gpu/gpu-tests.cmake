@@ -140,6 +140,7 @@ haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/gpu/shaders/m
 haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/data/shaders/surface-parameters.glsl" SYMBOL getParametersSurfaceShader)
 haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/data/shaders/surface-attributes.glsl" SYMBOL getAttributesSurfaceShader)
 haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/gpu/shaders/timed-surface.glsl" SYMBOL getTimedSurfaceShader)
+haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/gpu/shaders/facing-surface.glsl" SYMBOL getFacingSurfaceShader)
 # A material graph declares no variants of its own, so the features that its test never draws with stay out of its package.
 haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/gpu/shaders/graph-surface.materialgraph" SYMBOL getGraphSurfaceShader WITHOUT additive caster caustics color coverage extensions gbuffer logdepth mask moments morph motion occlusion outline pcss preskinned reveal shadows shells skin soft stereo tangent transmission transmittance)
 # The graph that the model tool writes for the wall of the glTF file beside it, as `ModelPreparerTest` checks, compiles as the build of an app compiles it.
