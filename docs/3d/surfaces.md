@@ -864,7 +864,7 @@ The short waves need a device with compute programs that write images of half fl
 
 #### Reflections
 
-Water mirrors the light of the sky and of the [reflection probes](reflection-probes.md) by itself. A pier, a cliff or a boat shows in the water once the property `reflections` asks for more:
+Water mirrors the light of the sky and of the [reflection probes](reflection-probes.md) by itself. Rippled water far away blurs that mirror, which takes in some of the ground of the sky near the horizon, so a ground much darker than the horizon darkens such water a little. A pier, a cliff or a boat shows in the water once the property `reflections` asks for more:
 
 | `reflections` | What the water mirrors | What it costs | Where it runs |
 | --- | --- | --- | --- |
