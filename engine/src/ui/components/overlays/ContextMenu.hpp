@@ -12,6 +12,8 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/KindBuilder.hpp"
+#include "haylen/ui/input/GestureInterest.hpp"
+#include "haylen/ui/input/PointerCoverage.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
 #include "ui/Popup.hpp"
 #include "ui/components/ChoiceItem.hpp"
@@ -36,6 +38,11 @@ class ContextMenu final : public Component {
 
     [[nodiscard]] std::size_t getChildLimit() const noexcept override {
         return 1;
+    }
+
+    // The menu opens over any content, also a text or a picture that is no control, so its whole box takes the pointer.
+    [[nodiscard]] PointerCoverage getPointerCoverage() const noexcept override {
+        return PointerCoverage::Take;
     }
 
     // A finger held still on the content opens the menu.

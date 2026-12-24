@@ -2642,7 +2642,7 @@ ui.mount(ui.stack{
 
 #### ui.contextMenu(properties)
 
-A context menu is a menu of items that opens over the one child of the node. Of menus inside each other, the innermost around the pointer or the focus opens. It opens with a right click on the child, a long press on a touch screen, `uiMenu` while the focus is inside it, or the `open` command. Picking an item reports `select`, with the item id as `item`. The action `uiCancel`, or a click outside, closes the menu. The menu takes the focus while it is open and gives it back when it closes.
+A context menu is a menu of items that opens over the one child of the node. Of menus inside each other, the innermost around the pointer or the focus opens. It opens with a right click on the child, a long press on a touch screen, `uiMenu` while the focus is inside it, or the `open` command. The child may be anything, also a text or a picture that is no control, so the menu takes the pointer over its whole child. Picking an item reports `select`, with the item id as `item`. The action `uiCancel`, or a click outside, closes the menu. The menu takes the focus while it is open and gives it back when it closes.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
