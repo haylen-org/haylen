@@ -143,7 +143,13 @@ function Prediction:measure()
     local behind = (player.step - player.confirmed) / player.clock.stepRate * 1000
     local age = (self.server.place.step - player.confirmed) / player.clock.stepRate * 1000
     if self.predicts then
-        self:status(string.format('The disc answers at once, %.0f ms ahead of what the server confirmed. %s', behind, self:describePushes()), age)
+        -- A push that happens or arrives changes the line at once, together with the ring around the disc.
+        local pushes = self:describePushes()
+        if pushes ~= self.pushText then
+            self.pushText = pushes
+            Test.statusDue(self)
+        end
+        self:status(string.format('The disc answers at once, %.0f ms ahead of what the server confirmed. %s', behind, pushes), age)
     else
         self:status(string.format('Without prediction the disc answers %.0f ms late, once the server confirmed the command.', behind), age)
     end

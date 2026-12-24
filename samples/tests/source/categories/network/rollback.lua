@@ -40,6 +40,8 @@ Rollback.markTime = 0.7
 Rollback.markDistance = 6
 -- Two discs closer than this many units along both axes name themselves on the sides away from each other.
 Rollback.labelReach = 130
+-- Half of the room that the longest name takes, which keeps every name inside its field.
+Rollback.labelRoom = 84
 -- The halves compare the hash of a step in every second, and the checks look at this many of them.
 Rollback.hashSteps = 60
 Rollback.checkedHashes = 6
@@ -189,7 +191,7 @@ function Rollback:drawHalf(half)
         if slot == half.slot then
             graphics2d.drawRing(left + place.x, top + place.y, Field.radius + 6, 4, Test.ink, {layer = 4})
         end
-        Rollback.drawLabel(slot == half.slot and 'Own' or 'Guessed', left + place.x, top + place.y, Rollback.labelSide(half, slot), Test.ink)
+        Rollback.drawLabel(slot == half.slot and 'Own' or 'Guessed', left + Rollback.labelPlace(place.x), top + place.y, Rollback.labelSide(half, slot), Test.ink)
     end
     self:drawPlate(half, center, top + Field.height)
 end
@@ -203,6 +205,10 @@ function Rollback.labelSide(half, slot)
     return slot ~= half.slot and mark and mark.toY > mark.y and 1 or -1
 end
 
+function Rollback.labelPlace(x)
+    return math.max(Rollback.labelRoom, math.min(x, Field.width - Rollback.labelRoom))
+end
+
 function Rollback.drawLabel(text, x, y, side, color)
     Test.caption(text, x, y + side * (Field.radius + 12), {size = 22, color = color, anchor = {0.5, side < 0 and 1 or 0}, wrap = false, layer = 6})
 end
@@ -213,7 +219,7 @@ function Rollback.drawMark(left, top, mark, last)
     graphics2d.drawRing(left + mark.x, top + mark.y, Field.radius, 4, color, {layer = 5})
     graphics2d.drawLine(left + mark.x, top + mark.y, left + mark.toX, top + mark.toY, 5, color, {layer = 5})
     if last then
-        Rollback.drawLabel(string.format(mark.steps == 1 and '%d step again' or '%d steps again', mark.steps), left + mark.x, top + mark.y, mark.toY > mark.y and -1 or 1, color)
+        Rollback.drawLabel(string.format(mark.steps == 1 and '%d step again' or '%d steps again', mark.steps), left + Rollback.labelPlace(mark.x), top + mark.y, mark.toY > mark.y and -1 or 1, color)
     end
 end
 
