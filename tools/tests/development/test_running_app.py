@@ -32,14 +32,19 @@ class RunningAppTest:
         monkeypatch.setattr(DevelopmentAddress, "local_network", staticmethod(lambda: "192.168.1.20"))
         path = f"{DevelopmentServer.PATH}?token=token"
 
-        loopback = DevelopmentAddress.of(DevelopmentReach.LOOPBACK, "127.0.0.1")
+        loopback = DevelopmentAddress.of(DevelopmentReach.LOOPBACK, None)
         assert (loopback.listen, loopback.websocket(8000, "token")) == ("127.0.0.1", f"ws://127.0.0.1:8000{path}")
-        network = DevelopmentAddress.of(DevelopmentReach.NETWORK, "127.0.0.1")
+        network = DevelopmentAddress.of(DevelopmentReach.NETWORK, None)
         assert (network.listen, network.websocket(9000, "token")) == ("0.0.0.0", f"ws://192.168.1.20:9000{path}")
         named = DevelopmentAddress.of(DevelopmentReach.NETWORK, "10.0.0.5")
         assert (named.listen, named.websocket(9000, "token")) == ("10.0.0.5", f"ws://10.0.0.5:9000{path}")
         every = DevelopmentAddress.of(DevelopmentReach.LOOPBACK, "0.0.0.0")
         assert (every.listen, every.websocket(9000, "token")) == ("0.0.0.0", f"ws://127.0.0.1:9000{path}")
+
+    def test_the_server_listens_on_no_other_address_than_the_one_the_person_names(self):
+        for reach in DevelopmentReach:
+            address = DevelopmentAddress.of(reach, "127.0.0.1", "fd11:495e:e358::1")
+            assert (address.listen, address.reached) == ("127.0.0.1", "127.0.0.1")
 
     def test_a_device_behind_a_tunnel_reaches_the_server_at_the_address_of_this_machine_on_the_tunnel(self, monkeypatch):
         probe = mock.MagicMock()
@@ -48,7 +53,7 @@ class RunningAppTest:
         monkeypatch.setattr(socket, "socket", opened)
         path = f"{DevelopmentServer.PATH}?token=token"
 
-        tunnel = DevelopmentAddress.of(DevelopmentReach.TUNNEL, "127.0.0.1", "fd11:495e:e358::1")
+        tunnel = DevelopmentAddress.of(DevelopmentReach.TUNNEL, None, "fd11:495e:e358::1")
         assert (tunnel.listen, tunnel.websocket(8000, "token")) == ("fd11:495e:e358::2", f"ws://[fd11:495e:e358::2]:8000{path}")
         assert opened.call_args.args == (socket.AF_INET6, socket.SOCK_DGRAM)
         assert probe.__enter__.return_value.connect.call_args.args == (("fd11:495e:e358::1", 9),)
@@ -61,7 +66,7 @@ class RunningAppTest:
         monkeypatch.setattr(socket, "socket", mock.Mock(return_value=probe))
 
         with pytest.raises(DevelopmentError, match=re.escape('no address on a network that devices reach: Network is unreachable. Join a network, or name the address with "--host".')):
-            DevelopmentAddress.of(DevelopmentReach.NETWORK, "127.0.0.1")
+            DevelopmentAddress.of(DevelopmentReach.NETWORK, None)
 
     def test_only_development_launches_connect_to_a_server_that_knows_the_shipped_package(self, tmp_path, monkeypatch):
         fixture = DevelopmentFixture(tmp_path, monkeypatch)

@@ -23,7 +23,7 @@ from haylen.resolution.app_package import AppPackage
 class PackageServer:
     """Serves the zip of the package of a Lua app and its development server on one port of the local network, both behind the token of the run, for a player on another device that downloads the package and plays it in development with the option `developmentServer` of `haylen.launch`. The manifest of the development server holds the files of the zip, so a player that downloaded it catches up on what changed since."""
 
-    def __init__(self, context: ToolingContext, folder: Path, profile: str | None, host: str, port: int, content_tool: ContentTool, model_tool: ModelTool) -> None:
+    def __init__(self, context: ToolingContext, folder: Path, profile: str | None, host: str | None, port: int, content_tool: ContentTool, model_tool: ModelTool) -> None:
         self.context = context
         self.folder = folder
         self.profile = profile

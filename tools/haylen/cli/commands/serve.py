@@ -8,6 +8,8 @@ from haylen.cli.command_session import CommandSession
 from haylen.cli.server_arguments import ServerArguments
 from haylen.core.errors.development_error import DevelopmentError
 from haylen.core.repository import Repository
+from haylen.development.development_address import DevelopmentAddress
+from haylen.development.development_reach import DevelopmentReach
 from haylen.development.site_server import SiteServer
 
 
@@ -19,7 +21,7 @@ class ServeCommand(Command):
         parser.add_argument("folder", nargs="?", default=".", help="The folder of the web page, the current folder by default.")
         ServerArguments.add_address(
             parser,
-            'Address that the web server listens on. The address of this machine on the local network lets phones and other computers open the page, which then runs without sound, because browsers offer "AudioWorklet" only to pages served over https or from "localhost".',
+            'Address that the web server listens on, 127.0.0.1 by default. The address of this machine on the local network lets phones and other computers open the page, which then runs without sound, because browsers offer "AudioWorklet" only to pages served over https or from "localhost".',
             "Port of the web server,",
         )
         ServerArguments.add_policies(parser)
@@ -30,7 +32,8 @@ class ServeCommand(Command):
         if not folder.is_dir():
             raise DevelopmentError(f"The folder `{Repository.shown(folder)}` does not exist. Name the folder of a web page.")
 
-        with SiteServer(folder, arguments.host, arguments.port, arguments.coep, arguments.coop) as server:
+        address = DevelopmentAddress.of(DevelopmentReach.LOOPBACK, arguments.host)
+        with SiteServer(folder, address.listen, arguments.port, arguments.coep, arguments.coop) as server:
             session.terminal.success(f"Serving `{Repository.shown(folder)}` at `{server.url}`")
             session.terminal.info("Press Ctrl+C to stop the server.")
             if arguments.open:

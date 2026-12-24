@@ -6,6 +6,8 @@ from haylen.content.model_tool import ModelTool
 from haylen.core.errors.development_error import DevelopmentError
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
+from haylen.development.development_address import DevelopmentAddress
+from haylen.development.development_reach import DevelopmentReach
 from haylen.development.development_server import DevelopmentServer
 from haylen.development.run_session import RunSession
 from haylen.development.site_server import SiteServer
@@ -36,8 +38,9 @@ class SiteRun:
         self.session = RunSession(context)
 
     def __enter__(self) -> SiteRun:
+        host = DevelopmentAddress.of(DevelopmentReach.LOOPBACK, self.launch.host).listen
         if not self.launch.development:
-            self.server = SiteServer(self.site, self.launch.host, self.launch.port)
+            self.server = SiteServer(self.site, host, self.launch.port)
             return self
 
         manifest = DevelopmentServer.archive_manifest(self.site / SiteRun.ARCHIVE)
@@ -53,10 +56,10 @@ class SiteRun:
             ToolAssets(self.context, resolved),
             environment,
         )
-        server = SiteServer(self.site, self.launch.host, self.launch.port, development=development)
+        server = SiteServer(self.site, host, self.launch.port, development=development)
         try:
             # Only an app that runs Lua has a debugger, of its Lua.
-            development.start(self.launch.host, server.port, self.launch.debugger_port if self.product.prepared.product.app.serves_debugger else None)
+            development.start(host, server.port, self.launch.debugger_port if self.product.prepared.product.app.serves_debugger else None)
         except DevelopmentError:
             server.close()
             raise

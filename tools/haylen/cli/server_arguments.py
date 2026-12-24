@@ -1,6 +1,5 @@
 import argparse
 
-from haylen.development.development_address import DevelopmentAddress
 from haylen.development.site_server import SiteServer
 from haylen.model.launch_request import LaunchRequest
 
@@ -12,13 +11,13 @@ class ServerArguments:
     DEBUGGER_PORT = 4711
     EMBEDDER_POLICIES = ("require-corp", "credentialless", SiteServer.NO_POLICY)
     OPENER_POLICIES = (SiteServer.NO_POLICY, "same-origin-allow-popups", "same-origin")
-    RUN_HOST_HELP = 'Address that the web server of a web page and the development server of a Debug run listen on. The address of this machine on the local network lets phones and other computers open a page, which then runs without sound, because browsers offer "AudioWorklet" only to pages served over https or from "localhost". A device on the local network reaches the development server on every address of this machine unless it names one.'
+    RUN_HOST_HELP = 'Address that the web server of a web page and the development server of a Debug run listen on, 127.0.0.1 by default. The address of this machine on the local network lets phones and other computers open a page, which then runs without sound, because browsers offer "AudioWorklet" only to pages served over https or from "localhost". A device on the local network reaches the development server on every address of this machine unless it names one.'
     RUN_PORT_HELP = "Port of the web server of a web page and of the development server of a Debug run,"
 
     @staticmethod
     def add_address(parser: argparse.ArgumentParser, host_help: str = RUN_HOST_HELP, port_help: str = RUN_PORT_HELP) -> None:
-        """Adds `--host` and `--port`, with the help of `app run` unless a command describes them its own way. The help of the port ends with its default."""
-        parser.add_argument("--host", default=DevelopmentAddress.LOOPBACK, help=host_help)
+        """Adds `--host` and `--port`, with the help of `app run` unless a command describes them its own way. The host stays `None` until the person names one, so `DevelopmentAddress` picks the address for how the app reaches this machine. The help of the port ends with its default."""
+        parser.add_argument("--host", help=host_help)
         parser.add_argument("--port", type=int, default=ServerArguments.PORT, help=f"{port_help} {ServerArguments.PORT} by default.")
 
     @staticmethod

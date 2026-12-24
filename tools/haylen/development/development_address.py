@@ -8,7 +8,7 @@ from haylen.development.development_server import DevelopmentServer
 
 @dataclass(frozen=True)
 class DevelopmentAddress:
-    """Where the development server of a run listens and the address at which the app reaches this machine. An app on the loopback address reaches the server on the host of the command, a device behind a tunnel reaches it on the address of this machine on that tunnel, and a device on the local network reaches it on every address of this machine, unless the host names one."""
+    """Where the development server of a run listens and the address at which the app reaches this machine. Unless the command names the address, the server listens on the loopback address for an app on this machine, on the address of this machine on the tunnel for a device behind one, and on every address of this machine for a device on the local network."""
 
     LOOPBACK = "127.0.0.1"
     EVERY_ADDRESS = "0.0.0.0"
@@ -19,18 +19,17 @@ class DevelopmentAddress:
     reached: str
 
     @staticmethod
-    def of(reach: DevelopmentReach, host: str, peer: str | None = None) -> DevelopmentAddress:
-        """The address for an app that reaches this machine as `reach` says, where `peer` is the address of the device on its tunnel for `DevelopmentReach.TUNNEL`."""
-        if reach is DevelopmentReach.TUNNEL and host == DevelopmentAddress.LOOPBACK:
-            local = DevelopmentAddress.toward(str(peer))
-            return DevelopmentAddress(local, local)
+    def of(reach: DevelopmentReach, host: str | None, peer: str | None = None) -> DevelopmentAddress:
+        """The address for an app that reaches this machine as `reach` says, where `host` is the address that the command names, or `None` without one, and `peer` is the address of the device on its tunnel for `DevelopmentReach.TUNNEL`. The server listens on a named address alone, the loopback address included."""
+        if host is not None and host != DevelopmentAddress.EVERY_ADDRESS:
+            return DevelopmentAddress(host, host)
 
-        network = reach is DevelopmentReach.NETWORK
-        listen = DevelopmentAddress.EVERY_ADDRESS if network and host == DevelopmentAddress.LOOPBACK else host
-        if listen != DevelopmentAddress.EVERY_ADDRESS:
-            return DevelopmentAddress(listen, listen)
-        reached = DevelopmentAddress.local_network() if network else DevelopmentAddress.LOOPBACK
-        return DevelopmentAddress(listen, reached)
+        if reach is DevelopmentReach.TUNNEL:
+            local = DevelopmentAddress.toward(str(peer))
+            return DevelopmentAddress(host or local, local)
+        if reach is DevelopmentReach.NETWORK:
+            return DevelopmentAddress(DevelopmentAddress.EVERY_ADDRESS, DevelopmentAddress.local_network())
+        return DevelopmentAddress(host or DevelopmentAddress.LOOPBACK, DevelopmentAddress.LOOPBACK)
 
     @staticmethod
     def local_network() -> str:
