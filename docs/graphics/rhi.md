@@ -584,7 +584,7 @@ if (handles.api == haylen::gpu::Api::Vulkan) {
 }
 ```
 
-A runtime wraps the device of a graphics API through the registry `gpu::Devices`, as the section [writing a device](#writing-a-device) shows, and adds its request to the options before it makes the device under its wrapper.
+A runtime wraps the device of a graphics API through the registry `gpu::Devices`, as the sections [writing a device](#writing-a-device) and [a device of a plugin](#a-device-of-a-plugin) show, and adds its request to the options before it makes the device under its wrapper.
 
 ### The creation of the device
 
@@ -1434,3 +1434,41 @@ class RecordingProvider final : public gpu::Devices::Provider {
 core::LifetimeSource owner;
 gpu::Devices::add(gpu::Api::Vulkan, std::make_unique<RecordingProvider>(), owner.getLifetime());
 ```
+
+### A device of a plugin
+
+A plugin of any language reaches the same registry as the service `haylen.gpu.Devices` of the plugin contract, which the process provides. A factory implements `haylen.gpu.DeviceFactory` with its `prepare` and `create`, and the device that it makes implements `haylen.gpu.GraphicsDevice`, whose functions are those of `gpu::Device`: the objects, the passes, the draws, the compute, the surfaces, the copies to memory and the captures. The engine draws on that device as it draws on its own. The [reference of the contract](../reference/contract.md) lists every function with its errors.
+
+The plugin takes the scope of the process, so its factory is there before the player starts the first device. The call `add` returns the handle of the factory, and the factory passes this handle to `prepareUnder` and `createUnder` to reach the device under it. This factory wraps the Vulkan device of the engine:
+
+```cpp
+class RecordingFactory final : public haylen::gpu::DeviceFactoryProvider {
+  public:
+    RecordingFactory(haylen::gpu::DevicesClient registry, HaylenOwner owner) : devices(registry), handle(registry.add(haylen::gpu::Api::Vulkan, getClient(), owner)) {}
+
+    bool prepare(const haylen::gpu::DeviceFactoryClient::Options& options) override {
+        return devices.prepareUnder(handle, options);
+    }
+
+    haylen::gpu::GraphicsDeviceClient create(const haylen::gpu::GraphicsDeviceClient::Surface& surface, const haylen::gpu::DeviceFactoryClient::Options& options) override {
+        // The device releases itself and the device under it in its `release`.
+        return (new RecordingDevice(devices.createUnder(handle, surface, options)))->getClient();
+    }
+
+    void release() noexcept override {}
+
+  private:
+    haylen::gpu::DevicesClient devices;
+    HaylenHandle handle = 0;
+};
+```
+
+These rules hold for every device of a plugin:
+
+- **Who ends what.** The engine releases a device once, when the player ends it or replaces it after a loss, and releases a factory once it leaves the registry. The devices that a factory made go on without it. A wrapper releases the device under it.
+- **Surfaces.** A surface, with its OpenGL context and the transactions of its window, stays valid until the device lets go of it, with `removeSurface`, the next `attachSurface` or its `release`. The text of its canvas lasts only for the call.
+- **Structs and lists.** The structs, lists and texts of a call last for that call. A device that needs them later copies them.
+- **Queues.** A queue that a call hands over lasts for the call, and the works that the device posted there still run. A device of the engine takes only the queues of the engine, so a wrapper passes on the queue that it received.
+- **Failures.** A device that cannot start fails in `create` with a sentence, and the player logs it and tries the next graphics API. A call that breaks the contract of `gpu::Device` fails, as it does on a device of the engine.
+- **Losses.** A device that answers `true` in `isLost` is replaced through the same factory, on which the app goes on with its state.
+- **Cost.** Each call of a wrapped device crosses the contract twice. A frame that repeats allocates nothing on the way.

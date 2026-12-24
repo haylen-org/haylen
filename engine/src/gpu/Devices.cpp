@@ -82,6 +82,10 @@ void Devices::add(Api api, std::unique_ptr<Provider> provider, core::Lifetime ow
     getEntries().push_back({.api = api, .provider = std::move(provider), .owner = std::move(owner)});
 }
 
+void Devices::remove(const Provider& provider) noexcept {
+    std::erase_if(getEntries(), [&provider](const Entry& entry) { return entry.provider.get() == &provider; });
+}
+
 bool Devices::usesGlContext(Api api) noexcept {
     return api == Api::OpenGl || api == Api::OpenGlEs || api == Api::WebGl2;
 }

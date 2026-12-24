@@ -14,8 +14,12 @@ ContractDeviceRequester::~ContractDeviceRequester() {
 }
 
 std::optional<DeviceRequest> ContractDeviceRequester::request(Api api) {
-    DeviceRequest request{.owner = owner};
-    const DeviceRequesterClient::Request asked = client.request(api, HaylenSink{.write = &ContractDeviceRequester::collect, .user = &request});
+    return ask(client, api, owner);
+}
+
+std::optional<DeviceRequest> ContractDeviceRequester::ask(DeviceRequesterClient requester, Api api, std::string owner) {
+    DeviceRequest request{.owner = std::move(owner)};
+    const DeviceRequesterClient::Request asked = requester.request(api, HaylenSink{.write = &ContractDeviceRequester::collect, .user = &request});
     if (!asked.asks) {
         return std::nullopt;
     }
@@ -27,7 +31,7 @@ std::optional<DeviceRequest> ContractDeviceRequester::request(Api api) {
     }
 
     if (asked.makesVulkanObjects) {
-        addVulkanCalls(getVulkan(request));
+        addVulkanCalls(requester, getVulkan(request));
     }
 
     return request;
@@ -38,8 +42,7 @@ void ContractDeviceRequester::answer(Api api, Outcome outcome, const std::string
 }
 
 // The calls hold the client by value, so they reach the plugin while a device starts with the request, which the requester outlives.
-void ContractDeviceRequester::addVulkanCalls(DeviceRequest::Vulkan& vulkan) const {
-    const DeviceRequesterClient requester = client;
+void ContractDeviceRequester::addVulkanCalls(DeviceRequesterClient requester, DeviceRequest::Vulkan& vulkan) {
     // clang-format off
     vulkan.createInstance = [requester](const void* info, DeviceRequest::Vulkan::Function getInstanceProcAddress, void** instance) {
         const DeviceRequesterClient::Made made = requester.createVulkanInstance({.info = reinterpret_cast<std::uintptr_t>(info), .getInstanceProcAddress = reinterpret_cast<std::uintptr_t>(getInstanceProcAddress)});

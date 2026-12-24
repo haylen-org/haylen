@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `f126953cbb0eac0d8d41d058d2830073ef84768230978e72d65297acf85171cc`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `709d38f05799295b0349e6c152c660a9f13af050603c0ed172dcd95ac853f26d`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -223,6 +223,741 @@ typedef struct HaylenGpuDeviceRequesterVulkanDeviceOptions {
 // The id of the type of `HaylenGpuDeviceRequesterVulkanDeviceOptions`, the hash of `haylen.gpu.DeviceRequester.VulkanDeviceOptions`.
 static const uint64_t HAYLEN_GPU_DEVICE_REQUESTER_VULKAN_DEVICE_OPTIONS_TYPE = 0xC76290F17AC2F75DULL;
 
+// What an occlusion query answers.
+enum HaylenGpuGraphicsDeviceOcclusion { HAYLEN_GPU_GRAPHICS_DEVICE_OCCLUSION_PENDING = 0, HAYLEN_GPU_GRAPHICS_DEVICE_OCCLUSION_HIDDEN = 1, HAYLEN_GPU_GRAPHICS_DEVICE_OCCLUSION_VISIBLE = 2 };
+
+// What the device does with one pixel format.
+typedef struct HaylenGpuGraphicsDeviceFormatSupport {
+    HaylenStruct header;
+    bool sample;
+    bool filter;
+    bool render;
+    bool blend;
+    bool storage;
+    bool mipmaps;
+    bool blockCopies;
+    bool compareFilter;
+    uint32_t sampleCounts;
+    uint32_t sampledCounts;
+} HaylenGpuGraphicsDeviceFormatSupport;
+
+// The id of the type of `HaylenGpuGraphicsDeviceFormatSupport`, the hash of `haylen.gpu.GraphicsDevice.FormatSupport`.
+static const uint64_t HAYLEN_GPU_GRAPHICS_DEVICE_FORMAT_SUPPORT_TYPE = 0x4BEAE0E4A356D7E5ULL;
+
+// The size of a surface in pixels.
+typedef struct HaylenGpuGraphicsDeviceSize {
+    HaylenStruct header;
+    int32_t width;
+    int32_t height;
+    int32_t windowWidth;
+    int32_t windowHeight;
+} HaylenGpuGraphicsDeviceSize;
+
+// The id of the type of `HaylenGpuGraphicsDeviceSize`, the hash of `haylen.gpu.GraphicsDevice.Size`.
+static const uint64_t HAYLEN_GPU_GRAPHICS_DEVICE_SIZE_TYPE = 0xF848056A9D190A08ULL;
+
+// A window that a device draws into, as the platform hands it over.
+typedef struct HaylenGpuGraphicsDeviceSurface {
+    HaylenStruct header;
+    uint32_t kind;
+    uint64_t layer;
+    uint64_t window;
+    uint64_t display;
+    HaylenString canvas;
+    HaylenObject gl;
+    HaylenGpuGraphicsDeviceSize size;
+    int32_t sampleCount;
+    bool vsync;
+    bool transparent;
+    HaylenObject transactions;
+} HaylenGpuGraphicsDeviceSurface;
+
+// The id of the type of `HaylenGpuGraphicsDeviceSurface`, the hash of `haylen.gpu.GraphicsDevice.Surface`.
+static const uint64_t HAYLEN_GPU_GRAPHICS_DEVICE_SURFACE_TYPE = 0xC96D1FB0C12851C0ULL;
+
+// What a buffer serves as. A uniform buffer is nothing else besides the source and the destination of copies, and an index buffer is no vertex buffer.
+typedef struct HaylenGpuGraphicsDeviceBufferUsage {
+    HaylenStruct header;
+    bool vertex;
+    bool index;
+    bool uniform;
+    bool storage;
+    bool indirect;
+    bool copySource;
+    bool copyDestination;
+} HaylenGpuGraphicsDeviceBufferUsage;
+
+// The id of the type of `HaylenGpuGraphicsDeviceBufferUsage`, the hash of `haylen.gpu.GraphicsDevice.BufferUsage`.
+static const uint64_t HAYLEN_GPU_GRAPHICS_DEVICE_BUFFER_USAGE_TYPE = 0x1FA959A6F4C4F0DEULL;
+
+// A buffer to make.
+typedef struct HaylenGpuGraphicsDeviceBufferOptions {
+    HaylenStruct header;
+    uint64_t size;
+    HaylenBytes data;
+    HaylenGpuGraphicsDeviceBufferUsage usage;
+    uint32_t update;
+    HaylenString label;
+    HaylenHandle kept;
+} HaylenGpuGraphicsDeviceBufferOptions;
+
+// The id of the type of `HaylenGpuGraphicsDeviceBufferOptions`, the hash of `haylen.gpu.GraphicsDevice.BufferOptions`.
+static const uint64_t HAYLEN_GPU_GRAPHICS_DEVICE_BUFFER_OPTIONS_TYPE = 0x420E9209A6157A0BULL;
+
+// An image to make.
+typedef struct HaylenGpuGraphicsDeviceImageOptions {
+    HaylenStruct header;
+    uint32_t type;
+    int32_t width;
+    int32_t height;
+    int32_t layers;
+    int32_t mipLevels;
+    int32_t sampleCount;
+    uint32_t format;
+    uint32_t kind;
+    bool transient;
+    const HaylenBytes* levels;
+    size_t levelsCount;
+    HaylenString label;
+    HaylenHandle kept;
+} HaylenGpuGraphicsDeviceImageOptions;
+
+// The id of the type of `HaylenGpuGraphicsDeviceImageOptions`, the hash of `haylen.gpu.GraphicsDevice.ImageOptions`.
+static const uint64_t HAYLEN_GPU_GRAPHICS_DEVICE_IMAGE_OPTIONS_TYPE = 0xF328A2D9A99712F0ULL;
+
+// A view of a range of the mip levels and layers of an image, which bindings take in the place of an image.
+typedef struct HaylenGpuGraphicsDeviceViewOptions {
+    HaylenStruct header;
+    HaylenHandle image;
+    uint32_t type;
+    int32_t baseMipLevel;
+    int32_t mipLevels;
+    int32_t baseLayer;
+    int32_t layers;
+    HaylenString label;
+    HaylenHandle kept;
+} HaylenGpuGraphicsDeviceViewOptions;
+
+// The id of the type of `HaylenGpuGraphicsDeviceViewOptions`, the hash of `haylen.gpu.GraphicsDevice.ViewOptions`.
+static const uint64_t HAYLEN_GPU_GRAPHICS_DEVICE_VIEW_OPTIONS_TYPE = 0x883C5E16D0415C3AULL;
+
+// A sampler to make.
+typedef struct HaylenGpuGraphicsDeviceSamplerOptions {
+    HaylenStruct header;
+    uint32_t minification;
+    uint32_t magnification;
+    uint32_t mipmap;
+    uint32_t wrapU;
+    uint32_t wrapV;
+    uint32_t wrapW;
+    float minLod;
+    float maxLod;
+    float lodBias;
+    int32_t maxAnisotropy;
+    bool compares;
+    uint32_t compare;
+    uint32_t borderColor;
+    HaylenString label;
+    HaylenHandle kept;
+} HaylenGpuGraphicsDeviceSamplerOptions;
+
+// The id of the type of `HaylenGpuGraphicsDeviceSamplerOptions`, the hash of `haylen.gpu.GraphicsDevice.SamplerOptions`.
+static const uint64_t HAYLEN_GPU_GRAPHICS_DEVICE_SAMPLER_OPTIONS_TYPE = 0x034D8F267223DFB7ULL;
+
+// An image of the graphics API that something outside the device owns, such as the image of an eye that an XR runtime gives a frame.
+typedef struct HaylenGpuGraphicsDeviceExternalImage {
+    HaylenStruct header;
+    uint32_t kind;
+    uint64_t handle;
+    int32_t width;
+    int32_t height;
+    int32_t layer;
+    int32_t layers;
+    uint32_t format;
+    uint64_t foveation;
+    HaylenString label;
+    HaylenHandle kept;
+} HaylenGpuGraphicsDeviceExternalImage;
+
+// The id of the type of `HaylenGpuGraphicsDeviceExternalImage`, the hash of `haylen.gpu.GraphicsDevice.ExternalImage`.
+static const uint64_t HAYLEN_GPU_GRAPHICS_DEVICE_EXTERNAL_IMAGE_TYPE = 0xE058D74EE2F7B75BULL;
+
+// Tells the producer of a frame of the platform that the GPU no longer reads its buffer.
+typedef struct HaylenGpuGraphicsDeviceFrameRelease {
+    HaylenStruct header;
+    uint64_t handle;
+} HaylenGpuGraphicsDeviceFrameRelease;
+
+// The id of the type of `HaylenGpuGraphicsDeviceFrameRelease`, the hash of `haylen.gpu.GraphicsDevice.FrameRelease`.
+static const uint64_t HAYLEN_GPU_GRAPHICS_DEVICE_FRAME_RELEASE_TYPE = 0xBF2AB28C9EA62FABULL;
+
+// A frame of a buffer of the platform that programs sample without a copy.
+typedef struct HaylenGpuGraphicsDeviceExternalFrame {
+    HaylenStruct header;
+    HaylenGpuPlatformFrame frame;
+    HaylenCallback released;
+    HaylenString label;
+    HaylenHandle kept;
+} HaylenGpuGraphicsDeviceExternalFrame;
+
+// The id of the type of `HaylenGpuGraphicsDeviceExternalFrame`, the hash of `haylen.gpu.GraphicsDevice.ExternalFrame`.
+static const uint64_t HAYLEN_GPU_GRAPHICS_DEVICE_EXTERNAL_FRAME_TYPE = 0x02306FC58669A1E7ULL;
+
+// One stage of a program in the language of the device.
+typedef struct HaylenGpuGraphicsDeviceStageCode {
+    HaylenStruct header;
+    HaylenString source;
+    HaylenBytes bytecode;
+    HaylenString entry;
+    HaylenString profile;
+} HaylenGpuGraphicsDeviceStageCode;
+
+// The id of the type of `HaylenGpuGraphicsDeviceStageCode`, the hash of `haylen.gpu.GraphicsDevice.StageCode`.
+static const uint64_t HAYLEN_GPU_GRAPHICS_DEVICE_STAGE_CODE_TYPE = 0x365231EA80AB57A8ULL;
+
+// A vertex input of a program.
+typedef struct HaylenGpuGraphicsDeviceAttribute {
+    HaylenStruct header;
+    int32_t location;
+    HaylenString name;
+} HaylenGpuGraphicsDeviceAttribute;
+
+// The id of the type of `HaylenGpuGraphicsDeviceAttribute`, the hash of `haylen.gpu.GraphicsDevice.Attribute`.
+static const uint64_t HAYLEN_GPU_GRAPHICS_DEVICE_ATTRIBUTE_TYPE = 0xD41CC379BE4609F3ULL;
+
+// A uniform block of a program.
+typedef struct HaylenGpuGraphicsDeviceBlockBinding {
+    HaylenStruct header;
+    int32_t slot;
+    bool vertex;
+    bool fragment;
+    bool compute;
+    uint32_t size;
+    int32_t binding;
+    int32_t set;
+    HaylenString glslName;
+} HaylenGpuGraphicsDeviceBlockBinding;
+
+// The id of the type of `HaylenGpuGraphicsDeviceBlockBinding`, the hash of `haylen.gpu.GraphicsDevice.BlockBinding`.
+static const uint64_t HAYLEN_GPU_GRAPHICS_DEVICE_BLOCK_BINDING_TYPE = 0x177B79A4892F4C33ULL;
+
+// A storage buffer of a program.
+typedef struct HaylenGpuGraphicsDeviceStorageBinding {
+    HaylenStruct header;
+    int32_t slot;
+    uint32_t stage;
+    uint32_t size;
+    uint32_t stride;
+    int32_t binding;
+    int32_t set;
+    bool writable;
+} HaylenGpuGraphicsDeviceStorageBinding;
+
+// The id of the type of `HaylenGpuGraphicsDeviceStorageBinding`, the hash of `haylen.gpu.GraphicsDevice.StorageBinding`.
+static const uint64_t HAYLEN_GPU_GRAPHICS_DEVICE_STORAGE_BINDING_TYPE = 0x1566E5D6F33BE01FULL;
+
+// A storage image of a compute program.
+typedef struct HaylenGpuGraphicsDeviceStorageImageBinding {
+    HaylenStruct header;
+    int32_t slot;
+    uint32_t type;
+    uint32_t format;
+    bool readable;
+    int32_t binding;
+    int32_t set;
+} HaylenGpuGraphicsDeviceStorageImageBinding;
+
+// The id of the type of `HaylenGpuGraphicsDeviceStorageImageBinding`, the hash of `haylen.gpu.GraphicsDevice.StorageImageBinding`.
+static const uint64_t HAYLEN_GPU_GRAPHICS_DEVICE_STORAGE_IMAGE_BINDING_TYPE = 0xDAB0D09E37A7D888ULL;
+
+// A texture slot of a program.
+typedef struct HaylenGpuGraphicsDeviceTextureBinding {
+    HaylenStruct header;
+    int32_t slot;
+    uint32_t stage;
+    uint32_t type;
+    uint32_t sampleType;
+    bool multisampled;
+    int32_t binding;
+    int32_t set;
+} HaylenGpuGraphicsDeviceTextureBinding;
+
+// The id of the type of `HaylenGpuGraphicsDeviceTextureBinding`, the hash of `haylen.gpu.GraphicsDevice.TextureBinding`.
+static const uint64_t HAYLEN_GPU_GRAPHICS_DEVICE_TEXTURE_BINDING_TYPE = 0x7916D83FF9CD0279ULL;
+
+// A sampler slot of a program.
+typedef struct HaylenGpuGraphicsDeviceSamplerBinding {
+    HaylenStruct header;
+    int32_t slot;
+    uint32_t stage;
+    uint32_t type;
+    int32_t binding;
+    int32_t set;
+} HaylenGpuGraphicsDeviceSamplerBinding;
+
+// The id of the type of `HaylenGpuGraphicsDeviceSamplerBinding`, the hash of `haylen.gpu.GraphicsDevice.SamplerBinding`.
+static const uint64_t HAYLEN_GPU_GRAPHICS_DEVICE_SAMPLER_BINDING_TYPE = 0x320475382EB45CCCULL;
+
+// A texture and a sampler that the OpenGL languages combine into one sampler object.
+typedef struct HaylenGpuGraphicsDeviceTexturePair {
+    HaylenStruct header;
+    uint32_t stage;
+    int32_t texture;
+    int32_t sampler;
+    HaylenString glslName;
+} HaylenGpuGraphicsDeviceTexturePair;
+
+// The id of the type of `HaylenGpuGraphicsDeviceTexturePair`, the hash of `haylen.gpu.GraphicsDevice.TexturePair`.
+static const uint64_t HAYLEN_GPU_GRAPHICS_DEVICE_TEXTURE_PAIR_TYPE = 0xAFB6AD08870292FCULL;
+
+// A stream frame of a program, which samples an image that `importFrame` made, or another flat image of floats.
+typedef struct HaylenGpuGraphicsDeviceFrameBinding {
+    HaylenStruct header;
+    uint32_t stage;
+    int32_t texture;
+    bool planes;
+    int32_t chroma;
+    int32_t conversion;
+} HaylenGpuGraphicsDeviceFrameBinding;
+
+// The id of the type of `HaylenGpuGraphicsDeviceFrameBinding`, the hash of `haylen.gpu.GraphicsDevice.FrameBinding`.
+static const uint64_t HAYLEN_GPU_GRAPHICS_DEVICE_FRAME_BINDING_TYPE = 0xCB29C1CB428A6037ULL;
+
+// A program to make. A render program has a vertex and a fragment stage, and a compute program a compute stage alone.
+typedef struct HaylenGpuGraphicsDeviceProgramOptions {
+    HaylenStruct header;
+    HaylenGpuGraphicsDeviceStageCode vertex;
+    HaylenGpuGraphicsDeviceStageCode fragment;
+    HaylenGpuGraphicsDeviceStageCode compute;
+    int32_t workgroupSizeX;
+    int32_t workgroupSizeY;
+    int32_t workgroupSizeZ;
+    const HaylenGpuGraphicsDeviceAttribute* attributes;
+    size_t attributesCount;
+    const HaylenGpuGraphicsDeviceBlockBinding* blocks;
+    size_t blocksCount;
+    const HaylenGpuGraphicsDeviceStorageBinding* storageBuffers;
+    size_t storageBuffersCount;
+    const HaylenGpuGraphicsDeviceStorageImageBinding* storageImages;
+    size_t storageImagesCount;
+    const HaylenGpuGraphicsDeviceTextureBinding* textures;
+    size_t texturesCount;
+    const HaylenGpuGraphicsDeviceSamplerBinding* samplers;
+    size_t samplersCount;
+    const HaylenGpuGraphicsDeviceTexturePair* pairs;
+    size_t pairsCount;
+    const HaylenGpuGraphicsDeviceFrameBinding* frames;
+    size_t framesCount;
+    int32_t views;
+    uint64_t constants;
+    HaylenString label;
+    HaylenHandle kept;
+} HaylenGpuGraphicsDeviceProgramOptions;
+
+// The id of the type of `HaylenGpuGraphicsDeviceProgramOptions`, the hash of `haylen.gpu.GraphicsDevice.ProgramOptions`.
+static const uint64_t HAYLEN_GPU_GRAPHICS_DEVICE_PROGRAM_OPTIONS_TYPE = 0xE197F304A0CA2DEBULL;
+
+// How a pipeline steps through a vertex buffer.
+typedef struct HaylenGpuGraphicsDeviceVertexBufferLayout {
+    HaylenStruct header;
+    int32_t stride;
+    bool perInstance;
+} HaylenGpuGraphicsDeviceVertexBufferLayout;
+
+// The id of the type of `HaylenGpuGraphicsDeviceVertexBufferLayout`, the hash of `haylen.gpu.GraphicsDevice.VertexBufferLayout`.
+static const uint64_t HAYLEN_GPU_GRAPHICS_DEVICE_VERTEX_BUFFER_LAYOUT_TYPE = 0x2D7FEC383229D05BULL;
+
+// Where an attribute lies in each element of its buffer.
+typedef struct HaylenGpuGraphicsDeviceVertexAttribute {
+    HaylenStruct header;
+    int32_t location;
+    int32_t buffer;
+    int32_t offset;
+    uint32_t format;
+} HaylenGpuGraphicsDeviceVertexAttribute;
+
+// The id of the type of `HaylenGpuGraphicsDeviceVertexAttribute`, the hash of `haylen.gpu.GraphicsDevice.VertexAttribute`.
+static const uint64_t HAYLEN_GPU_GRAPHICS_DEVICE_VERTEX_ATTRIBUTE_TYPE = 0xB0F6C08194650BD1ULL;
+
+// How the colors of draws join those under them.
+typedef struct HaylenGpuGraphicsDeviceBlend {
+    HaylenStruct header;
+    bool enabled;
+    uint32_t sourceColor;
+    uint32_t destinationColor;
+    uint32_t colorOperation;
+    uint32_t sourceAlpha;
+    uint32_t destinationAlpha;
+    uint32_t alphaOperation;
+} HaylenGpuGraphicsDeviceBlend;
+
+// The id of the type of `HaylenGpuGraphicsDeviceBlend`, the hash of `haylen.gpu.GraphicsDevice.Blend`.
+static const uint64_t HAYLEN_GPU_GRAPHICS_DEVICE_BLEND_TYPE = 0xBA8AFF99AE12C2A4ULL;
+
+// A color target of a pipeline.
+typedef struct HaylenGpuGraphicsDeviceColorTarget {
+    HaylenStruct header;
+    uint32_t format;
+    uint32_t writeMask;
+    HaylenGpuGraphicsDeviceBlend blend;
+} HaylenGpuGraphicsDeviceColorTarget;
+
+// The id of the type of `HaylenGpuGraphicsDeviceColorTarget`, the hash of `haylen.gpu.GraphicsDevice.ColorTarget`.
+static const uint64_t HAYLEN_GPU_GRAPHICS_DEVICE_COLOR_TARGET_TYPE = 0xBA716C90C62C8DA5ULL;
+
+// The stencil test of the front or the back faces.
+typedef struct HaylenGpuGraphicsDeviceStencilFace {
+    HaylenStruct header;
+    uint32_t compare;
+    uint32_t fail;
+    uint32_t depthFail;
+    uint32_t pass;
+} HaylenGpuGraphicsDeviceStencilFace;
+
+// The id of the type of `HaylenGpuGraphicsDeviceStencilFace`, the hash of `haylen.gpu.GraphicsDevice.StencilFace`.
+static const uint64_t HAYLEN_GPU_GRAPHICS_DEVICE_STENCIL_FACE_TYPE = 0xC75BE9AE14142D56ULL;
+
+// The depth and stencil tests of a pipeline.
+typedef struct HaylenGpuGraphicsDeviceDepthStencil {
+    HaylenStruct header;
+    bool attached;
+    uint32_t format;
+    uint32_t depthCompare;
+    bool depthWrite;
+    bool stencilEnabled;
+    HaylenGpuGraphicsDeviceStencilFace stencilFront;
+    HaylenGpuGraphicsDeviceStencilFace stencilBack;
+    uint32_t stencilReadMask;
+    uint32_t stencilWriteMask;
+    float depthBias;
+    float depthBiasSlope;
+} HaylenGpuGraphicsDeviceDepthStencil;
+
+// The id of the type of `HaylenGpuGraphicsDeviceDepthStencil`, the hash of `haylen.gpu.GraphicsDevice.DepthStencil`.
+static const uint64_t HAYLEN_GPU_GRAPHICS_DEVICE_DEPTH_STENCIL_TYPE = 0xA0D20A8D10203882ULL;
+
+// A pipeline of draws to make.
+typedef struct HaylenGpuGraphicsDevicePipelineOptions {
+    HaylenStruct header;
+    HaylenHandle program;
+    const HaylenGpuGraphicsDeviceVertexBufferLayout* buffers;
+    size_t buffersCount;
+    const HaylenGpuGraphicsDeviceVertexAttribute* attributes;
+    size_t attributesCount;
+    uint32_t primitive;
+    uint32_t indexType;
+    const HaylenGpuGraphicsDeviceColorTarget* colors;
+    size_t colorsCount;
+    HaylenGpuGraphicsDeviceDepthStencil depthStencil;
+    uint32_t cullMode;
+    uint32_t frontFace;
+    int32_t sampleCount;
+    bool alphaToCoverage;
+    bool swapchain;
+    bool coarseShading;
+    HaylenObject queue;
+    HaylenString label;
+    HaylenHandle kept;
+} HaylenGpuGraphicsDevicePipelineOptions;
+
+// The id of the type of `HaylenGpuGraphicsDevicePipelineOptions`, the hash of `haylen.gpu.GraphicsDevice.PipelineOptions`.
+static const uint64_t HAYLEN_GPU_GRAPHICS_DEVICE_PIPELINE_OPTIONS_TYPE = 0x9BD1119BF88965B3ULL;
+
+// A pipeline of dispatches to make.
+typedef struct HaylenGpuGraphicsDeviceComputePipelineOptions {
+    HaylenStruct header;
+    HaylenHandle program;
+    HaylenObject queue;
+    HaylenString label;
+    HaylenHandle kept;
+} HaylenGpuGraphicsDeviceComputePipelineOptions;
+
+// The id of the type of `HaylenGpuGraphicsDeviceComputePipelineOptions`, the hash of `haylen.gpu.GraphicsDevice.ComputePipelineOptions`.
+static const uint64_t HAYLEN_GPU_GRAPHICS_DEVICE_COMPUTE_PIPELINE_OPTIONS_TYPE = 0x2667BF9F2638AE86ULL;
+
+// A color attachment of an offscreen pass.
+typedef struct HaylenGpuGraphicsDeviceColorAttachment {
+    HaylenStruct header;
+    HaylenHandle image;
+    int32_t mipLevel;
+    int32_t layer;
+    uint32_t load;
+    uint32_t store;
+    HaylenColor clear;
+    HaylenHandle resolve;
+    int32_t resolveMipLevel;
+    int32_t resolveLayer;
+} HaylenGpuGraphicsDeviceColorAttachment;
+
+// The id of the type of `HaylenGpuGraphicsDeviceColorAttachment`, the hash of `haylen.gpu.GraphicsDevice.ColorAttachment`.
+static const uint64_t HAYLEN_GPU_GRAPHICS_DEVICE_COLOR_ATTACHMENT_TYPE = 0x6F266B1297F91EF9ULL;
+
+// The depth and stencil attachment of an offscreen pass.
+typedef struct HaylenGpuGraphicsDeviceDepthStencilAttachment {
+    HaylenStruct header;
+    HaylenHandle image;
+    int32_t mipLevel;
+    int32_t layer;
+    uint32_t depthLoad;
+    uint32_t depthStore;
+    float clearDepth;
+    uint32_t stencilLoad;
+    uint32_t stencilStore;
+    uint32_t clearStencil;
+    HaylenHandle resolve;
+    int32_t resolveMipLevel;
+    int32_t resolveLayer;
+    uint32_t resolveMode;
+} HaylenGpuGraphicsDeviceDepthStencilAttachment;
+
+// The id of the type of `HaylenGpuGraphicsDeviceDepthStencilAttachment`, the hash of `haylen.gpu.GraphicsDevice.DepthStencilAttachment`.
+static const uint64_t HAYLEN_GPU_GRAPHICS_DEVICE_DEPTH_STENCIL_ATTACHMENT_TYPE = 0x44D5CAEF3668C1FFULL;
+
+// A pass of draws. A pass without attachments draws into the swapchain of its surface, whose load, clear color, clear depth and clear stencil are those of the pass.
+typedef struct HaylenGpuGraphicsDevicePassOptions {
+    HaylenStruct header;
+    const HaylenGpuGraphicsDeviceColorAttachment* colors;
+    size_t colorsCount;
+    HaylenGpuGraphicsDeviceDepthStencilAttachment depthStencil;
+    uint32_t load;
+    HaylenColor clear;
+    float clearDepth;
+    uint32_t clearStencil;
+    HaylenString label;
+    int32_t surface;
+    int32_t views;
+    HaylenHandle queries;
+    HaylenHandle shadingRates;
+} HaylenGpuGraphicsDevicePassOptions;
+
+// The id of the type of `HaylenGpuGraphicsDevicePassOptions`, the hash of `haylen.gpu.GraphicsDevice.PassOptions`.
+static const uint64_t HAYLEN_GPU_GRAPHICS_DEVICE_PASS_OPTIONS_TYPE = 0x1F77B8BD9FB828F2ULL;
+
+// What the draws and the dispatches after them read, each list by the bind slots of the program, with 0 for a slot that it leaves empty.
+typedef struct HaylenGpuGraphicsDeviceBindings {
+    HaylenStruct header;
+    const HaylenHandle* vertexBuffers;
+    size_t vertexBuffersCount;
+    const int32_t* vertexOffsets;
+    size_t vertexOffsetsCount;
+    HaylenHandle indexBuffer;
+    int32_t indexOffset;
+    const HaylenHandle* uniformBuffers;
+    size_t uniformBuffersCount;
+    const uint64_t* uniformOffsets;
+    size_t uniformOffsetsCount;
+    const HaylenHandle* storageBuffers;
+    size_t storageBuffersCount;
+    const HaylenHandle* textures;
+    size_t texturesCount;
+    const HaylenHandle* samplers;
+    size_t samplersCount;
+    const HaylenHandle* storageImages;
+    size_t storageImagesCount;
+    const int32_t* storageLevels;
+    size_t storageLevelsCount;
+} HaylenGpuGraphicsDeviceBindings;
+
+// The id of the type of `HaylenGpuGraphicsDeviceBindings`, the hash of `haylen.gpu.GraphicsDevice.Bindings`.
+static const uint64_t HAYLEN_GPU_GRAPHICS_DEVICE_BINDINGS_TYPE = 0x8BD3632C958FA807ULL;
+
+// The draws that one call reads from a buffer of indirect arguments, `count` records of four words without indices, the vertices, the instances, the first vertex and the first instance, or of five with them, the indices, the instances, the first index, the base added to each index and the first instance.
+typedef struct HaylenGpuGraphicsDeviceIndirectDraws {
+    HaylenStruct header;
+    HaylenHandle arguments;
+    uint64_t offset;
+    int32_t count;
+    uint64_t stride;
+    HaylenHandle countBuffer;
+    uint64_t countOffset;
+} HaylenGpuGraphicsDeviceIndirectDraws;
+
+// The id of the type of `HaylenGpuGraphicsDeviceIndirectDraws`, the hash of `haylen.gpu.GraphicsDevice.IndirectDraws`.
+static const uint64_t HAYLEN_GPU_GRAPHICS_DEVICE_INDIRECT_DRAWS_TYPE = 0xDF3ABFE7AC43291EULL;
+
+// The attachments of the passes that a bundle runs in.
+typedef struct HaylenGpuGraphicsDeviceBundleOptions {
+    HaylenStruct header;
+    const uint32_t* colors;
+    size_t colorsCount;
+    bool hasDepthStencil;
+    uint32_t depthStencil;
+    int32_t sampleCount;
+    int32_t views;
+    bool swapchain;
+    HaylenString label;
+} HaylenGpuGraphicsDeviceBundleOptions;
+
+// The id of the type of `HaylenGpuGraphicsDeviceBundleOptions`, the hash of `haylen.gpu.GraphicsDevice.BundleOptions`.
+static const uint64_t HAYLEN_GPU_GRAPHICS_DEVICE_BUNDLE_OPTIONS_TYPE = 0x429EDDD4BEF0C9C9ULL;
+
+// A set of occlusion queries to make.
+typedef struct HaylenGpuGraphicsDeviceQuerySetOptions {
+    HaylenStruct header;
+    int32_t count;
+    HaylenString label;
+    HaylenHandle kept;
+} HaylenGpuGraphicsDeviceQuerySetOptions;
+
+// The id of the type of `HaylenGpuGraphicsDeviceQuerySetOptions`, the hash of `haylen.gpu.GraphicsDevice.QuerySetOptions`.
+static const uint64_t HAYLEN_GPU_GRAPHICS_DEVICE_QUERY_SET_OPTIONS_TYPE = 0x8A9037CC485940B5ULL;
+
+// New pixels for a region of a dynamic image.
+typedef struct HaylenGpuGraphicsDeviceImageWrite {
+    HaylenStruct header;
+    HaylenHandle image;
+    int32_t mipLevel;
+    int32_t layer;
+    int32_t x;
+    int32_t y;
+    int32_t width;
+    int32_t height;
+    HaylenBytes pixels;
+} HaylenGpuGraphicsDeviceImageWrite;
+
+// The id of the type of `HaylenGpuGraphicsDeviceImageWrite`, the hash of `haylen.gpu.GraphicsDevice.ImageWrite`.
+static const uint64_t HAYLEN_GPU_GRAPHICS_DEVICE_IMAGE_WRITE_TYPE = 0x1A36606FF514FFB9ULL;
+
+// The time that the GPU took for a pass of a frame.
+typedef struct HaylenGpuGraphicsDevicePassTime {
+    HaylenStruct header;
+    HaylenString label;
+    bool compute;
+    double seconds;
+    uint64_t frame;
+} HaylenGpuGraphicsDevicePassTime;
+
+// The id of the type of `HaylenGpuGraphicsDevicePassTime`, the hash of `haylen.gpu.GraphicsDevice.PassTime`.
+static const uint64_t HAYLEN_GPU_GRAPHICS_DEVICE_PASS_TIME_TYPE = 0x840C41FAE161C1ADULL;
+
+// The time that the GPU took for a frame.
+typedef struct HaylenGpuGraphicsDeviceFrameTime {
+    HaylenStruct header;
+    bool measured;
+    double seconds;
+    uint64_t frame;
+} HaylenGpuGraphicsDeviceFrameTime;
+
+// The id of the type of `HaylenGpuGraphicsDeviceFrameTime`, the hash of `haylen.gpu.GraphicsDevice.FrameTime`.
+static const uint64_t HAYLEN_GPU_GRAPHICS_DEVICE_FRAME_TIME_TYPE = 0xB85FA8616EE0858BULL;
+
+// How many objects of one kind exist.
+typedef struct HaylenGpuGraphicsDevicePool {
+    HaylenStruct header;
+    HaylenString name;
+    int32_t used;
+    int32_t size;
+} HaylenGpuGraphicsDevicePool;
+
+// The id of the type of `HaylenGpuGraphicsDevicePool`, the hash of `haylen.gpu.GraphicsDevice.Pool`.
+static const uint64_t HAYLEN_GPU_GRAPHICS_DEVICE_POOL_TYPE = 0xD84CE85E982201AFULL;
+
+// How many pipelines a device made since it started.
+typedef struct HaylenGpuGraphicsDevicePipelineCounts {
+    HaylenStruct header;
+    uint64_t compiled;
+    uint64_t restored;
+} HaylenGpuGraphicsDevicePipelineCounts;
+
+// The id of the type of `HaylenGpuGraphicsDevicePipelineCounts`, the hash of `haylen.gpu.GraphicsDevice.PipelineCounts`.
+static const uint64_t HAYLEN_GPU_GRAPHICS_DEVICE_PIPELINE_COUNTS_TYPE = 0xA0A67FE39224F497ULL;
+
+// The tool that captures the frames of the device.
+typedef struct HaylenGpuGraphicsDeviceCaptureSupport {
+    HaylenStruct header;
+    uint32_t tool;
+    HaylenString missing;
+} HaylenGpuGraphicsDeviceCaptureSupport;
+
+// The id of the type of `HaylenGpuGraphicsDeviceCaptureSupport`, the hash of `haylen.gpu.GraphicsDevice.CaptureSupport`.
+static const uint64_t HAYLEN_GPU_GRAPHICS_DEVICE_CAPTURE_SUPPORT_TYPE = 0x86E2B12E070AB2A8ULL;
+
+// The range of the swapchains of the device.
+typedef struct HaylenGpuGraphicsDeviceDynamicRange {
+    HaylenStruct header;
+    bool extended;
+    HaylenString missing;
+} HaylenGpuGraphicsDeviceDynamicRange;
+
+// The id of the type of `HaylenGpuGraphicsDeviceDynamicRange`, the hash of `haylen.gpu.GraphicsDevice.DynamicRange`.
+static const uint64_t HAYLEN_GPU_GRAPHICS_DEVICE_DYNAMIC_RANGE_TYPE = 0xDC041D9AA9563A2FULL;
+
+// The colors of the swapchains of the device.
+typedef struct HaylenGpuGraphicsDeviceGamut {
+    HaylenStruct header;
+    bool displayP3;
+    HaylenString missing;
+} HaylenGpuGraphicsDeviceGamut;
+
+// The id of the type of `HaylenGpuGraphicsDeviceGamut`, the hash of `haylen.gpu.GraphicsDevice.Gamut`.
+static const uint64_t HAYLEN_GPU_GRAPHICS_DEVICE_GAMUT_TYPE = 0xB7A166BEFBC35C35ULL;
+
+// What a work of the queue receives on the thread of its worker.
+typedef struct HaylenGpuGraphicsQueueRun {
+    HaylenStruct header;
+    uint64_t order;
+} HaylenGpuGraphicsQueueRun;
+
+// The id of the type of `HaylenGpuGraphicsQueueRun`, the hash of `haylen.gpu.GraphicsQueue.Run`.
+static const uint64_t HAYLEN_GPU_GRAPHICS_QUEUE_RUN_TYPE = 0x8C6537253EC07755ULL;
+
+// What the copy holds.
+typedef struct HaylenGpuGraphicsReadbackCopy {
+    HaylenStruct header;
+    bool finished;
+    HaylenBytes bytes;
+} HaylenGpuGraphicsReadbackCopy;
+
+// The id of the type of `HaylenGpuGraphicsReadbackCopy`, the hash of `haylen.gpu.GraphicsReadback.Copy`.
+static const uint64_t HAYLEN_GPU_GRAPHICS_READBACK_COPY_TYPE = 0xD61868E71C1E2773ULL;
+
+// The color space of the colors of a frame.
+enum HaylenGpuWindowTransactionsColorSpace { HAYLEN_GPU_WINDOW_TRANSACTIONS_COLOR_SPACE_SRGB = 0, HAYLEN_GPU_WINDOW_TRANSACTIONS_COLOR_SPACE_DISPLAY_P3 = 1, HAYLEN_GPU_WINDOW_TRANSACTIONS_COLOR_SPACE_EXTENDED_LINEAR_SRGB = 2 };
+
+// A frame that a buffer holds.
+typedef struct HaylenGpuWindowTransactionsFrame {
+    HaylenStruct header;
+    uint32_t id;
+    uint64_t buffer;
+    int32_t fence;
+    int32_t turns;
+    int32_t width;
+    int32_t height;
+    uint32_t colorSpace;
+    bool opaque;
+} HaylenGpuWindowTransactionsFrame;
+
+// The id of the type of `HaylenGpuWindowTransactionsFrame`, the hash of `haylen.gpu.WindowTransactions.Frame`.
+static const uint64_t HAYLEN_GPU_WINDOW_TRANSACTIONS_FRAME_TYPE = 0xA0FA0A450F895B54ULL;
+
+// Something that an owner asks of the device before it exists.
+typedef struct HaylenGpuDeviceFactoryNamedRequester {
+    HaylenStruct header;
+    HaylenString owner;
+    HaylenObject requester;
+} HaylenGpuDeviceFactoryNamedRequester;
+
+// The id of the type of `HaylenGpuDeviceFactoryNamedRequester`, the hash of `haylen.gpu.DeviceFactory.NamedRequester`.
+static const uint64_t HAYLEN_GPU_DEVICE_FACTORY_NAMED_REQUESTER_TYPE = 0xAED603718B1014D1ULL;
+
+// How a device starts.
+typedef struct HaylenGpuDeviceFactoryOptions {
+    HaylenStruct header;
+    bool offscreen;
+    bool validation;
+    uint32_t adapter;
+    bool extendedRange;
+    bool displayP3;
+    bool xrCompatible;
+    HaylenString pipelineFolder;
+    HaylenString pipelineBuild;
+    const HaylenGpuDeviceFactoryNamedRequester* requesters;
+    size_t requestersCount;
+} HaylenGpuDeviceFactoryOptions;
+
+// The id of the type of `HaylenGpuDeviceFactoryOptions`, the hash of `haylen.gpu.DeviceFactory.Options`.
+static const uint64_t HAYLEN_GPU_DEVICE_FACTORY_OPTIONS_TYPE = 0x0B0FC3413EA1724AULL;
+
 // What the device can do, from its GPU when it starts, so the values differ between machines. The sizes are in pixels and the bytes are bytes.
 typedef struct HaylenGpuDeviceCapabilities {
     HaylenStruct header;
@@ -238,6 +973,7 @@ typedef struct HaylenGpuDeviceCapabilities {
     bool depthReadsBesideComparisons;
     bool zeroToOneDepth;
     bool independentBlend;
+    uint32_t depthResolves;
     bool memorylessAttachments;
     bool mobileGpu;
     bool gpuTiming;
@@ -268,6 +1004,8 @@ typedef struct HaylenGpuDeviceCapabilities {
     bool multiview;
     int32_t shadingRateTile;
     bool externalImages;
+    bool externalFramebuffers;
+    bool foveatedImages;
     uint32_t frameImports;
     uint32_t frameFormats;
     uint64_t maxUniformBlockSize;
@@ -323,6 +1061,15 @@ typedef struct HaylenGpuNativeInteropScope {
 // The id of the type of `HaylenGpuNativeInteropScope`, the hash of `haylen.gpu.NativeInterop.Scope`.
 static const uint64_t HAYLEN_GPU_NATIVE_INTEROP_SCOPE_TYPE = 0x2AA9E9DD9FBE19B4ULL;
 
+// A graphics API that has a device.
+typedef struct HaylenGpuDevicesApiEntry {
+    HaylenStruct header;
+    uint32_t api;
+} HaylenGpuDevicesApiEntry;
+
+// The id of the type of `HaylenGpuDevicesApiEntry`, the hash of `haylen.gpu.Devices.ApiEntry`.
+static const uint64_t HAYLEN_GPU_DEVICES_API_ENTRY_TYPE = 0x1627FD34AB8C28F5ULL;
+
 // Asks the GPU device for what its plugin needs before the device starts, such as the extensions of Vulkan that an upscaler records with, the adapter that an XR runtime composes on or a library that hooks the graphics API, and hears how the device started. The platform asks it before it creates the device of each graphics API that it tries, on the frame thread, and a plugin may load what it needs then, since its request runs right before the device. The engine lets the requester go once with `release`, and no call reaches it after that.
 typedef struct HaylenGpuDeviceRequesterTable {
     // Answers what the requester asks of the device of a graphics API, writing the items of its request into the sink.
@@ -338,6 +1085,272 @@ typedef struct HaylenGpuDeviceRequesterTable {
     // Lets the requester go once it was removed and no device starts with its request anymore.
     void (*release)(void* self);
 } HaylenGpuDeviceRequesterTable;
+
+// A GPU device: the buffers, images, samplers, programs and pipelines that the renderers of the engine make, and the passes, draws and dispatches they record, with no type of the graphics API behind it. The engine draws every frame through one of them, so a plugin that makes one draws the whole engine through a graphics API or a driver of its own, and one that wraps the device under it changes a call and forwards the rest. Every function runs on the frame thread, and a call that breaks the rules of the device fails with `failed`. The structs and bytes that a call receives last for the call alone.
+typedef struct HaylenGpuGraphicsDeviceTable {
+    // Returns the graphics API that the device draws through.
+    uint32_t (*getApi)(void* self);
+    // Returns the shader language that the device runs.
+    uint32_t (*getLanguage)(void* self);
+    // Returns what the device can do, which stays the same while it lives.
+    void (*getCapabilities)(void* self, HaylenGpuDeviceCapabilities* result);
+    // Returns what the device does with a pixel format, which stays the same while it lives.
+    void (*getFormatSupport)(void* self, uint32_t format, HaylenGpuGraphicsDeviceFormatSupport* result);
+    // Returns the objects of the graphics API that the device draws with.
+    void (*getNativeHandles)(void* self, HaylenGpuNativeHandles* result);
+    // Returns the object of the graphics API behind an image, as `getImage` of `haylen.gpu.NativeInterop` does. Fails with `stale` for an image that the device does not have.
+    HaylenResult (*getNativeImage)(void* self, HaylenHandle image, HaylenGpuNativeInteropImage* result, HaylenError* error);
+    // Returns the object of the graphics API behind a buffer, as `getBuffer` of `haylen.gpu.NativeInterop` does. Fails with `stale` for a buffer that the device does not have.
+    HaylenResult (*getNativeBuffer)(void* self, HaylenHandle buffer, HaylenGpuNativeInteropBuffer* result, HaylenError* error);
+    // Begins a native scope, as `beginScope` of `haylen.gpu.NativeInterop` describes. Until its end every call that records breaks the rules of the device. Fails with `stale` for an image or a buffer that the device does not have and with `invalid` for a scope that breaks the rules of native scopes.
+    HaylenResult (*beginNativeScope)(void* self, const HaylenGpuNativeInteropUse* uses, size_t usesCount, HaylenGpuNativeInteropScope* result, HaylenError* error);
+    // Ends the native scope. Fails with `stale` and `invalid` as `beginNativeScope` does.
+    HaylenResult (*endNativeScope)(void* self, const HaylenGpuNativeInteropUse* left, size_t leftCount, HaylenError* error);
+    // Returns the name of the GPU as its graphics API reports it, or an empty text.
+    HaylenResult (*getAdapterName)(void* self, HaylenString* result, HaylenError* error);
+    // Returns the time of the last frame that the GPU finished, on a device with `gpuTiming`.
+    void (*getFrameTime)(void* self, HaylenGpuGraphicsDeviceFrameTime* result);
+    // Measures the passes of the frames that begin from now on, or stops, on a device with `passTiming`, while every other device ignores it.
+    HaylenResult (*setPassTiming)(void* self, bool enabled, HaylenError* error);
+    // Writes the times of the passes of the last frame that the GPU finished, in the order they ran, without waiting.
+    void (*readPassTimes)(void* self, HaylenSink times);
+    // Returns the seconds from the moment the platform read the input of the last frame that the window showed until the display showed it, where the graphics API reports it.
+    double (*getInputAge)(void* self);
+    // Writes how many objects of each kind exist.
+    HaylenResult (*readPools)(void* self, HaylenSink pools, HaylenError* error);
+    // Returns the bytes of memory that the device holds for later beyond what its objects take, which `trim` gives back.
+    uint64_t (*getSpareBytes)(void* self);
+    // Whether the device stopped working, such as after a reset of the GPU, after which the platform makes a new one that takes over its objects. A lost device records nothing and fails its reads, and each object that it is asked to make takes a handle of its own, under which the new device makes it.
+    bool (*isLost)(void* self);
+    // Makes a buffer.
+    HaylenResult (*makeBuffer)(void* self, const HaylenGpuGraphicsDeviceBufferOptions* options, HaylenHandle* result, HaylenError* error);
+    // Makes an image.
+    HaylenResult (*makeImage)(void* self, const HaylenGpuGraphicsDeviceImageOptions* options, HaylenHandle* result, HaylenError* error);
+    // Makes a sampler.
+    HaylenResult (*makeSampler)(void* self, const HaylenGpuGraphicsDeviceSamplerOptions* options, HaylenHandle* result, HaylenError* error);
+    // Makes a program.
+    HaylenResult (*makeProgram)(void* self, const HaylenGpuGraphicsDeviceProgramOptions* options, HaylenHandle* result, HaylenError* error);
+    // Makes a pipeline of draws.
+    HaylenResult (*makePipeline)(void* self, const HaylenGpuGraphicsDevicePipelineOptions* options, HaylenHandle* result, HaylenError* error);
+    // Makes a pipeline of dispatches, on a device with `compute`.
+    HaylenResult (*makeComputePipeline)(void* self, const HaylenGpuGraphicsDeviceComputePipelineOptions* options, HaylenHandle* result, HaylenError* error);
+    // Makes a view of an image, on a device with `imageViews`. Destroying the image destroys its views with it.
+    HaylenResult (*makeView)(void* self, const HaylenGpuGraphicsDeviceViewOptions* options, HaylenHandle* result, HaylenError* error);
+    // Makes an image over an image that something outside the device owns, on a device with `externalImages`, and for a framebuffer with `externalFramebuffers`. Destroying it leaves the image of its owner as it was.
+    HaylenResult (*importImage)(void* self, const HaylenGpuGraphicsDeviceExternalImage* image, HaylenHandle* result, HaylenError* error);
+    // Makes a texture of one mip level over a frame of a buffer of the platform, whose kind and format the capabilities `frameImports` and `frameFormats` hold.
+    HaylenResult (*importFrame)(void* self, const HaylenGpuGraphicsDeviceExternalFrame* frame, HaylenHandle* result, HaylenError* error);
+    // Starts compiling the stages of a program that `makeProgram` makes later, where the graphics API compiles them apart. The device copies what it needs from the options before the call returns.
+    HaylenResult (*prepareProgram)(void* self, const HaylenGpuGraphicsDeviceProgramOptions* program, HaylenObject queue, HaylenObject* result, HaylenError* error);
+    // Returns how far the device came with a pipeline, which a pass applies only once it is `ready`.
+    HaylenResult (*getPipelineState)(void* self, HaylenHandle pipeline, uint32_t* result, HaylenError* error);
+    // Returns how many pipelines the device made since it started.
+    void (*getPipelineCounts)(void* self, HaylenGpuGraphicsDevicePipelineCounts* result);
+    // Writes what the driver compiled since the last call into the files that the options of the device name, on the queue, from which the next run of the app takes it.
+    HaylenResult (*keepPipelines)(void* self, HaylenObject queue, HaylenError* error);
+    // Makes a set of occlusion queries, on a device with `occlusionQueries`.
+    HaylenResult (*makeQuerySet)(void* self, const HaylenGpuGraphicsDeviceQuerySetOptions* options, HaylenHandle* result, HaylenError* error);
+    // Returns whether any sample of the draws of a query passed the depth and stencil tests in the last frame that ran it and that the GPU finished, without waiting.
+    HaylenResult (*getOcclusion)(void* self, HaylenHandle queries, int32_t index, uint32_t* result, HaylenError* error);
+    // Starts the handles of a device that replaces a lost one past those of the devices lost before it, before it makes any object, so a handle that anything still keeps from them names nothing here, while an object made with the `kept` of its options takes that handle again.
+    void (*continueHandles)(void* self, uint32_t losses, uint64_t slots);
+    // Returns the largest number of a slot that a handle of the device names.
+    uint64_t (*getLastSlot)(void* self);
+    // Destroys a buffer once the frames in flight that use it finished on the GPU.
+    void (*destroyBuffer)(void* self, HaylenHandle buffer);
+    // Destroys an image or a view once the frames in flight that use it finished on the GPU.
+    void (*destroyImage)(void* self, HaylenHandle image);
+    // Destroys a sampler once the frames in flight that use it finished on the GPU.
+    void (*destroySampler)(void* self, HaylenHandle sampler);
+    // Destroys a program, whose pipelines go on drawing once the frames in flight that use it finished on the GPU.
+    void (*destroyProgram)(void* self, HaylenHandle program);
+    // Destroys a pipeline once the frames in flight that use it finished on the GPU.
+    void (*destroyPipeline)(void* self, HaylenHandle pipeline);
+    // Destroys a bundle once the frames in flight that use it finished on the GPU.
+    void (*destroyBundle)(void* self, HaylenHandle bundle);
+    // Destroys a set of queries once the frames in flight that use it finished on the GPU.
+    void (*destroyQuerySet)(void* self, HaylenHandle queries);
+    // Writes data into a buffer that is not immutable, outside a pass.
+    HaylenResult (*writeBuffer)(void* self, HaylenHandle buffer, uint64_t offset, HaylenBytes data, HaylenError* error);
+    // Copies bytes from a copy source into a copy destination, outside a pass.
+    HaylenResult (*copyBuffer)(void* self, HaylenHandle source, uint64_t sourceOffset, HaylenHandle destination, uint64_t destinationOffset, uint64_t size, HaylenError* error);
+    // Copies the blocks of a whole mip level and layer from a storage buffer that is a copy source into a dynamic image of a block compressed format with `blockCopies` or into a shading rate image, outside a pass. Every row takes the bytes of its blocks rounded up to a multiple of 256.
+    HaylenResult (*copyBlocks)(void* self, HaylenHandle source, uint64_t offset, HaylenHandle destination, int32_t mipLevel, int32_t layer, HaylenError* error);
+    // Replaces the pixels of regions of dynamic images, every image of a frame in one call before its first pass and its first `generateMipmaps`. No two writes reach the same pixel, so they run in any order.
+    HaylenResult (*writeImages)(void* self, const HaylenGpuGraphicsDeviceImageWrite* writes, size_t writesCount, HaylenError* error);
+    // Fills every smaller mip level of an image from its first level, outside a pass.
+    HaylenResult (*generateMipmaps)(void* self, HaylenHandle image, HaylenError* error);
+    // Begins a pass, with a viewport and a scissor over its attachments, a stencil reference of 0 and a transparent blend color.
+    HaylenResult (*beginPass)(void* self, const HaylenGpuGraphicsDevicePassOptions* options, HaylenError* error);
+    // Returns the quarter turns by which the draws of the pass turn their positions in clip space, which only a swapchain pass on a turned display has, while the device turns their viewports and scissors itself.
+    int32_t (*getPassTurns)(void* self);
+    // Sets the viewport of the draws after it.
+    HaylenResult (*applyViewport)(void* self, HaylenRect pixels, HaylenError* error);
+    // Sets the scissor of the draws after it.
+    HaylenResult (*applyScissor)(void* self, HaylenRect pixels, HaylenError* error);
+    // Sets the pipeline of the draws after it, which is `ready`.
+    HaylenResult (*applyPipeline)(void* self, HaylenHandle pipeline, HaylenError* error);
+    // Sets what the draws after it read.
+    HaylenResult (*applyBindings)(void* self, const HaylenGpuGraphicsDeviceBindings* bindings, HaylenError* error);
+    // Gives a uniform block of the pipeline its bytes for the draws after it.
+    HaylenResult (*applyUniforms)(void* self, int32_t slot, HaylenBytes data, HaylenError* error);
+    // Sets the reference of the stencil test of the draws after it.
+    HaylenResult (*applyStencilReference)(void* self, uint32_t value, HaylenError* error);
+    // Sets the blend color of the draws after it.
+    HaylenResult (*applyBlendColor)(void* self, HaylenColor value, HaylenError* error);
+    // Draws vertices, or indices with a pipeline that has them.
+    HaylenResult (*draw)(void* self, int32_t first, int32_t count, int32_t instances, HaylenError* error);
+    // Draws the records of a buffer, on a device with `indirectBuffers`.
+    HaylenResult (*drawIndirect)(void* self, const HaylenGpuGraphicsDeviceIndirectDraws* draws, HaylenError* error);
+    // Ends the pass.
+    HaylenResult (*endPass)(void* self, HaylenError* error);
+    // Runs a query of the set of the pass over the draws until its end. Queries never nest.
+    HaylenResult (*beginOcclusionQuery)(void* self, int32_t index, HaylenError* error);
+    // Ends the query.
+    HaylenResult (*endOcclusionQuery)(void* self, HaylenError* error);
+    // Begins to record a bundle outside a pass, which takes `applyPipeline`, `applyBindings`, `draw` and `drawIndirect` alone and which passes of later frames run with one call.
+    HaylenResult (*beginBundle)(void* self, const HaylenGpuGraphicsDeviceBundleOptions* options, HaylenError* error);
+    // Ends the bundle.
+    HaylenResult (*endBundle)(void* self, HaylenHandle* result, HaylenError* error);
+    // Runs a bundle in the pass that is open, which it leaves without a pipeline and without bindings.
+    HaylenResult (*runBundle)(void* self, HaylenHandle bundle, HaylenError* error);
+    // Begins a pass of dispatches between the passes of draws, on a device with `compute`.
+    HaylenResult (*beginComputePass)(void* self, HaylenString label, HaylenError* error);
+    // Sets the pipeline of the dispatches after it.
+    HaylenResult (*applyComputePipeline)(void* self, HaylenHandle pipeline, HaylenError* error);
+    // Sets what the dispatches after it read and write.
+    HaylenResult (*applyComputeBindings)(void* self, const HaylenGpuGraphicsDeviceBindings* bindings, HaylenError* error);
+    // Runs the compute program in workgroups.
+    HaylenResult (*dispatch)(void* self, int32_t x, int32_t y, int32_t z, HaylenError* error);
+    // Runs the compute program in the workgroups that a buffer names.
+    HaylenResult (*dispatchIndirect)(void* self, HaylenHandle buffer, uint64_t offset, HaylenError* error);
+    // Ends the pass of dispatches.
+    HaylenResult (*endComputePass)(void* self, HaylenError* error);
+    // Names the commands until the matching pop in the captures and traces of GPU debuggers.
+    HaylenResult (*pushDebugGroup)(void* self, HaylenString name, HaylenError* error);
+    // Ends the last group.
+    HaylenResult (*popDebugGroup)(void* self, HaylenError* error);
+    // Submits the passes of the frame and presents the swapchain of every surface that a pass drew into.
+    HaylenResult (*commit)(void* self, HaylenError* error);
+    // Presents the swapchains of the frame that records in one transaction with the changes of the window in the same frame, where the graphics API or the platform offers it. A device without such a transaction presents as always.
+    HaylenResult (*presentWithWindow)(void* self, HaylenError* error);
+    // Waits until every surface that the frames since the last wait presented can take another frame, which the platform calls between frames before it reads the input of the next one.
+    HaylenResult (*waitForDisplay)(void* self, HaylenError* error);
+    // Whether the GPU can take another frame without the device waiting for its frames in flight, which a device that waits by itself always answers with `true`.
+    bool (*canTakeFrame)(void* self);
+    // Paces the frames of the window where the graphics API does so itself, such as through a display link, by calling `play` of the pacer whenever the window can take another frame.
+    HaylenResult (*paceWindow)(void* self, int32_t framesPerSecond, HaylenObject pacer, bool* result, HaylenError* error);
+    // Gives back to the system the memory that the device holds for later, outside a pass and without waiting for the GPU.
+    HaylenResult (*trim)(void* self, HaylenError* error);
+    // Makes the swapchain of a surface follow a new size from the next frame.
+    HaylenResult (*resizeSurface)(void* self, int32_t surface, const HaylenGpuGraphicsDeviceSize* size, HaylenError* error);
+    // Makes the swapchains of the window and of every surface beyond it wait for the refresh of their display before they show a frame, or show it without the wait, from the next frame. A surface that comes later follows the `vsync` of its `Surface`.
+    HaylenResult (*setVsync)(void* self, bool value, HaylenError* error);
+    // Lets go of the window while the platform has none, such as an app of Android in the background, keeping every object.
+    HaylenResult (*detachSurface)(void* self, HaylenError* error);
+    // Takes the new window after `detachSurface`. A device of OpenGL, OpenGL ES or WebGL2 keeps its objects in the context of the first window, so the new one names the same context.
+    HaylenResult (*attachSurface)(void* self, const HaylenGpuGraphicsDeviceSurface* surface, HaylenError* error);
+    // Makes a swapchain on a surface beyond the window, such as a window on another display, with the formats and samples of the swapchain of the window.
+    HaylenResult (*addSurface)(void* self, const HaylenGpuGraphicsDeviceSurface* surface, int32_t* result, HaylenError* error);
+    // Lets go of a surface that `addSurface` made.
+    HaylenResult (*removeSurface)(void* self, int32_t surface, HaylenError* error);
+    // Starts copying a region of the first mip level and layer of a render target, from its top row and its first column, after the frame that renders it was committed.
+    HaylenResult (*readImage)(void* self, HaylenHandle image, int32_t width, int32_t height, uint32_t layout, HaylenObject* result, HaylenError* error);
+    // Starts copying a range of a buffer that is a copy source, outside a pass and after the frame that wrote it was committed.
+    HaylenResult (*readBuffer)(void* self, HaylenHandle buffer, uint64_t offset, uint64_t size, HaylenObject* result, HaylenError* error);
+    // Returns the tool that captures the frames of the device, which the process loads before the device exists.
+    HaylenResult (*getCaptureSupport)(void* self, HaylenGpuGraphicsDeviceCaptureSupport* result, HaylenError* error);
+    // Returns the range of the swapchains of the device.
+    HaylenResult (*getDynamicRange)(void* self, HaylenGpuGraphicsDeviceDynamicRange* result, HaylenError* error);
+    // Returns the colors of the swapchains of the device.
+    HaylenResult (*getGamut)(void* self, HaylenGpuGraphicsDeviceGamut* result, HaylenError* error);
+    // Starts recording every command of the device into a capture of its capture tool, between frames.
+    HaylenResult (*beginCapture)(void* self, HaylenString path, HaylenError* error);
+    // Ends the capture after the commit of the last frame that it records.
+    HaylenResult (*endCapture)(void* self, HaylenString* result, HaylenError* error);
+    // Ends the device with every object that it made.
+    void (*release)(void* self);
+} HaylenGpuGraphicsDeviceTable;
+
+// A queue of the engine that runs work on its workers, one at a time in the order it was posted, on which a GPU device compiles and writes files. The object lasts for the call that hands it over, while the works that the call posted go on after it, and a device of the engine takes the queues of the engine alone.
+typedef struct HaylenGpuGraphicsQueueTable {
+    // Runs a work once every work posted before it finished. The queue releases the work after it ran, on the thread that ran it, and a failure of the work reaches the app as an error of the engine.
+    HaylenResult (*post)(void* self, HaylenCallback work, HaylenError* error);
+} HaylenGpuGraphicsQueueTable;
+
+// How far a GPU device came with the stages of a program that `prepareProgram` started.
+typedef struct HaylenGpuGraphicsPreparationTable {
+    // Whether making the program waits for no stage any more, also when one of them failed, whose reason `makeProgram` then gives.
+    bool (*isDone)(void* self);
+    // Lets go of the preparation, whose compilation goes on.
+    void (*release)(void* self);
+} HaylenGpuGraphicsPreparationTable;
+
+// A copy of an image or a buffer to memory that the processor reads.
+typedef struct HaylenGpuGraphicsReadbackTable {
+    // Returns the copy once the GPU finished it, without waiting, which the caller asks no more after that.
+    HaylenResult (*poll)(void* self, HaylenGpuGraphicsReadbackCopy* result, HaylenError* error);
+    // Lets go of the copy.
+    void (*release)(void* self);
+} HaylenGpuGraphicsReadbackTable;
+
+// Plays the frames of a window that its GPU device paces.
+typedef struct HaylenGpuGraphicsPacerTable {
+    // Plays a frame, which the device asks for whenever the window can take one.
+    HaylenResult (*play)(void* self, HaylenError* error);
+    // Lets go of the pacer, which plays no frame any more.
+    void (*release)(void* self);
+} HaylenGpuGraphicsPacerTable;
+
+// The context of OpenGL, OpenGL ES or WebGL2 that the platform makes with a window, since the pixel format of such a window is chosen before it opens.
+typedef struct HaylenGpuGlContextTable {
+    // Makes the context current on the frame thread.
+    HaylenResult (*makeCurrent)(void* self, HaylenError* error);
+    // Shows what was drawn into the window.
+    HaylenResult (*swapBuffers)(void* self, HaylenError* error);
+    // Sets how many refreshes of the display each frame waits for.
+    HaylenResult (*setSwapInterval)(void* self, int32_t value, HaylenError* error);
+    // Returns the address of a function of the graphics API.
+    HaylenResult (*getProcAddress)(void* self, HaylenString name, uint64_t* result, HaylenError* error);
+    // Returns how many losses of the context the platform heard of, by which a device tells whether its objects are gone.
+    int32_t (*getLossCount)(void* self);
+    // Shows the colors of the drawables of the context as encoded colors of Display P3 from the next frame.
+    HaylenResult (*showDisplayP3)(void* self, HaylenString* result, HaylenError* error);
+    // Returns the handles of the window system of the context, with the fields of the graphics APIs left empty.
+    HaylenResult (*getNativeHandles)(void* self, HaylenGpuNativeHandles* result, HaylenError* error);
+} HaylenGpuGlContextTable;
+
+// The transactions of a window that the platform hands a device whose swapchain joins none, such as the swapchain of Vulkan on Android. A frame that presents with the window draws into a buffer of the device, which the platform shows over the surface in the transaction that moves the native views of the frame, and the next frame that presents through the swapchain hides it again.
+typedef struct HaylenGpuWindowTransactionsTable {
+    // Whether the window takes frames now.
+    HaylenResult (*isAvailable)(void* self, bool* result, HaylenError* error);
+    // Sets the listener of the buffers.
+    void (*listen)(void* self, HaylenObject listener);
+    // Whether the window showed the last frame that it took, so another one may follow.
+    bool (*isCommitted)(void* self);
+    // Shows the frame with the native views of the frame that records.
+    HaylenResult (*present)(void* self, const HaylenGpuWindowTransactionsFrame* frame, HaylenError* error);
+    // Readies the next frame of the swapchain, which hides the frame that the window shows over it.
+    HaylenResult (*preparePlainPresent)(void* self, bool* result, HaylenError* error);
+} HaylenGpuWindowTransactionsTable;
+
+// Hears what a window did with the buffers of its transactions, from any thread.
+typedef struct HaylenGpuWindowTransactionsListenerTable {
+    // The window no longer shows a buffer once a fence signals.
+    void (*released)(void* self, uint32_t id, int32_t fence);
+    // The window showed the last frame that it took.
+    void (*committed)(void* self);
+} HaylenGpuWindowTransactionsListenerTable;
+
+// Makes the GPU devices of one graphics API, which a plugin adds to `haylen.gpu.Devices`: a device of an API that the build lacks, one that replaces the built-in device of its API or one that wraps the device under it, which `createUnder` makes.
+typedef struct HaylenGpuDeviceFactoryTable {
+    // Starts what the device needs before `create`, such as an adapter that arrives in a later turn of the event loop. The platform calls it before it opens the window and in every frame until it answers `true`.
+    HaylenResult (*prepare)(void* self, const HaylenGpuDeviceFactoryOptions* options, bool* result, HaylenError* error);
+    // Makes a device. A failure makes the platform try the next graphics API of the order of the app and log the sentence.
+    HaylenResult (*create)(void* self, const HaylenGpuGraphicsDeviceSurface* surface, const HaylenGpuDeviceFactoryOptions* options, HaylenObject* result, HaylenError* error);
+    // Lets go of the factory, whose devices live on until each is released.
+    void (*release)(void* self);
+} HaylenGpuDeviceFactoryTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenGpuDeviceTable`.
 static const char HAYLEN_GPU_DEVICE_SERVICE[] = "haylen.gpu.Device";
@@ -381,6 +1394,23 @@ typedef struct HaylenGpuDeviceRequestsTable {
     // Removes a requester, so the devices that start from then on no longer ask it.
     HaylenResult (*remove)(void* self, HaylenHandle requester, HaylenError* error);
 } HaylenGpuDeviceRequestsTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenGpuDevicesTable`.
+static const char HAYLEN_GPU_DEVICES_SERVICE[] = "haylen.gpu.Devices";
+
+// The devices of every graphics API, which the platform tries in the order of the app when it opens its window. The devices of the build lie under every factory that plugins of the process add, and the factory added last answers for its API while its owner lasts. A device that is lost is replaced through the same factory, on which the app goes on with its objects.
+typedef struct HaylenGpuDevicesTable {
+    // Adds a factory of the devices of a graphics API over the factories that the API had, under an owner whose end removes it. The devices that start from then on come from it.
+    HaylenResult (*add)(void* self, uint32_t api, HaylenObject factory, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes a factory, while the devices that it made live on until each is released.
+    HaylenResult (*remove)(void* self, HaylenHandle factory, HaylenError* error);
+    // Writes the graphics APIs that have a device, in the order the platforms prefer.
+    HaylenResult (*listApis)(void* self, HaylenSink apis, HaylenError* error);
+    // Prepares the device of the factory under another one, which the `prepare` of a factory that wraps it calls.
+    HaylenResult (*prepareUnder)(void* self, HaylenHandle factory, const HaylenGpuDeviceFactoryOptions* options, bool* result, HaylenError* error);
+    // Makes the device of the factory under another one, which the `create` of a factory that wraps it calls. Fails with `failed` when no device lies under it or the device cannot start.
+    HaylenResult (*createUnder)(void* self, HaylenHandle factory, const HaylenGpuGraphicsDeviceSurface* surface, const HaylenGpuDeviceFactoryOptions* options, HaylenObject* result, HaylenError* error);
+} HaylenGpuDevicesTable;
 
 #ifdef __cplusplus
 }

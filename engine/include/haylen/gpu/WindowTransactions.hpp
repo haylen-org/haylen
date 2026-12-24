@@ -2,17 +2,15 @@
 
 #include <cstdint>
 
+#include "haylen/gpu/WindowTransactionsClient.hpp"
+
 namespace haylen::gpu {
 
 // The transactions of the window that the platform hands a device whose swapchain joins none, such as the swapchain of Vulkan on Android. A frame that presents with the window draws into a buffer of the device, which the platform shows over the surface of the window in the same transaction that moves the native views of the frame, and the next frame that presents through the swapchain hides it again in the frame that the swapchain shows. The device calls it on the frame thread, and the platform tells the listener from any thread.
 class WindowTransactions {
   public:
     // The color space of the colors of a frame.
-    enum class ColorSpace : std::uint8_t {
-        Srgb,
-        DisplayP3,
-        ExtendedLinearSrgb,
-    };
+    using ColorSpace = WindowTransactionsClient::ColorSpace;
 
     // A frame that a buffer holds: the id that the device gives the buffer, the buffer of the platform, such as an `AHardwareBuffer` on Android, the file descriptor of the fence that signals once the GPU drew it, which the platform takes, the quarter turns of the buffer from the window, as `SurfaceTurn` describes, its size before the turn, the color space of its colors and whether its pixels are opaque.
     struct Frame {

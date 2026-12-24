@@ -776,6 +776,1751 @@
           "parameters": []
         }
       ]
+    },
+    {
+      "name": "GraphicsDevice",
+      "documentation": "A GPU device: the buffers, images, samplers, programs and pipelines that the renderers of the engine make, and the passes, draws and dispatches they record, with no type of the graphics API behind it. The engine draws every frame through one of them, so a plugin that makes one draws the whole engine through a graphics API or a driver of its own, and one that wraps the device under it changes a call and forwards the rest. Every function runs on the frame thread, and a call that breaks the rules of the device fails with `failed`. The structs and bytes that a call receives last for the call alone.",
+      "lua": {
+        "reason": "A device starts before any script of the app runs and draws every frame, so only plugins of C and C++ make devices, and scripts draw through `haylen.graphics` and the modules of 2D and 3D."
+      },
+      "enums": [
+        {
+          "name": "Occlusion",
+          "documentation": "What an occlusion query answers.",
+          "values": [
+            {"name": "pending", "documentation": "No frame that ran the query finished yet."},
+            {"name": "hidden", "documentation": "No sample passed."},
+            {"name": "visible", "documentation": "A sample passed."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "FormatSupport",
+          "documentation": "What the device does with one pixel format.",
+          "fields": [
+            {"name": "sample", "type": "bool", "documentation": "Whether textures of the format are made and sampled."},
+            {"name": "filter", "type": "bool", "documentation": "Whether samplers filter it linearly, while a format without it reads through slots of `unfilterableFloat`."},
+            {"name": "render", "type": "bool", "documentation": "Whether passes draw into it."},
+            {"name": "blend", "type": "bool", "documentation": "Whether draws blend into it."},
+            {"name": "storage", "type": "bool", "documentation": "Whether compute programs write it as a storage image."},
+            {"name": "mipmaps", "type": "bool", "documentation": "Whether `generateMipmaps` fills its smaller mip levels."},
+            {"name": "blockCopies", "type": "bool", "documentation": "Whether its dynamic images take the blocks that compute programs encode through `copyBlocks`."},
+            {"name": "compareFilter", "type": "bool", "documentation": "Whether samplers with a comparison filter it linearly, as the soft edges of shadow maps need."},
+            {"name": "sampleCounts", "type": "u32", "documentation": "The sample counts that its attachments take, as bits whose values are the counts, so 5 holds one sample and four."},
+            {"name": "sampledCounts", "type": "u32", "documentation": "The sample counts above one that programs read sample by sample, as bits whose values are the counts."}
+          ]
+        },
+        {
+          "name": "Size",
+          "documentation": "The size of a surface in pixels.",
+          "fields": [
+            {"name": "width", "type": "i32", "documentation": "The width of the drawable that the passes draw into."},
+            {"name": "height", "type": "i32", "documentation": "The height of the drawable."},
+            {"name": "windowWidth", "type": "i32", "documentation": "The width of the window that shows the drawable, which is larger while the app caps its pixel density."},
+            {"name": "windowHeight", "type": "i32", "documentation": "The height of the window."}
+          ]
+        },
+        {
+          "name": "Surface",
+          "documentation": "A window that a device draws into, as the platform hands it over.",
+          "fields": [
+            {"name": "kind", "type": "enum<SurfaceKind>", "documentation": "What the native handles are."},
+            {"name": "layer", "type": "u64", "documentation": "The layer of the surface kinds that have one."},
+            {"name": "window", "type": "u64", "documentation": "The window of the surface kinds that have one."},
+            {"name": "display", "type": "u64", "documentation": "The display of the surface kinds that have one."},
+            {"name": "canvas", "type": "string", "documentation": "The selector of the canvas of a page."},
+            {"name": "gl", "type": "object<GlContext>", "optional": true, "documentation": "The context of OpenGL, OpenGL ES or WebGL2 that the platform made with the window, or none for the other graphics APIs. It lasts as long as the surface."},
+            {"name": "size", "type": "struct<Size>", "documentation": "The size of the drawable and of its window."},
+            {"name": "sampleCount", "type": "i32", "documentation": "The samples of each pixel of the swapchain."},
+            {"name": "vsync", "type": "bool", "documentation": "Whether the frames wait for the refresh of the display."},
+            {"name": "transparent", "type": "bool", "documentation": "Whether the window shows what lies behind it through the alpha of its pixels, which are premultiplied."},
+            {"name": "transactions", "type": "object<WindowTransactions>", "optional": true, "documentation": "The transactions of the window, through which a device whose swapchain joins none presents the frames that move native views, or none where the platform offers none. They last as long as the surface."}
+          ]
+        },
+        {
+          "name": "BufferUsage",
+          "documentation": "What a buffer serves as. A uniform buffer is nothing else besides the source and the destination of copies, and an index buffer is no vertex buffer.",
+          "fields": [
+            {"name": "vertex", "type": "bool", "documentation": "The vertices of draws."},
+            {"name": "index", "type": "bool", "documentation": "The indices of draws."},
+            {"name": "uniform", "type": "bool", "documentation": "The bytes of uniform blocks."},
+            {"name": "storage", "type": "bool", "documentation": "A storage buffer that stages read and compute programs write."},
+            {"name": "indirect", "type": "bool", "documentation": "The arguments of indirect draws and dispatches."},
+            {"name": "copySource", "type": "bool", "documentation": "The source of copies, a readback among them."},
+            {"name": "copyDestination", "type": "bool", "documentation": "The destination of copies."}
+          ]
+        },
+        {
+          "name": "BufferOptions",
+          "documentation": "A buffer to make.",
+          "fields": [
+            {"name": "size", "type": "u64", "documentation": "The size in bytes, or 0 for the size of the data."},
+            {"name": "data", "type": "bytes", "documentation": "The bytes that it starts with, which an immutable buffer needs."},
+            {"name": "usage", "type": "struct<BufferUsage>", "documentation": "What it serves as."},
+            {"name": "update", "type": "enum<BufferUpdate>", "documentation": "How its contents change."},
+            {"name": "label", "type": "string", "documentation": "The name of the object in the captures and traces of GPU debuggers."},
+            {"name": "kept", "type": "handle<Buffer>", "documentation": "The handle that the object had on a lost device, which the object takes again, or 0 for a new object, as `continueHandles` describes."}
+          ]
+        },
+        {
+          "name": "ImageOptions",
+          "documentation": "An image to make.",
+          "fields": [
+            {"name": "type", "type": "enum<TextureType>", "documentation": "The type."},
+            {"name": "width", "type": "i32", "documentation": "The width in pixels."},
+            {"name": "height", "type": "i32", "documentation": "The height in pixels."},
+            {"name": "layers", "type": "i32", "documentation": "The slices of a volume, the layers of an array, the six faces of a cube or six faces for each cube of a cube array, in the order +X, -X, +Y, -Y, +Z and -Z, and 1 for a flat image."},
+            {"name": "mipLevels", "type": "i32", "documentation": "The mip levels."},
+            {"name": "sampleCount", "type": "i32", "documentation": "The samples of each pixel."},
+            {"name": "format", "type": "enum<PixelFormat>", "documentation": "The pixel format."},
+            {"name": "kind", "type": "enum<ImageKind>", "documentation": "What it serves as."},
+            {"name": "transient", "type": "bool", "documentation": "Whether its contents never leave the pass that draws into it, which takes no memory on a device with `memorylessAttachments`."},
+            {"name": "levels", "type": "list<bytes>", "documentation": "The pixels of a texture, the bytes of one mip level each from the largest, with every layer of the level, and none for the other kinds."},
+            {"name": "label", "type": "string", "documentation": "The name of the object in the captures and traces of GPU debuggers."},
+            {"name": "kept", "type": "handle<Image>", "documentation": "The handle that the object had on a lost device, which the object takes again, or 0 for a new object, as `continueHandles` describes."}
+          ]
+        },
+        {
+          "name": "ViewOptions",
+          "documentation": "A view of a range of the mip levels and layers of an image, which bindings take in the place of an image.",
+          "fields": [
+            {"name": "image", "type": "handle<Image>", "documentation": "The image, which is no view."},
+            {"name": "type", "type": "enum<TextureType>", "documentation": "The type of the image, or `array` for faces of a cube or a cube array."},
+            {"name": "baseMipLevel", "type": "i32", "documentation": "The first mip level."},
+            {"name": "mipLevels", "type": "i32", "documentation": "How many mip levels."},
+            {"name": "baseLayer", "type": "i32", "documentation": "The first layer, which counts faces, and 0 for a volume."},
+            {"name": "layers", "type": "i32", "documentation": "How many layers, every slice of a volume."},
+            {"name": "label", "type": "string", "documentation": "The name of the object in the captures and traces of GPU debuggers."},
+            {"name": "kept", "type": "handle<Image>", "documentation": "The handle that the object had on a lost device, which the object takes again, or 0 for a new object, as `continueHandles` describes."}
+          ]
+        },
+        {
+          "name": "SamplerOptions",
+          "documentation": "A sampler to make.",
+          "fields": [
+            {"name": "minification", "type": "enum<Filter>", "documentation": "The filter of an image drawn smaller."},
+            {"name": "magnification", "type": "enum<Filter>", "documentation": "The filter of an image drawn larger."},
+            {"name": "mipmap", "type": "enum<Filter>", "documentation": "The filter between mip levels."},
+            {"name": "wrapU", "type": "enum<Wrap>", "documentation": "The wrap along the first axis."},
+            {"name": "wrapV", "type": "enum<Wrap>", "documentation": "The wrap along the second axis."},
+            {"name": "wrapW", "type": "enum<Wrap>", "documentation": "The wrap along the third axis."},
+            {"name": "minLod", "type": "f32", "documentation": "The smallest level of detail."},
+            {"name": "maxLod", "type": "f32", "documentation": "The largest level of detail."},
+            {"name": "lodBias", "type": "f32", "documentation": "What a lookup adds to its level of detail."},
+            {"name": "maxAnisotropy", "type": "i32", "documentation": "The most samples of anisotropic filtering."},
+            {"name": "compares", "type": "bool", "documentation": "Whether it compares a depth."},
+            {"name": "compare", "type": "enum<CompareFunction>", "documentation": "The comparison of a sampler that compares."},
+            {"name": "borderColor", "type": "enum<BorderColor>", "documentation": "The color that `clampToBorder` reads."},
+            {"name": "label", "type": "string", "documentation": "The name of the object in the captures and traces of GPU debuggers."},
+            {"name": "kept", "type": "handle<Sampler>", "documentation": "The handle that the object had on a lost device, which the object takes again, or 0 for a new object, as `continueHandles` describes."}
+          ]
+        },
+        {
+          "name": "ExternalImage",
+          "documentation": "An image of the graphics API that something outside the device owns, such as the image of an eye that an XR runtime gives a frame.",
+          "fields": [
+            {"name": "kind", "type": "enum<ExternalImageKind>", "documentation": "What the handle names."},
+            {"name": "handle", "type": "u64", "documentation": "The name of the texture or the framebuffer on OpenGL, OpenGL ES and WebGL2, an `id<MTLTexture>` on Metal, a `VkImage` on Vulkan, an `ID3D11Texture2D` or an `ID3D12Resource` on Direct3D and a `WGPUTexture` on WebGPU."},
+            {"name": "width", "type": "i32", "documentation": "The width in pixels."},
+            {"name": "height", "type": "i32", "documentation": "The height in pixels."},
+            {"name": "layer", "type": "i32", "documentation": "The layer of an array or the face of a cube to draw into."},
+            {"name": "layers", "type": "i32", "documentation": "The layers of the image."},
+            {"name": "format", "type": "enum<PixelFormat>", "documentation": "The pixel format, a color for a render target and a depth for a depth stencil image."},
+            {"name": "foveation", "type": "u64", "documentation": "The object by which passes shade fewer pixels away from where the person looks, an `id<MTLRasterizationRateMap>` on Metal and the `VkImage` of a map of density on Vulkan, or 0 for none."},
+            {"name": "label", "type": "string", "documentation": "The name of the object in the captures and traces of GPU debuggers."},
+            {"name": "kept", "type": "handle<Image>", "documentation": "The handle that the object had on a lost device, which the object takes again, or 0 for a new object, as `continueHandles` describes."}
+          ]
+        },
+        {
+          "name": "FrameRelease",
+          "documentation": "Tells the producer of a frame of the platform that the GPU no longer reads its buffer.",
+          "fields": [
+            {"name": "handle", "type": "u64", "documentation": "The buffer of the frame."}
+          ]
+        },
+        {
+          "name": "ExternalFrame",
+          "documentation": "A frame of a buffer of the platform that programs sample without a copy.",
+          "fields": [
+            {"name": "frame", "type": "struct<PlatformFrame>", "documentation": "The frame."},
+            {"name": "released", "type": "callback<FrameRelease>", "documentation": "The callback that the device invokes once on the frame thread when the GPU no longer reads the buffer, or at once when the import fails, and releases after it."},
+            {"name": "label", "type": "string", "documentation": "The name of the object in the captures and traces of GPU debuggers."},
+            {"name": "kept", "type": "handle<Image>", "documentation": "The handle that the object had on a lost device, which the object takes again, or 0 for a new object, as `continueHandles` describes."}
+          ]
+        },
+        {
+          "name": "StageCode",
+          "documentation": "One stage of a program in the language of the device.",
+          "fields": [
+            {"name": "source", "type": "string", "documentation": "The source, for a language of text."},
+            {"name": "bytecode", "type": "bytes", "documentation": "The bytes of the module of SPIR-V and DXIL and of the language of a port."},
+            {"name": "entry", "type": "string", "documentation": "The entry point, which is empty for a stage that the program lacks."},
+            {"name": "profile", "type": "string", "documentation": "The profile that HLSL compiles it for."}
+          ]
+        },
+        {
+          "name": "Attribute",
+          "documentation": "A vertex input of a program.",
+          "fields": [
+            {"name": "location", "type": "i32", "documentation": "The location, which HLSL reads as the index of the semantic `TEXCOORD`."},
+            {"name": "name", "type": "string", "documentation": "The name, by which OpenGL finds it."}
+          ]
+        },
+        {
+          "name": "BlockBinding",
+          "documentation": "A uniform block of a program.",
+          "fields": [
+            {"name": "slot", "type": "i32", "documentation": "The bind slot."},
+            {"name": "vertex", "type": "bool", "documentation": "Whether the vertex stage reads it."},
+            {"name": "fragment", "type": "bool", "documentation": "Whether the fragment stage reads it."},
+            {"name": "compute", "type": "bool", "documentation": "Whether the compute stage reads it."},
+            {"name": "size", "type": "u32", "documentation": "The size in bytes."},
+            {"name": "binding", "type": "i32", "documentation": "The binding number that the language of the device gives it."},
+            {"name": "set", "type": "i32", "documentation": "The descriptor set or bind group of languages that have them."},
+            {"name": "glslName", "type": "string", "documentation": "The name by which the OpenGL languages find it."}
+          ]
+        },
+        {
+          "name": "StorageBinding",
+          "documentation": "A storage buffer of a program.",
+          "fields": [
+            {"name": "slot", "type": "i32", "documentation": "The bind slot."},
+            {"name": "stage", "type": "enum<Stage>", "documentation": "The stage that reads it."},
+            {"name": "size", "type": "u32", "documentation": "The bytes of its members before the array without a size that may end it."},
+            {"name": "stride", "type": "u32", "documentation": "The bytes of each element of that array, or 0 without one."},
+            {"name": "binding", "type": "i32", "documentation": "The binding number that the language of the device gives it."},
+            {"name": "set", "type": "i32", "documentation": "The descriptor set or bind group of languages that have them."},
+            {"name": "writable", "type": "bool", "documentation": "Whether a compute program also writes it."}
+          ]
+        },
+        {
+          "name": "StorageImageBinding",
+          "documentation": "A storage image of a compute program.",
+          "fields": [
+            {"name": "slot", "type": "i32", "documentation": "The bind slot."},
+            {"name": "type", "type": "enum<TextureType>", "documentation": "The type, flat, array or volume."},
+            {"name": "format", "type": "enum<PixelFormat>", "documentation": "The pixel format."},
+            {"name": "readable", "type": "bool", "documentation": "Whether the program also reads it, which only an image of `r32Float` allows."},
+            {"name": "binding", "type": "i32", "documentation": "The binding number that the language of the device gives it."},
+            {"name": "set", "type": "i32", "documentation": "The descriptor set or bind group of languages that have them."}
+          ]
+        },
+        {
+          "name": "TextureBinding",
+          "documentation": "A texture slot of a program.",
+          "fields": [
+            {"name": "slot", "type": "i32", "documentation": "The bind slot."},
+            {"name": "stage", "type": "enum<Stage>", "documentation": "The stage that reads it."},
+            {"name": "type", "type": "enum<TextureType>", "documentation": "The type of its images."},
+            {"name": "sampleType", "type": "enum<SampleType>", "documentation": "What it reads."},
+            {"name": "multisampled", "type": "bool", "documentation": "Whether it reads a multisampled image sample by sample."},
+            {"name": "binding", "type": "i32", "documentation": "The binding number that the language of the device gives it."},
+            {"name": "set", "type": "i32", "documentation": "The descriptor set or bind group of languages that have them."}
+          ]
+        },
+        {
+          "name": "SamplerBinding",
+          "documentation": "A sampler slot of a program.",
+          "fields": [
+            {"name": "slot", "type": "i32", "documentation": "The bind slot."},
+            {"name": "stage", "type": "enum<Stage>", "documentation": "The stage that reads it."},
+            {"name": "type", "type": "enum<SamplerType>", "documentation": "What it does."},
+            {"name": "binding", "type": "i32", "documentation": "The binding number that the language of the device gives it."},
+            {"name": "set", "type": "i32", "documentation": "The descriptor set or bind group of languages that have them."}
+          ]
+        },
+        {
+          "name": "TexturePair",
+          "documentation": "A texture and a sampler that the OpenGL languages combine into one sampler object.",
+          "fields": [
+            {"name": "stage", "type": "enum<Stage>", "documentation": "The stage."},
+            {"name": "texture", "type": "i32", "documentation": "The slot of the texture."},
+            {"name": "sampler", "type": "i32", "documentation": "The slot of the sampler."},
+            {"name": "glslName", "type": "string", "documentation": "The name of the sampler object."}
+          ]
+        },
+        {
+          "name": "FrameBinding",
+          "documentation": "A stream frame of a program, which samples an image that `importFrame` made, or another flat image of floats.",
+          "fields": [
+            {"name": "stage", "type": "enum<Stage>", "documentation": "The stage."},
+            {"name": "texture", "type": "i32", "documentation": "The texture slot, which reads the luma of a frame of video or the one plane of any other image."},
+            {"name": "planes", "type": "bool", "documentation": "Whether the language reads the planes of the frame, as MSL, HLSL and the OpenGL languages do, through the next two slots, which the bindings leave empty."},
+            {"name": "chroma", "type": "i32", "documentation": "The texture slot that reads the chroma."},
+            {"name": "conversion", "type": "i32", "documentation": "The slot of the uniform block that holds the conversion of the colors."}
+          ]
+        },
+        {
+          "name": "ProgramOptions",
+          "documentation": "A program to make. A render program has a vertex and a fragment stage, and a compute program a compute stage alone.",
+          "fields": [
+            {"name": "vertex", "type": "struct<StageCode>", "documentation": "The vertex stage."},
+            {"name": "fragment", "type": "struct<StageCode>", "documentation": "The fragment stage."},
+            {"name": "compute", "type": "struct<StageCode>", "documentation": "The compute stage."},
+            {"name": "workgroupSizeX", "type": "i32", "documentation": "The invocations of a workgroup of a compute program along the first axis, which its code declares."},
+            {"name": "workgroupSizeY", "type": "i32", "documentation": "The invocations along the second axis."},
+            {"name": "workgroupSizeZ", "type": "i32", "documentation": "The invocations along the third axis."},
+            {"name": "attributes", "type": "list<struct<Attribute>>", "documentation": "The vertex inputs."},
+            {"name": "blocks", "type": "list<struct<BlockBinding>>", "documentation": "The uniform blocks."},
+            {"name": "storageBuffers", "type": "list<struct<StorageBinding>>", "documentation": "The storage buffers."},
+            {"name": "storageImages", "type": "list<struct<StorageImageBinding>>", "documentation": "The storage images."},
+            {"name": "textures", "type": "list<struct<TextureBinding>>", "documentation": "The texture slots."},
+            {"name": "samplers", "type": "list<struct<SamplerBinding>>", "documentation": "The sampler slots."},
+            {"name": "pairs", "type": "list<struct<TexturePair>>", "documentation": "The textures and samplers that the OpenGL languages combine."},
+            {"name": "frames", "type": "list<struct<FrameBinding>>", "documentation": "The stream frames."},
+            {"name": "views", "type": "i32", "documentation": "The views that the program draws at once, two for one whose vertex stage requires `multiview` and otherwise one."},
+            {"name": "constants", "type": "u64", "documentation": "The ids of the boolean specialization constants that the program sets to true, as bits, which the languages without such constants leave."},
+            {"name": "label", "type": "string", "documentation": "The name of the object in the captures and traces of GPU debuggers."},
+            {"name": "kept", "type": "handle<Program>", "documentation": "The handle that the object had on a lost device, which the object takes again, or 0 for a new object, as `continueHandles` describes."}
+          ]
+        },
+        {
+          "name": "VertexBufferLayout",
+          "documentation": "How a pipeline steps through a vertex buffer.",
+          "fields": [
+            {"name": "stride", "type": "i32", "documentation": "The bytes from one element to the next, a multiple of 4."},
+            {"name": "perInstance", "type": "bool", "documentation": "Whether it steps once for each instance rather than for each vertex."}
+          ]
+        },
+        {
+          "name": "VertexAttribute",
+          "documentation": "Where an attribute lies in each element of its buffer.",
+          "fields": [
+            {"name": "location", "type": "i32", "documentation": "The location of the vertex input."},
+            {"name": "buffer", "type": "i32", "documentation": "The vertex buffer."},
+            {"name": "offset", "type": "i32", "documentation": "The bytes before it, a multiple of 4."},
+            {"name": "format", "type": "enum<VertexFormat>", "documentation": "Its format."}
+          ]
+        },
+        {
+          "name": "Blend",
+          "documentation": "How the colors of draws join those under them.",
+          "fields": [
+            {"name": "enabled", "type": "bool", "documentation": "Whether draws blend, rather than replace."},
+            {"name": "sourceColor", "type": "enum<BlendFactor>", "documentation": "The factor of the color of the draw."},
+            {"name": "destinationColor", "type": "enum<BlendFactor>", "documentation": "The factor of the color under it."},
+            {"name": "colorOperation", "type": "enum<BlendOperation>", "documentation": "How both colors join."},
+            {"name": "sourceAlpha", "type": "enum<BlendFactor>", "documentation": "The factor of the alpha of the draw."},
+            {"name": "destinationAlpha", "type": "enum<BlendFactor>", "documentation": "The factor of the alpha under it."},
+            {"name": "alphaOperation", "type": "enum<BlendOperation>", "documentation": "How both alphas join."}
+          ]
+        },
+        {
+          "name": "ColorTarget",
+          "documentation": "A color target of a pipeline.",
+          "fields": [
+            {"name": "format", "type": "enum<PixelFormat>", "documentation": "The pixel format, which a pipeline of the swapchain takes from it."},
+            {"name": "writeMask", "type": "u32", "documentation": "The channels that draws write, as bits: 1 red, 2 green, 4 blue and 8 alpha."},
+            {"name": "blend", "type": "struct<Blend>", "documentation": "The blend."}
+          ]
+        },
+        {
+          "name": "StencilFace",
+          "documentation": "The stencil test of the front or the back faces.",
+          "fields": [
+            {"name": "compare", "type": "enum<CompareFunction>", "documentation": "The comparison of the reference with the stencil."},
+            {"name": "fail", "type": "enum<StencilOperation>", "documentation": "What a sample does that fails it."},
+            {"name": "depthFail", "type": "enum<StencilOperation>", "documentation": "What a sample does that passes it and fails the depth test."},
+            {"name": "pass", "type": "enum<StencilOperation>", "documentation": "What a sample does that passes both."}
+          ]
+        },
+        {
+          "name": "DepthStencil",
+          "documentation": "The depth and stencil tests of a pipeline.",
+          "fields": [
+            {"name": "attached", "type": "bool", "documentation": "Whether the pipeline draws into a depth stencil attachment, which `format` names."},
+            {"name": "format", "type": "enum<PixelFormat>", "documentation": "The format of the attachment."},
+            {"name": "depthCompare", "type": "enum<CompareFunction>", "documentation": "The comparison of the depth test."},
+            {"name": "depthWrite", "type": "bool", "documentation": "Whether draws write their depth."},
+            {"name": "stencilEnabled", "type": "bool", "documentation": "Whether the stencil test runs."},
+            {"name": "stencilFront", "type": "struct<StencilFace>", "documentation": "The test of the front faces."},
+            {"name": "stencilBack", "type": "struct<StencilFace>", "documentation": "The test of the back faces."},
+            {"name": "stencilReadMask", "type": "u32", "documentation": "The bits of the stencil that the test reads, in the lowest byte."},
+            {"name": "stencilWriteMask", "type": "u32", "documentation": "The bits that the test writes, in the lowest byte."},
+            {"name": "depthBias", "type": "f32", "documentation": "What the draws add to their depth, in the smallest steps of the format."},
+            {"name": "depthBiasSlope", "type": "f32", "documentation": "What they add for the slope of their faces."}
+          ]
+        },
+        {
+          "name": "PipelineOptions",
+          "documentation": "A pipeline of draws to make.",
+          "fields": [
+            {"name": "program", "type": "handle<Program>", "documentation": "The render program."},
+            {"name": "buffers", "type": "list<struct<VertexBufferLayout>>", "documentation": "The vertex buffers."},
+            {"name": "attributes", "type": "list<struct<VertexAttribute>>", "documentation": "The vertex attributes."},
+            {"name": "primitive", "type": "enum<Primitive>", "documentation": "What the vertices form."},
+            {"name": "indexType", "type": "enum<IndexType>", "documentation": "The type of the indices."},
+            {"name": "colors", "type": "list<struct<ColorTarget>>", "documentation": "The color targets, none for a pipeline that draws depth alone."},
+            {"name": "depthStencil", "type": "struct<DepthStencil>", "documentation": "The depth and stencil tests."},
+            {"name": "cullMode", "type": "enum<CullMode>", "documentation": "The faces that it leaves out."},
+            {"name": "frontFace", "type": "enum<FrontFace>", "documentation": "The order of the vertices of a front face."},
+            {"name": "sampleCount", "type": "i32", "documentation": "The samples of its attachments."},
+            {"name": "alphaToCoverage", "type": "bool", "documentation": "Whether the alpha of the first color decides how many samples a pixel covers."},
+            {"name": "swapchain", "type": "bool", "documentation": "Whether it draws into the swapchain, whose formats and samples it takes whatever its targets name."},
+            {"name": "coarseShading", "type": "bool", "documentation": "Whether its draws take the shading rates of the image of their pass."},
+            {"name": "queue", "type": "object<GraphicsQueue>", "optional": true, "documentation": "The queue on which it compiles in the background, so the call returns at once and `getPipelineState` tells when it is ready, or none for one that compiles before the call returns."},
+            {"name": "label", "type": "string", "documentation": "The name of the object in the captures and traces of GPU debuggers."},
+            {"name": "kept", "type": "handle<Pipeline>", "documentation": "The handle that the object had on a lost device, which the object takes again, or 0 for a new object, as `continueHandles` describes."}
+          ]
+        },
+        {
+          "name": "ComputePipelineOptions",
+          "documentation": "A pipeline of dispatches to make.",
+          "fields": [
+            {"name": "program", "type": "handle<Program>", "documentation": "The compute program."},
+            {"name": "queue", "type": "object<GraphicsQueue>", "optional": true, "documentation": "The queue on which it compiles in the background, or none for one that compiles before the call returns."},
+            {"name": "label", "type": "string", "documentation": "The name of the object in the captures and traces of GPU debuggers."},
+            {"name": "kept", "type": "handle<Pipeline>", "documentation": "The handle that the object had on a lost device, which the object takes again, or 0 for a new object, as `continueHandles` describes."}
+          ]
+        },
+        {
+          "name": "ColorAttachment",
+          "documentation": "A color attachment of an offscreen pass.",
+          "fields": [
+            {"name": "image", "type": "handle<Image>", "documentation": "The render target."},
+            {"name": "mipLevel", "type": "i32", "documentation": "The mip level that the pass draws into."},
+            {"name": "layer", "type": "i32", "documentation": "The layer, which is the slice of a volume."},
+            {"name": "load", "type": "enum<Load>", "documentation": "What the pass starts with."},
+            {"name": "store", "type": "enum<Store>", "documentation": "What it leaves."},
+            {"name": "clear", "type": "color", "documentation": "The color that `clear` starts with."},
+            {"name": "resolve", "type": "handle<Image>", "documentation": "The image of one sample that a multisampled attachment resolves into as the pass ends, or 0 for none."},
+            {"name": "resolveMipLevel", "type": "i32", "documentation": "The mip level of that image."},
+            {"name": "resolveLayer", "type": "i32", "documentation": "The layer of that image."}
+          ]
+        },
+        {
+          "name": "DepthStencilAttachment",
+          "documentation": "The depth and stencil attachment of an offscreen pass.",
+          "fields": [
+            {"name": "image", "type": "handle<Image>", "documentation": "The depth stencil image, or 0 for a pass without one."},
+            {"name": "mipLevel", "type": "i32", "documentation": "The mip level that the pass draws into."},
+            {"name": "layer", "type": "i32", "documentation": "The layer, which needs `depthLayers` past the first."},
+            {"name": "depthLoad", "type": "enum<Load>", "documentation": "What the depth starts with."},
+            {"name": "depthStore", "type": "enum<Store>", "documentation": "What the pass leaves of the depth."},
+            {"name": "clearDepth", "type": "f32", "documentation": "The depth that `clear` starts with."},
+            {"name": "stencilLoad", "type": "enum<Load>", "documentation": "What the stencil starts with."},
+            {"name": "stencilStore", "type": "enum<Store>", "documentation": "What the pass leaves of the stencil."},
+            {"name": "clearStencil", "type": "u32", "documentation": "The stencil that `clear` starts with, in the lowest byte."},
+            {"name": "resolve", "type": "handle<Image>", "documentation": "The image of one sample that a multisampled depth resolves into as the pass ends, or 0 for none."},
+            {"name": "resolveMipLevel", "type": "i32", "documentation": "The mip level of that image."},
+            {"name": "resolveLayer", "type": "i32", "documentation": "The layer of that image."},
+            {"name": "resolveMode", "type": "enum<DepthResolve>", "documentation": "How the samples become one depth."}
+          ]
+        },
+        {
+          "name": "PassOptions",
+          "documentation": "A pass of draws. A pass without attachments draws into the swapchain of its surface, whose load, clear color, clear depth and clear stencil are those of the pass.",
+          "fields": [
+            {"name": "colors", "type": "list<struct<ColorAttachment>>", "documentation": "The color attachments of an offscreen pass."},
+            {"name": "depthStencil", "type": "struct<DepthStencilAttachment>", "documentation": "The depth and stencil attachment of an offscreen pass."},
+            {"name": "load", "type": "enum<Load>", "documentation": "What the swapchain starts with."},
+            {"name": "clear", "type": "color", "documentation": "The color that a swapchain pass clears with."},
+            {"name": "clearDepth", "type": "f32", "documentation": "The depth that a swapchain pass clears with."},
+            {"name": "clearStencil", "type": "u32", "documentation": "The stencil that a swapchain pass clears with, in the lowest byte."},
+            {"name": "label", "type": "string", "documentation": "The name of the pass in the captures of GPU debuggers and in the times of the passes."},
+            {"name": "surface", "type": "i32", "documentation": "The surface of a swapchain pass, 0 for the window or the number that `addSurface` returned."},
+            {"name": "views", "type": "i32", "documentation": "The views that each draw draws at once, the layer of every attachment and the ones after it."},
+            {"name": "queries", "type": "handle<QuerySet>", "documentation": "The set whose occlusion queries the pass runs, or 0 for none."},
+            {"name": "shadingRates", "type": "handle<Image>", "documentation": "The image of the shading rates of the pass, or 0 for none."}
+          ]
+        },
+        {
+          "name": "Bindings",
+          "documentation": "What the draws and the dispatches after them read, each list by the bind slots of the program, with 0 for a slot that it leaves empty.",
+          "fields": [
+            {"name": "vertexBuffers", "type": "list<handle<Buffer>>", "documentation": "The vertex buffers."},
+            {"name": "vertexOffsets", "type": "list<i32>", "documentation": "The offset into each vertex buffer, a multiple of 4."},
+            {"name": "indexBuffer", "type": "handle<Buffer>", "documentation": "The index buffer, or 0."},
+            {"name": "indexOffset", "type": "i32", "documentation": "The offset into the index buffer, a multiple of the size of an index."},
+            {"name": "uniformBuffers", "type": "list<handle<Buffer>>", "documentation": "The uniform buffers, whose empty slots read the bytes of `applyUniforms`."},
+            {"name": "uniformOffsets", "type": "list<u64>", "documentation": "The offset into each uniform buffer, a multiple of 256."},
+            {"name": "storageBuffers", "type": "list<handle<Buffer>>", "documentation": "The storage buffers."},
+            {"name": "textures", "type": "list<handle<Image>>", "documentation": "The images and views that programs sample."},
+            {"name": "samplers", "type": "list<handle<Sampler>>", "documentation": "The samplers."},
+            {"name": "storageImages", "type": "list<handle<Image>>", "documentation": "The storage images of a compute program."},
+            {"name": "storageLevels", "type": "list<i32>", "documentation": "The mip level of each storage image."}
+          ]
+        },
+        {
+          "name": "IndirectDraws",
+          "documentation": "The draws that one call reads from a buffer of indirect arguments, `count` records of four words without indices, the vertices, the instances, the first vertex and the first instance, or of five with them, the indices, the instances, the first index, the base added to each index and the first instance.",
+          "fields": [
+            {"name": "arguments", "type": "handle<Buffer>", "documentation": "The buffer of the records."},
+            {"name": "offset", "type": "u64", "documentation": "The bytes before the first record, a multiple of 4."},
+            {"name": "count", "type": "i32", "documentation": "How many records, or the most with a count buffer."},
+            {"name": "stride", "type": "u64", "documentation": "The bytes from one record to the next, or 0 for records that follow one another."},
+            {"name": "countBuffer", "type": "handle<Buffer>", "documentation": "The buffer with the count of the records that the GPU wrote, on a device with `indirectDrawCount`, or 0."},
+            {"name": "countOffset", "type": "u64", "documentation": "The bytes before that count."}
+          ]
+        },
+        {
+          "name": "BundleOptions",
+          "documentation": "The attachments of the passes that a bundle runs in.",
+          "fields": [
+            {"name": "colors", "type": "list<enum<PixelFormat>>", "documentation": "The formats of the colors."},
+            {"name": "hasDepthStencil", "type": "bool", "documentation": "Whether the passes have a depth stencil attachment."},
+            {"name": "depthStencil", "type": "enum<PixelFormat>", "documentation": "The format of that attachment."},
+            {"name": "sampleCount", "type": "i32", "documentation": "The samples of the attachments."},
+            {"name": "views", "type": "i32", "documentation": "The views of the passes."},
+            {"name": "swapchain", "type": "bool", "documentation": "Whether the passes draw into the swapchain, whatever formats the bundle names."},
+            {"name": "label", "type": "string", "documentation": "The name of the object in the captures and traces of GPU debuggers."}
+          ]
+        },
+        {
+          "name": "QuerySetOptions",
+          "documentation": "A set of occlusion queries to make.",
+          "fields": [
+            {"name": "count", "type": "i32", "documentation": "How many queries, from 1 to 4096."},
+            {"name": "label", "type": "string", "documentation": "The name of the object in the captures and traces of GPU debuggers."},
+            {"name": "kept", "type": "handle<QuerySet>", "documentation": "The handle that the object had on a lost device, which the object takes again, or 0 for a new object, as `continueHandles` describes."}
+          ]
+        },
+        {
+          "name": "ImageWrite",
+          "documentation": "New pixels for a region of a dynamic image.",
+          "fields": [
+            {"name": "image", "type": "handle<Image>", "documentation": "The image."},
+            {"name": "mipLevel", "type": "i32", "documentation": "The mip level."},
+            {"name": "layer", "type": "i32", "documentation": "The layer, which is the slice of a volume."},
+            {"name": "x", "type": "i32", "documentation": "The first column of the region."},
+            {"name": "y", "type": "i32", "documentation": "The first row of the region."},
+            {"name": "width", "type": "i32", "documentation": "The width of the region."},
+            {"name": "height", "type": "i32", "documentation": "The height of the region."},
+            {"name": "pixels", "type": "bytes", "documentation": "The rows of the region one after another without gaps."}
+          ]
+        },
+        {
+          "name": "PassTime",
+          "documentation": "The time that the GPU took for a pass of a frame.",
+          "fields": [
+            {"name": "label", "type": "string", "documentation": "The label of the pass."},
+            {"name": "compute", "type": "bool", "documentation": "Whether it is a compute pass."},
+            {"name": "seconds", "type": "f64", "documentation": "The seconds."},
+            {"name": "frame", "type": "u64", "documentation": "The number of the frame, which grows with each frame that the device commits."}
+          ]
+        },
+        {
+          "name": "FrameTime",
+          "documentation": "The time that the GPU took for a frame.",
+          "fields": [
+            {"name": "measured", "type": "bool", "documentation": "Whether the device measured a frame yet."},
+            {"name": "seconds", "type": "f64", "documentation": "The seconds."},
+            {"name": "frame", "type": "u64", "documentation": "The number of the frame."}
+          ]
+        },
+        {
+          "name": "Pool",
+          "documentation": "How many objects of one kind exist.",
+          "fields": [
+            {"name": "name", "type": "string", "documentation": "The name of the kind."},
+            {"name": "used", "type": "i32", "documentation": "The objects that exist."},
+            {"name": "size", "type": "i32", "documentation": "The room that the device holds for them now."}
+          ]
+        },
+        {
+          "name": "PipelineCounts",
+          "documentation": "How many pipelines a device made since it started.",
+          "fields": [
+            {"name": "compiled", "type": "u64", "documentation": "The pipelines that the driver compiled."},
+            {"name": "restored", "type": "u64", "documentation": "The pipelines that the device took from what an earlier run kept."}
+          ]
+        },
+        {
+          "name": "CaptureSupport",
+          "documentation": "The tool that captures the frames of the device.",
+          "fields": [
+            {"name": "tool", "type": "enum<CaptureTool>", "documentation": "The tool, or `none`."},
+            {"name": "missing", "type": "string", "documentation": "The sentence that says what is missing without a tool."}
+          ]
+        },
+        {
+          "name": "DynamicRange",
+          "documentation": "The range of the swapchains of the device.",
+          "fields": [
+            {"name": "extended", "type": "bool", "documentation": "Whether they hold extended range, so every pipeline of the swapchain draws into `rgba16Float`."},
+            {"name": "missing", "type": "string", "documentation": "The sentence that says why the device makes none on this system, or an empty text."}
+          ]
+        },
+        {
+          "name": "Gamut",
+          "documentation": "The colors of the swapchains of the device.",
+          "fields": [
+            {"name": "displayP3", "type": "bool", "documentation": "Whether they show the colors of Display P3."},
+            {"name": "missing", "type": "string", "documentation": "The sentence that says why the device makes none on this system, or an empty text."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "getApi",
+          "documentation": "Returns the graphics API that the device draws through.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "enum<Api>", "documentation": "The graphics API."}
+        },
+        {
+          "name": "getLanguage",
+          "documentation": "Returns the shader language that the device runs.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "enum<Language>", "documentation": "The language."}
+        },
+        {
+          "name": "getCapabilities",
+          "documentation": "Returns what the device can do, which stays the same while it lives.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "struct<Device.Capabilities>", "documentation": "The capabilities."}
+        },
+        {
+          "name": "getFormatSupport",
+          "documentation": "Returns what the device does with a pixel format, which stays the same while it lives.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "format", "type": "enum<PixelFormat>", "documentation": "The pixel format."}
+          ],
+          "returns": {"type": "struct<FormatSupport>", "documentation": "The support."}
+        },
+        {
+          "name": "getNativeHandles",
+          "documentation": "Returns the objects of the graphics API that the device draws with.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "struct<NativeHandles>", "documentation": "The handles."}
+        },
+        {
+          "name": "getNativeImage",
+          "documentation": "Returns the object of the graphics API behind an image, as `getImage` of `haylen.gpu.NativeInterop` does. Fails with `stale` for an image that the device does not have.",
+          "thread": "frame",
+          "errors": ["failed", "stale"],
+          "parameters": [
+            {"name": "image", "type": "handle<Image>", "documentation": "The image."}
+          ],
+          "returns": {"type": "struct<NativeInterop.Image>", "documentation": "The native image."}
+        },
+        {
+          "name": "getNativeBuffer",
+          "documentation": "Returns the object of the graphics API behind a buffer, as `getBuffer` of `haylen.gpu.NativeInterop` does. Fails with `stale` for a buffer that the device does not have.",
+          "thread": "frame",
+          "errors": ["failed", "stale"],
+          "parameters": [
+            {"name": "buffer", "type": "handle<Buffer>", "documentation": "The buffer."}
+          ],
+          "returns": {"type": "struct<NativeInterop.Buffer>", "documentation": "The native buffer."}
+        },
+        {
+          "name": "beginNativeScope",
+          "documentation": "Begins a native scope, as `beginScope` of `haylen.gpu.NativeInterop` describes. Until its end every call that records breaks the rules of the device. Fails with `stale` for an image or a buffer that the device does not have and with `invalid` for a scope that breaks the rules of native scopes.",
+          "thread": "frame",
+          "errors": ["failed", "invalid", "stale", "unsupported"],
+          "parameters": [
+            {"name": "uses", "type": "list<struct<NativeInterop.Use>>", "documentation": "The images and buffers that the commands use, with the states that they ask for, and none inside a pass."}
+          ],
+          "returns": {"type": "struct<NativeInterop.Scope>", "documentation": "What records the commands."}
+        },
+        {
+          "name": "endNativeScope",
+          "documentation": "Ends the native scope. Fails with `stale` and `invalid` as `beginNativeScope` does.",
+          "thread": "frame",
+          "errors": ["failed", "invalid", "stale", "unsupported"],
+          "parameters": [
+            {"name": "left", "type": "list<struct<NativeInterop.Use>>", "documentation": "Each image and buffer of the scope with the state that its commands left it in."}
+          ]
+        },
+        {
+          "name": "getAdapterName",
+          "documentation": "Returns the name of the GPU as its graphics API reports it, or an empty text.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [],
+          "returns": {"type": "string", "documentation": "The name, which stays valid until the next call."}
+        },
+        {
+          "name": "getFrameTime",
+          "documentation": "Returns the time of the last frame that the GPU finished, on a device with `gpuTiming`.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "struct<FrameTime>", "documentation": "The time."}
+        },
+        {
+          "name": "setPassTiming",
+          "documentation": "Measures the passes of the frames that begin from now on, or stops, on a device with `passTiming`, while every other device ignores it.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "enabled", "type": "bool", "documentation": "Whether to measure."}
+          ]
+        },
+        {
+          "name": "readPassTimes",
+          "documentation": "Writes the times of the passes of the last frame that the GPU finished, in the order they ran, without waiting.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "times", "type": "sink<PassTime>", "documentation": "The sink of the times, whose labels stay valid until the next commit."}
+          ]
+        },
+        {
+          "name": "getInputAge",
+          "documentation": "Returns the seconds from the moment the platform read the input of the last frame that the window showed until the display showed it, where the graphics API reports it.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "f64", "documentation": "The seconds, or -1 where the graphics API does not report them."}
+        },
+        {
+          "name": "readPools",
+          "documentation": "Writes how many objects of each kind exist.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "pools", "type": "sink<Pool>", "documentation": "The sink of the pools, whose names stay valid while the device lives."}
+          ]
+        },
+        {
+          "name": "getSpareBytes",
+          "documentation": "Returns the bytes of memory that the device holds for later beyond what its objects take, which `trim` gives back.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "u64", "documentation": "The bytes."}
+        },
+        {
+          "name": "isLost",
+          "documentation": "Whether the device stopped working, such as after a reset of the GPU, after which the platform makes a new one that takes over its objects. A lost device records nothing and fails its reads, and each object that it is asked to make takes a handle of its own, under which the new device makes it.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "bool", "documentation": "Whether it is lost."}
+        },
+        {
+          "name": "makeBuffer",
+          "documentation": "Makes a buffer.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "options", "type": "struct<BufferOptions>", "documentation": "The buffer."}
+          ],
+          "returns": {"type": "handle<Buffer>", "documentation": "The buffer."}
+        },
+        {
+          "name": "makeImage",
+          "documentation": "Makes an image.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "options", "type": "struct<ImageOptions>", "documentation": "The image."}
+          ],
+          "returns": {"type": "handle<Image>", "documentation": "The image."}
+        },
+        {
+          "name": "makeSampler",
+          "documentation": "Makes a sampler.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "options", "type": "struct<SamplerOptions>", "documentation": "The sampler."}
+          ],
+          "returns": {"type": "handle<Sampler>", "documentation": "The sampler."}
+        },
+        {
+          "name": "makeProgram",
+          "documentation": "Makes a program.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "options", "type": "struct<ProgramOptions>", "documentation": "The program."}
+          ],
+          "returns": {"type": "handle<Program>", "documentation": "The program."}
+        },
+        {
+          "name": "makePipeline",
+          "documentation": "Makes a pipeline of draws.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "options", "type": "struct<PipelineOptions>", "documentation": "The pipeline."}
+          ],
+          "returns": {"type": "handle<Pipeline>", "documentation": "The pipeline."}
+        },
+        {
+          "name": "makeComputePipeline",
+          "documentation": "Makes a pipeline of dispatches, on a device with `compute`.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "options", "type": "struct<ComputePipelineOptions>", "documentation": "The pipeline."}
+          ],
+          "returns": {"type": "handle<Pipeline>", "documentation": "The pipeline."}
+        },
+        {
+          "name": "makeView",
+          "documentation": "Makes a view of an image, on a device with `imageViews`. Destroying the image destroys its views with it.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "options", "type": "struct<ViewOptions>", "documentation": "The view."}
+          ],
+          "returns": {"type": "handle<Image>", "documentation": "The view."}
+        },
+        {
+          "name": "importImage",
+          "documentation": "Makes an image over an image that something outside the device owns, on a device with `externalImages`, and for a framebuffer with `externalFramebuffers`. Destroying it leaves the image of its owner as it was.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "image", "type": "struct<ExternalImage>", "documentation": "The image of its owner."}
+          ],
+          "returns": {"type": "handle<Image>", "documentation": "The image."}
+        },
+        {
+          "name": "importFrame",
+          "documentation": "Makes a texture of one mip level over a frame of a buffer of the platform, whose kind and format the capabilities `frameImports` and `frameFormats` hold.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "frame", "type": "struct<ExternalFrame>", "documentation": "The frame."}
+          ],
+          "returns": {"type": "handle<Image>", "documentation": "The image."}
+        },
+        {
+          "name": "prepareProgram",
+          "documentation": "Starts compiling the stages of a program that `makeProgram` makes later, where the graphics API compiles them apart. The device copies what it needs from the options before the call returns.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "program", "type": "struct<ProgramOptions>", "documentation": "The program."},
+            {"name": "queue", "type": "object<GraphicsQueue>", "documentation": "The queue that runs the compilations of a device that compiles on a worker, which lasts for the call."}
+          ],
+          "returns": {"type": "object<GraphicsPreparation>", "optional": true, "documentation": "The preparation, which the caller releases, or none for a program with nothing to wait for."}
+        },
+        {
+          "name": "getPipelineState",
+          "documentation": "Returns how far the device came with a pipeline, which a pass applies only once it is `ready`.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "pipeline", "type": "handle<Pipeline>", "documentation": "The pipeline."}
+          ],
+          "returns": {"type": "enum<PipelineState>", "documentation": "The state."}
+        },
+        {
+          "name": "getPipelineCounts",
+          "documentation": "Returns how many pipelines the device made since it started.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "struct<PipelineCounts>", "documentation": "The counts."}
+        },
+        {
+          "name": "keepPipelines",
+          "documentation": "Writes what the driver compiled since the last call into the files that the options of the device name, on the queue, from which the next run of the app takes it.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "queue", "type": "object<GraphicsQueue>", "documentation": "The queue that writes the files."}
+          ]
+        },
+        {
+          "name": "makeQuerySet",
+          "documentation": "Makes a set of occlusion queries, on a device with `occlusionQueries`.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "options", "type": "struct<QuerySetOptions>", "documentation": "The set."}
+          ],
+          "returns": {"type": "handle<QuerySet>", "documentation": "The set."}
+        },
+        {
+          "name": "getOcclusion",
+          "documentation": "Returns whether any sample of the draws of a query passed the depth and stencil tests in the last frame that ran it and that the GPU finished, without waiting.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "queries", "type": "handle<QuerySet>", "documentation": "The set."},
+            {"name": "index", "type": "i32", "documentation": "The query."}
+          ],
+          "returns": {"type": "enum<Occlusion>", "documentation": "The answer."}
+        },
+        {
+          "name": "continueHandles",
+          "documentation": "Starts the handles of a device that replaces a lost one past those of the devices lost before it, before it makes any object, so a handle that anything still keeps from them names nothing here, while an object made with the `kept` of its options takes that handle again.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "losses", "type": "u32", "documentation": "How many devices were lost before this one."},
+            {"name": "slots", "type": "u64", "documentation": "For the device that stands in for a lost one, the slots of that one, past which its handles start, and 0 for the device that replaces it."}
+          ]
+        },
+        {
+          "name": "getLastSlot",
+          "documentation": "Returns the largest number of a slot that a handle of the device names.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "u64", "documentation": "The number."}
+        },
+        {
+          "name": "destroyBuffer",
+          "documentation": "Destroys a buffer once the frames in flight that use it finished on the GPU.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "buffer", "type": "handle<Buffer>", "documentation": "The object, or 0 for nothing."}
+          ]
+        },
+        {
+          "name": "destroyImage",
+          "documentation": "Destroys an image or a view once the frames in flight that use it finished on the GPU.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "image", "type": "handle<Image>", "documentation": "The object, or 0 for nothing."}
+          ]
+        },
+        {
+          "name": "destroySampler",
+          "documentation": "Destroys a sampler once the frames in flight that use it finished on the GPU.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "sampler", "type": "handle<Sampler>", "documentation": "The object, or 0 for nothing."}
+          ]
+        },
+        {
+          "name": "destroyProgram",
+          "documentation": "Destroys a program, whose pipelines go on drawing once the frames in flight that use it finished on the GPU.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "program", "type": "handle<Program>", "documentation": "The object, or 0 for nothing."}
+          ]
+        },
+        {
+          "name": "destroyPipeline",
+          "documentation": "Destroys a pipeline once the frames in flight that use it finished on the GPU.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "pipeline", "type": "handle<Pipeline>", "documentation": "The object, or 0 for nothing."}
+          ]
+        },
+        {
+          "name": "destroyBundle",
+          "documentation": "Destroys a bundle once the frames in flight that use it finished on the GPU.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "bundle", "type": "handle<Bundle>", "documentation": "The object, or 0 for nothing."}
+          ]
+        },
+        {
+          "name": "destroyQuerySet",
+          "documentation": "Destroys a set of queries once the frames in flight that use it finished on the GPU.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "queries", "type": "handle<QuerySet>", "documentation": "The object, or 0 for nothing."}
+          ]
+        },
+        {
+          "name": "writeBuffer",
+          "documentation": "Writes data into a buffer that is not immutable, outside a pass.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "buffer", "type": "handle<Buffer>", "documentation": "The buffer."},
+            {"name": "offset", "type": "u64", "documentation": "The bytes before the data, a multiple of 4."},
+            {"name": "data", "type": "bytes", "documentation": "The data."}
+          ]
+        },
+        {
+          "name": "copyBuffer",
+          "documentation": "Copies bytes from a copy source into a copy destination, outside a pass.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "source", "type": "handle<Buffer>", "documentation": "The source."},
+            {"name": "sourceOffset", "type": "u64", "documentation": "The bytes before them in the source, a multiple of 4."},
+            {"name": "destination", "type": "handle<Buffer>", "documentation": "The destination."},
+            {"name": "destinationOffset", "type": "u64", "documentation": "The bytes before them in the destination, a multiple of 4."},
+            {"name": "size", "type": "u64", "documentation": "How many bytes, a positive multiple of 4."}
+          ]
+        },
+        {
+          "name": "copyBlocks",
+          "documentation": "Copies the blocks of a whole mip level and layer from a storage buffer that is a copy source into a dynamic image of a block compressed format with `blockCopies` or into a shading rate image, outside a pass. Every row takes the bytes of its blocks rounded up to a multiple of 256.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "source", "type": "handle<Buffer>", "documentation": "The buffer."},
+            {"name": "offset", "type": "u64", "documentation": "The bytes before the first row, a multiple of 512."},
+            {"name": "destination", "type": "handle<Image>", "documentation": "The image."},
+            {"name": "mipLevel", "type": "i32", "documentation": "The mip level."},
+            {"name": "layer", "type": "i32", "documentation": "The layer."}
+          ]
+        },
+        {
+          "name": "writeImages",
+          "documentation": "Replaces the pixels of regions of dynamic images, every image of a frame in one call before its first pass and its first `generateMipmaps`. No two writes reach the same pixel, so they run in any order.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "writes", "type": "list<struct<ImageWrite>>", "documentation": "The writes."}
+          ]
+        },
+        {
+          "name": "generateMipmaps",
+          "documentation": "Fills every smaller mip level of an image from its first level, outside a pass.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "image", "type": "handle<Image>", "documentation": "The image."}
+          ]
+        },
+        {
+          "name": "beginPass",
+          "documentation": "Begins a pass, with a viewport and a scissor over its attachments, a stencil reference of 0 and a transparent blend color.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "options", "type": "struct<PassOptions>", "documentation": "The pass."}
+          ]
+        },
+        {
+          "name": "getPassTurns",
+          "documentation": "Returns the quarter turns by which the draws of the pass turn their positions in clip space, which only a swapchain pass on a turned display has, while the device turns their viewports and scissors itself.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "i32", "documentation": "The quarter turns."}
+        },
+        {
+          "name": "applyViewport",
+          "documentation": "Sets the viewport of the draws after it.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "pixels", "type": "rect", "documentation": "The rectangle in pixels."}
+          ]
+        },
+        {
+          "name": "applyScissor",
+          "documentation": "Sets the scissor of the draws after it.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "pixels", "type": "rect", "documentation": "The rectangle in pixels."}
+          ]
+        },
+        {
+          "name": "applyPipeline",
+          "documentation": "Sets the pipeline of the draws after it, which is `ready`.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "pipeline", "type": "handle<Pipeline>", "documentation": "The pipeline."}
+          ]
+        },
+        {
+          "name": "applyBindings",
+          "documentation": "Sets what the draws after it read.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "bindings", "type": "struct<Bindings>", "documentation": "The bindings, without storage images."}
+          ]
+        },
+        {
+          "name": "applyUniforms",
+          "documentation": "Gives a uniform block of the pipeline its bytes for the draws after it.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "slot", "type": "i32", "documentation": "The bind slot of the block."},
+            {"name": "data", "type": "bytes", "documentation": "The bytes."}
+          ]
+        },
+        {
+          "name": "applyStencilReference",
+          "documentation": "Sets the reference of the stencil test of the draws after it.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "value", "type": "u32", "documentation": "The reference, in the lowest byte."}
+          ]
+        },
+        {
+          "name": "applyBlendColor",
+          "documentation": "Sets the blend color of the draws after it.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "value", "type": "color", "documentation": "The color."}
+          ]
+        },
+        {
+          "name": "draw",
+          "documentation": "Draws vertices, or indices with a pipeline that has them.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "first", "type": "i32", "documentation": "The first vertex or index."},
+            {"name": "count", "type": "i32", "documentation": "How many."},
+            {"name": "instances", "type": "i32", "documentation": "The instances."}
+          ]
+        },
+        {
+          "name": "drawIndirect",
+          "documentation": "Draws the records of a buffer, on a device with `indirectBuffers`.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "draws", "type": "struct<IndirectDraws>", "documentation": "The records."}
+          ]
+        },
+        {
+          "name": "endPass",
+          "documentation": "Ends the pass.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": []
+        },
+        {
+          "name": "beginOcclusionQuery",
+          "documentation": "Runs a query of the set of the pass over the draws until its end. Queries never nest.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "index", "type": "i32", "documentation": "The query."}
+          ]
+        },
+        {
+          "name": "endOcclusionQuery",
+          "documentation": "Ends the query.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": []
+        },
+        {
+          "name": "beginBundle",
+          "documentation": "Begins to record a bundle outside a pass, which takes `applyPipeline`, `applyBindings`, `draw` and `drawIndirect` alone and which passes of later frames run with one call.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "options", "type": "struct<BundleOptions>", "documentation": "The attachments of the passes that run it."}
+          ]
+        },
+        {
+          "name": "endBundle",
+          "documentation": "Ends the bundle.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [],
+          "returns": {"type": "handle<Bundle>", "documentation": "The bundle."}
+        },
+        {
+          "name": "runBundle",
+          "documentation": "Runs a bundle in the pass that is open, which it leaves without a pipeline and without bindings.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "bundle", "type": "handle<Bundle>", "documentation": "The bundle."}
+          ]
+        },
+        {
+          "name": "beginComputePass",
+          "documentation": "Begins a pass of dispatches between the passes of draws, on a device with `compute`.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "label", "type": "string", "documentation": "The name of the pass."}
+          ]
+        },
+        {
+          "name": "applyComputePipeline",
+          "documentation": "Sets the pipeline of the dispatches after it.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "pipeline", "type": "handle<Pipeline>", "documentation": "The pipeline."}
+          ]
+        },
+        {
+          "name": "applyComputeBindings",
+          "documentation": "Sets what the dispatches after it read and write.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "bindings", "type": "struct<Bindings>", "documentation": "The bindings, without vertex and index buffers."}
+          ]
+        },
+        {
+          "name": "dispatch",
+          "documentation": "Runs the compute program in workgroups.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "x", "type": "i32", "documentation": "The workgroups along the first axis."},
+            {"name": "y", "type": "i32", "documentation": "The workgroups along the second axis."},
+            {"name": "z", "type": "i32", "documentation": "The workgroups along the third axis."}
+          ]
+        },
+        {
+          "name": "dispatchIndirect",
+          "documentation": "Runs the compute program in the workgroups that a buffer names.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "buffer", "type": "handle<Buffer>", "documentation": "The buffer of indirect arguments with the three counts."},
+            {"name": "offset", "type": "u64", "documentation": "The bytes before the counts, a multiple of 4."}
+          ]
+        },
+        {
+          "name": "endComputePass",
+          "documentation": "Ends the pass of dispatches.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": []
+        },
+        {
+          "name": "pushDebugGroup",
+          "documentation": "Names the commands until the matching pop in the captures and traces of GPU debuggers.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "name", "type": "string", "documentation": "The name."}
+          ]
+        },
+        {
+          "name": "popDebugGroup",
+          "documentation": "Ends the last group.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": []
+        },
+        {
+          "name": "commit",
+          "documentation": "Submits the passes of the frame and presents the swapchain of every surface that a pass drew into.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": []
+        },
+        {
+          "name": "presentWithWindow",
+          "documentation": "Presents the swapchains of the frame that records in one transaction with the changes of the window in the same frame, where the graphics API or the platform offers it. A device without such a transaction presents as always.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": []
+        },
+        {
+          "name": "waitForDisplay",
+          "documentation": "Waits until every surface that the frames since the last wait presented can take another frame, which the platform calls between frames before it reads the input of the next one.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": []
+        },
+        {
+          "name": "canTakeFrame",
+          "documentation": "Whether the GPU can take another frame without the device waiting for its frames in flight, which a device that waits by itself always answers with `true`.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "bool", "documentation": "Whether it can."}
+        },
+        {
+          "name": "paceWindow",
+          "documentation": "Paces the frames of the window where the graphics API does so itself, such as through a display link, by calling `play` of the pacer whenever the window can take another frame.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "framesPerSecond", "type": "i32", "documentation": "The frames per second, or 0 for every refresh."},
+            {"name": "pacer", "type": "object<GraphicsPacer>", "optional": true, "documentation": "The pacer, which the device releases once it plays no frame through it any more, at once when it answers `false` or fails, or none to stop the pacing."}
+          ],
+          "returns": {"type": "bool", "documentation": "Whether the device paces the window, while `false` leaves it to the platform."}
+        },
+        {
+          "name": "trim",
+          "documentation": "Gives back to the system the memory that the device holds for later, outside a pass and without waiting for the GPU.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": []
+        },
+        {
+          "name": "resizeSurface",
+          "documentation": "Makes the swapchain of a surface follow a new size from the next frame.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "surface", "type": "i32", "documentation": "The surface, 0 for the window."},
+            {"name": "size", "type": "struct<Size>", "documentation": "The size."}
+          ]
+        },
+        {
+          "name": "setVsync",
+          "documentation": "Makes the swapchains of the window and of every surface beyond it wait for the refresh of their display before they show a frame, or show it without the wait, from the next frame. A surface that comes later follows the `vsync` of its `Surface`.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "value", "type": "bool", "documentation": "Whether they wait."}
+          ]
+        },
+        {
+          "name": "detachSurface",
+          "documentation": "Lets go of the window while the platform has none, such as an app of Android in the background, keeping every object.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": []
+        },
+        {
+          "name": "attachSurface",
+          "documentation": "Takes the new window after `detachSurface`. A device of OpenGL, OpenGL ES or WebGL2 keeps its objects in the context of the first window, so the new one names the same context.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "surface", "type": "struct<Surface>", "documentation": "The window."}
+          ]
+        },
+        {
+          "name": "addSurface",
+          "documentation": "Makes a swapchain on a surface beyond the window, such as a window on another display, with the formats and samples of the swapchain of the window.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "surface", "type": "struct<Surface>", "documentation": "The surface."}
+          ],
+          "returns": {"type": "i32", "documentation": "The number of the surface from 1, which passes name."}
+        },
+        {
+          "name": "removeSurface",
+          "documentation": "Lets go of a surface that `addSurface` made.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "surface", "type": "i32", "documentation": "The surface."}
+          ]
+        },
+        {
+          "name": "readImage",
+          "documentation": "Starts copying a region of the first mip level and layer of a render target, from its top row and its first column, after the frame that renders it was committed.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "image", "type": "handle<Image>", "documentation": "The image."},
+            {"name": "width", "type": "i32", "documentation": "The width of the region."},
+            {"name": "height", "type": "i32", "documentation": "The height of the region."},
+            {"name": "layout", "type": "enum<ReadbackLayout>", "documentation": "The layout of the pixels."}
+          ],
+          "returns": {"type": "object<GraphicsReadback>", "documentation": "The copy, which the caller releases."}
+        },
+        {
+          "name": "readBuffer",
+          "documentation": "Starts copying a range of a buffer that is a copy source, outside a pass and after the frame that wrote it was committed.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "buffer", "type": "handle<Buffer>", "documentation": "The buffer."},
+            {"name": "offset", "type": "u64", "documentation": "The bytes before the range, a multiple of 4."},
+            {"name": "size", "type": "u64", "documentation": "The size of the range, a positive multiple of 4."}
+          ],
+          "returns": {"type": "object<GraphicsReadback>", "documentation": "The copy, which the caller releases."}
+        },
+        {
+          "name": "getCaptureSupport",
+          "documentation": "Returns the tool that captures the frames of the device, which the process loads before the device exists.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [],
+          "returns": {"type": "struct<CaptureSupport>", "documentation": "The tool, whose sentence stays valid until the next call."}
+        },
+        {
+          "name": "getDynamicRange",
+          "documentation": "Returns the range of the swapchains of the device.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [],
+          "returns": {"type": "struct<DynamicRange>", "documentation": "The range, whose sentence stays valid until the next call."}
+        },
+        {
+          "name": "getGamut",
+          "documentation": "Returns the colors of the swapchains of the device.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [],
+          "returns": {"type": "struct<Gamut>", "documentation": "The gamut, whose sentence stays valid until the next call."}
+        },
+        {
+          "name": "beginCapture",
+          "documentation": "Starts recording every command of the device into a capture of its capture tool, between frames.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "path", "type": "string", "documentation": "The path of the capture without its extension, which the tool adds."}
+          ]
+        },
+        {
+          "name": "endCapture",
+          "documentation": "Ends the capture after the commit of the last frame that it records.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [],
+          "returns": {"type": "string", "documentation": "The path of the file that the tool wrote, which stays valid until the next call."}
+        },
+        {
+          "name": "release",
+          "documentation": "Ends the device with every object that it made.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
+        }
+      ]
+    },
+    {
+      "name": "GraphicsQueue",
+      "documentation": "A queue of the engine that runs work on its workers, one at a time in the order it was posted, on which a GPU device compiles and writes files. The object lasts for the call that hands it over, while the works that the call posted go on after it, and a device of the engine takes the queues of the engine alone.",
+      "lua": {
+        "reason": "A device starts before any script of the app runs and draws every frame, so only plugins of C and C++ make devices, and scripts draw through `haylen.graphics` and the modules of 2D and 3D."
+      },
+      "structs": [
+        {
+          "name": "Run",
+          "documentation": "What a work of the queue receives on the thread of its worker.",
+          "fields": [
+            {"name": "order", "type": "u64", "documentation": "The number of the work among those that this object took, from 1."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "post",
+          "documentation": "Runs a work once every work posted before it finished. The queue releases the work after it ran, on the thread that ran it, and a failure of the work reaches the app as an error of the engine.",
+          "thread": "any",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "work", "type": "callback<Run>", "documentation": "The work."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "GraphicsPreparation",
+      "documentation": "How far a GPU device came with the stages of a program that `prepareProgram` started.",
+      "lua": {
+        "reason": "A device starts before any script of the app runs and draws every frame, so only plugins of C and C++ make devices, and scripts draw through `haylen.graphics` and the modules of 2D and 3D."
+      },
+      "functions": [
+        {
+          "name": "isDone",
+          "documentation": "Whether making the program waits for no stage any more, also when one of them failed, whose reason `makeProgram` then gives.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "bool", "documentation": "Whether the stages compiled."}
+        },
+        {
+          "name": "release",
+          "documentation": "Lets go of the preparation, whose compilation goes on.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
+        }
+      ]
+    },
+    {
+      "name": "GraphicsReadback",
+      "documentation": "A copy of an image or a buffer to memory that the processor reads.",
+      "lua": {
+        "reason": "A device starts before any script of the app runs and draws every frame, so only plugins of C and C++ make devices, and scripts draw through `haylen.graphics` and the modules of 2D and 3D."
+      },
+      "structs": [
+        {
+          "name": "Copy",
+          "documentation": "What the copy holds.",
+          "fields": [
+            {"name": "finished", "type": "bool", "documentation": "Whether the GPU finished it."},
+            {"name": "bytes", "type": "bytes", "documentation": "The bytes, from the top row of an image, which stay valid until the copy is released."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "poll",
+          "documentation": "Returns the copy once the GPU finished it, without waiting, which the caller asks no more after that.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [],
+          "returns": {"type": "struct<Copy>", "documentation": "The copy."}
+        },
+        {
+          "name": "release",
+          "documentation": "Lets go of the copy.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
+        }
+      ]
+    },
+    {
+      "name": "GraphicsPacer",
+      "documentation": "Plays the frames of a window that its GPU device paces.",
+      "lua": {
+        "reason": "A device starts before any script of the app runs and draws every frame, so only plugins of C and C++ make devices, and scripts draw through `haylen.graphics` and the modules of 2D and 3D."
+      },
+      "functions": [
+        {
+          "name": "play",
+          "documentation": "Plays a frame, which the device asks for whenever the window can take one.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": []
+        },
+        {
+          "name": "release",
+          "documentation": "Lets go of the pacer, which plays no frame any more.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
+        }
+      ]
+    },
+    {
+      "name": "GlContext",
+      "documentation": "The context of OpenGL, OpenGL ES or WebGL2 that the platform makes with a window, since the pixel format of such a window is chosen before it opens.",
+      "lua": {
+        "reason": "A device starts before any script of the app runs and draws every frame, so only plugins of C and C++ make devices, and scripts draw through `haylen.graphics` and the modules of 2D and 3D."
+      },
+      "functions": [
+        {
+          "name": "makeCurrent",
+          "documentation": "Makes the context current on the frame thread.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": []
+        },
+        {
+          "name": "swapBuffers",
+          "documentation": "Shows what was drawn into the window.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": []
+        },
+        {
+          "name": "setSwapInterval",
+          "documentation": "Sets how many refreshes of the display each frame waits for.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "value", "type": "i32", "documentation": "The refreshes, 0 for none."}
+          ]
+        },
+        {
+          "name": "getProcAddress",
+          "documentation": "Returns the address of a function of the graphics API.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "name", "type": "string", "documentation": "The name of the function."}
+          ],
+          "returns": {"type": "u64", "documentation": "The address, or 0 for a function that the context lacks."}
+        },
+        {
+          "name": "getLossCount",
+          "documentation": "Returns how many losses of the context the platform heard of, by which a device tells whether its objects are gone.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "i32", "documentation": "The losses."}
+        },
+        {
+          "name": "showDisplayP3",
+          "documentation": "Shows the colors of the drawables of the context as encoded colors of Display P3 from the next frame.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [],
+          "returns": {"type": "string", "documentation": "The sentence that says why the platform cannot, or an empty text, which stays valid until the next call."}
+        },
+        {
+          "name": "getNativeHandles",
+          "documentation": "Returns the handles of the window system of the context, with the fields of the graphics APIs left empty.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [],
+          "returns": {"type": "struct<NativeHandles>", "documentation": "The handles."}
+        }
+      ]
+    },
+    {
+      "name": "WindowTransactions",
+      "documentation": "The transactions of a window that the platform hands a device whose swapchain joins none, such as the swapchain of Vulkan on Android. A frame that presents with the window draws into a buffer of the device, which the platform shows over the surface in the transaction that moves the native views of the frame, and the next frame that presents through the swapchain hides it again.",
+      "lua": {
+        "reason": "A device starts before any script of the app runs and draws every frame, so only plugins of C and C++ make devices, and scripts draw through `haylen.graphics` and the modules of 2D and 3D."
+      },
+      "enums": [
+        {
+          "name": "ColorSpace",
+          "documentation": "The color space of the colors of a frame.",
+          "values": [
+            {"name": "srgb", "documentation": "Encoded sRGB."},
+            {"name": "displayP3", "documentation": "Encoded Display P3."},
+            {"name": "extendedLinearSrgb", "documentation": "Linear sRGB of extended range."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Frame",
+          "documentation": "A frame that a buffer holds.",
+          "fields": [
+            {"name": "id", "type": "u32", "documentation": "The id that the device gives the buffer."},
+            {"name": "buffer", "type": "u64", "documentation": "The buffer of the platform, such as an `AHardwareBuffer` on Android."},
+            {"name": "fence", "type": "i32", "documentation": "The file descriptor of the fence that signals once the GPU drew it, which the platform takes, or -1."},
+            {"name": "turns", "type": "i32", "documentation": "The quarter turns of the buffer from the window."},
+            {"name": "width", "type": "i32", "documentation": "The width before the turn."},
+            {"name": "height", "type": "i32", "documentation": "The height before the turn."},
+            {"name": "colorSpace", "type": "enum<ColorSpace>", "documentation": "The color space of its colors."},
+            {"name": "opaque", "type": "bool", "documentation": "Whether its pixels are opaque."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "isAvailable",
+          "documentation": "Whether the window takes frames now.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [],
+          "returns": {"type": "bool", "documentation": "Whether it does."}
+        },
+        {
+          "name": "listen",
+          "documentation": "Sets the listener of the buffers.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "listener", "type": "object<WindowTransactionsListener>", "optional": true, "documentation": "The listener, which the caller keeps until it sets another one, or none."}
+          ]
+        },
+        {
+          "name": "isCommitted",
+          "documentation": "Whether the window showed the last frame that it took, so another one may follow.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "bool", "documentation": "Whether it did."}
+        },
+        {
+          "name": "present",
+          "documentation": "Shows the frame with the native views of the frame that records.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "frame", "type": "struct<Frame>", "documentation": "The frame."}
+          ]
+        },
+        {
+          "name": "preparePlainPresent",
+          "documentation": "Readies the next frame of the swapchain, which hides the frame that the window shows over it.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [],
+          "returns": {"type": "bool", "documentation": "Whether it is ready, while `false` means that the window has not shown the last frame that it took, so the frame presents with the window too."}
+        }
+      ]
+    },
+    {
+      "name": "WindowTransactionsListener",
+      "documentation": "Hears what a window did with the buffers of its transactions, from any thread.",
+      "lua": {
+        "reason": "A device starts before any script of the app runs and draws every frame, so only plugins of C and C++ make devices, and scripts draw through `haylen.graphics` and the modules of 2D and 3D."
+      },
+      "functions": [
+        {
+          "name": "released",
+          "documentation": "The window no longer shows a buffer once a fence signals.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "id", "type": "u32", "documentation": "The id of the buffer."},
+            {"name": "fence", "type": "i32", "documentation": "The file descriptor of the fence, which the listener takes, or -1 for a buffer that is free at once."}
+          ]
+        },
+        {
+          "name": "committed",
+          "documentation": "The window showed the last frame that it took.",
+          "thread": "any",
+          "errors": [],
+          "parameters": []
+        }
+      ]
+    },
+    {
+      "name": "DeviceFactory",
+      "documentation": "Makes the GPU devices of one graphics API, which a plugin adds to `haylen.gpu.Devices`: a device of an API that the build lacks, one that replaces the built-in device of its API or one that wraps the device under it, which `createUnder` makes.",
+      "lua": {
+        "reason": "A device starts before any script of the app runs and draws every frame, so only plugins of C and C++ make devices, and scripts draw through `haylen.graphics` and the modules of 2D and 3D."
+      },
+      "structs": [
+        {
+          "name": "NamedRequester",
+          "documentation": "Something that an owner asks of the device before it exists.",
+          "fields": [
+            {"name": "owner", "type": "string", "documentation": "The name of the owner that the sentences of the errors give, such as `The OpenXR runtime`."},
+            {"name": "requester", "type": "object<DeviceRequester>", "documentation": "The requester, whose `request` tells what the owner asks of the API and whose `answer` hears an optional request that the device leaves out. A device whose required request it cannot meet fails with a sentence that names the owner. A requester that the engine hands a factory lasts for the call, and one that a plugin makes for the device under its factory lasts as long as that device. Nobody releases either one."}
+          ]
+        },
+        {
+          "name": "Options",
+          "documentation": "How a device starts.",
+          "fields": [
+            {"name": "offscreen", "type": "bool", "documentation": "Whether the device draws into no window, so its surface says nothing."},
+            {"name": "validation", "type": "bool", "documentation": "Whether it turns on the validation of its graphics API and the labels of its objects."},
+            {"name": "adapter", "type": "enum<Adapter>", "documentation": "Which adapter it draws with."},
+            {"name": "extendedRange", "type": "bool", "documentation": "Whether its swapchains hold extended range, whose pixels are half floats where 1 is the white of standard content."},
+            {"name": "displayP3", "type": "bool", "documentation": "Whether its swapchains show the colors of Display P3."},
+            {"name": "xrCompatible", "type": "bool", "documentation": "Whether it draws the sessions of the XR device of the system."},
+            {"name": "pipelineFolder", "type": "string", "documentation": "The folder where the device keeps the pipelines that its driver compiled for the next run of the app, or an empty text for a device that keeps none."},
+            {"name": "pipelineBuild", "type": "string", "documentation": "The build of the app, whose files no other build reads."},
+            {"name": "requesters", "type": "list<struct<NamedRequester>>", "documentation": "What the owners that draw with the device ask of it, in the order the platform gathered them."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "prepare",
+          "documentation": "Starts what the device needs before `create`, such as an adapter that arrives in a later turn of the event loop. The platform calls it before it opens the window and in every frame until it answers `true`.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "options", "type": "struct<Options>", "documentation": "How the device starts."}
+          ],
+          "returns": {"type": "bool", "documentation": "Whether `create` can run now."}
+        },
+        {
+          "name": "create",
+          "documentation": "Makes a device. A failure makes the platform try the next graphics API of the order of the app and log the sentence.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "surface", "type": "struct<GraphicsDevice.Surface>", "documentation": "The window that it draws into."},
+            {"name": "options", "type": "struct<Options>", "documentation": "How it starts."}
+          ],
+          "returns": {"type": "object<GraphicsDevice>", "documentation": "The device, which the engine releases."}
+        },
+        {
+          "name": "release",
+          "documentation": "Lets go of the factory, whose devices live on until each is released.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
+        }
+      ]
     }
   ],
   "services": [
@@ -802,6 +2547,7 @@
             {"name": "depthReadsBesideComparisons", "type": "bool", "documentation": "Whether a draw that samples a depth image without a comparison keeps the comparisons of its other samplers."},
             {"name": "zeroToOneDepth", "type": "bool", "documentation": "Whether the range of depth in clip space is `0` to `1`, rather than `-1` to `1`."},
             {"name": "independentBlend", "type": "bool", "documentation": "Whether each color target of a pipeline takes a blend and a write mask of its own."},
+            {"name": "depthResolves", "type": "u32", "documentation": "The modes of `DepthResolve` that a pass resolves a multisampled depth attachment with, as bits from the first mode on."},
             {"name": "memorylessAttachments", "type": "bool", "documentation": "Whether transient images take no memory, as on tile GPUs."},
             {"name": "mobileGpu", "type": "bool", "documentation": "Whether the GPU is the one of a phone, a tablet, a television or a headset, which a page does not tell."},
             {"name": "gpuTiming", "type": "bool", "documentation": "Whether the device measures the time that the GPU takes for each frame."},
@@ -832,6 +2578,8 @@
             {"name": "multiview", "type": "bool", "documentation": "Whether programs whose vertex stages require multiview run."},
             {"name": "shadingRateTile", "type": "i32", "documentation": "The side in pixels of the tiles whose shading rate a pass reads from an image, 0 without variable rate shading by an image."},
             {"name": "externalImages", "type": "bool", "documentation": "Whether the device draws into images that an owner outside it made."},
+            {"name": "externalFramebuffers", "type": "bool", "documentation": "Whether the device draws into framebuffers of OpenGL, OpenGL ES or WebGL2 that an owner outside it made."},
+            {"name": "foveatedImages", "type": "bool", "documentation": "Whether the device draws into images outside it that carry the foveation of an XR runtime."},
             {"name": "frameImports", "type": "u32", "documentation": "The kinds of buffers of the platform whose frames the device samples without a copy, as bits whose values are 1 shifted left by the value of each `FrameKind`, 0 on a device that imports none."},
             {"name": "frameFormats", "type": "u32", "documentation": "The formats of the frames that the device imports, as bits whose values are 1 shifted left by the value of each `FrameFormat`."},
             {"name": "maxUniformBlockSize", "type": "u64", "documentation": "The most bytes of one uniform block of a program."}
@@ -1013,6 +2761,78 @@
               "type": "handle<DeviceRequester>",
               "documentation": "The handle of the requester."
             }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Devices",
+      "kind": "registry",
+      "documentation": "The devices of every graphics API, which the platform tries in the order of the app when it opens its window. The devices of the build lie under every factory that plugins of the process add, and the factory added last answers for its API while its owner lasts. A device that is lost is replaced through the same factory, on which the app goes on with its objects.",
+      "lua": {
+        "reason": "A device starts before any script of the app runs and draws every frame, so only plugins of C and C++ make devices, and scripts draw through `haylen.graphics` and the modules of 2D and 3D."
+      },
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds a factory of the devices of a graphics API over the factories that the API had, under an owner whose end removes it. The devices that start from then on come from it.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "api", "type": "enum<Api>", "documentation": "The graphics API, any but `none`."},
+            {"name": "factory", "type": "object<DeviceFactory>", "documentation": "The factory, which the engine releases once it leaves."},
+            {"name": "owner", "type": "owner", "documentation": "The owner of the factory, or 0 for a factory that stays until it is removed."}
+          ],
+          "returns": {"type": "handle<DeviceFactory>", "documentation": "The handle of the factory, which `remove`, `prepareUnder` and `createUnder` take."}
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a factory, while the devices that it made live on until each is released.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "factory", "type": "handle<DeviceFactory>", "documentation": "The handle of the factory."}
+          ]
+        },
+        {
+          "name": "listApis",
+          "documentation": "Writes the graphics APIs that have a device, in the order the platforms prefer.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "apis", "type": "sink<ApiEntry>", "documentation": "The sink of the graphics APIs."}
+          ]
+        },
+        {
+          "name": "prepareUnder",
+          "documentation": "Prepares the device of the factory under another one, which the `prepare` of a factory that wraps it calls.",
+          "thread": "frame",
+          "errors": ["failed", "stale", "unsupported"],
+          "parameters": [
+            {"name": "factory", "type": "handle<DeviceFactory>", "documentation": "The handle of the factory above."},
+            {"name": "options", "type": "struct<DeviceFactory.Options>", "documentation": "How the device starts."}
+          ],
+          "returns": {"type": "bool", "documentation": "Whether `createUnder` can run now."}
+        },
+        {
+          "name": "createUnder",
+          "documentation": "Makes the device of the factory under another one, which the `create` of a factory that wraps it calls. Fails with `failed` when no device lies under it or the device cannot start.",
+          "thread": "frame",
+          "errors": ["failed", "stale", "unsupported"],
+          "parameters": [
+            {"name": "factory", "type": "handle<DeviceFactory>", "documentation": "The handle of the factory above."},
+            {"name": "surface", "type": "struct<GraphicsDevice.Surface>", "documentation": "The window that the device draws into."},
+            {"name": "options", "type": "struct<DeviceFactory.Options>", "documentation": "How it starts."}
+          ],
+          "returns": {"type": "object<GraphicsDevice>", "documentation": "The device, which the caller releases."}
+        }
+      ],
+      "structs": [
+        {
+          "name": "ApiEntry",
+          "documentation": "A graphics API that has a device.",
+          "fields": [
+            {"name": "api", "type": "enum<Api>", "documentation": "The graphics API."}
           ]
         }
       ]

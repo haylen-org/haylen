@@ -40,6 +40,9 @@ class Devices final {
     // Makes the devices of the API with the provider until the owner ends, over the providers that the API had. Throws `std::runtime_error` for the API `none`.
     static void add(Api api, std::unique_ptr<Provider> provider, core::Lifetime owner);
 
+    // Takes out a provider that was added, whose devices go on without it. Does nothing for one that left.
+    static void remove(const Provider& provider) noexcept;
+
     // Whether the API draws through a `GlContext` that the platform creates with the window.
     [[nodiscard]] static bool usesGlContext(Api api) noexcept;
 

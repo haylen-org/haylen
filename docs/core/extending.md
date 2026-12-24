@@ -569,6 +569,7 @@ The services `haylen.graphics3d.Materials3D` and `Parameters3D` make materials a
 | Registry | What a plugin adds | Lua | Example |
 | --- | --- | --- | --- |
 | `haylen.gpu.DeviceRequests` | What the GPU device needs as it starts. | - | [The creation of the device](../graphics/rhi.md#the-creation-of-the-device) |
+| `haylen.gpu.Devices` | The device of a graphics API, or a wrapper of the device that it has. | - | [A device of a plugin](../graphics/rhi.md#a-device-of-a-plugin) |
 | `haylen.graphics.FrameSources` | Renderers that join the frame. | - | [Frame sources](../graphics/rendering.md#frame-sources-of-plugins-of-any-language) |
 | `haylen.graphics.ImageDecoders` | Image formats. | - | [Image formats of plugins](../graphics/rendering.md#image-formats-of-plugins) |
 | `haylen.graphics.OutputTaps` | Readers of the images that the app shows. | - | [Taps of outputs](../graphics/rendering.md#taps-of-outputs) |

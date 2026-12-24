@@ -16,6 +16,9 @@ class ContractDeviceRequester final : public DeviceRequests::Requester {
     ContractDeviceRequester(const ContractDeviceRequester&) = delete;
     ContractDeviceRequester& operator=(const ContractDeviceRequester&) = delete;
 
+    // Asks a requester of a plugin, which stays with the plugin and lasts as long as the device that starts with its request. The name is the owner that the sentences of the errors give.
+    [[nodiscard]] static std::optional<DeviceRequest> ask(DeviceRequesterClient requester, Api api, std::string owner);
+
     [[nodiscard]] std::optional<DeviceRequest> request(Api api) override;
     void answer(Api api, Outcome outcome, const std::string& reason) override;
 
@@ -27,7 +30,7 @@ class ContractDeviceRequester final : public DeviceRequests::Requester {
     [[nodiscard]] static DeviceRequest::Vulkan& getVulkan(DeviceRequest& request);
 
     // Gives the request the calls of the requester that make the objects of Vulkan.
-    void addVulkanCalls(DeviceRequest::Vulkan& vulkan) const;
+    static void addVulkanCalls(DeviceRequesterClient requester, DeviceRequest::Vulkan& vulkan);
 
     DeviceRequesterClient client;
     std::string owner;

@@ -1,8 +1,8 @@
 #pragma once
 
 #include <span>
-#include <vector>
 
+#include "gpu/DescriptionReader.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/gpu/NativeInteropProvider.hpp"
 
@@ -25,16 +25,10 @@ class NativeInteropService final : public gpu::NativeInteropProvider {
     void endScope(std::span<const HaylenGpuNativeInteropUse> left) override;
 
   private:
-    static constexpr std::string_view kStale = "The image or the buffer that the native call names is gone. Name an image or a buffer that the engine handed the plugin and that still exists.";
-    static constexpr std::string_view kInvalid = "The native scope breaks the rules of the GPU device. A scope begins between passes or inside a pass, outside a bundle, a compute pass and another scope, names each image or buffer once and none inside a pass, and ends once with each of its uses.";
-
     Device* device = nullptr;
-    // The uses of the call that converts them, kept so a call allocates nothing once the uses of a frame fit.
-    std::vector<gpu::Device::NativeUse> converted;
+    gpu::DescriptionReader reader;
 
     [[nodiscard]] gpu::Device& getGpu() const noexcept;
-    [[nodiscard]] std::span<const gpu::Device::NativeUse> convert(std::span<const HaylenGpuNativeInteropUse> uses);
-    template <typename Call> static decltype(auto) translate(Call&& call);
 };
 
 } // namespace haylen::graphics

@@ -54,4 +54,24 @@ Device::ExternalFrame PlatformFrames::make(const PlatformFrame& frame, core::Inp
     // clang-format on
 }
 
+PlatformFrame PlatformFrames::describe(const Device::ExternalFrame& frame) noexcept {
+    return {
+        .kind = frame.kind,
+        .handle = frame.handle,
+        .width = static_cast<std::uint32_t>(frame.width),
+        .height = static_cast<std::uint32_t>(frame.height),
+        .format = frame.format,
+        .matrix = frame.matrix,
+        .range = frame.range,
+        .stride = frame.stride,
+        .offset = frame.offset,
+        .chromaHandle = frame.chromaHandle,
+        .chromaStride = frame.chromaStride,
+        .chromaOffset = frame.chromaOffset,
+        .modifier = frame.modifier,
+        .fence = frame.fence,
+        .fenceValue = frame.fenceValue,
+    };
+}
+
 } // namespace haylen::gpu

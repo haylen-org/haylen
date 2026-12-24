@@ -408,6 +408,7 @@ The kernel provides these services, which no plugin removes:
 | `haylen.core.Plugins` | The plugins of the set of the process and of the engine, in the order they start. |
 | `haylen.core.Process` | Ends the process while it launches, as [the early exit](#the-early-exit) describes. |
 | `haylen.gpu.DeviceRequests` | Adds the requesters of the GPU device under an owner, which the player asks for extensions, features, layers, the adapter and libraries before it creates the device of each graphics API, as [the creation of the device](../graphics/rhi.md#the-creation-of-the-device) describes. |
+| `haylen.gpu.Devices` | Adds the factories of the GPU devices of a graphics API under an owner, over the devices of the build, so a plugin of the process brings a device of its own or wraps the one under it, as [a device of a plugin](../graphics/rhi.md#a-device-of-a-plugin) describes. |
 
 Each engine provides these services to the plugins of the engine:
 

@@ -12,6 +12,7 @@
 #include "core/kernel/ServiceRegistry.hpp"
 #include "haylen/core/EmbeddingClient.hpp"
 #include "haylen/core/Names.hpp"
+#include "haylen/gpu/DevicesClient.hpp"
 #include "haylen/platform/SystemClient.hpp"
 #include "haylen/platform/SystemDisplaysClient.hpp"
 #include "haylen/platform/UserDataClient.hpp"
@@ -66,6 +67,7 @@ Process::Process(const Runtime& value) : bridgeHandlers(kernel.getLifetimes().ge
 
     runtimePlugin = std::move(plugin);
     kernel.getServices().set(core::EmbeddingClient::kName, embedding.getObject());
+    kernel.getServices().set(gpu::DevicesClient::kName, devices.getObject());
     current = this;
 }
 

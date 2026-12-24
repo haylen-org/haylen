@@ -566,6 +566,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/debug/TypeInspector.cpp
   src/gpu/ContractDeviceRequester.cpp
   src/gpu/ContractError.cpp
+  src/gpu/DescriptionReader.cpp
+  src/gpu/DescriptionWriter.cpp
   src/gpu/DeviceRequests.cpp
   src/gpu/DeviceRequestsService.cpp
   src/gpu/EmbeddedDevice.cpp

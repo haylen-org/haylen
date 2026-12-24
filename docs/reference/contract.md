@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 343 of the contract.
+The engine follows version 344 of the contract.
 
 ## The context ai
 
@@ -3517,6 +3517,878 @@ What the requester makes the Vulkan device with.
 | `info` | `u64` | The address of the `VkDeviceCreateInfo` that the device made, with the extensions and the features of every request. |
 | `getInstanceProcAddress` | `u64` | The address of `vkGetInstanceProcAddr` of the Vulkan loader. |
 
+### `haylen.gpu.GraphicsDevice`
+
+An interface. A GPU device: the buffers, images, samplers, programs and pipelines that the renderers of the engine make, and the passes, draws and dispatches they record, with no type of the graphics API behind it. The engine draws every frame through one of them, so a plugin that makes one draws the whole engine through a graphics API or a driver of its own, and one that wraps the device under it changes a call and forwards the rest. Every function runs on the frame thread, and a call that breaks the rules of the device fails with `failed`. The structs and bytes that a call receives last for the call alone. The C++ layer calls it through `gpu::GraphicsDeviceClient` and implements it through `gpu::GraphicsDeviceProvider`.
+
+In Lua: A device starts before any script of the app runs and draws every frame, so only plugins of C and C++ make devices, and scripts draw through `haylen.graphics` and the modules of 2D and 3D.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getApi()` | `enum<Api>` | `frame` | None | Returns the graphics API that the device draws through. |
+| `getLanguage()` | `enum<Language>` | `frame` | None | Returns the shader language that the device runs. |
+| `getCapabilities()` | `struct<Device.Capabilities>` | `frame` | None | Returns what the device can do, which stays the same while it lives. |
+| `getFormatSupport(format: enum<PixelFormat>)` | `struct<FormatSupport>` | `frame` | None | Returns what the device does with a pixel format, which stays the same while it lives. |
+| `getNativeHandles()` | `struct<NativeHandles>` | `frame` | None | Returns the objects of the graphics API that the device draws with. |
+| `getNativeImage(image: handle<Image>)` | `struct<NativeInterop.Image>` | `frame` | `failed`, `stale` | Returns the object of the graphics API behind an image, as `getImage` of `haylen.gpu.NativeInterop` does. Fails with `stale` for an image that the device does not have. |
+| `getNativeBuffer(buffer: handle<Buffer>)` | `struct<NativeInterop.Buffer>` | `frame` | `failed`, `stale` | Returns the object of the graphics API behind a buffer, as `getBuffer` of `haylen.gpu.NativeInterop` does. Fails with `stale` for a buffer that the device does not have. |
+| `beginNativeScope(uses: list<struct<NativeInterop.Use>>)` | `struct<NativeInterop.Scope>` | `frame` | `failed`, `invalid`, `stale`, `unsupported` | Begins a native scope, as `beginScope` of `haylen.gpu.NativeInterop` describes. Until its end every call that records breaks the rules of the device. Fails with `stale` for an image or a buffer that the device does not have and with `invalid` for a scope that breaks the rules of native scopes. |
+| `endNativeScope(left: list<struct<NativeInterop.Use>>)` | Nothing | `frame` | `failed`, `invalid`, `stale`, `unsupported` | Ends the native scope. Fails with `stale` and `invalid` as `beginNativeScope` does. |
+| `getAdapterName()` | `string` | `frame` | `failed` | Returns the name of the GPU as its graphics API reports it, or an empty text. |
+| `getFrameTime()` | `struct<FrameTime>` | `frame` | None | Returns the time of the last frame that the GPU finished, on a device with `gpuTiming`. |
+| `setPassTiming(enabled: bool)` | Nothing | `frame` | `failed` | Measures the passes of the frames that begin from now on, or stops, on a device with `passTiming`, while every other device ignores it. |
+| `readPassTimes(times: sink<PassTime>)` | Nothing | `frame` | None | Writes the times of the passes of the last frame that the GPU finished, in the order they ran, without waiting. |
+| `getInputAge()` | `f64` | `frame` | None | Returns the seconds from the moment the platform read the input of the last frame that the window showed until the display showed it, where the graphics API reports it. |
+| `readPools(pools: sink<Pool>)` | Nothing | `frame` | `failed` | Writes how many objects of each kind exist. |
+| `getSpareBytes()` | `u64` | `frame` | None | Returns the bytes of memory that the device holds for later beyond what its objects take, which `trim` gives back. |
+| `isLost()` | `bool` | `frame` | None | Whether the device stopped working, such as after a reset of the GPU, after which the platform makes a new one that takes over its objects. A lost device records nothing and fails its reads, and each object that it is asked to make takes a handle of its own, under which the new device makes it. |
+| `makeBuffer(options: struct<BufferOptions>)` | `handle<Buffer>` | `frame` | `failed`, `unsupported` | Makes a buffer. |
+| `makeImage(options: struct<ImageOptions>)` | `handle<Image>` | `frame` | `failed`, `unsupported` | Makes an image. |
+| `makeSampler(options: struct<SamplerOptions>)` | `handle<Sampler>` | `frame` | `failed`, `unsupported` | Makes a sampler. |
+| `makeProgram(options: struct<ProgramOptions>)` | `handle<Program>` | `frame` | `failed`, `unsupported` | Makes a program. |
+| `makePipeline(options: struct<PipelineOptions>)` | `handle<Pipeline>` | `frame` | `failed`, `unsupported` | Makes a pipeline of draws. |
+| `makeComputePipeline(options: struct<ComputePipelineOptions>)` | `handle<Pipeline>` | `frame` | `failed`, `unsupported` | Makes a pipeline of dispatches, on a device with `compute`. |
+| `makeView(options: struct<ViewOptions>)` | `handle<Image>` | `frame` | `failed`, `unsupported` | Makes a view of an image, on a device with `imageViews`. Destroying the image destroys its views with it. |
+| `importImage(image: struct<ExternalImage>)` | `handle<Image>` | `frame` | `failed`, `unsupported` | Makes an image over an image that something outside the device owns, on a device with `externalImages`, and for a framebuffer with `externalFramebuffers`. Destroying it leaves the image of its owner as it was. |
+| `importFrame(frame: struct<ExternalFrame>)` | `handle<Image>` | `frame` | `failed`, `unsupported` | Makes a texture of one mip level over a frame of a buffer of the platform, whose kind and format the capabilities `frameImports` and `frameFormats` hold. |
+| `prepareProgram(program: struct<ProgramOptions>, queue: object<GraphicsQueue>)` | `object<GraphicsPreparation> or none` | `frame` | `failed`, `unsupported` | Starts compiling the stages of a program that `makeProgram` makes later, where the graphics API compiles them apart. The device copies what it needs from the options before the call returns. |
+| `getPipelineState(pipeline: handle<Pipeline>)` | `enum<PipelineState>` | `frame` | `failed` | Returns how far the device came with a pipeline, which a pass applies only once it is `ready`. |
+| `getPipelineCounts()` | `struct<PipelineCounts>` | `frame` | None | Returns how many pipelines the device made since it started. |
+| `keepPipelines(queue: object<GraphicsQueue>)` | Nothing | `frame` | `failed` | Writes what the driver compiled since the last call into the files that the options of the device name, on the queue, from which the next run of the app takes it. |
+| `makeQuerySet(options: struct<QuerySetOptions>)` | `handle<QuerySet>` | `frame` | `failed`, `unsupported` | Makes a set of occlusion queries, on a device with `occlusionQueries`. |
+| `getOcclusion(queries: handle<QuerySet>, index: i32)` | `enum<Occlusion>` | `frame` | `failed` | Returns whether any sample of the draws of a query passed the depth and stencil tests in the last frame that ran it and that the GPU finished, without waiting. |
+| `continueHandles(losses: u32, slots: u64)` | Nothing | `frame` | None | Starts the handles of a device that replaces a lost one past those of the devices lost before it, before it makes any object, so a handle that anything still keeps from them names nothing here, while an object made with the `kept` of its options takes that handle again. |
+| `getLastSlot()` | `u64` | `frame` | None | Returns the largest number of a slot that a handle of the device names. |
+| `destroyBuffer(buffer: handle<Buffer>)` | Nothing | `frame` | None | Destroys a buffer once the frames in flight that use it finished on the GPU. |
+| `destroyImage(image: handle<Image>)` | Nothing | `frame` | None | Destroys an image or a view once the frames in flight that use it finished on the GPU. |
+| `destroySampler(sampler: handle<Sampler>)` | Nothing | `frame` | None | Destroys a sampler once the frames in flight that use it finished on the GPU. |
+| `destroyProgram(program: handle<Program>)` | Nothing | `frame` | None | Destroys a program, whose pipelines go on drawing once the frames in flight that use it finished on the GPU. |
+| `destroyPipeline(pipeline: handle<Pipeline>)` | Nothing | `frame` | None | Destroys a pipeline once the frames in flight that use it finished on the GPU. |
+| `destroyBundle(bundle: handle<Bundle>)` | Nothing | `frame` | None | Destroys a bundle once the frames in flight that use it finished on the GPU. |
+| `destroyQuerySet(queries: handle<QuerySet>)` | Nothing | `frame` | None | Destroys a set of queries once the frames in flight that use it finished on the GPU. |
+| `writeBuffer(buffer: handle<Buffer>, offset: u64, data: bytes)` | Nothing | `frame` | `failed` | Writes data into a buffer that is not immutable, outside a pass. |
+| `copyBuffer(source: handle<Buffer>, sourceOffset: u64, destination: handle<Buffer>, destinationOffset: u64, size: u64)` | Nothing | `frame` | `failed` | Copies bytes from a copy source into a copy destination, outside a pass. |
+| `copyBlocks(source: handle<Buffer>, offset: u64, destination: handle<Image>, mipLevel: i32, layer: i32)` | Nothing | `frame` | `failed` | Copies the blocks of a whole mip level and layer from a storage buffer that is a copy source into a dynamic image of a block compressed format with `blockCopies` or into a shading rate image, outside a pass. Every row takes the bytes of its blocks rounded up to a multiple of 256. |
+| `writeImages(writes: list<struct<ImageWrite>>)` | Nothing | `frame` | `failed`, `unsupported` | Replaces the pixels of regions of dynamic images, every image of a frame in one call before its first pass and its first `generateMipmaps`. No two writes reach the same pixel, so they run in any order. |
+| `generateMipmaps(image: handle<Image>)` | Nothing | `frame` | `failed` | Fills every smaller mip level of an image from its first level, outside a pass. |
+| `beginPass(options: struct<PassOptions>)` | Nothing | `frame` | `failed`, `unsupported` | Begins a pass, with a viewport and a scissor over its attachments, a stencil reference of 0 and a transparent blend color. |
+| `getPassTurns()` | `i32` | `frame` | None | Returns the quarter turns by which the draws of the pass turn their positions in clip space, which only a swapchain pass on a turned display has, while the device turns their viewports and scissors itself. |
+| `applyViewport(pixels: rect)` | Nothing | `frame` | `failed` | Sets the viewport of the draws after it. |
+| `applyScissor(pixels: rect)` | Nothing | `frame` | `failed` | Sets the scissor of the draws after it. |
+| `applyPipeline(pipeline: handle<Pipeline>)` | Nothing | `frame` | `failed` | Sets the pipeline of the draws after it, which is `ready`. |
+| `applyBindings(bindings: struct<Bindings>)` | Nothing | `frame` | `failed`, `unsupported` | Sets what the draws after it read. |
+| `applyUniforms(slot: i32, data: bytes)` | Nothing | `frame` | `failed` | Gives a uniform block of the pipeline its bytes for the draws after it. |
+| `applyStencilReference(value: u32)` | Nothing | `frame` | `failed` | Sets the reference of the stencil test of the draws after it. |
+| `applyBlendColor(value: color)` | Nothing | `frame` | `failed` | Sets the blend color of the draws after it. |
+| `draw(first: i32, count: i32, instances: i32)` | Nothing | `frame` | `failed` | Draws vertices, or indices with a pipeline that has them. |
+| `drawIndirect(draws: struct<IndirectDraws>)` | Nothing | `frame` | `failed`, `unsupported` | Draws the records of a buffer, on a device with `indirectBuffers`. |
+| `endPass()` | Nothing | `frame` | `failed` | Ends the pass. |
+| `beginOcclusionQuery(index: i32)` | Nothing | `frame` | `failed` | Runs a query of the set of the pass over the draws until its end. Queries never nest. |
+| `endOcclusionQuery()` | Nothing | `frame` | `failed` | Ends the query. |
+| `beginBundle(options: struct<BundleOptions>)` | Nothing | `frame` | `failed`, `unsupported` | Begins to record a bundle outside a pass, which takes `applyPipeline`, `applyBindings`, `draw` and `drawIndirect` alone and which passes of later frames run with one call. |
+| `endBundle()` | `handle<Bundle>` | `frame` | `failed` | Ends the bundle. |
+| `runBundle(bundle: handle<Bundle>)` | Nothing | `frame` | `failed` | Runs a bundle in the pass that is open, which it leaves without a pipeline and without bindings. |
+| `beginComputePass(label: string)` | Nothing | `frame` | `failed` | Begins a pass of dispatches between the passes of draws, on a device with `compute`. |
+| `applyComputePipeline(pipeline: handle<Pipeline>)` | Nothing | `frame` | `failed` | Sets the pipeline of the dispatches after it. |
+| `applyComputeBindings(bindings: struct<Bindings>)` | Nothing | `frame` | `failed`, `unsupported` | Sets what the dispatches after it read and write. |
+| `dispatch(x: i32, y: i32, z: i32)` | Nothing | `frame` | `failed` | Runs the compute program in workgroups. |
+| `dispatchIndirect(buffer: handle<Buffer>, offset: u64)` | Nothing | `frame` | `failed` | Runs the compute program in the workgroups that a buffer names. |
+| `endComputePass()` | Nothing | `frame` | `failed` | Ends the pass of dispatches. |
+| `pushDebugGroup(name: string)` | Nothing | `frame` | `failed` | Names the commands until the matching pop in the captures and traces of GPU debuggers. |
+| `popDebugGroup()` | Nothing | `frame` | `failed` | Ends the last group. |
+| `commit()` | Nothing | `frame` | `failed` | Submits the passes of the frame and presents the swapchain of every surface that a pass drew into. |
+| `presentWithWindow()` | Nothing | `frame` | `failed` | Presents the swapchains of the frame that records in one transaction with the changes of the window in the same frame, where the graphics API or the platform offers it. A device without such a transaction presents as always. |
+| `waitForDisplay()` | Nothing | `frame` | `failed` | Waits until every surface that the frames since the last wait presented can take another frame, which the platform calls between frames before it reads the input of the next one. |
+| `canTakeFrame()` | `bool` | `frame` | None | Whether the GPU can take another frame without the device waiting for its frames in flight, which a device that waits by itself always answers with `true`. |
+| `paceWindow(framesPerSecond: i32, pacer: object<GraphicsPacer> or none)` | `bool` | `frame` | `failed` | Paces the frames of the window where the graphics API does so itself, such as through a display link, by calling `play` of the pacer whenever the window can take another frame. |
+| `trim()` | Nothing | `frame` | `failed` | Gives back to the system the memory that the device holds for later, outside a pass and without waiting for the GPU. |
+| `resizeSurface(surface: i32, size: struct<Size>)` | Nothing | `frame` | `failed`, `unsupported` | Makes the swapchain of a surface follow a new size from the next frame. |
+| `setVsync(value: bool)` | Nothing | `frame` | `failed` | Makes the swapchains of the window and of every surface beyond it wait for the refresh of their display before they show a frame, or show it without the wait, from the next frame. A surface that comes later follows the `vsync` of its `Surface`. |
+| `detachSurface()` | Nothing | `frame` | `failed` | Lets go of the window while the platform has none, such as an app of Android in the background, keeping every object. |
+| `attachSurface(surface: struct<Surface>)` | Nothing | `frame` | `failed`, `unsupported` | Takes the new window after `detachSurface`. A device of OpenGL, OpenGL ES or WebGL2 keeps its objects in the context of the first window, so the new one names the same context. |
+| `addSurface(surface: struct<Surface>)` | `i32` | `frame` | `failed`, `unsupported` | Makes a swapchain on a surface beyond the window, such as a window on another display, with the formats and samples of the swapchain of the window. |
+| `removeSurface(surface: i32)` | Nothing | `frame` | `failed` | Lets go of a surface that `addSurface` made. |
+| `readImage(image: handle<Image>, width: i32, height: i32, layout: enum<ReadbackLayout>)` | `object<GraphicsReadback>` | `frame` | `failed`, `unsupported` | Starts copying a region of the first mip level and layer of a render target, from its top row and its first column, after the frame that renders it was committed. |
+| `readBuffer(buffer: handle<Buffer>, offset: u64, size: u64)` | `object<GraphicsReadback>` | `frame` | `failed` | Starts copying a range of a buffer that is a copy source, outside a pass and after the frame that wrote it was committed. |
+| `getCaptureSupport()` | `struct<CaptureSupport>` | `frame` | `failed` | Returns the tool that captures the frames of the device, which the process loads before the device exists. |
+| `getDynamicRange()` | `struct<DynamicRange>` | `frame` | `failed` | Returns the range of the swapchains of the device. |
+| `getGamut()` | `struct<Gamut>` | `frame` | `failed` | Returns the colors of the swapchains of the device. |
+| `beginCapture(path: string)` | Nothing | `frame` | `failed` | Starts recording every command of the device into a capture of its capture tool, between frames. |
+| `endCapture()` | `string` | `frame` | `failed` | Ends the capture after the commit of the last frame that it records. |
+| `release()` | Nothing | `frame` | None | Ends the device with every object that it made. |
+
+#### The enum `GraphicsDevice.Occlusion` of gpu
+
+What an occlusion query answers.
+
+| Value | Description |
+| --- | --- |
+| `pending` | No frame that ran the query finished yet. |
+| `hidden` | No sample passed. |
+| `visible` | A sample passed. |
+
+#### The struct `GraphicsDevice.FormatSupport` of gpu
+
+What the device does with one pixel format.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `sample` | `bool` | Whether textures of the format are made and sampled. |
+| `filter` | `bool` | Whether samplers filter it linearly, while a format without it reads through slots of `unfilterableFloat`. |
+| `render` | `bool` | Whether passes draw into it. |
+| `blend` | `bool` | Whether draws blend into it. |
+| `storage` | `bool` | Whether compute programs write it as a storage image. |
+| `mipmaps` | `bool` | Whether `generateMipmaps` fills its smaller mip levels. |
+| `blockCopies` | `bool` | Whether its dynamic images take the blocks that compute programs encode through `copyBlocks`. |
+| `compareFilter` | `bool` | Whether samplers with a comparison filter it linearly, as the soft edges of shadow maps need. |
+| `sampleCounts` | `u32` | The sample counts that its attachments take, as bits whose values are the counts, so 5 holds one sample and four. |
+| `sampledCounts` | `u32` | The sample counts above one that programs read sample by sample, as bits whose values are the counts. |
+
+#### The struct `GraphicsDevice.Size` of gpu
+
+The size of a surface in pixels.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `width` | `i32` | The width of the drawable that the passes draw into. |
+| `height` | `i32` | The height of the drawable. |
+| `windowWidth` | `i32` | The width of the window that shows the drawable, which is larger while the app caps its pixel density. |
+| `windowHeight` | `i32` | The height of the window. |
+
+#### The struct `GraphicsDevice.Surface` of gpu
+
+A window that a device draws into, as the platform hands it over.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `kind` | `enum<SurfaceKind>` | What the native handles are. |
+| `layer` | `u64` | The layer of the surface kinds that have one. |
+| `window` | `u64` | The window of the surface kinds that have one. |
+| `display` | `u64` | The display of the surface kinds that have one. |
+| `canvas` | `string` | The selector of the canvas of a page. |
+| `gl` | `object<GlContext> or none` | The context of OpenGL, OpenGL ES or WebGL2 that the platform made with the window, or none for the other graphics APIs. It lasts as long as the surface. |
+| `size` | `struct<Size>` | The size of the drawable and of its window. |
+| `sampleCount` | `i32` | The samples of each pixel of the swapchain. |
+| `vsync` | `bool` | Whether the frames wait for the refresh of the display. |
+| `transparent` | `bool` | Whether the window shows what lies behind it through the alpha of its pixels, which are premultiplied. |
+| `transactions` | `object<WindowTransactions> or none` | The transactions of the window, through which a device whose swapchain joins none presents the frames that move native views, or none where the platform offers none. They last as long as the surface. |
+
+#### The struct `GraphicsDevice.BufferUsage` of gpu
+
+What a buffer serves as. A uniform buffer is nothing else besides the source and the destination of copies, and an index buffer is no vertex buffer.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `vertex` | `bool` | The vertices of draws. |
+| `index` | `bool` | The indices of draws. |
+| `uniform` | `bool` | The bytes of uniform blocks. |
+| `storage` | `bool` | A storage buffer that stages read and compute programs write. |
+| `indirect` | `bool` | The arguments of indirect draws and dispatches. |
+| `copySource` | `bool` | The source of copies, a readback among them. |
+| `copyDestination` | `bool` | The destination of copies. |
+
+#### The struct `GraphicsDevice.BufferOptions` of gpu
+
+A buffer to make.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `size` | `u64` | The size in bytes, or 0 for the size of the data. |
+| `data` | `bytes` | The bytes that it starts with, which an immutable buffer needs. |
+| `usage` | `struct<BufferUsage>` | What it serves as. |
+| `update` | `enum<BufferUpdate>` | How its contents change. |
+| `label` | `string` | The name of the object in the captures and traces of GPU debuggers. |
+| `kept` | `handle<Buffer>` | The handle that the object had on a lost device, which the object takes again, or 0 for a new object, as `continueHandles` describes. |
+
+#### The struct `GraphicsDevice.ImageOptions` of gpu
+
+An image to make.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `type` | `enum<TextureType>` | The type. |
+| `width` | `i32` | The width in pixels. |
+| `height` | `i32` | The height in pixels. |
+| `layers` | `i32` | The slices of a volume, the layers of an array, the six faces of a cube or six faces for each cube of a cube array, in the order +X, -X, +Y, -Y, +Z and -Z, and 1 for a flat image. |
+| `mipLevels` | `i32` | The mip levels. |
+| `sampleCount` | `i32` | The samples of each pixel. |
+| `format` | `enum<PixelFormat>` | The pixel format. |
+| `kind` | `enum<ImageKind>` | What it serves as. |
+| `transient` | `bool` | Whether its contents never leave the pass that draws into it, which takes no memory on a device with `memorylessAttachments`. |
+| `levels` | `list<bytes>` | The pixels of a texture, the bytes of one mip level each from the largest, with every layer of the level, and none for the other kinds. |
+| `label` | `string` | The name of the object in the captures and traces of GPU debuggers. |
+| `kept` | `handle<Image>` | The handle that the object had on a lost device, which the object takes again, or 0 for a new object, as `continueHandles` describes. |
+
+#### The struct `GraphicsDevice.ViewOptions` of gpu
+
+A view of a range of the mip levels and layers of an image, which bindings take in the place of an image.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `image` | `handle<Image>` | The image, which is no view. |
+| `type` | `enum<TextureType>` | The type of the image, or `array` for faces of a cube or a cube array. |
+| `baseMipLevel` | `i32` | The first mip level. |
+| `mipLevels` | `i32` | How many mip levels. |
+| `baseLayer` | `i32` | The first layer, which counts faces, and 0 for a volume. |
+| `layers` | `i32` | How many layers, every slice of a volume. |
+| `label` | `string` | The name of the object in the captures and traces of GPU debuggers. |
+| `kept` | `handle<Image>` | The handle that the object had on a lost device, which the object takes again, or 0 for a new object, as `continueHandles` describes. |
+
+#### The struct `GraphicsDevice.SamplerOptions` of gpu
+
+A sampler to make.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `minification` | `enum<Filter>` | The filter of an image drawn smaller. |
+| `magnification` | `enum<Filter>` | The filter of an image drawn larger. |
+| `mipmap` | `enum<Filter>` | The filter between mip levels. |
+| `wrapU` | `enum<Wrap>` | The wrap along the first axis. |
+| `wrapV` | `enum<Wrap>` | The wrap along the second axis. |
+| `wrapW` | `enum<Wrap>` | The wrap along the third axis. |
+| `minLod` | `f32` | The smallest level of detail. |
+| `maxLod` | `f32` | The largest level of detail. |
+| `lodBias` | `f32` | What a lookup adds to its level of detail. |
+| `maxAnisotropy` | `i32` | The most samples of anisotropic filtering. |
+| `compares` | `bool` | Whether it compares a depth. |
+| `compare` | `enum<CompareFunction>` | The comparison of a sampler that compares. |
+| `borderColor` | `enum<BorderColor>` | The color that `clampToBorder` reads. |
+| `label` | `string` | The name of the object in the captures and traces of GPU debuggers. |
+| `kept` | `handle<Sampler>` | The handle that the object had on a lost device, which the object takes again, or 0 for a new object, as `continueHandles` describes. |
+
+#### The struct `GraphicsDevice.ExternalImage` of gpu
+
+An image of the graphics API that something outside the device owns, such as the image of an eye that an XR runtime gives a frame.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `kind` | `enum<ExternalImageKind>` | What the handle names. |
+| `handle` | `u64` | The name of the texture or the framebuffer on OpenGL, OpenGL ES and WebGL2, an `id<MTLTexture>` on Metal, a `VkImage` on Vulkan, an `ID3D11Texture2D` or an `ID3D12Resource` on Direct3D and a `WGPUTexture` on WebGPU. |
+| `width` | `i32` | The width in pixels. |
+| `height` | `i32` | The height in pixels. |
+| `layer` | `i32` | The layer of an array or the face of a cube to draw into. |
+| `layers` | `i32` | The layers of the image. |
+| `format` | `enum<PixelFormat>` | The pixel format, a color for a render target and a depth for a depth stencil image. |
+| `foveation` | `u64` | The object by which passes shade fewer pixels away from where the person looks, an `id<MTLRasterizationRateMap>` on Metal and the `VkImage` of a map of density on Vulkan, or 0 for none. |
+| `label` | `string` | The name of the object in the captures and traces of GPU debuggers. |
+| `kept` | `handle<Image>` | The handle that the object had on a lost device, which the object takes again, or 0 for a new object, as `continueHandles` describes. |
+
+#### The struct `GraphicsDevice.FrameRelease` of gpu
+
+Tells the producer of a frame of the platform that the GPU no longer reads its buffer.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `handle` | `u64` | The buffer of the frame. |
+
+#### The struct `GraphicsDevice.ExternalFrame` of gpu
+
+A frame of a buffer of the platform that programs sample without a copy.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `frame` | `struct<PlatformFrame>` | The frame. |
+| `released` | `callback<FrameRelease>` | The callback that the device invokes once on the frame thread when the GPU no longer reads the buffer, or at once when the import fails, and releases after it. |
+| `label` | `string` | The name of the object in the captures and traces of GPU debuggers. |
+| `kept` | `handle<Image>` | The handle that the object had on a lost device, which the object takes again, or 0 for a new object, as `continueHandles` describes. |
+
+#### The struct `GraphicsDevice.StageCode` of gpu
+
+One stage of a program in the language of the device.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `source` | `string` | The source, for a language of text. |
+| `bytecode` | `bytes` | The bytes of the module of SPIR-V and DXIL and of the language of a port. |
+| `entry` | `string` | The entry point, which is empty for a stage that the program lacks. |
+| `profile` | `string` | The profile that HLSL compiles it for. |
+
+#### The struct `GraphicsDevice.Attribute` of gpu
+
+A vertex input of a program.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `location` | `i32` | The location, which HLSL reads as the index of the semantic `TEXCOORD`. |
+| `name` | `string` | The name, by which OpenGL finds it. |
+
+#### The struct `GraphicsDevice.BlockBinding` of gpu
+
+A uniform block of a program.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `slot` | `i32` | The bind slot. |
+| `vertex` | `bool` | Whether the vertex stage reads it. |
+| `fragment` | `bool` | Whether the fragment stage reads it. |
+| `compute` | `bool` | Whether the compute stage reads it. |
+| `size` | `u32` | The size in bytes. |
+| `binding` | `i32` | The binding number that the language of the device gives it. |
+| `set` | `i32` | The descriptor set or bind group of languages that have them. |
+| `glslName` | `string` | The name by which the OpenGL languages find it. |
+
+#### The struct `GraphicsDevice.StorageBinding` of gpu
+
+A storage buffer of a program.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `slot` | `i32` | The bind slot. |
+| `stage` | `enum<Stage>` | The stage that reads it. |
+| `size` | `u32` | The bytes of its members before the array without a size that may end it. |
+| `stride` | `u32` | The bytes of each element of that array, or 0 without one. |
+| `binding` | `i32` | The binding number that the language of the device gives it. |
+| `set` | `i32` | The descriptor set or bind group of languages that have them. |
+| `writable` | `bool` | Whether a compute program also writes it. |
+
+#### The struct `GraphicsDevice.StorageImageBinding` of gpu
+
+A storage image of a compute program.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `slot` | `i32` | The bind slot. |
+| `type` | `enum<TextureType>` | The type, flat, array or volume. |
+| `format` | `enum<PixelFormat>` | The pixel format. |
+| `readable` | `bool` | Whether the program also reads it, which only an image of `r32Float` allows. |
+| `binding` | `i32` | The binding number that the language of the device gives it. |
+| `set` | `i32` | The descriptor set or bind group of languages that have them. |
+
+#### The struct `GraphicsDevice.TextureBinding` of gpu
+
+A texture slot of a program.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `slot` | `i32` | The bind slot. |
+| `stage` | `enum<Stage>` | The stage that reads it. |
+| `type` | `enum<TextureType>` | The type of its images. |
+| `sampleType` | `enum<SampleType>` | What it reads. |
+| `multisampled` | `bool` | Whether it reads a multisampled image sample by sample. |
+| `binding` | `i32` | The binding number that the language of the device gives it. |
+| `set` | `i32` | The descriptor set or bind group of languages that have them. |
+
+#### The struct `GraphicsDevice.SamplerBinding` of gpu
+
+A sampler slot of a program.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `slot` | `i32` | The bind slot. |
+| `stage` | `enum<Stage>` | The stage that reads it. |
+| `type` | `enum<SamplerType>` | What it does. |
+| `binding` | `i32` | The binding number that the language of the device gives it. |
+| `set` | `i32` | The descriptor set or bind group of languages that have them. |
+
+#### The struct `GraphicsDevice.TexturePair` of gpu
+
+A texture and a sampler that the OpenGL languages combine into one sampler object.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `stage` | `enum<Stage>` | The stage. |
+| `texture` | `i32` | The slot of the texture. |
+| `sampler` | `i32` | The slot of the sampler. |
+| `glslName` | `string` | The name of the sampler object. |
+
+#### The struct `GraphicsDevice.FrameBinding` of gpu
+
+A stream frame of a program, which samples an image that `importFrame` made, or another flat image of floats.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `stage` | `enum<Stage>` | The stage. |
+| `texture` | `i32` | The texture slot, which reads the luma of a frame of video or the one plane of any other image. |
+| `planes` | `bool` | Whether the language reads the planes of the frame, as MSL, HLSL and the OpenGL languages do, through the next two slots, which the bindings leave empty. |
+| `chroma` | `i32` | The texture slot that reads the chroma. |
+| `conversion` | `i32` | The slot of the uniform block that holds the conversion of the colors. |
+
+#### The struct `GraphicsDevice.ProgramOptions` of gpu
+
+A program to make. A render program has a vertex and a fragment stage, and a compute program a compute stage alone.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `vertex` | `struct<StageCode>` | The vertex stage. |
+| `fragment` | `struct<StageCode>` | The fragment stage. |
+| `compute` | `struct<StageCode>` | The compute stage. |
+| `workgroupSizeX` | `i32` | The invocations of a workgroup of a compute program along the first axis, which its code declares. |
+| `workgroupSizeY` | `i32` | The invocations along the second axis. |
+| `workgroupSizeZ` | `i32` | The invocations along the third axis. |
+| `attributes` | `list<struct<Attribute>>` | The vertex inputs. |
+| `blocks` | `list<struct<BlockBinding>>` | The uniform blocks. |
+| `storageBuffers` | `list<struct<StorageBinding>>` | The storage buffers. |
+| `storageImages` | `list<struct<StorageImageBinding>>` | The storage images. |
+| `textures` | `list<struct<TextureBinding>>` | The texture slots. |
+| `samplers` | `list<struct<SamplerBinding>>` | The sampler slots. |
+| `pairs` | `list<struct<TexturePair>>` | The textures and samplers that the OpenGL languages combine. |
+| `frames` | `list<struct<FrameBinding>>` | The stream frames. |
+| `views` | `i32` | The views that the program draws at once, two for one whose vertex stage requires `multiview` and otherwise one. |
+| `constants` | `u64` | The ids of the boolean specialization constants that the program sets to true, as bits, which the languages without such constants leave. |
+| `label` | `string` | The name of the object in the captures and traces of GPU debuggers. |
+| `kept` | `handle<Program>` | The handle that the object had on a lost device, which the object takes again, or 0 for a new object, as `continueHandles` describes. |
+
+#### The struct `GraphicsDevice.VertexBufferLayout` of gpu
+
+How a pipeline steps through a vertex buffer.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `stride` | `i32` | The bytes from one element to the next, a multiple of 4. |
+| `perInstance` | `bool` | Whether it steps once for each instance rather than for each vertex. |
+
+#### The struct `GraphicsDevice.VertexAttribute` of gpu
+
+Where an attribute lies in each element of its buffer.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `location` | `i32` | The location of the vertex input. |
+| `buffer` | `i32` | The vertex buffer. |
+| `offset` | `i32` | The bytes before it, a multiple of 4. |
+| `format` | `enum<VertexFormat>` | Its format. |
+
+#### The struct `GraphicsDevice.Blend` of gpu
+
+How the colors of draws join those under them.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `enabled` | `bool` | Whether draws blend, rather than replace. |
+| `sourceColor` | `enum<BlendFactor>` | The factor of the color of the draw. |
+| `destinationColor` | `enum<BlendFactor>` | The factor of the color under it. |
+| `colorOperation` | `enum<BlendOperation>` | How both colors join. |
+| `sourceAlpha` | `enum<BlendFactor>` | The factor of the alpha of the draw. |
+| `destinationAlpha` | `enum<BlendFactor>` | The factor of the alpha under it. |
+| `alphaOperation` | `enum<BlendOperation>` | How both alphas join. |
+
+#### The struct `GraphicsDevice.ColorTarget` of gpu
+
+A color target of a pipeline.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `format` | `enum<PixelFormat>` | The pixel format, which a pipeline of the swapchain takes from it. |
+| `writeMask` | `u32` | The channels that draws write, as bits: 1 red, 2 green, 4 blue and 8 alpha. |
+| `blend` | `struct<Blend>` | The blend. |
+
+#### The struct `GraphicsDevice.StencilFace` of gpu
+
+The stencil test of the front or the back faces.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `compare` | `enum<CompareFunction>` | The comparison of the reference with the stencil. |
+| `fail` | `enum<StencilOperation>` | What a sample does that fails it. |
+| `depthFail` | `enum<StencilOperation>` | What a sample does that passes it and fails the depth test. |
+| `pass` | `enum<StencilOperation>` | What a sample does that passes both. |
+
+#### The struct `GraphicsDevice.DepthStencil` of gpu
+
+The depth and stencil tests of a pipeline.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `attached` | `bool` | Whether the pipeline draws into a depth stencil attachment, which `format` names. |
+| `format` | `enum<PixelFormat>` | The format of the attachment. |
+| `depthCompare` | `enum<CompareFunction>` | The comparison of the depth test. |
+| `depthWrite` | `bool` | Whether draws write their depth. |
+| `stencilEnabled` | `bool` | Whether the stencil test runs. |
+| `stencilFront` | `struct<StencilFace>` | The test of the front faces. |
+| `stencilBack` | `struct<StencilFace>` | The test of the back faces. |
+| `stencilReadMask` | `u32` | The bits of the stencil that the test reads, in the lowest byte. |
+| `stencilWriteMask` | `u32` | The bits that the test writes, in the lowest byte. |
+| `depthBias` | `f32` | What the draws add to their depth, in the smallest steps of the format. |
+| `depthBiasSlope` | `f32` | What they add for the slope of their faces. |
+
+#### The struct `GraphicsDevice.PipelineOptions` of gpu
+
+A pipeline of draws to make.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `program` | `handle<Program>` | The render program. |
+| `buffers` | `list<struct<VertexBufferLayout>>` | The vertex buffers. |
+| `attributes` | `list<struct<VertexAttribute>>` | The vertex attributes. |
+| `primitive` | `enum<Primitive>` | What the vertices form. |
+| `indexType` | `enum<IndexType>` | The type of the indices. |
+| `colors` | `list<struct<ColorTarget>>` | The color targets, none for a pipeline that draws depth alone. |
+| `depthStencil` | `struct<DepthStencil>` | The depth and stencil tests. |
+| `cullMode` | `enum<CullMode>` | The faces that it leaves out. |
+| `frontFace` | `enum<FrontFace>` | The order of the vertices of a front face. |
+| `sampleCount` | `i32` | The samples of its attachments. |
+| `alphaToCoverage` | `bool` | Whether the alpha of the first color decides how many samples a pixel covers. |
+| `swapchain` | `bool` | Whether it draws into the swapchain, whose formats and samples it takes whatever its targets name. |
+| `coarseShading` | `bool` | Whether its draws take the shading rates of the image of their pass. |
+| `queue` | `object<GraphicsQueue> or none` | The queue on which it compiles in the background, so the call returns at once and `getPipelineState` tells when it is ready, or none for one that compiles before the call returns. |
+| `label` | `string` | The name of the object in the captures and traces of GPU debuggers. |
+| `kept` | `handle<Pipeline>` | The handle that the object had on a lost device, which the object takes again, or 0 for a new object, as `continueHandles` describes. |
+
+#### The struct `GraphicsDevice.ComputePipelineOptions` of gpu
+
+A pipeline of dispatches to make.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `program` | `handle<Program>` | The compute program. |
+| `queue` | `object<GraphicsQueue> or none` | The queue on which it compiles in the background, or none for one that compiles before the call returns. |
+| `label` | `string` | The name of the object in the captures and traces of GPU debuggers. |
+| `kept` | `handle<Pipeline>` | The handle that the object had on a lost device, which the object takes again, or 0 for a new object, as `continueHandles` describes. |
+
+#### The struct `GraphicsDevice.ColorAttachment` of gpu
+
+A color attachment of an offscreen pass.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `image` | `handle<Image>` | The render target. |
+| `mipLevel` | `i32` | The mip level that the pass draws into. |
+| `layer` | `i32` | The layer, which is the slice of a volume. |
+| `load` | `enum<Load>` | What the pass starts with. |
+| `store` | `enum<Store>` | What it leaves. |
+| `clear` | `color` | The color that `clear` starts with. |
+| `resolve` | `handle<Image>` | The image of one sample that a multisampled attachment resolves into as the pass ends, or 0 for none. |
+| `resolveMipLevel` | `i32` | The mip level of that image. |
+| `resolveLayer` | `i32` | The layer of that image. |
+
+#### The struct `GraphicsDevice.DepthStencilAttachment` of gpu
+
+The depth and stencil attachment of an offscreen pass.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `image` | `handle<Image>` | The depth stencil image, or 0 for a pass without one. |
+| `mipLevel` | `i32` | The mip level that the pass draws into. |
+| `layer` | `i32` | The layer, which needs `depthLayers` past the first. |
+| `depthLoad` | `enum<Load>` | What the depth starts with. |
+| `depthStore` | `enum<Store>` | What the pass leaves of the depth. |
+| `clearDepth` | `f32` | The depth that `clear` starts with. |
+| `stencilLoad` | `enum<Load>` | What the stencil starts with. |
+| `stencilStore` | `enum<Store>` | What the pass leaves of the stencil. |
+| `clearStencil` | `u32` | The stencil that `clear` starts with, in the lowest byte. |
+| `resolve` | `handle<Image>` | The image of one sample that a multisampled depth resolves into as the pass ends, or 0 for none. |
+| `resolveMipLevel` | `i32` | The mip level of that image. |
+| `resolveLayer` | `i32` | The layer of that image. |
+| `resolveMode` | `enum<DepthResolve>` | How the samples become one depth. |
+
+#### The struct `GraphicsDevice.PassOptions` of gpu
+
+A pass of draws. A pass without attachments draws into the swapchain of its surface, whose load, clear color, clear depth and clear stencil are those of the pass.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `colors` | `list<struct<ColorAttachment>>` | The color attachments of an offscreen pass. |
+| `depthStencil` | `struct<DepthStencilAttachment>` | The depth and stencil attachment of an offscreen pass. |
+| `load` | `enum<Load>` | What the swapchain starts with. |
+| `clear` | `color` | The color that a swapchain pass clears with. |
+| `clearDepth` | `f32` | The depth that a swapchain pass clears with. |
+| `clearStencil` | `u32` | The stencil that a swapchain pass clears with, in the lowest byte. |
+| `label` | `string` | The name of the pass in the captures of GPU debuggers and in the times of the passes. |
+| `surface` | `i32` | The surface of a swapchain pass, 0 for the window or the number that `addSurface` returned. |
+| `views` | `i32` | The views that each draw draws at once, the layer of every attachment and the ones after it. |
+| `queries` | `handle<QuerySet>` | The set whose occlusion queries the pass runs, or 0 for none. |
+| `shadingRates` | `handle<Image>` | The image of the shading rates of the pass, or 0 for none. |
+
+#### The struct `GraphicsDevice.Bindings` of gpu
+
+What the draws and the dispatches after them read, each list by the bind slots of the program, with 0 for a slot that it leaves empty.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `vertexBuffers` | `list<handle<Buffer>>` | The vertex buffers. |
+| `vertexOffsets` | `list<i32>` | The offset into each vertex buffer, a multiple of 4. |
+| `indexBuffer` | `handle<Buffer>` | The index buffer, or 0. |
+| `indexOffset` | `i32` | The offset into the index buffer, a multiple of the size of an index. |
+| `uniformBuffers` | `list<handle<Buffer>>` | The uniform buffers, whose empty slots read the bytes of `applyUniforms`. |
+| `uniformOffsets` | `list<u64>` | The offset into each uniform buffer, a multiple of 256. |
+| `storageBuffers` | `list<handle<Buffer>>` | The storage buffers. |
+| `textures` | `list<handle<Image>>` | The images and views that programs sample. |
+| `samplers` | `list<handle<Sampler>>` | The samplers. |
+| `storageImages` | `list<handle<Image>>` | The storage images of a compute program. |
+| `storageLevels` | `list<i32>` | The mip level of each storage image. |
+
+#### The struct `GraphicsDevice.IndirectDraws` of gpu
+
+The draws that one call reads from a buffer of indirect arguments, `count` records of four words without indices, the vertices, the instances, the first vertex and the first instance, or of five with them, the indices, the instances, the first index, the base added to each index and the first instance.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `arguments` | `handle<Buffer>` | The buffer of the records. |
+| `offset` | `u64` | The bytes before the first record, a multiple of 4. |
+| `count` | `i32` | How many records, or the most with a count buffer. |
+| `stride` | `u64` | The bytes from one record to the next, or 0 for records that follow one another. |
+| `countBuffer` | `handle<Buffer>` | The buffer with the count of the records that the GPU wrote, on a device with `indirectDrawCount`, or 0. |
+| `countOffset` | `u64` | The bytes before that count. |
+
+#### The struct `GraphicsDevice.BundleOptions` of gpu
+
+The attachments of the passes that a bundle runs in.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `colors` | `list<enum<PixelFormat>>` | The formats of the colors. |
+| `hasDepthStencil` | `bool` | Whether the passes have a depth stencil attachment. |
+| `depthStencil` | `enum<PixelFormat>` | The format of that attachment. |
+| `sampleCount` | `i32` | The samples of the attachments. |
+| `views` | `i32` | The views of the passes. |
+| `swapchain` | `bool` | Whether the passes draw into the swapchain, whatever formats the bundle names. |
+| `label` | `string` | The name of the object in the captures and traces of GPU debuggers. |
+
+#### The struct `GraphicsDevice.QuerySetOptions` of gpu
+
+A set of occlusion queries to make.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `count` | `i32` | How many queries, from 1 to 4096. |
+| `label` | `string` | The name of the object in the captures and traces of GPU debuggers. |
+| `kept` | `handle<QuerySet>` | The handle that the object had on a lost device, which the object takes again, or 0 for a new object, as `continueHandles` describes. |
+
+#### The struct `GraphicsDevice.ImageWrite` of gpu
+
+New pixels for a region of a dynamic image.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `image` | `handle<Image>` | The image. |
+| `mipLevel` | `i32` | The mip level. |
+| `layer` | `i32` | The layer, which is the slice of a volume. |
+| `x` | `i32` | The first column of the region. |
+| `y` | `i32` | The first row of the region. |
+| `width` | `i32` | The width of the region. |
+| `height` | `i32` | The height of the region. |
+| `pixels` | `bytes` | The rows of the region one after another without gaps. |
+
+#### The struct `GraphicsDevice.PassTime` of gpu
+
+The time that the GPU took for a pass of a frame.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `label` | `string` | The label of the pass. |
+| `compute` | `bool` | Whether it is a compute pass. |
+| `seconds` | `f64` | The seconds. |
+| `frame` | `u64` | The number of the frame, which grows with each frame that the device commits. |
+
+#### The struct `GraphicsDevice.FrameTime` of gpu
+
+The time that the GPU took for a frame.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `measured` | `bool` | Whether the device measured a frame yet. |
+| `seconds` | `f64` | The seconds. |
+| `frame` | `u64` | The number of the frame. |
+
+#### The struct `GraphicsDevice.Pool` of gpu
+
+How many objects of one kind exist.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The name of the kind. |
+| `used` | `i32` | The objects that exist. |
+| `size` | `i32` | The room that the device holds for them now. |
+
+#### The struct `GraphicsDevice.PipelineCounts` of gpu
+
+How many pipelines a device made since it started.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `compiled` | `u64` | The pipelines that the driver compiled. |
+| `restored` | `u64` | The pipelines that the device took from what an earlier run kept. |
+
+#### The struct `GraphicsDevice.CaptureSupport` of gpu
+
+The tool that captures the frames of the device.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `tool` | `enum<CaptureTool>` | The tool, or `none`. |
+| `missing` | `string` | The sentence that says what is missing without a tool. |
+
+#### The struct `GraphicsDevice.DynamicRange` of gpu
+
+The range of the swapchains of the device.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `extended` | `bool` | Whether they hold extended range, so every pipeline of the swapchain draws into `rgba16Float`. |
+| `missing` | `string` | The sentence that says why the device makes none on this system, or an empty text. |
+
+#### The struct `GraphicsDevice.Gamut` of gpu
+
+The colors of the swapchains of the device.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `displayP3` | `bool` | Whether they show the colors of Display P3. |
+| `missing` | `string` | The sentence that says why the device makes none on this system, or an empty text. |
+
+### `haylen.gpu.GraphicsQueue`
+
+An interface. A queue of the engine that runs work on its workers, one at a time in the order it was posted, on which a GPU device compiles and writes files. The object lasts for the call that hands it over, while the works that the call posted go on after it, and a device of the engine takes the queues of the engine alone. The C++ layer calls it through `gpu::GraphicsQueueClient` and implements it through `gpu::GraphicsQueueProvider`.
+
+In Lua: A device starts before any script of the app runs and draws every frame, so only plugins of C and C++ make devices, and scripts draw through `haylen.graphics` and the modules of 2D and 3D.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `post(work: callback<Run>)` | Nothing | `any` | `failed` | Runs a work once every work posted before it finished. The queue releases the work after it ran, on the thread that ran it, and a failure of the work reaches the app as an error of the engine. |
+
+#### The struct `GraphicsQueue.Run` of gpu
+
+What a work of the queue receives on the thread of its worker.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `order` | `u64` | The number of the work among those that this object took, from 1. |
+
+### `haylen.gpu.GraphicsPreparation`
+
+An interface. How far a GPU device came with the stages of a program that `prepareProgram` started. The C++ layer calls it through `gpu::GraphicsPreparationClient` and implements it through `gpu::GraphicsPreparationProvider`.
+
+In Lua: A device starts before any script of the app runs and draws every frame, so only plugins of C and C++ make devices, and scripts draw through `haylen.graphics` and the modules of 2D and 3D.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `isDone()` | `bool` | `frame` | None | Whether making the program waits for no stage any more, also when one of them failed, whose reason `makeProgram` then gives. |
+| `release()` | Nothing | `frame` | None | Lets go of the preparation, whose compilation goes on. |
+
+### `haylen.gpu.GraphicsReadback`
+
+An interface. A copy of an image or a buffer to memory that the processor reads. The C++ layer calls it through `gpu::GraphicsReadbackClient` and implements it through `gpu::GraphicsReadbackProvider`.
+
+In Lua: A device starts before any script of the app runs and draws every frame, so only plugins of C and C++ make devices, and scripts draw through `haylen.graphics` and the modules of 2D and 3D.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `poll()` | `struct<Copy>` | `frame` | `failed` | Returns the copy once the GPU finished it, without waiting, which the caller asks no more after that. |
+| `release()` | Nothing | `frame` | None | Lets go of the copy. |
+
+#### The struct `GraphicsReadback.Copy` of gpu
+
+What the copy holds.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `finished` | `bool` | Whether the GPU finished it. |
+| `bytes` | `bytes` | The bytes, from the top row of an image, which stay valid until the copy is released. |
+
+### `haylen.gpu.GraphicsPacer`
+
+An interface. Plays the frames of a window that its GPU device paces. The C++ layer calls it through `gpu::GraphicsPacerClient` and implements it through `gpu::GraphicsPacerProvider`.
+
+In Lua: A device starts before any script of the app runs and draws every frame, so only plugins of C and C++ make devices, and scripts draw through `haylen.graphics` and the modules of 2D and 3D.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `play()` | Nothing | `frame` | `failed` | Plays a frame, which the device asks for whenever the window can take one. |
+| `release()` | Nothing | `frame` | None | Lets go of the pacer, which plays no frame any more. |
+
+### `haylen.gpu.GlContext`
+
+An interface. The context of OpenGL, OpenGL ES or WebGL2 that the platform makes with a window, since the pixel format of such a window is chosen before it opens. The C++ layer calls it through `gpu::GlContextClient` and implements it through `gpu::GlContextProvider`.
+
+In Lua: A device starts before any script of the app runs and draws every frame, so only plugins of C and C++ make devices, and scripts draw through `haylen.graphics` and the modules of 2D and 3D.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `makeCurrent()` | Nothing | `frame` | `failed` | Makes the context current on the frame thread. |
+| `swapBuffers()` | Nothing | `frame` | `failed` | Shows what was drawn into the window. |
+| `setSwapInterval(value: i32)` | Nothing | `frame` | `failed` | Sets how many refreshes of the display each frame waits for. |
+| `getProcAddress(name: string)` | `u64` | `frame` | `failed` | Returns the address of a function of the graphics API. |
+| `getLossCount()` | `i32` | `frame` | None | Returns how many losses of the context the platform heard of, by which a device tells whether its objects are gone. |
+| `showDisplayP3()` | `string` | `frame` | `failed` | Shows the colors of the drawables of the context as encoded colors of Display P3 from the next frame. |
+| `getNativeHandles()` | `struct<NativeHandles>` | `frame` | `failed` | Returns the handles of the window system of the context, with the fields of the graphics APIs left empty. |
+
+### `haylen.gpu.WindowTransactions`
+
+An interface. The transactions of a window that the platform hands a device whose swapchain joins none, such as the swapchain of Vulkan on Android. A frame that presents with the window draws into a buffer of the device, which the platform shows over the surface in the transaction that moves the native views of the frame, and the next frame that presents through the swapchain hides it again. The C++ layer calls it through `gpu::WindowTransactionsClient` and implements it through `gpu::WindowTransactionsProvider`.
+
+In Lua: A device starts before any script of the app runs and draws every frame, so only plugins of C and C++ make devices, and scripts draw through `haylen.graphics` and the modules of 2D and 3D.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `isAvailable()` | `bool` | `frame` | `failed` | Whether the window takes frames now. |
+| `listen(listener: object<WindowTransactionsListener> or none)` | Nothing | `frame` | None | Sets the listener of the buffers. |
+| `isCommitted()` | `bool` | `frame` | None | Whether the window showed the last frame that it took, so another one may follow. |
+| `present(frame: struct<Frame>)` | Nothing | `frame` | `failed`, `unsupported` | Shows the frame with the native views of the frame that records. |
+| `preparePlainPresent()` | `bool` | `frame` | `failed` | Readies the next frame of the swapchain, which hides the frame that the window shows over it. |
+
+#### The enum `WindowTransactions.ColorSpace` of gpu
+
+The color space of the colors of a frame.
+
+| Value | Description |
+| --- | --- |
+| `srgb` | Encoded sRGB. |
+| `displayP3` | Encoded Display P3. |
+| `extendedLinearSrgb` | Linear sRGB of extended range. |
+
+#### The struct `WindowTransactions.Frame` of gpu
+
+A frame that a buffer holds.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `id` | `u32` | The id that the device gives the buffer. |
+| `buffer` | `u64` | The buffer of the platform, such as an `AHardwareBuffer` on Android. |
+| `fence` | `i32` | The file descriptor of the fence that signals once the GPU drew it, which the platform takes, or -1. |
+| `turns` | `i32` | The quarter turns of the buffer from the window. |
+| `width` | `i32` | The width before the turn. |
+| `height` | `i32` | The height before the turn. |
+| `colorSpace` | `enum<ColorSpace>` | The color space of its colors. |
+| `opaque` | `bool` | Whether its pixels are opaque. |
+
+### `haylen.gpu.WindowTransactionsListener`
+
+An interface. Hears what a window did with the buffers of its transactions, from any thread. The C++ layer calls it through `gpu::WindowTransactionsListenerClient` and implements it through `gpu::WindowTransactionsListenerProvider`.
+
+In Lua: A device starts before any script of the app runs and draws every frame, so only plugins of C and C++ make devices, and scripts draw through `haylen.graphics` and the modules of 2D and 3D.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `released(id: u32, fence: i32)` | Nothing | `any` | None | The window no longer shows a buffer once a fence signals. |
+| `committed()` | Nothing | `any` | None | The window showed the last frame that it took. |
+
+### `haylen.gpu.DeviceFactory`
+
+An interface. Makes the GPU devices of one graphics API, which a plugin adds to `haylen.gpu.Devices`: a device of an API that the build lacks, one that replaces the built-in device of its API or one that wraps the device under it, which `createUnder` makes. The C++ layer calls it through `gpu::DeviceFactoryClient` and implements it through `gpu::DeviceFactoryProvider`.
+
+In Lua: A device starts before any script of the app runs and draws every frame, so only plugins of C and C++ make devices, and scripts draw through `haylen.graphics` and the modules of 2D and 3D.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `prepare(options: struct<Options>)` | `bool` | `frame` | `failed`, `unsupported` | Starts what the device needs before `create`, such as an adapter that arrives in a later turn of the event loop. The platform calls it before it opens the window and in every frame until it answers `true`. |
+| `create(surface: struct<GraphicsDevice.Surface>, options: struct<Options>)` | `object<GraphicsDevice>` | `frame` | `failed`, `unsupported` | Makes a device. A failure makes the platform try the next graphics API of the order of the app and log the sentence. |
+| `release()` | Nothing | `frame` | None | Lets go of the factory, whose devices live on until each is released. |
+
+#### The struct `DeviceFactory.NamedRequester` of gpu
+
+Something that an owner asks of the device before it exists.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `owner` | `string` | The name of the owner that the sentences of the errors give, such as `The OpenXR runtime`. |
+| `requester` | `object<DeviceRequester>` | The requester, whose `request` tells what the owner asks of the API and whose `answer` hears an optional request that the device leaves out. A device whose required request it cannot meet fails with a sentence that names the owner. A requester that the engine hands a factory lasts for the call, and one that a plugin makes for the device under its factory lasts as long as that device. Nobody releases either one. |
+
+#### The struct `DeviceFactory.Options` of gpu
+
+How a device starts.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `offscreen` | `bool` | Whether the device draws into no window, so its surface says nothing. |
+| `validation` | `bool` | Whether it turns on the validation of its graphics API and the labels of its objects. |
+| `adapter` | `enum<Adapter>` | Which adapter it draws with. |
+| `extendedRange` | `bool` | Whether its swapchains hold extended range, whose pixels are half floats where 1 is the white of standard content. |
+| `displayP3` | `bool` | Whether its swapchains show the colors of Display P3. |
+| `xrCompatible` | `bool` | Whether it draws the sessions of the XR device of the system. |
+| `pipelineFolder` | `string` | The folder where the device keeps the pipelines that its driver compiled for the next run of the app, or an empty text for a device that keeps none. |
+| `pipelineBuild` | `string` | The build of the app, whose files no other build reads. |
+| `requesters` | `list<struct<NamedRequester>>` | What the owners that draw with the device ask of it, in the order the platform gathered them. |
+
 ### `haylen.gpu.Device`
 
 A singleton service. The GPU device that draws every frame of the app, as the plugin `haylen.graphics` started it. A device that the engine replaces after a loss keeps its graphics API, so what this service answers stays the same while the app runs. The C++ layer calls it through `gpu::DeviceClient` and implements it through `gpu::DeviceProvider`.
@@ -3550,6 +4422,7 @@ What the device can do, from its GPU when it starts, so the values differ betwee
 | `depthReadsBesideComparisons` | `bool` | Whether a draw that samples a depth image without a comparison keeps the comparisons of its other samplers. |
 | `zeroToOneDepth` | `bool` | Whether the range of depth in clip space is `0` to `1`, rather than `-1` to `1`. |
 | `independentBlend` | `bool` | Whether each color target of a pipeline takes a blend and a write mask of its own. |
+| `depthResolves` | `u32` | The modes of `DepthResolve` that a pass resolves a multisampled depth attachment with, as bits from the first mode on. |
 | `memorylessAttachments` | `bool` | Whether transient images take no memory, as on tile GPUs. |
 | `mobileGpu` | `bool` | Whether the GPU is the one of a phone, a tablet, a television or a headset, which a page does not tell. |
 | `gpuTiming` | `bool` | Whether the device measures the time that the GPU takes for each frame. |
@@ -3580,6 +4453,8 @@ What the device can do, from its GPU when it starts, so the values differ betwee
 | `multiview` | `bool` | Whether programs whose vertex stages require multiview run. |
 | `shadingRateTile` | `i32` | The side in pixels of the tiles whose shading rate a pass reads from an image, 0 without variable rate shading by an image. |
 | `externalImages` | `bool` | Whether the device draws into images that an owner outside it made. |
+| `externalFramebuffers` | `bool` | Whether the device draws into framebuffers of OpenGL, OpenGL ES or WebGL2 that an owner outside it made. |
+| `foveatedImages` | `bool` | Whether the device draws into images outside it that carry the foveation of an XR runtime. |
 | `frameImports` | `u32` | The kinds of buffers of the platform whose frames the device samples without a copy, as bits whose values are 1 shifted left by the value of each `FrameKind`, 0 on a device that imports none. |
 | `frameFormats` | `u32` | The formats of the frames that the device imports, as bits whose values are 1 shifted left by the value of each `FrameFormat`. |
 | `maxUniformBlockSize` | `u64` | The most bytes of one uniform block of a program. |
@@ -3653,6 +4528,28 @@ In Lua: A device starts before any script of the app runs, so only plugins of C 
 | --- | --- | --- | --- | --- |
 | `add(requester: object<DeviceRequester>, name: string, owner: owner)` | `handle<DeviceRequester>` | `frame` | `invalid`, `stale` | Adds a requester after the requesters added before it, under an owner whose end removes it. |
 | `remove(requester: handle<DeviceRequester>)` | Nothing | `frame` | `stale` | Removes a requester, so the devices that start from then on no longer ask it. |
+
+### `haylen.gpu.Devices`
+
+A registry service. The devices of every graphics API, which the platform tries in the order of the app when it opens its window. The devices of the build lie under every factory that plugins of the process add, and the factory added last answers for its API while its owner lasts. A device that is lost is replaced through the same factory, on which the app goes on with its objects. The C++ layer calls it through `gpu::DevicesClient` and implements it through `gpu::DevicesProvider`.
+
+In Lua: A device starts before any script of the app runs and draws every frame, so only plugins of C and C++ make devices, and scripts draw through `haylen.graphics` and the modules of 2D and 3D.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(api: enum<Api>, factory: object<DeviceFactory>, owner: owner)` | `handle<DeviceFactory>` | `frame` | `invalid`, `stale` | Adds a factory of the devices of a graphics API over the factories that the API had, under an owner whose end removes it. The devices that start from then on come from it. |
+| `remove(factory: handle<DeviceFactory>)` | Nothing | `frame` | `stale` | Removes a factory, while the devices that it made live on until each is released. |
+| `listApis(apis: sink<ApiEntry>)` | Nothing | `frame` | `failed` | Writes the graphics APIs that have a device, in the order the platforms prefer. |
+| `prepareUnder(factory: handle<DeviceFactory>, options: struct<DeviceFactory.Options>)` | `bool` | `frame` | `failed`, `stale`, `unsupported` | Prepares the device of the factory under another one, which the `prepare` of a factory that wraps it calls. |
+| `createUnder(factory: handle<DeviceFactory>, surface: struct<GraphicsDevice.Surface>, options: struct<DeviceFactory.Options>)` | `object<GraphicsDevice>` | `frame` | `failed`, `stale`, `unsupported` | Makes the device of the factory under another one, which the `create` of a factory that wraps it calls. Fails with `failed` when no device lies under it or the device cannot start. |
+
+#### The struct `Devices.ApiEntry` of gpu
+
+A graphics API that has a device.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `api` | `enum<Api>` | The graphics API. |
 
 ## The context graphics
 

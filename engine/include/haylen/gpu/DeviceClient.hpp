@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `2c23da0e87ed41f3f7dc45c2d4d2b4a4ebf0b1a55022cd7c7eafa8748f6d429b`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `7af1c0f1872c2ac8f45b27aef5eef9a379f2905acc48252c7768cdc85103f8de`.
 #pragma once
 
 #include <cstdint>
@@ -32,6 +32,7 @@ class DeviceClient final {
         bool depthReadsBesideComparisons{};
         bool zeroToOneDepth{};
         bool independentBlend{};
+        std::uint32_t depthResolves{};
         bool memorylessAttachments{};
         bool mobileGpu{};
         bool gpuTiming{};
@@ -62,6 +63,8 @@ class DeviceClient final {
         bool multiview{};
         std::int32_t shadingRateTile{};
         bool externalImages{};
+        bool externalFramebuffers{};
+        bool foveatedImages{};
         std::uint32_t frameImports{};
         std::uint32_t frameFormats{};
         std::uint64_t maxUniformBlockSize{};
@@ -83,6 +86,7 @@ class DeviceClient final {
             result.depthReadsBesideComparisons = value.depthReadsBesideComparisons;
             result.zeroToOneDepth = value.zeroToOneDepth;
             result.independentBlend = value.independentBlend;
+            result.depthResolves = value.depthResolves;
             result.memorylessAttachments = value.memorylessAttachments;
             result.mobileGpu = value.mobileGpu;
             result.gpuTiming = value.gpuTiming;
@@ -113,6 +117,8 @@ class DeviceClient final {
             result.multiview = value.multiview;
             result.shadingRateTile = value.shadingRateTile;
             result.externalImages = value.externalImages;
+            result.externalFramebuffers = value.externalFramebuffers;
+            result.foveatedImages = value.foveatedImages;
             result.frameImports = value.frameImports;
             result.frameFormats = value.frameFormats;
             result.maxUniformBlockSize = value.maxUniformBlockSize;
@@ -132,6 +138,7 @@ class DeviceClient final {
             result.depthReadsBesideComparisons = value.depthReadsBesideComparisons;
             result.zeroToOneDepth = value.zeroToOneDepth;
             result.independentBlend = value.independentBlend;
+            result.depthResolves = value.depthResolves;
             result.memorylessAttachments = value.memorylessAttachments;
             result.mobileGpu = value.mobileGpu;
             result.gpuTiming = value.gpuTiming;
@@ -162,6 +169,8 @@ class DeviceClient final {
             result.multiview = value.multiview;
             result.shadingRateTile = value.shadingRateTile;
             result.externalImages = value.externalImages;
+            result.externalFramebuffers = value.externalFramebuffers;
+            result.foveatedImages = value.foveatedImages;
             result.frameImports = value.frameImports;
             result.frameFormats = value.frameFormats;
             result.maxUniformBlockSize = value.maxUniformBlockSize;
