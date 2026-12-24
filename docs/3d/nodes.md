@@ -232,11 +232,11 @@ A `Node3D` value in Lua is a handle: a small reference to a node that lives insi
 
 The method `node:destroy()` removes a node with its whole subtree, deepest nodes first, and `tree:clear()` removes every node. From then on an old handle answers `false` for `valid` and raises `The node was destroyed.` for every other member. A new node may later reuse the place of a destroyed one inside the tree, and the old handle still refuses it, since each handle remembers which node it named.
 
-A node tells listeners what happens to it with `node:on(event, listener, {owner = owner})`. A listener ends with its owner, like every listener of the engine, as the [subscription scopes](../core/lifecycle.md#subscription-scopes) explain.
+A node tells listeners what happens to it with `node:on(event, listener, {owner = owner})`. A listener ends with its owner, like every listener of the engine, as the [subscription scopes](../core/lifecycle.md#subscription-scopes) explain. A node that a listener adds to nodes on their way out, such as the next enemy of a spawner that goes itself, goes with them and tells no event.
 
 | Event | When |
 | --- | --- |
-| `destroyed` | Right before the node goes, so the node still answers with its `data`. An error of the listener reaches the caller of `node:destroy()` and keeps the node in the tree. |
+| `destroyed` | Right before the node goes, so the node still answers with its `data`. An error of the listener reaches the caller of `node:destroy()` and keeps the node in the tree, besides a world that goes, which takes every node. |
 | `parentChanged` | After the node moved under another parent. |
 | `childAdded` | After a child joined the node, which the listener receives. |
 | `childRemoved` | After a child left the node, by a new parent or its destruction, which the listener receives. |

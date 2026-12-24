@@ -128,6 +128,44 @@ TEST_F(NodeTree2DTest, DestroysChainsDeeperThanTheStackHolds) {
     EXPECT_EQ(tree->size(), 0U);
 }
 
+// A spawner puts a new enemy in the place of each one that goes, and an explosion follows every node that goes, which would never end if the nodes that go with the spawner or the tree called for more.
+TEST_F(NodeTree2DTest, TakesTheNodesThatListenersAddToNodesOnTheirWayOut) {
+    const std::shared_ptr<NodeTree2D> tree = NodeTree2D::create();
+    Node2D spawner = tree->add({.name = "spawner"});
+    Node2D enemy = spawner.add({.name = "enemy"});
+    int spawned = 0;
+    // clang-format off
+    static_cast<void>(spawner.on(nodes::NodeEvent::ChildRemoved, [&spawner, &spawned](const nodes::Node&) {
+        ASSERT_LT(++spawned, 10);
+        spawner.add({.name = "enemy"});
+    }));
+    // clang-format on
+    enemy.destroy();
+    EXPECT_EQ(spawner.getChildCount(), 1U);
+    spawner.destroy();
+    EXPECT_EQ(spawned, 2);
+    EXPECT_EQ(tree->size(), 0U);
+
+    nodes::NodeTree::State empty;
+    tree->save(empty);
+    int explosions = 0;
+    // clang-format off
+    tree->destroyed.connect([&tree, &explosions](const nodes::Node&) {
+        ASSERT_LT(++explosions, 10);
+        tree->add({.name = "explosion"});
+    });
+    // clang-format on
+    tree->add({.name = "crate"});
+    tree->clear();
+    EXPECT_EQ(explosions, 1);
+    EXPECT_EQ(tree->size(), 0U);
+
+    tree->add({.name = "crate"});
+    tree->restore(empty);
+    EXPECT_EQ(explosions, 2);
+    EXPECT_EQ(tree->size(), 0U);
+}
+
 TEST_F(NodeTree2DTest, MovesManyNodesFromBuffersAndUpdatesLargeTreesInParallel) {
     test::EngineFixture fixture;
     const std::shared_ptr<NodeTree2D> tree = NodeTree2D::create();

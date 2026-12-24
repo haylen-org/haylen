@@ -1,7 +1,6 @@
 #include "haylen/nodes/World.hpp"
 
 #include <algorithm>
-#include <exception>
 #include <stdexcept>
 #include <utility>
 
@@ -69,12 +68,7 @@ void World::destroy() {
             continue;
         }
 
-        try {
-            tree->clear();
-        } catch (...) {
-            failures.add(std::current_exception());
-        }
-
+        tree->clear(failures);
         tree.reset();
     }
 

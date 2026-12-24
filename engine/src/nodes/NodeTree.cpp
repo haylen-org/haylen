@@ -9,6 +9,7 @@
 #include <string>
 #include <utility>
 
+#include "haylen/core/FailureList.hpp"
 #include "haylen/core/JobSystem.hpp"
 
 namespace haylen::nodes {
@@ -27,6 +28,7 @@ std::uint32_t NodeTree::insert(std::int32_t parent, const CommonProperties& prop
     detail.data = properties.data;
     detail.origin = properties.origin;
     link(index, parent);
+    links[slot].joined = ++joinedCount;
     ++count;
     orderChanged = true;
 
@@ -164,8 +166,17 @@ Node NodeTree::getNodeAt(std::uint32_t index) const {
 
 void NodeTree::clear() {
     checkThread();
+    const std::uint64_t lastJoined = joinedCount;
     while (firstRoot != kNone) {
-        release(firstRoot);
+        release(firstRoot, lastJoined);
+    }
+}
+
+void NodeTree::clear(core::FailureList& failures) {
+    checkThread();
+    const std::uint64_t lastJoined = joinedCount;
+    while (firstRoot != kNone) {
+        release(firstRoot, lastJoined, &failures);
     }
 }
 
@@ -180,14 +191,23 @@ core::Connection NodeTree::on(const Node& node, NodeEvent event, core::Signal<co
     return watcher->signals[static_cast<std::size_t>(event)].connect(std::move(slot), std::move(options));
 }
 
-void NodeTree::notify(std::uint64_t nodeKey, NodeEvent event, const Node& subject) {
+void NodeTree::notify(std::uint64_t nodeKey, NodeEvent event, const Node& subject, core::FailureList* failures) {
     const auto found = watchers.find(nodeKey);
     if (found == watchers.end()) {
         return;
     }
 
     const std::shared_ptr<Watchers> held = found->second;
-    held->signals[static_cast<std::size_t>(event)].emit(subject);
+    tell(held->signals[static_cast<std::size_t>(event)], subject, failures);
+}
+
+void NodeTree::tell(core::Signal<const Node&>& signal, const Node& node, core::FailureList* failures) {
+    if (failures == nullptr) {
+        signal.emit(node);
+        return;
+    }
+
+    failures->add(signal.emitCollecting(node));
 }
 
 void NodeTree::announceChild(const Node& parent, const Node& child) {
@@ -302,8 +322,8 @@ void NodeTree::relink(std::uint32_t index, std::int32_t parent) {
     markChanged(index);
 }
 
-// Children go first, and a listener that adds a child to a node on its way out sees that child go too. A listener may destroy this node itself, and its slot may then hold a node added since, which stays. The walk keeps its own stack, so a chain of any depth goes without deep recursion, and a listener that destroys other nodes walks above the entries of the walk it interrupts.
-void NodeTree::release(std::int32_t index) {
+// Children go first, and a child that a listener adds to a node on its way out goes too, without a word to the listeners, which would add another one for it and never end. A listener may destroy this node itself, and its slot may then hold a node added since, which stays. The walk keeps its own stack, so a chain of any depth goes without deep recursion, and a listener that destroys other nodes walks above the entries of the walk it interrupts.
+void NodeTree::release(std::int32_t index, std::uint64_t lastJoined, core::FailureList* failures) {
     const std::size_t base = releasing.size();
     const StackScope<Releasing> scope(releasing, base);
     releasing.push_back({.index = index, .generation = links[static_cast<std::size_t>(index)].generation});
@@ -324,7 +344,7 @@ void NodeTree::release(std::int32_t index) {
 
         if (!current.announced) {
             releasing.back().announced = true;
-            announce(current.index, current.generation);
+            announce(current.index, current.generation, links[slot].joined <= lastJoined, failures);
             continue;
         }
 
@@ -333,24 +353,32 @@ void NodeTree::release(std::int32_t index) {
     }
 }
 
-// Tells the listeners of the whole tree, then those of the parent, then those of the node and then the components of the node that the node goes.
-void NodeTree::announce(std::int32_t index, std::uint32_t generation) {
+// Tells the listeners of the whole tree, then those of the parent, then those of the node and then the components of the node that the node goes. The components hear it also of a node that the listeners do not hear of, since they let go of what they hold.
+void NodeTree::announce(std::int32_t index, std::uint32_t generation, bool heard, core::FailureList* failures) {
     const auto slot = static_cast<std::size_t>(index);
     const Node node = handle(index);
-    destroyed.emit(node);
-
-    if (holds(slot, generation) && parents[slot] != kNone) {
-        notify(handle(parents[slot]).getKey(), NodeEvent::ChildRemoved, node);
+    if (heard) {
+        tell(destroyed, node, failures);
     }
 
-    if (const auto watched = watchers.find(node.getKey()); watched != watchers.end() && holds(slot, generation) && !watched->second->leaving) {
+    if (heard && holds(slot, generation) && parents[slot] != kNone) {
+        notify(handle(parents[slot]).getKey(), NodeEvent::ChildRemoved, node, failures);
+    }
+
+    if (const auto watched = watchers.find(node.getKey()); heard && watched != watchers.end() && holds(slot, generation) && !watched->second->leaving) {
         const std::shared_ptr<Watchers> held = watched->second;
         const LeavingScope scope(*held);
-        held->signals[static_cast<std::size_t>(NodeEvent::Destroyed)].emit(node);
+        tell(held->signals[static_cast<std::size_t>(NodeEvent::Destroyed)], node, failures);
     }
 
-    if (holds(slot, generation)) {
+    if (!holds(slot, generation)) {
+        return;
+    }
+
+    if (failures == nullptr) {
         components.leaveNode(node);
+    } else {
+        failures->attempt([this, &node] { components.leaveNode(node); });
     }
 }
 
@@ -787,7 +815,8 @@ void NodeTree::save(State& state) const {
 void NodeTree::restore(const State& state) {
     checkThread();
     prepareRestore(state);
-    restoreNodes(state);
+    core::FailureList failures;
+    restoreNodes(state, failures);
 
     const std::size_t words = getLocalStateSize();
     const std::span<const std::uint32_t> local = state.local;
@@ -819,6 +848,7 @@ void NodeTree::restore(const State& state) {
     components.restoreState(state.components);
     restoreTree(state);
     components.runEndings();
+    failures.raise();
 }
 
 // A state that `save` wrote names every node once, below the slots it counts, with the generation that it keeps for the slot, after its parent.
@@ -846,8 +876,9 @@ void NodeTree::prepareRestore(const State& state) {
     }
 }
 
-// The nodes of the step under nodes that go move to the roots first, so they stay when those nodes go. The nodes that go hear it through their listeners, and a listener that adds nodes meanwhile sees them go too. The slots then take the generations of the step, the slots that the tree used since are new again, and the nodes of the step that went come back in their slots.
-void NodeTree::restoreNodes(const State& state) {
+// The nodes of the step under nodes that go move to the roots first, so they stay when those nodes go. The nodes that go tell it to their listeners, and the nodes that a listener adds meanwhile go too. The slots then take the generations of the step, the slots that the tree used since are new again, and the nodes of the step that went come back in their slots.
+void NodeTree::restoreNodes(const State& state, core::FailureList& failures) {
+    const std::uint64_t lastJoined = joinedCount;
     for (std::size_t slot = 0; slot < links.size(); ++slot) {
         const std::int32_t parent = parents[slot];
         if (isRestored(state, slot) && parent != kNone && !isRestored(state, static_cast<std::size_t>(parent))) {
@@ -863,7 +894,7 @@ void NodeTree::restoreNodes(const State& state) {
                 continue;
             }
 
-            release(static_cast<std::int32_t>(slot));
+            release(static_cast<std::int32_t>(slot), lastJoined, &failures);
             going = true;
         }
     }

@@ -16,6 +16,8 @@
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/Dimension.hpp"
+#include "haylen/nodes/Node.hpp"
+#include "haylen/nodes/NodeEvent.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
 #include "haylen/nodes/World.hpp"
 #include "support/EngineFixture.hpp"
@@ -134,6 +136,20 @@ TEST_F(WorldTest, EndsItsPartsAndTreesWhenDestroyed) {
     EXPECT_TRUE(second->isDestroyed());
     EXPECT_FALSE(node.isValid());
     EXPECT_THROW(static_cast<void>(physics().getWorld(*world)), std::logic_error);
+}
+
+// A listener that fails keeps no node of a world that goes, such as one whose sound would play on, and its failure still reaches the caller.
+TEST_F(WorldTest, DestroysEveryNodeWhenAListenerFails) {
+    const std::shared_ptr<World> world = fixture.engine().getService<NodesPlugin>().createWorld();
+    const std::shared_ptr<nodes2d::NodeTree2D> tree = world->getTree<nodes2d::NodeTree2D>();
+    const nodes2d::Node2D crate = tree->add({.name = "crate"});
+    const nodes2d::Node2D lamp = tree->add({.name = "lamp"});
+    static_cast<void>(crate.on(NodeEvent::Destroyed, [](const Node&) { throw std::runtime_error("The crate is stuck."); }));
+
+    EXPECT_THROW(world->destroy(), std::runtime_error);
+    EXPECT_FALSE(crate.isValid());
+    EXPECT_FALSE(lamp.isValid());
+    EXPECT_EQ(tree->size(), 0U);
 }
 
 } // namespace haylen::nodes

@@ -27,8 +27,9 @@
 #include "haylen/nodes/NodeEvent.hpp"
 
 namespace haylen::core {
+class FailureList;
 class JobSystem;
-}
+} // namespace haylen::core
 
 namespace haylen::nodes {
 
@@ -135,8 +136,11 @@ class NodeTree : public std::enable_shared_from_this<NodeTree> {
         return count;
     }
 
-    // Destroys every node.
+    // Destroys every node, and stops at a listener that throws, which keeps its node. The nodes that a listener adds meanwhile go too, without an event.
     void clear();
+
+    // Destroys every node also when its listeners throw, whose failures join the list, such as for a world that goes.
+    void clear(core::FailureList& failures);
 
     // Brings the world state of every node whose local state changed, and of its descendants, up to date. With a job system, an update of at least `kParallelNodes` nodes splits the subtrees that changed over the worker pool.
     void update(core::JobSystem* jobs = nullptr);
@@ -164,7 +168,7 @@ class NodeTree : public std::enable_shared_from_this<NodeTree> {
     // Whether a node draws between two steps, so the next frame draws it farther on its way.
     [[nodiscard]] virtual bool isBlending() const noexcept = 0;
 
-    // Takes the tree back to a state that `save` copied from it, so the steps after it play again with the same keys: the nodes that the state lacks go, deepest first, through the listeners of their going, the nodes that went since come back under their keys with their name, tags, data and the components of their types, and every node takes its parent, its place among its siblings, whether it is on and its local state, without events. Every component takes the values of its properties marked `serialize` where they differ, and a component that went, or whose place in its pool changed, comes back from the defaults of its type with those values, so a component whose state its values do not carry joins the snapshots through a part of its own. The data tables of Lua of the nodes that come back start empty. Throws `std::invalid_argument` for a state that this tree did not save, before it changes anything.
+    // Takes the tree back to a state that `save` copied from it, so the steps after it play again with the same keys: the nodes that the state lacks go, deepest first, through the listeners of their going, the nodes that went since come back under their keys with their name, tags, data and the components of their types, and every node takes its parent, its place among its siblings, whether it is on and its local state, without events. Every component takes the values of its properties marked `serialize` where they differ, and a component that went, or whose place in its pool changed, comes back from the defaults of its type with those values, so a component whose state its values do not carry joins the snapshots through a part of its own. The data tables of Lua of the nodes that come back start empty. Throws `std::invalid_argument` for a state that this tree did not save, before it changes anything. A failure of a listener keeps no node and reaches the caller once the whole tree is back.
     void restore(const State& state);
 
     // The hash of the nodes, their components and the slots of the tree, which is the same on every platform for trees in the same state.
@@ -195,7 +199,7 @@ class NodeTree : public std::enable_shared_from_this<NodeTree> {
     // Calls the slot on every event of the kind for the node, until the connection ends or the node goes.
     core::Connection on(const Node& node, NodeEvent event, core::Signal<const Node&>::Slot slot, core::Signal<const Node&>::Options options = {});
 
-    // Emits every node right before it goes, descendants before their parents, before the listeners of the node hear it.
+    // Emits every node right before it goes, descendants before their parents, before the listeners of the node hear it. A node that a listener adds to nodes on their way out goes with them without this event and without those of `on`.
     core::Signal<const Node&> destroyed;
 
     // Emits every node as it leaves its place, once every listener heard of it and its components are gone, so what keeps state for nodes by their key drops its own. A node that a listener kept by raising an error emits nothing. A slot neither throws nor changes the tree.
@@ -344,6 +348,9 @@ class NodeTree : public std::enable_shared_from_this<NodeTree> {
         std::int32_t previous = kNone;
         std::uint32_t generation = 1;
         bool alive = false;
+
+        // The place of the node among all that joined the tree, from 1, or 0 for one that a restore brought back.
+        std::uint64_t joined = 0;
     };
 
     // The state of a node that no update reads.
@@ -451,13 +458,15 @@ class NodeTree : public std::enable_shared_from_this<NodeTree> {
     void prepareRestore(const State& state);
 
     // Takes back the nodes, the slots and the hierarchy of the state, which `restore` then gives their details, local state and components.
-    void restoreNodes(const State& state);
+    void restoreNodes(const State& state, core::FailureList& failures);
 
     [[nodiscard]] std::int32_t allocate();
     void link(std::int32_t index, std::int32_t parent);
     void unlink(std::int32_t index) noexcept;
-    void release(std::int32_t index);
-    void announce(std::int32_t index, std::uint32_t generation);
+
+    // Destroys the node with its descendants. The listeners hear of the nodes that joined the tree up to the given place, so what they add to nodes on their way out never makes them add more. A listener that throws ends the walk and keeps its node, unless a list takes its failure.
+    void release(std::int32_t index, std::uint64_t lastJoined, core::FailureList* failures = nullptr);
+    void announce(std::int32_t index, std::uint32_t generation, bool heard, core::FailureList* failures);
     void recycle(std::int32_t index);
     void setParent(std::uint32_t index, std::int32_t parent, bool keepWorld);
     void setEnabled(std::uint32_t index, bool value);
@@ -479,7 +488,10 @@ class NodeTree : public std::enable_shared_from_this<NodeTree> {
     [[nodiscard]] std::int32_t findPath(std::int32_t from, std::string_view path) const;
 
     // Calls the listeners of the node with the key for the event with the subject, and keeps them alive while they run. The key names the node as it was before a listener could change the tree, so a node that went and a slot that a new node took hear nothing.
-    void notify(std::uint64_t nodeKey, NodeEvent event, const Node& subject);
+    void notify(std::uint64_t nodeKey, NodeEvent event, const Node& subject, core::FailureList* failures = nullptr);
+
+    // Emits the signal with the node, stopping at a slot that throws, or calling every slot when a list takes the failures.
+    static void tell(core::Signal<const Node&>& signal, const Node& node, core::FailureList* failures);
 
     // Tells the nodes of the subtree that the hierarchy turned on or off whose state that changed, which are the nodes that are on themselves under nodes that are.
     void announceEnabled(std::uint32_t index);
@@ -499,6 +511,9 @@ class NodeTree : public std::enable_shared_from_this<NodeTree> {
 
     // The slots that the tree used, which a restore takes back below the size of the arrays, so the next node that needs a new slot takes the one it took in the step.
     std::size_t slotCount = 0;
+
+    // How many nodes ever joined the tree.
+    std::uint64_t joinedCount = 0;
 
     // The place of each slot among the nodes of the state that a restore takes back, or `kAbsent` for a slot that no node of the state holds.
     std::vector<std::uint32_t> restoring;

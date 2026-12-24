@@ -158,7 +158,8 @@ std::string Node::getPrefab() const {
 }
 
 void Node::destroy() {
-    change()->release(static_cast<std::int32_t>(index));
+    const std::shared_ptr<NodeTree> owner = change();
+    owner->release(static_cast<std::int32_t>(index), owner->joinedCount);
 }
 
 } // namespace haylen::nodes

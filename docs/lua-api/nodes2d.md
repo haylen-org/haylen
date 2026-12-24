@@ -368,7 +368,7 @@ scene.push({
 
 ### tree:clear()
 
-Destroys every node, deepest first, and calls their listeners.
+Destroys every node, deepest first, and calls their listeners. The nodes that a listener adds meanwhile go too, without an event.
 
 ### tree:on(event, listener, options)
 
@@ -586,7 +586,7 @@ Draws a node with `interpolate` where it stands until the next fixed step begins
 
 ### node:destroy()
 
-Destroys the node and its descendants, deepest first, and calls their listeners.
+Destroys the node and its descendants, deepest first, and calls their listeners. The nodes that a listener adds under it meanwhile go with it, without an event.
 
 ### node:on(event, listener, options)
 
