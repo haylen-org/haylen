@@ -484,6 +484,8 @@ end
 
 The simulations of the engine, such as the particles, the cloth and the water that run on the GPU, wait by themselves there.
 
+A lost GPU device takes the queue with it, since the work that waits reads and writes textures and buffers of that device. An app that runs a step or a dispatch only once, such as a map that it bakes, asks for it again when it hears [`graphicsRestored`](rhi.md#the-app-goes-on).
+
 ### Steps that wait for a program
 
 The programs of the states start to compile in the background when the app makes the simulation, and a program that only `programs` names starts with the first step that takes it. A step whose program still compiles waits, and the frame does not. The step keeps the uniforms and textures of its call, and every step and copy after it waits behind it, so their order never changes and nothing that the app asked for is lost, such as a drop that falls into the water in the first frame. Until then each state shows what it held. Once the program compiled, the steps that waited run in the order of their calls, those of up to four frames in each frame, so the simulation reaches the place where it would stand without the wait and no single frame pays for all of them.
