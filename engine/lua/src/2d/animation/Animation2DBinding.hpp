@@ -22,7 +22,7 @@ class Animation2DBinding final {
   private:
     static constexpr std::array<std::string_view, 8> kGridFields{"frameWidth", "frameHeight", "cells", "framesPerSecond", "loop", "margin", "spacing", "ticksPerFrame"};
     static constexpr std::array<std::string_view, 2> kTimingFields{"framesPerSecond", "loop"};
-    static constexpr std::array<std::string_view, 7> kFrameFields{"source", "pivot", "duration", "ticks", "boxes", "points", "events"};
+    static constexpr std::array<std::string_view, 9> kFrameFields{"source", "offset", "originalSize", "pivot", "duration", "ticks", "boxes", "points", "events"};
     static constexpr std::array<std::string_view, 5> kBoxFields{"name", "x", "y", "width", "height"};
     static constexpr std::array<std::string_view, 3> kPointFields{"name", "x", "y"};
     // The pivot of `atlas:apply` for the frames without a pivot of their own, the center of the untrimmed frame.

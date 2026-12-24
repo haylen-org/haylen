@@ -104,6 +104,8 @@ haylen::animation2d::SpriteFrame Animation2DBinding::readFrame(lua_State* L, int
     haylen::animation2d::SpriteFrame frame{.duration = duration};
     tableFields.read("source", frame.source);
     frame.originalSize = frame.source.getSize();
+    tableFields.read("offset", frame.offset);
+    tableFields.read("originalSize", frame.originalSize);
     tableFields.read("duration", frame.duration);
     tableFields.read("ticks", frame.ticks);
     if (lua_getfield(L, table, "pivot") != LUA_TNIL) {

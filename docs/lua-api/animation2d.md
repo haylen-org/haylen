@@ -167,7 +167,7 @@ print(idle.frameCount, slash.duration)
 
 ### animation2d.fromFrames(texture, frames, options)
 
-Builds a [`SpriteAnimation2D`](#spriteanimation2d) from a list of frames in `texture`. A frame is a source rectangle, or a table with `source`, the rectangle, and its [frame data](#frame-data): `pivot` (`{x, y}`), `duration` in seconds, `ticks`, `boxes` (a list of `{name, x, y, width, height}`), `points` (a list of `{name, x, y}`) and `events` (a list of names). The optional table `options` takes `framesPerSecond` (default `10`), which gives the frames without a `duration` theirs, and `loop` (default `'loop'`).
+Builds a [`SpriteAnimation2D`](#spriteanimation2d) from a list of frames in `texture`. A frame is a source rectangle, or a table with `source`, the rectangle, `offset` (`{x, y}`, default none) and `originalSize` (`{width, height}`, the size of `source` by default), the place of a trimmed frame inside its frame before trimming, and its [frame data](#frame-data): `pivot` (`{x, y}`), `duration` in seconds, `ticks`, `boxes` (a list of `{name, x, y, width, height}`), `points` (a list of `{name, x, y}`) and `events` (a list of names). The optional table `options` takes `framesPerSecond` (default `10`), which gives the frames without a `duration` theirs, and `loop` (default `'loop'`).
 
 An empty list raises an argument error that says `expected at least one frame`. A key that a frame table does not know raises `Unknown option "<key>".` The `boxes` or `points` of a frame that are not a table raise `The option "<option>" of "<function>" is invalid: <reason>.`, and an item of them that is not a table raises `The item <n> of "<list>" of "<function>" is invalid: <reason>.`. A frame that lasts no time raises `A frame lasts a positive number of seconds.`, and a mix of frames with and without ticks raises `Every frame of an animation counts ticks, or none does.`
 
@@ -229,7 +229,7 @@ print(source.x, run:frameAt(0.25), run:frameAt(10))
 
 ### anim:frameData(index)
 
-Returns the frame `index`, counted from 1, as a table with `source`, `offset`, `originalSize`, `duration`, `ticks`, `pivot` (a `Vec2`, absent without one), `boxes`, `points`, `events` and `outline` (a list of `Vec2`, absent without one), in the shape `fromFrames` takes them, which reads no `outline`. An index outside the animation raises an argument error that says `frame index out of range`.
+Returns the frame `index`, counted from 1, as a table with `source`, `offset`, `originalSize`, `duration`, `ticks`, `pivot` (a `Vec2`, absent without one), `boxes`, `points`, `events` and `outline` (a list of `Vec2`, absent without one), in the shape `fromFrames` takes them, besides the `outline`, which only an atlas builder traces. An index outside the animation raises an argument error that says `frame index out of range`.
 
 ### anim:addEvent(index, name)
 

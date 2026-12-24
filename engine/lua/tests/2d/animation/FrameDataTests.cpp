@@ -243,6 +243,9 @@ TEST_F(FrameData2DTest, ExposesFrameDataToLua) {
     )");
     // clang-format on
     EXPECT_EQ(fixture.lua("return punch:frameData(2).boxes[1].width .. ' ' .. punch:frameData(2).events[1] .. ' ' .. punch:frameData(1).pivot.x .. ' ' .. tostring(punch.countsTicks)"), "10.0 swing 16.0 true");
+
+    // The data of a trimmed frame builds the same frame again.
+    EXPECT_EQ(fixture.lua("local frame = animation2d.fromFrames(sheet, {animation2d.fromFrames(sheet, {{source = {8, 0, 24, 32}, offset = {8, 0}, originalSize = {32, 32}}}):frameData(1)}):frameData(1) return frame.offset.x .. ' ' .. frame.originalSize.x .. ' ' .. frame.source.width"), "8.0 32.0 24.0");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(animation2d.fromFrames, sheet, {{source = {0, 0, 8, 8}, ticks = 2}, {0, 0, 8, 8}}) return message:match('Every.*')"), "Every frame of an animation counts ticks, or none does.");
     // clang-format off
     EXPECT_EQ(fixture.lua(R"(
