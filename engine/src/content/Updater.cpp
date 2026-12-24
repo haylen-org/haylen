@@ -86,7 +86,9 @@ void Updater::check(std::function<void(std::optional<UpdateOffer>, std::optional
             return;
         }
 
+        // The answer leaves outside the block, whose failures are those of the pointer and never those of the caller.
         std::optional<ChannelDescriptor> descriptor;
+        bool offered = false;
         try {
             descriptor = ChannelDescriptor::read(bytes, release->getTrustedKeys());
             if (descriptor->application != release->getCompatibility().application || descriptor->channel != channel) {
@@ -96,16 +98,13 @@ void Updater::check(std::function<void(std::optional<UpdateOffer>, std::optional
             // A server can never take the app back to a generation older than one it accepted, nor offer another manifest under the same one.
             const StoreState state = release->getStore()->getState();
             const bool sameChannel = state.channel == channel;
-            if (!descriptor->offersUpdate(sameChannel ? state.acceptedGeneration : 0, sameChannel ? state.acceptedManifest : Digest())) {
-                done(std::nullopt, std::nullopt);
-                return;
-            }
+            offered = descriptor->offersUpdate(sameChannel ? state.acceptedGeneration : 0, sameChannel ? state.acceptedManifest : Digest());
         } catch (const Error& error) {
             done(std::nullopt, error);
             return;
         }
 
-        if (descriptor->manifest == release->getContent()->manifest->getId()) {
+        if (!offered || descriptor->manifest == release->getContent()->manifest->getId()) {
             done(std::nullopt, std::nullopt);
             return;
         }
