@@ -94,6 +94,9 @@ TEST_F(AcousticsTest, BodiesOfA3DWorldOccludeTheVoicesTheyHide) {
     // clang-format on
     EXPECT_EQ(fixture->lua("return occlusion:blocked(voice) .. ' ' .. voice.occlusion.reverb .. ' ' .. occlusion.count .. ' ' .. tostring(occlusion:has(voice))"), "1.0 0.5 1 true");
 
+    fixture->runLua("occlusion.ignore = wall world:step(1 / 60) ignored = occlusion:blocked(voice) held = occlusion.ignore[1] == wall occlusion.ignore = nil world:step(1 / 60) again = occlusion:blocked(voice) occlusion.mask = 2 world:step(1 / 60)");
+    EXPECT_EQ(fixture->lua("return ignored .. ' ' .. tostring(held) .. ' ' .. again .. ' ' .. occlusion:blocked(voice) .. ' ' .. occlusion.mask .. ' ' .. tostring(occlusion.sensors)"), "0.0 true 1.0 0.0 2 false");
+
     fixture->runLua("occlusion:remove(voice)");
     EXPECT_EQ(fixture->lua("return voice.occlusion.direct .. ' ' .. occlusion.count"), "0.0 0");
 

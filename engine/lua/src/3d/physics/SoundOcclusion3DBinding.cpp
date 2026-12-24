@@ -4,6 +4,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "3d/physics/BodyBinding.hpp"
 #include "3d/physics/Physics3DBinding.hpp"
 #include "3d/physics/World3DQueryBinding.hpp"
 #include "audio/AudioBinding.hpp"
@@ -104,16 +105,46 @@ template <auto Field> int SoundOcclusion3DBinding::getOption(lua_State* L) {
     return 1;
 }
 
-template <auto Field> int SoundOcclusion3DBinding::setOption(lua_State* L) {
+template <auto Field, typename Value> int SoundOcclusion3DBinding::setOption(lua_State* L) {
     SoundOcclusion3D& occlusion = check(L);
     Options options = occlusion.getOptions();
-    options.*Field = lua::Stack::read<float>(L, 3);
+    options.*Field = lua::Stack::read<Value>(L, 3);
+    occlusion.setOptions(std::move(options));
+    return 0;
+}
+
+int SoundOcclusion3DBinding::getMask(lua_State* L) {
+    lua_pushinteger(L, static_cast<lua_Integer>(check(L).getOptions().mask));
+    return 1;
+}
+
+int SoundOcclusion3DBinding::setMask(lua_State* L) {
+    SoundOcclusion3D& occlusion = check(L);
+    Options options = occlusion.getOptions();
+    options.mask = BodyBinding::readCategories(L, 3, "a 3D physics query", "mask");
+    occlusion.setOptions(std::move(options));
+    return 0;
+}
+
+int SoundOcclusion3DBinding::getIgnore(lua_State* L) {
+    const Options& options = check(L).getOptions();
+    lua_getiuservalue(L, 1, 1);
+    World3DQueryBinding::pushIgnored(L, -1, options.ignore);
+    return 1;
+}
+
+// Takes one body or a list of bodies, as the option `ignore` does.
+int SoundOcclusion3DBinding::setIgnore(lua_State* L) {
+    SoundOcclusion3D& occlusion = check(L);
+    lua_settop(L, 3);
+    Options options = occlusion.getOptions();
+    options.ignore = World3DQueryBinding::readIgnored(L);
     occlusion.setOptions(std::move(options));
     return 0;
 }
 
 void SoundOcclusion3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<ScriptedOcclusion>(L).function("add", &lua::Binding::native<&add>).function("remove", &lua::Binding::native<&remove>).function("has", &lua::Binding::native<&has>).function("blocked", &lua::Binding::native<&getBlocked>).function("destroy", &lua::Binding::native<&destroy>).property("valid", &lua::Binding::native<&isValid>).property("count", &lua::Binding::native<&getCount>).property("direct", &lua::Binding::native<&getOption<&Options::direct>>, &lua::Binding::native<&setOption<&Options::direct>>).property("reverb", &lua::Binding::native<&getOption<&Options::reverb>>, &lua::Binding::native<&setOption<&Options::reverb>>).property("spread", &lua::Binding::native<&getOption<&Options::spread>>, &lua::Binding::native<&setOption<&Options::spread>>).property("smoothing", &lua::Binding::native<&getOption<&Options::smoothing>>, &lua::Binding::native<&setOption<&Options::smoothing>>).install();
+    lua::ClassBuilder<ScriptedOcclusion>(L).function("add", &lua::Binding::native<&add>).function("remove", &lua::Binding::native<&remove>).function("has", &lua::Binding::native<&has>).function("blocked", &lua::Binding::native<&getBlocked>).function("destroy", &lua::Binding::native<&destroy>).property("valid", &lua::Binding::native<&isValid>).property("count", &lua::Binding::native<&getCount>).property("direct", &lua::Binding::native<&getOption<&Options::direct>>, &lua::Binding::native<&setOption<&Options::direct, float>>).property("reverb", &lua::Binding::native<&getOption<&Options::reverb>>, &lua::Binding::native<&setOption<&Options::reverb, float>>).property("spread", &lua::Binding::native<&getOption<&Options::spread>>, &lua::Binding::native<&setOption<&Options::spread, float>>).property("smoothing", &lua::Binding::native<&getOption<&Options::smoothing>>, &lua::Binding::native<&setOption<&Options::smoothing, float>>).property("sensors", &lua::Binding::native<&getOption<&Options::sensors>>, &lua::Binding::native<&setOption<&Options::sensors, bool>>).property("mask", &lua::Binding::native<&getMask>, &lua::Binding::native<&setMask>).property("ignore", &lua::Binding::native<&getIgnore>, &lua::Binding::native<&setIgnore>).install();
 }
 
 } // namespace haylen::lua::physics3d

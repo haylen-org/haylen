@@ -45,7 +45,11 @@ class SoundOcclusion3DBinding final {
     static int isValid(lua_State* L);
     static int getCount(lua_State* L);
     template <auto Field> static int getOption(lua_State* L);
-    template <auto Field> static int setOption(lua_State* L);
+    template <auto Field, typename Value> static int setOption(lua_State* L);
+    static int getMask(lua_State* L);
+    static int setMask(lua_State* L);
+    static int getIgnore(lua_State* L);
+    static int setIgnore(lua_State* L);
 };
 
 } // namespace haylen::lua::physics3d

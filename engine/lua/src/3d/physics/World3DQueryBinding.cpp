@@ -43,22 +43,41 @@ void World3DQueryBinding::readFilterFields(lua_State* L, int index, const lua::O
 
     lua_pop(L, 1);
     fields.read("sensors", filter.sensors);
-    const int type = lua_getfield(L, index, "ignore");
-    if (type == LUA_TUSERDATA) {
-        filter.ignore.push_back(lua::Userdata::check<ScriptedBody3D>(L, -1).body);
-    } else if (type == LUA_TTABLE) {
-        const auto count = static_cast<lua_Integer>(lua_rawlen(L, -1));
-        for (lua_Integer item = 1; item <= count; ++item) {
-            lua_rawgeti(L, -1, item);
-            lua::Table::requireItemType(L, "ignore", item, LUA_TUSERDATA);
-            filter.ignore.push_back(lua::Userdata::check<ScriptedBody3D>(L, -1).body);
-            lua_pop(L, 1);
-        }
-    } else if (type != LUA_TNIL) {
-        lua::Table::requireType(L, "ignore", LUA_TTABLE);
+    lua_getfield(L, index, "ignore");
+    filter.ignore = readIgnored(L);
+    lua_pop(L, 1);
+}
+
+std::vector<Body> World3DQueryBinding::readIgnored(lua_State* L) {
+    std::vector<Body> bodies;
+    if (lua_isnil(L, -1)) {
+        return bodies;
     }
 
-    lua_pop(L, 1);
+    if (lua_isuserdata(L, -1)) {
+        bodies.push_back(lua::Userdata::check<ScriptedBody3D>(L, -1).body);
+        return bodies;
+    }
+
+    lua::Table::requireType(L, "ignore", LUA_TTABLE);
+    const auto count = static_cast<lua_Integer>(lua_rawlen(L, -1));
+    for (lua_Integer item = 1; item <= count; ++item) {
+        lua_rawgeti(L, -1, item);
+        lua::Table::requireItemType(L, "ignore", item, LUA_TUSERDATA);
+        bodies.push_back(lua::Userdata::check<ScriptedBody3D>(L, -1).body);
+        lua_pop(L, 1);
+    }
+
+    return bodies;
+}
+
+void World3DQueryBinding::pushIgnored(lua_State* L, int worldIndex, const std::vector<Body>& bodies) {
+    const int world = lua_absindex(L, worldIndex);
+    lua_createtable(L, static_cast<int>(bodies.size()), 0);
+    for (std::size_t index = 0; index < bodies.size(); ++index) {
+        Physics3DBinding::pushBody(L, world, bodies[index]);
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
 }
 
 World3DQueryBinding::Filter World3DQueryBinding::readFilter(lua_State* L, int index, std::span<const std::string_view> extra) {

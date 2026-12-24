@@ -1055,6 +1055,15 @@ if sea:contains(camera.position) then
 end
 ```
 
+### field:setFlowMap(map, columns)
+
+Gives the water another flow map, the numbers of the option `flowMap` with the places in each row, or takes the map away with `nil`, such as for a river that swells after the rain. A map whose numbers do not fill its rows raises the sentence of the options.
+
+```lua
+river:setFlowMap({0.5, 0, 2, 0, 0.5, 0}, 1)
+river:setFlowMap(nil)
+```
+
 ### field:exclusionBoxes()
 
 Returns the boxes of the exclusions of the water where they lie now, a list of [`Obb3D`](math.md#obb3d), each moved and turned with its body, without the exclusions of destroyed bodies, such as for the `exclusions` of the [water of the renderer](graphics3d.md#water3d), which cuts them away, so a dry hold shows dry.
@@ -1077,6 +1086,7 @@ pool:destroy()
 | --- | --- | --- | --- |
 | `kind`, `position`, `rotation`, `radius`, `size`, `strength`, `direction`, `falloff`, `minDistance`, `acceleration`, `replaceGravity`, `linearDrag`, `angularDrag`, `airDrag`, `density`, `flow`, `mask` and `enabled` | | read and write | The options of the same names. A value that the options refuse raises the same sentence. |
 | `waves` | GerstnerWaves3D | read and write | The waves of water. Writing takes a `GerstnerWaves3D` or a list of waves. |
+| `exclusions` | list | read and write | The boxes where the water never reaches, a new list of the tables of the option, without those whose body was destroyed. Writing takes a whole list, so a change of one box writes the list back. |
 | `time` | number | read and write | The time of the waves in seconds, which every step of the world advances while the field is enabled, so a renderer that draws the same waves reads it. |
 | `bounds` | Box3D | read | The box that holds the area in the world, with the highest crest of its waves. |
 | `bodyCount` | integer | read | The bodies that the last step acted on. |
@@ -1229,6 +1239,7 @@ occlusion:destroy()
 | --- | --- | --- | --- |
 | `count` | integer | read | The voices that it follows. |
 | `direct`, `reverb`, `spread` and `smoothing` | number | read and write | The options of the same names. |
+| `mask`, `sensors` and `ignore` | | read and write | The filter of the rays. |
 | `valid` | boolean | read | Whether the occlusion and its world live. |
 
 ## Fracture3D

@@ -5,6 +5,7 @@
 #include <array>
 #include <optional>
 #include <string_view>
+#include <vector>
 
 #include "3d/physics/ScriptedHelper3D.hpp"
 #include "haylen/3d/physics/Explosion3D.hpp"
@@ -12,6 +13,7 @@
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Type.hpp"
+#include "haylen/math/Vec2.hpp"
 
 namespace haylen::lua {
 
@@ -49,6 +51,13 @@ class ForceField3DBinding final {
     template <auto Field, typename Value> static int setOption(lua_State* L);
     // Reads the waves, the flow map and the exclusions of water from the options table at the index.
     static void readWater(lua_State* L, int index, const lua::Options& fields, Options& options);
+
+    // Read the flow map and the exclusions from the value at the index. The field itself checks the body of an exclusion.
+    [[nodiscard]] static std::vector<haylen::math::Vec2> readFlowMap(lua_State* L, int index);
+    [[nodiscard]] static std::vector<haylen::physics3d::ForceField3D::Exclusion> readExclusions(lua_State* L, int index);
+    static int setFlowMap(lua_State* L);
+    static int getExclusions(lua_State* L);
+    static int setExclusions(lua_State* L);
     static int getWaves(lua_State* L);
     static int setWaves(lua_State* L);
     static int getTime(lua_State* L);

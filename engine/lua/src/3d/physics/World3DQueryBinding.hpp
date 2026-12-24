@@ -68,6 +68,10 @@ class World3DQueryBinding final {
     static constexpr std::array<std::string_view, 3> kFilterFields{"mask", "sensors", "ignore"};
     static void readFilterFields(lua_State* L, int index, const lua::Options& fields, Filter& filter);
 
+    // Reads the bodies of the key `ignore` from the value at the top of the stack, one body, a list of bodies or `nil` for none, and pushes such a list with the handles of the world at `worldIndex`.
+    [[nodiscard]] static std::vector<haylen::physics3d::Body> readIgnored(lua_State* L);
+    static void pushIgnored(lua_State* L, int worldIndex, const std::vector<haylen::physics3d::Body>& bodies);
+
   private:
     static constexpr std::array<std::string_view, 1> kShapeFields{"rotation"};
 

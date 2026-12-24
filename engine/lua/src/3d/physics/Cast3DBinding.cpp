@@ -146,25 +146,15 @@ template <typename Cast> int Cast3DBinding::setMask(lua_State* L) {
 template <typename Cast> int Cast3DBinding::getIgnore(lua_State* L) {
     const std::vector<Body>& ignore = check<Cast>(L).helper.getOptions().ignore;
     lua_getiuservalue(L, 1, 1);
-    const int world = lua_gettop(L);
-    lua_createtable(L, static_cast<int>(ignore.size()), 0);
-    for (std::size_t index = 0; index < ignore.size(); ++index) {
-        Physics3DBinding::pushBody(L, world, ignore[index]);
-        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
-    }
-
+    World3DQueryBinding::pushIgnored(L, -1, ignore);
     return 1;
 }
 
 // Takes one body or a list of bodies, as the option `ignore` does.
 template <typename Cast> int Cast3DBinding::setIgnore(lua_State* L) {
     Cast& scripted = check<Cast>(L);
-    lua_createtable(L, 0, 1);
-    lua_pushvalue(L, 3);
-    lua_setfield(L, -2, "ignore");
-    World3DQueryBinding::Filter filter;
-    World3DQueryBinding::readFilterFields(L, lua_gettop(L), lua::Options::unchecked(L, -1), filter);
-    scripted.helper.setIgnore(std::move(filter.ignore));
+    lua_settop(L, 3);
+    scripted.helper.setIgnore(World3DQueryBinding::readIgnored(L));
     return 0;
 }
 
