@@ -10510,7 +10510,10 @@ void Renderer3D::State::collectOutlines(View& view) {
     view.outlineDraws.clear();
     view.outlineStyles.clear();
     view.outline.begin();
-    if (view.world->getOutlinedCount() == 0 || view.debugView != DebugView3D::None || view.cells) {
+
+    // An outline marks an instance for the person and gives no light, so the captures of the probes and of a sky leave it out.
+    const bool capturesLight = view.probeFace || view.skyFace;
+    if (view.world->getOutlinedCount() == 0 || view.debugView != DebugView3D::None || view.cells || capturesLight) {
         return;
     }
 

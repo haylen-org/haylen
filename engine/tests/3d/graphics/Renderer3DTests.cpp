@@ -3859,6 +3859,30 @@ TEST_F(Renderer3DTest, DrawsTheOutlinesOfInstancesOnlyWhileAnyHasOne) {
     EXPECT_EQ(getGpu().getImageCount(), outlinedImages - 4U);
 }
 
+// The outline of an instance that a probe sees stays out of the light that the probe captures, so no line of a selection shines in a reflection.
+TEST_F(Renderer3DTest, KeepsTheOutlinesOutOfTheLightThatAProbeCaptures) {
+    static_cast<void>(addAt({}, Material3D::create()));
+    const MeshInstance3D marked = addAt({0.0F, 0.0F, -2.0F}, Material3D::create());
+    world->setLayers(marked, 2U);
+    camera.layers = 1U;
+    const ReflectionProbeInstance3D probe = world->addReflectionProbe({.resolution = 16, .facesPerFrame = 6});
+    renderWorldEachFrame();
+    ASSERT_TRUE(fixture.frameUntil([this] { return getRenderer().getStats().reflectionProbes == 1 && !getRenderer().isAwaitingProbes(); }));
+
+    // clang-format off
+    const auto countCapture = [this, probe] {
+        fixture.frames(4);
+        world->refreshReflectionProbe(probe);
+        EXPECT_TRUE(fixture.frameUntil([this] { return getRenderer().getStats().reflectionProbeFaces == 6U; }));
+        return getGpu().getLastFrame().passes.size();
+    };
+    // clang-format on
+    const std::size_t passes = countCapture();
+    world->setOutline(marked, RenderWorld3D::Outline{});
+    EXPECT_EQ(countCapture(), passes);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 // The mask of an outlined instance holds every shell of its coat, so the outline surrounds the strands of its fur and not its skin alone.
 TEST_F(Renderer3DTest, OutlinesTheWholeCoatOfAnInstance) {
     const graphics3d::Shaders3D& shaders = fixture.engine().getService<graphics3d::Graphics3DPlugin>().getShaders();
