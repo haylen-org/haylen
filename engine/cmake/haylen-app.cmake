@@ -3,6 +3,7 @@
 # Xcode builds the apps of every Apple platform from the projects of the tooling, so the function builds only plain macOS executables there, such as those of CMake projects that consume the engine.
 
 include("${CMAKE_CURRENT_LIST_DIR}/haylen-prefix-maps.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/haylen-thin-lto.cmake")
 
 # The system frameworks that the engine needs on each Apple platform. The runtime links them, and the Apple SDK publishes them in haylen-apple.json, from which the Xcode projects of apps link them.
 # Every Apple platform plays its frames from a display link of QuartzCore, and on macOS miniaudio links CoreAudio and AudioToolbox instead of opening them while it runs.
@@ -131,6 +132,8 @@ function(haylen_harden_release target)
   else()
     target_compile_options(${target} PRIVATE -gline-tables-only)
   endif()
+  haylen_thin_lto_options(thin_lto)
+  target_link_options(${target} PRIVATE ${thin_lto})
   if(APPLE)
     # The link-time optimization of the engine writes its objects where dsymutil reads their debug information.
     target_link_options(${target} PRIVATE "LINKER:-dead_strip" "LINKER:-object_path_lto,${CMAKE_CURRENT_BINARY_DIR}/lto/${target}")

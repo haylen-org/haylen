@@ -658,7 +658,7 @@ The tooling sets these cache variables for you. A project that adds the engine i
 | `HAYLEN_SANITIZERS` | `OFF` | The sanitizers of builds for this machine that do not use MSVC, a desktop or a port that builds with the compiler of this machine, such as the test port, and any other build stops with a sentence: `OFF`, `ADDRESS` for AddressSanitizer and UndefinedBehaviorSanitizer on the targets of the engine and AddressSanitizer on the libraries it compiles from the sources of the dependencies that read the bytes of apps, or `THREAD` for ThreadSanitizer on every C and C++ target of the build, dependencies included. |
 | `HAYLEN_DEBUG_INFO` | `FULL`, or the variable `HAYLEN_DEBUG_INFO` of the environment | The debug information of the Debug and RelWithDebInfo configurations: `FULL` for a debugger, or `LINES` for the file and line of each instruction alone, which stack traces and sanitizer reports read, in objects about a third of the size. GCC takes `-g1` for it and Clang `-gline-tables-only`. MSVC has no format with lines alone, so its Debug objects carry no debug information with `LINES`. The shader packages of a Debug build carry their source maps only with `FULL`, so a frame capture of a build with `LINES` shows the translated code of its shaders without the files and lines of the Haylen source. The Release configuration always compiles with the file and line of each instruction, and with MSVC with the full debug information that the PDB of an app needs, so the Release SDKs carry them into the [symbols of every release app](distribution.md#symbols-for-crash-reports), while the binaries that ship are stripped. The [CI workflow](testing.md#the-compiler-cache) sets `LINES`. |
 | `HAYLEN_WARNINGS_AS_ERRORS` | off, or the variable `HAYLEN_WARNINGS_AS_ERRORS` of the environment | Fails the build of the targets of the engine on any compiler warning, through the `COMPILE_WARNING_AS_ERROR` property of CMake, which `haylen_enable_warnings` sets on each of them. The code of the dependencies never fails the build, as [warnings of dependencies](#warnings-of-dependencies) explains. The [CI workflow](testing.md#continuous-integration) turns it on for every build. |
-| `HAYLEN_LINK_JOBS` | empty | The links that a Ninja build runs at once. Empty, the configure divides the memory of the machine by the memory that one link of the kind of build takes, as [links of large programs](#links-of-large-programs) explains, with one link at least. A whole number sets the count, such as `1` on a machine whose memory other work shares. |
+| `HAYLEN_LINK_JOBS` | empty | The links that a Ninja build runs at once. Empty, the configure divides the memory of the machine by the memory that one link of the kind of build takes, as [links of large programs](#links-of-large-programs) explains, with one link at least, while the links of thin LTO through lld run one after another. A whole number sets the count, such as `1` on a machine whose memory other work shares. |
 | `HAYLEN_BUILD_FUZZERS` | off | Builds the fuzzers `haylen-behavior-graph-fuzzer`, `haylen-bitmap-font-fuzzer`, `haylen-code-store-fuzzer`, `haylen-color-lut-fuzzer`, `haylen-content-fuzzer`, `haylen-exr-fuzzer`, `haylen-font-fuzzer`, `haylen-gltf-fuzzer`, `haylen-highlight-rules-fuzzer`, `haylen-hrtf-fuzzer`, `haylen-http3-wire-fuzzer`, `haylen-image-fuzzer`, `haylen-input-fuzzer`, `haylen-lobby-message-fuzzer`, `haylen-match-replay-fuzzer`, `haylen-message-framing-fuzzer`, `haylen-messagepack-fuzzer`, `haylen-navmesh-fuzzer`, `haylen-navmesh2d-fuzzer`, `haylen-ogg-fuzzer`, `haylen-particles3d-fuzzer`, `haylen-physics-query-fuzzer`, `haylen-physics-shape-fuzzer`, `haylen-placeholder-fuzzer`, `haylen-point-octree-fuzzer`, `haylen-portable-state-fuzzer`, `haylen-prefab-fuzzer`, `haylen-qpack-fuzzer`, `haylen-quic-fuzzer`, `haylen-rich-text-fuzzer`, `haylen-shader-package-fuzzer`, `haylen-spz-fuzzer`, `haylen-state-graph-fuzzer`, `haylen-state-packet-fuzzer`, `haylen-timeline-fuzzer`, `haylen-udp-packet-fuzzer`, `haylen-vector-image-fuzzer`, `haylen-vertex-animation-fuzzer`, `haylen-webtransport-wire-fuzzer` and `haylen-zip-package-fuzzer`, and instruments every target for libFuzzer and AddressSanitizer. It needs a Clang that links libFuzzer, which Apple Clang does not ship. |
 
 The workspace `CMakeLists.txt` at the root of the repository is the project `haylen-workspace`. It adds `engine/` and turns the player, the tests, the benchmarks and the host tools on. The function [`haylen_add_app`](embedding.md#haylen_add_app) builds the binaries of apps.
@@ -691,6 +691,8 @@ A link of a large program takes several times the memory of a compile, such as `
 
 The configure sizes the pool. It divides the memory of the machine, which `cmake_host_system_information` reads, by the memory of one link of the kind of build, and keeps one link at least. The memory of one link is the peak of the largest link of that kind with a third more for the compiles that run beside it, rounded up to a whole gibibyte. The cache variable `HAYLEN_LINK_JOBS` sets the count instead. The Xcode and Visual Studio generators have no pools, so they ignore it.
 
+A Release link of thin LTO through lld is the exception, on Linux, Android and the web. It takes every processor by itself and leaves the code of the engine in [the cache of thin LTO](#the-cache-of-thin-lto) for the next program, so these links run one after another whatever the memory of the machine.
+
 | Kind of build | Largest link | Peak | Memory of one link |
 | --- | --- | --- | --- |
 | AddressSanitizer and UndefinedBehaviorSanitizer, or the fuzzers, with `HAYLEN_DEBUG_INFO` set to `LINES` | `haylen-lua-tests` | 5.0 GiB | 7 GiB |
@@ -700,9 +702,34 @@ The configure sizes the pool. It divides the memory of the machine, which `cmake
 | Debug or RelWithDebInfo with `LINES`, or Release without link-time optimization | `haylen-lua-tests` | 2.1 GiB | 3 GiB |
 | Debug or RelWithDebInfo with the full debug information | `haylen-lua-tests` | 2.6 GiB | 4 GiB |
 
-The peaks come from lld 21 with Clang 21, and with GCC 15 for the trees of GCC, on Ubuntu on x86-64, measured as the largest resident memory of each link alone on a machine of 32 processors. A plain Debug link of `haylen-lua-tests` takes under a second with lld and about 15 seconds with GNU ld, and a link with AddressSanitizer about 3 seconds against a minute, while GNU ld takes up to half as much memory again. The thin LTO of a Release link spreads its code generation over the processors of the machine, so it takes less memory on a smaller machine.
+The peaks come from lld 21 with Clang 21, and with GCC 15 for the trees of GCC, on Ubuntu on x86-64, measured as the largest resident memory of each link alone on a machine of 32 processors. A plain Debug link of `haylen-lua-tests` takes under a second with lld and about 15 seconds with GNU ld, and a link with AddressSanitizer about 3 seconds against a minute, while GNU ld takes up to half as much memory again.
 
 A machine of 16 GB, such as a hosted runner of continuous integration, therefore links two programs at a time with AddressSanitizer, one with AddressSanitizer and the full debug information, three with ThreadSanitizer and five in a plain Debug build. The [CI workflow](testing.md#the-compiler-cache) sets `HAYLEN_DEBUG_INFO` to `LINES`, so the objects that its compiler cache moves stay small.
+
+### The cache of thin LTO
+
+The link of a Release program optimizes the whole engine with the program, so it compiles thousands of modules to machine code. lld links the programs of Linux, Android and the web, and the function `haylen_thin_lto_options` of `engine/cmake/haylen-thin-lto.cmake` gives each of these links three options:
+
+| Option | What it does |
+| --- | --- |
+| `--thinlto-jobs=all` | Compiles the modules on every processor of the machine. By default lld takes one thread for each physical core, which is half of the processors where each core runs two threads. |
+| `--thinlto-cache-dir` | Keeps the machine code of each module in the folder `lto` of the build tree. |
+| `--thinlto-cache-policy` | Bounds that folder to 4 GiB after every link, where the code that no link used for the longest time leaves first. |
+
+The programs of one tree share the folder, so the second program finds most of the engine compiled, and a link after a change compiles only the modules that the change reaches. The build of the engine and `haylen_add_app` take the same options, so the Release build of an app gains the same way the second time.
+
+The cache never changes a program. lld names each entry after the hash of the module, of what the module takes from others and of the options of the link, so a program is the same, byte for byte, with and without the cache. The folder stays in its build tree: no SDK, app or cache of continuous integration holds it, and `haylen engine clean` removes it with the tree.
+
+The table shows the links of the player SDK, which are `haylen`, `haylen-headless`, `haylen-server`, `haylen-model` and `haylen-content`, and of the web player, on a hosted runner of 4 processors and 16 GB:
+
+| Links | Empty cache | Full cache |
+| --- | --- | --- |
+| The five programs of the player SDK on Linux | 915 s | 20 s |
+| The web player | 622 s | 184 s |
+
+The largest link takes 3.6 GiB of memory on Linux and 4.2 GiB on the web, and the folder holds 843 MiB for the five programs and 479 MiB for the web player. A web link also runs `wasm-opt` and the scripts of Emscripten after lld, whose work no cache holds.
+
+The linker of Apple platforms and the one of MSVC take none of these options, so their links keep no cache.
 
 ### Settings of release binaries
 

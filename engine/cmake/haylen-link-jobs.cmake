@@ -23,7 +23,10 @@ else()
   endif()
 endif()
 
-if(HAYLEN_LINK_JOBS STREQUAL "")
+# A link of thin LTO through lld takes every processor and finds the code of what it shares with the programs before it in the cache of the tree, so these links run one after another.
+if(HAYLEN_LINK_JOBS STREQUAL "" AND haylen_thin_lto AND CMAKE_BUILD_TYPE STREQUAL "Release")
+  set(haylen_link_jobs 1)
+elseif(HAYLEN_LINK_JOBS STREQUAL "")
   cmake_host_system_information(RESULT haylen_memory QUERY TOTAL_PHYSICAL_MEMORY)
   math(EXPR haylen_link_jobs "${haylen_memory} / ${haylen_link_memory}")
   if(haylen_link_jobs LESS 1)

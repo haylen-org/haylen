@@ -320,7 +320,7 @@ if(HAYLEN_SDK_SHADERS)
 endif()
 # The description of the plugin contract, which a generator of the bindings of another language reads.
 install(DIRECTORY "${HAYLEN_ENGINE_DIR}/contract" DESTINATION "${HAYLEN_SDK_SHARE_DIR}" COMPONENT haylen-sdk FILES_MATCHING PATTERN "*.json")
-install(FILES "${HAYLEN_CMAKE_DIR}/haylen-app.cmake" "${HAYLEN_CMAKE_DIR}/haylen-prefix-maps.cmake" "${HAYLEN_CMAKE_DIR}/haylen-link-content.cmake" "${HAYLEN_CMAKE_DIR}/haylen-copy-release.cmake" DESTINATION "${HAYLEN_SDK_SHARE_DIR}/cmake" COMPONENT haylen-sdk)
+install(FILES "${HAYLEN_CMAKE_DIR}/haylen-app.cmake" "${HAYLEN_CMAKE_DIR}/haylen-prefix-maps.cmake" "${HAYLEN_CMAKE_DIR}/haylen-thin-lto.cmake" "${HAYLEN_CMAKE_DIR}/haylen-link-content.cmake" "${HAYLEN_CMAKE_DIR}/haylen-copy-release.cmake" DESTINATION "${HAYLEN_SDK_SHARE_DIR}/cmake" COMPONENT haylen-sdk)
 install(DIRECTORY "${HAYLEN_ENGINE_DIR}/platform/web" "${HAYLEN_ENGINE_DIR}/platform/apple" "${HAYLEN_ENGINE_DIR}/platform/windows" DESTINATION "${HAYLEN_SDK_SHARE_DIR}/platform" COMPONENT haylen-sdk)
 if(WIN32)
   install(FILES "${HAYLEN_ENGINE_DIR}/src/gpu/windows/AdapterPreferenceExports.cpp" DESTINATION "${HAYLEN_SDK_SHARE_DIR}/src/gpu/windows" COMPONENT haylen-sdk)

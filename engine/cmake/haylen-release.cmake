@@ -1,6 +1,7 @@
 # Settings that every target of the engine and its dependencies compiles with, so release binaries hold nothing of the machine that built them and their linkers drop the code nothing calls.
 
 include(haylen-prefix-maps)
+include(haylen-thin-lto)
 
 # Binaries and their debug information name the files of the engine, of its build tree, of its dependencies, of the prebuilt packages of Varn and of the toolchain by `engine`, `build`, `deps`, `packages` and the names of `haylen-prefix-maps.cmake`, and the other files of the project that adds the engine by their paths inside it, never by the folders of the machine that built them, so the objects of a source are the same in every folder, compiler caches share them between trees and machines, and crash reports, assertions and sanitizer reports name the files of the repository. The debug information names the build tree, the folder that each compile runs in, as `.`, so a debugger that starts at the root of the repository finds the sources of the engine as they are named, as `docs/tools/build.md` describes. A later map wins over an earlier one that matches the same path, so the files of the build tree and of the dependencies take their own names. MSVC has no such option, so a Windows build keeps the full paths of its sources.
 if(NOT MSVC)
@@ -61,6 +62,8 @@ if(HAYLEN_BUILD_FRAMEWORK OR (MSVC AND HAYLEN_BUILD_SDK))
 endif()
 if(HAYLEN_LINK_TIME_OPTIMIZATION)
   set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE ON)
+  haylen_thin_lto_options(haylen_thin_lto)
+  add_link_options("$<$<CONFIG:Release>:${haylen_thin_lto}>")
 endif()
 
 # Every function and object lands in a section of its own, so linking with `--gc-sections` drops what a release never calls. Apple linkers strip dead code by atom without them.
