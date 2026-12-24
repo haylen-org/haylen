@@ -2,6 +2,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -38,6 +39,48 @@ class Capabilities3DTest : public ::testing::Test {
         std::set<std::string_view> missingEffects{};
     };
 
+    static std::vector<Machine> makeMachines() {
+        const State fallback = State::Fallback;
+        const State none = State::Unsupported;
+        // clang-format off
+        return {
+            {.name = "everything", .limit = [](Device::Capabilities&) {}, .reduced = {}},
+            {.name = "no storage buffers", .limit = [](Device::Capabilities& capabilities) {
+                capabilities.maxVertexStorageBuffers = 0;
+                capabilities.maxFragmentStorageBuffers = 0;
+                capabilities.compute = false;
+                capabilities.multisampledTextures = false;
+            }, .reduced = {{Kind::SampleResolve, fallback}, {Kind::Caustics, none}, {Kind::VariableRateShading, none}, {Kind::VolumetricFog, fallback}, {Kind::FogVolumes, fallback}, {Kind::LightProbeGridRays, fallback}, {Kind::PathTracing, none}, {Kind::VolumetricClouds, fallback}}, .missingEffects = {"voxelGlobalIllumination"}},
+            {.name = "no half floats", .limit = [](Device::Capabilities& capabilities) {
+                capabilities.getFormat(Format::Rgba16Float).render = false;
+                capabilities.getFormat(Format::Rgba16Float).blend = false;
+                capabilities.getFormat(Format::Rgba16Float).mipmaps = false;
+            }, .reduced = {{Kind::ColorFormat, fallback}, {Kind::Environment, none}, {Kind::ReflectionProbes, none}, {Kind::LightProbeGrids, none}, {Kind::LightProbeGridRays, none}, {Kind::Transparency, fallback}, {Kind::Splats, fallback}, {Kind::ShadowFilter, fallback}, {Kind::ShadowTransmittance, none}, {Kind::Caustics, none}, {Kind::VariableRateShading, none}, {Kind::VolumetricClouds, none}}, .missingEffects = {"screenReflections", "voxelGlobalIllumination"}},
+            {.name = "no sampled depth", .limit = [](Device::Capabilities& capabilities) {
+                limitDepths(capabilities, [](Device::FormatSupport& support) { support.sample = false; });
+            }, .reduced = {{Kind::Transmission, none}, {Kind::TransmissionBlur, none}, {Kind::Outlines, none}, {Kind::Shadows, none}, {Kind::ShadowAtlas, none}, {Kind::ShadowEdges, none}, {Kind::ShadowFilter, none}, {Kind::ShadowTransmittance, none}, {Kind::ScreenShadows, none}, {Kind::Caustics, none}, {Kind::Anchors, fallback}, {Kind::SceneDepth, none}, {Kind::VariableRateShading, none}, {Kind::VolumetricClouds, fallback}}, .missingEffects = {"ambientOcclusion", "contactShadows", "screenReflections", "screenGlobalIllumination", "voxelGlobalIllumination"}},
+            {.name = "broken comparisons", .limit = [](Device::Capabilities& capabilities) {
+                capabilities.depthReadsBesideComparisons = false;
+            }, .reduced = {{Kind::Transmission, none}, {Kind::TransmissionBlur, none}, {Kind::Shadows, none}, {Kind::ShadowAtlas, none}, {Kind::ShadowEdges, none}, {Kind::ShadowFilter, none}, {Kind::ShadowTransmittance, none}, {Kind::Caustics, none}}},
+            {.name = "no shading rates", .limit = [](Device::Capabilities& capabilities) { capabilities.shadingRateTile = 0; }, .reduced = {{Kind::VariableRateShading, none}}},
+            {.name = "one sample", .limit = [](Device::Capabilities& capabilities) { limitSamples(capabilities, 1); }, .reduced = {{Kind::Samples, none}, {Kind::SampleResolve, none}}},
+            {.name = "two samples", .limit = [](Device::Capabilities& capabilities) { limitSamples(capabilities, 3); }, .reduced = {{Kind::Samples, fallback}}},
+            {.name = "small images", .limit = [](Device::Capabilities& capabilities) { capabilities.maxImageSize = 2048; }, .reduced = {{Kind::ShadowAtlas, fallback}}},
+            {.name = "hard comparisons", .limit = [](Device::Capabilities& capabilities) {
+                limitDepths(capabilities, [](Device::FormatSupport& support) { support.compareFilter = false; });
+            }, .reduced = {{Kind::ShadowEdges, fallback}}},
+            {.name = "no stencil", .limit = [](Device::Capabilities& capabilities) {
+                capabilities.getFormat(Format::Depth24Stencil8).render = false;
+                capabilities.getFormat(Format::Depth32FloatStencil8).render = false;
+            }, .reduced = {{Kind::Stencil, none}, {Kind::ScreenShadows, none}}},
+            {.name = "no measured light", .limit = [](Device::Capabilities& capabilities) {
+                capabilities.getFormat(Format::R16Float).render = false;
+                capabilities.getFormat(Format::Rgba16Float).mipmaps = false;
+            }, .reduced = {{Kind::Environment, none}, {Kind::ReflectionProbes, none}, {Kind::LightProbeGrids, none}, {Kind::LightProbeGridRays, none}, {Kind::TransmissionBlur, fallback}, {Kind::AutoExposure, none}, {Kind::VolumetricClouds, none}}},
+        };
+        // clang-format on
+    }
+
     static std::unique_ptr<test::EngineFixture> start(const std::function<void(Device::Capabilities&)>& limit) {
         // clang-format off
         const auto makeDevice = [limit] {
@@ -63,52 +106,11 @@ class Capabilities3DTest : public ::testing::Test {
     }
 };
 
-// The capabilities name each feature that a device draws with less, and the views of a scene that uses every feature draw with less exactly what they name.
-TEST_F(Capabilities3DTest, TellsWhatTheViewsOfEachDeviceDraw) {
-    const State fallback = State::Fallback;
-    const State none = State::Unsupported;
-    // clang-format off
-    const std::vector<Machine> machines{
-        {.name = "everything", .limit = [](Device::Capabilities&) {}, .reduced = {}},
-        {.name = "no storage buffers", .limit = [](Device::Capabilities& capabilities) {
-            capabilities.maxVertexStorageBuffers = 0;
-            capabilities.maxFragmentStorageBuffers = 0;
-            capabilities.compute = false;
-            capabilities.multisampledTextures = false;
-        }, .reduced = {{Kind::SampleResolve, fallback}, {Kind::Caustics, none}, {Kind::VariableRateShading, none}, {Kind::VolumetricFog, fallback}, {Kind::FogVolumes, fallback}, {Kind::LightProbeGridRays, fallback}, {Kind::PathTracing, none}, {Kind::VolumetricClouds, fallback}}, .missingEffects = {"voxelGlobalIllumination"}},
-        {.name = "no half floats", .limit = [](Device::Capabilities& capabilities) {
-            capabilities.getFormat(Format::Rgba16Float).render = false;
-            capabilities.getFormat(Format::Rgba16Float).blend = false;
-            capabilities.getFormat(Format::Rgba16Float).mipmaps = false;
-        }, .reduced = {{Kind::ColorFormat, fallback}, {Kind::Environment, none}, {Kind::ReflectionProbes, none}, {Kind::LightProbeGrids, none}, {Kind::LightProbeGridRays, none}, {Kind::Transparency, fallback}, {Kind::Splats, fallback}, {Kind::ShadowFilter, fallback}, {Kind::ShadowTransmittance, none}, {Kind::Caustics, none}, {Kind::VariableRateShading, none}, {Kind::VolumetricClouds, none}}, .missingEffects = {"screenReflections", "voxelGlobalIllumination"}},
-        {.name = "no sampled depth", .limit = [](Device::Capabilities& capabilities) {
-            limitDepths(capabilities, [](Device::FormatSupport& support) { support.sample = false; });
-        }, .reduced = {{Kind::Transmission, none}, {Kind::TransmissionBlur, none}, {Kind::Outlines, none}, {Kind::Shadows, none}, {Kind::ShadowAtlas, none}, {Kind::ShadowEdges, none}, {Kind::ShadowFilter, none}, {Kind::ShadowTransmittance, none}, {Kind::ScreenShadows, none}, {Kind::Caustics, none}, {Kind::Anchors, fallback}, {Kind::SceneDepth, none}, {Kind::VariableRateShading, none}, {Kind::VolumetricClouds, fallback}}, .missingEffects = {"ambientOcclusion", "contactShadows", "screenReflections", "screenGlobalIllumination", "voxelGlobalIllumination"}},
-        {.name = "broken comparisons", .limit = [](Device::Capabilities& capabilities) {
-            capabilities.depthReadsBesideComparisons = false;
-        }, .reduced = {{Kind::Transmission, none}, {Kind::TransmissionBlur, none}, {Kind::Shadows, none}, {Kind::ShadowAtlas, none}, {Kind::ShadowEdges, none}, {Kind::ShadowFilter, none}, {Kind::ShadowTransmittance, none}, {Kind::Caustics, none}}},
-        {.name = "no shading rates", .limit = [](Device::Capabilities& capabilities) { capabilities.shadingRateTile = 0; }, .reduced = {{Kind::VariableRateShading, none}}},
-        {.name = "one sample", .limit = [](Device::Capabilities& capabilities) { limitSamples(capabilities, 1); }, .reduced = {{Kind::Samples, none}, {Kind::SampleResolve, none}}},
-        {.name = "two samples", .limit = [](Device::Capabilities& capabilities) { limitSamples(capabilities, 3); }, .reduced = {{Kind::Samples, fallback}}},
-        {.name = "small images", .limit = [](Device::Capabilities& capabilities) { capabilities.maxImageSize = 2048; }, .reduced = {{Kind::ShadowAtlas, fallback}}},
-        {.name = "hard comparisons", .limit = [](Device::Capabilities& capabilities) {
-            limitDepths(capabilities, [](Device::FormatSupport& support) { support.compareFilter = false; });
-        }, .reduced = {{Kind::ShadowEdges, fallback}}},
-        {.name = "no stencil", .limit = [](Device::Capabilities& capabilities) {
-            capabilities.getFormat(Format::Depth24Stencil8).render = false;
-            capabilities.getFormat(Format::Depth32FloatStencil8).render = false;
-        }, .reduced = {{Kind::Stencil, none}, {Kind::ScreenShadows, none}}},
-        {.name = "no measured light", .limit = [](Device::Capabilities& capabilities) {
-            capabilities.getFormat(Format::R16Float).render = false;
-            capabilities.getFormat(Format::Rgba16Float).mipmaps = false;
-        }, .reduced = {{Kind::Environment, none}, {Kind::ReflectionProbes, none}, {Kind::LightProbeGrids, none}, {Kind::LightProbeGridRays, none}, {Kind::TransmissionBlur, fallback}, {Kind::AutoExposure, none}, {Kind::VolumetricClouds, none}}},
-    };
-    // clang-format on
-
-    for (const Machine& machine : machines) {
+// The capabilities name each feature that a device draws with less, and only those.
+TEST_F(Capabilities3DTest, TellsWhatEachDeviceDrawsWithLess) {
+    for (const Machine& machine : makeMachines()) {
         SCOPED_TRACE(machine.name);
         const std::unique_ptr<test::EngineFixture> fixture = start(machine.limit);
-        ASSERT_TRUE(fixture->readShaders3D());
         const Capabilities3D capabilities = fixture->engine().getService<Renderer3D>().getCapabilities();
         for (const Capabilities3D::Feature& feature : capabilities.features) {
             const auto found = machine.reduced.find(feature.kind);
@@ -121,7 +123,23 @@ TEST_F(Capabilities3DTest, TellsWhatTheViewsOfEachDeviceDraw) {
         for (const Capabilities3D::Entry& effect : capabilities.effects) {
             EXPECT_EQ(effect.support.state == State::Unsupported, machine.missingEffects.contains(effect.name)) << effect.name;
         }
+    }
+}
 
+// The views of a scene that uses every feature draw with less exactly what the capabilities name. Each engine reads every shader of 3D, so one device lacks at once what reduces different features, and the device without storage buffers draws in the test of the lost device.
+TEST_F(Capabilities3DTest, DrawsTheViewsAsTheCapabilitiesTell) {
+    const std::vector<Machine> machines = makeMachines();
+    const std::vector<std::vector<std::string_view>> devices{{"everything"}, {"no half floats", "one sample", "small images", "hard comparisons"}, {"no sampled depth", "two samples"}, {"broken comparisons", "no stencil"}, {"no measured light", "no shading rates"}};
+    for (const std::vector<std::string_view>& names : devices) {
+        SCOPED_TRACE(names.front());
+        // clang-format off
+        const std::unique_ptr<test::EngineFixture> fixture = start([&machines, &names](Device::Capabilities& capabilities) {
+            for (const std::string_view name : names) {
+                std::ranges::find(machines, name, &Machine::name)->limit(capabilities);
+            }
+        });
+        // clang-format on
+        ASSERT_TRUE(fixture->readShaders3D());
         test::FeatureViews3D views(*fixture);
         for (const std::string& disagreement : views.findDisagreements()) {
             ADD_FAILURE() << disagreement;
@@ -140,6 +158,7 @@ TEST_F(Capabilities3DTest, DrawsByTheCapabilitiesOfTheDeviceThatReplacesALostOne
             capabilities.maxVertexStorageBuffers = 0;
             capabilities.maxFragmentStorageBuffers = 0;
             capabilities.compute = false;
+            capabilities.multisampledTextures = false;
             capabilities.maxImageSize = 2048;
         }
     };
