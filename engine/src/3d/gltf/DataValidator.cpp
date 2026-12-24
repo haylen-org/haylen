@@ -215,7 +215,7 @@ void DataValidator::validateAccessor(std::size_t accessor) const {
 
         if (!check.normals.empty() || !check.tangents.empty()) {
             const double length = std::sqrt(values[0] * values[0] + values[1] * values[1] + values[2] * values[2]);
-            if (std::abs(length - 1.0) > FormatNames::kUnitLengthThresholdVec3) {
+            if (std::abs(length - 1.0) > FormatNames::kUnitLengthThresholdVec3 + compressionSteps[accessor]) {
                 fail(Problem::NotUnit, accessor, element, check.normals.empty() ? check.tangents : check.normals, "is not a unit vector");
             }
         }
