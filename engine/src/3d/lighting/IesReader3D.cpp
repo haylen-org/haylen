@@ -84,12 +84,10 @@ IesReader3D::Photometry IesReader3D::read(std::size_t maxAngles, std::size_t max
     photometry.horizontal = readAngles(horizontalCount, photometry.type == Type::C ? 0.0F : -90.0F, photometry.type == Type::C ? 360.0F : 90.0F, "horizontal angles");
     photometry.intensities.resize(verticalCount * horizontalCount);
     for (float& intensity : photometry.intensities) {
-        const float candela = readNumber("candela values");
-        if (!std::isfinite(candela) || candela < 0.0F) {
+        intensity = readNumber("candela values") * scale;
+        if (!std::isfinite(intensity) || intensity < 0.0F) {
             fail("gives a candela value that is not a finite number of 0 or more");
         }
-
-        intensity = candela * scale;
     }
 
     return photometry;

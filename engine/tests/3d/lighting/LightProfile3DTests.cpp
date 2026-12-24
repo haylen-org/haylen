@@ -86,6 +86,7 @@ TEST_F(LightProfile3DTest, RefusesTextsThatAreNoIesFile) {
     EXPECT_EQ(failure(file("IESNA:LM-63-2002", "1 1000 1 3 1 1 2 0 0 0\n1 1 100", "0 90 45\n0\n1 1 1")), "The IES file \"lamps/test.ies\" gives vertical angles that do not grow from 0 to 180 degrees.");
     EXPECT_EQ(failure(file("IESNA:LM-63-2002", "1 1000 1 2 2 1 2 0 0 0\n1 1 100", "0 90\n10 50\n1 1 1 1")), "The IES file \"lamps/test.ies\" gives horizontal angles from 10 to 50 degrees, while LM-63 takes 0, 0 to 90, 0 to 180, 90 to 270 or 0 to 360.");
     EXPECT_EQ(failure(file("IESNA:LM-63-2002", "1 1000 1 2 1 1 2 0 0 0\n1 1 100", "0 90\n0\n1 -1")), "The IES file \"lamps/test.ies\" gives a candela value that is not a finite number of 0 or more.");
+    EXPECT_EQ(failure(file("IESNA:LM-63-2002", "1 1000 1e20 2 1 1 2 0 0 0\n1 1 100", "0 90\n0\n1e30 1")), "The IES file \"lamps/test.ies\" gives a candela value that is not a finite number of 0 or more.");
     EXPECT_EQ(failure(file("IESNA:LM-63-2002", "1 1000 -1 2 1 1 2 0 0 0\n1 1 100", "0 90\n0\n1 1")), "The IES file \"lamps/test.ies\" gives a candela multiplier or a ballast factor that is not a finite number of 0 or more.");
     EXPECT_EQ(failure(file("IESNA:LM-63-2002", "1 1000 1 2 1 1 2 0 0 0\n1 1 100", "0 90\n0\n0 0")), "The IES file \"lamps/test.ies\" sends no light along any direction.");
     EXPECT_EQ(failure(file("IESNA:LM-63-2002", "1 1000 1 2 1 1 2 0 0 0\n1 1 100", "0 90\n0\n1")), "The IES file \"lamps/test.ies\" ends before its candela values.");
