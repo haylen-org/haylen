@@ -253,6 +253,30 @@ TEST_F(JointRuntime2DTest, RodsThatLoseTheirHoldLetTheirBodiesFall) {
     EXPECT_NEAR(winch.getLength(), 100.0F, 0.5F);
 }
 
+TEST_F(JointRuntime2DTest, SpringsRestOnTheLimitBeforeTheirTarget) {
+    // A stiff door told to open past its stop rests on the stop, keeps the angle it was told and opens on once the stop moves, and so do a piston and a spring.
+    World2D space({.gravity = {}}, backend);
+    const Joint2D::Spring stiff{.frequency = 30.0F, .damping = 1.0F};
+    const auto shape = CollisionShape2D::make(CollisionShape2D::Box{{20.0F, 20.0F}});
+    Joint2D door = space.addJoint(Joint2D::Type::Hinge, space.addBody({.shape = shape}), std::nullopt, {.lower = 0.0F, .upper = 1.5F, .motor = {.state = Joint2D::MotorState::Position, .targetPosition = 2.0F, .spring = stiff}});
+    Joint2D piston = space.addJoint(Joint2D::Type::Slider, space.addBody({.shape = shape, .position = {0.0F, 200.0F}}), std::nullopt, {.point = {0.0F, 200.0F}, .lower = -40.0F, .upper = 40.0F, .motor = {.state = Joint2D::MotorState::Position, .targetPosition = 400.0F, .spring = stiff}});
+    Joint2D spring = space.addJoint(Joint2D::Type::Distance, space.addBody({.shape = shape, .position = {0.0F, 400.0F}}), std::nullopt, {.point = {0.0F, 400.0F}, .secondPoint = math::Vec2{100.0F, 400.0F}, .lower = 50.0F, .upper = 120.0F, .spring = stiff, .restLength = 300.0F});
+    run(space, 5.0F);
+    EXPECT_NEAR(door.getAngle(), 1.5F, 0.01F);
+    EXPECT_FLOAT_EQ(door.getMotor().targetPosition, 2.0F);
+    EXPECT_NEAR(piston.getPosition(), 40.0F, 0.1F);
+    EXPECT_NEAR(spring.getLength(), 120.0F, 0.1F);
+    EXPECT_NEAR(spring.getRestLength(), 300.0F, 1e-3F);
+
+    door.setLimits(0.0F, 2.5F);
+    piston.setLimits(-40.0F, 500.0F);
+    spring.setLimits(50.0F, 400.0F);
+    run(space, 5.0F);
+    EXPECT_NEAR(door.getAngle(), 2.0F, 0.01F);
+    EXPECT_NEAR(piston.getPosition(), 400.0F, 0.1F);
+    EXPECT_NEAR(spring.getLength(), 300.0F, 0.1F);
+}
+
 TEST_F(JointRuntime2DTest, HingesTakeTheShortWayToAnyAngle) {
     // An angle beyond half a turn stands for the pose it names, whether the options or the motor of a running hinge give it.
     World2D space({.gravity = {}}, backend);

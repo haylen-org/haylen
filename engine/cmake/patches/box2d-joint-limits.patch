@@ -43,7 +43,18 @@
  	{
  		// spring
  		if ( joint->hertz > 0.0f )
-@@ -445,7 +443,9 @@
+@@ -423,7 +421,9 @@
+ 			// Cdot = dot(u, v + cross(w, r))
+ 			b2Vec2 vr = b2Add( b2Sub( vB, vA ), b2Sub( b2CrossSV( wB, rB ), b2CrossSV( wA, rA ) ) );
+ 			float cdot = b2Dot( axis, vr );
+-			float c = length - joint->length;
++
++			// A rest length past a limit counts as the limit
++			float c = length - ( joint->enableLimit ? b2ClampFloat( joint->length, joint->minLength, joint->maxLength ) : joint->length );
+ 			float bias = joint->distanceSoftness.biasRate * c;
+ 
+ 			float m = joint->distanceSoftness.massScale * joint->axialMass;
+@@ -445,7 +445,9 @@
  		{
  			b2Vec2 vr = b2Add( b2Sub( vB, vA ), b2Sub( b2CrossSV( wB, rB ), b2CrossSV( wA, rA ) ) );
  			float Cdot = b2Dot( axis, vr );
@@ -56,7 +67,23 @@
  			joint->motorImpulse = b2ClampFloat( joint->motorImpulse + impulse, -maxImpulse, maxImpulse );
 --- a/src/prismatic_joint.c
 +++ b/src/prismatic_joint.c
-@@ -487,7 +487,13 @@
+@@ -464,7 +464,14 @@
+ 	if ( joint->enableSpring )
+ 	{
+ 		// This is a real spring and should be applied even during relax
+-		float C = translation - joint->targetTranslation;
++		// A target past a limit counts as the limit
++		float target = joint->targetTranslation;
++		if ( joint->enableLimit )
++		{
++			target = b2ClampFloat( target, joint->lowerTranslation, joint->upperTranslation );
++		}
++
++		float C = translation - target;
+ 		float bias = joint->springSoftness.biasRate * C;
+ 		float massScale = joint->springSoftness.massScale;
+ 		float impulseScale = joint->springSoftness.impulseScale;
+@@ -487,7 +494,13 @@
  	if ( joint->enableMotor )
  	{
  		float Cdot = b2Dot( axisA, b2Sub( vB, vA ) ) + a2 * wB - a1 * wA;
@@ -73,7 +100,20 @@
  		joint->motorImpulse = b2ClampFloat( joint->motorImpulse + impulse, -maxImpulse, maxImpulse );
 --- a/src/revolute_joint.c
 +++ b/src/revolute_joint.c
-@@ -402,7 +402,14 @@
+@@ -384,8 +384,11 @@
+ 	if ( joint->enableSpring && fixedRotation == false )
+ 	{
+ 		float jointAngle = b2Rot_GetAngle( relQ );
+-		float jointAngleDelta = b2UnwindAngle( jointAngle - joint->targetAngle );
+ 
++		// A target past a limit counts as the limit, and between limits the short way around may be the closed one
++		float jointAngleDelta = joint->enableLimit ? jointAngle - b2ClampFloat( joint->targetAngle, joint->lowerAngle, joint->upperAngle )
++												   : b2UnwindAngle( jointAngle - joint->targetAngle );
++
+ 		float C = jointAngleDelta;
+ 		float bias = joint->springSoftness.biasRate * C;
+ 		float massScale = joint->springSoftness.massScale;
+@@ -402,7 +405,14 @@
  	// Solve motor constraint.
  	if ( joint->enableMotor && fixedRotation == false )
  	{

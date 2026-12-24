@@ -45,7 +45,7 @@ class Joint2D final {
         [[nodiscard]] friend bool operator==(const Spring&, const Spring&) noexcept = default;
     };
 
-    // A motor of velocity drives at most its force along an axis and its torque around one, at its target velocity in world units or radians per second. A motor of position pulls toward its target position in world units or radians through its spring, which needs a frequency above 0, without a bound, and takes no target velocity. Hinges and sliders take both, and wheels and distance joints drive only at a velocity. A target joint pulls with at most `maxForce` and a motor joint with at most `maxForce` and `maxTorque`, whatever the state.
+    // A motor of velocity drives at most its force along an axis and its torque around one, at its target velocity in world units or radians per second. A motor of position pulls toward its target position in world units or radians through its spring, which needs a frequency above 0, without a bound, and takes no target velocity. The limits of the joint stop both, and a target position past a limit counts as that limit. Hinges and sliders take both, and wheels and distance joints drive only at a velocity. A target joint pulls with at most `maxForce` and a motor joint with at most `maxForce` and `maxTorque`, whatever the state.
     struct Motor {
         MotorState state = MotorState::Off;
         float targetVelocity = 0.0F;
