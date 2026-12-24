@@ -882,9 +882,6 @@ struct Renderer3D::State {
     static constexpr std::size_t kLeastUniformBlock = 16384;
     static_assert(kLightsBlockSize <= kLeastUniformBlock);
     static_assert(sizeof(LightRecord3D) == kLightRecordSize);
-
-    // The uniforms of the time of the world in the view block and the draw block, which a surface shader or a raw shader reads only when its hooks move with the time.
-    static constexpr std::array<std::string_view, 3> kTimeUniforms{"haylen_view_time", "haylen_view_previous_time", "haylen_draw_time"};
     static constexpr std::size_t kNoMask = std::numeric_limits<std::size_t>::max();
 
     // The entries of the frame in the upper half of their range name the transitions of the frame, in their order, and the ones below it name views.
@@ -1124,23 +1121,7 @@ struct Renderer3D::State {
     static constexpr gpu::SurfaceTurn::Matrix kIdentity{1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F};
 
     State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings);
-
-    [[nodiscard]] static DrawItem3D::Queue getQueue(const Material3D& material) noexcept;
-    [[nodiscard]] static DrawItem3D::Queue getDrawQueue(const Material3D& material) noexcept;
-    [[nodiscard]] static DrawItem3D::Queue getDrawQueue(const DrawItem3D& draw) noexcept;
-
-    // The material that a draw of a view draws with: the material of its submesh, or the material of the pass that it draws for.
-    [[nodiscard]] static const Material3D& getPartedMaterial(const ViewState3D& view, const RenderWorld3D::Instances& instances, const DrawItem3D& draw) noexcept;
-
-    // What a draw of a cap draws with: the material of its face, or the one that marks its body, that of the body itself where its vertices move. The face and the wipe draw a quad of the size of the cap.
-    [[nodiscard]] static bool isCap(const DrawItem3D& draw) noexcept;
-    [[nodiscard]] static const Material3D& getCapMaterial(const ViewState3D& view, const RenderWorld3D::Instances& instances, const DrawItem3D& draw) noexcept;
-    [[nodiscard]] static const Material3D& getMarksMaterial() noexcept;
-    [[nodiscard]] static RenderState3D getCapState(const DrawItem3D& draw) noexcept;
-    [[nodiscard]] static RenderState3D getDrawState(const DrawItem3D& draw, const Material3D& material) noexcept;
     [[nodiscard]] const Mesh3D& getDrawMesh(const RenderWorld3D::Instances& instances, const DrawItem3D& draw) const noexcept;
-    [[nodiscard]] static bool coversMask(const ViewState3D& view, const RenderWorld3D::Instances& instances, const DrawItem3D& draw) noexcept;
-    [[nodiscard]] static const Material3D& getDrawMaterial(const ViewState3D& view, const RenderWorld3D::Instances& instances, const DrawItem3D& draw) noexcept;
 
     // The bits that pick the pipeline of a submesh: the variant of the program, whether back faces draw, how the mesh lays out its vertices, which attributes it has and the size of its indices.
     [[nodiscard]] static std::uint64_t getPipelineBits(const Mesh3D& mesh, const Material3D& material, bool shadowed, bool transmits) noexcept;
@@ -1150,21 +1131,9 @@ struct Renderer3D::State {
     [[nodiscard]] static bool readsSurfaceTextures(std::uint64_t bits) noexcept;
     [[nodiscard]] static std::uint64_t getCasterVariant(std::uint32_t casterBits) noexcept;
     [[nodiscard]] static std::string getProgram(const graphics::Shader& shader);
-    [[nodiscard]] static std::uint32_t getDeformBits(const Mesh3D& mesh) noexcept;
     [[nodiscard]] static std::uint64_t getPlainBits(const Mesh3D& mesh, const Material3D& material, bool shadowed) noexcept;
     [[nodiscard]] static std::uint64_t getMeshBits(const Mesh3D& mesh, const Material3D::Options& options) noexcept;
-    [[nodiscard]] static std::optional<DrawItem3D::IndexRange> getIndexRange(const Mesh3D& mesh, const MeshData3D::Submesh& submesh) noexcept;
     [[nodiscard]] const graphics::Shader& getSurfaceShader(const Material3D& material) const noexcept;
-    [[nodiscard]] static bool isMoments(lighting3d::Light3D::ShadowFilter filter) noexcept;
-
-    // Whether the draw draws the mirrored copies of its instances, which its key tells, the bits that the draw itself gives its pipelines, for its mirrored copies and its contour, the front faces of the pipelines of a set of bits, and the first record of the copies that the draw of a batch draws.
-    [[nodiscard]] static bool isMirrored(const DrawItem3D& draw) noexcept;
-    [[nodiscard]] static std::uint64_t getDrawBits(const DrawItem3D& draw, const Mesh3D& mesh) noexcept;
-    [[nodiscard]] static std::uint64_t getCutBits(const DrawItem3D& draw) noexcept;
-    [[nodiscard]] static bool readsScreenLight(const ViewState3D& view) noexcept;
-    [[nodiscard]] static gpu::Device::FrontFace getFrontFace(std::uint64_t bits) noexcept;
-    [[nodiscard]] static std::uint32_t getFirstCopy(const DrawItem3D& draw, const RenderWorld3D::Instances& instances) noexcept;
-    [[nodiscard]] static std::uint32_t getDrawnCopies(const DrawItem3D& draw, const RenderWorld3D::Instances& instances) noexcept;
 
     // Binds the vertex and index buffers of the mesh, the records that the draw draws, those of its run of instances in the stream of the view, of its instance in the stream of its world or of the copies of its batch, and the deformation images of a skinned or morphed mesh, and returns how many copies the draw draws.
     [[nodiscard]] int bindMesh(gpu::Device::Bindings& bindings, const Mesh3D& mesh, const Material3D& material, const WorldBuffer& buffer, const RecordStream3D& stream, const DrawItem3D& draw, const RenderWorld3D::Instances& instances, bool joins = false) const;
@@ -1199,18 +1168,10 @@ struct Renderer3D::State {
     void applyMaterial(gpu::Device::Pipeline pipeline, const Material3D& material, MeshState3D::AlphaDraw alpha, float noise, const ViewState3D& view, const std::array<float, 16>& viewProjection, const ClipPlanes3D& clip, const std::array<float, 4>& outline = {}, const AppliedState3D::Receiver& receiver = {AppliedState3D::kEveryLayer, true}, const std::optional<std::array<float, 4>>& ray = std::nullopt, std::int8_t fade = 0);
     [[nodiscard]] std::span<const std::byte> packParameters(const graphics::Shader& shader, std::size_t block, const ViewState3D* view, bool still);
     void forgetParameters() noexcept;
-    [[nodiscard]] static bool isSoft(const Material3D& material) noexcept;
-    [[nodiscard]] static bool readsTime(const Material3D& material);
 
     // Binds the textures that the surface shader of a material declares, each with its sampler at its slot, and the white texture for a flat texture that the material lacks.
     void bindMaterialTextures(gpu::Device::Bindings& bindings, const Material3D& material) const;
     gpu::Device::Pipeline keepPipeline(const graphics::Shader& shader, std::uint64_t key, const graphics::Shader::Program& program, graphics::GpuObject<gpu::Device::Pipeline> made);
-    [[nodiscard]] static std::uint64_t makeKey(DrawItem3D::Queue queue, std::uint64_t pipeline, const Mesh3D& mesh, const Material3D& material, float distance, bool clouded) noexcept;
-    [[nodiscard]] static bool isMasked(const Material3D::Options& options) noexcept;
-    [[nodiscard]] static bool writesDepth(const Material3D::Options& options) noexcept;
-    [[nodiscard]] static MeshState3D::AlphaDraw getAlphaDraw(const Material3D::Options& options, int samples, bool cuts = false) noexcept;
-    [[nodiscard]] static std::uint32_t getOrderedBits(float distance) noexcept;
-    [[nodiscard]] static const Material3D& getMaterial(const std::vector<Material3D>& materials, std::uint32_t slot) noexcept;
     [[nodiscard]] bool foldSurface(std::uint64_t& digest, const Mesh3D& mesh, const Material3D& material) const;
     [[nodiscard]] bool foldMaterial(std::uint64_t& digest, const Material3D& material) const;
 
@@ -1323,9 +1284,6 @@ struct Renderer3D::State {
 
     // The signature of an instance that comes after another one, whose signature it takes where nothing that picks a program differs, so thousands of copies cost one signature and a short comparison each.
     [[nodiscard]] std::uint64_t followSignature(const RenderWorld3D::Instances& instances, std::uint32_t place, std::optional<std::uint32_t> before, std::uint64_t signature);
-
-    // Everything of an instance besides its mesh and its materials that picks a program.
-    [[nodiscard]] static std::uint64_t getInstanceTraits(const RenderWorld3D::Instances& instances, std::uint32_t place) noexcept;
     [[nodiscard]] static SurfaceTraits3D getSurfaceTraits(const ViewState3D& view) noexcept;
     void finishQualityChange();
     void startAdaptation();
@@ -1457,11 +1415,6 @@ struct Renderer3D::State {
     void prepareReflectionEnvironments(ViewState3D& view);
     [[nodiscard]] bool writeReflectionEnvironments(ViewState3D& view);
     void follow(ViewState3D& view, const ViewState3D& leader) const;
-
-    // The planes that cut a draw of a view, and what they do to an instance in its views and in its shadows.
-    [[nodiscard]] static ClipPlanes3D getDrawClip(const ViewState3D& view, const RenderWorld3D::Instances& instances, const DrawItem3D& draw, const Material3D& material);
-    [[nodiscard]] static ClipPlanes3D::Side getClipSide(const ClipPlanes3D& clip, const RenderWorld3D::Instances& instances, std::uint32_t place) noexcept;
-    [[nodiscard]] static ClipPlanes3D::Side getCasterSide(const RenderWorld3D::Instances& instances, std::uint32_t place, const Material3D& material);
     [[nodiscard]] const RecordStream3D& getStream(const ViewState3D& view) const noexcept;
     void drawOccluders(ViewState3D& view) const;
     [[nodiscard]] bool isOccluded(const ViewState3D& view, const RenderWorld3D::Instances& instances, std::uint32_t place, const math::Sphere3D& drawn) const noexcept;
@@ -1473,7 +1426,6 @@ struct Renderer3D::State {
     void askCulling(ViewState3D& view, const RenderWorld3D::Instances& instances) const;
     void prepareCulling();
     void listCulling(ViewState3D& view) const;
-    [[nodiscard]] static std::uint32_t getCullingCopies(const DrawItem3D& draw, const RenderWorld3D::Instances& instances);
     static void cullDraw(DrawItem3D& draw, RecordStream3D& stream, const RenderWorld3D::Instances& instances, std::span<const math::Plane3D> planes, InstanceCulling3D::Test test, bool casts);
     void writeCulling(ViewState3D& view);
     [[nodiscard]] bool isCullingReady(InstanceCulling3D::Test test) const;
@@ -1482,7 +1434,6 @@ struct Renderer3D::State {
     void drawPyramid(ViewState3D& view);
     static void keepLevels(ViewState3D& view);
     void orderSplats();
-    [[nodiscard]] static bool isCloud(const RenderWorld3D::Instances& instances, const DrawItem3D& draw) noexcept;
     [[nodiscard]] static std::uint64_t getInstanceKey(const RenderWorld3D::Instances& instances, std::uint32_t place) noexcept;
     [[nodiscard]] static std::size_t findCloudsEnd(const ViewState3D& view, const RenderWorld3D::Instances& instances, std::size_t first);
     void prepareSplats(ViewState3D& view);
@@ -1499,7 +1450,6 @@ struct Renderer3D::State {
     [[nodiscard]] static std::uint32_t getMaterialId(const DrawItem3D& draw, const RenderWorld3D::Instances& instances);
     void writeArguments(RecordStream3D& stream);
     [[nodiscard]] static bool sharesDraw(const DrawItem3D& draw, const DrawItem3D& run, const RenderWorld3D::Instances& instances, std::uint32_t receiverLayers) noexcept;
-    [[nodiscard]] static AppliedState3D::Receiver getReceiver(const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t receiverLayers) noexcept;
     void writeStream(RecordStream3D& stream, const WorldBuffer& buffer);
     void writeStreamIndices(RecordStream3D& stream);
     static void addShells(DrawItem3D& draw, std::span<const DrawItem3D> members, RecordStream3D& stream, const RenderWorld3D::Instances& instances);
@@ -1591,7 +1541,6 @@ struct Renderer3D::State {
     void drawTransmittance(const ShadowPlanner3D::Tile& tile, std::span<const DrawItem3D> casters, const ViewState3D& view, const RecordStream3D& stream);
     void drawMomentsTransmittance(const ShadowPlanner3D::Tile& tile, std::span<const DrawItem3D> casters, const ViewState3D& view, const RecordStream3D& stream);
     [[nodiscard]] CausticsBlock makeCausticsBlock(const ShadowPlanner3D::Tile& tile) const;
-    [[nodiscard]] static bool focusesCaustics(const Material3D& material) noexcept;
     [[nodiscard]] static bool takesPreskinned(std::uint32_t casterBits) noexcept;
     void drawCascadeTransmittance(const ViewState3D& leader);
     [[nodiscard]] static MeshState3D::AlphaDraw getCasterAlphaDraw(const Material3D::Options& options, bool transmittance) noexcept;
@@ -1618,7 +1567,6 @@ struct Renderer3D::State {
     void drawSurface(const ViewState3D& view, const DrawItem3D& draw, const MeshState3D& meshState, AppliedState3D& applied);
     void drawSurface(const ViewState3D& view, const DrawItem3D& draw, const Material3D& material, const MeshState3D& meshState, AppliedState3D& applied);
     void drawCaps(const ViewState3D& view, AppliedState3D& applied);
-    [[nodiscard]] static MeshState3D getMeshState(const ViewState3D& view, const DrawItem3D& draw, const Material3D& material, bool adds) noexcept;
     [[nodiscard]] std::uint64_t getColorBits(const ViewState3D& view, const DrawItem3D& draw, const Mesh3D& mesh, const Material3D& material, bool adds = false) const;
     void collectOutlines(ViewState3D& view);
     [[nodiscard]] float getViewPixelsPerPoint(const ViewState3D& view) const noexcept;
@@ -1647,7 +1595,6 @@ struct Renderer3D::State {
     void noteDebugShader(const ViewState3D& view, const graphics::Shader& shader, std::string_view feature);
     void drawOutlines(ViewState3D& view);
     [[nodiscard]] MaskView makeMaskView(const ViewState3D& view, bool jittered) const;
-    [[nodiscard]] static DrawItem3D takeCopy(const DrawItem3D& draw, const RenderWorld3D::Instances& instances, std::uint32_t member, std::uint32_t place);
     [[nodiscard]] bool masksStencil(const ViewState3D& view) const noexcept;
     [[nodiscard]] gpu::Device::PixelFormat getMaskDepthFormat(const ViewState3D& view) const noexcept;
     [[nodiscard]] RenderState3D getMaskState(const ViewState3D& view, const DrawItem3D& draw) const noexcept;
@@ -1660,8 +1607,6 @@ struct Renderer3D::State {
     void drawMaskClouds(const ViewState3D& view, const ViewState3D::PostMaskPass& pass);
     [[nodiscard]] gpu::Device::Image mixPostMask(const ViewState3D& view, std::size_t index, const std::array<graphics::GpuObject<gpu::Device::Image>, 3>& images, gpu::Device::Image before, gpu::Device::Image after);
     [[nodiscard]] gpu::Device::Pipeline getOutlinePipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, int samples, MaskInk3D::Layers layers, const RenderState3D& render);
-    [[nodiscard]] static bool isWeighted(const ViewState3D& view, const RenderWorld3D::Instances& instances, const DrawItem3D& draw, const Material3D& material) noexcept;
-    [[nodiscard]] static bool sharesTag(std::span<const std::string> tags, std::span<const std::string> wanted) noexcept;
     void prepareTransparency(ViewState3D& view);
     [[nodiscard]] gpu::Device::ColorAttachment getViewColor(const ViewState3D& view, bool first, bool last, bool resolves) const;
     [[nodiscard]] static DrawPass getDrawPass(const ViewState3D& view, const Material3D& material, DrawItem3D::Queue queue) noexcept;
@@ -1766,8 +1711,6 @@ struct Renderer3D::State {
     [[nodiscard]] gpu::Device::Pipeline getSurfacePipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, const ViewState3D& view, bool prepass, bool adds, const RenderState3D& render);
     [[nodiscard]] std::uint64_t getStateKey(std::uint64_t key, const RenderState3D& render);
     [[nodiscard]] static std::uint64_t foldStencilFace(const gpu::Device::StencilFace& face) noexcept;
-    [[nodiscard]] static RenderState3D getViewState(const ViewState3D& view, const RenderState3D& render) noexcept;
-    [[nodiscard]] static bool testsStencil(const ViewState3D& view, const Material3D& material) noexcept;
     void applyStencilReference(const ViewState3D& view, const DrawItem3D& draw, const Material3D& material, AppliedState3D& applied);
     void applyStencilReference(std::uint8_t reference, AppliedState3D& applied);
     [[nodiscard]] gpu::Device::DepthStencil getDepthState(const RenderState3D& render) const noexcept;
@@ -2168,117 +2111,9 @@ void Renderer3D::State::forgetImages() {
     }
 }
 
-DrawItem3D::Queue Renderer3D::State::getQueue(const Material3D& material) noexcept {
-    if (Material3D::isTransmissive(material.getOptions())) {
-        return DrawItem3D::Queue::Blend;
-    }
-
-    switch (material.getOptions().alphaMode) {
-    case Material3D::AlphaMode::Opaque:
-        return DrawItem3D::Queue::Opaque;
-    case Material3D::AlphaMode::Mask:
-    case Material3D::AlphaMode::Hashed:
-        return DrawItem3D::Queue::Mask;
-    case Material3D::AlphaMode::Blend:
-        break;
-    }
-
-    return DrawItem3D::Queue::Blend;
-}
-
-DrawItem3D::Queue Renderer3D::State::getDrawQueue(const Material3D& material) noexcept {
-    return material.getOptions().overlay ? DrawItem3D::Queue::Overlay : getQueue(material);
-}
-
-DrawItem3D::Queue Renderer3D::State::getDrawQueue(const DrawItem3D& draw) noexcept {
-    return static_cast<DrawItem3D::Queue>(draw.key >> 62U);
-}
-
-// The material of the instance or of the pass whose part a draw shows.
-const Material3D& Renderer3D::State::getPartedMaterial(const ViewState3D& view, const RenderWorld3D::Instances& instances, const DrawItem3D& draw) noexcept {
-    if (isCap(draw)) {
-        return getCapMaterial(view, instances, draw);
-    }
-
-    const std::uint32_t slot = instances.meshes[draw.place].getSubmeshes(draw.level)[draw.submesh].material;
-    return draw.pass != 0 ? view.passes[draw.pass - 1].material : getMaterial(instances.materials[draw.place], slot);
-}
-
-const Material3D& Renderer3D::State::getDrawMaterial(const ViewState3D& view, const RenderWorld3D::Instances& instances, const DrawItem3D& draw) noexcept {
-    const Material3D& material = getPartedMaterial(view, instances, draw);
-    if (draw.part == DrawItem3D::Part::Contour) {
-        return material.getContour();
-    }
-
-    return draw.part == DrawItem3D::Part::Wireframe ? material.getWireframe() : material;
-}
-
-bool Renderer3D::State::isCap(const DrawItem3D& draw) noexcept {
-    return draw.part >= DrawItem3D::Part::CapMarks;
-}
-
-const Material3D& Renderer3D::State::getCapMaterial(const ViewState3D& view, const RenderWorld3D::Instances& instances, const DrawItem3D& draw) noexcept {
-    if (draw.part == DrawItem3D::Part::CapFace) {
-        return view.caps[draw.cap].shape.getMaterial();
-    }
-
-    if (draw.part == DrawItem3D::Part::CapWipe) {
-        return getMarksMaterial();
-    }
-
-    const std::uint32_t slot = instances.meshes[draw.place].getSubmeshes(draw.level)[draw.submesh].material;
-    const Material3D& body = getMaterial(instances.materials[draw.place], slot);
-    const bool moves = body.isDisplaced() || (body.hasShader() && body.getShells() == 0);
-    return moves && getQueue(body) <= DrawItem3D::Queue::Mask ? body : getMarksMaterial();
-}
-
-const Material3D& Renderer3D::State::getMarksMaterial() noexcept {
-    static const Material3D* const material = new Material3D(Material3D::create({.model = Material3D::Model::Unlit, .doubleSided = true}));
-    return *material;
-}
-
-// The front faces add 1 and the back faces take 1 away, whatever lies before them, so the pixels where the ray of the eye enters the body before the plane hold another value than 0. The numbers wrap, so bodies that lie in one another keep their count in any order. The face draws where the count is not 0 and sets it back to 0 even where another surface hides it.
-RenderState3D Renderer3D::State::getCapState(const DrawItem3D& draw) noexcept {
-    using Compare = gpu::Device::CompareFunction;
-    using Operation = gpu::Device::StencilOperation;
-    if (draw.part == DrawItem3D::Part::CapFace) {
-        return {.stencil = Material3D::Stencil{.front = {.compare = Compare::NotEqual, .depthFail = Operation::Zero, .pass = Operation::Zero}}};
-    }
-
-    if (draw.part == DrawItem3D::Part::CapWipe) {
-        return {.depthTest = Material3D::DepthTest::Always, .stencil = Material3D::Stencil{.front = {.pass = Operation::Zero}}, .marks = true};
-    }
-
-    return {.depthTest = Material3D::DepthTest::Always, .stencil = Material3D::Stencil{.front = {.pass = Operation::IncrementWrap}, .back = gpu::Device::StencilFace{.pass = Operation::DecrementWrap}}, .marks = true};
-}
-
-RenderState3D Renderer3D::State::getDrawState(const DrawItem3D& draw, const Material3D& material) noexcept {
-    if (!isCap(draw)) {
-        return RenderState3D::of(material.getOptions());
-    }
-
-    const RenderState3D cap = getCapState(draw);
-    if (cap.marks) {
-        return cap;
-    }
-
-    RenderState3D face = RenderState3D::of(material.getOptions());
-    face.stencil = cap.stencil;
-    return face;
-}
-
 const Mesh3D& Renderer3D::State::getDrawMesh(const RenderWorld3D::Instances& instances, const DrawItem3D& draw) const noexcept {
     const bool faces = draw.part == DrawItem3D::Part::CapFace || draw.part == DrawItem3D::Part::CapWipe;
     return faces ? capMesh : instances.meshes[draw.place];
-}
-
-// The masks of outlines and effects take each surface of an instance once, without the passes that draw it again, its contour and the wireframe over it, while a wireframe that draws alone stands for the surface that it leaves out.
-bool Renderer3D::State::coversMask(const ViewState3D& view, const RenderWorld3D::Instances& instances, const DrawItem3D& draw) noexcept {
-    if (draw.pass != 0 || draw.part == DrawItem3D::Part::Contour) {
-        return false;
-    }
-
-    return draw.part == DrawItem3D::Part::Surface || !getPartedMaterial(view, instances, draw).drawsSurface();
 }
 
 // Textures reach the standard surface only from a mesh with texture coordinates, or along the projection of a material that projects them, normals and the textures past the base color only a lit surface, and tangents only those textures and the layers that read texture coordinates. The textures past the base color read the base color texture too, a white one for a material without it. The maps and the flakes of the layers read the texture coordinates too. A lit surface that projects its textures on a mesh without texture coordinates reads every texture of its material, so its programs stay few. A surface that transmits in its view reads the shadows and the light of the screen of its view whatever they hold, and all its textures once it has one, so the programs of transmission stay few, and they cut its alpha without a mask. A surface shader of its own takes every attribute that its mesh has, lit or unlit, since its hooks may read any of them, and tangents with normals.
@@ -2334,7 +2169,7 @@ std::uint64_t Renderer3D::State::getPipelineBits(const Mesh3D& mesh, const Mater
         variant |= SurfaceBits3D::kColorBit;
     }
 
-    if (!transmits && isMasked(options)) {
+    if (!transmits && DrawItem3D::isMasked(options)) {
         variant |= SurfaceBits3D::kMaskBit;
     }
 
@@ -2347,7 +2182,7 @@ std::uint64_t Renderer3D::State::getPlainBits(const Mesh3D& mesh, const Material
     const bool lit = Material3D::isLit(options.model);
     const bool normals = mesh.has(MeshData3D::Semantic::Normal);
     std::uint64_t variant = (normals ? SurfaceBits3D::kNormalBit : 0U) | (lit && shadowed ? SurfaceBits3D::kShadowBit : 0U) | (mesh.has(MeshData3D::Semantic::Color) ? SurfaceBits3D::kColorBit : 0U);
-    if (isMasked(options)) {
+    if (DrawItem3D::isMasked(options)) {
         variant |= SurfaceBits3D::kMaskBit;
     }
 
@@ -2376,7 +2211,7 @@ std::uint64_t Renderer3D::State::getMeshBits(const Mesh3D& mesh, const Material3
     const std::uint32_t sided = options.doubleSided ? 1U : 0U;
     const std::uint32_t layout = mesh.getLayout() == Mesh3D::Layout::SeparatePositions ? 1U : 0U;
     const std::uint32_t wide = mesh.getIndexType() == gpu::Device::IndexType::Uint32 ? 1U : 0U;
-    return (sided << 8U) | (layout << 9U) | (attributes << 10U) | (wide << 16U) | getDeformBits(mesh);
+    return (sided << 8U) | (layout << 9U) | (attributes << 10U) | (wide << 16U) | DrawItem3D::getDeformBits(mesh);
 }
 
 // The base color texture reaches a surface along its texture coordinates or along its projection, and the textures past it reach a lit surface with the maps of its material or a lit surface that projects them.
@@ -2386,10 +2221,6 @@ bool Renderer3D::State::readsBaseColor(std::uint64_t bits) noexcept {
 
 bool Renderer3D::State::readsSurfaceTextures(std::uint64_t bits) noexcept {
     return (bits & SurfaceBits3D::kMapsBit) != 0 || ((bits & SurfaceBits3D::kProjectedBit) != 0 && (bits & SurfaceBits3D::kLitBit) != 0);
-}
-
-std::uint32_t Renderer3D::State::getDeformBits(const Mesh3D& mesh) noexcept {
-    return (mesh.isSkinned() ? SurfaceBits3D::kSkinBit : 0U) | (mesh.hasMorphTargets() ? SurfaceBits3D::kMorphBit : 0U);
 }
 
 // A surface of the G-buffer takes the normals of its mesh, or the normal of each face, and only a masked standard surface reads the alpha of its texture and of its vertex colors, while a surface shader of its own takes every attribute of its mesh, since its hook may turn its normal by them.
@@ -2490,79 +2321,8 @@ std::uint64_t Renderer3D::State::getCasterVariant(std::uint32_t casterBits) noex
     return variant;
 }
 
-std::optional<DrawItem3D::IndexRange> Renderer3D::State::getIndexRange(const Mesh3D& mesh, const MeshData3D::Submesh& submesh) noexcept {
-    std::uint32_t first = submesh.firstIndex;
-    std::uint32_t end = submesh.firstIndex + submesh.indexCount;
-    if (const std::optional<Mesh3D::DrawRange>& range = mesh.getDrawRange()) {
-        first = std::max(first, range->firstIndex);
-        end = std::min(end, range->firstIndex + range->indexCount);
-    }
-
-    if (end <= first) {
-        return std::nullopt;
-    }
-
-    const graphics::Buffer& arguments = mesh.getDrawArguments();
-    const bool counted = arguments.isValid() && arguments.getUsage().indirect && end - first == mesh.getIndexCount();
-    return DrawItem3D::IndexRange{.first = mesh.getFirstIndex() + first, .count = end - first, .arguments = counted ? arguments.getGpuBuffer() : gpu::Device::Buffer{}};
-}
-
 const graphics::Shader& Renderer3D::State::getSurfaceShader(const Material3D& material) const noexcept {
     return material.hasShader() ? material.getOptions().shader : *meshShader;
-}
-
-bool Renderer3D::State::isMirrored(const DrawItem3D& draw) noexcept {
-    return (draw.key & ShadowPlanner3D::kMirroredKey) != 0;
-}
-
-// A contour draws the back faces of its mesh, which are the front faces of the mesh turned around, as those of a mirrored copy are, so a mirrored copy turns them twice. Its normals come from their own buffer where the mesh keeps one.
-std::uint64_t Renderer3D::State::getDrawBits(const DrawItem3D& draw, const Mesh3D& mesh) noexcept {
-    const bool contour = draw.part == DrawItem3D::Part::Contour;
-    const std::uint64_t turned = isMirrored(draw) != contour ? SurfaceBits3D::kMirroredBit : 0U;
-    return turned | (contour && mesh.getContourNormals().isValid() ? SurfaceBits3D::kNormalBit | SurfaceBits3D::kContourNormalsBit : 0U);
-}
-
-// A surface that fades between two levels of detail or that clip planes cross leaves points out as a masked one does.
-std::uint64_t Renderer3D::State::getCutBits(const DrawItem3D& draw) noexcept {
-    return draw.fade != 0 || draw.clips != 0 ? SurfaceBits3D::kMaskBit : 0U;
-}
-
-// An instance that takes no culling may reach past its bounds, so its planes count as crossing it.
-ClipPlanes3D::Side Renderer3D::State::getClipSide(const ClipPlanes3D& clip, const RenderWorld3D::Instances& instances, std::uint32_t place) noexcept {
-    return instances.culled[place] != 0 ? clip.classify(instances.bounds[place]) : ClipPlanes3D::Side::Crossed;
-}
-
-// The shadow of an instance stays whole unless its material or its clip group cuts its shadows too, and the planes of a camera cut no shadow.
-ClipPlanes3D::Side Renderer3D::State::getCasterSide(const RenderWorld3D::Instances& instances, std::uint32_t place, const Material3D& material) {
-    const ClipOwners3D owners = ClipOwners3D::ofShadow(instances, place, material);
-    return owners.cuts() ? getClipSide(owners.gather(), instances, place) : ClipPlanes3D::Side::Kept;
-}
-
-// The lit surfaces of a view read the light of the screen that its effects write and the shadows of its volumes and planes.
-bool Renderer3D::State::readsScreenLight(const ViewState3D& view) noexcept {
-    return view.outputs.reflections || view.outputs.indirect || view.outputs.occlusion != gpu::Device::ColorMask::None || view.screenShadowCount > 0 || view.keptTraits.screen;
-}
-
-gpu::Device::FrontFace Renderer3D::State::getFrontFace(std::uint64_t bits) noexcept {
-    return (bits & SurfaceBits3D::kMirroredBit) != 0 ? gpu::Device::FrontFace::Clockwise : gpu::Device::FrontFace::CounterClockwise;
-}
-
-// The records of a batch hold its mirrored copies after the others, and a range that the stream lists starts among its places.
-std::uint32_t Renderer3D::State::getFirstCopy(const DrawItem3D& draw, const RenderWorld3D::Instances& instances) noexcept {
-    if (draw.range.count > 0) {
-        return draw.range.first;
-    }
-
-    return isMirrored(draw) ? instances.getCopyCount(draw.place, false) : 0U;
-}
-
-// How many records a draw covers: those of its run, or the copies of its batch that it takes.
-std::uint32_t Renderer3D::State::getDrawnCopies(const DrawItem3D& draw, const RenderWorld3D::Instances& instances) noexcept {
-    if (!instances.batches[draw.place].batched) {
-        return draw.copies;
-    }
-
-    return draw.range.count > 0 ? draw.range.count : instances.getCopyCount(draw.place, isMirrored(draw));
 }
 
 int Renderer3D::State::bindMesh(gpu::Device::Bindings& bindings, const Mesh3D& mesh, const Material3D& material, const WorldBuffer& buffer, const RecordStream3D& stream, const DrawItem3D& draw, const RenderWorld3D::Instances& instances, bool joins) const {
@@ -2609,7 +2369,7 @@ int Renderer3D::State::bindMesh(gpu::Device::Bindings& bindings, const Mesh3D& m
 
     if (draw.shells > 0) {
         bindShells(bindings, records, buffer, stream, draw, instances);
-        return static_cast<int>(getDrawnCopies(draw, instances) * draw.shells);
+        return static_cast<int>(DrawItem3D::getDrawnCopies(draw, instances) * draw.shells);
     }
 
     // A draw whose copies the GPU culls reads the places that its task keeps, whose count the arguments of the task hold.
@@ -2618,7 +2378,7 @@ int Renderer3D::State::bindMesh(gpu::Device::Bindings& bindings, const Mesh3D& m
         bindings.storageBuffers[SurfaceSlots3D::kInstanceRecordsStorage] = stream.culling.getTasks()[task].records;
         bindings.vertexBuffers[records] = stream.culling.getKept().getGpuBuffer();
         bindings.vertexOffsets[records] = static_cast<int>(stream.culling.getTarget(task) * RecordStream3D::kInstanceIndexSize);
-        return static_cast<int>(getCullingCopies(draw, instances));
+        return static_cast<int>(DrawItem3D::getCullingCopies(draw, instances));
     }
 
     // The joined draws of a pool find their instances from the first instance of their arguments, which count from the start of the stream.
@@ -2645,8 +2405,8 @@ int Renderer3D::State::bindMesh(gpu::Device::Bindings& bindings, const Mesh3D& m
     }
 
     bindings.vertexBuffers[records] = (draw.range.listed ? stream.buffer : buffer.batches[draw.place].buffer).getGpuBuffer();
-    bindings.vertexOffsets[records] = static_cast<int>(getFirstCopy(draw, instances) * kInstanceRecordSize);
-    return static_cast<int>(getDrawnCopies(draw, instances));
+    bindings.vertexOffsets[records] = static_cast<int>(DrawItem3D::getFirstCopy(draw, instances) * kInstanceRecordSize);
+    return static_cast<int>(DrawItem3D::getDrawnCopies(draw, instances));
 }
 
 // The first of the joined draws of a pool draws all of them through their arguments. Returns the instances that the draw hands the GPU, which may cull some of them itself.
@@ -2723,8 +2483,8 @@ int Renderer3D::State::bindInstanceIndices(gpu::Device::Bindings& bindings, std:
         bindings.vertexBuffers[slot] = stream.buffer.getGpuBuffer();
     }
 
-    bindings.vertexOffsets[slot] = static_cast<int>(getFirstCopy(draw, instances) * RecordStream3D::kInstanceIndexSize);
-    return static_cast<int>(getDrawnCopies(draw, instances));
+    bindings.vertexOffsets[slot] = static_cast<int>(DrawItem3D::getFirstCopy(draw, instances) * RecordStream3D::kInstanceIndexSize);
+    return static_cast<int>(DrawItem3D::getDrawnCopies(draw, instances));
 }
 
 // The face of a cap takes the record of its instance with the matrices of its quad, whose vertices no skin bends.
@@ -3104,80 +2864,6 @@ gpu::Device::Pipeline Renderer3D::State::keepPipeline(const graphics::Shader& sh
 
     programBlocks[made.get().id] = blocks;
     return shader.keepPipeline(key, std::move(made));
-}
-
-bool Renderer3D::State::isMoments(lighting3d::Light3D::ShadowFilter filter) noexcept {
-    return filter == lighting3d::Light3D::ShadowFilter::Vsm || filter == lighting3d::Light3D::ShadowFilter::Evsm;
-}
-
-// Every surface sorts first by the render order of its material within its queue, from the lowest. Opaque and masked surfaces then sort by pipeline, material and mesh, so the draws change state as seldom as they can, and then from front to back in coarse steps of distance, so near surfaces hide the work of far ones. Blended surfaces and those of the overlay queue sort from back to front by the distance of their instance alone, so every submesh of an instance draws together, in the order of its submeshes, and instances at the same distance draw in the order they joined the world. Transmissive surfaces draw first among the blended ones, over the copy of the light behind them, whatever their render order. The bits of a distance that is not negative leave the sign bit 0, so 31 bits hold it, and the low bits of the ids of a material and a mesh only group their draws, which `sharesDraw` tells apart by their ids.
-std::uint64_t Renderer3D::State::makeKey(DrawItem3D::Queue queue, std::uint64_t pipeline, const Mesh3D& mesh, const Material3D& material, float distance, bool clouded) noexcept {
-    const Material3D::Options& options = material.getOptions();
-    const auto queueBits = static_cast<std::uint64_t>(queue) << 62U;
-    const auto order = static_cast<std::uint64_t>(options.renderOrder - Material3D::kMinRenderOrder);
-    const std::uint64_t distanceBits = getOrderedBits(distance);
-    if (queue == DrawItem3D::Queue::Blend || queue == DrawItem3D::Queue::Overlay) {
-        const std::uint64_t before = clouded && queue == DrawItem3D::Queue::Blend ? 0U : SurfaceBits3D::kBeforeClouds;
-        const std::uint64_t later = Material3D::isTransmissive(options) ? 0U : 1ULL << 60U;
-        return queueBits | before | later | (order << 52U) | (((0x7FFFFFFFULL - distanceBits) >> 1U) << 22U);
-    }
-
-    return queueBits | (order << 54U) | (static_cast<std::uint64_t>(pipeline & 0x1FFFFU) << SurfaceBits3D::kPipelineShift) | (static_cast<std::uint64_t>(material.getId() & 0xFFFFU) << 21U) | (static_cast<std::uint64_t>(mesh.getId() & 0xFFFU) << 9U) | (distanceBits >> 23U);
-}
-
-// A blended surface with a soft distance fades into the depth of the G-buffer, and a transmissive one reads the light behind it instead.
-bool Renderer3D::State::isSoft(const Material3D& material) noexcept {
-    const Material3D::Options& options = material.getOptions();
-    return options.softDistance > 0.0F && getQueue(material) == DrawItem3D::Queue::Blend && !Material3D::isTransmissive(options);
-}
-
-// A material reads the time of the world only through a shader of its own whose programs read it, so a view of the standard surface and of shaders that never read the time holds still while the time goes on.
-bool Renderer3D::State::readsTime(const Material3D& material) {
-    const graphics::Shader& shader = material.getOptions().shader;
-    return shader.isValid() && std::ranges::any_of(kTimeUniforms, [&shader](std::string_view uniform) { return shader.readsUniform(uniform); });
-}
-
-// The alpha of a masked or a hashed material decides which points of its surface exist.
-bool Renderer3D::State::isMasked(const Material3D::Options& options) noexcept {
-    return options.alphaMode == Material3D::AlphaMode::Mask || options.alphaMode == Material3D::AlphaMode::Hashed;
-}
-
-// A surface writes its depth by its policy, where `Auto` writes the depth of every surface but a blended one.
-bool Renderer3D::State::writesDepth(const Material3D::Options& options) noexcept {
-    switch (options.depthWrite) {
-    case Material3D::DepthWrite::Auto:
-        return options.alphaMode != Material3D::AlphaMode::Blend;
-    case Material3D::DepthWrite::Always:
-    case Material3D::DepthWrite::Prepass:
-        return true;
-    case Material3D::DepthWrite::Never:
-        break;
-    }
-
-    return false;
-}
-
-// A masked surface of a view with several samples in each pixel turns its alpha into the share of the samples it covers, so its cut edges smooth as the edges of its triangles do, as an opaque one that clip planes cross does, and with one sample it draws only where its alpha reaches the cutoff.
-MeshState3D::AlphaDraw Renderer3D::State::getAlphaDraw(const Material3D::Options& options, int samples, bool cuts) noexcept {
-    if (options.alphaMode == Material3D::AlphaMode::Blend) {
-        return MeshState3D::AlphaDraw::Blend;
-    }
-
-    if (options.alphaMode == Material3D::AlphaMode::Hashed) {
-        return MeshState3D::AlphaDraw::Hashed;
-    }
-
-    return (options.alphaMode == Material3D::AlphaMode::Mask || cuts) && samples > 1 ? MeshState3D::AlphaDraw::Coverage : MeshState3D::AlphaDraw::Solid;
-}
-
-// The bits of a float that is not negative grow with its value, so they order distances as integers do.
-std::uint32_t Renderer3D::State::getOrderedBits(float distance) noexcept {
-    return std::bit_cast<std::uint32_t>(std::isfinite(distance) ? std::max(distance, 0.0F) : 0.0F);
-}
-
-// The submesh slots past the list of materials take its last material.
-const Material3D& Renderer3D::State::getMaterial(const std::vector<Material3D>& materials, std::uint32_t slot) noexcept {
-    return materials[std::min<std::size_t>(slot, materials.size() - 1)];
 }
 
 // A surface folds its mesh and its material into the digest of the view by their numbers and versions, with every texture that the material reads, and tells whether one of them streams.
@@ -4783,14 +4469,14 @@ void Renderer3D::State::listDraw(ViewState3D& view, const DrawItem3D& draw, cons
         askLevels(view, {.sphere = instances.bounds[draw.place], .scale = ViewState3D::getLargestScale(instances, draw.place), .mesh = &mesh, .slot = mesh.getSubmeshes(draw.level)[draw.submesh].material}, material);
     }
 
-    view.splatDraws += isCloud(instances, draw) ? listed : 0U;
-    view.weightedDraws += isWeighted(view, instances, draw, material) ? listed : 0U;
-    view.blendedDraws += getQueue(material) == DrawItem3D::Queue::Blend && !ViewState3D::isUntoned(material) ? listed : 0U;
+    view.splatDraws += DrawItem3D::isCloud(instances, draw) ? listed : 0U;
+    view.weightedDraws += DrawItem3D::isWeighted(view, instances, draw, material) ? listed : 0U;
+    view.blendedDraws += DrawItem3D::getQueue(material) == DrawItem3D::Queue::Blend && !ViewState3D::isUntoned(material) ? listed : 0U;
     view.untonedDraws += ViewState3D::isUntoned(material) ? listed : 0U;
     view.stencilDraws += material.getOptions().stencil ? listed : 0U;
     view.transmissiveDraws += Material3D::isTransmissive(material.getOptions()) ? listed : 0U;
-    view.readsTime = view.readsTime || readsTime(material);
-    view.softDraws += isSoft(material) ? listed : 0U;
+    view.readsTime = view.readsTime || DrawItem3D::readsTime(material);
+    view.softDraws += DrawItem3D::isSoft(material) ? listed : 0U;
     if (const std::optional<lighting3d::Environment3D>& environment = material.getOptions().reflectionEnvironment) {
         ViewState3D::takeReflectionEnvironment(view, *environment);
     }
@@ -4811,7 +4497,7 @@ void Renderer3D::State::listWireframe(ViewState3D& view, const DrawItem3D& draw,
     const Material3D& lines = material.getWireframe();
     const Mesh3D& mesh = instances.meshes[draw.place];
     DrawItem3D drawn = draw;
-    drawn.key = makeKey(queue == DrawItem3D::Queue::Overlay ? queue : DrawItem3D::Queue::Blend, getPipelineBits(mesh, lines, false, false), mesh, lines, listed.distance, listed.clouded);
+    drawn.key = DrawItem3D::makeKey(queue == DrawItem3D::Queue::Overlay ? queue : DrawItem3D::Queue::Blend, getPipelineBits(mesh, lines, false, false), mesh, lines, listed.distance, listed.clouded);
     drawn.part = DrawItem3D::Part::Wireframe;
     listDraw(view, drawn, instances, lines, listed.ranges);
 }
@@ -4824,7 +4510,7 @@ void Renderer3D::State::prepareLines(const ViewState3D& view) const {
             continue;
         }
 
-        const Material3D& material = getPartedMaterial(view, instances, draw);
+        const Material3D& material = DrawItem3D::getPartedMaterial(view, instances, draw);
         if (draw.part == DrawItem3D::Part::Wireframe) {
             if (!wireShader) {
                 throw std::invalid_argument(Features3D::describeMissing(Features3D::kWireframes));
@@ -5368,12 +5054,12 @@ void Renderer3D::State::answerLevels(ViewState3D& view) {
     for (const ViewState3D::AskedDraw& asked : leader.askedDraws) {
         LodPrograms3D::Asked& level = leader.lodPrograms.getAsked()[asked.level];
         const Mesh3D& mesh = instances.meshes[asked.draw.place];
-        const Material3D& material = getDrawMaterial(leader, instances, asked.draw);
+        const Material3D& material = DrawItem3D::getDrawMaterial(leader, instances, asked.draw);
         const graphics::Shader& shader = getSurfaceShader(material);
         const RenderState3D render = RenderState3D::of(material.getOptions());
-        const MeshState3D meshState = getMeshState(view, asked.draw, material, false);
+        const MeshState3D meshState = DrawItem3D::getMeshState(view, asked.draw, material, false);
         const std::uint64_t color = getColorBits(view, asked.draw, mesh, material);
-        const std::uint64_t surface = getSurfaceBits(mesh, material, getPipelineBits(mesh, material, false, false)) | getDrawBits(asked.draw, mesh);
+        const std::uint64_t surface = getSurfaceBits(mesh, material, getPipelineBits(mesh, material, false, false)) | DrawItem3D::getDrawBits(asked.draw, mesh);
         const bool drawsSurface = ViewState3D::drawsGBuffer(view);
         const bool drawsDepth = meshState.depthTest == MeshState3D::DepthTest::Equal;
         const bool cuts = findNearestVariant(shader, (color | SurfaceBits3D::kMaskBit) & SurfaceBits3D::kMeshVariantBits, Pass::View, features).has_value();
@@ -5412,7 +5098,7 @@ std::uint64_t Renderer3D::State::foldPrograms(const ViewState3D& view) const {
 }
 
 std::uint64_t Renderer3D::State::foldTraits(const ViewState3D& view) const {
-    const bool screen = readsScreenLight(view);
+    const bool screen = DrawItem3D::readsScreenLight(view);
     const std::array<bool, 7> traits{view.shadows.hasTiles(), view.shadows.pcss, view.shadows.moments, screen, view.prepassed, view.stencilDepth, ViewState3D::drawsGBuffer(view) && view.motion.isValid()};
     std::uint64_t digest = ViewState3D::fold(ViewState3D::fold(ViewState3D::fold(0, ViewState3D::getViewBits(view)), static_cast<std::uint64_t>(view.samples)), static_cast<std::uint64_t>(view.format));
     digest = ViewState3D::fold(digest, ViewState3D::drawsGBuffer(view) ? 1U : 0U);
@@ -5443,13 +5129,13 @@ bool Renderer3D::State::listInstance(ViewState3D& view, const RenderWorld3D::Ins
     const bool clouded = view.marchesClouds && shows && blends(view, materials) && isBehindClouds(view, sorted, instances.arrivals[place]);
     std::optional<std::uint32_t> capped;
     for (std::uint32_t submesh = 0; submesh < submeshes.size(); ++submesh) {
-        const Material3D& material = getMaterial(materials, submeshes[submesh].material);
+        const Material3D& material = DrawItem3D::getMaterial(materials, submeshes[submesh].material);
         if (material.getId() == view.without) {
             continue;
         }
 
         const DrawItem3D draw{.place = place, .submesh = submesh, .level = level, .order = instances.arrivals[place], .fade = fade};
-        const ClipPlanes3D::Side side = listSubmesh(view, draw, instances, material, {.queue = getDrawQueue(material), .distance = distance, .shadowed = shadowed, .clouded = clouded, .listing = listing, .ranges = ranges});
+        const ClipPlanes3D::Side side = listSubmesh(view, draw, instances, material, {.queue = DrawItem3D::getDrawQueue(material), .distance = distance, .shadowed = shadowed, .clouded = clouded, .listing = listing, .ranges = ranges});
         drawn = drawn || side != ClipPlanes3D::Side::Cut;
         if (side == ClipPlanes3D::Side::Crossed && !capped && ClipOwners3D::ofSurface(&sight, instances, place, material).findCap() != nullptr) {
             capped = submesh;
@@ -5472,10 +5158,10 @@ bool Renderer3D::State::listInstance(ViewState3D& view, const RenderWorld3D::Ins
             continue;
         }
 
-        const DrawItem3D::Queue queue = taken.overlay ? DrawItem3D::Queue::Overlay : getDrawQueue(taken.material);
+        const DrawItem3D::Queue queue = taken.overlay ? DrawItem3D::Queue::Overlay : DrawItem3D::getDrawQueue(taken.material);
         for (std::uint32_t submesh = 0; submesh < submeshes.size(); ++submesh) {
-            const Material3D& material = getMaterial(materials, submeshes[submesh].material);
-            if (material.getId() == view.without || (!taken.tags.empty() && !sharesTag(material.getOptions().tags, taken.tags))) {
+            const Material3D& material = DrawItem3D::getMaterial(materials, submeshes[submesh].material);
+            if (material.getId() == view.without || (!taken.tags.empty() && !DrawItem3D::sharesTag(material.getOptions().tags, taken.tags))) {
                 continue;
             }
 
@@ -5496,7 +5182,7 @@ ClipPlanes3D::Side Renderer3D::State::listSubmesh(ViewState3D& view, const DrawI
         return ClipPlanes3D::Side::Kept;
     }
 
-    const ClipPlanes3D::Side side = view.prepares ? ClipPlanes3D::Side::Crossed : getClipSide(owners.gather(), instances, draw.place);
+    const ClipPlanes3D::Side side = view.prepares ? ClipPlanes3D::Side::Crossed : DrawItem3D::getClipSide(owners.gather(), instances, draw.place);
     if (side == ClipPlanes3D::Side::Kept || view.prepares) {
         listParts(view, draw, instances, material, listed);
     }
@@ -5514,7 +5200,7 @@ ClipPlanes3D::Side Renderer3D::State::listSubmesh(ViewState3D& view, const DrawI
 void Renderer3D::State::listCaps(ViewState3D& view, const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t level, std::uint32_t capped, std::span<const DrawItem3D::CopyRange> ranges) const {
     const Camera3D& sight = ViewState3D::getSightCamera(view);
     const Mesh3D& mesh = instances.meshes[place];
-    const Material3D& surface = getMaterial(instances.materials[place], mesh.getSubmeshes(level)[capped].material);
+    const Material3D& surface = DrawItem3D::getMaterial(instances.materials[place], mesh.getSubmeshes(level)[capped].material);
     const ClipOwners3D owners = ClipOwners3D::ofSurface(&sight, instances, place, surface);
     const Material3D& material = *owners.findCap();
     Material3D::checkClipCap(material.getOptions());
@@ -5555,7 +5241,7 @@ void Renderer3D::State::listCaps(ViewState3D& view, const RenderWorld3D::Instanc
         askLevels(view, {.sphere = bounds}, material);
     }
 
-    view.readsTime = view.readsTime || readsTime(material);
+    view.readsTime = view.readsTime || DrawItem3D::readsTime(material);
     if (const std::optional<lighting3d::Environment3D>& environment = material.getOptions().reflectionEnvironment) {
         ViewState3D::takeReflectionEnvironment(view, *environment);
     }
@@ -5567,7 +5253,7 @@ void Renderer3D::State::listCapDraws(ViewState3D& view, const RenderWorld3D::Ins
     const std::span<const MeshData3D::Submesh> submeshes = instances.meshes[place].getSubmeshes(level);
     for (const DrawItem3D::CopyRange& range : ranges) {
         for (std::uint32_t submesh = 0; submesh < submeshes.size(); ++submesh) {
-            const Material3D& material = getMaterial(instances.materials[place], submeshes[submesh].material);
+            const Material3D& material = DrawItem3D::getMaterial(instances.materials[place], submeshes[submesh].material);
             if (material.getId() != view.without && !material.staysOpen()) {
                 view.capDraws.push_back({.key = range.mirrored ? ShadowPlanner3D::kMirroredKey : 0U, .place = place, .submesh = submesh, .level = level, .part = DrawItem3D::Part::CapMarks, .range = range, .clips = kCapClips | (cap * 2U), .cap = cap});
             }
@@ -5623,7 +5309,7 @@ void Renderer3D::State::listParts(ViewState3D& view, DrawItem3D draw, const Rend
     const Mesh3D& mesh = instances.meshes[draw.place];
     const bool cloud = instances.splats[draw.place].has_value();
     const DrawItem3D::Queue queue = draw.clips != 0 && listed.queue == DrawItem3D::Queue::Opaque ? DrawItem3D::Queue::Mask : listed.queue;
-    draw.key = makeKey(queue, getPipelineBits(mesh, material, listed.shadowed, false) | (draw.clips != 0 ? SurfaceBits3D::kMaskBit : 0U), mesh, material, listed.distance, listed.clouded);
+    draw.key = DrawItem3D::makeKey(queue, getPipelineBits(mesh, material, listed.shadowed, false) | (draw.clips != 0 ? SurfaceBits3D::kMaskBit : 0U), mesh, material, listed.distance, listed.clouded);
     if (material.drawsSurface() || cloud) {
         listSurface(view, draw, instances, material, listed.listing, listed.ranges);
     }
@@ -5643,7 +5329,7 @@ void Renderer3D::State::listParts(ViewState3D& view, DrawItem3D draw, const Rend
 
 // Opaque and masked surfaces fade between two levels, while the blended ones, those without tone mapping and those over every surface show the level that comes from its first step, as the contours and the wireframes do.
 void Renderer3D::State::listSurface(ViewState3D& view, DrawItem3D draw, const RenderWorld3D::Instances& instances, const Material3D& material, Listing listing, std::span<const DrawItem3D::CopyRange> ranges) const {
-    const bool fades = getDrawQueue(draw) <= DrawItem3D::Queue::Mask && !ViewState3D::isUntoned(material) && !isCloud(instances, draw);
+    const bool fades = DrawItem3D::getDrawQueue(draw) <= DrawItem3D::Queue::Mask && !ViewState3D::isUntoned(material) && !DrawItem3D::isCloud(instances, draw);
     if (listing == Listing::Shown) {
         draw.fade = fades ? draw.fade : std::int8_t{0};
         listDraw(view, draw, instances, material, ranges);
@@ -5680,7 +5366,7 @@ void Renderer3D::State::listPrepared(ViewState3D& view, const RenderWorld3D::Ins
         const bool drawn = instances.shadowOnly[place] == 0 && (instances.layers[place] & layers) != 0;
         const bool grouped = instances.getMember(place) != nullptr;
         const std::array<bool, 3> traits{drawn, grouped, instances.getCopyCount(place, false) != 0};
-        std::uint64_t key = ViewState3D::fold(getInstanceTraits(instances, place), mesh.getId());
+        std::uint64_t key = ViewState3D::fold(DrawItem3D::getInstanceTraits(instances, place), mesh.getId());
         for (const bool trait : traits) {
             key = ViewState3D::fold(key, trait ? 1U : 0U);
         }
@@ -5779,19 +5465,19 @@ void Renderer3D::State::collectOccluders(ViewState3D& view, const RenderWorld3D:
     const float scale = ViewState3D::getProjectionScale(view);
     for (std::uint32_t index = 0; index < view.draws.size(); ++index) {
         const DrawItem3D& draw = view.draws[index];
-        if (getDrawQueue(draw) != DrawItem3D::Queue::Opaque) {
+        if (DrawItem3D::getDrawQueue(draw) != DrawItem3D::Queue::Opaque) {
             break;
         }
 
-        const Material3D& material = getDrawMaterial(view, instances, draw);
+        const Material3D& material = DrawItem3D::getDrawMaterial(view, instances, draw);
         const Material3D::Options& options = material.getOptions();
         const bool plain = draw.pass == 0 && draw.part == DrawItem3D::Part::Surface && draw.shells == 0 && draw.fade == 0 && !instances.batches[draw.place].batched && !instances.splats[draw.place];
-        if (!plain || draw.copies >= InstanceCulling3D::kMinCopies || ViewState3D::isUntoned(material) || !material.hasCaster() || !writesDepth(options) || options.depthTest != Material3D::DepthTest::Nearer || options.stencil) {
+        if (!plain || draw.copies >= InstanceCulling3D::kMinCopies || ViewState3D::isUntoned(material) || !material.hasCaster() || !DrawItem3D::writesDepth(options) || options.depthTest != Material3D::DepthTest::Nearer || options.stencil) {
             continue;
         }
 
         const Mesh3D& mesh = instances.meshes[draw.place];
-        const std::optional<DrawItem3D::IndexRange> range = getIndexRange(mesh, mesh.getSubmeshes(draw.level)[draw.submesh]);
+        const std::optional<DrawItem3D::IndexRange> range = DrawItem3D::getIndexRange(mesh, mesh.getSubmeshes(draw.level)[draw.submesh]);
         if (!range || range->count > kMaxOccluderIndices / draw.copies) {
             continue;
         }
@@ -5830,7 +5516,7 @@ void Renderer3D::State::askCulling(ViewState3D& view, const RenderWorld3D::Insta
         return;
     }
 
-    const auto many = [&](const DrawItem3D& draw) { return getCullingCopies(draw, instances) >= InstanceCulling3D::kMinCopies; };
+    const auto many = [&](const DrawItem3D& draw) { return DrawItem3D::getCullingCopies(draw, instances) >= InstanceCulling3D::kMinCopies; };
     const bool surfaces = std::ranges::any_of(view.draws, many);
     bool shadows = false;
     for (std::size_t tile = 0; tile < view.shadows.cascadeCount && !shadows; ++tile) {
@@ -5865,12 +5551,12 @@ void Renderer3D::State::listCulling(ViewState3D& view) const {
 
     const math::Frustum3D frustum = math::Frustum3D::fromMatrix(view.grouped ? view.planningViewProjection : view.viewProjection, depth.depthRange);
     for (DrawItem3D& draw : view.draws) {
-        if (getDrawQueue(draw) > DrawItem3D::Queue::Mask) {
+        if (DrawItem3D::getDrawQueue(draw) > DrawItem3D::Queue::Mask) {
             break;
         }
 
         // A hidden surface with a stencil still changes the stencil where its test of depth fails.
-        const Material3D::Options& options = getDrawMaterial(view, instances, draw).getOptions();
+        const Material3D::Options& options = DrawItem3D::getDrawMaterial(view, instances, draw).getOptions();
         const bool hides = !view.occluderDraws.empty() && options.depthTest == Material3D::DepthTest::Nearer && !options.stencil;
         cullDraw(draw, view.stream, instances, frustum.getPlanes(), hides ? InstanceCulling3D::Test::Occluders : InstanceCulling3D::Test::Planes, false);
     }
@@ -5885,30 +5571,21 @@ void Renderer3D::State::listCulling(ViewState3D& view) const {
     }
 }
 
-// How many copies of a draw the GPU may cull: those of a batch or of a run, but none of a draw in shells, of a contour, of a cloud, of the joined draws of a pool or of a mesh that bends, whose copies reach past the sphere of the mesh as it was made.
-std::uint32_t Renderer3D::State::getCullingCopies(const DrawItem3D& draw, const RenderWorld3D::Instances& instances) {
-    if (draw.shells > 0 || draw.part == DrawItem3D::Part::Contour || draw.joined > 0 || draw.follows || instances.splats[draw.place] || getDeformBits(instances.meshes[draw.place]) != 0) {
-        return 0;
-    }
-
-    return getDrawnCopies(draw, instances);
-}
-
 void Renderer3D::State::cullDraw(DrawItem3D& draw, RecordStream3D& stream, const RenderWorld3D::Instances& instances, std::span<const math::Plane3D> planes, InstanceCulling3D::Test test, bool casts) {
     const bool batched = instances.batches[draw.place].batched;
-    const std::uint32_t copies = getCullingCopies(draw, instances);
+    const std::uint32_t copies = DrawItem3D::getCullingCopies(draw, instances);
     if (copies < InstanceCulling3D::kMinCopies || copies > InstanceCulling3D::kMaxCopies || (!batched && test == InstanceCulling3D::Test::Planes)) {
         return;
     }
 
     const std::span<const std::uint32_t> places = batched ? std::span(&draw.place, 1) : std::span<const std::uint32_t>(stream.runPlaces).subspan(draw.first, draw.copies);
     const Mesh3D& mesh = instances.meshes[draw.place];
-    const std::optional<DrawItem3D::IndexRange> range = getIndexRange(mesh, mesh.getSubmeshes(draw.level)[draw.submesh]);
+    const std::optional<DrawItem3D::IndexRange> range = DrawItem3D::getIndexRange(mesh, mesh.getSubmeshes(draw.level)[draw.submesh]);
     if (!range || std::ranges::any_of(places, [&](std::uint32_t place) { return instances.culled[place] == 0; })) {
         return;
     }
 
-    InstanceCulling3D::Task task{.test = test, .casts = casts, .batched = batched, .listed = draw.range.listed, .place = draw.place, .first = batched ? getFirstCopy(draw, instances) : draw.first, .count = copies, .sphere = mesh.getSphere(), .planeCount = std::min(planes.size(), InstanceCulling3D::kMaxPlanes), .firstIndex = range->first, .indexCount = range->count};
+    InstanceCulling3D::Task task{.test = test, .casts = casts, .batched = batched, .listed = draw.range.listed, .place = draw.place, .first = batched ? DrawItem3D::getFirstCopy(draw, instances) : draw.first, .count = copies, .sphere = mesh.getSphere(), .planeCount = std::min(planes.size(), InstanceCulling3D::kMaxPlanes), .firstIndex = range->first, .indexCount = range->count};
     std::ranges::copy(planes.first(task.planeCount), task.planes.begin());
     draw.culling = stream.culling.add(task) + 1;
 }
@@ -5916,8 +5593,8 @@ void Renderer3D::State::cullDraw(DrawItem3D& draw, RecordStream3D& stream, const
 // Adds the draws of a caster of a tile whose frustum it has, with the shells of its material, unless clip planes cut the caster away. The blocks of a batch cast by the ranges of those that the tile reaches at the level of the caster, which the submeshes of the level share.
 void Renderer3D::State::addCaster(std::vector<DrawItem3D>& casters, RecordStream3D& stream, const ShadowPlanner3D::Caster& caster, const math::Frustum3D& frustum, const RenderWorld3D::Instances& instances) const {
     const MeshData3D::Submesh& submesh = instances.meshes[caster.place].getSubmeshes(caster.level)[caster.submesh];
-    const Material3D& material = getMaterial(instances.materials[caster.place], submesh.material);
-    const ClipPlanes3D::Side side = getCasterSide(instances, caster.place, material);
+    const Material3D& material = DrawItem3D::getMaterial(instances.materials[caster.place], submesh.material);
+    const ClipPlanes3D::Side side = DrawItem3D::getCasterSide(instances, caster.place, material);
     if (side == ClipPlanes3D::Side::Cut) {
         return;
     }
@@ -5945,7 +5622,7 @@ void Renderer3D::State::addCaster(std::vector<DrawItem3D>& casters, RecordStream
     }
 
     for (const DrawItem3D::CopyRange& range : std::span<const DrawItem3D::CopyRange>(stream.castRanges).subspan(found->first, found->count)) {
-        if (range.mirrored == isMirrored(draw)) {
+        if (range.mirrored == DrawItem3D::isMirrored(draw)) {
             casters.push_back(draw);
             casters.back().range = range;
         }
@@ -5970,7 +5647,7 @@ void Renderer3D::State::gatherCasters(ViewState3D& view, std::size_t tile, std::
         }
 
         const Mesh3D& mesh = instances.meshes[caster.place];
-        const Material3D& material = getMaterial(instances.materials[caster.place], mesh.getSubmeshes(caster.level)[caster.submesh].material);
+        const Material3D& material = DrawItem3D::getMaterial(instances.materials[caster.place], mesh.getSubmeshes(caster.level)[caster.submesh].material);
         view.digest = ViewState3D::fold(ViewState3D::fold(ViewState3D::fold(ViewState3D::fold(view.digest, tile), caster.place), caster.submesh), caster.level);
         if (foldSurface(view.digest, mesh, material)) {
             askCutoutLevels(material);
@@ -6050,7 +5727,7 @@ void Renderer3D::State::follow(ViewState3D& view, const ViewState3D& leader) con
     view.weightedDraws = 0;
     const RenderWorld3D::Instances instances = view.world->getInstances();
     for (const DrawItem3D& draw : view.draws) {
-        view.weightedDraws += isWeighted(view, instances, draw, getDrawMaterial(view, instances, draw)) ? 1U : 0U;
+        view.weightedDraws += DrawItem3D::isWeighted(view, instances, draw, DrawItem3D::getDrawMaterial(view, instances, draw)) ? 1U : 0U;
     }
 
     view.decals = leader.decals;
@@ -6073,16 +5750,6 @@ void Renderer3D::State::follow(ViewState3D& view, const ViewState3D& leader) con
 
     assignContactShadows(view, taken);
     assignScreenShadows(view, taken);
-}
-
-// The planes that cut a draw of a view, those of its sight, its clip groups and its material, or none for a draw that no plane crosses.
-ClipPlanes3D Renderer3D::State::getDrawClip(const ViewState3D& view, const RenderWorld3D::Instances& instances, const DrawItem3D& draw, const Material3D& material) {
-    if (isCap(draw)) {
-        const ClipCap3D& shape = view.caps[draw.cap].shape;
-        return draw.part == DrawItem3D::Part::CapMarks ? shape.getPlane() : draw.part == DrawItem3D::Part::CapFace ? shape.getCut() : ClipPlanes3D{};
-    }
-
-    return draw.clips != 0 ? ClipOwners3D::ofSurface(&ViewState3D::getSightCamera(view), instances, draw.place, material).gather() : ClipPlanes3D{};
 }
 
 // The draws of a view of a group camera are those of the view leading it, so they draw the runs of its stream.
@@ -6138,7 +5805,7 @@ void Renderer3D::State::orderSplats() {
 
         const RenderWorld3D::Instances instances = view.world->getInstances();
         for (const DrawItem3D& draw : view.draws) {
-            if (isCloud(instances, draw)) {
+            if (DrawItem3D::isCloud(instances, draw)) {
                 sight.model = instances.transforms[draw.place];
                 view.splatOrders.order(sorts, getInstanceKey(instances, draw.place), *instances.splats[draw.place], sight);
             }
@@ -6149,10 +5816,6 @@ void Renderer3D::State::orderSplats() {
     for (ViewState3D& view : views) {
         view.splatOrders.endFrame();
     }
-}
-
-bool Renderer3D::State::isCloud(const RenderWorld3D::Instances& instances, const DrawItem3D& draw) noexcept {
-    return instances.splats[draw.place].has_value();
 }
 
 // A slot that an instance left names another instance with its next generation.
@@ -6166,7 +5829,7 @@ std::size_t Renderer3D::State::findCloudsEnd(const ViewState3D& view, const Rend
     const SplatData3D::ColorSpace colorSpace = instances.splats[view.draws[first].place]->getColorSpace();
     const std::uint64_t side = view.draws[first].key & SurfaceBits3D::kBeforeClouds;
     std::size_t end = first + 1;
-    while (end < view.draws.size() && isCloud(instances, view.draws[end]) && (view.draws[end].key & SurfaceBits3D::kBeforeClouds) == side && instances.splats[view.draws[end].place]->getColorSpace() == colorSpace) {
+    while (end < view.draws.size() && DrawItem3D::isCloud(instances, view.draws[end]) && (view.draws[end].key & SurfaceBits3D::kBeforeClouds) == side && instances.splats[view.draws[end].place]->getColorSpace() == colorSpace) {
         ++end;
     }
 
@@ -6355,7 +6018,7 @@ void Renderer3D::State::joinPools(std::vector<DrawItem3D>& draws, RecordStream3D
             }
 
             const Mesh3D& mesh = instances.meshes[draw.place];
-            const DrawItem3D::IndexRange range = getIndexRange(mesh, mesh.getSubmeshes(draw.level)[draw.submesh]).value_or(DrawItem3D::IndexRange{});
+            const DrawItem3D::IndexRange range = DrawItem3D::getIndexRange(mesh, mesh.getSubmeshes(draw.level)[draw.submesh]).value_or(DrawItem3D::IndexRange{});
             draw.arguments = static_cast<std::uint32_t>(stream.arguments.size());
             draw.follows = member != first;
             stream.arguments.push_back({.indexCount = range.count, .instanceCount = draw.copies, .firstIndex = range.first, .firstInstance = draw.first});
@@ -6373,23 +6036,23 @@ bool Renderer3D::State::isPooled(const DrawItem3D& draw, const RenderWorld3D::In
     }
 
     const Mesh3D& mesh = instances.meshes[draw.place];
-    return mesh.getPoolId() != 0 && getIndexRange(mesh, mesh.getSubmeshes(draw.level)[draw.submesh]).has_value();
+    return mesh.getPoolId() != 0 && DrawItem3D::getIndexRange(mesh, mesh.getSubmeshes(draw.level)[draw.submesh]).has_value();
 }
 
 // The meshes of a pool hold the same attributes, so the draws of one material and one pass share their pipeline and their bindings, as long as they take the same decals.
 bool Renderer3D::State::sharesPool(const DrawItem3D& draw, const DrawItem3D& first, const RenderWorld3D::Instances& instances, std::uint32_t receiverLayers) {
     const Mesh3D& mesh = instances.meshes[draw.place];
     const Mesh3D& firstMesh = instances.meshes[first.place];
-    if (mesh.getPoolId() != firstMesh.getPoolId() || draw.pass != first.pass || draw.part != first.part || draw.fade != first.fade || draw.clips != first.clips || getDrawBits(draw, mesh) != getDrawBits(first, firstMesh)) {
+    if (mesh.getPoolId() != firstMesh.getPoolId() || draw.pass != first.pass || draw.part != first.part || draw.fade != first.fade || draw.clips != first.clips || DrawItem3D::getDrawBits(draw, mesh) != DrawItem3D::getDrawBits(first, firstMesh)) {
         return false;
     }
 
-    return draw.key >> 62U == first.key >> 62U && (draw.pass != 0 || getMaterialId(draw, instances) == getMaterialId(first, instances)) && getReceiver(instances, draw.place, receiverLayers) == getReceiver(instances, first.place, receiverLayers);
+    return draw.key >> 62U == first.key >> 62U && (draw.pass != 0 || getMaterialId(draw, instances) == getMaterialId(first, instances)) && DrawItem3D::getReceiver(instances, draw.place, receiverLayers) == DrawItem3D::getReceiver(instances, first.place, receiverLayers);
 }
 
 std::uint32_t Renderer3D::State::getMaterialId(const DrawItem3D& draw, const RenderWorld3D::Instances& instances) {
     const std::uint32_t slot = instances.meshes[draw.place].getSubmeshes(draw.level)[draw.submesh].material;
-    return getMaterial(instances.materials[draw.place], slot).getId();
+    return DrawItem3D::getMaterial(instances.materials[draw.place], slot).getId();
 }
 
 // The shells of a draw follow one another for each of its copies, from the skin outward, so a blended coat draws over its own skin. The shells spread evenly from 0 to 1.
@@ -6398,8 +6061,8 @@ void Renderer3D::State::addShells(DrawItem3D& draw, std::span<const DrawItem3D> 
     const std::uint32_t last = std::max(draw.shells - 1, 1U);
     for (const DrawItem3D& member : members) {
         const RenderWorld3D::Batch& batch = instances.batches[member.place];
-        const std::uint32_t first = batch.batched ? getFirstCopy(member, instances) : member.place;
-        const std::uint32_t copies = batch.batched ? getDrawnCopies(member, instances) : 1U;
+        const std::uint32_t first = batch.batched ? DrawItem3D::getFirstCopy(member, instances) : member.place;
+        const std::uint32_t copies = batch.batched ? DrawItem3D::getDrawnCopies(member, instances) : 1U;
         for (std::uint32_t copy = first; copy < first + copies; ++copy) {
             const std::uint32_t record = member.range.listed ? stream.runPlaces[copy] : copy;
             for (std::uint32_t shell = 0; shell < draw.shells; ++shell) {
@@ -6416,7 +6079,7 @@ bool Renderer3D::State::sharesDraw(const DrawItem3D& draw, const DrawItem3D& run
         return false;
     }
 
-    if (getReceiver(instances, draw.place, receiverLayers) != getReceiver(instances, run.place, receiverLayers)) {
+    if (DrawItem3D::getReceiver(instances, draw.place, receiverLayers) != DrawItem3D::getReceiver(instances, run.place, receiverLayers)) {
         return false;
     }
 
@@ -6434,11 +6097,6 @@ bool Renderer3D::State::sharesDraw(const DrawItem3D& draw, const DrawItem3D& run
     }
 
     return draw.pass != 0 || getMaterialId(draw, instances) == getMaterialId(run, instances);
-}
-
-// The layers by which an instance takes the decals and the lights of a view are its own among those that some decals or lights ask for, and every other one, so the instances that take the same ones share one value.
-AppliedState3D::Receiver Renderer3D::State::getReceiver(const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t receiverLayers) noexcept {
-    return {.layers = instances.layers[place] | ~receiverLayers, .shadows = instances.receivesShadows[place] != 0};
 }
 
 // A view shows the decals whose boxes it can see within their distance, at most `kMaxViewDecals`: those that cover the most of it by the size of their box over their distance, in the order they lie over each other, and counts the others as cut. Every tile of a capture and every view of a group takes the same decals.
@@ -7721,7 +7379,7 @@ std::size_t Renderer3D::State::countCaustics(const ShadowPlanner3D::Tile& tile, 
     // clang-format off
     return static_cast<std::size_t>(std::ranges::count_if(tile.transparent, [&instances](const ShadowPlanner3D::Caster& caster) {
         const std::uint32_t slot = instances.meshes[caster.place].getSubmeshes(caster.level)[caster.submesh].material;
-        return getMaterial(instances.materials[caster.place], slot).getOptions().caustics;
+        return DrawItem3D::getMaterial(instances.materials[caster.place], slot).getOptions().caustics;
     }));
     // clang-format on
 }
@@ -8358,7 +8016,7 @@ void Renderer3D::State::drawShadows(ViewState3D& view) {
 
 void Renderer3D::State::drawCascades(const ViewState3D& leader) {
     const ShadowPlanner3D::Plan& plan = leader.shadows;
-    if (isMoments(plan.cascades[0].filter)) {
+    if (DrawItem3D::isMoments(plan.cascades[0].filter)) {
         for (std::size_t cascade = 0; cascade < plan.cascadeCount; ++cascade) {
             drawMoments(plan.cascades[cascade], leader.casters[cascade], leader, leader.stream);
             drawMomentsTransmittance(plan.cascades[cascade], leader.transparentCasters[cascade], leader, leader.stream);
@@ -8451,12 +8109,12 @@ void Renderer3D::State::drawTargetDepth(const ViewState3D& view) {
     float nearest = std::numeric_limits<float>::max();
     float farthest = 0.0F;
     for (const DrawItem3D& draw : view.draws) {
-        const Material3D& material = getDrawMaterial(view, pass.instances, draw);
-        if (getDrawQueue(draw) > DrawItem3D::Queue::Mask) {
+        const Material3D& material = DrawItem3D::getDrawMaterial(view, pass.instances, draw);
+        if (DrawItem3D::getDrawQueue(draw) > DrawItem3D::Queue::Mask) {
             break;
         }
 
-        if (!writesDepth(material.getOptions()) || !material.hasCaster()) {
+        if (!DrawItem3D::writesDepth(material.getOptions()) || !material.hasCaster()) {
             continue;
         }
 
@@ -8523,14 +8181,14 @@ void Renderer3D::State::drawLocalShadows() {
     localDrawn = true;
     const std::size_t waited = pipelineWaits.getCount();
     const std::span<const ShadowCache3D::Entry> entries = shadowCache.getEntries();
-    const bool depths = std::ranges::any_of(entries, [](const ShadowCache3D::Entry& entry) { return entry.isDirty() && !isMoments(entry.tile.filter); });
+    const bool depths = std::ranges::any_of(entries, [](const ShadowCache3D::Entry& entry) { return entry.isDirty() && !DrawItem3D::isMoments(entry.tile.filter); });
     if (depths) {
         const gpu::Device::DepthStencilAttachment atlas{.image = shadowAtlas.getResource()->getImage(), .depthLoad = gpu::Device::Load::Keep, .depthStore = gpu::Device::Store::Store};
         composer.beginPass({.depthStencil = atlas, .label = "haylen-shadows3d-tiles-pass"});
         ++stats.passes;
         for (std::size_t index = 0; index < entries.size(); ++index) {
             const ShadowCache3D::Entry& entry = entries[index];
-            if (!entry.isDirty() || isMoments(entry.tile.filter)) {
+            if (!entry.isDirty() || DrawItem3D::isMoments(entry.tile.filter)) {
                 continue;
             }
 
@@ -8547,7 +8205,7 @@ void Renderer3D::State::drawLocalShadows() {
 
     for (std::size_t index = 0; index < entries.size(); ++index) {
         const ShadowCache3D::Entry& entry = entries[index];
-        if (entry.isDirty() && isMoments(entry.tile.filter)) {
+        if (entry.isDirty() && DrawItem3D::isMoments(entry.tile.filter)) {
             const TileWaits before{.count = pipelineWaits.getCount(), .leftOut = pipelineWaits.getLeftOut()};
             drawMoments(entry.tile, localCasters[index], views[localViews[index]], buffers[entry.buffer].shadowStream);
             drawMomentsTransmittance(entry.tile, localTransparent[index], views[localViews[index]], buffers[entry.buffer].shadowStream);
@@ -8556,14 +8214,14 @@ void Renderer3D::State::drawLocalShadows() {
         }
     }
 
-    const bool transparent = std::ranges::any_of(entries, [](const ShadowCache3D::Entry& entry) { return entry.isDirty() && !isMoments(entry.tile.filter) && !entry.tile.transparent.empty(); });
+    const bool transparent = std::ranges::any_of(entries, [](const ShadowCache3D::Entry& entry) { return entry.isDirty() && !DrawItem3D::isMoments(entry.tile.filter) && !entry.tile.transparent.empty(); });
     if (transparent) {
         const gpu::Device::ColorAttachment color{.image = lightLayers.getImage(), .layer = LightLayers3D::kTransmittanceLayer, .load = gpu::Device::Load::Keep, .store = gpu::Device::Store::Store};
         composer.beginPass({.colors = std::span(&color, 1), .label = "haylen-transmittance3d-tiles-pass"});
         ++stats.passes;
         for (std::size_t index = 0; index < entries.size(); ++index) {
             const ShadowCache3D::Entry& entry = entries[index];
-            if (entry.isDirty() && !isMoments(entry.tile.filter) && !entry.tile.transparent.empty()) {
+            if (entry.isDirty() && !DrawItem3D::isMoments(entry.tile.filter) && !entry.tile.transparent.empty()) {
                 const TileWaits before{.count = pipelineWaits.getCount(), .leftOut = pipelineWaits.getLeftOut()};
                 drawTransmittance(entry.tile, localTransparent[index], views[localViews[index]], buffers[entry.buffer].shadowStream);
                 localComplete[index] = keepsTile(index, before) && localComplete[index] != 0 ? 1U : 0U;
@@ -8667,7 +8325,7 @@ void Renderer3D::State::drawTransmittance(const ShadowPlanner3D::Tile& tile, std
     // The caustics of the modern tier read the depths of the tile, or the first moment of a tile of a variance filter, which its moments still hold unblurred in the images of its side.
     if (deviceSupport.getTier() == Tier3D::Modern) {
         pass.caustics = makeCausticsBlock(tile);
-        pass.causticsMoments = isMoments(tile.filter) ? getMomentsScratch(static_cast<int>(pixels.width)).moments.get() : blackTexel.get();
+        pass.causticsMoments = DrawItem3D::isMoments(tile.filter) ? getMomentsScratch(static_cast<int>(pixels.width)).moments.get() : blackTexel.get();
     }
 
     for (const DrawItem3D& caster : casters) {
@@ -8693,14 +8351,8 @@ Renderer3D::State::CausticsBlock Renderer3D::State::makeCausticsBlock(const Shad
     const math::Mat4 world = tile.viewProjection.getInverse() * math::Mat4::depthRangeConversion(math::Mat4::DepthRange::ZeroToOne, depth.depthRange);
     const math::Rect2D pixels = planner.getLayerPixels(tile.pixels);
     const float nearDepth = depth.reversedDepth ? 1.0F : 0.0F;
-    const float source = !isMoments(tile.filter) ? 0.0F : (tile.filter == lighting3d::Light3D::ShadowFilter::Evsm ? 2.0F : 1.0F);
+    const float source = !DrawItem3D::isMoments(tile.filter) ? 0.0F : (tile.filter == lighting3d::Light3D::ShadowFilter::Evsm ? 2.0F : 1.0F);
     return {.clip = tile.viewProjection.values, .world = world.values, .depths = {nearDepth, 1.0F - nearDepth, planner.getLayerRatio(), 0.0F}, .light = tile.momentsLight, .source = {source, 0.0F, pixels.x, pixels.y}};
-}
-
-// A transparent caster focuses caustics where its material asks for them and its volume bends the light, which a thin wall or a thickness of 0 does not.
-bool Renderer3D::State::focusesCaustics(const Material3D& material) noexcept {
-    const Material3D::Options& options = material.getOptions();
-    return options.caustics && options.transmission > 0.0F && options.refraction != Material3D::Refraction::Thin && options.thickness > 0.0F;
 }
 
 // A skinned or morphed caster of depth takes the positions that a compute program bent, while a caster whose hooks read its normals or tangents, a transparent caster and a caster of the two eyes of a pass of two views bend their vertices themselves.
@@ -8716,7 +8368,7 @@ std::uint32_t Renderer3D::State::getCasterBits(const CasterPass& pass, const Mes
     bits |= pass.moments ? ShadowPlanner3D::kMomentsBit : 0U;
     bits |= pass.planar ? ShadowPlanner3D::kPlanarBit : 0U;
     bits |= pass.stereoBlock ? ShadowPlanner3D::kStereoBit : 0U;
-    if (pass.caustics && focusesCaustics(material)) {
+    if (pass.caustics && DrawItem3D::focusesCaustics(material)) {
         bits |= ShadowPlanner3D::kCausticsBit | (mesh.has(MeshData3D::Semantic::Normal) ? ShadowPlanner3D::kNormalBit : 0U);
     }
 
@@ -8732,11 +8384,11 @@ std::uint32_t Renderer3D::State::getCasterBits(const CasterPass& pass, const Mes
 void Renderer3D::State::prepareCaster(const CasterPass& pass, const DrawItem3D& caster) {
     const Mesh3D& mesh = pass.instances.meshes[caster.place];
     const MeshData3D::Submesh& submesh = mesh.getSubmeshes(caster.level)[caster.submesh];
-    if (!getIndexRange(mesh, submesh)) {
+    if (!DrawItem3D::getIndexRange(mesh, submesh)) {
         return;
     }
 
-    const Material3D& material = getMaterial(pass.instances.materials[caster.place], submesh.material);
+    const Material3D& material = DrawItem3D::getMaterial(pass.instances.materials[caster.place], submesh.material);
     const bool clipped = pass.shadows && ClipOwners3D::ofShadow(pass.instances, caster.place, material).cuts();
     for (const bool clips : {false, true}) {
         if (clips && !clipped) {
@@ -8744,7 +8396,7 @@ void Renderer3D::State::prepareCaster(const CasterPass& pass, const DrawItem3D& 
         }
 
         const std::uint32_t bits = getCasterBits(pass, mesh, material, clips);
-        static_cast<void>(waitsForCaster(getCasterPipeline(getSurfaceShader(material), bits | getDrawBits(caster, mesh), mesh, pass.format, pass.samples, pass.label), bits));
+        static_cast<void>(waitsForCaster(getCasterPipeline(getSurfaceShader(material), bits | DrawItem3D::getDrawBits(caster, mesh), mesh, pass.format, pass.samples, pass.label), bits));
     }
 }
 
@@ -8752,7 +8404,7 @@ void Renderer3D::State::prepareCaster(const CasterPass& pass, const DrawItem3D& 
 void Renderer3D::State::prepareCasters(const ViewState3D& view) {
     bool depths = false;
     bool moments = false;
-    const auto take = [&](lighting3d::Light3D::ShadowFilter filter) { (isMoments(filter) ? moments : depths) = true; };
+    const auto take = [&](lighting3d::Light3D::ShadowFilter filter) { (DrawItem3D::isMoments(filter) ? moments : depths) = true; };
     for (std::size_t cascade = 0; cascade < view.shadows.cascadeCount; ++cascade) {
         take(view.shadows.cascades[cascade].filter);
     }
@@ -8783,7 +8435,7 @@ void Renderer3D::State::prepareCasters(const ViewState3D& view) {
     for (const ViewState3D::PreparedInstance& prepared : view.prepared) {
         const std::span<const MeshData3D::Submesh> submeshes = instances.meshes[prepared.place].getSubmeshes(prepared.level);
         for (std::uint32_t submesh = 0; submesh < submeshes.size(); ++submesh) {
-            const Material3D& material = getMaterial(instances.materials[prepared.place], submeshes[submesh].material);
+            const Material3D& material = DrawItem3D::getMaterial(instances.materials[prepared.place], submeshes[submesh].material);
             const ShadowPlanner3D::Cast cast = instances.castsShadows[prepared.place] != 0 ? planner.getCast(material) : ShadowPlanner3D::Cast::None;
             for (const bool mirrored : {false, true}) {
                 if (instances.getCopyCount(prepared.place, mirrored) == 0) {
@@ -8806,7 +8458,7 @@ void Renderer3D::State::prepareCasters(const ViewState3D& view) {
                     prepareCaster(shadow, caster);
                 }
 
-                if (hides && getDrawQueue(material) == DrawItem3D::Queue::Opaque && !ViewState3D::isUntoned(material) && material.hasCaster() && writesDepth(material.getOptions())) {
+                if (hides && DrawItem3D::getDrawQueue(material) == DrawItem3D::Queue::Opaque && !ViewState3D::isUntoned(material) && material.hasCaster() && DrawItem3D::writesDepth(material.getOptions())) {
                     prepareCaster(occluder, caster);
                 }
             }
@@ -8829,16 +8481,16 @@ void Renderer3D::State::drawCaster(CasterPass& pass, const DrawItem3D& caster) {
     gpu::Device& gpu = device.getGpu();
     const Mesh3D& mesh = pass.instances.meshes[caster.place];
     const MeshData3D::Submesh& submesh = mesh.getSubmeshes(caster.level)[caster.submesh];
-    const Material3D& material = getMaterial(pass.instances.materials[caster.place], submesh.material);
+    const Material3D& material = DrawItem3D::getMaterial(pass.instances.materials[caster.place], submesh.material);
     const std::uint32_t bits = getCasterBits(pass, mesh, material, caster.clips != 0);
     const bool focuses = (bits & ShadowPlanner3D::kCausticsBit) != 0;
     const bool bent = (bits & ShadowPlanner3D::kPreskinnedBit) != 0;
-    const std::optional<DrawItem3D::IndexRange> range = getIndexRange(mesh, submesh);
+    const std::optional<DrawItem3D::IndexRange> range = DrawItem3D::getIndexRange(mesh, submesh);
     if (!range) {
         return;
     }
 
-    const gpu::Device::Pipeline pipeline = getCasterPipeline(getSurfaceShader(material), bits | getDrawBits(caster, mesh), mesh, pass.format, pass.samples, pass.label);
+    const gpu::Device::Pipeline pipeline = getCasterPipeline(getSurfaceShader(material), bits | DrawItem3D::getDrawBits(caster, mesh), mesh, pass.format, pass.samples, pass.label);
     if (pipeline != pass.applied.pipeline) {
         if (waitsForCaster(pipeline, bits)) {
             return;
@@ -9167,12 +8819,12 @@ void Renderer3D::State::drawDepthSurfaces(const ViewState3D& view, DrawItem3D::Q
     }
 
     for (const DrawItem3D& draw : view.draws) {
-        const Material3D& material = getDrawMaterial(view, instances, draw);
-        if (getDrawQueue(draw) > last) {
+        const Material3D& material = DrawItem3D::getDrawMaterial(view, instances, draw);
+        if (DrawItem3D::getDrawQueue(draw) > last) {
             break;
         }
 
-        if ((ViewState3D::isUntoned(material) && view.debugView == DebugView3D::None) || (prepass && (!writesDepth(material.getOptions()) || testsStencil(view, material)))) {
+        if ((ViewState3D::isUntoned(material) && view.debugView == DebugView3D::None) || (prepass && (!DrawItem3D::writesDepth(material.getOptions()) || DrawItem3D::testsStencil(view, material)))) {
             continue;
         }
 
@@ -9194,13 +8846,13 @@ void Renderer3D::State::drawDepthSurface(const ViewState3D& view, const DrawItem
     const RenderWorld3D::Instances instances = view.world->getInstances();
     const Mesh3D& mesh = getDrawMesh(instances, draw);
     const MeshData3D::Submesh& submesh = mesh.getSubmeshes(draw.level)[draw.submesh];
-    const Material3D& material = getDrawMaterial(view, instances, draw);
-    const std::optional<DrawItem3D::IndexRange> range = getIndexRange(mesh, submesh);
+    const Material3D& material = DrawItem3D::getDrawMaterial(view, instances, draw);
+    const std::optional<DrawItem3D::IndexRange> range = DrawItem3D::getIndexRange(mesh, submesh);
     if (!range) {
         return;
     }
 
-    std::uint64_t bits = getSurfaceBits(mesh, material, getPipelineBits(mesh, material, false, false)) | getDrawBits(draw, mesh) | getCutBits(draw) | passBits;
+    std::uint64_t bits = getSurfaceBits(mesh, material, getPipelineBits(mesh, material, false, false)) | DrawItem3D::getDrawBits(draw, mesh) | DrawItem3D::getCutBits(draw) | passBits;
     if ((passBits & SurfaceBits3D::kMotionBit) != 0 && mesh.getDeformation().keepsMotion) {
         bits |= followMotion(view, draw, mesh, material, bits);
     }
@@ -9210,7 +8862,7 @@ void Renderer3D::State::drawDepthSurface(const ViewState3D& view, const DrawItem
         return;
     }
 
-    const gpu::Device::Pipeline pipeline = getSurfacePipeline(getSurfaceShader(material), bits, mesh, view, prepass, adds, getDrawState(draw, material));
+    const gpu::Device::Pipeline pipeline = getSurfacePipeline(getSurfaceShader(material), bits, mesh, view, prepass, adds, DrawItem3D::getDrawState(draw, material));
     if (pipeline != applied.pipeline) {
         if (waitsForPipeline(pipeline)) {
             return;
@@ -9244,7 +8896,7 @@ void Renderer3D::State::drawDepthSurface(const ViewState3D& view, const DrawItem
 
     // A surface of the G-buffer cuts its alpha as one sample does, against its cutoff or the noise of hashed alpha.
     if (applied.material != &material || applied.version != material.getVersion() || applied.fade != draw.fade || applied.clips != draw.clips) {
-        applyMaterial(pipeline, material, getAlphaDraw(material.getOptions(), 1), view.alphaNoise, view, view.block.viewProjection, getDrawClip(view, instances, draw, material), {}, {AppliedState3D::kEveryLayer, true}, std::nullopt, draw.fade);
+        applyMaterial(pipeline, material, DrawItem3D::getAlphaDraw(material.getOptions(), 1), view.alphaNoise, view, view.block.viewProjection, DrawItem3D::getDrawClip(view, instances, draw, material), {}, {AppliedState3D::kEveryLayer, true}, std::nullopt, draw.fade);
         applied.material = &material;
         applied.version = material.getVersion();
         applied.fade = draw.fade;
@@ -9324,7 +8976,7 @@ void Renderer3D::State::collectOutlines(ViewState3D& view) {
     }
 
     for (const DrawItem3D& draw : view.draws) {
-        if (!coversMask(view, instances, draw)) {
+        if (!DrawItem3D::coversMask(view, instances, draw)) {
             continue;
         }
 
@@ -9335,7 +8987,7 @@ void Renderer3D::State::collectOutlines(ViewState3D& view) {
                 continue;
             }
 
-            view.outlineDraws.push_back(takeCopy(draw, instances, member, place));
+            view.outlineDraws.push_back(DrawItem3D::takeCopy(draw, instances, member, place));
             view.outlineStyles.push_back(view.outline.addStyle(*outline));
             const math::Rect2D reach = ViewState3D::getPixelBounds(steady, instances.bounds[place], view.width, view.height);
             if (!reach.isEmpty()) {
@@ -9409,23 +9061,17 @@ Renderer3D::State::MaskView Renderer3D::State::makeMaskView(const ViewState3D& v
     return mask;
 }
 
-// The draw of one instance of a run, with the shells of its material, which follow one another for each record that the draw covers.
-DrawItem3D Renderer3D::State::takeCopy(const DrawItem3D& draw, const RenderWorld3D::Instances& instances, std::uint32_t member, std::uint32_t place) {
-    const std::uint32_t before = instances.batches[place].batched ? 0U : member;
-    return {.key = draw.key, .place = place, .submesh = draw.submesh, .level = draw.level, .order = draw.order, .shells = draw.shells, .firstShell = draw.firstShell + before * draw.shells, .range = draw.range, .clips = draw.clips};
-}
-
 // A pick cuts a blended surface of the standard material by its alpha, which only the variants that cut a masked surface read from its textures and the colors of its mesh.
 std::uint64_t Renderer3D::State::getMaskBits(const ViewState3D& view, const DrawItem3D& draw, const Mesh3D& mesh, const Material3D& material, const MaskInk3D& ink) noexcept {
     const bool cuts = ink.texel != MaskInk3D::Texel::None && material.getOptions().alphaMode == Material3D::AlphaMode::Blend && !material.hasShader();
     const std::uint64_t pipelineBits = getPipelineBits(mesh, material, false, false);
-    return getSurfaceBits(mesh, material, cuts && (pipelineBits & (SurfaceBits3D::kTextureBit | SurfaceBits3D::kProjectedBit | SurfaceBits3D::kColorBit)) != 0 ? pipelineBits | SurfaceBits3D::kMaskBit : pipelineBits) | getDrawBits(draw, mesh) | (draw.clips != 0 ? SurfaceBits3D::kMaskBit : 0U) | ViewState3D::getViewBits(view);
+    return getSurfaceBits(mesh, material, cuts && (pipelineBits & (SurfaceBits3D::kTextureBit | SurfaceBits3D::kProjectedBit | SurfaceBits3D::kColorBit)) != 0 ? pipelineBits | SurfaceBits3D::kMaskBit : pipelineBits) | DrawItem3D::getDrawBits(draw, mesh) | (draw.clips != 0 ? SurfaceBits3D::kMaskBit : 0U) | ViewState3D::getViewBits(view);
 }
 
 gpu::Device::Pipeline Renderer3D::State::getMaskPipeline(const ViewState3D& view, const DrawItem3D& draw, const MaskInk3D& ink, int samples) {
     const RenderWorld3D::Instances instances = view.world->getInstances();
     const Mesh3D& mesh = getDrawMesh(instances, draw);
-    const Material3D& material = getPartedMaterial(view, instances, draw);
+    const Material3D& material = DrawItem3D::getPartedMaterial(view, instances, draw);
     return getOutlinePipeline(getSurfaceShader(material), getMaskBits(view, draw, mesh, material, ink), mesh, samples, ink.layers, getMaskState(view, draw));
 }
 
@@ -9439,7 +9085,7 @@ gpu::Device::PixelFormat Renderer3D::State::getMaskDepthFormat(const ViewState3D
 }
 
 RenderState3D Renderer3D::State::getMaskState(const ViewState3D& view, const DrawItem3D& draw) const noexcept {
-    RenderState3D render = isCap(draw) ? getCapState(draw) : RenderState3D{};
+    RenderState3D render = DrawItem3D::isCap(draw) ? DrawItem3D::getCapState(draw) : RenderState3D{};
     render.stencilDepth = masksStencil(view);
     return render;
 }
@@ -9450,8 +9096,8 @@ void Renderer3D::State::drawMaskSurface(const ViewState3D& view, const MaskView&
     const RenderWorld3D::Instances instances = view.world->getInstances();
     const Mesh3D& mesh = getDrawMesh(instances, draw);
     const MeshData3D::Submesh& submesh = mesh.getSubmeshes(draw.level)[draw.submesh];
-    const Material3D& material = getPartedMaterial(view, instances, draw);
-    std::optional<DrawItem3D::IndexRange> range = getIndexRange(mesh, submesh);
+    const Material3D& material = DrawItem3D::getPartedMaterial(view, instances, draw);
+    std::optional<DrawItem3D::IndexRange> range = DrawItem3D::getIndexRange(mesh, submesh);
     if (!range) {
         return;
     }
@@ -9489,7 +9135,7 @@ void Renderer3D::State::drawMaskSurface(const ViewState3D& view, const MaskView&
         ++stats.pipelineChanges;
     }
 
-    if (isCap(draw)) {
+    if (DrawItem3D::isCap(draw)) {
         applyStencilReference(0, applied);
     }
 
@@ -9522,7 +9168,7 @@ void Renderer3D::State::drawMaskSurface(const ViewState3D& view, const MaskView&
         const bool numbered = ink.texel != MaskInk3D::Texel::None;
         const float tolerance = options.overlay ? 1.0F : Outline3D::kDepthTolerance;
         const float cut = options.alphaMode == Material3D::AlphaMode::Blend ? ink.minAlpha : 0.0F;
-        applyMaterial(pipeline, material, getAlphaDraw(options, 1), view.alphaNoise, view, mask.block.viewProjection, getDrawClip(view, instances, draw, material), {ink.value, numbered ? cut : tolerance, static_cast<float>(ink.texel), 0.0F});
+        applyMaterial(pipeline, material, DrawItem3D::getAlphaDraw(options, 1), view.alphaNoise, view, mask.block.viewProjection, DrawItem3D::getDrawClip(view, instances, draw, material), {ink.value, numbered ? cut : tolerance, static_cast<float>(ink.texel), 0.0F});
         applied.material = &material;
         applied.version = material.getVersion();
         applied.ink = ink;
@@ -9566,7 +9212,7 @@ gpu::Device::Pipeline Renderer3D::State::getOutlinePipeline(const graphics::Shad
         .colors = std::span(&color, 1),
         .depthStencil = depthStencil,
         .cullMode = doubleSided ? gpu::Device::CullMode::None : gpu::Device::CullMode::Back,
-        .frontFace = getFrontFace(bits),
+        .frontFace = DrawItem3D::getFrontFace(bits),
         .sampleCount = samples,
         .compileQueue = pipelineWaits.getQueue(),
         .label = "haylen-outline3d-mask",
@@ -9615,14 +9261,14 @@ void Renderer3D::State::collectPostMasks(ViewState3D& view) {
         }
 
         for (const DrawItem3D& draw : view.draws) {
-            if (!coversMask(view, instances, draw)) {
+            if (!DrawItem3D::coversMask(view, instances, draw)) {
                 continue;
             }
 
             for (std::uint32_t member = 0; member < draw.copies; ++member) {
                 const std::uint32_t place = draw.copies > 1 ? stream.runPlaces[draw.first + member] : draw.place;
                 if (matches(place)) {
-                    pass.draws.push_back(takeCopy(draw, instances, member, place));
+                    pass.draws.push_back(DrawItem3D::takeCopy(draw, instances, member, place));
                 }
             }
         }
@@ -9790,23 +9436,23 @@ void Renderer3D::State::drawDebugValues(const ViewState3D& view, gpu::Device::Im
     const RenderWorld3D::Instances instances = view.world->getInstances();
     AppliedState3D applied;
     for (const DrawItem3D& draw : view.capDraws) {
-        const Material3D* const substitute = draw.part == DrawItem3D::Part::CapFace ? findSubstitute(view, draw, getDrawMesh(instances, draw), getDrawMaterial(view, instances, draw)) : nullptr;
+        const Material3D* const substitute = draw.part == DrawItem3D::Part::CapFace ? findSubstitute(view, draw, getDrawMesh(instances, draw), DrawItem3D::getDrawMaterial(view, instances, draw)) : nullptr;
         if (substitute != nullptr) {
             drawSurface(view, draw, *substitute, {.writesDepth = false, .depthTest = MeshState3D::DepthTest::Exact}, applied);
         }
     }
 
     for (const DrawItem3D& draw : view.draws) {
-        const bool covers = getDrawQueue(draw) <= DrawItem3D::Queue::Mask;
+        const bool covers = DrawItem3D::getDrawQueue(draw) <= DrawItem3D::Queue::Mask;
         if (!covers && (!colors || view.impostor)) {
             break;
         }
 
-        if (draw.part != DrawItem3D::Part::Surface || isCloud(instances, draw)) {
+        if (draw.part != DrawItem3D::Part::Surface || DrawItem3D::isCloud(instances, draw)) {
             continue;
         }
 
-        const Material3D& material = getDrawMaterial(view, instances, draw);
+        const Material3D& material = DrawItem3D::getDrawMaterial(view, instances, draw);
         const Material3D* const substitute = findSubstitute(view, draw, instances.meshes[draw.place], material);
         if (substitute == nullptr) {
             continue;
@@ -9816,7 +9462,7 @@ void Renderer3D::State::drawDebugValues(const ViewState3D& view, gpu::Device::Im
         DrawItem3D shown = draw;
         shown.fade = colors ? draw.fade : std::int8_t{0};
         shown.clips = colors ? draw.clips : 0U;
-        MeshState3D meshState = getMeshState(view, shown, *substitute, false);
+        MeshState3D meshState = DrawItem3D::getMeshState(view, shown, *substitute, false);
         meshState.writesDepth = false;
         if (covers) {
             meshState.depthTest = MeshState3D::DepthTest::Exact;
@@ -9845,8 +9491,8 @@ void Renderer3D::State::drawDebugMask(ViewState3D& view) {
     const RenderWorld3D::Instances instances = view.world->getInstances();
     AppliedState3D applied;
     for (const DrawItem3D& draw : view.draws) {
-        const bool counted = coversMask(view, instances, draw) || (sums && draw.pass != 0 && draw.part == DrawItem3D::Part::Surface);
-        if (!counted || isCloud(instances, draw)) {
+        const bool counted = DrawItem3D::coversMask(view, instances, draw) || (sums && draw.pass != 0 && draw.part == DrawItem3D::Part::Surface);
+        if (!counted || DrawItem3D::isCloud(instances, draw)) {
             continue;
         }
 
@@ -9936,7 +9582,7 @@ void Renderer3D::State::drawPostMasks(ViewState3D& view) {
         const RenderWorld3D::Instances instances = view.world->getInstances();
         AppliedState3D applied;
         for (const DrawItem3D& draw : pass.draws) {
-            if (!isCloud(instances, draw)) {
+            if (!DrawItem3D::isCloud(instances, draw)) {
                 drawMaskSurface(view, mask, draw, {}, pass.mask.getSamples(), applied);
             }
         }
@@ -9964,7 +9610,7 @@ void Renderer3D::State::drawMaskClouds(const ViewState3D& view, const ViewState3
     const RenderWorld3D::Instances instances = view.world->getInstances();
     const SplatDrawer3D::Target target{.format = SurfaceMask3D::kFormat, .depthFormat = getMaskDepthFormat(view), .samples = pass.mask.getSamples(), .sceneDepth = view.surfaceDepths[view.depthIndex].get(), .tolerance = Outline3D::kDepthTolerance};
     for (const DrawItem3D& draw : pass.draws) {
-        if (isCloud(instances, draw)) {
+        if (DrawItem3D::isCloud(instances, draw)) {
             drawCloud(view, draw, look, SplatDrawer3D::Part::Seen, target);
         }
     }
@@ -10240,7 +9886,7 @@ void Renderer3D::State::drawScreenShadows(ViewState3D& view) {
 bool Renderer3D::State::castsDepth(const RenderWorld3D::Instances& instances, std::size_t place) const {
     // clang-format off
     return std::ranges::any_of(instances.meshes[place].getSubmeshes(0), [&](const MeshData3D::Submesh& submesh) {
-        return planner.getCast(getMaterial(instances.materials[place], submesh.material)) == ShadowPlanner3D::Cast::Depth;
+        return planner.getCast(DrawItem3D::getMaterial(instances.materials[place], submesh.material)) == ShadowPlanner3D::Cast::Depth;
     });
     // clang-format on
 }
@@ -10353,9 +9999,9 @@ void Renderer3D::State::drawPlanarCasters(ViewState3D& view, const lighting3d::L
         const Mesh3D& mesh = pass.instances.meshes[place];
         const std::span<const MeshData3D::Submesh> submeshes = mesh.getSubmeshes(0);
         for (std::uint32_t submesh = 0; submesh < submeshes.size(); ++submesh) {
-            const Material3D& material = getMaterial(pass.instances.materials[place], submeshes[submesh].material);
+            const Material3D& material = DrawItem3D::getMaterial(pass.instances.materials[place], submeshes[submesh].material);
             if (planner.getCast(material) == ShadowPlanner3D::Cast::Depth) {
-                const ClipPlanes3D::Side side = getCasterSide(pass.instances, place, material);
+                const ClipPlanes3D::Side side = DrawItem3D::getCasterSide(pass.instances, place, material);
                 for (const bool mirrored : {false, true}) {
                     if (side != ClipPlanes3D::Side::Cut && pass.instances.getCopyCount(place, mirrored) != 0) {
                         drawCaster(pass, {.key = mirrored ? ShadowPlanner3D::kMirroredKey : 0U, .place = place, .submesh = submesh, .clips = side == ClipPlanes3D::Side::Crossed ? ClipOwners3D::ofShadow(pass.instances, place, material).getNumber() : 0U});
@@ -10532,10 +10178,10 @@ void Renderer3D::State::drawView(ViewState3D& view) {
     bool cloudsLaid = !view.marchesClouds;
     for (std::size_t index = 0; index < overlays; ++index) {
         const DrawItem3D& draw = view.draws[index];
-        const Material3D& material = getDrawMaterial(view, instances, draw);
+        const Material3D& material = DrawItem3D::getDrawMaterial(view, instances, draw);
         const Material3D::Options& options = material.getOptions();
-        const DrawItem3D::Queue queue = getQueue(material);
-        const DrawItem3D::Queue drawQueue = getDrawQueue(draw);
+        const DrawItem3D::Queue queue = DrawItem3D::getQueue(material);
+        const DrawItem3D::Queue drawQueue = DrawItem3D::getDrawQueue(draw);
         if (ViewState3D::isUntoned(material) || ViewState3D::showsPaths(view, draw, material)) {
             continue;
         }
@@ -10546,7 +10192,7 @@ void Renderer3D::State::drawView(ViewState3D& view) {
             applied = {};
         }
 
-        if (weighing && isWeighted(view, instances, draw, material)) {
+        if (weighing && DrawItem3D::isWeighted(view, instances, draw, material)) {
             continue;
         }
 
@@ -10570,7 +10216,7 @@ void Renderer3D::State::drawView(ViewState3D& view) {
 
         // The blended surfaces draw in a pass of their own where the transmissive ones read the light behind them, which the pass of the view ends to copy, where the view keeps the light that they add in the second color of its image, and where a cloud of splats draws, whose layer covers the view in a pass that starts there.
         const DrawPass pass = getDrawPass(view, material, drawQueue);
-        const bool cloud = isCloud(instances, draw);
+        const bool cloud = DrawItem3D::isCloud(instances, draw);
         const std::size_t cloudsEnd = cloud ? findCloudsEnd(view, instances, index) : index;
         if (pass != current || cloud || reopens) {
             if (!reopens) {
@@ -10598,7 +10244,7 @@ void Renderer3D::State::drawView(ViewState3D& view) {
             continue;
         }
 
-        MeshState3D meshState = getMeshState(view, draw, material, pass == DrawPass::Added);
+        MeshState3D meshState = DrawItem3D::getMeshState(view, draw, material, pass == DrawPass::Added);
 
         // A blended surface that draws its depth first draws its color only where that depth is its own, on its nearest layer, and a double-sided blended surface draws its back faces before its front faces unless it takes a single pass.
         if (queue == DrawItem3D::Queue::Blend && options.depthWrite == Material3D::DepthWrite::Prepass && drawQueue != DrawItem3D::Queue::Overlay) {
@@ -10677,17 +10323,17 @@ void Renderer3D::State::drawUntoned(ViewState3D& view) {
     const RenderWorld3D::Instances instances = view.world->getInstances();
     AppliedState3D applied;
     for (const DrawItem3D& draw : view.draws) {
-        const Material3D& material = getDrawMaterial(view, instances, draw);
+        const Material3D& material = DrawItem3D::getDrawMaterial(view, instances, draw);
         if (!ViewState3D::isUntoned(material)) {
             continue;
         }
 
         const Material3D::Options& options = material.getOptions();
-        MeshState3D meshState{.faces = options.doubleSided ? MeshState3D::Faces::Both : MeshState3D::Faces::Front, .writesDepth = writesDepth(options), .alpha = getAlphaDraw(options, view.samples, draw.clips != 0), .render = RenderState3D::of(options), .steady = true};
-        if (getDrawQueue(draw) == DrawItem3D::Queue::Overlay) {
+        MeshState3D meshState{.faces = options.doubleSided ? MeshState3D::Faces::Both : MeshState3D::Faces::Front, .writesDepth = DrawItem3D::writesDepth(options), .alpha = DrawItem3D::getAlphaDraw(options, view.samples, draw.clips != 0), .render = RenderState3D::of(options), .steady = true};
+        if (DrawItem3D::getDrawQueue(draw) == DrawItem3D::Queue::Overlay) {
             meshState.depthTest = MeshState3D::DepthTest::Always;
             meshState.writesDepth = false;
-        } else if (getQueue(material) == DrawItem3D::Queue::Blend && options.doubleSided && !options.singlePass) {
+        } else if (DrawItem3D::getQueue(material) == DrawItem3D::Queue::Blend && options.doubleSided && !options.singlePass) {
             meshState.faces = MeshState3D::Faces::Back;
             drawSurface(view, draw, meshState, applied);
             meshState.faces = MeshState3D::Faces::Front;
@@ -10737,7 +10383,7 @@ bool Renderer3D::State::canMergeEyes(const ViewState3D& first, const ViewState3D
     const RenderWorld3D::Instances instances = first.world->getInstances();
     // clang-format off
     const auto draws = [this, &first, &instances](const DrawItem3D& draw) {
-        return drawsStereo(getSurfaceShader(getDrawMaterial(first, instances, draw)));
+        return drawsStereo(getSurfaceShader(DrawItem3D::getDrawMaterial(first, instances, draw)));
     };
     // clang-format on
     return std::ranges::all_of(first.capDraws, draws) && std::ranges::all_of(first.draws, draws);
@@ -10838,13 +10484,13 @@ void Renderer3D::State::layOverlays(const ViewState3D& view, std::size_t overlay
     AppliedState3D overlaid;
     for (std::size_t index = overlays; index < view.draws.size(); ++index) {
         const DrawItem3D& draw = view.draws[index];
-        const Material3D& material = getDrawMaterial(view, instances, draw);
+        const Material3D& material = DrawItem3D::getDrawMaterial(view, instances, draw);
         const Material3D::Options& options = material.getOptions();
         if (ViewState3D::isUntoned(material) || ViewState3D::showsPaths(view, draw, material)) {
             continue;
         }
 
-        const DrawPass pass = view.blendsAdded ? getDrawPass(view, material, getDrawQueue(draw)) : DrawPass::Light;
+        const DrawPass pass = view.blendsAdded ? getDrawPass(view, material, DrawItem3D::getDrawQueue(draw)) : DrawPass::Light;
         if (pass != current) {
             composer.endPass();
             beginBlendedPass(view, pass, false, index == lastPass, "haylen-blended3d-pass");
@@ -10852,7 +10498,7 @@ void Renderer3D::State::layOverlays(const ViewState3D& view, std::size_t overlay
             overlaid = {};
         }
 
-        const MeshState3D meshState{.faces = options.doubleSided ? MeshState3D::Faces::Both : MeshState3D::Faces::Front, .writesDepth = false, .depthTest = MeshState3D::DepthTest::Always, .alpha = getAlphaDraw(options, view.samples, draw.clips != 0 && pass != DrawPass::Added), .adds = pass == DrawPass::Added, .render = RenderState3D::of(options)};
+        const MeshState3D meshState{.faces = options.doubleSided ? MeshState3D::Faces::Both : MeshState3D::Faces::Front, .writesDepth = false, .depthTest = MeshState3D::DepthTest::Always, .alpha = DrawItem3D::getAlphaDraw(options, view.samples, draw.clips != 0 && pass != DrawPass::Added), .adds = pass == DrawPass::Added, .render = RenderState3D::of(options)};
         drawSurface(view, draw, meshState, overlaid);
     }
 
@@ -10862,7 +10508,7 @@ void Renderer3D::State::layOverlays(const ViewState3D& view, std::size_t overlay
 
 // The place of the first overlay of a view that weighs, whose overlays draw after its weighted surfaces, past every draw of the other queues, which the order of the draws keeps before them.
 std::size_t Renderer3D::State::findOverlays(const ViewState3D& view) {
-    const auto found = std::ranges::find_if(view.draws, [](const DrawItem3D& draw) { return getDrawQueue(draw) == DrawItem3D::Queue::Overlay; });
+    const auto found = std::ranges::find_if(view.draws, [](const DrawItem3D& draw) { return DrawItem3D::getDrawQueue(draw) == DrawItem3D::Queue::Overlay; });
     return static_cast<std::size_t>(found - view.draws.begin());
 }
 
@@ -10873,7 +10519,7 @@ Renderer3D::State::DrawPass Renderer3D::State::getDrawPass(const ViewState3D& vi
     }
 
     const Material3D::Options& options = material.getOptions();
-    const bool cut = isMasked(options) && !(view.transmits && Material3D::isTransmissive(options));
+    const bool cut = DrawItem3D::isMasked(options) && !(view.transmits && Material3D::isTransmissive(options));
     return view.blendsAdded && !cut ? DrawPass::Added : DrawPass::Light;
 }
 
@@ -10883,14 +10529,14 @@ std::size_t Renderer3D::State::findLastPass(const ViewState3D& view, std::size_t
     std::size_t last = first;
     for (std::size_t index = first; index < end; ++index) {
         const DrawItem3D& draw = view.draws[index];
-        const Material3D& material = getDrawMaterial(view, instances, draw);
-        if (ViewState3D::isUntoned(material) || ViewState3D::showsPaths(view, draw, material) || (view.weightedDraws > 0 && isWeighted(view, instances, draw, material))) {
+        const Material3D& material = DrawItem3D::getDrawMaterial(view, instances, draw);
+        if (ViewState3D::isUntoned(material) || ViewState3D::showsPaths(view, draw, material) || (view.weightedDraws > 0 && DrawItem3D::isWeighted(view, instances, draw, material))) {
             continue;
         }
 
         // Each run of clouds of splats starts a pass, which lays its layer over the view.
-        const DrawPass drawn = getDrawPass(view, material, getDrawQueue(draw));
-        const bool cloud = isCloud(instances, draw);
+        const DrawPass drawn = getDrawPass(view, material, DrawItem3D::getDrawQueue(draw));
+        const bool cloud = DrawItem3D::isCloud(instances, draw);
         if (drawn != pass || cloud || index == view.cloudsCopied) {
             last = index;
             pass = drawn;
@@ -10977,17 +10623,6 @@ gpu::Device::DepthStencilAttachment Renderer3D::State::getViewDepth(const ViewSt
     return attachment;
 }
 
-// A blended surface that writes no depth takes the weighted transparency of a view that weighs, while one that writes its depth, or whose alpha comes from the shadows that fall on it, which the revealage cannot read, needs its place in the order and draws sorted in the pass of the view, as wireframes do too, and as overlays do after the weighted surfaces.
-bool Renderer3D::State::isWeighted(const ViewState3D& view, const RenderWorld3D::Instances& instances, const DrawItem3D& draw, const Material3D& material) noexcept {
-    const Material3D::Options& options = material.getOptions();
-    return view.weighs && !ViewState3D::showsPaths(view, draw, material) && draw.part != DrawItem3D::Part::Wireframe && options.toneMapped && getQueue(material) == DrawItem3D::Queue::Blend && getDrawQueue(draw) != DrawItem3D::Queue::Overlay && !isCloud(instances, draw) && !writesDepth(options) && !Material3D::isTransmissive(options) && options.model != Material3D::Model::ShadowOnly && RenderState3D::of(options).isDefault();
-}
-
-// A pass that names tags draws the submeshes whose material holds one of them.
-bool Renderer3D::State::sharesTag(std::span<const std::string> tags, std::span<const std::string> wanted) noexcept {
-    return std::ranges::any_of(tags, [wanted](const std::string& tag) { return std::ranges::find(wanted, tag) != wanted.end(); });
-}
-
 // A view that weighs blended surfaces keeps the images of its weighted transparency at its size, with images of its samples that live in the memory of the tiles of a tile GPU for the passes that resolve them. The second eye of a pair that draws in one pass of two views keeps none, since the images of the first hold a layer for each eye.
 void Renderer3D::State::prepareTransparency(ViewState3D& view) {
     if (view.eyeLayer == 1) {
@@ -11068,8 +10703,8 @@ void Renderer3D::State::drawWeighted(const ViewState3D& view) {
     gpu.applyScissor(pixels);
     AppliedState3D added;
     for (const DrawItem3D& draw : view.draws) {
-        const Material3D& material = getDrawMaterial(view, instances, draw);
-        if (isWeighted(view, instances, draw, material)) {
+        const Material3D& material = DrawItem3D::getDrawMaterial(view, instances, draw);
+        if (DrawItem3D::isWeighted(view, instances, draw, material)) {
             const MeshState3D meshState{.faces = material.getOptions().doubleSided ? MeshState3D::Faces::Both : MeshState3D::Faces::Front, .writesDepth = false, .alpha = MeshState3D::AlphaDraw::Weighted};
             drawSurface(view, draw, meshState, added);
         }
@@ -11084,8 +10719,8 @@ void Renderer3D::State::drawWeighted(const ViewState3D& view) {
     gpu.applyScissor(pixels);
     AppliedState3D multiplied;
     for (const DrawItem3D& draw : view.draws) {
-        const Material3D& material = getDrawMaterial(view, instances, draw);
-        if (isWeighted(view, instances, draw, material)) {
+        const Material3D& material = DrawItem3D::getDrawMaterial(view, instances, draw);
+        if (DrawItem3D::isWeighted(view, instances, draw, material)) {
             drawRevealage(view, draw, multiplied, Revealed::Revealage);
         }
     }
@@ -11111,14 +10746,14 @@ void Renderer3D::State::drawReactive(const ViewState3D& view) {
     const RenderWorld3D::Instances instances = view.world->getInstances();
     AppliedState3D applied;
     for (const DrawItem3D& draw : view.draws) {
-        if (isCloud(instances, draw)) {
+        if (DrawItem3D::isCloud(instances, draw)) {
             drawCloud(view, draw, getSplatLook(view), SplatDrawer3D::Part::Coverage, {.format = kRevealageFormat, .depthFormat = view.depthFormat});
             applied = {};
             continue;
         }
 
-        const Material3D& material = getDrawMaterial(view, instances, draw);
-        if (getQueue(material) == DrawItem3D::Queue::Blend && getDrawQueue(draw) != DrawItem3D::Queue::Overlay && material.getOptions().reactive && !ViewState3D::isUntoned(material) && !ViewState3D::showsPaths(view, draw, material)) {
+        const Material3D& material = DrawItem3D::getDrawMaterial(view, instances, draw);
+        if (DrawItem3D::getQueue(material) == DrawItem3D::Queue::Blend && DrawItem3D::getDrawQueue(draw) != DrawItem3D::Queue::Overlay && material.getOptions().reactive && !ViewState3D::isUntoned(material) && !ViewState3D::showsPaths(view, draw, material)) {
             drawRevealage(view, draw, applied, Revealed::Reactive);
         }
     }
@@ -11147,14 +10782,14 @@ void Renderer3D::State::drawRevealage(const ViewState3D& view, const DrawItem3D&
     const RenderWorld3D::Instances instances = view.world->getInstances();
     const Mesh3D& mesh = instances.meshes[draw.place];
     const MeshData3D::Submesh& submesh = mesh.getSubmeshes(draw.level)[draw.submesh];
-    const Material3D& material = getDrawMaterial(view, instances, draw);
-    const std::optional<DrawItem3D::IndexRange> range = getIndexRange(mesh, submesh);
+    const Material3D& material = DrawItem3D::getDrawMaterial(view, instances, draw);
+    const std::optional<DrawItem3D::IndexRange> range = DrawItem3D::getIndexRange(mesh, submesh);
     if (!range) {
         return;
     }
 
     const std::uint64_t pipelineBits = getPipelineBits(mesh, material, false, false);
-    const std::uint64_t bits = getRevealBits(mesh, material, pipelineBits) | getDrawBits(draw, mesh) | ViewState3D::getViewBits(view);
+    const std::uint64_t bits = getRevealBits(mesh, material, pipelineBits) | DrawItem3D::getDrawBits(draw, mesh) | ViewState3D::getViewBits(view);
     const gpu::Device::Pipeline pipeline = getRevealPipeline(getSurfaceShader(material), bits, mesh, view, revealed);
     if (pipeline != applied.pipeline) {
         if (waitsForPipeline(pipeline)) {
@@ -11187,7 +10822,7 @@ void Renderer3D::State::drawRevealage(const ViewState3D& view, const DrawItem3D&
     }
 
     if (applied.material != &material || applied.version != material.getVersion() || applied.clips != draw.clips) {
-        applyMaterial(pipeline, material, getAlphaDraw(material.getOptions(), 1), view.alphaNoise, view, view.block.viewProjection, getDrawClip(view, instances, draw, material));
+        applyMaterial(pipeline, material, DrawItem3D::getAlphaDraw(material.getOptions(), 1), view.alphaNoise, view, view.block.viewProjection, DrawItem3D::getDrawClip(view, instances, draw, material));
         applied.material = &material;
         applied.version = material.getVersion();
         applied.clips = draw.clips;
@@ -11201,7 +10836,7 @@ void Renderer3D::State::drawRevealage(const ViewState3D& view, const DrawItem3D&
 gpu::Device::Pipeline Renderer3D::State::getRevealPipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, const ViewState3D& view, Revealed revealed) {
     const bool reactive = revealed == Revealed::Reactive;
     const int samples = reactive ? 1 : view.samples;
-    const std::uint64_t key = getStateKey((reactive ? kReactiveKey : kRevealKey) | bits | (static_cast<std::uint64_t>(samples) << 21U), getViewState(view, {}));
+    const std::uint64_t key = getStateKey((reactive ? kReactiveKey : kRevealKey) | bits | (static_cast<std::uint64_t>(samples) << 21U), DrawItem3D::getViewState(view, {}));
     if (const gpu::Device::Pipeline found = shader.findPipeline(key); pipelineWaits.serves(found)) {
         return found;
     }
@@ -11222,7 +10857,7 @@ gpu::Device::Pipeline Renderer3D::State::getRevealPipeline(const graphics::Shade
         .colors = std::span(&color, 1),
         .depthStencil = depthStencil,
         .cullMode = doubleSided ? gpu::Device::CullMode::None : gpu::Device::CullMode::Back,
-        .frontFace = getFrontFace(bits),
+        .frontFace = DrawItem3D::getFrontFace(bits),
         .sampleCount = samples,
         .compileQueue = pipelineWaits.getQueue(),
         .label = reactive ? "haylen-reactive3d" : "haylen-reveal3d",
@@ -11295,37 +10930,16 @@ void Renderer3D::State::layWeighted(const ViewState3D& view) {
     ++stats.drawCalls;
 }
 
-// The state that a surface draws with in the pass of the view, where one that drew its depth before draws only where that depth is its own, and an overlay draws over every surface.
-MeshState3D Renderer3D::State::getMeshState(const ViewState3D& view, const DrawItem3D& draw, const Material3D& material, bool adds) noexcept {
-    const Material3D::Options& options = material.getOptions();
-    if (isCap(draw)) {
-        const bool faces = draw.part == DrawItem3D::Part::CapFace;
-        return {.faces = faces ? MeshState3D::Faces::Front : MeshState3D::Faces::Both, .writesDepth = faces, .alpha = getAlphaDraw(options, view.samples, draw.clips != 0), .render = getDrawState(draw, material)};
-    }
-
-    const DrawItem3D::Queue queue = getDrawQueue(draw);
-    MeshState3D meshState{.faces = options.doubleSided ? MeshState3D::Faces::Both : MeshState3D::Faces::Front, .writesDepth = writesDepth(options), .alpha = getAlphaDraw(options, view.samples, draw.clips != 0 && !adds), .adds = adds, .render = RenderState3D::of(options)};
-    if (queue == DrawItem3D::Queue::Overlay) {
-        meshState.depthTest = MeshState3D::DepthTest::Always;
-        meshState.writesDepth = false;
-    } else if (view.prepassed && queue == DrawItem3D::Queue::Opaque && meshState.writesDepth && !testsStencil(view, material)) {
-        meshState.depthTest = MeshState3D::DepthTest::Equal;
-        meshState.writesDepth = false;
-    }
-
-    return meshState;
-}
-
 // The features of the program that a surface draws its color with in a view, which the shadows and the light of the screen of the view pick beside its mesh and its material. The programs of the transmissive, the soft and the added surfaces cut by themselves, so they take no mask for the clip planes.
 std::uint64_t Renderer3D::State::getColorBits(const ViewState3D& view, const DrawItem3D& draw, const Mesh3D& mesh, const Material3D& material, bool adds) const {
     const ViewState3D& leader = views[view.leader];
     const bool transmits = view.transmits && Material3D::isTransmissive(material.getOptions());
-    std::uint64_t bits = getPipelineBits(mesh, material, leader.shadows.hasTiles() || leader.keptTraits.maps, transmits) | getDrawBits(draw, mesh) | ViewState3D::getViewBits(view);
-    if (!transmits && !adds && !isSoft(material)) {
-        bits |= getCutBits(draw);
+    std::uint64_t bits = getPipelineBits(mesh, material, leader.shadows.hasTiles() || leader.keptTraits.maps, transmits) | DrawItem3D::getDrawBits(draw, mesh) | ViewState3D::getViewBits(view);
+    if (!transmits && !adds && !DrawItem3D::isSoft(material)) {
+        bits |= DrawItem3D::getCutBits(draw);
     }
 
-    if ((bits & SurfaceBits3D::kLitBit) != 0 && readsScreenLight(view)) {
+    if ((bits & SurfaceBits3D::kLitBit) != 0 && DrawItem3D::readsScreenLight(view)) {
         bits |= SurfaceBits3D::kOcclusionBit;
     }
 
@@ -11335,7 +10949,7 @@ std::uint64_t Renderer3D::State::getColorBits(const ViewState3D& view, const Dra
         bits |= SurfaceBits3D::kExtensionsBit;
     }
 
-    if (isSoft(material)) {
+    if (DrawItem3D::isSoft(material)) {
         bits |= SurfaceBits3D::kSoftBit;
     }
 
@@ -11350,14 +10964,14 @@ std::uint64_t Renderer3D::State::getColorBits(const ViewState3D& view, const Dra
 void Renderer3D::State::drawCaps(const ViewState3D& view, AppliedState3D& applied) {
     const RenderWorld3D::Instances instances = view.world->getInstances();
     for (const DrawItem3D& draw : view.capDraws) {
-        const Material3D& material = getDrawMaterial(view, instances, draw);
-        drawSurface(view, draw, material, getMeshState(view, draw, material, false), applied);
+        const Material3D& material = DrawItem3D::getDrawMaterial(view, instances, draw);
+        drawSurface(view, draw, material, DrawItem3D::getMeshState(view, draw, material, false), applied);
     }
 }
 
 // Draws a submesh of the view with the mesh program in the state, applying only what the draw before it did not.
 void Renderer3D::State::drawSurface(const ViewState3D& view, const DrawItem3D& draw, const MeshState3D& meshState, AppliedState3D& applied) {
-    drawSurface(view, draw, getDrawMaterial(view, view.world->getInstances(), draw), meshState, applied);
+    drawSurface(view, draw, DrawItem3D::getDrawMaterial(view, view.world->getInstances(), draw), meshState, applied);
 }
 
 void Renderer3D::State::drawSurface(const ViewState3D& view, const DrawItem3D& draw, const Material3D& material, const MeshState3D& meshState, AppliedState3D& applied) {
@@ -11370,7 +10984,7 @@ void Renderer3D::State::drawSurface(const ViewState3D& view, const DrawItem3D& d
     const RenderWorld3D::Instances instances = view.world->getInstances();
     const Mesh3D& mesh = getDrawMesh(instances, draw);
     const MeshData3D::Submesh& submesh = mesh.getSubmeshes(draw.level)[draw.submesh];
-    const std::optional<DrawItem3D::IndexRange> range = getIndexRange(mesh, submesh);
+    const std::optional<DrawItem3D::IndexRange> range = DrawItem3D::getIndexRange(mesh, submesh);
     if (!range) {
         return;
     }
@@ -11471,7 +11085,7 @@ void Renderer3D::State::drawSurface(const ViewState3D& view, const DrawItem3D& d
     // The images of the light of the screen read through the sampler of single texels, and one that no effect of the view writes is a texel, or an array of a texel for each eye in a pass of two views. The images tell the surfaces of the G-buffer, so a surface that stays out of it, such as a blended one, takes its whole light instead of the shadows and the reflections of the surface behind it.
     if ((bits & SurfaceBits3D::kOcclusionBit) != 0) {
         const bool stereo = (bits & SurfaceBits3D::kStereoBit) != 0;
-        const bool measured = getDrawQueue(draw) <= DrawItem3D::Queue::Mask;
+        const bool measured = DrawItem3D::getDrawQueue(draw) <= DrawItem3D::Queue::Mask;
         const gpu::Device::Image black = stereo ? blackLayers.get() : blackTexel.get();
         const gpu::Device::Image white = stereo ? whiteLayers.get() : whiteTexel.get();
         bindings.textures[SurfaceSlots3D::kOcclusionSlot] = measured && view.occlusion.isValid() ? view.occlusion.get() : white;
@@ -11499,9 +11113,9 @@ void Renderer3D::State::drawSurface(const ViewState3D& view, const DrawItem3D& d
         applied.bindings = bindings;
     }
 
-    const AppliedState3D::Receiver receiver = getReceiver(instances, draw.place, view.receiverLayers);
+    const AppliedState3D::Receiver receiver = DrawItem3D::getReceiver(instances, draw.place, view.receiverLayers);
     if (applied.material != &material || applied.version != material.getVersion() || applied.receiver != receiver || applied.fade != draw.fade || applied.clips != draw.clips) {
-        applyMaterial(pipeline, material, meshState.alpha, view.alphaNoise, view, meshState.steady ? view.steadyBlock.viewProjection : view.block.viewProjection, getDrawClip(view, instances, draw, material), {}, receiver, std::nullopt, draw.fade);
+        applyMaterial(pipeline, material, meshState.alpha, view.alphaNoise, view, meshState.steady ? view.steadyBlock.viewProjection : view.block.viewProjection, DrawItem3D::getDrawClip(view, instances, draw, material), {}, receiver, std::nullopt, draw.fade);
         applied.material = &material;
         applied.version = material.getVersion();
         applied.receiver = receiver;
@@ -11607,7 +11221,7 @@ gpu::Device::Pipeline Renderer3D::State::getMeshPipeline(const graphics::Shader&
     const int samples = view.samples;
     const gpu::Device::PixelFormat format = meshState.alpha == MeshState3D::AlphaDraw::Weighted ? kSumsFormat : view.format;
     const std::uint64_t stateBits = static_cast<std::uint64_t>(meshState.faces) | (meshState.writesDepth ? 1ULL << 2U : 0U) | (static_cast<std::uint64_t>(meshState.depthTest) << 3U) | (static_cast<std::uint64_t>(meshState.alpha) << 5U);
-    RenderState3D render = getViewState(view, meshState.render);
+    RenderState3D render = DrawItem3D::getViewState(view, meshState.render);
     render.coarse = ViewState3D::shadesCoarsely(view, meshState, bits);
     const std::uint64_t key = getStateKey(bits | (static_cast<std::uint64_t>(samples) << 21U) | (static_cast<std::uint64_t>(format) << 32U) | (stateBits << 42U) | (meshState.adds ? kAddsKey : 0U), render);
     if (const gpu::Device::Pipeline found = shader.findPipeline(key); pipelineWaits.serves(found)) {
@@ -11656,7 +11270,7 @@ gpu::Device::Pipeline Renderer3D::State::getMeshPipeline(const graphics::Shader&
         .colors = std::span(colors.data(), meshState.adds ? 2 : 1),
         .depthStencil = depthStencil,
         .cullMode = kCullModes[static_cast<std::size_t>(meshState.faces)],
-        .frontFace = getFrontFace(bits),
+        .frontFace = DrawItem3D::getFrontFace(bits),
         .sampleCount = samples,
         .alphaToCoverage = meshState.alpha == MeshState3D::AlphaDraw::Coverage,
         .coarseShading = render.coarse,
@@ -11696,26 +11310,11 @@ std::uint64_t Renderer3D::State::foldStencilFace(const gpu::Device::StencilFace&
     return static_cast<std::uint64_t>(face.compare) | (static_cast<std::uint64_t>(face.fail) << 3U) | (static_cast<std::uint64_t>(face.depthFail) << 6U) | (static_cast<std::uint64_t>(face.pass) << 9U);
 }
 
-// Every pipeline of a view that holds a stencil draws into its format, and a surface tests its stencil only there.
-RenderState3D Renderer3D::State::getViewState(const ViewState3D& view, const RenderState3D& render) noexcept {
-    RenderState3D drawn = render;
-    drawn.stencilDepth = view.stencilDepth;
-    if (!view.stencilDepth) {
-        drawn.stencil.reset();
-    }
-
-    return drawn;
-}
-
-bool Renderer3D::State::testsStencil(const ViewState3D& view, const Material3D& material) noexcept {
-    return view.stencilDepth && material.getOptions().stencil.has_value();
-}
-
 // The reference of a stencil goes with every pipeline, as the blocks of a draw do, and with every draw whose material names another.
 void Renderer3D::State::applyStencilReference(const ViewState3D& view, const DrawItem3D& draw, const Material3D& material, AppliedState3D& applied) {
-    if (isCap(draw)) {
+    if (DrawItem3D::isCap(draw)) {
         applyStencilReference(0, applied);
-    } else if (testsStencil(view, material)) {
+    } else if (DrawItem3D::testsStencil(view, material)) {
         applyStencilReference(material.getOptions().stencil->reference, applied);
     }
 }
@@ -11806,7 +11405,7 @@ gpu::Device::ColorMask Renderer3D::State::getWriteMask(Material3D::ColorWrite wr
 // The pipelines of the G-buffer live with the surface shader, one for each set of surface bits, and draw the folded normal and the roughness with depth, one sample each, and the motion into a second image where the bits ask for it. Those of the depth prepass of a view draw depth alone into the samples and the format of the view, one for each set of surface bits, samples and format.
 gpu::Device::Pipeline Renderer3D::State::getSurfacePipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, const ViewState3D& view, bool prepass, bool adds, const RenderState3D& render) {
     // The depth passes take the test and the bias of the depth of the material and its stencil, so the depth they write is the one that its color pass tests, and none of its blending or channels. The stencil of the view changes only where the color of the surface draws, so the depth that comes first leaves it.
-    RenderState3D depthState = getViewState(view, {.depthTest = render.depthTest, .depthBias = render.depthBias, .depthBiasSlope = render.depthBiasSlope, .stencil = render.stencil, .marks = render.marks});
+    RenderState3D depthState = DrawItem3D::getViewState(view, {.depthTest = render.depthTest, .depthBias = render.depthBias, .depthBiasSlope = render.depthBiasSlope, .stencil = render.stencil, .marks = render.marks});
     if (prepass && depthState.stencil) {
         depthState.stencil->writeMask = 0;
     }
@@ -11842,7 +11441,7 @@ gpu::Device::Pipeline Renderer3D::State::getSurfacePipeline(const graphics::Shad
         .colors = std::span(colors.data(), count),
         .depthStencil = depthStencil,
         .cullMode = doubleSided ? gpu::Device::CullMode::None : gpu::Device::CullMode::Back,
-        .frontFace = getFrontFace(bits),
+        .frontFace = DrawItem3D::getFrontFace(bits),
         .sampleCount = prepass ? view.samples : 1,
         .compileQueue = pipelineWaits.getQueue(),
         .label = prepass ? "haylen-prepass3d" : "haylen-gbuffer3d",
@@ -11894,7 +11493,7 @@ gpu::Device::Pipeline Renderer3D::State::getCasterPipeline(const graphics::Shade
         .colors = moments || transmittance ? std::span(&color, 1) : std::span<const gpu::Device::ColorTarget>{},
         .depthStencil = depthStencil,
         .cullMode = doubleSided || planar ? gpu::Device::CullMode::None : (backFaces ? gpu::Device::CullMode::Front : gpu::Device::CullMode::Back),
-        .frontFace = getFrontFace(bits),
+        .frontFace = DrawItem3D::getFrontFace(bits),
         .sampleCount = samples,
         .compileQueue = pipelineWaits.getQueue(),
         .label = label,
@@ -12597,7 +12196,7 @@ CloudVolumes3D::Frame Renderer3D::State::makeCloudFrame(const ViewState3D& view,
 }
 
 bool Renderer3D::State::blends(const ViewState3D& view, const std::vector<Material3D>& materials) noexcept {
-    return !view.passes.empty() || std::ranges::any_of(materials, [](const Material3D& material) { return getDrawQueue(material) == DrawItem3D::Queue::Blend || material.hasWireframe(); });
+    return !view.passes.empty() || std::ranges::any_of(materials, [](const Material3D& material) { return DrawItem3D::getDrawQueue(material) == DrawItem3D::Queue::Blend || material.hasWireframe(); });
 }
 
 // An instance draws whole, behind the clouds once enough of them lie between the eye and the point it sorts by to hide most of it, and before them again only once they became half as many, so one at their edge never flickers.
@@ -12630,12 +12229,12 @@ std::size_t Renderer3D::State::findCloudsCopied(const ViewState3D& view, const R
         return ViewState3D::kNoDraw;
     }
 
-    const auto first = std::ranges::find_if(view.draws, [](const DrawItem3D& draw) { return getDrawQueue(draw) >= DrawItem3D::Queue::Blend && (draw.key & SurfaceBits3D::kBeforeClouds) != 0; });
+    const auto first = std::ranges::find_if(view.draws, [](const DrawItem3D& draw) { return DrawItem3D::getDrawQueue(draw) >= DrawItem3D::Queue::Blend && (draw.key & SurfaceBits3D::kBeforeClouds) != 0; });
     const auto index = static_cast<std::size_t>(first - view.draws.begin());
-    if (index == 0 || index >= end || getDrawQueue(view.draws[index - 1]) != DrawItem3D::Queue::Blend) {
+    if (index == 0 || index >= end || DrawItem3D::getDrawQueue(view.draws[index - 1]) != DrawItem3D::Queue::Blend) {
         return ViewState3D::kNoDraw;
     }
-    return Material3D::isTransmissive(getDrawMaterial(view, instances, *first).getOptions()) ? index : ViewState3D::kNoDraw;
+    return Material3D::isTransmissive(DrawItem3D::getDrawMaterial(view, instances, *first).getOptions()) ? index : ViewState3D::kNoDraw;
 }
 
 // The copy of the lights keeps its memory, and takes the lights of the world again only when one of them changed.
@@ -14189,7 +13788,7 @@ void Renderer3D::State::copyLights(RenderWorld3D& into, const RenderWorld3D& wor
 }
 
 std::uint64_t Renderer3D::State::getSignature(const RenderWorld3D::Instances& instances, std::uint32_t place) {
-    std::uint64_t signature = getInstanceTraits(instances, place);
+    std::uint64_t signature = DrawItem3D::getInstanceTraits(instances, place);
     for (const Material3D& material : instances.materials[place]) {
         signature = ViewState3D::fold(signature, getSignature(instances.meshes[place], material));
     }
@@ -14199,22 +13798,8 @@ std::uint64_t Renderer3D::State::getSignature(const RenderWorld3D::Instances& in
 
 std::uint64_t Renderer3D::State::followSignature(const RenderWorld3D::Instances& instances, std::uint32_t place, std::optional<std::uint32_t> before, std::uint64_t signature) {
     const bool sameMesh = before && instances.meshes[*before] == instances.meshes[place];
-    const bool same = sameMesh && instances.materials[*before] == instances.materials[place] && getInstanceTraits(instances, *before) == getInstanceTraits(instances, place);
+    const bool same = sameMesh && instances.materials[*before] == instances.materials[place] && DrawItem3D::getInstanceTraits(instances, *before) == DrawItem3D::getInstanceTraits(instances, place);
     return same ? signature : getSignature(instances, place);
-}
-
-// The attributes, the custom data, the pose, the kind of its skin and whether shadows fall on the instance reach the same programs as values.
-std::uint64_t Renderer3D::State::getInstanceTraits(const RenderWorld3D::Instances& instances, std::uint32_t place) noexcept {
-    const ClipGroup3D group = instances.clipGroups[place];
-    const bool clips = instances.clips->countPlanes(group, false) != 0;
-    const Material3D* const cap = clips ? instances.clips->findCap(group) : nullptr;
-    const std::array<bool, 7> traits{instances.castsShadows[place] != 0, instances.shadowOnly[place] != 0, instances.outlines[place].has_value(), instances.splats[place].has_value(), instances.getCopyCount(place, true) != 0, clips, instances.clips->countPlanes(group, true) != 0};
-    std::uint64_t digest = 0;
-    for (const bool trait : traits) {
-        digest = (digest << 1U) | (trait ? 1U : 0U);
-    }
-
-    return ViewState3D::fold(ViewState3D::fold(ViewState3D::fold(digest, instances.layers[place]), instances.stencils[place]), cap != nullptr ? cap->getId() : 0U);
 }
 
 std::uint64_t Renderer3D::State::getSignature(const Mesh3D& mesh, const Material3D& material) {
@@ -14227,7 +13812,7 @@ std::uint64_t Renderer3D::State::getSignature(const Mesh3D& mesh, const Material
     }
 
     const Material3D* const cap = material.findClipCap();
-    for (const bool trait : {options.doubleSided, options.singlePass, options.reactive, options.overlay, ViewState3D::isUntoned(material), isSoft(material), writesDepth(options), focusesCaustics(material), material.hasCaster(), material.hasContour(), material.hasContour() && mesh.getContourNormals().isValid(), material.hasWireframe(), material.drawsSurface(), material.hasExtensions(), material.hasExtendedAlpha(), material.getShells() > 0, !options.clipPlanes.empty(), options.clipShadows, cap != nullptr}) {
+    for (const bool trait : {options.doubleSided, options.singlePass, options.reactive, options.overlay, ViewState3D::isUntoned(material), DrawItem3D::isSoft(material), DrawItem3D::writesDepth(options), DrawItem3D::focusesCaustics(material), material.hasCaster(), material.hasContour(), material.hasContour() && mesh.getContourNormals().isValid(), material.hasWireframe(), material.drawsSurface(), material.hasExtensions(), material.hasExtendedAlpha(), material.getShells() > 0, !options.clipPlanes.empty(), options.clipShadows, cap != nullptr}) {
         signature.mix(trait ? std::uint64_t{1} : std::uint64_t{0});
     }
 
@@ -14466,8 +14051,8 @@ void Renderer3D::State::checkImpostor(const Mesh3D& mesh, const std::vector<Mate
     }
 
     for (const MeshData3D::Submesh& submesh : mesh.getSubmeshes(0)) {
-        const Material3D& material = getMaterial(materials, submesh.material);
-        if (getQueue(material) > DrawItem3D::Queue::Mask) {
+        const Material3D& material = DrawItem3D::getMaterial(materials, submesh.material);
+        if (DrawItem3D::getQueue(material) > DrawItem3D::Queue::Mask) {
             throw std::invalid_argument("An impostor holds one surface at each of its points, so it takes no material that shows what lies behind it. Give the material the alpha mode \"mask\" or \"opaque\".");
         }
 
@@ -14863,13 +14448,13 @@ void Renderer3D::State::collectPicked(ViewState3D& view) {
     job.surfaces.clear();
     collectPickedCaps(view, job, instances, frustum);
     for (const DrawItem3D& draw : view.draws) {
-        if (!coversMask(view, instances, draw) || isCloud(instances, draw)) {
+        if (!DrawItem3D::coversMask(view, instances, draw) || DrawItem3D::isCloud(instances, draw)) {
             continue;
         }
 
         for (std::uint32_t member = 0; member < draw.copies; ++member) {
             const std::uint32_t place = draw.copies > 1 ? view.stream.runPlaces[draw.first + member] : draw.place;
-            const DrawItem3D taken = takeCopy(draw, instances, member, place);
+            const DrawItem3D taken = DrawItem3D::takeCopy(draw, instances, member, place);
             addPicked(view, job, std::span(&taken, 1), instances, frustum);
         }
     }
@@ -14903,9 +14488,9 @@ void Renderer3D::State::addPicked(ViewState3D& view, PickJob& job, std::span<con
     const DrawItem3D& draw = draws.front();
     const std::uint32_t place = draw.place;
     const RenderWorld3D::Batch& batch = instances.batches[place];
-    const std::uint32_t submesh = isCap(draw) ? view.caps[draw.cap].submesh : draw.submesh;
-    const Material3D& material = getMaterial(instances.materials[place], instances.meshes[place].getSubmeshes(draw.level)[submesh].material);
-    const bool fades = !isCap(draw) && material.getOptions().alphaMode == Material3D::AlphaMode::Blend && !material.hasShader();
+    const std::uint32_t submesh = DrawItem3D::isCap(draw) ? view.caps[draw.cap].submesh : draw.submesh;
+    const Material3D& material = DrawItem3D::getMaterial(instances.materials[place], instances.meshes[place].getSubmeshes(draw.level)[submesh].material);
+    const bool fades = !DrawItem3D::isCap(draw) && material.getOptions().alphaMode == Material3D::AlphaMode::Blend && !material.hasShader();
     const float alpha = fades ? material.getOptions().baseColor.a * instances.tints[place].a : 1.0F;
     const PickedSurface surface{.instance = {.slot = instances.slots[place], .generation = instances.generations[instances.slots[place]]}, .submesh = submesh};
     if (!batch.batched) {
@@ -14919,7 +14504,7 @@ void Renderer3D::State::addPicked(ViewState3D& view, PickJob& job, std::span<con
 
     const bool culled = instances.culled[place] != 0;
     const math::Sphere3D sphere = view.world->getMeshSphere(place);
-    const std::uint32_t first = getFirstCopy(draw, instances);
+    const std::uint32_t first = DrawItem3D::getFirstCopy(draw, instances);
     assignRecords(instances, place);
     copiesOfRecords.resize(batch.shown);
     for (std::uint32_t copy = 0; copy < copyRecords.size(); ++copy) {
@@ -14928,7 +14513,7 @@ void Renderer3D::State::addPicked(ViewState3D& view, PickJob& job, std::span<con
         }
     }
 
-    for (std::uint32_t taken = 0; taken < getDrawnCopies(draw, instances); ++taken) {
+    for (std::uint32_t taken = 0; taken < DrawItem3D::getDrawnCopies(draw, instances); ++taken) {
         const std::uint32_t record = draw.range.listed ? view.stream.runPlaces[first + taken] : first + taken;
         const std::uint32_t copy = copiesOfRecords[record];
         const math::Mat4& transform = batch.copies.transforms[copy];
@@ -14981,7 +14566,7 @@ void Renderer3D::State::renderPick(ViewState3D& view) {
     MaskView mask = makeMaskView(view, false);
     mask.depth = pickScene.get();
     const std::span<const DrawItem3D> draws = view.pickDraws;
-    const auto overlay = std::ranges::find(draws, DrawItem3D::Queue::Overlay, [](const DrawItem3D& draw) { return getDrawQueue(draw); });
+    const auto overlay = std::ranges::find(draws, DrawItem3D::Queue::Overlay, [](const DrawItem3D& draw) { return DrawItem3D::getDrawQueue(draw); });
     const auto split = static_cast<std::size_t>(overlay - draws.begin());
     drawPickPass(view, job, mask, draws.first(split), 0, true);
     if (split < draws.size()) {
@@ -15345,7 +14930,7 @@ void Renderer3D::State::followCapturedWorlds() {
         lightProbeGrids.followChanges(*world, surroundings, [this, &world](const Material3D& material) {
             std::uint64_t digest = 0;
             static_cast<void>(foldMaterial(digest, material));
-            return readsTime(material) ? ViewState3D::fold(digest, std::bit_cast<std::uint64_t>(world->getTime())) : digest;
+            return DrawItem3D::readsTime(material) ? ViewState3D::fold(digest, std::bit_cast<std::uint64_t>(world->getTime())) : digest;
         });
         // clang-format on
     }
@@ -15401,7 +14986,7 @@ bool Renderer3D::State::foldInstance(std::uint64_t& digest, const RenderWorld3D:
     digest = ViewState3D::fold(ViewState3D::fold(ViewState3D::fold(digest, batch.revision), batch.shown), instances.clips->getVersion(instances.clipGroups[place]));
     bool moves = false;
     for (const Material3D& material : instances.materials[place]) {
-        moves = foldSurface(digest, instances.meshes[place], material) || readsTime(material) || moves;
+        moves = foldSurface(digest, instances.meshes[place], material) || DrawItem3D::readsTime(material) || moves;
     }
 
     return moves;
