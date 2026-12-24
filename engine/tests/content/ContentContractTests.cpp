@@ -341,7 +341,7 @@ TEST_F(ContentContractTest, ASourceOfAPluginDeliversAPackOrSaysWhyNot) {
     std::optional<core::Result<std::optional<std::filesystem::path>, Error>> folder;
     const PackSource::Delivery deliver = [&folder](core::Result<std::optional<std::filesystem::path>, Error> delivered) { folder = std::move(delivered); };
     {
-        ContractPackSource source(provider.getClient());
+        ContractPackSource source(provider.getClient(), fixture.engine().getJobs(), {});
         provider.answers = {{.kind = PackSourceClient::EventKind::Progress, .receivedBytes = 5, .totalBytes = 10}, {.kind = PackSourceClient::EventKind::Delivered, .folder = "/packs/forest"}, {.kind = PackSourceClient::EventKind::Absent}};
         source.acquire("forest", [&received](const PackSource::Progress& progress) { received.push_back(progress.receivedBytes); }, deliver);
         EXPECT_EQ(received, std::vector<std::uint64_t>{5});
@@ -353,6 +353,14 @@ TEST_F(ContentContractTest, ASourceOfAPluginDeliversAPackOrSaysWhyNot) {
         ASSERT_FALSE(folder->isOk());
         EXPECT_EQ(folder->getFailure().getCode(), Error::Code::StoreAssetUnavailable);
         EXPECT_NE(std::string_view(folder->getFailure().what()).find("desert"), std::string_view::npos);
+
+        // A source that lets its callback go without an answer fails the delivery in a later frame, so no load waits for it.
+        folder.reset();
+        provider.answers = {{.kind = PackSourceClient::EventKind::Progress, .receivedBytes = 5, .totalBytes = 10}};
+        source.acquire("canyon", [](const PackSource::Progress&) {}, deliver);
+        ASSERT_TRUE(fixture.frameUntil([&folder] { return folder.has_value(); }));
+        ASSERT_FALSE(folder->isOk());
+        EXPECT_STREQ(folder->getFailure().what(), "The source of packs failed to deliver the pack \"canyon\". The source gave no answer.");
     }
 
     EXPECT_EQ(provider.releases, 1);

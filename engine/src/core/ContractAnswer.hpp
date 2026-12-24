@@ -24,6 +24,9 @@ template <typename Given> class ContractAnswer final {
     // The answer lives only while the reader runs.
     using Reader = std::function<void(const Result<const Given*>& answer)>;
 
+    // Hears what the entry reports through the callback, and returns whether it came before the answer, such as the progress of a download, which the reader then never hears.
+    using Progress = std::function<bool(const Given& given)>;
+
     // The entry that a call asks, with the words that start the sentence of its failure, such as `The matchmaker "store-network.Lobbies"`, and the lifetime that ends when it leaves its registry.
     struct Entry {
         std::string name;
@@ -31,7 +34,7 @@ template <typename Given> class ContractAnswer final {
     };
 
     // Runs the call with the callback that it hands to the entry, and never throws the refusal of the entry, while an owner that already ended asks nothing. The reader hears an entry that left or let the callback go in the next poll of the event loop, outside the code of the plugin.
-    static void ask(JobSystem& jobs, Entry entry, Lifetime owner, Reader reader, const std::function<void(HaylenCallback done)>& call) {
+    static void ask(JobSystem& jobs, Entry entry, Lifetime owner, Reader reader, const std::function<void(HaylenCallback done)>& call, Progress progress = {}) {
         if (owner.isEnded()) {
             return;
         }
@@ -44,12 +47,18 @@ template <typename Given> class ContractAnswer final {
             }
         });
         // clang-format on
-        if (answer->reader == nullptr) {
+        if (!answer->isWaiting()) {
             return;
         }
 
         try {
-            call(ContractCallback::make<Given>([answer](const Given& given) { answer->tell(&given); }));
+            // clang-format off
+            call(ContractCallback::make<Given>([answer, progress = std::move(progress)](const Given& given) {
+                if (answer->isWaiting() && !(progress && progress(given))) {
+                    answer->tell(&given);
+                }
+            }));
+            // clang-format on
         } catch (const ContractError& refusal) {
             answer->tell(Failure::from(refusal));
         }
@@ -67,6 +76,10 @@ template <typename Given> class ContractAnswer final {
   private:
     ContractAnswer(JobSystem& system, std::string text, Lifetime holder, Reader function) : jobs(system), name(std::move(text)), owner(std::move(holder)), reader(std::move(function)) {}
 
+    [[nodiscard]] bool isWaiting() const noexcept {
+        return reader != nullptr && !owner.isEnded();
+    }
+
     void tell(const Result<const Given*>& answer) {
         const Reader told = std::exchange(reader, nullptr);
         leaving.disconnect();
@@ -76,7 +89,7 @@ template <typename Given> class ContractAnswer final {
     }
 
     void giveUp(std::string_view reason) {
-        if (reader == nullptr || owner.isEnded()) {
+        if (!isWaiting()) {
             return;
         }
 

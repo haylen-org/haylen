@@ -11,12 +11,12 @@
 namespace haylen::content {
 
 // A source that leaves disconnects from the manager, which lets it go once no delivery holds it.
-PackSourcesService::PackSourcesService(ContentManager& manager, const core::LifetimesService& owners) : content(manager), lifetimes(owners), entries([](const core::Connection& added) { core::Connection(added).disconnect(); }) {}
+PackSourcesService::PackSourcesService(ContentManager& manager, core::JobSystem& system, const core::LifetimesService& owners) : content(manager), jobs(system), lifetimes(owners), entries([](const core::Connection& added) { core::Connection(added).disconnect(); }) {}
 
 HaylenHandle PackSourcesService::add(PackSourceClient source, HaylenOwner owner) {
-    const core::Lifetime lifetime = lifetimes.toLifetime(owner);
-    const core::Connection added = content.addPackSource(std::make_shared<ContractPackSource>(source), {});
-    return entries.add(added, lifetime);
+    const core::Lifetime adding = lifetimes.toLifetime(owner);
+    const core::Connection added = content.addPackSource(std::make_shared<ContractPackSource>(source, jobs, lifetime.getLifetime()), {});
+    return entries.add(added, adding);
 }
 
 void PackSourcesService::remove(HaylenHandle source) {
