@@ -44,8 +44,9 @@ bool Linear::isBaselineAligned(const Component& child) const noexcept {
     return horizontal && getChildAlignment(child) == Alignment::Baseline;
 }
 
-float Linear::measureLength(LayoutContext& layout, Component& child, float crossLength) const {
-    const math::Vec2 measured = child.measure(layout, Constraints::forWidth(crossLength));
+// A child takes no more than the whole width of the container unless its own width asks for it, so a word wider than a row breaks inside the row instead of running out of it.
+float Linear::measureLength(LayoutContext& layout, Component& child, float width) const {
+    const math::Vec2 measured = child.measureWithin(layout, width);
     return horizontal ? measured.x : measured.y;
 }
 
@@ -227,7 +228,7 @@ float Linear::measureLine(LayoutContext& layout, std::size_t first, std::size_t 
     if (!horizontal) {
         float widest = 0.0F;
         for (std::size_t index = first; index < last; ++index) {
-            widest = std::max(widest, slots[index].child->measure(layout, Constraints::forWidth(width)).x);
+            widest = std::max(widest, slots[index].child->measureWithin(layout, width).x);
         }
 
         return widest;

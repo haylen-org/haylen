@@ -98,7 +98,7 @@ class Linear : public Component {
     [[nodiscard]] float getLineGap(Context& context) const;
     [[nodiscard]] Alignment getChildAlignment(const Component& child) const noexcept;
     [[nodiscard]] bool isBaselineAligned(const Component& child) const noexcept;
-    [[nodiscard]] float measureLength(LayoutContext& layout, Component& child, float crossLength) const;
+    [[nodiscard]] float measureLength(LayoutContext& layout, Component& child, float width) const;
     [[nodiscard]] float boundLength(const Component& child, float length) const noexcept;
     [[nodiscard]] math::Vec2 measureWrapped(LayoutContext& layout, float width, float height);
     void breakLines(LayoutContext& layout, float available, float width);

@@ -222,8 +222,8 @@ math::Rect2D LanguagePopups::drawCard(Context& context, const Card& card, std::s
     const float spacing = context.getMetric(Theme::Metric::PanelPadding);
     const math::Vec2 inset{spacing + std::max(padding.left, padding.right), spacing + std::max(padding.top, padding.bottom)};
     const float wrap = context.getMetric(Theme::Metric::TooltipWidth) * kCardWidth;
-    const math::Vec2 title = card.title.empty() ? math::Vec2{} : Typography::measure(context, Theme::Font::Monospace, card.title, wrap);
-    const math::Vec2 body = card.body.empty() ? math::Vec2{} : Typography::measureParagraph(context, Theme::Font::Caption, card.body, wrap);
+    const math::Vec2 title = card.title.empty() ? math::Vec2{} : Typography::measureWithin(context, Theme::Font::Monospace, card.title, wrap);
+    const math::Vec2 body = card.body.empty() ? math::Vec2{} : Typography::measureWithin(context, Theme::Font::Caption, card.body, wrap);
     const float gap = card.title.empty() || card.body.empty() ? 0.0F : spacing * 0.5F;
     const math::Vec2 size{std::max(title.x, body.x) + inset.x * 2.0F, title.y + gap + body.y + inset.y * 2.0F};
     const PopupPlacement::Request request{

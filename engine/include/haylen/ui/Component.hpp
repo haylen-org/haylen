@@ -657,6 +657,9 @@ class Component {
     // Measures the node with its margin under the constraints of its parent, which places the margin around it, so the size includes the margin. A node measured again under constraints it already answered returns the size it kept.
     [[nodiscard]] math::Vec2 measure(LayoutContext& layout, const Constraints& constraints);
 
+    // The size the node takes in a room of a width. A node reports the width that its widest word needs, and still takes no more than the room unless its own width asks for it, so the word breaks there.
+    [[nodiscard]] math::Vec2 measureWithin(LayoutContext& layout, float width);
+
     // The first baseline of the text of the node in its last measure, from the top of its margin, or nothing for a node without text.
     [[nodiscard]] const std::optional<float>& getBaseline() const noexcept {
         return baseline;

@@ -365,7 +365,7 @@ Widgets::ButtonParts Widgets::placeButtonContent(Context& context, const math::R
     const float textRoom = std::max(0.0F, room - iconRoom);
     parts.wrapped = measured > textRoom && textRoom > 0.0F;
     const math::Vec2 singleLine{std::min(measured, textRoom), Typography::getLineHeight(context, Theme::Font::Button)};
-    const math::Vec2 text = parts.wrapped ? Typography::measure(context, Theme::Font::Button, label, textRoom) : singleLine;
+    const math::Vec2 text = parts.wrapped ? Typography::measureWithin(context, Theme::Font::Button, label, textRoom) : singleLine;
     const float contentWidth = iconSize + text.x + (iconSize > 0.0F && text.x > 0.0F ? spacing : 0.0F);
     float x = std::floor(Component::align(content.justify, start, room, contentWidth));
     if (iconSize > 0.0F) {

@@ -378,6 +378,7 @@ TEST_F(LayoutTest, WrapsCardsWhoseWordsNoLongerFitSideBySide) {
     ]})");
     // clang-format on
     const float card = getBounds(*gui, "single").width;
+    const float height = getBounds(*gui, "single").height;
     const float word = getBounds(*gui, "word").width;
     gui->set("row", {{"width", std::ceil(card * 2.5F + 40.0F)}});
     frames();
@@ -385,6 +386,41 @@ TEST_F(LayoutTest, WrapsCardsWhoseWordsNoLongerFitSideBySide) {
     EXPECT_GT(getBounds(*gui, "c").y, getBounds(*gui, "a").y);
     EXPECT_GE(getBounds(*gui, "a").width, word);
     EXPECT_EQ(getBounds(*gui, "c").width, getBounds(*gui, "row").width);
+
+    // A card that takes more room than the narrow share it was tried at is as tall as its word on one line, and a card that breaks its word because no line shows it whole is as tall as its lines.
+    for (const char* id : {"a", "b", "c"}) {
+        EXPECT_EQ(getBounds(*gui, id).height, height) << id;
+    }
+
+    gui->set("row", {{"width", std::ceil(card * 0.75F)}});
+    frames();
+    EXPECT_GT(getBounds(*gui, "a").height, height);
+    gui->set("row", {{"width", std::ceil(card * 2.5F + 40.0F)}});
+    frames();
+    EXPECT_EQ(getBounds(*gui, "a").height, height);
+}
+
+// A cell of a grid is as tall as its text at the width of the cell, so a word that breaks in narrow cells stands on one line again once the grid gives its cells more room, with the cells stretched or not.
+TEST_F(LayoutTest, MeasuresAWordAgainWhenTheCellsOfAGridGrow) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "children": [
+        {"kind": "label", "id": "word", "align": "start", "font": "title", "text": "Unbreakable"},
+        {"kind": "grid", "id": "grid", "columns": 2, "gap": 0, "children": [
+            {"kind": "label", "id": "start", "align": "start", "font": "title", "text": "Unbreakable"},
+            {"kind": "label", "id": "stretched", "align": "stretch", "font": "title", "text": "Unbreakable"}
+        ]}
+    ]})");
+    // clang-format on
+    const math::Rect2D word = getBounds(*gui, "word");
+    gui->set("grid", {{"width", word.width}});
+    frames();
+    EXPECT_GT(getBounds(*gui, "start").height, word.height);
+    EXPECT_GT(getBounds(*gui, "stretched").height, word.height);
+
+    gui->set("grid", {{"width", word.width * 3.0F}});
+    frames();
+    EXPECT_EQ(getBounds(*gui, "start").height, word.height);
+    EXPECT_EQ(getBounds(*gui, "stretched").height, word.height);
 }
 
 // The lines of a wrapped row share the height the row has beyond their own, so children that stretch fill it.

@@ -911,7 +911,7 @@ void Gui::layout(Context& context, const math::Rect2D& area) {
 void Gui::placeRoot(LayoutContext& layout, const math::Rect2D& area) {
     Context& context = layout.getContext();
     const bool writing = root->pushWriting(context);
-    const math::Rect2D placed = root->getCommon().anchor && !anchor ? root->getAnchoredBounds(layout, area) : place(context, *root, root->measure(layout, Constraints::forWidth(area.width)), area);
+    const math::Rect2D placed = root->getCommon().anchor && !anchor ? root->getAnchoredBounds(layout, area) : place(context, *root, root->measureWithin(layout, area.width), area);
     root->arrange(layout, placed);
     if (writing) {
         context.popWriting();
@@ -977,7 +977,7 @@ math::Vec2 Gui::measure(Context& context, float width) {
     const WalkScope walk(walked);
     LayoutContext layout(context);
     const bool writing = root->pushWriting(context);
-    const math::Vec2 size = root->measure(layout, Constraints::forWidth(width));
+    const math::Vec2 size = root->measureWithin(layout, width);
     if (writing) {
         context.popWriting();
     }

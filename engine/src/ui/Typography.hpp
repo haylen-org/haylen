@@ -34,6 +34,9 @@ class Typography final {
     [[nodiscard]] static float getLineHeight(Context& context, Theme::Font font);
     [[nodiscard]] static math::Vec2 measure(Context& context, Theme::Font font, std::string_view text, float wrapWidth = -1.0F);
 
+    // The size of a paragraph whose room is no wider than a width, so a word wider than that breaks between its characters.
+    [[nodiscard]] static math::Vec2 measureWithin(Context& context, Theme::Font font, std::string_view text, float width);
+
     // Draws one line centered vertically in the bounds, shortened with an ellipsis when it does not fit.
     static void drawAligned(Painter& painter, Context& context, Theme::Font font, const math::Rect2D& bounds, math::Color color, std::string_view text, Alignment horizontal);
 

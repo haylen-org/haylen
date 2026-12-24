@@ -873,6 +873,11 @@ math::Vec2 Component::measure(LayoutContext& layout, const Constraints& constrai
     return outer;
 }
 
+math::Vec2 Component::measureWithin(LayoutContext& layout, float width) {
+    const math::Vec2 measured = measure(layout, Constraints::forWidth(width));
+    return {std::min(measured.x, clampWidth(width)), measured.y};
+}
+
 // The edges of the bounds land on the pixels of the screen, so neighbors that share an edge never leave a gap between them, and the bounds keep the aspect ratio of the node.
 void Component::arrange(LayoutContext& layout, const math::Rect2D& rect) {
     if (!common.visible) {
@@ -1375,6 +1380,7 @@ std::size_t Component::pushEffect(Context& context, const math::Rect2D& bounds, 
     return context.getBackend().pushEffect(effect);
 }
 
+// The root of a GUI stays inside its area, where a word wider than it breaks, while a child may reach past the node it lies on, such as a badge on a small picture, and is as tall as its lines at the width that it takes.
 math::Rect2D Component::getAnchoredBounds(LayoutContext& layout, const math::Rect2D& container) {
     const Backend& backend = layout.getContext().getBackend();
     math::Rect2D area = container;
@@ -1384,7 +1390,13 @@ math::Rect2D Component::getAnchoredBounds(LayoutContext& layout, const math::Rec
         area = backend.getDisplayRect();
     }
 
-    return common.anchor.value_or(Anchor{}).place(measure(layout, Constraints::forWidth(area.width)), area);
+    math::Vec2 size = measureWithin(layout, area.width);
+    if (parent != nullptr) {
+        const float natural = measure(layout, Constraints::forWidth(area.width)).x;
+        size = measure(layout, Constraints::forWidth(std::max(area.width, natural)));
+    }
+
+    return common.anchor.value_or(Anchor{}).place(size, area);
 }
 
 void Component::drawChildren(Context& context) {
@@ -1631,7 +1643,7 @@ void Component::showTooltip(Context& context, std::string_view text) {
     const math::Insets padding = Surfaces::getPadding(context, Theme::Surface::Tooltip);
     const float spacing = context.getMetric(Theme::Metric::PanelPadding);
     const math::Vec2 inset{spacing + std::max(padding.left, padding.right), spacing + std::max(padding.top, padding.bottom)};
-    const math::Vec2 measured = Typography::measureParagraph(context, Theme::Font::Caption, text, context.getMetric(Theme::Metric::TooltipWidth));
+    const math::Vec2 measured = Typography::measureWithin(context, Theme::Font::Caption, text, context.getMetric(Theme::Metric::TooltipWidth));
     const std::optional<math::Rect2D> placed = context.getBackend().placeTooltip({measured.x + inset.x * 2.0F, measured.y + inset.y * 2.0F});
     if (!placed) {
         return;

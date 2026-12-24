@@ -2,6 +2,7 @@
 
 #include <cmath>
 #include <cstddef>
+#include <memory>
 #include <span>
 #include <string>
 #include <vector>
@@ -192,6 +193,39 @@ TEST_F(LabelTest, WrapsTheLabelsOfChoicesAndButtons) {
     }
 
     EXPECT_EQ(whole, 4);
+}
+
+// A word wider than its room breaks between its characters, and whatever shows it is as tall as the lines that it draws, in a column, in a row, at a width of its own and in the controls whose labels wrap.
+TEST_F(LabelTest, HoldsEveryLineOfAWordWiderThanItsRoom) {
+    const std::string word = "marotikaruhenopalokailanomikoratenevisuruhenotimuhapalokai";
+    // clang-format off
+    const std::vector<std::string> cases{
+        R"({"kind": "column", "width": 260, "children": [{"kind": "label", "id": "word", "text": ")" + word + R"("}]})",
+        R"({"kind": "row", "width": 260, "children": [{"kind": "label", "id": "word", "text": ")" + word + R"("}]})",
+        R"({"kind": "row", "width": 260, "children": [{"kind": "label", "id": "word", "grow": 1, "text": ")" + word + R"("}]})",
+        R"({"kind": "row", "children": [{"kind": "label", "id": "word", "width": 260, "text": ")" + word + R"("}]})",
+        R"({"kind": "stack", "width": 260, "children": [{"kind": "label", "id": "word", "text": ")" + word + R"("}]})",
+        R"({"kind": "scroll", "width": 260, "height": 400, "children": [{"kind": "label", "id": "word", "text": ")" + word + R"("}]})",
+        R"({"kind": "row", "width": 260, "children": [{"kind": "button", "id": "word", "text": ")" + word + R"("}]})",
+        R"({"kind": "column", "width": 260, "children": [{"kind": "checkbox", "id": "word", "text": ")" + word + R"("}]})",
+    };
+    // clang-format on
+
+    for (const std::string& tree : cases) {
+        auto gui = mount(R"({"kind": "column", "children": [)" + tree + "]}");
+        frames(2);
+        const math::Rect2D bounds = getBounds(*gui, "word");
+        EXPECT_LE(bounds.width, 260.0F) << tree;
+
+        const DrawListPlayer::Drawn frame = inspect(getUi());
+        ASSERT_EQ(frame.texts.size(), 1U) << tree;
+        const DrawListPlayer::DrawnText& drawn = frame.texts.front();
+        ASSERT_NE(drawn.family, nullptr) << tree;
+        const std::shared_ptr<const text::Layout> laid = drawn.family->layout(drawn.content, drawn.style);
+        EXPECT_GT(laid->lines.size(), 1U) << tree;
+        EXPECT_GE(bounds.height, laid->size.y) << tree;
+        getUi().unmount(*gui);
+    }
 }
 
 // A label joins the letters of its role into ligatures, while the monospace role and a role whose style turns them off keep a glyph for every letter, as code and the names of functions need.

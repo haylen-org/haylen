@@ -154,7 +154,7 @@ ui.mount(ui.column{
 
 #### ui.row(properties)
 
-A row places its children from left to right, or from right to left in a [right-to-left](#right-to-left-interfaces) node. It takes the properties of `column`. Children with `grow` share the width that the others leave, so wide content never pushes the row past its bounds. Each child sits across the height by its `align`, which is `'center'` by default in a row.
+A row places its children from left to right, or from right to left in a [right-to-left](#right-to-left-interfaces) node. It takes the properties of `column`. Children with `grow` share the width that the others leave, so wide content never pushes the row past its bounds. Every other child takes the width of its content, up to the whole width of the row unless it has a `width` of its own. Each child sits across the height by its `align`, which is `'center'` by default in a row.
 
 With `align = 'baseline'`, or `alignItems = 'baseline'` on the row, the children line up by the first line of their text. The kinds that show text, such as labels, buttons, text fields, check boxes and badges, report where that line sits, and a column reports the line of its first child. A child without text puts its bottom edge on the line. A row that wraps lines up the children of each line on their own.
 
