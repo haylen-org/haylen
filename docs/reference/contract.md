@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 482 of the contract.
+The engine follows version 483 of the contract.
 
 ## The context ai
 
@@ -20532,7 +20532,7 @@ In Lua: The storage encodes and decodes its files on the threads of the I/O pool
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `encode(path: string, bytes: bytes, output: sink<Chunk>)` | Nothing | `any` | `failed`, `unsupported` | Writes the bytes that the disk keeps for a file. |
-| `decode(path: string, bytes: bytes, output: sink<Chunk>)` | Nothing | `any` | `failed`, `unsupported` | Writes the bytes that the app reads from a file, and fails for a file that somebody changed. |
+| `decode(path: string, bytes: bytes, output: sink<Chunk>)` | Nothing | `any` | `invalid`, `failed`, `unsupported` | Writes the bytes that the app reads from a file. The error `invalid` says that the bytes are damaged, such as a file that somebody changed, so a save slot takes its backup. Every other error says that the codec cannot read now, such as before the system hands it its key, so the call that reads fails and a write of a save slot leaves its file as it is. |
 
 #### The struct `FileCodec.Chunk` of storage
 

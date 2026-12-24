@@ -102,7 +102,7 @@ SaveSlots::Info SaveSlots::infoOf(std::string_view slot, const core::Json& saved
     return {.slot = std::string(slot), .savedAt = saved.at("savedAt").get<std::int64_t>(), .summary = saved.at("summary"), .version = saved.at("version").get<int>(), .revision = saved.at("revision").get<std::uint64_t>(), .recovered = recovered};
 }
 
-// Another thread may remove the file after the check, which leaves it absent, while a file that is still there failed to read. A file that the codec of the app refuses, such as one that somebody changed, reads as no slot at all, so it counts as damaged like one whose checksum does not hold.
+// Another thread may remove the file after the check, which leaves it absent, while a file that is still there failed to read. A file that the codec of the app answers with `invalid`, such as one that somebody changed, reads as no slot at all, so it counts as damaged like one whose checksum does not hold, while every other failure of the codec, such as a key that the system does not hand over yet, says nothing about the file and fails the call.
 std::optional<std::string> SaveSlots::readFile(const std::string& path) const {
     if (!userStorage.exists(path)) {
         return std::nullopt;
@@ -111,6 +111,10 @@ std::optional<std::string> SaveSlots::readFile(const std::string& path) const {
     try {
         return userStorage.readText(path);
     } catch (const core::ContractError& refusal) {
+        if (refusal.getResult() != HAYLEN_RESULT_INVALID) {
+            throw;
+        }
+
         core::Log::warning("The file \"{}\" of a save slot could not be decoded. {}", path, refusal.what());
         return std::string();
     } catch (const std::runtime_error&) {

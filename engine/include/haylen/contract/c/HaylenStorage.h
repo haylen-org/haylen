@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `184c09e5e5e3ca89dae30f688b0a9b38f53f69c96862136fe40327ef095141a9`.
+// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `88dc4560d4e8de8cb14d9256abb4fe8e60dc38fd6cb1dc29b474a9e80d2c35a0`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -288,7 +288,7 @@ static const char HAYLEN_STORAGE_FILE_CODEC_SERVICE[] = "haylen.storage.FileCode
 typedef struct HaylenStorageFileCodecTable {
     // Writes the bytes that the disk keeps for a file.
     HaylenResult (*encode)(void* self, HaylenString path, HaylenBytes bytes, HaylenSink output, HaylenError* error);
-    // Writes the bytes that the app reads from a file, and fails for a file that somebody changed.
+    // Writes the bytes that the app reads from a file. The error `invalid` says that the bytes are damaged, such as a file that somebody changed, so a save slot takes its backup. Every other error says that the codec cannot read now, such as before the system hands it its key, so the call that reads fails and a write of a save slot leaves its file as it is.
     HaylenResult (*decode)(void* self, HaylenString path, HaylenBytes bytes, HaylenSink output, HaylenError* error);
 } HaylenStorageFileCodecTable;
 

@@ -413,9 +413,9 @@
         },
         {
           "name": "decode",
-          "documentation": "Writes the bytes that the app reads from a file, and fails for a file that somebody changed.",
+          "documentation": "Writes the bytes that the app reads from a file. The error `invalid` says that the bytes are damaged, such as a file that somebody changed, so a save slot takes its backup. Every other error says that the codec cannot read now, such as before the system hands it its key, so the call that reads fails and a write of a save slot leaves its file as it is.",
           "thread": "any",
-          "errors": ["failed", "unsupported"],
+          "errors": ["invalid", "failed", "unsupported"],
           "parameters": [
             {"name": "path", "type": "string", "documentation": "The path of the file, relative to the storage folder."},
             {"name": "bytes", "type": "bytes", "documentation": "The bytes that the disk holds."},

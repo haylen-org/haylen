@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cstddef>
 #include <filesystem>
 #include <fstream>
@@ -10,6 +11,7 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 #include "haylen/contract/HaylenContract.h"
@@ -43,9 +45,11 @@ namespace haylen::storage {
 // Plugins and language runtimes keep files and save slots through the contract, and a plugin encodes everything that the storage writes, such as one that encrypts the saves.
 class StorageFilesTest : public ::testing::Test {
   protected:
-    // Turns every bit of a file around behind a mark, returns the files without the mark as they are and refuses a file that somebody changed.
+    // Turns every bit of a file around behind a mark, returns the files without the mark as they are, refuses a file that somebody changed and reads nothing while the system keeps its key.
     class Codec final : public core::Plugin, public FileCodecProvider {
       public:
+        explicit Codec(std::shared_ptr<const std::atomic<bool>> systemKeepsKey = std::make_shared<std::atomic<bool>>(false)) : keyless(std::move(systemKeepsKey)) {}
+
         void define(core::PluginDefinition& definition) override {
             definition.setId("test.codec");
             definition.provide(FileCodecClient::kName, FileCodecProvider::getObject());
@@ -57,8 +61,12 @@ class StorageFilesTest : public ::testing::Test {
         }
 
         void decode(std::string_view, std::span<const std::byte> bytes, HaylenSink output) override {
+            if (*keyless) {
+                throw core::ContractError(HAYLEN_RESULT_FAILED, "The system keeps the key until the person unlocks the device.");
+            }
+
             if (std::ranges::equal(bytes, std::as_bytes(std::span(kChanged)))) {
-                throw core::ContractError(HAYLEN_RESULT_FAILED, "Somebody changed the file.");
+                throw core::ContractError(HAYLEN_RESULT_INVALID, "Somebody changed the file.");
             }
 
             const bool marked = bytes.size() >= kMark.size() && std::ranges::equal(bytes.first(kMark.size()), std::as_bytes(std::span(kMark)));
@@ -85,6 +93,8 @@ class StorageFilesTest : public ::testing::Test {
             const HaylenStorageFileCodecChunk chunk = FileCodecClient::Chunk::toC({.bytes = bytes});
             output.write(output.user, &chunk);
         }
+
+        std::shared_ptr<const std::atomic<bool>> keyless;
     };
 
     [[nodiscard]] static std::string readRaw(test::EngineFixture& fixture, std::string_view path) {
@@ -189,6 +199,23 @@ TEST_F(StorageFilesTest, ASlotThatTheCodecRefusesReadsItsBackup) {
 
     saves.write("hero", {{"level", 3}});
     EXPECT_EQ(saves.read("hero"), (core::Json{{"level", 3}}));
+}
+
+// A codec without its key says nothing about the file, so no save is written over until the key is back.
+TEST_F(StorageFilesTest, ASlotThatTheCodecCannotReadNowStaysAsItIs) {
+    const auto keyless = std::make_shared<std::atomic<bool>>(false);
+    test::EngineFixture fixture({{"haylen.json", std::string(kManifest)}}, std::make_unique<test::TestApplication>(nullptr, [keyless](core::PluginSet& set) { set.add(std::make_unique<Codec>(keyless)); }));
+    fixture.frames(1);
+    SaveSlots& saves = fixture.engine().getService<StoragePlugin>().getSaveSlots();
+    saves.write("hero", {{"level", 1}});
+    saves.write("hero", {{"level", 2}});
+    *keyless = true;
+    EXPECT_THROW(static_cast<void>(saves.read("hero")), core::ContractError);
+    EXPECT_THROW(static_cast<void>(saves.list()), core::ContractError);
+    EXPECT_THROW(static_cast<void>(saves.write("hero", {{"level", 0}})), core::ContractError);
+
+    *keyless = false;
+    EXPECT_EQ(saves.read("hero"), (core::Json{{"level", 2}}));
 }
 
 TEST_F(StorageFilesTest, AnAddressReadsAFileOfTheStorageAsAnAsset) {

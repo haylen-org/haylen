@@ -464,7 +464,12 @@ class Game final : public core::Application {
 
 ### Encoding the files
 
-A plugin that provides `haylen.storage.FileCodec` changes how the files of the app reach the disk, such as one that encrypts the saves of a competitive game. The storage hands `encode` the bytes of every file that it writes, the save slots, the preferences and the resume state among them, and hands `decode` the bytes of every file that it reads. Both write their answer into a sink in one or more chunks and run on any thread, also for several files at once. The file is replaced only once `encode` succeeded, and a read fails with the sentence of `decode`, such as for a file that somebody changed. A [save slot](#save-slots) whose file `decode` refuses counts as damaged instead, so a read takes its backup, and the log shows the sentence of `decode`.
+A plugin that provides `haylen.storage.FileCodec` changes how the files of the app reach the disk, such as one that encrypts the saves of a competitive game. The storage hands `encode` the bytes of every file that it writes, the save slots, the preferences and the resume state among them, and hands `decode` the bytes of every file that it reads. Both write their answer into a sink in one or more chunks and run on any thread, also for several files at once. The file is replaced only once `encode` succeeded, and a read fails with the sentence of `decode`, such as for a file that somebody changed. The error of `decode` decides what the storage makes of the file:
+
+- The error `invalid` says that the bytes are damaged, such as a file that somebody changed. A [save slot](#save-slots) then takes its backup, and the log shows the sentence of `decode`.
+- Every other error, such as `failed`, says that the codec cannot read now, such as before the first unlock of the device hands it its key. The read fails, a write of the slot fails too, and the file stays as it is.
+
+The codec also keeps these rules:
 
 - An app that starts to use a codec finds the files of before, so the codec puts a mark in front of what it writes and `decode` returns the files without it as they came.
 - The files of an [app group](#app-groups) stay as they are, since other apps read them, and so do the files that a script writes itself through the module `fs`.
@@ -476,6 +481,7 @@ A plugin that provides `haylen.storage.FileCodec` changes how the files of the a
 #include <string_view>
 #include <vector>
 
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/storage/FileCodecClient.hpp"
@@ -498,6 +504,10 @@ class Vault final : public haylen::core::Plugin, public haylen::storage::FileCod
         if (!cipher.isSealed(bytes)) {
             write(bytes, output);
             return;
+        }
+
+        if (!cipher.isIntact(path, bytes)) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_INVALID, "Somebody changed the file.");
         }
 
         write(cipher.open(path, bytes), output);
