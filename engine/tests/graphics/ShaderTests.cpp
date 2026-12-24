@@ -827,7 +827,7 @@ TEST_F(ShaderTest, CompressesTheChunksOfATargetWithItsDictionaryWhileItsSourcesH
 
 // Keeping programs, as the content tool does for the features of 3D of an app, decodes only the chunks that hold their code, and the kept package holds the same code in fewer bytes.
 TEST_F(ShaderTest, KeepsProgramsByDecodingOnlyTheChunksOfTheirCode) {
-    const std::vector<std::uint8_t> bytes = test::TestFiles::read(test::TestPaths::getShaders() / "haylen-shaders" / "mesh3d.shader");
+    const std::vector<std::uint8_t> bytes = test::TestFiles::read(test::TestPaths::getShaders() / "haylen-shaders" / "water3d.shader");
     const std::shared_ptr<const graphics::ShaderPackage> full = graphics::ShaderPackage::read(bytes);
     const std::string_view first = full->getPrograms().front().name;
     const std::string_view last = full->getPrograms().back().name;
@@ -837,6 +837,7 @@ TEST_F(ShaderTest, KeepsProgramsByDecodingOnlyTheChunksOfTheirCode) {
     });
     // clang-format on
     const std::vector<std::uint8_t> written = graphics::ShaderPackageWriter::write(kept);
+    ASSERT_GT(full->getChunkCount(), 4U * full->getTargets().size()) << "A package of so few chunks shows nothing.";
     EXPECT_GT(full->getDecodedChunkCount(), 0U);
     EXPECT_LE(full->getDecodedChunkCount(), 2U * full->getTargets().size() * 2U);
     EXPECT_LT(written.size(), bytes.size() / 20);
@@ -1114,9 +1115,9 @@ TEST_F(ShaderTest, OpensAPackageByReadingItsIndexAndEachChunkByRange) {
     EXPECT_EQ(opened->getDecodedChunkCount(), 1U);
 }
 
-// A package names its items by views into its index, which it keeps, and gives every list of the index the room that its count says, so opening the largest package of 3D allocates a few blocks for each reflection, interface and program and none for a name.
-TEST_F(ShaderTest, OpensTheLargestPackageOfTheEngineWithAFewAllocationsForEachItem) {
-    const std::string_view path = "haylen-shaders/mesh3d.shader";
+// A package names its items by views into its index, which it keeps, and gives every list of the index the room that its count says, so opening a package of 3D allocates a few blocks for each reflection, interface and program and none for a name.
+TEST_F(ShaderTest, OpensAPackageOfTheEngineWithAFewAllocationsForEachItem) {
+    const std::string_view path = "haylen-shaders/water3d.shader";
     io::MemoryPackage package("shaders", {{std::string(path), test::TestFiles::read(test::TestPaths::getShaders() / path)}});
     graphics::Shader shader;
     std::size_t allocations = 0;

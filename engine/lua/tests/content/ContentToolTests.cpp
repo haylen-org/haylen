@@ -257,10 +257,11 @@ TEST_F(ContentToolTest, MeasuresTheShaderPackagesOfAnAppOrWritesThemIntoAnOutput
 
 // An app without the features of 3D in its `haylen.json` keeps every variant, so it carries each package of the SDK as the SDK keeps it, byte for byte.
 TEST_F(ContentToolTest, CarriesThePackagesThatAnAppKeepsWholeAsTheSdkKeepsThem) {
-    ASSERT_EQ(run({"shaders", "--app", app.getPath().generic_string(), "--sdk", test::TestPaths::getShaders().generic_string(), "--output", getPath("product"), "--json"}), 0) << errors.str();
+    const std::filesystem::path sdk = makeSmallSdk();
+    ASSERT_EQ(run({"shaders", "--app", app.getPath().generic_string(), "--sdk", sdk.generic_string(), "--output", getPath("product"), "--json"}), 0) << errors.str();
 
     int compared = 0;
-    for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator(test::TestPaths::getShaders() / "haylen-shaders")) {
+    for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator(sdk / "haylen-shaders")) {
         const std::filesystem::path carried = work.getPath() / "product" / "haylen-shaders" / entry.path().filename();
         EXPECT_TRUE(test::TestFiles::read(carried) == test::TestFiles::read(entry.path())) << entry.path().filename().string();
         ++compared;
@@ -302,7 +303,7 @@ TEST_F(ContentToolTest, TellsTheFeaturesOfTheShadersOf3DThatAnAppLeavesOut) {
 TEST_F(ContentToolTest, MeasuresTheShaderPackagesOfAnAppWhosePluginsComeFromElsewhere) {
     app.write("haylen.json", R"({"name": "Tool Test", "graphics3d": {"features": []}, "plugins": {"near": {"path": "../near"}, "far": {"git": "https://example.com/far.git", "ref": "main"}}})");
 
-    ASSERT_EQ(run({"shaders", "--app", app.getPath().generic_string(), "--sdk", test::TestPaths::getShaders().generic_string(), "--json"}), 0) << errors.str();
+    ASSERT_EQ(run({"shaders", "--app", app.getPath().generic_string(), "--sdk", makeSmallSdk(), "--json"}), 0) << errors.str();
     EXPECT_TRUE(haylen::core::Json::parse(output.str()).at("declared").get<bool>());
 }
 
