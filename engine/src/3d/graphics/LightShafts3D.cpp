@@ -70,6 +70,9 @@ struct LightShafts3D::State {
     // How far the weight of a lookup falls by the `length` of the way, as a power of e.
     static constexpr float kWeightFall = 3.0F;
 
+    // The shortest share of the way that the weight falls by, far below a pixel, so the power stays a number that the shader multiplies.
+    static constexpr float kShortest = 1e-6F;
+
     // The shafts add light far above white, so their images take half floats.
     static constexpr gpu::Device::PixelFormat kShaftFormat = gpu::Device::PixelFormat::Rgba16Float;
 
@@ -157,7 +160,7 @@ bool LightShafts3D::State::isCasting(const lighting3d::Light3D& light) noexcept 
 
 // The lookups of a pixel weigh their share of the distance to the light to this power, whose weight falls to about a twentieth, e to the power of -3, at the `length` of the way. The weights fade smoothly toward the light instead of ending at a share of the way, where the edges of the surfaces near the light would end the shafts in hard bands.
 float LightShafts3D::State::findWeightPower(float length) noexcept {
-    const float reach = -std::log(std::max(1.0F - length, kClosest));
+    const float reach = -std::log1p(-std::clamp(length, kShortest, 1.0F - kClosest));
     return kWeightFall / reach;
 }
 
