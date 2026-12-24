@@ -10,6 +10,7 @@
 #include <cstring>
 #include <format>
 #include <functional>
+#include <iterator>
 #include <limits>
 #include <map>
 #include <memory>
@@ -1175,6 +1176,35 @@ TEST_F(Renderer3DTest, LetsGoOfAStillViewUnderWaterThatChanges) {
     EXPECT_TRUE(isStill());
     water->setUnderwater(false);
     EXPECT_FALSE(isStill());
+}
+
+// The device takes the pixels of the textures of a frame before its first pass, so the picture of the caustics draws after them and before the first view that reads it, once for all views of the world.
+TEST_F(Renderer3DTest, DrawsTheCausticsOfAWaterBetweenTheTexturesAndTheViewsOfAFrame) {
+    Graphics3DPlugin& plugin = fixture.engine().getService<Graphics3DPlugin>();
+    const std::shared_ptr<Water3D> water = plugin.createWater({.material = Material3D::create({.shader = plugin.getShaders().getSurface("water")}), .time = 1.0, .caustics = true});
+    ASSERT_EQ(water->getSupport(Water3D::Feature::Caustics).state, ViewEffect3D::Support::State::Supported);
+    world->addPart(water);
+    static_cast<void>(world->addLight({.direction = {0.0F, -1.0F, 0.0F}}));
+    static_cast<void>(addAt({0.0F, -5.0F, 0.0F}, Material3D::create()));
+    // clang-format off
+    drawEachFrame([this](core::Engine& engine) {
+        engine.getService<graphics3d::Renderer3D>().render(world, camera);
+        engine.getService<graphics3d::Renderer3D>().render(world, camera);
+    });
+    // clang-format on
+    fixture.frames(2);
+
+    graphics::Device& device = fixture.engine().getGraphics();
+    const graphics::Texture painted = device.createDynamicTexture(1, 1, math::Color::white());
+    fixture.frames(1);
+    water->setTime(2.0);
+    device.updateTexture(painted, std::array<std::uint8_t, 4>{255, 0, 0, 255});
+    fixture.frames(1);
+    ASSERT_EQ(fixture.engine().getError(), nullptr);
+    std::vector<std::string> labels;
+    std::ranges::transform(fixture.engine().getFrameComposer().getPasses(), std::back_inserter(labels), &graphics::FrameComposer::PassInfo::label);
+    EXPECT_EQ(std::ranges::count(labels, "haylen-watercaustics3d-pass"), 1);
+    EXPECT_LT(std::ranges::find(labels, "haylen-watercaustics3d-pass"), std::ranges::find(labels, "haylen-view3d-pass"));
 }
 
 // An effect of the scene runs on the light of the view before its antialiasing, through the projection with the jitter of the frame, and an effect of the lens after it, through the projection without the jitter, whatever order the camera names them in.

@@ -18,6 +18,8 @@
 #include "3d/graphics/WaterWake3D.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/FrameComposer.hpp"
+#include "haylen/graphics/RenderGraph.hpp"
 #include "haylen/math/Box3D.hpp"
 #include "haylen/math/Sphere3D.hpp"
 
@@ -41,7 +43,7 @@ struct Water3D::State {
     // The sentence that says why the water mirrors the sky alone though the options ask for more, or an empty one.
     [[nodiscard]] std::string_view findReflectionRefusal() const noexcept;
 
-    // Draws the caustics for the time and gives them to the world, or takes them back.
+    // Gives the caustics of the time to the world and has the frame draw them before its views, or takes them back.
     void moveCaustics(const Water3D& water, RenderWorld3D& world, double time);
 
     // Whether the mesh of a visible instance of the water in the world lies over a point, seen from straight above.
@@ -52,7 +54,7 @@ struct Water3D::State {
     std::unique_ptr<WaterDetail3D> detail;
     std::unique_ptr<WaterWake3D> wake;
     std::unique_ptr<WaterMirror3D> mirror;
-    std::unique_ptr<WaterCaustics3D> caustics;
+    std::shared_ptr<WaterCaustics3D> caustics;
     std::shared_ptr<Underwater3D> underwater;
     WaterFlow3D flow;
 
@@ -414,7 +416,7 @@ void Water3D::State::moveCaustics(const Water3D& water, RenderWorld3D& world, do
     }
 
     if (!caustics) {
-        caustics = std::make_unique<WaterCaustics3D>(kit->makeCaustics(options.causticsSize, options.causticsArea));
+        caustics = std::make_shared<WaterCaustics3D>(kit->makeCaustics(options.causticsSize, options.causticsArea));
     }
 
     outshone = !world.setCaustics(water, RenderWorld3D::Caustics{.picture = caustics->getPicture(), .scale = WaterCaustics3D::kScale, .area = options.causticsArea, .offset = caustics->getOffset(options.origin), .level = options.level, .start = options.level - options.waves.getMaxHeight(), .focus = options.causticsDepth});
@@ -423,7 +425,14 @@ void Water3D::State::moveCaustics(const Water3D& water, RenderWorld3D& world, do
         return;
     }
 
-    caustics->draw(kit->getPrograms().getDevice(), kit->getPrograms().getComposer(), time);
+    if (caustics->holds(time)) {
+        return;
+    }
+
+    // The frame still takes the pixels of its textures while the parts of a world prepare, and no pass may run before those, so the picture draws in the first steps of the frame. The step keeps the caustics, since the water may leave before the frame draws.
+    graphics::Device& device = kit->getPrograms().getDevice();
+    graphics::FrameComposer& composer = kit->getPrograms().getComposer();
+    composer.getRenderGraph().addStep("haylen-watercaustics3d", [drawn = caustics, &device, &composer, time](const graphics::RenderGraph&) { drawn->draw(device, composer, time); });
 }
 
 bool Water3D::State::covers(const RenderWorld3D& world, math::Vec3 point) {

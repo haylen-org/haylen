@@ -400,7 +400,7 @@ class RenderWorld3D final {
         Part(const Part&) = delete;
         Part& operator=(const Part&) = delete;
 
-        // Adds, changes or removes its instances in the world that holds it. It runs on the frame thread, once for each view that draws the world, and what it leaves as it is must cost nothing.
+        // Adds, changes or removes its instances in the world that holds it. It runs on the frame thread, once for each view that draws the world, and what it leaves as it is must cost nothing. The textures of the frame reach the device after it and before any pass, so what it draws goes into a step of the render graph.
         virtual void prepare(RenderWorld3D& world) = 0;
 
         // Draws what the surfaces of the part show in a view that the app draws of the world with one eye, before that view joins the frame, such as the world that water mirrors, with `Renderer3D::render` into a capture whose options set `feedsWorld`.

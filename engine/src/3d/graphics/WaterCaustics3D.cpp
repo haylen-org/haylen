@@ -27,14 +27,12 @@ WaterCaustics3D::WaterCaustics3D(graphics::Device& device, graphics::Shader wate
     block.grid = {static_cast<float>(kCells), static_cast<float>(kMargin), 0.0F, 0.0F};
 }
 
+bool WaterCaustics3D::holds(double time) const noexcept {
+    return drawn == time && !target.getTexture().getResource()->isEmptied();
+}
+
 // Each ripple runs as fast as a wave of its length runs over deep water.
 void WaterCaustics3D::draw(graphics::Device& device, graphics::FrameComposer& composer, double time) {
-    const graphics::TextureResource& picture = *target.getTexture().getResource();
-    if (drawn == time && !picture.isEmptied()) {
-        return;
-    }
-
-    drawn = time;
     constexpr double kTurn = 2.0 * std::numbers::pi;
     for (std::size_t index = 0; index < kRipples.size(); ++index) {
         const double waves = std::hypot(static_cast<double>(kRipples[index][0]), static_cast<double>(kRipples[index][1]));
@@ -43,7 +41,7 @@ void WaterCaustics3D::draw(graphics::Device& device, graphics::FrameComposer& co
     }
 
     gpu::Device& gpu = device.getGpu();
-    const gpu::Device::ColorAttachment color{.image = picture.getImage(), .load = gpu::Device::Load::Clear};
+    const gpu::Device::ColorAttachment color{.image = target.getTexture().getResource()->getImage(), .load = gpu::Device::Load::Clear};
     composer.beginPass({.colors = std::span(&color, 1), .label = "haylen-watercaustics3d-pass"});
     const float side = static_cast<float>(size);
     const math::Rect2D pixels{0.0F, 0.0F, side, side};
@@ -57,6 +55,7 @@ void WaterCaustics3D::draw(graphics::Device& device, graphics::FrameComposer& co
     constexpr int kSide = kCells + 2 * kMargin;
     gpu.draw(0, kSide * kSide * 6, 1);
     composer.endPass();
+    drawn = time;
 }
 
 math::Vec2 WaterCaustics3D::getOffset(const math::DVec3& origin) const noexcept {

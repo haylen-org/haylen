@@ -27,7 +27,10 @@ class WaterCaustics3D final {
     // The picture holds so many texels along a side of a square of so many meters.
     WaterCaustics3D(graphics::Device& device, graphics::Shader waterShader, int side, float area);
 
-    // Draws the picture for a time in seconds, unless it holds that one already.
+    // Whether the picture holds the time in seconds already.
+    [[nodiscard]] bool holds(double time) const noexcept;
+
+    // Draws the picture for a time in seconds, inside a step of the render graph.
     void draw(graphics::Device& device, graphics::FrameComposer& composer, double time);
 
     [[nodiscard]] const graphics::Texture& getPicture() const {
