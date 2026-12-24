@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <cstdint>
+#include <format>
 #include <memory>
 #include <span>
 #include <string>
@@ -35,8 +36,9 @@ class LocalizationFormatTest : public ::testing::Test {
         [[nodiscard]] Client::Calendar getCalendar(std::string_view) override {
             return {.firstDay = Client::Weekday::Wednesday, .hourCycle = Client::HourCycle::H23};
         }
-        [[nodiscard]] std::string_view getMonthName(std::string_view, std::int32_t, Client::Width) override {
-            return "a month";
+        [[nodiscard]] std::string_view getMonthName(std::string_view language, std::int32_t, Client::Width) override {
+            month = std::format("a month in {}", language);
+            return month;
         }
         [[nodiscard]] std::string_view getDayName(std::string_view, Client::Weekday, Client::Width) override {
             return "a day";
@@ -44,6 +46,9 @@ class LocalizationFormatTest : public ::testing::Test {
         [[nodiscard]] std::string_view getDayPeriodName(std::string_view, Client::DayPeriod) override {
             return "a period";
         }
+
+      private:
+        std::string month;
     };
 
     // The plugin that provides the formatter in its engine, which takes the place of the formatter of the platform.
@@ -154,12 +159,13 @@ TEST_F(LocalizationFormatTest, ReadsTheCalendarOfEachLanguage) {
     EXPECT_NE(fixture.lua("localization.firstDay({width = 'short'})").find("Unknown option \"width\"."), std::string::npos);
 }
 
-// A plugin of the engine that provides the formatter replaces the formatter of the platform for every module of the engine.
+// A plugin of the engine that provides the formatter replaces the formatter of the platform for every module of the engine, and takes English from an app without languages.
 TEST_F(LocalizationFormatTest, FormatsThroughTheFormatterOfAPlugin) {
     test::LuaFixture fixture({}, std::make_unique<WordsApplication>());
     fixture.runLua("localization = require('haylen.localization')");
     EXPECT_EQ(fixture.lua("return localization.formatNumber(5) .. ', ' .. localization.formatDate(0) .. ', ' .. localization.formatList({'a', 'b'})"), "a number, a moment, a list");
-    EXPECT_EQ(fixture.lua("return localization.firstDay() .. ' ' .. localization.hourCycle() .. ' ' .. localization.monthNames()[1]"), "wednesday h23 a month");
+    EXPECT_EQ(fixture.lua("return localization.firstDay() .. ' ' .. localization.hourCycle() .. ' ' .. localization.monthNames()[1]"), "wednesday h23 a month in en");
+    EXPECT_EQ(fixture.lua("localization.add('de', {}) return localization.monthNames()[1]"), "a month in de");
 }
 
 } // namespace haylen::lua::localization

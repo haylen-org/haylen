@@ -4,9 +4,11 @@
 #include <charconv>
 #include <cstddef>
 #include <cstdint>
+#include <string_view>
 
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/localization/FormatterClient.hpp"
+#include "haylen/localization/FormatterRules.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
@@ -60,7 +62,7 @@ std::optional<int> TimePicker::parse(const PropertyReader& reader, std::string_v
 }
 
 void TimePicker::followLanguage(Context& context) {
-    const std::string& language = context.getLanguage();
+    const std::string_view language = localization::FormatterRules::resolveLanguage(context.getLanguage());
     if (clockLanguage == language) {
         return;
     }
@@ -163,7 +165,7 @@ void TimePicker::writeCell(std::string& out, const Cell& cell) const {
 }
 
 void TimePicker::followText(Context& context) {
-    const std::string& language = context.getLanguage();
+    const std::string_view language = localization::FormatterRules::resolveLanguage(context.getLanguage());
     if (textTime == time && textLanguage == language) {
         return;
     }
@@ -233,7 +235,7 @@ std::optional<TimePicker::Cell> TimePicker::drawGrids(Context& context) {
 
     context.blockPointer(popup.getFrame());
     placeCells(context, *box);
-    const std::string& language = context.getLanguage();
+    const std::string_view language = localization::FormatterRules::resolveLanguage(context.getLanguage());
     if (namedTime != time || namesLanguage != language || namedStep != minuteStep || cellNames.size() != cells.size()) {
         namedTime = time;
         namesLanguage = language;

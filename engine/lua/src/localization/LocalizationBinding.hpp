@@ -37,7 +37,7 @@ class LocalizationBinding final {
     // Reads the arguments of a text at the index, a table of their names or nothing.
     [[nodiscard]] static haylen::core::Variant readArguments(lua_State* L, int index);
 
-    // Reads the `language` option of the table at the index, the current language by default.
+    // Reads the `language` option of the table at the index, the current language by default, or English in an app without languages.
     [[nodiscard]] static std::string readLanguage(lua_State* L, const std::optional<lua::Options>& fields);
 
     // Reads the `width` of names from the option table at the index, which also takes `language`, the long names by default.

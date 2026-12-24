@@ -22,6 +22,7 @@
 #include "haylen/localization/Catalog.hpp"
 #include "haylen/localization/CatalogsClient.hpp"
 #include "haylen/localization/FormatterClient.hpp"
+#include "haylen/localization/FormatterRules.hpp"
 #include "haylen/localization/LanguageTag.hpp"
 #include "haylen/localization/LocalizationPlugin.hpp"
 #include "haylen/localization/PluralRuleClient.hpp"
@@ -193,13 +194,12 @@ int LocalizationBinding::normalizeTag(lua_State* L) {
 
 // The option takes a language tag in any form, so its canonical form picks the rules and the marks that the catalog would pick for it.
 std::string LocalizationBinding::readLanguage(lua_State* L, const std::optional<lua::Options>& fields) {
-    if (!fields) {
-        return std::string(getCatalogs(L).getLanguage());
+    std::optional<std::string> language;
+    if (fields) {
+        fields->read("language", language);
     }
 
-    std::optional<std::string> language;
-    fields->read("language", language);
-    return language ? haylen::localization::LanguageTag::normalize(*language) : std::string(getCatalogs(L).getLanguage());
+    return language ? haylen::localization::LanguageTag::normalize(*language) : std::string(haylen::localization::FormatterRules::resolveLanguage(getCatalogs(L).getLanguage()));
 }
 
 haylen::localization::FormatterClient LocalizationBinding::getFormatter(lua_State* L) {

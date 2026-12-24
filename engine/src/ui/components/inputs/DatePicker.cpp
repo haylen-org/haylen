@@ -6,10 +6,12 @@
 #include <chrono>
 #include <cstddef>
 #include <format>
+#include <string_view>
 #include <utility>
 
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/localization/Calendar.hpp"
+#include "haylen/localization/FormatterRules.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
@@ -152,7 +154,7 @@ int DatePicker::getLeadingDays() const {
 }
 
 void DatePicker::followText(Context& context) {
-    const std::string& language = context.getLanguage();
+    const std::string_view language = localization::FormatterRules::resolveLanguage(context.getLanguage());
     if (textDate == date && textLanguage == language && textStyle == dateStyle) {
         return;
     }
@@ -167,7 +169,7 @@ void DatePicker::followText(Context& context) {
 
 // Screen readers read each day by its full date, such as "Monday, December 21, 2026", and the calendar shows the name of its month and the short names of the days from the first day of the week, written once for each month that the calendar shows.
 void DatePicker::nameMonth(Context& context) {
-    const std::string& language = context.getLanguage();
+    const std::string_view language = localization::FormatterRules::resolveLanguage(context.getLanguage());
     if (namedMonth == shownMonth && namesLanguage == language) {
         return;
     }
