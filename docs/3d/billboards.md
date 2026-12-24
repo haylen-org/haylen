@@ -102,7 +102,7 @@ end
 
 ## Text in the world
 
-A text is laid out by the fonts, the shaping and the [text styles](../lua-api/graphics2d.md#text-style) of 2D, with their outlines, shadows, gradients, emoji and wrapping. Its `size` and every other length of its style are pixels, which `pixelsPerMeter` turns into meters, so a size of 40 at 100 pixels for each meter gives lines 40 centimeters tall. The letters stay sharp at any distance, since they draw through the distance fields of their fonts.
+A text is laid out by the fonts, the shaping and the [text styles](../lua-api/graphics2d.md#text-style) of 2D, with their outlines, shadows, gradients, emoji and wrapping. Its `size` and every other length of its style are pixels, which `pixelsPerMeter` turns into meters, so a size of 40 at 100 pixels for each meter gives letters whose em square, the box that a font draws each letter in, is 40 centimeters tall. The letters stay sharp at any distance, since they draw through the distance fields of their fonts.
 
 ```lua
 local sign = world:addText({
@@ -171,7 +171,7 @@ label:addComponent('text3d', {text = 'Ada', size = 22, billboard = 'spherical', 
 
 ## What they cost
 
-Sprites that share a texture and the same look share one material and one quad, so the renderer draws a crowd of them as instances of one mesh. Another frame, color, flip or transform of a sprite writes a few numbers of its instance. Another texture or look gives it another material.
+Sprites that share a texture and the same look share one material, and those with the same pivot also share one quad, so the renderer draws a crowd of them as instances of one mesh. Another frame, color, flip or transform of a sprite writes a few numbers of its instance. Another texture or look gives it another material, and another pivot or a frame with a trim gives it another quad.
 
 A text keeps its letters in one mesh, which draws once for each texture and look of its fonts. A new transform or color writes only its instance, while new words, another style, a rich text that plays an effect and a path that moves lay the letters out again. A text that holds still costs nothing in the next frame.
 

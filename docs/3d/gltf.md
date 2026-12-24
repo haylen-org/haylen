@@ -37,8 +37,8 @@ Bytes in memory, such as a model that the app downloads, read as a GLB file or a
 
 A read runs in three steps, so the files beside a document can come onto the device between them, as [content delivery](../content/content.md) brings assets that download on demand:
 
-1. **Open** reads the container and the JSON, and checks the shape of every object and the links between objects. It lists the files beside the document that its buffers and images name.
-2. **Load** reads the buffers and the images: the binary chunk of a GLB file by range, the files beside a `.gltf` file, and the `data:` URIs. It checks that each image holds the format it names.
+1. **Open** reads the container and the JSON, and checks the shape of every object and the links between objects. It lists the files beside the document that its buffers, images, videos, sounds, light profiles and shaders name.
+2. **Load** reads the bytes of the document: the binary chunk of a GLB file by range, the files beside the document, and the `data:` URIs. A video in a file beside the document stays there until it plays. It checks that each image holds the format it names.
 3. **Finish** decodes the compressed buffer views and meshes, checks the data of every accessor in one pass and hands the document out.
 
 Opening and loading read files, so they belong on the I/O pool, and finishing is CPU work for the task pool. The function `gltf.readAsync` of Lua runs the steps that way. It brings the file onto the device and opens it on the I/O pool. The files beside it that are not on the device come down together, and then it opens and loads the document on the I/O pool and finishes it on the task pool. Its promise resolves on the frame thread. The function `gltf.read` runs the steps at once on the frame thread, and fails for a file that is not on the device yet, as a synchronous load always does.
@@ -199,6 +199,7 @@ The function `Reader::read` runs the three steps at once, from a package or from
 
 ```cpp
 #include "haylen/3d/gltf/GltfPlugin.hpp"
+#include "haylen/3d/gltf/Reader.hpp"
 
 haylen::gltf::Extensions& extensions = engine.getService<haylen::gltf::GltfPlugin>().getExtensions();
 const haylen::core::Connection wind = extensions.add("VENDOR_wind", getLifetime());
@@ -209,7 +210,7 @@ const haylen::gltf::Document document = haylen::gltf::Reader::read(engine.getPac
 
 ## Writing files
 
-A document writes back as one GLB file, which holds everything that the document names. The buffers and images of a `.gltf` file that lie beside it, or in its `data:` URIs, move into the binary chunk, so the result needs no other file. Use it to join a model of several files into one, to send a model over the network or to export what a tool of your app changed:
+A document writes back as one GLB file, which holds everything that the document names. The buffers and images of a `.gltf` file that lie beside it, or in its `data:` URIs, move into the binary chunk, so the result needs no other file besides those of its videos. Use it to join a model of several files into one, to send a model over the network or to export what a tool of your app changed:
 
 ```lua
 local async = require('async')
@@ -239,6 +240,7 @@ In C++, an app changes the document or builds one of its own before `gltf::Write
 ```cpp
 #include "haylen/3d/gltf/Reader.hpp"
 #include "haylen/3d/gltf/Writer.hpp"
+#include "haylen/storage/UserStorage.hpp"
 
 haylen::gltf::Document document = haylen::gltf::Reader::read(engine.getPackage(), "models/ship.glb");
 document.nodes[0].name = "Hull";

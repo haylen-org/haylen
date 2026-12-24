@@ -29,7 +29,7 @@ world:removeDecal(hole)
 
 A surface takes its decals before its lights, so a decal lies exactly on it, takes its light and its shadows, bends over its shape and never flickers against it. A decal changes these parts of a surface, each by the share that the alpha of its `color` and of its `baseColorTexture` gives:
 
-- The base color, to its `color` times its `baseColorTexture`. A decal whose `coversColor` is `false` leaves the color of the surface and changes only the rest, as a puddle, a scratch or a dent does.
+- The base color, to its `color` times its `baseColorTexture`. It hides the light that the surface gives off by the same share, as a poster over a lamp does. A decal whose `coversColor` is `false` leaves the color and that light of the surface and changes only the rest, as a puddle, a scratch or a dent does.
 - The metallic share and the roughness, to its `metallic` and `roughness`. Each one is `nil` unless the decal sets it, and the surface then keeps its own.
 - The occlusion, the roughness and the metallic share, to the red, green and blue channels of its `ormTexture`, times its `roughness` and `metallic`.
 - The normal, to the one of its `normalTexture`, a normal texture as glTF holds them, bent by its `normalScale`.

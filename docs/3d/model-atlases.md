@@ -14,6 +14,8 @@ local graphics3d = require('haylen.graphics3d')
 local game = {}
 
 function game:load()
+    self.camera = graphics2d.newCamera()
+    self.x, self.y = 0, 0
     self.atlas = graphics3d.newModelAtlas({unitsPerMeter = 90, owner = self})
     self.hero = self.atlas:addModel(assets.load('models/hero.glb'))
 end
@@ -139,6 +141,7 @@ A page is a texture of `pageSize` pixels on each side, 1024 at first, and an atl
 The function `Graphics3DPlugin::createModelAtlas` makes the atlas, and `ModelAtlas3D::addModel` returns the handle `AtlasModel3D` of a model:
 
 ```cpp
+#include "haylen/2d/graphics/Sprite.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/ModelAtlas3D.hpp"
 

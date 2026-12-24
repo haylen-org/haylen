@@ -93,13 +93,14 @@ local collections = require('haylen.collections')
 
 local positions = collections.newFloatBuffer(500 * 3)
 local wave = world:addLines({width = 3})
+local time = 0
 
 function scene:update(dt)
-    self.time = self.time + dt
+    time = time + dt
     for index = 1, 500 do
         local x = index * 0.02
         positions[index * 3 - 2] = x
-        positions[index * 3 - 1] = math.sin(x * 3 + self.time)
+        positions[index * 3 - 1] = math.sin(x * 3 + time)
         positions[index * 3] = 0
     end
 

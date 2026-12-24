@@ -36,7 +36,7 @@ One unit is one meter in physics, audio, XR and light. A character one and a hal
 
 | Quantity | Unit | Examples |
 | --- | --- | --- |
-| Distance, size and position | Meters | The near and far planes of a camera, the range of a light, the distances of shadows, fog, detail levels, culling and fades, the radius and height of a navigation agent, the size of a navigation cell, the width of a line, water waves, terrain, decals, particles and the reference spaces of XR. |
+| Distance, size and position | Meters | The near and far planes of a camera, the range of a light, the distances of shadows, fog, detail levels, culling and fades, the radius and height of a navigation agent, the size of a navigation cell, the width of a line whose `screenSize` is `false`, water waves, terrain, decals, particles and the reference spaces of XR. |
 | Speed | Meters per second | The velocity of a body, of a particle or of a sound source for the Doppler effect. |
 | Acceleration | Meters per second squared | Gravity, which pulls toward negative `y` with standard gravity, `m.standardGravity`, about 9.81 meters per second squared, by default. |
 | Mass | Kilograms | The mass of a body. |
