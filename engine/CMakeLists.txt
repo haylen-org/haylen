@@ -2098,6 +2098,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/RailControl3D.cpp
     src/3d/graphics/ReflectionProbeComponent3D.cpp
     src/3d/graphics/ReflectionProbes3D.cpp
+    src/3d/graphics/RendererState3D.cpp
     src/3d/graphics/RenderSettings3D.cpp
     src/3d/graphics/RenderWorld3D.cpp
     src/3d/graphics/RenderWorldPart3D.cpp
