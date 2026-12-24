@@ -73,8 +73,10 @@ tree:add({position = {0, 1.7, 0}, components = {listener3d = {}}})
 A voice can face a direction and sound louder in front of it, like a speaker or a horn, through a cone. The `innerAngle` and `outerAngle` span the whole cone in radians around the `direction` of the voice. A listener inside the inner angle hears the full volume, a listener outside the outer angle hears `outerGain` with its highs at `outerHighGain`, and between them both blend, so a speaker sounds quieter and muffled from behind. A voice without a cone sounds the same in every direction.
 
 ```lua
+local assets = require('haylen.assets')
 local audio = require('haylen.audio')
 
+local radio = audio.play(assets.load('sfx/radio.ogg'), {loop = true, position = {0, 1, -3}})
 radio.emitter = {position = {0, 1, -3}, direction = {0, 0, 1}, cone = {innerAngle = math.rad(60), outerAngle = math.rad(200), outerGain = 0.25, outerHighGain = 0.3}}
 ```
 
@@ -267,8 +269,18 @@ The bodies of a 3D world can set the occlusion of the voices themselves. The met
 ```lua
 local assets = require('haylen.assets')
 local audio = require('haylen.audio')
+local physics3d = require('haylen.physics3d')
+local scene = require('haylen.scene')
 
-local occlusion = world:addSoundOcclusion({direct = 0.9, reverb = 0.5, ignore = {player}})
-local engine = audio.play(assets.load('sfx/engine.ogg'), {loop = true, position = {4, 0, -12}})
-occlusion:add(engine)
+local garage = {}
+
+function garage:enter()
+    local world = physics3d.world(scene.world(self))
+    local player = world:addBody({position = {0, 1, 0}, shape = physics3d.newBox({0.6, 1.8, 0.6})})
+    local occlusion = world:addSoundOcclusion({direct = 0.9, reverb = 0.5, ignore = {player}})
+    local engine = audio.play(assets.load('sfx/engine.ogg'), {loop = true, position = {4, 0, -12}})
+    occlusion:add(engine)
+end
+
+return garage
 ```

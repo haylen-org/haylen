@@ -106,7 +106,12 @@ events.on('audioBuffering', function(event)
 end)
 
 async.spawn(function()
-    local episode = audio.openStreamAsync('https://example.com/podcast/episode-12.mp3', {readAhead = 20}):await()
+    local episode, message = audio.openStreamAsync('https://example.com/podcast/episode-12.mp3', {readAhead = 20}):await()
+    if not episode then
+        print(message)
+        return
+    end
+
     local voice = audio.playMusic(episode)
     voice.cursor = 600
 end)
@@ -453,6 +458,7 @@ Effects process sound inside the mixer. An effect on a bus processes everything 
 | `'lowShelf'`, `'highShelf'` | Lifts or cuts everything below or above the cutoff by `gain` decibels. | The bass and treble of an equalizer. |
 | `'delay'` | Repeats the sound after `time` seconds, each repeat softer than the one before. | Echoes of a canyon, or a short slapback. |
 | `'reverb'` | Places the sound in a space, from a small room to a large hall. | Caves, halls and corridors. |
+| `'earlyReflections'` | Plays the first echoes of the walls of a room. | A small room, a garage or a stone hall, as [early reflections](spatial.md#early-reflections) explains. |
 | `'limiter'` | Keeps every sample under a level. | A bus that must never clip, as [loudness](#loudness-and-latency) explains. |
 | `'compressor'` | Turns down what passes a threshold, by a ratio, with an attack and a release. | Voices that stay clear over music, and a mix that feels dense. |
 | `'distortion'` | Bends the wave, softly or with hard clipping, after a drive. | An overdriven guitar, a broken radio or an engine under strain. |
