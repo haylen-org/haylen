@@ -36,7 +36,7 @@ namespace haylen::storage {
 // A plugin adds a store of save slots outside the device to `haylen.storage.SaveBackends`, and the app pushes, pulls, lists and removes its slots there through `CloudSaves`.
 class CloudSavesTest : public ::testing::Test {
   protected:
-    // A backend that keeps the bytes of each slot in memory and answers at once, or holds its answers while `holding` is on, as a backend that waits for the network does.
+    // A backend that keeps the bytes of each slot in memory and answers at once, or holds its answers while `holding` is on, as a backend that waits for the network does. It refuses to list with a code alone while `refusing` is on.
     class MemoryBackend final : public SaveBackendProvider {
       public:
         void uploadSlot(std::string_view slot, std::span<const std::byte> bytes, HaylenCallback done) override {
@@ -64,6 +64,11 @@ class CloudSavesTest : public ::testing::Test {
         }
 
         void listSlots(HaylenCallback done) override {
+            if (refusing) {
+                core::ContractCallback(done).invoke(SaveBackendClient::Listed::toC({.slots = {}, .code = "networkOffline", .message = {}, .next = nullptr}).header);
+                return;
+            }
+
             std::vector<core::Variant> names;
             for (const auto& [slot, bytes] : stored) {
                 names.push_back(core::Variant::fromString(slot));
@@ -75,6 +80,7 @@ class CloudSavesTest : public ::testing::Test {
 
         std::map<std::string, std::vector<std::byte>, std::less<>> stored;
         bool holding = false;
+        bool refusing = false;
         std::vector<core::ContractCallback> held;
 
       private:
@@ -204,6 +210,15 @@ TEST_F(CloudSavesTest, AnswersTheFailuresOfTheSlotAndOfTheBackendWithTheirCodeAn
     ASSERT_FALSE(removed->isOk());
     EXPECT_EQ(removed->getFailure().code, "notFound");
     EXPECT_EQ(removed->getFailure().message, "The save backend \"test.cloud\" could not remove the save slot \"nobody\". The slot is not in the cloud.");
+
+    // A backend that gives no sentence leaves its code in the one that the person reads.
+    backend.refusing = true;
+    Outcome<std::vector<std::string>> listed;
+    getCloudSaves().listRemote("test.cloud", collect(listed));
+    playUntilAnswered(listed);
+    ASSERT_FALSE(listed->isOk());
+    EXPECT_EQ(listed->getFailure().code, "networkOffline");
+    EXPECT_EQ(listed->getFailure().message, "The save backend \"test.cloud\" could not list its save slots. A plugin failed with the code \"networkOffline\" and gave no reason.");
 
     Outcome<std::vector<std::string>> unknown;
     EXPECT_THROW(getCloudSaves().listRemote("test.missing", collect(unknown)), std::invalid_argument);

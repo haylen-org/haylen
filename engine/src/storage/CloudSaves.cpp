@@ -79,7 +79,7 @@ void CloudSaves::upload(const Backend& found, const std::string& slot, const std
     // clang-format off
     std::function<void(const SaveBackendClient::Done&)> uploaded = [answer, name = found.name, slot](const SaveBackendClient::Done& reply) {
         if (core::ContractFailure::isGiven(reply.code, reply.message)) {
-            answer->settle(core::ContractFailure::read(reply.code, std::format("The save backend \"{}\" could not store the save slot \"{}\". {}", name, slot, reply.message)));
+            answer->settle(core::ContractFailure::read(reply.code, std::string(reply.message), std::format("The save backend \"{}\" could not store the save slot \"{}\".", name, slot)));
             return;
         }
 
@@ -107,7 +107,7 @@ void CloudSaves::pull(std::string_view backend, std::string slot, SaveSlots::Imp
         }
 
         if (core::ContractFailure::isGiven(reply.code, reply.message)) {
-            answer->settle(core::ContractFailure::read(reply.code, std::format("The save backend \"{}\" could not read the save slot \"{}\". {}", name, slot, reply.message)));
+            answer->settle(core::ContractFailure::read(reply.code, std::string(reply.message), std::format("The save backend \"{}\" could not read the save slot \"{}\".", name, slot)));
             return;
         }
 
@@ -141,7 +141,7 @@ void CloudSaves::listRemote(std::string_view backend, UserStorage::Done<std::vec
     // clang-format off
     std::function<void(const SaveBackendClient::Listed&)> listed = [answer, name = found.name](const SaveBackendClient::Listed& reply) {
         if (core::ContractFailure::isGiven(reply.code, reply.message)) {
-            answer->settle(core::ContractFailure::read(reply.code, std::format("The save backend \"{}\" could not list its save slots. {}", name, reply.message)));
+            answer->settle(core::ContractFailure::read(reply.code, std::string(reply.message), std::format("The save backend \"{}\" could not list its save slots.", name)));
             return;
         }
 
@@ -178,7 +178,7 @@ void CloudSaves::removeRemote(std::string_view backend, std::string slot, UserSt
     // clang-format off
     std::function<void(const SaveBackendClient::Done&)> removed = [answer, name = found.name, slot](const SaveBackendClient::Done& reply) {
         if (core::ContractFailure::isGiven(reply.code, reply.message)) {
-            answer->settle(core::ContractFailure::read(reply.code, std::format("The save backend \"{}\" could not remove the save slot \"{}\". {}", name, slot, reply.message)));
+            answer->settle(core::ContractFailure::read(reply.code, std::string(reply.message), std::format("The save backend \"{}\" could not remove the save slot \"{}\".", name, slot)));
             return;
         }
 

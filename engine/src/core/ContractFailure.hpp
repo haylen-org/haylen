@@ -31,6 +31,13 @@ struct ContractFailure {
 
         return {.code = std::string(code.empty() ? Failure::kFailed : code), .message = std::move(message)};
     }
+
+    // The failure that a plugin answers, whose sentence follows the one that says what the plugin could not do.
+    [[nodiscard]] static Failure read(std::string_view code, std::string message, std::string_view refused) {
+        Failure failure = read(code, std::move(message));
+        failure.message = std::format("{} {}", refused, failure.message);
+        return failure;
+    }
 };
 
 } // namespace haylen::core
