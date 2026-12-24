@@ -161,6 +161,7 @@ haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/data/shaders/
 haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/data/shaders/post-glow.glsl" SYMBOL getPostGlowShader)
 haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/data/shaders/post-parameters.glsl" SYMBOL getPostParametersShader)
 haylen_join_shaders(haylen-gpu-test-shaders haylen-gpu-tests)
+haylen_open_shader_files(haylen-gpu-tests haylen-shader-files)
 # The reference cases of the 3D renderer read the glTF files of the grid of materials and of the textured cube from the program itself, so every platform reads them without files beside the tests.
 haylen_embed_file(haylen-gpu-tests "${haylen_tests_dir}/data/gltf/content/material-grid.glb" getMaterialGridModel)
 haylen_embed_file(haylen-gpu-tests "${haylen_tests_dir}/data/gltf/content/textured-materials.glb" getTexturedMaterialsModel)

@@ -201,7 +201,7 @@ foreach(part IN LISTS sdk_parts)
   list(APPEND sdk_library_files "${${part}_library}")
 endforeach()
 add_custom_target(haylen-sdk ALL DEPENDS ${sdk_library_files})
-add_dependencies(haylen-sdk haylen-player)
+add_dependencies(haylen-sdk haylen-player haylen-shader-files)
 
 # The package config receives what the engine target carries for its users.
 set(HAYLEN_SDK_DEPENDENCIES "")

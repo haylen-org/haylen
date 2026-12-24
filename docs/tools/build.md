@@ -199,6 +199,21 @@ The compiler keeps every stage that it compiles in the folder `haylen-shader-sta
 
 The shaders of apps keep their stages in a folder of their own beside it, `haylen-app-shader-stages`, with at most 2 GiB, the constant `APPS_SIZE` of `tools/haylen/cmake/shader_stages.py`, so an app never takes the disk that the engine needs. Another folder comes from `HAYLEN_SHADER_STAGES_DIR` of the [CMake options](#cmake-options), and an empty value compiles every stage in every build.
 
+Only the programs that open the packages of 3D wait for them. The engine embeds the packages of 2D, so its library builds them with its sources, while a build of the library, of the fuzzers or of the host tools, the check of GCC and clang-tidy compile no package of 3D. The function `haylen_join_shader_files` of `engine/cmake/haylen-shaders.cmake` joins the packages that stay files into a target, `haylen-shader-files` for those of the engine and `haylen-test-shaders` for those of the tests, and `haylen_open_shader_files` makes the link of a program wait for them:
+
+```cmake
+haylen_open_shader_files(haylen-tests haylen-shader-files haylen-test-shaders)
+```
+
+| Target | Packages that it waits for |
+| --- | --- |
+| `haylen`, `haylen-headless`, `haylen-server`, `haylen-cpp-template` | `haylen-shader-files` |
+| `haylen-tests`, `haylen-lua-tests` | `haylen-shader-files` and `haylen-test-shaders` |
+| `haylen-gpu-tests`, `haylen-gltf-tests` and the benchmarks | `haylen-shader-files` |
+| `haylen-sdk` and `haylen-framework` | `haylen-shader-files` |
+
+A new program that opens a package of 3D as it runs calls the function too. A change of a shader compiles its package again and links no program again.
+
 The CMake target `haylen-shader-packages` builds every shader package of a tree and nothing else, such as with `haylen engine build --cmake-target haylen-shader-packages`, and CI keeps the stages that its jobs made between its runs, as [the stages of the shaders](testing.md#the-stages-of-the-shaders) describes.
 
 In a Debug build a stage also holds the lines of its source, so a line that a change adds compiles again the stages whose code follows it.

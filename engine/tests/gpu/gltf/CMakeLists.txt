@@ -25,6 +25,7 @@ target_link_libraries(haylen-gltf-tests PRIVATE haylen::engine haylen-built-in-p
 target_include_directories(haylen-gltf-tests PRIVATE "${haylen_tests_dir}" "${HAYLEN_ENGINE_DIR}/src")
 haylen_compile_shader(haylen-gltf-tests SOURCE "${haylen_tests_dir}/gpu/shaders/conformance.glsl" SYMBOL getConformanceShader)
 haylen_join_shaders(haylen-gltf-test-shaders haylen-gltf-tests)
+haylen_open_shader_files(haylen-gltf-tests haylen-shader-files)
 haylen_enable_warnings(haylen-gltf-tests)
 # The manifest of the engine makes the paths of the program UTF-8 on Windows, since the name of a sample holds letters beyond ASCII, and the exports tell the drivers of a laptop with two GPUs which one the tests want.
 if(WIN32)
