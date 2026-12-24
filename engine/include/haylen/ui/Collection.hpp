@@ -556,10 +556,16 @@ class Collection : public Component {
     [[nodiscard]] double findSnapPoint() const;
     [[nodiscard]] double findSnapPoint(double offset) const;
 
+    struct CellEdges;
+
     void bindWindow(Context& context);
     void drawContent(Context& context, const math::Rect2D& bounds);
-    void drawCells(Context& context, const Range& window, std::optional<std::size_t> sticky);
-    bool drawSticky(Context& context, std::size_t index, ItemStack::Id reveal);
+    void drawCells(Context& context, const Range& window, std::optional<std::size_t> sticky, CellEdges& edges);
+    [[nodiscard]] std::optional<math::Rect2D> placeSticky(std::size_t index) const;
+
+    // Returns the part of an area of the view after a sticky item, along the axis, and how far the cells after the item went past its end.
+    [[nodiscard]] math::Rect2D cutSticky(const math::Rect2D& area, const math::Rect2D& pinned) const;
+    [[nodiscard]] double getPassedLength(std::size_t index, const math::Rect2D& pinned) const;
     bool drawCell(Context& context, CollectionCell& cell, const math::Rect2D& layoutRect, ItemStack::Id reveal);
     [[nodiscard]] bool drawInteractive(Context& context, CollectionCell& cell, const math::Rect2D& rect);
     void select(std::size_t index, bool value);

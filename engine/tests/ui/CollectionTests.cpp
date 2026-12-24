@@ -601,6 +601,35 @@ TEST_F(CollectionTest, PinsTheCurrentSectionHeader) {
     }
 }
 
+// The rows end at the lower edge of a header without a surface, also while the next header pushes it out, and pass under a header on a panel, and a press on either header reaches no row.
+TEST_F(CollectionTest, EndsTheRowsAtAStickyHeaderWithoutASurface) {
+    const std::vector<std::pair<std::string, bool>> headers{{R"({"kind": "label", "part": "heading", "bind": {"text": "title"}, "height": 40})", true}, {R"({"kind": "panel", "height": 40, "children": [{"kind": "label", "part": "heading", "bind": {"text": "title"}}]})", false}};
+    for (const auto& [header, ends] : headers) {
+        auto gui = mountCollection(R"({"kind": "collection", "id": "list", "height": 600, "gap": 0, "selection": "single", "types": {"header": {"template": )" + header + R"(, "sticky": true, "interactive": false, "estimatedSize": 40}, "row": {"template": {"kind": "label", "part": "title", "bind": {"text": "title"}, "height": 60}, "estimatedSize": 60}}})");
+        Collection& list = gui->getCollection("list");
+        std::vector<CollectionItems::Item> items = makeItems(60, 1, "row");
+        items[0].type = "header";
+        items[20].type = "header";
+        show(list, items);
+
+        const math::Rect2D area = list.getBounds();
+        const double section = 40.0 + 19.0 * 60.0;
+        for (const double offset : {300.0, section - 20.0}) {
+            list.setScrollOffset(offset);
+            frames(3);
+            const float edge = ends ? getItemBounds(list, 0).getBottom() : area.y;
+            const std::span<const Backend::Fade> fades = getUi().getBackend().getFades();
+            const auto top = std::ranges::find_if(fades, [](const Backend::Fade& fade) { return fade.edges.top > 0.0F; });
+            ASSERT_NE(top, fades.end()) << header << " at " << offset;
+            EXPECT_NEAR(top->area.y, edge, 0.5F) << header << " at " << offset;
+            click({area.getCenter().x, area.y + 10.0F});
+            EXPECT_TRUE(list.getSelected().empty()) << header << " at " << offset;
+        }
+
+        getUi().unmount(*gui);
+    }
+}
+
 TEST_F(CollectionTest, KeepsSelectionAndFocusThroughAReorder) {
     auto gui = mountCollection(R"({"kind": "collection", "id": "list", "height": 600, "gap": 0, "selection": "multiple", "selected": ["i2", "i9"], "types": {"row": {"template": {"kind": "label", "part": "title", "bind": {"text": "title"}, "height": 60}}}})");
     Collection& list = gui->getCollection("list");

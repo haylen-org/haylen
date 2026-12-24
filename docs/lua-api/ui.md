@@ -4446,7 +4446,7 @@ Each entry of `types` names a type and holds its definition. Every item names it
 | `template` | node | required | The tree that every cell of the type is built from, in the [screen format](#screen-format). |
 | `estimatedSize` | number from 0 to 100000 | `0` | The length along the axis of an item of the type before it is measured. The value `0` learns it from the measured items of the type, starting from the theme `listRowHeight`. |
 | `span` | integer from 1 to 64, or `'full'` | `1` | The lanes a cell of a grid takes. The value `'full'` takes the whole line. In a staggered grid, a cell that spans more than one lane takes the whole line below the longest lane, as a section header does. |
-| `sticky` | boolean | `false` | Pins the current item of the type at the start of the view while the items after it scroll under it, until the next one pushes it out, as section headers do. |
+| `sticky` | boolean | `false` | Pins the current item of the type at the start of the view while the items after it scroll under it, until the next one pushes it out, as section headers do. An item whose template has no background or glass of its own ends the others at its edge, where they fade out. |
 | `interactive` | boolean | automatic | Makes the whole cell one focus target. It reports `select` when pressed and paints the cell surfaces of the theme behind it. By default, a cell is interactive when its template has no part that takes the focus. So a row of labels and pictures takes the focus as a whole, and a row with a toggle lets the toggle take it. |
 
 A template is a node tree with two keys that only templates take:

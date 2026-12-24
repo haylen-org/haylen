@@ -84,6 +84,9 @@ class ResolvedStyle final {
         std::vector<StyleProperty::Resolved> properties;
         std::vector<std::uint8_t> propertyTransitions;
 
+        // Whether the box fills with a color, a gradient or an image.
+        [[nodiscard]] bool hasBackground() const noexcept;
+
         // Whether the box paints anything, without its backdrop or with it.
         [[nodiscard]] bool isBoxPainted() const noexcept;
         [[nodiscard]] bool isPainted() const noexcept;

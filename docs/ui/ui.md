@@ -1391,6 +1391,8 @@ end
 gui:collection('quests'):setItems(quests)
 ```
 
+A sticky header stays whole at the start of the view. A header without a background, such as the chapters here, ends the rows at its lower edge, where they fade out, so they never show through its text, while a header with a background or glass of its own keeps the rows passing under it.
+
 ### Items, types and cells
 
 Items are Lua tables that your app keeps. Give the collection a list of them with `setItems`, every item with a unique `id` and a `type`. The collection reads only the fields that a cell binds. It changes along with your list through `insert`, `remove`, `move` and `replace`. After you change the fields of items in place, `reload` binds them again. A second `setItems` compares the items by id, so the items that stay keep their sizes, their selection, the focus and their cells. A list too long to build at once loads in pages with `setPages`, whose loader returns a page or a promise of one.

@@ -1362,6 +1362,31 @@ void Collection::bindWindow(Context& context) {
     }
 }
 
+// How the cells of a frame meet the edges of the view. The items fade toward both edges, while a sticky item and those that come to take its place fade at the end alone, since they rest whole at the start. A sticky item without a background or glass of its own ends the items at its edge, where their fade starts, and the others keep them passing under it.
+struct Collection::CellEdges {
+    std::optional<math::Rect2D> pinned;
+    std::optional<math::Rect2D> after;
+    std::optional<Backend::Fade> items;
+    std::optional<Backend::Fade> headers;
+    const Backend::Fade* current = nullptr;
+
+    void fade(Backend& backend, const std::optional<Backend::Fade>& next) {
+        const Backend::Fade* wanted = next ? &*next : nullptr;
+        if (wanted == current) {
+            return;
+        }
+
+        if (current != nullptr) {
+            backend.popFade();
+        }
+
+        current = wanted;
+        if (wanted != nullptr) {
+            backend.pushFade(*wanted);
+        }
+    }
+};
+
 // The bar shows once the cells left its lane, from the frame after the content grew longer than the view, and the lane goes the frame after the content fits again. The bar takes the pointer in its lane before the cells do, which draw only outside it.
 void Collection::drawContent(Context& context, const math::Rect2D& bounds) {
     const std::optional<Range> window = findWindow(0.0F, 0.0F);
@@ -1380,12 +1405,28 @@ void Collection::drawContent(Context& context, const math::Rect2D& bounds) {
     // A mirrored collection starts at its right end, so the content past its left edge is what its offset has not reached yet.
     const double shown = std::clamp(scroller->getOffset(), 0.0, scroller->getMaximum());
     const double rest = scroller->getMaximum() - shown;
-    const bool faded = ScrollFade::begin(context, cellArea, !isVertical(), mirrored ? rest : shown, mirrored ? shown : rest);
+    CellEdges edges;
+    if (sticky) {
+        edges.pinned = placeSticky(*sticky);
+    }
+
+    if (edges.pinned) {
+        const CollectionCell& cell = *findCell(*sticky);
+        const ResolvedStyle::Part& look = cell.root->getStyle().getNode();
+        edges.after = look.hasBackground() || look.backdrop ? std::nullopt : std::optional(cutSticky(cellArea, edges.pinned->translated(cell.slide)));
+    }
+
+    edges.items = ScrollFade::place(context, cellArea, !isVertical(), mirrored ? rest : shown, mirrored ? shown : rest);
+    edges.headers = ScrollFade::place(context, cellArea, !isVertical(), mirrored ? rest : 0.0, mirrored ? 0.0 : rest);
     const bool crossFaded = ScrollFade::begin(context, cellArea, isVertical(), rightToLeft ? crossAfter : crossBefore, rightToLeft ? crossBefore : crossAfter);
     const bool stretched = ScrollStretch::begin(context, *scroller, cellArea, !isVertical(), mirrored);
+    if (edges.after) {
+        const double passed = getPassedLength(*sticky, *edges.pinned);
+        edges.items = ScrollFade::place(context, *edges.after, !isVertical(), mirrored ? rest : passed, mirrored ? passed : rest);
+    }
+
     const std::size_t firstTarget = context.getFocus().getTargetCount();
-    drawCells(context, *window, sticky);
-    drawLeaving(context);
+    drawCells(context, *window, sticky, edges);
 
     if (stretched) {
         ScrollStretch::end(context);
@@ -1394,10 +1435,6 @@ void Collection::drawContent(Context& context, const math::Rect2D& bounds) {
     drawRefresh(context);
 
     if (crossFaded) {
-        ScrollFade::end(context);
-    }
-
-    if (faded) {
         ScrollFade::end(context);
     }
 
@@ -1979,17 +2016,30 @@ double Collection::findSnapPoint(double offset) const {
 }
 
 // Cells draw in item order inside the clip of the view, and the current sticky item draws last at the start of the view, pushed out by the next one.
-void Collection::drawCells(Context& context, const Range& window, std::optional<std::size_t> sticky) {
+void Collection::drawCells(Context& context, const Range& window, std::optional<std::size_t> sticky, CellEdges& edges) {
+    Backend& backend = context.getBackend();
     const ItemStack::Id reveal = context.getFocus().getReveal();
+    if (edges.after) {
+        context.pushClip(*edges.after);
+    }
+
     bool focusDrawn = false;
     for (const std::shared_ptr<CollectionCell>& cell : cells) {
         if (cell->index >= window.first && cell->index <= window.last && cell->index != sticky && !cell->waiting && (!lift || cell->index != lift->index) && (settling.empty() || cell->item != settling)) {
+            edges.fade(backend, cell->type.isSticky() ? edges.headers : edges.items);
             focusDrawn = drawCell(context, *cell, getItemRect(cell->index), reveal) || focusDrawn;
         }
     }
 
-    if (sticky) {
-        focusDrawn = drawSticky(context, *sticky, reveal) || focusDrawn;
+    edges.fade(backend, edges.items);
+    drawLeaving(context);
+    if (edges.after) {
+        context.popClip();
+    }
+
+    if (edges.pinned) {
+        edges.fade(backend, edges.headers);
+        focusDrawn = drawCell(context, *findCell(*sticky), *edges.pinned, reveal) || focusDrawn;
     }
 
     // The item that waits for the focus takes it wherever it lies, and the next direction brings it into view.
@@ -2005,6 +2055,7 @@ void Collection::drawCells(Context& context, const Range& window, std::optional<
         focusDrawn = drawSettling(context, reveal) || focusDrawn;
     }
 
+    edges.fade(backend, std::nullopt);
     drawProxy(context, focusDrawn, reveal);
     passFocusOn(context, window);
     if (pendingFocus) {
@@ -2046,10 +2097,10 @@ void Collection::passFocusOn(Context& context, const Range& window) {
 }
 
 // The sticky item stays at the start of the view until the next sticky item reaches it and pushes it out.
-bool Collection::drawSticky(Context& context, std::size_t index, ItemStack::Id reveal) {
-    CollectionCell* cell = findCell(index);
+std::optional<math::Rect2D> Collection::placeSticky(std::size_t index) const {
+    const CollectionCell* cell = findCell(index);
     if (cell == nullptr || cell->waiting) {
-        return false;
+        return std::nullopt;
     }
 
     math::Rect2D rect = getItemRect(index);
@@ -2068,7 +2119,27 @@ bool Collection::drawSticky(Context& context, std::size_t index, ItemStack::Id r
         rect.x = rightToLeft ? viewport.getRight() - length - pinned : viewport.x + pinned;
     }
 
-    return drawCell(context, *cell, rect, reveal);
+    return rect;
+}
+
+math::Rect2D Collection::cutSticky(const math::Rect2D& area, const math::Rect2D& pinned) const {
+    if (isVertical()) {
+        const float top = std::clamp(pinned.getBottom(), area.y, area.getBottom());
+        return {area.x, top, area.width, area.getBottom() - top};
+    }
+
+    const float left = rightToLeft ? area.x : std::clamp(pinned.getRight(), area.x, area.getRight());
+    const float right = rightToLeft ? std::clamp(pinned.x, area.x, area.getRight()) : area.getRight();
+    return {left, area.y, right - left, area.height};
+}
+
+double Collection::getPassedLength(std::size_t index, const math::Rect2D& pinned) const {
+    const math::Rect2D natural = getItemRect(index);
+    if (isVertical()) {
+        return pinned.y - natural.y;
+    }
+
+    return rightToLeft ? natural.getRight() - pinned.getRight() : pinned.x - natural.x;
 }
 
 // A cell draws between the id of its item, so the state of its controls follows the item, with its events turned into events of the collection. An interactive cell is one focus target that paints its state behind its parts. Returns whether the cell holds the focus.

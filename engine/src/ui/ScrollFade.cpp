@@ -4,7 +4,6 @@
 #include <cmath>
 #include <optional>
 
-#include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
 
 namespace haylen::ui {
@@ -29,16 +28,24 @@ std::optional<graphics2d::Renderer2D::Fade> ScrollFade::getEdges(Context& contex
 }
 
 // The fade lies where the transforms of every node around the area move it on the screen.
-bool ScrollFade::begin(Context& context, const math::Rect2D& box, bool horizontal, double before, double after) {
+std::optional<Backend::Fade> ScrollFade::place(Context& context, const math::Rect2D& box, bool horizontal, double before, double after) {
     std::optional<graphics2d::Renderer2D::Fade> edges = getEdges(context, box, horizontal, before, after);
     if (!edges) {
-        return false;
+        return std::nullopt;
     }
 
     const Context::Reshape shape = context.getReshape();
     edges->length *= std::fabs(horizontal ? shape.scale.x : shape.scale.y);
-    context.getBackend().pushFade({.area = shape.apply(box), .edges = *edges});
-    return true;
+    return Backend::Fade{.area = shape.apply(box), .edges = *edges};
+}
+
+bool ScrollFade::begin(Context& context, const math::Rect2D& box, bool horizontal, double before, double after) {
+    const std::optional<Backend::Fade> fade = place(context, box, horizontal, before, after);
+    if (fade) {
+        context.getBackend().pushFade(*fade);
+    }
+
+    return fade.has_value();
 }
 
 void ScrollFade::end(Context& context) {
