@@ -12,7 +12,7 @@
 
 namespace haylen::test {
 
-// Runs a plugin of the contract the way an engine runs it, through the definition that its entry fills, with the objects that a test hands it for the services that it requires or wraps, such as the objects of the fakes of the test kit. It hands every requirement and every wrapped service its object before the plugin starts, runs the hooks of a stage, finds the services that the plugin provides and stops the plugin when the test ends, and every failure throws with the sentence that the plugin wrote.
+// Runs a plugin of the contract the way an engine runs it, through the definition that its entry fills, with the objects that a test hands it for the services that it requires or wraps, such as the objects of the fakes of the test kit. It hands every requirement and every wrapped service its object before the plugin starts, runs the hooks of a stage, finds the services that the plugin provides and stops and releases the plugin when the test ends, and every failure throws with the sentence that the plugin wrote.
 class PluginHarness final {
   public:
     explicit PluginHarness(HaylenPluginEntry entry) {
@@ -21,13 +21,15 @@ class PluginHarness final {
         kernel.intern = &PluginHarness::intern;
         kernel.findService = &PluginHarness::findService;
 
-        const HaylenResult result = entry(&kernel, &definition);
+        HaylenPluginDefinition filled{};
+        const HaylenResult result = entry(&kernel, &filled);
         if (result != HAYLEN_RESULT_OK) {
             throw std::runtime_error("The entry of the plugin failed with the code " + std::to_string(result) + ".");
         }
-        if (definition.contractVersion != HAYLEN_CONTRACT_VERSION) {
-            throw std::runtime_error(describe() + " was built for version " + std::to_string(definition.contractVersion) + " of the plugin contract, and the test kit follows version " + std::to_string(HAYLEN_CONTRACT_VERSION) + ". Build it again with this SDK.");
+        if (filled.contractVersion != HAYLEN_CONTRACT_VERSION) {
+            throw std::runtime_error("The plugin was built for version " + std::to_string(filled.contractVersion) + " of the plugin contract, and the test kit follows version " + std::to_string(HAYLEN_CONTRACT_VERSION) + ". Build it again with this SDK.");
         }
+        definition = filled;
     }
 
     PluginHarness(const PluginHarness&) = delete;
@@ -35,6 +37,9 @@ class PluginHarness final {
 
     ~PluginHarness() {
         stop();
+        if (definition.release != nullptr) {
+            definition.release(definition.self);
+        }
     }
 
     // Hands the plugin the object of a service, which every requirement and every wrapper of that service receives and which the kernel finds.
@@ -47,9 +52,11 @@ class PluginHarness final {
         resolveRequirements();
         resolveWrappers();
 
-        if (definition.scope == HAYLEN_PLUGIN_SCOPE_PROCESS && definition.startProcess != nullptr) {
-            Failure failure;
-            check(definition.startProcess(definition.self, &kernel, &failure.error), failure, "startProcess");
+        if (definition.scope == HAYLEN_PLUGIN_SCOPE_PROCESS) {
+            if (definition.startProcess != nullptr) {
+                Failure failure;
+                check(definition.startProcess(definition.self, &kernel, &failure.error), failure, "startProcess");
+            }
             processStarted = true;
         }
         if (definition.start != nullptr) {

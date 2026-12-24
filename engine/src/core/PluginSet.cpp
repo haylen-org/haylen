@@ -28,6 +28,12 @@ PluginSet::PluginSet(PluginSet&& other) noexcept = default;
 
 PluginSet& PluginSet::operator=(PluginSet&& other) noexcept = default;
 
+PluginSet::Entry::~Entry() {
+    if (definition.release != nullptr) {
+        definition.release(definition.self);
+    }
+}
+
 void PluginSet::add(std::unique_ptr<Plugin> plugin) {
     adopt(describe(std::move(plugin)), false);
 }
@@ -50,21 +56,23 @@ std::unique_ptr<PluginSet::Entry> PluginSet::describe(std::unique_ptr<Plugin> pl
     return entry;
 }
 
-// The version comes first in the definition, so a plugin of another version is refused before anything else of its definition is read.
+// The version comes first in the definition, so a plugin of another version is refused before anything else of its definition is read, its `release` included.
 void PluginSet::add(std::string_view id, HaylenPluginEntry function) {
     auto entry = std::make_unique<Entry>();
     entry->id = id;
-    const HaylenResult result = function(&kernel->getInterface(), &entry->definition);
+    HaylenPluginDefinition definition{};
+    const HaylenResult result = function(&kernel->getInterface(), &definition);
     if (result != HAYLEN_RESULT_OK) {
         throw Error(Error::Problem::Entry, std::format("The plugin \"{}\" could not fill its definition and answered \"{}\".", id, ContractError::getResultName(result)));
     }
 
-    if (entry->definition.contractVersion != HAYLEN_CONTRACT_VERSION) {
-        throw Error(Error::Problem::Version, std::format("The plugin \"{}\" was built for version {} of the plugin contract, while this engine runs version {}. Build the plugin again with this version of Haylen.", id, entry->definition.contractVersion, static_cast<std::uint32_t>(HAYLEN_CONTRACT_VERSION)));
+    if (definition.contractVersion != HAYLEN_CONTRACT_VERSION) {
+        throw Error(Error::Problem::Version, std::format("The plugin \"{}\" was built for version {} of the plugin contract, while this engine runs version {}. Build the plugin again with this version of Haylen.", id, definition.contractVersion, static_cast<std::uint32_t>(HAYLEN_CONTRACT_VERSION)));
     }
 
-    if (getText(entry->definition.id) != id) {
-        throw Error(Error::Problem::Entry, std::format("The entry of the plugin \"{}\" defines the plugin \"{}\" instead.", id, getText(entry->definition.id)));
+    entry->definition = definition;
+    if (getText(definition.id) != id) {
+        throw Error(Error::Problem::Entry, std::format("The entry of the plugin \"{}\" defines the plugin \"{}\" instead.", id, getText(definition.id)));
     }
 
     adopt(std::move(entry), false);

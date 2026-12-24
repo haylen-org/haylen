@@ -106,6 +106,7 @@ const HaylenPluginDefinition& PluginDefinition::build() {
         .stop = entries.stop,
         .startProcess = entries.startProcess,
         .stopProcess = entries.stopProcess,
+        .release = nullptr,
     };
     return definition;
 }

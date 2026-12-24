@@ -56,6 +56,9 @@ struct Kernel::State {
 
     ServiceRegistry services;
     LifetimesService lifetimes;
+
+    // The plugins of the process, which are released after every service below let go of what they added, while an owner that a plugin still holds can end.
+    std::optional<PluginSet> pluginSet;
     LogService log;
     MemoryService memory;
     PluginsService plugins;
@@ -120,7 +123,8 @@ void Kernel::configure(PluginSet set) {
     }
 
     set.check(PluginDefinition::Scope::Process);
-    state->scope = std::make_unique<PluginScope>(std::move(set), state->services, nullptr);
+    state->pluginSet.emplace(std::move(set));
+    state->scope = std::make_unique<PluginScope>(*state->pluginSet, state->services, nullptr);
     state->plugins.setScope(state->scope.get());
 }
 

@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 307 of the contract.
+The engine follows version 308 of the contract.
 
 ## The context ai
 
@@ -1781,7 +1781,7 @@ Whether a plugin starts with each engine or once for the process.
 
 #### The struct `Plugins.Info` of core
 
-What the plugin set knows of a plugin, whose texts stay valid while the plugin is loaded.
+What the plugin set knows of a plugin, whose texts stay valid while its engine lives, or while the process lives for a plugin of the process.
 
 | Field | Type | Description |
 | --- | --- | --- |

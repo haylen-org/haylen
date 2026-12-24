@@ -102,6 +102,12 @@ class EmbeddedRuntimeTest : public ::testing::Test {
         return app.engine().getService<EmbeddedRuntimesPlugin>().create(std::move(options));
     }
 
+    // The updates that the engine part of C counted in the engine of an embedded app that lists it.
+    [[nodiscard]] static std::uint32_t getCounterUpdates(EmbeddedRuntime& runtime) {
+        const HaylenObject counter = runtime.getEngine()->findObject(core::Names::intern(TEST_COUNTER_SERVICE));
+        return static_cast<const TestCounterTable*>(counter.table)->getUpdates(counter.self);
+    }
+
     test::EngineFixture app{{{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests"})"}}};
     std::function<void(core::Engine&)> onStart;
     std::function<void(core::Engine&)> onUpdate;
@@ -404,11 +410,12 @@ TEST_F(EmbeddedRuntimeTest, ReportsWhatTheAppAsksOfItsWindow) {
     EXPECT_EQ(runtime->getWindowRequests().title, "Racer");
 }
 
-// The engine parts that the program has for its apps join the engine of an embedded app for the plugins that its `haylen.json` lists, and stay out of an app that lists none.
+// The engine parts that the program has for its apps join the engine of an embedded app for the plugins that its `haylen.json` lists, one part for each engine, and stay out of an app that lists none.
 TEST_F(EmbeddedRuntimeTest, AddsTheEnginePartsOfThePluginsThatTheAppLists) {
     app.engine().getKernel().getProgram().appPlugins = {core::AppPlugins::Entry{.id = "c-counter", .entry = &haylen_plugin_c_counter}};
     const std::string counter = R"({"contract": 1, "id": "c-counter", "name": "Counter", "version": "1.0.0", "description": "Counts the frames.", "platforms": ["macos"], "parts": {"lua": {}}})";
-    const std::shared_ptr<EmbeddedRuntime> listing = create(R"({"name": "Test Child", "identifier": "com.haylen.app.child", "plugins": {"c-counter": {}}})", {{"plugins/c-counter/plugin.json", counter}});
+    const std::string manifest = R"({"name": "Test Child", "identifier": "com.haylen.app.child", "plugins": {"c-counter": {}}})";
+    const std::shared_ptr<EmbeddedRuntime> listing = create(manifest, {{"plugins/c-counter/plugin.json", counter}});
     const std::shared_ptr<EmbeddedRuntime> plain = create();
 
     listing->start();
@@ -417,6 +424,19 @@ TEST_F(EmbeddedRuntimeTest, AddsTheEnginePartsOfThePluginsThatTheAppLists) {
     ASSERT_NE(plain->getEngine(), nullptr);
     EXPECT_NE(listing->getEngine()->findObject(core::Names::intern(TEST_COUNTER_SERVICE)).table, nullptr);
     EXPECT_EQ(plain->getEngine()->findObject(core::Names::intern(TEST_COUNTER_SERVICE)).table, nullptr);
+
+    // Another app that lists the same plugin counts its own frames, and its end leaves the part of the first one alone.
+    const std::shared_ptr<EmbeddedRuntime> other = create(manifest, {{"plugins/c-counter/plugin.json", counter}});
+    app.frames(3);
+    other->start();
+    ASSERT_NE(other->getEngine(), nullptr);
+    app.frames(2);
+    const std::uint32_t updates = getCounterUpdates(*listing);
+    EXPECT_EQ(updates, getCounterUpdates(*other) + 3);
+
+    other->stop();
+    app.frames(2);
+    EXPECT_EQ(getCounterUpdates(*listing), updates + 2);
 }
 
 // A recording plays the same frames again on the app that started again: the same seconds and the same input at the same moments, while the live input of the player waits outside.

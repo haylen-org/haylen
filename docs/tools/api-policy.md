@@ -140,7 +140,7 @@ Every language of Haylen names one idea with one word, so a person who knows the
 | Idea | C contract | C++ | Lua | Swift and Objective-C | Kotlin and Java | JavaScript |
 | --- | --- | --- | --- | --- | --- | --- |
 | The entry of a plugin | `haylen_plugin_<id>` fills `HaylenPluginDefinition` | `define(PluginDefinition&)` | a definition table | a class of `HaylenPlugin` | a subclass of `HaylenPlugin` | the default export |
-| Start and stop | `start`, `stop`, `startProcess`, `stopProcess` | `start`, `stop` | `start`, `stop` | `start`, `stop` | `start`, `stop` | `start`, `stop` |
+| Start and stop | `start`, `stop`, `startProcess`, `stopProcess`, and `release` frees the object of the definition | `start`, `stop` | `start`, `stop` | `start`, `stop` | `start`, `stop` | `start`, `stop` |
 | The id of a plugin | `id` | `getId` | `id` | `id` | `id` | `id` |
 | The values of the parameters of a plugin | — | `getParameters` | `parameters` | `parameters` | `parameters` | `parameters` |
 | Add something to a registry | `add` | `add` | `add` | `add` | `add` | `add` |

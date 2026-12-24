@@ -37,8 +37,16 @@ class NativeTest : public ::testing::Test {
         return {{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "plugins": {"native-test": {}}})"}, {"plugins/native-test/plugin.json", R"({"contract": 1, "id": "native-test", "version": "1.0.0", "platforms": ["ios"]})"}};
     }
     static test::EngineFixture::Options withEnginePart(std::shared_ptr<haylen::platform::NativeHandlesProvider> handles = nullptr) {
-        return {.nativeHandles = std::move(handles), .appPlugins = {{.id = "native-test", .entry = &native_test::NativeTestPlugin::define}}};
+        return {.nativeHandles = std::move(handles), .appPlugins = {{.id = "native-test", .entry = &definePart}}};
     }
+
+    // The engine part of the engine that was made last, which the entry of the plugin made.
+    static HaylenResult definePart(const HaylenKernel* kernel, HaylenPluginDefinition* definition) {
+        const HaylenResult result = native_test::NativeTestPlugin::define(kernel, definition);
+        part = static_cast<native_test::NativeTestPlugin*>(definition->self);
+        return result;
+    }
+    static inline native_test::NativeTestPlugin* part = nullptr;
 
     // The window of the system that the fixture stands for.
     static constexpr std::uint64_t kWindow = 0x5EED;
@@ -345,9 +353,8 @@ TEST_F(NativeTest, ExchangesBytesBatchesAndStreamsWithEngineParts) {
         end)
     )");
     // clang-format on
-    native_test::NativeTestPlugin& part = native_test::NativeTestPlugin::get();
-    part.pushFrameLater(4, 2, 10);
-    part.pushToneLater(800, 16384);
+    part->pushFrameLater(4, 2, 10);
+    part->pushToneLater(800, 16384);
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return bytes ~= nil and #bursts > 0 and test:videoStream('pattern') ~= nil and test:audioStream('tone') ~= nil") == "true"; }));
     EXPECT_EQ(fixture.lua("return missing"), "true");
 
@@ -361,7 +368,7 @@ TEST_F(NativeTest, ExchangesBytesBatchesAndStreamsWithEngineParts) {
     EXPECT_EQ(fixture.lua("return table.concat({video.width, video.height, texture.width, texture.height, video.timestamp, tostring(video.texture == texture)}, ' ')"), "4 2 4 2 1.0 true");
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return audio:read(buffer)") == "800"; }));
     EXPECT_EQ(fixture.lua("return table.concat({audio.sampleRate, audio.channels, buffer[1], buffer[800], buffer[801]}, ' ')"), "8000 1 0.5 0.5 0.0");
-    EXPECT_TRUE(part.isReopenRefused());
+    EXPECT_TRUE(part->isReopenRefused());
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
@@ -380,11 +387,10 @@ TEST_F(NativeTest, OpensTheScreensOfEnginePartsAndCoversTheApp) {
     // clang-format on
 
     // The part opens its screen after the engine covered the app, and ends it from a thread of its own.
-    native_test::NativeTestPlugin& part = native_test::NativeTestPlugin::get();
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return #opened") == "1"; }));
     EXPECT_EQ(fixture.lua("return table.concat({tostring(haylen.appCovered()), opened[1].params.title, opened[1].buffers, tostring(opened[1].params.image == '\\1')}, ' ')"), "true Hello 1 true");
     EXPECT_TRUE(fixture.device().getScreenRequests().empty());
-    part.closeScreenLater();
+    part->closeScreenLater();
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return closed ~= nil") == "true"; }));
     EXPECT_EQ(fixture.lua("return tostring(closed.closed) .. ' ' .. tostring(closed.thread) .. ' ' .. tostring(haylen.appCovered())"), "true true false");
 
@@ -396,33 +402,31 @@ TEST_F(NativeTest, OpensTheScreensOfEnginePartsAndCoversTheApp) {
     EXPECT_EQ(fixture.lua("return againFailure.code"), "cancelled");
 
     // The part reads the window of the app through the native handles of the platform, and the covers of the part nest like every cover.
-    EXPECT_EQ(part.getWindow(), kWindow);
-    part.setCovered(true);
-    part.setCovered(true);
-    part.setCovered(false);
+    EXPECT_EQ(part->getWindow(), kWindow);
+    part->setCovered(true);
+    part->setCovered(true);
+    part->setCovered(false);
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return haylen.appCovered()"), "true");
-    part.setCovered(false);
+    part->setCovered(false);
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return haylen.appCovered()"), "false");
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
 TEST_F(NativeTest, HandsTheErrorsThatStopAppsToEngineParts) {
-    native_test::NativeTestPlugin& part = native_test::NativeTestPlugin::get();
-    const std::int32_t before = part.getErrorCount();
     {
         test::LuaFixture fixture({}, nullptr, withEnginePart());
         fixture.runLua("require('haylen').reportError('the first app failed')");
-        ASSERT_TRUE(fixture.frameUntil([&] { return part.getErrorCount() == before + 1; }));
-        EXPECT_EQ(part.getLastError(), "the first app failed");
+        ASSERT_TRUE(fixture.frameUntil([] { return part->getErrorCount() == 1; }));
+        EXPECT_EQ(part->getLastError(), "the first app failed");
     }
 
-    // The part starts again with the next app and hears its errors.
+    // The next app has a part of its own, which hears its errors alone.
     test::LuaFixture restarted({}, nullptr, withEnginePart());
     restarted.runLua("require('haylen').reportError('the next app failed')");
-    ASSERT_TRUE(restarted.frameUntil([&] { return part.getErrorCount() == before + 2; }));
-    EXPECT_EQ(part.getLastError(), "the next app failed");
+    ASSERT_TRUE(restarted.frameUntil([] { return part->getErrorCount() == 1; }));
+    EXPECT_EQ(part->getLastError(), "the next app failed");
 }
 
 TEST_F(NativeTest, ExplainsWhyALibraryDidNotLoad) {

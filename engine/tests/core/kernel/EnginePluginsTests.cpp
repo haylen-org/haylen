@@ -185,7 +185,6 @@ TEST_F(EnginePluginsTest, RunsAPluginOfCThroughTheContract) {
     });
     // clang-format on
     Fixture fixture([](PluginSet& set) { set.add("c-counter", &haylen_plugin_c_counter); });
-    const std::uint32_t starts = getStarts(fixture.engine());
     const std::uint32_t updates = getUpdates(fixture.engine());
 
     fixture.frames(3);
@@ -196,7 +195,7 @@ TEST_F(EnginePluginsTest, RunsAPluginOfCThroughTheContract) {
     fixture.restart();
     listener.stop();
 
-    EXPECT_EQ(getStarts(fixture.engine()), starts + 1);
+    EXPECT_EQ(getStarts(fixture.engine()), 1U);
     EXPECT_EQ(getCounterBytes(fixture.engine()), 64);
     EXPECT_EQ(countLines(lines, "The counter of C started."), 2U);
     EXPECT_EQ(countLines(lines, "The counter of C stopped."), 1U);

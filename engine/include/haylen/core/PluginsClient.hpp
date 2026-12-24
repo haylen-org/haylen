@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `6dc4f528afcd5e16d8e0a6c4654768e5fa670a8abf6d246e0753242145d6d609`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `d5d0706f4553b542e401cecc018e6250888cfd46310180781002a01e52d7e378`.
 #pragma once
 
 #include <array>
@@ -22,7 +22,7 @@ class PluginsClient final {
         Process,
     };
 
-    // What the plugin set knows of a plugin, whose texts stay valid while the plugin is loaded.
+    // What the plugin set knows of a plugin, whose texts stay valid while its engine lives, or while the process lives for a plugin of the process.
     struct Info {
         std::string_view id{};
         std::string_view name{};

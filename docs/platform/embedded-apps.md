@@ -127,7 +127,7 @@ local game = embedded.newRuntime(storage.root() .. '/projects/racer', {developme
 game:start()
 ```
 
-The engine parts of the native plugins that the program links in, or that the desktop player loads, join the engine of an embedded app for the plugins that its `haylen.json` lists, as they join every engine of the program, and stay out of an embedded app that does not list them. A plugin that the embedded app lists and whose engine part the program lacks runs its Lua API alone, as on a platform without a native part of the plugin.
+The engine parts of the native plugins that the program links in, or that the desktop player loads, join the engine of an embedded app for the plugins that its `haylen.json` lists, as they join every engine of the program, each engine with [an object of the part of its own](../core/plugins.md#the-object-of-a-definition), and stay out of an embedded app that does not list them. A plugin that the embedded app lists and whose engine part the program lacks runs its Lua API alone, as on a platform without a native part of the plugin.
 
 ## Failures stay inside
 

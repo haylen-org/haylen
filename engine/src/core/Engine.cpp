@@ -121,7 +121,7 @@ Engine::Engine(const Setup& setup, std::unique_ptr<gpu::Device> device, std::sha
     }
 
     plugins.check(PluginDefinition::Scope::Engine);
-    state = std::make_unique<EngineState>(setup, std::move(package), std::move(config), std::move(application));
+    state = std::make_unique<EngineState>(setup, std::move(package), std::move(config), std::move(application), std::move(plugins));
     EngineState& current = *state;
     if (setup.embedded) {
         platform::EmbeddedScope::apply(current.services, setup);
@@ -203,7 +203,7 @@ Engine::Engine(const Setup& setup, std::unique_ptr<gpu::Device> device, std::sha
 
     // Every service of the engine is in place before the scope, since the scope stacks the wrappers of the plugins over the services that it finds.
     // The parts that the plugins of the process start in each engine belong to the app of the window, so an embedded app starts none of them.
-    current.plugins = std::make_unique<PluginScope>(std::move(plugins), current.services, current.embedded ? nullptr : current.kernel.getScope());
+    current.plugins = std::make_unique<PluginScope>(current.pluginSet, current.services, current.embedded ? nullptr : current.kernel.getScope());
     current.plugins->setMarkers(&current.frames);
     // The plugins of the app wrap the presenter of the engine as their scope starts, so the frames go through the presenter that the scope resolved.
     current.composer->setPresenter(platform::RuntimeServices::require<graphics::PresenterClient>(current.services));

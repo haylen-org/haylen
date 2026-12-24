@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <exception>
+#include <memory>
 #include <span>
 #include <string>
 #include <utility>
@@ -14,26 +15,24 @@ extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_{{SYMBOL}}(const Hayl
 
 namespace {{SYMBOL}} {
 
-{{NAME}}Engine {{NAME}}Engine::instance;
 const HaylenPlatformBridgeHandlerTable {{NAME}}Engine::kHandlerTable{&{{NAME}}Engine::call, &{{NAME}}Engine::cancel};
 
-// The native calls of the platform are optional, since only a platform with native parts in a language of its own has them.
+// Two engines run the part at the same time while the app embeds another app that lists the plugin, so each definition takes an object of its own, which `release` frees. The native calls of the platform are optional, since only a platform with native parts in a language of its own has them.
 HaylenResult {{NAME}}Engine::define(HaylenPluginDefinition* definition) {
-    instance.requirements = {};
+    auto plugin = std::make_unique<{{NAME}}Engine>();
     const std::array<std::pair<const char*, HaylenObject*>, 5> services{{
-        {HAYLEN_CORE_LOG_SERVICE, &instance.log},
-        {HAYLEN_CORE_LIFETIMES_SERVICE, &instance.lifetimes},
-        {HAYLEN_PLATFORM_BRIDGE_HANDLERS_SERVICE, &instance.handlers},
-        {HAYLEN_PLATFORM_NATIVE_REPLIES_SERVICE, &instance.replies},
-        {HAYLEN_PLATFORM_NATIVE_CALLS_SERVICE, &instance.calls},
+        {HAYLEN_CORE_LOG_SERVICE, &plugin->log},
+        {HAYLEN_CORE_LIFETIMES_SERVICE, &plugin->lifetimes},
+        {HAYLEN_PLATFORM_BRIDGE_HANDLERS_SERVICE, &plugin->handlers},
+        {HAYLEN_PLATFORM_NATIVE_REPLIES_SERVICE, &plugin->replies},
+        {HAYLEN_PLATFORM_NATIVE_CALLS_SERVICE, &plugin->calls},
     }};
     for (std::size_t index = 0; index < services.size(); ++index) {
-        instance.requirements[index] = {.service = {{NAME}}Contract::text(services[index].first), .flags = 0, .resolved = services[index].second};
+        plugin->requirements[index] = {.service = {{NAME}}Contract::text(services[index].first), .flags = 0, .resolved = services[index].second};
     }
-    instance.requirements[4].flags = HAYLEN_REQUIREMENT_OPTIONAL;
-    instance.hook = {};
-    instance.hook.stage = {{NAME}}Contract::text("haylen.stage.update");
-    instance.hook.run = &{{NAME}}Engine::update;
+    plugin->requirements[4].flags = HAYLEN_REQUIREMENT_OPTIONAL;
+    plugin->hook.stage = {{NAME}}Contract::text("haylen.stage.update");
+    plugin->hook.run = &{{NAME}}Engine::update;
 
     *definition = {};
     definition->contractVersion = HAYLEN_CONTRACT_VERSION;
@@ -41,20 +40,19 @@ HaylenResult {{NAME}}Engine::define(HaylenPluginDefinition* definition) {
     definition->id = {{NAME}}Contract::text({{NAME}}Contract::kId);
     definition->name = {{NAME}}Contract::text("{{TITLE}}");
     definition->version = {{NAME}}Contract::text("1.0.0");
-    definition->requirements = instance.requirements.data();
-    definition->requirementCount = instance.requirements.size();
-    definition->stages = &instance.hook;
+    definition->requirements = plugin->requirements.data();
+    definition->requirementCount = plugin->requirements.size();
+    definition->stages = &plugin->hook;
     definition->stageCount = 1;
-    definition->self = &instance;
     definition->start = &{{NAME}}Engine::start;
     definition->stop = &{{NAME}}Engine::stop;
+    definition->release = &{{NAME}}Engine::release;
+    definition->self = plugin.release();
     return HAYLEN_RESULT_OK;
 }
 
-// Every engine counts its own frames, since an app that restarts starts a new engine.
 HaylenResult {{NAME}}Engine::start(void* self, const HaylenKernel*, HaylenError* error) {
     auto* plugin = static_cast<{{NAME}}Engine*>(self);
-    plugin->frames = 0;
     if (plugin->hasPlatformPart()) {
         return HAYLEN_RESULT_OK;
     }
@@ -70,6 +68,12 @@ void {{NAME}}Engine::stop(void* self) {
     }
 
     static_cast<const HaylenCoreLifetimesTable*>(plugin->lifetimes.table)->end(plugin->lifetimes.self, std::exchange(plugin->owner, 0));
+}
+
+// The engine stops only a part that started, so the owner that a failed start left ends here.
+void {{NAME}}Engine::release(void* self) {
+    stop(self);
+    const std::unique_ptr<{{NAME}}Engine> plugin(static_cast<{{NAME}}Engine*>(self));
 }
 
 HaylenResult {{NAME}}Engine::update(void* self, const HaylenStageContext*, HaylenError* error) {

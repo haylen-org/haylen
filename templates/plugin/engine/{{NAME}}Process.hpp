@@ -16,8 +16,7 @@ class {{NAME}}Process final {
 
   private:
     static HaylenResult startProcess(void* self, const HaylenKernel* kernel, HaylenError* error);
-
-    static {{NAME}}Process instance;
+    static void release(void* self);
 
     HaylenObject log{};
     std::array<HaylenServiceRequirement, 1> requirements{};

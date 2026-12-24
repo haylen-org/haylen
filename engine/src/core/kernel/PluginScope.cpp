@@ -12,7 +12,7 @@
 
 namespace haylen::core {
 
-PluginScope::PluginScope(PluginSet plugins, ServiceRegistry& services, PluginScope* process) : set(std::move(plugins)), registry(services), kernel(services.getInterface()) {
+PluginScope::PluginScope(PluginSet& plugins, ServiceRegistry& services, PluginScope* process) : set(plugins), registry(services), kernel(services.getInterface()) {
     if (process != nullptr) {
         for (const Member& inherited : process->members) {
             if (inherited.started) {
@@ -38,7 +38,7 @@ PluginScope::PluginScope(PluginSet plugins, ServiceRegistry& services, PluginSco
     registerServices();
 }
 
-// Every plugin lets go of the objects of the others first, and then the plugins go in the reverse order of their start, so a plugin goes before the plugins it builds on.
+// Every plugin lets go of the objects of the others first, and then the plugins of C++ go in the reverse order of their start, so a plugin goes before the plugins it builds on.
 PluginScope::~PluginScope() {
     for (auto member = members.rbegin(); member != members.rend(); ++member) {
         if (Plugin* face = member->getFace(); face != nullptr && !member->inherited) {

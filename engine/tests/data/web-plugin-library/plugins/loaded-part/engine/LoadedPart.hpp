@@ -26,11 +26,10 @@ class LoadedPart final {
     static HaylenString text(std::string_view value);
     static HaylenResult start(void* self, const HaylenKernel* kernel, HaylenError* error);
     static void stop(void* self);
+    static void release(void* self);
     static HaylenResult update(void* self, const HaylenStageContext* context, HaylenError* error);
     static HaylenResult call(void* self, const HaylenPlatformNativeCallsCall* call, HaylenError* error);
     static void cancel(void* self, std::uint64_t id);
-
-    static LoadedPart instance;
 
     HaylenObject lifetimes{};
     HaylenObject handlers{};

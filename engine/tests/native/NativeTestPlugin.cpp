@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <exception>
-#include <thread>
+#include <memory>
 
 // The entry of the plugin, which the generated project of an app lists and the players find in the library by its C name.
 extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_native_test(const HaylenKernel* kernel, HaylenPluginDefinition* definition) {
@@ -24,25 +24,25 @@ const HaylenPlatformBridgeHandlerTable NativeTestPlugin::kHandlerTable{.call = &
 const HaylenPlatformScreenOpenerTable NativeTestPlugin::kOpenerTable{.open = &NativeTestPlugin::openScreen, .cancel = &NativeTestPlugin::cancelScreen};
 
 HaylenResult NativeTestPlugin::define(const HaylenKernel*, HaylenPluginDefinition* definition) {
-    NativeTestPlugin& plugin = get();
+    auto plugin = std::make_unique<NativeTestPlugin>();
     const std::array<std::pair<const char*, HaylenObject*>, 10> services{{
-        {HAYLEN_CORE_LIFETIMES_SERVICE, &plugin.lifetimes},
-        {HAYLEN_CORE_LOG_SERVICE, &plugin.logService},
-        {HAYLEN_CORE_TYPES_SERVICE, &plugin.types},
-        {HAYLEN_CORE_EVENTS_SERVICE, &plugin.events},
-        {HAYLEN_PLATFORM_BRIDGE_HANDLERS_SERVICE, &plugin.handlers},
-        {HAYLEN_PLATFORM_SCREEN_OPENERS_SERVICE, &plugin.openers},
-        {HAYLEN_PLATFORM_NATIVE_REPLIES_SERVICE, &plugin.replies},
-        {HAYLEN_PLATFORM_STREAMS_SERVICE, &plugin.streams},
-        {HAYLEN_PLATFORM_COVERS_SERVICE, &plugin.covers},
-        {HAYLEN_PLATFORM_NATIVE_HANDLES_SERVICE, &plugin.nativeHandles},
+        {HAYLEN_CORE_LIFETIMES_SERVICE, &plugin->lifetimes},
+        {HAYLEN_CORE_LOG_SERVICE, &plugin->logService},
+        {HAYLEN_CORE_TYPES_SERVICE, &plugin->types},
+        {HAYLEN_CORE_EVENTS_SERVICE, &plugin->events},
+        {HAYLEN_PLATFORM_BRIDGE_HANDLERS_SERVICE, &plugin->handlers},
+        {HAYLEN_PLATFORM_SCREEN_OPENERS_SERVICE, &plugin->openers},
+        {HAYLEN_PLATFORM_NATIVE_REPLIES_SERVICE, &plugin->replies},
+        {HAYLEN_PLATFORM_STREAMS_SERVICE, &plugin->streams},
+        {HAYLEN_PLATFORM_COVERS_SERVICE, &plugin->covers},
+        {HAYLEN_PLATFORM_NATIVE_HANDLES_SERVICE, &plugin->nativeHandles},
     }};
     for (std::size_t index = 0; index < services.size(); ++index) {
-        plugin.requirements[index] = {.service = text(services[index].first), .flags = 0, .resolved = services[index].second};
+        plugin->requirements[index] = {.service = text(services[index].first), .flags = 0, .resolved = services[index].second};
     }
 
     // A platform without a window of the system has no handles to hand out.
-    plugin.requirements.back().flags = HAYLEN_REQUIREMENT_OPTIONAL;
+    plugin->requirements.back().flags = HAYLEN_REQUIREMENT_OPTIONAL;
 
     *definition = {};
     definition->contractVersion = HAYLEN_CONTRACT_VERSION;
@@ -50,28 +50,25 @@ HaylenResult NativeTestPlugin::define(const HaylenKernel*, HaylenPluginDefinitio
     definition->id = text(kId);
     definition->name = text("Native Test");
     definition->version = text("1.0.0");
-    definition->requirements = plugin.requirements.data();
-    definition->requirementCount = plugin.requirements.size();
-    definition->self = &plugin;
+    definition->requirements = plugin->requirements.data();
+    definition->requirementCount = plugin->requirements.size();
     definition->start = &NativeTestPlugin::start;
     definition->stop = &NativeTestPlugin::stop;
+    definition->release = &NativeTestPlugin::release;
+    definition->self = plugin.release();
     return HAYLEN_RESULT_OK;
 }
 
-// The part lives as long as the process, since its threads may still answer after an engine stopped.
-NativeTestPlugin& NativeTestPlugin::get() {
-    static auto* plugin = new NativeTestPlugin();
-    return *plugin;
+void NativeTestPlugin::pushFrameLater(std::int32_t width, std::int32_t height, std::int32_t seed) {
+    // clang-format off
+    runLater([this, width, height, seed] { pushFrame(width, height, seed); });
+    // clang-format on
 }
 
-void NativeTestPlugin::pushFrameLater(std::int32_t width, std::int32_t height, std::int32_t seed) const {
-    std::thread worker(&NativeTestPlugin::pushFrame, this, width, height, seed);
-    worker.detach();
-}
-
-void NativeTestPlugin::pushToneLater(std::int32_t count, std::int32_t value) const {
-    std::thread worker(&NativeTestPlugin::pushTone, this, count, value);
-    worker.detach();
+void NativeTestPlugin::pushToneLater(std::int32_t count, std::int32_t value) {
+    // clang-format off
+    runLater([this, count, value] { pushTone(count, value); });
+    // clang-format on
 }
 
 bool NativeTestPlugin::isReopenRefused() const {
@@ -96,9 +93,10 @@ bool NativeTestPlugin::isReopenRefused() const {
     return videoRefused && audioRefused;
 }
 
-void NativeTestPlugin::closeScreenLater() const {
-    std::thread worker(&NativeTestPlugin::finishScreen, this, screen, true, Json{{"closed", true}, {"thread", true}});
-    worker.detach();
+void NativeTestPlugin::closeScreenLater() {
+    // clang-format off
+    runLater([this, id = screen] { finishScreen(id, true, {{"closed", true}, {"thread", true}}); });
+    // clang-format on
 }
 
 std::uint64_t NativeTestPlugin::getWindow() const {
@@ -179,18 +177,32 @@ HaylenResult NativeTestPlugin::start(void* self, const HaylenKernel*, HaylenErro
     }
 
     plugin.log("The native test part is ready.");
-    std::thread worker(&NativeTestPlugin::announce, &plugin);
-    worker.detach();
+    // clang-format off
+    plugin.runLater([&plugin] { plugin.announce(); });
+    // clang-format on
     return HAYLEN_RESULT_OK;
 }
 
 void NativeTestPlugin::stop(void* self) {
     auto& plugin = *static_cast<NativeTestPlugin*>(self);
+    plugin.threads.clear();
     while (!plugin.held.empty()) {
         plugin.setCovered(false);
     }
 
-    static_cast<const HaylenCoreLifetimesTable*>(plugin.lifetimes.table)->end(plugin.lifetimes.self, plugin.owner);
+    static_cast<const HaylenCoreLifetimesTable*>(plugin.lifetimes.table)->end(plugin.lifetimes.self, std::exchange(plugin.owner, 0));
+}
+
+// The engine stops only a part that started, so the owner that a failed start left ends here.
+void NativeTestPlugin::release(void* self) {
+    const std::unique_ptr<NativeTestPlugin> plugin(static_cast<NativeTestPlugin*>(self));
+    if (plugin->owner != 0) {
+        stop(self);
+    }
+}
+
+void NativeTestPlugin::runLater(std::function<void()> work) {
+    threads.emplace_back(std::move(work));
 }
 
 HaylenResult NativeTestPlugin::addHandlers(HaylenError* error) {
@@ -232,7 +244,7 @@ HaylenResult NativeTestPlugin::listenToErrors(HaylenError* error) {
 
 // The engine hands JSON text, which the part reads without exceptions, since none may cross the contract.
 HaylenResult NativeTestPlugin::call(void* self, const HaylenPlatformNativeCallsCall* call, HaylenError* error) {
-    const auto& plugin = *static_cast<const NativeTestPlugin*>(self);
+    auto& plugin = *static_cast<NativeTestPlugin*>(self);
     try {
         const Json params = Json::parse(view(call->params), nullptr, false);
         const auto handler = std::ranges::find(kHandlers, view(call->method), &std::pair<std::string_view, Handler>::first);
@@ -284,25 +296,27 @@ HaylenResult NativeTestPlugin::hearError(void* user, const HaylenStruct* argumen
 }
 
 // Answers from a thread of the part with the parameters it received.
-void NativeTestPlugin::echo(std::uint64_t call, const Json& params, std::span<const HaylenBytes>) const {
-    std::thread worker(&NativeTestPlugin::answerEcho, this, call, params);
-    worker.detach();
+void NativeTestPlugin::echo(std::uint64_t call, const Json& params, std::span<const HaylenBytes>) {
+    // clang-format off
+    runLater([this, call, params] { answerEcho(call, params); });
+    // clang-format on
 }
 
 // Copies the first buffer of the call for a thread of the part, which answers with those bytes and the same bytes reversed.
-void NativeTestPlugin::echoBytes(std::uint64_t call, const Json&, std::span<const HaylenBytes> buffers) const {
+void NativeTestPlugin::echoBytes(std::uint64_t call, const Json&, std::span<const HaylenBytes> buffers) {
     std::vector<std::uint8_t> bytes;
     if (!buffers.empty()) {
         const auto* first = static_cast<const std::uint8_t*>(buffers.front().data);
         bytes.assign(first, first + buffers.front().size);
     }
 
-    std::thread worker(&NativeTestPlugin::answerBytes, this, call, std::move(bytes));
-    worker.detach();
+    // clang-format off
+    runLater([this, call, copied = std::move(bytes)] { answerBytes(call, copied); });
+    // clang-format on
 }
 
 // Sends `count` batched events at once, each with one byte that counts them, which reach the app in one list.
-void NativeTestPlugin::burst(std::uint64_t call, const Json& params, std::span<const HaylenBytes>) const {
+void NativeTestPlugin::burst(std::uint64_t call, const Json& params, std::span<const HaylenBytes>) {
     const auto found = params.find("count");
     const bool hasCount = params.is_object() && found != params.end() && found->is_number_integer();
     const std::int32_t count = hasCount ? found->get<std::int32_t>() : 0;
@@ -316,12 +330,12 @@ void NativeTestPlugin::burst(std::uint64_t call, const Json& params, std::span<c
     resolve(call, true, nullptr);
 }
 
-void NativeTestPlugin::failOnPurpose(std::uint64_t call, const Json&, std::span<const HaylenBytes>) const {
+void NativeTestPlugin::failOnPurpose(std::uint64_t call, const Json&, std::span<const HaylenBytes>) {
     resolve(call, false, {{"message", "The native test failed on purpose."}, {"code", "nativeTestFailure"}, {"data", {{"reason", "requested"}}}});
 }
 
 // Leaves the call pending until the app gives it up.
-void NativeTestPlugin::wait(std::uint64_t, const Json&, std::span<const HaylenBytes>) const {}
+void NativeTestPlugin::wait(std::uint64_t, const Json&, std::span<const HaylenBytes>) {}
 
 void NativeTestPlugin::resolve(std::uint64_t call, bool ok, const Json& value, std::span<const HaylenBytes> buffers) const {
     const std::string answer = write(value);

@@ -121,7 +121,7 @@
       "structs": [
         {
           "name": "Info",
-          "documentation": "What the plugin set knows of a plugin, whose texts stay valid while the plugin is loaded.",
+          "documentation": "What the plugin set knows of a plugin, whose texts stay valid while its engine lives, or while the process lives for a plugin of the process.",
           "fields": [
             {
               "name": "id",

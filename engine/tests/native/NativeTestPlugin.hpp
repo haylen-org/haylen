@@ -2,10 +2,12 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <mutex>
 #include <span>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -16,25 +18,23 @@
 
 namespace native_test {
 
-// The engine part of the plugin `native-test`, which works through the services of the contract alone: bridge handlers that answer from threads of their own, byte buffers, batched and retained events, video and audio streams, a screen, the window of the app, covers and the errors that stop apps. The engine tests add it to the engines they play, and the test project links it into its apps and loads it into the players. The part keeps one instance for the whole process, which every engine starts and stops. Its handlers, its screen and its listener run on the frame thread, and its threads only answer calls, send events, end the screen and push frames and samples.
+// The engine part of the plugin `native-test`, which works through the services of the contract alone: bridge handlers that answer from threads of their own, byte buffers, batched and retained events, video and audio streams, a screen, the window of the app, covers and the errors that stop apps. The engine tests add it to the engines they play, and the test project links it into its apps and loads it into the players. Every engine runs a part of its own. Its handlers, its screen and its listener run on the frame thread, and its threads, which end before the engine stopped the part, only answer calls, send events, end the screen and push frames and samples.
 class NativeTestPlugin final {
   public:
     // Fills the definition of the plugin, which the entry `haylen_plugin_native_test` forwards to and the engine tests hand the plugin set.
     static HaylenResult define(const HaylenKernel* kernel, HaylenPluginDefinition* definition);
 
-    [[nodiscard]] static NativeTestPlugin& get();
-
     // Pushes a frame of `width` by `height` pixels into the video stream `pattern` of `native-test` from a thread of the part. The stream is BGRA, every pixel holds blue, green and red from the seed and an opaque alpha, and every row carries four bytes of padding.
-    void pushFrameLater(std::int32_t width, std::int32_t height, std::int32_t seed) const;
+    void pushFrameLater(std::int32_t width, std::int32_t height, std::int32_t seed);
 
     // Pushes `count` 16-bit samples of the value into the audio stream `tone` of `native-test`, mono at 8000 Hz, from a thread of the part.
-    void pushToneLater(std::int32_t count, std::int32_t value) const;
+    void pushToneLater(std::int32_t count, std::int32_t value);
 
     // Tells whether the engine refuses to open the streams of `native-test` again with another format.
     [[nodiscard]] bool isReopenRefused() const;
 
     // Ends the open panel with a result from a thread of the part, the way a native window ends when its user closes it.
-    void closeScreenLater() const;
+    void closeScreenLater();
 
     // Returns the window of the app that the native handles of the platform hand the part, or 0 on a platform without a window of the system.
     [[nodiscard]] std::uint64_t getWindow() const;
@@ -48,14 +48,12 @@ class NativeTestPlugin final {
 
   private:
     using Json = nlohmann::json;
-    using Handler = void (NativeTestPlugin::*)(std::uint64_t call, const Json& params, std::span<const HaylenBytes> buffers) const;
+    using Handler = void (NativeTestPlugin::*)(std::uint64_t call, const Json& params, std::span<const HaylenBytes> buffers);
 
     static constexpr std::string_view kId = "native-test";
     static const std::array<std::pair<std::string_view, Handler>, 5> kHandlers;
     static const HaylenPlatformBridgeHandlerTable kHandlerTable;
     static const HaylenPlatformScreenOpenerTable kOpenerTable;
-
-    NativeTestPlugin() = default;
 
     [[nodiscard]] static HaylenString text(std::string_view value) noexcept;
     [[nodiscard]] static std::string_view view(HaylenString value) noexcept;
@@ -64,6 +62,7 @@ class NativeTestPlugin final {
 
     static HaylenResult start(void* self, const HaylenKernel* kernel, HaylenError* error);
     static void stop(void* self);
+    static void release(void* self);
     static HaylenResult call(void* self, const HaylenPlatformNativeCallsCall* call, HaylenError* error);
     static void cancelCall(void* self, std::uint64_t id);
     static HaylenResult openScreen(void* self, const HaylenPlatformScreensRequest* request, HaylenError* error);
@@ -73,11 +72,14 @@ class NativeTestPlugin final {
     HaylenResult addHandlers(HaylenError* error);
     HaylenResult listenToErrors(HaylenError* error);
 
-    void echo(std::uint64_t call, const Json& params, std::span<const HaylenBytes> buffers) const;
-    void echoBytes(std::uint64_t call, const Json& params, std::span<const HaylenBytes> buffers) const;
-    void burst(std::uint64_t call, const Json& params, std::span<const HaylenBytes> buffers) const;
-    void failOnPurpose(std::uint64_t call, const Json& params, std::span<const HaylenBytes> buffers) const;
-    void wait(std::uint64_t call, const Json& params, std::span<const HaylenBytes> buffers) const;
+    // Runs the work on a thread of the part, which the stop of the part waits for.
+    void runLater(std::function<void()> work);
+
+    void echo(std::uint64_t call, const Json& params, std::span<const HaylenBytes> buffers);
+    void echoBytes(std::uint64_t call, const Json& params, std::span<const HaylenBytes> buffers);
+    void burst(std::uint64_t call, const Json& params, std::span<const HaylenBytes> buffers);
+    void failOnPurpose(std::uint64_t call, const Json& params, std::span<const HaylenBytes> buffers);
+    void wait(std::uint64_t call, const Json& params, std::span<const HaylenBytes> buffers);
 
     void resolve(std::uint64_t call, bool ok, const Json& value, std::span<const HaylenBytes> buffers = {}) const;
     // Sends an event of the part, where a retained event also waits for the next app while no app runs.
@@ -109,6 +111,7 @@ class NativeTestPlugin final {
     mutable std::mutex mutex;
     std::int32_t errorCount = 0;
     std::string lastError;
+    std::vector<std::jthread> threads;
 };
 
 } // namespace native_test

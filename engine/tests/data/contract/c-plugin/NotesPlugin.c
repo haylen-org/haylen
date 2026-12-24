@@ -8,8 +8,10 @@
 #include "haylen/contract/c/HaylenIo.h"
 #include "haylen/contract/c/HaylenPlatform.h"
 
-// What the plugin keeps while the process lives, which its definition points to: the services it requires, the type of its values, the owner of its asset type and its counts.
+// What the plugin keeps for one engine, which its definition points to: the services that it provides and requires, the type of its values, the owner of its asset type and its counts.
 typedef struct NotesState {
+    HaylenServiceProvision provisions[1];
+    HaylenServiceRequirement requirements[4];
     HaylenObject lifetimes;
     HaylenObject types;
     HaylenObject assetTypes;
@@ -252,28 +254,38 @@ static void notesStop(void* self) {
     lifetimes->end(state->lifetimes.self, state->owner);
 }
 
-// The definition and everything it points to live in static storage, so they stay valid while the plugin is loaded.
+// Ends the owner that a failed start left, and frees the state.
+static void notesRelease(void* self) {
+    NotesState* state = (NotesState*)self;
+    if (state->owner != 0) {
+        const HaylenCoreLifetimesTable* lifetimes = (const HaylenCoreLifetimesTable*)state->lifetimes.table;
+        lifetimes->end(state->lifetimes.self, state->owner);
+    }
+
+    free(state);
+}
+
+// The state of each definition holds everything that the definition points to, which `notesRelease` frees.
 HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_notes(const HaylenKernel* kernel, HaylenPluginDefinition* definition) {
-    static NotesState state;
     static const TestNotesTable table = {notesGetFinalizes, notesGetReloads, notesGetReleases, notesRetire};
-    static HaylenServiceProvision provisions[1];
-    static HaylenServiceRequirement requirements[4];
+    NotesState* state = (NotesState*)calloc(1, sizeof *state);
     (void)kernel;
+    if (state == NULL) {
+        return HAYLEN_RESULT_OUT_OF_MEMORY;
+    }
 
-    memset(provisions, 0, sizeof provisions);
-    provisions[0].service = notesText(TEST_NOTES_SERVICE);
-    provisions[0].object.table = &table;
-    provisions[0].object.self = &state;
+    state->provisions[0].service = notesText(TEST_NOTES_SERVICE);
+    state->provisions[0].object.table = &table;
+    state->provisions[0].object.self = state;
 
-    memset(requirements, 0, sizeof requirements);
-    requirements[0].service = notesText(HAYLEN_CORE_LIFETIMES_SERVICE);
-    requirements[0].resolved = &state.lifetimes;
-    requirements[1].service = notesText(HAYLEN_CORE_TYPES_SERVICE);
-    requirements[1].resolved = &state.types;
-    requirements[2].service = notesText(HAYLEN_ASSETS_TYPES_SERVICE);
-    requirements[2].resolved = &state.assetTypes;
-    requirements[3].service = notesText(HAYLEN_PLATFORM_DATA_VIEWS_SERVICE);
-    requirements[3].resolved = &state.dataViews;
+    state->requirements[0].service = notesText(HAYLEN_CORE_LIFETIMES_SERVICE);
+    state->requirements[0].resolved = &state->lifetimes;
+    state->requirements[1].service = notesText(HAYLEN_CORE_TYPES_SERVICE);
+    state->requirements[1].resolved = &state->types;
+    state->requirements[2].service = notesText(HAYLEN_ASSETS_TYPES_SERVICE);
+    state->requirements[2].resolved = &state->assetTypes;
+    state->requirements[3].service = notesText(HAYLEN_PLATFORM_DATA_VIEWS_SERVICE);
+    state->requirements[3].resolved = &state->dataViews;
 
     memset(definition, 0, sizeof *definition);
     definition->contractVersion = HAYLEN_CONTRACT_VERSION;
@@ -281,12 +293,13 @@ HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_notes(const HaylenKernel* kern
     definition->id = notesText("c-notes");
     definition->name = notesText("Notes of C");
     definition->version = notesText("1.0.0");
-    definition->provisions = provisions;
+    definition->provisions = state->provisions;
     definition->provisionCount = 1;
-    definition->requirements = requirements;
+    definition->requirements = state->requirements;
     definition->requirementCount = 4;
-    definition->self = &state;
+    definition->self = state;
     definition->start = notesStart;
     definition->stop = notesStop;
+    definition->release = notesRelease;
     return HAYLEN_RESULT_OK;
 }

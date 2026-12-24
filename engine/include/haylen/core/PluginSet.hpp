@@ -69,7 +69,7 @@ class PluginSet final {
     // Adds a plugin of the engine, whose id is `haylen.` and its context, such as `haylen.audio`, with the name of a second plugin of the context after it, such as `haylen.platform.return-hold`. Only the engine adds its built-ins and the plugins of its Lua layer this way.
     void addBuiltIn(std::unique_ptr<Plugin> plugin);
 
-    // Adds a plugin of the contract through its entry, which fills its definition at once, so a plugin built for another version of the contract or with an id that the set holds already fails here.
+    // Adds a plugin of the contract through its entry, which fills its definition at once and which the set releases once it lets the plugin go, so a plugin built for another version of the contract or with an id that the set holds already fails here.
     void add(std::string_view id, HaylenPluginEntry entry);
 
     void remove(std::string_view id);
@@ -100,10 +100,16 @@ class PluginSet final {
   private:
     friend class PluginScope;
 
+    // A plugin with its definition, which it holds once the set accepted the version of the plugin and releases when it goes.
     struct Entry {
+        Entry() = default;
+        ~Entry();
+        Entry(const Entry&) = delete;
+        Entry& operator=(const Entry&) = delete;
+
         std::string id;
-        std::unique_ptr<Plugin> face{};
-        std::unique_ptr<PluginDefinition> built{};
+        std::unique_ptr<Plugin> face;
+        std::unique_ptr<PluginDefinition> built;
         HaylenPluginDefinition definition{};
     };
 

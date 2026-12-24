@@ -215,14 +215,13 @@ class WindEngine final {
   private:
     static HaylenResult start(void* self, const HaylenKernel* kernel, HaylenError* error);
     static void stop(void* self);
+    static void release(void* self);
     static HaylenResult update(void* self, const HaylenStageContext* context, HaylenError* error);
     static HaylenResult render(void* self, const HaylenStageContext* context, HaylenError* error);
 
     void begin();
     void blow(float seconds);
     void drawGauge();
-
-    static WindEngine instance;
 
     HaylenObject lifetimes{};
     HaylenObject parameters{};
@@ -249,6 +248,8 @@ class WindEngine final {
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <memory>
+#include <utility>
 
 #include "haylen/2d/graphics/Canvases2DClient.hpp"
 #include "haylen/2d/graphics/DrawLists2DClient.hpp"
@@ -271,23 +272,21 @@ using haylen::graphics2d::Canvases2DClient;
 using haylen::graphics2d::DrawLists2DClient;
 using haylen::graphics3d::Parameters3DClient;
 
-WindEngine WindEngine::instance;
-
-// The services of both dimensions are optional, since an app may remove the graphics of one of them.
+// Each definition takes an object of its own, which `release` frees. The services of both dimensions are optional, since an app may remove the graphics of one of them.
 HaylenResult WindEngine::define(HaylenPluginDefinition* definition) {
-    instance.requirements = {{
-        {.service = ContractValues::toC(haylen::core::LifetimesClient::kName), .flags = 0, .resolved = &instance.lifetimes},
-        {.service = ContractValues::toC(haylen::core::PluginParametersClient::kName), .flags = 0, .resolved = &instance.parameters},
-        {.service = ContractValues::toC(haylen::platform::NativeRepliesClient::kName), .flags = 0, .resolved = &instance.replies},
-        {.service = ContractValues::toC(DrawLists2DClient::kName), .flags = HAYLEN_REQUIREMENT_OPTIONAL, .resolved = &instance.lists},
-        {.service = ContractValues::toC(Canvases2DClient::kName), .flags = HAYLEN_REQUIREMENT_OPTIONAL, .resolved = &instance.canvases},
-        {.service = ContractValues::toC(Parameters3DClient::kName), .flags = HAYLEN_REQUIREMENT_OPTIONAL, .resolved = &instance.parameters3d},
+    auto wind = std::make_unique<WindEngine>();
+    wind->requirements = {{
+        {.service = ContractValues::toC(haylen::core::LifetimesClient::kName), .flags = 0, .resolved = &wind->lifetimes},
+        {.service = ContractValues::toC(haylen::core::PluginParametersClient::kName), .flags = 0, .resolved = &wind->parameters},
+        {.service = ContractValues::toC(haylen::platform::NativeRepliesClient::kName), .flags = 0, .resolved = &wind->replies},
+        {.service = ContractValues::toC(DrawLists2DClient::kName), .flags = HAYLEN_REQUIREMENT_OPTIONAL, .resolved = &wind->lists},
+        {.service = ContractValues::toC(Canvases2DClient::kName), .flags = HAYLEN_REQUIREMENT_OPTIONAL, .resolved = &wind->canvases},
+        {.service = ContractValues::toC(Parameters3DClient::kName), .flags = HAYLEN_REQUIREMENT_OPTIONAL, .resolved = &wind->parameters3d},
     }};
-    instance.hooks = {};
-    instance.hooks[0].stage = ContractValues::toC(HAYLEN_STAGE_UPDATE);
-    instance.hooks[0].run = &WindEngine::update;
-    instance.hooks[1].stage = ContractValues::toC(HAYLEN_STAGE_RENDER);
-    instance.hooks[1].run = &WindEngine::render;
+    wind->hooks[0].stage = ContractValues::toC(HAYLEN_STAGE_UPDATE);
+    wind->hooks[0].run = &WindEngine::update;
+    wind->hooks[1].stage = ContractValues::toC(HAYLEN_STAGE_RENDER);
+    wind->hooks[1].run = &WindEngine::render;
 
     *definition = {};
     definition->contractVersion = HAYLEN_CONTRACT_VERSION;
@@ -295,13 +294,14 @@ HaylenResult WindEngine::define(HaylenPluginDefinition* definition) {
     definition->id = ContractValues::toC("wind");
     definition->name = ContractValues::toC("Wind");
     definition->version = ContractValues::toC("1.0.0");
-    definition->requirements = instance.requirements.data();
-    definition->requirementCount = instance.requirements.size();
-    definition->stages = instance.hooks.data();
-    definition->stageCount = instance.hooks.size();
-    definition->self = &instance;
+    definition->requirements = wind->requirements.data();
+    definition->requirementCount = wind->requirements.size();
+    definition->stages = wind->hooks.data();
+    definition->stageCount = wind->hooks.size();
     definition->start = &WindEngine::start;
     definition->stop = &WindEngine::stop;
+    definition->release = &WindEngine::release;
+    definition->self = wind.release();
     return HAYLEN_RESULT_OK;
 }
 
@@ -311,8 +311,16 @@ HaylenResult WindEngine::start(void* self, const HaylenKernel*, HaylenError* err
 
 // Everything the plugin made belongs to its owner, so its end leaves nothing behind.
 void WindEngine::stop(void* self) {
-    const auto* plugin = static_cast<const WindEngine*>(self);
-    haylen::core::LifetimesClient(plugin->lifetimes).end(plugin->owner);
+    auto* plugin = static_cast<WindEngine*>(self);
+    if (plugin->owner != 0) {
+        haylen::core::LifetimesClient(plugin->lifetimes).end(std::exchange(plugin->owner, 0));
+    }
+}
+
+// The engine stops only a part that started, so the owner that a failed start left ends here.
+void WindEngine::release(void* self) {
+    stop(self);
+    const std::unique_ptr<WindEngine> wind(static_cast<WindEngine*>(self));
 }
 
 HaylenResult WindEngine::update(void* self, const HaylenStageContext* context, HaylenError* error) {
@@ -323,13 +331,11 @@ HaylenResult WindEngine::render(void* self, const HaylenStageContext*, HaylenErr
     return ContractGuard::run(error, [self] { static_cast<WindEngine*>(self)->drawGauge(); });
 }
 
-// Every engine starts its own wind, since an app that restarts starts a new engine. The parameter has a default, so the map always holds it.
+// The parameter has a default, so the map always holds it.
 void WindEngine::begin() {
     const haylen::core::Variant values = haylen::core::PluginParametersClient(parameters).get("wind");
     strength = static_cast<float>(values.find("strength")->getNumber());
     owner = haylen::core::LifetimesClient(lifetimes).create({});
-    time = 0.0F;
-    level = 0.0F;
     if (lists.table != nullptr) {
         gauge = DrawLists2DClient(lists).create(owner, {.capacity = 1});
     }
@@ -370,9 +376,10 @@ void WindEngine::drawGauge() {
 } // namespace wind
 ```
 
-Four things in it hold for every engine part:
+Five things in it hold for every engine part:
 
-- The entry is `haylen_plugin_` with the id of the plugin, and it only fills the definition.
+- The entry is `haylen_plugin_` with the id of the plugin, and it only makes the object of the plugin and fills the definition.
+- Every definition has an object of its own and `release` frees it, since two engines may hold the plugin at once, such as those of an app and of an [embedded app](../platform/embedded-apps.md). [The object of a definition](plugins.md#the-object-of-a-definition) explains it.
 - A service that an app may leave out is optional, and its object is empty when nobody provides it.
 - What the plugin makes takes the owner of the plugin, and `stop` ends that owner.
 - The functions that the engine calls run through `core::ContractGuard`, so no C++ exception crosses the contract and a failure reaches the app as a sentence.

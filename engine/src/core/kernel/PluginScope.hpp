@@ -44,8 +44,8 @@ class PluginScope final {
         bool inherited = false;
     };
 
-    // Takes a checked set and registers its services in the registry of the scope. The scope of an engine receives the scope of the process, whose plugins started already.
-    PluginScope(PluginSet set, ServiceRegistry& registry, PluginScope* process);
+    // Registers the services of a checked set in the registry of the scope. The set outlives the scope and everything that may still hold a callback of its plugins, since its end releases them. The scope of an engine receives the scope of the process, whose plugins started already.
+    PluginScope(PluginSet& set, ServiceRegistry& registry, PluginScope* process);
     ~PluginScope();
     PluginScope(const PluginScope&) = delete;
     PluginScope& operator=(const PluginScope&) = delete;
@@ -93,7 +93,7 @@ class PluginScope final {
     void resolve(const Member& member) const;
     static void check(const Member& member, HaylenResult result, ContractGuard::Collector& collector, std::string_view step);
 
-    PluginSet set;
+    PluginSet& set;
     ServiceRegistry& registry;
     const HaylenKernel& kernel;
     std::vector<Member> members;

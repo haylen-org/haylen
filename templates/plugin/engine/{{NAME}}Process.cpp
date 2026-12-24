@@ -4,18 +4,18 @@
 
 #include "{{NAME}}Contract.hpp"
 
+#include <memory>
+
 extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_{{SYMBOL}}_process(const HaylenKernel*, HaylenPluginDefinition* definition) {
     return {{SYMBOL}}::{{NAME}}Process::define(definition);
 }
 
 namespace {{SYMBOL}} {
 
-{{NAME}}Process {{NAME}}Process::instance;
-
 // The log of the engine belongs to the kernel of the process, so the process part reaches it before any engine exists.
 HaylenResult {{NAME}}Process::define(HaylenPluginDefinition* definition) {
-    instance.requirements = {};
-    instance.requirements[0] = {.service = {{NAME}}Contract::text(HAYLEN_CORE_LOG_SERVICE), .flags = 0, .resolved = &instance.log};
+    auto plugin = std::make_unique<{{NAME}}Process>();
+    plugin->requirements[0] = {.service = {{NAME}}Contract::text(HAYLEN_CORE_LOG_SERVICE), .flags = 0, .resolved = &plugin->log};
 
     *definition = {};
     definition->contractVersion = HAYLEN_CONTRACT_VERSION;
@@ -23,16 +23,21 @@ HaylenResult {{NAME}}Process::define(HaylenPluginDefinition* definition) {
     definition->id = {{NAME}}Contract::text({{NAME}}Contract::kId);
     definition->name = {{NAME}}Contract::text("{{TITLE}}");
     definition->version = {{NAME}}Contract::text("1.0.0");
-    definition->requirements = instance.requirements.data();
-    definition->requirementCount = instance.requirements.size();
-    definition->self = &instance;
+    definition->requirements = plugin->requirements.data();
+    definition->requirementCount = plugin->requirements.size();
     definition->startProcess = &{{NAME}}Process::startProcess;
+    definition->release = &{{NAME}}Process::release;
+    definition->self = plugin.release();
     return HAYLEN_RESULT_OK;
 }
 
 HaylenResult {{NAME}}Process::startProcess(void* self, const HaylenKernel*, HaylenError* error) {
     const auto* plugin = static_cast<const {{NAME}}Process*>(self);
     return {{NAME}}Contract::write(plugin->log, "The process part of {{TITLE}} started once for the process.", error);
+}
+
+void {{NAME}}Process::release(void* self) {
+    const std::unique_ptr<{{NAME}}Process> plugin(static_cast<{{NAME}}Process*>(self));
 }
 
 } // namespace {{SYMBOL}}

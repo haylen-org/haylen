@@ -60,10 +60,12 @@ class PluginSetTest : public ::testing::Test {
     static HaylenResult enterAnotherVersion(const HaylenKernel*, HaylenPluginDefinition* definition) {
         std::memset(definition, 0, sizeof *definition);
         definition->contractVersion = HAYLEN_CONTRACT_VERSION - 1;
+        definition->release = &PluginSetTest::countRelease;
         return HAYLEN_RESULT_OK;
     }
 
-    static HaylenResult enterAndFail(const HaylenKernel*, HaylenPluginDefinition*) {
+    static HaylenResult enterAndFail(const HaylenKernel*, HaylenPluginDefinition* definition) {
+        definition->release = &PluginSetTest::countRelease;
         return HAYLEN_RESULT_UNSUPPORTED;
     }
 
@@ -71,6 +73,8 @@ class PluginSetTest : public ::testing::Test {
         std::memset(definition, 0, sizeof *definition);
         definition->contractVersion = HAYLEN_CONTRACT_VERSION;
         definition->id = {kOtherId.data(), kOtherId.size()};
+        definition->self = &releases;
+        definition->release = &PluginSetTest::countRelease;
         return HAYLEN_RESULT_OK;
     }
 
@@ -79,6 +83,10 @@ class PluginSetTest : public ::testing::Test {
         definition->contractVersion = HAYLEN_CONTRACT_VERSION;
         definition->id = {kReservedId.data(), kReservedId.size()};
         return HAYLEN_RESULT_OK;
+    }
+
+    static void countRelease(void* self) {
+        ++*static_cast<int*>(self);
     }
 
     // Expects the set to refuse the plugin that the call adds with a problem whose sentence is the text.
@@ -96,6 +104,7 @@ class PluginSetTest : public ::testing::Test {
     static constexpr std::string_view kOtherId = "test.other";
     static constexpr std::string_view kReservedId = "haylen.counter";
 
+    static inline int releases = 0;
     Kernel kernel;
     PluginSet set{kernel};
 };
@@ -112,7 +121,9 @@ TEST_F(PluginSetTest, RefusesAPluginBuiltForAnotherVersionOfTheContract) {
     EXPECT_FALSE(set.contains("test.old"));
 }
 
+// A definition whose entry failed holds nothing to release, and every other one is released once, refused or not.
 TEST_F(PluginSetTest, RefusesAnEntryThatFailsOrDefinesAnotherPlugin) {
+    releases = 0;
     try {
         set.add("test.failing", &PluginSetTest::enterAndFail);
         FAIL() << "The set took the plugin.";
@@ -128,6 +139,17 @@ TEST_F(PluginSetTest, RefusesAnEntryThatFailsOrDefinesAnotherPlugin) {
         EXPECT_EQ(error.getProblem(), PluginSet::Error::Problem::Entry);
         EXPECT_STREQ(error.what(), "The entry of the plugin \"test.named\" defines the plugin \"test.other\" instead.");
     }
+    EXPECT_EQ(releases, 1);
+
+    {
+        PluginSet refused(kernel);
+        refused.add(kOtherId, &PluginSetTest::enterAsAnotherPlugin);
+        refused.add(makePlugin("test.first", {}, {"test.Missing"}));
+        expectProblem(refused, PluginDefinition::Scope::Engine, PluginSet::Error::Problem::Missing, {"test.Missing"});
+        const PluginSet moved(std::move(refused));
+        EXPECT_EQ(releases, 1);
+    }
+    EXPECT_EQ(releases, 2);
 }
 
 TEST_F(PluginSetTest, RefusesTheReservedPrefixOutsideTheEngineAndIdsThatBreakTheGrammar) {

@@ -1,6 +1,7 @@
 #include "LoadedPart.hpp"
 
 #include <exception>
+#include <memory>
 #include <string>
 #include <utility>
 
@@ -12,7 +13,6 @@ extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_loaded_part(const Hay
 
 namespace loaded_part {
 
-LoadedPart LoadedPart::instance;
 const HaylenPlatformBridgeHandlerTable LoadedPart::kHandlerTable{&LoadedPart::call, &LoadedPart::cancel};
 
 HaylenString LoadedPart::text(std::string_view value) {
@@ -20,13 +20,12 @@ HaylenString LoadedPart::text(std::string_view value) {
 }
 
 HaylenResult LoadedPart::define(HaylenPluginDefinition* definition) {
-    instance.requirements = {};
-    instance.requirements[0] = {.service = text(HAYLEN_CORE_LIFETIMES_SERVICE), .flags = 0, .resolved = &instance.lifetimes};
-    instance.requirements[1] = {.service = text(HAYLEN_PLATFORM_BRIDGE_HANDLERS_SERVICE), .flags = 0, .resolved = &instance.handlers};
-    instance.requirements[2] = {.service = text(HAYLEN_PLATFORM_NATIVE_REPLIES_SERVICE), .flags = 0, .resolved = &instance.replies};
-    instance.hook = {};
-    instance.hook.stage = text("haylen.stage.update");
-    instance.hook.run = &LoadedPart::update;
+    auto part = std::make_unique<LoadedPart>();
+    part->requirements[0] = {.service = text(HAYLEN_CORE_LIFETIMES_SERVICE), .flags = 0, .resolved = &part->lifetimes};
+    part->requirements[1] = {.service = text(HAYLEN_PLATFORM_BRIDGE_HANDLERS_SERVICE), .flags = 0, .resolved = &part->handlers};
+    part->requirements[2] = {.service = text(HAYLEN_PLATFORM_NATIVE_REPLIES_SERVICE), .flags = 0, .resolved = &part->replies};
+    part->hook.stage = text("haylen.stage.update");
+    part->hook.run = &LoadedPart::update;
 
     *definition = {};
     definition->contractVersion = HAYLEN_CONTRACT_VERSION;
@@ -34,19 +33,19 @@ HaylenResult LoadedPart::define(HaylenPluginDefinition* definition) {
     definition->id = text(kId);
     definition->name = text("Loaded Part");
     definition->version = text("1.0.0");
-    definition->requirements = instance.requirements.data();
-    definition->requirementCount = instance.requirements.size();
-    definition->stages = &instance.hook;
+    definition->requirements = part->requirements.data();
+    definition->requirementCount = part->requirements.size();
+    definition->stages = &part->hook;
     definition->stageCount = 1;
-    definition->self = &instance;
     definition->start = &LoadedPart::start;
     definition->stop = &LoadedPart::stop;
+    definition->release = &LoadedPart::release;
+    definition->self = part.release();
     return HAYLEN_RESULT_OK;
 }
 
 HaylenResult LoadedPart::start(void* self, const HaylenKernel*, HaylenError* error) {
     auto* part = static_cast<LoadedPart*>(self);
-    part->frames = 0;
 
     HaylenCoreLifetimesOptions options{};
     options.header.type = HAYLEN_CORE_LIFETIMES_OPTIONS_TYPE;
@@ -64,6 +63,14 @@ HaylenResult LoadedPart::start(void* self, const HaylenKernel*, HaylenError* err
 void LoadedPart::stop(void* self) {
     auto* part = static_cast<LoadedPart*>(self);
     static_cast<const HaylenCoreLifetimesTable*>(part->lifetimes.table)->end(part->lifetimes.self, std::exchange(part->owner, 0));
+}
+
+// The engine stops only a part that started, so the owner that a failed start left ends here.
+void LoadedPart::release(void* self) {
+    const std::unique_ptr<LoadedPart> part(static_cast<LoadedPart*>(self));
+    if (part->owner != 0) {
+        stop(self);
+    }
 }
 
 HaylenResult LoadedPart::update(void* self, const HaylenStageContext*, HaylenError*) {

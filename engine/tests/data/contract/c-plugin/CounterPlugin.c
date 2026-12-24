@@ -1,11 +1,15 @@
 #include "CounterPlugin.h"
 
+#include <stdlib.h>
 #include <string.h>
 
 #include "haylen/contract/c/HaylenCore.h"
 
-// What the plugin keeps while the process lives, which its definition points to: the services it requires, the category of its memory, its counts, its types, its owner and its gauge.
+// What the plugin keeps for one engine, which its definition points to: the services that it provides and requires, its hook, the category of its memory, its counts, its types, its owner and its gauge.
 typedef struct CounterState {
+    HaylenServiceProvision provisions[1];
+    HaylenServiceRequirement requirements[5];
+    HaylenStageHook stages[1];
     HaylenObject log;
     HaylenObject memory;
     HaylenObject lifetimes;
@@ -149,7 +153,7 @@ static HaylenResult counterHear(void* user, const HaylenStruct* arguments, Hayle
     return HAYLEN_RESULT_OK;
 }
 
-static void counterRelease(void* user) {
+static void counterReleaseListener(void* user) {
     CounterState* state = (CounterState*)user;
     ++state->releases;
 }
@@ -240,7 +244,7 @@ static HaylenResult counterRegister(CounterState* state, HaylenError* error) {
     listen.channel = counterText("");
     hear.invoke = counterHear;
     hear.user = state;
-    hear.release = counterRelease;
+    hear.release = counterReleaseListener;
     return events->listen(state->events.self, state->tickedType, hear, &listen, error);
 }
 
@@ -283,35 +287,43 @@ static HaylenResult counterUpdate(void* self, const HaylenStageContext* context,
     return events->emit(state->events.self, event, counterText(""), &consumed, error);
 }
 
-// The definition and everything it points to live in static storage, so they stay valid while the plugin is loaded.
+// Ends the owner that a failed start left, and frees the state.
+static void counterRelease(void* self) {
+    CounterState* state = (CounterState*)self;
+    if (state->owner != 0) {
+        const HaylenCoreLifetimesTable* lifetimes = (const HaylenCoreLifetimesTable*)state->lifetimes.table;
+        lifetimes->end(state->lifetimes.self, state->owner);
+    }
+
+    free(state);
+}
+
+// The state of each definition holds everything that the definition points to, which `counterRelease` frees.
 HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_counter(const HaylenKernel* kernel, HaylenPluginDefinition* definition) {
-    static CounterState state;
     static const TestCounterTable table = {counterGetUpdates, counterGetStarts, counterGetHeard, counterGetLastCount, counterGetReleases, counterGetGauge};
-    static HaylenServiceProvision provisions[1];
-    static HaylenServiceRequirement requirements[5];
-    static HaylenStageHook stages[1];
+    CounterState* state = (CounterState*)calloc(1, sizeof *state);
     (void)kernel;
+    if (state == NULL) {
+        return HAYLEN_RESULT_OUT_OF_MEMORY;
+    }
 
-    memset(provisions, 0, sizeof provisions);
-    provisions[0].service = counterText(TEST_COUNTER_SERVICE);
-    provisions[0].object.table = &table;
-    provisions[0].object.self = &state;
+    state->provisions[0].service = counterText(TEST_COUNTER_SERVICE);
+    state->provisions[0].object.table = &table;
+    state->provisions[0].object.self = state;
 
-    memset(requirements, 0, sizeof requirements);
-    requirements[0].service = counterText(HAYLEN_CORE_LOG_SERVICE);
-    requirements[0].resolved = &state.log;
-    requirements[1].service = counterText(HAYLEN_CORE_MEMORY_SERVICE);
-    requirements[1].resolved = &state.memory;
-    requirements[2].service = counterText(HAYLEN_CORE_LIFETIMES_SERVICE);
-    requirements[2].resolved = &state.lifetimes;
-    requirements[3].service = counterText(HAYLEN_CORE_TYPES_SERVICE);
-    requirements[3].resolved = &state.types;
-    requirements[4].service = counterText(HAYLEN_CORE_EVENTS_SERVICE);
-    requirements[4].resolved = &state.events;
+    state->requirements[0].service = counterText(HAYLEN_CORE_LOG_SERVICE);
+    state->requirements[0].resolved = &state->log;
+    state->requirements[1].service = counterText(HAYLEN_CORE_MEMORY_SERVICE);
+    state->requirements[1].resolved = &state->memory;
+    state->requirements[2].service = counterText(HAYLEN_CORE_LIFETIMES_SERVICE);
+    state->requirements[2].resolved = &state->lifetimes;
+    state->requirements[3].service = counterText(HAYLEN_CORE_TYPES_SERVICE);
+    state->requirements[3].resolved = &state->types;
+    state->requirements[4].service = counterText(HAYLEN_CORE_EVENTS_SERVICE);
+    state->requirements[4].resolved = &state->events;
 
-    memset(stages, 0, sizeof stages);
-    stages[0].stage = counterText(HAYLEN_STAGE_UPDATE);
-    stages[0].run = counterUpdate;
+    state->stages[0].stage = counterText(HAYLEN_STAGE_UPDATE);
+    state->stages[0].run = counterUpdate;
 
     memset(definition, 0, sizeof *definition);
     definition->contractVersion = HAYLEN_CONTRACT_VERSION;
@@ -319,14 +331,15 @@ HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_counter(const HaylenKernel* ke
     definition->id = counterText("c-counter");
     definition->name = counterText("Counter of C");
     definition->version = counterText("1.0.0");
-    definition->provisions = provisions;
+    definition->provisions = state->provisions;
     definition->provisionCount = 1;
-    definition->requirements = requirements;
+    definition->requirements = state->requirements;
     definition->requirementCount = 5;
-    definition->stages = stages;
+    definition->stages = state->stages;
     definition->stageCount = 1;
-    definition->self = &state;
+    definition->self = state;
     definition->start = counterStart;
     definition->stop = counterStop;
+    definition->release = counterRelease;
     return HAYLEN_RESULT_OK;
 }

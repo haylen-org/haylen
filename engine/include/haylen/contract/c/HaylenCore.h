@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `64b8f37bad082c0d167b7167011d84854c7ca8602f07627c6e44b9ce545500fe`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `d3c54ae00ce9574e8a63547aac572519e8c2cdedd67e39d8b9f320db1e9b4113`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -87,7 +87,7 @@ enum HaylenCoreApplicationForm { HAYLEN_CORE_APPLICATION_FORM_SOURCE = 0, HAYLEN
 // Whether a plugin starts with each engine or once for the process.
 enum HaylenCorePluginsScope { HAYLEN_CORE_PLUGINS_SCOPE_ENGINE = 0, HAYLEN_CORE_PLUGINS_SCOPE_PROCESS = 1 };
 
-// What the plugin set knows of a plugin, whose texts stay valid while the plugin is loaded.
+// What the plugin set knows of a plugin, whose texts stay valid while its engine lives, or while the process lives for a plugin of the process.
 typedef struct HaylenCorePluginsInfo {
     HaylenStruct header;
     HaylenString id;

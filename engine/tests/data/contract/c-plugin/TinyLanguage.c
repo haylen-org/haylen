@@ -10,8 +10,10 @@
 // The most breakpoints that the debugger of the runtime keeps.
 enum { TINY_MAX_BREAKPOINTS = 8 };
 
-// What the runtime keeps while the process lives, which its definition points to: the services it requires, the owner of its kind, the debug channel of the engine of the app that plays, the breakpoints of the debugger and its counts.
+// What the runtime keeps while the process lives, which its definition points to: the services that it provides and requires, the owner of its kind, the debug channel of the engine of the app that plays, the breakpoints of the debugger and its counts.
 typedef struct TinyState {
+    HaylenServiceProvision provisions[1];
+    HaylenServiceRequirement requirements[3];
     HaylenObject log;
     HaylenObject lifetimes;
     HaylenObject applications;
@@ -323,7 +325,7 @@ static void tinyStop(void* self) {
     ++state->stops;
 }
 
-// Adds the kind `tiny` under an owner of the runtime, which ends when the process stops the runtime, and counts from zero in every process.
+// Adds the kind `tiny` under an owner of the runtime, which ends when the process stops the runtime.
 static HaylenResult tinyStartProcess(void* self, const HaylenKernel* kernel, HaylenError* error) {
     static const HaylenCoreApplicationTable applicationTable = {tinyStart, tinyReload, tinyReceiveDebugMessage, tinyDisconnectDebugger, tinyIsHalted, tinyStop};
     TinyState* state = (TinyState*)self;
@@ -336,16 +338,6 @@ static HaylenResult tinyStartProcess(void* self, const HaylenKernel* kernel, Hay
     HaylenResult result = HAYLEN_RESULT_OK;
     (void)kernel;
 
-    memset(&state->channel, 0, sizeof state->channel);
-    state->breakpointCount = 0;
-    state->resumed = 0;
-    state->halted = 0;
-    state->starts = 0;
-    state->compiledStarts = 0;
-    state->stops = 0;
-    state->lines = 0;
-    state->reloads = 0;
-    state->halts = 0;
     memset(&owner, 0, sizeof owner);
     owner.header.type = HAYLEN_CORE_LIFETIMES_OPTIONS_TYPE;
     result = lifetimes->create(state->lifetimes.self, &owner, &state->owner, error);
@@ -369,26 +361,36 @@ static void tinyStopProcess(void* self) {
     lifetimes->end(state->lifetimes.self, state->owner);
 }
 
-// The definition and everything it points to live in static storage, so they stay valid while the plugin is loaded.
+// Ends the owner that a failed start left, and frees the state.
+static void tinyRelease(void* self) {
+    TinyState* state = (TinyState*)self;
+    if (state->owner != 0) {
+        const HaylenCoreLifetimesTable* lifetimes = (const HaylenCoreLifetimesTable*)state->lifetimes.table;
+        lifetimes->end(state->lifetimes.self, state->owner);
+    }
+
+    free(state);
+}
+
+// The state of each definition holds everything that the definition points to, which `tinyRelease` frees.
 HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_tiny(const HaylenKernel* kernel, HaylenPluginDefinition* definition) {
-    static TinyState state;
     static const TestTinyTable table = {tinyGetStarts, tinyGetCompiledStarts, tinyGetStops, tinyGetLines, tinyGetReloads, tinyGetHalts};
-    static HaylenServiceProvision provisions[1];
-    static HaylenServiceRequirement requirements[3];
+    TinyState* state = (TinyState*)calloc(1, sizeof *state);
     (void)kernel;
+    if (state == NULL) {
+        return HAYLEN_RESULT_OUT_OF_MEMORY;
+    }
 
-    memset(provisions, 0, sizeof provisions);
-    provisions[0].service = tinyText(TEST_TINY_SERVICE);
-    provisions[0].object.table = &table;
-    provisions[0].object.self = &state;
+    state->provisions[0].service = tinyText(TEST_TINY_SERVICE);
+    state->provisions[0].object.table = &table;
+    state->provisions[0].object.self = state;
 
-    memset(requirements, 0, sizeof requirements);
-    requirements[0].service = tinyText(HAYLEN_CORE_LOG_SERVICE);
-    requirements[0].resolved = &state.log;
-    requirements[1].service = tinyText(HAYLEN_CORE_LIFETIMES_SERVICE);
-    requirements[1].resolved = &state.lifetimes;
-    requirements[2].service = tinyText(HAYLEN_CORE_APPLICATIONS_SERVICE);
-    requirements[2].resolved = &state.applications;
+    state->requirements[0].service = tinyText(HAYLEN_CORE_LOG_SERVICE);
+    state->requirements[0].resolved = &state->log;
+    state->requirements[1].service = tinyText(HAYLEN_CORE_LIFETIMES_SERVICE);
+    state->requirements[1].resolved = &state->lifetimes;
+    state->requirements[2].service = tinyText(HAYLEN_CORE_APPLICATIONS_SERVICE);
+    state->requirements[2].resolved = &state->applications;
 
     memset(definition, 0, sizeof *definition);
     definition->contractVersion = HAYLEN_CONTRACT_VERSION;
@@ -396,12 +398,13 @@ HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_tiny(const HaylenKernel* kerne
     definition->id = tinyText("c-tiny");
     definition->name = tinyText("Tiny language of C");
     definition->version = tinyText("1.0.0");
-    definition->provisions = provisions;
+    definition->provisions = state->provisions;
     definition->provisionCount = 1;
-    definition->requirements = requirements;
+    definition->requirements = state->requirements;
     definition->requirementCount = 3;
-    definition->self = &state;
+    definition->self = state;
     definition->startProcess = tinyStartProcess;
     definition->stopProcess = tinyStopProcess;
+    definition->release = tinyRelease;
     return HAYLEN_RESULT_OK;
 }

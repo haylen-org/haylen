@@ -264,7 +264,8 @@ typedef struct HaylenLaunchHook {
     HaylenResult (*run)(void* self, const struct HaylenKernel* kernel, HaylenError* error);
 } HaylenLaunchHook;
 
-// What the entry of a plugin fills, with the version of the contract it was built for first, so the host refuses a plugin of another version before it reads anything else. Every pointer stays valid while the plugin is loaded. The functions run on the frame thread, and `startProcess` and `stopProcess` of a plugin of the process scope on the main thread of the platform.
+// What the entry of a plugin fills, with the version of the contract it was built for first, so the host refuses a plugin of another version before it reads anything else. Every pointer stays valid until `release`, so the texts and the lists may live in the object of the plugin. The functions run on the frame thread, and `startProcess`, `stopProcess` and `release` of a plugin of the process scope on the main thread of the platform.
+// The host calls `release` exactly once for each definition that an entry filled with `HAYLEN_RESULT_OK` and whose version it accepted, also when it refuses the set or a plugin fails to start: after `stop` or `stopProcess` of a plugin that started, once every plugin let go of the objects of the others and the last callback of the engine that holds `self` ended. It frees what the entry made. The services of the engine are gone by then, so it reaches the host only to end an owner through `haylen.core.Lifetimes`, such as the one that a failed `start` left. A plugin without anything to free leaves it null.
 typedef struct HaylenPluginDefinition {
     uint32_t contractVersion;
     uint32_t scope;
@@ -287,6 +288,7 @@ typedef struct HaylenPluginDefinition {
     void (*stop)(void* self);
     HaylenResult (*startProcess)(void* self, const struct HaylenKernel* kernel, HaylenError* error);
     void (*stopProcess)(void* self);
+    void (*release)(void* self);
 } HaylenPluginDefinition;
 
 // What the host hands a plugin: the version of the contract of the engine, the interning of names and the lookup of a service by its qualified name, which fails with `HAYLEN_RESULT_NOT_FOUND` for a service without a provider.
@@ -304,7 +306,7 @@ typedef struct HaylenKernel {
 #define HAYLEN_PLUGIN_EXPORT __attribute__((visibility("default")))
 #endif
 
-// The entry of a plugin, exported with `HAYLEN_PLUGIN_EXPORT` as `haylen_plugin_` followed by its id with underscores, such as `haylen_plugin_camera_scanner` for the id `camera-scanner`. It fills its definition and does nothing else.
+// The entry of a plugin, exported with `HAYLEN_PLUGIN_EXPORT` as `haylen_plugin_` followed by its id with underscores, such as `haylen_plugin_camera_scanner` for the id `camera-scanner`. It runs once for every engine that takes the plugin, or for the process, and two engines of one process hold the same plugin at the same time, such as those of an app and of an app embedded in it, so it makes a new object for each definition that it fills, keeps no state outside that object and does nothing else.
 typedef HaylenResult (*HaylenPluginEntry)(const HaylenKernel* kernel, HaylenPluginDefinition* definition);
 
 #ifdef __cplusplus

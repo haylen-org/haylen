@@ -15,13 +15,27 @@ A plugin describes itself in a `HaylenPluginDefinition`:
 - `configSections`, the sections of `haylen.json` that the plugin reads, which the engine keeps for it instead of refusing them. The plugin reads each one as JSON text through `getSection` of the service `haylen.core.AppConfig`, and a plugin whose `plugin.json` describes its sections, as [sections of haylen.json](../platform/plugins.md#sections-of-haylenjson) explains, has them kept without naming them here.
 - `stages`, the hooks that run in the stages of each frame, and `launchHooks`, the hooks of the launch phases of the process.
 - `start` and `stop`, and for a plugin of the process `startProcess` and `stopProcess`.
+- `self`, the object of the plugin, which every function of the definition receives, and `release`, which frees it, as [the object of a definition](#the-object-of-a-definition) describes.
 
-A plugin enters through one function of C named after its id, whose dashes and dots become underscores, which fills the definition and does nothing else. Every declaration of the entry carries `HAYLEN_PLUGIN_EXPORT` of `HaylenContract.h`, which exports it from the library that holds it, whichever symbols the build of the library hides, so a player that loads the library finds the entry by its name.
+A plugin enters through one function of C named after its id, whose dashes and dots become underscores, which makes the object of the plugin, fills the definition and does nothing else. Every declaration of the entry carries `HAYLEN_PLUGIN_EXPORT` of `HaylenContract.h`, which exports it from the library that holds it, whichever symbols the build of the library hides, so a player that loads the library finds the entry by its name.
 
 ```c
 // The id "c-counter" makes the symbol haylen_plugin_c_counter.
 HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_counter(const HaylenKernel* kernel, HaylenPluginDefinition* definition);
 ```
+
+### The object of a definition
+
+The entry runs once for every engine that takes the plugin, and once for the process for a plugin of the process scope. Two engines of one process hold the same plugin at the same time when an app [embeds another app](../platform/embedded-apps.md) that lists it, so the entry makes a new object for each definition and the plugin keeps nothing outside that object, no global and no `static` that changes. What has to outlive an engine, such as the session of a store, belongs to a plugin of the [process scope](#scopes), which the plugin of the engine reaches through a service.
+
+The function `release` frees the object. The host calls it exactly once for each definition that the entry filled with `HAYLEN_RESULT_OK` and whose version it accepts:
+
+- It runs after `stop`, or `stopProcess`, of a plugin that started, once every plugin let go of the objects of the others and the last callback that holds `self` ended.
+- It also runs when the host refuses the set or another plugin fails to start, for a plugin that never started. The host calls `stop` only on a plugin that started, so `release` also ends the owner that a failed `start` left.
+- The services of the engine are gone by then, besides `haylen.core.Lifetimes`, so threads of the plugin end in `stop`.
+- Every pointer of the definition stays valid until `release`, so the texts, the services and the hooks may live in the object.
+
+A plugin with nothing to free, such as one of constant tables alone, leaves `release` null. A plugin of C++ needs none, since the plugin set owns its `core::Plugin`.
 
 ## A plugin of C++
 
@@ -157,31 +171,28 @@ const HaylenHandle handle = hooks.add(haylen::core::Stages::kUpdate, {.plugin = 
 
 ## A plugin of C
 
-A plugin of C fills the definition with its own tables and functions, and keeps everything the definition points to for as long as it is loaded. The test plugin of the engine in `engine/tests/data/contract/c-plugin/` is a complete example, compiled as C11, which requires the log and the memory of the kernel, provides a service of its own and hooks the update stage.
+A plugin of C fills the definition with its own tables and functions, and keeps everything that the definition points to in its object until `release` frees it. The test plugin of the engine in `engine/tests/data/contract/c-plugin/` is a complete example, compiled as C11, which requires the log and the memory of the kernel, provides a service of its own and hooks the update stage.
 
 ```c
 HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_counter(const HaylenKernel* kernel, HaylenPluginDefinition* definition) {
-    static CounterState state;
     static const TestCounterTable table = {counterGetUpdates, counterGetStarts};
-    static HaylenServiceProvision provisions[1];
-    static HaylenServiceRequirement requirements[2];
-    static HaylenStageHook stages[1];
+    CounterState* state = (CounterState*)calloc(1, sizeof *state);
     (void)kernel;
+    if (state == NULL) {
+        return HAYLEN_RESULT_OUT_OF_MEMORY;
+    }
 
-    memset(provisions, 0, sizeof provisions);
-    provisions[0].service = counterText(TEST_COUNTER_SERVICE);
-    provisions[0].object.table = &table;
-    provisions[0].object.self = &state;
+    state->provisions[0].service = counterText(TEST_COUNTER_SERVICE);
+    state->provisions[0].object.table = &table;
+    state->provisions[0].object.self = state;
 
-    memset(requirements, 0, sizeof requirements);
-    requirements[0].service = counterText(HAYLEN_CORE_LOG_SERVICE);
-    requirements[0].resolved = &state.log;
-    requirements[1].service = counterText(HAYLEN_CORE_MEMORY_SERVICE);
-    requirements[1].resolved = &state.memory;
+    state->requirements[0].service = counterText(HAYLEN_CORE_LOG_SERVICE);
+    state->requirements[0].resolved = &state->log;
+    state->requirements[1].service = counterText(HAYLEN_CORE_MEMORY_SERVICE);
+    state->requirements[1].resolved = &state->memory;
 
-    memset(stages, 0, sizeof stages);
-    stages[0].stage = counterText(HAYLEN_STAGE_UPDATE);
-    stages[0].run = counterUpdate;
+    state->stages[0].stage = counterText(HAYLEN_STAGE_UPDATE);
+    state->stages[0].run = counterUpdate;
 
     memset(definition, 0, sizeof *definition);
     definition->contractVersion = HAYLEN_CONTRACT_VERSION;
@@ -189,15 +200,16 @@ HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_counter(const HaylenKernel* ke
     definition->id = counterText("c-counter");
     definition->name = counterText("Counter of C");
     definition->version = counterText("1.0.0");
-    definition->provisions = provisions;
+    definition->provisions = state->provisions;
     definition->provisionCount = 1;
-    definition->requirements = requirements;
+    definition->requirements = state->requirements;
     definition->requirementCount = 2;
-    definition->stages = stages;
+    definition->stages = state->stages;
     definition->stageCount = 1;
-    definition->self = &state;
+    definition->self = state;
     definition->start = counterStart;
     definition->stop = counterStop;
+    definition->release = free;
     return HAYLEN_RESULT_OK;
 }
 ```
