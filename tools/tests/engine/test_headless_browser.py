@@ -1,6 +1,4 @@
-import contextlib
 import os
-import signal
 import sys
 import tempfile
 import textwrap
@@ -20,26 +18,41 @@ class HeadlessBrowserTest:
     @pytest.mark.skipif(sys.platform == "win32", reason="The browser of the test is a shell script.")
     def test_asks_the_browser_alone_to_end_and_removes_the_profile_once_its_helpers_ended(self, tmp_path, monkeypatch):
         # Chrome ends its helpers itself, and a request to end that reaches every helper makes it take seconds to end and dump itself, which can leave it stopped for good.
-        # The helper writes the profile until it ends, as the helpers of Chrome do while it exits, and records which request reached it.
-        # The browser and its helper handle their requests to end before the browser names its port, as Chrome does once it listens, so no request reaches a process that would still end by default.
+        # The helper writes the profile as it ends, as the helpers of Chrome do, and then records the request that reached it, so the record tells that it came to its end before the profile went away.
+        # Both block their requests to end before the browser names its port and take them with a wait, so no request arrives before the process listens for it.
         chrome = tmp_path / "chrome"
-        helper = tmp_path / "helper"
-        requests = tmp_path / "requests"
-        script = f"""\
-            #!/bin/sh
-            for argument in "$@"; do
-                case "$argument" in --user-data-dir=*) profile="${{argument#--user-data-dir=}}" ;; esac
-            done
-            trap 'kill -USR1 $(cat "{helper}"); kill $sleeper; exit 0' TERM
-            sh -c 'trap "echo TERM >> \\"$2\\"; exit" TERM; trap "echo USR1 >> \\"$2\\"; sleep 0.3; touch \\"$1/late\\"; exit" USR1; echo $$ > "$3.new"; mv "$3.new" "$3"; while :; do sleep 0.05; done' helper "$profile" "{requests}" "{helper}" &
-            while [ ! -f "{helper}" ]; do sleep 0.01; done
-            sleep 60 &
-            sleeper=$!
-            printf '9222\\n/devtools/browser/test' > "$profile/DevToolsActivePort"
-            wait $sleeper
-            """
-        chrome.write_text(textwrap.dedent(script), encoding="utf-8")
+        browser = tmp_path / "browser.py"
+        helper = tmp_path / "helper.py"
+        request = tmp_path / "request"
+        chrome.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{browser}" "$@"\n', encoding="utf-8")
         chrome.chmod(0o755)
+        script = f"""\
+            import signal
+            import subprocess
+            import sys
+            from pathlib import Path
+
+            signal.pthread_sigmask(signal.SIG_BLOCK, {{signal.SIGTERM, signal.SIGUSR1}})
+            profile = next(argument.partition("=")[2] for argument in sys.argv if argument.startswith("--user-data-dir="))
+            helper = subprocess.Popen([sys.executable, {str(helper)!r}, profile])
+            Path(profile, "DevToolsActivePort").write_text("9222\\n/devtools/browser/test")
+            signal.sigwait({{signal.SIGTERM}})
+            helper.send_signal(signal.SIGUSR1)
+            """
+        browser.write_text(textwrap.dedent(script), encoding="utf-8")
+        script = f"""\
+            import signal
+            import sys
+            import time
+            from pathlib import Path
+
+            signal.alarm(60)
+            request = signal.sigwait({{signal.SIGTERM, signal.SIGUSR1}})
+            time.sleep(0.3)
+            Path(sys.argv[1], "late").touch()
+            Path({str(request)!r}).write_text(request.name)
+            """
+        helper.write_text(textwrap.dedent(script), encoding="utf-8")
         profile = tmp_path / "profile"
         profile.mkdir()
         monkeypatch.setattr(tempfile, "mkdtemp", lambda: str(profile))
@@ -47,15 +60,8 @@ class HeadlessBrowserTest:
         context = RecordedCommands(tmp_path, {**os.environ, "HAYLEN_CHROME": str(chrome)}).context
         with HeadlessBrowser(context, [], "the test") as port:
             assert port == 9222
-            helper_id = int(helper.read_text(encoding="utf-8"))
-        try:
-            with pytest.raises(ProcessLookupError):
-                os.kill(helper_id, 0)
-            assert not profile.exists()
-            assert requests.read_text(encoding="utf-8") == "USR1\n"
-        finally:
-            with contextlib.suppress(ProcessLookupError):
-                os.kill(helper_id, signal.SIGKILL)
+        assert request.read_text(encoding="utf-8") == "SIGUSR1"
+        assert not profile.exists()
 
     @pytest.mark.skipif(sys.platform == "win32", reason="The browser of the test is a shell script.")
     def test_kills_a_browser_that_does_not_end_and_fails_with_its_output(self, tmp_path, monkeypatch):
