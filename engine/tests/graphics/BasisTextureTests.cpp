@@ -160,6 +160,11 @@ TEST_F(BasisTextureTest, RefusesADamagedFileAndAFormatItDoesNotTranscode) {
     std::vector<std::uint8_t> cut = file("basis-opaque-etc1s.ktx2");
     cut.resize(cut.size() - 40);
     EXPECT_EQ(refusal(cut), "The texture \"textures/crate.ktx2\" is damaged, or it holds what Basis Universal does not transcode.");
+
+    // The header says that the levels are not supercompressed, while the level index gives them another size once they are read.
+    std::vector<std::uint8_t> lying = file("basis-alpha-uastc.ktx2");
+    lying.at(44) = 0;
+    EXPECT_EQ(refusal(lying), "The texture \"textures/crate.ktx2\" is damaged, or it holds what Basis Universal does not transcode.");
     EXPECT_EQ(refusal(file("basis-opaque-xuastc.ktx2")), "The texture \"textures/crate.ktx2\" holds a format of Basis Universal that Haylen does not transcode. Encode it in ETC1S, UASTC, UASTC HDR 4x4, ASTC HDR 6x6 or UASTC HDR 6x6.");
 }
 

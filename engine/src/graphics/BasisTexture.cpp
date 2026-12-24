@@ -73,6 +73,15 @@ KtxTexture BasisTexture::transcode(std::span<const std::uint8_t> encoded, const 
         throw std::runtime_error(damaged);
     }
 
+    // The transcoder asserts that a level without supercompression declares the bytes that it takes, so a file that lies about them ends here.
+    if (transcoder.get_header().m_supercompression_scheme == basist::KTX2_SS_NONE) {
+        for (const basist::ktx2_level_index& level : transcoder.get_level_index()) {
+            if (level.m_byte_length.get_uint64() != level.m_uncompressed_byte_length.get_uint64()) {
+                throw std::runtime_error(damaged);
+            }
+        }
+    }
+
     Kind kind = transcoder.get_has_alpha() != 0 ? Kind::Alpha : Kind::Opaque;
     if (transcoder.is_hdr_4x4()) {
         kind = Kind::Hdr4x4;
