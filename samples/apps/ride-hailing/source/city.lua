@@ -144,8 +144,8 @@ function City:connected(column, row, nextColumn, nextRow)
     return true
 end
 
--- Returns the corners of the shortest route between two corners as a flat list of x and y pairs, found with A* over the street grid. A corner in the river moves to the bank above it.
-function City:route(fromColumn, fromRow, toColumn, toRow)
+-- Returns the corners of the shortest route between two corners as a flat list of x and y pairs, found with A* over the street grid. A corner in the river moves to the bank above it. A car that comes from the next corner at `behindColumn` and `behindRow` never turns around toward it, so its route goes around a block instead.
+function City:route(fromColumn, fromRow, toColumn, toRow, behindColumn, behindRow)
     if fromRow == City.riverRow then
         fromRow = fromRow - 1
     end
@@ -183,7 +183,8 @@ function City:route(fromColumn, fromRow, toColumn, toRow)
             local nextColumn, nextRow = column + step[1], row + step[2]
             if nextColumn >= 0 and nextColumn < count and nextRow >= 0 and nextRow < count and self:connected(column, row, nextColumn, nextRow) then
                 local next = key(nextColumn, nextRow)
-                if not closed[next] then
+                local turnsAround = current == start and nextColumn == behindColumn and nextRow == behindRow
+                if not closed[next] and not turnsAround then
                     local nextX, nextY = self:corner(nextColumn, nextRow)
                     local tentative = cost[current] + math.abs(nextX - x) + math.abs(nextY - y)
                     if cost[next] == nil or tentative < cost[next] then

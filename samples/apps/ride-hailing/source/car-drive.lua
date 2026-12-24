@@ -39,15 +39,17 @@ function CarDrive:startCorner()
     return city:lineAt(true, route[next]), city:lineAt(false, route[next + 1])
 end
 
--- Returns the corners of the route from the car to the corner at a column and a row, as flat x and y pairs that turn at every corner but the ends: through the next corner while the car drives, so the car never turns in the middle of a block.
+-- Returns the corners of the route from the car to the corner at a column and a row, as flat x and y pairs that turn at every corner but the ends: through the next corner while the car drives and never back the way it came, so the car never turns around in the middle of a street.
 function CarDrive:routeTo(column, row)
     local fromColumn, fromRow = self:startCorner()
-    local points = Rides.city:route(fromColumn, fromRow, column, row)
-    if self:isDriving() then
-        table.insert(points, 1, self.y)
-        table.insert(points, 1, self.x)
+    if not self:isDriving() then
+        return CarDrive.straighten((Rides.city:route(fromColumn, fromRow, column, row)))
     end
 
+    local alongX, alongY = self:roadDirection()
+    local points = Rides.city:route(fromColumn, fromRow, column, row, fromColumn - math.tointeger(alongX), fromRow - math.tointeger(alongY))
+    table.insert(points, 1, self.y)
+    table.insert(points, 1, self.x)
     return CarDrive.straighten(points)
 end
 
