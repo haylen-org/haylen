@@ -766,6 +766,37 @@ TEST_F(Renderer3DViewsTest, ShowsTheImageOfTheFrameBeforeOnAMirrorThatSeesItself
     EXPECT_GE(countDrawingPasses(), 5);
 }
 
+// A view that opens beside another one, such as a small map, waits for its own pipelines alone, so the view that the person already sees stays on the screen instead of going blank until they compiled.
+TEST_F(Renderer3DViewsTest, KeepsAViewOnTheScreenWhileAViewThatOpensBeforeItWaitsForItsPipelines) {
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    const auto map = std::make_shared<RenderWorld3D>();
+    static_cast<void>(map->add({.mesh = mesh, .materials = {Material3D::create({.alphaMode = Material3D::AlphaMode::Blend})}}));
+    bool opened = false;
+    // clang-format off
+    drawEachFrame([this, &map, &opened](core::Engine&) {
+        if (opened) {
+            getRenderer().render(map, left);
+        }
+
+        getRenderer().render(world, right);
+    });
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([this] { return fixture.engine().isFrameComplete() && getRenderer().getStats().views == 1; }));
+    EXPECT_EQ(getGpu().getLastFrame().passes.back().draws, 1);
+
+    getGpu().holdPipelines(true);
+    opened = true;
+    fixture.frames(2);
+    EXPECT_TRUE(getRenderer().isCompilingPipelines());
+    EXPECT_EQ(getGpu().getLastFrame().passes.back().draws, 1) << "The view that was ready went blank with the one that waits.";
+
+    getGpu().holdPipelines(false);
+    fixture.frames(2);
+    EXPECT_FALSE(getRenderer().isCompilingPipelines());
+    EXPECT_EQ(getGpu().getLastFrame().passes.back().draws, 2);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 // The views of a group camera and of a render target that keeps its depth draw the same frame again without allocating.
 TEST_F(Renderer3DViewsTest, DrawsGroupsAndTargetDepthWithoutAllocating) {
     for (int index = 0; index < 20; ++index) {

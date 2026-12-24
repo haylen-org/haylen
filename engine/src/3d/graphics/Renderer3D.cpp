@@ -2354,6 +2354,7 @@ struct Renderer3D::State {
     [[nodiscard]] static Camera3D makePickCamera(const Camera3D& camera, std::uint32_t layers);
     void drawNextSky(graphics::FrameSource& source);
     void drawNextCapture(graphics::FrameSource& source);
+    [[nodiscard]] bool isWaiting(const View& view, std::size_t before) const noexcept;
     void renderView(View& view);
     void renderPreparation(View& view);
     [[nodiscard]] static Camera3D makeSkyCamera(const Camera3D& camera, std::size_t face);
@@ -2593,6 +2594,7 @@ struct Renderer3D::State {
     void reserveIndices(std::size_t count);
     void preskinCasters();
     void drawShadows(View& view);
+    void drawCascades(const View& leader);
     void drawLocalShadows();
     [[nodiscard]] bool keepsTile(std::size_t index, std::size_t before);
     void drawCasters(const ShadowPlanner3D::Tile& tile, std::span<const Draw> casters, const View& view, const Stream& stream, bool moments);
@@ -2903,6 +2905,10 @@ struct Renderer3D::State {
     std::optional<graphics::Shader> screenShadowsShader;
     bool localDrawn = false;
     bool preparedShadowsWait = false;
+
+    // Whether casters of the tiles that every view reads, and of the cascades that `shadowsHeld` names, wait for their pipelines in this frame.
+    bool localShadowsWait = false;
+    bool cascadesWait = false;
 
     std::optional<graphics::Shader> meshShader;
     // The standard surface, the surface shaders of the engine that the app carries and the package of the blocks of the library that none of them reads, whose bindings of the shader library every surface shader that the renderer draws declares alike.
@@ -9299,6 +9305,13 @@ void Renderer3D::State::drawShadows(View& view) {
     }
 
     shadowsHeld = view.leader + 1;
+    const std::size_t waited = stats.waitingDraws;
+    drawCascades(leader);
+    cascadesWait = stats.waitingDraws > waited;
+}
+
+void Renderer3D::State::drawCascades(const View& leader) {
+    const ShadowPlanner3D::Plan& plan = leader.shadows;
     if (isMoments(plan.cascades[0].filter)) {
         for (std::size_t cascade = 0; cascade < plan.cascadeCount; ++cascade) {
             drawMoments(plan.cascades[cascade], leader.casters[cascade], leader, leader.stream);
@@ -9452,6 +9465,7 @@ void Renderer3D::State::drawLocalShadows() {
     }
 
     localDrawn = true;
+    const std::size_t waited = stats.waitingDraws;
     const std::span<const ShadowCache3D::Entry> entries = shadowCache.getEntries();
     const bool depths = std::ranges::any_of(entries, [](const ShadowCache3D::Entry& entry) { return entry.isDirty() && !isMoments(entry.tile.filter); });
     if (depths) {
@@ -9508,6 +9522,8 @@ void Renderer3D::State::drawLocalShadows() {
             shadowCache.markDrawn(index);
         }
     }
+
+    localShadowsWait = stats.waitingDraws > waited;
 }
 
 // A tile of the atlas clears to the farthest depth through one triangle over it that writes that depth everywhere, since its pass keeps the other tiles.
@@ -16007,6 +16023,7 @@ void Renderer3D::beginFrame(graphics::FrameComposer&) {
     state->drawing = true;
     state->waitedForShaders = false;
     state->localDrawn = false;
+    state->localShadowsWait = false;
     state->preparedShadowsWait = false;
     state->forgetParameters();
     state->stats = {};
@@ -16389,7 +16406,7 @@ void Renderer3D::State::renderPreparation(View& view) {
     const std::size_t waited = stats.waitingDraws;
     prepareCasters(view);
     renderView(view);
-    view.waiting = view.waiting || preparedShadowsWait || view.awaitsSky;
+    view.waiting = view.waiting || stats.waitingDraws > waited || preparedShadowsWait || view.awaitsSky;
     stats.waitingDraws = waited;
 }
 
@@ -16426,7 +16443,15 @@ void Renderer3D::State::renderImpostor(View& view) {
     composer.popDebugGroup();
 }
 
+// A view waits for its own draws and for the shadows that it reads, whichever view draws them, and never for the draws of another view.
+bool Renderer3D::State::isWaiting(const View& view, std::size_t before) const noexcept {
+    const bool shadowsWait = localShadowsWait || (cascadesWait && shadowsHeld == view.leader + 1);
+    return shadowsWait || stats.waitingDraws > before;
+}
+
 void Renderer3D::State::renderView(View& view) {
+    const std::size_t before = stats.waitingDraws;
+
     // The second eye of a pair that the first eye drew in passes of two views shows the second layer of the light that the steps of the first left, and draws only the depth of its target.
     composer.pushDebugGroup("haylen-view3d");
     if (view.eyeLayer == 1) {
@@ -16436,7 +16461,7 @@ void Renderer3D::State::renderView(View& view) {
         view.untoned = {};
         drawTargetDepth(view);
         composer.popDebugGroup();
-        view.waiting = first.waiting || stats.waitingDraws > 0;
+        view.waiting = first.waiting || stats.waitingDraws > before;
         return;
     }
 
@@ -16461,11 +16486,11 @@ void Renderer3D::State::renderView(View& view) {
     stats.waitingDraws += view.awaitsFog ? 1U : 0U;
     composer.pushDebugGroup("haylen-gbuffer3d");
     drawSurfaces(view);
-    if (view.anchorCamera != nullptr && stats.waitingDraws == 0) {
+    if (view.anchorCamera != nullptr && !isWaiting(view, before)) {
         anchors.measure({.composer = composer, .shaders = shaders, .camera = *view.anchorCamera, .depth = view.surfaceDepths[view.depthIndex].get(), .farDepth = depth.reversedDepth ? 0.0F : 1.0F, .viewMatrix = view.viewMatrix, .reconstruction = makeReconstruction(view)});
     }
 
-    if (view.sceneDepth && stats.waitingDraws == 0) {
+    if (view.sceneDepth && !isWaiting(view, before)) {
         sceneDepths.draw({.composer = composer, .shaders = shaders, .target = *view.sceneDepth, .depth = view.surfaceDepths[view.depthIndex].get(), .layered = view.eyeLayer == 0, .farDepth = depth.reversedDepth ? 0.0F : 1.0F, .viewMatrix = view.viewMatrix, .reconstruction = makeReconstruction(view)});
     }
 
@@ -16493,8 +16518,8 @@ void Renderer3D::State::renderView(View& view) {
 
     answerLevels(view);
 
-    // A view of a frame that skipped draws whose pipelines still compile shows nothing, keeps no light, exposure or depth of its target from the frame and starts its history over, so the frame shows no surface missing.
-    if (stats.waitingDraws > 0) {
+    // A view that skipped draws whose pipelines still compile shows nothing, keeps no light, exposure or depth of its target from the frame and starts its history over, so it shows no surface missing.
+    if (isWaiting(view, before)) {
         view.waiting = true;
         view.drawnFrame = 0;
         composer.popDebugGroup();
@@ -16522,7 +16547,7 @@ void Renderer3D::State::renderView(View& view) {
     composer.popDebugGroup();
 
     // A view whose casters of the depth of its target waited keeps its light and its history, and lands nothing in its target. A view of a capture also waits for the first light of the reflection probes that it sees, so every tile of an image shows them.
-    view.waiting = stats.waitingDraws > 0 || (view.capture != 0 && (view.awaitsSky || reflectionProbes.isWaiting() || lightProbeGrids.isWaiting()));
+    view.waiting = isWaiting(view, before) || (view.capture != 0 && (view.awaitsSky || reflectionProbes.isWaiting() || lightProbeGrids.isWaiting()));
 }
 
 void Renderer3D::setFrameSeconds(float seconds) noexcept {
