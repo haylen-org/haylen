@@ -5,6 +5,8 @@
 #include <numbers>
 #include <stdexcept>
 
+#include "haylen/core/TypeBuilder.hpp"
+
 namespace haylen::audio {
 
 Filter::Filter(Kind value, const Settings& settings) : kind(value), cutoff(settings.cutoff), q(settings.q), gain(settings.gain) {
@@ -15,6 +17,14 @@ Filter::Filter(Kind value, const Settings& settings) : kind(value), cutoff(setti
     if (settings.gain != 0.0F && !hasGain()) {
         throw std::invalid_argument("Only peak and shelf filters have a gain.");
     }
+}
+
+void Filter::describe(core::TypeBuilder<Filter>& type) {
+    type.name("Filter").base<Effect>();
+    type.property<&Filter::getKind>("kind");
+    type.property<&Filter::getCutoff, &Filter::setCutoff>("cutoff", {.flags = {.animate = true}});
+    type.property<&Filter::getQ, &Filter::setQ>("q", {.flags = {.animate = true}});
+    type.property<&Filter::getGain, &Filter::setGain>("gain", {.flags = {.animate = true}});
 }
 
 void Filter::setCutoff(float value) {

@@ -328,9 +328,11 @@ set(HAYLEN_ENGINE_SOURCES
   src/audio/Effect.cpp
   src/audio/EarlyReflections.cpp
   src/audio/EffectChain.cpp
+  src/audio/EffectFactory.cpp
   src/audio/EffectNode.cpp
   src/audio/EffectObject.cpp
   src/audio/EffectRules.cpp
+  src/audio/EffectsService.cpp
   src/audio/Emitter.cpp
   src/audio/Fft.cpp
   src/audio/Filter.cpp

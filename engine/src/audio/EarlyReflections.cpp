@@ -6,6 +6,7 @@
 #include <string>
 
 #include "audio/EffectRules.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 
 namespace haylen::audio {
 
@@ -14,6 +15,14 @@ EarlyReflections::EarlyReflections(const Settings& settings) : roomSize(settings
     requireShare(settings.damping, "damping");
     EffectRules::requireLevel(settings.wet, "Early reflections need a wet level of 0 or more.");
     EffectRules::requireLevel(settings.dry, "Early reflections need a dry level of 0 or more.");
+}
+
+void EarlyReflections::describe(core::TypeBuilder<EarlyReflections>& type) {
+    type.name("EarlyReflections").base<Effect>();
+    type.property<&EarlyReflections::getRoomSize, &EarlyReflections::setRoomSize>("roomSize", {.flags = {.animate = true}});
+    type.property<&EarlyReflections::getDamping, &EarlyReflections::setDamping>("damping", {.flags = {.animate = true}});
+    type.property<&EarlyReflections::getWet, &EarlyReflections::setWet>("wet", {.flags = {.animate = true}});
+    type.property<&EarlyReflections::getDry, &EarlyReflections::setDry>("dry", {.flags = {.animate = true}});
 }
 
 void EarlyReflections::setRoomSize(float value) {

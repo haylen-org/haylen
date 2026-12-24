@@ -5,12 +5,19 @@
 #include <numbers>
 
 #include "audio/EffectRules.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 
 namespace haylen::audio {
 
 Gain::Gain(const Settings& settings) {
     setVolume(settings.volume);
     setPan(settings.pan);
+}
+
+void Gain::describe(core::TypeBuilder<Gain>& type) {
+    type.name("Gain").base<Effect>();
+    type.property<&Gain::getVolume, &Gain::setVolume>("volume", {.flags = {.animate = true}});
+    type.property<&Gain::getPan, &Gain::setPan>("pan", {.flags = {.animate = true}});
 }
 
 void Gain::setVolume(float value) {

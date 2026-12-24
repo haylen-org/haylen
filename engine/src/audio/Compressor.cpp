@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "audio/EffectRules.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 
 namespace haylen::audio {
 
@@ -14,6 +15,17 @@ Compressor::Compressor(const Settings& settings) {
     setAttack(settings.attack);
     setRelease(settings.release);
     setMakeup(settings.makeup);
+}
+
+void Compressor::describe(core::TypeBuilder<Compressor>& type) {
+    type.name("Compressor").base<Effect>();
+    type.property<&Compressor::getThreshold, &Compressor::setThreshold>("threshold", {.flags = {.animate = true}});
+    type.property<&Compressor::getRatio, &Compressor::setRatio>("ratio", {.flags = {.animate = true}});
+    type.property<&Compressor::getKnee, &Compressor::setKnee>("knee", {.flags = {.animate = true}});
+    type.property<&Compressor::getAttack, &Compressor::setAttack>("attack", {.flags = {.animate = true}});
+    type.property<&Compressor::getRelease, &Compressor::setRelease>("release", {.flags = {.animate = true}});
+    type.property<&Compressor::getMakeup, &Compressor::setMakeup>("makeup", {.flags = {.animate = true}});
+    type.property<&Compressor::getReduction>("reduction");
 }
 
 void Compressor::setThreshold(float value) {

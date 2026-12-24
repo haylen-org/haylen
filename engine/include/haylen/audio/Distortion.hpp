@@ -7,6 +7,10 @@
 #include "haylen/audio/Effect.hpp"
 #include "haylen/core/EnumTable.hpp"
 
+namespace haylen::core {
+template <typename T> class TypeBuilder;
+}
+
 namespace haylen::audio {
 
 // Bends the wave so loud parts flatten, which adds the harmonics of an overdriven amplifier. The drive in decibels, from 0 to 48, lifts the input into the curve, the shape `Soft` rounds the peaks with a hyperbolic tangent and `Hard` cuts them flat at full scale, and the result mixes at the wet level over the input at the dry level.
@@ -25,6 +29,9 @@ class Distortion final : public Effect {
     };
 
     explicit Distortion(const Settings& settings);
+
+    // Describes the effect to the type registry, with its settings as properties.
+    static void describe(core::TypeBuilder<Distortion>& type);
 
     [[nodiscard]] Shape getShape() const noexcept {
         return shape.load(std::memory_order_relaxed);

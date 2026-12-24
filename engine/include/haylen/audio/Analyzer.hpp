@@ -11,6 +11,10 @@
 
 #include "haylen/audio/Effect.hpp"
 
+namespace haylen::core {
+template <typename T> class TypeBuilder;
+}
+
 namespace haylen::audio {
 
 class Fft;
@@ -31,6 +35,9 @@ class Analyzer final : public Effect {
 
     explicit Analyzer(const Settings& settings);
     ~Analyzer() override;
+
+    // Describes the effect to the type registry, with its settings and the format of its spectrum as properties.
+    static void describe(core::TypeBuilder<Analyzer>& type);
 
     [[nodiscard]] std::uint32_t getSize() const noexcept {
         return size;

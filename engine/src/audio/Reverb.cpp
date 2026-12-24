@@ -4,6 +4,7 @@
 #include <string>
 
 #include "audio/Freeverb.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 
 namespace haylen::audio {
 
@@ -16,6 +17,15 @@ Reverb::Reverb(const Settings& settings) : roomSize(settings.roomSize), damping(
 }
 
 Reverb::~Reverb() = default;
+
+void Reverb::describe(core::TypeBuilder<Reverb>& type) {
+    type.name("Reverb").base<Effect>();
+    type.property<&Reverb::getRoomSize, &Reverb::setRoomSize>("roomSize", {.flags = {.animate = true}});
+    type.property<&Reverb::getDamping, &Reverb::setDamping>("damping", {.flags = {.animate = true}});
+    type.property<&Reverb::getWidth, &Reverb::setWidth>("width", {.flags = {.animate = true}});
+    type.property<&Reverb::getWet, &Reverb::setWet>("wet", {.flags = {.animate = true}});
+    type.property<&Reverb::getDry, &Reverb::setDry>("dry", {.flags = {.animate = true}});
+}
 
 void Reverb::setRoomSize(float value) {
     requireUnit(value, "room size");

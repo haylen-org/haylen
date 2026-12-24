@@ -7,6 +7,10 @@
 
 #include "haylen/audio/Effect.hpp"
 
+namespace haylen::core {
+template <typename T> class TypeBuilder;
+}
+
 namespace haylen::audio {
 
 // An echo that repeats the input after a time in seconds and feeds every repeat back at the feedback level, mixing the repeats at the wet level over the input at the dry level. The time changes at run time within the largest time given when the delay is created, up to 10 seconds, which sets the memory the delay holds.
@@ -21,6 +25,9 @@ class Delay final : public Effect {
     };
 
     explicit Delay(const Settings& settings);
+
+    // Describes the effect to the type registry, with its settings as properties.
+    static void describe(core::TypeBuilder<Delay>& type);
 
     [[nodiscard]] float getTime() const noexcept {
         return time.load(std::memory_order_relaxed);

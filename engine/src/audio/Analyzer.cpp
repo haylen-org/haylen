@@ -7,6 +7,7 @@
 #include <stdexcept>
 
 #include "audio/Fft.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 
 namespace haylen::audio {
 
@@ -34,6 +35,17 @@ Analyzer::Analyzer(const Settings& settings) : size(settings.size), smoothing(se
 }
 
 Analyzer::~Analyzer() = default;
+
+void Analyzer::describe(core::TypeBuilder<Analyzer>& type) {
+    type.name("Analyzer").base<Effect>();
+    type.property<&Analyzer::getSize>("size");
+    type.property<&Analyzer::getSmoothing, &Analyzer::setSmoothing>("smoothing", {.flags = {.animate = true}});
+    type.property<&Analyzer::getMinDecibels, &Analyzer::setMinDecibels>("minDecibels", {.flags = {.animate = true}});
+    type.property<&Analyzer::getMaxDecibels, &Analyzer::setMaxDecibels>("maxDecibels", {.flags = {.animate = true}});
+    type.property<&Analyzer::getBins>("bins");
+    type.property<&Analyzer::getSampleRate>("sampleRate");
+    type.property<&Analyzer::getBinWidth>("binWidth");
+}
 
 float Analyzer::getBinWidth() const noexcept {
     return static_cast<float>(sampleRate) / static_cast<float>(size);

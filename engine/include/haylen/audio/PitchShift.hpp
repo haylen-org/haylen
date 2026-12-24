@@ -6,6 +6,10 @@
 
 #include "haylen/audio/Effect.hpp"
 
+namespace haylen::core {
+template <typename T> class TypeBuilder;
+}
+
 namespace haylen::audio {
 
 class DelayLine;
@@ -22,6 +26,9 @@ class PitchShift final : public Effect {
 
     explicit PitchShift(const Settings& settings);
     ~PitchShift() override;
+
+    // Describes the effect to the type registry, with its settings as properties.
+    static void describe(core::TypeBuilder<PitchShift>& type);
 
     [[nodiscard]] float getSemitones() const noexcept {
         return semitones.load(std::memory_order_relaxed);

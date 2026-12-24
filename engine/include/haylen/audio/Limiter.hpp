@@ -5,6 +5,10 @@
 
 #include "haylen/audio/Effect.hpp"
 
+namespace haylen::core {
+template <typename T> class TypeBuilder;
+}
+
 namespace haylen::audio {
 
 // Keeps every sample under the threshold, so many loud sounds at once never clip and crackle. The gain drops at once to fit a peak and comes back toward 1 over the release time in seconds, and the threshold is a level from above 0 to 1.
@@ -16,6 +20,9 @@ class Limiter final : public Effect {
     };
 
     explicit Limiter(const Settings& settings);
+
+    // Describes the effect to the type registry, with its settings and how far its gain dropped as properties.
+    static void describe(core::TypeBuilder<Limiter>& type);
 
     [[nodiscard]] float getThreshold() const noexcept {
         return threshold.load(std::memory_order_relaxed);

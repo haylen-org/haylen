@@ -7,6 +7,10 @@
 #include "haylen/audio/Effect.hpp"
 #include "haylen/core/EnumTable.hpp"
 
+namespace haylen::core {
+template <typename T> class TypeBuilder;
+}
+
 namespace haylen::audio {
 
 // A second-order filter from the Audio EQ Cookbook of Robert Bristow-Johnson. The cutoff is the corner frequency of the pass and shelf kinds and the center frequency of the others, where an allpass turns the phase by half a turn and keeps every volume, `q` sets the resonance or the width of the band, and the gain in decibels lifts or cuts the peak and shelf kinds. A cutoff at or above half the sample rate acts just below it.
@@ -33,6 +37,9 @@ class Filter final : public Effect {
     static constexpr float kMaxGain = 96.0F;
 
     Filter(Kind kind, const Settings& settings);
+
+    // Describes the effect to the type registry, with its kind and its settings as properties.
+    static void describe(core::TypeBuilder<Filter>& type);
 
     [[nodiscard]] Kind getKind() const noexcept {
         return kind;

@@ -616,6 +616,97 @@
       ]
     },
     {
+      "name": "Effects",
+      "kind": "singleton",
+      "documentation": "The effects of the engine for plugins, such as a reverb, an echo or a filter, which a plugin makes by the name of their kind and hands the mixer as the objects that `Mixer.addEffect` and `Mixer.addBusEffect` take. Each effect is an object of a registered type, such as `Filter` or `Reverb`, so `haylen.core.Types` reads and writes its properties by name and `haylen.tweens.Tweens` animates them while it plays.",
+      "lua": {"reason": "A script makes the same effects with `audio.newEffect` of `haylen.audio`, whose objects hold the properties themselves."},
+      "structs": [
+        {
+          "name": "Options",
+          "documentation": "The effect to make.",
+          "fields": [
+            {"name": "kind", "type": "string", "documentation": "The name of the kind: `lowpass`, `highpass`, `bandpass`, `notch`, `allpass`, `peak`, `lowShelf`, `highShelf`, `delay`, `reverb`, `earlyReflections`, `limiter`, `analyzer`, `compressor`, `distortion`, `chorus`, `flanger`, `gain`, `pitchShift` or `bitcrusher`."},
+            {"name": "values", "type": "variant", "documentation": "A map with the options of the kind by their names, such as `cutoff` and `q` of a `lowpass`, or null for the defaults of the kind."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "create",
+          "documentation": "Makes an effect of the engine by the name of its kind. It fails with `invalid` for a name that is no kind, an option that the kind does not take and a value out of the range of its option.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "unsupported"],
+          "parameters": [
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end releases the handle, or 0 for one that stays until `release`."},
+            {"name": "options", "type": "struct<Options>", "documentation": "The kind and its values."}
+          ],
+          "returns": {"type": "handle<Effect>", "documentation": "The handle of the effect."}
+        },
+        {
+          "name": "fromObject",
+          "documentation": "Returns a handle of an effect of the engine that another part of the app put into the mixer, such as the limiter of the bus `master` that `Mixer.listBusEffects` writes. It fails with `unsupported` for an effect that a plugin wrote.",
+          "thread": "frame",
+          "errors": ["stale", "unsupported"],
+          "parameters": [
+            {"name": "effect", "type": "object<Effect>", "documentation": "The effect, which the call only reads."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end releases the handle, or 0 for one that stays until `release`."}
+          ],
+          "returns": {"type": "handle<Effect>", "documentation": "The handle of the effect."}
+        },
+        {
+          "name": "share",
+          "documentation": "Returns the effect as the object that the calls of the mixer take, such as `addBusEffect`, which then releases the object, and `removeBusEffect`, whose caller releases it. Every object of one effect names the same effect.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "effect", "type": "handle<Effect>", "documentation": "The handle of the effect."}
+          ],
+          "returns": {"type": "object<Effect>", "documentation": "The object, which the caller releases unless a call takes it."}
+        },
+        {
+          "name": "getInstance",
+          "documentation": "Returns the effect as an object of its registered type, whose properties are the options of its kind, what it measures, such as the `reduction` of a `Limiter`, and the `attached` and `tail` of every effect. The object is valid while the handle is.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "effect", "type": "handle<Effect>", "documentation": "The handle of the effect."}
+          ],
+          "returns": {"type": "instance", "documentation": "The object."}
+        },
+        {
+          "name": "readFrequencies",
+          "documentation": "Writes the level of each frequency bin of the newest spectrum of an effect of the kind `analyzer` into the view, from the lowest frequency, as many as fit, and returns how many it wrote. A level runs from 0 at the `minDecibels` of the effect to 1 at its `maxDecibels`. It fails with `unsupported` for an effect of another kind.",
+          "thread": "frame",
+          "errors": ["stale", "unsupported"],
+          "parameters": [
+            {"name": "effect", "type": "handle<Effect>", "documentation": "The handle of the effect."},
+            {"name": "levels", "type": "view", "documentation": "The view that receives the levels, 32-bit floats."}
+          ],
+          "returns": {"type": "u64", "documentation": "The levels that the call wrote."}
+        },
+        {
+          "name": "readWaveform",
+          "documentation": "Writes the newest samples that an effect of the kind `analyzer` heard into the view, the oldest first and mixed down to one channel, as many as fit, and returns how many it wrote. It fails with `unsupported` for an effect of another kind.",
+          "thread": "frame",
+          "errors": ["stale", "unsupported"],
+          "parameters": [
+            {"name": "effect", "type": "handle<Effect>", "documentation": "The handle of the effect."},
+            {"name": "samples", "type": "view", "documentation": "The view that receives the samples, 32-bit floats."}
+          ],
+          "returns": {"type": "u64", "documentation": "The samples that the call wrote."}
+        },
+        {
+          "name": "release",
+          "documentation": "Lets the handle go, while the effect goes on in the voice or the bus that it processes.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "effect", "type": "handle<Effect>", "documentation": "The handle of the effect."}
+          ]
+        }
+      ]
+    },
+    {
       "name": "Session",
       "kind": "singleton",
       "documentation": "The audio session of the app, which combines the requests of its owners into the one session of the system that `haylen.platform.AudioSession` applies: the session of `haylen.json` while a voice that holds the session plays and the requests of scripts and plugins, such as a plugin whose player of the platform plays a video or a call. Recording wins over playing alone, the voice mode holds while any request asks for it, the strongest category wins, the sound of other apps plays along only while every request accepts it, and the mixer yields to the strongest yield of the requests, so a plugin whose player holds the audio focus of the system lowers or pauses the mixer of the app instead of the mixer taking the focus back.",

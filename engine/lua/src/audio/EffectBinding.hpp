@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -17,13 +18,15 @@
 #include "haylen/audio/Delay.hpp"
 #include "haylen/audio/Distortion.hpp"
 #include "haylen/audio/EarlyReflections.hpp"
+#include "haylen/audio/Effect.hpp"
+#include "haylen/audio/EffectFactory.hpp"
 #include "haylen/audio/Filter.hpp"
 #include "haylen/audio/Flanger.hpp"
 #include "haylen/audio/Gain.hpp"
 #include "haylen/audio/Limiter.hpp"
 #include "haylen/audio/PitchShift.hpp"
 #include "haylen/audio/Reverb.hpp"
-#include "haylen/core/EnumTable.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/Type.hpp"
@@ -103,22 +106,6 @@ namespace haylen::lua::audio {
 // Installs the classes of the built-in effects of `haylen.audio`, whose parameters are properties that tweens animate natively, and reads the chains of effects that a list of effects and descriptions makes.
 class EffectBinding final {
   public:
-    // The kinds of the effects that are no filter, which `newEffect` and the descriptions of a chain name.
-    enum class Kind : std::uint8_t {
-        Delay,
-        Reverb,
-        EarlyReflections,
-        Limiter,
-        Analyzer,
-        Compressor,
-        Distortion,
-        Chorus,
-        Flanger,
-        Gain,
-        PitchShift,
-        Bitcrusher,
-    };
-
     static void install(lua_State* L);
 
     // Creates an effect with `newEffect(kind, options)`.
@@ -151,21 +138,24 @@ class EffectBinding final {
     };
     using Known = Classes<haylen::audio::Filter, haylen::audio::Delay, haylen::audio::Reverb, haylen::audio::EarlyReflections, haylen::audio::Limiter, haylen::audio::Analyzer, haylen::audio::Compressor, haylen::audio::Distortion, haylen::audio::Chorus, haylen::audio::Flanger, haylen::audio::Gain, haylen::audio::PitchShift, haylen::audio::Bitcrusher>;
 
+    // The options of an effect in the table of a script, or none for a value that is no table. The extra names are the ones that the table holds next to the options.
+    class TableOptions final : public haylen::audio::EffectFactory::Options {
+      public:
+        TableOptions(lua_State* L, int index, lua::Table::FieldNames extra) noexcept : state(L), table(index), extraNames(extra) {}
+
+        void require(std::span<const std::string_view> names) override;
+        void read(const char* name, float& value) const override;
+        void read(const char* name, std::uint32_t& value) const override;
+        void read(const char* name, haylen::audio::Distortion::Shape& value) const override;
+
+      private:
+        lua_State* state;
+        int table;
+        lua::Table::FieldNames extraNames;
+        std::optional<lua::Options> options;
+    };
+
     static constexpr std::array<std::string_view, 2> kEntryFields{"kind", "name"};
-    static constexpr std::array<std::string_view, 2> kFilterFields{"cutoff", "q"};
-    static constexpr std::array<std::string_view, 3> kGainFilterFields{"cutoff", "q", "gain"};
-    static constexpr std::array<std::string_view, 5> kDelayFields{"time", "maxTime", "feedback", "wet", "dry"};
-    static constexpr std::array<std::string_view, 5> kReverbFields{"roomSize", "damping", "width", "wet", "dry"};
-    static constexpr std::array<std::string_view, 4> kEarlyReflectionsFields{"roomSize", "damping", "wet", "dry"};
-    static constexpr std::array<std::string_view, 2> kLimiterFields{"threshold", "release"};
-    static constexpr std::array<std::string_view, 4> kAnalyzerFields{"size", "smoothing", "minDecibels", "maxDecibels"};
-    static constexpr std::array<std::string_view, 6> kCompressorFields{"threshold", "ratio", "knee", "attack", "release", "makeup"};
-    static constexpr std::array<std::string_view, 4> kDistortionFields{"shape", "drive", "wet", "dry"};
-    static constexpr std::array<std::string_view, 5> kChorusFields{"rate", "depth", "delay", "wet", "dry"};
-    static constexpr std::array<std::string_view, 6> kFlangerFields{"rate", "depth", "delay", "feedback", "wet", "dry"};
-    static constexpr std::array<std::string_view, 2> kGainFields{"volume", "pan"};
-    static constexpr std::array<std::string_view, 4> kPitchShiftFields{"semitones", "window", "wet", "dry"};
-    static constexpr std::array<std::string_view, 4> kBitcrusherFields{"bits", "downsample", "wet", "dry"};
 
     template <typename T> [[nodiscard]] static std::shared_ptr<haylen::audio::Effect> testOne(lua_State* L, int index) {
         if (lua::Userdata::test<T>(L, index) == nullptr) {
@@ -184,22 +174,9 @@ class EffectBinding final {
         return true;
     }
 
-    static void make(lua_State* L, std::string_view kind, int index, lua::Table::FieldNames extra);
-    static void makeKind(lua_State* L, Kind kind, int index, lua::Table::FieldNames extra);
+    // Makes the effect of the kind from the options at the index, a table or nothing.
+    [[nodiscard]] static std::shared_ptr<haylen::audio::Effect> make(lua_State* L, std::string_view kind, int index, lua::Table::FieldNames extra);
 
-    static void newFilter(lua_State* L, haylen::audio::Filter::Kind kind, int index, lua::Table::FieldNames extra);
-    static void newDelay(lua_State* L, int index, lua::Table::FieldNames extra);
-    static void newReverb(lua_State* L, int index, lua::Table::FieldNames extra);
-    static void newEarlyReflections(lua_State* L, int index, lua::Table::FieldNames extra);
-    static void newLimiter(lua_State* L, int index, lua::Table::FieldNames extra);
-    static void newAnalyzer(lua_State* L, int index, lua::Table::FieldNames extra);
-    static void newCompressor(lua_State* L, int index, lua::Table::FieldNames extra);
-    static void newDistortion(lua_State* L, int index, lua::Table::FieldNames extra);
-    static void newChorus(lua_State* L, int index, lua::Table::FieldNames extra);
-    static void newFlanger(lua_State* L, int index, lua::Table::FieldNames extra);
-    static void newGain(lua_State* L, int index, lua::Table::FieldNames extra);
-    static void newPitchShift(lua_State* L, int index, lua::Table::FieldNames extra);
-    static void newBitcrusher(lua_State* L, int index, lua::Table::FieldNames extra);
     static int reduction(lua_State* L);
     static int compressorReduction(lua_State* L);
     static int frequencies(lua_State* L);
@@ -212,11 +189,3 @@ class EffectBinding final {
 };
 
 } // namespace haylen::lua::audio
-
-namespace haylen::core {
-
-template <> struct EnumNames<haylen::lua::audio::EffectBinding::Kind> : EnumTable<haylen::lua::audio::EffectBinding::Kind> {
-    static constexpr std::array<Entry, 12> kNames{{{"delay", Value::Delay}, {"reverb", Value::Reverb}, {"earlyReflections", Value::EarlyReflections}, {"limiter", Value::Limiter}, {"analyzer", Value::Analyzer}, {"compressor", Value::Compressor}, {"distortion", Value::Distortion}, {"chorus", Value::Chorus}, {"flanger", Value::Flanger}, {"gain", Value::Gain}, {"pitchShift", Value::PitchShift}, {"bitcrusher", Value::Bitcrusher}}};
-};
-
-} // namespace haylen::core

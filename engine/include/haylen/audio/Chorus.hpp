@@ -6,6 +6,10 @@
 
 #include "haylen/audio/Effect.hpp"
 
+namespace haylen::core {
+template <typename T> class TypeBuilder;
+}
+
 namespace haylen::audio {
 
 class DelayLine;
@@ -23,6 +27,9 @@ class Chorus final : public Effect {
 
     explicit Chorus(const Settings& settings);
     ~Chorus() override;
+
+    // Describes the effect to the type registry, with its settings as properties.
+    static void describe(core::TypeBuilder<Chorus>& type);
 
     [[nodiscard]] float getRate() const noexcept {
         return rate.load(std::memory_order_relaxed);

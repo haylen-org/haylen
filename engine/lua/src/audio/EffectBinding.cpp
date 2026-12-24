@@ -1,7 +1,7 @@
 #include "audio/EffectBinding.hpp"
 
 #include <format>
-#include <optional>
+#include <initializer_list>
 #include <stdexcept>
 #include <string>
 
@@ -9,7 +9,6 @@
 #include "haylen/core/FloatBuffer.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
-#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/Userdata.hpp"
@@ -23,63 +22,36 @@ int EffectBinding::newEffect(lua_State* L) {
         luaL_checktype(L, 2, LUA_TTABLE);
     }
 
-    make(L, kind, 2, {});
+    push(L, make(L, kind, 2, {}));
     return 1;
 }
 
-// Pushes the effect of the kind made from the options at the index, a table or nothing.
-void EffectBinding::make(lua_State* L, std::string_view kind, int index, lua::Table::FieldNames extra) {
-    if (const std::optional<Kind> effect = haylen::core::EnumNames<Kind>::fromName(kind)) {
-        makeKind(L, *effect, index, extra);
-        return;
-    }
-
-    const std::optional<haylen::audio::Filter::Kind> filter = haylen::core::EnumNames<haylen::audio::Filter::Kind>::fromName(kind);
-    if (!filter) {
-        throw std::invalid_argument("The audio effect must be \"lowpass\", \"highpass\", \"bandpass\", \"notch\", \"allpass\", \"peak\", \"lowShelf\", \"highShelf\", \"delay\", \"reverb\", \"earlyReflections\", \"limiter\", \"analyzer\", \"compressor\", \"distortion\", \"chorus\", \"flanger\", \"gain\", \"pitchShift\" or \"bitcrusher\", not \"" + std::string(kind) + "\".");
-    }
-
-    newFilter(L, *filter, index, extra);
+std::shared_ptr<haylen::audio::Effect> EffectBinding::make(lua_State* L, std::string_view kind, int index, lua::Table::FieldNames extra) {
+    TableOptions options(L, index, extra);
+    return haylen::audio::EffectFactory::create(haylen::audio::EffectFactory::readKind(kind), options);
 }
 
-void EffectBinding::makeKind(lua_State* L, Kind kind, int index, lua::Table::FieldNames extra) {
-    switch (kind) {
-    case Kind::Delay:
-        newDelay(L, index, extra);
-        return;
-    case Kind::Reverb:
-        newReverb(L, index, extra);
-        return;
-    case Kind::EarlyReflections:
-        newEarlyReflections(L, index, extra);
-        return;
-    case Kind::Limiter:
-        newLimiter(L, index, extra);
-        return;
-    case Kind::Analyzer:
-        newAnalyzer(L, index, extra);
-        return;
-    case Kind::Compressor:
-        newCompressor(L, index, extra);
-        return;
-    case Kind::Distortion:
-        newDistortion(L, index, extra);
-        return;
-    case Kind::Chorus:
-        newChorus(L, index, extra);
-        return;
-    case Kind::Flanger:
-        newFlanger(L, index, extra);
-        return;
-    case Kind::Gain:
-        newGain(L, index, extra);
-        return;
-    case Kind::PitchShift:
-        newPitchShift(L, index, extra);
-        return;
-    case Kind::Bitcrusher:
-        newBitcrusher(L, index, extra);
-        return;
+void EffectBinding::TableOptions::require(std::span<const std::string_view> names) {
+    if (lua_istable(state, table)) {
+        options.emplace(state, table, std::initializer_list<lua::Table::FieldNames>{lua::Table::FieldNames(names), extraNames});
+    }
+}
+
+void EffectBinding::TableOptions::read(const char* name, float& value) const {
+    if (options) {
+        options->read(name, value);
+    }
+}
+
+void EffectBinding::TableOptions::read(const char* name, std::uint32_t& value) const {
+    if (options) {
+        options->read(name, value);
+    }
+}
+
+void EffectBinding::TableOptions::read(const char* name, haylen::audio::Distortion::Shape& value) const {
+    if (options) {
+        options->read(name, value);
     }
 }
 
@@ -127,9 +99,7 @@ std::vector<std::shared_ptr<haylen::audio::Effect>> EffectBinding::readChain(lua
 
             const std::string kind = lua_tostring(L, -1);
             lua_pop(L, 1);
-            make(L, kind, entry, kEntryFields);
-            effect = check(L, -1);
-            lua_pop(L, 1);
+            effect = make(L, kind, entry, kEntryFields);
         }
 
         if (!effect) {
@@ -141,178 +111,6 @@ std::vector<std::shared_ptr<haylen::audio::Effect>> EffectBinding::readChain(lua
     }
 
     return chain;
-}
-
-void EffectBinding::newFilter(lua_State* L, haylen::audio::Filter::Kind kind, int index, lua::Table::FieldNames extra) {
-    haylen::audio::Filter::Settings settings;
-    if (lua_istable(L, index)) {
-        const bool gain = kind == haylen::audio::Filter::Kind::Peak || kind == haylen::audio::Filter::Kind::LowShelf || kind == haylen::audio::Filter::Kind::HighShelf;
-        const lua::Options fields(L, index, {gain ? lua::Table::FieldNames(kGainFilterFields) : lua::Table::FieldNames(kFilterFields), extra});
-        fields.read("cutoff", settings.cutoff);
-        fields.read("q", settings.q);
-        fields.read("gain", settings.gain);
-    }
-
-    lua::Userdata::emplace<haylen::audio::Filter>(L, std::make_shared<haylen::audio::Filter>(kind, settings));
-}
-
-void EffectBinding::newDelay(lua_State* L, int index, lua::Table::FieldNames extra) {
-    haylen::audio::Delay::Settings settings;
-    if (lua_istable(L, index)) {
-        const lua::Options fields(L, index, {kDelayFields, extra});
-        fields.read("time", settings.time);
-        fields.read("maxTime", settings.maxTime);
-        fields.read("feedback", settings.feedback);
-        fields.read("wet", settings.wet);
-        fields.read("dry", settings.dry);
-    }
-
-    lua::Userdata::emplace<haylen::audio::Delay>(L, std::make_shared<haylen::audio::Delay>(settings));
-}
-
-void EffectBinding::newReverb(lua_State* L, int index, lua::Table::FieldNames extra) {
-    haylen::audio::Reverb::Settings settings;
-    if (lua_istable(L, index)) {
-        const lua::Options fields(L, index, {kReverbFields, extra});
-        fields.read("roomSize", settings.roomSize);
-        fields.read("damping", settings.damping);
-        fields.read("width", settings.width);
-        fields.read("wet", settings.wet);
-        fields.read("dry", settings.dry);
-    }
-
-    lua::Userdata::emplace<haylen::audio::Reverb>(L, std::make_shared<haylen::audio::Reverb>(settings));
-}
-
-void EffectBinding::newEarlyReflections(lua_State* L, int index, lua::Table::FieldNames extra) {
-    haylen::audio::EarlyReflections::Settings settings;
-    if (lua_istable(L, index)) {
-        const lua::Options fields(L, index, {kEarlyReflectionsFields, extra});
-        fields.read("roomSize", settings.roomSize);
-        fields.read("damping", settings.damping);
-        fields.read("wet", settings.wet);
-        fields.read("dry", settings.dry);
-    }
-
-    lua::Userdata::emplace<haylen::audio::EarlyReflections>(L, std::make_shared<haylen::audio::EarlyReflections>(settings));
-}
-
-void EffectBinding::newLimiter(lua_State* L, int index, lua::Table::FieldNames extra) {
-    haylen::audio::Limiter::Settings settings;
-    if (lua_istable(L, index)) {
-        const lua::Options fields(L, index, {kLimiterFields, extra});
-        fields.read("threshold", settings.threshold);
-        fields.read("release", settings.release);
-    }
-
-    lua::Userdata::emplace<haylen::audio::Limiter>(L, std::make_shared<haylen::audio::Limiter>(settings));
-}
-
-void EffectBinding::newAnalyzer(lua_State* L, int index, lua::Table::FieldNames extra) {
-    haylen::audio::Analyzer::Settings settings;
-    if (lua_istable(L, index)) {
-        const lua::Options fields(L, index, {kAnalyzerFields, extra});
-        fields.read("size", settings.size);
-        fields.read("smoothing", settings.smoothing);
-        fields.read("minDecibels", settings.minDecibels);
-        fields.read("maxDecibels", settings.maxDecibels);
-    }
-
-    lua::Userdata::emplace<haylen::audio::Analyzer>(L, std::make_shared<haylen::audio::Analyzer>(settings));
-}
-
-void EffectBinding::newCompressor(lua_State* L, int index, lua::Table::FieldNames extra) {
-    haylen::audio::Compressor::Settings settings;
-    if (lua_istable(L, index)) {
-        const lua::Options fields(L, index, {kCompressorFields, extra});
-        fields.read("threshold", settings.threshold);
-        fields.read("ratio", settings.ratio);
-        fields.read("knee", settings.knee);
-        fields.read("attack", settings.attack);
-        fields.read("release", settings.release);
-        fields.read("makeup", settings.makeup);
-    }
-
-    lua::Userdata::emplace<haylen::audio::Compressor>(L, std::make_shared<haylen::audio::Compressor>(settings));
-}
-
-void EffectBinding::newDistortion(lua_State* L, int index, lua::Table::FieldNames extra) {
-    haylen::audio::Distortion::Settings settings;
-    if (lua_istable(L, index)) {
-        const lua::Options fields(L, index, {kDistortionFields, extra});
-        fields.read("shape", settings.shape);
-        fields.read("drive", settings.drive);
-        fields.read("wet", settings.wet);
-        fields.read("dry", settings.dry);
-    }
-
-    lua::Userdata::emplace<haylen::audio::Distortion>(L, std::make_shared<haylen::audio::Distortion>(settings));
-}
-
-void EffectBinding::newChorus(lua_State* L, int index, lua::Table::FieldNames extra) {
-    haylen::audio::Chorus::Settings settings;
-    if (lua_istable(L, index)) {
-        const lua::Options fields(L, index, {kChorusFields, extra});
-        fields.read("rate", settings.rate);
-        fields.read("depth", settings.depth);
-        fields.read("delay", settings.delay);
-        fields.read("wet", settings.wet);
-        fields.read("dry", settings.dry);
-    }
-
-    lua::Userdata::emplace<haylen::audio::Chorus>(L, std::make_shared<haylen::audio::Chorus>(settings));
-}
-
-void EffectBinding::newFlanger(lua_State* L, int index, lua::Table::FieldNames extra) {
-    haylen::audio::Flanger::Settings settings;
-    if (lua_istable(L, index)) {
-        const lua::Options fields(L, index, {kFlangerFields, extra});
-        fields.read("rate", settings.rate);
-        fields.read("depth", settings.depth);
-        fields.read("delay", settings.delay);
-        fields.read("feedback", settings.feedback);
-        fields.read("wet", settings.wet);
-        fields.read("dry", settings.dry);
-    }
-
-    lua::Userdata::emplace<haylen::audio::Flanger>(L, std::make_shared<haylen::audio::Flanger>(settings));
-}
-
-void EffectBinding::newGain(lua_State* L, int index, lua::Table::FieldNames extra) {
-    haylen::audio::Gain::Settings settings;
-    if (lua_istable(L, index)) {
-        const lua::Options fields(L, index, {kGainFields, extra});
-        fields.read("volume", settings.volume);
-        fields.read("pan", settings.pan);
-    }
-
-    lua::Userdata::emplace<haylen::audio::Gain>(L, std::make_shared<haylen::audio::Gain>(settings));
-}
-
-void EffectBinding::newPitchShift(lua_State* L, int index, lua::Table::FieldNames extra) {
-    haylen::audio::PitchShift::Settings settings;
-    if (lua_istable(L, index)) {
-        const lua::Options fields(L, index, {kPitchShiftFields, extra});
-        fields.read("semitones", settings.semitones);
-        fields.read("window", settings.window);
-        fields.read("wet", settings.wet);
-        fields.read("dry", settings.dry);
-    }
-
-    lua::Userdata::emplace<haylen::audio::PitchShift>(L, std::make_shared<haylen::audio::PitchShift>(settings));
-}
-
-void EffectBinding::newBitcrusher(lua_State* L, int index, lua::Table::FieldNames extra) {
-    haylen::audio::Bitcrusher::Settings settings;
-    if (lua_istable(L, index)) {
-        const lua::Options fields(L, index, {kBitcrusherFields, extra});
-        fields.read("bits", settings.bits);
-        fields.read("downsample", settings.downsample);
-        fields.read("wet", settings.wet);
-        fields.read("dry", settings.dry);
-    }
-
-    lua::Userdata::emplace<haylen::audio::Bitcrusher>(L, std::make_shared<haylen::audio::Bitcrusher>(settings));
 }
 
 // Writes the levels of the frequency bins of the newest spectrum into a float buffer of `haylen.collections` with `frequencies(buffer)`, from its first value, and returns how many it wrote.

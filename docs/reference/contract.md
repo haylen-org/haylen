@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 353 of the contract.
+The engine follows version 354 of the contract.
 
 ## The context ai
 
@@ -1464,6 +1464,31 @@ In Lua: Decoders read files on the threads of the workers, where Lua never runs,
 | `add(decoder: object<Decoder>, owner: owner)` | `handle<Decoder>` | `frame` | `invalid`, `stale` | Adds a decoder until its owner ends or it is removed. |
 | `remove(decoder: handle<Decoder>)` | Nothing | `frame` | `stale` | Removes a decoder, while the streams that it opened stay with whoever holds them. |
 | `open(file: taken object<io.PackageReader>)` | `object<SoundStream>` | `any` | `failed`, `unsupported` | Opens a file through the decoder that recognizes it, failing with `unsupported` when none does. |
+
+### `haylen.audio.Effects`
+
+A singleton service. The effects of the engine for plugins, such as a reverb, an echo or a filter, which a plugin makes by the name of their kind and hands the mixer as the objects that `Mixer.addEffect` and `Mixer.addBusEffect` take. Each effect is an object of a registered type, such as `Filter` or `Reverb`, so `haylen.core.Types` reads and writes its properties by name and `haylen.tweens.Tweens` animates them while it plays. The C++ layer calls it through `audio::EffectsClient` and implements it through `audio::EffectsProvider`.
+
+In Lua: A script makes the same effects with `audio.newEffect` of `haylen.audio`, whose objects hold the properties themselves.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `create(owner: owner, options: struct<Options>)` | `handle<Effect>` | `frame` | `invalid`, `stale`, `unsupported` | Makes an effect of the engine by the name of its kind. It fails with `invalid` for a name that is no kind, an option that the kind does not take and a value out of the range of its option. |
+| `fromObject(effect: object<Effect>, owner: owner)` | `handle<Effect>` | `frame` | `stale`, `unsupported` | Returns a handle of an effect of the engine that another part of the app put into the mixer, such as the limiter of the bus `master` that `Mixer.listBusEffects` writes. It fails with `unsupported` for an effect that a plugin wrote. |
+| `share(effect: handle<Effect>)` | `object<Effect>` | `frame` | `stale` | Returns the effect as the object that the calls of the mixer take, such as `addBusEffect`, which then releases the object, and `removeBusEffect`, whose caller releases it. Every object of one effect names the same effect. |
+| `getInstance(effect: handle<Effect>)` | `instance` | `frame` | `stale` | Returns the effect as an object of its registered type, whose properties are the options of its kind, what it measures, such as the `reduction` of a `Limiter`, and the `attached` and `tail` of every effect. The object is valid while the handle is. |
+| `readFrequencies(effect: handle<Effect>, levels: view)` | `u64` | `frame` | `stale`, `unsupported` | Writes the level of each frequency bin of the newest spectrum of an effect of the kind `analyzer` into the view, from the lowest frequency, as many as fit, and returns how many it wrote. A level runs from 0 at the `minDecibels` of the effect to 1 at its `maxDecibels`. It fails with `unsupported` for an effect of another kind. |
+| `readWaveform(effect: handle<Effect>, samples: view)` | `u64` | `frame` | `stale`, `unsupported` | Writes the newest samples that an effect of the kind `analyzer` heard into the view, the oldest first and mixed down to one channel, as many as fit, and returns how many it wrote. It fails with `unsupported` for an effect of another kind. |
+| `release(effect: handle<Effect>)` | Nothing | `frame` | `stale` | Lets the handle go, while the effect goes on in the voice or the bus that it processes. |
+
+#### The struct `Effects.Options` of audio
+
+The effect to make.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `kind` | `string` | The name of the kind: `lowpass`, `highpass`, `bandpass`, `notch`, `allpass`, `peak`, `lowShelf`, `highShelf`, `delay`, `reverb`, `earlyReflections`, `limiter`, `analyzer`, `compressor`, `distortion`, `chorus`, `flanger`, `gain`, `pitchShift` or `bitcrusher`. |
+| `values` | `variant` | A map with the options of the kind by their names, such as `cutoff` and `q` of a `lowpass`, or null for the defaults of the kind. |
 
 ### `haylen.audio.Session`
 

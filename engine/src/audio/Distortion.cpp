@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "audio/EffectRules.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 
 namespace haylen::audio {
 
@@ -12,6 +13,14 @@ Distortion::Distortion(const Settings& settings) {
     setDrive(settings.drive);
     setWet(settings.wet);
     setDry(settings.dry);
+}
+
+void Distortion::describe(core::TypeBuilder<Distortion>& type) {
+    type.name("Distortion").base<Effect>();
+    type.property<&Distortion::getShape, &Distortion::setShape>("shape");
+    type.property<&Distortion::getDrive, &Distortion::setDrive>("drive", {.flags = {.animate = true}});
+    type.property<&Distortion::getWet, &Distortion::setWet>("wet", {.flags = {.animate = true}});
+    type.property<&Distortion::getDry, &Distortion::setDry>("dry", {.flags = {.animate = true}});
 }
 
 void Distortion::setDrive(float value) {

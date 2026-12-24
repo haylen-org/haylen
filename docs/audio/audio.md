@@ -217,7 +217,7 @@ void OpusPlugin::start(haylen::core::Engine& engine) {
 
 ### The mixer for plugins of any language
 
-The audio plugin provides the mixer and the decoders to plugins of any language through the [plugin contract](../tools/contract.md), whose description is `engine/contract/audio.json`. The service `haylen.audio.Mixer` does everything that the C++ mixer does: it plays sounds and music, changes voices, buses, limits, the listener and the spatialization, adds effects, puts a spatializer and a head for binaural sound in place, reads the route, the format and the state of the output and opens taps of the mix. The registry `haylen.audio.Decoders` adds the decoders of plugins under an owner and opens files through every decoder. The mixer plays through the audio that the app chose, so an app that replaces the audio of the engine keeps plugins playing through its mixer.
+The audio plugin provides the mixer, the decoders and the effects of the engine to plugins of any language through the [plugin contract](../tools/contract.md), whose description is `engine/contract/audio.json`. The service `haylen.audio.Mixer` does everything that the C++ mixer does: it plays sounds and music, changes voices, buses, limits, the listener and the spatialization, adds effects, puts a spatializer and a head for binaural sound in place, reads the route, the format and the state of the output and opens taps of the mix. The registry `haylen.audio.Decoders` adds the decoders of plugins under an owner and opens files through every decoder. The mixer plays through the audio that the app chose, so an app that replaces the audio of the engine keeps plugins playing through its mixer.
 
 A plugin of any language hands the mixer objects of its own:
 
@@ -255,6 +255,34 @@ void SynthPlugin::play(haylen::core::Engine& engine) {
 ```
 
 The options of the contract are plain structs, so a plugin fills every value it needs, such as the volume and the pitch, which play nothing at 0. The function `MixerValues::makePlayOptions` fills them with the defaults of the C++ mixer for a bus, and `MixerValues::findBus` answers nothing for a name without a bus, where `findBus` of the client fails with `notFound`. A `SoundObject` lends a `haylen::audio::Sound` to the mixer while it lives, an `EffectObject` lends a `std::shared_ptr<haylen::audio::Effect>`, whose `take` hands the lent object to a call that keeps the effect, such as `addEffect`, and `LiveStream::lend` lends a `std::shared_ptr<haylen::platform::AudioStream>`, which plays as it is. The functions `SoundObject::find` and `EffectObject::find` give back the sound or the effect of the engine behind an object that the mixer hands out, such as the music that `getMusic` returns or the effects that `listEffects` and `listBusEffects` write, and a `HrtfSet` keeps the `.hrtf` file of its responses in `getFile`, which `setHrtfSet` takes and `getHrtfSet` answers. The parts of the engine outside the audio play through the client the same way: the listeners and the sounds of nodes, the 3D sound occlusion, the sound of videos, the sounds of the UI and the statistics of the debug tools, so they follow a mixer that a plugin provides. A bus is the handle that `addBus` or `findBus` returns, which a call answers with `stale` once the bus left, and a voice is the same number that `haylen.audio` gives scripts. Everything that `haylen.audio` does with the mixer goes through `haylen.audio.Mixer` too: the plays, the voices, the buses and their effects, the listener, the spatialization, the head, the taps, the zones and the state of the output, so a plugin that provides the mixer hears every call of a script and answers every question.
+
+### Effects of the engine from plugins
+
+A plugin does not have to write its own reverb. The service `haylen.audio.Effects` makes every [effect](#effects) of the engine by the name of its kind, with the names and the ranges of [`audio.newEffect`](../lua-api/audio.md#audioneweffectkind-options). The call `create` answers a handle, and `share` lends the effect as the object that `addEffect` and `addBusEffect` of the mixer take. This plugin of C muffles the music:
+
+```c
+static HaylenResult muffleMusic(MuffleState* state, HaylenHandle music, HaylenError* error) {
+    const HaylenAudioEffectsTable* effects = (const HaylenAudioEffectsTable*)state->effects.table;
+    const HaylenAudioMixerTable* mixer = (const HaylenAudioMixerTable*)state->mixer.table;
+    const HaylenString key = {"cutoff", 6};
+    const HaylenVariant cutoff = {.kind = HAYLEN_VARIANT_NUMBER, .value.number = 800.0};
+    const HaylenAudioEffectsOptions options = {
+        .header.type = HAYLEN_AUDIO_EFFECTS_OPTIONS_TYPE,
+        .kind = {"lowpass", 7},
+        .values = {.kind = HAYLEN_VARIANT_MAP, .value.map = {.keys = &key, .values = &cutoff, .count = 1}},
+    };
+
+    HaylenObject lowpass;
+    HaylenResult result = effects->create(state->effects.self, state->owner, &options, &state->lowpass, error);
+    if (result == HAYLEN_RESULT_OK) {
+        result = effects->share(state->effects.self, state->lowpass, &lowpass, error);
+    }
+
+    return result == HAYLEN_RESULT_OK ? mixer->addBusEffect(state->mixer.self, music, lowpass, error) : result;
+}
+```
+
+The handle stays with the plugin and changes the effect while it plays. The call `getInstance` answers the effect as an object of its [registered type](../core/types.md), such as `Filter` or `Reverb`, so `haylen.core.Types` reads and writes its options by name, and `haylen.tweens.Tweens` animates them, such as the `cutoff` that opens when a menu closes. What an effect measures reads the same way, such as the `reduction` of a `Limiter`. The calls `readFrequencies` and `readWaveform` write the [measures](#measuring-the-sound) of an `analyzer` into memory of the plugin. An effect that another part of the app added, such as the limiter of the bus `master`, comes from `listBusEffects` of the mixer, and `fromObject` answers a handle of it. The end of the owner releases the handle alone, so the effect goes on in the bus until `removeBusEffect` takes it off.
 
 ## Voices
 
@@ -959,6 +987,7 @@ C++ code reaches the same audio through these classes:
 - The class `haylen::audio::Mixer` of `haylen/audio/Mixer.hpp`, which the audio of the app owns and `engine.getService<haylen::audio::Audio>().getMixer()` returns, offers voices, buses, music, process modes, effects and positional audio. Its options are the structures `Mixer::PlayOptions` and `Mixer::MusicOptions`. C++ code names a bus by its `Mixer::BusId`, which `Mixer::addBus` returns for a new bus and `Mixer::findBus` returns for a name, and keeps it until the bus leaves with the `core::Lifetime` that `addBus` takes as its owner or with `Mixer::removeBus`, while the constants `Mixer::kMaster`, `kMusic`, `kSfx`, `kUi` and `kAmbience` name the buses that every mixer starts with. Names of buses belong to scripts and files, so the Lua API and the settings take names, and `Mixer::getBusName` gives the name of an id. The method `Mixer::play` also takes a `std::shared_ptr<platform::AudioStream>` to play an audio stream. Code that plays through whichever mixer the app chose, the built-in one or the one of a plugin, plays through `haylen::audio::MixerClient` instead, as [the mixer for plugins of any language](#the-mixer-for-plugins-of-any-language) shows.
 - The class `haylen::audio::Sound` of `haylen/audio/Sound.hpp` holds decoded or streamed sound data. The methods `Sound::decode` and `Sound::stream` make it from the `audio::Decoders` of the engine and a `std::shared_ptr<io::PackageReader>` of an encoded file, such as the one `Package::openAssetReader` returns or an `io::MemoryReader` of bytes in memory, and `Sound::fromSamples` makes it from spans of float or 16-bit samples.
 - The class `haylen::audio::Waveform` of `haylen/audio/Waveform.hpp` is the waveform of a whole sound. The method `Waveform::measure` reads a sound into its columns on the thread that calls it, so a task of the task pool runs it, and `Waveform::getColumns` and `Waveform::getRange` read the lowest and the highest sample of a column or of a share of the sound.
+- The class `haylen::audio::EffectFactory` of `haylen/audio/EffectFactory.hpp` makes an effect by the name of its kind, such as one that a file names, with the options that an `EffectFactory::Options` reads for it.
 - The effects are `audio::Filter`, `audio::Delay`, `audio::Reverb`, `audio::EarlyReflections`, `audio::Limiter`, `audio::Compressor`, `audio::Distortion`, `audio::Chorus`, `audio::Flanger`, `audio::Gain`, `audio::PitchShift`, `audio::Bitcrusher` and `audio::Analyzer`, made with `std::make_shared` and their settings structures. A chain in C++ is the list of effects in `Mixer::PlayOptions::effects`, or the effects that `Mixer::addBusEffect` adds in order. The frame thread reads an analyzer with `Analyzer::readFrequencies` and `Analyzer::readWaveform` into spans of floats.
 - The class `haylen::audio::Session` of `haylen/audio/Session.hpp` holds the rules that combine the requests of the audio session, and the service `haylen.audio.Session`, which `engine.getClient<haylen::audio::SessionClient>()` returns, takes the requests of C++ code and plugins with `addRequest` and an owner, while `Mixer::setBusSession` lets a bus play without holding the session and `Mixer::setYield` makes the mixer yield.
 - The structure `haylen::audio::Emitter` of `haylen/audio/Emitter.hpp` is the place of a positional voice, with its `Emitter::Space`, its position, its velocity, its direction and its `Emitter::Cone`, which `PlayOptions::emitter` and `Mixer::setEmitter` take and `Emitter::onPlane` makes for a 2D scene. The structure `haylen::audio::Spatialization` of `haylen/audio/Spatialization.hpp` holds the settings of one space, which `Mixer::setSpatialization` changes and `Spatialization::getDefault` gives.

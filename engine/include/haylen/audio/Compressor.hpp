@@ -5,6 +5,10 @@
 
 #include "haylen/audio/Effect.hpp"
 
+namespace haylen::core {
+template <typename T> class TypeBuilder;
+}
+
 namespace haylen::audio {
 
 // Turns down the sound above a threshold, so loud and quiet parts sit closer together. Above the threshold in decibels, from -60 to 0, the level grows by 1 decibel for every `ratio` decibels of the input, a ratio from 1 to 20, and the knee in decibels, from 0 to 24, bends into that slope smoothly. The gain falls over the attack time and comes back over the release time, both in seconds, and the makeup gain in decibels, from 0 to 24, lifts the result. The loudest channel of each frame sets the gain of every channel, so the stereo image stays where it is.
@@ -20,6 +24,9 @@ class Compressor final : public Effect {
     };
 
     explicit Compressor(const Settings& settings);
+
+    // Describes the effect to the type registry, with its settings and how far its gain dropped as properties.
+    static void describe(core::TypeBuilder<Compressor>& type);
 
     [[nodiscard]] float getThreshold() const noexcept {
         return threshold.load(std::memory_order_relaxed);

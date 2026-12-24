@@ -8,6 +8,10 @@
 
 #include "haylen/audio/Effect.hpp"
 
+namespace haylen::core {
+template <typename T> class TypeBuilder;
+}
+
 namespace haylen::audio {
 
 // The first echoes of a room, the few reflections off its walls that reach the ear before the reverberation thickens, which tell how large the room is. The reflections arrive within the time that sound takes to cross the room twice, the room size in meters from 1 to 100, each channel hears them at slightly other times, and the damping from 0 to 1 takes their highs away, as soft walls do. The reflections mix at the wet level over the input at the dry level, and every setting changes at run time.
@@ -24,6 +28,9 @@ class EarlyReflections final : public Effect {
     static constexpr float kMaxRoomSize = 100.0F;
 
     explicit EarlyReflections(const Settings& settings);
+
+    // Describes the effect to the type registry, with its settings as properties.
+    static void describe(core::TypeBuilder<EarlyReflections>& type);
 
     [[nodiscard]] float getRoomSize() const noexcept {
         return roomSize.load(std::memory_order_relaxed);

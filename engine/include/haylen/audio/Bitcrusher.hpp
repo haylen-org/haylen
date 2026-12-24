@@ -6,6 +6,10 @@
 
 #include "haylen/audio/Effect.hpp"
 
+namespace haylen::core {
+template <typename T> class TypeBuilder;
+}
+
 namespace haylen::audio {
 
 // Makes the sound coarse as early digital hardware did. The bits, from 1 to 24, set how many levels each sample keeps, and the downsample factor, from 1 to 64, holds each sample for that many frames of the mixer, which folds high tones down into harsh ones. The crushed sound mixes at the wet level over the input at the dry level.
@@ -19,6 +23,9 @@ class Bitcrusher final : public Effect {
     };
 
     explicit Bitcrusher(const Settings& settings);
+
+    // Describes the effect to the type registry, with its settings as properties.
+    static void describe(core::TypeBuilder<Bitcrusher>& type);
 
     [[nodiscard]] float getBits() const noexcept {
         return bits.load(std::memory_order_relaxed);

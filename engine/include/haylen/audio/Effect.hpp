@@ -3,6 +3,10 @@
 #include <cstdint>
 #include <memory>
 
+namespace haylen::core {
+template <typename T> class TypeBuilder;
+}
+
 namespace haylen::audio {
 
 class EffectChain;
@@ -17,6 +21,9 @@ class Effect {
 
     Effect(const Effect&) = delete;
     Effect& operator=(const Effect&) = delete;
+
+    // Describes what every effect of the engine has to the type registry, as the base of the type of each one.
+    static void describe(core::TypeBuilder<Effect>& type);
 
     [[nodiscard]] bool isAttached() const noexcept {
         return attached;

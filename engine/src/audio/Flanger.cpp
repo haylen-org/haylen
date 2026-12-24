@@ -6,6 +6,7 @@
 
 #include "audio/DelayLine.hpp"
 #include "audio/EffectRules.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 
 namespace haylen::audio {
 
@@ -49,6 +50,16 @@ void Flanger::setDry(float value) {
 }
 
 Flanger::~Flanger() = default;
+
+void Flanger::describe(core::TypeBuilder<Flanger>& type) {
+    type.name("Flanger").base<Effect>();
+    type.property<&Flanger::getRate, &Flanger::setRate>("rate", {.flags = {.animate = true}});
+    type.property<&Flanger::getDepth, &Flanger::setDepth>("depth", {.flags = {.animate = true}});
+    type.property<&Flanger::getDelay, &Flanger::setDelay>("delay", {.flags = {.animate = true}});
+    type.property<&Flanger::getFeedback, &Flanger::setFeedback>("feedback", {.flags = {.animate = true}});
+    type.property<&Flanger::getWet, &Flanger::setWet>("wet", {.flags = {.animate = true}});
+    type.property<&Flanger::getDry, &Flanger::setDry>("dry", {.flags = {.animate = true}});
+}
 
 // The line holds the longest delay that the settings allow, so a delay or a depth that changes while it plays never reads past it.
 void Flanger::prepare(std::uint32_t mixerRate, std::uint32_t count) {

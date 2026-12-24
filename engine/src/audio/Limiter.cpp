@@ -4,11 +4,20 @@
 #include <cmath>
 #include <stdexcept>
 
+#include "haylen/core/TypeBuilder.hpp"
+
 namespace haylen::audio {
 
 Limiter::Limiter(const Settings& settings) : threshold(settings.threshold), release(settings.release) {
     requireThreshold(settings.threshold);
     requireRelease(settings.release);
+}
+
+void Limiter::describe(core::TypeBuilder<Limiter>& type) {
+    type.name("Limiter").base<Effect>();
+    type.property<&Limiter::getThreshold, &Limiter::setThreshold>("threshold", {.flags = {.animate = true}});
+    type.property<&Limiter::getRelease, &Limiter::setRelease>("release", {.flags = {.animate = true}});
+    type.property<&Limiter::getReduction>("reduction");
 }
 
 void Limiter::setThreshold(float value) {

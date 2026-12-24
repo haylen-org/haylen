@@ -5,6 +5,10 @@
 
 #include "haylen/audio/Effect.hpp"
 
+namespace haylen::core {
+template <typename T> class TypeBuilder;
+}
+
 namespace haylen::audio {
 
 // Sets the volume, a level from 0 to 16 where 1 keeps the input, and the pan from -1 for the left to 1 for the right, which keeps the level of the middle at equal power and moves only the first two channels. A change glides across one block, so it never clicks.
@@ -16,6 +20,9 @@ class Gain final : public Effect {
     };
 
     explicit Gain(const Settings& settings);
+
+    // Describes the effect to the type registry, with its settings as properties.
+    static void describe(core::TypeBuilder<Gain>& type);
 
     [[nodiscard]] float getVolume() const noexcept {
         return volume.load(std::memory_order_relaxed);

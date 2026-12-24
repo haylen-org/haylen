@@ -6,6 +6,10 @@
 
 #include "haylen/audio/Effect.hpp"
 
+namespace haylen::core {
+template <typename T> class TypeBuilder;
+}
+
 namespace haylen::audio {
 
 class Freeverb;
@@ -23,6 +27,9 @@ class Reverb final : public Effect {
 
     explicit Reverb(const Settings& settings);
     ~Reverb() override;
+
+    // Describes the effect to the type registry, with its settings as properties.
+    static void describe(core::TypeBuilder<Reverb>& type);
 
     [[nodiscard]] float getRoomSize() const noexcept {
         return roomSize.load(std::memory_order_relaxed);

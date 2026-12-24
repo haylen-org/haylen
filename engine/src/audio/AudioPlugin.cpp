@@ -7,12 +7,15 @@
 #include <vector>
 
 #include "audio/DecodersService.hpp"
+#include "audio/EffectsService.hpp"
 #include "audio/HrtfFile.hpp"
 #include "audio/MixerService.hpp"
 #include "audio/SessionService.hpp"
 #include "audio/SoundData.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/audio/DecodersClient.hpp"
+#include "haylen/audio/EffectFactory.hpp"
+#include "haylen/audio/EffectsClient.hpp"
 #include "haylen/audio/HrtfSet.hpp"
 #include "haylen/audio/Limiter.hpp"
 #include "haylen/audio/MixerClient.hpp"
@@ -33,7 +36,7 @@
 
 namespace haylen::audio {
 
-AudioPlugin::AudioPlugin(Mixer::Setup platformSetup) : setup(std::move(platformSetup)), mixerService(std::make_unique<MixerService>()), decodersService(std::make_unique<DecodersService>(decoders)), sessionService(std::make_unique<SessionService>()) {}
+AudioPlugin::AudioPlugin(Mixer::Setup platformSetup) : setup(std::move(platformSetup)), mixerService(std::make_unique<MixerService>()), decodersService(std::make_unique<DecodersService>(decoders)), effectsService(std::make_unique<EffectsService>()), sessionService(std::make_unique<SessionService>()) {}
 
 AudioPlugin::~AudioPlugin() = default;
 
@@ -44,6 +47,7 @@ void AudioPlugin::define(core::PluginDefinition& definition) {
     definition.provide(decoders);
     definition.provide(MixerClient::kName, mixerService->getObject());
     definition.provide(DecodersClient::kName, decodersService->getObject());
+    definition.provide(EffectsClient::kName, effectsService->getObject());
     definition.provide(SessionClient::kName, sessionService->getObject());
     definition.require(storage::SettingsSectionsClient::kName, sectionsObject, core::PluginDefinition::Need::Optional);
     definition.require(OutputClient::kName, outputObject, core::PluginDefinition::Need::Optional);
@@ -61,6 +65,8 @@ void AudioPlugin::start(core::Engine& engine) {
     types.add<Mixer::AudioRouteChanged>();
     types.add<Mixer::AudioUnlocked>();
     types.add<Mixer::AudioBuffering>();
+    EffectFactory::addTypes(types);
+    effectsService->start(types, engine.getKernel().getLifetimes());
 
     // The plugins of the decoders, the built-in ones included, start after this one and add the extensions of their formats to the type.
     // clang-format off
@@ -231,6 +237,7 @@ void AudioPlugin::stop(core::Engine& engine) {
     sessionService->stop();
     mixerService->stop();
     decodersService->stop();
+    effectsService->stop();
     listeners.clear();
     deviceConnection.disconnect();
     bufferingConnection.disconnect();

@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "audio/EffectRules.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 
 namespace haylen::audio {
 
@@ -12,6 +13,14 @@ Bitcrusher::Bitcrusher(const Settings& settings) {
     setDownsample(settings.downsample);
     setWet(settings.wet);
     setDry(settings.dry);
+}
+
+void Bitcrusher::describe(core::TypeBuilder<Bitcrusher>& type) {
+    type.name("Bitcrusher").base<Effect>();
+    type.property<&Bitcrusher::getBits, &Bitcrusher::setBits>("bits", {.flags = {.animate = true}});
+    type.property<&Bitcrusher::getDownsample, &Bitcrusher::setDownsample>("downsample", {.flags = {.animate = true}});
+    type.property<&Bitcrusher::getWet, &Bitcrusher::setWet>("wet", {.flags = {.animate = true}});
+    type.property<&Bitcrusher::getDry, &Bitcrusher::setDry>("dry", {.flags = {.animate = true}});
 }
 
 void Bitcrusher::setBits(float value) {

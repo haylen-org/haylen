@@ -6,6 +6,7 @@
 #include <string>
 
 #include "audio/EffectRules.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 
 namespace haylen::audio {
 
@@ -18,6 +19,15 @@ Delay::Delay(const Settings& settings) : maxTime(settings.maxTime), time(setting
     requireFeedback(settings.feedback);
     EffectRules::requireLevel(settings.wet, "A delay wet level must be 0 or more.");
     EffectRules::requireLevel(settings.dry, "A delay dry level must be 0 or more.");
+}
+
+void Delay::describe(core::TypeBuilder<Delay>& type) {
+    type.name("Delay").base<Effect>();
+    type.property<&Delay::getTime, &Delay::setTime>("time", {.flags = {.animate = true}});
+    type.property<&Delay::getMaxTime>("maxTime");
+    type.property<&Delay::getFeedback, &Delay::setFeedback>("feedback", {.flags = {.animate = true}});
+    type.property<&Delay::getWet, &Delay::setWet>("wet", {.flags = {.animate = true}});
+    type.property<&Delay::getDry, &Delay::setDry>("dry", {.flags = {.animate = true}});
 }
 
 void Delay::setTime(float value) {

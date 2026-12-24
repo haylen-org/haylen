@@ -6,6 +6,7 @@
 
 #include "audio/DelayLine.hpp"
 #include "audio/EffectRules.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 
 namespace haylen::audio {
 
@@ -37,6 +38,14 @@ void PitchShift::setDry(float value) {
 }
 
 PitchShift::~PitchShift() = default;
+
+void PitchShift::describe(core::TypeBuilder<PitchShift>& type) {
+    type.name("PitchShift").base<Effect>();
+    type.property<&PitchShift::getSemitones, &PitchShift::setSemitones>("semitones", {.flags = {.animate = true}});
+    type.property<&PitchShift::getWindow, &PitchShift::setWindow>("window", {.flags = {.animate = true}});
+    type.property<&PitchShift::getWet, &PitchShift::setWet>("wet", {.flags = {.animate = true}});
+    type.property<&PitchShift::getDry, &PitchShift::setDry>("dry", {.flags = {.animate = true}});
+}
 
 // The line holds the longest window that the settings allow, so a window that changes while it plays never reads past it.
 void PitchShift::prepare(std::uint32_t mixerRate, std::uint32_t count) {

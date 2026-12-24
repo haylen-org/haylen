@@ -6,6 +6,7 @@
 
 #include "audio/DelayLine.hpp"
 #include "audio/EffectRules.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 
 namespace haylen::audio {
 
@@ -43,6 +44,15 @@ void Chorus::setDry(float value) {
 }
 
 Chorus::~Chorus() = default;
+
+void Chorus::describe(core::TypeBuilder<Chorus>& type) {
+    type.name("Chorus").base<Effect>();
+    type.property<&Chorus::getRate, &Chorus::setRate>("rate", {.flags = {.animate = true}});
+    type.property<&Chorus::getDepth, &Chorus::setDepth>("depth", {.flags = {.animate = true}});
+    type.property<&Chorus::getDelay, &Chorus::setDelay>("delay", {.flags = {.animate = true}});
+    type.property<&Chorus::getWet, &Chorus::setWet>("wet", {.flags = {.animate = true}});
+    type.property<&Chorus::getDry, &Chorus::setDry>("dry", {.flags = {.animate = true}});
+}
 
 // The line holds the longest delay that the settings allow, so a delay or a depth that changes while it plays never reads past it.
 void Chorus::prepare(std::uint32_t mixerRate, std::uint32_t count) {
