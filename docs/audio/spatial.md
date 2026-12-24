@@ -179,7 +179,7 @@ local audio = require('haylen.audio')
 audio.setHrtfSet(assets.load('heads/listener.hrtf'))
 ```
 
-Each binaural voice plays through a convolution in blocks of 64 frames, so it reaches the output one block later than a voice that pans. Between the measured directions the engine blends the three nearest responses with their delays, and when a voice moves, the next block fades from the old responses to the new ones while the delay of each ear glides, so a voice that circles the head never clicks. A voice closer than a meter also plays louder in the near ear than in the far one, since each ear has its own distance from it. At most 16 voices play binaural at once, the loudest first, and the others play as a balance of the ears.
+Each binaural voice plays through a convolution in blocks of 64 frames, so it reaches the output one block later than a voice that pans. Between the measured directions the engine blends the three nearest responses with their delays, and when a voice moves, the next block fades from the old responses to the new ones while the delay of each ear glides, so a voice that circles the head never clicks. A voice near the head also plays louder in the near ear than in the far one, since each ear has its own distance from it. The difference grows as the voice comes closer, to 6 decibels at a quarter of a meter, and it is small past a meter. At most 16 voices play binaural at once, the loudest first, and the others play as a balance of the ears.
 
 ```lua
 local assets = require('haylen.assets')
