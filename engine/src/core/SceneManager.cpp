@@ -266,11 +266,11 @@ void SceneManager::notifyPauseChange(bool gamePaused) {
     }
 }
 
-// A covered scene waits under the scenes on top of it, so only a top scene that is not covered runs.
 bool SceneManager::isTakingInput(const Scene& scene) const {
     return getTop() == &scene && !isInputBlocked() && canProcessTop(engine->getClock()) && engine->getError() == nullptr;
 }
 
+// A covered scene waits under the scenes on top of it, so only a top scene that is not covered runs.
 bool SceneManager::canProcessTop(const FrameClock& clock) const {
     return !stack.empty() && stack.back()->state != Scene::State::Covered && clock.canProcess(getProcessMode(stack.size() - 1));
 }
@@ -1335,7 +1335,6 @@ void SceneManager::ui(const SceneView& view) {
     }
 }
 
-// The covered screen draws the effect at its switch progress, where it covers the screen, and the in phase of an effect that covers the screen never goes back below it.
 Connection SceneManager::addEffect(std::string name, EffectFactory factory, Lifetime owner) {
     if (name.empty()) {
         throw std::invalid_argument("A transition effect needs a name.");
@@ -1372,6 +1371,7 @@ void SceneManager::EffectEntry::disconnect() {
     }
 }
 
+// The covered screen draws the effect at its switch progress, where it covers the screen, and the in phase of an effect that covers the screen never goes back below it.
 void SceneManager::renderTransition(const SceneView& view) {
     if (!isEffectShown()) {
         return;
