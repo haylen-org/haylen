@@ -37,9 +37,11 @@ function MapView:fit(bounds, area, dt, instant)
     local _, scale, points = ui.scale()
     local margin = MapView.margin * scale
     local maxZoom = MapView.maxBlockPoints * scale / points / City.blockSize
-    local fit = math.min(maxZoom, (area.width - margin * 2) / math.max(bounds.width, 1), (area.height - margin * 2) / math.max(bounds.height, 1))
+    -- A window with no room for the rectangle beside the sheet shows the map from farthest away, and the zoom of the person stays as it was.
+    local room = math.min((area.width - margin * 2) / math.max(bounds.width, 1), (area.height - margin * 2) / math.max(bounds.height, 1))
+    local fit = math.max(MapView.minZoom, math.min(maxZoom, room))
     local zoom = math.max(MapView.minZoom, math.min(maxZoom * 2, fit * self.zoomFactor))
-    self.zoomFactor = zoom / math.max(fit, 0.0001)
+    self.zoomFactor = zoom / fit
     local centerX = bounds.x + bounds.width / 2 + self.pan[1] - (area.x + area.width / 2 - (visible.x + visible.width / 2)) / zoom
     local centerY = bounds.y + bounds.height / 2 + self.pan[2] - (area.y + area.height / 2 - (visible.y + visible.height / 2)) / zoom
     local camera = self.camera
