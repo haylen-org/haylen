@@ -75,19 +75,19 @@ class DrawList2D final {
 
     // The inside of a path that its owner shares with the list, which draws it from the triangles that the path keeps, as it is when the list draws.
     struct PathFill {
-        std::shared_ptr<const Path> path;
-        Path::Fill fill;
-        math::Transform2D transform;
+        std::shared_ptr<const Path> path{};
+        Path::Fill fill{};
+        math::Transform2D transform{};
         graphics::BlendMode::Type blend = graphics::BlendMode::Type::Alpha;
         Material material{};
     };
 
     // The outlines of a path as lines, as `PathFill` draws its inside, with the dashes of the stroke kept in storage that the next recording of the command reuses.
     struct PathStroke {
-        std::shared_ptr<const Path> path;
-        Stroke stroke;
-        std::vector<float> dashes;
-        math::Transform2D transform;
+        std::shared_ptr<const Path> path{};
+        Stroke stroke{};
+        std::vector<float> dashes{};
+        math::Transform2D transform{};
         graphics::BlendMode::Type blend = graphics::BlendMode::Type::Alpha;
         Material material{};
     };
