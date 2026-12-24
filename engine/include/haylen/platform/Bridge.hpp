@@ -178,6 +178,8 @@ class Bridge final {
 
     void complete(Completion& completion);
     void deliver(NativeEvent& event, core::FailureList& failures);
+    // The signal of an event that a listener whose owner lives waits for, or null.
+    [[nodiscard]] core::Signal<const Payload&>* findHeard(const std::string& event) const;
 
     // Runs the engine handler of the method, from a copy because it may register handlers itself, or hands the call to native code.
     void start(std::uint64_t id, std::string_view method, const Payload& params, std::span<const varn::dataview::DataView> views, Reply reply);

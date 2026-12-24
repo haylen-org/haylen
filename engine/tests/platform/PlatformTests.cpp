@@ -446,6 +446,24 @@ TEST(BridgeTest, RoutesCallsToHandlersAndNativeCode) {
     EXPECT_THROW(bridge.addHandler("", {}), std::invalid_argument);
 }
 
+// A tap on a notification that arrives between two scenes waits for the scene that listens next.
+TEST(BridgeTest, RetainsAnEventWhoseOnlyListenerLostItsOwner) {
+    BridgeRelay relay;
+    Bridge bridge(relay, [](std::uint64_t, std::string_view, std::string_view, std::span<const std::vector<std::byte>>, std::span<const varn::dataview::DataView>) {}, [](std::uint64_t, std::string_view) {});
+    int before = 0;
+    int after = 0;
+    core::LifetimeSource scene;
+    bridge.on("app.opened", [&before](const Bridge::Payload&) { ++before; }, scene.getLifetime());
+    scene.end();
+    bridge.emit("app.opened", "1", {}, {.retain = true});
+    bridge.pump();
+
+    bridge.on("app.opened", [&after](const Bridge::Payload&) { ++after; });
+    bridge.pump();
+    EXPECT_EQ(before, 0);
+    EXPECT_EQ(after, 1);
+}
+
 TEST(BridgeTest, RetainsEventsUntilTheFirstListenerConnects) {
     BridgeRelay relay;
     Bridge bridge(relay, [](std::uint64_t, std::string_view, std::string_view, std::span<const std::vector<std::byte>>, std::span<const varn::dataview::DataView>) {}, [](std::uint64_t, std::string_view) {});

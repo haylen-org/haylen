@@ -259,12 +259,20 @@ void Bridge::complete(Completion& completion) {
     }
 }
 
+// A signal still counts the listeners whose owner ended until its next emit, and a retained event waits instead of going to them.
+core::Signal<const Bridge::Payload&>* Bridge::findHeard(const std::string& event) const {
+    const auto found = signals.find(event);
+    if (found == signals.end() || found->second->size() == found->second->getStaleCount()) {
+        return nullptr;
+    }
+
+    return found->second.get();
+}
+
 void Bridge::deliver(NativeEvent& event, core::FailureList& failures) {
-    const auto found = signals.find(event.name);
-    if (found != signals.end() && !found->second->empty()) {
-        core::Signal<const Payload&>& signal = *found->second;
-        deliverRetained(event.name, failures);
-        failures.add(signal.emitCollecting(event.payload));
+    deliverRetained(event.name, failures);
+    if (core::Signal<const Payload&>* signal = findHeard(event.name)) {
+        failures.add(signal->emitCollecting(event.payload));
         return;
     }
 
@@ -318,18 +326,17 @@ std::vector<Bridge::Arrival> Bridge::gather(std::vector<Arrival> arrivals) {
 
 bool Bridge::deliverRetained(const std::string& name, core::FailureList& failures) {
     const auto queued = retained.find(name);
-    const auto found = signals.find(name);
-    if (queued == retained.end() || found == signals.end() || found->second->empty()) {
+    // Listeners may connect to other events while they run, which moves the entries of the signal table but never the signals.
+    core::Signal<const Payload&>* signal = findHeard(name);
+    if (queued == retained.end() || signal == nullptr) {
         return false;
     }
 
-    // Listeners may connect to other events while they run, which moves the entries of the signal table but never the signals.
-    core::Signal<const Payload&>& signal = *found->second;
     const std::deque<Payload> payloads = std::move(queued->second);
     retained.erase(queued);
 
     for (const Payload& payload : payloads) {
-        failures.add(signal.emitCollecting(payload));
+        failures.add(signal->emitCollecting(payload));
     }
 
     return true;
