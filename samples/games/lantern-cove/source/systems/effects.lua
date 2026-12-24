@@ -33,7 +33,7 @@ function Effects:init(world)
     local puff = Textures.puff(0.35)
     local glow = Textures.puff(1)
     for name, kind in pairs(Effects.kinds) do
-        local material = graphics3d.newMaterial({shader = graphics3d.surfaceShader('particle'), alphaMode = 'blend', blend = kind.glow and 'additive' or 'normal'})
+        local material = graphics3d.newMaterial({model = 'unlit', shader = graphics3d.surfaceShader('particle'), alphaMode = 'blend', blend = kind.glow and 'additive' or 'normal'})
         local options = {rate = 0, seed = 17, materials = {material}}
         for key, value in pairs(kind) do
             if key ~= 'glow' then
