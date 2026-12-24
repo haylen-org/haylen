@@ -5,12 +5,16 @@
 #include <android/native_window.h>
 #include <game-activity/GameActivity.h>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <mutex>
 #include <variant>
 #include <vector>
+
+#include "haylen/math/Vec2.hpp"
+#include "haylen/platform/Event.hpp"
 
 namespace haylen::platform::android {
 
@@ -54,7 +58,18 @@ class MessageQueue final {
         std::function<void()> run;
     };
 
-    using Payload = std::variant<Signal, Window, WindowDestroyed, Attached, Detached, Task, GameActivityMotionEvent, GameActivityKeyEvent>;
+    // A motion event with the samples of its pointers that Android batched into it since the event before it, the oldest first, in the coordinates of the window.
+    struct Motion {
+        struct Sample {
+            std::int64_t nanoseconds = 0;
+            std::array<math::Vec2, Event::kMaxTouchPoints> positions{};
+        };
+
+        GameActivityMotionEvent event{};
+        std::vector<Sample> samples{};
+    };
+
+    using Payload = std::variant<Signal, Window, WindowDestroyed, Attached, Detached, Task, Motion, GameActivityKeyEvent>;
 
     struct Message {
         std::uint64_t sequence = 0;
@@ -72,7 +87,7 @@ class MessageQueue final {
     }
 
     // Queues a message from any thread and returns its sequence, which `waitHandled` waits for.
-    std::uint64_t push(const Payload& payload);
+    std::uint64_t push(Payload payload);
 
     // Quiets the descriptor that woke the frame thread, which then takes every waiting message.
     void quiet() noexcept;

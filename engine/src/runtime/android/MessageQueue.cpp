@@ -19,7 +19,7 @@ MessageQueue::~MessageQueue() {
 }
 
 // Only the first message of an empty queue wakes the frame thread, which takes every message that waits.
-std::uint64_t MessageQueue::push(const Payload& payload) {
+std::uint64_t MessageQueue::push(Payload payload) {
     std::uint64_t sequence = 0;
     bool wasEmpty = false;
     {
@@ -30,7 +30,7 @@ std::uint64_t MessageQueue::push(const Payload& payload) {
 
         sequence = ++pushed;
         wasEmpty = count == 0;
-        items[(head + count) % items.size()] = {.sequence = sequence, .payload = payload};
+        items[(head + count) % items.size()] = {.sequence = sequence, .payload = std::move(payload)};
         ++count;
     }
 

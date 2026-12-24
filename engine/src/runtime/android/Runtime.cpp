@@ -215,16 +215,10 @@ void Runtime::onNativeWindowDestroyed(GameActivity* gameActivity, ANativeWindow*
     BoundaryGuard::run(__func__, [&] { from(gameActivity).finishWith(MessageQueue::WindowDestroyed{.window = nativeWindow}); });
 }
 
-// The history of a motion event lives in buffers that GameActivity reuses for the next event, so the copy keeps only its current axes.
 bool Runtime::onTouchEvent(GameActivity* gameActivity, const GameActivityMotionEvent* event) {
     // clang-format off
     return BoundaryGuard::run(__func__, false, [&]() -> bool {
-        GameActivityMotionEvent copy = *event;
-        copy.historySize = 0;
-        copy.historicalEventTimesMillis = nullptr;
-        copy.historicalEventTimesNanos = nullptr;
-        copy.historicalAxisValues = nullptr;
-        from(gameActivity).messages.push(copy);
+        from(gameActivity).messages.push(InputEvents::copyMotion(*event));
         return true;
     });
     // clang-format on
@@ -409,7 +403,7 @@ void Runtime::handleMessages() {
             detachActivity(*detached);
         } else if (const auto* task = std::get_if<MessageQueue::Task>(&message.payload)) {
             task->run();
-        } else if (const auto* motion = std::get_if<GameActivityMotionEvent>(&message.payload)) {
+        } else if (const auto* motion = std::get_if<MessageQueue::Motion>(&message.payload)) {
             InputEvents::dispatchMotion(*motion, *parts.gamepads);
         } else if (const auto* key = std::get_if<GameActivityKeyEvent>(&message.payload)) {
             InputEvents::dispatchKey(*key, *parts.gamepads);

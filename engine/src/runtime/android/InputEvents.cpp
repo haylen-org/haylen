@@ -46,12 +46,39 @@ void InputEvents::enableAxes() {
     GameActivityPointerAxes_enableAxis(AMOTION_EVENT_AXIS_ORIENTATION);
 }
 
-void InputEvents::dispatchMotion(const GameActivityMotionEvent& event, Gamepads& gamepads) {
+MessageQueue::Motion InputEvents::copyMotion(const GameActivityMotionEvent& event) {
+    MessageQueue::Motion motion{.event = event};
+    motion.event.historySize = 0;
+    motion.event.historicalEventTimesMillis = nullptr;
+    motion.event.historicalEventTimesNanos = nullptr;
+    motion.event.historicalAxisValues = nullptr;
+    const bool touches = (event.source & AINPUT_SOURCE_CLASS_POINTER) != 0 && (event.action & AMOTION_EVENT_ACTION_MASK) == AMOTION_EVENT_ACTION_MOVE;
+    if (!touches) {
+        return motion;
+    }
+
+    const std::size_t pointers = std::min<std::size_t>(event.pointerCount, Event::kMaxTouchPoints);
+    motion.samples.resize(static_cast<std::size_t>(std::max(GameActivityMotionEvent_getHistorySize(&event), 0)));
+    for (std::size_t index = 0; index < motion.samples.size(); ++index) {
+        const auto place = static_cast<int>(index);
+        MessageQueue::Motion::Sample& sample = motion.samples[index];
+        sample.nanoseconds = event.historicalEventTimesNanos[index];
+        for (std::size_t pointer = 0; pointer < pointers; ++pointer) {
+            const auto finger = static_cast<int>(pointer);
+            sample.positions[pointer] = {GameActivityMotionEvent_getHistoricalX(&event, finger, place), GameActivityMotionEvent_getHistoricalY(&event, finger, place)};
+        }
+    }
+
+    return motion;
+}
+
+void InputEvents::dispatchMotion(const MessageQueue::Motion& motion, Gamepads& gamepads) {
+    const GameActivityMotionEvent& event = motion.event;
     if (gamepads.handleMotion(event) || RotaryInput::handleEvent(event) || MouseWheel::handleEvent(event) || dispatchHover(event)) {
         return;
     }
 
-    dispatchTouches(event);
+    dispatchTouches(motion);
 }
 
 // A pen that comes near the screen enters, moves the pointer while it hovers and leaves, which the activity hands over from the hover events of its surface.
@@ -78,7 +105,8 @@ bool InputEvents::dispatchHover(const GameActivityMotionEvent& event) {
 }
 
 // Fingers, pens and the buttons of mice all reach the app as touches, at positions that the scale of the window turns into framebuffer pixels, and a pen with what it reports. A finger that goes down or up while others stay is the only one that changed. The samples that Android batched into a move since the last one reach the app first, each with its own time, so the speed of a finger reads every sample of the screen.
-void InputEvents::dispatchTouches(const GameActivityMotionEvent& event) {
+void InputEvents::dispatchTouches(const MessageQueue::Motion& motion) {
+    const GameActivityMotionEvent& event = motion.event;
     const std::int32_t action = event.action & AMOTION_EVENT_ACTION_MASK;
     const std::optional<Event::Type> type = toTouchType(action);
     if ((event.source & AINPUT_SOURCE_CLASS_POINTER) == 0 || !type) {
@@ -91,7 +119,7 @@ void InputEvents::dispatchTouches(const GameActivityMotionEvent& event) {
     Event touches{.type = *type, .time = toEngineTime(event.eventTime * kNanosecondsPerMillisecond), .modifiers = toModifiers(event.metaState)};
     touches.touchCount = std::min<std::size_t>(event.pointerCount, Event::kMaxTouchPoints);
     if (*type == Event::Type::TouchMoved) {
-        dispatchHistory(event, touches, scale);
+        dispatchSamples(motion, touches, scale);
     }
 
     for (std::size_t index = 0; index < touches.touchCount; ++index) {
@@ -104,16 +132,14 @@ void InputEvents::dispatchTouches(const GameActivityMotionEvent& event) {
     Player::handleEvent(touches);
 }
 
-void InputEvents::dispatchHistory(const GameActivityMotionEvent& event, const Event& current, float scale) {
-    for (int sample = 0; sample < GameActivityMotionEvent_getHistorySize(&event); ++sample) {
+void InputEvents::dispatchSamples(const MessageQueue::Motion& motion, const Event& current, float scale) {
+    for (const MessageQueue::Motion::Sample& sample : motion.samples) {
         Event moved = current;
-        moved.time = toEngineTime(event.historicalEventTimesNanos[sample]);
+        moved.time = toEngineTime(sample.nanoseconds);
         for (std::size_t index = 0; index < moved.touchCount; ++index) {
-            const GameActivityPointerAxes& pointer = event.pointers[index];
-            const auto pointerIndex = static_cast<int>(index);
-            const math::Vec2 position{GameActivityMotionEvent_getHistoricalX(&event, pointerIndex, sample) * scale, GameActivityMotionEvent_getHistoricalY(&event, pointerIndex, sample) * scale};
+            const GameActivityPointerAxes& pointer = motion.event.pointers[index];
             const bool pen = isPen(pointer);
-            moved.touches[index] = {.id = static_cast<std::uint64_t>(pointer.id), .position = position, .changed = true, .fromPen = pen, .pen = pen ? readPen(pointer) : Pen{}};
+            moved.touches[index] = {.id = static_cast<std::uint64_t>(pointer.id), .position = sample.positions[index] * scale, .changed = true, .fromPen = pen, .pen = pen ? readPen(pointer) : Pen{}};
         }
 
         Player::handleEvent(moved);

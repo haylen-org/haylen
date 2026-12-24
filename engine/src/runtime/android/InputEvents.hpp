@@ -9,6 +9,7 @@
 #include "haylen/input/KeyModifiers.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Pen.hpp"
+#include "runtime/android/MessageQueue.hpp"
 
 namespace haylen::platform::android {
 
@@ -23,9 +24,12 @@ class InputEvents final {
     // GameActivity copies the axes of pens, their pressure, tilt and orientation, only once they are enabled.
     static void enableAxes();
 
+    // Copies a motion event on the UI thread with the samples of its touches, since its history lives in buffers that GameActivity reuses for the next event.
+    [[nodiscard]] static MessageQueue::Motion copyMotion(const GameActivityMotionEvent& event);
+
     // Hand a key or a motion event to the app, or to the controllers that sent it. They run on the frame thread.
     static void dispatchKey(const GameActivityKeyEvent& event, Gamepads& gamepads);
-    static void dispatchMotion(const GameActivityMotionEvent& event, Gamepads& gamepads);
+    static void dispatchMotion(const MessageQueue::Motion& motion, Gamepads& gamepads);
 
     // The key of the app that a key code of Android names, or `Unknown` for a key that the app does not know.
     [[nodiscard]] static input::Key toKey(std::int32_t code) noexcept;
@@ -37,8 +41,8 @@ class InputEvents final {
   private:
     static constexpr std::int64_t kNanosecondsPerSecond = 1'000'000'000;
 
-    static void dispatchTouches(const GameActivityMotionEvent& event);
-    static void dispatchHistory(const GameActivityMotionEvent& event, const Event& current, float scale);
+    static void dispatchTouches(const MessageQueue::Motion& motion);
+    static void dispatchSamples(const MessageQueue::Motion& motion, const Event& current, float scale);
     [[nodiscard]] static bool dispatchHover(const GameActivityMotionEvent& event);
     [[nodiscard]] static bool isPen(const GameActivityPointerAxes& pointer) noexcept;
     [[nodiscard]] static Pen readPen(const GameActivityPointerAxes& pointer) noexcept;
