@@ -1821,7 +1821,6 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Complexity:** 5
 - **Finished:** 2026-12-22
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** O lado do compilador está pronto e fixado (9a8c4be24): estágio de compute `@cs`, buffers e imagens de armazenamento, reflexão do tamanho do grupo e o formato 11 dos pacotes. Falta o lado dos dispositivos de GPU: pipelines de compute, despacho e recursos de armazenamento em cada API, com a capacidade ausente no WebGL2 e no OpenGL ES 3.0.
 
 #### Description
 
@@ -2521,7 +2520,6 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 5
 - **Finished:** 2026-12-21
-- **Progress:** Os deslocamentos dos membros, os passos, as várias saídas e o multiview estão no compilador fixado e na engine. Fica por conferir a máscara dos estágios de um bloco de uniformes que os dois estágios leem.
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
 
 #### Description
@@ -2554,7 +2552,6 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** high
 - **Complexity:** 5
 - **Finished:** 2026-12-22
-- **Progress:** O compilador fixado (formato 13) declara constantes de especialização por feature (`@constant <feature> <NAME>`), com o leitor e o escritor do formato na engine. Falta o lado dos devices: Vulkan, Metal e WebGPU definem as constantes pela chave da variante, com o cache das variantes, os testes e os docs, na fila da linha de render depois do [KB-226](#kb-226).
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
 
 #### Description
@@ -6311,7 +6308,6 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 5
 - **Finished:** 2026-11-26
-- **Progress:** No `main` (`5f0203813`): consultas de caminho reto, parcial, ponto mais perto, raio, parede e ponto aleatório por área, e uma multidão com desvio e acesso em lote por `FloatBuffer`. Medido em 16 threads: bake em 116 ms, caminho em 0,07 ms, obstáculo movido em 0,65 ms e 2000 agentes em 3,9 ms no sistema de jobs contra 9,3 ms numa thread. Passou com GCC e clang com o sanitizer de endereços em clones novos (3307 testes), nos doze fuzzers e mais 15 minutos do fuzzer da navmesh, e no build da web. A próxima execução completa do `main` dá a prova de todas as plataformas. Os agentes como componentes de nó esperam o KB-143.
 
 A execução completa 45888323959 no `main` (`bd32658b6`) passou nos testes do Linux, do macOS e do Windows, nos sanitizers de endereços e de threads, nos fuzzers, nos SDKs e apps de toda plataforma, no projeto de testes e nos testes de UI do Mac e do Android; o job de GPU do Android falhou só num teste do KB-051, e o de UI da Apple só pelo simulador que parou (KB-349).
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
@@ -7015,7 +7011,6 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Complexity:** 5
 - **Finished:** 2026-12-22
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Os controles das sessões de XR são dispositivos de entrada do mapa de ações, com os `inputSources` e a vibração da web, a mão, e o `graphics3d::XrControllers3D` com o modelo genérico e os raios (691c61362, ab5ab4aae). Faltam os conjuntos de ações do OpenXR e os modelos do runtime, com o KB-208, o raio nas GUIs do mundo, com o KB-213, e os toques espaciais do visionOS, com o KB-209.
 
 #### Description
 
@@ -8848,7 +8843,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 3
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Em trabalho: cada pedido do grupo do 3D e de XR é conferido contra o código, em grupos. O primeiro grupo está lido, e dele saem o comando `haylen app bake navmesh`, a gravidade padrão num lugar só e as páginas do projeto de testes das extensões do 3D, dos métodos de sombra com os cáusticos do vidro e do conforto em XR.
+- **Progress:** Todos os cards do 3D estão lidos contra a `main`, pelo que o código faz e não pelo nome: nenhum pedido ficou sem código. Em trabalho: a página do passe, da extensão de glTF e do nó de script de um plugin, a página do tipo de componente e do tipo de asset, e a página das opções de conforto do XR, que esperam as capturas.
 
 #### Description
 
