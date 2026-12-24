@@ -1087,6 +1087,7 @@ Returns the [`Environment3D`](lighting3d.md#environment3d) of a [`Component`](no
 The `timeOfDay3d` component of a [3D node](nodes.md#component) turns the sun, the moon and the stars of the [world](nodes.md#world) of its tree, as [the time of day](../3d/environment.md#the-time-of-day) explains. In every frame, after the scenes update, it turns the node of every `light3d` of the tree that is directional and whose `skyBody` is `'sun'` or `'moon'`, and its own node with the stars, so an `environment3d` of the same node turns its stars. One component serves a world.
 
 ```lua
+local sky = tree:add({name = 'sky'})
 local clock = sky:addComponent('timeOfDay3d', {hour = 6, latitude = math.rad(40), dayLength = 600})
 clock:set('hour', 20)
 ```
