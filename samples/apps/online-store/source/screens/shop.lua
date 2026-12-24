@@ -34,7 +34,7 @@ function Shop:tree()
                 self:promise('return', 'Free returns for 30 days', 'Send it back in its box for a full refund.'),
                 self:promise('tag', 'Ten percent off your first order', 'Use the code WELCOME10 in your bag.'),
             },
-            Widgets.section('Best sellers', 'See all', function() Shell.showTab('browse') end),
+            Widgets.section('Best sellers', 'See all', function() Shell.showTab('browse', {sort = 'popular'}) end),
             Widgets.shelf('best'),
             Widgets.section('On sale', 'See all', function() Shell.showTab('browse', {sale = true}) end),
             Widgets.shelf('sale'),

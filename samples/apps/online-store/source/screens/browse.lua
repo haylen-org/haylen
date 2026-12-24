@@ -122,22 +122,23 @@ function Browse:start()
     self:refresh()
 end
 
--- Shows what another screen asks for in every category, such as the newest products or the products on sale, or puts the focus in the search.
+-- Puts the focus in the search, or shows what another screen asks for among every product, such as the newest ones or the ones on sale, without the text, the category and the filters that were in use.
 function Browse:apply(params)
-    if params.sort or params.sale ~= nil then
-        self:pickCategory(nil)
+    if params.focus then
+        self.gui:command('query', 'focus')
+        return
     end
+
     for _, sort in ipairs(Browse.sorts) do
         if sort.id == (params.sort or Browse.sorts[1].id) then
             self.sort = sort
         end
     end
+    self.query = ''
+    self.filters = {low = 0, high = Browse.maxPrice, sale = params.sale == true, colors = {}}
+    self.gui:set('query', {value = ''})
     self.gui:set('sort', {text = self.sort.text})
-    self.filters.sale = params.sale == true
-    self:refresh()
-    if params.focus then
-        self.gui:command('query', 'focus')
-    end
+    self:pickCategory(nil)
 end
 
 -- Opens the filters with the values in use, so filters closed without applying them change nothing.
