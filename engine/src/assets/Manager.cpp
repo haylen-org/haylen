@@ -479,6 +479,10 @@ std::vector<Manager::Outcome> Manager::reloadFiles(std::span<const std::string> 
         changed.push_back(locate(path));
     }
 
+    for (auto& [key, loading] : pending) {
+        loading.changed.insert(loading.changed.end(), changed.begin(), changed.end());
+    }
+
     // A type may load other assets while it reloads one, so the order is taken before any of them reloads.
     std::unordered_set<std::string> seen;
     std::vector<std::string> order;
@@ -1103,6 +1107,28 @@ bool Manager::bringCompanions(const Upload& upload) {
     }
 
     return false;
+}
+
+// The file may have been read before it changed, and no reload finds an asset that is not in the cache yet.
+bool Manager::readAgain(const Upload& upload) {
+    const std::vector<std::string> changed = std::exchange(pending.at(upload.key).changed, {});
+    Request& request = *upload.request;
+    if (changed.empty() || request.isApart()) {
+        return false;
+    }
+
+    std::vector<std::string> read = listCompanions(request);
+    read.push_back(request.path);
+    std::ranges::transform(upload.uses.assets, std::back_inserter(read), &Taken::path);
+    if (std::ranges::find_first_of(changed, read) == changed.end()) {
+        return false;
+    }
+
+    request.bytes.clear();
+    request.reader.reset();
+    request.converted = false;
+    bringAndDecode(upload.request, upload.key, upload.source);
+    return true;
 }
 
 // The dependencies load like direct loads, whose callbacks run later on the frame thread, and the asset waits for the last of them, failing with the error of the first one that fails.
@@ -1921,6 +1947,10 @@ bool Manager::finalizePending() {
         // A synchronous load may have cached the asset while this one decoded, and every load of an asset shares that one object, while an asset from memory or one that restores another stays out of the cache and its events.
         const bool cached = !upload.request->isApart();
         std::shared_ptr<void> asset = cached ? findCached(upload.key) : nullptr;
+        if (!asset && readAgain(upload)) {
+            continue;
+        }
+
         if (asset) {
             upload.error.reset();
         } else if (!upload.error) {

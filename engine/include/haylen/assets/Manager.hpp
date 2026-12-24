@@ -363,7 +363,7 @@ class Manager final {
         friend bool operator==(const Reload&, const Reload&) = default;
     };
 
-    // Reloads every live asset read from a changed file, a path relative to the content folder, and the assets that use it: the ones whose decoder read the file beside their own, and up the chain the ones that took an asset that went stale. An asset that took one which changed in place stays as it is, since it shows the new content already. Assets nobody holds anymore just leave the cache. Throws the failure of the first asset that did not reload, which stays as it was.
+    // Reloads every live asset read from a changed file, a path relative to the content folder, and the assets that use it: the ones whose decoder read the file beside their own, and up the chain the ones that took an asset that went stale. An asset that took one which changed in place stays as it is, since it shows the new content already. An asset that still loads reads the changed file once more before anyone gets it. Assets nobody holds anymore just leave the cache. Throws the failure of the first asset that did not reload, which stays as it was.
     Reload reload(std::string_view path);
 
     // What the reload of several files did with one of them, with the failure of the first asset that did not reload.
@@ -666,11 +666,12 @@ class Manager final {
         std::function<bool()> isWanted{};
     };
 
-    // A load that has not finished, with the parts that wait for it, the keys of the loads that it waits for itself and the files beside its own that were on the device or came down before its decoder last ran.
+    // A load that has not finished, with the parts that wait for it, the keys of the loads that it waits for itself, the files beside its own that were on the device or came down before its decoder last ran and the files that changed since it began.
     struct Pending {
         std::vector<Waiter> waiters{};
         std::vector<std::string> needs{};
         std::vector<std::string> companions{};
+        std::vector<std::string> changed{};
     };
 
     // A cached asset with the type, path and options it was loaded with and what it used, so a changed file finds every asset that it reaches.
@@ -922,6 +923,9 @@ class Manager final {
 
     // Whether the decoder asked for files that it may have lacked, so the load goes on to bring them and to decode again.
     [[nodiscard]] bool bringCompanions(const Upload& upload);
+
+    // Loads a decoded asset again when a file that it read changed meanwhile, and returns whether it does.
+    [[nodiscard]] bool readAgain(const Upload& upload);
 
     // Queues a decoded asset for its finalizer once the assets it needs are loaded.
     void queueUpload(Upload upload);

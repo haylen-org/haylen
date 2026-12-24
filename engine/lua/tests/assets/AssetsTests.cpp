@@ -189,6 +189,21 @@ TEST_F(AssetsTest, LoadsReloadsAndUnloadsAnAssetTypeOfLua) {
     EXPECT_EQ(lua("return assets.hasType('level')"), "false");
 }
 
+// A developer saves a file again while the scene that uses it still loads, and the scene shows what was saved last. An app in the background keeps the asset waiting, so the file changes after the load read it.
+TEST_F(AssetsTest, LoadsAFileThatChangedWhileItLoadedAsItIsNow) {
+    fixture.engine().handleEvent({.type = haylen::platform::Event::Type::Suspended});
+    lua("assets.addType({name = 'level', extensions = {'.level'}, load = function(bytes) return bytes end}) level = nil");
+    lua("async.spawn(function() level = assets.loadAsync('levels/one.level'):await() end)");
+    ASSERT_TRUE(waitFor("assets.uploadCount() == 1"));
+
+    fixture.package().setFile("content/levels/one.level", test::TestFiles::bytes("5 trees"));
+    lua("assets.reload('levels/one.level')");
+    fixture.engine().handleEvent({.type = haylen::platform::Event::Type::Resumed});
+    ASSERT_TRUE(waitFor("level ~= nil"));
+    EXPECT_EQ(lua("return level.value"), "5 trees");
+    EXPECT_EQ(lua("return assets.pendingCount()"), "0");
+}
+
 TEST_F(AssetsTest, ExplainsAssetTypesOfLuaThatCannotLoad) {
     EXPECT_NE(lua("assets.addType({name = 'texture', load = function() end})").find("The asset type \"texture\" belongs to the engine or to a plugin, so an asset type of Lua takes another name."), std::string::npos);
     EXPECT_NE(lua("assets.addType({name = 'note'})").find("The asset type \"note\" needs the function \"load\""), std::string::npos);
