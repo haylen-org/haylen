@@ -112,7 +112,6 @@ function Skinning.chain()
     return skeleton, animation3d.newSkin(skeleton, joints)
 end
 
-
 function Skinning:enter()
     self.time = 0
     self.morph = 'breathe'

@@ -112,9 +112,9 @@ end
 function CameraEffects:choose(name)
     local eye = self:eye()
     if self.effects[name] then
-        Stage3D.changePost(self:eye(), {effects = {name, 'bloom'}})
+        Stage3D.changePost(eye, {effects = {name, 'bloom'}})
     else
-        Stage3D.changePost(self:eye(), {effects = {'bloom'}})
+        Stage3D.changePost(eye, {effects = {'bloom'}})
     end
     for _, item in ipairs(CameraEffects.choices) do
         if item.id == name then
