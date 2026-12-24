@@ -12,6 +12,7 @@
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/graphics/Image.hpp"
 #include "haylen/platform/Bridge.hpp"
 #include "haylen/platform/NativeCallsClient.hpp"
 #include "haylen/platform/NativeRepliesClient.hpp"
@@ -53,6 +54,20 @@ TEST_F(NativeCallsTest, AnswersTheCallsAndScreensOfAPlatformWithoutNativeParts) 
 }
 
 // A call crosses the contract with its bytes copied and its data views shared, so the native part reads the same memory that the app gave.
+// A share sheet or a paywall that hides the app stays open as long as the person wants, so a capture that the app awaits beside it draws its own frame.
+TEST_F(NativeCallsTest, AnswersACaptureWhileAScreenHidesTheApp) {
+    test::EngineFixture fixture;
+    static_cast<void>(fixture.engine().getScreens().open("shop", "paywall", {.json = core::Json::object()}, {}, {}));
+    fixture.frames(3);
+    ASSERT_EQ(fixture.device().getScreenRequests().size(), 1U);
+    ASSERT_TRUE(fixture.engine().getScreens().isShowing());
+
+    bool captured = false;
+    fixture.engine().captureScreen([&captured](const std::optional<graphics::Image>& image, const std::string&) { captured = image.has_value(); });
+    EXPECT_TRUE(fixture.frameUntil([&captured] { return captured; }));
+    EXPECT_TRUE(fixture.engine().getScreens().isShowing());
+}
+
 TEST_F(NativeCallsTest, HandsACallToTheNativePartsWithItsBuffersAndViews) {
     test::EngineFixture fixture;
     fixture.device().setNativePlugins({"camera"});

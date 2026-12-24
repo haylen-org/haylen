@@ -27,6 +27,7 @@
 #include "haylen/platform/SystemAnswer.hpp"
 #include "haylen/platform/Window.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/TestDevice.hpp"
 
 namespace haylen::core {
 
@@ -201,7 +202,7 @@ TEST(LifetimeTest, AnotherThreadSeesTheEnd) {
 
 // The calls of the engine that answer later reach the owner that lives and never the one that ended, while what they were asked for still happens.
 TEST(LifetimeTest, EndsTheAnswersOfTheCallsOfTheEngine) {
-    test::EngineFixture fixture;
+    test::EngineFixture fixture({}, nullptr, {.nativeParts = test::TestDevice::NativeParts::None});
     Engine& engine = fixture.engine();
     engine.getAssets().defineGroup("nothing", {});
 

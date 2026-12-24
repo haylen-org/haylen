@@ -260,7 +260,7 @@ The [screens](../lua-api/bridge.md#screens) of plugins, such as a paywall or a s
 
 - The engine covers the app at the start of the frame after it asked for a screen, and only then hands the screen to the platform. So the app is `'inactive'`, halted and muted before the screen shows, and the cover ends when the screen ends.
 - A screen that the app asks for while it is `'inactive'` in the foreground, such as right in the answer of a dialog before its window has the focus again, waits until the app is `'active'`. Then it covers the app the same way.
-- While an opaque screen shows, the engine draws nothing at all, and the last frame stays on the screen.
+- While an opaque screen shows, the engine draws nothing at all, and the last frame stays on the screen. Only a [capture of the screen](../graphics/rendering.md#reading-pixels-back) that the app asks for draws one frame of the halted app, so its answer never waits for the screen to close.
 - The screen belongs to the process as well. An app that restarts under it, such as after `haylen.requestRestart()`, starts covered. The end of the screen reaches it as the retained event `screenRestored` of the plugin, with the state that the earlier app gave.
 - The same event carries the end of a screen whose process ended while it showed. Examples are a web page that left for a redirect and loaded again, and an Android app that the system ended in the background, as the [plugin guide](../platform/plugins.md#plugin-screens) describes.
 

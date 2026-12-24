@@ -711,7 +711,7 @@ graphics::TextureWriter::encode(engine.getGraphics(), engine.getJobs(), target.g
 }, getLifetime());
 ```
 
-The function `graphics.captureScreenAsync`, `core::Engine::captureScreen` in C++, renders the next frame into an image with the pixel size of the viewport. It draws that image over the screen and reads it back the same way. So a capture holds everything the screen shows.
+The function `graphics.captureScreenAsync`, `core::Engine::captureScreen` in C++, renders the next frame into an image with the pixel size of the viewport. It draws that image over the screen and reads it back the same way. So a capture holds everything the screen shows. A native screen that hides the app does not hold a capture up: the engine draws the halted app once for it. An app in the background draws nothing, so its capture waits until the app comes back.
 
 ```lua
 local async = require('async')
