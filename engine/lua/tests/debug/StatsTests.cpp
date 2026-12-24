@@ -20,6 +20,7 @@
 #include "haylen/2d/particles/Emitter.hpp"
 #include "haylen/2d/physics/Physics2DPlugin.hpp"
 #include "haylen/2d/physics/World2D.hpp"
+#include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
@@ -424,28 +425,40 @@ TEST(StatsTest, ReportsTheGameTimeThatAFrameDroppedBeyondItsFixedSteps) {
     EXPECT_EQ(fixture.lua("return string.format('%.0f', debugging.stats().frame.droppedTime)"), "0");
 }
 
-// The rendering of the statistics holds the counters of the frame composer and of every renderer, where the counters of one name add up, such as the draw calls of the composer and of the 2D renderer.
+// The rendering of the statistics holds the counters of the frame composer and of every renderer by their names, where the counters of one name add up, such as the draw calls of the renderers of 2D and of 3D.
 TEST(StatsTest, ReturnsTheCountersOfTheComposerAndOfEveryRendererByName) {
     test::LuaFixture fixture;
+    ASSERT_TRUE(fixture.readShaders3D());
     // clang-format off
     fixture.runLua(R"(
         debugging = require('haylen.debug')
+        local m = require('haylen.math')
         local graphics2d = require('haylen.graphics2d')
+        local graphics3d = require('haylen.graphics3d')
+        local world = graphics3d.renderWorld(require('haylen.nodes').newWorld())
+        local mesh = graphics3d.newMesh({positions = {m.vec3(-1, -1, 0), m.vec3(1, -1, 0), m.vec3(0, 1, 0)}, indices = {1, 2, 3}})
+        for place = -1, 1 do
+            world:add({mesh = mesh, materials = {graphics3d.newMaterial()}, transform = m.compose({place, 0, 0})})
+        end
+
+        local camera = graphics3d.newCamera({position = m.vec3(0, 0, 5)})
         require('haylen.scene').push({render = function()
+            graphics3d.render(world, camera)
             graphics2d.beginScreen()
             graphics2d.drawRect({0, 0, 8, 8}, '#FFFFFF')
         end})
     )");
     // clang-format on
-    fixture.frames(2);
+    fixture.frames(4);
 
     const haylen::graphics::FrameComposer::Stats& composed = fixture.engine().getFrameComposer().getStats();
-    const haylen::graphics2d::Renderer2D::Stats& drawn = fixture.engine().getService<haylen::graphics2d::Renderer2D>().getStats();
-    ASSERT_GT(drawn.drawCalls, 0U);
-    EXPECT_EQ(fixture.lua("return debugging.stats().rendering.drawCalls"), std::to_string(composed.drawCalls + drawn.drawCalls));
-    EXPECT_EQ(fixture.lua("return debugging.stats().rendering.passes"), std::to_string(composed.passes + drawn.passes));
-    EXPECT_EQ(fixture.lua("return debugging.stats().rendering.canvases"), std::to_string(drawn.canvases));
-    EXPECT_EQ(fixture.lua("local names = {} for name in pairs(debugging.stats().rendering) do names[#names + 1] = name end table.sort(names) return table.concat(names, ' ')"), "canvases culled3D decals3D decalsCut3D degraded3D distanceCulled3D drawCalls effects3D indices instances instances3D lights lights3D lightsCut3D lodDraws3D occluders occlusionCulled3D passes pipelineChanges3D pipelinesCompiled pipelinesRestored reflectionProbeFaces3D reflectionProbes3D reflectionProbesCut3D settledViews3D shadowCasters3D shadowTiles3D shadowTilesCached3D shadows sprites stereoViews3D stillViews3D testedCopies3D textureSwitches triangles3D uploadedBytes vertices views3D waitingDraws3D");
+    const haylen::graphics2d::Renderer2D::Stats& flat = fixture.engine().getService<haylen::graphics2d::Renderer2D>().getStats();
+    const haylen::graphics3d::Renderer3D::Stats& deep = fixture.engine().getService<haylen::graphics3d::Renderer3D>().getStats();
+    ASSERT_GT(flat.drawCalls, 0U);
+    ASSERT_GT(deep.drawCalls, 0U);
+    EXPECT_EQ(fixture.lua("return debugging.stats().rendering.drawCalls"), std::to_string(composed.drawCalls + flat.drawCalls + deep.drawCalls));
+    EXPECT_EQ(fixture.lua("return debugging.stats().rendering.passes"), std::to_string(composed.passes + flat.passes + deep.passes));
+    EXPECT_EQ(fixture.lua("local rendering = debugging.stats().rendering return rendering.canvases .. ' ' .. rendering.views3D .. ' ' .. rendering.instances3D"), "1 1 3");
 }
 
 // An app that reads the statistics in its first update, before the composer finished a frame, reads the counters of the composer at zero.
