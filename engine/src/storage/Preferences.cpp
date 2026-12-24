@@ -1,5 +1,6 @@
 #include "haylen/storage/Preferences.hpp"
 
+#include <mutex>
 #include <stdexcept>
 #include <utility>
 
@@ -48,26 +49,38 @@ void Preferences::load() {
 }
 
 void Preferences::save() {
-    userStorage.writeText(path, values.dump(2));
-    userStorage.flush();
+    const std::uint64_t save = ++saves;
+    {
+        const std::scoped_lock lock(writes->mutex);
+        userStorage.writeText(path, values.dump(2));
+        userStorage.flush();
+        writes->latest = save;
+        writes->failed = false;
+    }
+
     dirty = false;
-    unsaved->store(false);
 }
 
-// The writes run in order, so the flag tells whether the latest one failed, and a write under way leaves the values saved.
+// A write that waited in the queue while a later save reached the disk is left out, so it never puts older values back.
 core::TaskHandle Preferences::saveAsync(UserStorage::Done<std::monostate> done, core::Lifetime owner) {
     dirty = false;
     // clang-format off
-    return userStorage.queue([&storage = userStorage, file = path, saved = values, failed = unsaved] {
+    return userStorage.queue([&storage = userStorage, file = path, saved = values, save = ++saves, shared = writes] {
+        const std::scoped_lock lock(shared->mutex);
+        if (shared->latest > save) {
+            return std::monostate{};
+        }
+
         try {
             storage.writeText(file, saved.dump(2));
             storage.flush();
         } catch (...) {
-            failed->store(true);
+            shared->failed = true;
             throw;
         }
 
-        failed->store(false);
+        shared->latest = save;
+        shared->failed = false;
         return std::monostate{};
     }, std::move(done), UserStorage::Durability::Atomic, std::move(owner));
     // clang-format on

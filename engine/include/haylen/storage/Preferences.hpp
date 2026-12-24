@@ -1,7 +1,9 @@
 #pragma once
 
 #include <atomic>
+#include <cstdint>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <string_view>
 #include <variant>
@@ -34,13 +36,20 @@ class Preferences final {
     void clear();
 
     [[nodiscard]] bool isDirty() const noexcept {
-        return dirty || unsaved->load();
+        return dirty || writes->failed.load();
     }
     [[nodiscard]] const core::Json& getValues() const noexcept {
         return values;
     }
 
   private:
+    // What the writes of the frame thread and of the I/O pool share: the latest save that reached the disk, and whether the last write failed.
+    struct Writes {
+        std::mutex mutex;
+        std::uint64_t latest = 0;
+        std::atomic<bool> failed = false;
+    };
+
     [[nodiscard]] static std::vector<std::string> splitKey(std::string_view key);
     [[nodiscard]] const core::Json* find(std::string_view key) const;
 
@@ -49,8 +58,9 @@ class Preferences final {
     core::Json values = core::Json::object();
     bool dirty = false;
 
-    // Whether the last write of the values failed, which the I/O pool sets.
-    std::shared_ptr<std::atomic<bool>> unsaved = std::make_shared<std::atomic<bool>>(false);
+    // Counts the calls that save, so the writes know their order.
+    std::uint64_t saves = 0;
+    std::shared_ptr<Writes> writes = std::make_shared<Writes>();
 };
 
 } // namespace haylen::storage

@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <atomic>
+#include <future>
 #include <limits>
 #include <optional>
 #include <stdexcept>
@@ -119,6 +120,28 @@ TEST_F(AsyncStorageTest, WritesWhatThePreferencesAndTheResumeStateHeldAtTheCall)
     next.load();
     ASSERT_TRUE(next.getRestored().has_value());
     EXPECT_EQ(next.getRestored()->value, (core::Json{{"screen", "shop"}}));
+}
+
+// The engine queues a write of the preferences as the app goes to the background, and a save that the app makes at once afterwards holds newer values than that write.
+TEST_F(AsyncStorageTest, AQueuedWriteOfThePreferencesNeverReplacesALaterSave) {
+    Preferences preferences(storage);
+    std::promise<void> release;
+    // clang-format off
+    std::ignore = storage.queue([held = release.get_future()]() mutable {
+        held.wait();
+        return std::monostate{};
+    }, [](const core::JobSystem::Result<std::monostate>&) {}, UserStorage::Durability::Atomic, {});
+    // clang-format on
+    preferences.set("audio.volume", 0.5);
+    std::ignore = preferences.saveAsync([](const core::JobSystem::Result<std::monostate>& result) { EXPECT_TRUE(result.isOk()) << result.error; });
+    preferences.set("audio.volume", 0.25);
+    preferences.save();
+    release.set_value();
+    EXPECT_EQ(storage.drain(), nullptr);
+
+    Preferences stored(storage);
+    stored.load();
+    EXPECT_EQ(stored.get("audio.volume"), 0.25);
 }
 
 TEST_F(AsyncStorageTest, RefusesWhatItCannotWriteAtOnceAndAnswersFailuresWithTheirSentence) {
