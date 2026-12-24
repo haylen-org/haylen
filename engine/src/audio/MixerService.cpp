@@ -68,7 +68,11 @@ void MixerService::update(core::Engine& engine) {
     }
 
     std::erase_if(pumpedStreams, [this](const PumpedStream& pumped) { return !getMixer().isActive(pumped.voice); });
-    for (PumpedStream& pumped : pumpedStreams) {
+
+    // A stream that runs out may start the next one as it is read, which joins the end of the list and is read from the next frame on.
+    const std::size_t count = pumpedStreams.size();
+    for (std::size_t index = 0; index < count; ++index) {
+        const PumpedStream pumped = pumpedStreams[index];
         try {
             pump(pumped);
         } catch (const std::exception& failure) {
@@ -109,7 +113,7 @@ HaylenHandle MixerService::playStream(SoundStreamClient stream, const MixerClien
         return refuseInvalid([&] { return getMixer().play(found, converted); });
     }
 
-    auto source = std::make_unique<ContractSoundStream>(stream);
+    auto source = std::make_shared<ContractSoundStream>(stream);
     const Mixer::PlayOptions converted = toPlayOptions(options);
     const std::size_t capacity = std::max<std::size_t>(source->getSampleRate() / 5, 1);
     auto ring = std::make_shared<platform::AudioStream>(source->getSampleRate(), source->getChannels(), platform::AudioStream::Format::Float32, capacity);
@@ -118,7 +122,7 @@ HaylenHandle MixerService::playStream(SoundStreamClient stream, const MixerClien
     return voice;
 }
 
-void MixerService::pump(PumpedStream& pumped) {
+void MixerService::pump(const PumpedStream& pumped) {
     const std::size_t channels = pumped.ring->getChannels();
     const std::size_t room = pumped.ring->getCapacity() - pumped.ring->getBufferedFrames();
     if (room == 0) {

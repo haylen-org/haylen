@@ -160,7 +160,7 @@ class MixerService final : public MixerProvider {
 
     // A live stream of a plugin that the mixer of the engine plays, whose frames move in every frame into the stream of the engine that its voice reads, which holds a fifth of a second.
     struct PumpedStream {
-        std::unique_ptr<ContractSoundStream> source;
+        std::shared_ptr<ContractSoundStream> source;
         std::shared_ptr<platform::AudioStream> ring;
         Mixer::VoiceId voice = 0;
     };
@@ -185,7 +185,7 @@ class MixerService final : public MixerProvider {
     [[nodiscard]] Mixer::PlayOptions toPlayOptions(const MixerClient::PlayOptions& options);
 
     // Moves what the live stream of a plugin holds into the room of the stream of its voice.
-    void pump(PumpedStream& pumped);
+    void pump(const PumpedStream& pumped);
 
     Audio* audio = nullptr;
     core::LifetimesService* lifetimes = nullptr;

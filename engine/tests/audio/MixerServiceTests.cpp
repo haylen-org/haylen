@@ -9,6 +9,7 @@
 #include <memory>
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "haylen/audio/Audio.hpp"
@@ -60,6 +61,10 @@ class MixerServiceTest : public ::testing::Test {
         }
 
         [[nodiscard]] std::uint64_t read(varn_dataview* target) override {
+            if (reading) {
+                std::exchange(reading, {})();
+            }
+
             const varn::dataview::DataView view = varn::dataview::DataView::share(target);
             const std::span<float> samples(reinterpret_cast<float*>(view.data()), view.size() / sizeof(float));
             const auto count = static_cast<std::size_t>(std::min<std::uint64_t>(samples.size(), kFrames - position));
@@ -79,6 +84,9 @@ class MixerServiceTest : public ::testing::Test {
         void release() noexcept override {
             delete this;
         }
+
+        // Runs once as the stream is read first.
+        std::function<void()> reading;
 
       private:
         std::uint64_t position = 0;
@@ -275,6 +283,26 @@ TEST_F(MixerServiceTest, PlaysTheLiveStreamsOfTheEngineAndOfPlugins) {
     const HaylenHandle foreign = mixer.playStream((new Tone())->getClient(), options);
     EXPECT_GT(hearPeak(3), 0.0F);
     EXPECT_TRUE(getMixer().isActive(foreign));
+    mixer.stopAll(0.0F);
+}
+
+// A radio that starts its next tracks as one of them is read adds streams to the list that the mixer reads.
+TEST_F(MixerServiceTest, ALiveStreamStartsOthersAsItIsRead) {
+    const MixerClient::PlayOptions options = MixerValues::makePlayOptions(mixer.findBus("sfx"));
+    std::vector<HaylenHandle> next;
+    auto* const first = new Tone();
+    // clang-format off
+    first->reading = [&] {
+        for (int index = 0; index < 16; ++index) {
+            next.push_back(mixer.playStream((new Tone())->getClient(), options));
+        }
+    };
+    // clang-format on
+    const HaylenHandle voice = mixer.playStream(first->getClient(), options);
+    EXPECT_GT(hearPeak(3), 0.0F);
+    EXPECT_TRUE(getMixer().isActive(voice));
+    ASSERT_EQ(next.size(), 16U);
+    EXPECT_TRUE(getMixer().isActive(next.back()));
     mixer.stopAll(0.0F);
 }
 
