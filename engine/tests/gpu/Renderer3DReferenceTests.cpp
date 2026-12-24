@@ -783,18 +783,19 @@ TEST_P(GpuRenderer3DReferenceTest, OpensBrightSquaresIntoTheBladesOfTheDepthOfFi
         GTEST_SKIP() << "The device draws or filters no images of half floats, which hold the light and the blur of a depth of field.";
     }
 
-    useSize(kLargeSize);
+    constexpr int kSide = 256;
+    useSize(kSide);
     addUnlit(makeQuad(1.4F), math::Mat4::identity(), kGray);
-    const graphics3d::Mesh3D near = makeQuad(0.1F);
-    addGlow(near, {-0.95F, 0.6F, 1.5F}, 0xFFB060FFU, 4.0F);
-    addGlow(near, {-0.45F, -0.4F, 1.5F}, 0xFFB060FFU, 4.0F);
-    const graphics3d::Mesh3D far = makeQuad(0.3F);
-    addGlow(far, {1.5F, 0.7F, -4.0F}, 0x70A0FFFFU, 4.0F);
-    addGlow(far, {3.0F, -2.0F, -4.0F}, 0x70A0FFFFU, 4.0F);
+    const graphics3d::Mesh3D near = makeQuad(0.04F);
+    addGlow(near, {-0.95F, 0.6F, 1.5F}, 0xFFB060FFU, 40.0F);
+    addGlow(near, {-0.45F, -0.4F, 1.5F}, 0xFFB060FFU, 40.0F);
+    const graphics3d::Mesh3D far = makeQuad(0.12F);
+    addGlow(far, {1.5F, 0.7F, -4.0F}, 0x70A0FFFFU, 40.0F);
+    addGlow(far, {3.0F, -2.0F, -4.0F}, 0x70A0FFFFU, 40.0F);
     camera.post.effects = {{.name = "depthOfField", .settings = graphics3d::PostSettings3D::of(graphics3d::DepthOfField3D::Options{.focusDistance = 4.0F, .focusRange = 0.5F, .nearTransition = 1.0F, .farTransition = 2.0F, .maxBlur = 0.05F, .blades = 6})}};
 
     // The blur gathers half floats at points between the texels, which each GPU filters with its own precision.
-    expectScene("depth-of-field", {.channel = 3, .allowedPixels = kLargeSize * kLargeSize / 100});
+    expectScene("depth-of-field", {.channel = 3, .allowedPixels = kSide * kSide / 100});
 }
 
 // A warm lamp off the middle of the view over a dark blue wall adds its glow and the ghosts of the lens, which lie on the line from the lamp through the middle, each in a color and a size of its own.
