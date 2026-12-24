@@ -51,6 +51,19 @@ std::shared_ptr<RenderWorld3D> RenderWorlds3DService::get(HaylenHandle world) co
     return held;
 }
 
+std::optional<RenderWorlds3DService::Shown> RenderWorlds3DService::findInstance(const RenderWorld3D& world, MeshInstance3D instance) const {
+    std::optional<Shown> found;
+    // clang-format off
+    instances.forEach([&](HaylenHandle handle, const std::shared_ptr<Placed>& placed) {
+        const auto part = std::ranges::find(placed->parts, instance, &Part::instance);
+        if (part != placed->parts.end() && placed->world.lock().get() == &world) {
+            found = Shown{.instance = handle, .local = placed->model ? part->local : math::Mat4::identity()};
+        }
+    });
+    // clang-format on
+    return found;
+}
+
 HaylenHandle RenderWorlds3DService::create(HaylenOwner owner, const RenderWorlds3DClient::WorldOptions& options) {
     auto made = std::make_shared<RenderWorld3D>();
     // clang-format off

@@ -110,6 +110,49 @@ TEST_F(Picking3DTest, SelectsANodeAndMovesItInTheSpaceOfItsParent) {
     EXPECT_NEAR(number("parent.x"), 0.0, 0.01);
 }
 
+// A script that keeps where its cars stand tells the gizmo the place on the lane, which is twice as large as the world, and hears the new place, while the gizmo leaves the instance that the script drives alone.
+TEST_F(Picking3DTest, MovesWhatASourceOfAScriptPlacesThroughTheSource) {
+    // clang-format off
+    getFixture().runLua(R"(
+        car = world:add({mesh = triangle, materials = {material}})
+        place = m.vec3(1, 0, 0)
+        lane = m.compose({-2, 0, 0}, nil, {2, 2, 2})
+        connection = graphics3d.addPickSource('traffic', {
+            place = function(instance) return instance == car and {transform = m.compose(place), parent = lane} or nil end,
+            move = function(instance, transform) place = transform:column(4).xyz end,
+        })
+    )");
+    // clang-format on
+    frames();
+    tap(middle());
+    ASSERT_EQ(getFixture().lua("return tostring(debug.selected() == car)"), "true");
+
+    slide(middle(), middle() + haylen::math::Vec2{40.0F, 0.0F});
+    EXPECT_GT(number("place.x"), 1.05);
+    EXPECT_NEAR(number("place.y"), 0.0, 0.01);
+    EXPECT_EQ(number("car.transform:column(4).x"), 0.0);
+
+    getFixture().runLua("connection:disconnect()");
+    frames();
+    slide(middle(), middle() + haylen::math::Vec2{40.0F, 0.0F});
+    EXPECT_GT(number("car.transform:column(4).x"), 0.1);
+}
+
+// A source without a function that moves gives the gizmo nothing to drag, so an edit never stands for one frame alone.
+TEST_F(Picking3DTest, LeavesWhatASourceOnlyPlacesWhereItIs) {
+    // clang-format off
+    getFixture().runLua(R"(
+        car = world:add({mesh = triangle, materials = {material}})
+        graphics3d.addPickSource('traffic', {place = function(instance) return {transform = instance.transform} end})
+    )");
+    // clang-format on
+    frames();
+    tap(middle());
+    slide(middle(), middle() + haylen::math::Vec2{40.0F, 0.0F});
+    EXPECT_EQ(getFixture().lua("return tostring(debug.selected() == car)"), "true");
+    EXPECT_EQ(number("car.transform:column(4).x"), 0.0);
+}
+
 // The nearest instance under the press wins, and a press where no instance draws clears the selection.
 TEST_F(Picking3DTest, PicksTheNearestInstanceAndClearsOnEmptySpace) {
     // clang-format off

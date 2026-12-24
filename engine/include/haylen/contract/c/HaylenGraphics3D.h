@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `2a8b973f6158f80ff67282a17fa1be1b0984632080291a208f0718aac812f89d`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `499a1849297b6d61ff0557c4149fd1ec887268ee9a842b053beebb70037052b8`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -316,6 +316,18 @@ typedef struct HaylenGraphics3DViewEffect3DTileChange {
 
 // The id of the type of `HaylenGraphics3DViewEffect3DTileChange`, the hash of `haylen.graphics3d.ViewEffect3D.TileChange`.
 static const uint64_t HAYLEN_GRAPHICS3D_VIEW_EFFECT3D_TILE_CHANGE_TYPE = 0x677494155B3E7FA9ULL;
+
+// Where an instance stands.
+typedef struct HaylenGraphics3DPickSource3DPlacement {
+    HaylenStruct header;
+    bool placed;
+    bool movable;
+    HaylenMat4 transform;
+    HaylenMat4 parent;
+} HaylenGraphics3DPickSource3DPlacement;
+
+// The id of the type of `HaylenGraphics3DPickSource3DPlacement`, the hash of `haylen.graphics3d.PickSource3D.Placement`.
+static const uint64_t HAYLEN_GRAPHICS3D_PICK_SOURCE3D_PLACEMENT_TYPE = 0x3AA04A2CCC209498ULL;
 
 // How a camera projects the world.
 enum HaylenGraphics3DCameras3DProjection { HAYLEN_GRAPHICS3D_CAMERAS3D_PROJECTION_PERSPECTIVE = 0, HAYLEN_GRAPHICS3D_CAMERAS3D_PROJECTION_ORTHOGRAPHIC = 1 };
@@ -934,6 +946,14 @@ typedef struct HaylenGraphics3DViewEffect3DTable {
     HaylenResult (*listTileChanges)(void* self, uint32_t reach, HaylenSink changes, HaylenError* error);
 } HaylenGraphics3DViewEffect3DTable;
 
+// A source of picks of a plugin, which places the instances that the plugin moves by itself. Every function runs on the frame thread, and only in development, while the inspector picks or shows a selection.
+typedef struct HaylenGraphics3DPickSource3DTable {
+    // Tells where an instance stands. The inspector asks about the instance under a press, and about the selected one in every frame that draws it.
+    HaylenResult (*place)(void* self, HaylenHandle instance, HaylenGraphics3DPickSource3DPlacement* result, HaylenError* error);
+    // Gives an instance that `place` told as movable another place, as a drag of the gizmo left it. A failure shows in the inspector.
+    HaylenResult (*move)(void* self, HaylenHandle instance, HaylenMat4 transform, HaylenError* error);
+} HaylenGraphics3DPickSource3DTable;
+
 // The qualified name by which plugins provide and require the service whose table is `HaylenGraphics3DAntialiasings3DTable`.
 static const char HAYLEN_GRAPHICS3D_ANTIALIASINGS3D_SERVICE[] = "haylen.graphics3d.Antialiasings3D";
 
@@ -1195,6 +1215,17 @@ typedef struct HaylenGraphics3DViewEffects3DTable {
     // Removes an effect.
     HaylenResult (*remove)(void* self, HaylenHandle effect, HaylenError* error);
 } HaylenGraphics3DViewEffects3DTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenGraphics3DPickSources3DTable`.
+static const char HAYLEN_GRAPHICS3D_PICK_SOURCES3D_SERVICE[] = "haylen.graphics3d.PickSources3D";
+
+// The sources of picks of plugins, which tell the inspector where the instances of render worlds stand and move them. While a person picks on the screen in development, the inspector selects the instance under the press and shows a gizmo at its place. An instance that a plugin places itself, such as a car that its simulation drives, stands where its source says, and a drag of the gizmo reaches the source, which moves what it keeps, so the next frame does not take the edit back. An instance that no source places stands at its place in the world, and the gizmo moves it there.
+typedef struct HaylenGraphics3DPickSources3DTable {
+    // Adds a source under a name, until its owner ends or it is removed. Fails with `invalid` for an empty name or a name that another source has. The sources are asked in the order of their names, and the first one that places an instance has it.
+    HaylenResult (*add)(void* self, HaylenString name, HaylenObject source, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes a source, whose instances then stand at their places in the world.
+    HaylenResult (*remove)(void* self, HaylenHandle source, HaylenError* error);
+} HaylenGraphics3DPickSources3DTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenGraphics3DViews3DTable`.
 static const char HAYLEN_GRAPHICS3D_VIEWS3D_SERVICE[] = "haylen.graphics3d.Views3D";

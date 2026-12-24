@@ -72,6 +72,11 @@ template <typename Value> class OwnedEntries final {
         return found == nullptr ? nullptr : &found->value;
     }
 
+    // Calls the function with the handle and the value of every entry, in the order of their places.
+    template <typename Visit> void forEach(Visit visit) const {
+        entries.forEach([&visit](HaylenHandle handle, const Entry& entry) { visit(handle, entry.value); });
+    }
+
   private:
     struct Entry {
         Value value;

@@ -26,6 +26,18 @@ void PickRegistry::remember(lua_State* L, int index, std::uint64_t owner, lua_CF
     lua_pop(L, 1);
 }
 
+bool PickRegistry::push(lua_State* L, std::uint64_t owner) {
+    lua::Owners::pushWeakTable(L, kValuesKey, "v");
+    lua_rawgeti(L, -1, std::bit_cast<lua_Integer>(owner));
+    lua_remove(L, -2);
+    if (lua_isnil(L, -1)) {
+        lua_pop(L, 1);
+        return false;
+    }
+
+    return true;
+}
+
 // The selection holds the owner weakly, and the item and the resolver, which are no objects of the app, as they are.
 bool PickRegistry::select(lua_State* L, const haylen::debug::Picking::Tag& tag) {
     const auto key = std::bit_cast<lua_Integer>(tag.owner);

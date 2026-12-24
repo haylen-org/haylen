@@ -986,7 +986,30 @@ struct Renderer3D::State {
     using ToneEntry = Registration<graphics::Shader>;
     using AntialiasingEntry = Registration<std::shared_ptr<Antialiasing3D>>;
     using PostEffectEntry = Registration<std::shared_ptr<PostEffect3D>>;
-    using PickSourceEntry = Registration<const PickSource*>;
+    using PickSourceEntry = Registration<std::shared_ptr<const PickSource>>;
+
+    // Moves the selected instance of the pick through the source that placed it in this frame, or in its world where none did.
+    class PickMover final : public debug::Picking::Mover3D {
+      public:
+        void move(const debug::Picking::Tag& tag, const math::Mat4& transform) override {
+            const std::shared_ptr<RenderWorld3D> target = world.lock();
+            const MeshInstance3D instance = getPickInstance(tag);
+            if (!target || !target->contains(instance)) {
+                return;
+            }
+
+            const std::shared_ptr<PickSourceEntry> mover = source.lock();
+            if (!placed) {
+                target->setTransform(instance, transform);
+            } else if (mover && mover->isConnected()) {
+                mover->value->move(*target, instance, transform);
+            }
+        }
+
+        std::weak_ptr<RenderWorld3D> world;
+        std::weak_ptr<PickSourceEntry> source;
+        bool placed = false;
+    };
     using PassEntry = Registration<PassOptions>;
 
     // The range of the indices of a submesh that a draw takes, inside the draw range of its mesh.
@@ -2462,8 +2485,11 @@ struct Renderer3D::State {
     void checkToneMapping(const Camera3D& camera) const;
 
     // Offers the instances of a view on the screen to the picking: the nearest one under the point of a pick and the selected one.
-    void offerPicks(const RenderWorld3D& world, const Camera3D& camera, int order);
-    void offerPick(const RenderWorld3D& world, MeshInstance3D instance, const graphics::GizmoView& view, const debug::Picking::Depth& rank, std::optional<float> distance);
+    void offerPicks(const std::shared_ptr<RenderWorld3D>& world, const Camera3D& camera, int order);
+    void offerPick(const std::shared_ptr<RenderWorld3D>& world, MeshInstance3D instance, const graphics::GizmoView& view, const debug::Picking::Depth& rank, std::optional<float> distance);
+
+    // The source of picks that places the instance, whose placement it writes, or null.
+    [[nodiscard]] std::shared_ptr<PickSourceEntry> findPickSource(const RenderWorld3D& world, MeshInstance3D instance, debug::Picking::Placement3D& placement);
 
     // Adds a value to a registry under a name that no connected value holds, and returns the connection that removes it. A name whose value ended with its owner goes to the new value.
     template <typename Value> static core::Connection connect(typename Registration<Value>::Registry& registry, std::string name, Value value, core::Lifetime owner, std::string_view kind);
@@ -3137,6 +3163,8 @@ struct Renderer3D::State {
     AntialiasingEntry::Registry antialiasings;
     PostEffectEntry::Registry postEffects;
     PickSourceEntry::Registry pickSources;
+    std::vector<std::shared_ptr<PickSourceEntry>> pickSnapshot;
+    PickMover pickMover;
     PassEntry::Registry passes;
     debug::Picking* picking = nullptr;
 
@@ -15962,7 +15990,7 @@ void Renderer3D::render(std::shared_ptr<RenderWorld3D> world, const Camera3D& ca
         };
         current.composer.addEntry(*this, current.addView(world, sight, destination, samples, format), options.order);
         if (onScreen) {
-            current.offerPicks(*world, camera, options.order);
+            current.offerPicks(world, camera, options.order);
         }
 
         return;
@@ -16422,17 +16450,21 @@ core::Connection Renderer3D::addPass(std::string name, PassOptions options, core
     return State::connect<PassOptions>(state->passes, std::move(name), std::move(options), std::move(owner), "pass");
 }
 
-core::Connection Renderer3D::addPickSource(std::string name, const PickSource& source, core::Lifetime owner) {
+core::Connection Renderer3D::addPickSource(std::string name, std::shared_ptr<const PickSource> source, core::Lifetime owner) {
     requireRunning();
     if (name.empty()) {
-        throw std::invalid_argument("A source of the picks of 3D views needs a name.");
+        throw std::invalid_argument("A source of picks of 3D views needs a name.");
     }
 
-    return State::connect<const PickSource*>(state->pickSources, std::move(name), &source, std::move(owner), "source of picks");
+    if (!source) {
+        throw std::invalid_argument(std::format("The source of picks of 3D views \"{}\" needs the object that places the instances.", name));
+    }
+
+    return State::connect<std::shared_ptr<const PickSource>>(state->pickSources, std::move(name), std::move(source), std::move(owner), "source of picks");
 }
 
 // A view looks for the hit of a pick along the ray through its point, and the selected instance offers its placement in every view of its world.
-void Renderer3D::State::offerPicks(const RenderWorld3D& world, const Camera3D& camera, int order) {
+void Renderer3D::State::offerPicks(const std::shared_ptr<RenderWorld3D>& world, const Camera3D& camera, int order) {
     if (picking == nullptr || !picking->isActive()) {
         return;
     }
@@ -16441,37 +16473,62 @@ void Renderer3D::State::offerPicks(const RenderWorld3D& world, const Camera3D& c
     const debug::Picking::Depth rank{.canvasOrder = order};
     const std::optional<math::Vec2>& point = picking->getSearchPoint();
     if (point && view.getArea().contains(*point)) {
-        const std::optional<RenderWorld3D::Hit> hit = world.raycast(view.getRay(*point), {});
+        const std::optional<RenderWorld3D::Hit> hit = world->raycast(view.getRay(*point), {});
         if (hit) {
             offerPick(world, hit->instance, view, rank, hit->distance);
         }
     }
 
     const std::optional<debug::Picking::Tag>& selected = picking->getSelected();
-    if (!selected || selected->owner != debug::Picking::ownerOf(&world)) {
+    if (!selected || selected->owner != debug::Picking::ownerOf(world.get())) {
         return;
     }
 
     const MeshInstance3D instance = getPickInstance(*selected);
-    if (world.contains(instance)) {
+    if (world->contains(instance)) {
         offerPick(world, instance, view, rank, std::nullopt);
     }
 }
 
 // A source of picks that moves the instance places it, and any other instance takes its matrix in the world, which only an affine matrix that keeps every axis splits into the parts that the gizmo moves.
-void Renderer3D::State::offerPick(const RenderWorld3D& world, MeshInstance3D instance, const graphics::GizmoView& view, const debug::Picking::Depth& rank, std::optional<float> distance) {
-    debug::Picking::Placement3D placement{.bounds = world.getMesh(instance).getBox(), .viewProjection = view.getViewProjection(), .area = view.getArea()};
-    const bool placed = std::ranges::any_of(pickSources, [&](const auto& entry) { return entry.second->isConnected() && entry.second->value->place(world, instance, placement); });
-    if (!placed) {
-        const math::Mat4& matrix = world.getTransform(instance);
-        if (matrix.getRow(3) != math::Vec4{0.0F, 0.0F, 0.0F, 1.0F} || !matrix.isInvertible()) {
+void Renderer3D::State::offerPick(const std::shared_ptr<RenderWorld3D>& world, MeshInstance3D instance, const graphics::GizmoView& view, const debug::Picking::Depth& rank, std::optional<float> distance) {
+    debug::Picking::Placement3D placement{.bounds = world->getMesh(instance).getBox(), .viewProjection = view.getViewProjection(), .area = view.getArea()};
+    const std::shared_ptr<PickSourceEntry> source = findPickSource(*world, instance, placement);
+    if (!source) {
+        const math::Mat4& matrix = world->getTransform(instance);
+        if (!matrix.isAffine() || !matrix.isInvertible()) {
             return;
         }
 
-        placement.transform = math::Transform3D::fromMatrix(matrix);
+        placement.transform = matrix;
     }
 
-    picking->offer(getPickTag(world, instance), placement, rank, distance);
+    const debug::Picking::Tag tag = getPickTag(*world, instance);
+    if (picking->getSelected() == tag) {
+        pickMover.world = world;
+        pickMover.source = source;
+        pickMover.placed = source != nullptr;
+    }
+
+    picking->offer(tag, placement, rank, distance, pickMover);
+}
+
+// A source runs code of a plugin or of the app, which may add or remove sources or draw a view of its own, so the search holds a snapshot of the sources in storage that the next search reuses.
+std::shared_ptr<Renderer3D::State::PickSourceEntry> Renderer3D::State::findPickSource(const RenderWorld3D& world, MeshInstance3D instance, debug::Picking::Placement3D& placement) {
+    std::vector<std::shared_ptr<PickSourceEntry>> snapshot = std::move(pickSnapshot);
+    for (const auto& [name, entry] : pickSources) {
+        snapshot.push_back(entry);
+    }
+
+    const auto found = std::ranges::find_if(snapshot, [&](const std::shared_ptr<PickSourceEntry>& entry) { return entry->isConnected() && !entry->blocked && entry->value->place(world, instance, placement); });
+    std::shared_ptr<PickSourceEntry> source = found != snapshot.end() ? *found : nullptr;
+    snapshot.clear();
+    pickSnapshot = std::move(snapshot);
+    if (source && !(placement.transform.isAffine() && placement.parent.isAffine())) {
+        throw std::invalid_argument(std::format("The source of picks \"{}\" must place an instance by affine matrices, whose last row is 0, 0, 0 and 1. Give the identity matrix as the parent of an instance in the space of the world.", source->name));
+    }
+
+    return source;
 }
 
 const Renderer3D::ActiveView* Renderer3D::findActiveView(const RenderWorld3D& world) const noexcept {

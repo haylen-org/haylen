@@ -102,6 +102,9 @@ class Graphics3DBinding final {
 
     // Adds a drawer to the debug drawing of a name for every 3D view with `addDebugDrawer(name, function(draw) ... end, {owner})`, which calls the function with the `DebugDraw3D` of each view while the drawing is on and returns the connection that removes it. The drawer ends with its owner, and without one it takes the default owner.
     static int addDebugDrawer(lua_State* L);
+
+    // Adds a source of picks with `addPickSource(name, {place = function(instance) ... end, move = function(instance, transform) ... end}, {owner})`, which tells the inspector where the instances that the script moves stand and moves them, and returns the connection that removes it. The source ends with its owner, and without one it takes the default owner.
+    static int addPickSource(lua_State* L);
     [[nodiscard]] static int pushOwner(lua_State* L, int index);
     [[nodiscard]] static haylen::core::Lifetime getLifetime(lua_State* L, int owner);
     static void pushConnection(lua_State* L, int owner, haylen::core::Connection connection);

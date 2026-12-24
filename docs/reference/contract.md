@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 414 of the contract.
+The engine follows version 415 of the contract.
 
 ## The context ai
 
@@ -7360,6 +7360,28 @@ How the effect draws in the tiles of a capture otherwise than in a whole view.
 | --- | --- | --- |
 | `sentence` | `string` | The sentence that says it, such as a reach that the effect cuts there. |
 
+### `haylen.graphics3d.PickSource3D`
+
+An interface. A source of picks of a plugin, which places the instances that the plugin moves by itself. Every function runs on the frame thread, and only in development, while the inspector picks or shows a selection. The C++ layer calls it through `graphics3d::PickSource3DClient` and implements it through `graphics3d::PickSource3DProvider`.
+
+In Lua: the module `haylen.graphics3d` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `place(instance: handle<RenderWorlds3D.Instance3D>)` | `struct<Placement>` | `frame` | `failed` | Tells where an instance stands. The inspector asks about the instance under a press, and about the selected one in every frame that draws it. |
+| `move(instance: handle<RenderWorlds3D.Instance3D>, transform: mat4)` | Nothing | `frame` | `failed` | Gives an instance that `place` told as movable another place, as a drag of the gizmo left it. A failure shows in the inspector. |
+
+#### The struct `PickSource3D.Placement` of graphics3d
+
+Where an instance stands.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `placed` | `bool` | Whether the source places the instance. The other fields count only while it is on. |
+| `movable` | `bool` | Whether `move` takes another place for the instance. The inspector shows the box of one that does not move without a gizmo and says why. |
+| `transform` | `mat4` | The place of the instance in the space of its parent, which the person edits. |
+| `parent` | `mat4` | The place of that space in the world, or the identity matrix for an instance in the space of the world. |
+
 ### `haylen.graphics3d.Antialiasings3D`
 
 A registry service. The antialiasing methods of plugins, which the 3D views whose cameras name them run in place of the built-in ones, until they are removed or their owners end. The C++ layer calls it through `graphics3d::Antialiasings3DClient` and implements it through `graphics3d::Antialiasings3DProvider`.
@@ -8223,6 +8245,17 @@ In Lua: An effect of a plugin records its work on the GPU through `haylen.gpu`, 
 | --- | --- | --- | --- | --- |
 | `add(name: string, effect: object<ViewEffect3D>, owner: owner)` | `handle<ViewEffect3D>` | `frame` | `invalid`, `stale` | Adds an effect under a name that the `effects` of a camera names, until its owner ends or it is removed. Fails with `invalid` for an empty name or a name that another effect has. |
 | `remove(effect: handle<ViewEffect3D>)` | Nothing | `frame` | `stale` | Removes an effect. |
+
+### `haylen.graphics3d.PickSources3D`
+
+A registry service. The sources of picks of plugins, which tell the inspector where the instances of render worlds stand and move them. While a person picks on the screen in development, the inspector selects the instance under the press and shows a gizmo at its place. An instance that a plugin places itself, such as a car that its simulation drives, stands where its source says, and a drag of the gizmo reaches the source, which moves what it keeps, so the next frame does not take the edit back. An instance that no source places stands at its place in the world, and the gizmo moves it there. The C++ layer calls it through `graphics3d::PickSources3DClient` and implements it through `graphics3d::PickSources3DProvider`.
+
+In Lua: the module `haylen.graphics3d` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(name: string, source: object<PickSource3D>, owner: owner)` | `handle<PickSource3D>` | `frame` | `invalid`, `stale` | Adds a source under a name, until its owner ends or it is removed. Fails with `invalid` for an empty name or a name that another source has. The sources are asked in the order of their names, and the first one that places an instance has it. |
+| `remove(source: handle<PickSource3D>)` | Nothing | `frame` | `stale` | Removes a source, whose instances then stand at their places in the world. |
 
 ### `haylen.graphics3d.Views3D`
 

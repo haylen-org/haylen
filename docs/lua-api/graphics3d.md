@@ -142,6 +142,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.addEffect(name, effect, options)`](#graphics3daddeffectname-effect-options) | A `Connection` | [Effects](#effects) |
 | [`graphics3d.newEffectMaterial(shader, options)`](#graphics3dneweffectmaterialshader-options) | A new effect material | [EffectMaterial3D](#effectmaterial3d) |
 | [`graphics3d.addPass(name, pass, options)`](#graphics3daddpassname-pass-options) | A `Connection` | [Passes](#passes) |
+| [`graphics3d.addPickSource(name, source, options)`](#graphics3daddpicksourcename-source-options) | A `Connection` | [Debug drawings](#debug-drawings) |
 | [`graphics3d.addDebugDrawer(name, fn, options)`](#graphics3dadddebugdrawername-fn-options) | A `Connection` | [Debug drawings](#debug-drawings) |
 | [`graphics3d.debugDraw`](#graphics3ddebugdraw) | A [`DebugDraw3D`](#debugdraw3d) | [Debug drawings](#debug-drawings) |
 | [`graphics3d.addToneMapping(name, shader, options)`](#graphics3daddtonemappingname-shader-options) | A `Connection` | [Tone mappings](#tone-mappings) |
@@ -2209,6 +2210,40 @@ graphics3d.addDebugDrawer('targets', function(draw)
     end
 end, {owner = self})
 debugging.setDrawing('targets', true)
+```
+
+#### graphics3d.addPickSource(name, source, options)
+
+Adds a source of picks, which tells the inspector where the instances that the script drives stand and moves them, and returns the `Connection` that removes it, while a blocked connection keeps the inspector from asking it. The [gizmo guide](../3d/gizmos.md#places-that-a-script-or-a-plugin-keeps) explains when an app needs one. The sources answer in the order of their names, and the first one that places an instance has it. They run only in development, while the inspector picks or shows a selection. The source leaves with its owner, and without one it takes the default owner of the code that adds it.
+
+| Field of the source | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `place` | function | required | The function `place(instance)`, which returns a table with where the `MeshInstance3D` stands, or `nil` for an instance that the source does not drive. |
+| `move` | function | none | The function `move(instance, transform)`, which takes the `Mat4` that a drag of the gizmo left, in the space of the parent. Without it the gizmo offers no drag, and the inspector says why. |
+
+| Field of the table of `place` | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `transform` | `Mat4` | required | Where the instance stands in the space of its parent. |
+| `parent` | `Mat4` | the space of the world | The matrix of the space that holds the instance. |
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the default owner | The owner that the source ends with. |
+
+An empty name raises `A source of picks of 3D views needs a name.`, a name that a connected source holds raises `Another source of picks of 3D views already has the name "<name>". Give the source of picks another name.`, a source without `place` raises `The source of picks "<name>" needs a function in "place", which tells where an instance stands.`, and an unknown field or option raises `Unknown option "<key>".` A `place` that returns something else fails the frame with `The function "place" of the source of picks "<name>" must return a table with the "transform" of the instance, or nil for an instance that it does not place.`, a table without a `transform` with `The table that "place" of the source of picks "<name>" returns needs a "transform", the matrix of the instance in the space of its parent.`, and a matrix that projects with `The source of picks "<name>" must place an instance by affine matrices, whose last row is 0, 0, 0 and 1. Give the identity matrix as the parent of an instance in the space of the world.`
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+
+graphics3d.addPickSource('boats', {
+    place = function(instance)
+        return instance == boat.instance and {transform = m.compose(boat.position, boat.rotation)} or nil
+    end,
+    move = function(_, transform)
+        boat.position = transform:column(4):xyz()
+    end,
+}, {owner = self})
 ```
 
 #### graphics3d.debugDraw
@@ -8359,6 +8394,12 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `The option "material" of the pass "<name>" is not a material. Make materials with "graphics3d.newMaterial".` | Raised by `graphics3d.addPass`, as its section explains. |
 | `The pass of 3D views "<name>" needs at least one layer of the mesh instances it draws.` | Raised by `graphics3d.addPass`, as its section explains. |
 | `Another pass of 3D views already has the name "<name>". Give the pass another name.` | Raised by `graphics3d.addPass`, as its section explains. |
+| `A source of picks of 3D views needs a name.` | Raised by `graphics3d.addPickSource`, as its section explains. |
+| `Another source of picks of 3D views already has the name "<name>". Give the source of picks another name.` | Raised by `graphics3d.addPickSource`, as its section explains. |
+| `The source of picks "<name>" needs a function in "place", which tells where an instance stands.` | Raised by `graphics3d.addPickSource`, as its section explains. |
+| `The function "place" of the source of picks "<name>" must return a table with the "transform" of the instance, or nil for an instance that it does not place.` | Fails the frame, as `graphics3d.addPickSource` explains. |
+| `The table that "place" of the source of picks "<name>" returns needs a "transform", the matrix of the instance in the space of its parent.` | Fails the frame, as `graphics3d.addPickSource` explains. |
+| `The source of picks "<name>" must place an instance by affine matrices, whose last row is 0, 0, 0 and 1. Give the identity matrix as the parent of an instance in the space of the world.` | Fails the frame, as `graphics3d.addPickSource` explains. |
 | `A debug drawing of 3D views needs a name, such as "navigation3d".` | Raised by `graphics3d.addDebugDrawer`, as its section explains. |
 | `The debug drawing of a view draws only during the call of its drawer. Draw in the function that "graphics3d.addDebugDrawer" calls, or into "graphics3d.debugDraw" anywhere else.` | Raised by [DebugDraw3D](#debugdraw3d), as its section explains. |
 | `The option "duration" belongs to "graphics3d.debugDraw". A drawer draws its view again in every frame.` | Raised by [DebugDraw3D](#debugdraw3d), as its section explains. |

@@ -206,9 +206,86 @@ The gizmo keeps the table of functions and its context with itself, so a table t
 
 In C++, a handle is a class derived from `graphics::GizmoHandle` that `Gizmo::addHandle` takes. It measures how far a ray passes from what it shows, starts and follows a drag from a ray and adds the pieces it draws, lines, cones, cubes, spheres, rings and quads, which every drawer of a gizmo shows. The functions of `graphics::GizmoDrag` hold the math of the built-in handles, the travel along an axis or on a plane, the angle around a ring and the distance from a ray to a segment, a point or a ring, so a handle of a plugin works as the built-in ones do.
 
+## Places that a script or a plugin keeps
+
+In development, the [pick on the screen](../lua-api/debug.md#picking-on-the-screen) of the inspector selects an instance of a render world and shows a gizmo at its place. A drag sets the transform of the instance, which is right for an object that stands where the app put it. An object that something drives is different: a simulation of cars keeps where each car stands and gives its instance that place in every frame, so the next frame takes the edit back.
+
+A source of picks solves it. It answers two questions for the instances that its owner drives:
+
+- The function `place` tells where an instance stands: its `transform` and the matrix `parent` of the space that holds it, the space of the world without one. It returns nothing for an instance that it does not drive.
+- The function `move` takes the transform that a drag leaves, in the space of the same parent, and changes what the owner keeps. A source without it shows the box of a selection without a gizmo, and the line of the inspector says why, so no edit ever lasts for one frame alone.
+
+A script adds a source with [`graphics3d.addPickSource`](../lua-api/graphics3d.md#graphics3daddpicksourcename-source-options):
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+
+function Traffic:findCar(instance)
+    for _, car in ipairs(self.cars) do
+        if car.instance == instance then
+            return car
+        end
+    end
+end
+
+function Traffic:enter()
+    graphics3d.addPickSource('traffic', {
+        place = function(instance)
+            local car = self:findCar(instance)
+            return car and {transform = m.compose({car.distance, 0, 0}), parent = car.lane.transform} or nil
+        end,
+        move = function(instance, transform)
+            self:findCar(instance).distance = transform:column(4).x
+        end,
+    }, {owner = self})
+end
+```
+
+The `mesh3d` component is a source too, which places the instances of nodes and moves their nodes, so a source of an app or a plugin works as the one of the engine does. The sources answer in the order of their names, and the first one that places an instance has it.
+
+A plugin of any language adds a source through the service `haylen.graphics3d.PickSources3D` of the plugin contract, under a name and an owner. Its object follows the interface `haylen.graphics3d.PickSource3D` and hears of the instances by their handles of `haylen.graphics3d.RenderWorlds3D`. The mesh instances of a model answer as the one instance of the model. In place of a missing function, the placement says with `movable` whether a drag may move the instance:
+
+```cpp
+#include "haylen/3d/graphics/PickSource3DProvider.hpp"
+#include "haylen/3d/graphics/PickSources3DClient.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/math/Mat4.hpp"
+
+using Source = haylen::graphics3d::PickSource3DClient;
+
+// The one car of a simulation, which stands on a lane at a distance from its start in meters.
+class CarSource final : public haylen::graphics3d::PickSource3DProvider {
+  public:
+    CarSource(HaylenHandle value, const haylen::math::Mat4& space) : car(value), lane(space) {}
+
+    Source::Placement place(HaylenHandle instance) override {
+        if (instance != car) {
+            return {};
+        }
+
+        return {.placed = true, .movable = true, .transform = haylen::math::Mat4::compose({distance, 0.0F, 0.0F}, {}, {1.0F, 1.0F, 1.0F}), .parent = lane};
+    }
+    void move(HaylenHandle, const haylen::math::Mat4& transform) override {
+        distance = transform.getColumn(3).x;
+    }
+
+  private:
+    HaylenHandle car;
+    haylen::math::Mat4 lane;
+    float distance = 0.0F;
+};
+
+HaylenHandle addCarSource(haylen::core::Engine& engine, CarSource& source, HaylenOwner owner) {
+    return engine.getClient<haylen::graphics3d::PickSources3DClient>().add("traffic", source.getClient(), owner);
+}
+```
+
+The plugin keeps the object while the source is added. The functions run on the frame thread, only in development and only while the inspector picks or shows a selection, so an app that ships never calls them.
+
 ## From C++
 
-The gizmo itself, `graphics::Gizmo`, knows no dimension and no renderer. It sees the world through a `graphics::GizmoView`, a view-projection matrix and the area of the destination, lays out its handles into `graphics::GizmoPiece` values and leaves the drawing to its drawer. The class `graphics3d::Gizmo3D` draws it through the 3D renderer, and the inspector of the engine draws it over the things of 2D it picks, through `GizmoView::flat`, and over the mesh instances and the nodes of 3D it picks, through the camera of the view that draws them. A view offers its instances to the pick of the inspector while it draws on the screen, through `Renderer3D::setPicking`, and a source of picks, `Renderer3D::PickSource`, places the instances that something else moves, as the `mesh3d` component places the instances of nodes as the transforms of their nodes.
+The gizmo itself, `graphics::Gizmo`, knows no dimension and no renderer. It sees the world through a `graphics::GizmoView`, a view-projection matrix and the area of the destination, lays out its handles into `graphics::GizmoPiece` values and leaves the drawing to its drawer. The class `graphics3d::Gizmo3D` draws it through the 3D renderer, and the inspector of the engine draws it over the things of 2D it picks, through `GizmoView::flat`, and over the mesh instances and the nodes of 3D it picks, through the camera of the view that draws them. A view offers its instances to the pick of the inspector while it draws on the screen, through `Renderer3D::setPicking`, and a [source of picks](#places-that-a-script-or-a-plugin-keeps), `Renderer3D::PickSource`, places and moves the instances that something else drives, as the `mesh3d` component places the instances of nodes as the transforms of their nodes.
 
 ```cpp
 #include "haylen/3d/graphics/Gizmo3D.hpp"

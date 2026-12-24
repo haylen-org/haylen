@@ -439,11 +439,14 @@ class Renderer3D final : public graphics::FrameSource {
       public:
         virtual ~PickSource() = default;
 
-        // Sets the transform that the app edits, in the space of its parent, the matrix of that space and the form of the transform of an instance that this source moves and returns `true`, or returns `false` for an instance that it does not move.
+        // Sets the transform that the app edits, in the space of its parent, the matrix of that space and whether `move` takes another transform for an instance that this source places and returns `true`, or returns `false` for an instance that it does not place.
         virtual bool place(const RenderWorld3D& world, MeshInstance3D instance, debug::Picking::Placement3D& placement) const = 0;
+
+        // Gives an instance that this source placed as movable another transform in the space of its parent, which the drag of the gizmo of the inspector left.
+        virtual void move(RenderWorld3D& world, MeshInstance3D instance, const math::Mat4& transform) const = 0;
     };
 
-    // Hands the views that draw on the screen to the picking of the debug tools, or to none with null, so the mesh instances of their worlds offer themselves while the picking looks for a hit or follows a selection: the nearest instance under the point of a pick, which the ray of the view finds through `RenderWorld3D::raycast`, and the selected instance in every view that draws it. An instance offers its transform as its one matrix in the world, unless a source of picks moves it. A view of a stereo camera, a group camera or a capture offers nothing. The picking must outlive the renderer or be removed first.
+    // Hands the views that draw on the screen to the picking of the debug tools, or to none with null, so the mesh instances of their worlds offer themselves while the picking looks for a hit or follows a selection: the nearest instance under the point of a pick, which the ray of the view finds through `RenderWorld3D::raycast`, and the selected instance in every view that draws it. An instance offers its transform in the world and takes another one as `RenderWorld3D::setTransform` does, unless a source of picks places it, which then moves it. A view of a stereo camera, a group camera or a capture offers nothing. The picking must outlive the renderer or be removed first.
     void setPicking(debug::Picking* value) noexcept;
 
     // Whether the views offer their instances now, and whether the picking looks for its hit in this frame, so a drawer records what its tags name.
@@ -454,8 +457,8 @@ class Renderer3D final : public graphics::FrameSource {
     [[nodiscard]] static debug::Picking::Tag getPickTag(const RenderWorld3D& world, MeshInstance3D instance) noexcept;
     [[nodiscard]] static MeshInstance3D getPickInstance(const debug::Picking::Tag& tag) noexcept;
 
-    // Adds a source of picks under a name that no connected source holds, and returns the connection that removes it, which also ends with the owner. The source must outlive the connection.
-    core::Connection addPickSource(std::string name, const PickSource& source, core::Lifetime owner = {});
+    // Adds a source of picks under a name that no connected source holds, and returns the connection that removes it, which also ends with the owner. The first source in the order of their names that places an instance has it.
+    core::Connection addPickSource(std::string name, std::shared_ptr<const PickSource> source, core::Lifetime owner = {});
 
     // Draws into the debug drawing of a view of 3D, which the renderer hands a drawer in every view of every frame while the debug drawing of its name is on.
     using DebugDrawer = std::function<void(DebugDraw3D& draw)>;

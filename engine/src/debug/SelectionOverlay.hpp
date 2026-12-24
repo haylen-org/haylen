@@ -33,7 +33,7 @@ namespace haylen::debug {
 
 class InspectorWindow;
 
-// The pick on the screen: a GUI of the debug tools in the theme `debug` that covers the safe area under their windows, whose `SelectionSurface` takes the presses that pick what the app draws, and the transform gizmo of the selection on it: the `graphics::Gizmo` of the engine, seen through the frame of a selection of 2D, whose arrows, square and dot move it in its plane, whose ring turns it and whose handles and cube scale it along its own axes, or through the camera of the view that draws a selection of 3D, which it moves, turns and scales along every axis, with W, E and R or the bar of modes at the top of the safe area to switch between them and T or the button of the bar for the axes of the selection or of the world. A drag of a handle sets the position, the rotation and the scale of a selection of 2D, or the transform of a selection of 3D, of the root `selected` of the inspector through `InspectorWindow::apply`, the path of every edit of the inspector. Mouse and fingers drive it alike through the gesture arena of the UI, with the wider reach of the gizmo for a finger. While the surface holds the focus, the directions of the keys, the gamepad and the remote move an aim that accept picks under, and once a selection shows, Q or the west button picks a handle of the gizmo, which the directions then steer until accept goes back to the aim.
+// The pick on the screen: a GUI of the debug tools in the theme `debug` that covers the safe area under their windows, whose `SelectionSurface` takes the presses that pick what the app draws, and the transform gizmo of the selection on it: the `graphics::Gizmo` of the engine, seen through the frame of a selection of 2D, whose arrows, square and dot move it in its plane, whose ring turns it and whose handles and cube scale it along its own axes, or through the camera of the view that draws a selection of 3D, which it moves, turns and scales along every axis, with W, E and R or the bar of modes at the top of the safe area to switch between them and T or the button of the bar for the axes of the selection or of the world. A drag of a handle sets the position, the rotation and the scale of a selection of 2D through `InspectorWindow::apply`, the path of every edit of the inspector, and moves a selection of 3D through what offered it to the pick, while one that nothing moves shows its box without the gizmo and the line of the inspector says why. Mouse and fingers drive it alike through the gesture arena of the UI, with the wider reach of the gizmo for a finger. While the surface holds the focus, the directions of the keys, the gamepad and the remote move an aim that accept picks under, and once a selection shows, Q or the west button picks a handle of the gizmo, which the directions then steer until accept goes back to the aim.
 class SelectionOverlay final {
   public:
     // The size of the gizmo and the reach of its handles for the mouse and a finger, in points of the UI, and the width of the outline of the selection.
@@ -44,6 +44,9 @@ class SelectionOverlay final {
 
     // The gap of the bar of modes from the top of the safe area, in points of the UI.
     static constexpr float kBarGap = 12.0F;
+
+    // What the line of the inspector says of a selection of 3D that nothing moves.
+    static constexpr std::string_view kFixedText = "The gizmo cannot move the selection, since the source of picks that places it moves nothing. Give the source a \"move\" function.";
 
     // The points along a ring that its outline joins.
     static constexpr int kRingSegments = 48;
@@ -98,15 +101,17 @@ class SelectionOverlay final {
     [[nodiscard]] static bool isAccept(const input::Input& devices) noexcept;
     [[nodiscard]] static float getDesignPerPoint(ui::Backend& backend);
 
-    // Sets the parts of the selection that the mode of the gizmo changes, or the transform of a selection of 3D in the space of its parent, as one matrix or as its position, rotation and scale.
+    // Sets the parts of the selection that the mode of the gizmo changes, or moves a selection of 3D in the space of its parent.
     void apply(InspectorWindow& inspector);
-    void apply(InspectorWindow& inspector, const Picking::Placement3D& placement);
+    void move(Picking& picking, InspectorWindow& inspector) const;
     void set(InspectorWindow& inspector, std::string_view key, float value);
-    void write(float value);
+
+    // Says once for each selection of 3D that nothing moves why it shows no gizmo, until another selection takes its place.
+    void explain(const Picking& picking, InspectorWindow& inspector);
 
     // Hands the surface the outline of the selection and the pieces of the gizmo, and the bar the mode and the space that show.
-    void mark(const Picking::Placement& placement, const graphics::GizmoView& view, ui::Backend& backend);
-    void mark(const Picking::Placement3D& placement, const graphics::GizmoView& view, ui::Backend& backend);
+    void markOutline(const Picking::Placement& placement, ui::Backend& backend);
+    void markBox(const Picking::Placement3D& placement, ui::Backend& backend);
     void markGizmo(const graphics::GizmoView& view, ui::Backend& backend);
     void markAim(ui::Backend& backend);
     void markPiece(const graphics::GizmoView& view, const graphics::GizmoPiece& piece, ui::Backend& backend);
@@ -129,6 +134,9 @@ class SelectionOverlay final {
     std::shared_ptr<ui::Gui> gui;
     SelectionSurface* surface = nullptr;
     SelectionSurface::Marks marks;
+
+    // The selection whose missing gizmo the line of the inspector explains.
+    std::optional<Picking::Tag> explained;
 
     // What the bar shows, which it changes only when the gizmo or the selection changes.
     graphics::GizmoMode shownMode = graphics::GizmoMode::Move;

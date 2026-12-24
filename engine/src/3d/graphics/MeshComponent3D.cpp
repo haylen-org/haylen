@@ -104,16 +104,21 @@ bool MeshComponent3D::place(const RenderWorld3D& world, MeshInstance3D instance,
         return false;
     }
 
-    const math::Transform3D local = node->getTransform();
-    const math::Mat4 own = local.toMatrix();
+    const math::Mat4 own = node->getTransform().toMatrix();
     if (!own.isInvertible()) {
         return false;
     }
 
-    placement.transform = local;
-    placement.parent = node->getWorldMatrix() * own.getInverse();
-    placement.form = debug::Picking::Placement3D::Form::Parts;
+    placement.transform = own;
+    placement.parent = node->getWorldMatrix() * own.getAffineInverse();
     return true;
+}
+
+void MeshComponent3D::move(RenderWorld3D& world, MeshInstance3D instance, const math::Mat4& transform) const {
+    std::optional<nodes3d::Node3D> node = findNode(world, instance);
+    if (node) {
+        node->setTransform(math::Transform3D::fromMatrix(transform));
+    }
 }
 
 std::vector<nodes::ComponentStore::Place> MeshComponent3D::collect(const nodes3d::Node3D& root) const {

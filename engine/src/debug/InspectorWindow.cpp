@@ -20,6 +20,7 @@
 #include "haylen/core/ExceptionText.hpp"
 #include "haylen/debug/DebugPlugin.hpp"
 #include "haylen/math/Color.hpp"
+#include "haylen/math/Vec4.hpp"
 #include "haylen/ui/Collection.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/NodeEvent.hpp"
@@ -425,13 +426,27 @@ void InspectorWindow::applyField(ui::Gui& gui, const std::string& property) {
 void InspectorWindow::apply(std::span<const std::string> edited, std::string_view text) {
     try {
         inspector.set(edited, text);
-        status = std::format("Set \"{}\" to {}.", Inspector::joinPath(edited), text);
-        failed = false;
+        tell(std::format("Set \"{}\" to {}.", Inspector::joinPath(edited), text));
     } catch (const std::exception& error) {
-        status = core::ExceptionText::describe(error);
+        tell(core::ExceptionText::describe(error));
         failed = true;
     }
+}
 
+void InspectorWindow::move(Picking& picking, const math::Mat4& transform) {
+    try {
+        picking.move(transform);
+        const math::Vec4 position = transform.getColumn(3);
+        tell(std::format("The selection stands at {}, {}, {}.", position.x, position.y, position.z));
+    } catch (const std::exception& error) {
+        tell(core::ExceptionText::describe(error));
+        failed = true;
+    }
+}
+
+void InspectorWindow::tell(std::string_view text) {
+    status = text;
+    failed = false;
     statusChanged = true;
     refreshed = -1.0;
 }

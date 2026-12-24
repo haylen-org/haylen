@@ -49,7 +49,7 @@ void SelectionOverlay::show(Picking& picking, InspectorWindow& inspector, ui::Ui
     if (placement) {
         transform = getTransform(*placement);
         view = transform ? getView(*placement, backend) : std::nullopt;
-    } else if (placement3D) {
+    } else if (placement3D && placement3D->movable) {
         transform = getTransform(*placement3D);
         view = transform ? std::optional(getView(*placement3D)) : std::nullopt;
     }
@@ -84,15 +84,19 @@ void SelectionOverlay::show(Picking& picking, InspectorWindow& inspector, ui::Ui
         if (placement) {
             apply(inspector);
         } else {
-            apply(inspector, *placement3D);
+            move(picking, inspector);
         }
     }
 
+    explain(picking, inspector);
     marks.clear();
     if (view && placement) {
-        mark(*placement, *view, backend);
-    } else if (view) {
-        mark(*placement3D, *view, backend);
+        markOutline(*placement, backend);
+    } else if (placement3D) {
+        markBox(*placement3D, backend);
+    }
+    if (view) {
+        markGizmo(*view, backend);
     }
     if (aim && !steeringHandles) {
         markAim(backend);
@@ -162,8 +166,8 @@ graphics::GizmoView SelectionOverlay::getView(const Picking::Placement3D& placem
 }
 
 std::optional<math::Transform3D> SelectionOverlay::getTransform(const Picking::Placement3D& placement) {
-    const math::Mat4 world = placement.parent * placement.transform.toMatrix();
-    if (world.getRow(3) != math::Vec4{0.0F, 0.0F, 0.0F, 1.0F} || !world.isInvertible()) {
+    const math::Mat4 world = placement.parent * placement.transform;
+    if (!world.isAffine() || !world.isInvertible()) {
         return std::nullopt;
     }
 
@@ -310,31 +314,26 @@ void SelectionOverlay::apply(InspectorWindow& inspector) {
     set(inspector, "scaleY", transform.scale.y);
 }
 
-// The transform takes the space of the parent of the selection back out of the place of the gizmo in the world, and goes as the numbers of one matrix by columns, or as the position, the rotation and the scale, apart by commas.
-void SelectionOverlay::apply(InspectorWindow& inspector, const Picking::Placement3D& placement) {
-    const math::Mat4 local = placement.parent.getInverse() * gizmo.getTransform().toMatrix();
-    if (!local.isInvertible()) {
-        return;
+// The transform takes the space of the parent of the selection back out of the place of the gizmo in the world.
+void SelectionOverlay::move(Picking& picking, InspectorWindow& inspector) const {
+    const math::Mat4 local = picking.getPlacement3D()->parent.getAffineInverse() * gizmo.getTransform().toMatrix();
+    if (local.isInvertible()) {
+        inspector.move(picking, local);
+    }
+}
+
+void SelectionOverlay::explain(const Picking& picking, InspectorWindow& inspector) {
+    const std::optional<Picking::Tag>& selected = picking.getSelected();
+    if (explained && explained != selected) {
+        explained.reset();
+        inspector.tell({});
     }
 
-    text.clear();
-    if (placement.form == Picking::Placement3D::Form::Matrix) {
-        for (std::size_t column = 0; column < 4; ++column) {
-            const math::Vec4 values = local.getColumn(column);
-            write(values.x);
-            write(values.y);
-            write(values.z);
-            write(values.w);
-        }
-    } else {
-        const math::Transform3D parts = math::Transform3D::fromMatrix(local);
-        for (const float value : {parts.position.x, parts.position.y, parts.position.z, parts.rotation.x, parts.rotation.y, parts.rotation.z, parts.rotation.w, parts.scale.x, parts.scale.y, parts.scale.z}) {
-            write(value);
-        }
+    const std::optional<Picking::Placement3D>& placement = picking.getPlacement3D();
+    if (placement && !placement->movable && !explained) {
+        explained = selected;
+        inspector.tell(kFixedText);
     }
-
-    path[1] = "transform";
-    inspector.apply(path, text);
 }
 
 void SelectionOverlay::set(InspectorWindow& inspector, std::string_view key, float value) {
@@ -344,27 +343,19 @@ void SelectionOverlay::set(InspectorWindow& inspector, std::string_view key, flo
     inspector.apply(path, text);
 }
 
-void SelectionOverlay::write(float value) {
-    if (!text.empty()) {
-        text += ", ";
-    }
-
-    std::format_to(std::back_inserter(text), "{}", value);
-}
-
-void SelectionOverlay::mark(const Picking::Placement& placement, const graphics::GizmoView& view, ui::Backend& backend) {
+void SelectionOverlay::markOutline(const Picking::Placement& placement, ui::Backend& backend) {
     std::array<math::Vec2, 4> outline{};
     for (std::size_t corner = 0; corner < outline.size(); ++corner) {
         outline[corner] = backend.toUi(placement.outline[corner]);
     }
 
     marks.addLine(outline, kLineWidth, kAccentColor, true);
-    markGizmo(view, backend);
 }
 
 // The outline of a selection of 3D is the box that bounds what it draws, whose twelve edges join the corners that differ along one axis, and an edge with a corner behind the eye leaves no line.
-void SelectionOverlay::mark(const Picking::Placement3D& placement, const graphics::GizmoView& view, ui::Backend& backend) {
-    const math::Mat4 world = placement.parent * placement.transform.toMatrix();
+void SelectionOverlay::markBox(const Picking::Placement3D& placement, ui::Backend& backend) {
+    const graphics::GizmoView view = getView(placement);
+    const math::Mat4 world = placement.parent * placement.transform;
     const math::Box3D& box = placement.bounds;
     std::array<std::optional<math::Vec2>, 8> corners{};
     for (std::size_t corner = 0; corner < corners.size(); ++corner) {
@@ -383,8 +374,6 @@ void SelectionOverlay::mark(const Picking::Placement3D& placement, const graphic
             marks.addLine(edge, kLineWidth, kAccentColor, false);
         }
     }
-
-    markGizmo(view, backend);
 }
 
 // The aim shows as a ring with a dot in its middle.

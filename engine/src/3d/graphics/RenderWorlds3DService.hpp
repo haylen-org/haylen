@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -44,6 +45,15 @@ class RenderWorlds3DService final : public RenderWorlds3DProvider {
 
     // Returns the world of a handle, and throws `core::ContractError` with `HAYLEN_RESULT_STALE` for one that was released, whose owner ended or whose tree is gone.
     [[nodiscard]] std::shared_ptr<RenderWorld3D> get(HaylenHandle world) const;
+
+    // An instance of a plugin, with the place of one of its meshes in its space.
+    struct Shown {
+        HaylenHandle instance = 0;
+        math::Mat4 local = math::Mat4::identity();
+    };
+
+    // Finds the instance of a plugin that shows the mesh instance of the world, or nothing for one that no plugin added.
+    [[nodiscard]] std::optional<Shown> findInstance(const RenderWorld3D& world, MeshInstance3D instance) const;
 
     [[nodiscard]] HaylenHandle create(HaylenOwner owner, const RenderWorlds3DClient::WorldOptions& options) override;
     [[nodiscard]] HaylenHandle getOfTree(std::uint64_t tree, HaylenOwner owner) override;

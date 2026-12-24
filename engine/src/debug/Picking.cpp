@@ -16,6 +16,7 @@ void Picking::beginFrame() noexcept {
     best.reset();
     placement.reset();
     placement3D.reset();
+    mover3D = nullptr;
 }
 
 void Picking::offer(const Tag& tag, const Placement& drawn, const Depth& depth) noexcept {
@@ -32,9 +33,10 @@ void Picking::offer(const Tag& tag, const Placement& drawn, const Depth& depth) 
     }
 }
 
-void Picking::offer(const Tag& tag, const Placement3D& drawn, const Depth& depth, std::optional<float> distance) noexcept {
+void Picking::offer(const Tag& tag, const Placement3D& drawn, const Depth& depth, std::optional<float> distance, Mover3D& mover) noexcept {
     if (selected && *selected == tag) {
         placement3D = drawn;
+        mover3D = &mover;
     }
 
     if (!searching || !distance) {
@@ -66,12 +68,20 @@ void Picking::select(const Tag& tag) noexcept {
     selected = tag;
     placement.reset();
     placement3D.reset();
+    mover3D = nullptr;
 }
 
 void Picking::clear() noexcept {
     selected.reset();
     placement.reset();
     placement3D.reset();
+    mover3D = nullptr;
+}
+
+void Picking::move(const math::Mat4& transform) {
+    if (selected && placement3D && placement3D->movable) {
+        mover3D->move(*selected, transform);
+    }
 }
 
 } // namespace haylen::debug

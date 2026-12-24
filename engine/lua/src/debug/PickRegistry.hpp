@@ -14,6 +14,9 @@ class PickRegistry final {
     // Records the value at index as the owner of the tags of `owner`, with the C function that takes the owner and the item of a tag and returns the thing they name, or null for an owner that is the thing itself.
     static void remember(lua_State* L, int index, std::uint64_t owner, lua_CFunction resolver);
 
+    // Pushes the value that a drawer recorded for the owner and returns `true`, or pushes nothing and returns `false` for an owner that no drawer recorded.
+    [[nodiscard]] static bool push(lua_State* L, std::uint64_t owner);
+
     // Makes the thing of the tag the selection and returns `true`, or clears the selection and returns `false` when no value of the app answers to the tag. Either way the values that the pick recorded go.
     static bool select(lua_State* L, const haylen::debug::Picking::Tag& tag);
     static void clear(lua_State* L);

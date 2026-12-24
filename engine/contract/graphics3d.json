@@ -3880,6 +3880,61 @@
       ]
     },
     {
+      "name": "PickSources3D",
+      "kind": "registry",
+      "documentation": "The sources of picks of plugins, which tell the inspector where the instances of render worlds stand and move them. While a person picks on the screen in development, the inspector selects the instance under the press and shows a gizmo at its place. An instance that a plugin places itself, such as a car that its simulation drives, stands where its source says, and a drag of the gizmo reaches the source, which moves what it keeps, so the next frame does not take the edit back. An instance that no source places stands at its place in the world, and the gizmo moves it there.",
+      "lua": {
+        "module": "haylen.graphics3d"
+      },
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds a source under a name, until its owner ends or it is removed. Fails with `invalid` for an empty name or a name that another source has. The sources are asked in the order of their names, and the first one that places an instance has it.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the source, such as `traffic`."
+            },
+            {
+              "name": "source",
+              "type": "object<PickSource3D>",
+              "documentation": "The source, which stays valid while it is added."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the source, or 0 for a source that stays until it is removed."
+            }
+          ],
+          "returns": {
+            "type": "handle<PickSource3D>",
+            "documentation": "The handle of the source, which `remove` takes."
+          }
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a source, whose instances then stand at their places in the world.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "source",
+              "type": "handle<PickSource3D>",
+              "documentation": "The source."
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "Views3D",
       "kind": "singleton",
       "documentation": "The views of render worlds that plugins draw in a frame, into the screen, into a render target of `haylen.graphics.RenderTargets` or, through the texture of such a target, into anything that shows a texture, such as an image of the UI, a sprite of 2D or a material of 3D.",
@@ -5387,6 +5442,82 @@
               "name": "changes",
               "type": "sink<TileChange>",
               "documentation": "The sink that takes the sentences."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "PickSource3D",
+      "documentation": "A source of picks of a plugin, which places the instances that the plugin moves by itself. Every function runs on the frame thread, and only in development, while the inspector picks or shows a selection.",
+      "lua": {
+        "module": "haylen.graphics3d"
+      },
+      "structs": [
+        {
+          "name": "Placement",
+          "documentation": "Where an instance stands.",
+          "fields": [
+            {
+              "name": "placed",
+              "type": "bool",
+              "documentation": "Whether the source places the instance. The other fields count only while it is on."
+            },
+            {
+              "name": "movable",
+              "type": "bool",
+              "documentation": "Whether `move` takes another place for the instance. The inspector shows the box of one that does not move without a gizmo and says why."
+            },
+            {
+              "name": "transform",
+              "type": "mat4",
+              "documentation": "The place of the instance in the space of its parent, which the person edits."
+            },
+            {
+              "name": "parent",
+              "type": "mat4",
+              "documentation": "The place of that space in the world, or the identity matrix for an instance in the space of the world."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "place",
+          "documentation": "Tells where an instance stands. The inspector asks about the instance under a press, and about the selected one in every frame that draws it.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "instance",
+              "type": "handle<RenderWorlds3D.Instance3D>",
+              "documentation": "The instance, which a plugin added through `RenderWorlds3D`. A source hears of no other."
+            }
+          ],
+          "returns": {
+            "type": "struct<Placement>",
+            "documentation": "Where it stands."
+          }
+        },
+        {
+          "name": "move",
+          "documentation": "Gives an instance that `place` told as movable another place, as a drag of the gizmo left it. A failure shows in the inspector.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "instance",
+              "type": "handle<RenderWorlds3D.Instance3D>",
+              "documentation": "The instance."
+            },
+            {
+              "name": "transform",
+              "type": "mat4",
+              "documentation": "The new place in the space of the parent."
             }
           ]
         }

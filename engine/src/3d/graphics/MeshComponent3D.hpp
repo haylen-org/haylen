@@ -218,8 +218,9 @@ class MeshComponent3D final : public nodes::ComponentType, public Renderer3D::Pi
     // The node whose mesh, sprite, text or panel shows as the instance of the world, or nothing when no node holds it.
     [[nodiscard]] std::optional<nodes3d::Node3D> findNode(const RenderWorld3D& world, MeshInstance3D instance) const;
 
-    // Places an instance of a node at the transform of the node in the space that its parent and what it inherits make, which the app edits as its position, rotation and scale.
+    // Places an instance of a node at the transform of the node in the space that its parent and what it inherits make, and moves the node of an instance.
     bool place(const RenderWorld3D& world, MeshInstance3D instance, debug::Picking::Placement3D& placement) const override;
+    void move(RenderWorld3D& world, MeshInstance3D instance, const math::Mat4& transform) const override;
 
     // What a component of this type holds, until a component of its pool goes. Throws as `nodes::ComponentStore::locate` does.
     [[nodiscard]] static const Entry& getEntry(const nodes::Component& component);

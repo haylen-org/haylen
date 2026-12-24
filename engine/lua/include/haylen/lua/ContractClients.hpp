@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `2685e3116b09b3d18268a006b893212968bc52920983daa8abfa9bfa5bd6fa7b`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d8dd5dfbec493e74ead4ba68eaf966197bc7981beaa3482a3ef43b99fabcafab`.
 #pragma once
 
 #include <array>
@@ -20,6 +20,8 @@
 #include "haylen/lua/3d/graphics/BehaviorOperations3DClientBinding.hpp"
 #include "haylen/lua/3d/graphics/CameraControls3DClientBinding.hpp"
 #include "haylen/lua/3d/graphics/GuiPanels3DClientBinding.hpp"
+#include "haylen/lua/3d/graphics/PickSource3DClientBinding.hpp"
+#include "haylen/lua/3d/graphics/PickSources3DClientBinding.hpp"
 #include "haylen/lua/3d/particles/ModulesClientBinding.hpp"
 #include "haylen/lua/3d/procedural/Generators3DClientBinding.hpp"
 #include "haylen/lua/3d/spatial/Indexes3DClientBinding.hpp"
@@ -314,8 +316,10 @@ class ContractClients final {
         ContractValues::installObject(L, haylen::lua::graphics3d::BehaviorOperations3DClientBinding::kMetatable, haylen::lua::graphics3d::BehaviorOperations3DClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::graphics3d::CameraControls3DClientBinding::kMetatable, haylen::lua::graphics3d::CameraControls3DClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::graphics3d::GuiPanels3DClientBinding::kMetatable, haylen::lua::graphics3d::GuiPanels3DClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::graphics3d::PickSources3DClientBinding::kMetatable, haylen::lua::graphics3d::PickSources3DClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::graphics3d::BehaviorCall3DClientBinding::kMetatable, haylen::lua::graphics3d::BehaviorCall3DClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::graphics3d::BehaviorOperation3DClientBinding::kMetatable, haylen::lua::graphics3d::BehaviorOperation3DClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::graphics3d::PickSource3DClientBinding::kMetatable, haylen::lua::graphics3d::PickSource3DClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::input::DevicesClientBinding::kMetatable, haylen::lua::input::DevicesClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::input::FiltersClientBinding::kMetatable, haylen::lua::input::FiltersClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::input::ActionMapsClientBinding::kMetatable, haylen::lua::input::ActionMapsClientBinding::getMethods());
@@ -519,6 +523,9 @@ class ContractClients final {
         if (registry == "haylen.graphics3d.BehaviorOperations3D") {
             return Contribution{.parameters = kGraphics3dBehaviorOperations3D, .owner = 3};
         }
+        if (registry == "haylen.graphics3d.PickSources3D") {
+            return Contribution{.parameters = kGraphics3dPickSources3D, .owner = 2};
+        }
         if (registry == "haylen.input.Devices") {
             return Contribution{.parameters = kInputDevices, .owner = 2};
         }
@@ -632,6 +639,7 @@ class ContractClients final {
     static constexpr std::array<std::string_view, 5> kDebugConsoleCommands{"name", "help", "parameters", "command", "owner"};
     static constexpr std::array<std::string_view, 2> kDebugWindows{"window", "owner"};
     static constexpr std::array<std::string_view, 4> kGraphics3dBehaviorOperations3D{"extension", "name", "operation", "owner"};
+    static constexpr std::array<std::string_view, 3> kGraphics3dPickSources3D{"name", "source", "owner"};
     static constexpr std::array<std::string_view, 3> kInputDevices{"device", "description", "owner"};
     static constexpr std::array<std::string_view, 2> kInputFilters{"filter", "owner"};
     static constexpr std::array<std::string_view, 3> kInputRecognizers{"recognizer", "types", "owner"};

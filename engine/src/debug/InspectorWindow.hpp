@@ -11,8 +11,10 @@
 
 #include "haylen/core/Json.hpp"
 #include "haylen/debug/Inspector.hpp"
+#include "haylen/debug/Picking.hpp"
 #include "haylen/debug/TypeInspector.hpp"
 #include "haylen/debug/Window.hpp"
+#include "haylen/math/Mat4.hpp"
 
 namespace haylen::debug {
 
@@ -53,6 +55,12 @@ class InspectorWindow final : public Window {
 
     // Sets the value at the path through the inspector, as the editor does, and shows what it set, or why the setter refused it, in the line of the window.
     void apply(std::span<const std::string> edited, std::string_view text);
+
+    // Moves the selection of 3D of the pick to the transform in the space of its parent, and shows where it stands, or why what moves it refused, in the line of the window.
+    void move(Picking& picking, const math::Mat4& transform);
+
+    // Shows a text in the line of the window until the next edit, or the hint for an empty one.
+    void tell(std::string_view text);
 
   private:
     // The type of the entry and of the editor of a color.
