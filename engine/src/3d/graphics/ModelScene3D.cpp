@@ -1,6 +1,7 @@
 #include "3d/graphics/ModelScene3D.hpp"
 
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <cmath>
 #include <cstdint>
@@ -24,8 +25,9 @@
 #include "haylen/3d/lighting/LightProbeGrid3D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Variant.hpp"
-#include "haylen/math/Mat4.hpp"
 #include "haylen/math/Quat.hpp"
+#include "haylen/math/Vec3.hpp"
+#include "haylen/math/Vec4.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/ComponentStore.hpp"
 
@@ -116,19 +118,44 @@ void ModelScene3D::addNode(const nodes3d::Node3D& node, std::optional<std::size_
     }
 }
 
-// A node of glTF takes the whole transform of its parent, so a node that inherits less of it takes the transform that shows it at the same place, besides one that its own scale or that of its parent squashes flat, which shows nothing.
+// A node of glTF takes the whole transform of its parent, so a node that inherits less of it takes the transform that shows it at the same place, besides one below a parent that its scale squashes flat, where no transform gives it back.
 math::Transform3D ModelScene3D::getTransform(const nodes3d::Node3D& node, std::optional<std::size_t> parent) const {
     if (!parent || node.getInheritance().isFull()) {
         return node.getTransform();
     }
 
     const math::Mat4 above = placed[*parent].node.getWorldMatrix();
-    const math::Mat4 world = node.getWorldMatrix();
-    if (!above.isInvertible() || !world.isInvertible()) {
+    if (!above.isInvertible()) {
         return node.getTransform();
     }
 
-    return math::Transform3D::fromMatrix(above.getAffineInverse() * world);
+    return split(above.getAffineInverse() * node.getWorldMatrix());
+}
+
+math::Transform3D ModelScene3D::split(const math::Mat4& matrix) {
+    std::array<math::Vec3, 3> axes{matrix.getColumn(0).getXyz(), matrix.getColumn(1).getXyz(), matrix.getColumn(2).getXyz()};
+    std::array<float, 3> kept{1.0F, 1.0F, 1.0F};
+    for (std::size_t axis = 0; axis < axes.size(); ++axis) {
+        if (axes[axis].getLength() > 0.0F) {
+            continue;
+        }
+
+        // An axis without a length takes a direction square to the others, which gives the matrix a rotation to split off.
+        const math::Vec3 next = axes[(axis + 1) % axes.size()];
+        const math::Vec3 last = axes[(axis + 2) % axes.size()];
+        math::Vec3 square = math::Vec3::cross(next, last);
+        if (square.isZero()) {
+            const math::Vec3 other = next.isZero() ? last : next;
+            square = math::Vec3::cross(other, std::abs(other.y) < std::abs(other.x) ? math::Vec3::up() : math::Vec3::right());
+        }
+
+        axes[axis] = square.isZero() ? math::Vec3::right() : square.getNormalized();
+        kept[axis] = 0.0F;
+    }
+
+    math::Transform3D parts = math::Transform3D::fromMatrix(math::Mat4::fromColumns(math::Vec4::fromVec3(axes[0], 0.0F), math::Vec4::fromVec3(axes[1], 0.0F), math::Vec4::fromVec3(axes[2], 0.0F), math::Vec4::fromVec3(matrix.getTranslation(), 1.0F)));
+    parts.scale = parts.scale * math::Vec3{kept[0], kept[1], kept[2]};
+    return parts;
 }
 
 void ModelScene3D::addParts(std::size_t place) {

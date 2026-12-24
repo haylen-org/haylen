@@ -23,6 +23,7 @@
 #include "haylen/3d/gltf/Node.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/Copies3D.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
@@ -43,6 +44,7 @@
 #include "haylen/graphics/ImageDecoders.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Mat4.hpp"
+#include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
@@ -310,6 +312,20 @@ TEST_F(ModelExport3DTest, KeepsTheNodesWithWhatTheyHold) {
         ASSERT_EQ(roots.size(), 1U);
         expectSame(roots[0], source.root);
     }
+}
+
+// A copy that the app squashes flat, as one that grows out of the ground starts, stays flat at its place and keeps nothing else out of the file.
+TEST_F(ModelExport3DTest, KeepsTheCopiesThatAreSquashedFlat) {
+    const Placed source = placeFile("instancing.glb");
+    const nodes::Component batch = source.root.getChildren().at(0).findComponent(graphics().getMeshType());
+    Copies3D copies;
+    for (const math::Vec3 scale : {math::Vec3{2.0F, 0.0F, 3.0F}, math::Vec3{0.0F, 4.0F, 0.0F}, math::Vec3{}, math::Vec3{1.0F, 2.0F, 3.0F}}) {
+        copies.transforms.push_back(math::Mat4::compose({1.0F, 2.0F, 3.0F}, math::Quat::fromAxisAngle({0.6F, 0.0F, 0.8F}, 0.7F), scale));
+    }
+
+    graphics().setBatch(batch, copies);
+    const Placed copy = writeAndPlace(source);
+    expectSame(copy.root.getChildren().at(0), source.root);
 }
 
 // The mesh of a file keeps its triangles, its levels of detail and the options and images of its material, whatever files hold the images.

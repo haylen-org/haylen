@@ -21,6 +21,8 @@
 #include "haylen/3d/animation/Skin3D.hpp"
 #include "haylen/3d/lighting/ReflectionProbe3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
+#include "haylen/math/Mat4.hpp"
+#include "haylen/math/Transform3D.hpp"
 #include "haylen/nodes/NodeTree.hpp"
 
 namespace haylen::graphics3d {
@@ -70,6 +72,9 @@ class ModelScene3D final {
 
     // The place of a node of the tree, or none for a node outside the export.
     [[nodiscard]] std::optional<std::size_t> find(const nodes3d::Node3D& node) const;
+
+    // The parts of a matrix without shear as glTF takes them, also of one that squashes its space flat, whose scale is 0 along each axis that it squashes.
+    [[nodiscard]] static math::Transform3D split(const math::Mat4& matrix);
 
   private:
     using NodeKey = std::pair<const nodes::NodeTree*, std::uint64_t>;

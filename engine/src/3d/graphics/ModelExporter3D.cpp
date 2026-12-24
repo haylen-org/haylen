@@ -341,7 +341,7 @@ void ModelExporter3D::writeCopies(ModelPlan3D& plan, const ModelPlan3D::Copies& 
             continue;
         }
 
-        const math::Transform3D transform = math::Transform3D::fromMatrix(source.transforms[copy]);
+        const math::Transform3D transform = ModelScene3D::split(source.transforms[copy]);
         translations.insert(translations.end(), {transform.position.x, transform.position.y, transform.position.z});
         rotations.insert(rotations.end(), {transform.rotation.x, transform.rotation.y, transform.rotation.z, transform.rotation.w});
         scales.insert(scales.end(), {transform.scale.x, transform.scale.y, transform.scale.z});
