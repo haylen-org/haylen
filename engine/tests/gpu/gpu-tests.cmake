@@ -167,6 +167,10 @@ haylen_embed_file(haylen-gpu-tests "${haylen_tests_dir}/data/gltf/content/textur
 haylen_embed_file(haylen-gpu-tests "${haylen_tests_dir}/data/images/basis-opaque-etc1s.ktx2" getBasisOpaqueTexture)
 haylen_embed_file(haylen-gpu-tests "${haylen_tests_dir}/data/images/basis-alpha-uastc.ktx2" getBasisAlphaTexture)
 haylen_enable_warnings(haylen-gpu-tests)
+if(MSVC)
+  # MSVC puts every template instance and every inline function in a section of its own, so the largest sources of these tests pass the 65279 sections of its plain object format.
+  target_compile_options(haylen-gpu-tests PRIVATE /bigobj)
+endif()
 # The drivers of a laptop with two GPUs read which one the tests want from variables of the executable itself, which the variable `HAYLEN_TEST_GPU_LOW_POWER` turns to the integrated GPU.
 if(WIN32)
   target_sources(haylen-gpu-tests PRIVATE "${HAYLEN_ENGINE_DIR}/src/gpu/windows/AdapterPreferenceExports.cpp")
