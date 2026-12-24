@@ -210,6 +210,7 @@ bool PointCloudKit3D::store(PointNodes3D& nodes, std::uint32_t node, std::span<c
     return true;
 }
 
+// The points go into the pool as they arrive, so a view that draws only every few frames finds them there.
 void PointCloudKit3D::read(const std::shared_ptr<Reading>& reading) {
     // clang-format off
     jobs->run([reading]() -> std::optional<std::uint64_t> {
@@ -227,6 +228,9 @@ void PointCloudKit3D::read(const std::shared_ptr<Reading>& reading) {
         } else if (result.getValue()) {
             reading->waitingAt = result.getValue();
             return;
+        } else if (store(*reading->nodes, reading->node, reading->bytes)) {
+            reading->nodes->setLoad(reading->node, PointNodes3D::Load::None);
+            std::erase(readings, reading);
         } else {
             reading->arrived = true;
         }
@@ -293,7 +297,7 @@ void PointCloudKit3D::showNodes() {
 }
 
 void PointCloudKit3D::beginFrame() {
-    // A frame without a view of a cloud is a plan that picks nothing, so the clouds wait for nothing and the reads under way go once they end.
+    // A frame without a view of a cloud is a plan that picks nothing, so the clouds wait for nothing and the reads that wait for their bytes go.
     if (!std::exchange(looked, false) && !planned.empty()) {
         planned.clear();
         waiting = false;
@@ -320,9 +324,10 @@ void PointCloudKit3D::beginFrame() {
 }
 
 bool PointCloudKit3D::settle() {
-    // A frame that follows the last read of a cloud that ended lets go of its nodes.
+    // The next frame lets go of the points of a cloud that ended with its last read.
     const bool dropped = dropReadings();
-    bool moving = dropped || (changed && !planned.empty());
+    const bool ended = std::ranges::any_of(held, [](const std::shared_ptr<PointNodes3D>& nodes) { return nodes.use_count() == 1; });
+    bool moving = dropped || ended || (changed && !planned.empty());
     for (const std::shared_ptr<Reading>& reading : readings) {
         if (reading->waitingAt && !reading->nodes->getData()->getSource().isWaiting(*reading->waitingAt)) {
             reading->waitingAt.reset();

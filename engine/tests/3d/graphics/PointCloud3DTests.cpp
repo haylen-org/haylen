@@ -44,7 +44,9 @@ class PointCloud3DTest : public ::testing::Test {
                 beforeView();
             }
 
-            engine.getService<Renderer3D>().render(world, camera);
+            if (frame++ % interval == 0) {
+                engine.getService<Renderer3D>().render(world, camera);
+            }
         }));
         // clang-format on
     }
@@ -99,6 +101,22 @@ class PointCloud3DTest : public ::testing::Test {
         return world->raycast(math::Ray3D{{at.x, at.y, 5.0F}, {0.0F, 0.0F, -1.0F}}, {});
     }
 
+    // Whether rays along both diagonals of the wall of the scan meet each of its points there.
+    [[nodiscard]] bool drawsEveryPoint() const {
+        for (int step = 0; step < kScanSide; ++step) {
+            const math::Vec3 rising{static_cast<float>(step) / kScanSide, static_cast<float>(step) / kScanSide, 0.0F};
+            const math::Vec3 falling{rising.x, static_cast<float>(kScanSide - 1 - step) / kScanSide, 0.0F};
+            for (const math::Vec3 point : {rising, falling}) {
+                const std::optional<RenderWorld3D::Hit> hit = shoot(point);
+                if (!hit || (hit->point - point).getLength() > 1e-4F) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
     [[nodiscard]] static std::map<std::string, std::string> makeFiles() {
         const std::vector<std::uint8_t> cloud = test::GltfFiles::glb(test::GltfFiles::pointOctree());
         const std::vector<std::uint8_t> scan = test::GltfFiles::glb(makeScan());
@@ -110,6 +128,10 @@ class PointCloud3DTest : public ::testing::Test {
 
     // What the app does in a frame before its view, once the points have made room for others.
     std::function<void()> beforeView;
+
+    // The view draws in one frame of so many, as the picture of a camera on a wall may.
+    int interval = 1;
+    int frame = 0;
     Camera3D camera;
     std::shared_ptr<RenderWorld3D> world = std::make_shared<RenderWorld3D>();
 };
@@ -153,24 +175,16 @@ TEST_F(PointCloud3DTest, BringsThePointsOfAStreamedFileOnceAViewNeedsThem) {
 TEST_F(PointCloud3DTest, BringsEveryPointOfAStreamedFileToAStillView) {
     const Model3D model = app.engine().getAssets().load<Model3D>("model3d", "models/scan.glb", core::Json{{"stream", true}});
     add({.data = model.getPointCloud(0), .pixelSpacing = 0.01F, .draw = {.screenSize = false, .pickable = true}});
+    EXPECT_TRUE(app.frameUntil([this] { return drawsEveryPoint(); }));
+    ASSERT_EQ(app.engine().getError(), nullptr) << app.engine().getError()->what();
+}
 
-    // clang-format off
-    const auto drawsEveryPoint = [this] {
-        for (int step = 0; step < kScanSide; ++step) {
-            const math::Vec3 rising{static_cast<float>(step) / kScanSide, static_cast<float>(step) / kScanSide, 0.0F};
-            const math::Vec3 falling{rising.x, static_cast<float>(kScanSide - 1 - step) / kScanSide, 0.0F};
-            for (const math::Vec3 point : {rising, falling}) {
-                const std::optional<RenderWorld3D::Hit> hit = shoot(point);
-                if (!hit || (hit->point - point).getLength() > 1e-4F) {
-                    return false;
-                }
-            }
-        }
-
-        return true;
-    };
-    // clang-format on
-    EXPECT_TRUE(app.frameUntil(drawsEveryPoint));
+// The points that arrive in the frames between two views wait for the next one, so a view that draws only every few frames shows all of them, too.
+TEST_F(PointCloud3DTest, BringsEveryPointOfAStreamedFileToAViewOfEveryFourthFrame) {
+    interval = 4;
+    const Model3D model = app.engine().getAssets().load<Model3D>("model3d", "models/scan.glb", core::Json{{"stream", true}});
+    add({.data = model.getPointCloud(0), .pixelSpacing = 0.01F, .draw = {.screenSize = false, .pickable = true}});
+    EXPECT_TRUE(app.frameUntil([this] { return drawsEveryPoint(); }));
     ASSERT_EQ(app.engine().getError(), nullptr) << app.engine().getError()->what();
 }
 
