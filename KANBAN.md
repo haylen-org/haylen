@@ -694,7 +694,7 @@ Os recursos de baixo nível que jogos e apps 2D de alto desempenho usam e os pro
 - **Priority:** low
 - **Complexity:** 8
 - **Parent:** [KB-004 · Recursos e problemas comuns de jogos 2D](#kb-004)
-- **Progress:** Escritos e revisados num ramo, esperando a conferência no Windows: a sincronia vertical em execução, o ajuste do tempo do quadro ao intervalo da tela e a visão de overdraw no 2D. Em trabalho: a página de `docs/2d` com a lista inteira e, depois do ramo grande do 3D, o filtro para pixel art que gira. Quatro itens já estavam na `main`: as consultas de física que reaproveitam a tabela de quem chama, as pontas sólidas de uma corrente aberta, a fila curta de quadros na apresentação e o tempo de cada asset no trace. Saem, com o motivo no guia: fontes em bitmap por tamanho, a tabela de mapeamento de controles, os avisos de troca de textura e a simulação de outra taxa de quadros.
+- **Progress:** Quase tudo está na `main`: a página `docs/2d/common-problems.md`, que liga cada problema comum do 2D à solução, ao guia e ao teste, a vista que mostra quantas camadas cobrem cada pixel, o tempo do quadro em múltiplos da taxa do monitor, a espera pelo monitor que liga e desliga com o app rodando, e a prova de que os tiles não mostram linhas entre si. Os testes ainda não rodaram. Falta só o filtro de textura para pixel art, escrito em um ramo local, que entra atrás do ramo grande do 3D porque muda os shaders.
 
 #### Description
 
@@ -705,6 +705,18 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 #### Acceptance criteria
 
 - [ ] O que a descrição pede está implementado, exportado para Lua quando é API, testado e documentado, sem nada silenciado nem mascarado.
+
+#### Testes pendentes
+
+- [ ] **haylen-tests:** FrameTimerTest.*, WindowTest.*, WindowContractTest.*. Esperado: Todos passam. So o FrameTimerTest rodou ate agora.
+- [ ] **haylen-lua-tests:** Graphics2DTest.*, AssetsTest.*. Esperado: Todos passam, com PicksADebugViewOfTheCanvases.
+- [ ] **Testes de GPU em cada API:** GpuSurfaceTest.*, GpuRenderer2DTest.ShowsHowManyDrawsCoverEachPixel e GpuRenderer2DTest.DrawsTilesWithoutLinesBetweenThem. Esperado: Passam em Metal, Direct3D 11 e 12, Vulkan, OpenGL, WebGPU e WebGL2.
+- [ ] **Testes de GPU em cada API, depois da pilha:** GpuRenderer2DTest.DrawsPixelArtEvenAtAnyScale e as imagens de referencia de 2D. Esperado: O teste passa e nenhuma imagem de referencia muda.
+- [ ] **Notebook com Windows:** Pagina PLT-011 com a espera pela tela desligada e ligada de novo. Esperado: Sem a espera a taxa passa da taxa da tela, com ela volta a taxa da tela.
+- [ ] **Tela de 60 Hz:** Pagina PLT-011 com todas as atualizacoes da tela. Esperado: O tempo de cada quadro fica em 16,67 ms, sem variar.
+- [ ] **Projeto de testes:** Pagina STR-001, chave Show the overdraw. Esperado: A tela mostra as camadas do amarelo ao preto e a imagem volta ao desligar ou ao sair da pagina.
+- [ ] **Projeto de testes, depois da pilha:** Pagina SPR-025. Esperado: O cavaleiro Pixel art tem quadrados do mesmo tamanho com bordas lisas, parado e girando.
+- [ ] **Moto g8:** Tempo de GPU de uma camada de sprite que cobre a tela, antes e depois da pilha com pixelArt. Esperado: Sem diferenca que se meca para os filtros nearest e linear.
 
 #### Attachments
 
