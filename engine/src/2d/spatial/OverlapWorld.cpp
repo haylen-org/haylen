@@ -36,6 +36,10 @@ std::uint32_t OverlapWorld::defineSet(std::span<const Box> boxes) {
             throw std::invalid_argument("A box needs a positive width and height.");
         }
 
+        if (!(std::isfinite(box.rect.x) && std::isfinite(box.rect.y) && std::isfinite(box.rect.width) && std::isfinite(box.rect.height) && std::isfinite(box.depth))) {
+            throw std::invalid_argument("A box needs a finite position, size and depth.");
+        }
+
         if (box.kind >= std::max<std::size_t>(options.kinds.size(), 1)) {
             throw std::invalid_argument("A box names a kind that the overlap world does not have.");
         }
@@ -84,22 +88,20 @@ void OverlapWorld::place(std::uint32_t entity, math::Vec2 position, float depth,
         throw std::out_of_range("The overlap world has no box set " + std::to_string(set) + ".");
     }
 
-    Entity& placed = find(entity);
-    placed.position = position;
-    placed.depth = depth;
-    placed.mirrored = mirrored;
-    placed.set = set;
-
-    if (!grid) {
-        return;
+    if (!(std::isfinite(position.x) && std::isfinite(position.y) && std::isfinite(depth))) {
+        throw std::invalid_argument("An overlap world places an entity at a finite position and depth.");
     }
 
-    if (set == 0) {
+    // The grid refuses bounds that it cannot hold, so the entity changes only after the grid took them.
+    Entity& current = find(entity);
+    const Entity placed{.alive = true, .position = position, .depth = depth, .mirrored = mirrored, .set = set};
+    if (grid && set != 0) {
+        grid->set(entity, placeBox(placed, sets[set - 1].bounds));
+    } else if (grid) {
         grid->remove(entity);
-        return;
     }
 
-    grid->set(entity, placeBox(placed, sets[set - 1].bounds));
+    current = placed;
 }
 
 void OverlapWorld::remove(std::uint32_t entity) {

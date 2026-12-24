@@ -48,11 +48,11 @@ class OverlapWorld final {
     // Throws `std::invalid_argument` for more kinds than a box can name or a cell size that is negative or not finite.
     explicit OverlapWorld(Options value);
 
-    // Throws `std::invalid_argument` for a box without a positive width and height or with a kind the world does not have.
+    // Throws `std::invalid_argument` for a box without a positive width and height, with a value that is not finite or with a kind the world does not have.
     [[nodiscard]] std::uint32_t defineSet(std::span<const Box> boxes);
     [[nodiscard]] std::uint32_t add();
 
-    // Shows a set of boxes at a position, or nothing with the set 0. Throws `std::out_of_range` for an entity or a set the world does not have.
+    // Shows a set of boxes at a position, or nothing with the set 0. Throws `std::out_of_range` for an entity or a set the world does not have and `std::invalid_argument` for a position or a depth that is not finite, and with a cell size for boxes that its hash grid cannot hold, and the entity then keeps its place.
     void place(std::uint32_t entity, math::Vec2 position, float depth, bool mirrored, std::uint32_t set);
     void remove(std::uint32_t entity);
     void clear() noexcept;

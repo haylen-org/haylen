@@ -752,7 +752,7 @@ local world = spatial2d.newOverlapWorld({kinds = {'body', 'hit', 'grab'}, cellSi
 
 Defines a set of boxes once, such as the boxes of one frame of an animation, and returns its id. Each box is a table `{kind, x, y, width, height, layers, mask, depth}`. The `kind` is a name of `kinds`, the first kind by default. The `layers` are `1` by default, the `mask` is `0` and the `depth` is `0`, so a box reaches nothing until it has a mask.
 
-A box without a positive size raises `A box needs a positive width and height.`, an unknown kind raises `The box kind "<kind>" is not one of the kinds of the overlap world.` and bits that are not an integer of 32 bits raise `The "<field>" of a box is an integer of 32 bits.`. Another key raises `Unknown option "<key>".`
+A box without a positive size raises `A box needs a positive width and height.`, a number of a box that is not finite raises `A box needs a finite position, size and depth.`, an unknown kind raises `The box kind "<kind>" is not one of the kinds of the overlap world.` and bits that are not an integer of 32 bits raise `The "<field>" of a box is an integer of 32 bits.`. Another key raises `Unknown option "<key>".`
 
 ```lua
 local spatial2d = require('haylen.spatial2d')
@@ -792,7 +792,7 @@ print(world.entityCount) -- 0
 
 ### world:place(entity, x, y, depth, facing, set)
 
-Shows the boxes of `set` for an entity at the position `x`, `y` and the depth `depth`. A negative `facing` mirrors the boxes. The set `0` shows no boxes. An unknown entity raises `The overlap world has no entity <id>.`, and an unknown set raises `The overlap world has no box set <id>.`
+Shows the boxes of `set` for an entity at the position `x`, `y` and the depth `depth`. A negative `facing` mirrors the boxes. The set `0` shows no boxes. An unknown entity raises `The overlap world has no entity <id>.`, an unknown set raises `The overlap world has no box set <id>.`, and a position or a depth that is not finite raises `An overlap world places an entity at a finite position and depth.` In a world with a `cellSize`, boxes that cover too many cells or lie too far from the origin raise the errors of [`spatial2d.newHashGrid`](#spatial2dnewhashgridcellsize). An entity whose placement raises an error keeps its place.
 
 ```lua
 local spatial2d = require('haylen.spatial2d')
@@ -953,9 +953,11 @@ These messages come from the functions and methods of the module. Messages that 
 | `An overlap world has at most 256 kinds of boxes.` | The `kinds` of `spatial2d.newOverlapWorld` name too many kinds. |
 | `The cell size of an overlap world must be 0 or positive.` | The `cellSize` of `spatial2d.newOverlapWorld` is negative or not finite. |
 | `A box needs a positive width and height.` | A box of `world:defineSet` has no area. |
+| `A box needs a finite position, size and depth.` | A number of a box of `world:defineSet` is not finite. |
 | `The box kind "<kind>" is not one of the kinds of the overlap world.` | A box of `world:defineSet` names an unknown kind. |
 | `The "<field>" of a box is an integer of 32 bits.` | The `layers` or `mask` of a box is out of range. |
 | `The overlap world has no entity <id>.` | A method of an `OverlapWorld` got an unknown entity. |
+| `An overlap world places an entity at a finite position and depth.` | The position or the depth of `world:place` or `world:placeAll` is not finite. |
 | `The overlap world has no box set <id>.` | The method `world:place` got an unknown set. |
 | `bad argument #1 to 'place' (an id is an integer of 32 bits)` | An id of an `OverlapWorld` method is negative or too large. |
 | `bad argument #2 to 'placeAll' (the first value of a buffer is at position 1)` | The `first` of `world:placeAll` is below 1. |

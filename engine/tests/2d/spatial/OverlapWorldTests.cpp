@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <span>
 #include <stdexcept>
 #include <string_view>
@@ -157,6 +158,24 @@ TEST_F(OverlapWorld2DTest, RestsAPairForItsTicksAndKeepsTheOrderOfEntities) {
     EXPECT_THROW(world.place(second, {}, 0.0F, false, 9), std::out_of_range);
     EXPECT_THROW(static_cast<void>(world.defineSet(std::vector{OverlapWorld::Box{.rect = {0.0F, 0.0F, 0.0F, 4.0F}}})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(world.defineSet(std::vector{OverlapWorld::Box{.rect = {0.0F, 0.0F, 4.0F, 4.0F}, .kind = 2}})), std::invalid_argument);
+}
+
+TEST_F(OverlapWorld2DTest, KeepsTheEntityInPlaceWhenAPlacementIsRefused) {
+    constexpr float kNotANumber = std::numeric_limits<float>::quiet_NaN();
+    for (const float cellSize : {0.0F, 64.0F}) {
+        OverlapWorld world({.kinds = {"body", "hit"}, .cellSize = cellSize});
+        const std::uint32_t punching = world.defineSet(std::vector{kBody, kHit});
+        const std::uint32_t hero = world.add();
+        const std::uint32_t rival = world.add();
+        world.place(hero, {0.0F, 0.0F}, 0.0F, false, punching);
+        world.place(rival, {30.0F, 0.0F}, 0.0F, false, punching);
+        const std::size_t count = contactsOf(world).size();
+        ASSERT_GT(count, 0U);
+
+        EXPECT_THROW(world.place(rival, {kNotANumber, 0.0F}, 0.0F, false, punching), std::invalid_argument);
+        EXPECT_THROW(world.place(rival, {500.0F, 0.0F}, kNotANumber, false, punching), std::invalid_argument);
+        EXPECT_EQ(contactsOf(world).size(), count);
+    }
 }
 
 TEST_F(OverlapWorld2DTest, TheHashGridFindsTheSameContactsAsEveryPair) {
