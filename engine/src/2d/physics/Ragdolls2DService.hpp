@@ -27,7 +27,7 @@ class Ragdolls2DService final : public Ragdolls2DProvider {
         engine = &owner;
     }
 
-    // Forgets the ragdolls, which go with their worlds, once the plugin stops.
+    // Destroys the ragdolls of plugins once the plugin stops.
     void stop();
 
     [[nodiscard]] Ragdolls2DClient::Options getDefaultOptions() noexcept override;

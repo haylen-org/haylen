@@ -25,7 +25,7 @@ namespace haylen::physics2d {
 Ragdolls2DService::Ragdolls2DService(Worlds2DService& made, Bodies2DService& held) noexcept : worlds(made), bodies(held) {}
 
 void Ragdolls2DService::stop() {
-    owned.clear();
+    owned.destroy();
     handed.reset();
     engine = nullptr;
 }
@@ -64,10 +64,7 @@ HaylenHandle Ragdolls2DService::add(HaylenHandle world, HaylenOwner owner, const
         .linearVelocity = options.linearVelocity,
     };
     const Ragdoll2D made = physics::WorldCalls::run([&] { return Ragdoll2D::create(*holder, settings); });
-    if (owner != 0) {
-        owned.keep({.ragdoll = made}, lifetime);
-    }
-
+    owned.keep({.ragdoll = made}, lifetime);
     return getRoot(made).getId();
 }
 

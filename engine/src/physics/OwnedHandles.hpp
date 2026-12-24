@@ -40,6 +40,16 @@ template <typename Handle> class OwnedHandles final {
         entries.push_back({.handle = added, .ending = lifetime.onEnd([handle = added]() mutable { handle.destroy(); })});
     }
 
+    // Takes every object out of its world.
+    void destroy() {
+        std::vector<Entry> ending;
+        std::swap(ending, entries);
+        for (Entry& known : ending) {
+            known.ending.disconnect();
+            known.handle.destroy();
+        }
+    }
+
     // Forgets every handle, whose objects stay in their worlds.
     void clear() {
         std::ranges::for_each(entries, [](Entry& known) { known.ending.disconnect(); });
