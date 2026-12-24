@@ -55,7 +55,7 @@ function Playground:enter()
     end
     self:frame{
         code = Playground.code,
-        hint = 'Pick a tool and click or tap the room. The sliders set the next body and change the chosen one, whose card reads its values. R or the X button empties the room.',
+        hint = 'Pick a tool and click or tap the room. The sliders set the next body and change the chosen one, whose card reads its values. R or the X button starts over.',
         controls = {
             ui.segmentedControl{id = 'tool', items = Playground.tools, selected = 'drop', onChange = function(event) self:pickTool(event.value) end},
             ui.segmentedControl{id = 'kind', items = Playground.kinds, selected = 'box', onChange = function(event) self.kind = event.value end},
@@ -71,7 +71,7 @@ function Playground:enter()
             slider('gravityY', 'Gravity down', -1500, 2000, 20, 0),
             slider('push', 'Strength of a push', 1, 20, 0.5, 1),
             slider('shot', 'Speed of a shot', 300, 3000, 50, 0),
-            ui.button{id = 'empty', text = 'Empty the room', onClick = function() self:build() end},
+            ui.button{id = 'reset', text = 'Start over', onClick = function() self:build() end},
         },
     }
     self.camera.position = {0, 30}
@@ -202,8 +202,11 @@ function Playground:update(dt)
         self.pushing = nil
     end
 
-    self:simulate(self.world, dt)
     self:status(string.format('%d bodies and %d shots are in the room, under a gravity of %d across and %d down.', #self.bodies, #self.shots, self.values.gravityX, self.values.gravityY))
+end
+
+function Playground:fixedUpdate(step)
+    self:simulate(self.world, step)
 end
 
 -- Draws the card of the chosen body beside it, with the values it holds now, inside what the camera shows.
