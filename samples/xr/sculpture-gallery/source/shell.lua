@@ -40,12 +40,12 @@ function Shell.scene:enter()
     Shell.offer('ar', 'immersiveAr')
 end
 
--- The bar takes the focus first on a television, whose remote reaches everything from it.
+-- The bar takes the focus on a television, whose remote reaches everything from it and never enters the hall, whose directions would keep it there.
 function Shell.frame()
     local space = Style.space
     local isTv = system.info().deviceKind == 'tv'
     return ui.stack{align = 'stretch',
-        ui.playArea{id = 'hall', anchor = 'stretch', anchorTo = 'screen', autofocus = not isTv, accessibilityLabel = 'The hall in 3D. A drag looks around, and a tap on the floor walks there.'},
+        ui.playArea{id = 'hall', anchor = 'stretch', anchorTo = 'screen', focusable = not isTv, autofocus = not isTv, accessibilityLabel = 'The hall in 3D. A drag looks around, and a tap on the floor walks there.'},
         ui.row{anchor = 'stretchBottom', margin = space.s, justify = 'center',
             ui.card{id = 'bar', grow = 1, maxWidth = 620, padding = space.m, gap = space.s,
                 ui.row{gap = space.s,

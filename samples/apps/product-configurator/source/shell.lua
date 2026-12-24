@@ -3,6 +3,7 @@ local events = require('haylen.events')
 local haylen = require('haylen')
 local input = require('haylen.input')
 local scene = require('haylen.scene')
+local system = require('haylen.system')
 local ui = require('haylen.ui')
 local viewport = require('haylen.viewport')
 local xr = require('haylen.xr')
@@ -101,10 +102,12 @@ function Shell.followRoom()
     Shell.showroom:setAway(false)
 end
 
+-- The remote of a television never enters the stage, whose directions turn the chair and would keep it there, so it stays on the options and the bar.
 function Shell.frame()
     local space = Style.space
+    local isTv = system.info().deviceKind == 'tv'
     return ui.stack{id = 'frame', align = 'stretch',
-        ui.playArea{id = 'stage', anchor = 'stretch', anchorTo = 'screen', autofocus = true, accessibilityLabel = 'The chair in 3D, which a drag turns around.'},
+        ui.playArea{id = 'stage', anchor = 'stretch', anchorTo = 'screen', focusable = not isTv, autofocus = not isTv, accessibilityLabel = 'The chair in 3D, which a drag turns around.'},
         ui.column{id = 'view', anchor = 'stretch'},
         ui.card{id = 'bar', anchor = 'stretchTop', height = Style.size.bar, margin = {space.s, space.s, 0, space.s}, padding = {0, space.m, 0, space.l},
             ui.row{gap = space.s, grow = 1, alignItems = 'center',
