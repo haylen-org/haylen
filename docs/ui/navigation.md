@@ -89,9 +89,13 @@ The function `ui.screenState(screen)` returns where the screen is: `created`, `a
 ```lua
 local events = require('haylen.events')
 
+-- Listens only while the screen shows.
 function Inbox:appear()
-    -- Listens only while the screen shows, and the listener ends with the screen.
-    events.on('messageArrived', function(message) self:add(message) end, {owner = self})
+    self.arrivals = events.on('messageArrived', function(message) self:add(message) end, {owner = self})
+end
+
+function Inbox:disappear()
+    self.arrivals:disconnect()
 end
 ```
 
@@ -104,6 +108,7 @@ local tabs = ui.newNavigationTabs{gui = frame, id = 'middle', selected = 'home',
     tabs = {
         {id = 'home', root = function() return Home() end},
         {id = 'search', root = function() return Search() end},
+        {id = 'messages', root = function() return Messages() end},
     },
     onChange = function(event)
         frame:set('tab-' .. event.previous, {iconColor = 'textMuted'})
@@ -183,7 +188,8 @@ A detent is a height a sheet rests at. A sheet lists its detents from the lowest
 
 ```lua
 -- The queue rests at half the screen, and the person pulls it up to see more.
-local queue = ui.present(Queue(), {detents = {'medium', 'large'}, onDetentChange = function(event)
+local queue
+queue = ui.present(Queue(), {detents = {'medium', 'large'}, onDetentChange = function(event)
     queue.screen:showMore(event.detent == 2)
 end})
 ```
