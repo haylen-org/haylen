@@ -1,4 +1,5 @@
 -- The library tab: the playlists, the albums and the artists of the person in one recycled grid, picked with pills, a dialog that names a new playlist and, where quitting closes the app, a button that quits it.
+local events = require('haylen.events')
 local haylen = require('haylen')
 local ui = require('haylen.ui')
 
@@ -64,11 +65,9 @@ end
 
 function Library:start()
     self.items = self.gui:collection('items')
-end
-
--- The library shows the playlists as they are now every time it shows, such as after one was deleted.
-function Library:appear()
-    Page.appear(self)
+    events.on('playlistChanged', function()
+        self:show()
+    end, {owner = self})
     self:show()
 end
 
@@ -98,9 +97,7 @@ function Library:create(typed)
     local name = typed:match('^%s*(.-)%s*$')
     local playlist = {id = 'created-' .. self.created, type = 'playlist', name = name ~= '' and name or 'My playlist ' .. self.created, description = 'A playlist you made.', tracks = {}, cover = Shell.blankCover}
     Catalog.addPlaylist(playlist)
-    Shell.showPlaylists()
     Shell.notify(playlist.name .. ' is in your library.')
-    self:show()
 end
 
 return Library

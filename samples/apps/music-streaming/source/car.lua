@@ -25,6 +25,7 @@ Car.songCount = 100
 Car.coverScale = 1
 Car.playingScale = 3
 Car.iconScale = 3
+Car.logoScale = 3
 
 Car.pictures = {}
 -- The folder that the car played the queue from, which the rows of its songs mark while the queue plays.
@@ -66,8 +67,13 @@ function Car.picture(name, document, scale)
 end
 
 function Car.cover(cover, scale)
+    local spec = Catalog.coverSpecs[cover]
+    if not spec then
+        -- A playlist that the person made shows the logo, whose document is smaller than a cover.
+        return Car.picture(cover .. '@' .. scale, function() return assets.vectorImage(cover) end, scale * Car.logoScale)
+    end
     return Car.picture(cover .. '@' .. scale, function()
-        return graphics.newVectorImage(Covers.document(Catalog.coverSpecs[cover]))
+        return graphics.newVectorImage(Covers.document(spec))
     end, scale)
 end
 

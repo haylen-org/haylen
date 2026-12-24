@@ -196,7 +196,33 @@ end
 
 -- Writes the count of songs of a playlist into its caption.
 function Catalog.describe(playlist)
-    playlist.caption = string.format('Playlist · %s songs', Catalog.thousands(#playlist.tracks))
+    playlist.caption = #playlist.tracks == 1 and 'Playlist · 1 song' or string.format('Playlist · %s songs', Catalog.thousands(#playlist.tracks))
+end
+
+-- Puts a song into a playlist, at its start or back at the place it left, and emits "playlistChanged" so every view of the playlist follows.
+function Catalog.addTrack(playlist, track, place)
+    table.insert(playlist.tracks, math.min(place or 1, #playlist.tracks + 1), track)
+    Catalog.describe(playlist)
+    events.emit('playlistChanged', playlist)
+end
+
+-- Takes a song out of a playlist and returns the place it had.
+function Catalog.removeTrack(playlist, track)
+    local place = Catalog.place(playlist, track)
+    table.remove(playlist.tracks, place)
+    Catalog.describe(playlist)
+    events.emit('playlistChanged', playlist)
+    return place
+end
+
+-- Returns the place of a song in a playlist, or nil when the playlist lacks it.
+function Catalog.place(playlist, track)
+    for index, other in ipairs(playlist.tracks) do
+        if other == track then
+            return index
+        end
+    end
+    return nil
 end
 
 -- Adds a playlist that the person made after the favorites.
@@ -204,6 +230,7 @@ function Catalog.addPlaylist(playlist)
     table.insert(Catalog.playlists, 2, playlist)
     Catalog.byId[playlist.id] = playlist
     Catalog.describe(playlist)
+    events.emit('playlistChanged', playlist)
 end
 
 -- Takes a playlist of the person out of the library, while its songs stay in their albums.
@@ -215,20 +242,17 @@ function Catalog.removePlaylist(playlist)
         end
     end
     Catalog.byId[playlist.id] = nil
+    events.emit('playlistChanged', playlist)
 end
 
 -- Likes a song or takes the like back, keeps the favorites newest first, and emits "playerChanged" so every view of the song follows.
 function Catalog.toggleLike(track)
     track.liked = not track.liked
+    local favorites = Catalog.find('liked')
     if track.liked then
-        table.insert(Catalog.liked, 1, track)
+        Catalog.addTrack(favorites, track)
     else
-        for index, other in ipairs(Catalog.liked) do
-            if other == track then
-                table.remove(Catalog.liked, index)
-                break
-            end
-        end
+        Catalog.removeTrack(favorites, track)
     end
     events.emit('playerChanged')
     events.emit('notice', track.liked and 'Added to your favorites.' or 'Removed from your favorites.')

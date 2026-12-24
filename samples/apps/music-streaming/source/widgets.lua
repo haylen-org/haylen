@@ -114,17 +114,15 @@ end
 -- The playlists a song can go to, in a sheet as tall as its content, which hands the chosen playlist back.
 local PickPlaylist = haylen.class('PickPlaylist', ui.Screen)
 
-function PickPlaylist:init(track)
-    self.track = track
+function PickPlaylist:init(track, playlists)
+    self.track, self.playlists = track, playlists
 end
 
 function PickPlaylist:build()
     local space = Style.space
     local items = {}
-    for _, playlist in ipairs(Catalog.playlists) do
-        if playlist.id ~= 'liked' then
-            items[#items + 1] = {id = playlist.id, text = playlist.name}
-        end
+    for index, playlist in ipairs(self.playlists) do
+        items[index] = {id = playlist.id, text = playlist.name}
     end
     self.chosen = items[1].id
     return ui.column{gap = space.m, padding = {space.m, space.l, space.l, space.l},
@@ -140,15 +138,28 @@ function PickPlaylist:build()
     }
 end
 
--- Asks for the playlist of a song in a sheet, and adds the song to the playlist the sheet hands back.
+-- Asks for the playlist of a song in a sheet, and adds the song to the playlist the sheet hands back. The favorites follow the heart of each song, so the sheet leaves them out.
 function Widgets.askPlaylist(page, track)
-    page.playlistSheet = ui.present(PickPlaylist(track), {detents = {'fit'}, owner = page, onDismiss = function(event)
+    local playlists = {}
+    for _, playlist in ipairs(Catalog.playlists) do
+        if playlist.id ~= 'liked' then
+            playlists[#playlists + 1] = playlist
+        end
+    end
+    if #playlists == 0 then
+        Shell.notify('Make a playlist in the library first.', 'information')
+        return
+    end
+    page.playlistSheet = ui.present(PickPlaylist(track, playlists), {detents = {'fit'}, owner = page, onDismiss = function(event)
         if not event.result then
             return
         end
         local playlist = Catalog.find(event.result)
-        table.insert(playlist.tracks, 1, track)
-        Catalog.describe(playlist)
+        if Catalog.place(playlist, track) then
+            Shell.notify(track.name .. ' already is in ' .. playlist.name .. '.')
+            return
+        end
+        Catalog.addTrack(playlist, track)
         Shell.notify(track.name .. ' is in ' .. playlist.name .. '.')
     end})
 end

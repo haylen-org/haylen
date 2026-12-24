@@ -1,4 +1,5 @@
 -- The home tab: a greeting, the mix of the day on a card lit by its colors, and shelves of the mixes, the playlists, new releases, popular artists and albums played lately.
+local events = require('haylen.events')
 local haylen = require('haylen')
 local ui = require('haylen.ui')
 
@@ -55,6 +56,9 @@ function Home:start()
     self.gui:collection('releases'):setItems(releases)
     self.gui:collection('artists'):setItems(artists)
     self.gui:collection('albums'):setItems(albums)
+    events.on('playlistChanged', function()
+        self.gui:collection('playlists'):setItems(Catalog.playlists)
+    end, {owner = self})
 end
 
 function Home.greeting()

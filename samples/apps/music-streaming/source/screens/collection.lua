@@ -1,4 +1,5 @@
 -- An album, a playlist, a mix or a genre: the big cover, the names and the buttons that play and shuffle under the glow of its colors, over the songs in a recycled list, which holds all 2,400 favorites. Its bar shares it, and a playlist of the person loses a song with a snackbar that brings it back, or goes away for good after an alert. A link to a song of an album shows the album around that song.
+local events = require('haylen.events')
 local haylen = require('haylen')
 local ui = require('haylen.ui')
 
@@ -56,7 +57,7 @@ function Collection:layoutChanged(wide)
         ui.label{part = 'name', bind = {text = 'name'}, font = 'title', style = Style.text('title', wide and Style.type.display or Style.type.title)},
         ui.label{part = 'caption', bind = {text = 'caption'}, color = 'textMuted'},
         ui.label{part = 'description', bind = {text = 'description'}, font = 'caption', color = 'textMuted'},
-        ui.row{gap = space.s, margin = {space.s, 0, 0, 0},
+        ui.row{part = 'actions', bind = {visible = 'playable'}, gap = space.s, margin = {space.s, 0, 0, 0},
             Widgets.playButton(nil, 64, {part = 'play'}),
             ui.button{part = 'shuffle', icon = Shell.icon('shuffle'), iconColor = 'text', variant = 'icon', accessibilityLabel = 'Shuffle', tooltip = 'Shuffle'},
         },
@@ -66,6 +67,7 @@ function Collection:layoutChanged(wide)
         types = {
             head = {template = head, interactive = false},
             track = Widgets.trackRow(source.type ~= 'album', nil, self:isOwnPlaylist()),
+            empty = {template = ui.emptyState{image = Shell.icon('music'), imageSize = 72, title = 'No songs yet', message = 'Add songs from their menu.'}, interactive = false},
         },
         onClick = function(event)
             if event.part == 'play' then
@@ -79,7 +81,6 @@ function Collection:layoutChanged(wide)
         onSelect = function(event)
             self.onTracks(event)
         end,
-        ui.emptyState{image = Shell.icon('music'), imageSize = 72, title = 'No songs yet', message = 'Add songs from their menu.'},
     }, 1)})
     self.list = self.gui:collection('tracks')
     self:showTracks()
@@ -88,10 +89,22 @@ function Collection:layoutChanged(wide)
     end
 end
 
+-- The page of a playlist follows the songs that come and leave, such as the favorites as the person likes a song.
+function Collection:start()
+    events.on('playlistChanged', function(playlist)
+        if playlist == self.source then
+            self:showTracks()
+        end
+    end, {owner = self})
+end
+
 function Collection:showTracks()
     local source = self.source
     local kinds = {album = 'Album', playlist = 'Playlist', genre = 'Genre'}
-    local items = {{id = 'head', type = 'head', cover = source.cover, name = source.name, kind = kinds[source.type] or 'Playlist', caption = source.caption, description = source.description or ''}}
+    local items = {{id = 'head', type = 'head', cover = source.cover, name = source.name, kind = kinds[source.type] or 'Playlist', caption = source.caption, description = source.description or '', playable = #source.tracks > 0}}
+    if #source.tracks == 0 then
+        items[2] = {id = 'empty', type = 'empty'}
+    end
     for _, track in ipairs(source.tracks) do
         items[#items + 1] = track
     end
@@ -107,21 +120,10 @@ end
 -- Takes a song out of the playlist, which a snackbar offers to bring back to its place.
 function Collection:removeTrack(track)
     local playlist = self.source
-    local place
-    for index, other in ipairs(playlist.tracks) do
-        if other == track then
-            place = index
-            break
-        end
-    end
-    table.remove(playlist.tracks, place)
-    Catalog.describe(playlist)
-    self:showTracks()
+    local place = Catalog.removeTrack(playlist, track)
     Shell.offerUndo(track.name .. ' left ' .. playlist.name .. '.', function()
-        table.insert(playlist.tracks, place, track)
-        Catalog.describe(playlist)
-        if ui.screenState(self) ~= 'removed' then
-            self:showTracks()
+        if not Catalog.place(playlist, track) then
+            Catalog.addTrack(playlist, track, place)
         end
     end)
 end
@@ -131,7 +133,6 @@ function Collection:askDelete()
     local playlist = self.source
     self.deleteAlert = Shell.confirm('Delete ' .. playlist.name .. '?', 'The playlist leaves your library. Its songs stay in their albums.', 'Delete', function()
         Catalog.removePlaylist(playlist)
-        Shell.showPlaylists()
         Shell.notify(playlist.name .. ' is deleted.')
         self.stack:pop()
     end)
