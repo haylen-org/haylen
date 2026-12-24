@@ -8,11 +8,14 @@
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 #include "gpu/Accesses.hpp"
 #include "gpu/NullDevice.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Log.hpp"
 #include "haylen/core/SerialQueue.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/ContractRule.hpp"
@@ -348,7 +351,7 @@ TEST_F(NullDeviceTest, ChecksTheShapeLevelsAndFormatOfImages) {
     EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makeImage({.width = 2, .height = 2, .mipLevels = 1, .levels = volumeLevels, .label = "texture"})); }), gpu::ContractError::Rule::Image);
 }
 
-// An image, a pipeline and a window take only the sample counts that the capabilities give their formats, and a volume and a cube only the sizes of their own limits.
+// An image and a pipeline take only the sample counts that the capabilities give their formats, and a volume and a cube only the sizes of their own limits.
 TEST_F(NullDeviceTest, ChecksTheSampleCountsAndTheSizesOfEachKindOfImage) {
     Device::Capabilities capabilities = NullDevice::getDefaultCapabilities();
     capabilities.getFormat(Device::PixelFormat::R32Float).sampleCounts = 1;
@@ -366,11 +369,6 @@ TEST_F(NullDeviceTest, ChecksTheSampleCountsAndTheSizesOfEachKindOfImage) {
     const std::array<Device::ColorTarget, 1> colors{};
     EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makePipeline({.program = program, .colors = colors, .depthStencil = {.format = Device::PixelFormat::Depth24Stencil8}, .sampleCount = 2, .label = "depth"})); }), gpu::ContractError::Rule::Pipeline);
     EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makePipeline({.program = program, .colors = colors, .alphaToCoverage = true, .label = "coverage"})); }), gpu::ContractError::Rule::Pipeline);
-
-    device.detachSurface();
-    const Surface::Size size{.width = 8, .height = 8, .windowWidth = 8, .windowHeight = 8};
-    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.attachSurface({.size = size, .sampleCount = 2})); }), gpu::ContractError::Rule::Surface);
-    EXPECT_NO_THROW(device.attachSurface({.size = size, .sampleCount = 4}));
 
     EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makeImage({.type = Device::TextureType::Volume, .width = 16, .height = 16, .layers = 17, .kind = Device::ImageKind::RenderTarget, .label = "volume"})); }), gpu::ContractError::Rule::Image);
     EXPECT_NO_THROW(static_cast<void>(device.makeImage({.type = Device::TextureType::Volume, .width = 16, .height = 16, .layers = 16, .kind = Device::ImageKind::RenderTarget, .label = "volume"})));
@@ -1364,6 +1362,26 @@ TEST_F(NullDeviceTest, ChecksTheNativeScopesBetweenAndInsidePasses) {
     EXPECT_EQ(device.getLastFrame().nativeScopes, 2);
 }
 
+// A window that asks for more samples than the GPU has for its color and its depth draws with the most that it has up to them, and the log says it once however often the window comes back.
+TEST_F(NullDeviceTest, DrawsAWindowWithTheMostSamplesThatTheGpuHasUpToTheOnesAsked) {
+    Device::Capabilities capabilities = NullDevice::getDefaultCapabilities();
+    capabilities.getFormat(Device::PixelFormat::Depth24Stencil8).sampleCounts = 1 | 4;
+    NullDevice device(Language::None, capabilities);
+
+    std::vector<std::string> lines;
+    const std::uint64_t listener = core::Log::addListener([&lines](core::Log::Level, std::string_view line) { lines.emplace_back(line); });
+    const Surface::Size size{.width = 8, .height = 8, .windowWidth = 8, .windowHeight = 8};
+    for (const auto& [asked, drawn] : std::array<std::pair<int, int>, 6>{{{4, 4}, {1, 1}, {8, 4}, {8, 4}, {2, 1}, {6, 4}}}) {
+        device.detachSurface();
+        device.attachSurface({.size = size, .sampleCount = asked});
+        EXPECT_EQ(device.getSurfaceSamples(), drawn) << "The window asked for " << asked << " samples.";
+    }
+    core::Log::removeListener(listener);
+
+    ASSERT_EQ(lines.size(), 3U);
+    EXPECT_TRUE(lines[0].ends_with("The window asks for 8 samples in each pixel, and the GPU draws it with 4, the most that it has up to that count.")) << lines[0];
+}
+
 // The surface goes and comes back in turn between frames, a minimized window resizes it to no pixels, and a window shows its drawable at its size or larger, as when the app caps its pixel density.
 TEST_F(NullDeviceTest, TakesTheSurfaceInTurnBetweenFrames) {
     NullDevice device;
@@ -1371,7 +1389,7 @@ TEST_F(NullDeviceTest, TakesTheSurfaceInTurnBetweenFrames) {
     EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.attachSurface({.size = eight})); }), gpu::ContractError::Rule::Surface);
     device.detachSurface();
     EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.detachSurface()); }), gpu::ContractError::Rule::Surface);
-    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.attachSurface({.size = eight, .sampleCount = 3})); }), gpu::ContractError::Rule::Surface);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.attachSurface({.size = eight, .sampleCount = 0})); }), gpu::ContractError::Rule::Surface);
     device.attachSurface({.size = eight});
     EXPECT_EQ(device.getSurfaceSize(), eight);
     EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.resizeSurface({})); }), gpu::ContractError::Rule::Surface);

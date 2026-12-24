@@ -21,6 +21,9 @@ class EglContext final : public gpu::GlContext {
     EglContext(int sampleCount, bool validation);
     ~EglContext() override;
 
+    // The samples of the windows that the context draws into, fewer than the ones asked for where EGL offers no more.
+    [[nodiscard]] int getSampleCount() const;
+
     void makeCurrent() override;
     void swapBuffers() override;
     void setSwapInterval(int value) override;

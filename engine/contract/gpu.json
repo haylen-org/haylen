@@ -886,7 +886,7 @@
             {"name": "canvas", "type": "string", "documentation": "The selector of the canvas of a page."},
             {"name": "gl", "type": "object<GlContext>", "optional": true, "documentation": "The context of OpenGL, OpenGL ES or WebGL2 that the platform made with the window, or none for the other graphics APIs. It lasts as long as the surface."},
             {"name": "size", "type": "struct<Size>", "documentation": "The size of the drawable and of its window."},
-            {"name": "sampleCount", "type": "i32", "documentation": "The samples of each pixel of the swapchain."},
+            {"name": "sampleCount", "type": "i32", "documentation": "The samples of each pixel of the swapchain that the app asks for, up to which the device draws with the most that it has."},
             {"name": "vsync", "type": "bool", "documentation": "Whether the frames wait for the refresh of the display."},
             {"name": "transparent", "type": "bool", "documentation": "Whether the window shows what lies behind it through the alpha of its pixels, which are premultiplied."},
             {"name": "transactions", "type": "object<WindowTransactions>", "optional": true, "documentation": "The transactions of the window, through which a device whose swapchain joins none presents the frames that move native views, or none where the platform offers none. They last as long as the surface."}

@@ -209,15 +209,7 @@ bool Swapchain::configure(const Settings& settings) {
         usage |= VK_IMAGE_USAGE_TRANSFER_DST_BIT;
     }
 
-    const VkSampleCountFlags counts = context->getProperties().limits.framebufferColorSampleCounts & context->getProperties().limits.framebufferDepthSampleCounts;
-    samples = VK_SAMPLE_COUNT_1_BIT;
-    for (int count = settings.sampleCount; count > 1; count /= 2) {
-        if ((counts & static_cast<VkSampleCountFlags>(Conversions::toSampleCount(count))) != 0) {
-            samples = Conversions::toSampleCount(count);
-            break;
-        }
-    }
-
+    samples = Conversions::toSampleCount(settings.sampleCount);
     const VkCompositeAlphaFlagBitsKHR alpha = chooseCompositeAlpha(capabilities.supportedCompositeAlpha, settings.transparent);
     if (settings.transparent && alpha != VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR && alpha != VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR && !warnedOpaque) {
         core::Log::warning("The window asks for transparency, which its Vulkan surface does not composite, so it shows opaque.");

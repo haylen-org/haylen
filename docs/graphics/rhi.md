@@ -719,7 +719,7 @@ The engine trims in two moments. `graphics::Device::followSpareMemory`, which ru
 
 ## Surfaces
 
-The platform layer hands a device a `gpu::Surface`: the kind of window, its native handles, its `gpu::Surface::Size`, the sample count, whether vertical sync is on and whether the window is transparent. A device made without a surface draws offscreen only, which the GPU tests use.
+The platform layer hands a device a `gpu::Surface`: the kind of window, its native handles, its `gpu::Surface::Size`, the sample count, whether vertical sync is on and whether the window is transparent. A device made without a surface draws offscreen only, which the GPU tests use. The sample count is the one that the app asks for, and a device draws the window with the most samples that both the color and the depth of its swapchain take up to that count, so no graphics API fails for it. The class `WindowSamples` of `engine/src/gpu/` chooses it for every device, and the log says a lower count once with both numbers. A window of OpenGL takes its samples before the device exists, so the platform lowers them there as it opens the window.
 
 The size holds the drawable that the swapchain passes draw into and the window that shows it, both in pixels. They differ while the app [caps its pixel density](rendering.md#pixel-density) on a denser display, and then the drawable is smaller and is stretched over the window with a linear filter:
 

@@ -11,6 +11,7 @@
 #include <SDL3/SDL_error.h>
 #include <SDL3/SDL_properties.h>
 
+#include "haylen/core/Log.hpp"
 #include "haylen/platform/PixelDensityCap.hpp"
 
 #if defined(__APPLE__)
@@ -31,18 +32,21 @@ void Window::open(const core::AppConfig::Window& options, gpu::Api value) {
     sampleCount = options.sampleCount;
     vsync = options.vsync;
     transparent = options.transparent;
-    describeGl(options, api);
+    window = create(options);
 
-    const SDL_PropertiesID properties = SDL_CreateProperties();
-    SDL_SetStringProperty(properties, SDL_PROP_WINDOW_CREATE_TITLE_STRING, options.title.c_str());
-    SDL_SetNumberProperty(properties, SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, options.width);
-    SDL_SetNumberProperty(properties, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, options.height);
-    SDL_SetNumberProperty(properties, SDL_PROP_WINDOW_CREATE_FLAGS_NUMBER, static_cast<std::int64_t>(getFlags(options, api)));
-    window = SDL_CreateWindowWithProperties(properties);
-    SDL_DestroyProperties(properties);
+    // A window of OpenGL takes its samples from the pixel format that it opens with, and the window system tells a count that the GPU lacks only by refusing the window.
+    const bool drawsGl = (getFlags(options, api) & SDL_WINDOW_OPENGL) != 0;
+    while (window == nullptr && drawsGl && sampleCount > 1) {
+        sampleCount /= 2;
+        window = create(options);
+    }
 
     if (window == nullptr) {
         throw std::runtime_error("The window could not open, since the window system refused its size, its place or its graphics API.");
+    }
+
+    if (sampleCount != options.sampleCount) {
+        core::Log::info("The window asks for {} samples in each pixel, and OpenGL opens it here with {}.", options.sampleCount, sampleCount);
     }
 
     // Desktops whose window coordinates are pixels, as on Windows and X11, open the window as large in points as on the others.
@@ -61,6 +65,18 @@ void Window::open(const core::AppConfig::Window& options, gpu::Api value) {
     readHandles();
     refresh();
     opened.store(true);
+}
+
+SDL_Window* Window::create(const core::AppConfig::Window& options) const {
+    describeGl(options, api, sampleCount);
+    const SDL_PropertiesID properties = SDL_CreateProperties();
+    SDL_SetStringProperty(properties, SDL_PROP_WINDOW_CREATE_TITLE_STRING, options.title.c_str());
+    SDL_SetNumberProperty(properties, SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, options.width);
+    SDL_SetNumberProperty(properties, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, options.height);
+    SDL_SetNumberProperty(properties, SDL_PROP_WINDOW_CREATE_FLAGS_NUMBER, static_cast<std::int64_t>(getFlags(options, api)));
+    SDL_Window* created = SDL_CreateWindowWithProperties(properties);
+    SDL_DestroyProperties(properties);
+    return created;
 }
 
 void Window::close() noexcept {
@@ -229,7 +245,7 @@ SDL_WindowFlags Window::getFlags(const core::AppConfig::Window& options, gpu::Ap
 }
 
 // The pixel format of a window of OpenGL is chosen before it opens: the version of the context, the samples of the window and the depth, stencil and alpha of its framebuffer, which the swapchain passes of the device draw into.
-void Window::describeGl(const core::AppConfig::Window& options, gpu::Api api) {
+void Window::describeGl(const core::AppConfig::Window& options, gpu::Api api, int samples) {
     SDL_GL_ResetAttributes();
 
     if (api == gpu::Api::OpenGl) {
@@ -259,8 +275,8 @@ void Window::describeGl(const core::AppConfig::Window& options, gpu::Api api) {
     SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE, options.transparent || api == gpu::Api::WebGl2 ? 8 : 0);
     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
     SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8);
-    SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS, options.sampleCount > 1 ? 1 : 0);
-    SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, options.sampleCount > 1 ? options.sampleCount : 0);
+    SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS, samples > 1 ? 1 : 0);
+    SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, samples > 1 ? samples : 0);
 }
 
 void Window::attachApi() {

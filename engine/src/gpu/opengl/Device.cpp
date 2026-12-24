@@ -73,7 +73,7 @@ std::shared_ptr<Context> Device::makeContext(Api flavour, const Surface& surface
     return made;
 }
 
-Device::Device(Api flavour, const Surface& surface, const DeviceOptions& options) : context(makeContext(flavour, surface, options)), gl(context->gl), state(context->state), api(flavour), surfaceContext(surface.gl), surfaceSize(surface.size), surfaceSamples(surface.sampleCount), surfaceAttached(true), surfaceVsync(surface.vsync), surfaceTransparent(surface.transparent), adapterName(gl.getString(Gl::kRenderer)), debug(gl, options.validation), timer(*context), uniformRing(*context, kFramesInFlight, readUniformAlignment(gl)), framebuffers(*context) {
+Device::Device(Api flavour, const Surface& surface, const DeviceOptions& options) : context(makeContext(flavour, surface, options)), gl(context->gl), state(context->state), api(flavour), surfaceContext(surface.gl), surfaceSize(surface.size), surfaceAttached(true), surfaceVsync(surface.vsync), surfaceTransparent(surface.transparent), adapterName(gl.getString(Gl::kRenderer)), debug(gl, options.validation), timer(*context), uniformRing(*context, kFramesInFlight, readUniformAlignment(gl)), framebuffers(*context) {
     gl.pixelStorei(Gl::kPackAlignment, 1);
     gl.pixelStorei(Gl::kUnpackAlignment, 1);
 
@@ -90,6 +90,7 @@ Device::Device(Api flavour, const Surface& surface, const DeviceOptions& options
     frameBuffers = std::make_unique<HardwareBuffers>(*context);
     applyDriverIssues();
     readCapabilities();
+    surfaceSamples = windowSamples.choose(surface.sampleCount, WindowSamples::getCounts(capabilities, PixelFormat::Rgba8, PixelFormat::Depth24Stencil8));
     scaleDrawable(surfaceScaled, surfaceSize);
     gl.genVertexArrays(1, &uploadVertexArray);
 

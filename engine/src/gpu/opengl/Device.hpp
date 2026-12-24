@@ -26,6 +26,7 @@
 #include "gpu/QueryResults.hpp"
 #include "gpu/RecordedBundles.hpp"
 #include "gpu/SamplerRules.hpp"
+#include "gpu/WindowSamples.hpp"
 #include "gpu/opengl/Context.hpp"
 #include "gpu/opengl/Conversions.hpp"
 #include "gpu/opengl/DebugOutput.hpp"
@@ -363,6 +364,7 @@ class Device final : public gpu::Device {
     Surface::Size surfaceSize;
     std::optional<Surface::Size> nextSurfaceSize;
     std::optional<bool> nextVsync;
+    WindowSamples windowSamples;
     int surfaceSamples = 1;
     std::unique_ptr<ScaledDrawable> surfaceScaled;
     bool surfaceAttached = false;

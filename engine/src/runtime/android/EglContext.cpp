@@ -9,6 +9,7 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/core/Log.hpp"
 #include "runtime/android/GlesVersion.hpp"
 
 namespace haylen::platform::android {
@@ -18,7 +19,12 @@ EglContext::EglContext(int sampleCount, bool validation) : display(eglGetDisplay
         throw std::runtime_error("EGL found no display to draw OpenGL ES on.");
     }
 
+    // EGL offers only configurations with at least the samples it is asked for, so a count that the GPU lacks gives way to the next one that it has.
     config = chooseConfig(sampleCount);
+    for (int fewer = sampleCount / 2; config == nullptr && fewer >= 1; fewer /= 2) {
+        config = chooseConfig(fewer);
+    }
+
     if (config == nullptr) {
         eglTerminate(display);
         throw std::runtime_error("EGL offers no configuration of OpenGL ES 3 with 8 bits of red, green and blue and a depth and stencil buffer.");
@@ -35,6 +41,13 @@ EglContext::EglContext(int sampleCount, bool validation) : display(eglGetDisplay
     }
 
     makeCurrent();
+    if (getSampleCount() < sampleCount) {
+        core::Log::info("The window asks for {} samples in each pixel, and EGL draws it with {}.", sampleCount, getSampleCount());
+    }
+}
+
+int EglContext::getSampleCount() const {
+    return std::max(readAttribute(config, EGL_SAMPLES), 1);
 }
 
 // A window surface of EGL on another window, which the context of the activity draws into while it is current on it.

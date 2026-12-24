@@ -32,6 +32,7 @@
 #include "gpu/RecordedBundles.hpp"
 #include "gpu/RetireQueue.hpp"
 #include "gpu/SamplerRules.hpp"
+#include "gpu/WindowSamples.hpp"
 #include "gpu/d3d12/BufferArena.hpp"
 #include "gpu/d3d12/Capturer.hpp"
 #include "gpu/d3d12/DescriptorHeap.hpp"
@@ -409,7 +410,7 @@ class Device final : public gpu::Device {
     void takeFailure(const direct3d::CallFailure& failure);
     void describeRemoval();
     void setHeaps();
-    [[nodiscard]] int getSwapchainSampleCount() const noexcept;
+    [[nodiscard]] int chooseSamples(int asked);
     void allocateChainViews(SurfaceChain& chain);
     void openChain(SurfaceChain& chain);
     [[nodiscard]] SurfaceChain* findChain(int number) const noexcept;
@@ -554,6 +555,7 @@ class Device final : public gpu::Device {
 
     // The swapchains of the surfaces at their numbers, the window at 0, with an empty place for a surface that went away, and the samples of the window, which the pipelines of the swapchain and every surface draw with.
     std::vector<std::unique_ptr<SurfaceChain>> chains;
+    WindowSamples windowSamples;
     int pipelineSampleCount = 1;
 
     OpenQuery openQuery;

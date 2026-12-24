@@ -41,6 +41,7 @@
 #include "gpu/RetireQueue.hpp"
 #include "gpu/SamplerRules.hpp"
 #include "gpu/SurfaceRules.hpp"
+#include "gpu/WindowSamples.hpp"
 #include "gpu/metal/Capturer.hpp"
 #include "gpu/metal/EncoderState.hpp"
 #include "gpu/metal/Formats.hpp"
@@ -227,9 +228,12 @@ struct Device::Native {
     // The number of the first frame, since the count of the frames that the GPU finished is 0 before any.
     static constexpr std::uint64_t kFirstFrame = 1;
 
-    Native(id<MTLDevice> metal, int swapchainSamples, bool extendedRange, bool displayP3, bool debug);
+    Native(id<MTLDevice> metal, int askedSamples, bool extendedRange, bool displayP3, bool debug);
 
     [[nodiscard]] static Capabilities describe(id<MTLDevice> metal);
+
+    // The samples of a window that asks for a count, which every color format of the swapchains and their depth take alike.
+    [[nodiscard]] int chooseSamples(int asked);
     [[nodiscard]] static bool hasTileMemory(id<MTLDevice> metal);
     [[nodiscard]] static NSString* toText(std::string_view text);
     [[nodiscard]] static OSType toPixelBufferFormat(const ExternalFrame& frame) noexcept;
@@ -301,6 +305,7 @@ struct Device::Native {
     std::shared_ptr<Signals> signals = std::make_shared<Signals>();
     // The Metal objects that the device let go of, which wait for the frames that may use them, since the command buffers of the device do not retain what they reference.
     RetireQueue<id> retired;
+    WindowSamples windowSamples;
     Swapchain swapchain;
 
     // The cache of Core Video that makes the textures over the pixel buffers of the frames of plugins, made at the first frame and flushed as the retired objects go.
@@ -371,7 +376,7 @@ struct Device::Native {
     std::unique_ptr<PassCounters> passCounters;
 };
 
-Device::Native::Native(id<MTLDevice> metal, int swapchainSamples, bool extendedRange, bool displayP3, bool debug) : device(metal), capabilities(describe(metal)), labels(debug), unifiedMemory(metal.hasUnifiedMemory), swapchain(metal, retired, frameNumber, swapchainSamples, hasTileMemory(metal), extendedRange, displayP3), libraries(metal), uploadMemory(metal), uploads(uploadMemory, kUploadChunkSize, kFramesInFlight), capture(Capturer::find(metal), Capturer::kMissing), passCounters(PassCounters::make(metal, kFramesInFlight)) {
+Device::Native::Native(id<MTLDevice> metal, int askedSamples, bool extendedRange, bool displayP3, bool debug) : device(metal), capabilities(describe(metal)), labels(debug), unifiedMemory(metal.hasUnifiedMemory), swapchain(metal, retired, frameNumber, chooseSamples(askedSamples), hasTileMemory(metal), extendedRange, displayP3), libraries(metal), uploadMemory(metal), uploads(uploadMemory, kUploadChunkSize, kFramesInFlight), capture(Capturer::find(metal), Capturer::kMissing), passCounters(PassCounters::make(metal, kFramesInFlight)) {
 #if !TARGET_OS_SIMULATOR
     if ([metal supportsFamily:MTLGPUFamilyApple1]) {
         uniformAlignment = 16;
@@ -405,6 +410,10 @@ Device::Native::Native(id<MTLDevice> metal, int swapchainSamples, bool extendedR
 }
 
 // Every Metal GPU samples and draws into every uncompressed format of the contract, with `Depth24Stencil8` as `Depth32FloatStencil8`, and blends into its color formats, except Apple GPUs before the A14 and M1, which blend into no format of 32 bit floats. A blit generates the mip levels of every color format that the GPU draws into and filters. Every Metal GPU makes texture views of ranges of levels and slices, also as 2D arrays of the faces of cubes, while cube arrays need the A11 and later or a Mac, which the families Apple4 and Mac2 hold. The sizes and the samples follow the feature set tables of Metal: volumes of 2048 pixels on a side, cubes as large as flat images, and the sample counts the GPU takes for every format, except that a format of 32 bit floats resolves only on a GPU that filters it. Apple GPUs sample the ETC2, EAC and ASTC formats, with the HDR profile of ASTC from the A13 and M1 on, and the GPUs that report it sample the BC formats, which every Mac and the iPads of the M1 on do. Shaders write the uncompressed color formats as storage images, and the sRGB one only on Apple GPUs. Shaders of every Metal GPU read and write buffers, the GPUs from the A9 on draw with indirect arguments, and a uniform block reads any range of a buffer, so it holds as many bytes as the largest buffer. A GPU outside the Apple families is the GPU of an Intel Mac, which takes images of 16384 pixels, draws with indirect arguments and blends, filters and resolves every format. The tables give the MSAA depth resolve, with the first sample, the smallest or the largest of each pixel, to the families Apple3 and Mac2, which covers every depth format without stencil, and transient images take the memoryless storage of the GPUs with tile memory.
+int Device::Native::chooseSamples(int asked) {
+    return windowSamples.choose(asked, WindowSamples::getCounts(capabilities, PixelFormat::Bgra8, PixelFormat::Depth32FloatStencil8));
+}
+
 gpu::Device::Capabilities Device::Native::describe(id<MTLDevice> metal) {
     Capabilities made;
     const bool apple = [metal supportsFamily:MTLGPUFamilyApple1];
@@ -1110,10 +1119,6 @@ std::unique_ptr<gpu::Device> Device::create(const std::optional<Surface>& surfac
     }
 
     const int samples = surface ? surface->sampleCount : 1;
-    if (samples < 1 || ![metal supportsTextureSampleCount:static_cast<NSUInteger>(samples)]) {
-        throw std::runtime_error(std::format("The GPU \"{}\" cannot draw the window with {} samples.", metal.name.UTF8String, samples));
-    }
-
     std::unique_ptr<Device> device(new Device(std::make_unique<Native>(metal, samples, options.extendedRange, options.displayP3, options.validation)));
     if (surface) {
         device->attachSurface(*surface);
@@ -2888,6 +2893,11 @@ void Device::detachSurface() {
 
 void Device::attachSurface(const Surface& surface) {
     native->rules.requireNoPass();
+    const int samples = native->chooseSamples(surface.sampleCount);
+    if (samples != native->swapchain.getSampleCount()) {
+        throw std::runtime_error(std::format("The window comes back with {} samples, and the swapchain of this device draws with {}.", samples, native->swapchain.getSampleCount()));
+    }
+
     native->swapchain.attach(surface);
 }
 

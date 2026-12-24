@@ -38,10 +38,6 @@ Swapchain::Swapchain(WGPUInstance instance, WGPUDevice owner, const Surface& tar
         throw std::runtime_error("The WebGPU device draws only into the canvas of a page.");
     }
 
-    if (sampleCount != 1 && sampleCount != 4) {
-        throw std::runtime_error("WebGPU draws into a canvas with one or four samples.");
-    }
-
     WGPUEmscriptenSurfaceSourceCanvasHTMLSelector source = WGPU_EMSCRIPTEN_SURFACE_SOURCE_CANVAS_HTML_SELECTOR_INIT;
     source.selector = Conversions::toText(canvas);
     WGPUSurfaceDescriptor descriptor = WGPU_SURFACE_DESCRIPTOR_INIT;

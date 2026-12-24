@@ -31,7 +31,6 @@
 #include "gpu/direct3d/MipLevels.hpp"
 #include "gpu/direct3d/ShaderCompiler.hpp"
 #include "gpu/direct3d/ShaderRegisters.hpp"
-#include "gpu/direct3d/WindowSamples.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/gpu/ContractError.hpp"
 
@@ -85,7 +84,6 @@ Device::Device(ComPtr<IDXGIFactory6> dxgiFactory, ComPtr<IDXGIAdapter1> card, co
     captureFrames();
     readCapabilities();
     readShaderModel();
-    direct3d::WindowSamples::check(target, direct3d::WindowSamples::getSwapchainCounts(capabilities), "Direct3D 12");
     compiler = std::make_unique<direct3d::ShaderCompiler>(options.validation, options.pipelineCache, Api::Direct3D12);
     library = std::make_unique<PipelineLibrary>(*device.Get(), *adapter.Get(), options.pipelineCache);
 
@@ -112,7 +110,7 @@ Device::Device(ComPtr<IDXGIFactory6> dxgiFactory, ComPtr<IDXGIAdapter1> card, co
     timer = std::make_unique<GpuTimer>(*device.Get(), *queue.Get(), kFramesInFlight);
     chains.push_back(std::make_unique<SurfaceChain>(SurfaceChain{.surface = target}));
     allocateChainViews(*chains.front());
-    pipelineSampleCount = getSwapchainSampleCount();
+    pipelineSampleCount = target ? chooseSamples(target->sampleCount) : 1;
 
     // A window that has a drawable takes its swapchain now, so a window that Direct3D 12 cannot draw into fails the device while the platform can still try another API.
     SurfaceChain& window = *chains.front();
@@ -1157,9 +1155,8 @@ gpu::Device::Preparation Device::prepareProgram(const ProgramDesc& desc, core::S
     return compiler->prepare(desc);
 }
 
-int Device::getSwapchainSampleCount() const noexcept {
-    const std::optional<Surface>& window = chains.front()->surface;
-    return window ? std::max(1, window->sampleCount) : 1;
+int Device::chooseSamples(int asked) {
+    return windowSamples.choose(asked, WindowSamples::getCounts(capabilities, PixelFormat::Bgra8, PixelFormat::Depth24Stencil8));
 }
 
 gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) try {
@@ -3111,11 +3108,12 @@ void Device::attachSurface(const Surface& target) try {
     detachSurface();
     chains.front()->surface = target;
 
-    if (getSwapchainSampleCount() == pipelineSampleCount) {
+    const int samples = chooseSamples(target.sampleCount);
+    if (samples == pipelineSampleCount) {
         return;
     }
 
-    pipelineSampleCount = getSwapchainSampleCount();
+    pipelineSampleCount = samples;
     rebuildSwapchainPipelines();
 
     for (const std::unique_ptr<SurfaceChain>& chain : chains) {

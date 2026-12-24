@@ -61,7 +61,7 @@ void Graphics::makeContext() {
 gpu::Surface Graphics::describeOutput(ANativeWindow& native, int width, int height, std::unique_ptr<gpu::GlContext>& drawable) const {
     if (egl != nullptr) {
         drawable = egl->makeDrawable(native);
-        return {.kind = gpu::SurfaceKind::Gl, .gl = drawable.get(), .size = {.width = width, .height = height, .windowWidth = width, .windowHeight = height}, .sampleCount = settings.sampleCount, .vsync = settings.vsync};
+        return {.kind = gpu::SurfaceKind::Gl, .gl = drawable.get(), .size = {.width = width, .height = height, .windowWidth = width, .windowHeight = height}, .sampleCount = egl->getSampleCount(), .vsync = settings.vsync};
     }
 
     return {.kind = gpu::SurfaceKind::Android, .window = &native, .size = {.width = width, .height = height, .windowWidth = width, .windowHeight = height}, .sampleCount = settings.sampleCount, .vsync = settings.vsync};
@@ -71,7 +71,7 @@ gpu::Surface Graphics::describeOutput(ANativeWindow& native, int width, int heig
 gpu::Surface Graphics::describeSurface(gpu::Api value) const {
     const gpu::Surface::Size size = window.getSurfaceSize();
     if (gpu::Devices::usesGlContext(value)) {
-        return {.kind = gpu::SurfaceKind::Gl, .gl = egl.get(), .size = size, .sampleCount = settings.sampleCount, .vsync = settings.vsync, .transactions = &transactions};
+        return {.kind = gpu::SurfaceKind::Gl, .gl = egl.get(), .size = size, .sampleCount = egl->getSampleCount(), .vsync = settings.vsync, .transactions = &transactions};
     }
 
     return {.kind = gpu::SurfaceKind::Android, .window = window.getNative(), .size = size, .sampleCount = settings.sampleCount, .vsync = settings.vsync, .transactions = &transactions};

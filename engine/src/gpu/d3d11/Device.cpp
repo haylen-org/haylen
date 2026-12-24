@@ -28,7 +28,6 @@
 #include "gpu/direct3d/ShaderCompiler.hpp"
 #include "gpu/direct3d/ShaderRegisters.hpp"
 #include "gpu/direct3d/Swapchain.hpp"
-#include "gpu/direct3d/WindowSamples.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/gpu/ContractError.hpp"
 
@@ -60,7 +59,6 @@ Device::Device(ComPtr<IDXGIFactory6> dxgiFactory, ComPtr<IDXGIAdapter1> card, co
     extendedRange = extendedRangeAsked && direct3d::Swapchain::canShowExtendedRange(*factory.Get(), *device.Get());
     capture = FrameCapture(renderdoc::Capturer::find(device.Get()), renderdoc::Capturer::kMissing);
     readCapabilities();
-    direct3d::WindowSamples::check(target, direct3d::WindowSamples::getSwapchainCounts(capabilities), "Direct3D 11");
     compiler = std::make_unique<direct3d::ShaderCompiler>(options.validation, options.pipelineCache, Api::Direct3D11);
     uniforms = std::make_unique<UploadRing>(*device.Get(), kUniformRingSize, D3D11_BIND_CONSTANT_BUFFER, kUniformAlignment, "haylen-uniform-ring");
 
@@ -73,7 +71,7 @@ Device::Device(ComPtr<IDXGIFactory6> dxgiFactory, ComPtr<IDXGIAdapter1> card, co
 
     // A window that has a drawable takes its swapchain now, so a window that Direct3D 11 cannot draw into fails the device while the platform can still try another API.
     chains.push_back(std::make_unique<SurfaceChain>(SurfaceChain{.surface = target}));
-    swapchainSampleCount = target ? std::max(1, target->sampleCount) : 1;
+    swapchainSampleCount = target ? chooseSamples(target->sampleCount) : 1;
     SurfaceChain& window = *chains.front();
     if (target && target->size.width > 0 && target->size.height > 0) {
         window.swapchain = std::make_unique<direct3d::Swapchain>(*factory.Get(), *device.Get(), *target, extendedRange);
@@ -2394,13 +2392,17 @@ void Device::detachSurface() {
     window.surface.reset();
 }
 
+int Device::chooseSamples(int asked) {
+    return windowSamples.choose(asked, WindowSamples::getCounts(capabilities, PixelFormat::Bgra8, PixelFormat::Depth24Stencil8));
+}
+
 // A window that comes back with another sample count makes the attachments of every surface beyond it again, which the context let go of as the window went.
 void Device::attachSurface(const Surface& target) try {
     rules.requireNoPass();
     detachSurface();
     chains.front()->surface = target;
 
-    const int samples = std::max(1, target.sampleCount);
+    const int samples = chooseSamples(target.sampleCount);
     if (samples == swapchainSampleCount) {
         return;
     }

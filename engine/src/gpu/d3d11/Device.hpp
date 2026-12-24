@@ -31,6 +31,7 @@
 #include "gpu/QueryResults.hpp"
 #include "gpu/RecordedBundles.hpp"
 #include "gpu/SamplerRules.hpp"
+#include "gpu/WindowSamples.hpp"
 #include "gpu/d3d11/BlockCopier.hpp"
 #include "gpu/d3d11/GpuTimer.hpp"
 #include "gpu/d3d11/UploadRing.hpp"
@@ -376,6 +377,7 @@ class Device final : public gpu::Device {
     [[nodiscard]] SurfaceChain& requireAddedChain(int number) const;
     [[nodiscard]] bool prepareSwapchain(SurfaceChain& chain);
     void openChain(SurfaceChain& chain);
+    [[nodiscard]] int chooseSamples(int asked);
     void makeSwapchainTargets(SurfaceChain& chain);
     void releaseSwapchainTargets(SurfaceChain& chain);
     void releaseChain(SurfaceChain& chain);
@@ -469,6 +471,7 @@ class Device final : public gpu::Device {
 
     // The swapchains of the surfaces at their numbers, the window at 0, with an empty place for a surface that went away, and the samples of the window, which every surface draws with, so the pipelines of the swapchain draw into each of them.
     std::vector<std::unique_ptr<SurfaceChain>> chains;
+    WindowSamples windowSamples;
     int swapchainSampleCount = 1;
 
     // Whether the options asked for extended range, and whether the swapchains hold it, which the device settles when it is made from what the driver shows, with the format that their passes draw into and the shaders and constants of the pass that shows what they drew.

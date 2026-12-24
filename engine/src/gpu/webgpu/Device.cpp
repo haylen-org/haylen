@@ -2475,7 +2475,7 @@ void Device::detachSurface() {
 // A window that comes back with another sample count gives it to the swapchain pipelines and to the canvases beyond it, which draw through those pipelines.
 void Device::attachSurface(const Surface& surface) {
     rules.requireNoPass();
-    swapchain = std::make_unique<Swapchain>(connection->getInstance(), device, surface, swapchainFormat, surface.sampleCount, displayP3);
+    swapchain = std::make_unique<Swapchain>(connection->getInstance(), device, surface, swapchainFormat, windowSamples.choose(surface.sampleCount, WindowSamples::getCounts(capabilities, swapchainFormat, Swapchain::kDepthFormat)), displayP3);
     if (swapchain->getSampleCount() == swapchainSamples) {
         return;
     }

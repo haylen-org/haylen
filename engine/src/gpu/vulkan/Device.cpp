@@ -70,7 +70,7 @@ Device::Device(const std::optional<Surface>& surface, const Settings& settings) 
         if (surface) {
             SurfaceChain& window = *chains.front();
             window.swapchain->attach(*context, frames.size(), VK_FORMAT_UNDEFINED, colorSpace);
-            window.settings = {.size = surface->size, .sampleCount = surface->sampleCount, .vsync = surface->vsync, .transparent = surface->transparent};
+            window.settings = {.size = surface->size, .sampleCount = chooseSamples(surface->sampleCount), .vsync = surface->vsync, .transparent = surface->transparent};
             window.swapchain->configure(window.settings);
             window.transactions = surface->transactions;
             configureWindowFrames(window);
@@ -283,6 +283,12 @@ std::uint8_t Device::getSampleCounts(VkFormat format, bool depth) const {
     }
 
     return static_cast<std::uint8_t>(supported.sampleCounts & kContractSampleCounts);
+}
+
+// Every GPU takes the counts of its framebuffers in every format of a swapchain and of its depth, whichever format the window takes.
+int Device::chooseSamples(int asked) {
+    const VkPhysicalDeviceLimits& limits = context->getProperties().limits;
+    return windowSamples.choose(asked, static_cast<std::uint8_t>(limits.framebufferColorSampleCounts & limits.framebufferDepthSampleCounts & limits.framebufferStencilSampleCounts & kContractSampleCounts));
 }
 
 // The multisampled render targets that programs read take the use of sampling too, at the counts that the GPU samples color images with.
@@ -1043,7 +1049,7 @@ void Device::attachSurface(const Surface& surface) {
     made->attach(*context, frames.size(), getDrawnFormat(), colorSpace);
     SurfaceChain& window = *chains.front();
     window.swapchain = std::move(made);
-    window.settings = {.size = surface.size, .sampleCount = surface.sampleCount, .vsync = surface.vsync, .transparent = surface.transparent};
+    window.settings = {.size = surface.size, .sampleCount = chooseSamples(surface.sampleCount), .vsync = surface.vsync, .transparent = surface.transparent};
     window.transactions = surface.transactions;
     window.dirty = true;
 }

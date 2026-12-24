@@ -30,6 +30,7 @@
 #include "gpu/QueryResults.hpp"
 #include "gpu/RecordedBundles.hpp"
 #include "gpu/SamplerRules.hpp"
+#include "gpu/WindowSamples.hpp"
 #include "haylen/gpu/ContractError.hpp"
 #include "haylen/gpu/Device.hpp"
 
@@ -294,6 +295,11 @@ class NullDevice final : public Device {
     // The size of the drawable of the window and of the window that shows it, as the platform gave it last.
     [[nodiscard]] const Surface::Size& getSurfaceSize() const noexcept {
         return surfaceSize;
+    }
+
+    // The samples that the window draws with, the most that the capabilities have up to the ones it asks for.
+    [[nodiscard]] int getSurfaceSamples() const noexcept {
+        return surfaceSamples;
     }
 
     // Whether the window waits for the refresh of its display.
@@ -604,6 +610,7 @@ class NullDevice final : public Device {
     Surface::Size surfaceSize;
     bool surfaceVsync = true;
     // The samples of the window, which the surfaces beyond it draw with too.
+    WindowSamples windowSamples;
     int surfaceSamples = 1;
     bool extendedRange = false;
     bool displayP3 = false;

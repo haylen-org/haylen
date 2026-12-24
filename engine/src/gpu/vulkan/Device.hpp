@@ -33,6 +33,7 @@
 #include "gpu/QueryResults.hpp"
 #include "gpu/RecordedBundles.hpp"
 #include "gpu/SamplerRules.hpp"
+#include "gpu/WindowSamples.hpp"
 #include "gpu/renderdoc/Capturer.hpp"
 #include "gpu/vulkan/DescriptorCache.hpp"
 #include "gpu/vulkan/HardwareBuffers.hpp"
@@ -506,6 +507,7 @@ class Device final : public gpu::Device {
     [[nodiscard]] bool isFeatureEnabled(PixelFormat format) const noexcept;
     [[nodiscard]] std::uint8_t getSampleCounts(VkFormat format, bool depth) const;
     [[nodiscard]] std::uint8_t getSampledCounts(VkFormat format, std::uint8_t sampleCounts) const;
+    [[nodiscard]] int chooseSamples(int asked);
     void makeFrameSampler();
     void readDriverIssues();
     void shutdown() noexcept;
@@ -613,6 +615,7 @@ class Device final : public gpu::Device {
 
     // The swapchains of the surfaces at their numbers, the window at 0, with an empty place for a surface that went away.
     std::vector<std::unique_ptr<SurfaceChain>> chains;
+    WindowSamples windowSamples;
     std::unique_ptr<Context> context;
     Retired::Queue releases;
     YcbcrConversions conversions;

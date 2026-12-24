@@ -1,7 +1,6 @@
 #pragma once
 
 #include "haylen/gpu/ContractError.hpp"
-#include "haylen/gpu/Device.hpp"
 #include "haylen/gpu/Surface.hpp"
 
 namespace haylen::gpu {
@@ -28,9 +27,6 @@ class SurfaceRules final {
 
     // Throws `ContractError` of the rule `Surface` for a drawable without area or larger than its window, since a window shows its drawable at the size of the drawable or larger.
     static void checkSize(const Surface::Size& size);
-
-    // Throws `ContractError` of the rule `Surface` for a surface whose size `checkSize` refuses or whose samples the color and the depth and stencil of the swapchain do not take.
-    static void checkSurface(const Device::Capabilities& capabilities, const Surface& surface);
 
     // Throws `ContractError` of the rule `Surface` for a pacing below zero frames per second.
     static void checkPacing(int framesPerSecond);

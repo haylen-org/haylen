@@ -1073,16 +1073,16 @@ void NullDevice::attachSurface(const Surface& surface) {
     rules.requireNoPass();
 
     SurfaceRules::requireAttached(surfaceAttached, false);
-    SurfaceRules::checkSurface(features, surface);
+    SurfaceRules::checkSize(surface.size);
+    surfaceSamples = windowSamples.choose(surface.sampleCount, WindowSamples::getCounts(features, PixelFormat::Rgba8, PixelFormat::Depth24Stencil8));
     surfaceAttached = true;
     surfaceSize = surface.size;
     surfaceVsync = surface.vsync;
-    surfaceSamples = surface.sampleCount;
 }
 
 int NullDevice::addSurface(const Surface& surface) {
     rules.requireNoPass();
-    SurfaceRules::checkSurface(features, surface);
+    SurfaceRules::checkSize(surface.size);
     const int number = nextSurface++;
     addedSurfaces.emplace(number, surface);
     return number;

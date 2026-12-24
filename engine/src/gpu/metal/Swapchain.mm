@@ -27,10 +27,6 @@ void Swapchain::attach(const Surface& surface) {
         throw std::runtime_error("The Metal device draws only into a surface that holds a \"CAMetalLayer\".");
     }
 
-    if (surface.sampleCount != sampleCount) {
-        throw std::runtime_error(std::format("The surface asks for {} samples, and the swapchain of this device draws with {}.", surface.sampleCount, sampleCount));
-    }
-
     layer = (__bridge CAMetalLayer*)surface.layer;
     layer.device = device;
     layer.pixelFormat = getColorFormat();

@@ -20,15 +20,6 @@ void SurfaceRules::checkSize(const Surface::Size& size) {
     }
 }
 
-// A window draws into a color image of the swapchain and its depth and stencil, which both take its samples.
-void SurfaceRules::checkSurface(const Device::Capabilities& capabilities, const Surface& surface) {
-    checkSize(surface.size);
-
-    if (!capabilities.takesSamples(Device::PixelFormat::Rgba8, surface.sampleCount) || !capabilities.takesSamples(Device::PixelFormat::Depth24Stencil8, surface.sampleCount)) {
-        throw ContractError(ContractError::Rule::Surface);
-    }
-}
-
 void SurfaceRules::checkPacing(int framesPerSecond) {
     if (framesPerSecond < 0) {
         throw ContractError(ContractError::Rule::Surface);

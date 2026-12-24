@@ -32,6 +32,7 @@
 #include "gpu/RecordedBundles.hpp"
 #include "gpu/RetireQueue.hpp"
 #include "gpu/SamplerRules.hpp"
+#include "gpu/WindowSamples.hpp"
 #include "gpu/webgpu/BindGroupCache.hpp"
 #include "gpu/webgpu/Connection.hpp"
 #include "gpu/webgpu/DrawEncoder.hpp"
@@ -458,6 +459,7 @@ class Device final : public gpu::Device {
     const bool extendedRange;
     const bool displayP3;
     const PixelFormat swapchainFormat;
+    WindowSamples windowSamples;
     int swapchainSamples = 1;
     UploadRing uniformRing;
     UploadRing uploads;

@@ -105,7 +105,8 @@ class Window final : public platform::NativeWindow {
 
   private:
     [[nodiscard]] static SDL_WindowFlags getFlags(const core::AppConfig::Window& options, gpu::Api api) noexcept;
-    static void describeGl(const core::AppConfig::Window& options, gpu::Api api);
+    static void describeGl(const core::AppConfig::Window& options, gpu::Api api, int samples);
+    [[nodiscard]] SDL_Window* create(const core::AppConfig::Window& options) const;
     [[nodiscard]] static gpu::Surface describeSystem(SDL_Window* described);
     void attachApi();
     void readHandles() noexcept;
