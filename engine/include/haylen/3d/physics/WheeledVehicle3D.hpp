@@ -104,6 +104,8 @@ class WheeledVehicle3D final : public std::enable_shared_from_this<WheeledVehicl
         float right = 0.0F;
         float brake = 0.0F;
         float handBrake = 0.0F;
+
+        [[nodiscard]] bool operator==(const Input&) const = default;
     };
 
     // Throws `std::invalid_argument` with a sentence that names the option for a missing shape or one without a volume, no wheels, a wheel, a differential or an anti-roll bar out of range, a motorcycle without two wheels and values that are not finite, `std::length_error` when the world holds `maxBodies` bodies already, and `std::logic_error` once the world is destroyed.
@@ -131,7 +133,7 @@ class WheeledVehicle3D final : public std::enable_shared_from_this<WheeledVehicl
         return world;
     }
 
-    // Throws `std::invalid_argument` for values out of their ranges, and `std::logic_error` once the vehicle is destroyed. An input that moves the vehicle wakes its chassis.
+    // Throws `std::invalid_argument` for values out of their ranges, and `std::logic_error` once the vehicle is destroyed. A throttle and every change of the input wake its chassis, while the same brake or steering again leaves a parked vehicle asleep.
     [[nodiscard]] Input getInput() const;
     void setInput(const Input& value);
 

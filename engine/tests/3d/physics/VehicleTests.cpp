@@ -165,6 +165,29 @@ class PhysicsVehicle3DTest : public ::testing::Test {
         return math::Vec3::dot(vehicle.getBody().getPosition() - options.position, uphill);
     }
 
+    // Parks a vehicle on a ramp with an input that holds its brake and that the app sets again in every frame, and expects it to fall asleep and to roll down once the brake lets go.
+    template <typename Vehicle> void expectParks(typename Vehicle::Options options, const typename Vehicle::Input& held) {
+        constexpr float kAngle = 0.15F;
+        PhysicsWorld3D world({}, backend);
+        addRamp(world, kAngle);
+        options.rotation = math::Quat::fromAxisAngle({1.0F, 0.0F, 0.0F}, kAngle);
+        options.position = options.rotation.rotate({0.0F, 1.2F, 0.0F});
+        Vehicle vehicle(world, options);
+        for (int step = 0; step < 300; ++step) {
+            vehicle.setInput(held);
+            world.step(kStep);
+        }
+
+        EXPECT_EQ(world.getStats().activeBodies, 0);
+        const math::Vec3 parked = vehicle.getBody().getPosition();
+        for (int step = 0; step < 120; ++step) {
+            vehicle.setInput({});
+            world.step(kStep);
+        }
+
+        EXPECT_GT(vehicle.getBody().getPosition().z, parked.z + 0.5F);
+    }
+
     template <typename Vehicle, typename Input> static void drive(PhysicsWorld3D& world, Vehicle& vehicle, Input input, int steps) {
         vehicle.setInput(input);
         for (int step = 0; step < steps; ++step) {
@@ -563,6 +586,13 @@ TEST_F(PhysicsVehicle3DTest, RefusesTracksWithSentencesThatNameThem) {
     EXPECT_EQ(world.getStats().bodies, 1);
     vehicle.destroy();
     EXPECT_EQ(world.getStats().bodies, 0);
+}
+
+// A parked vehicle costs nothing while the app goes on telling it to hold its brake or its steering, and it feels a brake that lets go of it on a slope.
+TEST_F(PhysicsVehicle3DTest, SleepsParkedUnderTheSameInputAndRollsOnceItsBrakeLetsGo) {
+    expectParks<WheeledVehicle3D>(car(), {.handBrake = 1.0F});
+    expectParks<WheeledVehicle3D>(car(), {.right = 1.0F, .brake = 1.0F});
+    expectParks<TrackedVehicle3D>(tank(), {.brake = 1.0F});
 }
 
 // The chassis of a parked car touches nothing, since its wheels alone hold it, so the car must notice by itself that its ground went.

@@ -106,7 +106,7 @@ class TrackedVehicle3D final : public std::enable_shared_from_this<TrackedVehicl
         return world;
     }
 
-    // Throws `std::invalid_argument` for values out of their ranges, and `std::logic_error` once the vehicle is destroyed. An input that moves the vehicle wakes its chassis.
+    // Throws `std::invalid_argument` for values out of their ranges, and `std::logic_error` once the vehicle is destroyed. A throttle and a change of the throttle or the brake wake its chassis, while the same brake again leaves a parked vehicle asleep.
     [[nodiscard]] Input getInput() const;
     void setInput(const Input& value);
 

@@ -54,13 +54,6 @@ void VehicleConstraintBuilder3D::remove(JPH::PhysicsSystem& system, JPH::Vehicle
     system.RemoveConstraint(&constraint);
 }
 
-void VehicleConstraintBuilder3D::wake(JPH::PhysicsSystem& system, const JPH::VehicleConstraint& constraint) {
-    const JPH::Body& chassis = *constraint.GetVehicleBody();
-    if (chassis.IsInBroadPhase()) {
-        system.GetBodyInterfaceNoLock().ActivateBody(chassis.GetID());
-    }
-}
-
 // The model of a wheel has its axle along x and its up along y.
 VehicleWheelState3D VehicleConstraintBuilder3D::readWheel(const JPH::VehicleConstraint& constraint, std::size_t index) {
     const auto wheelIndex = static_cast<JPH::uint>(index);

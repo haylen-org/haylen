@@ -126,12 +126,8 @@ void WheeledConstraint3D::limitTire(JPH::uint wheelIndex, float& longitudinal, f
     lateral = std::min(lateral, lateralGrip * std::sqrt(1.0F - used * used));
 }
 
-// An input that moves the vehicle wakes the chassis, which a sleeping vehicle would not feel otherwise.
 void WheeledConstraint3D::setInput(const WheeledVehicle3D::Input& value) {
     getController().SetDriverInput(value.forward, value.right, value.brake, value.handBrake);
-    if (value.forward != 0.0F || value.right != 0.0F || value.brake != 0.0F || value.handBrake != 0.0F) {
-        VehicleConstraintBuilder3D::wake(system, *constraint);
-    }
 }
 
 float WheeledConstraint3D::getEngineRPM() const {

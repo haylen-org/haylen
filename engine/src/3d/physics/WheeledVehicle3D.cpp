@@ -164,14 +164,19 @@ WheeledVehicle3D::Input WheeledVehicle3D::getInput() const {
     return input;
 }
 
+// A brake that lets go must reach a vehicle that fell asleep on a slope, while one that the app sets again in every frame must not keep a parked vehicle awake.
 void WheeledVehicle3D::setInput(const Input& value) {
     requireLive();
     VehicleHelper3D::checkInput(value);
+    const bool wakes = value != input || value.forward != 0.0F;
     input = value;
     motion->setInput({.forward = input.forward, .right = applied, .brake = input.brake, .handBrake = input.handBrake});
+    if (wakes) {
+        body.setAwake(true);
+    }
 }
 
-// The wheels turn toward the steering of the input at the steering speed, within a lock that shrinks in a straight line from the whole lock at rest to the high speed lock at the high speed. Only a change reaches the motion, so a vehicle at rest sleeps.
+// The wheels turn toward the steering of the input at the steering speed, within a lock that shrinks in a straight line from the whole lock at rest to the high speed lock at the high speed. The vehicle stays awake while the wheels are on their way, and once they arrive the lock follows the speed without waking it, so a vehicle at rest sleeps.
 void WheeledVehicle3D::steer(float deltaSeconds) {
     const float speed = body.getLinearVelocity().getLength();
     const float fast = std::min(speed / options.highSpeed, 1.0F);
@@ -185,6 +190,9 @@ void WheeledVehicle3D::steer(float deltaSeconds) {
 
     applied = next;
     motion->setInput({.forward = input.forward, .right = applied, .brake = input.brake, .handBrake = input.handBrake});
+    if (applied != target) {
+        body.setAwake(true);
+    }
 }
 
 void WheeledVehicle3D::writeState(std::vector<float>& values) const {

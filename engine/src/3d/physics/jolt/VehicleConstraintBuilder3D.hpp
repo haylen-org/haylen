@@ -49,9 +49,6 @@ class VehicleConstraintBuilder3D final {
     [[nodiscard]] static JPH::Ref<JPH::VehicleConstraint> add(JPH::PhysicsSystem& system, JPH::Body& chassis, const JPH::VehicleConstraintSettings& settings);
     static void remove(JPH::PhysicsSystem& system, JPH::VehicleConstraint& constraint);
 
-    // Wakes a chassis in the simulation, which a sleeping vehicle needs for an input that moves it.
-    static void wake(JPH::PhysicsSystem& system, const JPH::VehicleConstraint& constraint);
-
     // Returns what every wheel reports after the last step: its transform, contact, suspension and spin.
     [[nodiscard]] static VehicleWheelState3D readWheel(const JPH::VehicleConstraint& constraint, std::size_t index);
 };

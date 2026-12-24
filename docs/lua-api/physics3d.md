@@ -1625,7 +1625,7 @@ Takes the vehicle and its chassis out of the world at once. Destroying a destroy
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
-| `forward`, `right` | number | read and write | The throttle and the steering, from -1 to 1. A throttle below 0 reverses an automatic gearbox, and an input that moves the vehicle wakes it. |
+| `forward`, `right` | number | read and write | The throttle and the steering, from -1 to 1. A throttle below 0 reverses an automatic gearbox. A throttle and every change of the input wake the vehicle, while the same brake or steering again leaves a parked one asleep. |
 | `brake`, `handBrake` | number | read and write | The brake and the hand brake, from 0 to 1. A value out of range raises `The "forward" and "right" inputs of a 3D vehicle go from -1 to 1, and its "brake" and "handBrake" from 0 to 1.`. |
 | `steering` | number | read | The steering that the wheels follow now, from -1 to 1 of their `maxSteerAngle`, which turns toward `right` at the `steeringSpeed` and stays within the lock of the speed. |
 | `rpm` | number | read | The revolutions per minute of the engine. |
@@ -1713,7 +1713,7 @@ Takes the vehicle and its chassis out of the world at once. Destroying a destroy
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
-| `forward` | number | read and write | The throttle, from -1 to 1. A throttle below 0 reverses an automatic gearbox, and a throttle or a brake wakes the vehicle. |
+| `forward` | number | read and write | The throttle, from -1 to 1. A throttle below 0 reverses an automatic gearbox. A throttle and a change of the throttle or the brake wake the vehicle, while the same brake again leaves a parked one asleep. |
 | `leftRatio`, `rightRatio` | number | read and write | How fast each track runs as a share of the speed the engine gives it, from -1 to 1 but not 0, `1` by default. A ratio below 0 runs the track backward. |
 | `brake` | number | read and write | The brake of both tracks, from 0 to 1. A value out of range raises `The "forward" input of a 3D tracked vehicle goes from -1 to 1, its "leftRatio" and "rightRatio" from -1 to 1 without 0, and its "brake" from 0 to 1.`. |
 | `rpm` | number | read | The revolutions per minute of the engine. |

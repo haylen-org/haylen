@@ -110,12 +110,16 @@ TrackedVehicle3D::Input TrackedVehicle3D::getInput() const {
     return input;
 }
 
-// A ratio of zero would stop its track from taking any share of the engine, which leaves its speed undefined, so a stopped track is a brake instead.
+// A ratio of zero would stop its track from taking any share of the engine, which leaves its speed undefined, so a stopped track is a brake instead. The ratios alone do not move a vehicle whose throttle is closed, so they never wake it.
 void TrackedVehicle3D::setInput(const Input& value) {
     requireLive();
     VehicleHelper3D::checkInput(value);
+    const bool wakes = value.forward != 0.0F || value.forward != input.forward || value.brake != input.brake;
     input = value;
     motion->setInput(input);
+    if (wakes) {
+        body.setAwake(true);
+    }
 }
 
 void TrackedVehicle3D::writeState(std::vector<float>& values) const {

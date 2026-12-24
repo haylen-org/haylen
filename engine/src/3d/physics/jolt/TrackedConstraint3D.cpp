@@ -43,12 +43,8 @@ JPH::TrackedVehicleController& TrackedConstraint3D::getController() const {
     return *static_cast<JPH::TrackedVehicleController*>(constraint->GetController());
 }
 
-// The ratios alone do not move a vehicle whose throttle is closed, so only the throttle and the brake wake it.
 void TrackedConstraint3D::setInput(const TrackedVehicle3D::Input& value) {
     getController().SetDriverInput(value.forward, value.leftRatio, value.rightRatio, value.brake);
-    if (value.forward != 0.0F || value.brake != 0.0F) {
-        VehicleConstraintBuilder3D::wake(system, *constraint);
-    }
 }
 
 float TrackedConstraint3D::getEngineRPM() const {
