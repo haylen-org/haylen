@@ -64,7 +64,7 @@ A line at the bottom names what the action button does at that moment. The view 
 | Camera | `source/systems/view.lua` | A follow control whose arm stops at walls, at the ground and at the sea. |
 | Screens | `source/scenes/`, `source/ui/` | One scene owns the cove and shows the title, the voyage and the ending over it, so a new voyage loads nothing. |
 
-The setting Picture has two values. The value Rich draws at the full resolution with three shadow cascades, ambient occlusion and bloom. The value Fast draws at three quarters of the resolution, with one cascade, fewer tufts of grass and a coarser sea. Android devices and browsers start with Fast, and every other platform with Rich.
+The setting Picture has two values. The value Rich draws at the full resolution with three shadow cascades, ambient occlusion and bloom. The value Fast draws at three quarters of the resolution, with two cascades, fewer tufts of grass and a coarser sea. Android devices and browsers start with Fast, and every other platform with Rich.
 
 ## Art
 

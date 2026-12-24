@@ -82,6 +82,7 @@ function Voyage:showScreen(mode, screen)
     self.mode = mode
     self.screen = screen
     self.cove.view:grab(mode == 'play')
+    self.cove.sky:setInVoyage(mode == 'play')
 end
 
 function Voyage:showTitle()

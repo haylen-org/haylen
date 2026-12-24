@@ -23,8 +23,15 @@ Sky.moon = {color = '#9FB4FF', intensity = 0.75}
 -- The times of a day at which the baked sky of the reflections changes, so it bakes a few times and never in every frame.
 Sky.bakes = 20
 
+-- The cascades of the shadows, the meters that they cover and how much longer the far ones are than the near one. Behind the player the first cascade ends a few steps past the player and the boat, so the shadow in the middle of the picture is the sharpest. From the water, behind the title and the ending, the shadows reach the whole island.
+Sky.shadows = {
+    voyage = {rich = {cascades = 3, distance = 60, split = 0.5}, plain = {cascades = 2, distance = 28, split = 0.35}},
+    drift = {rich = {cascades = 3, distance = 110, split = 0.3}, plain = {cascades = 2, distance = 90, split = 0.3}},
+}
+
 function Sky:init(world)
     self.world = world
+    self.place = 'drift'
     self.environment = lighting3d.newEnvironment({sky = 'gradient', ambient = 'hemisphere', resolution = 64})
     world.environment = self.environment
     self.light = world:addLight({type = 'directional', castsShadows = true, shadowBias = 1.2})
@@ -55,8 +62,21 @@ function Sky.blend(from, to, share)
 end
 
 function Sky:setDetail(rich)
-    self.light.shadowCascades = rich and 3 or 1
-    self.light.shadowDistance = rich and 60 or 28
+    self.detail = rich and 'rich' or 'plain'
+    self:spreadShadows()
+end
+
+-- Fits the shadows to the camera behind the player, or to the one that drifts over the water.
+function Sky:setInVoyage(inVoyage)
+    self.place = inVoyage and 'voyage' or 'drift'
+    self:spreadShadows()
+end
+
+function Sky:spreadShadows()
+    local shadows = Sky.shadows[self.place][self.detail]
+    self.light.shadowCascades = shadows.cascades
+    self.light.shadowDistance = shadows.distance
+    self.light.shadowCascadeSplit = shadows.split
 end
 
 -- The look of the moment: dawn and dusk pass through the color of the low sun, and the day and the night hold theirs.
