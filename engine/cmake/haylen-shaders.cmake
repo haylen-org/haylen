@@ -113,10 +113,14 @@ function(haylen_compile_shader target)
   get_filename_component(folder "${SHADER_SOURCE}" DIRECTORY)
   file(GLOB library CONFIGURE_DEPENDS "${HAYLEN_SHADER_LIBRARY_DIR}/haylen/*.glsl" "${HAYLEN_SHADER_LIBRARY_DIR}/haylen/3d/*.glsl" "${folder}/*.glsl")
 
-  # A Debug build gives its packages the source maps that the frame captures of GPU tools show the source of a shader with.
+  # A Debug build with the full debug information gives its packages the source maps that the frame captures of GPU tools show the source of a shader with.
+  set(source_map "")
+  if(HAYLEN_DEBUG_INFO STREQUAL "FULL")
+    set(source_map "$<$<CONFIG:Debug>:--source-map>")
+  endif()
   add_custom_command(
     OUTPUT "${output}"
-    COMMAND "${HAYLEN_SHADERC}" "${SHADER_SOURCE}" --output "${output}" --include "${HAYLEN_SHADER_LIBRARY_DIR}" ${arguments} "$<$<CONFIG:Debug>:--source-map>"
+    COMMAND "${HAYLEN_SHADERC}" "${SHADER_SOURCE}" --output "${output}" --include "${HAYLEN_SHADER_LIBRARY_DIR}" ${arguments} "${source_map}"
     DEPENDS "${SHADER_SOURCE}" "${HAYLEN_SHADERC}" ${library} ${SHADER_DEPENDS}
     COMMENT "Compiling the shader \"${name}\""
     VERBATIM
