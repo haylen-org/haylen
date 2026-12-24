@@ -415,6 +415,15 @@ TEST_F(Particles2DTest, ParticlesTurnStretchAndSnap) {
     EXPECT_NEAR(sprite.size.x, 30.0F, 1e-4F);
     EXPECT_NEAR(sprite.size.y, 10.0F, 1e-4F);
 
+    // An aligned particle of a turned emitter points along its motion, also once it sticks to a wall.
+    Emitter arrow({.texture = texture(), .rate = 0.0F, .lifetime = {10.0F, 10.0F}, .speed = {100.0F, 100.0F}, .direction = 0.0F, .spread = 0.0F, .collision = {.type = EmitterConfig::Collision::Type::Floor, .y = 20.0F, .result = EmitterConfig::Collision::Result::Stick}, .alignToVelocity = true});
+    arrow.rotation = 1.0F;
+    arrow.burst(1);
+    EXPECT_NEAR(arrow.getParticle(0).sprite.rotation, 1.0F, 1e-5F);
+    arrow.update(1.0F);
+    ASSERT_TRUE(arrow.getParticle(0).velocity.isZero());
+    EXPECT_NEAR(arrow.getParticle(0).sprite.rotation, 1.0F, 1e-5F);
+
     Emitter snapped({.texture = texture(), .rate = 0.0F, .speed = {0.0F, 0.0F}, .shape = EmitterConfig::Shape::Rectangle, .shapeSize = {50.0F, 50.0F}, .pixelSnap = 4.0F}, 3);
     snapped.burst(10);
 
@@ -911,6 +920,13 @@ TEST_F(Particles2DTest, SubEmittersSpawnOnEveryTrigger) {
     living.restart();
     EXPECT_EQ(drawFrame({&living}).sprites, 0U);
     EXPECT_THROW(Emitter({.texture = texture(), .subEmitters = {{.trigger = Trigger::Death}}}), std::invalid_argument);
+
+    // A configuration whose sub-emitter does not simulate leaves the emitter as it was.
+    EmitterConfig broken = born.getConfig();
+    broken.subEmitters.assign(2, {.config = std::make_shared<EmitterConfig>(EmitterConfig{.texture = texture(), .rate = -1.0F}), .trigger = Trigger::Birth});
+    EXPECT_THROW(born.setConfig(broken), std::invalid_argument);
+    born.burst(1);
+    EXPECT_EQ(drawFrame({&born}).sprites, 15U);
 }
 
 TEST_F(Particles2DTest, LivingParticlesSpreadTheBirthsOfTheirSubEmittersOverTheStep) {

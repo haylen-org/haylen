@@ -186,7 +186,7 @@ void EmitterSimulation3D::prepareModuleViews() {
         return;
     }
 
-    const std::size_t capacity = config.maxParticles;
+    const std::size_t capacity = std::max(config.maxParticles, store.positions.size());
     moduleViews[0] = varn::dataview::DataView::wrap(store.positions.data(), capacity * sizeof(math::Vec3), {});
     moduleViews[1] = varn::dataview::DataView::wrap(store.velocities.data(), capacity * sizeof(math::Vec3), {});
     moduleViews[2] = varn::dataview::DataView::wrap(store.ages.data(), capacity * sizeof(float), {});

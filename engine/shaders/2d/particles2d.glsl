@@ -289,6 +289,11 @@ void collide(inout Particle2D particle, vec2 contact, vec2 normal) {
         vec2 along = particle.velocity - normal * into;
         particle.velocity = along * (1.0 - setting(kFriction)) - normal * (into * setting(kBounce));
     } else if (result == kResultStick) {
+        // A particle that stops has no motion left to point along, so it keeps the angle it hit at.
+        if (has_flag(kAlignToVelocity)) {
+            particle.rotation += atan(particle.velocity.y, particle.velocity.x);
+        }
+
         particle.velocity = vec2(0.0);
         particle.flags |= kStuck;
     } else {
@@ -823,7 +828,7 @@ Particle2D spawn_particle(inout uint seed, vec2 origin, vec2 inherited, vec4 tin
     particle.lifetime = pick(seed, kLifetime);
     particle.start_size = start_size;
     particle.end_size = has_flag(kHasEndSizeScale) ? start_size * pick(seed, kEndSizeScale) : pick(seed, kEndSize) * scale;
-    particle.rotation = pick(seed, kRotation) + rotation;
+    particle.rotation = pick(seed, kRotation) + (has_flag(kAlignToVelocity) ? 0.0 : rotation);
     particle.spin = pick(seed, kSpin);
     particle.radial = pick(seed, kRadial) * scale;
     particle.tangential = pick(seed, kTangential) * scale;

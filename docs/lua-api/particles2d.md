@@ -94,7 +94,7 @@ The function `particles2d.newEmitter`, its overrides table and `emitter:configur
 | `rotation` | range | `0` | The rotation at birth in radians, such as `{0, 6.2832}` for random orientations. |
 | `rotationStep` | number | `0` | Snaps every drawn rotation to multiples of this angle, such as `1.5708` for quarter turns. |
 | `tilt` | number | `0` | Lays the particles on a plane through the emitter that leans away from the viewer by this angle in radians, from 0 to 1.5708, as [effects on the ground](../2d/particles.md#effects-on-the-ground) explains. Their positions, trails and lights come nearer to the emitter along the height of the screen by the cosine of the angle. |
-| `alignToVelocity` | boolean | `false` | Adds the angle of the motion to the rotation, so textures that point right follow their motion. A vertical texture takes a `rotation` of `-1.5708`. |
+| `alignToVelocity` | boolean | `false` | Adds the angle of the motion to the rotation, so textures that point right follow their motion, which turns with the emitter. A particle that sticks to what it hits keeps the angle it hit at. A vertical texture takes a `rotation` of `-1.5708`. |
 | `spin` | range | `0` | The rotation speed in radians per second. |
 | `spinCurve` | curve | none | Eases the spin from its full value at birth to 0 at the end of the life, such as `'quadOut'` for a coin that spins down. The value `false` removes it. |
 | `colors` | table | `{'#FFFFFFFF'}` | Colors over the lifetime, spread evenly or at `colorTimes`, multiplied with the texture. |

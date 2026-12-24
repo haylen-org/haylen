@@ -124,6 +124,8 @@ void Emitter::validateMotion(const EmitterConfig& settings) {
         if (!sub.config || sub.count.min > sub.count.max || !(sub.rate >= 0.0F && std::isfinite(sub.rate)) || !(sub.probability >= 0.0F && sub.probability <= 1.0F) || !std::isfinite(sub.inheritVelocity)) {
             throw std::invalid_argument("A particle sub-emitter needs an effect, a count range whose minimum is at most its maximum, a finite rate of at least 0 and a probability from 0 to 1.");
         }
+
+        validate(*sub.config);
     }
 }
 
@@ -372,14 +374,14 @@ std::span<const math::Vec2> Emitter::getPositions() const {
     return particles.positions;
 }
 
-// The arrays reserve their memory for `maxParticles` above and never grow past it, so the views stay over their memory until the next configuration.
+// The arrays reserve their memory for `maxParticles` above, or keep the particles that live past a smaller maximum, and never grow past it, so the views stay over their memory until the next configuration.
 void Emitter::prepareModuleViews() {
     if (config.modules.empty()) {
         moduleViews = {};
         return;
     }
 
-    const std::size_t capacity = config.maxParticles;
+    const std::size_t capacity = std::max(config.maxParticles, getCount());
     moduleViews[0] = varn::dataview::DataView::wrap(particles.positions.data(), capacity * sizeof(math::Vec2), {});
     moduleViews[1] = varn::dataview::DataView::wrap(particles.velocities.data(), capacity * sizeof(math::Vec2), {});
     moduleViews[2] = varn::dataview::DataView::wrap(particles.ages.data(), capacity * sizeof(float), {});
@@ -750,7 +752,8 @@ void Emitter::spawnParticle(math::Vec2 origin, math::Vec2 inherited, math::Color
     particles.lifetimes.push_back(pick(config.lifetime));
     particles.startSizes.push_back(startSize);
     particles.endSizes.push_back(config.endSizeScale ? startSize * pick(*config.endSizeScale) : pick(config.endSize) * scale);
-    particles.rotations.push_back(pick(config.rotation) + rotation);
+    // The motion of an aligned particle turns with the emitter already.
+    particles.rotations.push_back(pick(config.rotation) + (config.alignToVelocity ? 0.0F : rotation));
     particles.spins.push_back(pick(config.spin));
     particles.radial.push_back(pick(config.radialAcceleration) * scale);
     particles.tangential.push_back(pick(config.tangentialAcceleration) * scale);
@@ -1072,6 +1075,11 @@ void Emitter::collide(std::size_t index, math::Vec2 contact, math::Vec2 normal) 
         break;
     }
     case Result::Stick:
+        // A particle that stops has no motion left to point along, so it keeps the angle it hit at.
+        if (config.alignToVelocity) {
+            particles.rotations[index] += motion.getAngle();
+        }
+
         motion = {};
         particles.flags[index] |= kStuck;
         break;
