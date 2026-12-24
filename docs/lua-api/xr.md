@@ -262,10 +262,18 @@ A composition layer that `session:addLayer` added. Its place and the sizes of it
 Returns the image of a face of a cube in this frame, from `1` to `6` in the order positive x, negative x, positive y, negative y, positive z and negative z, or nil as `target` is. A layer that is no cube raises its sentence.
 
 ```lua
-for face = 1, 6 do
-    graphics.beginCapture(sky:faceTarget(face))
-    canvas:drawImage(faces[face], 0, 0)
-    graphics.endCapture()
+local graphics2d = require('haylen.graphics2d')
+
+local lens = graphics2d.newCamera()
+
+function Scene:render()
+    for face = 1, 6 do
+        local target = sky:faceTarget(face)
+        if target then
+            graphics2d.beginTarget(target, lens)
+            graphics2d.draw(faces[face], 0, 0, {width = target.width, height = target.height})
+        end
+    end
 end
 ```
 
