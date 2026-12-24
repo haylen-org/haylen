@@ -28,7 +28,6 @@ function Tiles:enter()
     self.bridged = true
     self.start = m.vec3(-18, 0, -16)
     self.goal = m.vec3(16, 0, 18)
-    self.work = 'Baking the mesh'
     self.crates = self:scatterCrates()
     self:showLevel()
     self:look({bounds = m.box3d({-Tiles.half, 0, -Tiles.half}, {Tiles.half, 1.2, Tiles.half})})
@@ -101,37 +100,42 @@ end
 
 -- Bakes the whole field on the task pool with the tile size on screen, and shows the mesh once it is in place, unless a later bake started meanwhile.
 function Tiles:bake()
-    self.work = 'Baking the mesh'
-    self.workTime = 0
-    self.bakes = (self.bakes or 0) + 1
-    local ticket = self.bakes
+    local ticket = self:startWork('Baking the mesh')
     local size = self.tileSize
+    self.baking = true
     haylen.spawn(function()
         local mesh = navigation3d.buildNavMeshAsync(self:geometry(self.bridged), {agentRadius = 0.5, cellSize = 0.25, tileSize = size}):await()
-        if ticket ~= self.bakes then
+        if ticket ~= self.ticket then
             return
         end
-        self.mesh = mesh
+        self.mesh, self.baking = mesh, false
         self.work = string.format('Baked %d tiles in %.2f s', mesh.tileCount, self.workTime)
         self.workTime = nil
         self:showMesh()
     end, {owner = self})
 end
 
--- Takes the bridge down or builds it again, and rebuilds the tiles that its box touches from the new geometry.
+-- Names the work that the status line times and returns its ticket, which tells the work that ends whether a later one took its place.
+function Tiles:startWork(name)
+    self.work, self.workTime = name, 0
+    self.ticket = (self.ticket or 0) + 1
+    return self.ticket
+end
+
+-- Takes the bridge down or builds it again, and rebuilds the tiles that its box touches from the new geometry. A bake that still runs starts again instead, since it read the bridge as it was.
 function Tiles:setBridge(bridged)
     self.bridged = bridged
     self.bridgeInstance.visible = bridged
-    if not self.mesh then
+    if self.baking then
+        self:bake()
         return
     end
     local mesh = self.mesh
     local area = m.box3dFromCenter(Tiles.bridge.center, {4, 1, 8})
-    self.work = 'Rebuilding the tiles of the bridge'
-    self.workTime = 0
+    local ticket = self:startWork('Rebuilding the tiles of the bridge')
     haylen.spawn(function()
         mesh:rebuildAsync(self:geometry(bridged), area):await()
-        if mesh ~= self.mesh then
+        if ticket ~= self.ticket then
             return
         end
         self.work = string.format('Rebuilt the tiles of the bridge in %.2f s', self.workTime)
@@ -145,9 +149,9 @@ function Tiles:setTileSize(size)
     self:bake()
 end
 
--- Writes the mesh as the bytes of a ".navmesh" file and reads it back, which keeps every tile.
+-- Writes the mesh as the bytes of a ".navmesh" file and reads it back, which keeps every tile, once no work changes it anymore.
 function Tiles:saveAndLoad()
-    if not self.mesh then
+    if self.workTime then
         return
     end
     local bytes = self.mesh:encode()
