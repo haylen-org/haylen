@@ -28,12 +28,13 @@ namespace haylen::ui {
 
 class Gui;
 class NodeEvent;
+class SurfacesService;
 class Ui;
 
 // The provider of `haylen.ui.Guis`, which mounts the GUIs that plugins build from trees of nodes into the UI plugin, changes them and hands plugins the events of their nodes. The handle of a GUI goes stale and its listeners leave once the GUI unmounted, whoever unmounted it.
 class GuisService final : public GuisProvider {
   public:
-    explicit GuisService(Ui& owner);
+    GuisService(Ui& owner, const SurfacesService& shownOn);
 
     // Takes the owners of the kernel once the engine starts the plugin.
     void start(core::LifetimesService& owners);
@@ -81,6 +82,7 @@ class GuisService final : public GuisProvider {
     void forget(const Gui& gui);
 
     Ui& ui;
+    const SurfacesService& surfaces;
     core::LifetimesService* lifetimes = nullptr;
     core::SlotMap<std::weak_ptr<Gui>> made;
     core::OwnedEntries<std::shared_ptr<Listener>> listeners;

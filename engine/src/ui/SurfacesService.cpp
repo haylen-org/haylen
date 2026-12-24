@@ -1,0 +1,157 @@
+#include "ui/SurfacesService.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <format>
+#include <limits>
+#include <optional>
+#include <stdexcept>
+#include <string>
+#include <utility>
+
+#include "core/kernel/LifetimesService.hpp"
+#include "haylen/core/ContractError.hpp"
+#include "haylen/core/ContractValues.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/EnumTable.hpp"
+#include "haylen/core/Kernel.hpp"
+#include "haylen/core/TypeRegistry.hpp"
+#include "haylen/graphics/RenderTarget.hpp"
+#include "haylen/ui/Ui.hpp"
+
+namespace haylen::ui {
+
+template <typename Call> auto SurfacesService::refuseInvalid(Call&& call) {
+    try {
+        return std::forward<Call>(call)();
+    } catch (const std::invalid_argument& failure) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, failure.what());
+    }
+}
+
+void SurfacesService::start(core::Engine& owner, graphics::RenderTargetsClient renderTargets) noexcept {
+    engine = &owner;
+    targets = renderTargets;
+}
+
+void SurfacesService::stop() {
+    surfaces.clear();
+}
+
+HaylenHandle SurfacesService::create(HaylenOwner owner, const SurfacesClient::Options& options) {
+    const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
+    const std::shared_ptr<Surface> surface = refuseInvalid([&] { return ui.createSurface(toOptions(options), lifetime); });
+    setLabels(*surface, options);
+    return surfaces.add(surface, lifetime);
+}
+
+void SurfacesService::reshape(HaylenHandle surface, const SurfacesClient::Options& options) {
+    Surface& found = get(surface);
+    refuseInvalid([&] { found.reshape(toOptions(options)); });
+    setLabels(found, options);
+}
+
+SurfacesClient::Description SurfacesService::describe(HaylenHandle surface) {
+    const Surface& found = get(surface);
+    return {.size = found.getPixelSize(), .scale = found.getScale(), .safeArea = found.getSafeRect(), .focused = ui.getFocusedSurface() == &found, .visible = found.isVisible()};
+}
+
+HaylenHandle SurfacesService::getTarget(HaylenHandle surface, HaylenOwner owner) {
+    graphics::RenderTarget target = get(surface).getTarget();
+    if (!target.isValid()) {
+        throw core::ContractError(HAYLEN_RESULT_FAILED, std::format("The surface {} of the UI has no target yet. Ask for it once the surface draws.", surface));
+    }
+
+    return targets.fromInstance({.type = engine->getTypes().get<graphics::RenderTarget>().getId(), .pointer = &target}, owner);
+}
+
+void SurfacesService::setSharedTarget(HaylenHandle surface, HaylenHandle target) {
+    std::optional<graphics::RenderTarget> shared;
+    if (target != 0) {
+        shared = *static_cast<const graphics::RenderTarget*>(targets.getInstance(target).pointer);
+    }
+
+    Surface& found = get(surface);
+    refuseInvalid([&] { found.setSharedTarget(shared); });
+}
+
+void SurfacesService::show(HaylenHandle surface) {
+    get(surface).setVisible(true);
+}
+
+void SurfacesService::hide(HaylenHandle surface) {
+    get(surface).setVisible(false);
+}
+
+void SurfacesService::focus(HaylenHandle surface) {
+    ui.setFocusedSurface(surface == 0 ? nullptr : &get(surface));
+}
+
+void SurfacesService::setScreenCorners(HaylenHandle surface, std::span<const HaylenVec2> corners) {
+    Surface& found = get(surface);
+    if (corners.empty()) {
+        found.setScreenCorners(std::nullopt);
+        return;
+    }
+
+    std::array<math::Vec2, 4> places{};
+    if (corners.size() != places.size()) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("A surface shows on the screen by its 4 corners, not {}. Give the corners of its target from the top left one clockwise.", corners.size()));
+    }
+
+    std::ranges::transform(corners, places.begin(), [](const HaylenVec2& corner) { return core::ContractValues::fromC(corner); });
+    refuseInvalid([&] { found.setScreenCorners(places); });
+}
+
+bool SurfacesService::sendPointer(HaylenHandle surface, const LayerClient::Pointer& pointer) {
+    const Surface& found = get(surface);
+    const PointerEvent event = toPointer(pointer);
+    return refuseInvalid([&] { return ui.pointer(found, event); });
+}
+
+void SurfacesService::release(HaylenHandle surface) {
+    surfaces.remove(surface, std::format("The surface {} of the UI", surface));
+}
+
+Surface& SurfacesService::get(HaylenHandle surface) const {
+    const std::shared_ptr<Surface>* found = surfaces.find(surface);
+    if (found == nullptr || (*found)->isClosed()) {
+        throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The surface {} of the UI was released or its owner ended.", surface));
+    }
+
+    return **found;
+}
+
+// A side larger than any surface stays larger, so the UI refuses it with its own sentence.
+Surface::Options SurfacesService::toOptions(const SurfacesClient::Options& options) {
+    constexpr std::uint32_t kMost = std::numeric_limits<int>::max();
+    return {
+        .width = static_cast<int>(std::min(options.width, kMost)),
+        .height = static_cast<int>(std::min(options.height, kMost)),
+        .scale = options.scale == 0.0F ? 1.0F : options.scale,
+        .safeInsets = {.left = options.safeInsets.left, .top = options.safeInsets.top, .right = options.safeInsets.right, .bottom = options.safeInsets.bottom},
+        .clear = options.clearColor,
+        .mipmaps = options.mipmaps,
+    };
+}
+
+// The phases and the devices of the contract have the names of those of the UI.
+PointerEvent SurfacesService::toPointer(const LayerClient::Pointer& pointer) {
+    using Phases = core::EnumNames<LayerClient::PointerPhase>;
+    using Devices = core::EnumNames<LayerClient::PointerDevice>;
+    if (!Phases::indexOf(pointer.phase) || !Devices::indexOf(pointer.device)) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "A pointer of a surface needs a phase and a device of \"haylen.ui.Layer\".");
+    }
+
+    const PointerEvent::Kind kind = core::EnumNames<PointerEvent::Kind>::fromName(Phases::name(pointer.phase)).value();
+    const PointerEvent::Device device = core::EnumNames<PointerEvent::Device>::fromName(Devices::name(pointer.device)).value();
+    return {.id = pointer.id, .kind = kind, .device = device, .position = pointer.position, .scroll = pointer.scroll};
+}
+
+void SurfacesService::setLabels(Surface& surface, const SurfacesClient::Options& options) {
+    surface.setName(std::string(options.name));
+    surface.setDecorative(options.decorative);
+}
+
+} // namespace haylen::ui

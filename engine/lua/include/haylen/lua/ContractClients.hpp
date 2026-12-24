@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8c7e3d99957099c22b2582cf1e57777fbf7ba0188ceb511468a3ef524acaebf5`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e70a031d1ec741ecd89bb405bce1f7e48a7e2439a3cda320cb6c68c572b84538`.
 #pragma once
 
 #include <array>
@@ -215,6 +215,7 @@
 #include "haylen/lua/ui/PropertyEditorClientBinding.hpp"
 #include "haylen/lua/ui/PropertyEditorsClientBinding.hpp"
 #include "haylen/lua/ui/ScreenClientBinding.hpp"
+#include "haylen/lua/ui/SurfacesClientBinding.hpp"
 #include "haylen/lua/ui/TextInputSessionClientBinding.hpp"
 #include "haylen/lua/ui/TextInputSessionsClientBinding.hpp"
 #include "haylen/lua/ui/ThemesClientBinding.hpp"
@@ -423,6 +424,7 @@ class ContractClients final {
         ContractValues::installObject(L, haylen::lua::tweens::MotionFactoryClientBinding::kMetatable, haylen::lua::tweens::MotionFactoryClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::tweens::TweenTrackClientBinding::kMetatable, haylen::lua::tweens::TweenTrackClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::ui::GuisClientBinding::kMetatable, haylen::lua::ui::GuisClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::ui::SurfacesClientBinding::kMetatable, haylen::lua::ui::SurfacesClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::ui::ThemesClientBinding::kMetatable, haylen::lua::ui::ThemesClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::ui::NavigationClientBinding::kMetatable, haylen::lua::ui::NavigationClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::ui::NavigationEffectsClientBinding::kMetatable, haylen::lua::ui::NavigationEffectsClientBinding::getMethods());

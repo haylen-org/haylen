@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `d023156129405c4b95f4f690fa988a93da39e99beaeb4acca9b2b0fef7af711f`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `dc70e6bf6af04a71afb9ec3d9d6e7879cc89e0abe17b1906c85badf882af97fb`.
 #pragma once
 
 #include <cstdint>
@@ -21,6 +21,7 @@ class GuisClient final {
     struct Mount {
         Placement placement{};
         std::int32_t layer{};
+        HaylenHandle surface{};
         HaylenOwner owner{};
         const HaylenStruct* next = nullptr;
 
@@ -30,6 +31,7 @@ class GuisClient final {
             result.header.next = value.next;
             result.placement = static_cast<std::uint32_t>(value.placement);
             result.layer = value.layer;
+            result.surface = value.surface;
             result.owner = value.owner;
             return result;
         }
@@ -37,6 +39,7 @@ class GuisClient final {
             Mount result;
             result.placement = static_cast<Placement>(value.placement);
             result.layer = value.layer;
+            result.surface = value.surface;
             result.owner = value.owner;
             result.next = value.header.next;
             return result;

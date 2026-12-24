@@ -19,10 +19,11 @@
 #include "haylen/ui/NodeEvent.hpp"
 #include "haylen/ui/PropertyReader.hpp"
 #include "haylen/ui/Ui.hpp"
+#include "ui/SurfacesService.hpp"
 
 namespace haylen::ui {
 
-GuisService::GuisService(Ui& owner) : ui(owner), listeners([this](const std::shared_ptr<Listener>& listener) { leave(*listener); }) {}
+GuisService::GuisService(Ui& owner, const SurfacesService& shownOn) : ui(owner), surfaces(shownOn), listeners([this](const std::shared_ptr<Listener>& listener) { leave(*listener); }) {}
 
 void GuisService::start(core::LifetimesService& owners) {
     lifetimes = &owners;
@@ -42,7 +43,11 @@ HaylenHandle GuisService::mount(const core::Variant& tree, const GuisClient::Mou
     std::shared_ptr<Gui> gui;
     try {
         gui = ui.createGui(definition, options.placement);
-        ui.mount(gui, options.layer, nullptr, lifetime);
+        if (options.surface == 0) {
+            ui.mount(gui, options.layer, nullptr, lifetime);
+        } else {
+            ui.mount(gui, surfaces.get(options.surface), options.layer, lifetime);
+        }
     } catch (const std::invalid_argument& failure) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, failure.what());
     }

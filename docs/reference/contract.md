@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 395 of the contract.
+The engine follows version 396 of the contract.
 
 ## The context ai
 
@@ -19459,6 +19459,7 @@ How a GUI mounts.
 | --- | --- | --- |
 | `placement` | `enum<Placement>` | Where the GUI lays out its root, which is `safe` or `screen`. |
 | `layer` | `i32` | The layer of the GUI. GUIs draw in layer order, and GUIs on the same layer in the order they mounted. |
+| `surface` | `handle<Surface>` | The surface of `Surfaces` that the GUI mounts on, or 0 for the screen. |
 | `owner` | `owner` | The owner whose end unmounts the GUI at the start of the next update, or 0 for a GUI that stays until it unmounts. |
 
 #### The struct `Guis.Event` of ui
@@ -19475,6 +19476,64 @@ An event that a node of a GUI reported, valid while the listener runs.
 | `item` | `string` | The id of the item that the cell shows, or an empty text. |
 | `index` | `i32` | The place of that item in the collection, or -1 for a node outside the cells and for a cell without an item. |
 | `cellType` | `string` | The type of the cell, or an empty text. |
+
+### `haylen.ui.Surfaces`
+
+A singleton service. The surfaces of the UI, each a render target where GUIs mount with a layout, a focus and an input of their own, such as the screen of a machine in a 3D world. The GUIs of a surface draw into its target in every frame, and whoever made it shows the target anywhere, such as in a material of 3D or a picture of 2D, and hands it the pointers that meet it there. The C++ layer calls it through `ui::SurfacesClient` and implements it through `ui::SurfacesProvider`.
+
+In Lua: the module `haylen.ui` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `create(owner: owner, options: struct<Options>)` | `handle<Surface>` | `frame` | `invalid`, `stale`, `unsupported` | Makes a surface, where GUIs mount with the field `surface` of `Guis.Mount`. |
+| `reshape(surface: handle<Surface>, options: struct<Options>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Gives a surface another size, scale, safe area, color and name. A surface of another size draws into a new target, which `getTarget` hands out. |
+| `describe(surface: handle<Surface>)` | `struct<Description>` | `frame` | `stale` | Returns what a surface is now. |
+| `getTarget(surface: handle<Surface>, owner: owner)` | `handle<graphics.RenderTargets.RenderTarget>` | `frame` | `stale`, `failed` | Returns the render target that the GUIs of a surface draw into, which `haylen.graphics.RenderTargets` turns into a texture. Fails with `failed` while the surface has none. |
+| `setSharedTarget(surface: handle<Surface>, target: handle<graphics.RenderTargets.RenderTarget>)` | Nothing | `frame` | `invalid`, `stale` | Lets the GUIs of a surface draw into a target of the caller from the next frame on, such as an image that another part of the app shows. Fails with `invalid` for a target of another size. |
+| `show(surface: handle<Surface>)` | Nothing | `frame` | `stale` | Shows a surface that `hide` hid. |
+| `hide(surface: handle<Surface>)` | Nothing | `frame` | `stale` | Hides a surface whose target nobody sees, such as a panel behind the camera. Its GUIs keep their state, its target keeps its last image and neither costs a frame. |
+| `focus(surface: handle<Surface>)` | Nothing | `frame` | `stale` | Gives a surface the keys, the gamepads and the remotes in place of the screen, until another call gives them to another one. |
+| `setScreenCorners(surface: handle<Surface>, corners: list<vec2>)` | Nothing | `frame` | `invalid`, `stale` | Tells where the target of a surface shows on the screen, so screen readers find its elements there. Fails with `invalid` for another count of corners than 4 or 0 and for a corner that is not finite. |
+| `sendPointer(surface: handle<Surface>, pointer: struct<Layer.Pointer>)` | `bool` | `frame` | `invalid`, `stale`, `unsupported` | Hands the GUIs of a surface a pointer at once, such as where a ray from the camera meets the panel that shows the target. |
+| `release(surface: handle<Surface>)` | Nothing | `frame` | `stale` | Closes a surface, which unmounts its GUIs at the start of the next update of the UI. |
+
+#### The struct `Surfaces.Insets` of ui
+
+The room that stays free along the edges of a surface, in units of the UI.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `left` | `f32` | The room along the left edge. |
+| `top` | `f32` | The room along the top edge. |
+| `right` | `f32` | The room along the right edge. |
+| `bottom` | `f32` | The room along the bottom edge. |
+
+#### The struct `Surfaces.Options` of ui
+
+How a surface looks.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `width` | `u32` | The width of its target in pixels, from 1 to 4096. |
+| `height` | `u32` | The height of its target in pixels, from 1 to 4096. |
+| `scale` | `f32` | The pixels in a unit of the UI, 1 for 0. |
+| `safeInsets` | `struct<Insets>` | The room that GUIs of the placement `safe` leave free. |
+| `clearColor` | `color` | The color that the target clears to before the GUIs draw. |
+| `mipmaps` | `bool` | Whether the target keeps mipmaps, so what shows it small or at an angle samples it cleanly. |
+| `name` | `string` | The name that the development tools show the surface by, or an empty text. |
+| `decorative` | `bool` | Whether screen readers leave the GUIs of the surface out, such as a picture that only decorates a wall. |
+
+#### The struct `Surfaces.Description` of ui
+
+What a surface is now.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `size` | `vec2` | The size of its target in pixels, which is 0 while the surface has none. |
+| `scale` | `f32` | The pixels in a unit of the UI. |
+| `safeArea` | `rect` | The safe area in units of the UI, from the top left corner of the surface. |
+| `focused` | `bool` | Whether the surface takes the keys, the gamepads and the remotes in place of the screen. |
+| `visible` | `bool` | Whether the surface draws. |
 
 ### `haylen.ui.Themes`
 

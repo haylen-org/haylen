@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d21bce152db0cfddc1d185cacf951722eb90b64553466e8ea54c509fd8a724e9`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e828687176481a582048bbf9b553a249b2573a20cc9e858f88433b6de9fe1ff0`.
 #pragma once
 
 #include <array>
@@ -241,6 +241,7 @@ class GuisClientBinding final {
         haylen::ui::GuisClient::Mount result;
         haylen::lua::ContractValues::readField(L, table, "placement", [&] { result.placement = haylen::lua::Stack::read<haylen::ui::Placement>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "layer", [&] { result.layer = haylen::lua::Stack::read<std::int32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "surface", [&] { result.surface = haylen::lua::Stack::read<HaylenHandle>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "owner", [&] { result.owner = haylen::lua::ContractValues::readOwner(L, -1); });
         return result;
     }

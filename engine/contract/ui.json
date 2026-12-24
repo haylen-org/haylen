@@ -2435,6 +2435,11 @@
               "documentation": "The layer of the GUI. GUIs draw in layer order, and GUIs on the same layer in the order they mounted."
             },
             {
+              "name": "surface",
+              "type": "handle<Surface>",
+              "documentation": "The surface of `Surfaces` that the GUI mounts on, or 0 for the screen."
+            },
+            {
               "name": "owner",
               "type": "owner",
               "documentation": "The owner whose end unmounts the GUI at the start of the next update, or 0 for a GUI that stays until it unmounts."
@@ -2788,6 +2793,341 @@
             "type": "u32",
             "documentation": "The number of mounted GUIs."
           }
+        }
+      ]
+    },
+    {
+      "name": "Surfaces",
+      "kind": "singleton",
+      "documentation": "The surfaces of the UI, each a render target where GUIs mount with a layout, a focus and an input of their own, such as the screen of a machine in a 3D world. The GUIs of a surface draw into its target in every frame, and whoever made it shows the target anywhere, such as in a material of 3D or a picture of 2D, and hands it the pointers that meet it there.",
+      "lua": {
+        "module": "haylen.ui"
+      },
+      "structs": [
+        {
+          "name": "Insets",
+          "documentation": "The room that stays free along the edges of a surface, in units of the UI.",
+          "fields": [
+            {
+              "name": "left",
+              "type": "f32",
+              "documentation": "The room along the left edge."
+            },
+            {
+              "name": "top",
+              "type": "f32",
+              "documentation": "The room along the top edge."
+            },
+            {
+              "name": "right",
+              "type": "f32",
+              "documentation": "The room along the right edge."
+            },
+            {
+              "name": "bottom",
+              "type": "f32",
+              "documentation": "The room along the bottom edge."
+            }
+          ]
+        },
+        {
+          "name": "Options",
+          "documentation": "How a surface looks.",
+          "fields": [
+            {
+              "name": "width",
+              "type": "u32",
+              "documentation": "The width of its target in pixels, from 1 to 4096."
+            },
+            {
+              "name": "height",
+              "type": "u32",
+              "documentation": "The height of its target in pixels, from 1 to 4096."
+            },
+            {
+              "name": "scale",
+              "type": "f32",
+              "documentation": "The pixels in a unit of the UI, 1 for 0."
+            },
+            {
+              "name": "safeInsets",
+              "type": "struct<Insets>",
+              "documentation": "The room that GUIs of the placement `safe` leave free."
+            },
+            {
+              "name": "clearColor",
+              "type": "color",
+              "documentation": "The color that the target clears to before the GUIs draw."
+            },
+            {
+              "name": "mipmaps",
+              "type": "bool",
+              "documentation": "Whether the target keeps mipmaps, so what shows it small or at an angle samples it cleanly."
+            },
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name that the development tools show the surface by, or an empty text."
+            },
+            {
+              "name": "decorative",
+              "type": "bool",
+              "documentation": "Whether screen readers leave the GUIs of the surface out, such as a picture that only decorates a wall."
+            }
+          ]
+        },
+        {
+          "name": "Description",
+          "documentation": "What a surface is now.",
+          "fields": [
+            {
+              "name": "size",
+              "type": "vec2",
+              "documentation": "The size of its target in pixels, which is 0 while the surface has none."
+            },
+            {
+              "name": "scale",
+              "type": "f32",
+              "documentation": "The pixels in a unit of the UI."
+            },
+            {
+              "name": "safeArea",
+              "type": "rect",
+              "documentation": "The safe area in units of the UI, from the top left corner of the surface."
+            },
+            {
+              "name": "focused",
+              "type": "bool",
+              "documentation": "Whether the surface takes the keys, the gamepads and the remotes in place of the screen."
+            },
+            {
+              "name": "visible",
+              "type": "bool",
+              "documentation": "Whether the surface draws."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "create",
+          "documentation": "Makes a surface, where GUIs mount with the field `surface` of `Guis.Mount`.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end closes the surface with its GUIs, or 0 for a surface that stays until it is released."
+            },
+            {
+              "name": "options",
+              "type": "struct<Options>",
+              "documentation": "How the surface looks."
+            }
+          ],
+          "returns": {
+            "type": "handle<Surface>",
+            "documentation": "The surface, which the caller releases."
+          }
+        },
+        {
+          "name": "reshape",
+          "documentation": "Gives a surface another size, scale, safe area, color and name. A surface of another size draws into a new target, which `getTarget` hands out.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "surface",
+              "type": "handle<Surface>",
+              "documentation": "The surface."
+            },
+            {
+              "name": "options",
+              "type": "struct<Options>",
+              "documentation": "How the surface looks from now on."
+            }
+          ]
+        },
+        {
+          "name": "describe",
+          "documentation": "Returns what a surface is now.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "surface",
+              "type": "handle<Surface>",
+              "documentation": "The surface."
+            }
+          ],
+          "returns": {
+            "type": "struct<Description>",
+            "documentation": "The surface."
+          }
+        },
+        {
+          "name": "getTarget",
+          "documentation": "Returns the render target that the GUIs of a surface draw into, which `haylen.graphics.RenderTargets` turns into a texture. Fails with `failed` while the surface has none.",
+          "thread": "frame",
+          "errors": [
+            "stale",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "surface",
+              "type": "handle<Surface>",
+              "documentation": "The surface."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end releases the handle of the target, or 0 for a handle that stays until it is released."
+            }
+          ],
+          "returns": {
+            "type": "handle<graphics.RenderTargets.RenderTarget>",
+            "documentation": "The target, which the caller releases and which outlives the surface."
+          }
+        },
+        {
+          "name": "setSharedTarget",
+          "documentation": "Lets the GUIs of a surface draw into a target of the caller from the next frame on, such as an image that another part of the app shows. Fails with `invalid` for a target of another size.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "surface",
+              "type": "handle<Surface>",
+              "documentation": "The surface."
+            },
+            {
+              "name": "target",
+              "type": "handle<graphics.RenderTargets.RenderTarget>",
+              "documentation": "The target, or 0 for the one of the surface."
+            }
+          ]
+        },
+        {
+          "name": "show",
+          "documentation": "Shows a surface that `hide` hid.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "surface",
+              "type": "handle<Surface>",
+              "documentation": "The surface."
+            }
+          ]
+        },
+        {
+          "name": "hide",
+          "documentation": "Hides a surface whose target nobody sees, such as a panel behind the camera. Its GUIs keep their state, its target keeps its last image and neither costs a frame.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "surface",
+              "type": "handle<Surface>",
+              "documentation": "The surface."
+            }
+          ]
+        },
+        {
+          "name": "focus",
+          "documentation": "Gives a surface the keys, the gamepads and the remotes in place of the screen, until another call gives them to another one.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "surface",
+              "type": "handle<Surface>",
+              "documentation": "The surface, or 0 for the screen."
+            }
+          ]
+        },
+        {
+          "name": "setScreenCorners",
+          "documentation": "Tells where the target of a surface shows on the screen, so screen readers find its elements there. Fails with `invalid` for another count of corners than 4 or 0 and for a corner that is not finite.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "surface",
+              "type": "handle<Surface>",
+              "documentation": "The surface."
+            },
+            {
+              "name": "corners",
+              "type": "list<vec2>",
+              "documentation": "The corners in the design coordinates of the screen, from the top left one of the target clockwise, or an empty list while the target shows nowhere on the screen."
+            }
+          ]
+        },
+        {
+          "name": "sendPointer",
+          "documentation": "Hands the GUIs of a surface a pointer at once, such as where a ray from the camera meets the panel that shows the target.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "surface",
+              "type": "handle<Surface>",
+              "documentation": "The surface."
+            },
+            {
+              "name": "pointer",
+              "type": "struct<Layer.Pointer>",
+              "documentation": "What the pointer did, at its place in units of the UI on the surface."
+            }
+          ],
+          "returns": {
+            "type": "bool",
+            "documentation": "Whether the GUIs take it, so the caller hands a pointer that they leave to what lies behind the surface."
+          }
+        },
+        {
+          "name": "release",
+          "documentation": "Closes a surface, which unmounts its GUIs at the start of the next update of the UI.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "surface",
+              "type": "handle<Surface>",
+              "documentation": "The surface."
+            }
+          ]
         }
       ]
     },

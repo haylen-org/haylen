@@ -1413,6 +1413,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/SurfaceProjection.cpp
   src/ui/SurfaceRunner.cpp
   src/ui/Surfaces.cpp
+  src/ui/SurfacesService.cpp
   src/ui/TextInputSessionsService.cpp
   src/ui/Theme.cpp
   src/ui/ThemesService.cpp

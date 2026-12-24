@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `885c12b4d13455dd4c098cdfdb52acd09deb7ae43e351680b3e1267d571325ed`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `824638a495e6c28b527c07b4fcd2badd116823dc0dd685f33ad38d8f55c98449`.
 #pragma once
 
 #include <exception>
@@ -188,11 +188,13 @@ class ScriptedGuisProvider final : public haylen::ui::GuisProvider, public hayle
     }
 
     static void pushUiGuisMount(lua_State* L, const haylen::ui::GuisClient::Mount& value) {
-        lua_createtable(L, 0, 3);
+        lua_createtable(L, 0, 4);
         haylen::lua::Stack::push(L, value.placement);
         lua_setfield(L, -2, "placement");
         haylen::lua::Stack::push(L, value.layer);
         lua_setfield(L, -2, "layer");
+        haylen::lua::Stack::push(L, value.surface);
+        lua_setfield(L, -2, "surface");
         haylen::lua::ContractValues::pushOwner(L, value.owner);
         lua_setfield(L, -2, "owner");
     }

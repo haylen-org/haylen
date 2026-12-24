@@ -783,6 +783,7 @@ set(HAYLEN_TEST_SOURCES
   ui/GuiLayerTests.cpp
   ui/GuiTests.cpp
   ui/GuisServiceTests.cpp
+  ui/SurfacesServiceTests.cpp
   ui/ImmediateGuiTests.cpp
   ui/InspectorTests.cpp
   ui/LabelTests.cpp

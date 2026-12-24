@@ -19,6 +19,7 @@
 #include "ui/NavigationService.hpp"
 #include "ui/PresentationStylesService.hpp"
 #include "ui/PropertyEditorsService.hpp"
+#include "ui/SurfacesService.hpp"
 #include "ui/TextInputSessionsService.hpp"
 #include "ui/ThemesService.hpp"
 
@@ -51,6 +52,7 @@ class UiPlugin final : public core::Plugin {
     HaylenObject viewportObject{};
     HaylenObject inputObject{};
     HaylenObject rendererObject{};
+    HaylenObject renderTargetsObject{};
     HaylenObject fontsObject{};
     HaylenObject textObject{};
     HaylenObject actionsObject{};
@@ -62,7 +64,8 @@ class UiPlugin final : public core::Plugin {
     HaylenObject catalogsObject{};
     HaylenObject nativeViewsObject{};
     HaylenObject formatterObject{};
-    GuisService guisService{ui};
+    SurfacesService surfacesService{ui};
+    GuisService guisService{ui, surfacesService};
     ThemesService themesService{ui};
     NavigationService navigationService{ui, guisService};
     NavigationEffectsService navigationEffectsService{ui};

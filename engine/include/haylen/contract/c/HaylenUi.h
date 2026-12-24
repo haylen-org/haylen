@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `f5a549ba2d676de0c79aefc00b7de83501fad8854030641b40e372b85c3d1b18`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `096b370939dbc6825c4a17138fa6d8e44cd85624f32e951b6973896e61b32801`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -370,6 +370,7 @@ typedef struct HaylenUiGuisMount {
     HaylenStruct header;
     uint32_t placement;
     int32_t layer;
+    HaylenHandle surface;
     HaylenOwner owner;
 } HaylenUiGuisMount;
 
@@ -391,6 +392,47 @@ typedef struct HaylenUiGuisEvent {
 
 // The id of the type of `HaylenUiGuisEvent`, the hash of `haylen.ui.Guis.Event`.
 static const uint64_t HAYLEN_UI_GUIS_EVENT_TYPE = 0xFA33BB860E0B5A98ULL;
+
+// The room that stays free along the edges of a surface, in units of the UI.
+typedef struct HaylenUiSurfacesInsets {
+    HaylenStruct header;
+    float left;
+    float top;
+    float right;
+    float bottom;
+} HaylenUiSurfacesInsets;
+
+// The id of the type of `HaylenUiSurfacesInsets`, the hash of `haylen.ui.Surfaces.Insets`.
+static const uint64_t HAYLEN_UI_SURFACES_INSETS_TYPE = 0xB8817CE16A3E0AA6ULL;
+
+// How a surface looks.
+typedef struct HaylenUiSurfacesOptions {
+    HaylenStruct header;
+    uint32_t width;
+    uint32_t height;
+    float scale;
+    HaylenUiSurfacesInsets safeInsets;
+    HaylenColor clearColor;
+    bool mipmaps;
+    HaylenString name;
+    bool decorative;
+} HaylenUiSurfacesOptions;
+
+// The id of the type of `HaylenUiSurfacesOptions`, the hash of `haylen.ui.Surfaces.Options`.
+static const uint64_t HAYLEN_UI_SURFACES_OPTIONS_TYPE = 0x62A117B11972F302ULL;
+
+// What a surface is now.
+typedef struct HaylenUiSurfacesDescription {
+    HaylenStruct header;
+    HaylenVec2 size;
+    float scale;
+    HaylenRect safeArea;
+    bool focused;
+    bool visible;
+} HaylenUiSurfacesDescription;
+
+// The id of the type of `HaylenUiSurfacesDescription`, the hash of `haylen.ui.Surfaces.Description`.
+static const uint64_t HAYLEN_UI_SURFACES_DESCRIPTION_TYPE = 0x50FE7C29308C8316ULL;
 
 // How a change of theme reaches the screen.
 typedef struct HaylenUiThemesChange {
@@ -774,6 +816,35 @@ typedef struct HaylenUiGuisTable {
     // Counts the mounted GUIs, those that the app mounts in any language and those of the screens of the navigation.
     uint32_t (*getCount)(void* self);
 } HaylenUiGuisTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenUiSurfacesTable`.
+static const char HAYLEN_UI_SURFACES_SERVICE[] = "haylen.ui.Surfaces";
+
+// The surfaces of the UI, each a render target where GUIs mount with a layout, a focus and an input of their own, such as the screen of a machine in a 3D world. The GUIs of a surface draw into its target in every frame, and whoever made it shows the target anywhere, such as in a material of 3D or a picture of 2D, and hands it the pointers that meet it there.
+typedef struct HaylenUiSurfacesTable {
+    // Makes a surface, where GUIs mount with the field `surface` of `Guis.Mount`.
+    HaylenResult (*create)(void* self, HaylenOwner owner, const HaylenUiSurfacesOptions* options, HaylenHandle* result, HaylenError* error);
+    // Gives a surface another size, scale, safe area, color and name. A surface of another size draws into a new target, which `getTarget` hands out.
+    HaylenResult (*reshape)(void* self, HaylenHandle surface, const HaylenUiSurfacesOptions* options, HaylenError* error);
+    // Returns what a surface is now.
+    HaylenResult (*describe)(void* self, HaylenHandle surface, HaylenUiSurfacesDescription* result, HaylenError* error);
+    // Returns the render target that the GUIs of a surface draw into, which `haylen.graphics.RenderTargets` turns into a texture. Fails with `failed` while the surface has none.
+    HaylenResult (*getTarget)(void* self, HaylenHandle surface, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Lets the GUIs of a surface draw into a target of the caller from the next frame on, such as an image that another part of the app shows. Fails with `invalid` for a target of another size.
+    HaylenResult (*setSharedTarget)(void* self, HaylenHandle surface, HaylenHandle target, HaylenError* error);
+    // Shows a surface that `hide` hid.
+    HaylenResult (*show)(void* self, HaylenHandle surface, HaylenError* error);
+    // Hides a surface whose target nobody sees, such as a panel behind the camera. Its GUIs keep their state, its target keeps its last image and neither costs a frame.
+    HaylenResult (*hide)(void* self, HaylenHandle surface, HaylenError* error);
+    // Gives a surface the keys, the gamepads and the remotes in place of the screen, until another call gives them to another one.
+    HaylenResult (*focus)(void* self, HaylenHandle surface, HaylenError* error);
+    // Tells where the target of a surface shows on the screen, so screen readers find its elements there. Fails with `invalid` for another count of corners than 4 or 0 and for a corner that is not finite.
+    HaylenResult (*setScreenCorners)(void* self, HaylenHandle surface, const HaylenVec2* corners, size_t cornersCount, HaylenError* error);
+    // Hands the GUIs of a surface a pointer at once, such as where a ray from the camera meets the panel that shows the target.
+    HaylenResult (*sendPointer)(void* self, HaylenHandle surface, const HaylenUiLayerPointer* pointer, bool* result, HaylenError* error);
+    // Closes a surface, which unmounts its GUIs at the start of the next update of the UI.
+    HaylenResult (*release)(void* self, HaylenHandle surface, HaylenError* error);
+} HaylenUiSurfacesTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenUiThemesTable`.
 static const char HAYLEN_UI_THEMES_SERVICE[] = "haylen.ui.Themes";

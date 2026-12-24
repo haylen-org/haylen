@@ -40,6 +40,7 @@
 #include "haylen/ui/NavigationEffectsClient.hpp"
 #include "haylen/ui/PresentationStylesClient.hpp"
 #include "haylen/ui/PropertyEditorsClient.hpp"
+#include "haylen/ui/SurfacesClient.hpp"
 #include "haylen/ui/TextInputSessionsClient.hpp"
 #include "haylen/ui/Theme.hpp"
 #include "haylen/ui/ThemesClient.hpp"
@@ -51,6 +52,7 @@ void UiPlugin::define(core::PluginDefinition& definition) {
     definition.setName("UI");
     definition.provide(ui);
     definition.provide(GuisClient::kName, guisService.getObject());
+    definition.provide(SurfacesClient::kName, surfacesService.getObject());
     definition.provide(ThemesClient::kName, themesService.getObject());
     definition.provide(NavigationClient::kName, navigationService.getObject());
     definition.provide(NavigationEffectsClient::kName, navigationEffectsService.getObject());
@@ -66,6 +68,7 @@ void UiPlugin::define(core::PluginDefinition& definition) {
     definition.require(graphics::Viewport::kService, viewportObject);
     definition.require(input::Input::kService, inputObject);
     definition.require(graphics2d::Renderer2D::kService, rendererObject);
+    definition.require(graphics::RenderTargetsClient::kName, renderTargetsObject);
     definition.require(text::FontLibrary::kService, fontsObject);
     definition.require(text::TextPlugin::kService, textObject);
     definition.require(input::ActionMaps::kService, actionsObject);
@@ -89,6 +92,7 @@ void UiPlugin::define(core::PluginDefinition& definition) {
 
 void UiPlugin::start(core::Engine& engine) {
     guisService.start(engine.getKernel().getLifetimes());
+    surfacesService.start(engine, graphics::RenderTargetsClient(renderTargetsObject));
     navigationService.start(engine.getKernel().getLifetimes());
     navigationEffectsService.start(engine);
     presentationStylesService.start(engine);
@@ -107,6 +111,7 @@ void UiPlugin::start(core::Engine& engine) {
 
 void UiPlugin::stop(core::Engine& engine) {
     guisService.clear();
+    surfacesService.stop();
     navigationService.clear();
     textInputSessionsService.stop();
     ui.stop(engine);
