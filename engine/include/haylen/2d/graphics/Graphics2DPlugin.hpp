@@ -31,9 +31,10 @@ class NodeLights2D;
 class Materials2DService;
 class Paths2DService;
 class PolygonShapes2DService;
+class SpriteAnimators2DService;
 class TileMaps2DService;
 
-// Runs the 2D renderer of the engine, which every 2D module and the UI draw through, provides it as the source-only service `haylen.graphics2d.Renderer2D`, which C++ code and plugins find with `engine.getService<graphics2d::Renderer2D>()`, provides `haylen.graphics2d.Canvases2D`, `haylen.graphics2d.DrawLists2D` and `haylen.graphics2d.TileMaps2D`, through which plugins of every language begin canvases and draw lists of their own and Tiled maps, and `haylen.lighting2d.Lighting2D`, which tells them the light at a point, adds it to the frame composer as a source of the frame, gives the composer the canvas of the screen that the parts of the engine without a dimension draw on, and offers the scene manager every kind of `graphics2d::SceneTransition` by its name. It registers the component types `sprite2d`, `text2d`, `frame2d`, `skeleton2d`, `light2d` and `occluder2d` of 2D nodes in the nodes plugin and draws trees of 2D nodes through `drawTree`.
+// Runs the 2D renderer of the engine, which every 2D module and the UI draw through, provides it as the source-only service `haylen.graphics2d.Renderer2D`, which C++ code and plugins find with `engine.getService<graphics2d::Renderer2D>()`, provides `haylen.graphics2d.Canvases2D`, `haylen.graphics2d.DrawLists2D` and `haylen.graphics2d.TileMaps2D`, through which plugins of every language begin canvases and draw lists of their own and Tiled maps, `haylen.lighting2d.Lighting2D`, which tells them the light at a point, and `haylen.animation2d.SpriteAnimators2D`, which shows the frames of their sprite animators in nodes, adds it to the frame composer as a source of the frame, gives the composer the canvas of the screen that the parts of the engine without a dimension draw on, and offers the scene manager every kind of `graphics2d::SceneTransition` by its name. It registers the component types `sprite2d`, `text2d`, `frame2d`, `skeleton2d`, `light2d` and `occluder2d` of 2D nodes in the nodes plugin and draws trees of 2D nodes through `drawTree`.
 class Graphics2DPlugin final : public core::Plugin {
   public:
     static constexpr std::string_view kService = "haylen.graphics2d.Graphics2D";
@@ -67,6 +68,11 @@ class Graphics2DPlugin final : public core::Plugin {
     // Draws a `text2d` component in a font made in code, which saving leaves out, and throws `std::invalid_argument` for a component of another type or no font.
     void setFont(const nodes::Component& component, std::shared_ptr<text::Font> font) const;
 
+    // The type of the `sprite2d` component.
+    [[nodiscard]] const std::shared_ptr<const nodes::ComponentType>& getSpriteType() const noexcept {
+        return sprites;
+    }
+
     // The sprite of a `sprite2d` component, and showing a sprite in it, such as a frame of an animation, whose texture and placement saving writes. Both throw `std::invalid_argument` for a component of another type.
     [[nodiscard]] const Sprite& getSprite(const nodes::Component& component) const;
     void setSprite(const nodes::Component& component, const Sprite& sprite) const;
@@ -95,6 +101,7 @@ class Graphics2DPlugin final : public core::Plugin {
     std::shared_ptr<const nodes::ComponentType> occluders;
     std::unique_ptr<NodeLights2D> nodeLights;
     std::unique_ptr<Lighting2DService> lighting;
+    std::unique_ptr<SpriteAnimators2DService> spriteAnimators;
     HaylenObject nodesObject{};
     HaylenObject fontsObject{};
 };

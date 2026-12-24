@@ -441,6 +441,28 @@ void StudioPlugin::dress(std::uint64_t tree, std::uint64_t node, HaylenHandle sh
 
 A plugin also takes the skeleton of a file. It loads the asset with `haylen.assets.Assets`, passes its `getValue` to `Skeletons2D.fromInstance` and gives the handle to the animator. The function `getInstance` goes the other way: it hands the skeleton to scripts as the `Skeleton2D` that they know, and an asset type of the plugin [loads its files as skeletons](../content/loading.md#objects-of-the-engine-from-a-plugin) with it.
 
+### Sprite animators from plugins
+
+The service `haylen.animation2d.SpriteAnimators2D` plays the frames of an atlas, as [`animation2d.newSpriteAnimator`](../lua-api/animation2d.md#spriteanimator2d) does for scripts. An animator takes every animation of an atlas or some of several atlases by name. It plays, queues, seeks and stops them, moves by seconds or by ticks, tells its frame and calls listeners on its frames, events and ends. The function `show` puts the frame on the `sprite2d` component of a node:
+
+```cpp
+#include "haylen/2d/animation/SpriteAnimators2DClient.hpp"
+
+void StudioPlugin::addTorch(std::uint64_t tree, std::uint64_t node, HaylenHandle atlas) {
+    const haylen::animation2d::SpriteAnimators2DClient animators(spriteAnimatorsObject);
+    torch = {.animator = animators.create(owner, {.atlas = atlas}), .tree = tree, .node = node};
+    animators.play(torch.animator, "burn");
+}
+
+void StudioPlugin::update(float deltaSeconds) {
+    const haylen::animation2d::SpriteAnimators2DClient animators(spriteAnimatorsObject);
+    animators.update(torch.animator, deltaSeconds);
+    animators.show(torch.animator, torch.tree, torch.node);
+}
+```
+
+A plugin that draws by itself reads the source and the pivot of the frame with `getFrame` and its texture with `getTexture`. The functions `getBoxes` and `getPoints` hand over the hitboxes and the places of the frame, placed as the sprite of the node shows it. The function `makeStateGraphPlayer` plays a [state graph](../core/animation.md#state-graphs-from-plugins) on the animator.
+
 ## Tracks and blend nodes of plugins
 
 A plugin carries values of its own in the clips of characters through tracks, and blends the layers of an animator by a rule of its own through blend nodes. Both are entries that a plugin adds by name in C++ through the services `haylen.animation.Tracks` and `haylen.animation.BlendNodes` of the [plugin contract](../tools/contract.md), and the name starts with the id of the plugin and a dot, such as `effects.glow` or `locomotion.walk`. The interfaces have no dimension, so the animators of 3D can play the same tracks and blend nodes.

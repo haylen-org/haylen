@@ -431,7 +431,7 @@
     {
       "name": "StateGraphPlayers",
       "kind": "singleton",
-      "documentation": "The players of state graphs, each of which keeps the values of the parameters and the state of one character and switches the clips of what it plays on. The function `makeStateGraphPlayer` of `haylen.animation2d.Animators2D` and of `haylen.animation3d.Animators3D` makes a player on the animator of a node, and a player that a script made joins with `fromInstance`. A player moves only when `update` moves it, once in each update of the game and before its animator, and it never advances the clips, which the animator does. It lives until it is released or its owner ends, and for as long as a script holds it.",
+      "documentation": "The players of state graphs, each of which keeps the values of the parameters and the state of one character and switches the clips of what it plays on. The function `makeStateGraphPlayer` of `haylen.animation2d.Animators2D` and of `haylen.animation3d.Animators3D` makes a player on the animator of a node, that of `haylen.animation2d.SpriteAnimators2D` one on a sprite animator, and a player that a script made joins with `fromInstance`. A player moves only when `update` moves it, once in each update of the game and before its animator, and it never advances the clips, which the animator does. It lives until it is released or its owner ends, and for as long as a script holds it.",
       "lua": {"reason": "Scripts make players with `graph:newPlayer` of a `StateGraph` of `haylen.animation`, which offer the same functions."},
       "enums": [
         {

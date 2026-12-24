@@ -17,12 +17,18 @@
 #include "haylen/core/Signal.hpp"
 #include "haylen/math/Vec2.hpp"
 
+namespace haylen::core {
+template <typename T> class TypeBuilder;
+}
+
 namespace haylen::animation2d {
 
 // Plays named sprite animations, whose current frame a sprite shows through `graphics2d::AtlasRegion2D`. Its signals emit inside `update` and `step`: for every frame the time enters, in order, even the frames a long step passes, with the events of each frame, and when a non-looping animation ends. The events of the first frame emit with the first update after an animation starts.
-class SpriteAnimator2D final {
+class SpriteAnimator2D final : public std::enable_shared_from_this<SpriteAnimator2D> {
   public:
     class StateGraphTarget;
+
+    static void describe(core::TypeBuilder<SpriteAnimator2D>& type);
 
     void add(std::string name, SpriteAnimation2D animation);
     [[nodiscard]] bool has(std::string_view name) const;

@@ -1,6 +1,8 @@
 #include <gtest/gtest.h>
+#include <lua.hpp>
 
 #include <cmath>
+#include <memory>
 #include <numbers>
 #include <optional>
 #include <stdexcept>
@@ -14,8 +16,10 @@
 #include "haylen/2d/graphics/Sprite.hpp"
 #include "haylen/animation/Loop.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/TypeRegistry.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
+#include "haylen/lua/RegisteredObjects.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/TestFiles.hpp"
 
@@ -265,6 +269,20 @@ TEST_F(FrameData2DTest, ExposesFrameDataToLua) {
     EXPECT_EQ(fixture.lua("local anim = animation2d.fromGrid(sheet, {frameWidth = 32, frameHeight = 32, ticksPerFrame = 4}) anim:addEvent(2, 'step') return anim:frameData(2).events[1] .. ' ' .. anim:frameData(1).ticks"), "step 4");
     EXPECT_EQ(fixture.lua("local atlas = assets.load('fighter.json', 'spriteAtlas2d') local frame = atlas:frame('punch 1') return frame.boxes[1].name .. ' ' .. frame.events[2] .. ' ' .. frame.pivot.y"), "hit whoosh 30.0");
     EXPECT_EQ(fixture.lua("local atlas = assets.load('fighter.json', 'spriteAtlas2d') local sprite = graphics2d.newSprite(sheet) sprite.flipHorizontal = true atlas:apply(sprite, 'punch 1') return string.format('%.4f %.4f', sprite.pivotX, sprite.pivotY)"), "0.6667 0.9375");
+}
+
+// A plugin that hands its sprite animator to a script keeps the sprite to itself, so the script plays the animator and finds its boxes around the origin.
+TEST_F(FrameData2DTest, AScriptPlaysTheSpriteAnimatorOfAPlugin) {
+    test::LuaFixture fixture;
+    fixture.runLua("animation2d = require('haylen.animation2d')");
+    const auto animator = std::make_shared<haylen::animation2d::SpriteAnimator2D>();
+    animator->add("punch", parseAtlas(fixture).getAnimation("punch"));
+    lua_State* state = fixture.lua();
+    RegisteredObjects::push(state, {.type = fixture.engine().getTypes().get<haylen::animation2d::SpriteAnimator2D>().getId(), .pointer = animator.get()});
+    lua_setglobal(state, "animator");
+
+    EXPECT_EQ(fixture.lua("animator:play('punch') animator:update(0.15) local box = animator:box('hit') return tostring(animator.sprite) .. ' ' .. string.format('%.1f %.1f', box.x, box.y)"), "nil 4.0 -22.0");
+    EXPECT_EQ(animator->getFrame(), 1U);
 }
 
 } // namespace haylen::lua::animation2d

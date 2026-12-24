@@ -12,6 +12,7 @@
 #include "2d/graphics/NodeLights2D.hpp"
 #include "2d/graphics/Paths2DService.hpp"
 #include "2d/graphics/PolygonShapes2DService.hpp"
+#include "2d/graphics/SpriteAnimators2DService.hpp"
 #include "2d/graphics/TileMaps2DService.hpp"
 #include "FrameComponent2D.hpp"
 #include "LightComponent2D.hpp"
@@ -19,6 +20,7 @@
 #include "SkeletonComponent2D.hpp"
 #include "SpriteComponent2D.hpp"
 #include "TextComponent2D.hpp"
+#include "haylen/2d/animation/SpriteAnimators2DClient.hpp"
 #include "haylen/2d/graphics/PolygonShape2D.hpp"
 #include "haylen/2d/graphics/SceneTransition.hpp"
 #include "haylen/core/Engine.hpp"
@@ -31,7 +33,7 @@
 
 namespace haylen::graphics2d {
 
-Graphics2DPlugin::Graphics2DPlugin() : polygons(std::make_unique<PolygonShapes2DService>()), paths(std::make_unique<Paths2DService>(*polygons)), materials(std::make_unique<Materials2DService>()), drawLists(std::make_unique<DrawLists2DService>(*polygons, *paths, *materials)), canvases(std::make_unique<Canvases2DService>(renderer, *drawLists)), tileMaps(std::make_unique<TileMaps2DService>(renderer)), nodeLights(std::make_unique<NodeLights2D>()), lighting(std::make_unique<Lighting2DService>(*this)) {}
+Graphics2DPlugin::Graphics2DPlugin() : polygons(std::make_unique<PolygonShapes2DService>()), paths(std::make_unique<Paths2DService>(*polygons)), materials(std::make_unique<Materials2DService>()), drawLists(std::make_unique<DrawLists2DService>(*polygons, *paths, *materials)), canvases(std::make_unique<Canvases2DService>(renderer, *drawLists)), tileMaps(std::make_unique<TileMaps2DService>(renderer)), nodeLights(std::make_unique<NodeLights2D>()), lighting(std::make_unique<Lighting2DService>(*this)), spriteAnimators(std::make_unique<SpriteAnimators2DService>(*this)) {}
 
 Graphics2DPlugin::~Graphics2DPlugin() = default;
 
@@ -47,6 +49,7 @@ void Graphics2DPlugin::define(core::PluginDefinition& definition) {
     definition.provide(PolygonShapes2DClient::kName, polygons->getObject());
     definition.provide(TileMaps2DClient::kName, tileMaps->getObject());
     definition.provide(lighting2d::Lighting2DClient::kName, lighting->getObject());
+    definition.provide(animation2d::SpriteAnimators2DClient::kName, spriteAnimators->getObject());
     definition.require(nodes::NodesPlugin::kService, nodesObject, core::PluginDefinition::Need::Optional);
     definition.require(text::FontLibrary::kService, fontsObject, core::PluginDefinition::Need::Optional);
 }
@@ -61,6 +64,7 @@ void Graphics2DPlugin::start(core::Engine& engine) {
     canvases->start(engine);
     tileMaps->start(engine);
     lighting->start(engine);
+    spriteAnimators->start(engine);
     engine.getTypes().add<PolygonShape2D>();
     screenCanvas = std::make_unique<ScreenCanvas2D>(renderer);
     composer.addSource(renderer);
@@ -122,6 +126,7 @@ void Graphics2DPlugin::stop(core::Engine& engine) {
     }
 
     screenCanvas.reset();
+    spriteAnimators->stop();
     tileMaps->stop();
     drawLists->stop();
     materials->stop();

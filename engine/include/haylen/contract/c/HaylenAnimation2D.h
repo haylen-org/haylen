@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `6e65855897cf44201b3dbd9aacc8be96bdc220d131d2ed98f60dd34dfad9a9af`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `2185ec84c82a5806f27fcf168ec7c51de31c3dfe8b4a93ca01634833ad363ca8`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -10,7 +10,7 @@
 extern "C" {
 #endif
 
-// The animation of 2D, which the built-in plugin `haylen.animation2d` provides: the kinds of skeleton modifiers that plugins add by name, each of which moves the bones of the characters after their clips, such as a cape that swings, a tail that follows or the poses of a motion capture, the animators of the 2D nodes with their layers, their modifiers, their poses and their events, and the skeletons and the sprite atlases that plugins make while the app runs.
+// The animation of 2D, which the built-in plugin `haylen.animation2d` provides: the kinds of skeleton modifiers that plugins add by name, each of which moves the bones of the characters after their clips, such as a cape that swings, a tail that follows or the poses of a motion capture, the animators of the 2D nodes with their layers, their modifiers, their poses and their events, the skeletons and the sprite atlases that plugins make while the app runs, and the sprite animators, whose frames show in the sprites of the built-in plugin `haylen.graphics2d`, which provides them.
 
 // A place, a turn and a scale, such as those of a bone in the space of its parent, where y grows downward.
 typedef struct HaylenAnimation2DSkeleton2DTransform {
@@ -146,6 +146,75 @@ typedef struct HaylenAnimation2DSpriteAtlases2DOptions {
 // The id of the type of `HaylenAnimation2DSpriteAtlases2DOptions`, the hash of `haylen.animation2d.SpriteAtlases2D.Options`.
 static const uint64_t HAYLEN_ANIMATION2D_SPRITE_ATLASES2D_OPTIONS_TYPE = 0x232396417536B89AULL;
 
+// What an animator reports.
+enum HaylenAnimation2DSpriteAnimators2DEvent { HAYLEN_ANIMATION2D_SPRITE_ANIMATORS2D_EVENT_FRAME = 0, HAYLEN_ANIMATION2D_SPRITE_ANIMATORS2D_EVENT_EVENT = 1, HAYLEN_ANIMATION2D_SPRITE_ANIMATORS2D_EVENT_COMPLETE = 2 };
+
+// What an animator starts with.
+typedef struct HaylenAnimation2DSpriteAnimators2DOptions {
+    HaylenStruct header;
+    HaylenHandle atlas;
+} HaylenAnimation2DSpriteAnimators2DOptions;
+
+// The id of the type of `HaylenAnimation2DSpriteAnimators2DOptions`, the hash of `haylen.animation2d.SpriteAnimators2D.Options`.
+static const uint64_t HAYLEN_ANIMATION2D_SPRITE_ANIMATORS2D_OPTIONS_TYPE = 0x044C4C80CCDFAEB7ULL;
+
+// What an animator plays.
+typedef struct HaylenAnimation2DSpriteAnimators2DState {
+    HaylenStruct header;
+    HaylenString current;
+    uint32_t frame;
+    float time;
+    bool playing;
+    bool finished;
+    uint32_t queuedCount;
+    float speed;
+} HaylenAnimation2DSpriteAnimators2DState;
+
+// The id of the type of `HaylenAnimation2DSpriteAnimators2DState`, the hash of `haylen.animation2d.SpriteAnimators2D.State`.
+static const uint64_t HAYLEN_ANIMATION2D_SPRITE_ANIMATORS2D_STATE_TYPE = 0xC1D11DE03BBFFCF4ULL;
+
+// The frame that an animator shows.
+typedef struct HaylenAnimation2DSpriteAnimators2DFrame {
+    HaylenStruct header;
+    HaylenRect source;
+    HaylenVec2 pivot;
+} HaylenAnimation2DSpriteAnimators2DFrame;
+
+// The id of the type of `HaylenAnimation2DSpriteAnimators2DFrame`, the hash of `haylen.animation2d.SpriteAnimators2D.Frame`.
+static const uint64_t HAYLEN_ANIMATION2D_SPRITE_ANIMATORS2D_FRAME_TYPE = 0x690E76AFB07E97E8ULL;
+
+// A named area of the frame that shows, such as a hitbox.
+typedef struct HaylenAnimation2DSpriteAnimators2DBox {
+    HaylenStruct header;
+    HaylenString name;
+    HaylenRect area;
+} HaylenAnimation2DSpriteAnimators2DBox;
+
+// The id of the type of `HaylenAnimation2DSpriteAnimators2DBox`, the hash of `haylen.animation2d.SpriteAnimators2D.Box`.
+static const uint64_t HAYLEN_ANIMATION2D_SPRITE_ANIMATORS2D_BOX_TYPE = 0x94E5B52BC2028444ULL;
+
+// A named place in the frame that shows, such as a hand or a muzzle.
+typedef struct HaylenAnimation2DSpriteAnimators2DPoint {
+    HaylenStruct header;
+    HaylenString name;
+    HaylenVec2 position;
+} HaylenAnimation2DSpriteAnimators2DPoint;
+
+// The id of the type of `HaylenAnimation2DSpriteAnimators2DPoint`, the hash of `haylen.animation2d.SpriteAnimators2D.Point`.
+static const uint64_t HAYLEN_ANIMATION2D_SPRITE_ANIMATORS2D_POINT_TYPE = 0xCF9C1E95567E566BULL;
+
+// What a listener of an animator hears.
+typedef struct HaylenAnimation2DSpriteAnimators2DMoment {
+    HaylenStruct header;
+    uint32_t event;
+    HaylenString name;
+    float time;
+    uint32_t frame;
+} HaylenAnimation2DSpriteAnimators2DMoment;
+
+// The id of the type of `HaylenAnimation2DSpriteAnimators2DMoment`, the hash of `haylen.animation2d.SpriteAnimators2D.Moment`.
+static const uint64_t HAYLEN_ANIMATION2D_SPRITE_ANIMATORS2D_MOMENT_TYPE = 0x0B9C8787D233FFC3ULL;
+
 // The skeleton of a character: its bones by their indices, each after its parent. It is valid during the call that received it, on the frame thread.
 typedef struct HaylenAnimation2DSkeleton2DTable {
     // Returns how many bones the skeleton holds.
@@ -277,6 +346,59 @@ typedef struct HaylenAnimation2DSpriteAtlases2DTable {
     // Lets an atlas go, whose texture returns once no skeleton, animation or script holds it.
     HaylenResult (*release)(void* self, HaylenHandle atlas, HaylenError* error);
 } HaylenAnimation2DSpriteAtlases2DTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenAnimation2DSpriteAnimators2DTable`.
+static const char HAYLEN_ANIMATION2D_SPRITE_ANIMATORS2D_SERVICE[] = "haylen.animation2d.SpriteAnimators2D";
+
+// The sprite animators, each of which plays named sprite animations and tells the frame that shows, such as the walk of a character of frames or an explosion. An animator moves only when `update` or `step` moves it, and `show` puts its frame on the sprite of a node, while a plugin that draws by itself reads the frame with `getFrame`. It lives until it is released or its owner ends, and for as long as a state graph player or a script holds it.
+typedef struct HaylenAnimation2DSpriteAnimators2DTable {
+    // Makes an animator, which plays nothing until `play`.
+    HaylenResult (*create)(void* self, HaylenOwner owner, const HaylenAnimation2DSpriteAnimators2DOptions* options, HaylenHandle* result, HaylenError* error);
+    // Gives an animator an animation of an atlas under a name, in place of the one of that name, which keeps its time while it plays. Fails with `invalid` for an animation that the atlas lacks.
+    HaylenResult (*add)(void* self, HaylenHandle animator, HaylenString name, HaylenHandle atlas, HaylenString animation, HaylenError* error);
+    // Switches to an animation and clears the queue. The animation that plays already keeps its time. Fails with `invalid` for an animation that the animator lacks.
+    HaylenResult (*play)(void* self, HaylenHandle animator, HaylenString name, HaylenError* error);
+    // Plays an animation from its first frame, also the one that plays already, and clears the queue. Fails with `invalid` for an animation that the animator lacks.
+    HaylenResult (*restart)(void* self, HaylenHandle animator, HaylenString name, HaylenError* error);
+    // Plays an animation once the pass that plays ends, after those that wait already, or at once when nothing plays. Fails with `invalid` for an animation that the animator lacks.
+    HaylenResult (*queue)(void* self, HaylenHandle animator, HaylenString name, HaylenError* error);
+    // Forgets the animations that wait.
+    HaylenResult (*clearQueue)(void* self, HaylenHandle animator, HaylenError* error);
+    // Halts the animation at its frame, which `play` moves again.
+    HaylenResult (*stop)(void* self, HaylenHandle animator, HaylenError* error);
+    // Moves the animation to a time, without events. Fails with `invalid` for a time that is not finite.
+    HaylenResult (*seek)(void* self, HaylenHandle animator, float time, HaylenError* error);
+    // Sets how fast the animations play. Fails with `invalid` for a speed that is not finite.
+    HaylenResult (*setSpeed)(void* self, HaylenHandle animator, float speed, HaylenError* error);
+    // Sets the point that the frames without a pivot of their own stand on. Fails with `invalid` for one that is not finite.
+    HaylenResult (*setPivot)(void* self, HaylenHandle animator, HaylenVec2 pivot, HaylenError* error);
+    // Moves the animation by seconds. Fails with `invalid` for an animation that counts ticks and for seconds that are not finite, and with `failed` for a listener that fails.
+    HaylenResult (*update)(void* self, HaylenHandle animator, float deltaSeconds, HaylenError* error);
+    // Moves an animation that counts ticks, such as in a fighting game with fixed steps. Fails with `invalid` for an animation that counts seconds, and with `failed` for a listener that fails.
+    HaylenResult (*step)(void* self, HaylenHandle animator, uint32_t ticks, HaylenError* error);
+    // Returns what an animator plays, whose text is valid until the animator plays another animation.
+    HaylenResult (*getState)(void* self, HaylenHandle animator, HaylenAnimation2DSpriteAnimators2DState* result, HaylenError* error);
+    // Puts the frame on the component `sprite2d` of a node: its texture, source, size and pivot. The place, the scale, the color and the flips of the sprite stay. Does nothing before the first animation.
+    HaylenResult (*show)(void* self, HaylenHandle animator, uint64_t tree, uint64_t node, HaylenError* error);
+    // Returns the frame that shows, for a plugin that draws it. Fails with `notFound` before the first animation.
+    HaylenResult (*getFrame)(void* self, HaylenHandle animator, HaylenAnimation2DSpriteAnimators2DFrame* result, HaylenError* error);
+    // Returns a handle of the texture that the frame that shows is part of, which stays the same while one atlas gives the animations. Fails with `notFound` before the first animation.
+    HaylenResult (*getTexture)(void* self, HaylenHandle animator, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Hands over the boxes of the frame that shows, placed by the sprite that shows it.
+    HaylenResult (*getBoxes)(void* self, HaylenHandle animator, uint64_t tree, uint64_t node, HaylenSink boxes, HaylenError* error);
+    // Hands over the points of the frame that shows, placed by the sprite that shows it.
+    HaylenResult (*getPoints)(void* self, HaylenHandle animator, uint64_t tree, uint64_t node, HaylenSink points, HaylenError* error);
+    // Makes a player that plays a state graph on the animator, whose animations switch at once. It enters the initial state. Fails with `invalid` for an animation that the animator lacks and for a blend tree.
+    HaylenResult (*makeStateGraphPlayer)(void* self, HaylenHandle animator, HaylenHandle graph, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Calls a listener on every event of a kind of an animator, inside the call that moves it, until the animator is gone or the owner ends. An error of the listener reaches the caller that moves the animator.
+    HaylenResult (*listen)(void* self, HaylenHandle animator, uint32_t event, HaylenCallback heard, HaylenOwner owner, HaylenError* error);
+    // Returns an animator as an object of the registered type `SpriteAnimator2D`, which an event, a result of a method or a value of a module hands to scripts, where it is the `SpriteAnimator2D` of `haylen.animation2d` without a sprite of its own. The object is valid while the handle is.
+    HaylenResult (*getInstance)(void* self, HaylenHandle animator, HaylenInstance* result, HaylenError* error);
+    // Returns a handle of an animator that a script or C++ handed over as an object of the registered type `SpriteAnimator2D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps it takes its handle here. Fails with `invalid` for an object of another type.
+    HaylenResult (*fromInstance)(void* self, HaylenInstance instance, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Lets an animator go, whose sprite keeps the frame that it shows.
+    HaylenResult (*release)(void* self, HaylenHandle animator, HaylenError* error);
+} HaylenAnimation2DSpriteAnimators2DTable;
 
 #ifdef __cplusplus
 }

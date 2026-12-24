@@ -16,6 +16,7 @@
 #include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/RegisteredObjects.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
@@ -41,8 +42,16 @@ haylen::animation2d::SpriteAnimator2D& SpriteAnimator2DBinding::check(lua_State*
     return lua::Userdata::check<haylen::animation2d::SpriteAnimator2D>(L, 1);
 }
 
-haylen::graphics2d::Sprite SpriteAnimator2DBinding::readSprite(lua_State* L) {
+haylen::graphics2d::Sprite SpriteAnimator2DBinding::readSprite(lua_State* L, const haylen::animation2d::SpriteFrame& shown) {
+    const haylen::animation2d::SpriteAnimator2D& animator = check(L);
     lua::Userdata::pushField(L, 1, "sprite");
+    if (lua_isnil(L, -1)) {
+        lua_pop(L, 1);
+        haylen::graphics2d::Sprite sprite;
+        haylen::graphics2d::AtlasRegion2D(shown).apply(sprite, animator.getAnimation(animator.getCurrent()).texture, animator.pivot);
+        return sprite;
+    }
+
     const haylen::nodes::Component* component = lua::Userdata::test<haylen::nodes::Component>(L, -1);
     const haylen::graphics2d::Sprite sprite = component != nullptr ? lua::Runtime::getEngine(L).getService<haylen::graphics2d::Graphics2DPlugin>().getSprite(*component) : lua::Userdata::check<haylen::graphics2d::Sprite>(L, -1);
     lua_pop(L, 1);
@@ -64,7 +73,7 @@ void SpriteAnimator2DBinding::show(lua_State* L) {
         haylen::graphics2d::Sprite target = graphics.getSprite(*component);
         region.apply(target, texture, animator.pivot);
         graphics.setSprite(*component, target);
-    } else {
+    } else if (!lua_isnil(L, -1)) {
         region.apply(lua::Userdata::check<haylen::graphics2d::Sprite>(L, -1), texture, animator.pivot);
     }
 
@@ -145,7 +154,7 @@ int SpriteAnimator2DBinding::step(lua_State* L) {
 // Returns the box of the frame shown with `box(name)`, placed by the sprite as it flips, turns and scales, or nil.
 int SpriteAnimator2DBinding::box(lua_State* L) {
     const haylen::animation2d::SpriteFrame* shown = check(L).getShownFrame();
-    const std::optional<haylen::math::Rect2D> found = shown != nullptr ? haylen::graphics2d::AtlasRegion2D(*shown).getBox(lua::Stack::read<std::string_view>(L, 2), readSprite(L)) : std::nullopt;
+    const std::optional<haylen::math::Rect2D> found = shown != nullptr ? haylen::graphics2d::AtlasRegion2D(*shown).getBox(lua::Stack::read<std::string_view>(L, 2), readSprite(L, *shown)) : std::nullopt;
     if (!found) {
         lua_pushnil(L);
         return 1;
@@ -157,7 +166,7 @@ int SpriteAnimator2DBinding::box(lua_State* L) {
 
 int SpriteAnimator2DBinding::point(lua_State* L) {
     const haylen::animation2d::SpriteFrame* shown = check(L).getShownFrame();
-    const std::optional<haylen::math::Vec2> found = shown != nullptr ? haylen::graphics2d::AtlasRegion2D(*shown).getPoint(lua::Stack::read<std::string_view>(L, 2), readSprite(L)) : std::nullopt;
+    const std::optional<haylen::math::Vec2> found = shown != nullptr ? haylen::graphics2d::AtlasRegion2D(*shown).getPoint(lua::Stack::read<std::string_view>(L, 2), readSprite(L, *shown)) : std::nullopt;
     if (!found) {
         lua_pushnil(L);
         return 1;
@@ -243,6 +252,7 @@ std::shared_ptr<haylen::animation::StateGraphPlayer::Target> SpriteAnimator2DBin
 void SpriteAnimator2DBinding::install(lua_State* L) {
     using Animator = haylen::animation2d::SpriteAnimator2D;
     lua::ClassBuilder<Animator>(L).function("add", &lua::Binding::native<&add>).function("play", &lua::Binding::native<&play>).function("queue", &lua::Binding::native<&queue>).function("clearQueue", &lua::Binding::native<&clearQueue>).property("queuedCount", &lua::Binding::native<&queuedCount>).function("stop", &lua::Binding::native<&stop>).function("seek", &lua::Binding::native<&seek>).function("has", &lua::Binding::native<&has>).function("animation", &lua::Binding::native<&animation>).function("update", &lua::Binding::native<&update>).function("step", &lua::Binding::native<&step>).function("box", &lua::Binding::native<&box>).function("point", &lua::Binding::native<&point>).property("sprite", &lua::Binding::native<&sprite>).property("current", &lua::Binding::native<&current>).property("frame", &lua::Binding::native<&frame>).property("time", &lua::Binding::native<&time>).property("playing", &lua::Binding::native<&playing>).property("finished", &lua::Binding::native<&finished>).field<&Animator::speed>("speed").nestedField<&Animator::pivot, &haylen::math::Vec2::x>("pivotX").nestedField<&Animator::pivot, &haylen::math::Vec2::y>("pivotY").function("on", &lua::Binding::native<&on>).install();
+    lua::RegisteredObjects::add<Animator>(L);
     lua::animation::StateGraphBinding::addTarget(L, lua::Type<Animator>::kName, &makeTarget);
 }
 

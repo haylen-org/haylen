@@ -3,6 +3,7 @@
 #include <memory>
 
 #include "haylen/2d/animation/SpriteAnimator2D.hpp"
+#include "haylen/2d/animation/SpriteFrame.hpp"
 #include "haylen/2d/graphics/Sprite.hpp"
 #include "haylen/animation/StateGraphPlayer.hpp"
 
@@ -21,8 +22,8 @@ class SpriteAnimator2DBinding final {
   private:
     [[nodiscard]] static haylen::animation2d::SpriteAnimator2D& check(lua_State* L);
 
-    // Returns the sprite the animator at index 1 shows its frames on, a copy for a `sprite2d` component.
-    [[nodiscard]] static haylen::graphics2d::Sprite readSprite(lua_State* L);
+    // Returns the sprite the animator at index 1 shows its frames on, a copy for a `sprite2d` component, or one at the origin that shows the frame for an animator that a plugin made, which has no sprite of its own.
+    [[nodiscard]] static haylen::graphics2d::Sprite readSprite(lua_State* L, const haylen::animation2d::SpriteFrame& shown);
 
     // Shows the frame the animator at index 1 plays on its sprite.
     static void show(lua_State* L);

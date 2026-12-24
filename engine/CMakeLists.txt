@@ -161,6 +161,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/graphics/Shape.cpp
   src/2d/graphics/SkeletonComponent2D.cpp
   src/2d/graphics/SkeletonRenderer2D.cpp
+  src/2d/graphics/SpriteAnimators2DService.cpp
   src/2d/graphics/SpriteBatch.cpp
   src/2d/graphics/SpriteBuffer2D.cpp
   src/2d/graphics/SpriteComponent2D.cpp

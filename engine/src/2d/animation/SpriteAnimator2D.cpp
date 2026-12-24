@@ -5,7 +5,13 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/TypeBuilder.hpp"
+
 namespace haylen::animation2d {
+
+void SpriteAnimator2D::describe(core::TypeBuilder<SpriteAnimator2D>& type) {
+    type.name("SpriteAnimator2D");
+}
 
 void SpriteAnimator2D::add(std::string name, SpriteAnimation2D animation) {
     if (name.empty() || animation.frames.empty() || !animation.texture.isValid()) {

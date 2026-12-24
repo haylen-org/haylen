@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 393 of the contract.
+The engine follows version 394 of the contract.
 
 ## The context ai
 
@@ -536,7 +536,7 @@ A parameter of a graph.
 
 ### `haylen.animation.StateGraphPlayers`
 
-A singleton service. The players of state graphs, each of which keeps the values of the parameters and the state of one character and switches the clips of what it plays on. The function `makeStateGraphPlayer` of `haylen.animation2d.Animators2D` and of `haylen.animation3d.Animators3D` makes a player on the animator of a node, and a player that a script made joins with `fromInstance`. A player moves only when `update` moves it, once in each update of the game and before its animator, and it never advances the clips, which the animator does. It lives until it is released or its owner ends, and for as long as a script holds it. The C++ layer calls it through `animation::StateGraphPlayersClient` and implements it through `animation::StateGraphPlayersProvider`.
+A singleton service. The players of state graphs, each of which keeps the values of the parameters and the state of one character and switches the clips of what it plays on. The function `makeStateGraphPlayer` of `haylen.animation2d.Animators2D` and of `haylen.animation3d.Animators3D` makes a player on the animator of a node, that of `haylen.animation2d.SpriteAnimators2D` one on a sprite animator, and a player that a script made joins with `fromInstance`. A player moves only when `update` moves it, once in each update of the game and before its animator, and it never advances the clips, which the animator does. It lives until it is released or its owner ends, and for as long as a script holds it. The C++ layer calls it through `animation::StateGraphPlayersClient` and implements it through `animation::StateGraphPlayersProvider`.
 
 In Lua: Scripts make players with `graph:newPlayer` of a `StateGraph` of `haylen.animation`, which offer the same functions.
 
@@ -587,7 +587,7 @@ What a listener of a player hears.
 
 ## The context animation2d
 
-The animation of 2D, which the built-in plugin `haylen.animation2d` provides: the kinds of skeleton modifiers that plugins add by name, each of which moves the bones of the characters after their clips, such as a cape that swings, a tail that follows or the poses of a motion capture, the animators of the 2D nodes with their layers, their modifiers, their poses and their events, and the skeletons and the sprite atlases that plugins make while the app runs.
+The animation of 2D, which the built-in plugin `haylen.animation2d` provides: the kinds of skeleton modifiers that plugins add by name, each of which moves the bones of the characters after their clips, such as a cape that swings, a tail that follows or the poses of a motion capture, the animators of the 2D nodes with their layers, their modifiers, their poses and their events, the skeletons and the sprite atlases that plugins make while the app runs, and the sprite animators, whose frames show in the sprites of the built-in plugin `haylen.graphics2d`, which provides them.
 
 The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.animation2d`.
 
@@ -821,6 +821,108 @@ What an atlas is made of.
 | `texture` | `handle<graphics.Textures.Texture>` | The texture, which the atlas keeps. |
 | `frames` | `list<struct<Frame>>` | The frames in their order. |
 | `animations` | `list<struct<Animation>>` | The animations. |
+
+### `haylen.animation2d.SpriteAnimators2D`
+
+A singleton service. The sprite animators, each of which plays named sprite animations and tells the frame that shows, such as the walk of a character of frames or an explosion. An animator moves only when `update` or `step` moves it, and `show` puts its frame on the sprite of a node, while a plugin that draws by itself reads the frame with `getFrame`. It lives until it is released or its owner ends, and for as long as a state graph player or a script holds it. The C++ layer calls it through `animation2d::SpriteAnimators2DClient` and implements it through `animation2d::SpriteAnimators2DProvider`.
+
+In Lua: Scripts make sprite animators with `animation2d.newSpriteAnimator` of `haylen.animation2d`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `create(owner: owner, options: struct<Options>)` | `handle<SpriteAnimator2D>` | `frame` | `stale`, `unsupported`, `failed` | Makes an animator, which plays nothing until `play`. |
+| `add(animator: handle<SpriteAnimator2D>, name: string, atlas: handle<SpriteAtlas2D>, animation: string)` | Nothing | `frame` | `invalid`, `stale` | Gives an animator an animation of an atlas under a name, in place of the one of that name, which keeps its time while it plays. Fails with `invalid` for an animation that the atlas lacks. |
+| `play(animator: handle<SpriteAnimator2D>, name: string)` | Nothing | `frame` | `invalid`, `stale` | Switches to an animation and clears the queue. The animation that plays already keeps its time. Fails with `invalid` for an animation that the animator lacks. |
+| `restart(animator: handle<SpriteAnimator2D>, name: string)` | Nothing | `frame` | `invalid`, `stale` | Plays an animation from its first frame, also the one that plays already, and clears the queue. Fails with `invalid` for an animation that the animator lacks. |
+| `queue(animator: handle<SpriteAnimator2D>, name: string)` | Nothing | `frame` | `invalid`, `stale` | Plays an animation once the pass that plays ends, after those that wait already, or at once when nothing plays. Fails with `invalid` for an animation that the animator lacks. |
+| `clearQueue(animator: handle<SpriteAnimator2D>)` | Nothing | `frame` | `stale` | Forgets the animations that wait. |
+| `stop(animator: handle<SpriteAnimator2D>)` | Nothing | `frame` | `stale` | Halts the animation at its frame, which `play` moves again. |
+| `seek(animator: handle<SpriteAnimator2D>, time: f32)` | Nothing | `frame` | `invalid`, `stale` | Moves the animation to a time, without events. Fails with `invalid` for a time that is not finite. |
+| `setSpeed(animator: handle<SpriteAnimator2D>, speed: f32)` | Nothing | `frame` | `invalid`, `stale` | Sets how fast the animations play. Fails with `invalid` for a speed that is not finite. |
+| `setPivot(animator: handle<SpriteAnimator2D>, pivot: vec2)` | Nothing | `frame` | `invalid`, `stale` | Sets the point that the frames without a pivot of their own stand on. Fails with `invalid` for one that is not finite. |
+| `update(animator: handle<SpriteAnimator2D>, deltaSeconds: f32)` | Nothing | `frame` | `invalid`, `stale`, `failed` | Moves the animation by seconds. Fails with `invalid` for an animation that counts ticks and for seconds that are not finite, and with `failed` for a listener that fails. |
+| `step(animator: handle<SpriteAnimator2D>, ticks: u32)` | Nothing | `frame` | `invalid`, `stale`, `failed` | Moves an animation that counts ticks, such as in a fighting game with fixed steps. Fails with `invalid` for an animation that counts seconds, and with `failed` for a listener that fails. |
+| `getState(animator: handle<SpriteAnimator2D>)` | `struct<State>` | `frame` | `stale` | Returns what an animator plays, whose text is valid until the animator plays another animation. |
+| `show(animator: handle<SpriteAnimator2D>, tree: u64, node: u64)` | Nothing | `frame` | `notFound`, `stale` | Puts the frame on the component `sprite2d` of a node: its texture, source, size and pivot. The place, the scale, the color and the flips of the sprite stay. Does nothing before the first animation. |
+| `getFrame(animator: handle<SpriteAnimator2D>)` | `struct<Frame>` | `frame` | `notFound`, `stale` | Returns the frame that shows, for a plugin that draws it. Fails with `notFound` before the first animation. |
+| `getTexture(animator: handle<SpriteAnimator2D>, owner: owner)` | `handle<graphics.Textures.Texture>` | `frame` | `notFound`, `stale`, `failed`, `unsupported` | Returns a handle of the texture that the frame that shows is part of, which stays the same while one atlas gives the animations. Fails with `notFound` before the first animation. |
+| `getBoxes(animator: handle<SpriteAnimator2D>, tree: u64, node: u64, boxes: sink<Box>)` | Nothing | `frame` | `notFound`, `stale` | Hands over the boxes of the frame that shows, placed by the sprite that shows it. |
+| `getPoints(animator: handle<SpriteAnimator2D>, tree: u64, node: u64, points: sink<Point>)` | Nothing | `frame` | `notFound`, `stale` | Hands over the points of the frame that shows, placed by the sprite that shows it. |
+| `makeStateGraphPlayer(animator: handle<SpriteAnimator2D>, graph: handle<animation.StateGraph>, owner: owner)` | `handle<animation.StateGraphPlayer>` | `frame` | `invalid`, `stale`, `unsupported`, `failed` | Makes a player that plays a state graph on the animator, whose animations switch at once. It enters the initial state. Fails with `invalid` for an animation that the animator lacks and for a blend tree. |
+| `listen(animator: handle<SpriteAnimator2D>, event: enum<Event>, heard: callback<Moment>, owner: owner)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Calls a listener on every event of a kind of an animator, inside the call that moves it, until the animator is gone or the owner ends. An error of the listener reaches the caller that moves the animator. |
+| `getInstance(animator: handle<SpriteAnimator2D>)` | `instance` | `frame` | `stale` | Returns an animator as an object of the registered type `SpriteAnimator2D`, which an event, a result of a method or a value of a module hands to scripts, where it is the `SpriteAnimator2D` of `haylen.animation2d` without a sprite of its own. The object is valid while the handle is. |
+| `fromInstance(instance: instance, owner: owner)` | `handle<SpriteAnimator2D>` | `frame` | `invalid`, `stale` | Returns a handle of an animator that a script or C++ handed over as an object of the registered type `SpriteAnimator2D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps it takes its handle here. Fails with `invalid` for an object of another type. |
+| `release(animator: handle<SpriteAnimator2D>)` | Nothing | `frame` | `stale` | Lets an animator go, whose sprite keeps the frame that it shows. |
+
+#### The enum `SpriteAnimators2D.Event` of animation2d
+
+What an animator reports.
+
+| Value | Description |
+| --- | --- |
+| `frame` | The time entered a frame. |
+| `event` | The time entered a frame with an event, such as a footstep. |
+| `complete` | An animation that plays once reached its end. |
+
+#### The struct `SpriteAnimators2D.Options` of animation2d
+
+What an animator starts with.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `atlas` | `handle<SpriteAtlas2D>` | The atlas whose animations the animator plays by their names, or 0 for an animator that `add` fills. |
+
+#### The struct `SpriteAnimators2D.State` of animation2d
+
+What an animator plays.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `current` | `string` | The name of the animation, or an empty text before the first one. |
+| `frame` | `u32` | The frame that shows, counted from 0. |
+| `time` | `f32` | The time in the animation, in seconds, or in ticks for an animation that counts them. |
+| `playing` | `bool` | Whether the animation moves, which `stop` and the end of an animation that plays once make false. |
+| `finished` | `bool` | Whether an animation that plays once reached its end. |
+| `queuedCount` | `u32` | How many animations wait in the queue. |
+| `speed` | `f32` | How fast the animations play. |
+
+#### The struct `SpriteAnimators2D.Frame` of animation2d
+
+The frame that an animator shows.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `source` | `rect` | The part of the texture that the frame keeps, in pixels, whose size is the size of the sprite. |
+| `pivot` | `vec2` | The point that the frame stands on, as a share of its source, so trimmed frames stay in place. |
+
+#### The struct `SpriteAnimators2D.Box` of animation2d
+
+A named area of the frame that shows, such as a hitbox.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The name. |
+| `area` | `rect` | The area in the space of the node, as its sprite is placed, sized, turned and flipped, which holds the corners of a turned one. |
+
+#### The struct `SpriteAnimators2D.Point` of animation2d
+
+A named place in the frame that shows, such as a hand or a muzzle.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The name. |
+| `position` | `vec2` | The place in the space of the node, as its sprite is placed, sized, turned and flipped. |
+
+#### The struct `SpriteAnimators2D.Moment` of animation2d
+
+What a listener of an animator hears.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `event` | `enum<Event>` | What happened. |
+| `name` | `string` | The name of the event, or of the animation. |
+| `time` | `f32` | The time in the animation, in seconds or in ticks. |
+| `frame` | `u32` | The frame that the time entered, counted from 0, or the last one for an animation that ended. |
 
 ## The context animation3d
 

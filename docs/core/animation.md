@@ -208,7 +208,7 @@ Plugins of every language that calls C make and play state graphs through two se
 | `haylen.animation.StateGraphs` | Makes a graph from the JSON of a [`.animgraph`](../lua-api/animation.md#state-graph-descriptions) file and tells its states and its parameters. |
 | `haylen.animation.StateGraphPlayers` | Sets the parameters and fires the triggers of a player, moves it, enters a state or travels to one, tells where it stands and calls listeners on its changes of state. |
 
-The function `makeStateGraphPlayer` of `haylen.animation2d.Animators2D` and of `haylen.animation3d.Animators3D` makes the player of a character, so the code of a plugin is the same in both dimensions. A player moves only when its owner calls `update`, once in each update of the game and before the animator moves, such as in a hook of the stage `haylen.stage.preUpdate`:
+The function `makeStateGraphPlayer` of `haylen.animation2d.Animators2D`, `haylen.animation2d.SpriteAnimators2D` and `haylen.animation3d.Animators3D` makes the player of a character, so the code of a plugin is the same in both dimensions. A player moves only when its owner calls `update`, once in each update of the game and before the animator moves, such as in a hook of the stage `haylen.stage.preUpdate`:
 
 ```cpp
 #include "haylen/3d/animation/Animators3DClient.hpp"

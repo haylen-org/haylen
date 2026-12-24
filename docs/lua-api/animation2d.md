@@ -283,7 +283,7 @@ scene.push({
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
-| `sprite` | Sprite or Component | read | The sprite, or the `sprite2d` component, that shows the frames. |
+| `sprite` | Sprite, Component or nil | read | The sprite, or the `sprite2d` component, that shows the frames, or `nil` for an animator that a plugin made and shows itself. |
 | `current` | string or nil | read | The name of the current animation, or `nil` before the first `play`. |
 | `frame` | integer | read | The current frame number, counted from 1. |
 | `time` | number | read | The seconds the current animation has played, scaled by `speed`. |
@@ -432,7 +432,7 @@ scene.push({
 
 ### animator:box(name)
 
-Returns the box `name` of the current frame as a `Rect2D` in the coordinates of the sprite of the animator. The box is placed, sized, scaled, turned and flipped as the sprite draws. A turned box returns the rectangle around its corners. A frame without such a box returns `nil`.
+Returns the box `name` of the current frame as a `Rect2D` in the coordinates of the sprite of the animator. The box is placed, sized, scaled, turned and flipped as the sprite draws. A turned box returns the rectangle around its corners. A frame without such a box returns `nil`. An animator without a sprite gives the box around the origin.
 
 ### animator:point(name)
 

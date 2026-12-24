@@ -105,6 +105,7 @@ void Animation2DPlugin::start(core::Engine& engine) {
 
     engine.getTypes().add<SpriteAtlas>();
     engine.getTypes().add<Skeleton2D>();
+    engine.getTypes().add<SpriteAnimator2D>();
     manager.addKind<std::shared_ptr<SpriteAtlas>, SpriteAtlas>("spriteAtlas2d", engine.getTypes(), [](SpriteAtlas& atlas, const assets::Manager::Request&) { return atlas.shared_from_this(); });
     manager.addKind<std::shared_ptr<Skeleton2D>, Skeleton2D>("skeleton2d", engine.getTypes(), [](Skeleton2D& skeleton, const assets::Manager::Request&) { return skeleton.shared_from_this(); });
     // clang-format on

@@ -1,6 +1,6 @@
 {
   "context": "animation2d",
-  "documentation": "The animation of 2D, which the built-in plugin `haylen.animation2d` provides: the kinds of skeleton modifiers that plugins add by name, each of which moves the bones of the characters after their clips, such as a cape that swings, a tail that follows or the poses of a motion capture, the animators of the 2D nodes with their layers, their modifiers, their poses and their events, and the skeletons and the sprite atlases that plugins make while the app runs.",
+  "documentation": "The animation of 2D, which the built-in plugin `haylen.animation2d` provides: the kinds of skeleton modifiers that plugins add by name, each of which moves the bones of the characters after their clips, such as a cape that swings, a tail that follows or the poses of a motion capture, the animators of the 2D nodes with their layers, their modifiers, their poses and their events, the skeletons and the sprite atlases that plugins make while the app runs, and the sprite animators, whose frames show in the sprites of the built-in plugin `haylen.graphics2d`, which provides them.",
   "luaModules": [
     "haylen.animation2d"
   ],
@@ -1422,6 +1422,698 @@
               "name": "atlas",
               "type": "handle<SpriteAtlas2D>",
               "documentation": "The handle."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "SpriteAnimators2D",
+      "kind": "singleton",
+      "documentation": "The sprite animators, each of which plays named sprite animations and tells the frame that shows, such as the walk of a character of frames or an explosion. An animator moves only when `update` or `step` moves it, and `show` puts its frame on the sprite of a node, while a plugin that draws by itself reads the frame with `getFrame`. It lives until it is released or its owner ends, and for as long as a state graph player or a script holds it.",
+      "lua": {
+        "reason": "Scripts make sprite animators with `animation2d.newSpriteAnimator` of `haylen.animation2d`."
+      },
+      "enums": [
+        {
+          "name": "Event",
+          "documentation": "What an animator reports.",
+          "values": [
+            {
+              "name": "frame",
+              "documentation": "The time entered a frame."
+            },
+            {
+              "name": "event",
+              "documentation": "The time entered a frame with an event, such as a footstep."
+            },
+            {
+              "name": "complete",
+              "documentation": "An animation that plays once reached its end."
+            }
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Options",
+          "documentation": "What an animator starts with.",
+          "fields": [
+            {
+              "name": "atlas",
+              "type": "handle<SpriteAtlas2D>",
+              "documentation": "The atlas whose animations the animator plays by their names, or 0 for an animator that `add` fills."
+            }
+          ]
+        },
+        {
+          "name": "State",
+          "documentation": "What an animator plays.",
+          "fields": [
+            {
+              "name": "current",
+              "type": "string",
+              "documentation": "The name of the animation, or an empty text before the first one."
+            },
+            {
+              "name": "frame",
+              "type": "u32",
+              "documentation": "The frame that shows, counted from 0."
+            },
+            {
+              "name": "time",
+              "type": "f32",
+              "documentation": "The time in the animation, in seconds, or in ticks for an animation that counts them."
+            },
+            {
+              "name": "playing",
+              "type": "bool",
+              "documentation": "Whether the animation moves, which `stop` and the end of an animation that plays once make false."
+            },
+            {
+              "name": "finished",
+              "type": "bool",
+              "documentation": "Whether an animation that plays once reached its end."
+            },
+            {
+              "name": "queuedCount",
+              "type": "u32",
+              "documentation": "How many animations wait in the queue."
+            },
+            {
+              "name": "speed",
+              "type": "f32",
+              "documentation": "How fast the animations play."
+            }
+          ]
+        },
+        {
+          "name": "Frame",
+          "documentation": "The frame that an animator shows.",
+          "fields": [
+            {
+              "name": "source",
+              "type": "rect",
+              "documentation": "The part of the texture that the frame keeps, in pixels, whose size is the size of the sprite."
+            },
+            {
+              "name": "pivot",
+              "type": "vec2",
+              "documentation": "The point that the frame stands on, as a share of its source, so trimmed frames stay in place."
+            }
+          ]
+        },
+        {
+          "name": "Box",
+          "documentation": "A named area of the frame that shows, such as a hitbox.",
+          "fields": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name."
+            },
+            {
+              "name": "area",
+              "type": "rect",
+              "documentation": "The area in the space of the node, as its sprite is placed, sized, turned and flipped, which holds the corners of a turned one."
+            }
+          ]
+        },
+        {
+          "name": "Point",
+          "documentation": "A named place in the frame that shows, such as a hand or a muzzle.",
+          "fields": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name."
+            },
+            {
+              "name": "position",
+              "type": "vec2",
+              "documentation": "The place in the space of the node, as its sprite is placed, sized, turned and flipped."
+            }
+          ]
+        },
+        {
+          "name": "Moment",
+          "documentation": "What a listener of an animator hears.",
+          "fields": [
+            {
+              "name": "event",
+              "type": "enum<Event>",
+              "documentation": "What happened."
+            },
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the event, or of the animation."
+            },
+            {
+              "name": "time",
+              "type": "f32",
+              "documentation": "The time in the animation, in seconds or in ticks."
+            },
+            {
+              "name": "frame",
+              "type": "u32",
+              "documentation": "The frame that the time entered, counted from 0, or the last one for an animation that ended."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "create",
+          "documentation": "Makes an animator, which plays nothing until `play`.",
+          "thread": "frame",
+          "errors": [
+            "stale",
+            "unsupported",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the animator, or 0 to keep it until it is released."
+            },
+            {
+              "name": "options",
+              "type": "struct<Options>",
+              "documentation": "What it starts with."
+            }
+          ],
+          "returns": {
+            "type": "handle<SpriteAnimator2D>",
+            "documentation": "The animator."
+          }
+        },
+        {
+          "name": "add",
+          "documentation": "Gives an animator an animation of an atlas under a name, in place of the one of that name, which keeps its time while it plays. Fails with `invalid` for an animation that the atlas lacks.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "animator",
+              "type": "handle<SpriteAnimator2D>",
+              "documentation": "The animator."
+            },
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name that `play` takes."
+            },
+            {
+              "name": "atlas",
+              "type": "handle<SpriteAtlas2D>",
+              "documentation": "The atlas, one of `SpriteAtlases2D`."
+            },
+            {
+              "name": "animation",
+              "type": "string",
+              "documentation": "The name of the animation in the atlas."
+            }
+          ]
+        },
+        {
+          "name": "play",
+          "documentation": "Switches to an animation and clears the queue. The animation that plays already keeps its time. Fails with `invalid` for an animation that the animator lacks.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "animator",
+              "type": "handle<SpriteAnimator2D>",
+              "documentation": "The animator."
+            },
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the animation."
+            }
+          ]
+        },
+        {
+          "name": "restart",
+          "documentation": "Plays an animation from its first frame, also the one that plays already, and clears the queue. Fails with `invalid` for an animation that the animator lacks.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "animator",
+              "type": "handle<SpriteAnimator2D>",
+              "documentation": "The animator."
+            },
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the animation."
+            }
+          ]
+        },
+        {
+          "name": "queue",
+          "documentation": "Plays an animation once the pass that plays ends, after those that wait already, or at once when nothing plays. Fails with `invalid` for an animation that the animator lacks.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "animator",
+              "type": "handle<SpriteAnimator2D>",
+              "documentation": "The animator."
+            },
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the animation."
+            }
+          ]
+        },
+        {
+          "name": "clearQueue",
+          "documentation": "Forgets the animations that wait.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "animator",
+              "type": "handle<SpriteAnimator2D>",
+              "documentation": "The animator."
+            }
+          ]
+        },
+        {
+          "name": "stop",
+          "documentation": "Halts the animation at its frame, which `play` moves again.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "animator",
+              "type": "handle<SpriteAnimator2D>",
+              "documentation": "The animator."
+            }
+          ]
+        },
+        {
+          "name": "seek",
+          "documentation": "Moves the animation to a time, without events. Fails with `invalid` for a time that is not finite.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "animator",
+              "type": "handle<SpriteAnimator2D>",
+              "documentation": "The animator."
+            },
+            {
+              "name": "time",
+              "type": "f32",
+              "documentation": "The time, in seconds, or in ticks for an animation that counts them."
+            }
+          ]
+        },
+        {
+          "name": "setSpeed",
+          "documentation": "Sets how fast the animations play. Fails with `invalid` for a speed that is not finite.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "animator",
+              "type": "handle<SpriteAnimator2D>",
+              "documentation": "The animator."
+            },
+            {
+              "name": "speed",
+              "type": "f32",
+              "documentation": "The speed, 1 at first, or below 0 to play backward."
+            }
+          ]
+        },
+        {
+          "name": "setPivot",
+          "documentation": "Sets the point that the frames without a pivot of their own stand on. Fails with `invalid` for one that is not finite.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "animator",
+              "type": "handle<SpriteAnimator2D>",
+              "documentation": "The animator."
+            },
+            {
+              "name": "pivot",
+              "type": "vec2",
+              "documentation": "The point as a share of the untrimmed frame, its middle at first."
+            }
+          ]
+        },
+        {
+          "name": "update",
+          "documentation": "Moves the animation by seconds. Fails with `invalid` for an animation that counts ticks and for seconds that are not finite, and with `failed` for a listener that fails.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "animator",
+              "type": "handle<SpriteAnimator2D>",
+              "documentation": "The animator."
+            },
+            {
+              "name": "deltaSeconds",
+              "type": "f32",
+              "documentation": "The seconds of the update."
+            }
+          ]
+        },
+        {
+          "name": "step",
+          "documentation": "Moves an animation that counts ticks, such as in a fighting game with fixed steps. Fails with `invalid` for an animation that counts seconds, and with `failed` for a listener that fails.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "animator",
+              "type": "handle<SpriteAnimator2D>",
+              "documentation": "The animator."
+            },
+            {
+              "name": "ticks",
+              "type": "u32",
+              "documentation": "The ticks."
+            }
+          ]
+        },
+        {
+          "name": "getState",
+          "documentation": "Returns what an animator plays, whose text is valid until the animator plays another animation.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "animator",
+              "type": "handle<SpriteAnimator2D>",
+              "documentation": "The animator."
+            }
+          ],
+          "returns": {
+            "type": "struct<State>",
+            "documentation": "What it plays."
+          }
+        },
+        {
+          "name": "show",
+          "documentation": "Puts the frame on the component `sprite2d` of a node: its texture, source, size and pivot. The place, the scale, the color and the flips of the sprite stay. Does nothing before the first animation.",
+          "thread": "frame",
+          "errors": [
+            "notFound",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "animator",
+              "type": "handle<SpriteAnimator2D>",
+              "documentation": "The animator."
+            },
+            {
+              "name": "tree",
+              "type": "u64",
+              "documentation": "The key of the tree, as `haylen.nodes.Trees` names it."
+            },
+            {
+              "name": "node",
+              "type": "u64",
+              "documentation": "The key of the node."
+            }
+          ]
+        },
+        {
+          "name": "getFrame",
+          "documentation": "Returns the frame that shows, for a plugin that draws it. Fails with `notFound` before the first animation.",
+          "thread": "frame",
+          "errors": [
+            "notFound",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "animator",
+              "type": "handle<SpriteAnimator2D>",
+              "documentation": "The animator."
+            }
+          ],
+          "returns": {
+            "type": "struct<Frame>",
+            "documentation": "The frame."
+          }
+        },
+        {
+          "name": "getTexture",
+          "documentation": "Returns a handle of the texture that the frame that shows is part of, which stays the same while one atlas gives the animations. Fails with `notFound` before the first animation.",
+          "thread": "frame",
+          "errors": [
+            "notFound",
+            "stale",
+            "failed",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "animator",
+              "type": "handle<SpriteAnimator2D>",
+              "documentation": "The animator."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end releases the handle, or 0 for one that stays until it is released."
+            }
+          ],
+          "returns": {
+            "type": "handle<graphics.Textures.Texture>",
+            "documentation": "The texture, which `haylen.graphics.Textures` releases."
+          }
+        },
+        {
+          "name": "getBoxes",
+          "documentation": "Hands over the boxes of the frame that shows, placed by the sprite that shows it.",
+          "thread": "frame",
+          "errors": [
+            "notFound",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "animator",
+              "type": "handle<SpriteAnimator2D>",
+              "documentation": "The animator."
+            },
+            {
+              "name": "tree",
+              "type": "u64",
+              "documentation": "The key of the tree, as `haylen.nodes.Trees` names it."
+            },
+            {
+              "name": "node",
+              "type": "u64",
+              "documentation": "The key of the node whose component `sprite2d` shows the animator, or 0 for a sprite at the origin that is neither turned nor flipped, whose tree is not read."
+            },
+            {
+              "name": "boxes",
+              "type": "sink<Box>",
+              "documentation": "Receives each box."
+            }
+          ]
+        },
+        {
+          "name": "getPoints",
+          "documentation": "Hands over the points of the frame that shows, placed by the sprite that shows it.",
+          "thread": "frame",
+          "errors": [
+            "notFound",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "animator",
+              "type": "handle<SpriteAnimator2D>",
+              "documentation": "The animator."
+            },
+            {
+              "name": "tree",
+              "type": "u64",
+              "documentation": "The key of the tree, as `haylen.nodes.Trees` names it."
+            },
+            {
+              "name": "node",
+              "type": "u64",
+              "documentation": "The key of the node whose component `sprite2d` shows the animator, or 0 for a sprite at the origin that is neither turned nor flipped, whose tree is not read."
+            },
+            {
+              "name": "points",
+              "type": "sink<Point>",
+              "documentation": "Receives each point."
+            }
+          ]
+        },
+        {
+          "name": "makeStateGraphPlayer",
+          "documentation": "Makes a player that plays a state graph on the animator, whose animations switch at once. It enters the initial state. Fails with `invalid` for an animation that the animator lacks and for a blend tree.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "animator",
+              "type": "handle<SpriteAnimator2D>",
+              "documentation": "The animator."
+            },
+            {
+              "name": "graph",
+              "type": "handle<animation.StateGraph>",
+              "documentation": "The graph, one of `haylen.animation.StateGraphs`."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the player, or 0 to keep it until it is released."
+            }
+          ],
+          "returns": {
+            "type": "handle<animation.StateGraphPlayer>",
+            "documentation": "The player, which `haylen.animation.StateGraphPlayers` moves and releases."
+          }
+        },
+        {
+          "name": "listen",
+          "documentation": "Calls a listener on every event of a kind of an animator, inside the call that moves it, until the animator is gone or the owner ends. An error of the listener reaches the caller that moves the animator.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "animator",
+              "type": "handle<SpriteAnimator2D>",
+              "documentation": "The animator."
+            },
+            {
+              "name": "event",
+              "type": "enum<Event>",
+              "documentation": "The kind of the event."
+            },
+            {
+              "name": "heard",
+              "type": "callback<Moment>",
+              "documentation": "The listener."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the listener, or 0 for the life of the animator."
+            }
+          ]
+        },
+        {
+          "name": "getInstance",
+          "documentation": "Returns an animator as an object of the registered type `SpriteAnimator2D`, which an event, a result of a method or a value of a module hands to scripts, where it is the `SpriteAnimator2D` of `haylen.animation2d` without a sprite of its own. The object is valid while the handle is.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "animator",
+              "type": "handle<SpriteAnimator2D>",
+              "documentation": "The animator."
+            }
+          ],
+          "returns": {
+            "type": "instance",
+            "documentation": "The object."
+          }
+        },
+        {
+          "name": "fromInstance",
+          "documentation": "Returns a handle of an animator that a script or C++ handed over as an object of the registered type `SpriteAnimator2D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps it takes its handle here. Fails with `invalid` for an object of another type.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "instance",
+              "type": "instance",
+              "documentation": "The object."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end releases the handle, or 0 for one that stays until `release`."
+            }
+          ],
+          "returns": {
+            "type": "handle<SpriteAnimator2D>",
+            "documentation": "The handle."
+          }
+        },
+        {
+          "name": "release",
+          "documentation": "Lets an animator go, whose sprite keeps the frame that it shows.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "animator",
+              "type": "handle<SpriteAnimator2D>",
+              "documentation": "The animator."
             }
           ]
         }

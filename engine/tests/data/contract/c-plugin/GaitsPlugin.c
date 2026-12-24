@@ -8,10 +8,10 @@
 #include "haylen/contract/c/HaylenAnimation3D.h"
 #include "haylen/contract/c/HaylenCore.h"
 
-// The services that the plugin requires, and the characters that it moves, one of each dimension.
-enum { GAITS_REQUIREMENTS = 5, GAITS_CHARACTERS = 2 };
+// The services that the plugin requires, and the characters that it moves, one of each kind.
+enum { GAITS_REQUIREMENTS = 6, GAITS_CHARACTERS = 3 };
 
-// What the plugin keeps for one engine, which its definition points to: the services that it provides and requires, its hook, the owner of what it makes and hears, its graph, the players of its characters and the changes of state it heard.
+// What the plugin keeps for one engine, which its definition points to: the services that it provides and requires, its hook, the owner of what it makes and hears, its graph, the players of its characters, its sprite animator with the node that shows it, and the changes of state and the steps it heard.
 typedef struct GaitsState {
     HaylenServiceProvision provisions[1];
     HaylenServiceRequirement requirements[GAITS_REQUIREMENTS];
@@ -21,11 +21,16 @@ typedef struct GaitsState {
     HaylenObject players;
     HaylenObject animators2D;
     HaylenObject animators3D;
+    HaylenObject spriteAnimators;
     HaylenOwner owner;
     HaylenHandle graph;
     HaylenHandle characters[GAITS_CHARACTERS];
     uint32_t count;
+    HaylenHandle sprite;
+    uint64_t spriteTree;
+    uint64_t spriteNode;
     uint32_t changes;
+    uint32_t steps;
 } GaitsState;
 
 static HaylenString gaitsText(const char* text) {
@@ -66,6 +71,43 @@ static HaylenResult gaitsPlayOn3D(void* self, uint64_t tree, uint64_t node, Hayl
     const HaylenAnimation3DAnimators3DTable* animators = (const HaylenAnimation3DAnimators3DTable*)state->animators3D.table;
     HaylenHandle player = 0;
     const HaylenResult result = animators->makeStateGraphPlayer(state->animators3D.self, tree, node, state->graph, state->owner, &player, error);
+    return result == HAYLEN_RESULT_OK ? gaitsKeep(state, player, error) : result;
+}
+
+static HaylenResult gaitsHearStep(void* user, const HaylenStruct* arguments, HaylenError* error) {
+    GaitsState* state = (GaitsState*)user;
+    const HaylenAnimation2DSpriteAnimators2DMoment* moment = (const HaylenAnimation2DSpriteAnimators2DMoment*)arguments;
+    (void)error;
+    if (moment->name.size == 4 && memcmp(moment->name.data, "step", 4) == 0) {
+        ++state->steps;
+    }
+
+    return HAYLEN_RESULT_OK;
+}
+
+static HaylenResult gaitsPlayOnSprite(void* self, uint64_t tree, uint64_t node, HaylenHandle atlas, HaylenError* error) {
+    GaitsState* state = (GaitsState*)self;
+    const HaylenAnimation2DSpriteAnimators2DTable* animators = (const HaylenAnimation2DSpriteAnimators2DTable*)state->spriteAnimators.table;
+    const HaylenCallback hear = {gaitsHearStep, state, NULL};
+    HaylenAnimation2DSpriteAnimators2DOptions options;
+    HaylenHandle player = 0;
+    HaylenResult result = HAYLEN_RESULT_OK;
+    memset(&options, 0, sizeof options);
+    options.header.type = HAYLEN_ANIMATION2D_SPRITE_ANIMATORS2D_OPTIONS_TYPE;
+    options.atlas = atlas;
+    result = animators->create(state->spriteAnimators.self, state->owner, &options, &state->sprite, error);
+    if (result != HAYLEN_RESULT_OK) {
+        return result;
+    }
+
+    state->spriteTree = tree;
+    state->spriteNode = node;
+    result = animators->listen(state->spriteAnimators.self, state->sprite, HAYLEN_ANIMATION2D_SPRITE_ANIMATORS2D_EVENT_EVENT, hear, state->owner, error);
+    if (result != HAYLEN_RESULT_OK) {
+        return result;
+    }
+
+    result = animators->makeStateGraphPlayer(state->spriteAnimators.self, state->sprite, state->graph, state->owner, &player, error);
     return result == HAYLEN_RESULT_OK ? gaitsKeep(state, player, error) : result;
 }
 
@@ -114,17 +156,28 @@ static uint32_t gaitsCountChanges(void* self) {
     return state->changes;
 }
 
-// Moves the players before the animators of the frame move.
+static uint32_t gaitsCountSteps(void* self) {
+    const GaitsState* state = (const GaitsState*)self;
+    return state->steps;
+}
+
+// Moves the players before the animators of the frame move, and then the sprite animator, whose frame the node shows.
 static HaylenResult gaitsUpdate(void* self, const HaylenStageContext* context, HaylenError* error) {
     const GaitsState* state = (const GaitsState*)self;
     const HaylenAnimationStateGraphPlayersTable* players = (const HaylenAnimationStateGraphPlayersTable*)state->players.table;
+    const HaylenAnimation2DSpriteAnimators2DTable* sprites = (const HaylenAnimation2DSpriteAnimators2DTable*)state->spriteAnimators.table;
     HaylenResult result = HAYLEN_RESULT_OK;
     uint32_t index = 0;
     for (index = 0; index < state->count && result == HAYLEN_RESULT_OK; ++index) {
         result = players->update(state->players.self, state->characters[index], (float)context->delta, error);
     }
 
-    return result;
+    if (result != HAYLEN_RESULT_OK || state->sprite == 0) {
+        return result;
+    }
+
+    result = sprites->update(state->spriteAnimators.self, state->sprite, (float)context->delta, error);
+    return result == HAYLEN_RESULT_OK ? sprites->show(state->spriteAnimators.self, state->sprite, state->spriteTree, state->spriteNode, error) : result;
 }
 
 static HaylenResult gaitsStart(void* self, const HaylenKernel* kernel, HaylenError* error) {
@@ -157,6 +210,7 @@ static void gaitsStop(void* self) {
     const HaylenCoreLifetimesTable* lifetimes = (const HaylenCoreLifetimesTable*)state->lifetimes.table;
     lifetimes->end(state->lifetimes.self, state->owner);
     state->count = 0;
+    state->sprite = 0;
 }
 
 static void gaitsRelease(void* self) {
@@ -165,7 +219,7 @@ static void gaitsRelease(void* self) {
 
 // The state of each definition holds everything that the definition points to, which `gaitsRelease` frees.
 HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_gaits(const HaylenKernel* kernel, HaylenPluginDefinition* definition) {
-    static const TestGaitsTable table = {gaitsPlayOn2D, gaitsPlayOn3D, gaitsSetSpeed, gaitsRest, gaitsHalt, gaitsCountChanges};
+    static const TestGaitsTable table = {gaitsPlayOn2D, gaitsPlayOn3D, gaitsPlayOnSprite, gaitsSetSpeed, gaitsRest, gaitsHalt, gaitsCountChanges, gaitsCountSteps};
     GaitsState* state = (GaitsState*)calloc(1, sizeof *state);
     (void)kernel;
     if (state == NULL) {
@@ -186,6 +240,8 @@ HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_gaits(const HaylenKernel* kern
     state->requirements[3].resolved = &state->animators2D;
     state->requirements[4].service = gaitsText(HAYLEN_ANIMATION3D_ANIMATORS3D_SERVICE);
     state->requirements[4].resolved = &state->animators3D;
+    state->requirements[5].service = gaitsText(HAYLEN_ANIMATION2D_SPRITE_ANIMATORS2D_SERVICE);
+    state->requirements[5].resolved = &state->spriteAnimators;
 
     state->stages[0].stage = gaitsText(HAYLEN_STAGE_PRE_UPDATE);
     state->stages[0].run = gaitsUpdate;

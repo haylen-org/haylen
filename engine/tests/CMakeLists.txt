@@ -12,6 +12,7 @@ set(HAYLEN_TEST_SOURCES
   2d/animation/Skeletons2DServiceTests.cpp
   2d/animation/SkeletonModifier2DTests.cpp
   2d/animation/SpriteAnimation2DTests.cpp
+  2d/animation/SpriteAnimators2DServiceTests.cpp
   2d/animation/SpriteAtlasTests.cpp
   2d/graphics/AnimatedBatch2DTests.cpp
   2d/graphics/AtlasRegion2DTests.cpp

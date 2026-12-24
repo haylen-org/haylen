@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `81deaa292340c28e4dffd88b6b742748b9691147b8ad877c7a71c51c58cd3ad4`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `b8e1e1ec0199dd15b3d0835d4ac62e9138cb172b307c04442101b735104407f3`.
 #pragma once
 
 #include <array>
@@ -14,7 +14,7 @@
 
 namespace haylen::animation {
 
-// The client of the service `haylen.animation.StateGraphPlayers`, which calls the table of its provider. The players of state graphs, each of which keeps the values of the parameters and the state of one character and switches the clips of what it plays on. The function `makeStateGraphPlayer` of `haylen.animation2d.Animators2D` and of `haylen.animation3d.Animators3D` makes a player on the animator of a node, and a player that a script made joins with `fromInstance`. A player moves only when `update` moves it, once in each update of the game and before its animator, and it never advances the clips, which the animator does. It lives until it is released or its owner ends, and for as long as a script holds it.
+// The client of the service `haylen.animation.StateGraphPlayers`, which calls the table of its provider. The players of state graphs, each of which keeps the values of the parameters and the state of one character and switches the clips of what it plays on. The function `makeStateGraphPlayer` of `haylen.animation2d.Animators2D` and of `haylen.animation3d.Animators3D` makes a player on the animator of a node, that of `haylen.animation2d.SpriteAnimators2D` one on a sprite animator, and a player that a script made joins with `fromInstance`. A player moves only when `update` moves it, once in each update of the game and before its animator, and it never advances the clips, which the animator does. It lives until it is released or its owner ends, and for as long as a script holds it.
 class StateGraphPlayersClient final {
   public:
     // What a player reports.
