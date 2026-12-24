@@ -96,7 +96,8 @@ function Tour.browseCar()
             error('The car must list every tab and the newest albums with their pictures.')
         end
         Car.command({command = 'playItem', item = songs[3].id})
-        if Player.current().id ~= Catalog.find(albums[1].id).tracks[3].id or Player.index ~= 3 then
+        local tracks = Catalog.find(albums[1].id).tracks
+        if Player.current().id ~= tracks[3].id or #Player.queue ~= #tracks then
             error('A song that the car plays must play its album from that song.')
         end
         log.info(string.format('The car lists %d tabs, %d albums and %d songs of "%s".', #tabs, #albums, #songs, albums[1].title))

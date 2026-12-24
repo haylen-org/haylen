@@ -44,6 +44,7 @@ function NowPlaying:init(params)
     self.camera = graphics2d.newCamera()
     self.camera.anchor = 'topLeft'
     self.low, self.high = math2d.color(Style.color.violet), math2d.color(Style.color.pink)
+    self.bar, self.barStyle = {0, 0, 0, 0}, {}
     self.colors = {}
     for index = 1, NowPlaying.bars do
         self.colors[index] = math2d.color(0, 0, 0, 1)
@@ -132,7 +133,7 @@ function NowPlaying:layoutChanged(wide)
             ui.spacer{grow = 1},
             ui.icon{image = Shell.icon('volume'), size = 26, color = 'textMuted'},
             ui.slider{id = 'volume', value = audio.busVolume('music'), min = 0, max = 1, width = 180, accessibilityLabel = 'Volume', onChange = function(event)
-                audio.setBusVolume('music', event.value)
+                Shell.setVolume(event.value)
             end},
         },
     }
@@ -147,6 +148,7 @@ function NowPlaying:layoutChanged(wide)
         body = Shell.centered(600, ui.column{gap = space.m, padding = {space.xs, space.l, space.l, space.l}, art, controls}, 1)
     end
     self.gui:replaceChildren('root', {top, body})
+    self.shownSecond, self.shownValue = nil, nil
     self:showSong()
 end
 
@@ -295,15 +297,20 @@ function NowPlaying:render()
     local barWidth = (width - gap * (count - 1)) / count
     local base = height * 0.78
     local low, high = self.low, self.high
+    local bar, style = self.bar, self.barStyle
+    style.radius = barWidth / 2
     for index = 1, count do
         local share = (index - 1) / (count - 1)
         local color = self.colors[index]
         color.r, color.g, color.b, color.a = low.r + (high.r - low.r) * share, low.g + (high.g - low.g) * share, low.b + (high.b - low.b) * share, 1
+        style.color = color
         local barHeight = math.max(barWidth, self.heights[index] * height * 0.76)
         local x = (index - 1) * (barWidth + gap)
-        graphics2d.drawShape({x, base - barHeight, barWidth, barHeight}, {radius = barWidth / 2, color = color})
+        bar[1], bar[2], bar[3], bar[4] = x, base - barHeight, barWidth, barHeight
+        graphics2d.drawShape(bar, style)
         color.a = 0.22
-        graphics2d.drawShape({x, base + gap, barWidth, barHeight * 0.22}, {radius = barWidth / 2, color = color})
+        bar[2], bar[4] = base + gap, barHeight * 0.22
+        graphics2d.drawShape(bar, style)
     end
 end
 

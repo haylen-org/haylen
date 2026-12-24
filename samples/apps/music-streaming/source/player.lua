@@ -19,6 +19,8 @@ Player.repeatMode = 'off'
 Player.cacheSize = 6
 Player.cache = {}
 Player.cacheOrder = {}
+-- The songs of the cache that the synthesizer finished.
+Player.made = {}
 Player.random = Random(5)
 Player.sleepLeft = nil
 Player.jobShare = 0.25
@@ -34,14 +36,19 @@ function Player.changed()
     events.emit('playerChanged')
 end
 
--- Plays a list of songs from one of them, which becomes the queue.
+-- Plays a list of songs from one of them, which becomes the queue. In shuffle that song comes first and every other song of the list follows in a random order.
 function Player.playList(tracks, first)
+    if #tracks == 0 then
+        return
+    end
     Player.queue = {}
     for index, track in ipairs(tracks) do
         Player.queue[index] = track
     end
     Player.index = first or 1
     if Player.shuffle then
+        table.insert(Player.queue, 1, table.remove(Player.queue, Player.index))
+        Player.index = 1
         Player.shuffleQueue()
     end
     Player.playing = true
@@ -69,7 +76,7 @@ function Player.load(startAt)
         Player.voice = nil
     end
     Player.position = startAt or 0
-    Player.loading = Player.cache[track.id] == nil
+    Player.loading = not Player.made[track.id]
     Player.changed()
     async.spawn(function()
         local sound = Player.sound(track):await()
@@ -77,7 +84,9 @@ function Player.load(startAt)
             return
         end
         Player.loading = false
-        Player.voice = audio.playMusic(sound, {loop = Player.repeatMode == 'one', fade = 0.25, startAt = startAt or 0})
+        -- The mixer keeps the voice of a track that plays already, so it ends first and the song starts where the player asks, with its new repeat.
+        audio.stopMusic(0.25)
+        Player.voice = audio.playMusic(sound, {loop = Player.loops(), fade = 0.25, startAt = startAt or 0})
         Player.voiceTrack = track
         if not Player.playing then
             Player.voice:pause()
@@ -90,6 +99,11 @@ function Player.load(startAt)
     end)
 end
 
+-- Whether the song that plays starts over at its end, which the sleep timer at the end of the song holds back.
+function Player.loops()
+    return Player.repeatMode == 'one' and Player.sleepLeft ~= 'track'
+end
+
 -- Returns a promise of the sound of a song, which a job of the synthesizer makes the first time.
 function Player.sound(track)
     local cached = Player.cache[track.id]
@@ -98,12 +112,15 @@ function Player.sound(track)
     end
     local promise = jobs.spawn(function()
         local bytes = Synth.render(track.seed, Catalog.genre(track.genre).style)
-        return audio.newSound(bytes, {format = 'int16', sampleRate = Synth.rate, channels = 1})
+        local sound = audio.newSound(bytes, {format = 'int16', sampleRate = Synth.rate, channels = 1})
+        Player.made[track.id] = Player.cache[track.id] ~= nil
+        return sound
     end, {owner = Player}).promise
     Player.cache[track.id] = promise
     Player.cacheOrder[#Player.cacheOrder + 1] = track.id
     if #Player.cacheOrder > Player.cacheSize then
-        Player.cache[table.remove(Player.cacheOrder, 1)] = nil
+        local oldest = table.remove(Player.cacheOrder, 1)
+        Player.cache[oldest], Player.made[oldest] = nil, nil
     end
     return promise
 end
@@ -119,6 +136,10 @@ function Player.toggle()
         else
             Player.voice:pause()
         end
+    elseif Player.playing and not Player.loading then
+        -- The queue came to its end, so its last song plays again.
+        Player.load(Player.position)
+        return
     end
     Player.changed()
 end
@@ -239,7 +260,11 @@ end
 
 -- Stops the music after some minutes, or at the end of the song with 'track'.
 function Player.setSleep(value)
+    local looped = Player.loops()
     Player.sleepLeft = value
+    if Player.voice and Player.loops() ~= looped then
+        Player.load(Player.elapsed())
+    end
     Player.changed()
 end
 
@@ -264,14 +289,21 @@ function Player:update(dt)
             return
         end
     end
-    if Player.voice and Player.repeatMode ~= 'one' and (not Player.voice.active or Player.voice.cursor >= track.length - 0.05) then
-        if Player.sleepLeft == 'track' then
-            Player.sleepLeft = nil
-            Player.playing = false
-            Player.changed()
-            return
-        end
-        Player.voice = nil
+    if Player.voice and not Player.loops() and (not Player.voice.active or Player.voice.cursor >= track.length - 0.05) then
+        Player.finish()
+    end
+end
+
+-- Goes on once a song came to its end, and holds what comes next at its start when the sleep timer waited for that end.
+function Player.finish()
+    Player.voice, Player.position = nil, 0
+    if Player.sleepLeft == 'track' then
+        Player.sleepLeft = nil
+        Player.playing = false
+    end
+    if Player.repeatMode == 'one' then
+        Player.load()
+    else
         Player.next()
     end
 end

@@ -1,5 +1,7 @@
 -- The frame of the app: the tabs, the routes of its links, the player that follows every screen, the messages and the layout that follows the width of the window. Phones show a bar of tabs at the bottom with a floating card of the song that plays above it, and wide windows show a sidebar with the playlists on the left and the player bar of a desktop across the bottom. The frame mounts once in the scene of the app, and the screens of each tab live in a stack of their own in its middle, so going to another screen changes only the middle while the bars stay. The player and the queue open over everything as presentations, a new flow with bars of its own.
 local async = require('async')
+local audio = require('haylen.audio')
+local events = require('haylen.events')
 local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 local system = require('haylen.system')
@@ -44,6 +46,8 @@ function Shell.scene:enter()
     -- The toasts and snackbars keep above the bars of the frame, so they never cover the tabs or the player.
     ui.setMessageArea{gui = Shell.gui, id = 'middle'}
     Shell.adaptFrame()
+    events.on('playerChanged', Shell.showSong, {owner = self})
+    events.on('playlistChanged', Shell.showPlaylists, {owner = self})
     local tabs = {}
     for index, tab in ipairs(Shell.tabs) do
         tabs[index] = {id = tab.id, root = function() return require(tab.screen)() end}
@@ -56,7 +60,7 @@ end
 
 function Shell.scene:update()
     Shell.adaptFrame()
-    Shell.showPlayer()
+    Shell.showPosition()
 end
 
 function Shell.scene:render()
@@ -165,6 +169,7 @@ function Shell.adaptFrame()
     Shell.wide = wide
     Shell.gui:set('sidebar', {visible = wide})
     Shell.gui:set('phone', {visible = not wide})
+    Shell.gui:set('desk', {visible = wide})
 end
 
 -- Tells a screen when the window crosses the wide width.
@@ -238,7 +243,7 @@ function Shell.playlistItems()
     return items
 end
 
--- Shows the playlists of the person in the sidebar again once one is made or deleted.
+-- Shows the playlists of the person in the sidebar again once one changes.
 function Shell.showPlaylists()
     Shell.gui:set('sidePlaylists', {items = Shell.playlistItems()})
 end
@@ -308,7 +313,6 @@ end
 -- The player bar of a wide window: the song with its heart on the left, the controls and the position in the middle, and the queue and the volume on the right.
 function Shell.playerBar()
     local space = Style.space
-    local audio = require('haylen.audio')
     return ui.row{id = 'playerBar', gap = space.l, height = Style.size.playerBar, padding = {0, space.l},
         ui.row{gap = space.s, width = 380,
             ui.imageButton{id = 'barCover', image = Shell.blankCover, scale = 0.38, accessibilityLabel = 'Open the player', onClick = Shell.openPlayer},
@@ -362,44 +366,51 @@ function Shell.playerBar()
             ui.button{id = 'barQueue', icon = Shell.icon('queue'), iconColor = 'textMuted', variant = 'icon', accessibilityLabel = 'Queue', tooltip = 'Queue', onClick = Shell.openQueue},
             ui.icon{image = Shell.icon('volume'), size = 26, color = 'textMuted'},
             ui.slider{id = 'barVolume', value = audio.busVolume('music'), width = 150, accessibilityLabel = 'Volume', onChange = function(event)
-                audio.setBusVolume('music', event.value)
+                Shell.setVolume(event.value)
             end},
         },
     }
 end
 
+-- Sets the volume of the music from the bar or the player, and keeps the slider of the bar at it.
+function Shell.setVolume(volume)
+    audio.setBusVolume('music', volume)
+    Shell.gui:set('barVolume', {value = volume})
+end
+
 -- The colors of the round buttons of the player in the color of the text, with the icon in the color of the night.
 Shell.lightColors = {accent = Style.color.text, accentHover = '#FFFFFFFF', accentStrong = '#FFD9D5EA', onAccent = Style.color.night}
 
--- Follows the player in the card of a phone or the bar of a wide window: the song and its state when they change, and the position every frame.
-function Shell.showPlayer()
+-- Shows the song that plays and the state of the player in the card of a phone and in the bar of a wide window.
+function Shell.showSong()
     local gui = Shell.gui
     local Player = require('player')
-    local Catalog = require('data.catalog')
     local track = Player.current()
-    local layout = tostring(Shell.wide)
-    local key = track and (track.id .. tostring(Player.playing) .. tostring(Player.loading) .. tostring(track.liked) .. tostring(Player.shuffle) .. Player.repeatMode .. layout) or layout
-    if Shell.playerShown ~= key then
-        Shell.playerShown = key
-        gui:set('mini', {visible = track ~= nil})
-        gui:set('desk', {visible = Shell.wide})
-        if track then
-            local name = Player.loading and 'Making the song' or track.name
-            local icon = Shell.icon(Player.playing and 'pause' or 'play')
-            gui:set('miniCover', {image = track.cover})
-            gui:set('miniTitle', {text = name})
-            gui:set('miniArtist', {text = track.artistName})
-            gui:set('miniToggle', {icon = icon})
-            gui:set('barCover', {image = track.cover})
-            gui:set('barTitle', {text = name})
-            gui:set('barArtist', {text = track.artistName})
-            gui:set('barToggle', {icon = icon})
-            gui:set('barLength', {text = track.durationText})
-            gui:set('barLike', {icon = Shell.icon(track.liked and 'heart-filled' or 'heart'), iconColor = track.liked and 'accentText' or 'textMuted'})
-            gui:set('barShuffle', {iconColor = Player.shuffle and 'accentText' or 'textMuted'})
-            gui:set('barRepeat', {iconColor = Player.repeatMode ~= 'off' and 'accentText' or 'textMuted'})
-        end
+    gui:set('mini', {visible = track ~= nil})
+    if not track then
+        return
     end
+    local name = Player.loading and 'Making the song' or track.name
+    local icon = Shell.icon(Player.playing and 'pause' or 'play')
+    gui:set('miniCover', {image = track.cover})
+    gui:set('miniTitle', {text = name})
+    gui:set('miniArtist', {text = track.artistName})
+    gui:set('miniToggle', {icon = icon})
+    gui:set('barCover', {image = track.cover})
+    gui:set('barTitle', {text = name})
+    gui:set('barArtist', {text = track.artistName})
+    gui:set('barToggle', {icon = icon})
+    gui:set('barLength', {text = track.durationText})
+    gui:set('barLike', {icon = Shell.icon(track.liked and 'heart-filled' or 'heart'), iconColor = track.liked and 'accentText' or 'textMuted'})
+    gui:set('barShuffle', {iconColor = Player.shuffle and 'accentText' or 'textMuted'})
+    gui:set('barRepeat', {iconColor = Player.repeatMode ~= 'off' and 'accentText' or 'textMuted'})
+end
+
+-- Follows the position of the song in the card and the bar every frame.
+function Shell.showPosition()
+    local gui = Shell.gui
+    local Player = require('player')
+    local track = Player.current()
     if not track then
         return
     end
@@ -415,7 +426,7 @@ function Shell.showPlayer()
     local second = math.floor(elapsed)
     if Shell.playerSecond ~= second then
         Shell.playerSecond = second
-        gui:set('barElapsed', {text = Catalog.duration(second)})
+        gui:set('barElapsed', {text = require('data.catalog').duration(second)})
     end
 end
 
