@@ -41,6 +41,7 @@
         "title": "Sailing to the island..."
     },
     "hud": {
+        "pause": "Pause",
         "day": "Day {day}",
         "fireOut": "The fire went out!",
         "nightFalls": "Night falls. Stay in the light!",

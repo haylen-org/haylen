@@ -67,8 +67,10 @@ function hud:refresh(quest, strip)
     self:show('defeated', quest.defeated, {text = quest.defeated})
     self:show('level', quest.sword, {text = quest.sword})
     self:show('health', health, {value = share, text = health .. ' / ' .. config.hero.health, tone = share > 0.5 and 'success' or (share > 0.25 and 'warning' or 'danger')})
-    self:show('sword', cost .. tostring(canUpgrade), {text = cost .. 'g', enabled = canUpgrade, tooltip = 'Sword level ' .. (quest.sword + 1) .. ' for ' .. cost .. ' gold'})
-    self:show('potion', canDrink, {text = config.shop.potion .. 'g', enabled = canDrink, tooltip = 'A potion heals ' .. config.shop.heal .. ' for ' .. config.shop.potion .. ' gold'})
+    local sword = 'Sword level ' .. (quest.sword + 1) .. ' for ' .. cost .. ' gold'
+    self:show('sword', cost .. tostring(canUpgrade), {text = cost .. 'g', enabled = canUpgrade, tooltip = sword, accessibilityLabel = sword})
+    local potion = 'A potion heals ' .. config.shop.heal .. ' for ' .. config.shop.potion .. ' gold'
+    self:show('potion', canDrink, {text = config.shop.potion .. 'g', enabled = canDrink, tooltip = potion, accessibilityLabel = potion})
     -- The strip leaves the keyboard and the gamepad to the app in front, while the window mode takes them for its buttons.
     self:show('buttons', strip, {focusable = not strip})
     self:show('mode', strip, {

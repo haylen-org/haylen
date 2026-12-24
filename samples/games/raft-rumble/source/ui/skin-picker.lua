@@ -4,6 +4,7 @@ local ui = require('haylen.ui')
 local Riders = require('view.riders')
 local preferences = require('systems.preferences')
 local sound = require('systems.sound')
+local widgets = require('ui.widgets')
 
 local SkinPicker = {}
 SkinPicker.__index = SkinPicker
@@ -36,7 +37,7 @@ function SkinPicker.part(id, name, tint)
 end
 
 function SkinPicker:arrow(id, icon, step)
-    return ui.button{id = id, icon = 'ui/icons/' .. icon .. '.svg', variant = 'icon', align = 'center', onClick = function()
+    return ui.button{id = id, icon = 'ui/icons/' .. icon .. '.svg', variant = 'icon', align = 'center', accessibilityLabel = widgets.text('start.' .. id), onClick = function()
         sound.play('click')
         self:turn(step)
     end}

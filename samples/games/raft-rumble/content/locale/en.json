@@ -7,6 +7,8 @@
     },
     "menu": {"settings": "Settings", "quit": "Quit"},
     "start": {
+        "previousSkin": "Previous rider",
+        "nextSkin": "Next rider",
         "practice": "Play against bots",
         "host": "Invite a friend",
         "hostParty": "Invite friends",

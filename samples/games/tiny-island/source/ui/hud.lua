@@ -72,7 +72,7 @@ function hud.new(game, onPause)
                 hud.meter('fuel', 'fire', 'warning'),
                 ui.row{id = 'raiders', gap = 12, visible = false, ui.icon{image = art.icon('skull'), size = 40}, ui.label{id = 'raidersText', color = 'dangerText'}},
             },
-            ui.button{id = 'pause', icon = art.icon('pause'), variant = 'icon', align = 'start', onClick = function()
+            ui.button{id = 'pause', icon = art.icon('pause'), variant = 'icon', align = 'start', accessibilityLabel = widgets.text('hud.pause'), onClick = function()
                 sound.play('click')
                 onPause()
             end},

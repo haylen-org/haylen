@@ -7,6 +7,8 @@
     },
     "menu": {"settings": "Ajustes", "quit": "Sair"},
     "start": {
+        "previousSkin": "Personagem anterior",
+        "nextSkin": "Próximo personagem",
         "practice": "Jogar contra robôs",
         "host": "Convidar um amigo",
         "hostParty": "Convidar amigos",

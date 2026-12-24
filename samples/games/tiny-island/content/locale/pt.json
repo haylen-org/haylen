@@ -41,6 +41,7 @@
         "title": "Navegando até a ilha..."
     },
     "hud": {
+        "pause": "Pausar",
         "day": "Dia {day}",
         "fireOut": "A fogueira apagou!",
         "nightFalls": "A noite chegou. Fique na luz!",
