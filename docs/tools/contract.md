@@ -112,6 +112,19 @@ Every field, parameter and return names one kind. A type of the same holder or c
 | `sink<S>` | `HaylenSink`, which a function writes items into | `HaylenSink` |
 | `list<T>` | A pointer and a count | `std::span<const T>` |
 
+An object that may be missing carries the key `optional` with `true` on its field, its parameter or its return, and the reference writes `or none` after its type. A missing object is a `HaylenObject` without a table in C, a client whose `isPresent` answers `false` in C++ and `nil` in Lua. Every other object is always there, so a script that gives `nil` for one gets an error that names the function with the argument or the field.
+
+```json
+{
+  "name": "find",
+  "documentation": "Finds the handler of a method, or none for a method that no handler answers.",
+  "thread": "frame",
+  "errors": [],
+  "parameters": [{"name": "method", "type": "string", "documentation": "The method."}],
+  "returns": {"type": "object<BridgeHandler>", "optional": true, "documentation": "The handler."}
+}
+```
+
 Every struct starts with a `HaylenStruct` header with its type, its flags and `next`, a chain of extension structs, so a struct gains fields in a later version without breaking a plugin built against an earlier one. The type of a struct is the FNV-1a hash of its qualified name, such as `haylen.core.Memory.Usage`, in the constant `HAYLEN_CORE_MEMORY_USAGE_TYPE`.
 
 A provider reads the structs it knows in a chain with `core::ContractChain::find` and lists their types in `getKnownChains`. The generated provider skips a chained struct that it does not know, unless the struct is marked `HAYLEN_STRUCT_REQUIRED`, and then the call fails with `unsupported` and names the struct, so a plugin built for a later version learns that a feature it needs is missing.

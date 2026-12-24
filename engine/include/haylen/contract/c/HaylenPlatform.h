@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `c7dece8fbe6f2e75e9df2653067c7f1004a9af6234100f434f348347b54aef8a`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `81181c3f60ff035bd94cb48c611854f10d3711b62ee22e85d5cd92ecbe52ee1a`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -1871,7 +1871,7 @@ typedef struct HaylenPlatformBridgeHandlersTable {
     HaylenResult (*add)(void* self, HaylenString method, HaylenObject handler, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
     // Removes a handler.
     HaylenResult (*remove)(void* self, HaylenHandle handler, HaylenError* error);
-    // Returns the handler that answers the calls of a method, which the engine hands every call of the app to before the native parts of the platform, or a null object for a method that no handler answers.
+    // Returns the handler that answers the calls of a method, which the engine hands every call of the app to before the native parts of the platform, or none for a method that no handler answers.
     HaylenObject (*find)(void* self, HaylenString method);
 } HaylenPlatformBridgeHandlersTable;
 
@@ -1908,7 +1908,7 @@ typedef struct HaylenPlatformScreenOpenersTable {
     HaylenResult (*add)(void* self, HaylenString plugin, HaylenString screen, HaylenObject opener, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
     // Removes an opener.
     HaylenResult (*remove)(void* self, HaylenHandle opener, HaylenError* error);
-    // Returns the opener of a screen of a plugin, which the engine hands every screen that the app opens to before the screens of the platform, or a null object for a screen that no opener opens.
+    // Returns the opener of a screen of a plugin, which the engine hands every screen that the app opens to before the screens of the platform, or none for a screen that no opener opens.
     HaylenObject (*find)(void* self, HaylenString plugin, HaylenString screen);
 } HaylenPlatformScreenOpenersTable;
 

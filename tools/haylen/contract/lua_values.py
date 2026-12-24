@@ -121,8 +121,8 @@ class LuaValues:
             return f"push{self.list_helpers(context, owner, parsed, push=True)}(L, {expression});"
         raise InvalidManifestError(f'The value kind "{parsed.kind}" of the context "{context}" has no form in Lua.')
 
-    def read(self, context: str, owner: str | None, parsed: ContractType, index: str, storage: str) -> str:
-        """The expression that reads a value at `index` of the stack, whose texts, bytes, items and providers `storage` keeps."""
+    def read(self, context: str, owner: str | None, parsed: ContractType, index: str, storage: str, optional: bool = False) -> str:
+        """The expression that reads a value at `index` of the stack, whose texts, bytes, items and providers `storage` keeps, where `nil` stands for an `optional` object that is missing."""
         if parsed.kind in LuaValues.STACK:
             if parsed.kind in LuaValues.MATH:
                 self.uses.add('"haylen/lua/TypeConverter.hpp"')
@@ -142,7 +142,8 @@ class LuaValues:
         if parsed.kind == "object":
             name = self.object_helper(context, owner, parsed)
             kept = f", {storage}" if self.entry(context, owner, parsed).qualified() in self.implementable else ""
-            return f"read{name}(L, {index}{kept})"
+            read = f"read{name}(L, {index}{kept})"
+            return f"lua_isnoneornil(L, {index}) ? {self.cpp_type(context, owner, parsed)}() : {read}" if optional else read
         if parsed.kind == "callback":
             name = self.struct_helpers(context, owner, parsed, from_c=True)
             return f"haylen::lua::ContractValues::readCallback(L, {index}, &pushC{name})"
@@ -213,7 +214,7 @@ class LuaValues:
         return [*lines, "}"]
 
     def struct_read(self, entry: ContractEntry, name: str, cpp: str, kept: bool) -> list[str]:
-        """Reads a table into a struct, where a missing field keeps its empty value and the storage keeps what its fields borrow, such as the sink of a function, for the call."""
+        """Reads a table into a struct, where a missing field keeps its empty value, unless it is an object that the struct needs, and the storage keeps what its fields borrow, such as the sink of a function, for the call."""
         storage = ", haylen::lua::ContractValues::Storage& storage" if kept else ""
         lines = [
             f"[[nodiscard]] static {cpp} read{name}(lua_State* L, int index{storage}) {{",
@@ -224,7 +225,8 @@ class LuaValues:
         for field in entry.data["fields"]:
             field_type = LuaValues.parse(field["type"])
             value = self.read(entry.context, entry.owner, field_type, "-1", "storage")
-            lines.append(f'    haylen::lua::ContractValues::readField(L, table, "{field["name"]}", [&] {{ result.{field["name"]} = {value}; }});')
+            reader = "requireField" if field_type.kind == "object" and "optional" not in field else "readField"
+            lines.append(f'    haylen::lua::ContractValues::{reader}(L, table, "{field["name"]}", [&] {{ result.{field["name"]} = {value}; }});')
         return [*lines, "    return result;", "}"]
 
     @staticmethod

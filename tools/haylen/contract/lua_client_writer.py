@@ -96,7 +96,7 @@ class LuaClientWriter:
         if stored:
             body.append("haylen::lua::ContractValues::Storage storage;")
         for position, (parameter, value) in enumerate(zip(parameters, parsed, strict=True)):
-            body.append(f"const auto {parameter['name']} = {values.read(context, owner, value, str(position + 2), 'storage')};")
+            body.append(f"const auto {parameter['name']} = {values.read(context, owner, value, str(position + 2), 'storage', 'optional' in parameter)};")
         owners = [parameter["name"] for parameter, value in zip(parameters, parsed, strict=True) if value.kind == "owner"]
         if stored and owners and any(value.kind == "object" for value in parsed):
             body.append(f"storage.keepUntilEnd(L, {owners[0]});")

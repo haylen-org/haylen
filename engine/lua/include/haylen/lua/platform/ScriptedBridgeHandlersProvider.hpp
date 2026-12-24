@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `accf273c1e22e937b160ce16bed07c9c975af41ebacff03daf092ae4280fb1a2`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `1ffa2c937711cb8301ddea937bc21ad822284e05be0216843b51f108c5a6803c`.
 #pragma once
 
 #include <exception>
@@ -58,7 +58,7 @@ class ScriptedBridgeHandlersProvider final : public haylen::platform::BridgeHand
             runMethod("find", [&](lua_State* L) {
                 haylen::lua::Stack::push(L, method);
                 callMethod(L, 1, 1);
-                result = readPlatformBridgeHandlerObject(L, -1, objects);
+                result = lua_isnoneornil(L, -1) ? haylen::platform::BridgeHandlerClient() : readPlatformBridgeHandlerObject(L, -1, objects);
             });
             // clang-format on
         } catch (const std::exception& failure) {

@@ -3127,7 +3127,8 @@
             {
               "name": "root",
               "type": "object<Screen>",
-              "documentation": "The screen at the bottom of the stack, or no object for a stack that starts empty."
+              "optional": true,
+              "documentation": "The screen at the bottom of the stack, or none for a stack that starts empty."
             },
             {
               "name": "owner",
@@ -3215,7 +3216,8 @@
             {
               "name": "placeholder",
               "type": "object<Screen>",
-              "documentation": "The screen that the detail area shows while nothing is picked, or no object to leave the area empty. The split shows the same object each time it shows a placeholder again."
+              "optional": true,
+              "documentation": "The screen that the detail area shows while nothing is picked, or none to leave the area empty. The split shows the same object each time it shows a placeholder again."
             },
             {
               "name": "layout",
@@ -3687,7 +3689,8 @@
             {
               "name": "control",
               "type": "object<ComponentControl>",
-              "documentation": "What makes the nodes a control, or an absent object for nodes that only lay out and paint."
+              "optional": true,
+              "documentation": "What makes the nodes a control, or none for nodes that only lay out and paint."
             }
           ]
         }

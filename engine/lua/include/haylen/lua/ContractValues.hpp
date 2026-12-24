@@ -125,6 +125,13 @@ class ContractValues final {
         lua_pop(L, 1);
     }
 
+    // Reads a field that the table must have, such as an object that its struct needs, so `read` finds `nil` for one that the table lacks and refuses it.
+    template <typename Read> static void requireField(lua_State* L, int table, const char* field, Read&& read) {
+        lua_getfield(L, table, field);
+        ValueCheck::inField(field, read);
+        lua_pop(L, 1);
+    }
+
     // Reads the item of the list, counted from 1, as `readField` reads a field, with a `nil` item like any other value.
     template <typename Read> static void readItem(lua_State* L, int table, std::size_t item, Read&& read) {
         lua_rawgeti(L, table, static_cast<lua_Integer>(item));
@@ -176,12 +183,12 @@ class ContractValues final {
     // Makes the metatable of the clients of a service or an interface, named after its qualified name, whose `__index` holds the methods of the client, which `lua::ContractClients::install` does for every one as the Lua state starts.
     static void installObject(lua_State* L, const char* metatable, const luaL_Reg* methods);
 
-    // Pushes the userdata of the client of an object of a service or an interface by the name of its metatable, and lends it when `lent` is given. An object of an interface that stays out of Lua has no methods there, and a script only hands it on.
+    // Pushes the userdata of the client of an object of a service or an interface by the name of its metatable, and lends it when `lent` is given, or `nil` for an absent object, which has no table. An object of an interface that stays out of Lua has no methods there, and a script only hands it on.
     static void pushObject(lua_State* L, HaylenObject object, const char* metatable, Lent* lent = nullptr);
 
     // Returns the object of the userdata of a client at the index, or nothing for a value that is no client of the metatable. Raises an error for a client that a call lent and that the call no longer holds.
     [[nodiscard]] static bool testObject(lua_State* L, int index, const char* metatable, HaylenObject& object);
-    // Returns the object that a method of its client calls, and raises an error for a value that is no client of the metatable and for an absent object, which an optional field of a struct may hold.
+    // Returns the object that a method of its client calls, and raises an error for a value that is no client of the metatable.
     [[nodiscard]] static HaylenObject checkObject(lua_State* L, int index, const char* metatable);
 
     // Makes the client at the index unusable, such as the client of the service that a wrapper of a plugin forwards to once the plugin stopped.

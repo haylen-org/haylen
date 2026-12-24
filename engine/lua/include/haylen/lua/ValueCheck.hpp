@@ -49,6 +49,15 @@ class ValueCheck final {
         }
     }
 
+    // Runs `read`, and hands on the error of a value that the function returned with its name.
+    template <typename Read> static decltype(auto) inFunction(std::string_view function, Read&& read) {
+        try {
+            return read();
+        } catch (const ValueError& error) {
+            throw error.inFunction(function);
+        }
+    }
+
   private:
     // An enum with more names than this, such as the keys of a keyboard, is one whose reference page lists them.
     static constexpr std::size_t kMaxListedNames = 32;

@@ -21,6 +21,7 @@
 #include "haylen/lua/Application.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
 #include "haylen/math/EasingCurve.hpp"
+#include "haylen/scenes/ScenesClient.hpp"
 #include "haylen/storage/PreferencesClient.hpp"
 #include "support/LuaFixture.hpp"
 
@@ -322,6 +323,51 @@ TEST_F(ScriptedPluginTest, HandsTheSinksAndTheCallbacksItReceivesToTheProviderIn
 
     EXPECT_EQ(fixture.lua("return seen"), std::to_string(width));
     EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
+// The plugin `story` stands in front of the scenes and the navigation. An object that the engine has none of reaches it as `nil`, which it gives back only where the contract marks the object as one that may be missing.
+TEST_F(ScriptedPluginTest, GivesNilForAnObjectOnlyWhereItMayBeMissing) {
+    // clang-format off
+    test::LuaFixture fixture({
+        {"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "plugins": {"story": {}}})"},
+        {"plugins/story/plugin.json", R"({"contract": 1, "id": "story", "version": "1.0.0", "platforms": ["ios"], "parts": {"lua": {"wraps": ["haylen.scenes.Scenes", "haylen.ui.Navigation"], "contributes": ["haylen.tweens.Motions"]}}})"},
+        {"plugins/story/source/plugin.lua", R"(
+            local Story = {}
+
+            function Story.forward(inner)
+                return setmetatable({}, {__index = function(_, name)
+                    return function(_, ...) return inner[name](inner, ...) end
+                end})
+            end
+
+            Story.wraps = {
+                ['haylen.scenes.Scenes'] = function(inner)
+                    scenes = inner
+                    return Story.forward(inner)
+                end,
+                ['haylen.ui.Navigation'] = function(inner)
+                    navigation = inner
+                    return Story.forward(inner)
+                end,
+            }
+            Story.contributes = {['haylen.tweens.Motions'] = {{name = 'story.none', factory = {make = function() end}}}}
+
+            return Story
+        )"},
+        {"source/main.lua", ""},
+    });
+    // clang-format on
+    fixture.frames(1);
+    ASSERT_EQ(fixture.engine().getError(), nullptr);
+
+    EXPECT_EQ(fixture.lua("return tostring(scenes:getScene(7)) .. ' ' .. tostring(scenes:makeEffect('story.none', {}))"), "nil nil");
+    const auto scenes = fixture.engine().getClient<haylen::scenes::ScenesClient>();
+    EXPECT_FALSE(scenes.getScene(7).isPresent());
+    EXPECT_FALSE(scenes.makeEffect("story.none", {}).isPresent());
+
+    EXPECT_NE(fixture.lua("scenes:pushScene(nil, {})").find("bad argument #1 to 'pushScene' (object \"haylen.scenes.Scene\" that the engine handed over expected, got nil)"), std::string::npos);
+    EXPECT_NE(fixture.lua("navigation:createTabs({tabs = {{id = 'home'}}})").find("The field \"tabs[1].root\" of \"createTabs\" is invalid: object \"haylen.ui.Screen\" or table that implements it expected, got nil."), std::string::npos);
+    EXPECT_NE(fixture.lua("require('haylen.tween').to({x = 0}, 1, {x = 1}, {motion = 'story.none'})").find("A value of \"make\" is invalid: object \"haylen.tweens.Motion\" or table that implements it expected, got nil."), std::string::npos);
 }
 
 // The plugin `curves` adds an easing curve to the registry of the contract from its plugin file, which the plugin owns, so the curve eases while the plugin runs and leaves the registry as the plugin stops.

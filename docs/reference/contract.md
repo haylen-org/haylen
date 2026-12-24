@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 315 of the contract.
+The engine follows version 316 of the contract.
 
 ## The context ai
 
@@ -6697,7 +6697,7 @@ In Lua: The world calls its simulation on the threads of its steps and queries, 
 | `readEvents(kind: enum<Event>, contacts: sink<ContactFilter2D.Contact>)` | Nothing | `any` | None | Writes the events of a kind of the last step into the sink. |
 | `readJointBreaks(breaks: sink<Break>)` | Nothing | `any` | None | Writes the joints that the last step broke into the sink. |
 | `readMoves(moves: sink<Move>)` | Nothing | `any` | None | Writes the bodies that the last step moved into the sink. |
-| `setContactFilter(filter: object<ContactFilter2D>)` | Nothing | `any` | None | Takes the filter that takes part in the contacts of the steps, or an object without its table for none, which the world changes only between steps. |
+| `setContactFilter(filter: object<ContactFilter2D> or none)` | Nothing | `any` | None | Takes the filter that takes part in the contacts of the steps, or none, which the world changes only between steps. |
 | `configure(options: struct<Settings>)` | Nothing | `any` | `unsupported` | Takes the settings that may change while the world lives: the gravity, the sub-steps, continuous collision, sleep, the speed limit, the tuning of contacts and the thresholds of bounces and hits. A negative speed keeps the speed that the simulation runs with. Turning sleep off wakes every body, and the other changes wake none. |
 | `getSettings()` | `struct<Settings>` | `any` | None | Returns the settings that the simulation runs with, where each speed that the world left to the backend holds the value the backend chose. |
 | `wakeAll()` | Nothing | `any` | None | Wakes every body. |
@@ -7700,7 +7700,7 @@ A new character.
 | `category` | `u32` | Its categories. |
 | `mask` | `u32` | The categories it collides with. |
 | `innerBody` | `bool` | Whether it carries a body that other bodies and queries meet. |
-| `innerShape` | `object<Shape3D>` | The shape of that body, or the shape of the character without one. |
+| `innerShape` | `object<Shape3D> or none` | The shape of that body, or none for the shape of the character. |
 | `enabled` | `bool` | Whether it takes part in the simulation. |
 
 ### `haylen.physics3d.RigidCharacterMotion3D`
@@ -7995,7 +7995,7 @@ In Lua: The world calls its simulation on the threads of its steps and queries, 
 | --- | --- | --- | --- | --- |
 | `step(deltaSeconds: f32)` | `struct<StepReport>` | `any` | None | Advances the world by the time in the collision steps of its settings, allocating nothing once the lists of its events grew past the most events of a step. |
 | `readEvents(events: sink<ContactFilter3D.Contact>)` | Nothing | `any` | None | Writes the events of the last step into the sink, with those that came between the steps, such as a body that the app woke, by kind and then by bodies, so the same steps repeat the same order. |
-| `setContactFilter(filter: object<ContactFilter3D>)` | Nothing | `any` | None | Takes the filter that takes part in the contacts of the steps, or an object without its table for none, which the world changes only between steps. |
+| `setContactFilter(filter: object<ContactFilter3D> or none)` | Nothing | `any` | None | Takes the filter that takes part in the contacts of the steps, or none, which the world changes only between steps. |
 | `configure(options: struct<Settings>)` | Nothing | `any` | `unsupported` | Takes the settings that change while the world lives, the gravity, the steps, the sleep and the tuning of contacts, while the limits keep the values that the simulation was made with. |
 | `getStats()` | `struct<Stats>` | `any` | None | Returns what the world holds and what its last step cost. |
 | `drawDebug(target: object<debug.DebugDraw>)` | Nothing | `frame` | None | Draws the shapes of the bodies and soft bodies, in colors that tell static, kinematic, dynamic and sleeping bodies apart, and the joints with their limits, in meters. |
@@ -8882,7 +8882,7 @@ A shape that the engine checked, which takes the fields that its kind names.
 | `distance` | `f32` | The distance of a plane from the origin, in meters. |
 | `halfExtent` | `f32` | Half of the size of a plane, in meters. |
 | `children` | `list<struct<ShapeChild3D>>` | The children of a compound. |
-| `shape` | `object<Shape3D>` | The shape that a scaled shape or a moved center of mass wraps. |
+| `shape` | `object<Shape3D> or none` | The shape that a scaled shape or a moved center of mass wraps, or none for every other kind. |
 
 #### The struct `Backend3D.Edge` of physics3d
 
@@ -10780,7 +10780,7 @@ In Lua: the module `haylen.bridge` reaches it.
 | --- | --- | --- | --- | --- |
 | `add(method: string, handler: object<BridgeHandler>, owner: owner)` | `handle<BridgeHandler>` | `frame` | `invalid`, `stale` | Answers the calls of the method with the handler until it is removed or its owner ends. Fails with `invalid` for an empty method or a method that another handler answers. |
 | `remove(handler: handle<BridgeHandler>)` | Nothing | `frame` | `stale` | Removes a handler. |
-| `find(method: string)` | `object<BridgeHandler>` | `frame` | None | Returns the handler that answers the calls of a method, which the engine hands every call of the app to before the native parts of the platform, or a null object for a method that no handler answers. |
+| `find(method: string)` | `object<BridgeHandler> or none` | `frame` | None | Returns the handler that answers the calls of a method, which the engine hands every call of the app to before the native parts of the platform, or none for a method that no handler answers. |
 
 ### `haylen.platform.ReloadHandlers`
 
@@ -10815,7 +10815,7 @@ In Lua: the module `haylen.bridge` reaches it.
 | --- | --- | --- | --- | --- |
 | `add(plugin: string, screen: string, opener: object<ScreenOpener>, owner: owner)` | `handle<ScreenOpener>` | `frame` | `invalid`, `stale` | Opens the screen of the plugin with the opener until it is removed or its owner ends. Fails with `invalid` for an empty plugin or screen, or a screen that another opener opens. |
 | `remove(opener: handle<ScreenOpener>)` | Nothing | `frame` | `stale` | Removes an opener. |
-| `find(plugin: string, screen: string)` | `object<ScreenOpener>` | `frame` | None | Returns the opener of a screen of a plugin, which the engine hands every screen that the app opens to before the screens of the platform, or a null object for a screen that no opener opens. |
+| `find(plugin: string, screen: string)` | `object<ScreenOpener> or none` | `frame` | None | Returns the opener of a screen of a plugin, which the engine hands every screen that the app opens to before the screens of the platform, or none for a screen that no opener opens. |
 
 ### `haylen.platform.Streams`
 
@@ -11947,7 +11947,7 @@ In Lua: Scripts add their effects with `scene.addEffect`, which hands the servic
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `make(options: struct<Scenes.EffectOptions>)` | `object<Transition>` | `frame` | `failed`, `unsupported` | Makes the effect for the options of a change, lent as a transition whose easing curve the change replaces with its own. |
+| `make(options: struct<Scenes.EffectOptions>)` | `object<Transition> or none` | `frame` | `failed`, `unsupported` | Makes the effect for the options of a change, lent as a transition whose easing curve the change replaces with its own. |
 
 ### `haylen.scenes.Scenes`
 
@@ -11970,9 +11970,9 @@ In Lua: the module `haylen.scene` reaches it.
 | `cancelPreload(scene: object<Scene>)` | Nothing | `frame` | `invalid`, `unsupported` | Unloads a preloaded scene that no change took, stopping its load when it still runs. |
 | `isPreloaded(scene: object<Scene>)` | `bool` | `frame` | `unsupported` | Tells whether a scene is preloaded and no change took it yet. |
 | `clear()` | Nothing | `frame` | `failed` | Removes every scene at once, from the top down, together with the scenes still leaving, loading or preloaded, and drops the changes that wait. |
-| `getScene(index: u32)` | `object<Scene>` | `frame` | `failed` | Lends the scene at a position of the stack, counted from 0 at the bottom. |
+| `getScene(index: u32)` | `object<Scene> or none` | `frame` | `failed` | Lends the scene at a position of the stack, counted from 0 at the bottom. |
 | `getLoadingViewOpacity()` | `f32` | `frame` | None | Tells how much of the loading view of the change still shows, which falls from 1 to 0 while it fades out. |
-| `makeEffect(name: string, options: struct<EffectOptions>)` | `object<Transition>` | `frame` | `failed`, `unsupported` | Makes the effect of a transition that a renderer or a plugin added by name, with the easing curve of a straight line. |
+| `makeEffect(name: string, options: struct<EffectOptions>)` | `object<Transition> or none` | `frame` | `failed`, `unsupported` | Makes the effect of a transition that a renderer or a plugin added by name, with the easing curve of a straight line. |
 
 #### The struct `Scenes.Ended` of scenes
 
@@ -11993,7 +11993,7 @@ How a change of the stack plays.
 | `transition` | `string` | The name of the effect of the transition, or an empty text for a change without one or whose `custom` transition gives it. |
 | `seconds` | `f32` | How long the transition plays, on real time. |
 | `easing` | `string` | The name of the easing curve of the transition, or an empty text for a straight line or for a `custom` transition, which has its own. |
-| `custom` | `object<Transition>` | A transition that its maker built whole, which takes the place of `transition` and `easing` and which the service releases, or a null object. |
+| `custom` | `object<Transition> or none` | A transition that its maker built whole, which takes the place of `transition` and `easing` and which the service releases, or none for a change that names its effect. |
 | `inputDuringChange` | `bool` | Whether the scenes and the action map hear input while the change plays, including the load of the next scene, which a change holds back without it. |
 | `motionReduction` | `enum<core.MotionReduction>` | What the transition does while the system asks for reduced motion, which the change reads when it starts. |
 | `owner` | `owner` | The owner whose end drops the callback of the change, or 0. |
@@ -12005,7 +12005,7 @@ How the next scene of a push or a replace loads, which a caller chains to its ch
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `view` | `object<LoadingView>` | The view that shows while the next scene loads, which the service releases, or a null object for a change that shows the covered frame of the transition or the current scenes. |
+| `view` | `object<LoadingView> or none` | The view that shows while the next scene loads, which the service releases, or none for a change that shows the covered frame of the transition or the current scenes. |
 | `delay` | `f32` | The seconds the load runs before the view shows. |
 | `minimumTime` | `f32` | The seconds the view stays once it shows. |
 | `fadeOut` | `f32` | The seconds the view takes to fade out into the covered frame of an effect that covers the screen, where 0 removes it at once. |
@@ -12747,7 +12747,7 @@ How a timer runs.
 | Field | Type | Description |
 | --- | --- | --- |
 | `processMode` | `enum<core.ProcessMode>` | How the timer behaves while the game is paused, where `inherit` follows the `parent`, or counts as `pausable` without one. |
-| `parent` | `object<core.ProcessModeSource>` | The mode that a timer of the mode `inherit` follows, such as the mode of the scene that owns it, which the timer releases once it ended, also when the call fails, or null for none. |
+| `parent` | `object<core.ProcessModeSource> or none` | The mode that a timer of the mode `inherit` follows, such as the mode of the scene that owns it, which the timer releases once it ended, also when the call fails, or none for a timer without a parent. |
 | `unscaled` | `bool` | Whether the timer counts real time, ignoring the time scale. |
 | `count` | `i32` | How many times a repeating timer fires, or -1 to fire until it is cancelled. A timer that fires once ignores it. |
 | `owner` | `owner` | The owner whose end cancels the timer before it would fire again, or 0. |
@@ -12913,7 +12913,7 @@ How a tween plays.
 | `repeatCount` | `i32` | How many times the tween repeats after its first loop, or -1 to repeat until it is cancelled. |
 | `loopMode` | `enum<LoopMode>` | How the tween plays its repeats. |
 | `processMode` | `enum<core.ProcessMode>` | How the tween behaves while the game is paused, where `inherit` counts as `pausable`. |
-| `parent` | `object<core.ProcessModeSource>` | The mode that a tween of the mode `inherit` follows, such as the mode of the scene that owns it, which the tween releases once it ended, also when the call fails, or null for none. |
+| `parent` | `object<core.ProcessModeSource> or none` | The mode that a tween of the mode `inherit` follows, such as the mode of the scene that owns it, which the tween releases once it ended, also when the call fails, or none for a tween without a parent. |
 | `unscaled` | `bool` | Whether the tween plays in real time, ignoring the time scale. |
 | `tag` | `string` | The tag that groups the tween with others for `cancelTag` and `setTimeScale`, or an empty text. |
 | `target` | `owner` | The owner of the object, whose end cancels the tween before it writes into the object again. A value other than 0 is required. |
@@ -13729,7 +13729,7 @@ How a stack shows its screens.
 | --- | --- | --- |
 | `gui` | `handle<Gui>` | The handle of the mounted GUI whose node holds the area. |
 | `node` | `string` | The id of the node whose area the screens of the stack fill. |
-| `root` | `object<Screen>` | The screen at the bottom of the stack, or no object for a stack that starts empty. |
+| `root` | `object<Screen> or none` | The screen at the bottom of the stack, or none for a stack that starts empty. |
 | `owner` | `owner` | The owner whose end closes the stack, or 0 for a stack that stays until it closes. |
 
 #### The struct `Navigation.Tab` of ui
@@ -13764,7 +13764,7 @@ How a split shows a list and its detail.
 | `detailGui` | `handle<Gui>` | The handle of the mounted GUI whose node holds the area of the detail. |
 | `detailNode` | `string` | The id of the node whose area the detail fills. |
 | `root` | `object<Screen>` | The screen of the list. |
-| `placeholder` | `object<Screen>` | The screen that the detail area shows while nothing is picked, or no object to leave the area empty. The split shows the same object each time it shows a placeholder again. |
+| `placeholder` | `object<Screen> or none` | The screen that the detail area shows while nothing is picked, or none to leave the area empty. The split shows the same object each time it shows a placeholder again. |
 | `layout` | `enum<SplitLayout>` | Whether the split starts expanded or collapsed. |
 | `owner` | `owner` | The owner whose end closes the split, or 0 for a split that stays until it closes. |
 
@@ -13859,7 +13859,7 @@ What the nodes of a kind are: the type of their properties, the children they ho
 | `styles` | `variant` | The style of the kind, a map with the `style` of the kind and its `variants` by name, in the form of the component styles of a theme, which the styles of the theme apply over, or nothing. |
 | `focusable` | `bool` | Whether the focus reaches the nodes, from the keys, the gamepads, the remotes, a press and the screen readers. |
 | `replaces` | `bool` | Whether the kind replaces the built-in kind of its name while it lives. |
-| `control` | `object<ComponentControl>` | What makes the nodes a control, or an absent object for nodes that only lay out and paint. |
+| `control` | `object<ComponentControl> or none` | What makes the nodes a control, or none for nodes that only lay out and paint. |
 
 ### `haylen.ui.FilePreviews`
 

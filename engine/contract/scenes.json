@@ -331,7 +331,8 @@
           ],
           "returns": {
             "type": "object<Transition>",
-            "documentation": "The transition of the effect, which the caller releases."
+            "optional": true,
+            "documentation": "The transition of the effect, which the caller releases, or none once the factory makes no effect anymore, as for a name that no effect holds."
           }
         }
       ]
@@ -389,7 +390,8 @@
             {
               "name": "custom",
               "type": "object<Transition>",
-              "documentation": "A transition that its maker built whole, which takes the place of `transition` and `easing` and which the service releases, or a null object."
+              "optional": true,
+              "documentation": "A transition that its maker built whole, which takes the place of `transition` and `easing` and which the service releases, or none for a change that names its effect."
             },
             {
               "name": "inputDuringChange",
@@ -420,7 +422,8 @@
             {
               "name": "view",
               "type": "object<LoadingView>",
-              "documentation": "The view that shows while the next scene loads, which the service releases, or a null object for a change that shows the covered frame of the transition or the current scenes."
+              "optional": true,
+              "documentation": "The view that shows while the next scene loads, which the service releases, or none for a change that shows the covered frame of the transition or the current scenes."
             },
             {
               "name": "delay",
@@ -731,7 +734,8 @@
           ],
           "returns": {
             "type": "object<Scene>",
-            "documentation": "The scene, which the caller releases, or a null object past the top of the stack."
+            "optional": true,
+            "documentation": "The scene, which the caller releases, or none past the top of the stack."
           }
         },
         {
@@ -767,7 +771,8 @@
           ],
           "returns": {
             "type": "object<Transition>",
-            "documentation": "The transition of the effect, which the caller releases, or a null object for a name that no effect holds."
+            "optional": true,
+            "documentation": "The transition of the effect, which the caller releases, or none for a name that no effect holds."
           }
         }
       ]

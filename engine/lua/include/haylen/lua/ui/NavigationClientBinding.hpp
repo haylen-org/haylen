@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `211be813d8314b6e63997734149cdd26c5ef94f0f46a4f545d57a31c648f37fc`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `cea1a75037bdd69cb0e9afd9fc8422a4075455174e685f170a6edca0767dddae`.
 #pragma once
 
 #include <array>
@@ -321,7 +321,7 @@ class NavigationClientBinding final {
         haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::ui::NavigationClient::Presentation result;
-        haylen::lua::ContractValues::readField(L, table, "screen", [&] { result.screen = readUiScreenObject(L, -1, storage); });
+        haylen::lua::ContractValues::requireField(L, table, "screen", [&] { result.screen = readUiScreenObject(L, -1, storage); });
         haylen::lua::ContractValues::readField(L, table, "style", [&] { result.style = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         haylen::lua::ContractValues::readField(L, table, "transition", [&] { result.transition = readUiNavigationTransition(L, -1, storage); });
         haylen::lua::ContractValues::readField(L, table, "dismissible", [&] { result.dismissible = haylen::lua::Stack::read<bool>(L, -1); });
@@ -350,7 +350,7 @@ class NavigationClientBinding final {
         haylen::lua::ContractValues::readField(L, table, "primaryNode", [&] { result.primaryNode = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         haylen::lua::ContractValues::readField(L, table, "detailGui", [&] { result.detailGui = haylen::lua::Stack::read<HaylenHandle>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "detailNode", [&] { result.detailNode = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
-        haylen::lua::ContractValues::readField(L, table, "root", [&] { result.root = readUiScreenObject(L, -1, storage); });
+        haylen::lua::ContractValues::requireField(L, table, "root", [&] { result.root = readUiScreenObject(L, -1, storage); });
         haylen::lua::ContractValues::readField(L, table, "placeholder", [&] { result.placeholder = readUiScreenObject(L, -1, storage); });
         haylen::lua::ContractValues::readField(L, table, "layout", [&] { result.layout = haylen::lua::Stack::read<haylen::ui::NavigationClient::SplitLayout>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "owner", [&] { result.owner = haylen::lua::ContractValues::readOwner(L, -1); });
@@ -373,7 +373,7 @@ class NavigationClientBinding final {
         const int table = lua_absindex(L, index);
         haylen::ui::NavigationClient::Tab result;
         haylen::lua::ContractValues::readField(L, table, "id", [&] { result.id = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
-        haylen::lua::ContractValues::readField(L, table, "root", [&] { result.root = readUiScreenObject(L, -1, storage); });
+        haylen::lua::ContractValues::requireField(L, table, "root", [&] { result.root = readUiScreenObject(L, -1, storage); });
         return result;
     }
 

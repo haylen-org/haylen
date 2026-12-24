@@ -5,7 +5,7 @@ from haylen.contract.contract_type import ContractType
 
 
 class ContractRules:
-    """The rules that every entry of the description follows so the contract seldom changes, each broken one as a sentence that names the file and the entry: a creation or configuration function takes an options struct, a function that takes a struct fails with `unsupported` for a required struct that it does not know, a stage has one name, a service that answers without a provider lists `unsupported` in the errors of every function that can fail, a boolean is only the one switch of a function, a kernel is only a parameter of an entry that stays out of Lua, an enum names its values, every function declares its thread and its errors, and every type names a kind of the contract and an entry that exists."""
+    """The rules that every entry of the description follows so the contract seldom changes, each broken one as a sentence that names the file and the entry: a creation or configuration function takes an options struct, a function that takes a struct fails with `unsupported` for a required struct that it does not know, a stage has one name, a service that answers without a provider lists `unsupported` in the errors of every function that can fail, a boolean is only the one switch of a function, a kernel is only a parameter of an entry that stays out of Lua, only an object is marked as one that may be missing, an enum names its values, every function declares its thread and its errors, and every type names a kind of the contract and an entry that exists."""
 
     # The categories that each kind with an argument names.
     TARGETS: ClassVar[dict[str, tuple[str, ...]]] = {
@@ -35,6 +35,7 @@ class ContractRules:
         for file, document in self.description.contexts:
             found += self.type_problems(file, document)
             found += self.kernel_problems(file, document)
+            found += ContractRules.optional_problems(file, document, document["context"])
             found += self.enum_problems(file, document)
             found += self.member_problems(file, document)
             found += self.failure_problems(file, document)
@@ -79,6 +80,26 @@ class ContractRules:
                 found.append(
                     f'The file `{file}` gives {place} the kind "kernel", which only a parameter of a function of an entry that stays out of Lua takes. Pass the kernel as such a parameter, and give the entry the reason it stays out of Lua.'
                 )
+        return found
+
+    @staticmethod
+    def optional_problems(file: str, node: Any, place: str) -> list[str]:
+        """A value of every other kind has an empty value of its own, so only an object says that it may be missing."""
+        found = []
+        if isinstance(node, list):
+            for item in node:
+                found += ContractRules.optional_problems(file, item, place)
+            return found
+        if not isinstance(node, dict):
+            return found
+        named = f"{place}.{node['name']}" if isinstance(node.get("name"), str) else place
+        parsed = ContractType.parse(node["type"]) if "optional" in node else None
+        if parsed is not None and parsed.kind != "object":
+            found.append(
+                f'The file `{file}` marks "{named}" of the type "{node["type"]}" as "optional", which only an object is. Remove the mark, and say in the documentation which value stands for none.'
+            )
+        for value in node.values():
+            found += ContractRules.optional_problems(file, value, named)
         return found
 
     def enum_problems(self, file: str, document: dict[str, Any]) -> list[str]:

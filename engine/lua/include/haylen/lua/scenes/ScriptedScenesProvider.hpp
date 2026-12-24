@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `6b4557b8d79a0d9f8ba12617a35246bf1a563d11e541d16879bb535a8a3d9ec1`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `66c036af3a0a8806ebed83387e946e212cde0cc55e907d6fa579b62c1c4e025e`.
 #pragma once
 
 #include <exception>
@@ -187,7 +187,7 @@ class ScriptedScenesProvider final : public haylen::scenes::ScenesProvider, publ
         runMethod("getScene", [&](lua_State* L) {
             haylen::lua::Stack::push(L, index);
             callMethod(L, 1, 1);
-            result = readScenesSceneObject(L, -1);
+            result = lua_isnoneornil(L, -1) ? haylen::scenes::SceneClient() : readScenesSceneObject(L, -1);
         });
         // clang-format on
         return result;
@@ -215,7 +215,7 @@ class ScriptedScenesProvider final : public haylen::scenes::ScenesProvider, publ
             haylen::lua::Stack::push(L, name);
             pushScenesScenesEffectOptions(L, options);
             callMethod(L, 2, 1);
-            result = readScenesTransitionObject(L, -1);
+            result = lua_isnoneornil(L, -1) ? haylen::scenes::TransitionClient() : readScenesTransitionObject(L, -1);
         });
         // clang-format on
         return result;

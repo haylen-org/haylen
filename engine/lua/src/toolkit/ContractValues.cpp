@@ -413,6 +413,11 @@ void ContractValues::installObject(lua_State* L, const char* metatable, const lu
 }
 
 void ContractValues::pushObject(lua_State* L, HaylenObject object, const char* metatable, Lent* lent) {
+    if (object.table == nullptr) {
+        lua_pushnil(L);
+        return;
+    }
+
     auto* data = static_cast<ObjectData*>(lua_newuserdatauv(L, sizeof(ObjectData), 0));
     *data = ObjectData{.object = object, .ended = false};
     // Lua holds no client of an interface that stays out of it, so the first object of one that reaches a script makes its metatable without methods, through which the script hands the object on as it is.
@@ -443,10 +448,6 @@ HaylenObject ContractValues::checkObject(lua_State* L, int index, const char* me
         ValueCheck::failType(L, index, metatable);
     }
 
-    if (object.table == nullptr) {
-        throw std::runtime_error(std::format("The object \"{}\" is absent, since the engine had none to hand over, so it takes no calls.", metatable));
-    }
-
     return object;
 }
 
@@ -455,8 +456,11 @@ void ContractValues::endObject(lua_State* L, int index) {
 }
 
 int ContractValues::refuseObject(lua_State* L, int index, std::string_view interfaceName, bool tables) {
-    const std::string expected = tables ? std::format("an object \"{}\" or a table that implements it", interfaceName) : std::format("an object \"{}\" that the engine handed over, since scripts cannot implement it", interfaceName);
-    throw std::runtime_error(std::format("Expected {}, got a {}.", expected, luaL_typename(L, index)));
+    if (!tables && lua_istable(L, index)) {
+        return ValueCheck::fail(L, index, std::format("scripts cannot implement \"{}\", so it takes an object that the engine handed over, not a table", interfaceName));
+    }
+
+    return ValueCheck::failType(L, index, tables ? std::format("object \"{}\" or table that implements it", interfaceName) : std::format("object \"{}\" that the engine handed over", interfaceName));
 }
 
 void ContractValues::endLent(lua_State* L, int index) {

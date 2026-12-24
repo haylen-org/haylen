@@ -193,7 +193,7 @@ class LuaProviderWriter:
         local = None
         if returned is not None:
             storage = "objects" if returned.kind == "object" else "results"
-            value = values.read(context, owner, returned, "-1", storage)
+            value = values.read(context, owner, returned, "-1", storage, "optional" in function["returns"])
             if member is not None:
                 statements.append(f"{name}Result = {value};")
             else:

@@ -129,8 +129,8 @@ class ReferenceWriter:
         if functions:
             lines += ["", "| Function | Returns | Thread | Errors | Description |", "| --- | --- | --- | --- | --- |"]
             for function in functions:
-                parameters = ", ".join(f"{parameter['name']}: {parameter['type']}" for parameter in function["parameters"])
-                returned = f"`{function['returns']['type']}`" if "returns" in function else "Nothing"
+                parameters = ", ".join(f"{parameter['name']}: {ReferenceWriter.value_type(parameter)}" for parameter in function["parameters"])
+                returned = f"`{ReferenceWriter.value_type(function['returns'])}`" if "returns" in function else "Nothing"
                 errors = ", ".join(f"`{error}`" for error in function.get("errors", [])) or "None"
                 lines.append(f"| `{function['name']}({parameters})` | {returned} | `{function.get('thread', '')}` | {errors} | {function['documentation']} |")
         for enum in holder.get("enums", []):
@@ -141,6 +141,11 @@ class ReferenceWriter:
             lines += self.struct(context, name, event, "event")
         return lines
 
+    @staticmethod
+    def value_type(value: dict[str, Any]) -> str:
+        """The type of a field, a parameter or a return, with `or none` after an object that may be missing."""
+        return f"{value['type']} or none" if "optional" in value else value["type"]
+
     def enum(self, context: str, owner: str | None, enum: dict[str, Any]) -> list[str]:
         local = f"{owner}.{enum['name']}" if owner else enum["name"]
         lines = ["", f"#### The enum `{local}` of {context}", "", enum["documentation"], "", "| Value | Description |", "| --- | --- |"]
@@ -150,5 +155,5 @@ class ReferenceWriter:
     def struct(self, context: str, owner: str | None, struct: dict[str, Any], word: str = "struct") -> list[str]:
         local = f"{owner}.{struct['name']}" if owner else struct["name"]
         lines = ["", f"#### The {word} `{local}` of {context}", "", struct["documentation"], "", "| Field | Type | Description |", "| --- | --- | --- |"]
-        lines += [f"| `{field['name']}` | `{field['type']}` | {field['documentation']} |" for field in struct["fields"]]
+        lines += [f"| `{field['name']}` | `{ReferenceWriter.value_type(field)}` | {field['documentation']} |" for field in struct["fields"]]
         return lines

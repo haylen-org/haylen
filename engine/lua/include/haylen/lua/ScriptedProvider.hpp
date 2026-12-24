@@ -12,6 +12,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/lua/Reference.hpp"
 #include "haylen/lua/Runtime.hpp"
+#include "haylen/lua/ValueCheck.hpp"
 
 namespace haylen::lua {
 
@@ -68,7 +69,7 @@ class ScriptedProvider {
         Runtime::protectedRun(L, [this, function, &body, &given](lua_State* running) {
             given = pushMethod(running, function);
             if (given) {
-                body(running);
+                ValueCheck::inFunction(function, [&body, running] { body(running); });
             }
         });
         // clang-format on

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `5ef501c735a0366abde213195e97778a039981fe0bca0fe6fa0e4e81143f17f8`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `2931d1e4f8bb5e24015dbb992c5335d6371d1ca701c6c6b525de1b146c56449e`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -1168,7 +1168,7 @@ typedef struct HaylenPhysics3DSimulation3DTable {
     void (*step)(void* self, float deltaSeconds, HaylenPhysics3DSimulation3DStepReport* result);
     // Writes the events of the last step into the sink, with those that came between the steps, such as a body that the app woke, by kind and then by bodies, so the same steps repeat the same order.
     void (*readEvents)(void* self, HaylenSink events);
-    // Takes the filter that takes part in the contacts of the steps, or an object without its table for none, which the world changes only between steps.
+    // Takes the filter that takes part in the contacts of the steps, or none, which the world changes only between steps.
     void (*setContactFilter)(void* self, HaylenObject filter);
     // Takes the settings that change while the world lives, the gravity, the steps, the sleep and the tuning of contacts, while the limits keep the values that the simulation was made with.
     HaylenResult (*configure)(void* self, const HaylenPhysics3DSimulation3DSettings* options, HaylenError* error);

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `20eb2246d69b8a723c8f69ff04817f756cb119c65de4e4e31e4b577dfa06cd39`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `fe760ecfaf507b05c8a751e7231e89a0d52f80e1f2c3a59052088d77042254cb`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -681,7 +681,7 @@ typedef struct HaylenPhysics2DSimulation2DTable {
     void (*readJointBreaks)(void* self, HaylenSink breaks);
     // Writes the bodies that the last step moved into the sink.
     void (*readMoves)(void* self, HaylenSink moves);
-    // Takes the filter that takes part in the contacts of the steps, or an object without its table for none, which the world changes only between steps.
+    // Takes the filter that takes part in the contacts of the steps, or none, which the world changes only between steps.
     void (*setContactFilter)(void* self, HaylenObject filter);
     // Takes the settings that may change while the world lives: the gravity, the sub-steps, continuous collision, sleep, the speed limit, the tuning of contacts and the thresholds of bounces and hits. A negative speed keeps the speed that the simulation runs with. Turning sleep off wakes every body, and the other changes wake none.
     HaylenResult (*configure)(void* self, const HaylenPhysics2DSimulation2DSettings* options, HaylenError* error);

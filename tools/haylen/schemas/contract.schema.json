@@ -26,6 +26,7 @@
     "typeName": {"type": "string", "pattern": "^[A-Z][A-Za-z0-9]*$"},
     "memberName": {"type": "string", "pattern": "^[a-z][A-Za-z0-9]*$"},
     "type": {"type": "string", "minLength": 1},
+    "optional": {"const": true, "description": "Marks an object that may be missing, for which a script receives and gives `nil`. Only a value of the kind `object` takes the key."},
     "enum": {
       "type": "object",
       "additionalProperties": false,
@@ -48,7 +49,12 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["name", "type", "documentation"],
-      "properties": {"name": {"$ref": "#/$defs/memberName"}, "type": {"$ref": "#/$defs/type"}, "documentation": {"$ref": "#/$defs/documentation"}}
+      "properties": {
+        "name": {"$ref": "#/$defs/memberName"},
+        "type": {"$ref": "#/$defs/type"},
+        "optional": {"$ref": "#/$defs/optional"},
+        "documentation": {"$ref": "#/$defs/documentation"}
+      }
     },
     "struct": {
       "type": "object",
@@ -86,7 +92,7 @@
           "type": "object",
           "additionalProperties": false,
           "required": ["type", "documentation"],
-          "properties": {"type": {"$ref": "#/$defs/type"}, "documentation": {"$ref": "#/$defs/documentation"}}
+          "properties": {"type": {"$ref": "#/$defs/type"}, "optional": {"$ref": "#/$defs/optional"}, "documentation": {"$ref": "#/$defs/documentation"}}
         }
       }
     },

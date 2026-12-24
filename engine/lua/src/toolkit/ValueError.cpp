@@ -17,15 +17,14 @@ ValueError ValueError::inItem(std::size_t item) const {
     return {std::format("[{}]{}{}", item, nested ? "." : "", path), cause, caller};
 }
 
-std::string ValueError::describe(std::string_view place, std::string_view reason, std::string_view function) {
-    std::string subject = "A value";
-    if (!place.empty()) {
-        subject = std::format("The field \"{}\"", place);
-    } else if (!function.empty()) {
-        subject = std::format("A value of \"{}\"", function);
-    }
+ValueError ValueError::inFunction(std::string_view function) const {
+    return {path, cause, function};
+}
 
-    return std::format("{} is invalid: {}{}", subject, reason, reason.ends_with('.') ? "" : ".");
+std::string ValueError::describe(std::string_view place, std::string_view reason, std::string_view function) {
+    const std::string subject = place.empty() ? "A value" : std::format("The field \"{}\"", place);
+    const std::string holder = function.empty() ? "" : std::format(" of \"{}\"", function);
+    return std::format("{}{} is invalid: {}{}", subject, holder, reason, reason.ends_with('.') ? "" : ".");
 }
 
 } // namespace haylen::lua

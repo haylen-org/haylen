@@ -209,7 +209,7 @@
             {"name": "category", "type": "u32", "documentation": "Its categories."},
             {"name": "mask", "type": "u32", "documentation": "The categories it collides with."},
             {"name": "innerBody", "type": "bool", "documentation": "Whether it carries a body that other bodies and queries meet."},
-            {"name": "innerShape", "type": "object<Shape3D>", "documentation": "The shape of that body, or the shape of the character without one."},
+            {"name": "innerShape", "type": "object<Shape3D>", "optional": true, "documentation": "The shape of that body, or none for the shape of the character."},
             {"name": "enabled", "type": "bool", "documentation": "Whether it takes part in the simulation."}
           ]
         }
@@ -1275,11 +1275,11 @@
         },
         {
           "name": "setContactFilter",
-          "documentation": "Takes the filter that takes part in the contacts of the steps, or an object without its table for none, which the world changes only between steps.",
+          "documentation": "Takes the filter that takes part in the contacts of the steps, or none, which the world changes only between steps.",
           "thread": "any",
           "errors": [],
           "parameters": [
-            {"name": "filter", "type": "object<ContactFilter3D>", "documentation": "The filter, which the world keeps until it hands another one."}
+            {"name": "filter", "type": "object<ContactFilter3D>", "optional": true, "documentation": "The filter, which the world keeps until it hands another one, or none."}
           ]
         },
         {
@@ -2524,7 +2524,7 @@
             {"name": "distance", "type": "f32", "documentation": "The distance of a plane from the origin, in meters."},
             {"name": "halfExtent", "type": "f32", "documentation": "Half of the size of a plane, in meters."},
             {"name": "children", "type": "list<struct<ShapeChild3D>>", "documentation": "The children of a compound."},
-            {"name": "shape", "type": "object<Shape3D>", "documentation": "The shape that a scaled shape or a moved center of mass wraps."}
+            {"name": "shape", "type": "object<Shape3D>", "optional": true, "documentation": "The shape that a scaled shape or a moved center of mass wraps, or none for every other kind."}
           ]
         },
         {
