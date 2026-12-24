@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `a9198cbc63636ae68529c316dfcf5a3981ebea9166155ffa6a40bc8fff4bf69e`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `6d37c44673a19aa64e19144c4f7915b97feff9e0529f8423cb9068b8b84fd760`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -1138,7 +1138,7 @@ typedef struct HaylenGpuGraphicsDeviceTable {
     HaylenResult (*makeView)(void* self, const HaylenGpuGraphicsDeviceViewOptions* options, HaylenHandle* result, HaylenError* error);
     // Makes an image over an image that something outside the device owns, on a device with `externalImages`, and for a framebuffer with `externalFramebuffers`. Destroying it leaves the image of its owner as it was.
     HaylenResult (*importImage)(void* self, const HaylenGpuGraphicsDeviceExternalImage* image, HaylenHandle* result, HaylenError* error);
-    // Makes a texture of one mip level over a frame of a buffer of the platform, whose kind and format the capabilities `frameImports` and `frameFormats` hold.
+    // Makes a texture of one mip level over a frame of a buffer of the platform, whose kind and format the capabilities `frameImports` and `frameFormats` hold. The device releases the frame once on the frame thread, also every frame that it still holds as it goes, a lost one too.
     HaylenResult (*importFrame)(void* self, const HaylenGpuGraphicsDeviceExternalFrame* frame, HaylenHandle* result, HaylenError* error);
     // Starts compiling the stages of a program that `makeProgram` makes later, where the graphics API compiles them apart. The device copies what it needs from the options before the call returns.
     HaylenResult (*prepareProgram)(void* self, const HaylenGpuGraphicsDeviceProgramOptions* program, HaylenObject queue, HaylenObject* result, HaylenError* error);
@@ -1242,7 +1242,7 @@ typedef struct HaylenGpuGraphicsDeviceTable {
     HaylenResult (*paceWindow)(void* self, int32_t framesPerSecond, HaylenObject pacer, bool* result, HaylenError* error);
     // Gives back to the system the memory that the device holds for later, outside a pass and without waiting for the GPU.
     HaylenResult (*trim)(void* self, HaylenError* error);
-    // Makes the swapchain of a surface follow a new size from the next frame, outside a pass.
+    // Makes the swapchain of a surface follow a new size from the next frame, outside a pass. A surface that loses its pixels without a new size, such as a window that the person minimized, needs no call: a pass into it draws nothing and fails nothing meanwhile, and the device finds the pixels again by itself once they are back.
     HaylenResult (*resizeSurface)(void* self, int32_t surface, const HaylenGpuGraphicsDeviceSize* size, HaylenError* error);
     // Makes the swapchains of the window and of every surface beyond it wait for the refresh of their display before they show a frame, or show it without the wait, from the next frame. A surface that comes later follows the `vsync` of its `Surface`.
     HaylenResult (*setVsync)(void* self, bool value, HaylenError* error);
@@ -1288,7 +1288,7 @@ typedef struct HaylenGpuGraphicsPreparationTable {
 
 // A copy of an image or a buffer to memory that the processor reads.
 typedef struct HaylenGpuGraphicsReadbackTable {
-    // Returns the copy once the GPU finished it, without waiting, which the caller asks no more after that. A copy that the GPU never finishes, as on a lost device, fails with `failed` once.
+    // Returns the copy once the GPU finished it, without waiting, which the caller asks no more after that. A copy that the GPU never finishes, as on a lost device, fails with `failed` once, and one that outlives its device returns what had finished by then or fails the same way.
     HaylenResult (*poll)(void* self, HaylenGpuGraphicsReadbackCopy* result, HaylenError* error);
     // Lets go of the copy, also before the GPU finished it.
     void (*release)(void* self);

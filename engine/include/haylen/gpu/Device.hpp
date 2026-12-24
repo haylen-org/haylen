@@ -981,7 +981,7 @@ class Device {
     // The layout of the pixels that the copy of a render target hands over, whatever the format of the image: four bytes a pixel, which clamp each channel to the range from 0 to 1, or four floats of 32 bits a pixel in the byte order of the machine, which keep each channel as the format stores it, above 1, below 0, infinite or not a number. Both give red, green, blue and alpha in that order, and a channel the format lacks reads as a sampler reads it, zero for color and one for alpha.
     using ReadbackLayout = haylen::gpu::ReadbackLayout;
 
-    // A copy to memory the CPU reads, which `poll` hands over once the GPU finished it, and never again. For a copy that the GPU never finishes, as on a lost device, `poll` throws `std::runtime_error` once. The pixels of a render target come in the `ReadbackLayout` that the read names, from its top row, and a multisampled image is read through its resolve image. The bytes of a buffer come as they are.
+    // A copy to memory the CPU reads, which `poll` hands over once the GPU finished it, and never again. For a copy that the GPU never finishes, as on a lost device, `poll` throws `std::runtime_error` once. The holder may destroy it at any time, also before the GPU finished it, and one that outlives its device hands over what had finished by then or throws the same way. The pixels of a render target come in the `ReadbackLayout` that the read names, from its top row, and a multisampled image is read through its resolve image. The bytes of a buffer come as they are.
     class Readback {
       public:
         virtual ~Readback() = default;
@@ -1045,7 +1045,7 @@ class Device {
     // Makes an image over an image of the graphics API that something outside the device owns, which the device draws into without owning it, so destroying it leaves the image of its owner as it was. The image stays valid only while its owner keeps it, such as one frame of an XR session. Needs `Capabilities::externalImages`, and a framebuffer `Capabilities::externalFramebuffers`.
     [[nodiscard]] virtual Image importImage(const ExternalImage& desc) = 0;
 
-    // Makes a texture of one mip level over a frame of a buffer of the platform, which draws sample without a copy and which a pass never draws into. The device takes the frame with its fence and its release. Needs the kind of the frame in `Capabilities::frameImports` and its format in `Capabilities::frameFormats`.
+    // Makes a texture of one mip level over a frame of a buffer of the platform, which draws sample without a copy and which a pass never draws into. The device takes the frame with its fence and its release, which runs once on the frame thread, also for every frame that the device still holds as it goes, a lost one too. Needs the kind of the frame in `Capabilities::frameImports` and its format in `Capabilities::frameFormats`.
     [[nodiscard]] virtual Image importFrame(ExternalFrame&& desc) = 0;
 
     // Starts compiling the stages of a program where the API compiles them when the program is made, so making it later waits less. A device that compiles on a worker does it on the queue of preparations, which runs one preparation at a time on the workers of the task pool, so however many programs a shader holds, a few threads that live as long as the engine call the driver to prepare them. The engine calls it on the frame thread, it copies what it needs from the description, and the preparation it returns tells when the stages compiled.
@@ -1158,7 +1158,7 @@ class Device {
     // Gives back to the system the memory that the device holds for later, outside a pass. What the GPU finished with goes at once and the rest as the frames in flight finish, so a trim never waits for the GPU. While no frame is in flight or open, the objects destroyed since the last frame go at once too. A device that holds nothing for later says why in its code.
     virtual void trim() = 0;
 
-    // Makes the swapchain follow a new size of the drawable and of its window in pixels, from the next frame, outside a pass.
+    // Makes the swapchain follow a new size of the drawable and of its window in pixels, from the next frame, outside a pass. A surface that loses its pixels without a new size, such as a window that the person minimized, needs no call: a pass into it draws nothing and throws nothing meanwhile, and the device finds the pixels again by itself once they are back.
     virtual void resizeSurface(const Surface::Size& size) = 0;
 
     // Makes the swapchains of the window and of every surface beyond it wait for the refresh of their display before they show a frame, or show it without the wait, from the next frame, since one surface that waits would hold back the others. A surface that comes later follows the `vsync` of its `Surface`. A device whose graphics API always waits says why in its code.

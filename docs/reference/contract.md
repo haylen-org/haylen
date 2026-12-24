@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 450 of the contract.
+The engine follows version 451 of the contract.
 
 ## The context ai
 
@@ -4772,7 +4772,7 @@ In Lua: A device starts before any script of the app runs and draws every frame,
 | `makeComputePipeline(options: struct<ComputePipelineOptions>)` | `handle<Pipeline>` | `frame` | `failed`, `invalid`, `stale`, `unsupported` | Makes a pipeline of dispatches, on a device with `compute`. |
 | `makeView(options: struct<ViewOptions>)` | `handle<Image>` | `frame` | `failed`, `invalid`, `stale`, `unsupported` | Makes a view of an image, on a device with `imageViews`. Destroying the image destroys its views with it. |
 | `importImage(image: struct<ExternalImage>)` | `handle<Image>` | `frame` | `failed`, `invalid`, `unsupported` | Makes an image over an image that something outside the device owns, on a device with `externalImages`, and for a framebuffer with `externalFramebuffers`. Destroying it leaves the image of its owner as it was. |
-| `importFrame(frame: struct<ExternalFrame>)` | `handle<Image>` | `frame` | `failed`, `invalid`, `unsupported` | Makes a texture of one mip level over a frame of a buffer of the platform, whose kind and format the capabilities `frameImports` and `frameFormats` hold. |
+| `importFrame(frame: struct<ExternalFrame>)` | `handle<Image>` | `frame` | `failed`, `invalid`, `unsupported` | Makes a texture of one mip level over a frame of a buffer of the platform, whose kind and format the capabilities `frameImports` and `frameFormats` hold. The device releases the frame once on the frame thread, also every frame that it still holds as it goes, a lost one too. |
 | `prepareProgram(program: struct<ProgramOptions>, queue: object<GraphicsQueue>)` | `object<GraphicsPreparation> or none` | `frame` | `failed`, `invalid`, `unsupported` | Starts compiling the stages of a program that `makeProgram` makes later, where the graphics API compiles them apart. The device copies what it needs from the options before the call returns. |
 | `getPipelineState(pipeline: handle<Pipeline>)` | `enum<PipelineState>` | `frame` | `failed`, `invalid`, `stale` | Returns how far the device came with a pipeline, which a pass applies only once it is `ready`. |
 | `getPipelineCounts()` | `struct<PipelineCounts>` | `frame` | None | Returns how many pipelines the device made since it started. |
@@ -4824,7 +4824,7 @@ In Lua: A device starts before any script of the app runs and draws every frame,
 | `canTakeFrame()` | `bool` | `frame` | None | Whether the GPU can take another frame without the device waiting for its frames in flight, which a device that waits by itself always answers with `true`. |
 | `paceWindow(framesPerSecond: i32, pacer: object<GraphicsPacer> or none)` | `bool` | `frame` | `failed`, `invalid` | Paces the frames of the window where the graphics API does so itself, such as through a display link, by calling `play` of the pacer whenever the window can take another frame. |
 | `trim()` | Nothing | `frame` | `failed` | Gives back to the system the memory that the device holds for later, outside a pass and without waiting for the GPU. |
-| `resizeSurface(surface: i32, size: struct<Size>)` | Nothing | `frame` | `failed`, `invalid`, `unsupported` | Makes the swapchain of a surface follow a new size from the next frame, outside a pass. |
+| `resizeSurface(surface: i32, size: struct<Size>)` | Nothing | `frame` | `failed`, `invalid`, `unsupported` | Makes the swapchain of a surface follow a new size from the next frame, outside a pass. A surface that loses its pixels without a new size, such as a window that the person minimized, needs no call: a pass into it draws nothing and fails nothing meanwhile, and the device finds the pixels again by itself once they are back. |
 | `setVsync(value: bool)` | Nothing | `frame` | `failed` | Makes the swapchains of the window and of every surface beyond it wait for the refresh of their display before they show a frame, or show it without the wait, from the next frame. A surface that comes later follows the `vsync` of its `Surface`. |
 | `detachSurface()` | Nothing | `frame` | `failed`, `invalid` | Lets go of the window while the platform has none, such as an app of Android in the background, keeping every object. |
 | `attachSurface(surface: struct<Surface>)` | Nothing | `frame` | `failed`, `invalid`, `unsupported` | Takes the new window after `detachSurface`. A device of OpenGL, OpenGL ES or WebGL2 keeps its objects in the context of the first window, so the new one names the same context. |
@@ -5485,7 +5485,7 @@ In Lua: A device starts before any script of the app runs and draws every frame,
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `poll()` | `struct<Copy>` | `frame` | `failed` | Returns the copy once the GPU finished it, without waiting, which the caller asks no more after that. A copy that the GPU never finishes, as on a lost device, fails with `failed` once. |
+| `poll()` | `struct<Copy>` | `frame` | `failed` | Returns the copy once the GPU finished it, without waiting, which the caller asks no more after that. A copy that the GPU never finishes, as on a lost device, fails with `failed` once, and one that outlives its device returns what had finished by then or fails the same way. |
 | `release()` | Nothing | `frame` | None | Lets go of the copy, also before the GPU finished it. |
 
 #### The struct `GraphicsReadback.Copy` of gpu
