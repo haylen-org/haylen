@@ -59,11 +59,12 @@ class ViewEffect3D {
         std::string reason;
     };
 
-    // What an effect reads of a view beyond its depth and normals: the motion of each pixel since the frame before, with the depth image of that frame, the light that the view drew in the frame before, and the volume of voxels around its camera with the light of the world, whose smallest voxels take the size in meters, or 0 for no volume. The effects of a view share one volume of the smallest voxels that one of them asks for.
+    // What an effect reads of a view beyond its depth and normals: the motion of each pixel since the frame before, with the depth image of that frame, the light that the view drew in the frame before, and the volume of voxels around its camera with the light of the world, whose smallest voxels take the size in meters, or 0 for no volume, and whose middle lies so many meters in front of the camera. The effects of a view share one volume, that of the smallest voxels that one of them asks for, and of two sizes alike the one that lies closer to the camera.
     struct Needs {
         bool motion = false;
         bool previousLight = false;
         float voxelSize = 0.0F;
+        float voxelCenterDistance = 0.0F;
     };
 
     // The images of the light of the screen that an effect writes: the channels of the occlusion image, the image of reflections and the image of indirect light.

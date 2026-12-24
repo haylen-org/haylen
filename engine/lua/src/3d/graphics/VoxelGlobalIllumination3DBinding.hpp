@@ -29,7 +29,7 @@ class VoxelGlobalIllumination3DBinding final {
     static int create(lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 4> kFields{"voxelSize", "distance", "roughnessFade", "history"};
+    static constexpr std::array<std::string_view, 5> kFields{"voxelSize", "centerDistance", "distance", "roughnessFade", "history"};
 };
 
 } // namespace haylen::lua::graphics3d

@@ -29,7 +29,7 @@ namespace haylen::graphics3d {
 class RenderWorld3D;
 class TraceScene3D;
 
-// The volumes of voxels around the cameras whose views read them, with the programs of `voxels3d.glsl` that fill and light their blocks. Views of one world that stand close together share a volume, and a volume that no view reads any more leaves after a while.
+// The volumes of voxels around the cameras whose views read them, with the programs of `voxels3d.glsl` that fill and light their blocks. Views of one world whose volumes would lie close together share one, and a volume that no view reads any more leaves after a while.
 class RadianceVolumes3D final {
   public:
     // The blocks of a frame count so many times until the app shows its first complete frame.
@@ -40,8 +40,8 @@ class RadianceVolumes3D final {
     // Starts a frame, which lets go of the volumes that no view read for a while.
     void beginFrame(std::uint64_t value);
 
-    // Takes the volume of a view of the frame around its camera, and returns its place among the volumes, which holds for the frame.
-    [[nodiscard]] std::size_t claim(const RenderWorld3D& world, const math::DVec3& eye, float voxelSize, int resolution);
+    // Takes the volume of a view of the frame around a point of the world, and returns its place among the volumes, which holds for the frame.
+    [[nodiscard]] std::size_t claim(const RenderWorld3D& world, const math::DVec3& center, float voxelSize, int resolution);
 
     // Plans the blocks of the volumes that the frame claimed, at most so many with surfaces together. Runs once the scenes of the worlds are up to date.
     void plan(std::span<const LiveProbes3D::World> worlds, int blocksPerFrame, bool first);
@@ -96,7 +96,7 @@ class RadianceVolumes3D final {
         const RenderWorld3D* world = nullptr;
         float voxelSize = 0.0F;
         int resolution = 0;
-        math::DVec3 eye{};
+        math::DVec3 center{};
         std::uint64_t usedFrame = 0;
         State state = State::Preparing;
         std::unique_ptr<RadianceVolume3D> volume{};

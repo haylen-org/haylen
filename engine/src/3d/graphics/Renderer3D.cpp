@@ -5003,8 +5003,8 @@ void Renderer3D::State::planVoxels(std::string_view untracedReason) {
         view.volume.reset();
         view.voxels.reset();
         if (readsVoxels(view)) {
-            const math::DVec3 eye = view.world->getOrigin() + math::DVec3::fromVec3(view.camera.position);
-            view.volume = radianceVolumes.claim(*view.world, eye, view.needs.voxelSize, quality.voxels.resolution);
+            const math::Vec3 center = view.camera.position + view.camera.getForward() * view.needs.voxelCenterDistance;
+            view.volume = radianceVolumes.claim(*view.world, view.world->getOrigin() + math::DVec3::fromVec3(center), view.needs.voxelSize, quality.voxels.resolution);
         }
     }
 
@@ -5220,7 +5220,11 @@ void Renderer3D::State::findEffects(View& view) {
         view.needs.motion = view.needs.motion || needs.motion;
         view.needs.previousLight = view.needs.previousLight || needs.previousLight;
         if (needs.voxelSize > 0.0F) {
-            view.needs.voxelSize = view.needs.voxelSize > 0.0F ? std::min(view.needs.voxelSize, needs.voxelSize) : needs.voxelSize;
+            const bool closer = needs.voxelSize == view.needs.voxelSize && needs.voxelCenterDistance < view.needs.voxelCenterDistance;
+            if (view.needs.voxelSize <= 0.0F || needs.voxelSize < view.needs.voxelSize || closer) {
+                view.needs.voxelSize = needs.voxelSize;
+                view.needs.voxelCenterDistance = needs.voxelCenterDistance;
+            }
         }
 
         join(view.outputs, effect.getOutputs(deviceSupport.getTier(), capabilities));
