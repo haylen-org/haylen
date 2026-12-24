@@ -765,7 +765,7 @@ math::Quat PortableState3D::Reader::readRotation() {
 
 Joint::Spring PortableState3D::Reader::readSpring() {
     Joint::Spring spring;
-    spring.mode = static_cast<Joint::SpringMode>(readEnum(2));
+    spring.mode = static_cast<Joint::SpringMode>(readEnum(3));
     spring.frequency = readFloat();
     spring.stiffness = readFloat();
     spring.damping = readFloat();

@@ -112,6 +112,7 @@ TEST_F(JointRuntime2DTest, SliderLiftsCarryLoadsToTheirLimit) {
     EXPECT_NEAR(piston.getMotor().targetPosition, -100.0F, 1e-3F);
     EXPECT_EQ(piston.getMotor().state, Joint2D::MotorState::Position);
     EXPECT_THROW(static_cast<void>(world.addJoint(Joint2D::Type::Wheel, crate, std::nullopt, {.motor = {.state = Joint2D::MotorState::Position}})), std::invalid_argument);
+    EXPECT_THROW(piston.setMotor({.state = Joint2D::MotorState::Position, .targetVelocity = 10.0F, .targetPosition = -100.0F}), std::invalid_argument);
 }
 
 TEST_F(JointRuntime2DTest, JointsBreakAboveTheirBreakForce) {

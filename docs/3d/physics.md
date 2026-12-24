@@ -430,7 +430,7 @@ world:addJoint('hinge', door, nil, {point = {0, 1, 0}, lower = 0, upper = math.p
 | Gear, rack and pinion | Machines whose hinges and sliders move together. |
 | Pulley | Two weights over two fixed points, a counterweight of a lift. |
 
-A limit keeps a hinge, a slider or a twist between two values. Its spring softens the limit, so a door slows as it reaches the wall instead of stopping dead. A motor drives a joint at a speed or toward a place with at most its force or torque, such as the engine of a wheel or the servo of a robot arm. A motor of position pulls through its spring, so a soft spring moves gently and a stiff one snaps into place.
+A limit keeps a hinge, a slider or a twist between two values. Its spring softens the limit, so a door slows as it reaches the wall instead of stopping dead. A motor drives a joint at a speed or toward a place with at most its force or torque, such as the engine of a wheel or the servo of a robot arm. A motor of position pulls through its spring, so a soft spring moves gently and a stiff one snaps into place. A spring with a damping alone holds no place and only brakes, such as the closer of a door.
 
 The two bodies of a joint do not collide with each other unless `collideConnected` says so, so the parts of a ragdoll overlap at their joints without pushing apart.
 
@@ -792,7 +792,7 @@ Each part of the file becomes a part of the world:
 | A node with a `motion` | A dynamic body, or a kinematic one with `isKinematic`, at the node, made of the colliders of the node and of the children that move with it, which a compound joins. Its `mass`, `centerOfMass`, `inertiaDiagonal`, velocities and `gravityFactor` become those of the body. |
 | A `collider` outside every node with a motion | A static body at the node. |
 | A `trigger` | A sensor body. A trigger inside a moving body is a kinematic sensor that takes its place in that body again after every step and never reports that body, and a trigger of `nodes` joins the triggers of those nodes. |
-| A `joint` | A joint of six degrees of freedom between the bodies of the two nodes, or between one body and the world. Its limits fix, limit or keep in a cone the axes of the frame of the node, and its drives become the motors of those axes, a spring of accelerations becoming a spring of frequency. |
+| A `joint` | A joint of six degrees of freedom between the bodies of the two nodes, or between one body and the world. Its limits fix, limit or keep in a cone the axes of the frame of the node, and its drives become motors of position of those axes, whose `stiffness` pulls to the `positionTarget` and whose `damping` pulls to the `velocityTarget`, with forces or with accelerations. |
 | A physics material | The `dynamicFriction`, since a body has one friction, the `restitution` and the combine rules. When two touching bodies combine by different rules, the rule that comes later in `average`, `minimum`, `multiply` and `maximum` wins. |
 | A collision filter | The categories of the body, its collision systems, which are names of `physics3d.categories` in `haylen.json`, or every category without one, and its mask, the systems it collides with, or all but those it does not. |
 
@@ -806,6 +806,7 @@ A file whose physics the world cannot hold fails with a sentence that names the 
 - An `inertiaOrientation` that turns the inertia, since a body takes its inertia along its own axes.
 - The colliders of one body with different physics materials or collision filters, since a body has one of each.
 - A joint whose two nodes are turned differently, a soft limit of the turns of a joint, a limit of a turn that is uneven on its two sides when another axis is the twist of the joint, limits of the distance or the turn along more than one axis that allow motion, and cones around two different axes.
+- A drive without a `stiffness` and a `damping`, which pushes nothing.
 
 A joint whose two nodes do not move, or move with one body, holds nothing, so the world makes no joint for it.
 

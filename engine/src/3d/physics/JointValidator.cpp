@@ -102,6 +102,10 @@ void JointValidator::requireMotor(Joint::Type type, const Joint::Motor& value) {
     }
 
     requireSpring(value.spring);
+    const bool drives = value.spring.mode == Joint::SpringMode::Frequency ? value.spring.frequency > 0.0F : value.spring.stiffness > 0.0F || value.spring.damping > 0.0F;
+    if (value.state == Joint::MotorState::Position && !drives) {
+        throw std::invalid_argument("The motor of a 3D joint in the state \"position\" drives through its spring, which needs a \"frequency\" above zero, or a \"stiffness\" or a \"damping\" above zero in the modes \"stiffness\" and \"acceleration\".");
+    }
 }
 
 void JointValidator::requireAxis(Joint::Axis axis, const Joint::AxisSettings& value) {

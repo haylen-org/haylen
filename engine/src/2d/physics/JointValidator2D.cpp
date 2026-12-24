@@ -70,6 +70,14 @@ void JointValidator2D::checkMotor(Joint2D::Type type, const Joint2D::Motor& valu
         throw std::invalid_argument("Only hinges and sliders drive toward a position.");
     }
 
+    if (value.state == Joint2D::MotorState::Position && value.targetVelocity != 0.0F) {
+        throw std::invalid_argument("A joint motor in the state \"position\" drives toward its \"targetPosition\" alone and takes no \"targetVelocity\". Leave \"targetVelocity\" at 0, or drive in the state \"velocity\".");
+    }
+
+    if (value.state == Joint2D::MotorState::Position && value.spring.frequency == 0.0F) {
+        throw std::invalid_argument("A joint motor in the state \"position\" drives through its spring, which needs a \"frequency\" above zero.");
+    }
+
     const bool drives = type == Joint2D::Type::Hinge || type == Joint2D::Type::Slider || type == Joint2D::Type::Wheel || type == Joint2D::Type::Distance;
     if (value.state == Joint2D::MotorState::Velocity && !drives) {
         throw std::invalid_argument("Only hinges, sliders, wheels and distance joints drive at a velocity.");

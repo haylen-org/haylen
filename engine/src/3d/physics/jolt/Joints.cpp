@@ -27,8 +27,13 @@
 namespace haylen::physics3d::jolt {
 
 JPH::SpringSettings Joints::toJolt(const Joint::Spring& value) noexcept {
-    if (value.mode == Joint::SpringMode::Stiffness) {
+    switch (value.mode) {
+    case Joint::SpringMode::Stiffness:
         return {JPH::ESpringMode::StiffnessAndDamping, value.stiffness, value.damping};
+    case Joint::SpringMode::Acceleration:
+        return {JPH::ESpringMode::MassNormalizedStiffnessAndDamping, value.stiffness, value.damping};
+    case Joint::SpringMode::Frequency:
+        break;
     }
 
     return {JPH::ESpringMode::FrequencyAndDamping, value.frequency, value.damping};
@@ -47,7 +52,7 @@ JPH::EMotorState Joints::toJolt(Joint::MotorState value) noexcept {
     case Joint::MotorState::Velocity:
         return JPH::EMotorState::Velocity;
     case Joint::MotorState::Position:
-        return JPH::EMotorState::Position;
+        return JPH::EMotorState::PositionAndVelocity;
     case Joint::MotorState::Off:
         break;
     }
@@ -789,7 +794,6 @@ void Joints::addRows(const Record& record, JointRows3D& reader) {
     }
 }
 
-// A motor of position whose spring is rigid drives nothing, as the world leaves it.
 void Joints::addMotorRow(JointRows3D& reader, const JointRows3D::Part& first, const JointRows3D::Part& second, const Joint::Motor& motor, float velocity, float depth, float friction) {
     const float most = second.turn ? motor.maxTorque : motor.maxForce;
     switch (motor.state) {
@@ -797,10 +801,7 @@ void Joints::addMotorRow(JointRows3D& reader, const JointRows3D::Part& first, co
         reader.add(first, second, 0.0F, velocity, -most, most);
         return;
     case Joint::MotorState::Position:
-        if (!isRigid(motor.spring)) {
-            reader.add(first, second, depth, 0.0F, -most, most, motor.spring);
-        }
-
+        reader.add(first, second, depth, velocity, -most, most, motor.spring);
         return;
     case Joint::MotorState::Off:
         if (friction > 0.0F) {

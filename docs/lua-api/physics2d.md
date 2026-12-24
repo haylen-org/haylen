@@ -2476,12 +2476,14 @@ glue.spring = {frequency = 24, damping = 0.7}
 
 ### Motors
 
-A motor is a table `{state, targetVelocity, targetPosition, maxForce, maxTorque, spring}`. Its `state` is `'off'`, `'velocity'`, which drives at `targetVelocity` in radians per second for a hinge or a wheel and in world units per second for a slider or a distance joint, or `'position'`, which drives a hinge or a slider toward `targetPosition` in radians or world units through its `spring`, 2 hertz with a damping of 1 unless it says otherwise. The motor drives with at most `maxForce` along an axis and `maxTorque` around one, in world units, and without a bound when they are left out. A target joint pulls with at most `maxForce`, and a motor joint with at most `maxForce` and `maxTorque`, whatever the state.
+A motor is a table `{state, targetVelocity, targetPosition, maxForce, maxTorque, spring}`. Its `state` is `'off'`, `'velocity'`, which drives at `targetVelocity` in radians per second for a hinge or a wheel and in world units per second for a slider or a distance joint, or `'position'`, which drives a hinge or a slider toward `targetPosition` in radians or world units through its `spring`, 2 hertz with a damping of 1 unless it says otherwise. A motor of position comes to rest at its place and takes no `targetVelocity`, while one of [3D physics](physics3d.md#motors) follows it too. A motor of velocity drives with at most `maxForce` along an axis and `maxTorque` around one, in world units, and without a bound when they are left out, while a motor of position pulls as hard as its spring needs. A target joint pulls with at most `maxForce`, and a motor joint with at most `maxForce` and `maxTorque`, whatever the state.
 
 These errors can happen:
 
 - A target or a most force or torque that is not finite, or a most force or torque below zero, raises `A joint motor needs a finite target velocity and target position, and a finite most force and torque of zero or more.`.
 - A motor of position on a joint other than a hinge or a slider raises `Only hinges and sliders drive toward a position.`.
+- A motor of position with a `targetVelocity` other than 0 raises `A joint motor in the state "position" drives toward its "targetPosition" alone and takes no "targetVelocity". Leave "targetVelocity" at 0, or drive in the state "velocity".`.
+- A motor of position whose spring has a `frequency` of 0 raises `A joint motor in the state "position" drives through its spring, which needs a "frequency" above zero.`.
 - A motor of velocity on a joint other than a hinge, a slider, a wheel or a distance joint raises `Only hinges, sliders, wheels and distance joints drive at a velocity.`.
 
 ```lua
@@ -4676,6 +4678,8 @@ Invalid input raises Lua errors with these messages.
 | `A joint needs a constraint spring of a positive frequency and a finite damping ratio of zero or more.` | The property `joint.constraintSpring` got a frequency that is not positive or a negative or infinite damping. |
 | `A joint motor needs a finite target velocity and target position, and a finite most force and torque of zero or more.` | The option or the property `motor` got a target that is not finite or a negative most force or torque. |
 | `Only hinges and sliders drive toward a position.` | A motor of position went to a joint other than a hinge or a slider. |
+| `A joint motor in the state "position" drives toward its "targetPosition" alone and takes no "targetVelocity". Leave "targetVelocity" at 0, or drive in the state "velocity".` | A motor of position got a target velocity. |
+| `A joint motor in the state "position" drives through its spring, which needs a "frequency" above zero.` | The spring of a motor of position drives nothing. |
 | `Only hinges, sliders, wheels and distance joints drive at a velocity.` | A motor of velocity went to a joint without one. |
 | `A joint spring needs a finite frequency and damping ratio of zero or more.` | The option or the property `spring`, or the spring of a motor, got a negative or infinite value. |
 | `A motor joint needs a finite linear offset.` | The property `joint.linearOffset` got an offset that is not finite. |

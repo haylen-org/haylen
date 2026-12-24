@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <functional>
@@ -8,6 +9,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "3d/physics/jolt/Backend.hpp"
@@ -174,6 +176,60 @@ TEST_F(PhysicsGltf3DTest, HangsTheDoorOnItsHingeWithItsLimitsAndItsDrive) {
     EXPECT_NEAR(angle, 1.0F, 0.05F);
     EXPECT_GT(up.y, 0.999F);
     EXPECT_NEAR((edge - math::Vec3{5.5F, 1.5F, 0.0F}).getLength(), 0.0F, 0.01F);
+}
+
+// The door slides along one axis alone, where each drive pushes it as the formula of the extension says: the stiffness times the way left to the position target plus the damping times the speed that the velocity target lacks, which a drive of accelerations multiplies by the mass of the door, 2 kilograms.
+TEST_F(PhysicsGltf3DTest, DrivesByTheStiffnessAndTheDampingOfTheFile) {
+    struct Case {
+        std::string_view drive;
+        float stiffness = 0.0F;
+        float damping = 0.0F;
+        float place = 0.0F;
+        float speed = 0.0F;
+        float start = 0.0F;
+    };
+
+    const auto cases = std::to_array<Case>({
+        {.drive = R"({"mode": "force", "damping": 4, "velocityTarget": 3})", .damping = 2.0F, .speed = 3.0F},
+        {.drive = R"({"mode": "acceleration", "damping": 2, "velocityTarget": 3})", .damping = 2.0F, .speed = 3.0F},
+        {.drive = R"({"mode": "force", "damping": 4})", .damping = 2.0F, .start = 3.0F},
+        {.drive = R"({"mode": "force", "stiffness": 8, "damping": 4, "positionTarget": 1, "velocityTarget": 1})", .stiffness = 4.0F, .damping = 2.0F, .place = 1.0F, .speed = 1.0F},
+        {.drive = R"({"mode": "acceleration", "stiffness": 4, "damping": 2, "positionTarget": 1, "velocityTarget": 1})", .stiffness = 4.0F, .damping = 2.0F, .place = 1.0F, .speed = 1.0F},
+    });
+
+    for (const Case& each : cases) {
+        SCOPED_TRACE(each.drive);
+        World world({}, backend);
+        // clang-format off
+        const gltf::Document document = read([&each](core::Json& file) {
+            core::Json drive = core::Json::parse(each.drive);
+            drive["type"] = "linear";
+            drive["axis"] = 0;
+            core::Json& joint = file["extensions"]["KHR_physics_rigid_bodies"]["physicsJoints"][0];
+            joint["limits"] = core::Json::parse(R"([{"linearAxes": [1, 2], "max": 0}, {"angularAxes": [0, 1, 2], "max": 0}])");
+            joint["drives"] = core::Json::array({drive});
+            core::Json& motion = physicsOf(file, 5)["motion"];
+            motion["mass"] = 2;
+            motion["linearVelocity"] = {each.start, 0, 0};
+        });
+        // clang-format on
+        GltfPhysics3D physics(world, document, {.categories = &categories});
+        const Body door = *physics.findBody(5);
+        const float from = door.getPosition().x;
+        run(world, 60);
+
+        constexpr int kParts = 6000;
+        constexpr float kPart = 1.0F / static_cast<float>(kParts);
+        float moved = 0.0F;
+        float speed = each.start;
+        for (int part = 0; part < kParts; ++part) {
+            speed += (each.stiffness * (each.place - moved) + each.damping * (each.speed - speed) - door.getLinearDamping() * speed) * kPart;
+            moved += speed * kPart;
+        }
+
+        EXPECT_NEAR(door.getPosition().x - from, moved, 0.05F);
+        EXPECT_NEAR(door.getLinearVelocity().x, speed, 0.05F);
+    }
 }
 
 TEST_F(PhysicsGltf3DTest, RefusesWhatABodyCannotHoldWithSentencesThatNameTheNodeAndLeavesNothing) {

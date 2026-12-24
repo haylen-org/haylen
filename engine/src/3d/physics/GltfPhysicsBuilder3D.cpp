@@ -10,7 +10,6 @@
 #include "3d/physics/GltfGeometry3D.hpp"
 #include "haylen/3d/physics/CollisionCategories.hpp"
 #include "haylen/3d/physics/World.hpp"
-#include "haylen/math/Math.hpp"
 
 namespace haylen::physics3d {
 
@@ -355,8 +354,12 @@ void GltfPhysicsBuilder3D::applyLimit(Joint::Options& joint, const Parser::Limit
     joint.axes[base + axis] = {.mode = Joint::AxisMode::Limited, .lower = lower, .upper = upper, .limitSpring = spring};
 }
 
-// A drive with a stiffness drives toward its position through a spring, of forces or of accelerations, which a spring of frequency is, and a drive without one drives at its velocity, which the motor of each axis of a joint of six degrees of freedom keeps, along or around it.
+// A drive pushes by its stiffness toward its position and by its damping toward its velocity, with forces or with accelerations, as the motor of position of each axis of a joint of six degrees of freedom does through its spring. The turns of the joint share one target rotation.
 void GltfPhysicsBuilder3D::applyDrive(Joint::Options& joint, const Parser::Drive& drive, std::size_t node, bool reversed) const {
+    if (drive.stiffness == 0.0F && drive.damping == 0.0F) {
+        refuse(node, "has a drive without a \"stiffness\" and a \"damping\", which drives nothing. Give the drive a \"stiffness\" to reach its \"positionTarget\" or a \"damping\" to reach its \"velocityTarget\"");
+    }
+
     const float sign = reversed ? -1.0F : 1.0F;
     const auto axis = static_cast<std::size_t>(drive.axis);
     Joint::Motor& motor = joint.axes[(drive.type == Parser::Drive::Type::Angular ? 3 : 0) + axis].motor;
@@ -364,28 +367,17 @@ void GltfPhysicsBuilder3D::applyDrive(Joint::Options& joint, const Parser::Drive
         (drive.type == Parser::Drive::Type::Angular ? motor.maxTorque : motor.maxForce) = *drive.maxForce;
     }
 
-    if (drive.stiffness > 0.0F) {
-        motor.state = Joint::MotorState::Position;
-        const float frequency = std::sqrt(drive.stiffness) / math::Math::kTau;
-        const float ratio = drive.damping / (2.0F * std::sqrt(drive.stiffness));
-        motor.spring = drive.mode == Parser::Drive::Mode::Acceleration ? Joint::Spring{.mode = Joint::SpringMode::Frequency, .frequency = frequency, .damping = ratio} : Joint::Spring{.mode = Joint::SpringMode::Stiffness, .stiffness = drive.stiffness, .damping = drive.damping};
-        const float target = sign * drive.positionTarget.value_or(0.0F);
-        if (drive.type == Parser::Drive::Type::Linear) {
-            motor.targetPosition = target;
-            return;
-        }
-
-        std::array<math::Vec3, 3> directions{math::Vec3{1.0F, 0.0F, 0.0F}, math::Vec3{0.0F, 1.0F, 0.0F}, math::Vec3{0.0F, 0.0F, 1.0F}};
-        joint.targetRotation = joint.targetRotation * math::Quat::fromAxisAngle(directions[axis], target);
+    motor.state = Joint::MotorState::Position;
+    motor.targetVelocity = sign * drive.velocityTarget.value_or(0.0F);
+    motor.spring = {.mode = drive.mode == Parser::Drive::Mode::Acceleration ? Joint::SpringMode::Acceleration : Joint::SpringMode::Stiffness, .stiffness = drive.stiffness, .damping = drive.damping};
+    const float target = drive.stiffness > 0.0F ? sign * drive.positionTarget.value_or(0.0F) : 0.0F;
+    if (drive.type == Parser::Drive::Type::Linear) {
+        motor.targetPosition = target;
         return;
     }
 
-    if (!drive.velocityTarget && drive.damping == 0.0F) {
-        refuse(node, "has a drive without a \"stiffness\", a \"damping\" or a \"velocityTarget\", which drives nothing. Give the drive a target");
-    }
-
-    motor.state = Joint::MotorState::Velocity;
-    motor.targetVelocity = sign * drive.velocityTarget.value_or(0.0F);
+    const std::array<math::Vec3, 3> directions{math::Vec3{1.0F, 0.0F, 0.0F}, math::Vec3{0.0F, 1.0F, 0.0F}, math::Vec3{0.0F, 0.0F, 1.0F}};
+    joint.targetRotation = joint.targetRotation * math::Quat::fromAxisAngle(directions[axis], target);
 }
 
 std::shared_ptr<const CollisionShape3D> GltfPhysicsBuilder3D::makeShape(const Parser::Geometry& geometry, std::size_t node, bool moving, float density) const {

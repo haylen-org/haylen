@@ -208,6 +208,7 @@
               "mode": "force",
               "axis": 1,
               "velocityTarget": 2,
+              "damping": 1000,
               "maxForce": 1000
             }
           ]

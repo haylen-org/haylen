@@ -33,6 +33,7 @@ class ArticulationSolver3D final {
         double frequency = 0.0;
         double stiffness = 0.0;
         double damping = 0.0;
+        bool perMass = false;
         double depth = 0.0;
         double seconds = 0.0;
     };

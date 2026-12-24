@@ -160,7 +160,7 @@ double ArticulationSolver3D::respond(std::size_t tree, std::span<const double> j
     return dot(jacobian, response);
 }
 
-// The response of a row is how the velocities of its trees move for a unit impulse along it, which never moves the held degrees, and its effective mass turns a missing velocity into the impulse that makes it up. A spring turns its depth into a pull on the target and into a softness that gives way to the impulse that the row holds already, from the stiffness and the damping that its frequency gives the mass of the row.
+// The response of a row is how the velocities of its trees move for a unit impulse along it, which never moves the held degrees, and its effective mass turns a missing velocity into the impulse that makes it up. A spring turns its depth into a pull on the target and into a softness that gives way to the impulse that the row holds already, from its stiffness and its damping, which a frequency or a spring that counts for each unit of mass gives the mass of the row.
 void ArticulationSolver3D::prepareRows() {
     responses.assign(jacobians.begin(), jacobians.end());
     effectiveMasses.assign(rows.size(), 0.0);
@@ -188,10 +188,10 @@ void ArticulationSolver3D::prepareRows() {
 
         if (row.spring) {
             const Spring& spring = *row.spring;
-            double stiffness = spring.stiffness;
-            double damping = spring.damping;
+            const double mass = 1.0 / inverse;
+            double stiffness = spring.perMass ? mass * spring.stiffness : spring.stiffness;
+            double damping = spring.perMass ? mass * spring.damping : spring.damping;
             if (spring.frequency > 0.0) {
-                const double mass = 1.0 / inverse;
                 const double omega = 2.0 * std::numbers::pi * spring.frequency;
                 stiffness = mass * omega * omega;
                 damping = 2.0 * mass * spring.damping * omega;

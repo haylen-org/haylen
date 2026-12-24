@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `f90887b1bb91fcaab1272c8920b6651c1d0716a4ac6c3774c8fa6165b4b84c0f`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `2d291dccccbb7395665e7c8ff95a901773125bbbb2c7c94f84eeb5aa93abbe90`.
 #pragma once
 
 #include <array>
@@ -144,6 +144,7 @@ class Simulation3DClient final {
     enum class SpringMode : std::uint32_t {
         Frequency,
         Stiffness,
+        Acceleration,
     };
 
     // What a motor drives.
@@ -2087,7 +2088,7 @@ template <> struct EnumNames<haylen::physics3d::Simulation3DClient::AxisMode> : 
 };
 
 template <> struct EnumNames<haylen::physics3d::Simulation3DClient::SpringMode> : EnumTable<haylen::physics3d::Simulation3DClient::SpringMode> {
-    static constexpr std::array<Entry, 2> kNames{{{"frequency", Value::Frequency}, {"stiffness", Value::Stiffness}}};
+    static constexpr std::array<Entry, 3> kNames{{{"frequency", Value::Frequency}, {"stiffness", Value::Stiffness}, {"acceleration", Value::Acceleration}}};
 };
 
 template <> struct EnumNames<haylen::physics3d::Simulation3DClient::MotorState> : EnumTable<haylen::physics3d::Simulation3DClient::MotorState> {

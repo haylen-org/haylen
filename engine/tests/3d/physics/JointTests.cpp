@@ -330,6 +330,7 @@ TEST_F(Joint3DTest, EndsTheJointsOfABodyWithItAndRefusesWhatItCannotHold) {
     EXPECT_EQ(refusal<std::invalid_argument>([&] { world.addJoint(Joint::Type::Path, first, third); }), "A path joint needs the option \"path\", a spline of two points or more.");
     const math::Spline3D path({{0.0F, 0.0F, 0.0F}, {4.0F, 0.0F, 0.0F}});
     EXPECT_EQ(refusal<std::invalid_argument>([&] { world.addJoint(Joint::Type::Path, first, third, {.motor = {.targetPosition = 1.5F}, .path = path}); }), "The motor of a path joint drives toward a share of its path, so its target position must be from 0 to 1.");
+    EXPECT_EQ(refusal<std::invalid_argument>([&] { world.addJoint(Joint::Type::Hinge, first, third, {.motor = {.state = Joint::MotorState::Position, .spring = {.damping = 1.0F}}}); }), "The motor of a 3D joint in the state \"position\" drives through its spring, which needs a \"frequency\" above zero, or a \"stiffness\" or a \"damping\" above zero in the modes \"stiffness\" and \"acceleration\".");
     EXPECT_EQ(refusal<std::invalid_argument>([&] { Joint(glue).setPriority(-1); }), "The priority of a 3D joint must be zero or more.");
     EXPECT_EQ(refusal<std::invalid_argument>([&] { world.addJoint(Joint::Type::Pulley, first, std::nullopt); }), "A joint of the type \"pulley\" needs a second body.");
 

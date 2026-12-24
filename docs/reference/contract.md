@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 301 of the contract.
+The engine follows version 302 of the contract.
 
 ## The context ai
 
@@ -7134,7 +7134,7 @@ The motor of a joint.
 | Field | Type | Description |
 | --- | --- | --- |
 | `state` | `enum<MotorState>` | What the motor drives. |
-| `targetVelocity` | `f32` | The velocity that the motor drives. |
+| `targetVelocity` | `f32` | The velocity that the motor drives, 0 for a motor that drives a position. |
 | `targetPosition` | `f32` | The position that the motor drives. |
 | `maxForce` | `f32` | The most force of the motor. |
 | `maxTorque` | `f32` | The most torque of the motor. |
@@ -8190,6 +8190,7 @@ How a spring is given.
 | --- | --- |
 | `frequency` | By its frequency in hertz and its damping ratio. |
 | `stiffness` | By its stiffness and its damping. |
+| `acceleration` | By its stiffness and its damping for each unit of the mass or the inertia that the joint moves. |
 
 #### The enum `Simulation3D.MotorState` of physics3d
 
@@ -8199,7 +8200,7 @@ What a motor drives.
 | --- | --- |
 | `off` | Nothing. |
 | `velocity` | A velocity. |
-| `position` | A position. |
+| `position` | A position by the stiffness of the spring of the motor and a velocity by its damping. |
 
 #### The enum `Simulation3D.PathRotation` of physics3d
 
@@ -8467,8 +8468,8 @@ A motor of a joint.
 | Field | Type | Description |
 | --- | --- | --- |
 | `state` | `enum<MotorState>` | What it drives. |
-| `targetVelocity` | `f32` | The velocity it drives. |
-| `targetPosition` | `f32` | The position it drives. |
+| `targetVelocity` | `f32` | The velocity it drives, which a motor of position follows by the damping of its spring. |
+| `targetPosition` | `f32` | The position it drives, which a spring with a damping alone leaves out. |
 | `maxForce` | `f32` | The largest force, in newtons. |
 | `maxTorque` | `f32` | The largest torque, in newton meters. |
 | `spring` | `struct<Spring>` | The spring that drives a position. |

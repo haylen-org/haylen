@@ -262,7 +262,7 @@ void ArticulationContacts3D::addHoldRows(ArticulationSolver3D& solver, float sec
         if (row.spring) {
             const Joint::Spring& spring = *row.spring;
             const bool frequency = spring.mode == Joint::SpringMode::Frequency;
-            filled.spring = ArticulationSolver3D::Spring{.frequency = frequency ? static_cast<double>(spring.frequency) : 0.0, .stiffness = frequency ? 0.0 : static_cast<double>(spring.stiffness), .damping = static_cast<double>(spring.damping), .depth = depth, .seconds = step};
+            filled.spring = ArticulationSolver3D::Spring{.frequency = frequency ? static_cast<double>(spring.frequency) : 0.0, .stiffness = frequency ? 0.0 : static_cast<double>(spring.stiffness), .damping = static_cast<double>(spring.damping), .perMass = spring.mode == Joint::SpringMode::Acceleration, .depth = depth, .seconds = step};
         } else {
             const double rate = depth > 0.0 || row.lower < 0.0F ? kRecovery : 1.0;
             filled.target += rate * depth / step;

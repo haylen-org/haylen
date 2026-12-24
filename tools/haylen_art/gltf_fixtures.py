@@ -525,7 +525,7 @@ class GltfFixtures:
                 "physicsJoints": [
                     {
                         "limits": [{"linearAxes": [0, 1, 2], "max": 0}, {"angularAxes": [0, 2], "max": 0}, {"angularAxes": [1], "min": -1, "max": 1}],
-                        "drives": [{"type": "angular", "mode": "force", "axis": 1, "velocityTarget": 2, "maxForce": 1000}],
+                        "drives": [{"type": "angular", "mode": "force", "axis": 1, "velocityTarget": 2, "damping": 1000, "maxForce": 1000}],
                     }
                 ],
             },

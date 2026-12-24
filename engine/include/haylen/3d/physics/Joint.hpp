@@ -54,13 +54,14 @@ class Joint final {
         Fixed,
     };
 
-    // A spring of frequency has its frequency in hertz and the ratio of its damping, where 1 stops it without a bounce, and a spring of stiffness has its stiffness in newtons per meter and its damping in newton seconds per meter. A frequency or a stiffness of 0 makes it rigid.
+    // A spring of frequency has its frequency in hertz and the ratio of its damping, where 1 stops it without a bounce. A spring of stiffness has its stiffness in newtons per meter and its damping in newton seconds per meter, or in newton meters and newton meter seconds per radian for a turn. A spring of acceleration has both for each kilogram that the joint moves, or for each unit of inertia, so it moves a light and a heavy body alike. A frequency or a stiffness of 0 makes the spring of a limit rigid.
     enum class SpringMode : std::uint8_t {
         Frequency,
         Stiffness,
+        Acceleration,
     };
 
-    // A motor of velocity drives the joint at its target speed, and a motor of position drives it toward its target place, through its spring.
+    // A motor of velocity drives the joint at its target speed. A motor of position drives it through its spring, whose stiffness pulls it to its target place and whose damping pulls it to its target speed, so it comes to rest at its place with a target speed of 0.
     enum class MotorState : std::uint8_t {
         Off,
         Velocity,
@@ -86,7 +87,7 @@ class Joint final {
         [[nodiscard]] friend bool operator==(const Spring&, const Spring&) noexcept = default;
     };
 
-    // A motor drives at most its force along an axis and its torque around one. Its target velocity is in meters or radians per second, and its target position in meters, radians or the share of a path from 0 to 1. A swing twist joint drives toward the target rotation and at the target angular velocity of the joint instead. The turns of a six degrees of freedom joint drive at the target velocity of each motor and toward the target rotation of the joint, so their motors take no target position.
+    // A motor drives at most its force along an axis and its torque around one. Its target velocity is in meters or radians per second, and its target position in meters, radians or the share of a path from 0 to 1. A swing twist joint drives toward the target rotation and at the target angular velocity of the joint instead. The turns of a six degrees of freedom joint drive at the target velocity of each motor and toward the target rotation of the joint, so their motors take no target position. The spring of a motor of position has a frequency above 0, or a stiffness or a damping above 0, and one with a damping alone holds no place and only follows the target speed.
     struct Motor {
         MotorState state = MotorState::Off;
         float targetVelocity = 0.0F;
@@ -205,7 +206,7 @@ class Joint final {
     [[nodiscard]] Motor getMotor(MotorSlot slot = MotorSlot::Main) const;
     void setMotor(const Motor& value, MotorSlot slot = MotorSlot::Main);
 
-    // The rotation in the space of the joint that the motors of position of a swing twist joint and of the turns of a six degrees of freedom joint drive toward, and the angular velocity that the motors of velocity of a swing twist joint drive at. The space of the joint has its `x` along its axis and its `y` along its normal as the joint was made, and the rotation turns the space of the second body against that of the first, so the identity is the turn the bodies had when the joint was made.
+    // The rotation in the space of the joint that the motors of position of a swing twist joint and of the turns of a six degrees of freedom joint drive toward, and the angular velocity that the motors of a swing twist joint drive at. The space of the joint has its `x` along its axis and its `y` along its normal as the joint was made, and the rotation turns the space of the second body against that of the first, so the identity is the turn the bodies had when the joint was made.
     [[nodiscard]] math::Quat getTargetRotation() const;
     void setTargetRotation(const math::Quat& value);
     [[nodiscard]] math::Vec3 getTargetAngularVelocity() const;
@@ -304,7 +305,7 @@ template <> struct EnumNames<haylen::physics3d::Joint::Axis> : EnumTable<haylen:
 };
 
 template <> struct EnumNames<haylen::physics3d::Joint::SpringMode> : EnumTable<haylen::physics3d::Joint::SpringMode> {
-    static constexpr std::array<Entry, 2> kNames{{{"frequency", Value::Frequency}, {"stiffness", Value::Stiffness}}};
+    static constexpr std::array<Entry, 3> kNames{{{"frequency", Value::Frequency}, {"stiffness", Value::Stiffness}, {"acceleration", Value::Acceleration}}};
 };
 
 template <> struct EnumNames<haylen::physics3d::Joint::MotorState> : EnumTable<haylen::physics3d::Joint::MotorState> {

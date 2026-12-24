@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `5dc710416e9cf8f7fd7c4aa18be489045989184779eff0ae15f41099bc0c2744`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `7a130468d9cb4b80c6b9c7e23efe166dc047689a79be00929533dfe6da49f798`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -443,7 +443,7 @@ enum HaylenPhysics3DSimulation3DJointAxis { HAYLEN_PHYSICS3D_SIMULATION3D_JOINT_
 enum HaylenPhysics3DSimulation3DAxisMode { HAYLEN_PHYSICS3D_SIMULATION3D_AXIS_MODE_FREE = 0, HAYLEN_PHYSICS3D_SIMULATION3D_AXIS_MODE_LIMITED = 1, HAYLEN_PHYSICS3D_SIMULATION3D_AXIS_MODE_FIXED = 2 };
 
 // How a spring is given.
-enum HaylenPhysics3DSimulation3DSpringMode { HAYLEN_PHYSICS3D_SIMULATION3D_SPRING_MODE_FREQUENCY = 0, HAYLEN_PHYSICS3D_SIMULATION3D_SPRING_MODE_STIFFNESS = 1 };
+enum HaylenPhysics3DSimulation3DSpringMode { HAYLEN_PHYSICS3D_SIMULATION3D_SPRING_MODE_FREQUENCY = 0, HAYLEN_PHYSICS3D_SIMULATION3D_SPRING_MODE_STIFFNESS = 1, HAYLEN_PHYSICS3D_SIMULATION3D_SPRING_MODE_ACCELERATION = 2 };
 
 // What a motor drives.
 enum HaylenPhysics3DSimulation3DMotorState { HAYLEN_PHYSICS3D_SIMULATION3D_MOTOR_STATE_OFF = 0, HAYLEN_PHYSICS3D_SIMULATION3D_MOTOR_STATE_VELOCITY = 1, HAYLEN_PHYSICS3D_SIMULATION3D_MOTOR_STATE_POSITION = 2 };

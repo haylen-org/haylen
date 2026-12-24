@@ -503,7 +503,7 @@
           "documentation": "The motor of a joint.",
           "fields": [
             {"name": "state", "type": "enum<MotorState>", "documentation": "What the motor drives."},
-            {"name": "targetVelocity", "type": "f32", "documentation": "The velocity that the motor drives."},
+            {"name": "targetVelocity", "type": "f32", "documentation": "The velocity that the motor drives, 0 for a motor that drives a position."},
             {"name": "targetPosition", "type": "f32", "documentation": "The position that the motor drives."},
             {"name": "maxForce", "type": "f32", "documentation": "The most force of the motor."},
             {"name": "maxTorque", "type": "f32", "documentation": "The most torque of the motor."},

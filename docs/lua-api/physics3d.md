@@ -2911,7 +2911,7 @@ Makes a joint of the type between the bodies `first` and `second`, or between `f
 | `motor` | table | off | The motor of a hinge, a slider, a path or the twist of a swing twist joint, as [Motors](#motors) describes. |
 | `swingMotor` | table | off | The motor of the swing of a swing twist joint. |
 | `targetRotation` | Quat or `{x, y, z, w}` | no turn | The rotation that the motors of position of a swing twist joint and of the turns of a six degrees of freedom joint drive toward, in the space of the joint, whose `x` runs along `axis` and whose `y` along `normal`. It turns the second body against the first, so no turn holds the bodies as the joint found them. |
-| `targetAngularVelocity` | Vec3 or `{x, y, z}` | `{0, 0, 0}` | The spin that the motors of velocity of a swing twist joint drive at. |
+| `targetAngularVelocity` | Vec3 or `{x, y, z}` | `{0, 0, 0}` | The spin that the motors of a swing twist joint drive at. |
 | `axes` | table | every axis free | The axes of a six degrees of freedom joint by name, `x`, `y`, `z`, `rotationX`, `rotationY` and `rotationZ`, each a table `{mode, lower, upper, limitSpring, friction, motor}` whose `mode` is `'free'`, `'limited'` or `'fixed'`. |
 | `path` | Spline3D | none | The spline of a path joint. |
 | `pathRotation` | string | `'free'` | How the body on a path turns: `'free'`, `'aroundTangent'`, `'aroundNormal'`, `'aroundBinormal'`, `'withPath'` or `'fixed'`. |
@@ -2932,11 +2932,13 @@ local hinge = world:addJoint('hinge', door, nil, {point = {0, 1, 0}, axis = {0, 
 
 ### Springs
 
-A spring is a table `{mode, frequency, stiffness, damping}`. In the mode `'frequency'`, the default, `frequency` is in hertz and `damping` is the ratio of its damping, where 1 stops it without a bounce. In the mode `'stiffness'`, `stiffness` is in newtons per meter and `damping` in newton seconds per meter. A frequency or a stiffness of 0 makes the spring rigid.
+A spring is a table `{mode, frequency, stiffness, damping}`. In the mode `'frequency'`, the default, `frequency` is in hertz and `damping` is the ratio of its damping, where 1 stops it without a bounce. In the mode `'stiffness'`, `stiffness` is in newtons per meter and `damping` in newton seconds per meter, or in newton meters and newton meter seconds per radian for a turn. The mode `'acceleration'` takes both for each kilogram that the joint moves, or for each unit of inertia, so one spring moves a light and a heavy body alike. A frequency or a stiffness of 0 makes the spring of a limit rigid.
 
 ### Motors
 
 A motor is a table `{state, targetVelocity, targetPosition, maxForce, maxTorque, spring}`. Its `state` is `'off'`, `'velocity'`, which drives at `targetVelocity` in meters or radians per second, or `'position'`, which drives toward `targetPosition` in meters, radians or the share of a path, from 0 to 1, through its `spring`, 2 hertz with a damping of 1 unless it says otherwise. The motor drives with at most `maxForce` newtons and `maxTorque` newton meters.
+
+A motor of position pushes by the stiffness of its spring times the way left to `targetPosition`, plus the damping times the way its speed misses `targetVelocity`. The target velocity is 0 unless the motor names one, so the joint comes to rest at its place. A spring with a `damping` and a `stiffness` of 0 holds no place: it brakes the joint softly, or takes it to `targetVelocity`. A motor of position whose spring has neither, or a `frequency` of 0, drives nothing and raises an error.
 
 A swing twist joint drives its twist and its swing toward the joint's `targetRotation` and at its `targetAngularVelocity`. A six degrees of freedom joint drives each axis that moves along at the targets of its own motor, and each turning axis at the `targetVelocity` of its motor and toward the joint's `targetRotation`, because three angles of their own cannot name one rotation. The motor of a turning axis therefore takes no `targetPosition`, and one that names it raises an error.
 
@@ -2944,6 +2946,12 @@ A swing twist joint drives its twist and its swing toward the joint's `targetRot
 six:setAxis('rotationY', {motor = {state = 'velocity', targetVelocity = 2}})
 six:setAxis('rotationX', {motor = {state = 'position'}})
 six.targetRotation = m.fromAxisAngle({1, 0, 0}, 0.8)
+```
+
+A door that closes slowly behind whoever opens it brakes with a damping alone:
+
+```lua
+hinge.motor = {state = 'position', spring = {mode = 'stiffness', damping = 40}}
 ```
 
 ```lua
@@ -3262,6 +3270,7 @@ Destroys the joint. Destroying a destroyed joint does nothing.
 | `The path fraction of a 3D joint must be from 0 to 1.` | The place along a path is out of range. |
 | `The priority of a 3D joint must be zero or more.` | The priority of a joint is negative. |
 | `The velocity steps and the position steps of a 3D joint must be from 0 to 255.` | A setting of the solver of a joint is out of range. |
+| `The motor of a 3D joint in the state "position" drives through its spring, which needs a "frequency" above zero, or a "stiffness" or a "damping" above zero in the modes "stiffness" and "acceleration".` | The spring of a motor of position drives nothing. |
 | `The motor of a path joint drives toward a share of its path, so its target position must be from 0 to 1.` | The motor of a path joint got a target outside the path. |
 | `A 3D joint holds live bodies of its own world.` | `world:addJoint` got a body of another world or a destroyed one. |
 | `The 3D physics world of the joint was destroyed.` | A joint is used after its world ended. |

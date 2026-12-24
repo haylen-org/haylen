@@ -753,7 +753,8 @@
           "documentation": "How a spring is given.",
           "values": [
             {"name": "frequency", "documentation": "By its frequency in hertz and its damping ratio."},
-            {"name": "stiffness", "documentation": "By its stiffness and its damping."}
+            {"name": "stiffness", "documentation": "By its stiffness and its damping."},
+            {"name": "acceleration", "documentation": "By its stiffness and its damping for each unit of the mass or the inertia that the joint moves."}
           ]
         },
         {
@@ -762,7 +763,7 @@
           "values": [
             {"name": "off", "documentation": "Nothing."},
             {"name": "velocity", "documentation": "A velocity."},
-            {"name": "position", "documentation": "A position."}
+            {"name": "position", "documentation": "A position by the stiffness of the spring of the motor and a velocity by its damping."}
           ]
         },
         {
@@ -1013,8 +1014,8 @@
           "documentation": "A motor of a joint.",
           "fields": [
             {"name": "state", "type": "enum<MotorState>", "documentation": "What it drives."},
-            {"name": "targetVelocity", "type": "f32", "documentation": "The velocity it drives."},
-            {"name": "targetPosition", "type": "f32", "documentation": "The position it drives."},
+            {"name": "targetVelocity", "type": "f32", "documentation": "The velocity it drives, which a motor of position follows by the damping of its spring."},
+            {"name": "targetPosition", "type": "f32", "documentation": "The position it drives, which a spring with a damping alone leaves out."},
             {"name": "maxForce", "type": "f32", "documentation": "The largest force, in newtons."},
             {"name": "maxTorque", "type": "f32", "documentation": "The largest torque, in newton meters."},
             {"name": "spring", "type": "struct<Spring>", "documentation": "The spring that drives a position."}
