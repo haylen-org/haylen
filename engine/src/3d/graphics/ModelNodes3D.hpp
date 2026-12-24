@@ -68,7 +68,7 @@ class ModelNodes3D final {
 
     // The weights of the morph targets of the mesh of the node, none for a node without targets.
     [[nodiscard]] std::span<const float> getWeights(std::size_t node) const;
-    void setWeights(std::size_t node, std::vector<float> values);
+    void setWeights(std::size_t node, std::span<const float> values);
 
   private:
     enum class Place : std::uint8_t {

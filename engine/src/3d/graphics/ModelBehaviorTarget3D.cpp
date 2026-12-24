@@ -399,9 +399,9 @@ bool ModelBehaviorTarget3D::write(const Slot& slot, const Value& value) {
         return writeObject(slot.pointer, value.getVec4());
     case Kind::Weight: {
         const std::span<const float> held = nodes.getWeights(slot.index);
-        std::vector<float> weights(held.begin(), held.end());
-        weights[slot.weight] = static_cast<float>(value.getFloat());
-        nodes.setWeights(slot.index, std::move(weights));
+        sampled.assign(held.begin(), held.end());
+        sampled[slot.weight] = static_cast<float>(value.getFloat());
+        nodes.setWeights(slot.index, sampled);
         return true;
     }
     case Kind::ProfileColor:

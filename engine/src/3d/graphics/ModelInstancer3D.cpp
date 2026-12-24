@@ -201,14 +201,9 @@ void ModelInstancer3D::addMesh(const Model3D& model, std::size_t node, const nod
         MeshComponent3D::setSkin(component, model.getSkins()[*source.skin]);
     }
 
-    std::vector<float> weights = source.weights;
-    if (weights.empty()) {
-        const std::span<const float> starts = model.getMeshWeights(mesh);
-        weights.assign(starts.begin(), starts.end());
-    }
-
+    const std::span<const float> weights = source.weights.empty() ? model.getMeshWeights(mesh) : std::span<const float>(source.weights);
     if (!weights.empty()) {
-        MeshComponent3D::setMorphWeights(component, std::move(weights));
+        MeshComponent3D::setMorphWeights(component, weights);
     }
 
     if (const math::Vec4 baked = getLightMapPlace(source); baked != Copies3D::kWholeLightMap) {

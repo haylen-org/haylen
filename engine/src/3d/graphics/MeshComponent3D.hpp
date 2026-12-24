@@ -127,7 +127,7 @@ class MeshComponent3D final : public nodes::ComponentType, public Renderer3D::Pi
         void setSkin(std::size_t index, std::shared_ptr<const animation3d::Skin3D> skin);
 
         // Moves the mesh of the component by the weights of its morph targets, as `RenderWorld3D::setMorphWeights` moves an instance, or leaves them at 0 for no weights. Throws `std::invalid_argument` for weights of a mesh without morph targets, another count of weights than the targets of the mesh and weights that are not finite.
-        void setMorphWeights(std::size_t index, std::vector<float> weights);
+        void setMorphWeights(std::size_t index, std::span<const float> weights);
 
         // Gives the instance of the component its attributes, as `RenderWorld3D::setAttributes` does, and throws as it does.
         void setAttributes(std::size_t index, std::vector<math::Vec4> attributes);
@@ -240,7 +240,7 @@ class MeshComponent3D final : public nodes::ComponentType, public Renderer3D::Pi
 
     // Gives a component of this type its skin and its morph weights, as `Pool::setSkin` and `Pool::setMorphWeights` do.
     static void setSkin(const nodes::Component& component, std::shared_ptr<const animation3d::Skin3D> skin);
-    static void setMorphWeights(const nodes::Component& component, std::vector<float> weights);
+    static void setMorphWeights(const nodes::Component& component, std::span<const float> weights);
 
     // Gives a component of this type the attributes of its instance, as `Pool::setAttributes` does, and reads them.
     static void setAttributes(const nodes::Component& component, std::vector<math::Vec4> attributes);

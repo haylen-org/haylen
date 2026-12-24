@@ -41,6 +41,7 @@
 #include "haylen/math/Ray3D.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
+#include "support/AllocationTracker.hpp"
 #include "support/BehaviorModel.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
@@ -113,8 +114,33 @@ class Behavior3DTest : public ::testing::Test {
         return file;
     }
 
+    // The quad of morph targets with a graph that does nothing and the graph `play`, which plays the clip of its weights over and over.
+    [[nodiscard]] static test::GltfFiles::File withPlayedWeights() {
+        test::GltfFiles::File file = withStillGraph("morph.glb");
+        // clang-format off
+        file.document["extensions"]["KHR_interactivity"]["graphs"].push_back(core::Json::parse(R"({
+            "name": "play",
+            "types": [{"signature": "float"}, {"signature": "ref"}],
+            "declarations": [{"op": "event/onStart"}, {"op": "animation/start"}],
+            "nodes": [
+                {"declaration": 0, "flows": {"out": {"node": 1}}},
+                {"declaration": 1, "values": {"animation": {"type": 1, "value": ["/animations/0"]}, "startTime": {"type": 0, "value": [0]}, "endTime": {"type": 0, "value": [100000]}, "speed": {"type": 0, "value": [1]}}}
+            ]
+        })"));
+        // clang-format on
+        return file;
+    }
+
+    // What some frames of the app allocate once those before them grew every pool.
+    [[nodiscard]] std::size_t measureFrames() {
+        app.frames(60);
+        const test::AllocationTracker tracker;
+        app.frames(20);
+        return tracker.getAllocations();
+    }
+
     [[nodiscard]] static std::map<std::string, std::string> getFiles() {
-        return test::BehaviorModel::getPackageFiles({{"house.glb", test::BehaviorModel::file()}, {"custom.glb", test::BehaviorModel::customFile()}, {"character.glb", withStillGraph("character.glb")}, {"morph.glb", withStillGraph("morph.glb")}});
+        return test::BehaviorModel::getPackageFiles({{"house.glb", test::BehaviorModel::file()}, {"custom.glb", test::BehaviorModel::customFile()}, {"character.glb", withStillGraph("character.glb")}, {"morph.glb", withPlayedWeights()}});
     }
 
     std::vector<Heard> heard;
@@ -326,7 +352,9 @@ TEST_F(Behavior3DTest, MovesTheBonesOfACharacter) {
     EXPECT_GT(head.numbers[13], 3.0) << "The head rides on the spine.";
 }
 
+// The clip of the weights that a graph plays allocates nothing in the frames that go on with it.
 TEST_F(Behavior3DTest, SetsTheWeightsOfTheMorphTargets) {
+    const std::size_t empty = measureFrames();
     const nodes3d::Node3D root = place("morph.glb");
     const Behavior3D behavior = behaviorOf(root);
     EXPECT_EQ(behavior.getProperty("/nodes/0/weights.length"), Value::fromInt(2));
@@ -335,6 +363,10 @@ TEST_F(Behavior3DTest, SetsTheWeightsOfTheMorphTargets) {
     const std::span<const float> weights = graphics().getMorphWeights(root.find("Quad").findComponent(graphics().getMeshType()));
     EXPECT_EQ(std::vector<float>(weights.begin(), weights.end()), (std::vector<float>{0.25F, 0.5F}));
     EXPECT_THROW(static_cast<void>(behavior.getProperty("/nodes/0/weights/2")), std::invalid_argument);
+
+    behavior.setGraph("play");
+    EXPECT_EQ(measureFrames(), empty);
+    EXPECT_NE(behavior.getProperty("/nodes/0/weights/1"), Value::fromFloat(0.5));
 }
 
 // A graph sees the camera of the last frame in the space of the root of its copy, and none before a view shows its world.

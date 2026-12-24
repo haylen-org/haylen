@@ -893,9 +893,9 @@ const std::optional<Splats3D>& Graphics3DPlugin::getSplats(const nodes::Componen
     return MeshComponent3D::getSplats(component);
 }
 
-void Graphics3DPlugin::setMorphWeights(const nodes::Component& component, std::vector<float> weights) const {
+void Graphics3DPlugin::setMorphWeights(const nodes::Component& component, std::span<const float> weights) const {
     checkMeshComponent(component);
-    MeshComponent3D::setMorphWeights(component, std::move(weights));
+    MeshComponent3D::setMorphWeights(component, weights);
 }
 
 std::span<const float> Graphics3DPlugin::getMorphWeights(const nodes::Component& component) const {

@@ -220,7 +220,7 @@ class Graphics3DPlugin final : public core::Plugin {
     [[nodiscard]] const std::optional<Splats3D>& getSplats(const nodes::Component& component) const;
 
     // The weights of the morph targets that a mesh component starts from, which the tracks of weights of the animator above it replace while they play, or none, which leaves every weight at 0. Throws `std::invalid_argument` for a component of another type, weights of a mesh without morph targets, another count of weights than the targets of its mesh and weights that are not finite.
-    void setMorphWeights(const nodes::Component& component, std::vector<float> weights) const;
+    void setMorphWeights(const nodes::Component& component, std::span<const float> weights) const;
     [[nodiscard]] std::span<const float> getMorphWeights(const nodes::Component& component) const;
 
     // The attributes that the surface shaders of a mesh component read with `haylen_instance_attribute`, as `RenderWorld3D::setAttributes` gives them to an instance. Throws `std::invalid_argument` for a component of another type, and as `RenderWorld3D::setAttributes` does.

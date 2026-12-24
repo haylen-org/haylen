@@ -51,7 +51,7 @@ int MeshComponent3DBinding::setMorphWeights(lua_State* L) {
         lua_pop(L, 1);
     }
 
-    lua::Runtime::getEngine(L).getService<haylen::graphics3d::Graphics3DPlugin>().setMorphWeights(component, std::move(weights));
+    lua::Runtime::getEngine(L).getService<haylen::graphics3d::Graphics3DPlugin>().setMorphWeights(component, weights);
     return 0;
 }
 

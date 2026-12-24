@@ -199,10 +199,10 @@ void MeshComponent3D::setSkin(const nodes::Component& component, std::shared_ptr
     static_cast<Pool&>(place.pool).setSkin(place.index, std::move(skin));
 }
 
-void MeshComponent3D::setMorphWeights(const nodes::Component& component, std::vector<float> weights) {
+void MeshComponent3D::setMorphWeights(const nodes::Component& component, std::span<const float> weights) {
     const nodes::Node& node = component.getNode();
     const nodes::ComponentStore::Place place = node.getTree().getComponents().locate(node, *component.getType());
-    static_cast<Pool&>(place.pool).setMorphWeights(place.index, std::move(weights));
+    static_cast<Pool&>(place.pool).setMorphWeights(place.index, weights);
 }
 
 void MeshComponent3D::setAttributes(const nodes::Component& component, std::vector<math::Vec4> attributes) {
@@ -367,13 +367,17 @@ void MeshComponent3D::Pool::setSkin(std::size_t index, std::shared_ptr<const ani
     entries[index].skin = std::move(skin);
 }
 
-void MeshComponent3D::Pool::setMorphWeights(std::size_t index, std::vector<float> weights) {
+void MeshComponent3D::Pool::setMorphWeights(std::size_t index, std::span<const float> weights) {
     Entry& entry = entries[index];
     if (!weights.empty()) {
         checkMorphWeights(entry.mesh, weights);
     }
 
-    entry.weights = std::move(weights);
+    // The weights may be those that the entry holds, which `getMorphWeights` returned.
+    if (weights.data() != entry.weights.data()) {
+        entry.weights.assign(weights.begin(), weights.end());
+    }
+
     if (entry.instance && attached && !entry.weights.empty()) {
         attached->setMorphWeights(*entry.instance, entry.weights);
     }

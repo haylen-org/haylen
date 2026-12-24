@@ -671,8 +671,7 @@ void ModelCopies3D::Change::refreshMeshes(nodes::ComponentPool& components) cons
         }
 
         if (targetsChanged) {
-            const std::span<const float> weights = after.getMeshWeights(mesh);
-            pool.setMorphWeights(index, std::vector<float>(weights.begin(), weights.end()));
+            pool.setMorphWeights(index, after.getMeshWeights(mesh));
         }
     }
 }

@@ -1,6 +1,7 @@
 #include "3d/graphics/ModelNodes3D.hpp"
 
 #include <algorithm>
+#include <span>
 #include <string_view>
 #include <utility>
 
@@ -165,9 +166,9 @@ std::span<const float> ModelNodes3D::getWeights(std::size_t node) const {
     return shown.size() == state.weights.size() ? shown : state.weights;
 }
 
-void ModelNodes3D::setWeights(std::size_t node, std::vector<float> values) {
+void ModelNodes3D::setWeights(std::size_t node, std::span<const float> values) {
     State& state = states.at(node);
-    state.weights = std::move(values);
+    state.weights.assign(values.begin(), values.end());
     const nodes::Component mesh = findMesh(node);
     if (mesh.isValid() && MeshComponent3D::getMorphWeights(mesh).size() == state.weights.size()) {
         MeshComponent3D::setMorphWeights(mesh, state.weights);

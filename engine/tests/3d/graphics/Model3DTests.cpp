@@ -1011,12 +1011,12 @@ TEST_F(Model3DTest, SetsTheMorphWeightsOfAMeshComponent) {
     const std::span<const float> starts = graphics().getMorphWeights(face);
     EXPECT_EQ(std::vector<float>(starts.begin(), starts.end()), (std::vector<float>{0.25F, 0.75F}));
 
-    graphics().setMorphWeights(face, {1.0F, 0.0F});
+    graphics().setMorphWeights(face, std::array{1.0F, 0.0F});
     app.frames(1);
     ASSERT_EQ(renderWorld->size(), 1U);
     EXPECT_EQ(renderWorld->getInstances().morphWeights[0], (std::vector<float>{1.0F, 0.0F}));
-    EXPECT_THROW(graphics().setMorphWeights(face, {1.0F}), std::invalid_argument);
-    EXPECT_THROW(graphics().setMorphWeights(face, {std::nanf(""), 0.0F}), std::invalid_argument);
+    EXPECT_THROW(graphics().setMorphWeights(face, std::array{1.0F}), std::invalid_argument);
+    EXPECT_THROW(graphics().setMorphWeights(face, std::array{std::nanf(""), 0.0F}), std::invalid_argument);
     EXPECT_THROW(graphics().setMorphWeights(root.findComponent(app.engine().getService<animation3d::Animation3DPlugin>().getAnimatorType()), {}), std::invalid_argument);
 }
 
