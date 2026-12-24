@@ -80,6 +80,7 @@
 #include "3d/graphics/SplatKeys3D.hpp"
 #include "3d/graphics/SplatOrders3D.hpp"
 #include "3d/graphics/Substitutes3D.hpp"
+#include "3d/graphics/SurfaceBits3D.hpp"
 #include "3d/graphics/SurfaceMask3D.hpp"
 #include "3d/graphics/SurfaceNeeds3D.hpp"
 #include "3d/graphics/SurfaceSlots3D.hpp"
@@ -2053,72 +2054,6 @@ struct Renderer3D::State {
     static constexpr int kTurnBlock = 1;
     static constexpr int kSkyEyesBlock = 2;
 
-    // The bits of the variants of the mesh program: texture coordinates that read a base color texture, colors of the vertices, an alpha mask, the lights of the view, normals of the mesh, the other textures of a lit material, which need texture coordinates, tangents of the mesh, which only those textures read, and the shadows of the view, which only a lit surface reads.
-    static constexpr std::uint32_t kTextureBit = 1;
-    static constexpr std::uint32_t kColorBit = 2;
-    static constexpr std::uint32_t kMaskBit = 4;
-    static constexpr std::uint32_t kLitBit = 8;
-    static constexpr std::uint32_t kNormalBit = 16;
-    static constexpr std::uint32_t kMapsBit = 32;
-    static constexpr std::uint32_t kTangentBit = 64;
-    static constexpr std::uint32_t kShadowBit = 128;
-    static constexpr std::uint32_t kVariantBits = 255;
-
-    // The logarithmic depth of a view, the light of the screen that its effects write, the transmission of a surface, and the motion of its G-buffer pick programs of their own too, at bits past those of the mesh and the material, since every draw of the view shares them and the sort keys of its draws leave them out.
-    static constexpr std::uint32_t kLogDepthBit = 1U << 17U;
-    static constexpr std::uint32_t kOcclusionBit = 1U << 18U;
-    static constexpr std::uint32_t kTransmissionBit = 1U << 19U;
-    static constexpr std::uint32_t kMotionBit = 1U << 20U;
-
-    // A soft surface, which reads the depth of the G-buffer, takes a bit past those that the count of samples of a pipeline key fills.
-    static constexpr std::uint32_t kSoftBit = 1U << 26U;
-
-    // A transparent caster writes the transmittance map through a program of its own, at a bit that only the casters take.
-    static constexpr std::uint32_t kTransmittanceBit = 1U << 27U;
-
-    // A mesh that its skin bends and a mesh that its morph targets move pick programs of their own, at bits past those of the samples and the format in the keys of the pipelines, which the sort keys of the draws leave out, since the mesh of a draw is part of its key.
-    static constexpr std::uint32_t kSkinBit = 1U << 28U;
-    static constexpr std::uint32_t kMorphBit = 1U << 29U;
-    static constexpr std::uint32_t kDeformBits = kSkinBit | kMorphBit;
-
-    // The filters of the shadows of a view pick programs of their own too, which only the lit surfaces of a view whose lights take the percentage-closer soft shadows or the moments of a variance filter read. Their bits lie past those of the skin and the morph targets, below the format in the keys of the pipelines.
-    static constexpr std::uint32_t kPcssBit = 1U << 30U;
-    static constexpr std::uint32_t kMomentsBit = 1U << 31U;
-
-    // The extensions of a material pick programs of their own at a bit past every key of the pipelines but their own, which the views and the passes that read only the alpha of a material ask for, while the sort keys of the draws leave it out, since the material of a draw is part of its key.
-    static constexpr std::uint64_t kExtensionsBit = 1ULL << 54U;
-
-    // A standard surface that projects its textures on a mesh without texture coordinates reads them along the projection through programs of their own, at a bit past the extensions, whose variants it always takes.
-    static constexpr std::uint64_t kProjectedBit = 1ULL << 55U;
-
-    // A transparent caster that focuses the light it lets through into caustics reads the depths of its tile through programs of their own, at a bit past the projection, which only the casters take.
-    static constexpr std::uint64_t kCausticsBit = 1ULL << 56U;
-
-    // The two eyes of a view that one pass of two views draws pick programs of their own, whose vertex stages place every vertex for each eye, at a bit past the caustics, which the sort keys of the draws leave out, since every draw of the view shares it.
-    static constexpr std::uint64_t kStereoBit = 1ULL << 57U;
-
-    // A skinned or morphed caster whose positions a compute program bent reads them through programs of its own, at a bit past the two eyes, which only the casters take.
-    static constexpr std::uint64_t kPreskinnedBit = 1ULL << 58U;
-
-    // A standard surface whose displacement map moves its vertices, which every pass draws through variants of their own.
-    static constexpr std::uint64_t kDisplacedBit = 1ULL << 60U;
-
-    // The cheap models of the lights, and the standard surfaces that show a value or the sky in place of the lights, which the views draw through variants of their own. The surface of a matcap reads its picture in the slot of the metallic and roughness texture, which it never reads.
-    static constexpr std::uint64_t kSimpleBit = 1ULL << 61U;
-    static constexpr std::uint64_t kDisplayBit = 1ULL << 62U;
-
-    // The bits that pick the program of the color of a surface.
-    static constexpr std::uint64_t kMeshVariantBits = kVariantBits | kLogDepthBit | kOcclusionBit | kTransmissionBit | kSoftBit | kPcssBit | kMomentsBit | kDeformBits | kExtensionsBit | kProjectedBit | kStereoBit | kDisplacedBit | kSimpleBit | kDisplayBit;
-
-    // A caster of a variance filter writes the moments of its depth through programs of their own, at the bit of the keys of the render states, which name no variant.
-    static constexpr std::uint64_t kDepthMomentsBit = 1ULL << 63U;
-
-    // The mirrored copies draw through pipelines of their own at a bit past the preskinned casters, whose front faces run clockwise, since their matrix turns the corners of each triangle the other way around on the screen. The programs are the same, so no variant takes the bit.
-    static constexpr std::uint64_t kMirroredBit = 1ULL << 59U;
-
-    // A contour whose mesh keeps the normals of its hard edges apart takes them from a vertex buffer of their own, at the bit of the transparent casters, since no contour casts a shadow. The programs are the same, so no variant takes the bit.
-    static constexpr std::uint32_t kContourNormalsBit = kTransmittanceBit;
-
     // The format of the transmittance map of the shadows, which a device draws into and blends for it, as half floats that keep the depth of the nearest transparent caster in their alpha.
     static constexpr gpu::Device::PixelFormat kTransmittanceFormat = DeviceSupport3D::kTransmittanceFormat;
 
@@ -2201,20 +2136,11 @@ struct Renderer3D::State {
         std::optional<std::array<float, 4>> ray{};
         Applied applied{};
     };
-
-    // The bits of the pipeline bits past the variant of the program: whether back faces draw, how the mesh lays out its vertices, which attributes it has and the size of its indices.
-    static constexpr std::uint64_t kLayoutBits = 0x1FF00U;
-
-    // The bit of the sort key of a blended draw that lies before the clouds with a body, which every blended draw holds without such clouds and every overlay does, and no draw of a view.
-    static constexpr std::uint64_t kBeforeClouds = 1ULL << 61U;
     static constexpr std::size_t kNoDraw = std::numeric_limits<std::size_t>::max();
 
     // The optical depth of the clouds between the eye and an instance from which it draws behind them, and the one under which it draws before them again.
     static constexpr float kEntersClouds = 1.0F;
     static constexpr float kLeavesClouds = 0.5F;
-
-    // The place of the pipeline bits in the sort key of an opaque or a masked draw.
-    static constexpr std::uint32_t kPipelineShift = 37;
 
     // The pipelines of the G-buffer, of the depth prepass, of the shadow maps and of the revealage live with the surface shader under keys past those of the pipelines of the views.
     static constexpr std::uint64_t kSurfaceKey = 1ULL << 40U;
@@ -2286,7 +2212,7 @@ struct Renderer3D::State {
     static constexpr std::array<std::pair<std::string_view, std::string_view>, 2> kReadAttributes{{{"color", "vertex colors"}, {"tangent", "tangents"}}};
 
     // The features of the surface program that the bits of a draw ask for, in no order, since a variant takes the features in the order that its shader declares them.
-    static constexpr std::array<std::pair<std::uint64_t, std::string_view>, 27> kFeatureBits{{{kDisplacedBit, "displaced"}, {kSimpleBit, "simple"}, {kDisplayBit, "display"}, {kSoftBit, "soft"}, {kProjectedBit, "projected"}, {kLitBit, "lit"}, {kExtensionsBit, kExtensionsFeature}, {kNormalBit, "normal"}, {kTangentBit, "tangent"}, {kMapsBit, "maps"}, {kTextureBit, "uv"}, {kColorBit, "color"}, {kMaskBit, "mask"}, {kShadowBit, "shadows"}, {kPcssBit, "pcss"}, {kMomentsBit, "moments"}, {kOcclusionBit, "occlusion"}, {kTransmissionBit, "transmission"}, {kMotionBit, "motion"}, {kLogDepthBit, "logdepth"}, {kSkinBit, "skin"}, {kMorphBit, "morph"}, {kTransmittanceBit, "transmittance"}, {kCausticsBit, "caustics"}, {kStereoBit, "stereo"}, {kPreskinnedBit, kPreskinnedFeature}, {kDepthMomentsBit, "depthmoments"}}};
+    static constexpr std::array<std::pair<std::uint64_t, std::string_view>, 27> kFeatureBits{{{SurfaceBits3D::kDisplacedBit, "displaced"}, {SurfaceBits3D::kSimpleBit, "simple"}, {SurfaceBits3D::kDisplayBit, "display"}, {SurfaceBits3D::kSoftBit, "soft"}, {SurfaceBits3D::kProjectedBit, "projected"}, {SurfaceBits3D::kLitBit, "lit"}, {SurfaceBits3D::kExtensionsBit, kExtensionsFeature}, {SurfaceBits3D::kNormalBit, "normal"}, {SurfaceBits3D::kTangentBit, "tangent"}, {SurfaceBits3D::kMapsBit, "maps"}, {SurfaceBits3D::kTextureBit, "uv"}, {SurfaceBits3D::kColorBit, "color"}, {SurfaceBits3D::kMaskBit, "mask"}, {SurfaceBits3D::kShadowBit, "shadows"}, {SurfaceBits3D::kPcssBit, "pcss"}, {SurfaceBits3D::kMomentsBit, "moments"}, {SurfaceBits3D::kOcclusionBit, "occlusion"}, {SurfaceBits3D::kTransmissionBit, "transmission"}, {SurfaceBits3D::kMotionBit, "motion"}, {SurfaceBits3D::kLogDepthBit, "logdepth"}, {SurfaceBits3D::kSkinBit, "skin"}, {SurfaceBits3D::kMorphBit, "morph"}, {SurfaceBits3D::kTransmittanceBit, "transmittance"}, {SurfaceBits3D::kCausticsBit, "caustics"}, {SurfaceBits3D::kStereoBit, "stereo"}, {SurfaceBits3D::kPreskinnedBit, kPreskinnedFeature}, {SurfaceBits3D::kDepthMomentsBit, "depthmoments"}}};
     // The feature of a source whose hook moves the points it shows and writes their depth, which every draw of such a source asks for, of a source whose coverage hook cuts its points, which every draw asks for too, and of a source whose light hook reflects each light, which its lit draws ask for.
     static constexpr std::string_view kFragmentDepth = "fragdepth";
     static constexpr std::string_view kCoverageFeature = "coverage";
@@ -3559,51 +3485,51 @@ std::uint64_t Renderer3D::State::getPipelineBits(const Mesh3D& mesh, const Mater
     const bool simple = Material3D::isSimple(options.model);
     const bool display = !shaded && Material3D::isDisplay(options);
     if (simple || display) {
-        return getPlainBits(mesh, material, shadowed) | (simple ? kSimpleBit | kLitBit : kDisplayBit) | getMeshBits(mesh, options);
+        return getPlainBits(mesh, material, shadowed) | (simple ? SurfaceBits3D::kSimpleBit | SurfaceBits3D::kLitBit : SurfaceBits3D::kDisplayBit) | getMeshBits(mesh, options);
     }
 
     const bool stretched = options.anisotropy > 0.0F || options.model == Material3D::Model::Hair;
     const bool layered = !shaded && lit && coordinates && (options.mapTexture.isValid() || options.flakes > 0.0F || stretched);
     const bool displaced = material.isDisplaced();
     const bool maps = !shaded && lit && coordinates && (material.hasSurfaceTextures() || displaced || (transmits && (options.baseColorTexture.isValid() || layered)));
-    std::uint64_t variant = (projected ? kProjectedBit : 0U) | (displaced ? kDisplacedBit | kNormalBit : 0U);
+    std::uint64_t variant = (projected ? SurfaceBits3D::kProjectedBit : 0U) | (displaced ? SurfaceBits3D::kDisplacedBit | SurfaceBits3D::kNormalBit : 0U);
     if (coordinates && (shaded || options.baseColorTexture.isValid() || maps || layered || material.hasExtendedAlpha())) {
-        variant |= kTextureBit;
+        variant |= SurfaceBits3D::kTextureBit;
     }
 
     if (shaded && mesh.has(MeshData3D::Semantic::Normal)) {
-        variant |= kNormalBit | (mesh.has(MeshData3D::Semantic::Tangent) ? kTangentBit : 0U);
+        variant |= SurfaceBits3D::kNormalBit | (mesh.has(MeshData3D::Semantic::Tangent) ? SurfaceBits3D::kTangentBit : 0U);
     }
 
     if (lit) {
-        variant |= kLitBit;
+        variant |= SurfaceBits3D::kLitBit;
         if (mesh.has(MeshData3D::Semantic::Normal)) {
-            variant |= kNormalBit;
+            variant |= SurfaceBits3D::kNormalBit;
         }
 
         if (shadowed || transmits) {
-            variant |= kShadowBit;
+            variant |= SurfaceBits3D::kShadowBit;
         }
 
         if (transmits) {
-            variant |= kTransmissionBit | kOcclusionBit;
+            variant |= SurfaceBits3D::kTransmissionBit | SurfaceBits3D::kOcclusionBit;
         }
     }
 
     if (maps) {
-        variant |= kMapsBit;
+        variant |= SurfaceBits3D::kMapsBit;
     }
 
-    if ((maps || layered) && (variant & kNormalBit) != 0 && mesh.has(MeshData3D::Semantic::Tangent)) {
-        variant |= kTangentBit;
+    if ((maps || layered) && (variant & SurfaceBits3D::kNormalBit) != 0 && mesh.has(MeshData3D::Semantic::Tangent)) {
+        variant |= SurfaceBits3D::kTangentBit;
     }
 
     if (mesh.has(MeshData3D::Semantic::Color)) {
-        variant |= kColorBit;
+        variant |= SurfaceBits3D::kColorBit;
     }
 
     if (!transmits && isMasked(options)) {
-        variant |= kMaskBit;
+        variant |= SurfaceBits3D::kMaskBit;
     }
 
     return variant | getMeshBits(mesh, options);
@@ -3614,19 +3540,19 @@ std::uint64_t Renderer3D::State::getPlainBits(const Mesh3D& mesh, const Material
     const Material3D::Options& options = material.getOptions();
     const bool lit = Material3D::isLit(options.model);
     const bool normals = mesh.has(MeshData3D::Semantic::Normal);
-    std::uint64_t variant = (normals ? kNormalBit : 0U) | (lit && shadowed ? kShadowBit : 0U) | (mesh.has(MeshData3D::Semantic::Color) ? kColorBit : 0U);
+    std::uint64_t variant = (normals ? SurfaceBits3D::kNormalBit : 0U) | (lit && shadowed ? SurfaceBits3D::kShadowBit : 0U) | (mesh.has(MeshData3D::Semantic::Color) ? SurfaceBits3D::kColorBit : 0U);
     if (isMasked(options)) {
-        variant |= kMaskBit;
+        variant |= SurfaceBits3D::kMaskBit;
     }
 
     if (material.isDisplaced()) {
-        variant |= kDisplacedBit;
+        variant |= SurfaceBits3D::kDisplacedBit;
     }
 
     if (mesh.has(MeshData3D::Semantic::Uv0)) {
         const bool surface = lit ? material.hasSurfaceTextures() : options.normalTexture.isValid();
         const bool maps = surface || material.hasExtensions() || (!normals && options.baseColorTexture.isValid());
-        variant |= maps ? kMapsBit | kTextureBit : (options.baseColorTexture.isValid() ? kTextureBit : 0U);
+        variant |= maps ? SurfaceBits3D::kMapsBit | SurfaceBits3D::kTextureBit : (options.baseColorTexture.isValid() ? SurfaceBits3D::kTextureBit : 0U);
     }
 
     return variant;
@@ -3649,110 +3575,110 @@ std::uint64_t Renderer3D::State::getMeshBits(const Mesh3D& mesh, const Material3
 
 // The base color texture reaches a surface along its texture coordinates or along its projection, and the textures past it reach a lit surface with the maps of its material or a lit surface that projects them.
 bool Renderer3D::State::readsBaseColor(std::uint64_t bits) noexcept {
-    return (bits & (kTextureBit | kProjectedBit)) != 0;
+    return (bits & (SurfaceBits3D::kTextureBit | SurfaceBits3D::kProjectedBit)) != 0;
 }
 
 bool Renderer3D::State::readsSurfaceTextures(std::uint64_t bits) noexcept {
-    return (bits & kMapsBit) != 0 || ((bits & kProjectedBit) != 0 && (bits & kLitBit) != 0);
+    return (bits & SurfaceBits3D::kMapsBit) != 0 || ((bits & SurfaceBits3D::kProjectedBit) != 0 && (bits & SurfaceBits3D::kLitBit) != 0);
 }
 
 std::uint32_t Renderer3D::State::getDeformBits(const Mesh3D& mesh) noexcept {
-    return (mesh.isSkinned() ? kSkinBit : 0U) | (mesh.hasMorphTargets() ? kMorphBit : 0U);
+    return (mesh.isSkinned() ? SurfaceBits3D::kSkinBit : 0U) | (mesh.hasMorphTargets() ? SurfaceBits3D::kMorphBit : 0U);
 }
 
 // A surface of the G-buffer takes the normals of its mesh, or the normal of each face, and only a masked standard surface reads the alpha of its texture and of its vertex colors, while a surface shader of its own takes every attribute of its mesh, since its hook may turn its normal by them.
 std::uint64_t Renderer3D::State::getSurfaceBits(const Mesh3D& mesh, const Material3D& material, std::uint64_t pipelineBits) noexcept {
-    std::uint64_t variant = mesh.has(MeshData3D::Semantic::Normal) ? kNormalBit : 0U;
+    std::uint64_t variant = mesh.has(MeshData3D::Semantic::Normal) ? SurfaceBits3D::kNormalBit : 0U;
     if (material.hasShader()) {
-        if ((variant & kNormalBit) != 0 && mesh.has(MeshData3D::Semantic::Tangent)) {
-            variant |= kTangentBit;
+        if ((variant & SurfaceBits3D::kNormalBit) != 0 && mesh.has(MeshData3D::Semantic::Tangent)) {
+            variant |= SurfaceBits3D::kTangentBit;
         }
 
-        return variant | (pipelineBits & (kTextureBit | kColorBit | kMaskBit | kLayoutBits | kDeformBits));
+        return variant | (pipelineBits & (SurfaceBits3D::kTextureBit | SurfaceBits3D::kColorBit | SurfaceBits3D::kMaskBit | SurfaceBits3D::kLayoutBits | SurfaceBits3D::kDeformBits));
     }
 
     if (material.isDisplaced()) {
-        variant |= kDisplacedBit | kExtensionsBit | kTextureBit | kNormalBit;
+        variant |= SurfaceBits3D::kDisplacedBit | SurfaceBits3D::kExtensionsBit | SurfaceBits3D::kTextureBit | SurfaceBits3D::kNormalBit;
     }
 
-    if ((pipelineBits & kMaskBit) != 0) {
-        variant |= kMaskBit | (pipelineBits & (kTextureBit | kProjectedBit | kColorBit)) | (material.hasExtendedAlpha() ? kExtensionsBit : 0U);
+    if ((pipelineBits & SurfaceBits3D::kMaskBit) != 0) {
+        variant |= SurfaceBits3D::kMaskBit | (pipelineBits & (SurfaceBits3D::kTextureBit | SurfaceBits3D::kProjectedBit | SurfaceBits3D::kColorBit)) | (material.hasExtendedAlpha() ? SurfaceBits3D::kExtensionsBit : 0U);
     }
 
-    return variant | (pipelineBits & (kLayoutBits | kDeformBits));
+    return variant | (pipelineBits & (SurfaceBits3D::kLayoutBits | SurfaceBits3D::kDeformBits));
 }
 
 // The revealage of a standard surface reads the alpha of its texture and of its vertex colors, and a surface shader of its own takes every attribute of its mesh.
 std::uint64_t Renderer3D::State::getRevealBits(const Mesh3D& mesh, const Material3D& material, std::uint64_t pipelineBits) noexcept {
-    const std::uint64_t variant = pipelineBits & (kTextureBit | kProjectedBit | kColorBit | kLayoutBits | kDeformBits);
+    const std::uint64_t variant = pipelineBits & (SurfaceBits3D::kTextureBit | SurfaceBits3D::kProjectedBit | SurfaceBits3D::kColorBit | SurfaceBits3D::kLayoutBits | SurfaceBits3D::kDeformBits);
     if (!material.hasShader()) {
-        return variant | (material.hasExtendedAlpha() ? kExtensionsBit : 0U) | (material.isDisplaced() ? kDisplacedBit | kNormalBit : 0U);
+        return variant | (material.hasExtendedAlpha() ? SurfaceBits3D::kExtensionsBit : 0U) | (material.isDisplaced() ? SurfaceBits3D::kDisplacedBit | SurfaceBits3D::kNormalBit : 0U);
     }
 
     if (!mesh.has(MeshData3D::Semantic::Normal)) {
         return variant;
     }
 
-    return variant | kNormalBit | (mesh.has(MeshData3D::Semantic::Tangent) ? kTangentBit : 0U);
+    return variant | SurfaceBits3D::kNormalBit | (mesh.has(MeshData3D::Semantic::Tangent) ? SurfaceBits3D::kTangentBit : 0U);
 }
 
 // The caster bits of the shadow planner as the bits of the variants of the surface program.
 std::uint64_t Renderer3D::State::getCasterVariant(std::uint32_t casterBits) noexcept {
     std::uint64_t variant = 0;
     if ((casterBits & ShadowPlanner3D::kTextureBit) != 0) {
-        variant |= kTextureBit;
+        variant |= SurfaceBits3D::kTextureBit;
     }
 
     if ((casterBits & ShadowPlanner3D::kColorBit) != 0) {
-        variant |= kColorBit;
+        variant |= SurfaceBits3D::kColorBit;
     }
 
     if ((casterBits & ShadowPlanner3D::kMaskBit) != 0) {
-        variant |= kMaskBit;
+        variant |= SurfaceBits3D::kMaskBit;
     }
 
     if ((casterBits & ShadowPlanner3D::kExtensionsBit) != 0) {
-        variant |= kExtensionsBit;
+        variant |= SurfaceBits3D::kExtensionsBit;
     }
 
     if ((casterBits & ShadowPlanner3D::kProjectedBit) != 0) {
-        variant |= kProjectedBit;
+        variant |= SurfaceBits3D::kProjectedBit;
     }
 
     // A caster whose positions a compute program bent reads them in the place of its skin and its morph targets.
     if ((casterBits & ShadowPlanner3D::kPreskinnedBit) != 0) {
-        variant |= kPreskinnedBit;
+        variant |= SurfaceBits3D::kPreskinnedBit;
     } else {
-        variant |= (casterBits & ShadowPlanner3D::kSkinBit) != 0 ? kSkinBit : 0U;
-        variant |= (casterBits & ShadowPlanner3D::kMorphBit) != 0 ? kMorphBit : 0U;
+        variant |= (casterBits & ShadowPlanner3D::kSkinBit) != 0 ? SurfaceBits3D::kSkinBit : 0U;
+        variant |= (casterBits & ShadowPlanner3D::kMorphBit) != 0 ? SurfaceBits3D::kMorphBit : 0U;
     }
 
     if ((casterBits & ShadowPlanner3D::kMomentsBit) != 0) {
-        variant |= kDepthMomentsBit;
+        variant |= SurfaceBits3D::kDepthMomentsBit;
     }
 
     if ((casterBits & ShadowPlanner3D::kTransmittanceBit) != 0) {
-        variant |= kTransmittanceBit;
+        variant |= SurfaceBits3D::kTransmittanceBit;
     }
 
     if ((casterBits & ShadowPlanner3D::kCausticsBit) != 0) {
-        variant |= kCausticsBit;
+        variant |= SurfaceBits3D::kCausticsBit;
     }
 
     if ((casterBits & ShadowPlanner3D::kNormalBit) != 0) {
-        variant |= kNormalBit;
+        variant |= SurfaceBits3D::kNormalBit;
     }
 
     if ((casterBits & ShadowPlanner3D::kTangentBit) != 0) {
-        variant |= kTangentBit;
+        variant |= SurfaceBits3D::kTangentBit;
     }
 
     if ((casterBits & ShadowPlanner3D::kStereoBit) != 0) {
-        variant |= kStereoBit;
+        variant |= SurfaceBits3D::kStereoBit;
     }
 
     if ((casterBits & ShadowPlanner3D::kDisplacedBit) != 0) {
-        variant |= kDisplacedBit;
+        variant |= SurfaceBits3D::kDisplacedBit;
     }
 
     return variant;
@@ -3786,13 +3712,13 @@ bool Renderer3D::State::isMirrored(const Draw& draw) noexcept {
 // A contour draws the back faces of its mesh, which are the front faces of the mesh turned around, as those of a mirrored copy are, so a mirrored copy turns them twice. Its normals come from their own buffer where the mesh keeps one.
 std::uint64_t Renderer3D::State::getDrawBits(const Draw& draw, const Mesh3D& mesh) noexcept {
     const bool contour = draw.part == Part::Contour;
-    const std::uint64_t turned = isMirrored(draw) != contour ? kMirroredBit : 0U;
-    return turned | (contour && mesh.getContourNormals().isValid() ? kNormalBit | kContourNormalsBit : 0U);
+    const std::uint64_t turned = isMirrored(draw) != contour ? SurfaceBits3D::kMirroredBit : 0U;
+    return turned | (contour && mesh.getContourNormals().isValid() ? SurfaceBits3D::kNormalBit | SurfaceBits3D::kContourNormalsBit : 0U);
 }
 
 // A surface that fades between two levels of detail or that clip planes cross leaves points out as a masked one does.
 std::uint64_t Renderer3D::State::getCutBits(const Draw& draw) noexcept {
-    return draw.fade != 0 || draw.clips != 0 ? kMaskBit : 0U;
+    return draw.fade != 0 || draw.clips != 0 ? SurfaceBits3D::kMaskBit : 0U;
 }
 
 // An instance that takes no culling may reach past its bounds, so its planes count as crossing it.
@@ -3812,7 +3738,7 @@ bool Renderer3D::State::readsScreenLight(const View& view) noexcept {
 }
 
 gpu::Device::FrontFace Renderer3D::State::getFrontFace(std::uint64_t bits) noexcept {
-    return (bits & kMirroredBit) != 0 ? gpu::Device::FrontFace::Clockwise : gpu::Device::FrontFace::CounterClockwise;
+    return (bits & SurfaceBits3D::kMirroredBit) != 0 ? gpu::Device::FrontFace::Clockwise : gpu::Device::FrontFace::CounterClockwise;
 }
 
 // The records of a batch hold its mirrored copies after the others, and a range that the stream lists starts among its places.
@@ -4137,7 +4063,7 @@ std::optional<std::string> Renderer3D::State::findNearestVariant(const graphics:
         return variant;
     }
 
-    constexpr std::uint32_t kAttributeBits = kNormalBit | kTangentBit | kTextureBit | kColorBit;
+    constexpr std::uint32_t kAttributeBits = SurfaceBits3D::kNormalBit | SurfaceBits3D::kTangentBit | SurfaceBits3D::kTextureBit | SurfaceBits3D::kColorBit;
     const bool standard = meshShader && shader == *meshShader;
     const std::uint32_t attributes = standard ? 0U : static_cast<std::uint32_t>(bits & kAttributeBits);
     std::vector<std::string_view> fewer;
@@ -4186,9 +4112,9 @@ std::optional<std::string> Renderer3D::State::findVariant(const graphics::Shader
     // Every variant of a source that cuts its points by its coverage hook cuts those of a mask too, so such a source may declare no mask.
     const bool cuts = std::ranges::find(declared, kCoverageFeature) != declared.end() && std::ranges::find(declared, kMaskFeature) == declared.end();
     for (const auto& [bit, feature] : kFeatureBits) {
-        const bool readThroughMaps = bit == kTextureBit && (bits & kMapsBit) != 0;
-        const bool unlayered = bit == kExtensionsBit && !layered;
-        const bool covered = bit == kMaskBit && cuts;
+        const bool readThroughMaps = bit == SurfaceBits3D::kTextureBit && (bits & SurfaceBits3D::kMapsBit) != 0;
+        const bool unlayered = bit == SurfaceBits3D::kExtensionsBit && !layered;
+        const bool covered = bit == SurfaceBits3D::kMaskBit && cuts;
         if ((bits & bit) != 0 && !readThroughMaps && !unlayered && !covered) {
             asked.push_back(feature);
         }
@@ -4385,12 +4311,12 @@ std::uint64_t Renderer3D::State::makeKey(Queue queue, std::uint64_t pipeline, co
     const auto order = static_cast<std::uint64_t>(options.renderOrder - Material3D::kMinRenderOrder);
     const std::uint64_t distanceBits = getOrderedBits(distance);
     if (queue == Queue::Blend || queue == Queue::Overlay) {
-        const std::uint64_t before = clouded && queue == Queue::Blend ? 0U : kBeforeClouds;
+        const std::uint64_t before = clouded && queue == Queue::Blend ? 0U : SurfaceBits3D::kBeforeClouds;
         const std::uint64_t later = Material3D::isTransmissive(options) ? 0U : 1ULL << 60U;
         return queueBits | before | later | (order << 52U) | (((0x7FFFFFFFULL - distanceBits) >> 1U) << 22U);
     }
 
-    return queueBits | (order << 54U) | (static_cast<std::uint64_t>(pipeline & 0x1FFFFU) << kPipelineShift) | (static_cast<std::uint64_t>(material.getId() & 0xFFFFU) << 21U) | (static_cast<std::uint64_t>(mesh.getId() & 0xFFFU) << 9U) | (distanceBits >> 23U);
+    return queueBits | (order << 54U) | (static_cast<std::uint64_t>(pipeline & 0x1FFFFU) << SurfaceBits3D::kPipelineShift) | (static_cast<std::uint64_t>(material.getId() & 0xFFFFU) << 21U) | (static_cast<std::uint64_t>(mesh.getId() & 0xFFFU) << 9U) | (distanceBits >> 23U);
 }
 
 // A blended surface with a soft distance fades into the depth of the G-buffer, and a transmissive one reads the light behind it instead.
@@ -6147,7 +6073,7 @@ void Renderer3D::State::listDraw(View& view, const Draw& draw, const RenderWorld
 void Renderer3D::State::listContour(View& view, const Draw& draw, std::span<const CopyRange> ranges) {
     for (const CopyRange& range : ranges) {
         view.draws.push_back(draw);
-        view.draws.back().key = (draw.key & ~(std::uint64_t{kLitBit} << kPipelineShift)) | (std::uint64_t{kTangentBit} << kPipelineShift) | (range.mirrored ? ShadowPlanner3D::kMirroredKey : 0U);
+        view.draws.back().key = (draw.key & ~(std::uint64_t{SurfaceBits3D::kLitBit} << SurfaceBits3D::kPipelineShift)) | (std::uint64_t{SurfaceBits3D::kTangentBit} << SurfaceBits3D::kPipelineShift) | (range.mirrored ? ShadowPlanner3D::kMirroredKey : 0U);
         view.draws.back().part = Part::Contour;
         view.draws.back().range = range;
     }
@@ -6737,7 +6663,7 @@ void Renderer3D::State::answerLevels(View& view) {
     // The levels ask ahead of their draws, so their programs compile in the background for a view that shows too.
     pipelineWaits.setPatient(true);
     const RenderWorld3D::Instances instances = view.world->getInstances();
-    const std::uint64_t surfaceBits = getViewBits(view) | (view.motion.isValid() ? kMotionBit : 0U);
+    const std::uint64_t surfaceBits = getViewBits(view) | (view.motion.isValid() ? SurfaceBits3D::kMotionBit : 0U);
     std::vector<std::string_view> features;
     for (const AskedDraw& asked : leader.askedDraws) {
         LodPrograms3D::Asked& level = leader.lodPrograms.getAsked()[asked.level];
@@ -6750,12 +6676,12 @@ void Renderer3D::State::answerLevels(View& view) {
         const std::uint64_t surface = getSurfaceBits(mesh, material, getPipelineBits(mesh, material, false, false)) | getDrawBits(asked.draw, mesh);
         const bool drawsSurface = drawsGBuffer(view);
         const bool drawsDepth = meshState.depthTest == DepthTest::Equal;
-        const bool cuts = findNearestVariant(shader, (color | kMaskBit) & kMeshVariantBits, Pass::View, features).has_value();
-        const bool cutsSurface = !(drawsSurface || drawsDepth) || findNearestVariant(shader, (surface | kMaskBit | surfaceBits) & ~(kLayoutBits | kContourNormalsBit), Pass::Surfaces, features).has_value();
+        const bool cuts = findNearestVariant(shader, (color | SurfaceBits3D::kMaskBit) & SurfaceBits3D::kMeshVariantBits, Pass::View, features).has_value();
+        const bool cutsSurface = !(drawsSurface || drawsDepth) || findNearestVariant(shader, (surface | SurfaceBits3D::kMaskBit | surfaceBits) & ~(SurfaceBits3D::kLayoutBits | SurfaceBits3D::kContourNormalsBit), Pass::Surfaces, features).has_value();
         level.refused = level.refused || !cuts || !cutsSurface;
 
         const gpu::Device& gpu = device.getGpu();
-        for (const std::uint64_t mask : {std::uint64_t{0}, std::uint64_t{kMaskBit}}) {
+        for (const std::uint64_t mask : {std::uint64_t{0}, std::uint64_t{SurfaceBits3D::kMaskBit}}) {
             if (mask != 0 && level.refused) {
                 continue;
             }
@@ -6997,7 +6923,7 @@ void Renderer3D::State::listParts(View& view, Draw draw, const RenderWorld3D::In
     const Mesh3D& mesh = instances.meshes[draw.place];
     const bool cloud = instances.splats[draw.place].has_value();
     const Queue queue = draw.clips != 0 && listed.queue == Queue::Opaque ? Queue::Mask : listed.queue;
-    draw.key = makeKey(queue, getPipelineBits(mesh, material, listed.shadowed, false) | (draw.clips != 0 ? kMaskBit : 0U), mesh, material, listed.distance, listed.clouded);
+    draw.key = makeKey(queue, getPipelineBits(mesh, material, listed.shadowed, false) | (draw.clips != 0 ? SurfaceBits3D::kMaskBit : 0U), mesh, material, listed.distance, listed.clouded);
     if (material.drawsSurface() || cloud) {
         listSurface(view, draw, instances, material, listed.listing, listed.ranges);
     }
@@ -7557,9 +7483,9 @@ std::uint64_t Renderer3D::State::getInstanceKey(const RenderWorld3D::Instances& 
 // The end of the run of clouds of one color space that the draw at the place starts, whose splats blend in one layer, since no other surface draws between them.
 std::size_t Renderer3D::State::findCloudsEnd(const View& view, const RenderWorld3D::Instances& instances, std::size_t first) {
     const SplatData3D::ColorSpace colorSpace = instances.splats[view.draws[first].place]->getColorSpace();
-    const std::uint64_t side = view.draws[first].key & kBeforeClouds;
+    const std::uint64_t side = view.draws[first].key & SurfaceBits3D::kBeforeClouds;
     std::size_t end = first + 1;
-    while (end < view.draws.size() && isCloud(instances, view.draws[end]) && (view.draws[end].key & kBeforeClouds) == side && instances.splats[view.draws[end].place]->getColorSpace() == colorSpace) {
+    while (end < view.draws.size() && isCloud(instances, view.draws[end]) && (view.draws[end].key & SurfaceBits3D::kBeforeClouds) == side && instances.splats[view.draws[end].place]->getColorSpace() == colorSpace) {
         ++end;
     }
 
@@ -10542,7 +10468,7 @@ void Renderer3D::State::drawSurfaces(View& view) {
     const math::Rect2D pixels{0.0F, 0.0F, static_cast<float>(view.width), static_cast<float>(view.height)};
     gpu.applyViewport(pixels);
     gpu.applyScissor(pixels);
-    drawDepthSurfaces(view, Queue::Mask, getViewBits(view) | (moving ? kMotionBit : 0U), false);
+    drawDepthSurfaces(view, Queue::Mask, getViewBits(view) | (moving ? SurfaceBits3D::kMotionBit : 0U), false);
     if (moving) {
         drawSkyMotion(view);
     }
@@ -10594,11 +10520,11 @@ void Renderer3D::State::drawDepthSurface(const View& view, const Draw& draw, std
     }
 
     std::uint64_t bits = getSurfaceBits(mesh, material, getPipelineBits(mesh, material, false, false)) | getDrawBits(draw, mesh) | getCutBits(draw) | passBits;
-    if ((passBits & kMotionBit) != 0 && mesh.getDeformation().keepsMotion) {
+    if ((passBits & SurfaceBits3D::kMotionBit) != 0 && mesh.getDeformation().keepsMotion) {
         bits |= followMotion(view, draw, mesh, material, bits);
     }
 
-    if (view.debugView != DebugView3D::None && !hasVariant(getSurfaceShader(material), bits & ~(kLayoutBits | kContourNormalsBit), Pass::Surfaces)) {
+    if (view.debugView != DebugView3D::None && !hasVariant(getSurfaceShader(material), bits & ~(SurfaceBits3D::kLayoutBits | SurfaceBits3D::kContourNormalsBit), Pass::Surfaces)) {
         noteDebugShader(view, getSurfaceShader(material), "gbuffer");
         return;
     }
@@ -10624,7 +10550,7 @@ void Renderer3D::State::drawDepthSurface(const View& view, const Draw& draw, std
         bindTexture(bindings, 0, material.getOptions().baseColorTexture);
     }
 
-    if ((bits & kExtensionsBit) != 0) {
+    if ((bits & SurfaceBits3D::kExtensionsBit) != 0) {
         bindMaps(bindings, material);
     }
 
@@ -10666,13 +10592,13 @@ std::uint64_t Renderer3D::State::followMotion(const View& view, const Draw& draw
     }
 
     const graphics::Shader& shader = getSurfaceShader(material);
-    const std::uint64_t moving = bits | kMorphBit;
-    if (!hasVariant(shader, moving & ~(kLayoutBits | kContourNormalsBit), Pass::Surfaces)) {
+    const std::uint64_t moving = bits | SurfaceBits3D::kMorphBit;
+    if (!hasVariant(shader, moving & ~(SurfaceBits3D::kLayoutBits | SurfaceBits3D::kContourNormalsBit), Pass::Surfaces)) {
         return 0;
     }
 
     const gpu::Device::Pipeline pipeline = getSurfacePipeline(shader, moving, mesh, view, false, false, RenderState::of(material.getOptions()));
-    return device.getGpu().getPipelineState(pipeline) == gpu::Device::PipelineState::Compiling ? 0U : std::uint64_t{kMorphBit};
+    return device.getGpu().getPipelineState(pipeline) == gpu::Device::PipelineState::Compiling ? 0U : std::uint64_t{SurfaceBits3D::kMorphBit};
 }
 
 // The updates of the next frame note the motion of the meshes that a view followed in this one, and every other mesh stops.
@@ -10835,7 +10761,7 @@ Renderer3D::State::Draw Renderer3D::State::takeCopy(const Draw& draw, const Rend
 std::uint64_t Renderer3D::State::getMaskBits(const View& view, const Draw& draw, const Mesh3D& mesh, const Material3D& material, const MaskInk& ink) noexcept {
     const bool cuts = ink.texel != MaskInk::Texel::None && material.getOptions().alphaMode == Material3D::AlphaMode::Blend && !material.hasShader();
     const std::uint64_t pipelineBits = getPipelineBits(mesh, material, false, false);
-    return getSurfaceBits(mesh, material, cuts && (pipelineBits & (kTextureBit | kProjectedBit | kColorBit)) != 0 ? pipelineBits | kMaskBit : pipelineBits) | getDrawBits(draw, mesh) | (draw.clips != 0 ? kMaskBit : 0U) | getViewBits(view);
+    return getSurfaceBits(mesh, material, cuts && (pipelineBits & (SurfaceBits3D::kTextureBit | SurfaceBits3D::kProjectedBit | SurfaceBits3D::kColorBit)) != 0 ? pipelineBits | SurfaceBits3D::kMaskBit : pipelineBits) | getDrawBits(draw, mesh) | (draw.clips != 0 ? SurfaceBits3D::kMaskBit : 0U) | getViewBits(view);
 }
 
 gpu::Device::Pipeline Renderer3D::State::getMaskPipeline(const View& view, const Draw& draw, const MaskInk& ink, int samples) {
@@ -10873,7 +10799,7 @@ void Renderer3D::State::drawMaskSurface(const View& view, const MaskView& mask, 
     }
 
     const std::uint64_t bits = getMaskBits(view, draw, mesh, material, ink);
-    if (view.debugView != DebugView3D::None && !hasVariant(getSurfaceShader(material), bits & ~kLayoutBits, Pass::Outline)) {
+    if (view.debugView != DebugView3D::None && !hasVariant(getSurfaceShader(material), bits & ~SurfaceBits3D::kLayoutBits, Pass::Outline)) {
         noteDebugShader(view, getSurfaceShader(material), "outline");
         return;
     }
@@ -10924,7 +10850,7 @@ void Renderer3D::State::drawMaskSurface(const View& view, const MaskView& mask, 
         bindTexture(bindings, 0, material.getOptions().baseColorTexture);
     }
 
-    if ((bits & kExtensionsBit) != 0) {
+    if ((bits & SurfaceBits3D::kExtensionsBit) != 0) {
         bindMaps(bindings, material);
     }
 
@@ -10956,8 +10882,8 @@ gpu::Device::Pipeline Renderer3D::State::getOutlinePipeline(const graphics::Shad
         return found;
     }
 
-    const std::string name = getVariant(shader, bits & ~kLayoutBits, Pass::Outline);
-    const graphics::Shader::Program& program = shader.getProgram(device, name, (bits & kStereoBit) != 0 ? gpu::Device::kMultiviewViews : 1);
+    const std::string name = getVariant(shader, bits & ~SurfaceBits3D::kLayoutBits, Pass::Outline);
+    const graphics::Shader::Program& program = shader.getProgram(device, name, (bits & SurfaceBits3D::kStereoBit) != 0 ? gpu::Device::kMultiviewViews : 1);
     const VertexInputs inputs = getVertexInputs(shader, name, mesh);
     gpu::Device::ColorTarget color{.format = SurfaceMask3D::kFormat};
     color.writeMask = render.marks ? gpu::Device::ColorMask::None : gpu::Device::ColorMask::All;
@@ -11282,7 +11208,7 @@ const Material3D* Renderer3D::State::findSubstitute(const View& view, const Draw
     }
 
     const graphics::Shader& shader = getSurfaceShader(material);
-    if (substitute != nullptr && hasVariant(shader, getColorBits(view, draw, mesh, *substitute) & kMeshVariantBits, Pass::View)) {
+    if (substitute != nullptr && hasVariant(shader, getColorBits(view, draw, mesh, *substitute) & SurfaceBits3D::kMeshVariantBits, Pass::View)) {
         return substitute;
     }
 
@@ -11866,7 +11792,7 @@ void Renderer3D::State::measureShadingRates(View& view) {
 
 // The opaque lit surfaces of a view shade once for several pixels of its tiles, while a surface that leaves points out, and one that writes its own depth, would leave out or move whole blocks of pixels.
 bool Renderer3D::State::shadesCoarsely(const View& view, const MeshState& meshState, std::uint64_t bits) noexcept {
-    return view.coarse && meshState.alpha == AlphaDraw::Solid && (bits & kLitBit) != 0 && (bits & (kMaskBit | kLogDepthBit)) == 0;
+    return view.coarse && meshState.alpha == AlphaDraw::Solid && (bits & SurfaceBits3D::kLitBit) != 0 && (bits & (SurfaceBits3D::kMaskBit | SurfaceBits3D::kLogDepthBit)) == 0;
 }
 
 // The numbers of `ViewEffect3D::Reconstruction`: the size of the view and whether its depth is logarithmic, the entries of the projection, stored by columns, that place a point along x and y and give the w of clip space, and the numbers that turn a depth of the depth image into a distance: the entries of the projection that give the depth of clip space with the scale and offset of the range of depth of the graphics API, or the settings of logarithmic depth.
@@ -11988,7 +11914,7 @@ void Renderer3D::State::drawView(View& view) {
 
         // The clouds with a body lie over the sky and the blended surfaces behind them. A transmissive surface before them reads the light with the clouds, which the pass of the view ended without, so the view copies its light again.
         bool reopens = false;
-        if (!cloudsLaid && drawQueue >= Queue::Blend && (draw.key & kBeforeClouds) != 0) {
+        if (!cloudsLaid && drawQueue >= Queue::Blend && (draw.key & SurfaceBits3D::kBeforeClouds) != 0) {
             reopens = index == view.cloudsCopied && current != DrawPass::View;
             if (reopens) {
                 composer.endPass();
@@ -12292,7 +12218,7 @@ void Renderer3D::State::applyViewBlock(const View& view) {
 
 // The bits of the variants that every surface of a view takes: logarithmic depth, and the two eyes of a pass of two views.
 std::uint64_t Renderer3D::State::getViewBits(const View& view) noexcept {
-    return (view.logarithmicDepth ? kLogDepthBit : 0U) | (view.eyeLayer == 0 ? kStereoBit : 0U);
+    return (view.logarithmicDepth ? SurfaceBits3D::kLogDepthBit : 0U) | (view.eyeLayer == 0 ? SurfaceBits3D::kStereoBit : 0U);
 }
 
 // The weighted surfaces of a view draw into their sums and their revealage, which a pass lays over the light of the view, and the overlays draw over them in that pass, or in passes of the light alone from an overlay cut by a mask on, in a view that keeps the light that its blended surfaces add.
@@ -12647,7 +12573,7 @@ void Renderer3D::State::drawRevealage(const View& view, const Draw& draw, Applie
         bindTexture(bindings, 0, options.baseColorTexture);
     }
 
-    if ((bits & kExtensionsBit) != 0) {
+    if ((bits & SurfaceBits3D::kExtensionsBit) != 0) {
         bindMaps(bindings, material);
     }
 
@@ -12795,22 +12721,22 @@ std::uint64_t Renderer3D::State::getColorBits(const View& view, const Draw& draw
         bits |= getCutBits(draw);
     }
 
-    if ((bits & kLitBit) != 0 && readsScreenLight(view)) {
-        bits |= kOcclusionBit;
+    if ((bits & SurfaceBits3D::kLitBit) != 0 && readsScreenLight(view)) {
+        bits |= SurfaceBits3D::kOcclusionBit;
     }
 
-    const bool plain = (bits & (kSimpleBit | kDisplayBit)) != 0;
-    const bool extended = material.hasShader() ? (bits & kLitBit) != 0 : material.hasExtensions() && (!plain || (bits & kMapsBit) != 0);
+    const bool plain = (bits & (SurfaceBits3D::kSimpleBit | SurfaceBits3D::kDisplayBit)) != 0;
+    const bool extended = material.hasShader() ? (bits & SurfaceBits3D::kLitBit) != 0 : material.hasExtensions() && (!plain || (bits & SurfaceBits3D::kMapsBit) != 0);
     if (extended) {
-        bits |= kExtensionsBit;
+        bits |= SurfaceBits3D::kExtensionsBit;
     }
 
     if (isSoft(material)) {
-        bits |= kSoftBit;
+        bits |= SurfaceBits3D::kSoftBit;
     }
 
-    if ((bits & kShadowBit) != 0) {
-        bits |= (leader.shadows.pcss ? kPcssBit : 0U) | (leader.shadows.moments ? kMomentsBit : 0U);
+    if ((bits & SurfaceBits3D::kShadowBit) != 0) {
+        bits |= (leader.shadows.pcss ? SurfaceBits3D::kPcssBit : 0U) | (leader.shadows.moments ? SurfaceBits3D::kMomentsBit : 0U);
     }
 
     return bits;
@@ -12878,16 +12804,16 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Ma
     const ReflectionEnvironment* reflection = findReflectionEnvironment(view, material);
     bindLights(bindings, view, reflection != nullptr ? reflection->buffer : view.lightsBuffer);
     const gpu::Device::Sampler clusterSampler = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
-    if ((bits & kLitBit) != 0 && deviceSupport.getTier() == Tier3D::Modern) {
+    if ((bits & SurfaceBits3D::kLitBit) != 0 && deviceSupport.getTier() == Tier3D::Modern) {
         bindings.storageBuffers[SurfaceSlots3D::kLightRecordsStorage] = view.lightRecordsBuffer.getGpuBuffer();
         bindings.storageBuffers[SurfaceSlots3D::kClusterWordsStorage] = view.clusterBuffer.getGpuBuffer();
         bindings.storageBuffers[SurfaceSlots3D::kLtcStorage] = ltcBuffer.getGpuBuffer();
-    } else if ((bits & kLitBit) != 0) {
+    } else if ((bits & SurfaceBits3D::kLitBit) != 0) {
         bindings.textures[SurfaceSlots3D::kLightDataSlot] = view.lightImage.get();
         bindings.samplers[SurfaceSlots3D::kLightSamplerSlot] = clusterSampler;
     }
 
-    if ((bits & (kLitBit | kDisplayBit)) != 0) {
+    if ((bits & (SurfaceBits3D::kLitBit | SurfaceBits3D::kDisplayBit)) != 0) {
         bindings.samplers[SurfaceSlots3D::kLinearSamplerSlot] = linearSampler;
         if (reflection != nullptr) {
             bindings.textures[SurfaceSlots3D::kEnvironmentSlot] = reflection->bake->cube;
@@ -12896,11 +12822,11 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Ma
         }
     }
 
-    if ((bits & kLitBit) != 0) {
+    if ((bits & SurfaceBits3D::kLitBit) != 0) {
         bindings.textures[SurfaceSlots3D::kLightLayersSlot] = lightLayers.getImage();
     }
 
-    if ((bits & kLitBit) != 0 && !transmits) {
+    if ((bits & SurfaceBits3D::kLitBit) != 0 && !transmits) {
         const gpu::Device::Image layers = decalAtlas.getImage();
         bindings.textures[SurfaceSlots3D::kDecalLayersSlot] = layers.isValid() ? layers : device.getWhiteTexture(gpu::Device::TextureType::Array).getResource()->getImage();
     }
@@ -12912,9 +12838,9 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Ma
         bindTexture(bindings, 0, options.baseColorTexture);
     }
 
-    if ((bits & kDisplayBit) != 0) {
+    if ((bits & SurfaceBits3D::kDisplayBit) != 0) {
         bindTexture(bindings, SurfaceSlots3D::kMatcapSlot, options.matcapTexture);
-        if ((bits & kMapsBit) != 0) {
+        if ((bits & SurfaceBits3D::kMapsBit) != 0) {
             bindTexture(bindings, SurfaceSlots3D::kNormalTextureSlot, options.normalTexture);
         }
     } else if (readsSurfaceTextures(bits)) {
@@ -12924,12 +12850,12 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Ma
         }
     }
 
-    if ((bits & kExtensionsBit) != 0 && !material.hasShader()) {
+    if ((bits & SurfaceBits3D::kExtensionsBit) != 0 && !material.hasShader()) {
         bindMaps(bindings, material);
     }
 
     // A view of a group camera reads the shadows block of the view that leads the group. The search for the casters of the percentage-closer filters reads the depths of the atlas one by one through the sampler of single texels, and the variance filters blend the moments through the sampler that blends texels.
-    if ((bits & kShadowBit) != 0) {
+    if ((bits & SurfaceBits3D::kShadowBit) != 0) {
         const gpu::Device::Image atlas = shadowAtlas.isValid() ? shadowAtlas.getResource()->getImage() : shadowStandIn.get();
         bindings.uniformBuffers[SurfaceSlots3D::kShadowsBlock] = {.buffer = leader.shadowsBuffer.getGpuBuffer()};
         bindings.textures[SurfaceSlots3D::kShadowSlot] = atlas;
@@ -12939,8 +12865,8 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Ma
     }
 
     // The images of the light of the screen read through the sampler of single texels, and one that no effect of the view writes is a texel, or an array of a texel for each eye in a pass of two views. The images tell the surfaces of the G-buffer, so a surface that stays out of it, such as a blended one, takes its whole light instead of the shadows and the reflections of the surface behind it.
-    if ((bits & kOcclusionBit) != 0) {
-        const bool stereo = (bits & kStereoBit) != 0;
+    if ((bits & SurfaceBits3D::kOcclusionBit) != 0) {
+        const bool stereo = (bits & SurfaceBits3D::kStereoBit) != 0;
         const bool measured = getDrawQueue(draw) <= Queue::Mask;
         const gpu::Device::Image black = stereo ? blackLayers.get() : blackTexel.get();
         const gpu::Device::Image white = stereo ? whiteLayers.get() : whiteTexel.get();
@@ -12951,7 +12877,7 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Ma
     }
 
     // A soft surface reads the depth and the normals of the G-buffer through the sampler of single texels.
-    if ((bits & kSoftBit) != 0) {
+    if ((bits & SurfaceBits3D::kSoftBit) != 0) {
         bindings.textures[SurfaceSlots3D::kViewDepthSlot] = view.surfaceDepths[view.depthIndex].get();
         bindings.textures[SurfaceSlots3D::kViewNormalsSlot] = view.surfaceNormals.get();
         bindings.samplers[SurfaceSlots3D::kViewDepthSamplerSlot] = clusterSampler;
@@ -13084,9 +13010,9 @@ gpu::Device::Pipeline Renderer3D::State::getMeshPipeline(const graphics::Shader&
         return found;
     }
 
-    const std::string name = getVariant(shader, bits & kMeshVariantBits, meshState.adds ? Pass::Additive : Pass::View);
-    const graphics::Shader::Program& program = shader.getProgram(device, name, (bits & kStereoBit) != 0 ? gpu::Device::kMultiviewViews : 1);
-    const VertexInputs inputs = getVertexInputs(shader, name, mesh, (bits & kContourNormalsBit) != 0);
+    const std::string name = getVariant(shader, bits & SurfaceBits3D::kMeshVariantBits, meshState.adds ? Pass::Additive : Pass::View);
+    const graphics::Shader::Program& program = shader.getProgram(device, name, (bits & SurfaceBits3D::kStereoBit) != 0 ? gpu::Device::kMultiviewViews : 1);
+    const VertexInputs inputs = getVertexInputs(shader, name, mesh, (bits & SurfaceBits3D::kContourNormalsBit) != 0);
 
     // A blended surface draws premultiplied over what lies behind it, or adds its weighted light and alpha to the sums of weighted transparency. A masked surface with several samples writes its color to the samples that its alpha covers, which the device picks by the alpha, and the alpha of those samples takes it over what they held. The light that a blended surface adds takes the same blending in the second color of a pass that keeps it, so a device without blending of its own for each color draws it too.
     using Factor = gpu::Device::BlendFactor;
@@ -13287,11 +13213,11 @@ gpu::Device::Pipeline Renderer3D::State::getSurfacePipeline(const graphics::Shad
         return found;
     }
 
-    const std::string name = getVariant(shader, bits & ~(kLayoutBits | kContourNormalsBit), Pass::Surfaces);
-    const graphics::Shader::Program& program = shader.getProgram(device, name, (bits & kStereoBit) != 0 ? gpu::Device::kMultiviewViews : 1);
-    const VertexInputs inputs = getVertexInputs(shader, name, mesh, (bits & kContourNormalsBit) != 0);
+    const std::string name = getVariant(shader, bits & ~(SurfaceBits3D::kLayoutBits | SurfaceBits3D::kContourNormalsBit), Pass::Surfaces);
+    const graphics::Shader::Program& program = shader.getProgram(device, name, (bits & SurfaceBits3D::kStereoBit) != 0 ? gpu::Device::kMultiviewViews : 1);
+    const VertexInputs inputs = getVertexInputs(shader, name, mesh, (bits & SurfaceBits3D::kContourNormalsBit) != 0);
     std::array<gpu::Device::ColorTarget, 2> colors{{{.format = ViewEffect3D::kNormalsFormat}, {.format = ViewEffect3D::kMotionFormat}}};
-    std::size_t count = (bits & kMotionBit) != 0 ? 2 : 1;
+    std::size_t count = (bits & SurfaceBits3D::kMotionBit) != 0 ? 2 : 1;
     if (prepass) {
         colors[0] = {.format = view.format, .writeMask = gpu::Device::ColorMask::None};
         colors[1] = colors[0];
@@ -13328,7 +13254,7 @@ gpu::Device::Pipeline Renderer3D::State::getCasterPipeline(const graphics::Shade
     }
 
     // A surface shader whose caster variants take no bent positions bends its skinned and morphed casters itself, under the same key.
-    auto variantBits = static_cast<std::uint32_t>(bits & ~kMirroredBit);
+    auto variantBits = static_cast<std::uint32_t>(bits & ~SurfaceBits3D::kMirroredBit);
     const std::vector<std::string_view> declared = shader.getFeatures();
     if (std::ranges::find(declared, kPreskinnedFeature) == declared.end()) {
         variantBits &= ~ShadowPlanner3D::kPreskinnedBit;
@@ -14157,7 +14083,7 @@ std::size_t Renderer3D::State::findCloudsCopied(const View& view, const RenderWo
         return kNoDraw;
     }
 
-    const auto first = std::ranges::find_if(view.draws, [](const Draw& draw) { return getDrawQueue(draw) >= Queue::Blend && (draw.key & kBeforeClouds) != 0; });
+    const auto first = std::ranges::find_if(view.draws, [](const Draw& draw) { return getDrawQueue(draw) >= Queue::Blend && (draw.key & SurfaceBits3D::kBeforeClouds) != 0; });
     const auto index = static_cast<std::size_t>(first - view.draws.begin());
     if (index == 0 || index >= end || getDrawQueue(view.draws[index - 1]) != Queue::Blend) {
         return kNoDraw;
@@ -16150,9 +16076,9 @@ void Renderer3D::State::checkImpostor(const Mesh3D& mesh, const std::vector<Mate
 
         Material3D::Options look = material.getOptions();
         const std::uint64_t surface = getSurfaceBits(mesh, material, getPipelineBits(mesh, material, false, false));
-        static_cast<void>(getVariant(look.shader, surface & ~(kLayoutBits | kContourNormalsBit), Pass::Surfaces));
+        static_cast<void>(getVariant(look.shader, surface & ~(SurfaceBits3D::kLayoutBits | SurfaceBits3D::kContourNormalsBit), Pass::Surfaces));
         look.model = Material3D::Model::Unlit;
-        static_cast<void>(getVariant(look.shader, getPipelineBits(mesh, Material3D::create(look), false, false) & kMeshVariantBits, Pass::View));
+        static_cast<void>(getVariant(look.shader, getPipelineBits(mesh, Material3D::create(look), false, false) & SurfaceBits3D::kMeshVariantBits, Pass::View));
     }
 }
 
