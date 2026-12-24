@@ -150,6 +150,33 @@ TEST_F(PhysicsWorldState3DTest, RestoresIntoAnotherWorldBuiltInTheSameOrder) {
     EXPECT_EQ(second.character->getTransform().position.x, first.character->getTransform().position.x);
 }
 
+// A player picks one crate up and drops another between the save and the restore of a rollback, which gives both back as they were.
+TEST_F(PhysicsWorldState3DTest, TakesBodiesThatEnteredOrLeftTheSimulationSinceTheSaveBack) {
+    Scene scene(backend);
+    Body& stored = scene.crates.front();
+    Body& loose = scene.crates.back();
+    stored.setEnabled(false);
+    scene.run(5);
+    const math::Vec3 place = stored.getPosition();
+    WorldState3D state;
+    scene.world.save(state);
+    const std::uint64_t saved = scene.world.computeStateHash();
+    scene.run(30);
+    const std::uint64_t ahead = scene.world.computeStateHash();
+
+    stored.setPosition({6.0F, 4.0F, 0.0F});
+    stored.setEnabled(true);
+    loose.setEnabled(false);
+    scene.run(10);
+    scene.world.restore(state);
+    EXPECT_FALSE(stored.isEnabled());
+    EXPECT_TRUE(loose.isEnabled());
+    EXPECT_EQ(stored.getPosition(), place);
+    EXPECT_EQ(scene.world.computeStateHash(), saved);
+    scene.run(30);
+    EXPECT_EQ(scene.world.computeStateHash(), ahead);
+}
+
 TEST_F(PhysicsWorldState3DTest, RefusesTheStateOfAWorldThatHoldsOtherBodiesAndStaysAsItWas) {
     Scene scene(backend);
     WorldState3D state;

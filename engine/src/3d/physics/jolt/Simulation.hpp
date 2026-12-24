@@ -28,6 +28,7 @@ class JobSystem;
 
 namespace haylen::physics3d::jolt {
 
+class StateReader3D;
 class VirtualCharacter3D;
 
 // The simulation of a world by a physics system of Jolt. Every body may change its type, so each one keeps the motion of a moving body, and the id of a body is the id of Jolt with its sequence.
@@ -214,6 +215,17 @@ class Simulation final : public physics3d::Simulation {
     [[nodiscard]] static JPH::MassProperties getMass(const Record& record, const JPH::Shape& shape);
 
     void wake(BodyId id);
+
+    // The space where bodies may rest on a body that sleeps or never moves, or none for a body that holds up nothing by itself.
+    [[nodiscard]] std::optional<JPH::AABox> getReach(BodyId id) const;
+    void wakeInside(const std::optional<JPH::AABox>& reach);
+
+    // Wakes the bodies around a body that changed, since Jolt lets a sleeping body hang where its support went, from the reach that the body had before the change.
+    void wakeAround(BodyId id, const std::optional<JPH::AABox>& before);
+    void placeBody(BodyId id, const JPH::RVec3& position, const JPH::Quat& rotation);
+
+    // Brings the body into the simulation or takes it out as the state had it, with its own state when it stood outside.
+    void restoreEnabled(const JPH::BodyID& id, StateReader3D& reader);
 
     // Gives a dynamic body the mass of its record and shape, with its locks, and drops the velocities along the locked axes.
     void applyMass(BodyId id);

@@ -57,7 +57,7 @@ Contacts start a little before bodies touch, within `speculativeContactDistance`
 
 ## Sleeping
 
-A body that rests for `timeBeforeSleep` seconds, with every point slower than `sleepVelocity`, falls asleep. A sleeping body costs nothing in a step until something touches it, moves it or changes the world around it. Leave sleeping on in almost every world, since a level full of resting objects then steps as fast as an empty one. An app that redraws only on change keeps drawing while a world has awake bodies, and stops once they all sleep.
+A body that rests for `timeBeforeSleep` seconds, with every point slower than `sleepVelocity`, falls asleep. A sleeping body costs nothing in a step until something touches it, moves it or changes the world around it, such as a shelf that goes, moves away, turns into a sensor or stops meeting the crate that sleeps on it. Leave sleeping on in almost every world, since a level full of resting objects then steps as fast as an empty one. An app that redraws only on change keeps drawing while a world has awake bodies, and stops once they all sleep.
 
 ## Threads
 
@@ -334,7 +334,7 @@ world:addBody({shape = ice, friction = 0.02, frictionCombine = 'minimum'})
 
 A sensor detects what enters it without pushing it, such as the zone of a checkpoint or the reach of a door that opens, and reports it through the event `sensorBegin` of [`world:on`](#contacts-and-events). A sensor that is kinematic and has `collideWithStatic` also finds static and kinematic bodies, such as a trigger that finds the walls.
 
-A body that is not enabled leaves the simulation with its state, so nothing touches it until it is enabled again, which suits an object in the inventory of a player that returns to the world later.
+A body that is not enabled leaves the simulation with its state, so nothing touches it, pushes it or wakes it until it is enabled again, which suits an object in the inventory of a player that returns to the world later. The joints of that body hold nothing in the meantime and hold again once it returns.
 
 ### Compounds that change
 

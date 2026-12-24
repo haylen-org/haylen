@@ -122,6 +122,15 @@ std::uint64_t Simulation::computeStateHash() const {
 
 void Simulation::saveState(std::vector<std::byte>& bytes) const {
     StateWriter3D writer(bytes);
+    system.GetBodies(layoutBodies);
+    for (const JPH::BodyID& id : layoutBodies) {
+        const JPH::Body& body = getBody(Converter::fromJoltBody(id));
+        writer.Write(body.IsInBroadPhase());
+        if (!body.IsInBroadPhase()) {
+            system.SaveBodyState(body, writer);
+        }
+    }
+
     system.SaveState(writer);
     recorder.saveState(writer);
     for (const VirtualCharacter3D* character : virtualCharacters) {
@@ -132,6 +141,11 @@ void Simulation::saveState(std::vector<std::byte>& bytes) const {
 // The bytes are those that a world of the same layout saved, so a part that Jolt, the recorder or a character cannot read, or bytes left after the last part, mean a defect of the engine.
 bool Simulation::restoreState(std::span<const std::byte> bytes) {
     StateReader3D reader(bytes);
+    system.GetBodies(layoutBodies);
+    for (const JPH::BodyID& id : layoutBodies) {
+        restoreEnabled(id, reader);
+    }
+
     if (!system.RestoreState(reader)) {
         return false;
     }
@@ -142,6 +156,24 @@ bool Simulation::restoreState(std::span<const std::byte> bytes) {
     }
 
     return !reader.IsFailed() && reader.IsEOF();
+}
+
+// Jolt saves only the bodies in the simulation and wakes a body that the state holds awake wherever it is, so every body enters or leaves the simulation as the state had it first, and one outside it keeps its own state here.
+void Simulation::restoreEnabled(const JPH::BodyID& id, StateReader3D& reader) {
+    JPH::Body& body = getBody(Converter::fromJoltBody(id));
+    bool enabled = false;
+    reader.Read(enabled);
+    if (enabled && !body.IsInBroadPhase()) {
+        system.GetBodyInterfaceNoLock().AddBody(id, JPH::EActivation::DontActivate);
+    }
+
+    if (!enabled && body.IsInBroadPhase()) {
+        system.GetBodyInterfaceNoLock().RemoveBody(id);
+    }
+
+    if (!enabled) {
+        system.RestoreBodyState(body, reader);
+    }
 }
 
 std::uint64_t Simulation::computeLayoutHash() const {
@@ -311,14 +343,41 @@ void Simulation::setCharacterBodyShape(BodyId id, std::shared_ptr<const physics3
 
 // The joints and the contacts of the body end with it, as they do for a body that the world destroys.
 void Simulation::releaseCharacterBody(BodyId id) {
+    wakeInside(getReach(id));
     joints.destroyJointsOf(id);
     recorder.removeBody(id);
     getRecord(id) = {};
 }
 
-// A static body moves nothing it lands on, so it wakes nothing.
 JPH::EActivation Simulation::activationOf(BodyId id) const {
     return getBody(id).IsStatic() ? JPH::EActivation::DontActivate : JPH::EActivation::Activate;
+}
+
+// A dynamic body that is awake keeps the bodies it touches awake with it, and a sensor holds up nothing.
+std::optional<JPH::AABox> Simulation::getReach(BodyId id) const {
+    const JPH::Body& body = getBody(id);
+    if (!body.IsInBroadPhase() || body.IsSensor() || (body.IsDynamic() && body.IsActive())) {
+        return std::nullopt;
+    }
+
+    JPH::AABox reach = body.GetWorldSpaceBounds();
+    reach.ExpandBy(JPH::Vec3::sReplicate(system.GetPhysicsSettings().mSpeculativeContactDistance));
+    return reach;
+}
+
+void Simulation::wakeInside(const std::optional<JPH::AABox>& reach) {
+    if (reach) {
+        system.GetBodyInterfaceNoLock().ActivateBodiesInAABox(*reach, {}, {});
+    }
+}
+
+// A moving body wakes with its change and then finds what it touches, while a static body never wakes, so it wakes what it reaches now and the bodies of its joints itself.
+void Simulation::wakeAround(BodyId id, const std::optional<JPH::AABox>& before) {
+    wakeInside(before);
+    if (getBody(id).IsStatic()) {
+        wakeInside(getReach(id));
+        joints.wakeBodiesOf(id);
+    }
 }
 
 void Simulation::takeShape(Record& record, const std::shared_ptr<const physics3d::CollisionShape3D>& shape) const {
@@ -454,8 +513,9 @@ std::optional<Simulation::BodyId> Simulation::addBody(const Body::Options& optio
     return id;
 }
 
+// The body leaves the simulation before its joints go, so it does not wake with the bodies that they held.
 void Simulation::destroyBody(BodyId id) {
-    joints.destroyJointsOf(id);
+    const std::optional<JPH::AABox> reach = getReach(id);
     recorder.removeBody(id);
     JPH::BodyInterface& interface = system.GetBodyInterfaceNoLock();
     const JPH::BodyID body = Converter::toJoltBody(id);
@@ -463,8 +523,10 @@ void Simulation::destroyBody(BodyId id) {
         interface.RemoveBody(body);
     }
 
+    joints.destroyJointsOf(id);
     interface.DestroyBody(body);
     getRecord(id) = {};
+    wakeInside(reach);
 }
 
 Body::Type Simulation::getBodyType(BodyId id) const {
@@ -521,8 +583,19 @@ Body::Transform Simulation::getBodyTransform(BodyId id) const {
     return {.position = Converter::fromJolt(body.GetPosition()), .rotation = Converter::fromJolt(body.GetRotation())};
 }
 
+// A body that the app places again where it stands changes nothing for the bodies around it, which stay asleep.
+void Simulation::placeBody(BodyId id, const JPH::RVec3& position, const JPH::Quat& rotation) {
+    const JPH::Body& body = getBody(id);
+    const std::optional<JPH::AABox> before = getReach(id);
+    const JPH::RMat44 place = body.GetCenterOfMassTransform();
+    system.GetBodyInterfaceNoLock().SetPositionAndRotation(body.GetID(), position, rotation, activationOf(id));
+    if (body.GetCenterOfMassTransform() != place) {
+        wakeAround(id, before);
+    }
+}
+
 void Simulation::setBodyTransform(BodyId id, const Body::Transform& value) {
-    system.GetBodyInterfaceNoLock().SetPositionAndRotation(Converter::toJoltBody(id), Converter::toJolt(value.position), Converter::toJolt(value.rotation), activationOf(id));
+    placeBody(id, Converter::toJolt(value.position), Converter::toJolt(value.rotation));
 }
 
 void Simulation::moveBody(BodyId id, const Body::Transform& target, float seconds) {
@@ -546,11 +619,9 @@ void Simulation::readBodyTransforms(std::span<const BodyId> ids, std::span<float
 }
 
 void Simulation::writeBodyTransforms(std::span<const BodyId> ids, std::span<const float> values) {
-    JPH::BodyInterface& interface = system.GetBodyInterfaceNoLock();
     for (std::size_t index = 0; index < ids.size(); ++index) {
         const std::span<const float> source = values.subspan(index * 7, 7);
-        const JPH::Quat rotation = JPH::Quat(source[3], source[4], source[5], source[6]).Normalized();
-        interface.SetPositionAndRotation(Converter::toJoltBody(ids[index]), JPH::RVec3(source[0], source[1], source[2]), rotation, activationOf(ids[index]));
+        placeBody(ids[index], JPH::RVec3(source[0], source[1], source[2]), JPH::Quat(source[3], source[4], source[5], source[6]).Normalized());
     }
 }
 
@@ -694,29 +765,37 @@ void Simulation::setBodyFlag(BodyId id, Body::Flag which, bool value) {
         }
 
         return;
-    case Body::Flag::Sensor:
+    case Body::Flag::Sensor: {
+        const std::optional<JPH::AABox> before = getReach(id);
         body.SetIsSensor(value);
         applyLayer(id, getBodyFilter(id));
+        wake(id);
+        wakeAround(id, before);
         return;
+    }
     case Body::Flag::CollideWithStatic:
         body.SetCollideKinematicVsNonDynamic(value);
         return;
     case Body::Flag::EnhancedInternalEdgeRemoval:
         body.SetEnhancedInternalEdgeRemoval(value);
         return;
-    case Body::Flag::Enabled:
+    case Body::Flag::Enabled: {
         if (value == body.IsInBroadPhase()) {
             return;
         }
 
+        const std::optional<JPH::AABox> before = getReach(id);
         if (value) {
             interface.AddBody(body.GetID(), activationOf(id));
         } else {
             recorder.removeBody(id);
             interface.RemoveBody(body.GetID());
+            joints.wakeBodiesOf(id);
         }
 
+        wakeAround(id, before);
         return;
+    }
     }
 }
 
@@ -745,11 +824,12 @@ math::Mat3 Simulation::getBodyInverseInertia(BodyId id) const {
     return math::Mat3::fromColumns(Converter::fromJolt(inverse.GetColumn3(0)), Converter::fromJolt(inverse.GetColumn3(1)), Converter::fromJolt(inverse.GetColumn3(2)));
 }
 
+// A force and a torque act in the next step, so a body that is not enabled takes none, while an impulse changes the velocity that it keeps.
 void Simulation::pushBody(BodyId id, Body::Push which, math::Vec3 value, std::optional<math::Vec3> point, bool wake) {
     JPH::BodyInterface& interface = system.GetBodyInterfaceNoLock();
     const JPH::BodyID body = Converter::toJoltBody(id);
     const JPH::Vec3 amount = Converter::toJolt(value);
-    const JPH::EActivation activation = wake ? JPH::EActivation::Activate : JPH::EActivation::DontActivate;
+    const JPH::EActivation activation = wake && interface.IsAdded(body) ? JPH::EActivation::Activate : JPH::EActivation::DontActivate;
     switch (which) {
     case Body::Push::Force:
         if (point) {
@@ -782,16 +862,16 @@ bool Simulation::applyBuoyancy(BodyId id, const Body::Water& water, math::Vec3 g
     const JPH::Vec3 normal = Converter::toJolt(water.normal);
     const JPH::Vec3 flow = Converter::toJolt(water.flow);
     const JPH::Vec3 pull = Converter::toJolt(gravity);
+    JPH::Body& body = getBody(id);
+    if (!body.IsInBroadPhase()) {
+        return false;
+    }
+
     if (wake) {
         return system.GetBodyInterfaceNoLock().ApplyBuoyancyImpulse(Converter::toJoltBody(id), surface, normal, water.buoyancy, water.linearDrag, water.angularDrag, flow, pull, deltaSeconds);
     }
 
-    JPH::Body& body = getBody(id);
-    if (!body.IsActive()) {
-        return false;
-    }
-
-    return body.ApplyBuoyancyImpulse(surface, normal, water.buoyancy, water.linearDrag, water.angularDrag, flow, pull, deltaSeconds);
+    return body.IsActive() && body.ApplyBuoyancyImpulse(surface, normal, water.buoyancy, water.linearDrag, water.angularDrag, flow, pull, deltaSeconds);
 }
 
 Simulation::Forces Simulation::takeBodyForces(BodyId id) {
@@ -849,8 +929,10 @@ CollisionFilter Simulation::getBodyFilter(BodyId id) const {
 }
 
 void Simulation::setBodyFilter(BodyId id, const CollisionFilter& value) {
+    const std::optional<JPH::AABox> before = getReach(id);
     applyLayer(id, value);
     wake(id);
+    wakeAround(id, before);
 }
 
 std::shared_ptr<const physics3d::CollisionShape3D> Simulation::getBodyShape(BodyId id) const {
@@ -858,8 +940,10 @@ std::shared_ptr<const physics3d::CollisionShape3D> Simulation::getBodyShape(Body
 }
 
 void Simulation::setBodyShape(BodyId id, const std::shared_ptr<const physics3d::CollisionShape3D>& value) {
+    const std::optional<JPH::AABox> before = getReach(id);
     takeShape(getRecord(id), value);
     applyShape(id);
+    wakeAround(id, before);
 }
 
 std::size_t Simulation::getChildCount(BodyId id) const {
@@ -868,16 +952,18 @@ std::size_t Simulation::getChildCount(BodyId id) const {
 
 // Jolt keeps the children of a compound around its center of mass, which moves as children change, so the body keeps where its shape is in the world.
 void Simulation::changeCompound(BodyId id, JPH::Vec3 previousCenter) {
+    const std::optional<JPH::AABox> before = getReach(id);
     Record& record = getRecord(id);
     record.compound->AdjustCenterOfMass();
     record.shape = makeCompoundShape(record);
     if (record.centerOfMass) {
         applyShape(id);
-        return;
+    } else {
+        system.GetBodyInterfaceNoLock().NotifyShapeChanged(Converter::toJoltBody(id), previousCenter, false, activationOf(id));
+        applyMass(id);
     }
 
-    system.GetBodyInterfaceNoLock().NotifyShapeChanged(Converter::toJoltBody(id), previousCenter, false, activationOf(id));
-    applyMass(id);
+    wakeAround(id, before);
 }
 
 std::size_t Simulation::addChild(BodyId id, const physics3d::CollisionShape3D::Child& child) {
@@ -911,7 +997,9 @@ std::optional<Simulation::SoftBodyId> Simulation::addSoftBody(const SoftBody3D::
 }
 
 void Simulation::destroySoftBody(SoftBodyId id) {
+    const std::optional<JPH::AABox> reach = getReach(id);
     softBodies.destroy(id);
+    wakeInside(reach);
 }
 
 bool Simulation::isSoftBodyValid(SoftBodyId id) const noexcept {
@@ -955,7 +1043,9 @@ CollisionFilter Simulation::getSoftBodyFilter(SoftBodyId id) const {
 }
 
 void Simulation::setSoftBodyFilter(SoftBodyId id, const CollisionFilter& value) {
+    const std::optional<JPH::AABox> before = getReach(id);
     softBodies.setFilter(id, value);
+    wakeInside(before);
 }
 
 void Simulation::readSoftBodyVertices(SoftBodyId id, SoftBody3D::VertexData which, std::span<float> values) const {

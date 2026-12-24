@@ -40,6 +40,9 @@ class Joints final {
     // Destroys every joint that holds the body, before the body goes.
     void destroyJointsOf(BodyId body);
 
+    // Wakes the bodies of every joint of the body, which moved or came into the simulation or left it without them hearing of it.
+    void wakeBodiesOf(BodyId body) const;
+
     [[nodiscard]] bool isValid(JointId id) const noexcept;
 
     // Fills `ids` with every joint in the order of its slot.
@@ -74,14 +77,14 @@ class Joints final {
     // Takes the load that the solve of an articulation held the joint with in this step, as `Simulation::markJointSolved` describes.
     void markSolved(JointId id, const Simulation::Forces& load);
 
-    // Leaves the joints that the articulations solved out of the step that comes, and forgets the loads of those they no longer solve, before the step.
+    // Leaves the joints that the articulations solved and those of a body that is not enabled out of the step that comes, and forgets the loads of those they no longer solve, before the step.
     void beginStep();
 
-    // Gives the step after the joints that the articulations solved in the step that ended.
+    // Gives the step after the joints that the step that ended went without.
     void endStep();
 
   private:
-    // A joint in its slot: the constraint, the bodies it holds, the motors, springs, targets and axes as the app set them, which the constraint follows, the hinges, or the hinge and the slider, that a gear or a rack and pinion follows, how a body on a path turns and the share of the path where it started, as Jolt measures it, and the load that the solve of articulations held the joint with, which the world leaves out of the step that comes while `solvedNext` holds.
+    // A joint in its slot: the constraint, the bodies it holds, the motors, springs, targets and axes as the app set them, which the constraint follows, the hinges, or the hinge and the slider, that a gear or a rack and pinion follows, how a body on a path turns and the share of the path where it started, as Jolt measures it, the load that the solve of articulations held the joint with, which the world leaves out of the step that comes while `solvedNext` holds, and whether the step that runs goes without it.
     struct Record {
         JPH::Ref<JPH::TwoBodyConstraint> constraint;
         Joint::Type type = Joint::Type::Fixed;
@@ -101,6 +104,7 @@ class Joints final {
         float pathStart = 0.0F;
         std::optional<Simulation::Forces> solvedLoad{};
         bool solvedNext = false;
+        bool leftOut = false;
     };
 
     static constexpr JointId kIndexBits = 32;
@@ -124,6 +128,10 @@ class Joints final {
     [[nodiscard]] const Record& getRecord(JointId id) const;
     [[nodiscard]] Record& getRecord(JointId id);
     [[nodiscard]] JPH::Body& getBody(std::optional<BodyId> id) const;
+
+    // Whether the joint is enabled and every body it holds is in the simulation.
+    [[nodiscard]] bool isHolding(const Record& record) const;
+    void wake(const Record& record) const;
 
     // The targets of three axes of a six degrees of freedom joint from the first, and their limits.
     [[nodiscard]] static JPH::Vec3 gatherTargets(const Record& record, std::size_t first, bool velocity) noexcept;

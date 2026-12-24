@@ -13,6 +13,7 @@
 #include "3d/physics/jolt/Backend.hpp"
 #include "haylen/3d/physics/Body.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
+#include "haylen/3d/physics/Joint.hpp"
 #include "haylen/3d/physics/World.hpp"
 #include "haylen/math/Mat3.hpp"
 #include "haylen/math/Math.hpp"
@@ -241,6 +242,54 @@ TEST_F(PhysicsBody3DTest, LetsSensorsAndBodiesThatAreNotEnabledPassThrough) {
     sensor.setCollideWithStatic(true);
     EXPECT_FALSE(sensor.isSensor());
     EXPECT_TRUE(sensor.isCollidingWithStatic());
+}
+
+// A crate in the inventory of a player still hangs from its rope and takes the pushes of the game, which reach it only once it returns.
+TEST_F(PhysicsBody3DTest, LeavesABodyThatIsNotEnabledStillWhateverPushesOrHoldsIt) {
+    World world({}, backend);
+    Body stored = world.addBody({.shape = crate, .position = {0.0F, 10.0F, 0.0F}, .enabled = false});
+    const Body hanging = world.addBody({.shape = crate, .position = {0.0F, 8.0F, 0.0F}});
+    Joint rope = world.addJoint(Joint::Type::Point, hanging, stored, {.point = {0.0F, 9.0F, 0.0F}});
+    stored.applyForce({0.0F, 0.0F, 5000.0F});
+    stored.applyTorque({0.0F, 500.0F, 0.0F});
+    EXPECT_FALSE(stored.applyBuoyancy({.surface = {0.0F, 20.0F, 0.0F}}, kStep));
+    run(world, 30);
+    EXPECT_FALSE(stored.isAwake());
+    EXPECT_EQ(stored.getPosition(), math::Vec3(0.0F, 10.0F, 0.0F));
+    EXPECT_NEAR(hanging.getPosition().y, 8.0F - 0.5F * math::Math::kStandardGravity * 0.25F, 0.1F);
+    EXPECT_EQ(rope.getLoad().force, 0.0F);
+
+    rope.destroy();
+    EXPECT_FALSE(stored.isAwake());
+    stored.setEnabled(true);
+    run(world, 30);
+    EXPECT_LT(stored.getPosition().y, 9.0F);
+}
+
+// A crate that sleeps on a shelf falls once the shelf goes, moves away or stops holding it, and sleeps on while the app places the shelf again where it stands.
+TEST_F(PhysicsBody3DTest, WakesWhatRestsOnABodyThatStopsHoldingIt) {
+    // clang-format off
+    const std::array<void (*)(Body&, const std::shared_ptr<const CollisionShape3D>&), 6> changes{
+        [](Body& shelf, const auto&) { shelf.destroy(); },
+        [](Body& shelf, const auto&) { shelf.setEnabled(false); },
+        [](Body& shelf, const auto&) { shelf.setPosition({0.0F, -5.0F, 0.0F}); },
+        [](Body& shelf, const auto&) { shelf.setFilter({.mask = 0}); },
+        [](Body& shelf, const auto&) { shelf.setSensor(true); },
+        [](Body& shelf, const std::shared_ptr<const CollisionShape3D>& small) { shelf.setShape(small); },
+    };
+    // clang-format on
+    for (std::size_t index = 0; index < changes.size(); ++index) {
+        World world({}, backend);
+        Body shelf = world.addBody({.type = Body::Type::Static, .shape = make(CollisionShape3D::Box{.size = {4.0F, 1.0F, 4.0F}})});
+        const Body resting = world.addBody({.shape = crate, .position = {0.0F, 1.0F, 0.0F}});
+        run(world, 120);
+        shelf.setPosition(shelf.getPosition());
+        ASSERT_FALSE(resting.isAwake());
+
+        changes[index](shelf, ball);
+        run(world, 30);
+        EXPECT_LT(resting.getPosition().y, 0.9F) << "Change " << index << ".";
+    }
 }
 
 TEST_F(PhysicsBody3DTest, ChangesItsTypeAndSleepsAndWakesOnRequest) {

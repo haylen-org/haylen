@@ -343,13 +343,31 @@ Joints::JointId Joints::create(Joint::Type type, BodyId firstId, std::optional<B
         contacts.addPair(firstId, *secondId);
     }
 
+    wake(record);
     return id;
+}
+
+// Jolt steps a body that wakes outside the simulation as if it were in it, so a body that is not enabled stays asleep.
+void Joints::wake(const Record& record) const {
+    for (const std::optional<BodyId> id : {std::optional(record.first), record.second}) {
+        if (id && getBody(id).IsInBroadPhase()) {
+            system.GetBodyInterfaceNoLock().ActivateBody(Converter::toJoltBody(*id));
+        }
+    }
+}
+
+void Joints::wakeBodiesOf(BodyId body) const {
+    for (const Record& record : records) {
+        if (record.constraint != nullptr && (record.first == body || record.second == body)) {
+            wake(record);
+        }
+    }
 }
 
 // The bodies of a joint wake as it goes, so a body that a joint held up while it slept falls instead of hanging where the joint left it.
 void Joints::destroy(JointId id) {
     Record& record = getRecord(id);
-    system.GetBodyInterfaceNoLock().ActivateConstraint(record.constraint);
+    wake(record);
     system.RemoveConstraint(record.constraint);
     if (record.second && !record.collideConnected) {
         contacts.removePair(record.first, *record.second);
@@ -384,7 +402,19 @@ bool Joints::isEnabled(JointId id) const {
 }
 
 void Joints::setEnabled(JointId id, bool value) {
-    getRecord(id).constraint->SetEnabled(value);
+    const Record& record = getRecord(id);
+    if (record.constraint->GetEnabled() == value) {
+        return;
+    }
+
+    record.constraint->SetEnabled(value);
+    wake(record);
+}
+
+// The world is no body, so it always holds its end of a joint.
+bool Joints::isHolding(const Record& record) const {
+    const auto takesPart = [this](std::optional<BodyId> id) { return !id || getBody(id).IsInBroadPhase(); };
+    return record.constraint->GetEnabled() && takesPart(record.first) && takesPart(record.second);
 }
 
 int Joints::getPriority(JointId id) const {
@@ -591,7 +621,7 @@ void Joints::setValue(JointId id, Joint::Value which, float value) {
         return;
     }
 
-    system.GetBodyInterfaceNoLock().ActivateConstraint(&constraint);
+    wake(record);
 }
 
 void Joints::setLimits(JointId id, float lower, float upper) {
@@ -618,7 +648,7 @@ void Joints::setLimits(JointId id, float lower, float upper) {
         break;
     }
 
-    system.GetBodyInterfaceNoLock().ActivateConstraint(&constraint);
+    wake(record);
 }
 
 // The id of a joint holds its place plus one in its low half and the generation of the place in its high half, as a handle of the plugin contract does, so no id of a joint is 0.
@@ -635,7 +665,7 @@ void Joints::readRows(BodyId body, std::vector<Simulation::JointRow>& rows) cons
     rows.clear();
     for (std::size_t index = 0; index < records.size(); ++index) {
         const Record& record = records[index];
-        if (record.constraint == nullptr || !record.constraint->GetEnabled()) {
+        if (record.constraint == nullptr || !isHolding(record)) {
             continue;
         }
 
@@ -664,28 +694,35 @@ void Joints::markSolved(JointId id, const Simulation::Forces& load) {
     record.solvedLoad->torque += load.torque;
 }
 
+// A joint that holds nothing in the step forgets the impulses of the last one, so it has no load and starts from none once it holds its bodies again.
 void Joints::beginStep() {
     for (Record& record : records) {
         if (record.constraint == nullptr) {
             continue;
         }
 
-        if (record.solvedNext && !record.constraint->GetEnabled()) {
+        const bool holding = isHolding(record);
+        if (!holding) {
             record.solvedNext = false;
+            record.constraint->ResetWarmStart();
         }
 
-        if (record.solvedNext) {
-            record.constraint->SetEnabled(false);
-        } else {
+        if (!record.solvedNext) {
             record.solvedLoad.reset();
+        }
+
+        record.leftOut = record.constraint->GetEnabled() && (record.solvedNext || !holding);
+        if (record.leftOut) {
+            record.constraint->SetEnabled(false);
         }
     }
 }
 
 void Joints::endStep() {
     for (Record& record : records) {
-        if (record.constraint != nullptr && record.solvedNext) {
+        if (record.leftOut) {
             record.constraint->SetEnabled(true);
+            record.leftOut = false;
             record.solvedNext = false;
         }
     }
@@ -1064,7 +1101,7 @@ void Joints::setLimitSpring(JointId id, const Joint::Spring& value) {
         dynamic_cast<JPH::DistanceConstraint&>(constraint).SetLimitsSpringSettings(toJolt(value));
     }
 
-    system.GetBodyInterfaceNoLock().ActivateConstraint(&constraint);
+    wake(record);
 }
 
 Joint::Motor Joints::getMotor(JointId id, Joint::MotorSlot slot) const {
@@ -1094,7 +1131,7 @@ void Joints::setMotor(JointId id, Joint::MotorSlot slot, const Joint::Motor& val
     }
 
     applyMotor(record, slot);
-    system.GetBodyInterfaceNoLock().ActivateConstraint(record.constraint);
+    wake(record);
 }
 
 // A motor of position on a path drives toward its share of the path, and the targets of six degrees of freedom gather the targets of the motors of its axes.
@@ -1219,7 +1256,7 @@ void Joints::setTargetRotation(JointId id, const math::Quat& value) {
         dynamic_cast<JPH::SixDOFConstraint&>(*record.constraint).SetTargetOrientationCS(Converter::toJolt(value));
     }
 
-    system.GetBodyInterfaceNoLock().ActivateConstraint(record.constraint);
+    wake(record);
 }
 
 math::Vec3 Joints::getTargetAngularVelocity(JointId id) const {
@@ -1230,7 +1267,7 @@ void Joints::setTargetAngularVelocity(JointId id, math::Vec3 value) {
     Record& record = getRecord(id);
     record.targetAngularVelocity = value;
     dynamic_cast<JPH::SwingTwistConstraint&>(*record.constraint).SetTargetAngularVelocityCS(toSwingTwistSpace(value));
-    system.GetBodyInterfaceNoLock().ActivateConstraint(record.constraint);
+    wake(record);
 }
 
 Joint::AxisSettings Joints::getAxis(JointId id, Joint::Axis axis) const {
@@ -1252,7 +1289,7 @@ void Joints::setAxis(JointId id, Joint::Axis axis, const Joint::AxisSettings& va
 
     six.SetMaxFriction(joltAxis, value.friction);
     applyMotor(record, static_cast<Joint::MotorSlot>(static_cast<std::size_t>(Joint::MotorSlot::X) + index));
-    system.GetBodyInterfaceNoLock().ActivateConstraint(record.constraint);
+    wake(record);
 }
 
 } // namespace haylen::physics3d::jolt

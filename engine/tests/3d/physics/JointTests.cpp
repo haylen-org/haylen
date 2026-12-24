@@ -161,14 +161,21 @@ TEST_F(Joint3DTest, HoldsABodyByItsOwnPointWhenAJointTiesItToAPointOfTheWorld) {
     EXPECT_NEAR(rope.getLength(), 2.5F, kLimitSlack);
 }
 
-// A crate that hangs from a hook falls asleep, and taking the joint away wakes it, so it falls instead of staying in the air.
-TEST_F(Joint3DTest, WakesTheBodiesOfAJointThatGoesSoTheyFall) {
+// A crate that hangs from a hook falls asleep, and turning the joint off or taking it away wakes it, so it falls instead of staying in the air.
+TEST_F(Joint3DTest, WakesTheBodiesOfAJointThatLetsGoSoTheyFall) {
     World world({}, backend);
     const Body hanging = world.addBody({.shape = crate, .position = {0.0F, 4.0F, 0.0F}});
     Joint hook = world.addJoint(Joint::Type::Point, hanging, std::nullopt, {.point = {0.0F, 4.5F, 0.0F}});
     run(world, 180);
     ASSERT_FALSE(hanging.isAwake());
 
+    hook.setEnabled(false);
+    run(world, 10);
+    EXPECT_LT(hanging.getPosition().y, 3.95F);
+
+    hook.setEnabled(true);
+    run(world, 600);
+    ASSERT_FALSE(hanging.isAwake());
     hook.destroy();
     run(world, 30);
     EXPECT_LT(hanging.getPosition().y, 3.0F);
