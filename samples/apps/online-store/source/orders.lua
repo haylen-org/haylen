@@ -9,6 +9,9 @@ local Orders = {}
 
 Orders.list = {}
 Orders.placed = 0
+
+-- Whether every stage of an order shows a notice, which the account turns off.
+Orders.notices = true
 Orders.stages = {
     {id = 'ordered', title = 'Ordered', message = 'We have your order.', seconds = 5},
     {id = 'packed', title = 'Packed', message = 'Your order is packed at the warehouse.', seconds = 6},
@@ -74,7 +77,9 @@ function Orders.advance(order, stage)
     order.stage = stage
     Orders.describe(order)
     events.emit('orderChanged', order)
-    events.emit('notice', order.number .. ': ' .. Orders.stages[stage].message)
+    if Orders.notices then
+        events.emit('notice', order.number .. ': ' .. Orders.stages[stage].message)
+    end
     Orders.wait(order)
 end
 

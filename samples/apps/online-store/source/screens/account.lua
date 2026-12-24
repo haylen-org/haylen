@@ -1,4 +1,5 @@
 -- The account tab: the person, the notices, the address, help and, where quitting closes the app, a button that quits it.
+local events = require('haylen.events')
 local haylen = require('haylen')
 local ui = require('haylen.ui')
 
@@ -26,7 +27,9 @@ function Account:tree()
             },
             ui.label{text = 'Notices', font = 'heading', margin = {space.s, 0, 0, 0}},
             ui.card{gap = 0, padding = {space.xs, space.l},
-                ui.settingsRow{label = 'Order updates', caption = 'When an order ships and arrives.', ui.toggle{id = 'updates', checked = true, accessibilityLabel = 'Order updates'}},
+                ui.settingsRow{label = 'Order updates', caption = 'When an order ships and arrives.', ui.toggle{id = 'updates', checked = Orders.notices, accessibilityLabel = 'Order updates', onChange = function(event)
+                    Orders.notices = event.checked
+                end}},
                 ui.divider{},
                 ui.settingsRow{label = 'Sales and new arrivals', caption = 'A short note every week.', ui.toggle{id = 'news', checked = false, accessibilityLabel = 'Sales and new arrivals'}},
             },
@@ -46,6 +49,16 @@ function Account:tree()
             haylen.canQuit() and ui.button{id = 'quit', text = 'Quit the app', align = 'start', onClick = function() haylen.quit() end} or nil,
         }),
     }, Shell.phoneBar(self, 'Account'))
+end
+
+-- The counts follow the orders and the saved products, which change while another tab shows.
+function Account:start()
+    events.on('orderChanged', function()
+        self.gui:set('stat-orders', {text = #Orders.list .. ' Orders'})
+    end, {owner = self})
+    events.on('wishlistChanged', function()
+        self.gui:set('stat-saved', {text = #Wishlist.list .. ' Saved'})
+    end, {owner = self})
 end
 
 -- A count of the person with the tab it opens.
