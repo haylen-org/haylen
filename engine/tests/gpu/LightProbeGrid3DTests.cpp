@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "gpu/support/GpuFixture.hpp"
+#include "gpu/support/LoggedErrors.hpp"
 #include "gpu/support/Renderer3DFixture.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/Capabilities3D.hpp"
@@ -14,6 +15,7 @@
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/Primitives3D.hpp"
+#include "haylen/3d/graphics/Quality3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/graphics/ViewEffect3D.hpp"
@@ -29,6 +31,7 @@
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "support/DrawingScene.hpp"
+#include "support/FailingSource.hpp"
 
 namespace haylen::graphics3d {
 
@@ -220,6 +223,48 @@ TEST_P(GpuLightProbeGrid3DTest, KeepsTheLightOfEachPlaceWhenItsGridMoves) {
             expectNear(getMean(after, block % 4, block / 4), getMean(before, block % 4, block / 4), 0.08F);
         }
     }
+}
+
+// Two grids turn in one frame that fails, and the one of the higher priority takes every ray of it, so the frame planned nothing for the other one but to turn its light. In a room that glows evenly the light of its probes suits every place, so the surfaces keep it, where a turn that got lost would leave the probes without any.
+TEST_P(GpuLightProbeGrid3DTest, KeepsTheLightOfAGridWhoseTurnFailedWithItsFrame) {
+    lighting3d::LightProbeGrid3D grid{.size = {3.6F, 3.6F, 3.6F}, .counts = {4, 4, 4}, .blendDistance = 100.0F, .update = lighting3d::LightProbeGrid3D::Update::Live};
+    const Material3D wall = makeMatte({0.5F, 0.5F, 0.5F, 1.0F}, {0.2F, 0.2F, 0.2F, 1.0F});
+    const auto other = std::make_shared<RenderWorld3D>();
+    addBox(*world, {4.0F, 4.0F, 4.0F}, {}, wall, true);
+    addBox(*other, {4.0F, 4.0F, 4.0F}, {}, wall, true);
+    const LightProbeGridInstance3D held = world->addLightProbeGrid(grid);
+    const LightProbeGridInstance3D first = other->addLightProbeGrid(grid);
+    const graphics::RenderTarget shown = target;
+    useLight();
+    views = {{.world = world, .camera = camera, .target = shown}, {.world = other, .camera = camera, .target = target}};
+    target = shown;
+    rest();
+    const graphics::Device::TargetLight before = readTargetLight();
+    ASSERT_GT(getMean(before).x, 0.1F);
+
+    const Quality3D quality = getRenderer().getQuality();
+    Quality3D fewest = quality;
+    fewest.lightProbes.raysPerFrame = Quality3D::LightProbes::kMinRays;
+    getRenderer().setQuality(fewest);
+    fixture->frames(2);
+    grid.rotation = math::Quat::fromAxisAngle(math::Vec3::up(), math::Math::kPi * 0.5F);
+    world->setLightProbeGrid(held, grid);
+    grid.priority = 1;
+    other->setLightProbeGrid(first, grid);
+
+    test::FailingSource source;
+    fixture->engine().getFrameComposer().addSource(source);
+    source.failing = test::FailingSource::Step::Upload;
+    fixture->frames(1);
+    fixture->engine().getFrameComposer().removeSource(source);
+    ASSERT_TRUE(fixture->engine().clearError());
+    ASSERT_TRUE(errors->take("The renderer failed."));
+
+    fixture->frames(1);
+    expectNear(getMean(readTargetLight()), getMean(before), 0.04F);
+    getRenderer().setQuality(quality);
+    rest();
+    expectNear(getMean(readTargetLight()), getMean(before), 0.04F);
 }
 
 // A grid of two levels walks along a wall that a panel lights from the side, so the small level leaves one end of the view, where the wide one lights the wall, and comes to the other. The wall keeps its light the whole way, and at the end it holds the light that the grid settles at there.
