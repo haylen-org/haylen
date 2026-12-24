@@ -25,9 +25,12 @@ RenderWorlds.ringGap = 1.5
 RenderWorlds.cubeGap = 1.3
 RenderWorlds.height = 0.6
 
+-- The least side of the plinth, which leaves room to drag the rings, in meters.
+RenderWorlds.leastPlinth = 18
+
 RenderWorlds.code = [[
 local cubes = world:newInstanceList()  -- Opaque 16, masked 16 and glass 16.
-cubes[3] = world:add({mesh = cube, materials = {glass}, layers = 2})
+cubes[2] = world:add({mesh = cube, materials = {glass}, layers = 2})
 world:setTransforms(cubes, buffer)  -- 48 cubes, 16 floats each.
 camera.layers = 3
 graphics3d.render(world, camera)]]
@@ -69,7 +72,6 @@ function RenderWorlds:enter()
     self.cubeWorld = world
     self:eye().layers = RenderWorlds.solidLayer | RenderWorlds.glassLayer
     self:build()
-    self:ground({size = m.vec2(18, 18)})
 
     self:addHandle({id = 'rings', text = 'Rings', box = m.box3d({-8, RenderWorlds.height, -8}, {8, RenderWorlds.height, 8}), get = function() return self.center end, set = function(point) self.center = point end})
     self:frame({
@@ -89,12 +91,13 @@ function RenderWorlds:enter()
     })
 end
 
--- Lays the cubes out on rings around the center, as many on each ring as its length holds, a third of them in each material, and frames the rings.
+-- Lays the cubes out on rings around the center, as many on each ring as its length holds, a third of them in each material, on a plinth that reaches past them, and frames the rings.
 function RenderWorlds:build()
     local world = self.cubeWorld
     for _, cube in ipairs(self.cubes or {}) do
         world:remove(cube)
     end
+    self.picked = nil
     self.cubes, self.kinds, self.radii, self.phases = world:newInstanceList(), {}, {}, {}
     local radius, ring, placed = RenderWorlds.innerRadius, 0, 0
     while placed < self.count do
@@ -113,6 +116,11 @@ function RenderWorlds:build()
     self.buffer = collections.newFloatBuffer(16 * self.count)
     local reach = radius + 1
     self:look({bounds = m.box3d({-reach, 0, -reach}, {reach, 1.5, reach})})
+    if self.plinth then
+        world:remove(self.plinth)
+    end
+    local side = math.max(RenderWorlds.leastPlinth, 2 * reach - 1)
+    self.plinth = self:ground({size = m.vec2(side, side)})
     self:place()
 end
 
@@ -177,7 +185,7 @@ function RenderWorlds:showCode()
     for _, kind in ipairs(self.kinds) do
         counts[kind] = counts[kind] + 1
     end
-    local picked = self.picked or 3
+    local picked = self.picked or 2
     local kind = self.kinds[picked]
     local layer = kind == 'glass' and RenderWorlds.glassLayer or RenderWorlds.solidLayer
     local lines = {
