@@ -26,6 +26,7 @@
 #include "3d/graphics/AnchorProbes3D.hpp"
 #include "3d/graphics/AppliedState3D.hpp"
 #include "3d/graphics/CameraPrograms3D.hpp"
+#include "3d/graphics/CasterDrawer3D.hpp"
 #include "3d/graphics/ClipCap3D.hpp"
 #include "3d/graphics/ClipOwners3D.hpp"
 #include "3d/graphics/CloudDrawer3D.hpp"
@@ -33,7 +34,6 @@
 #include "3d/graphics/CopyCulling3D.hpp"
 #include "3d/graphics/DebugLines3D.hpp"
 #include "3d/graphics/DecalAtlas3D.hpp"
-#include "3d/graphics/Deformations3D.hpp"
 #include "3d/graphics/DetailLevels3D.hpp"
 #include "3d/graphics/DeviceSupport3D.hpp"
 #include "3d/graphics/DrawBinder3D.hpp"
@@ -54,7 +54,6 @@
 #include "3d/graphics/LodPrograms3D.hpp"
 #include "3d/graphics/MaskDrawer3D.hpp"
 #include "3d/graphics/MaskInk3D.hpp"
-#include "3d/graphics/MeshDeformation3D.hpp"
 #include "3d/graphics/MeshState3D.hpp"
 #include "3d/graphics/PanoramaCapture3D.hpp"
 #include "3d/graphics/PathTracer3D.hpp"
@@ -83,7 +82,6 @@
 #include "3d/graphics/SkySight3D.hpp"
 #include "3d/graphics/SplatDrawer3D.hpp"
 #include "3d/graphics/SplatLayer3D.hpp"
-#include "3d/graphics/StereoViewBlock3D.hpp"
 #include "3d/graphics/Substitutes3D.hpp"
 #include "3d/graphics/SurfaceBits3D.hpp"
 #include "3d/graphics/SurfacePipelines3D.hpp"
@@ -152,7 +150,6 @@
 #include "haylen/debug/DrawerProvider.hpp"
 #include "haylen/debug/ObjectCounter.hpp"
 #include "haylen/gpu/SurfaceTurn.hpp"
-#include "haylen/graphics/ComputeProgram.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/FramePass.hpp"
@@ -512,30 +509,11 @@ struct Renderer3D::State {
     static constexpr int kMaxClusterRows = static_cast<int>((kMaxClusterWords + LightClusters3D::kWidth - 1) / LightClusters3D::kWidth);
     static_assert(kLtcRows + kProfileRows + kLightRows + (kMaxClusterRows + 1) / 2 <= 2048);
 
-    // The format of the transmittance map of the shadows, which a device draws into and blends for it, as half floats that keep the depth of the nearest transparent caster in their alpha.
-    static constexpr gpu::Device::PixelFormat kTransmittanceFormat = DeviceSupport3D::kTransmittanceFormat;
-
-    // The format of the moments of the variance filters, which a device draws into and filters for them, and the blocks of the passes that keep the tiles of the atlas: the depth that a clear writes, the light of the moments that a caster writes, and the step, the radius and the first pixel of a blur.
-    static constexpr gpu::Device::PixelFormat kMomentsFormat = DeviceSupport3D::kMomentsFormat;
-
     // The exponent that warps the depths of the exponential variance filter, as `kHaylenMomentsExponent` of `haylen/3d/lighting3d.glsl` does.
     static constexpr float kEvsmExponent = 5.54F;
 
     struct ClearBlock {
         std::array<float, 4> depth{};
-    };
-
-    struct MomentsBlock {
-        std::array<float, 4> light{};
-        std::array<float, 4> settings{};
-    };
-
-    struct CausticsBlock {
-        std::array<float, 16> clip{};
-        std::array<float, 16> world{};
-        std::array<float, 4> depths{};
-        std::array<float, 4> light{};
-        std::array<float, 4> source{};
     };
 
     struct BlurBlock {
@@ -567,33 +545,8 @@ struct Renderer3D::State {
         graphics::GpuObject<gpu::Device::Image> blurred;
     };
 
-    // The slots of the blocks of the program of the casters and of the programs of the tiles. The moments of the variance filters and the caustics of the transmittance map never meet in one caster, so they share a slot.
-    static constexpr int kCasterMomentsBlock = 3;
-    static constexpr int kCasterCausticsBlock = 3;
+    // The slot of the block of the programs of the tiles.
     static constexpr int kTilesBlock = 0;
-
-    // The state of a pass that draws casters into a depth image, a tile of the atlas, the image of the moments of a tile or the depth of a render target: the format and the samples of its depth, the label of its pipelines, the view whose block the casters draw through with the matrix of the pass, so a surface shader that moves its vertices, or turns them to the camera, draws the depth of what the view sees, the stream that holds the records of their runs, the instances of the world of the view, what the pass applied last, and for the moments of a variance filter the block of their light, which the casters then write as a color.
-    struct CasterPass {
-        gpu::Device::PixelFormat format = gpu::Device::PixelFormat::Depth32Float;
-        int samples = 1;
-        std::string_view label;
-        const ViewState3D* view = nullptr;
-        const RecordStream3D* stream = nullptr;
-        ViewBlock3D viewBlock;
-        std::optional<StereoViewBlock3D> stereoBlock{};
-        RenderWorld3D::Instances instances;
-        std::optional<MomentsBlock> moments{};
-        std::optional<CausticsBlock> caustics{};
-        gpu::Device::Image causticsMoments{};
-        float alphaNoise = -1.0F;
-        bool shadows = false;
-        bool transmittance = false;
-        bool planar = false;
-
-        // The position of the light with 1, or the direction that it shines along with 0, in a pass that flattens the world onto a plane, whose matrix has no inverse. The matrix of every other pass gives its eye.
-        std::optional<std::array<float, 4>> ray{};
-        AppliedState3D applied{};
-    };
 
     // The pipelines of the revealage live with the surface shader under keys past those of the pipelines of the views.
     static constexpr std::uint64_t kRevealKey = 1ULL << 51U;
@@ -649,11 +602,8 @@ struct Renderer3D::State {
     [[nodiscard]] static int getChannel(const LightRecord3D& record) noexcept;
 
     [[nodiscard]] bool waitsForShaders();
-    [[nodiscard]] bool waitsForCaster(gpu::Device::Pipeline pipeline, std::uint32_t casterBits);
     void loadShaders();
-    void loadTiles();
     void loadClusters();
-    void loadPreskinning();
     void loadExposure();
     void forgetReady();
     void forgetScenes();
@@ -838,7 +788,6 @@ struct Renderer3D::State {
     [[nodiscard]] math::Sphere3D getDrawnBounds(const ViewState3D& view, const RenderWorld3D::Instances& instances, std::uint32_t place, const math::Mat4& viewProjection) const noexcept;
     void classify(ViewState3D& view, const RenderWorld3D::Instances& instances) const;
     void cullCopies(ViewState3D& view);
-    void drawPyramid(ViewState3D& view);
     static void sortDraws(std::vector<DrawItem3D>& draws);
     void addCaster(std::vector<DrawItem3D>& casters, RecordStream3D& stream, const ShadowPlanner3D::Caster& caster, const math::Frustum3D& frustum, const RenderWorld3D::Instances& instances) const;
     void joinRuns(std::vector<DrawItem3D>& draws, RecordStream3D& stream, const RenderWorld3D::Instances& instances, bool casters, std::uint32_t receiverLayers = 0, bool apart = false) const;
@@ -895,23 +844,16 @@ struct Renderer3D::State {
     void prepareShadowLayers();
     void noteShadows();
     [[nodiscard]] std::size_t countCaustics(const ShadowPlanner3D::Tile& tile, const RenderWorld3D::Instances& instances) const;
-    void preskinCasters();
     void drawShadows(ViewState3D& view);
     void drawCascades(const ViewState3D& leader);
     void drawLocalShadows();
     [[nodiscard]] bool keepsTile(std::size_t index, const TileWaits& before);
     void drawLocalPyramids();
     void drawCasters(const ShadowPlanner3D::Tile& tile, std::span<const DrawItem3D> casters, const ViewState3D& view, const RecordStream3D& stream, bool moments);
-    void drawCaster(CasterPass& pass, const DrawItem3D& caster);
-    [[nodiscard]] std::uint32_t getCasterBits(const CasterPass& pass, const Mesh3D& mesh, const Material3D& material, bool clips) const noexcept;
-    void prepareCaster(const CasterPass& pass, const DrawItem3D& caster);
-    void prepareCasters(const ViewState3D& view);
     void drawTransmittance(const ShadowPlanner3D::Tile& tile, std::span<const DrawItem3D> casters, const ViewState3D& view, const RecordStream3D& stream);
     void drawMomentsTransmittance(const ShadowPlanner3D::Tile& tile, std::span<const DrawItem3D> casters, const ViewState3D& view, const RecordStream3D& stream);
-    [[nodiscard]] CausticsBlock makeCausticsBlock(const ShadowPlanner3D::Tile& tile) const;
-    [[nodiscard]] static bool takesPreskinned(std::uint32_t casterBits) noexcept;
+    [[nodiscard]] CasterDrawer3D::CausticsBlock makeCausticsBlock(const ShadowPlanner3D::Tile& tile) const;
     void drawCascadeTransmittance(const ViewState3D& leader);
-    [[nodiscard]] static MeshState3D::AlphaDraw getCasterAlphaDraw(const Material3D::Options& options, bool transmittance) noexcept;
     void clearTile(const math::Rect2D& pixels);
     void drawMoments(const ShadowPlanner3D::Tile& tile, std::span<const DrawItem3D> casters, const ViewState3D& view, const RecordStream3D& stream);
     void blurMoments(gpu::Device::Image source, gpu::Device::Image destination, int layer, const math::Rect2D& pixels, const std::array<float, 4>& settings, std::array<float, 2> origin);
@@ -923,8 +865,6 @@ struct Renderer3D::State {
     void beginShadowPyramids(gpu::Device::Image image, gpu::Device::Load load, int layer = 0);
     void drawShadowPyramid(ShadowPyramidPass pass, const math::Rect2D& pixels, const ShadowPyramidBlock& block, std::span<const gpu::Device::Image> images);
     [[nodiscard]] gpu::Device::Pipeline getShadowPyramidPipeline(ShadowPyramidPass pass);
-    [[nodiscard]] gpu::Device::Pipeline getTilesPipeline(bool blur);
-    [[nodiscard]] gpu::Device::Pipeline getWhitePipeline();
     void drawSurfaces(ViewState3D& view);
     void drawDepthSurfaces(const ViewState3D& view, DrawItem3D::Queue last, std::uint64_t passBits, bool prepass, bool pathsOnly = false);
     void drawDepthSurface(const ViewState3D& view, const DrawItem3D& draw, std::uint64_t passBits, bool prepass, bool adds, AppliedState3D& applied);
@@ -1038,17 +978,10 @@ struct Renderer3D::State {
     SkyLights3D skyLights;
     CloudDrawer3D cloudDrawer;
     MaskDrawer3D maskDrawer;
+    CasterDrawer3D casterDrawer;
 
     // The programs that list the lights of the clusters of the views on a device whose `DeviceSupport3D::listsLights` says so.
     std::optional<graphics::Shader> clustersShader;
-
-    // The compute program that bends the skinned and morphed casters of the shadow maps once for every pose, on a device that `MeshDeformation3D::preskins` names while the app keeps the package `preskin3d`.
-    std::optional<graphics::ComputeProgram> preskinProgram;
-
-    // Whether the casters of the view that draws are bent, which they are not while the program compiles.
-    bool preskinned = false;
-    bool bendsCasters = false;
-    static constexpr std::string_view kPreskinProgram = "preskin3d";
 
     // The instances of a world that one job tests at a time.
     static constexpr std::size_t kClassifiedInstances = 1024;
@@ -1062,7 +995,6 @@ struct Renderer3D::State {
     std::array<MomentsScratch, 5> momentsScratch;
     std::array<graphics::GpuObject<gpu::Device::Image>, 2> shadowPyramids;
     std::vector<const ShadowPlanner3D::Tile*> shadowPyramidTiles;
-    std::optional<graphics::Shader> tilesShader;
 
     // The format of the stencil images of the volumes and planar shadows, none on a device that draws no depth with stencil, and their programs.
     std::optional<graphics::Shader> screenShadowsShader;
@@ -1175,7 +1107,7 @@ struct Renderer3D::State {
     bool bakeSkyWaits = false;
 };
 
-Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : shared(graphics, workers, frames, packages, settings), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, shared.deviceSupport.drawsMoments(), shared.deviceSupport.drawsTransmittance()), shadowCache(planner), environments(graphics, frames, packages, shared.deviceSupport.getTier(), std::min(settings.decalTextureSize, CloudLayers3D::kMaxShadowSide)), cloudVolumes(graphics, frames, packages), skyShaders(graphics), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getLayerWidth(), planner.getLayerHeight()), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles), radianceVolumes(graphics, frames, packages), impostors(graphics, frames, packages), lightmapBakes(graphics, frames, workers, packages), anchors(graphics, shared.deviceSupport, shared.degradations), sceneDepths(graphics), worldRecords(shared), extensions(shared), variants(shared), binder(shared, worldRecords), pipelines(shared, variants, binder), viewFog({.shared = shared, .shadowImages = shadowImages, .decalAtlas = decalAtlas, .lightLayers = lightLayers}), detailLevels(shared), viewOutput(shared), copyCulling(shared, worldRecords), viewImages(shared, variants), splatLayer(shared, binder), skyDrawer({.shared = shared, .environments = environments, .skyShaders = skyShaders, .binder = binder}), skyLights({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .skyShaders = skyShaders, .skyDrawer = skyDrawer}), cloudDrawer({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .binder = binder, .skyLights = skyLights}), maskDrawer({.shared = shared, .variants = variants, .binder = binder, .pipelines = pipelines, .splatLayer = splatLayer}) {
+Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : shared(graphics, workers, frames, packages, settings), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, shared.deviceSupport.drawsMoments(), shared.deviceSupport.drawsTransmittance()), shadowCache(planner), environments(graphics, frames, packages, shared.deviceSupport.getTier(), std::min(settings.decalTextureSize, CloudLayers3D::kMaxShadowSide)), cloudVolumes(graphics, frames, packages), skyShaders(graphics), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getLayerWidth(), planner.getLayerHeight()), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles), radianceVolumes(graphics, frames, packages), impostors(graphics, frames, packages), lightmapBakes(graphics, frames, workers, packages), anchors(graphics, shared.deviceSupport, shared.degradations), sceneDepths(graphics), worldRecords(shared), extensions(shared), variants(shared), binder(shared, worldRecords), pipelines(shared, variants, binder), viewFog({.shared = shared, .shadowImages = shadowImages, .decalAtlas = decalAtlas, .lightLayers = lightLayers}), detailLevels(shared), viewOutput(shared), copyCulling(shared, worldRecords), viewImages(shared, variants), splatLayer(shared, binder), skyDrawer({.shared = shared, .environments = environments, .skyShaders = skyShaders, .binder = binder}), skyLights({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .skyShaders = skyShaders, .skyDrawer = skyDrawer}), cloudDrawer({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .binder = binder, .skyLights = skyLights}), maskDrawer({.shared = shared, .variants = variants, .binder = binder, .pipelines = pipelines, .splatLayer = splatLayer}), casterDrawer({.shared = shared, .shadowImages = shadowImages, .planner = planner, .variants = variants, .binder = binder, .pipelines = pipelines, .copyCulling = copyCulling}) {
     // clang-format off
     const auto refill = [this] {
         environments.refill();
@@ -1552,23 +1484,12 @@ bool Renderer3D::State::waitsForShaders() {
     return !shared.shadersRead;
 }
 
-// A caster that a compute program bends waits for that program as it waits for its pipeline, since the positions it draws come from both.
-bool Renderer3D::State::waitsForCaster(gpu::Device::Pipeline pipeline, std::uint32_t casterBits) {
-    if ((casterBits & ShadowPlanner3D::kPreskinnedBit) == 0 || preskinned) {
-        return shared.waitsForPipeline(pipeline);
-    }
-
-    bendsCasters = true;
-    shared.pipelineWaits.add();
-    return true;
-}
-
 // The programs are made once the shader packages of 3D are read, before the first view draws, and their stages start compiling on the queue of preparations where the device compiles a program when it is made.
 void Renderer3D::State::loadShaders() {
     variants.loadSurfaces();
-    loadTiles();
+    casterDrawer.loadTiles();
     loadClusters();
-    loadPreskinning();
+    casterDrawer.loadPreskinning();
     copyCulling.loadCulling();
     extensions.loadToneMappings();
     loadExposure();
@@ -1576,23 +1497,10 @@ void Renderer3D::State::loadShaders() {
     loadLtcTable();
 }
 
-void Renderer3D::State::loadTiles() {
-    tilesShader = shared.shaders.get("shadowtiles3d");
-    tilesShader->prepare(shared.device);
-}
-
 void Renderer3D::State::loadClusters() {
     if (shared.deviceSupport.listsLights()) {
         clustersShader = shared.shaders.get("clusters3d");
         clustersShader->prepare(shared.device);
-    }
-}
-
-void Renderer3D::State::loadPreskinning() {
-    if (MeshDeformation3D::preskins(shared.device.getGpu().getCapabilities()) && !shared.shaders.getFeatures().findMissingPackage(kPreskinProgram)) {
-        graphics::Shader shader = shared.shaders.get(kPreskinProgram);
-        shader.prepare(shared.device);
-        preskinProgram.emplace(shared.device, std::move(shader), kPreskinProgram);
     }
 }
 
@@ -4766,7 +4674,7 @@ std::size_t Renderer3D::State::countCaustics(const ShadowPlanner3D::Tile& tile, 
 
 // The transmittance map and the moments lie over the shadow atlas at a size of their own, so a tile reads them at the texture coordinates of its depths, as the first two layers of the light, which stay from the first frame on in which a light takes soft shadows or a variance filter or a tile has transparent casters. The lit surfaces read the transmittance map only in the tiles whose transparent casters drew their part of it. The records of the reflection probes name the layers after them, so the frame asks for them before it writes any.
 void Renderer3D::State::prepareShadowLayers() {
-    static_assert(kTransmittanceFormat == LightLayers3D::kFormat && kMomentsFormat == LightLayers3D::kFormat);
+    static_assert(CasterDrawer3D::kTransmittanceFormat == LightLayers3D::kFormat && CasterDrawer3D::kMomentsFormat == LightLayers3D::kFormat);
     bool moments = false;
     bool transparent = false;
     for (std::size_t index = 0; index < shared.viewCount; ++index) {
@@ -4813,46 +4721,11 @@ void Renderer3D::State::cullCopies(ViewState3D& view) {
     }
 
     if (culling.has(InstanceCulling3D::Test::Occluders)) {
-        drawPyramid(view);
+        casterDrawer.drawPyramid(view);
         shared.stats.testedCopies += culling.dispatch(shared.device, shared.composer, {.test = InstanceCulling3D::Test::Occluders, .pipeline = copyCulling.getCullingPipeline(CopyCulling3D::CullingProgram::Occlusion), .pyramid = view.pyramid.getLevels().getGpuBuffer()});
     }
 
     shared.composer.popDebugGroup();
-}
-
-// The occluders draw their depth through the caster variants of their surface shaders with the projection of the view, whose jitter their copies draw through too.
-void Renderer3D::State::drawPyramid(ViewState3D& view) {
-    view.pyramid.prepare(shared.device, view.width, view.height, shared.deviceSupport.getDepthFormat(), shared.depth.reversedDepth);
-    const gpu::Device::DepthStencilAttachment attachment{.image = view.pyramid.getImage(), .depthLoad = gpu::Device::Load::Clear, .depthStore = gpu::Device::Store::Store, .clearDepth = shared.depth.reversedDepth ? 0.0F : 1.0F};
-    shared.composer.beginPass({.depthStencil = attachment, .label = "haylen-occluders3d-pass"});
-    ++shared.stats.passes;
-    const math::Rect2D pixels{0.0F, 0.0F, static_cast<float>(view.width), static_cast<float>(view.height)};
-    shared.device.getGpu().applyViewport(pixels);
-    shared.device.getGpu().applyScissor(pixels);
-    CasterPass pass{.format = shared.deviceSupport.getDepthFormat(), .samples = 1, .label = "haylen-occluders3d", .view = &view, .stream = &view.stream, .viewBlock = view.block, .instances = view.world->getInstances()};
-    pass.viewBlock.viewProjection = view.viewProjection.values;
-    for (const DrawItem3D& draw : view.occluderDraws) {
-        drawCaster(pass, draw);
-    }
-
-    shared.composer.endPass();
-    view.pyramid.build(shared.device, shared.composer, {.first = copyCulling.getCullingPipeline(CopyCulling3D::CullingProgram::FirstLevel), .later = copyCulling.getCullingPipeline(CopyCulling3D::CullingProgram::Level)});
-}
-
-// The skinned and morphed casters of every world that the frame draws bend before the first shadow map. While `preskin3d` compiles, the casters that it bends wait with it and stay listed for the next frame.
-void Renderer3D::State::preskinCasters() {
-    bendsCasters = bendsCasters || std::ranges::any_of(shared.buffers, [](const WorldBuffer3D& buffer) { return buffer.drawn && buffer.deformations.getPositions().isValid(); });
-    preskinned = preskinProgram && bendsCasters && preskinProgram->isReady(shared.device);
-    if (!preskinned) {
-        return;
-    }
-
-    const gpu::Device::Pipeline pipeline = preskinProgram->getPipeline(shared.device);
-    for (WorldBuffer3D& buffer : shared.buffers) {
-        if (buffer.drawn) {
-            buffer.deformations.preskin(shared.device, shared.composer, pipeline);
-        }
-    }
 }
 
 // The tiles of spot and point lights draw before the first view reads the atlas, and each view then draws the cascades of its sun: a cascade of depths clears to the farthest depth and takes its casters in a pass that keeps the other tiles, or clears the whole atlas when the cache holds no tile, the cascades of soft shadows then build their pyramids, a cascade of moments draws its moments, blurs them into its tile of the atlas of the moments and draws its part of the transmittance map while its moments wait in the images of its side, and then the transparent casters of the cascades of depths draw their parts of the transmittance map, whose caustics read the depths of the cascades. The views of a group camera read the cascades that the view leading them drew, while the atlas still holds them.
@@ -4959,7 +4832,7 @@ void Renderer3D::State::drawTargetDepth(const ViewState3D& view) {
     gpu::Device& gpu = shared.device.getGpu();
     gpu.applyViewport(view.area);
     gpu.applyScissor(clip);
-    CasterPass pass{.format = *options.depthFormat, .samples = options.samples, .label = "haylen-depth3d", .view = &view, .stream = &shared.getStream(view), .viewBlock = view.block, .instances = view.world->getInstances()};
+    CasterDrawer3D::CasterPass pass{.format = *options.depthFormat, .samples = options.samples, .label = "haylen-depth3d", .view = &view, .stream = &shared.getStream(view), .viewBlock = view.block, .instances = view.world->getInstances()};
     pass.viewBlock.viewProjection = (view.steadyProjection * view.viewMatrix).values;
     const math::Vec4 along = view.viewMatrix.getRow(2);
     float nearest = std::numeric_limits<float>::max();
@@ -4974,7 +4847,7 @@ void Renderer3D::State::drawTargetDepth(const ViewState3D& view) {
             continue;
         }
 
-        drawCaster(pass, draw);
+        casterDrawer.drawCaster(pass, draw);
         for (std::uint32_t member = 0; member < draw.copies; ++member) {
             const std::uint32_t place = draw.copies > 1 ? pass.stream->runPlaces[draw.first + member] : draw.place;
             const math::Sphere3D& bounds = pass.instances.bounds[place];
@@ -5124,7 +4997,7 @@ void Renderer3D::State::clearTile(const math::Rect2D& pixels) {
     gpu::Device& gpu = shared.device.getGpu();
     gpu.applyViewport(pixels);
     gpu.applyScissor(pixels);
-    const gpu::Device::Pipeline pipeline = getTilesPipeline(false);
+    const gpu::Device::Pipeline pipeline = casterDrawer.getTilesPipeline(false);
     if (shared.waitsForPipeline(pipeline)) {
         return;
     }
@@ -5145,15 +5018,15 @@ void Renderer3D::State::drawCasters(const ShadowPlanner3D::Tile& tile, std::span
     gpu.applyViewport(pixels);
     gpu.applyScissor(pixels);
 
-    CasterPass pass{.format = *shared.deviceSupport.getShadowFormat(), .samples = 1, .label = "haylen-shadow3d", .view = &view, .stream = &stream, .viewBlock = view.block, .instances = view.world->getInstances(), .alphaNoise = std::max(view.alphaNoise, 0.0F), .shadows = true};
+    CasterDrawer3D::CasterPass pass{.format = *shared.deviceSupport.getShadowFormat(), .samples = 1, .label = "haylen-shadow3d", .view = &view, .stream = &stream, .viewBlock = view.block, .instances = view.world->getInstances(), .alphaNoise = std::max(view.alphaNoise, 0.0F), .shadows = true};
     pass.viewBlock.viewProjection = tile.viewProjection.values;
     if (moments) {
         const float exponential = tile.filter == lighting3d::Light3D::ShadowFilter::Evsm ? 1.0F : 0.0F;
-        pass.moments = MomentsBlock{.light = tile.momentsLight, .settings = {exponential, shared.depth.reversedDepth ? 1.0F : 0.0F, 0.0F, 0.0F}};
+        pass.moments = CasterDrawer3D::MomentsBlock{.light = tile.momentsLight, .settings = {exponential, shared.depth.reversedDepth ? 1.0F : 0.0F, 0.0F, 0.0F}};
     }
 
     for (const DrawItem3D& caster : casters) {
-        drawCaster(pass, caster);
+        casterDrawer.drawCaster(pass, caster);
     }
 }
 
@@ -5163,7 +5036,7 @@ void Renderer3D::State::drawTransmittance(const ShadowPlanner3D::Tile& tile, std
     const math::Rect2D pixels = planner.getLayerPixels(tile.pixels);
     gpu.applyViewport(pixels);
     gpu.applyScissor(pixels);
-    const gpu::Device::Pipeline pipeline = getWhitePipeline();
+    const gpu::Device::Pipeline pipeline = casterDrawer.getWhitePipeline();
     if (shared.waitsForPipeline(pipeline)) {
         return;
     }
@@ -5175,7 +5048,7 @@ void Renderer3D::State::drawTransmittance(const ShadowPlanner3D::Tile& tile, std
     gpu.draw(0, 3, 1);
     ++shared.stats.drawCalls;
 
-    CasterPass pass{.format = kTransmittanceFormat, .samples = 1, .label = "haylen-transmittance3d", .view = &view, .stream = &stream, .viewBlock = view.block, .instances = view.world->getInstances(), .shadows = true, .transmittance = true};
+    CasterDrawer3D::CasterPass pass{.format = CasterDrawer3D::kTransmittanceFormat, .samples = 1, .label = "haylen-transmittance3d", .view = &view, .stream = &stream, .viewBlock = view.block, .instances = view.world->getInstances(), .shadows = true, .transmittance = true};
     pass.viewBlock.viewProjection = tile.viewProjection.values;
 
     // The caustics of the modern tier read the depths of the tile, or the first moment of a tile of a variance filter, which its moments still hold unblurred in the images of its side.
@@ -5185,7 +5058,7 @@ void Renderer3D::State::drawTransmittance(const ShadowPlanner3D::Tile& tile, std
     }
 
     for (const DrawItem3D& caster : casters) {
-        drawCaster(pass, caster);
+        casterDrawer.drawCaster(pass, caster);
     }
 }
 
@@ -5203,213 +5076,12 @@ void Renderer3D::State::drawMomentsTransmittance(const ShadowPlanner3D::Tile& ti
 }
 
 // The block of the caustics of a tile: its projection, the matrix that takes a place of the tile with a depth that the atlas keeps back to the world, the depths of the near and far planes of the tile in the atlas, which keeps depths from 0 to 1 whatever the range of depth of the device, with the texels of the atlas along a texel of the transmittance map, the light of its moments, and where the depths behind its casters come from: 0 for the atlas, or 1 and 2 for the first moment of the variance and the exponential variance filters, with the first pixel of the tile in the transmittance map, which its moments lie at the start of their images from.
-Renderer3D::State::CausticsBlock Renderer3D::State::makeCausticsBlock(const ShadowPlanner3D::Tile& tile) const {
+CasterDrawer3D::CausticsBlock Renderer3D::State::makeCausticsBlock(const ShadowPlanner3D::Tile& tile) const {
     const math::Mat4 world = tile.viewProjection.getInverse() * math::Mat4::depthRangeConversion(math::Mat4::DepthRange::ZeroToOne, shared.depth.depthRange);
     const math::Rect2D pixels = planner.getLayerPixels(tile.pixels);
     const float nearDepth = shared.depth.reversedDepth ? 1.0F : 0.0F;
     const float source = !DrawItem3D::isMoments(tile.filter) ? 0.0F : (tile.filter == lighting3d::Light3D::ShadowFilter::Evsm ? 2.0F : 1.0F);
     return {.clip = tile.viewProjection.values, .world = world.values, .depths = {nearDepth, 1.0F - nearDepth, planner.getLayerRatio(), 0.0F}, .light = tile.momentsLight, .source = {source, 0.0F, pixels.x, pixels.y}};
-}
-
-// A skinned or morphed caster of depth takes the positions that a compute program bent, while a caster whose hooks read its normals or tangents, a transparent caster and a caster of the two eyes of a pass of two views bend their vertices themselves.
-bool Renderer3D::State::takesPreskinned(std::uint32_t casterBits) noexcept {
-    constexpr std::uint32_t kDeformed = ShadowPlanner3D::kSkinBit | ShadowPlanner3D::kMorphBit;
-    constexpr std::uint32_t kBendsItself = ShadowPlanner3D::kNormalBit | ShadowPlanner3D::kTangentBit | ShadowPlanner3D::kTransmittanceBit | ShadowPlanner3D::kCausticsBit | ShadowPlanner3D::kStereoBit;
-    return (casterBits & kDeformed) != 0 && (casterBits & kBendsItself) == 0;
-}
-
-// The bits of the program that draws a surface into the depths, the moments, the transmittance or the planar shadow of a pass of casters. A cut opens the mesh, so a clipped caster of a shadow casts from both of its faces unless its material names them, and the light that enters the opening finds the far wall.
-std::uint32_t Renderer3D::State::getCasterBits(const CasterPass& pass, const Mesh3D& mesh, const Material3D& material, bool clips) const noexcept {
-    std::uint32_t bits = ShadowPlanner3D::getCasterBits(mesh, material, pass.shadows, pass.transmittance);
-    bits |= pass.moments ? ShadowPlanner3D::kMomentsBit : 0U;
-    bits |= pass.planar ? ShadowPlanner3D::kPlanarBit : 0U;
-    bits |= pass.stereoBlock ? ShadowPlanner3D::kStereoBit : 0U;
-    if (pass.caustics && DrawItem3D::focusesCaustics(material)) {
-        bits |= ShadowPlanner3D::kCausticsBit | (mesh.has(MeshData3D::Semantic::Normal) ? ShadowPlanner3D::kNormalBit : 0U);
-    }
-
-    if (clips && !pass.transmittance) {
-        const bool opens = pass.shadows && material.getOptions().shadowFaces == Material3D::ShadowFaces::Auto;
-        bits |= ShadowPlanner3D::kMaskBit | (opens ? ShadowPlanner3D::kDoubleSidedBit : 0U);
-    }
-
-    return pass.shadows && preskinProgram && takesPreskinned(bits) ? bits | ShadowPlanner3D::kPreskinnedBit : bits;
-}
-
-// Starts the pipelines of a caster, whole and clipped where its material or its clip group cuts its shadows, and counts each one while it compiles, without a draw, so a preparation touches no shadow that the views show.
-void Renderer3D::State::prepareCaster(const CasterPass& pass, const DrawItem3D& caster) {
-    const Mesh3D& mesh = pass.instances.meshes[caster.place];
-    const MeshData3D::Submesh& submesh = mesh.getSubmeshes(caster.level)[caster.submesh];
-    if (!DrawItem3D::getIndexRange(mesh, submesh)) {
-        return;
-    }
-
-    const Material3D& material = DrawItem3D::getMaterial(pass.instances.materials[caster.place], submesh.material);
-    const bool clipped = pass.shadows && ClipOwners3D::ofShadow(pass.instances, caster.place, material).cuts();
-    for (const bool clips : {false, true}) {
-        if (clips && !clipped) {
-            continue;
-        }
-
-        const std::uint32_t bits = getCasterBits(pass, mesh, material, clips);
-        static_cast<void>(waitsForCaster(pipelines.getCasterPipeline(variants.getSurfaceShader(material), bits | DrawItem3D::getDrawBits(caster, mesh), mesh, pass.format, pass.samples, pass.label), bits));
-    }
-}
-
-// The casters of a world that prepares compile for every kind of shadow map that its lights in sight draw, wherever the casters stand, and for the depth of the occluders of a view that hides copies, with the programs that cull them.
-void Renderer3D::State::prepareCasters(const ViewState3D& view) {
-    bool depths = false;
-    bool moments = false;
-    const auto take = [&](lighting3d::Light3D::ShadowFilter filter) { (DrawItem3D::isMoments(filter) ? moments : depths) = true; };
-    for (std::size_t cascade = 0; cascade < view.shadows.cascadeCount; ++cascade) {
-        take(view.shadows.cascades[cascade].filter);
-    }
-
-    for (const ShadowPlanner3D::Request& request : view.shadows.requests) {
-        take(planner.getFilter(view.shadows.quality.resolve(view.world->getLights()[request.light]).filter));
-    }
-
-    const bool hides = !copyCulling.getCullingPrograms().empty() && copyCulling.hidesCopies(view);
-    if (!copyCulling.getCullingPrograms().empty()) {
-        const bool planes = copyCulling.isCullingReady(InstanceCulling3D::Test::Planes);
-        const bool occluders = !hides || copyCulling.isCullingReady(InstanceCulling3D::Test::Occluders);
-        if (!planes || !occluders) {
-            shared.pipelineWaits.add();
-        }
-    }
-
-    const RenderWorld3D::Instances instances = view.world->getInstances();
-    CasterPass shadow{.label = "haylen-shadow3d", .view = &view, .viewBlock = view.block, .instances = instances, .shadows = true};
-    CasterPass transmittance{.format = kTransmittanceFormat, .label = "haylen-transmittance3d", .view = &view, .viewBlock = view.block, .instances = instances, .shadows = true, .transmittance = true};
-    const CasterPass occluder{.format = shared.deviceSupport.getDepthFormat(), .label = "haylen-occluders3d", .view = &view, .viewBlock = view.block, .instances = instances};
-    shadow.format = shared.deviceSupport.getShadowFormat().value_or(shadow.format);
-    if (shared.deviceSupport.getTier() == Tier3D::Modern) {
-        transmittance.caustics = CausticsBlock{};
-    }
-
-    bool transmits = false;
-    for (const ViewState3D::PreparedInstance& prepared : view.prepared) {
-        const std::span<const MeshData3D::Submesh> submeshes = instances.meshes[prepared.place].getSubmeshes(prepared.level);
-        for (std::uint32_t submesh = 0; submesh < submeshes.size(); ++submesh) {
-            const Material3D& material = DrawItem3D::getMaterial(instances.materials[prepared.place], submeshes[submesh].material);
-            const ShadowPlanner3D::Cast cast = instances.castsShadows[prepared.place] != 0 ? planner.getCast(material) : ShadowPlanner3D::Cast::None;
-            for (const bool mirrored : {false, true}) {
-                if (instances.getCopyCount(prepared.place, mirrored) == 0) {
-                    continue;
-                }
-
-                const DrawItem3D caster{.key = mirrored ? ShadowPlanner3D::kMirroredKey : 0U, .place = prepared.place, .submesh = submesh, .level = prepared.level};
-                if (cast == ShadowPlanner3D::Cast::Transmittance && (depths || moments)) {
-                    transmits = true;
-                    prepareCaster(transmittance, caster);
-                }
-
-                if (cast == ShadowPlanner3D::Cast::Depth && depths) {
-                    shadow.moments.reset();
-                    prepareCaster(shadow, caster);
-                }
-
-                if (cast == ShadowPlanner3D::Cast::Depth && moments) {
-                    shadow.moments = MomentsBlock{};
-                    prepareCaster(shadow, caster);
-                }
-
-                if (hides && DrawItem3D::getDrawQueue(material) == DrawItem3D::Queue::Opaque && !ViewState3D::isUntoned(material) && material.hasCaster() && DrawItem3D::writesDepth(material.getOptions())) {
-                    prepareCaster(occluder, caster);
-                }
-            }
-        }
-    }
-
-    // A transparent caster that shows nowhere yet is in no tile, so no tile of the preparation clears its part of the transmittance map.
-    if (transmits) {
-        static_cast<void>(shared.waitsForPipeline(getWhitePipeline()));
-    }
-}
-
-// Draws a submesh of an instance, or a run of instances, with the caster variant of its surface shader, which writes its depth, and the moments of its depth for a pass of moments. A masked or hashed caster reads the alpha of its material. A hashed one casts a shadow against the noise of the texels of the atlas, which spreads its thresholds evenly over every few texels, so the filter of the shadows gathers them into the share of its alpha, and the noise turns with the frames of a view whose antialiasing gathers them, which gathers the shadows of the turns too. A hashed caster of the depth of a target casts against noise that stays on its surface. A skinned or morphed caster bends as its surface does, and reads the positions that a compute program bent for a shadow map, where the device bends them.
-void Renderer3D::State::drawCaster(CasterPass& pass, const DrawItem3D& caster) {
-    const bool joins = !pass.stereoBlock;
-    if (joins && caster.follows) {
-        return;
-    }
-
-    gpu::Device& gpu = shared.device.getGpu();
-    const Mesh3D& mesh = pass.instances.meshes[caster.place];
-    const MeshData3D::Submesh& submesh = mesh.getSubmeshes(caster.level)[caster.submesh];
-    const Material3D& material = DrawItem3D::getMaterial(pass.instances.materials[caster.place], submesh.material);
-    const std::uint32_t bits = getCasterBits(pass, mesh, material, caster.clips != 0);
-    const bool focuses = (bits & ShadowPlanner3D::kCausticsBit) != 0;
-    const bool bent = (bits & ShadowPlanner3D::kPreskinnedBit) != 0;
-    const std::optional<DrawItem3D::IndexRange> range = DrawItem3D::getIndexRange(mesh, submesh);
-    if (!range) {
-        return;
-    }
-
-    const gpu::Device::Pipeline pipeline = pipelines.getCasterPipeline(variants.getSurfaceShader(material), bits | DrawItem3D::getDrawBits(caster, mesh), mesh, pass.format, pass.samples, pass.label);
-    if (pipeline != pass.applied.pipeline) {
-        if (waitsForCaster(pipeline, bits)) {
-            return;
-        }
-
-        gpu.applyPipeline(pipeline);
-        if (pass.stereoBlock) {
-            gpu.applyUniforms(SurfaceSlots3D::kViewBlock, std::as_bytes(std::span(&*pass.stereoBlock, 1)));
-        } else {
-            gpu.applyUniforms(SurfaceSlots3D::kViewBlock, std::as_bytes(std::span(&pass.viewBlock, 1)));
-        }
-
-        if (pass.moments) {
-            gpu.applyUniforms(kCasterMomentsBlock, std::as_bytes(std::span(&*pass.moments, 1)));
-        }
-
-        if (focuses) {
-            gpu.applyUniforms(kCasterCausticsBlock, std::as_bytes(std::span(&*pass.caustics, 1)));
-        }
-
-        pass.applied = {.pipeline = pipeline};
-    }
-
-    gpu::Device::Bindings bindings;
-    const int copies = binder.bindMesh(bindings, mesh, material, shared.buffers[pass.view->buffer], *pass.stream, caster, pass.instances, joins);
-    const Material3D::Options& options = material.getOptions();
-    if (material.hasShader()) {
-        binder.bindMaterialTextures(bindings, material);
-    } else if ((bits & (ShadowPlanner3D::kTextureBit | ShadowPlanner3D::kProjectedBit)) != 0) {
-        binder.bindTexture(bindings, 0, options.baseColorTexture);
-    }
-
-    if ((bits & ShadowPlanner3D::kExtensionsBit) != 0) {
-        binder.bindMaps(bindings, material);
-    }
-
-    if (bent) {
-        bindings.storageBuffers[Deformations3D::kPositionsStorage] = shared.buffers[pass.view->buffer].deformations.getPositions().getGpuBuffer();
-    }
-
-    if (focuses) {
-        bindings.textures[SurfaceSlots3D::kShadowDepthsSlot] = shadowImages.shadowAtlas.getResource()->getImage();
-        bindings.textures[SurfaceSlots3D::kCausticsMomentsSlot] = pass.causticsMoments;
-        bindings.samplers[SurfaceSlots3D::kNearestSamplerSlot] = shared.device.getSampler({.filter = graphics::Texture::Filter::Nearest});
-    }
-
-    if (bindings != pass.applied.bindings) {
-        gpu.applyBindings(bindings);
-        pass.applied.bindings = bindings;
-    }
-
-    if (pass.applied.material != &material || pass.applied.version != material.getVersion() || pass.applied.clips != caster.clips) {
-        const MeshState3D::AlphaDraw alpha = getCasterAlphaDraw(options, pass.transmittance);
-        const ClipOwners3D owners = pass.shadows ? ClipOwners3D::ofShadow(pass.instances, caster.place, material) : ClipOwners3D::ofSurface(&ViewState3D::getSightCamera(*pass.view), pass.instances, caster.place, material);
-        const ClipPlanes3D clip = caster.clips != 0 ? owners.gather() : ClipPlanes3D{};
-        binder.applyMaterial(pipeline, material, alpha, pass.alphaNoise, *pass.view, pass.viewBlock.viewProjection, clip, {}, {AppliedState3D::kEveryLayer, true}, pass.ray);
-        pass.applied.material = &material;
-        pass.applied.version = material.getVersion();
-        pass.applied.clips = caster.clips;
-    }
-
-    const std::size_t instances = binder.drawRange(*pass.stream, caster, *range, copies, joins);
-    shared.stats.shadowCasters += pass.shadows ? instances : 0U;
 }
 
 // The moments of a tile draw at its side in the layers of the light into the images of that side, which clear to the moments of the farthest depth, blur across into the second image and blur down into the tile of the atlas of the moments, whose pass keeps the other tiles. The blur down reads its pixels from the first pixel of the tile in the rows of the device, which count from the top of the image or from its bottom.
@@ -5442,7 +5114,7 @@ void Renderer3D::State::blurMoments(gpu::Device::Image source, gpu::Device::Imag
     ++shared.stats.passes;
     gpu.applyViewport(pixels);
     gpu.applyScissor(pixels);
-    const gpu::Device::Pipeline pipeline = getTilesPipeline(true);
+    const gpu::Device::Pipeline pipeline = casterDrawer.getTilesPipeline(true);
     if (shared.waitsForPipeline(pipeline)) {
         shared.composer.endPass();
         return;
@@ -5473,9 +5145,9 @@ Renderer3D::State::MomentsScratch& Renderer3D::State::getMomentsScratch(int size
         return scratch;
     }
 
-    scratch.moments = shared.device.makeImage({.width = size, .height = size, .format = kMomentsFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-moments3d-casters"});
+    scratch.moments = shared.device.makeImage({.width = size, .height = size, .format = CasterDrawer3D::kMomentsFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-moments3d-casters"});
     scratch.depth = shared.device.makeImage({.width = size, .height = size, .format = *shared.deviceSupport.getShadowFormat(), .kind = gpu::Device::ImageKind::DepthStencil, .label = "haylen-moments3d-depth"});
-    scratch.blurred = shared.device.makeImage({.width = size, .height = size, .format = kMomentsFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-moments3d-blurred"});
+    scratch.blurred = shared.device.makeImage({.width = size, .height = size, .format = CasterDrawer3D::kMomentsFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-moments3d-blurred"});
     return scratch;
 }
 
@@ -5488,7 +5160,7 @@ void Renderer3D::State::drawShadowPyramids(std::span<const ShadowPlanner3D::Tile
     const int across = planner.getLayerHeight();
     for (graphics::GpuObject<gpu::Device::Image>& image : shadowPyramids) {
         if (!image.isValid()) {
-            image = shared.device.makeImage({.width = across, .height = across / 2, .format = kMomentsFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-shadows3d-pyramid"});
+            image = shared.device.makeImage({.width = across, .height = across / 2, .format = CasterDrawer3D::kMomentsFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-shadows3d-pyramid"});
         }
     }
 
@@ -5585,53 +5257,14 @@ void Renderer3D::State::drawShadowPyramid(ShadowPyramidPass pass, const math::Re
 
 gpu::Device::Pipeline Renderer3D::State::getShadowPyramidPipeline(ShadowPyramidPass pass) {
     const auto key = static_cast<std::uint64_t>(pass);
-    if (const gpu::Device::Pipeline found = tilesShader->findPipeline(key); shared.pipelineWaits.serves(found)) {
+    if (const gpu::Device::Pipeline found = casterDrawer.getTilesShader()->findPipeline(key); shared.pipelineWaits.serves(found)) {
         return found;
     }
 
     const std::string_view name = pass == ShadowPyramidPass::Depths ? "shadowtiles3d_depths" : (pass == ShadowPyramidPass::Blocks ? "shadowtiles3d_blocks" : "shadowtiles3d_pyramid");
-    const gpu::Device::ColorTarget color{.format = kMomentsFormat};
-    const graphics::Shader::Program& program = tilesShader->getProgram(shared.device, name);
-    return tilesShader->keepPipeline(key, shared.device.makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .compileQueue = shared.pipelineWaits.getQueue(), .label = "haylen-shadows3d-pyramid"}));
-}
-
-// The clear of a tile writes the farthest depth through a depth test that always passes, and the blur writes the half floats of the moments.
-gpu::Device::Pipeline Renderer3D::State::getTilesPipeline(bool blur) {
-    const std::uint64_t key = blur ? 1U : 0U;
-    if (const gpu::Device::Pipeline found = tilesShader->findPipeline(key); shared.pipelineWaits.serves(found)) {
-        return found;
-    }
-
-    if (blur) {
-        const gpu::Device::ColorTarget color{.format = kMomentsFormat};
-        const graphics::Shader::Program& program = tilesShader->getProgram(shared.device, "shadowtiles3d_blur");
-        return tilesShader->keepPipeline(key, shared.device.makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .compileQueue = shared.pipelineWaits.getQueue(), .label = "haylen-moments3d-blur"}));
-    }
-
-    const gpu::Device::DepthStencil depthStencil{.format = *shared.deviceSupport.getShadowFormat(), .depthCompare = gpu::Device::CompareFunction::Always, .depthWrite = true};
-    const graphics::Shader::Program& program = tilesShader->getProgram(shared.device, "shadowtiles3d_clear");
-    return tilesShader->keepPipeline(key, shared.device.makePipeline({.program = program.program.get(), .depthStencil = depthStencil, .compileQueue = shared.pipelineWaits.getQueue(), .label = "haylen-shadows3d-clear"}));
-}
-
-// The clear of a part of the transmittance map writes white with the farthest depth, which the triangle of the clear of a tile of depths carries to its fragments.
-gpu::Device::Pipeline Renderer3D::State::getWhitePipeline() {
-    constexpr std::uint64_t kKey = 2U;
-    if (const gpu::Device::Pipeline found = tilesShader->findPipeline(kKey); shared.pipelineWaits.serves(found)) {
-        return found;
-    }
-
-    const gpu::Device::ColorTarget color{.format = kTransmittanceFormat};
-    const graphics::Shader::Program& program = tilesShader->getProgram(shared.device, "shadowtiles3d_white");
-    return tilesShader->keepPipeline(kKey, shared.device.makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .compileQueue = shared.pipelineWaits.getQueue(), .label = "haylen-transmittance3d-clear"}));
-}
-
-// A caster draws a hashed surface against its noise and a masked one against its cutoff, and a transparent caster lets through the share of the light that the alpha of a blended surface leaves uncovered.
-MeshState3D::AlphaDraw Renderer3D::State::getCasterAlphaDraw(const Material3D::Options& options, bool transmittance) noexcept {
-    if (transmittance && options.alphaMode == Material3D::AlphaMode::Blend) {
-        return MeshState3D::AlphaDraw::Blend;
-    }
-
-    return options.alphaMode == Material3D::AlphaMode::Hashed ? MeshState3D::AlphaDraw::Hashed : MeshState3D::AlphaDraw::Solid;
+    const gpu::Device::ColorTarget color{.format = CasterDrawer3D::kMomentsFormat};
+    const graphics::Shader::Program& program = casterDrawer.getTilesShader()->getProgram(shared.device, name);
+    return casterDrawer.getTilesShader()->keepPipeline(key, shared.device.makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .compileQueue = shared.pipelineWaits.getQueue(), .label = "haylen-shadows3d-pyramid"}));
 }
 
 // The opaque and masked surfaces of a view whose camera names effects draw their normals, their roughness and their depth into its G-buffer, one sample each, with their motion where the effects read it, before the effects read them. The draws of the view sort the blended surfaces last, and the G-buffer stops at the first of them. The depth images take turns, so the depth of the frame before stays.
@@ -6343,7 +5976,7 @@ void Renderer3D::State::drawPlanarCasters(ViewState3D& view, const lighting3d::L
     const math::Vec4 source = positional ? math::Vec4::fromVec3(light.position, 1.0F) : math::Vec4::fromVec3(-light.direction, 0.0F);
     const math::Mat4 flattening = ScreenShadows3D::getFlattening(light.shadowPlane, source);
     const math::Vec3 seen = positional ? light.position : light.direction.getNormalized();
-    CasterPass pass{.format = *shared.deviceSupport.getScreenStencilFormat(), .samples = 1, .label = "haylen-screenshadows3d-planar", .view = &view, .stream = &shared.getStream(view), .viewBlock = view.block, .instances = view.world->getInstances(), .alphaNoise = std::max(view.alphaNoise, 0.0F), .shadows = true, .planar = true, .ray = std::array{seen.x, seen.y, seen.z, positional ? 1.0F : 0.0F}};
+    CasterDrawer3D::CasterPass pass{.format = *shared.deviceSupport.getScreenStencilFormat(), .samples = 1, .label = "haylen-screenshadows3d-planar", .view = &view, .stream = &shared.getStream(view), .viewBlock = view.block, .instances = view.world->getInstances(), .alphaNoise = std::max(view.alphaNoise, 0.0F), .shadows = true, .planar = true, .ray = std::array{seen.x, seen.y, seen.z, positional ? 1.0F : 0.0F}};
     pass.viewBlock.viewProjection = (math::Mat4{view.block.viewProjection} * flattening).values;
     pass.viewBlock.up[3] = getPlaneSide(light.shadowPlane, view.block);
     if (view.eyeLayer == 0) {
@@ -6365,7 +5998,7 @@ void Renderer3D::State::drawPlanarCasters(ViewState3D& view, const lighting3d::L
                 const ClipPlanes3D::Side side = DrawItem3D::getCasterSide(pass.instances, place, material);
                 for (const bool mirrored : {false, true}) {
                     if (side != ClipPlanes3D::Side::Cut && pass.instances.getCopyCount(place, mirrored) != 0) {
-                        drawCaster(pass, {.key = mirrored ? ShadowPlanner3D::kMirroredKey : 0U, .place = place, .submesh = submesh, .clips = side == ClipPlanes3D::Side::Crossed ? ClipOwners3D::ofShadow(pass.instances, place, material).getNumber() : 0U});
+                        casterDrawer.drawCaster(pass, {.key = mirrored ? ShadowPlanner3D::kMirroredKey : 0U, .place = place, .submesh = submesh, .clips = side == ClipPlanes3D::Side::Crossed ? ClipOwners3D::ofShadow(pass.instances, place, material).getNumber() : 0U});
                     }
                 }
             }
@@ -10093,7 +9726,7 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
     for (WorldBuffer3D& buffer : current.shared.buffers) {
         if (buffer.drawn) {
             const std::shared_ptr<RenderWorld3D> world = buffer.world.lock();
-            current.shared.stats.uploadedBytes += buffer.deformations.update(current.shared.device, current.shared.composer, *world, current.preskinProgram.has_value());
+            current.shared.stats.uploadedBytes += buffer.deformations.update(current.shared.device, current.shared.composer, *world, current.casterDrawer.getPreskinProgram().has_value());
             current.shared.stats.uploadedBytes += buffer.attributes.update(current.shared.device, current.shared.composer, *world);
         }
     }
@@ -10250,7 +9883,7 @@ void Renderer3D::renderView(graphics::FrameComposer& composer, std::size_t entry
     composer.pushDebugGroup("haylen-decals3d");
     state->decalAtlas.render(state->shared.frame);
     composer.popDebugGroup();
-    state->preskinCasters();
+    state->casterDrawer.preskinCasters();
     state->shared.pipelineWaits.setPatient(!view.shows);
     if (view.prepares) {
         state->renderPreparation(view);
@@ -10270,7 +9903,7 @@ void Renderer3D::State::renderPreparation(ViewState3D& view) {
     shared.composer.popDebugGroup();
 
     const std::size_t waited = shared.pipelineWaits.getCount();
-    prepareCasters(view);
+    casterDrawer.prepareCasters(view);
     renderView(view);
     view.waiting = view.waiting || shared.pipelineWaits.getCount() > waited || preparedShadowsWait || view.awaitsSky;
     shared.pipelineWaits.restore(waited);
