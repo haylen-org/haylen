@@ -418,7 +418,7 @@ vec2 haylen_cookie_place(int type, vec3 point) {
     return vec2(atan(point.y, point.x) / (2.0 * kHaylenPi) + 0.5, 1.0 - acos(height) / kHaylenPi);
 }
 
-// The light that reaches a point through the linear color of a cookie, by the type of the light and the last row of its cookie. The picture of a sun over water holds the share of its light that the waves gather, which shows from the height in the first number down, is sharpest at the depth whose reciprocal is the third one and blurs again below it, and whose range the second number brings back. The picture of a layer of clouds has a fourth number, the share of the picture that shows, which comes in under the height of the layer and stays down to the ground. Every other cookie is the light as it is.
+// The light that reaches a point through the linear color of a cookie, by the type of the light and the last row of its cookie. The picture of a sun over water holds the share of its light that the waves gather, which shows from the height in the first number down, is sharpest at the depth whose reciprocal is the third one and blurs again below it, and whose range the second number brings back. The picture of a layer of clouds has a fourth number, the share of the picture that shows, which comes in from the top of the clouds, the height in the first number, down over the meters whose reciprocal is the third one, so what stands in clouds with a body takes a part of it, and stays down to the ground. Every other cookie is the light as it is.
 vec3 haylen_cookie_caustics(vec3 color, int type, vec4 row, vec3 point) {
     if (type != 0 || row.z <= 0.0) {
         return color;
