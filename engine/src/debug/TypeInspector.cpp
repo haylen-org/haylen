@@ -68,7 +68,7 @@ void TypeInspector::list(std::span<const std::string> path, Inspector::Listing& 
         return;
     }
 
-    if (Inspector::Root* root = findRoot(path.front())) {
+    if (const std::shared_ptr<Inspector::Root> root = findRoot(path.front())) {
         root->list(path.subspan(1), listing);
         return;
     }
@@ -93,7 +93,7 @@ void TypeInspector::list(std::span<const std::string> path, Inspector::Listing& 
 
 void TypeInspector::set(std::span<const std::string> path, std::string_view text) {
     dropEnded();
-    if (Inspector::Root* root = path.empty() ? nullptr : findRoot(path.front())) {
+    if (const std::shared_ptr<Inspector::Root> root = path.empty() ? nullptr : findRoot(path.front())) {
         root->set(path.subspan(1), text);
         return;
     }
@@ -125,9 +125,10 @@ void TypeInspector::clearSelection() {
 
 void TypeInspector::highlight(std::span<const std::string> path) {
     dropEnded();
-    const Inspector::Root* shown = path.empty() ? nullptr : findRoot(path.front());
-    for (const std::shared_ptr<RootEntry>& added : roots) {
-        added->root->highlight(added->root.get() == shown ? path.subspan(1) : std::span<const std::string>());
+    const std::shared_ptr<Inspector::Root> shown = path.empty() ? nullptr : findRoot(path.front());
+    for (std::size_t index = 0; index < roots.size(); ++index) {
+        const std::shared_ptr<Inspector::Root> root = roots[index]->root;
+        root->highlight(root == shown ? path.subspan(1) : std::span<const std::string>());
     }
 }
 
@@ -145,9 +146,9 @@ void TypeInspector::dropEnded() noexcept {
     // clang-format on
 }
 
-Inspector::Root* TypeInspector::findRoot(std::string_view name) const {
+std::shared_ptr<Inspector::Root> TypeInspector::findRoot(std::string_view name) const {
     const auto found = std::ranges::find_if(roots, [name](const std::shared_ptr<RootEntry>& entry) { return !entry->blocked && entry->name == name; });
-    return found == roots.end() ? nullptr : (*found)->root.get();
+    return found == roots.end() ? nullptr : (*found)->root;
 }
 
 TypeInspector::Watched& TypeInspector::at(std::string_view name) {
@@ -192,7 +193,8 @@ void TypeInspector::listRoots(std::span<const std::string> path, Inspector::List
 // A root of a plugin takes the place of the root of the scripts with its name.
 void TypeInspector::listAddedRoots(Inspector::Listing& listing) const {
     std::erase_if(listing.entries, [this](const Inspector::Entry& entry) { return findRoot(entry.key) != nullptr; });
-    for (const std::shared_ptr<RootEntry>& added : roots) {
+    for (std::size_t index = 0; index < roots.size(); ++index) {
+        const std::shared_ptr<RootEntry> added = roots[index];
         if (added->blocked) {
             continue;
         }

@@ -71,7 +71,9 @@ class TypeInspector final : public Inspector::Provider {
     };
 
     void dropEnded() noexcept;
-    [[nodiscard]] Inspector::Root* findRoot(std::string_view name) const;
+
+    // Finds an added root, which the caller holds while it asks it, since the code of a plugin may remove its root from inside a call.
+    [[nodiscard]] std::shared_ptr<Inspector::Root> findRoot(std::string_view name) const;
     void listAddedRoots(Inspector::Listing& listing) const;
     [[nodiscard]] Watched& at(std::string_view name);
     [[nodiscard]] Inspector::Provider& requireScripts(std::span<const std::string> path) const;
