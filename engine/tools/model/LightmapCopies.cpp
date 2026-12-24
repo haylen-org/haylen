@@ -44,8 +44,8 @@ LightmapCopies::LightmapCopies(const gltf::Document& source, const graphics3d::M
             node.copies.push_back({.matrix = stillNodes.getMatrix(index) * copy});
         }
 
-        // A scale of 0 leaves nothing that light falls on.
-        if (std::ranges::any_of(node.copies, [](const Copy& copy) { return copy.matrix.getDeterminant() != 0.0F; })) {
+        // A copy that a scale of 0 squashes flat, its own or one above it, leaves nothing that light falls on.
+        if (std::ranges::any_of(node.copies, [](const Copy& copy) { return copy.matrix.isInvertible(); })) {
             users[*mesh].push_back(std::move(node));
         }
     }
@@ -140,7 +140,7 @@ void LightmapCopies::unwrap(graphics3d::MeshData3D& mesh, std::size_t source, st
     double smallest = std::numeric_limits<double>::max();
     for (const Node& user : users) {
         for (const Copy& copy : user.copies) {
-            smallest = copy.matrix.getDeterminant() != 0.0F ? std::min(smallest, getScale(copy)) : smallest;
+            smallest = copy.matrix.isInvertible() ? std::min(smallest, getScale(copy)) : smallest;
         }
     }
 
@@ -154,7 +154,7 @@ void LightmapCopies::unwrap(graphics3d::MeshData3D& mesh, std::size_t source, st
     mesh = std::move(unwrapped.mesh);
     for (Node& user : users) {
         for (Copy& copy : user.copies) {
-            if (copy.matrix.getDeterminant() != 0.0F) {
+            if (copy.matrix.isInvertible()) {
                 const double scale = getScale(copy) / smallest;
                 copy.size = getSize(unwrapped.width * scale, unwrapped.height * scale, source);
             }
@@ -165,7 +165,7 @@ void LightmapCopies::unwrap(graphics3d::MeshData3D& mesh, std::size_t source, st
 void LightmapCopies::measure(const graphics3d::MeshData3D& mesh, std::size_t source, std::span<Node> users) const {
     for (Node& user : users) {
         for (Copy& copy : user.copies) {
-            if (copy.matrix.getDeterminant() != 0.0F) {
+            if (copy.matrix.isInvertible()) {
                 const math::Vec2 meters = LightmapCoordinates::getScale(mesh, copy.matrix);
                 copy.size = getSize(static_cast<double>(meters.x) * options.density, static_cast<double>(meters.y) * options.density, source);
             }
@@ -174,7 +174,7 @@ void LightmapCopies::measure(const graphics3d::MeshData3D& mesh, std::size_t sou
 }
 
 bool LightmapCopies::isCrowded(const graphics3d::MeshData3D& mesh, const Node& user) {
-    return std::ranges::any_of(user.copies, [&mesh](const Copy& copy) { return copy.matrix.getDeterminant() != 0.0F && graphics3d::LightmapTexels3D(mesh, copy.matrix, copy.size.width, copy.size.height).hasCloseCharts(); });
+    return std::ranges::any_of(user.copies, [&mesh](const Copy& copy) { return copy.matrix.isInvertible() && graphics3d::LightmapTexels3D(mesh, copy.matrix, copy.size.width, copy.size.height).hasCloseCharts(); });
 }
 
 // A side that lies just past a whole number of texels by the rounding of its scale takes no texel more.
