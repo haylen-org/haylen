@@ -15,6 +15,8 @@ class FocusTests: TestProjectCase {
 #if os(tvOS)
         XCUIRemote.shared.press(.right)
 #else
+        // The first arrow on a device with a touch screen only shows the focus ring, and the second one moves the focus.
+        app.typeKey(XCUIKeyboardKey.rightArrow, modifierFlags: [])
         app.typeKey(XCUIKeyboardKey.rightArrow, modifierFlags: [])
 #endif
         waitForFocus("N6")

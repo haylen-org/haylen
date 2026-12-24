@@ -9,6 +9,8 @@ class MacFocusTests: TestProjectCase {
 
     func testTheElementOfTheFocusedButtonReadsAsFocused() throws {
         waitForFocus("N5")
+        // The first arrow on a computer with a pointer only shows the focus ring, and the second one moves the focus.
+        app.typeKey(XCUIKeyboardKey.rightArrow, modifierFlags: [])
         app.typeKey(XCUIKeyboardKey.rightArrow, modifierFlags: [])
         waitForFocus("N6")
         try saveScreenshot("focus-moved")

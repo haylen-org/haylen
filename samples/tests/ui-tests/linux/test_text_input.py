@@ -5,11 +5,12 @@ class TextInputTests(HaylenUiTestCase):
     """The fields of the test "Text fields" type through the keyboard of X11: each key types once, a held key goes on typing and a held Backspace goes on deleting, and a dead key joins the letter that follows it."""
 
     launch_arguments = ("--test", "GUI-005")
-    NAME = "Island name"
-    URL = "https://haylen.dev"
-    SEARCH = "Search the map"
+    # The fields by the labels over them, which name their keyboards.
+    NAME = 'Keyboard "text"'
+    URL = 'Keyboard "url"'
+    SEARCH = 'Keyboard "search"'
     # The field that takes twelve characters at most, so a held key ends at a text that the test knows.
-    CODE = "Short code"
+    CODE = "Twelve characters at most"
     # The keyboard layouts of the tests: the US keyboard, which every test starts with, and the Brazilian one, whose tilde and acute accent are dead keys.
     ENGLISH = "us"
     BRAZILIAN = "br"

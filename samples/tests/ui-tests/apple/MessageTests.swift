@@ -7,11 +7,11 @@ class MessageTests: TestProjectCase {
         "GUI-023"
     }
 
-    // The two toasts that the test opens with leave after eight seconds, so their lines never take the place of the lines of the messages that each test shows.
+    // The two toasts that the test opens with leave together after eight seconds, so their lines never take the place of the lines of the messages that each test shows. The code card of the test names the first one too, so the test waits for the second.
     override func setUp() async throws {
         try await super.setUp()
-        let toasts = element(matching: "(?s).*(Wood stored in the camp|A storm comes at dusk).*")
-        waitUntil("The toasts that the test opens with stay.") { !toasts.exists }
+        let toast = element(matching: "(?s).*A storm comes at dusk.*")
+        waitUntil("The toasts that the test opens with stay.") { !toast.exists }
     }
 
     func testAFingerSwipesAMessageAway() throws {

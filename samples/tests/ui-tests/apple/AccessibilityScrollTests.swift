@@ -7,8 +7,11 @@ class AccessibilityScrollTests: TestProjectCase {
         "GUI-022"
     }
 
+    // The first entry of the list, which reads with its number, its name and what it holds, such as "1, Island 1, 3 chests and 23 palms".
+    static let firstEntry = "1, Island 1, .*"
+
     func testAScrollMovesTheFramesOfTheEntries() throws {
-        let entry = waitFor(element("Island 1"))
+        let entry = waitFor(element(matching: Self.firstEntry))
         let top = entry.frame.minY
 #if os(macOS)
         entry.scroll(byDeltaX: 0, deltaY: -200)

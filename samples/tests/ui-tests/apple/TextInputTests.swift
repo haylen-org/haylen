@@ -3,6 +3,9 @@ import XCTest
 #if os(iOS)
 // The address field of the test "Text fields", which capitalizes nothing and sits right above the keyboard, types through the software keyboard: each key types once, Backspace deletes, the screen holds still while the keyboard shows, the text and the keyboard stay when the device turns, the end of the page scrolls above the keyboard, the keyboard follows the field that edits, and the keys of undo and redo step through the edits of the field.
 class TextInputTests: HaylenUiTestCase {
+    // Each field of the test reads by the label over it, which names its keyboard.
+    static let field = "Keyboard \"url\""
+
     // The test project is an app of landscape.
     override var startOrientation: UIDeviceOrientation? {
         .landscapeLeft
@@ -15,7 +18,7 @@ class TextInputTests: HaylenUiTestCase {
         waitFor(app.keyboards.firstMatch)
         typeOnKeyboard("text fields")
         openFoundTest("GUI-005\\s+Text fields.*")
-        waitFor(element("https://haylen.dev"))
+        waitFor(element(Self.field))
     }
 
     override func tearDownApp() throws {
@@ -49,7 +52,7 @@ class TextInputTests: HaylenUiTestCase {
     // The keyboard lifts the field once and the page then holds still, so the field keeps its place frame after frame.
     func testTheScreenHoldsStillWhileTheKeyboardShows() throws {
         startTyping()
-        let field = element("https://haylen.dev")
+        let field = element(Self.field)
         RunLoop.current.run(until: Date().addingTimeInterval(1.5))
         var places: [CGRect] = []
         for _ in 0..<12 {
@@ -75,7 +78,7 @@ class TextInputTests: HaylenUiTestCase {
     // The keyboard stays while another field takes over, comes back with the app, closes with a field that submits and closes with the screen of its field.
     func testTheKeyboardFollowsTheFieldThatEdits() throws {
         startTyping()
-        tap("Crew size")
+        tap("Keyboard \"number\"")
         RunLoop.current.run(until: Date().addingTimeInterval(1))
         XCTAssertTrue(app.keyboards.firstMatch.exists, "The keyboard closes when another field takes over.")
         typeOnKeyboard("42")
@@ -101,14 +104,14 @@ class TextInputTests: HaylenUiTestCase {
     func testTheEndOfThePageScrollsAboveTheKeyboard() throws {
         startTyping()
         let keyboard = app.keyboards.firstMatch
-        let field = element("https://haylen.dev")
+        let field = element(Self.field)
         let start = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: field.frame.midX, dy: field.frame.maxY + 14))
         for _ in 0..<4 {
             start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -240)))
         }
         RunLoop.current.run(until: Date().addingTimeInterval(1.5))
         XCTAssertTrue(keyboard.exists, "The keyboard closes when a finger scrolls the page.")
-        for label in ["Password", "Filter recipes"] {
+        for label in ["Component \"secretField\"", "Filter recipes"] {
             let last = element(label)
             XCTAssertLessThanOrEqual(last.frame.maxY, keyboard.frame.minY + 1, "The field \"\(label)\" stays under the keyboard at \(last.frame).")
         }
@@ -129,7 +132,7 @@ class TextInputTests: HaylenUiTestCase {
         waitFor(app.keyboards.firstMatch)
 
         // The keyboard takes the traits of the field from the plain keyboard, so it capitalizes the first letter of the sentence.
-        tap("Say hello to the keeper")
+        tap("Message")
         typeOnKeyboard("oi")
         waitFor(app.keyboards.descendants(matching: .any).matching(NSPredicate(format: "label ==[c] %@", "send")).firstMatch).tap()
         waitFor(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Submitted \"Oi\"")).firstMatch, timeout: 10)
@@ -143,7 +146,7 @@ class TextInputTests: HaylenUiTestCase {
     }
 
     func startTyping() {
-        tap("https://haylen.dev")
+        tap(Self.field)
         waitFor(app.keyboards.firstMatch)
     }
 

@@ -1,5 +1,6 @@
 package com.haylen.app.uitests
 
+import android.content.pm.PackageManager
 import androidx.test.uiautomator.By
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -11,6 +12,11 @@ class FocusTests : TestProjectCase() {
     @Test
     fun theNodeOfTheFocusedButtonReadsAsFocused() {
         waitForFocus("N5")
+        // The first press on a device with a touch screen only shows the focus ring, and the second one moves the focus, while a television shows the ring from the start.
+        if (!instrumentation.context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)) {
+            device.pressDPadRight()
+        }
+
         device.pressDPadRight()
         waitForFocus("N6")
         saveScreenshot("focus-moved")

@@ -30,7 +30,7 @@ class NavigationTests: TestProjectCase {
 
     func testAChatOpensBesideTheListOfPeople() throws {
         tap("Messages")
-        waitFor(element("No chat open"))
+        waitFor(element(startingWith: "No chat open"))
         let person = waitFor(element(startingWith: "Ana"))
         bringIntoView(person)
         person.tap()

@@ -11,8 +11,9 @@ import java.util.regex.Pattern
 // The address field of the test "Text fields" types through the keys of the keyboard of the system: each key types once, Backspace deletes, the keyboard stays open when the field is tapped again, comes back after it hid, starts once on the field that takes the focus from it, the field keeps its text and its focus when the device turns, and the keys of undo and redo of a hardware keyboard step through its edits. The keyboard covers the status line of the test on a phone in landscape, so the tests read the text of the field itself. A field without autocorrection asks the keyboard for no suggestions, and the text area, which takes autocorrection, asks for corrections.
 class TextInputTests : HaylenUiTestCase() {
     companion object {
-        const val FIELD = "https://haylen.dev"
-        const val EMAIL = "captain@island.dev"
+        // The fields by the labels over them, which name their keyboards.
+        const val FIELD = "Keyboard \"url\""
+        const val EMAIL = "Keyboard \"email\""
         // The time during which the tests watch that the keyboard stays, after a tap or a turn that could close it.
         const val WATCH = 1_500L
         const val DIARY = "Dear diary,"
@@ -173,13 +174,13 @@ class TextInputTests : HaylenUiTestCase() {
         }
     }
 
-    // Waits until the field with the placeholder, the address field by default, shows the text.
-    private fun expectText(text: String, placeholder: String = FIELD) {
+    // Waits until the field with the label, the address field by default, shows the text.
+    private fun expectText(text: String, label: String = FIELD) {
         var shown: String? = null
         val settled = poll {
-            shown = labelOf(element(placeholder))
+            shown = labelOf(element(label))
             shown == text
         }
-        assertTrue("The field \"$placeholder\" shows \"$shown\" instead of \"$text\". ${describeScreen()}", settled)
+        assertTrue("The field \"$label\" shows \"$shown\" instead of \"$text\". ${describeScreen()}", settled)
     }
 }

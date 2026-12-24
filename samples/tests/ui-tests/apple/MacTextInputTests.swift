@@ -23,7 +23,7 @@ class MacTextInputTests: TestProjectCase {
     }
 
     func testEachKeyTypesOnceAndBackspaceDeletes() throws {
-        startTyping("https://haylen.dev")
+        startTyping("url")
         app.typeText("oi")
         expectReport("url", "oi")
         app.typeKey(XCUIKeyboardKey.delete, modifierFlags: [])
@@ -36,7 +36,7 @@ class MacTextInputTests: TestProjectCase {
 
     // A key held down reaches the app as one press and then the repeats of the system, each marked as a repeat, for longer than the word takes to delete, so the field ends empty.
     func testHoldingBackspaceGoesOnDeleting() throws {
-        startTyping("https://haylen.dev")
+        startTyping("url")
         app.typeText("ilhas")
         expectReport("url", "ilhas")
         holdKey(Self.backspace, repeats: 12)
@@ -48,7 +48,7 @@ class MacTextInputTests: TestProjectCase {
     func testAnInputMethodComposesTheTextOfTheField() throws {
         setInputMethodPreference(Self.liveConversion, of: Self.japaneseSettings, to: false)
         useInputSource(Self.japanese)
-        startTyping("Island name")
+        startTyping("text")
         // The input method keeps a last "n" open for the kana that may follow it, and a second "n" closes it as "ん".
         pressKeys([Self.n, Self.i, Self.h, Self.o, Self.n, Self.n])
         waitFor(element("The input method composes \"にほん\"."), timeout: 10)
@@ -59,7 +59,7 @@ class MacTextInputTests: TestProjectCase {
     }
 
     func testPasteReplacesTheSelection() throws {
-        startTyping("https://haylen.dev")
+        startTyping("url")
         app.typeText("mar")
         expectReport("url", "mar")
         let pasteboard = NSPasteboard.general
@@ -73,7 +73,7 @@ class MacTextInputTests: TestProjectCase {
 
     // The UI keeps the history of each field, so an undo takes back what the person typed there and never what they typed in the field before.
     func testUndoStepsThroughTheEditsOfTheFieldThatEdits() throws {
-        startTyping("https://haylen.dev")
+        startTyping("url")
         app.typeKey("a", modifierFlags: [])
         expectReport("url", "a")
         app.typeKey("z", modifierFlags: .command)
@@ -94,7 +94,7 @@ class MacTextInputTests: TestProjectCase {
 
     // The address field comes before the search field, so Tab moves the editing there and the next key types into the search field.
     func testTabMovesToTheNextField() throws {
-        startTyping("https://haylen.dev")
+        startTyping("url")
         app.typeText("a")
         expectReport("url", "a")
         app.typeKey(XCUIKeyboardKey.tab, modifierFlags: [])
@@ -103,9 +103,9 @@ class MacTextInputTests: TestProjectCase {
         try saveScreenshot("mac-next-field")
     }
 
-    // Clicks the field whose placeholder is the text, which starts its editing.
-    func startTyping(_ placeholder: String) {
-        tap(placeholder)
+    // Clicks the field that names its keyboard in the label over it, such as "Keyboard \"url\"", which starts its editing.
+    func startTyping(_ keyboard: String) {
+        tap("Keyboard \"\(keyboard)\"")
     }
 
     // The test reports every change of a field on its status line.

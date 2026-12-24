@@ -14,7 +14,7 @@ class LongListTests: TestProjectCase {
         let field = element("Entry to scroll to")
         waitFor(field).tap()
         waitFor(app.keyboards.firstMatch)
-        let entry = waitFor(element("Island 1"))
+        let entry = waitFor(element(matching: AccessibilityScrollTests.firstEntry))
         let top = entry.frame.minY
         // The drag starts at the place of the entry on the screen, since a point of the entry would follow the entry that the drag moves.
         let start = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: entry.frame.midX, dy: entry.frame.midY))
@@ -27,12 +27,12 @@ class LongListTests: TestProjectCase {
 
     // The tests read the app through its accessibility tree as VoiceOver does, so the tree follows every flick. The status of the test counts the cells that the list recycles, which stay as many as fill its area.
     func testTheCellsStayWhileAScreenReaderFollowsTheList() throws {
-        let entry = waitFor(element("Island 1")).frame
+        let entry = waitFor(element(matching: AccessibilityScrollTests.firstEntry)).frame
         flickUp(from: entry)
         let before = try cells()
         for _ in 0..<Self.flicks {
             flickUp(from: entry)
-            XCTAssertTrue(element(startingWith: "Island ").exists, "The tree holds no entry of the list after a flick.")
+            XCTAssertTrue(element(matching: ".*, Island .*").exists, "The tree holds no entry of the list after a flick.")
         }
         XCTAssertLessThanOrEqual(try cells(), before * 2, "The list makes new cells as it scrolls instead of recycling the ones it has.")
         try saveScreenshot("long-list-cells")

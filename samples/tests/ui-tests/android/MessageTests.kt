@@ -7,7 +7,8 @@ import org.junit.Test
 class MessageTests : TestProjectCase() {
     companion object {
         const val STICKY = "This message stays until it is let go"
-        val TOASTS: Pattern = Pattern.compile(".*(Wood stored in the camp|A storm comes at dusk).*", Pattern.DOTALL)
+        // The second of the two toasts that the test opens with, since the code card of the test names the first one too.
+        val TOAST: Pattern = Pattern.compile(".*A storm comes at dusk.*", Pattern.DOTALL)
     }
 
     override val code = "GUI-023"
@@ -29,8 +30,8 @@ class MessageTests : TestProjectCase() {
 
     @Test
     fun theActionOfASnackbarLetsItGo() {
-        // The two toasts that the test opens with leave after eight seconds, so their lines never take the place of the line of the snackbar.
-        waitUntil("The toasts that the test opens with stay.") { element(TOASTS) == null }
+        // The two toasts that the test opens with leave together after eight seconds, so their lines never take the place of the line of the snackbar.
+        waitUntil("The toasts that the test opens with stay.") { element(TOAST) == null }
         tap("Delete the map")
         tap("Undo")
         waitFor("Message 3 left, action.")

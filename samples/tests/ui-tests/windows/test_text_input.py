@@ -5,8 +5,9 @@ class TextInputTests(HaylenUiTestCase):
     """The fields of the test "Text fields" type through the keyboard of Windows: each key types once, Backspace deletes, a held Backspace goes on deleting while it repeats, once for each repeat, the Microsoft Japanese IME composes text, a paste replaces the selection, and Tab moves to the next field."""
 
     launch_arguments = ("--test", "GUI-005")
-    URL = "https://haylen.dev"
-    NAME = "Island name"
+    # The fields by the labels over them, which name their keyboards.
+    URL = 'Keyboard "url"'
+    NAME = 'Keyboard "text"'
     # The keyboard layouts of the tests: the US keyboard, which every test starts with, and the Microsoft Japanese IME, which composes kana from Latin letters.
     ENGLISH = "00000409"
     JAPANESE = "00000411"

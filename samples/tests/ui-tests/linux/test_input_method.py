@@ -6,7 +6,8 @@ class InputMethodTests(HaylenUiTestCase):
 
     launch_arguments = ("--test", "GUI-005")
     input_method = "mozc-jp"
-    NAME = "Island name"
+    # The first field by the label over it, which names its keyboard.
+    NAME = 'Keyboard "text"'
     REPORT = 'The field "text" reported "change" with "にほん".'
 
     # Mozc starts in direct input, where the letters type themselves, until the key for hiragana turns the composition on.
