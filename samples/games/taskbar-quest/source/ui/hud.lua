@@ -35,9 +35,10 @@ function hud.new(owner, canStrip, actions)
             id = 'actions',
             anchor = 'topRight',
             margin = 8,
-            ui.row{wrap = true,
+            ui.row{
+                id = 'buttons',
+                wrap = true,
                 gap = 6,
-                focusable = false,
                 ui.button{id = 'sword', icon = 'images/icon-sword.png', onClick = actions.sword},
                 ui.button{id = 'potion', icon = 'images/icon-potion.png', onClick = actions.potion},
                 ui.button{id = 'mode', visible = canStrip, onClick = actions.mode},
@@ -68,6 +69,8 @@ function hud:refresh(quest, strip)
     self:show('health', health, {value = share, text = health .. ' / ' .. config.hero.health, tone = share > 0.5 and 'success' or (share > 0.25 and 'warning' or 'danger')})
     self:show('sword', cost .. tostring(canUpgrade), {text = cost .. 'g', enabled = canUpgrade, tooltip = 'Sword level ' .. (quest.sword + 1) .. ' for ' .. cost .. ' gold'})
     self:show('potion', canDrink, {text = config.shop.potion .. 'g', enabled = canDrink, tooltip = 'A potion heals ' .. config.shop.heal .. ' for ' .. config.shop.potion .. ' gold'})
+    -- The strip leaves the keyboard and the gamepad to the app in front, while the window mode takes them for its buttons.
+    self:show('buttons', strip, {focusable = not strip})
     self:show('mode', strip, {
         text = strip and 'Window' or 'Strip',
         icon = strip and 'images/icon-window.png' or 'images/icon-strip.png',
