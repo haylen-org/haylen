@@ -796,7 +796,7 @@ Returns the names of the kinds of skeleton modifiers, the built-in kinds and tho
 
 ### modifier:reset()
 
-Forgets what the modifier kept from the updates before, so the next update starts from the pose as it is, as after a character jumps to another place.
+Forgets what the modifier kept from the updates before, so the next update starts from the pose as it is, as after a character jumps to another place. The animator does it by itself once its node was off, or scaled to nothing, and is back.
 
 ## ModifierPose3D
 

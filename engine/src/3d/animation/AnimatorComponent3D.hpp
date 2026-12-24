@@ -181,6 +181,9 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         float deltaSeconds = 0.0F;
         bool written = false;
         bool moving = false;
+
+        // Whether the node of the animator was off or scaled to nothing, after which the modifiers start from the pose as it is, wherever the node stands then.
+        bool rested = false;
     };
 
     // What an animator asks its blend node: the blend node, and the weights of the layers that it writes through a view of them, which the blend makes once. A blend node may run code of the app, so the animators ask in `startPhase`, before any pool walks its animators. The animator is null once it is gone or holds another blend.

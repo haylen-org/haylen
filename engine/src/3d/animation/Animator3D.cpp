@@ -432,6 +432,7 @@ void Animator3D::save(State& state) const {
 
     const std::size_t modifierCount = animator.modifiers ? animator.modifiers->entries.size() : 0;
     state.modifiers.resize(modifierCount);
+    state.rested = modifierCount > 0 && animator.modifiers->rested;
     for (std::size_t index = 0; index < modifierCount; ++index) {
         const AnimatorComponent3D::Modifier& entry = animator.modifiers->entries[index];
         State::Modifier& saved = state.modifiers[index];
@@ -528,6 +529,10 @@ void Animator3D::restore(const State& state) {
         entry.target = saved.target;
         entry.rate = saved.rate;
     }
+
+    if (animator.modifiers) {
+        animator.modifiers->rested = state.rested;
+    }
 }
 
 std::uint64_t Animator3D::computeStateHash() const {
@@ -584,6 +589,7 @@ std::uint64_t Animator3D::computeStateHash() const {
     hash.mix(std::bit_cast<std::uint32_t>(animator.blendParameter.y));
     if (animator.modifiers) {
         std::vector<float> values;
+        hash.mix(animator.modifiers->rested ? 1U : 0U);
         for (const AnimatorComponent3D::Modifier& entry : animator.modifiers->entries) {
             hash.mix(std::bit_cast<std::uint32_t>(entry.weight));
             hash.mix(std::bit_cast<std::uint32_t>(entry.target));

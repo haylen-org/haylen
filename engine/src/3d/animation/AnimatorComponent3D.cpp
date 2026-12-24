@@ -258,16 +258,21 @@ void AnimatorComponent3D::runModifiers(Modifiers& modifiers, ModifierPose3D::Sur
     const math::Transform3D world{animator.node.getWorldPosition(), animator.node.getWorldRotation(), animator.node.getWorldScale()};
     modifiers.moving = false;
     if (world.scale.x == 0.0F || world.scale.y == 0.0F || world.scale.z == 0.0F) {
+        modifiers.rested = true;
         publishModifiers(modifiers);
         return;
     }
 
+    const bool rested = std::exchange(modifiers.rested, false);
     around.tree = &animator.node.getTree();
     const float deltaSeconds = modifiers.deltaSeconds;
     for (const Modifiers::Running& running : modifiers.running) {
         // A modifier may run code of the app, which may end the animator or give it another skeleton, whose bones the modifiers after it are bound to.
         if (modifiers.animator == nullptr || !animator.pose || animator.pose->getSkeletonPointer() != modifiers.pose->getSkeletonPointer()) {
             return;
+        }
+        if (rested) {
+            running.modifier->reset();
         }
         if (running.weight <= 0.0F) {
             continue;
@@ -423,6 +428,8 @@ void AnimatorComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
             animator.modifiers->deltaSeconds = deltaSeconds;
             animator.modifiers->written = false;
             queue->modified.push_back(animator.modifiers);
+        } else if (animator.modifiers) {
+            animator.modifiers->rested = true;
         }
 
         if (batch.active[index] == 0 || !isPlaying(animator)) {

@@ -40,7 +40,7 @@ class SkeletonModifier3D {
         return false;
     }
 
-    // Forgets what the modifier kept from the updates before, so the next update starts from the pose as it is, as after a character jumps to another place.
+    // Forgets what the modifier kept from the updates before, so the next update starts from the pose as it is, as after a character jumps to another place. The animator calls it too before the first update once its node was off, or scaled to nothing, and is back.
     virtual void reset() {}
 
     // Copies what the modifier keeps between updates into the values, which the snapshots of the animator keep, and takes it back. Throws `std::invalid_argument` for values that a modifier of other bones saved.

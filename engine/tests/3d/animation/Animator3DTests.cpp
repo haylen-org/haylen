@@ -1385,6 +1385,24 @@ TEST_F(Animator3DTest, SwingsNoSpringBoneAsTheOriginMoves) {
     EXPECT_NEAR(math::Vec3::distance(footOf(animator), before), 0.0F, 1e-3F);
 }
 
+// A character that a game put away and shows elsewhere hangs its tail from where it stands now, instead of whipping it over the way between, which nobody saw.
+TEST_F(Animator3DTest, StartsItsSpringBonesAnewOnceItsNodeIsBack) {
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = getTree();
+    nodes3d::Node3D character = tree->add({.name = "Character"});
+    Animator3D animator = addAnimator(character);
+    animator.setSkeleton(leg());
+    animator.addModifier("tail", std::make_shared<SpringBones3D>(SpringBones3D::Settings{.chains = {BoneChain3D("Hip", "Foot")}}));
+    app.frames(3, 1.0 / 60.0);
+    const math::Vec3 hanging = footOf(animator);
+
+    character.setEnabled(false);
+    app.frames(3, 1.0 / 60.0);
+    character.setPosition({50.0F, 0.0F, 0.0F});
+    character.setEnabled(true);
+    app.frames(1, 1.0 / 60.0);
+    EXPECT_NEAR(math::Vec3::distance(footOf(animator), hanging), 0.0F, 1e-3F);
+}
+
 TEST_F(Animator3DTest, RefusesModifiersItCannotTake) {
     const std::shared_ptr<nodes3d::NodeTree3D> tree = getTree();
     const nodes3d::Node3D character = tree->add({.name = "Character"});

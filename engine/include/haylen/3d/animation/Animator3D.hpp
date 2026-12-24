@@ -157,6 +157,9 @@ class Animator3D final {
 
         std::vector<Modifier> modifiers{};
 
+        // Whether the modifiers start from the pose as it is with the next update, as they do once the node was off.
+        bool rested = false;
+
         // The origin of the tree of the node, around which what the modifiers keep stands.
         math::DVec3 origin{};
     };
