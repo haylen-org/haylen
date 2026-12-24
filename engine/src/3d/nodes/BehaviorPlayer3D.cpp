@@ -116,7 +116,6 @@ void BehaviorPlayer3D::setVariable(std::size_t variable, const BehaviorValue3D& 
 
     std::erase_if(variableInterpolations, [variable](const Interpolation& interpolation) { return interpolation.variable == variable; });
     variables[variable] = value;
-    ++activation;
 }
 
 void BehaviorPlayer3D::send(std::size_t event, std::span<const BehaviorValue3D> sent) {

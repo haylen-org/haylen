@@ -381,6 +381,24 @@ TEST_F(BehaviorPlayer3DTest, RefusesDelaysThatNothingCanWaitFor) {
     EXPECT_EQ(target.takeEvents(), (Events{0, 0, 1, 2}));
 }
 
+// One node that sets several variables reads all its inputs before it sets the first.
+TEST_F(BehaviorPlayer3DTest, SwapsTwoVariablesInOneNode) {
+    const std::size_t left = addVariable("left", Value::fromFloat(1.0));
+    const std::size_t right = addVariable("right", Value::fromFloat(2.0));
+    const std::size_t start = builder.add("event/onStart");
+    const std::size_t readsLeft = addGetter(left);
+    const std::size_t readsRight = addGetter(right);
+    const std::size_t swap = builder.add("variable/set");
+    builder.configure(swap, "variables", core::Json::array({left, right}));
+    builder.link(swap, std::to_string(left), readsRight);
+    builder.link(swap, std::to_string(right), readsLeft);
+    builder.flow(start, "out", swap);
+    BehaviorPlayer3D player = play();
+    player.update(0.0);
+    EXPECT_EQ(player.getVariable(left).getFloat(), 2.0);
+    EXPECT_EQ(player.getVariable(right).getFloat(), 1.0);
+}
+
 TEST_F(BehaviorPlayer3DTest, MovesAVariableToAValue) {
     const std::size_t place = addVariable("place", Value::fromFloat(2.0));
     const std::size_t start = builder.add("event/onStart");
