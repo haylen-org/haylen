@@ -53,7 +53,7 @@ class TrackedVehicle3D final : public std::enable_shared_from_this<TrackedVehicl
         float differentialRatio = 6.0F;
     };
 
-    // The chassis is a dynamic body of the shape, the mass in kilograms and the center of mass. The up and forward directions are those of the chassis, the left track runs on its left side, and the vehicle limits how far it pitches or rolls, a quarter turn and more for no limit. Every wheel belongs to one track. The category and mask belong to the chassis, and the wheels find the bodies that the mask takes.
+    // The chassis is a dynamic body of the shape, the mass in kilograms and the center of mass. The up and forward directions are those of the chassis, the left track runs on its left side, and the vehicle limits how far it pitches or rolls, up to half a turn, which is no limit. Every wheel belongs to one track. The category and mask belong to the chassis, and the wheels find the bodies that the mask takes.
     struct Options {
         std::shared_ptr<const CollisionShape3D> shape{};
         math::Vec3 position{};

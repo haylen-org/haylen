@@ -4,16 +4,21 @@
 #include <cmath>
 
 #include "haylen/3d/physics/World.hpp"
+#include "haylen/math/Math.hpp"
 
 namespace haylen::physics3d {
 
-void VehicleHelper3D::checkChassis(const std::shared_ptr<const CollisionShape3D>& shape, math::Vec3 up, math::Vec3 forward) {
+void VehicleHelper3D::checkChassis(const std::shared_ptr<const CollisionShape3D>& shape, math::Vec3 up, math::Vec3 forward, float maxPitchRollAngle) {
     if (shape == nullptr || !shape->isSolid()) {
         throw std::invalid_argument("The chassis of a 3D vehicle needs a shape with a volume, such as a box.");
     }
 
     if (!isUnit(up) || !isUnit(forward) || !isApart(up, forward)) {
         throw std::invalid_argument("The \"up\" and \"forward\" directions of a 3D vehicle must be vectors of length one that do not lie along one line.");
+    }
+
+    if (!(maxPitchRollAngle >= 0.0F && maxPitchRollAngle <= math::Math::kPi)) {
+        throw std::invalid_argument("The \"maxPitchRollAngle\" of a 3D vehicle must be an angle from 0 to half a turn, in radians, where half a turn is no limit.");
     }
 }
 

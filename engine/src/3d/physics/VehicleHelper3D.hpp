@@ -24,7 +24,7 @@ class VehicleHelper3D final {
   public:
     // Checks the chassis and the wheels of the options of a vehicle, whose wheels have the fields that every wheel has, and returns the options of the chassis, a dynamic body at the position and the normalized rotation.
     template <typename Options> [[nodiscard]] static Body::Options describeChassis(const Options& options) {
-        checkChassis(options.shape, options.up, options.forward);
+        checkChassis(options.shape, options.up, options.forward, options.maxPitchRollAngle);
         if (options.wheels.empty()) {
             throw std::invalid_argument("A 3D vehicle needs at least one wheel.");
         }
@@ -69,7 +69,7 @@ class VehicleHelper3D final {
     [[nodiscard]] static bool isWithin(float value, float low) noexcept;
     [[nodiscard]] static bool isApart(math::Vec3 first, math::Vec3 second);
 
-    static void checkChassis(const std::shared_ptr<const CollisionShape3D>& shape, math::Vec3 up, math::Vec3 forward);
+    static void checkChassis(const std::shared_ptr<const CollisionShape3D>& shape, math::Vec3 up, math::Vec3 forward, float maxPitchRollAngle);
 
     // The position and the directions of the suspension, the up and the forward of a wheel, then its suspension lengths, spring, radius and width.
     static void checkWheel(std::span<const math::Vec3, 4> directions, std::span<const float, 6> sizes);

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -456,9 +457,18 @@ TEST_F(PhysicsVehicle3DTest, RefusesOptionsWithSentencesThatNameThemAndOwnsItsCh
     WheeledVehicle3D::Options wide = car();
     wide.highSpeedLock = 1.5F;
     EXPECT_EQ(refusal<std::invalid_argument>([&] { static_cast<void>(WheeledVehicle3D(world, wide)); }), steering);
+    WheeledVehicle3D::Options twisted = car();
+    twisted.antiRollBars.front().rightWheel = twisted.antiRollBars.front().leftWheel;
+    EXPECT_FALSE(refusal<std::invalid_argument>([&] { static_cast<void>(WheeledVehicle3D(world, twisted)); }).empty());
+    WheeledVehicle3D::Options tumbling = car();
+    tumbling.maxPitchRollAngle = 4.0F;
+    EXPECT_EQ(refusal<std::invalid_argument>([&] { static_cast<void>(WheeledVehicle3D(world, tumbling)); }), "The \"maxPitchRollAngle\" of a 3D vehicle must be an angle from 0 to half a turn, in radians, where half a turn is no limit.");
     WheeledVehicle3D::Options quad = car();
     quad.lean = WheeledVehicle3D::Lean{};
     EXPECT_EQ(refusal<std::invalid_argument>([&] { static_cast<void>(WheeledVehicle3D(world, quad)); }), "A 3D motorcycle needs two wheels, the front wheel first.");
+    WheeledVehicle3D::Options falling = motorcycle();
+    falling.lean->maxAngle = std::numeric_limits<float>::quiet_NaN();
+    EXPECT_EQ(refusal<std::invalid_argument>([&] { static_cast<void>(WheeledVehicle3D(world, falling)); }), "The \"lean\" of a 3D motorcycle needs a \"maxAngle\" from 0 to a quarter turn, in radians, and a \"springConstant\" and a \"springDamping\" of zero or more.");
 
     auto vehicle = std::make_unique<WheeledVehicle3D>(world, car());
     EXPECT_EQ(refusal<std::invalid_argument>([&] { vehicle->setInput({.forward = 2.0F}); }), "The \"forward\" and \"right\" inputs of a 3D vehicle go from -1 to 1, and its \"brake\" and \"handBrake\" from 0 to 1.");

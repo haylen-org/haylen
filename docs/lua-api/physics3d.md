@@ -1555,7 +1555,8 @@ The points of a friction curve join with straight lines, and the curve stays fla
 - An anti-roll bar with a negative stiffness raises `The anti-roll bars of a 3D vehicle need a "stiffness" of zero or more.`.
 - A `steeringSpeed` or `highSpeed` that is not above zero, or a `highSpeedLock` outside 0 to 1, raises `The "steeringSpeed" and "highSpeed" of a 3D vehicle must be finite numbers above zero, and its "highSpeedLock" a share from 0 to 1.`.
 - A friction curve without points, with a slip or a friction below zero, or whose slips do not grow from each point to the next raises `The "longitudinalFriction" and "lateralFriction" of a wheel of a 3D vehicle are curves of at least one point, each a slip and a friction of zero or more, whose slips grow from each point to the next.`.
-- A motorcycle of another number of wheels raises `A 3D motorcycle needs two wheels, the front wheel first.`.
+- A motorcycle of another number of wheels raises `A 3D motorcycle needs two wheels, the front wheel first.`, and a `lean` out of range raises `The "lean" of a 3D motorcycle needs a "maxAngle" from 0 to a quarter turn, in radians, and a "springConstant" and a "springDamping" of zero or more.`.
+- A `maxPitchRollAngle` below 0 or past half a turn raises `The "maxPitchRollAngle" of a 3D vehicle must be an angle from 0 to half a turn, in radians, where half a turn is no limit.`.
 - A world that holds `maxBodies` bodies already raises `The 3D physics world holds "maxBodies" bodies already.` with what to do.
 
 ```lua
@@ -1646,7 +1647,7 @@ Each track takes these keys:
 - A track without wheels, with a wheel outside the list or whose driven wheel is not one of its wheels raises `Each track of a 3D tracked vehicle needs its wheels, by their places in the list of wheels, with its "drivenWheel" among them.`.
 - A wheel in no track or in both raises `Every wheel of a 3D tracked vehicle belongs to exactly one of its tracks.`.
 - A track whose `inertia` or `differentialRatio` is not above zero, or whose `angularDamping` or `maxBrakeTorque` is negative, raises `The tracks of a 3D tracked vehicle need an "inertia" and a "differentialRatio" above zero and an "angularDamping" and a "maxBrakeTorque" of zero or more.`, and negative friction raises `The "longitudinalFriction" and "lateralFriction" of the wheels of a 3D tracked vehicle must be finite numbers of zero or more.`.
-- The shape, the wheels, the engine, the gearbox and a full world raise the sentences of [`world:addWheeledVehicle`](#worldaddwheeledvehicleoptions).
+- The shape, the `maxPitchRollAngle`, the wheels, the engine, the gearbox and a full world raise the sentences of [`world:addWheeledVehicle`](#worldaddwheeledvehicleoptions).
 
 ```lua
 local wheels = {}
@@ -3140,6 +3141,8 @@ Destroys the joint. Destroying a destroyed joint does nothing.
 | `The "steeringSpeed" and "highSpeed" of a 3D vehicle must be finite numbers above zero, and its "highSpeedLock" a share from 0 to 1.` | Raised by `world:addWheeledVehicle`, as its section explains. |
 | `The "longitudinalFriction" and "lateralFriction" of a wheel of a 3D vehicle are curves of at least one point, each a slip and a friction of zero or more, whose slips grow from each point to the next.` | Raised by `world:addWheeledVehicle`, as its section explains. |
 | `A 3D motorcycle needs two wheels, the front wheel first.` | Raised by `world:addWheeledVehicle`, as its section explains. |
+| `The "lean" of a 3D motorcycle needs a "maxAngle" from 0 to a quarter turn, in radians, and a "springConstant" and a "springDamping" of zero or more.` | Raised by `world:addWheeledVehicle`, as its section explains. |
+| `The "maxPitchRollAngle" of a 3D vehicle must be an angle from 0 to half a turn, in radians, where half a turn is no limit.` | Raised by `world:addWheeledVehicle` and `world:addTrackedVehicle`, as their sections explain. |
 | `The "forward" and "right" inputs of a 3D vehicle go from -1 to 1, and its "brake" and "handBrake" from 0 to 1.` | Raised by [WheeledVehicle3D properties](#wheeledvehicle3d-properties), as its section explains. |
 | `The gearbox of the 3D vehicle has no such gear.` | Raised by [WheeledVehicle3D properties](#wheeledvehicle3d-properties), as its section explains. |
 | `The body of a 3D vehicle belongs to the vehicle. Change it through the vehicle.` | Raised by [WheeledVehicle3D properties](#wheeledvehicle3d-properties), as its section explains. |

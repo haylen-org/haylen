@@ -73,7 +73,7 @@ class WheeledVehicle3D final : public std::enable_shared_from_this<WheeledVehicl
         float springDamping = 1000.0F;
     };
 
-    // The chassis is a dynamic body of the shape, the mass in kilograms and the center of mass, which a car keeps low so it does not roll over. The up and forward directions are those of the chassis, and the vehicle limits how far it pitches or rolls, a quarter turn and more for no limit. The category and mask belong to the chassis, and the wheels find the bodies that the mask takes. The steered wheels turn toward the steering of the input at `steeringSpeed` radians per second, and their lock shrinks with the speed of the chassis toward the share `highSpeedLock` of their `maxSteerAngle`, which it reaches at `highSpeed` meters per second, so a sharp input at speed turns the car without rolling it.
+    // The chassis is a dynamic body of the shape, the mass in kilograms and the center of mass, which a car keeps low so it does not roll over. The up and forward directions are those of the chassis, and the vehicle limits how far it pitches or rolls, up to half a turn, which is no limit. The category and mask belong to the chassis, and the wheels find the bodies that the mask takes. The steered wheels turn toward the steering of the input at `steeringSpeed` radians per second, and their lock shrinks with the speed of the chassis toward the share `highSpeedLock` of their `maxSteerAngle`, which it reaches at `highSpeed` meters per second, so a sharp input at speed turns the car without rolling it.
     struct Options {
         std::shared_ptr<const CollisionShape3D> shape{};
         math::Vec3 position{};

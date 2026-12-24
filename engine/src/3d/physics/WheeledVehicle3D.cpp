@@ -82,7 +82,7 @@ void WheeledVehicle3D::check(const Options& value) const {
     const auto inRange = [&value](std::size_t index) { return index < value.wheels.size(); };
     const auto fits = [&inRange](const std::optional<std::size_t>& index) { return !index || inRange(*index); };
     const bool differentialsFit = std::ranges::all_of(value.differentials, [&](const Differential& each) { return (each.leftWheel || each.rightWheel) && fits(each.leftWheel) && fits(each.rightWheel) && each.leftWheel != each.rightWheel; });
-    const bool barsFit = std::ranges::all_of(value.antiRollBars, [&](const AntiRollBar& each) { return inRange(each.leftWheel) && inRange(each.rightWheel); });
+    const bool barsFit = std::ranges::all_of(value.antiRollBars, [&](const AntiRollBar& each) { return inRange(each.leftWheel) && inRange(each.rightWheel) && each.leftWheel != each.rightWheel; });
     if (!differentialsFit || !barsFit) {
         throw std::invalid_argument("The differentials and anti-roll bars of a 3D vehicle name two different wheels, or a differential one wheel, by their places in the list of wheels.");
     }
@@ -100,6 +100,13 @@ void WheeledVehicle3D::check(const Options& value) const {
     VehicleHelper3D::checkDrive(value.engine, value.gearbox);
     if (value.lean && value.wheels.size() != 2) {
         throw std::invalid_argument("A 3D motorcycle needs two wheels, the front wheel first.");
+    }
+
+    if (value.lean) {
+        const std::array<float, 3> balance{value.lean->maxAngle, value.lean->springConstant, value.lean->springDamping};
+        if (!VehicleHelper3D::isNonNegative(balance) || value.lean->maxAngle > 0.5F * math::Math::kPi) {
+            throw std::invalid_argument("The \"lean\" of a 3D motorcycle needs a \"maxAngle\" from 0 to a quarter turn, in radians, and a \"springConstant\" and a \"springDamping\" of zero or more.");
+        }
     }
 }
 
