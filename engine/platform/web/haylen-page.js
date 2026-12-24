@@ -5268,14 +5268,14 @@ class HaylenPageXr {
         );
     }
 
-    // The features of WebXR take the words of the names of the engine with dashes, such as "handTracking" for "hand-tracking", without those that no browser tracks for an app.
+    // The features of WebXR take the words of the names of the engine with dashes, such as "handTracking" for "hand-tracking", a space takes its name in WebXR, such as "stage" for "bounded-floor", and those that no browser tracks for an app stay out.
     static features(line) {
         if (line === "") {
             return [];
         }
 
         const names = line.split(",").filter((name) => !HaylenPageXr.kUntracked.includes(name));
-        return names.map((name) => name.replace(/[A-Z]/g, (letter) => "-" + letter.toLowerCase()));
+        return names.map((name) => HaylenPageXr.kSpaces[name] ?? name.replace(/[A-Z]/g, (letter) => "-" + letter.toLowerCase()));
     }
 
     async start(id, entry, session) {
@@ -6062,10 +6062,11 @@ class HaylenPageXr {
         return 1;
     }
 
-    // The engine names the features of WebXR in camelCase, such as "handTracking" for "hand-tracking".
+    // The engine names the features of WebXR in camelCase, such as "handTracking" for "hand-tracking", and the spaces by its own names, such as "stage" for "bounded-floor".
     enabledFeatures(id) {
         const features = this.sessions.get(id)?.session?.enabledFeatures ?? [];
-        return features.map((name) => name.replace(/-([a-z])/g, (dash, letter) => letter.toUpperCase())).join(",");
+        const spaces = new Map(Object.entries(HaylenPageXr.kSpaces).map(([space, type]) => [type, space]));
+        return features.map((name) => spaces.get(name) ?? name.replace(/-([a-z])/g, (dash, letter) => letter.toUpperCase())).join(",");
     }
 
     blendMode(id) {
