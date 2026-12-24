@@ -61,7 +61,7 @@ function EffectChains:enter()
         controls = {
             ui.formField{label = 'Chain', ui.segmentedControl{id = 'chain', items = sounds.items(EffectChains.chains), selected = self.chain.id, onChange = function(event) self:choose(event.value) end}},
             ui.toggle{id = 'sweep', text = 'Sweep the named effect', checked = self.sweeping, onChange = function(event) self:setSweep(event.checked) end},
-            self.results:view('Checks', {grow = 0}),
+            self.results:view('Checks', {whole = true}),
         },
     })
     self.results:show(self.gui)

@@ -169,11 +169,11 @@ function Results:badge()
     return string.format('%d of %d passed', self:count('pass'), checks), 'success'
 end
 
--- The panel of the checks for the GUI of the test: a title, the badge, the node `options.action` beside them, such as a button that runs the checks again, and the cards in a scroll that fills the room the panel gets, or the text `options.empty` under a mark while there is no row. Call `show` with the mounted GUI so the cards follow the rows.
+-- The panel of the checks for the GUI of the test: a title, the badge, the node `options.action` beside them, such as a button that runs the checks again, and the cards in a scroll that fills the room the panel gets, or the text `options.empty` under a mark while there is no row. The option `whole` shows every card at its height, for a panel among the controls, which scroll as one. Call `show` with the mounted GUI so the cards follow the rows.
 function Results:view(title, options)
     options = options or {}
     local text, tone = self:badge()
-    return ui.panel{id = 'checks', grow = options.grow or 1, width = options.width, align = 'stretch', gap = 16,
+    return ui.panel{id = 'checks', grow = options.grow or (options.whole and 0 or 1), width = options.width, align = 'stretch', gap = 16,
         ui.row{gap = 12, alignItems = options.action and 'center' or nil,
             ui.sectionTitle{text = title or 'Checks', grow = 1},
             ui.badge{id = 'checks-summary', text = text, tone = tone, visible = text ~= ''},
@@ -183,7 +183,7 @@ function Results:view(title, options)
             ui.icon{image = Results.icons.info, size = 72, color = 'textMuted', align = 'center'},
             ui.label{text = options.empty or 'Nothing is checked yet.', color = 'textMuted', textAlign = 'center', align = 'center', maxWidth = 420},
         },
-        ui.scroll{id = 'checks-scroll', grow = 1, height = 0, visible = #self.rows > 0, ui.column{id = 'checks-rows', gap = 12, children = self:cards()}},
+        ui.scroll{id = 'checks-scroll', grow = 1, height = not options.whole and 0 or nil, visible = #self.rows > 0, ui.column{id = 'checks-rows', gap = 12, children = self:cards()}},
     }
 end
 

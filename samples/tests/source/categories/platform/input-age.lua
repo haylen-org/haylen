@@ -29,7 +29,7 @@ function InputAge:enter()
     self.samples = {}
     self.results = Results(self.entry.code)
     self.pointer = Pointer({shown = true})
-    self:frame{hint = 'Move the pointer, a finger or the right stick over the play area. The ring follows the input that each frame read, and the graph shows how long that input took to reach the screen.', controls = {self.results:view('Checks')}}
+    self:frame{hint = 'Move the pointer, a finger or the right stick over the play area. The ring follows the input that each frame read, and the graph shows how long that input took to reach the screen.', controls = {self.results:view('Checks', {whole = true})}}
     self:loadActions({actions = Pointer.actions})
     self.results:show(self.gui)
     self.results:set('age', 'waiting', 'Input age within three frames', 'Waiting for a second of frames.')

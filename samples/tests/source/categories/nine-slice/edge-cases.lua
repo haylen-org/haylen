@@ -56,7 +56,7 @@ function EdgeCases:enter()
     self:frame{
         code = EdgeCases.code,
         hint = 'No pink seam may show anywhere, the tiled frame ends every edge on a whole or partial tile, the small frames shrink their borders until they meet, and the two frames of the last card look alike.',
-        controls = {self.results:view('Checks')},
+        controls = {self.results:view('Checks', {whole = true})},
     }
     self.results:show(self.gui)
 end

@@ -70,7 +70,7 @@ function Synthesizer:enter()
                 self.cutoff = event.value
                 self.lowpass.cutoff = event.value
             end}},
-            self.results:view('Checks', {grow = 0}),
+            self.results:view('Checks', {whole = true}),
         },
     })
     self.results:show(self.gui)

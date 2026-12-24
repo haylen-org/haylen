@@ -24,7 +24,7 @@ function TrimmedSlices:enter()
     self.byHand = graphics2d.newNineSlice(self.atlas.texture, {source = {source.x, source.y, source.width, source.height}, borders = {19, 19, 19, 19}})
     self.results = Results(self.entry.code)
     self:check()
-    self:frame{code = TrimmedSlices.code, hint = 'Both panels must look the same. A slice that ignores the trim offset reads the checkered frame next to the panel.', controls = {self.results:view('Checks')}}
+    self:frame{code = TrimmedSlices.code, hint = 'Both panels must look the same. A slice that ignores the trim offset reads the checkered frame next to the panel.', controls = {self.results:view('Checks', {whole = true})}}
     self.results:show(self.gui)
 end
 
