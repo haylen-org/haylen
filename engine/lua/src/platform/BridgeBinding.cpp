@@ -59,12 +59,27 @@ void BridgeBinding::pushCall(lua_State* L, int optionsIndex, const std::function
     // clang-format off
     *id = start([promise, call](haylen::platform::Bridge::Result result) {
         call->finish();
-        promise.settle(std::move(result), &pushPayload);
+        promise.settle(checkDepth(std::move(result)), &pushPayload);
     });
     // clang-format on
 
     lua::Cancellation::tie(L, optionsIndex, call);
     promise.push(L);
+}
+
+// An answer that nests deeper than Lua takes would fail while the awaiting coroutines resume and leave them waiting forever, so it fails the call.
+haylen::platform::Bridge::Result BridgeBinding::checkDepth(haylen::platform::Bridge::Result result) {
+    if (!result.isOk()) {
+        return result;
+    }
+
+    try {
+        lua::JsonConverter::validate(result.getValue().json);
+    } catch (const std::invalid_argument& error) {
+        return haylen::core::Failure{.code = "invalidJson", .message = error.what()};
+    }
+
+    return result;
 }
 
 void BridgeBinding::pushMethodCall(lua_State* L, const std::string& method, int payloadIndex, int optionsIndex) {

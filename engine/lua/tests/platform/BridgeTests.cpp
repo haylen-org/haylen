@@ -165,6 +165,32 @@ TEST(BridgeTest, FailsCallsWithTypedErrorsTimeoutsAndCancellation) {
     EXPECT_NE(fixture.lua("bridge.callAsync('store.slow', nil, {cancel = 1})").find("haylen.Cancellation"), std::string::npos);
 }
 
+// An answer or the data of a failure that nests deeper than Lua takes ends the call, which never leaves its coroutine waiting.
+TEST(BridgeTest, EndsACallWhoseAnswerNestsDeeperThanLuaTakes) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        bridge = require('haylen.bridge')
+        require('async').spawn(function()
+            local _, _, failure = bridge.callAsync('store.deep'):await()
+            answered = failure.code
+            local _, _, refused = bridge.callAsync('store.refused'):await()
+            failed = refused.code .. ' ' .. tostring(refused.data)
+        end)
+    )");
+    // clang-format on
+    const std::vector<test::TestDevice::PlatformCall>& calls = fixture.device().getPlatformCalls();
+    const std::string deep = std::string(200, '[') + std::string(200, ']');
+    ASSERT_EQ(calls.size(), 1U);
+    fixture.engine().getPlatform().resolve(calls[0].id, true, deep);
+    ASSERT_TRUE(fixture.frameUntil([&] { return calls.size() == 2; }));
+    EXPECT_EQ(fixture.lua("return answered"), "invalidJson");
+
+    fixture.engine().getPlatform().resolve(calls[1].id, false, R"({"message": "The store is closed.", "code": "closed", "data": )" + deep + "}");
+    ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return failed ~= nil") == "true"; }));
+    EXPECT_EQ(fixture.lua("return failed"), "closed nil");
+}
+
 // A failure that nothing awaits still stops the app, unless it is a cancellation, which the app asked for.
 TEST(BridgeTest, StopsTheAppForAnUnobservedFailureThatIsNoCancellation) {
     test::LuaFixture fixture;

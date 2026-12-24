@@ -95,22 +95,26 @@ void Promise::rejectHandled(std::string message) const {
 }
 
 void Promise::reject(haylen::core::Failure failure) const {
-    JsonConverter::validate(failure.data);
-    if (!claim()) {
-        return;
-    }
-
     const bool handled = failure.code == haylen::core::Failure::kCancelled;
-    rejectDescribed(promise, std::move(failure), handled);
+    rejectOnce(std::move(failure), handled);
 }
 
 void Promise::rejectHandled(haylen::core::Failure failure) const {
-    JsonConverter::validate(failure.data);
-    if (!claim()) {
-        return;
+    rejectOnce(std::move(failure), true);
+}
+
+// Data that Lua cannot hold would fail while the awaiting coroutines resume and leave them waiting forever, so the failure goes without it and says so.
+void Promise::rejectOnce(haylen::core::Failure failure, bool handled) const {
+    try {
+        JsonConverter::validate(failure.data);
+    } catch (const std::invalid_argument& error) {
+        failure.message.append(" ").append(error.what());
+        failure.data = nullptr;
     }
 
-    rejectDescribed(promise, std::move(failure), true);
+    if (claim()) {
+        rejectDescribed(promise, std::move(failure), handled);
+    }
 }
 
 // Native code may fail from any thread, so the table of the failure is made on the frame thread for each coroutine that awaits the promise.

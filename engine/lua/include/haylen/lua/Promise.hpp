@@ -79,7 +79,7 @@ class Promise final {
     // Rejects like `reject` with a failure that reaches the app another way, such as through an error handler or the log, or that the app asked for, such as a cancellation, so the rejection never stops the app when nothing awaits it.
     void rejectHandled(std::string message) const;
 
-    // Rejects with the failure from any thread, which Lua receives as the table `{code = code, message = message, data = data}`, the third result of `await` after the message, without `data` while it is null, and the handled one never stops the app when nothing awaits it, nor does `reject` with the code `core::Failure::kCancelled`, since the app gave that call up. The table of the failure lives in the Lua state, so the promise settles once the frame thread built it. Throws `std::invalid_argument` when Lua cannot hold the data, as `resolve` rejects such a value.
+    // Rejects with the failure from any thread, which Lua receives as the table `{code = code, message = message, data = data}`, the third result of `await` after the message, without `data` while it is null, and the handled one never stops the app when nothing awaits it, nor does `reject` with the code `core::Failure::kCancelled`, since the app gave that call up. The table of the failure lives in the Lua state, so the promise settles once the frame thread built it. Data that Lua cannot hold, which nests deeper than `JsonConverter::kMaxDepth`, stays out of the failure, whose message then says so.
     void reject(haylen::core::Failure failure) const;
     void rejectHandled(haylen::core::Failure failure) const;
 
@@ -93,6 +93,7 @@ class Promise final {
     static constexpr const char* kVarnType = "varn.Promise";
 
     static void pushFailure(lua_State* L, const haylen::core::Failure& failure);
+    void rejectOnce(haylen::core::Failure failure, bool handled) const;
     static void rejectDescribed(const std::shared_ptr<varn::async::Promise>& target, haylen::core::Failure failure, bool handled);
 
     // Claims the settlement for the result, and returns false once the call was given up or settled before, so the result goes nowhere.

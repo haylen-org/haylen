@@ -346,7 +346,6 @@ TEST(PromiseTest, RejectsWithTheOneFailureShapeFromAnyThread) {
     fixture.frames(3);
     EXPECT_TRUE(unawaited.isSettled());
     EXPECT_EQ(fixture.engine().getError(), nullptr);
-    EXPECT_THROW(missing.reject({.code = "deep", .message = "Deep.", .data = haylen::core::Json::parse(std::string(200, '[') + std::string(200, ']'))}), std::invalid_argument);
 }
 
 // A promise that its owner or its cancellation ends first rejects as cancelled and stops its work, while one that settled first ignores them.

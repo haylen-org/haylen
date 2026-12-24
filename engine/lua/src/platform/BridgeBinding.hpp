@@ -40,6 +40,7 @@ class BridgeBinding final {
     [[nodiscard]] static haylen::platform::Bridge::Payload readPayload(lua_State* L, int index);
 
     // Pushes the JSON of a payload, with a Lua string in the place of every buffer it refers to.
+    [[nodiscard]] static haylen::platform::Bridge::Result checkDepth(haylen::platform::Bridge::Result result);
     static void pushPayload(lua_State* L, const haylen::platform::Bridge::Payload& payload);
 
     // Reads the option `timeout` of the options table at index as a positive number of seconds, or nothing without one.

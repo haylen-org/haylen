@@ -109,7 +109,7 @@ The engine and the platforms fail calls with these codes:
 | `timeout` | The `timeout` of the call passed first. |
 | `cancelled` | The owner of the call ended or its cancellation was cancelled. |
 | `noHandler` | No handler answers the method. The message is `No native handler is registered for "<method>".`, or `No page handler is registered for "<method>".` on the web. |
-| `invalidJson` | Native code answered with text that is not JSON. The message is `The platform returned invalid JSON.`. |
+| `invalidJson` | Native code answered with text that is not JSON. The message is `The platform returned invalid JSON.`. JSON that nests deeper than 128 levels fails with it too and the message `JSON value is nested too deeply to push to Lua.`. |
 | `invalidBytes` | Native code answered with JSON that refers to a byte buffer it did not send, with a message such as `The JSON refers to byte buffer 2, but only 1 came with it.`. |
 | `invalidView` | Native code answered with a data view token that names no live view, with a message such as `The JSON names the data view 7, which is no longer alive.`. |
 | `exception` | A Java, Kotlin, Swift or JavaScript handler threw an error without a code of its own. The field `data.type` names the class of the exception or the type of the error. |
