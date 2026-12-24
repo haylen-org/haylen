@@ -214,6 +214,41 @@ TEST_F(Camera2DTest, BlendsBetweenTwoViews) {
     EXPECT_EQ(Camera2D::blend(from, to, 0.25F).viewport, to.viewport);
 }
 
+// A view that stays upright blends as the view it draws, so a cut from it or to it never jumps at either end.
+TEST_F(Camera2DTest, BlendsAnUprightViewWithATurnedOne) {
+    Camera2D upright;
+    upright.rotation = 1.0F;
+    upright.rotationMode = Camera2D::RotationMode::Upright;
+    Camera2D turned;
+    turned.rotation = 0.6F;
+
+    EXPECT_FLOAT_EQ(Camera2D::blend(upright, turned, 0.0F).getRenderRotation(), 0.0F);
+    EXPECT_FLOAT_EQ(Camera2D::blend(upright, turned, 0.5F).getRenderRotation(), 0.3F);
+    EXPECT_FLOAT_EQ(Camera2D::blend(turned, upright, 0.0F).getRenderRotation(), 0.6F);
+    EXPECT_NEAR(Camera2D::blend(turned, upright, 1.0F).getRenderRotation(), 0.0F, 1e-6F);
+}
+
+TEST_F(Camera2DTest, ConvertsPointsBothWaysThroughATurnedView) {
+    for (const Camera2D::Anchor anchor : {Camera2D::Anchor::Center, Camera2D::Anchor::TopLeft}) {
+        Camera2D camera;
+        camera.anchor = anchor;
+        camera.position = {30.0F, -20.0F};
+        camera.offset = {5.0F, 2.0F};
+        camera.rotation = 0.7F;
+        camera.viewport = math::Rect2D{20.0F, 10.0F, 120.0F, 60.0F};
+        camera.setZoom({2.0F, 0.5F});
+
+        const math::Vec2 world = camera.screenToWorld(camera.worldToScreen({12.0F, 34.0F}, kScreen), kScreen);
+        EXPECT_NEAR(world.x, 12.0F, 1e-3F);
+        EXPECT_NEAR(world.y, 34.0F, 1e-3F);
+    }
+
+    // A rotation that is not a number has no point to convert to, and asking for one never ends the app.
+    Camera2D broken;
+    broken.rotation = std::numeric_limits<float>::quiet_NaN();
+    EXPECT_TRUE(std::isnan(broken.screenToWorld({10.0F, 10.0F}, kScreen).x));
+}
+
 TEST_F(Camera2DTest, DrawsItsDebugShapes) {
     test::EngineFixture fixture;
     const math::Rect2D screen = fixture.engine().getService<graphics::Viewport>().getVisibleRect();

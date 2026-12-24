@@ -28,6 +28,11 @@ Camera2D Camera2D::blend(const Camera2D& from, const Camera2D& to, float amount)
     result.offset = math::Vec2::lerp(from.offset, to.offset, amount);
     result.rotation = lerpAngle(from.getViewRotation(), to.getViewRotation(), amount);
     result.smoothedRotation = result.rotation;
+    if (to.rotationMode == RotationMode::Upright && from.rotationMode != RotationMode::Upright) {
+        result.rotationMode = RotationMode::Instant;
+        result.shakeAngle = 0.0F;
+    }
+
     result.zoom = {std::exp(math::Math::lerp(std::log(from.zoom.x), std::log(to.zoom.x), amount)), std::exp(math::Math::lerp(std::log(from.zoom.y), std::log(to.zoom.y), amount))};
     if (from.viewport && to.viewport) {
         result.viewport = math::Rect2D::fromMinMax(math::Vec2::lerp(from.viewport->getMin(), to.viewport->getMin(), amount), math::Vec2::lerp(from.viewport->getMax(), to.viewport->getMax(), amount));
@@ -80,6 +85,10 @@ math::Vec2 Camera2D::limitPosition(math::Vec2 point, const math::Rect2D& screen)
 }
 
 float Camera2D::getViewRotation() const noexcept {
+    if (rotationMode == RotationMode::Upright) {
+        return 0.0F;
+    }
+
     return rotationMode == RotationMode::Smooth ? smoothedRotation : rotation;
 }
 
@@ -171,11 +180,17 @@ float Camera2D::getRenderRotation() const noexcept {
 }
 
 // A snapped view keeps its center on a whole view pixel too, so a view of an odd size does not put the world half a pixel off.
-math::Transform2D Camera2D::viewTransform(math::Vec2 viewSize) const noexcept {
+math::Vec2 Camera2D::getPivot(math::Vec2 viewSize) const noexcept {
+    if (anchor != Anchor::Center) {
+        return {};
+    }
+
     const math::Vec2 middle = viewSize * 0.5F;
-    const math::Vec2 center = pixelSnap ? math::Vec2::floor(middle) : middle;
-    const math::Vec2 pivot = anchor == Anchor::Center ? center : math::Vec2{};
-    return math::Transform2D::translation(pivot) * math::Transform2D::scaling(zoom) * math::Transform2D::rotation(-getRenderRotation()) * math::Transform2D::translation(-getRenderPosition());
+    return pixelSnap ? math::Vec2::floor(middle) : middle;
+}
+
+math::Transform2D Camera2D::viewTransform(math::Vec2 viewSize) const noexcept {
+    return math::Transform2D::translation(getPivot(viewSize)) * math::Transform2D::scaling(zoom) * math::Transform2D::rotation(-getRenderRotation()) * math::Transform2D::translation(-getRenderPosition());
 }
 
 math::Vec2 Camera2D::worldToScreen(math::Vec2 world, const math::Rect2D& screen) const noexcept {
@@ -185,7 +200,8 @@ math::Vec2 Camera2D::worldToScreen(math::Vec2 world, const math::Rect2D& screen)
 
 math::Vec2 Camera2D::screenToWorld(math::Vec2 point, const math::Rect2D& screen) const noexcept {
     const math::Rect2D view = getViewRect(screen);
-    return viewTransform(view.getSize()).getInverse().apply(point - view.getMin());
+    const math::Vec2 fromPivot = (point - view.getMin() - getPivot(view.getSize())) / zoom;
+    return getRenderPosition() + fromPivot.rotated(getRenderRotation());
 }
 
 std::array<math::Vec2, 4> Camera2D::getViewCorners(const math::Rect2D& screen) const noexcept {

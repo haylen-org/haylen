@@ -58,7 +58,7 @@ class Camera2D final {
     float traumaDecay = 1.5F;
     bool pixelSnap = false;
 
-    // Returns a camera between the two views, where 0 is the first camera and 1 the second. It takes the settings of the second camera, and the zoom changes at a steady rate.
+    // Returns a camera between the two views, where 0 is the first camera and 1 the second. It takes the settings of the second camera, the zoom changes at a steady rate, and the view turns between a camera that stays upright and one that does not.
     [[nodiscard]] static Camera2D blend(const Camera2D& from, const Camera2D& to, float amount);
 
     [[nodiscard]] math::Vec2 getZoom() const noexcept {
@@ -143,7 +143,11 @@ class Camera2D final {
     [[nodiscard]] static const math::Noise2D& getShakeNoise();
     [[nodiscard]] static float lerpAngle(float from, float to, float amount) noexcept;
 
+    // Returns the rotation of the view without the shake, which is 0 for a view that stays upright.
     [[nodiscard]] float getViewRotation() const noexcept;
+
+    // Returns the point of the view that shows the position, in view coordinates.
+    [[nodiscard]] math::Vec2 getPivot(math::Vec2 viewSize) const noexcept;
 
     // Returns the corners of the view in world coordinates, from the top-left one clockwise.
     [[nodiscard]] std::array<math::Vec2, 4> getViewCorners(const math::Rect2D& screen) const noexcept;
