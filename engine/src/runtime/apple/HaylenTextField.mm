@@ -10,8 +10,19 @@
     UIKeyCommand* escape = [UIKeyCommand keyCommandWithInput:UIKeyInputEscape modifierFlags:0 action:@selector(cancel:)];
     tab.wantsPriorityOverSystemBehavior = YES;
     escape.wantsPriorityOverSystemBehavior = YES;
-    return @[ tab, escape ];
+    NSArray<UIKeyCommand*>* commands = @[ tab, escape ];
+#if TARGET_OS_TV
+    return commands;
+#else
+    return [commands arrayByAddingObjectsFromArray:self.editor.selectionCommands];
+#endif
 }
+
+#if !TARGET_OS_TV
+- (void)extendSelection:(UIKeyCommand*)command {
+    [self.editor extendSelection:command];
+}
+#endif
 
 - (void)next:(UIKeyCommand*)command {
     [self.editor act:haylen::platform::TextInput::Action::Next];

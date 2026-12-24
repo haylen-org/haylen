@@ -12,7 +12,7 @@
     if (!self.editor.choosing) {
         UIKeyCommand* tab = [UIKeyCommand keyCommandWithInput:@"\t" modifierFlags:0 action:@selector(next:)];
         tab.wantsPriorityOverSystemBehavior = YES;
-        NSArray<UIKeyCommand*>* commands = @[ tab, escape ];
+        NSArray<UIKeyCommand*>* commands = [@[ tab, escape ] arrayByAddingObjectsFromArray:self.editor.selectionCommands];
         const BOOL composing = self.markedTextRange != nil;
         return self.editor.rowMoves && !composing ? [commands arrayByAddingObjectsFromArray:[self rowCommands]] : commands;
     }
@@ -29,12 +29,12 @@
     return commands;
 }
 
-// The keys that move by rows on Apple platforms: the arrows up and down, and the arrows left and right with Command, each with Shift to extend the selection. The keys that scroll, such as Page Up and Home, and the moves by words and paragraphs stay with the view.
+// The keys that move by rows on Apple platforms: the arrows up and down, P and N with Control, and the arrows left and right with Command, each with Shift to extend the selection. The keys that scroll, such as Page Up and Home, and the moves by words and paragraphs stay with the view.
 - (NSArray<UIKeyCommand*>*)rowCommands {
     NSMutableArray<UIKeyCommand*>* commands = [NSMutableArray array];
-    for (NSString* input in @[ UIKeyInputUpArrow, UIKeyInputDownArrow, UIKeyInputLeftArrow, UIKeyInputRightArrow ]) {
-        const BOOL across = [input isEqualToString:UIKeyInputLeftArrow] || [input isEqualToString:UIKeyInputRightArrow];
-        const UIKeyModifierFlags flags = across ? UIKeyModifierCommand : 0;
+    NSDictionary<NSString*, NSNumber*>* keys = @{UIKeyInputUpArrow : @0, UIKeyInputDownArrow : @0, @"p" : @(UIKeyModifierControl), @"n" : @(UIKeyModifierControl), UIKeyInputLeftArrow : @(UIKeyModifierCommand), UIKeyInputRightArrow : @(UIKeyModifierCommand)};
+    for (NSString* input in keys) {
+        const UIKeyModifierFlags flags = keys[input].integerValue;
         [commands addObject:[UIKeyCommand keyCommandWithInput:input modifierFlags:flags action:@selector(moveByRows:)]];
         [commands addObject:[UIKeyCommand keyCommandWithInput:input modifierFlags:flags | UIKeyModifierShift action:@selector(moveByRows:)]];
     }
@@ -49,15 +49,19 @@
 - (void)moveByRows:(UIKeyCommand*)command {
     using Action = haylen::platform::TextInput::Action;
     const BOOL extends = (command.modifierFlags & UIKeyModifierShift) != 0;
-    if ([command.input isEqualToString:UIKeyInputUpArrow]) {
+    if ([command.input isEqualToString:UIKeyInputUpArrow] || [command.input isEqualToString:@"p"]) {
         [self.editor act:extends ? Action::ExtendRowUp : Action::MoveRowUp];
-    } else if ([command.input isEqualToString:UIKeyInputDownArrow]) {
+    } else if ([command.input isEqualToString:UIKeyInputDownArrow] || [command.input isEqualToString:@"n"]) {
         [self.editor act:extends ? Action::ExtendRowDown : Action::MoveRowDown];
     } else if ([command.input isEqualToString:UIKeyInputLeftArrow]) {
         [self.editor act:extends ? Action::ExtendRowLeft : Action::MoveRowLeft];
     } else {
         [self.editor act:extends ? Action::ExtendRowRight : Action::MoveRowRight];
     }
+}
+
+- (void)extendSelection:(UIKeyCommand*)command {
+    [self.editor extendSelection:command];
 }
 
 - (void)next:(UIKeyCommand*)command {

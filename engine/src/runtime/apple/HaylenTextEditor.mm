@@ -33,6 +33,8 @@ using haylen::platform::TextInput;
     std::array<HaylenTextField*, 2> textFields;
 #if !TARGET_OS_TV
     std::array<HaylenTextView*, 2> textViews;
+    NSRange placedSelection;
+    BOOL placedBackward;
     UIView* keyboardTracker;
     CADisplayLink* keyboardLink;
     CGRect keyboardEnd;
@@ -301,6 +303,10 @@ using haylen::platform::TextInput;
         UITextPosition* end = [view positionFromPosition:view.beginningOfDocument offset:static_cast<NSInteger>(haylen::platform::apple::TextInput::toUtf16(text, value.selectionEnd))];
         if (start != nil && end != nil) {
             view.selectedTextRange = [view textRangeFromPosition:start toPosition:end];
+#if !TARGET_OS_TV
+            placedSelection = [HaylenTextEditor rangeOf:view.selectedTextRange in:view];
+            placedBackward = value.selectionBackward;
+#endif
         }
 
         applying = NO;
@@ -431,9 +437,80 @@ using haylen::platform::TextInput;
     NSString* text = [HaylenTextEditor textOf:current];
     UITextRange* selected = current.selectedTextRange;
     const NSRange selection = selected != nil ? [HaylenTextEditor rangeOf:selected in:current] : NSMakeRange(text.length, 0);
+#if !TARGET_OS_TV
+    if (!NSEqualRanges(selection, placedSelection)) {
+        placedSelection = NSMakeRange(0, 0);
+    }
+#endif
+
     UITextRange* marked = current.markedTextRange;
     BoundaryGuard::run(__func__, [&] { haylen::platform::apple::TextInput::report(field, revision, text, selection, marked != nil ? [HaylenTextEditor rangeOf:marked in:current] : NSMakeRange(NSNotFound, 0)); });
 }
+
+#if !TARGET_OS_TV
+- (NSArray<UIKeyCommand*>*)selectionCommands {
+    if (placedSelection.length == 0 || current.markedTextRange != nil) {
+        return @[];
+    }
+
+    NSMutableArray<UIKeyCommand*>* commands = [NSMutableArray array];
+    for (NSString* input in @[ UIKeyInputLeftArrow, UIKeyInputRightArrow ]) {
+        [commands addObject:[UIKeyCommand keyCommandWithInput:input modifierFlags:UIKeyModifierShift action:@selector(extendSelection:)]];
+        [commands addObject:[UIKeyCommand keyCommandWithInput:input modifierFlags:UIKeyModifierShift | UIKeyModifierAlternate action:@selector(extendSelection:)]];
+    }
+
+    for (UIKeyCommand* command in commands) {
+        command.wantsPriorityOverSystemBehavior = YES;
+    }
+
+    return commands;
+}
+
+// The view tells which character lies beside the end that moves, which also tells the way through the text that the arrow goes in a text written from right to left.
+- (void)extendSelection:(UIKeyCommand*)command {
+    UITextRange* selected = current.selectedTextRange;
+    if (selected == nil) {
+        return;
+    }
+
+    UITextPosition* kept = placedBackward ? selected.end : selected.start;
+    UITextPosition* moving = placedBackward ? selected.start : selected.end;
+    const UITextLayoutDirection direction = [command.input isEqualToString:UIKeyInputLeftArrow] ? UITextLayoutDirectionLeft : UITextLayoutDirectionRight;
+    UITextPosition* moved = [current positionFromPosition:moving inDirection:direction offset:1];
+    if (moved == nil) {
+        return;
+    }
+
+    if ((command.modifierFlags & UIKeyModifierAlternate) != 0) {
+        moved = [self wordFrom:moving forward:[current comparePosition:moving toPosition:moved] == NSOrderedAscending];
+    }
+
+    const BOOL backward = [current comparePosition:moved toPosition:kept] == NSOrderedAscending;
+    UITextRange* next = backward ? [current textRangeFromPosition:moved toPosition:kept] : [current textRangeFromPosition:kept toPosition:moved];
+    placedSelection = [HaylenTextEditor rangeOf:next in:current];
+    placedBackward = backward;
+    current.selectedTextRange = next;
+}
+
+// The end of the word that comes next on the way forward, or the start of the one before on the way back. A password shows no words, so its text counts as one.
+- (UITextPosition*)wordFrom:(UITextPosition*)position forward:(BOOL)forward {
+    UITextPosition* edge = forward ? current.endOfDocument : current.beginningOfDocument;
+    if (current.isSecureTextEntry) {
+        return edge;
+    }
+
+    const UITextStorageDirection way = forward ? UITextStorageDirectionForward : UITextStorageDirectionBackward;
+    const UITextStorageDirection back = forward ? UITextStorageDirectionBackward : UITextStorageDirectionForward;
+    id<UITextInputTokenizer> words = current.tokenizer;
+    UITextPosition* found = [words positionFromPosition:position toBoundary:UITextGranularityWord inDirection:way];
+    while (found != nil && ![words isPosition:found withinTextUnit:UITextGranularityWord inDirection:back]) {
+        UITextPosition* next = [words positionFromPosition:found toBoundary:UITextGranularityWord inDirection:way];
+        found = next == nil || [current comparePosition:next toPosition:found] == NSOrderedSame ? nil : next;
+    }
+
+    return found != nil ? found : edge;
+}
+#endif
 
 // The limit holds while the user types, and marked text of an input method waits until it is committed.
 - (BOOL)allowsReplacing:(NSRange)range with:(NSString*)replacement in:(NSString*)text {

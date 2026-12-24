@@ -169,7 +169,7 @@ class TextSession final {
     // Returns the next move of the caret between the rows that the person asked of the native field, once `synchronize` applied the edits before it, which the field makes in the text as it shows and then synchronizes again. A move while nothing waits is nothing.
     [[nodiscard]] std::optional<TextEditing::Binding> takeMove(ItemStack::Id id);
 
-    // Applies the edits of the native field that still wait to a field whose editing ends in this frame, such as the letters typed just before Tab, unless the field changed its text itself.
+    // Applies the edits of the native field that still wait to a field whose editing ends in this frame, such as the letters typed just before Tab, also after the field changed its text itself, and drops the moves between the rows.
     TextEditing::Result takeLastEdit(ItemStack::Id id, TextEditing& editing, bool changed, double time);
 
     // Records that the player pressed the focused field, which the platform hears as a change of the field, so a field whose keyboard hid shows it again, as a tap on a native field does.

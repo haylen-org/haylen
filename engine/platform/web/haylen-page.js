@@ -2740,18 +2740,28 @@ class HaylenTextFields {
         const moves = apple
             ? [
                   [plain, { ArrowUp: 7, ArrowDown: 8 }],
-                  [control, { KeyP: 7, KeyN: 8 }],
+                  [control, { p: 7, n: 8 }],
                   [command, { ArrowLeft: 9, ArrowRight: 10 }],
                   [option, { PageUp: 13, PageDown: 14 }],
               ]
             : [[plain, { ArrowUp: 7, ArrowDown: 8, Home: 11, End: 12, PageUp: 13, PageDown: 14 }]];
         const keys = moves.find(([held]) => held);
-        const move = keys ? (keys[1][event.key] ?? keys[1][event.code]) : undefined;
+        const move = keys?.[1][HaylenTextFields.readKey(event)];
         if (move === undefined) {
             return -1;
         }
 
         return event.shiftKey ? move + 8 : move;
+    }
+
+    // A layout without Latin letters, such as a Cyrillic one, moves by the letter that a Latin keyboard has at the place of the key.
+    static readKey(event) {
+        if (event.key.length !== 1) {
+            return event.key;
+        }
+
+        const letter = event.key.toLowerCase();
+        return /^\p{Script=Latin}$/u.test(letter) || !event.code.startsWith("Key") ? letter : event.code.slice(3).toLowerCase();
     }
 
     static runsOnApple() {
