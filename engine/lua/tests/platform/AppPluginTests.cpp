@@ -291,7 +291,7 @@ class AppPluginTest : public ::testing::Test {
         lua::Application application;
     };
 
-    // Stands in front of the scenes of the engine and draws every effect that a change names itself, with a curtain that keeps the progresses it drew.
+    // Stands in front of the scenes of the engine, whose stack it hands on, and draws every effect that a change names itself, with a curtain that keeps the progresses it drew.
     class TheaterPlugin final : public haylen::core::Plugin {
       public:
         void define(haylen::core::PluginDefinition& definition) override {
@@ -301,6 +301,9 @@ class AppPluginTest : public ::testing::Test {
         }
         void start(haylen::core::Engine&) override {
             scenes.answers.pushScene = [this](haylen::scenes::SceneClient scene, const haylen::scenes::ScenesClient::Change& options) { haylen::scenes::ScenesClient(wrapped).pushScene(scene, options); };
+            scenes.answers.getDepth = [this] { return haylen::scenes::ScenesClient(wrapped).getDepth(); };
+            scenes.answers.getScene = [this](std::uint32_t index) { return haylen::scenes::ScenesClient(wrapped).getScene(index); };
+            scenes.answers.isTransitioning = [this] { return haylen::scenes::ScenesClient(wrapped).isTransitioning(); };
             // clang-format off
             scenes.answers.makeEffect = [this](std::string_view, const haylen::scenes::ScenesClient::EffectOptions&) {
                 ++held;
