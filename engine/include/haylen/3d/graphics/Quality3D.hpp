@@ -110,7 +110,7 @@ struct Quality3D {
         friend bool operator==(const Clouds&, const Clouds&) = default;
     };
 
-    // How the renderer lowers the quality while the GPU takes longer for the frames than their budget, and gives it back once there is room. It takes a few steps in the order in which a person sees them least: views down to four fifths of their size on each side, one face of the reflection probes in a frame, half the texels on a side of the shadows of spot and point lights and then of the directional light, and at last views down to the smallest scale. It never changes a value that a light or a probe sets itself, nor the filter of the shadows, and captures always draw the whole quality.
+    // How the renderer lowers the quality while the GPU takes longer for the frames than their budget, and gives it back once there is room. It takes a few steps in the order in which a person sees them least: views down to four fifths of their size on each side, half the steps through the clouds with a body, one face of the reflection probes in a frame, half the texels on a side of the shadows of spot and point lights and then of the directional light, and at last views down to the smallest scale. It never changes a value that a light or a probe sets itself, nor the filter of the shadows, and captures always draw the whole quality.
     struct Adaptive {
         static constexpr std::array<std::string_view, 8> kKeys{"budget", "minimumScale", "resolution", "clouds", "shadows", "probes", "thermal", "powerSaving"};
 

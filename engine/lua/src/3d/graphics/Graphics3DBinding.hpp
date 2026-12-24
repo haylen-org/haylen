@@ -21,7 +21,7 @@ struct lua_State;
 
 namespace haylen::lua::graphics3d {
 
-// Installs `haylen.graphics3d` with its cameras, meshes, materials, render worlds, the effects of the screen, ambient occlusions, contact shadows, reflections and global illumination of the screen, the methods of antialiasing, temporal and fast approximate, and the effects of the lens, such as bloom, tells the tier of the renderer with `tier`, gives the surface shaders of the engine with `surfaceShader`, their wind with `setSceneWind` the quad of impostors with `newImpostorMesh` the impostor of a model with `bakeImpostorAsync` and the lightmap of a mesh of a world with `bakeLightmapAsync`, draws worlds through cameras with `render` and through the subcameras of a group camera with `renderGroup`, compiles their pipelines ahead with `prepare`, captures them into images with `capture`, into panoramas with `capturePanorama` and into the skies of environments with `captureSky`, makes the cameras of mirrors, refractors and portals with `reflect`, `refract` and `throughPortal`, offers effects, methods of antialiasing, effects of the lens and tone mappings to the views of cameras with `addEffect`, `addAntialiasing`, `addPostEffect` and `addToneMapping`, and adds the passes that every view draws with `addPass`.
+// Installs `haylen.graphics3d` with its cameras, meshes, materials, render worlds, the effects of the screen, such as ambient occlusions, contact shadows, reflections and global illumination, the methods of antialiasing and the effects of the lens, such as bloom, tells the tier of the renderer with `tier`, gives the surface shaders of the engine with `surfaceShader`, their wind with `setSceneWind`, the quad of impostors with `newImpostorMesh`, the impostor of a model with `bakeImpostorAsync` and the lightmap of a mesh of a world with `bakeLightmapAsync`, draws worlds through cameras with `render` and through the subcameras of a group camera with `renderGroup`, compiles their pipelines ahead with `prepareAsync`, captures them into images with `captureAsync`, into panoramas with `capturePanoramaAsync` and into the skies of environments with `captureSkyAsync`, makes the cameras of mirrors, refractors and portals with `reflect`, `refract` and `throughPortal`, offers effects, methods of antialiasing, effects of the lens and tone mappings to the views of cameras with `addEffect`, `addAntialiasing`, `addPostEffect` and `addToneMapping`, and adds the passes that every view draws with `addPass`.
 class Graphics3DBinding final {
   public:
     static void install(lua_State* L);
@@ -47,21 +47,22 @@ class Graphics3DBinding final {
 
     static int open(lua_State* L);
 
-    // Draws a world through a camera into a view of the frame with `render(world, camera, {order})`.
+    // Draws a world through a camera into a view of the frame with `render(world, camera, {order, without, feedsWorld})`.
     static int render(lua_State* L);
 
     // Pushes the thing that a pick of an instance of the world selects: the node of 3D whose mesh it shows, or the instance, or nil once it is gone.
     static int pickInstance(lua_State* L);
     [[nodiscard]] static haylen::graphics3d::Renderer3D::ViewOptions readViewOptions(lua_State* L, int index);
 
-    // Draws a world through each subcamera of a list into a view of the frame, with one preparation of the world through the group camera, with `renderGroup(world, camera, subcameras, {order})`.
+    // Draws a world through each subcamera of a list into a view of the frame, with one preparation of the world through the group camera, with `renderGroup(world, camera, subcameras, {order, without, feedsWorld})`.
     static int renderGroup(lua_State* L);
 
-    // Draws a world through every view of the frame of an XR session into the images that the runtime shows, placed in the world by a camera, with `renderSession(world, session, camera, {order, mirror})`.
+    // Draws a world through every view of the frame of an XR session into the images that the runtime shows, placed in the world by a camera, with `renderSession(world, session, camera, {order, mirror, cameraImage, lightEstimate, depthOcclusion})`.
     static int renderSession(lua_State* L);
 
     // Draws a world through a camera into an image of its own over the next frames with `captureAsync(world, camera, {width, height, tileSize, owner, cancel})`, which returns a promise of a table with the `image`, the count of its `tiles` and the sentences of its `changes`. The owner and the cancellation stop the capture when they end first and reject the promise with the code `cancelled`, and without an owner it takes the default owner.
     static int capture(lua_State* L);
+
     // Draws the world in every direction around a camera into a panorama over the next frames with `capturePanoramaAsync(world, camera, {layout, size, owner, cancel})`, which returns a promise of a table with the `image`, the count of its `tiles` and the sentences of its `changes`. The owner and the cancellation stop it as they stop a capture.
     static int capturePanorama(lua_State* L);
 
@@ -92,7 +93,7 @@ class Graphics3DBinding final {
     // Offers a tone mapping to the cameras of 3D views under a name with `addToneMapping(name, shader, {owner})`, which returns the connection that removes it. The tone mapping ends with its owner, and without one it takes the default owner.
     static int addToneMapping(lua_State* L);
 
-    // Adds a pass that every 3D view draws under a name with `addPass(name, {material, point, layers}, {owner})`, which draws the mesh instances whose layers share a bit with `layers` once more with `material`, at the `point` `'surfaces'` or `'overlay'`, and returns the connection that removes it. The pass ends with its owner, and without one it takes the default owner.
+    // Adds a pass that every 3D view draws under a name with `addPass(name, {material, point, layers, tags}, {owner})`, which draws the mesh instances whose layers share a bit with `layers` once more with `material`, at the `point` `'surfaces'` or `'overlay'`, and returns the connection that removes it. The pass ends with its owner, and without one it takes the default owner.
     static int addPass(lua_State* L);
     static constexpr std::array<std::string_view, 4> kPassFields{"material", "point", "layers", "tags"};
 
