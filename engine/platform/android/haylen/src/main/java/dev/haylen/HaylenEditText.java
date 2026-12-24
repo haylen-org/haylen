@@ -5,6 +5,7 @@ import android.text.Editable;
 import android.text.InputFilter;
 import android.text.InputType;
 import android.text.TextWatcher;
+import android.text.method.KeyListener;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.inputmethod.BaseInputConnection;
@@ -13,6 +14,8 @@ import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.List;
 import java.util.function.BiConsumer;
 import org.json.JSONObject;
 
@@ -203,9 +206,8 @@ final class HaylenEditText extends EditText {
         Editable editable = getText();
         boolean replaced = !text.contentEquals(editable);
         applying = true;
-        setFilters(new InputFilter[0]);
         if (replaced) {
-            editable.replace(0, editable.length(), text);
+            replaceContent(editable, text);
         }
 
         // The selection runs from where the person started it, so the keys that extend it go on from its other end.
@@ -215,6 +217,15 @@ final class HaylenEditText extends EditText {
         setSelection(backward ? end : start, backward ? start : end);
         applying = false;
         return replaced;
+    }
+
+    // The text of the engine goes in whole, such as a negative number in a field with the keyboard of whole numbers, since the characters of the keyboard and the limit of the field hold only what the person types. The other filters are those of the system, which follow the text to undo what was typed.
+    private void replaceContent(Editable editable, String text) {
+        InputFilter[] filters = editable.getFilters();
+        List<InputFilter> limits = Arrays.asList(getFilters());
+        editable.setFilters(Arrays.stream(filters).filter(filter -> !(filter instanceof KeyListener) && !limits.contains(filter)).toArray(InputFilter[]::new));
+        editable.replace(0, editable.length(), text);
+        editable.setFilters(filters);
     }
 
     // The limit holds what the user types, while the text the engine sets always fits it already.
