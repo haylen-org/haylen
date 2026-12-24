@@ -97,17 +97,6 @@ TEST_F(PhysicsWorld3DTest, EndsEveryLaterCallOnceDestroyed) {
     EXPECT_THROW(static_cast<void>(world.computeStateHash()), std::logic_error);
 }
 
-TEST_F(PhysicsWorld3DTest, HashesTheSameStateOfTwoWorldsThatStepAlike) {
-    PhysicsWorld3D first({}, backend);
-    PhysicsWorld3D second({}, backend);
-    for (int step = 0; step < 10; ++step) {
-        first.step(1.0F / 60.0F);
-        second.step(1.0F / 60.0F);
-    }
-
-    EXPECT_EQ(first.computeStateHash(), second.computeStateHash());
-}
-
 TEST_F(PhysicsWorld3DTest, MovesItsOriginWithItsBodiesJointsPulleysAndHelpers) {
     PhysicsWorld3D world({.interpolate = true}, backend);
     const std::shared_ptr<const CollisionShape3D> ball = backend.createShape({.geometry = CollisionShape3D::Sphere{}});

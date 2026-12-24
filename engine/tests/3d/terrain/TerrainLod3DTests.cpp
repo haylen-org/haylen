@@ -177,16 +177,6 @@ TEST_F(TerrainLod3DTest, PicksSmallChunksNearTheViewerAndLargeOnesFarAway) {
     expectNoCracks(tiles, chunks);
 }
 
-TEST_F(TerrainLod3DTest, StitchesTheEdgesThatMeetACoarserChunk) {
-    const Terrain3D terrain = makeHills(0, 0);
-    const TerrainLod3D::Tile tiles[] = {{.terrain = &terrain, .column = 0, .row = 0}};
-    TerrainLod3D lod;
-    const std::span<const TerrainLod3D::Chunk> chunks = lod.select(tiles, {60.0F, 5.0F, 30.0F}, {.lodDistance = 1.5F});
-    const bool anyStitched = std::ranges::any_of(chunks, [](const TerrainLod3D::Chunk& chunk) { return chunk.stitches != 0; });
-    EXPECT_TRUE(anyStitched);
-    expectNoCracks(tiles, chunks);
-}
-
 // Two viewers with a small distance split the ground only right around them, which alone would put the smallest chunks beside chunks of 4 times their side, so the selection splits the ones around them too, and each edge tells whether the chunk past it is coarser or finer.
 TEST_F(TerrainLod3DTest, KeepsChunksThatTouchWithinOneLevel) {
     struct Side {

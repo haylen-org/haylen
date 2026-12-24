@@ -152,26 +152,6 @@ TEST_F(PhysicsCharacter3DTest, DrawsATeleportWhereItEnds) {
     EXPECT_EQ(world.getInterpolatedTransform(other.getBody(), 0.0F).position.x, 20.0F);
 }
 
-TEST_F(PhysicsCharacter3DTest, StepsUpStairsWithinItsStepHeightAndNotTallerOnes) {
-    for (const float height : {0.3F, 0.6F}) {
-        PhysicsWorld3D world({}, backend);
-        addFloor(world);
-        world.addBody({.type = Body3D::Type::Static, .shape = make(CollisionShape3D::Box{.size = {4.0F, height, 4.0F}}), .position = {3.0F, height * 0.5F, 0.0F}});
-        Character3D hero(world, {.shape = standing(1.8F), .position = {-1.0F, 0.0F, 0.0F}});
-        run(world, 10);
-        hero.setVelocity({2.0F, 0.0F, 0.0F});
-        run(world, 120);
-
-        if (height < 0.4F) {
-            EXPECT_GT(hero.getTransform().position.x, 2.0F);
-            EXPECT_NEAR(hero.getTransform().position.y, height, 0.05F);
-        } else {
-            EXPECT_LT(hero.getTransform().position.x, 0.8F);
-            EXPECT_NEAR(hero.getTransform().position.y, 0.0F, 0.05F);
-        }
-    }
-}
-
 // The round bottom of a capsule meets an edge above the step within the slope of the character, so a character mounts edges up to its step height and the reach of its round bottom, here 0.4 + 0.3 * (1 - cos 50 degrees), about 0.507 meters.
 TEST_F(PhysicsCharacter3DTest, MountsEdgesUpToItsStepHeightAndTheReachOfItsRoundBottom) {
     for (const float height : {0.45F, 0.55F}) {

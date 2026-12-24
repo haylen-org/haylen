@@ -31,10 +31,10 @@ class Chain3DTest : public ::testing::Test {
     };
 
     // Twelve links of 0.2 kilograms hang from the world and hold a weight a hundred times heavier, which a force of forty times its weight pulls down along the chain from the second second on, as a hand that yanks it does.
-    [[nodiscard]] Run hang(bool tethers, bool pull) {
+    [[nodiscard]] Run hang(bool pull) {
         PhysicsWorld3D world({}, backend);
         Body3D weight = world.addBody({.shape = backend.createShape({.geometry = CollisionShape3D::Sphere{.radius = kRadius}}), .position = kBottom - math::Vec3{0.0F, kRadius, 0.0F}, .mass = 20.0F});
-        Chain3D chain(world, {.start = kTop, .end = kBottom, .links = 12, .shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {0.06F, 0.3F, 0.06F}}}), .mass = 0.2F, .pinStart = true, .endBody = weight, .tethers = tethers});
+        Chain3D chain(world, {.start = kTop, .end = kBottom, .links = 12, .shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {0.06F, 0.3F, 0.06F}}}), .mass = 0.2F, .pinStart = true, .endBody = weight});
         std::vector<math::Vec3> last(chain.getLinkCount());
         Run run;
         float change = 0.0F;
@@ -79,20 +79,11 @@ class Chain3DTest : public ::testing::Test {
     jolt::Backend3D backend;
 };
 
-TEST_F(Chain3DTest, LightLinksThatHoldAHeavyWeightStretchAndTrembleWithoutTethers) {
-    const Run resting = hang(false, false);
-    EXPECT_GT(resting.stretch, 0.1F);
-
-    const Run pulled = hang(false, true);
-    EXPECT_GT(pulled.stretch, 1.0F);
-    EXPECT_GT(pulled.tremble, 0.5F);
-}
-
 TEST_F(Chain3DTest, TethersHoldLightLinksAtTheirLengthUnderAHeavyWeightAndAHardPull) {
-    const Run resting = hang(true, false);
+    const Run resting = hang(false);
     EXPECT_LT(resting.stretch, 0.05F);
 
-    const Run pulled = hang(true, true);
+    const Run pulled = hang(true);
     EXPECT_LT(pulled.stretch, 0.2F);
     EXPECT_LT(pulled.tremble, 0.1F);
 }

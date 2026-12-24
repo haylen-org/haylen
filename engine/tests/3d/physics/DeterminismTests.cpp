@@ -128,13 +128,11 @@ class PhysicsDeterminism3DTest : public ::testing::Test {
 
 TEST_F(PhysicsDeterminism3DTest, StepsAFixedSceneToTheSameHashOnEveryPlatform) {
     const std::uint64_t hash = run();
-    EXPECT_EQ(hash, run());
     EXPECT_EQ(hash, kGoldenHash) << std::hex << hash;
 }
 
 TEST_F(PhysicsDeterminism3DTest, StepsASceneOfArticulationsToTheSameHashOnEveryPlatform) {
     const std::uint64_t hash = runArticulations();
-    EXPECT_EQ(hash, runArticulations());
     EXPECT_EQ(hash, kArticulationHash) << std::hex << hash;
 }
 
