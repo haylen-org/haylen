@@ -14,10 +14,10 @@ local touchLook = require('categories.input.touch-look')
 local Players = haylen.class('Players', Test)
 
 Players.code = [[
-local seat = input.newActionMap({keyboard = false, mouse = false, virtual = false, gamepad = 2, actions = document})
 local pad = input.findGamepadPress('start')  -- The gamepad that pressed it, or `nil`.
-local dx, dy = seat:vector('move')
-local mask = seat:stepButtons({'jump', 'dash'})  -- In `fixedUpdate`.]]
+local user = input.addUser({gamepad = pad, actions = document, owner = self})  -- No other user holds it.
+local dx, dy = user.actions:vector('move')
+local mask = user.actions:stepButtons({'jump', 'dash'})  -- In `fixedUpdate`.]]
 
 local kSeats = 9
 local kButtons = {'jump', 'dash'}
@@ -30,26 +30,16 @@ local kFeet = 248 / 256
 
 function Players:enter()
     self:loadActions(controls.actions())
-    local document = controls.actions()
+    self.document = controls.actions()
     self.walker = assets.texture('sprites/sheets/walker.png', {filter = 'linear'})
     self.icons = {keyboard = assets.texture('input/keyboard.png', {filter = 'linear'}), gamepad = assets.texture('input/gamepad.png', {filter = 'linear'})}
     self.time = 0
-    self.seats = {{title = 'Keyboard and touch', map = input.newActionMap({gamepad = false, virtualPrefix = 'seat.', actions = document}), joined = true, x = 0, y = 0, facing = 1, moving = false}}
+    self.seats = {{title = 'Keyboard and touch', user = input.addUser({keyboard = true, mouse = true, virtual = true, virtualPrefix = 'seat.', actions = self.document, owner = self}), joined = true, x = 0, y = 0, facing = 1, moving = false}}
     for pad = 1, kSeats - 1 do
-        self.seats[#self.seats + 1] = {title = 'Gamepad ' .. pad, pad = pad, map = input.newActionMap({keyboard = false, mouse = false, virtual = false, gamepad = pad, actions = document}), joined = false, x = 0, y = 0, facing = 1, moving = false}
+        self.seats[#self.seats + 1] = {title = 'Gamepad ' .. pad, pad = pad, joined = false, x = 0, y = 0, facing = 1, moving = false}
     end
-    events.on('gamepadDisconnected', function(event)
-        local seat = self.seats[event.gamepad + 1]
-        if seat and seat.joined then
-            seat.waiting = true
-        end
-    end, {owner = self})
-    events.on('gamepadConnected', function(event)
-        local seat = self.seats[event.gamepad + 1]
-        if seat then
-            seat.waiting = false
-        end
-    end, {owner = self})
+    events.on('userDeviceLost', function(event) self:log('The gamepad of player %d left.', event.gamepad + 1) end, {owner = self})
+    events.on('userDeviceRegained', function(event) self:log('The gamepad of player %d is back.', event.gamepad + 1) end, {owner = self})
     self:frame({
         code = Players.code,
         hint = 'Press start or south on a gamepad to join its seat. Each seat moves with its own devices only.',
@@ -73,12 +63,16 @@ function Players:update(dt)
     local joining = pad and self.seats[pad + 1]
     if joining and not joining.joined then
         joining.joined = true
+        joining.user = input.addUser({gamepad = pad, actions = self.document, owner = self})
         self:log('Gamepad %d joined.', pad)
     end
     self.time = self.time + dt
     local joined = 0
     for _, seat in ipairs(self.seats) do
-        local dx, dy = seat.map:vector('move')
+        local dx, dy = 0, 0
+        if seat.user then
+            dx, dy = seat.user.actions:vector('move')
+        end
         seat.x = math.max(-1, math.min(1, seat.x + dx * dt))
         seat.y = math.max(-1, math.min(1, seat.y + dy * dt))
         seat.moving = math.abs(dx) + math.abs(dy) > 0.1
@@ -92,14 +86,14 @@ end
 
 function Players:fixedUpdate(step)
     for _, seat in ipairs(self.seats) do
-        seat.mask = seat.map:stepButtons(kButtons)
+        seat.mask = seat.user and seat.user.actions:stepButtons(kButtons)
     end
 end
 
 function Players:drawSeat(index, seat, rect)
     local x, y, width, height = rect[1], rect[2], rect[3], rect[4]
     local color = kColors[index]
-    local waiting = seat.waiting
+    local waiting = seat.user and seat.user.lost
     graphics2d.drawShape(rect, {radius = 18, color = seat.joined and '#FF1F2433' or '#FF1A1E28', borderWidth = seat.joined and 3 or 2, borderColor = waiting and Test.red or (seat.joined and color or Test.line)})
     graphics2d.drawShape({x + 16, y + 16, 34, 34}, {kind = 'ellipse', color = seat.joined and color or '#FF3A4258', borderWidth = 2, borderColor = prompts.ink, layer = 2})
     graphics2d.drawText(prompts.font(), tostring(index), x + 33, y + 33, {size = 20, color = prompts.ink, anchor = {0.5, 0.5}, layer = 3})
@@ -121,7 +115,7 @@ function Players:drawSeat(index, seat, rect)
     graphics2d.drawShape({cx - size * 0.3, feet - size * 0.06, size * 0.6, size * 0.12}, {kind = 'ellipse', color = color, borderWidth = 2, borderColor = prompts.ink, layer = 2})
     local frames = seat.moving and kRunFrames or kIdleFrames
     local frame = frames[math.floor(self.time * (seat.moving and 14 or 6)) % #frames + 1]
-    local dash = seat.map:down('dash')
+    local dash = seat.user.actions:down('dash')
     graphics2d.draw(self.walker, cx, feet - (jump and size * 0.2 or 0), {source = {frame % 8 * 256, frame // 8 * 256, 256, 256}, width = size, height = size, pivotY = kFeet, flipHorizontal = seat.facing < 0, flash = dash and '#66FFFFFF' or nil, layer = 3})
 end
 

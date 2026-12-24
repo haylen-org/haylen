@@ -1,5 +1,6 @@
 -- Behavior graphs: two copies of one cottage whose glTF file brings a graph of KHR_interactivity, a small program that opens the door that a press reaches, lights the lamp and turns the weather vane, with no code of the test for any of it. The test hands the graphs the rays of the presses and of the pointer with `graphics3d.selectNode` and `graphics3d.hoverNode`, sends the event `lamp:set` and hears the events that the graphs send, and sets the variable `wind` of the vanes. Each copy runs a graph of its own, so a door opens in one cottage and stays closed in the other. The test first presses a door and rests a pointer on it by itself, until the person acts.
 local assets = require('haylen.assets')
+local audio = require('haylen.audio')
 local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
 local input = require('haylen.input')
@@ -35,7 +36,8 @@ local root = assets.load('models-3d/signal-cottage.glb'):instantiate(tree)
 local behavior = graphics3d.behavior(root:component('behavior3d'))
 graphics3d.selectNode(world, camera:ray(x, y))
 behavior:emit('lamp:set', {on = true})
-behavior:on('door:moved', function(event) print(event.open) end, {owner = self})]]
+behavior:on('door:moved', function(event) print(event.open) end, {owner = self})
+graphics3d.addBehaviorOperation('SAMPLE_bell', 'bell/ring', bell, {owner = self})  -- A node of the app.]]
 
 function BehaviorGraphs:enter()
     self.results = Results(self.entry.code)
@@ -43,7 +45,19 @@ function BehaviorGraphs:enter()
     self.results:set('press', 'waiting', 'A ray that reaches a door runs the graph of its cottage', 'The door waits for its press.')
     self.results:set('hover', 'waiting', 'A pointer over a door reaches the graph', 'The pointer waits.')
     self.results:set('copies', 'waiting', 'Each copy keeps the state of its own graph', 'The lamp waits for its event.')
-    self.clock, self.step = 0, 1
+    self.results:set('bell', 'waiting', 'The graph runs an operation that the app adds', 'The bell waits for a door.')
+    self.chime = assets.load('audio/ui/confirm.ogg')
+    self.clock, self.step, self.rings = 0, 1, 0
+    -- The graph of the file runs `bell/ring` once its door stopped. Only the app knows this operation, so it says what the operation reads and does.
+    graphics3d.addBehaviorOperation('SAMPLE_bell', 'bell/ring', {
+        inputs = {{id = 'open', type = 'bool'}},
+        entries = {'in'},
+        flows = {'out'},
+        run = function(call)
+            self:ring(call:input('open'))
+            call:follow('out')
+        end,
+    }, {owner = self})
     self.last = 'The graphs wait for a press.'
 
     local model = assets.load(BehaviorGraphs.file)
@@ -64,7 +78,7 @@ function BehaviorGraphs:enter()
     self:look({bounds = m.box3d({-2.8, 0, -1.35}, {2.8, 2.3, 1.35})})
     self:ground()
     self:frame({
-        hint = 'The model file holds the program that opens a door, lights a lamp and turns the vane. Each cottage runs a copy of its own, so press a door or a lamp and only that cottage answers.',
+        hint = 'The model file holds the program that opens a door, lights a lamp and turns the vane. Each cottage runs a copy of its own, so press a door or a lamp and only that cottage answers. A door that stops rings a bell that only the app knows.',
         act = 'Press a door or a lamp',
         controls = {
             ui.toggle{id = 'lampLeft', text = 'Lamp of the left cottage', checked = false, onChange = function(event) self:lightLamp(1, event.checked) end},
@@ -129,6 +143,13 @@ function BehaviorGraphs:hearDoor(index, open)
     self.results:set('press', 'pass', 'A ray that reaches a door runs the graph of its cottage', string.format('The %s door stopped %s, and the graph said so.', self.cottages[index].text:lower(), open and 'open' or 'closed'))
 end
 
+-- Rings the bell of the app, higher for a door that opened than for one that closed.
+function BehaviorGraphs:ring(open)
+    self.rings = self.rings + 1
+    audio.play(self.chime, {bus = 'ui', pitch = open and 1.2 or 0.9})
+    self.results:set('bell', 'pass', 'The graph runs an operation that the app adds', string.format('Ring %d of the bell came from a door that %s.', self.rings, open and 'opened' or 'closed'))
+end
+
 function BehaviorGraphs:hearPointer(index, over)
     self.cottages[index].over = over
     self.results:set('hover', 'pass', 'A pointer over a door reaches the graph', string.format('The graph of the %s cottage heard the pointer and changed the paint of its door.', self.cottages[index].text:lower()))
@@ -177,6 +198,7 @@ function BehaviorGraphs:showCode()
         string.format("behavior:emit('lamp:set', {on = %s})", right:variable('lit')),
         string.format("behavior:setVariable('wind', %.1f)", left:variable('wind')),
         string.format("print(behavior:variable('open')) -- %s", left:variable('open')),
+        "graphics3d.addBehaviorOperation('SAMPLE_bell', 'bell/ring', bell, {owner = self})",
     }, '\n')
     if text ~= self.shownCode then
         self.shownCode = text
@@ -203,7 +225,7 @@ function BehaviorGraphs:update(dt)
         Stage3D.setLabel(cottage.label, string.format('[color=%s]%s[/color]\nDoor %s, lamp %s', cottage.over and Test.warm or Test.ink, cottage.text, door, lamp))
     end
     self:showCode()
-    self:status(self.last)
+    self:status(string.format('%s Rings of the bell of the app: %d.', self.last, self.rings))
 end
 
 return BehaviorGraphs

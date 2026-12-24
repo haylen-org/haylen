@@ -23,7 +23,10 @@ Cones.gap = math.rad(1)
 Cones.tolerance = 1e-6
 
 -- The debug drawings that the test switches.
-Cones.drawings = {'lights3d', 'shadows3d'}
+Cones.drawings = {'lights3d', 'shadows3d', 'lightHeights3d'}
+
+-- The debug drawing that the test adds, the height of each light over the plinth.
+Cones.heightColor = m.color('#FF7DE08A')
 
 -- The rings lie this far above the plinth, so they draw over its grid.
 Cones.ringLift = 0.005
@@ -66,6 +69,14 @@ function Cones:enter()
         self.shown[name] = debugging.drawing(name)
     end
 
+    graphics3d.addDebugDrawer('lightHeights3d', function(draw)
+        for _, light in ipairs({self.spot, self.lamp}) do
+            local at = light.position
+            draw:line(at, m.vec3(at.x, 0, at.z), Cones.heightColor, {depthTest = false})
+            draw:text(m.vec3(at.x, at.y / 2, at.z), string.format('%.1f m', at.y), Cones.heightColor)
+        end
+    end, {owner = self})
+
     self:addHandle({id = 'spot', text = 'Spot', color = Test.warm, box = Cones.spotReach, get = function() return self.spot.position end, set = function(point) self:moveLight(self.spot, point) end})
     self:addHandle({id = 'lamp', text = 'Lamp', color = Test.accent, box = Cones.lampReach, get = function() return self.lamp.position end, set = function(point) self:moveLight(self.lamp, point) end})
     self:frame({
@@ -77,6 +88,7 @@ function Cones:enter()
             ui.formField{label = 'Range of the lamp in meters', ui.slider{id = 'lampRange', min = 0.3, max = 5, step = 0.1, value = 2.5, showValue = true, onChange = function(event) self:reach(self.lamp, event.value) end}},
             ui.checkbox{id = 'shapes', text = 'Shapes of the lights', checked = self.shown.lights3d, onChange = function(event) debugging.setDrawing('lights3d', event.checked) end},
             ui.checkbox{id = 'volume', text = 'Shadow volume of the spot', checked = self.shown.shadows3d, onChange = function(event) debugging.setDrawing('shadows3d', event.checked) end},
+            ui.checkbox{id = 'heights', text = 'Heights of the lights, a drawing of the app', checked = self.shown.lightHeights3d, onChange = function(event) self:showHeights(event.checked) end},
         },
     })
 end
@@ -151,6 +163,13 @@ function Cones:placeLights()
     self:showLights()
 end
 
+-- Turns the drawing of the test on or off, which the card then shows.
+function Cones:showHeights(shown)
+    self.heights = shown
+    debugging.setDrawing('lightHeights3d', shown)
+    self:showLights()
+end
+
 -- The card shows both lights with the values on screen.
 function Cones:showLights()
     local spot, lamp = self.spot, self.lamp
@@ -160,6 +179,10 @@ function Cones:showLights()
         string.format("local lamp = world:addLight({type = 'point', intensity = 12, range = %.1f})", lamp.range),
         "debugging.setDrawing('lights3d', true)  -- The shapes of the lights.",
     }
+    if self.heights then
+        lines[#lines + 1] = "graphics3d.addDebugDrawer('lightHeights3d', function(draw) draw:line(at, floor, green) end)"
+        lines[#lines + 1] = "debugging.setDrawing('lightHeights3d', true)  -- A drawing of the app."
+    end
     self:setCode(table.concat(lines, '\n'))
 end
 

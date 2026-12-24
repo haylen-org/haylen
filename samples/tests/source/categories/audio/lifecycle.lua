@@ -17,7 +17,8 @@ haylen.setLifecycle({muteOnFocusLoss = true, halt = 'background'})
 events.on('audioInterrupted', function() showPaused() end, {owner = self})  -- Every voice paused.
 events.on('audioResumed', function() hidePaused() end, {owner = self})
 events.on('audioRouteChanged', function() audio.pauseAll() end, {owner = self})  -- Headphones were unplugged.
-print(haylen.appState(), audio.interrupted(), audio.outputAvailable())]]
+print(haylen.appState(), audio.interrupted(), audio.outputAvailable())
+local call = audio.addSessionRequest({category = 'playback', yield = 'duck'}, {owner = self})  -- Lowers the mix.]]
 
 local kEvents = {
     audioInterrupted = Test.red,
@@ -65,6 +66,7 @@ function Lifecycle:enter()
     local controls = {
         ui.button{id = 'chime', text = 'Play a chime', variant = 'primary', onClick = function() audio.play(sounds.get('audio/ui/confirm.ogg'), {bus = 'ui'}) end},
         ui.toggle{id = 'mute', text = 'Mute while not active', checked = self.saved.muteOnFocusLoss, onChange = function(event) haylen.setLifecycle({muteOnFocusLoss = event.checked}) end},
+        ui.toggle{id = 'voice', text = 'Make room for a voice', onChange = function(event) self:makeRoom(event.checked) end},
         ui.label{text = 'Halt the app', font = 'caption'},
         ui.segmentedControl{id = 'halt', accessibilityLabel = 'Halt the app', items = {{id = 'never', text = 'Never'}, {id = 'background', text = 'In the background'}, {id = 'inactive', text = 'While not active'}}, selected = self.saved.halt, onChange = function(event) haylen.setLifecycle({halt = event.value}) end},
     }
@@ -72,6 +74,19 @@ function Lifecycle:enter()
         controls[#controls + 1] = ui.label{text = note, color = 'textMuted', font = 'caption'}
     end
     self:frame({hint = 'Switch to another app or tab, take a call or unplug headphones while the music plays.', code = Lifecycle.code, focus = 'chime', controls = controls})
+end
+
+-- Adds a request to the audio session, under which the mixer lowers the whole mix as a guide that speaks over the music asks, or ends it.
+function Lifecycle:makeRoom(wanted)
+    if self.request then
+        self.request:disconnect()
+        self.request = nil
+    end
+    if wanted then
+        self.request = audio.addSessionRequest({category = 'playback', yield = 'duck'}, {owner = self})
+    end
+    local session = audio.session()
+    self.log:add(self.clock, string.format('The session is "%s" and the mixer yields "%s".', session.category, session.yield), Test.ink)
 end
 
 function Lifecycle:exit()

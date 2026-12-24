@@ -2,6 +2,7 @@
 local assets = require('haylen.assets')
 local content = require('haylen.content')
 local haylen = require('haylen')
+local timer = require('haylen.timer')
 local ui = require('haylen.ui')
 
 local Test = require('harness.test')
@@ -12,17 +13,57 @@ local OnDemand = haylen.class('OnDemand', Test)
 OnDemand.maps = {
     {path = 'delivery/later/island.json', name = 'Island'},
     {path = 'delivery/later/reef.json', name = 'Reef'},
+    {path = 'delivery/boat/lagoon.json', name = 'Lagoon', boat = true},
 }
+-- The map that the source of the app brings, and the seconds its boat takes.
+OnDemand.cargo = 'delivery/boat/lagoon.json'
+OnDemand.sailing = 1.5
 OnDemand.icons = {cloud = 'delivery/icons/cloud.svg', device = 'delivery/icons/device.svg'}
 
+-- Whether a map is on the device: the source of the app answers for its cargo and the content manager for every other file.
+function OnDemand:isLocal(path)
+    if path == OnDemand.cargo then
+        return self.landed
+    end
+    return content.isLocal(path)
+end
+
+-- Brings the files that a load misses. The cargo sails for a moment, as a download from a service of the app would, and the other files come as `haylen.json` delivers them.
+function OnDemand:acquire(paths, progress, done)
+    haylen.spawn(function()
+        for _, path in ipairs(paths) do
+            if path == OnDemand.cargo then
+                for step = 1, 10 do
+                    timer.waitAsync(OnDemand.sailing / 10):await()
+                    progress(step / 10)
+                end
+                self.landed = true
+            else
+                local _, failure = content.prefetchAsync({path}, function(bytes) progress(bytes.receivedBytes / bytes.totalBytes) end):await()
+                if failure then
+                    done(tostring(failure))
+                    return
+                end
+            end
+        end
+        done()
+    end, {owner = self})
+end
+
 function OnDemand:enter()
+    self.landed = false
+    assets.addSource({
+        isLocal = function(path) return self:isLocal(path) end,
+        acquire = function(paths, progress, done) self:acquire(paths, progress, done) end,
+    }, {owner = self})
     self.mapView = MapView()
     self:frame{
         code = [[
 local ok, failure = pcall(assets.json, path)  -- Refuses a map that is not on the device.
 local map, err = assets.loadAsync(path):await()  -- Brings the map first.
-print(content.isLocal(path))]],
-        hint = 'Pick a map to load it the synchronous way and then the asynchronous way. A cloud marks a map that is not on the device yet.',
+print(content.isLocal(path))
+assets.addSource({isLocal = hasLanded, acquire = sail}, {owner = self})  -- Another way for files to come.]],
+        hint = 'Pick a map to load it the synchronous way and then the asynchronous way. A cloud marks a map that is not on the device yet, and the boat of the app brings the lagoon.',
         focus = 'maps',
         controls = {
             ui.sectionTitle{text = 'Maps delivered on demand'},
@@ -45,8 +86,8 @@ end
 function OnDemand:items()
     local items = {}
     for index, map in ipairs(OnDemand.maps) do
-        local here = content.isLocal(map.path)
-        items[index] = {id = map.path, text = map.name, caption = here and 'On the device' or 'Comes when asked for', image = here and OnDemand.icons.device or OnDemand.icons.cloud, iconColor = false}
+        local here = self:isLocal(map.path)
+        items[index] = {id = map.path, text = map.name, caption = here and 'On the device' or map.boat and 'Comes with the boat of the app' or 'Comes when asked for', image = here and OnDemand.icons.device or OnDemand.icons.cloud, iconColor = false}
     end
     return items
 end

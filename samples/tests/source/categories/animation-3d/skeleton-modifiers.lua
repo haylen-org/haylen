@@ -54,6 +54,7 @@ Modifiers.tailItems = {
     {id = 'fabrik', text = 'FABRIK'},
     {id = 'jacobian', text = 'Damped least squares'},
     {id = 'spline', text = 'Spline'},
+    {id = 'wag', text = 'Wag of the app'},
 }
 
 -- The description of the tail for each kind: the springs swing under gravity and keep out of the thighs, and the solvers reach the goal, the turning ones within a cone at every joint.
@@ -66,6 +67,7 @@ Modifiers.tails = {
     fabrik = {kind = 'fabrik', root = 'Tail1', tip = 'TailEnd'},
     jacobian = {kind = 'jacobian', root = 'Tail1', tip = 'TailEnd', damping = 0.1, limits = {Tail2 = {cone = 0.9}, Tail3 = {cone = 0.9}, Tail4 = {cone = 0.9}}},
     spline = {kind = 'spline', root = 'Tail1', tip = 'TailEnd'},
+    wag = {kind = 'wag', bones = {'Tail1', 'Tail2', 'Tail3', 'Tail4'}, swing = 0.35, speed = 7},
 }
 
 Modifiers.feet = {kind = 'footPlacement', hips = 'Hips', legs = {
@@ -82,7 +84,23 @@ Modifiers.fade = 0.3
 Modifiers.footTolerance = 0.02
 Modifiers.lookTolerance = math.rad(2)
 
+-- Makes a modifier of the kind `wag`, which the app adds: it turns each bone of a chain from side to side around the up axis, a little later than the bone before it.
+function Modifiers.wag(description)
+    local time = 0
+    return {
+        apply = function(pose)
+            time = time + pose.deltaSeconds
+            for index, name in ipairs(description.bones) do
+                pose:rotateModel(pose:findBone(name), m.fromAxisAngle(m.up(), math.sin(time * description.speed - index * 0.7) * description.swing))
+            end
+        end,
+        reset = function() time = 0 end,
+        moving = function() return true end,
+    }
+end
+
 function Modifiers:enter()
+    animation3d.addModifierKind('wag', Modifiers.wag, {owner = self})
     self.tailKind = 'springBones'
     self.clip = 'wave'
     self.ballPoint = m.vec3(0.7, 1.45, 0.8)
@@ -163,10 +181,15 @@ function Modifiers.skeleton()
     return animation3d.newSkeleton(bones)
 end
 
+-- Whether the tail reaches for its goal, which the springs and the wag of the app leave alone.
+function Modifiers:reachesGoal()
+    return self.tailKind ~= 'springBones' and self.tailKind ~= 'wag'
+end
+
 -- Adds the tail of the kind that the stepper picks as the last modifier, so it moves the tail after the feet moved the hips.
 function Modifiers:addTail()
     local target = nil
-    if self.tailKind ~= 'springBones' then
+    if self:reachesGoal() then
         target = self.goalPoint
     end
     self.tail = self.animator:addModifier('tail', Modifiers.tails[self.tailKind], {target = target})
@@ -210,7 +233,7 @@ end
 
 function Modifiers:moveGoal(point)
     self.goalPoint = point
-    if self.tailKind ~= 'springBones' then
+    if self:reachesGoal() then
         self.tail.target = point
     end
 end
@@ -230,6 +253,7 @@ function Modifiers:source()
         fabrik = "{kind = 'fabrik', root = 'Tail1', tip = 'TailEnd'}, {target = goal}",
         jacobian = "{kind = 'jacobian', root = 'Tail1', tip = 'TailEnd', damping = 0.1}, {target = goal}",
         spline = "{kind = 'spline', root = 'Tail1', tip = 'TailEnd'}, {target = goal}",
+        wag = "{kind = 'wag', bones = {'Tail1', 'Tail2', 'Tail3', 'Tail4'}, swing = 0.35, speed = 7}",
     }
     local lines = {
         string.format("animator.clip = '%s'", self.clip),
@@ -239,6 +263,9 @@ function Modifiers:source()
         "animator:addModifier('reach', {kind = 'twoBone', upper = 'UpperArmL', middle = 'ForearmL', ['end'] = 'HandL'}, {target = ball})",
         string.format("animator:addModifier('tail', %s)", tails[self.tailKind]),
     }
+    if self.tailKind == 'wag' then
+        table.insert(lines, #lines, "animation3d.addModifierKind('wag', function(description) return {apply = turnBones} end)  -- A kind of the app.")
+    end
     for _, name in ipairs({'feet', 'look', 'reach'}) do
         if not self.toggles[name] then
             lines[#lines + 1] = string.format("animator:fadeModifier('%s', 0, %.1f)", name, Modifiers.fade)
@@ -250,7 +277,7 @@ end
 function Modifiers:render()
     self.meshes:place()
     self.ball.transform = m.compose(self.ballPoint, nil, {0.14, 0.14, 0.14})
-    self.goal.visible = self.tailKind ~= 'springBones'
+    self.goal.visible = self:reachesGoal()
     self.goal.transform = m.compose(self.goalPoint, nil, {0.1, 0.1, 0.1})
     Modifiers.super.render(self)
 end

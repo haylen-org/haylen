@@ -38,6 +38,14 @@ class ModelFiles:
         "event/onHoverIn": {"hoveredNode": "ref", "controllerIndex": "int", "event": "ref"},
         "event/onHoverOut": {"hoveredNode": "ref", "controllerIndex": "int", "event": "ref"},
     }
+    # The values that an operation of an extension reads, and the extension that defines each operation outside `KHR_interactivity`.
+    BEHAVIOR_INPUTS: ClassVar[dict[str, dict[str, str]]] = {"bell/ring": {"open": "bool"}}
+    BEHAVIOR_EXTENSIONS: ClassVar[dict[str, str]] = {
+        "event/onSelect": "KHR_node_selectability",
+        "event/onHoverIn": "KHR_node_hoverability",
+        "event/onHoverOut": "KHR_node_hoverability",
+        "bell/ring": "SAMPLE_bell",
+    }
     # The two values that each channel of the WebP image takes, and its colors by letter.
     WEBP_COLORS: ClassVar[dict[str, tuple[int, int, int]]] = {
         "s": (60, 200, 230),
@@ -444,9 +452,11 @@ class ModelFiles:
     def behavior_node(graph: dict, operation: str, configuration: dict | None = None, **values: object) -> int:
         """Adds a node of an operation to a behavior graph and returns its index. Each value is the index of the node whose result `value` it reads, a pair of a node and the name of its result, or a value of `behavior_value`."""
         declaration: dict = {"op": operation}
-        if operation in ModelFiles.BEHAVIOR_OUTPUTS:
-            declaration["extension"] = "KHR_node_selectability" if operation == "event/onSelect" else "KHR_node_hoverability"
-            declaration["outputValueSockets"] = {name: ModelFiles.behavior_value(kind) for name, kind in ModelFiles.BEHAVIOR_OUTPUTS[operation].items()}
+        if operation in ModelFiles.BEHAVIOR_EXTENSIONS:
+            declaration["extension"] = ModelFiles.BEHAVIOR_EXTENSIONS[operation]
+        for sockets, kinds in (("inputValueSockets", ModelFiles.BEHAVIOR_INPUTS), ("outputValueSockets", ModelFiles.BEHAVIOR_OUTPUTS)):
+            if operation in kinds:
+                declaration[sockets] = {name: ModelFiles.behavior_value(kind) for name, kind in kinds[operation].items()}
         if declaration not in graph["declarations"]:
             graph["declarations"].append(declaration)
         node: dict = {"declaration": graph["declarations"].index(declaration)}
@@ -467,7 +477,7 @@ class ModelFiles:
 
     @staticmethod
     def signal_graph(door: int, lamp: int, vane: int, paint: int, glow: int) -> dict:
-        """Returns the behavior graph of the signal cottage. A press on the door swings it on its hinge and reports it once it stops, a press on the lamp or the event `lamp:set` lights it, a pointer over the door brightens its paint, and the vane turns at the speed of the variable `wind`."""
+        """Returns the behavior graph of the signal cottage. A press on the door swings it on its hinge and reports it once it stops, a press on the lamp or the event `lamp:set` lights it, a pointer over the door brightens its paint, a door that stopped rings the bell that the app adds, and the vane turns at the speed of the variable `wind`."""
         value, node = ModelFiles.behavior_value, ModelFiles.behavior_node
         graph: dict = {
             "name": "signals",
@@ -500,7 +510,8 @@ class ModelFiles:
         swing = node(graph, "pointer/interpolate", {"pointer": f"/nodes/{door}/rotation", "type": kind("float4")}, value=hinge, duration=value("float", 0.7), **eased)
         report = node(graph, "event/send", {"event": door_moved}, open=opened)
         ModelFiles.behavior_flow(graph, press, store, swing)
-        ModelFiles.behavior_flow(graph, swing, report, socket="done")
+        bell = node(graph, "bell/ring", open=opened)
+        ModelFiles.behavior_flow(graph, swing, report, bell, socket="done")
 
         # The press turns the lamp over and the event of the app sets it, and both go on to the glow of the glass and the light around it.
         touch = node(graph, "event/onSelect", {"nodeIndex": lamp})
@@ -543,7 +554,7 @@ class ModelFiles:
     def signal_cottage_file(files: dict) -> None:
         """Adds the signal cottage, whose door hangs on its hinge in front of a warm room, with a lamp on a post beside it and a weather vane on its roof, which the behavior graph of the file moves and lights."""
         builder = GltfScene()
-        builder.document["extensionsUsed"] = ["KHR_interactivity", "KHR_lights_punctual", "KHR_node_hoverability", "KHR_node_selectability"]
+        builder.document["extensionsUsed"] = ["KHR_interactivity", "KHR_lights_punctual", "KHR_node_hoverability", "KHR_node_selectability", "SAMPLE_bell"]
         grass = builder.material("Grass", "#7CC56B", 1.0)
         walls = builder.material("Walls", "#F6E7C8", 0.85)
         roof = builder.material("Roof", "#4F7FA8", 0.7)

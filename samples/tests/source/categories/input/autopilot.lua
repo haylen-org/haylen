@@ -16,7 +16,9 @@ local pad = input.addGamepad({name = 'Autopilot', owner = self, onRumble = funct
 pad:write({buttons = {south = firing}, axes = {leftX = math.cos(t), leftY = math.sin(t)}})
 local mx, my = input.vector('move')
 input.rumble(pad.index, {low = 0.8, high = 0.3, seconds = 0.4})
-input.emit({{type = 'character', character = 'H'}})]]
+input.emit({{type = 'character', character = 'H'}})
+local source = input.addActionSource('move', {'wheel'}, {owner = self})  -- Drives the action without a device.
+source:update(0, {math.cos(t), math.sin(t)})]]
 
 local kSpeed = 420
 local kShipSize = 120
@@ -44,6 +46,10 @@ function Autopilot:enter()
         controls = {
             ui.toggle{id = 'flying', text = 'Autopilot flies', checked = true, onChange = function(event)
                 self.flying = event.checked
+                event.gui:command('stage', 'focus')
+            end},
+            ui.toggle{id = 'source', text = 'Fly by a source of the action', onChange = function(event)
+                self:steerAction(event.checked)
                 event.gui:command('stage', 'focus')
             end},
             ui.button{id = 'rumble', text = 'Rumble the autopilot', onClick = function(event)
@@ -79,16 +85,36 @@ function Autopilot:resize(area)
     self.y = self.y or area.height / 2
 end
 
+-- Adds a source of the action `move`, as a system that keeps bindings of its own does, or takes it out. While it is there, the stick of the virtual gamepad rests and the action reads the source.
+function Autopilot:steerAction(wanted)
+    if self.source then
+        self.source:remove()
+        self.source = nil
+    end
+    if wanted then
+        self.source = input.addActionSource('move', {'wheel'}, {owner = self})
+        self.journal:add('A source of the action flies the ship.', Test.accent)
+    end
+end
+
 -- Writes the whole state of the virtual gamepad once in every frame: a stick that turns in a circle and the south button that fires now and then. It holds still while the greeting types, so its stick never moves the focus away from the field.
 function Autopilot:writePad(dt)
     if not self.flying or self.typing then
         self.pad:write({})
+        if self.source then
+            self.source:update(0, {0, 0})
+        end
         return
     end
     self.clock = self.clock + dt
     local angle = self.clock * kTurn
     local firing = self.clock % kFireEvery < 0.1
-    self.pad:write({buttons = {south = firing}, axes = {leftX = math.cos(angle), leftY = math.sin(angle)}})
+    local stick = {leftX = math.cos(angle), leftY = math.sin(angle)}
+    if self.source then
+        self.source:update(0, {stick.leftX, stick.leftY})
+        stick = {}
+    end
+    self.pad:write({buttons = {south = firing}, axes = stick})
 end
 
 -- Emits one character of the greeting in each frame, as a person types, and gives the focus back to the play area once the greeting is whole.

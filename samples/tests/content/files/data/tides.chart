@@ -1,0 +1,9 @@
+{
+    "harbor": "Palm Cove",
+    "tides": [
+        {"at": "04:10", "height": 0.3},
+        {"at": "10:25", "height": 1.8},
+        {"at": "16:40", "height": 0.4},
+        {"at": "22:55", "height": 1.7}
+    ]
+}

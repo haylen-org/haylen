@@ -11,6 +11,8 @@ local Package = haylen.class('Package', Test)
 
 Package.code = [[
 local paths = assets.list('files/data')
+assets.addExtensions('json', {'.chart'}, {owner = self})  -- Charts of the app load as JSON.
+local tides = assets.load('files/data/tides.chart')
 local notes = assets.text('files/data/notes.txt')
 local islands = assets.json('files/data/islands.json')
 local magic, version, width, height = string.unpack('<c4I2I2I2', assets.bytes('files/data/level.bin'))]]
@@ -21,7 +23,7 @@ Package.folder = 'files/data'
 Package.missing = 'files/data/missing.txt'
 
 -- The icon of each kind of file, and of the file that is missing.
-Package.icons = {txt = 'files/icons/text.svg', json = 'files/icons/data.svg', bin = 'files/icons/binary.svg', missing = 'files/icons/missing.svg'}
+Package.icons = {txt = 'files/icons/text.svg', json = 'files/icons/data.svg', chart = 'files/icons/data.svg', bin = 'files/icons/binary.svg', missing = 'files/icons/missing.svg'}
 
 -- The tiles of the level format, one character per tile kind.
 Package.tiles = {[0] = '~', '.', '"', '^'}
@@ -52,6 +54,9 @@ Package.readers = {
     json = {call = "assets.json('%s')", read = function(path)
         return json.encode(assets.json(path), {pretty = true})
     end},
+    chart = {call = "assets.load('%s')", read = function(path)
+        return json.encode(assets.load(path), {pretty = true})
+    end},
     bin = {call = "assets.bytes('%s')", read = Package.readLevel},
 }
 
@@ -62,6 +67,7 @@ function Package:init(entry)
 end
 
 function Package:enter()
+    assets.addExtensions('json', {'.chart'}, {owner = self})
     local items = {}
     for index, path in ipairs(self.paths) do
         local present = assets.exists(path)

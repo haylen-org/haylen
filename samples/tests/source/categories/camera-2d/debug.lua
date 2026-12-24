@@ -18,7 +18,8 @@ overview.zoom, overview.position = {0.1, 0.1}, {0, 0}
 graphics2d.beginTarget(map, overview, {clear = '#FF2AA6BC', visibilityMask = 4})
 camera:drawDebug({layer = 10, visibility = 4})  -- The view and the limits of the main camera.
 rig:drawDebug({layer = 10, visibility = 4})  -- The free box and the target of its rig.
-ui.setImage('@overview', map)  -- The panel shows the target of the overview.]]
+ui.setImage('@overview', map)  -- The panel shows the target of the overview.
+graphics2d.addCanvasOverlay(function(kind) drawAxes(kind) end)  -- Over every canvas as it closes.]]
 
 -- The overview renders the island at a tenth of its size into a target that the panel shows.
 Debug.zoom = 0.1
@@ -53,6 +54,7 @@ function Debug:enter()
     for index, entry in ipairs(Debug.legend) do
         legend[index] = ui.statusIndicator{text = entry[1], tone = 'accent', style = {colors = {accent = entry[2]}}}
     end
+    graphics2d.addCanvasOverlay(function(kind) self:drawAxes(kind) end, {owner = self})
     self:loadActions(actions)
     self:frame{
         hint = 'Walk with WASD, the arrows, the left stick or by holding the mouse button or a finger. The overview beside the view shows what the main camera does, in the colors of its legend.',
@@ -61,6 +63,9 @@ function Debug:enter()
         controls = {
             ui.toggle{id = 'main', text = 'Draw on the main view too', onChange = function(event)
                 self.onMain = event.checked
+            end},
+            ui.toggle{id = 'axes', text = 'Axes of the world on both cameras', onChange = function(event)
+                self.axes = event.checked
             end},
             ui.sectionTitle{text = 'Overview of the island'},
             ui.image{image = Debug.image, height = Debug.imageHeight, fit = 'contain', radius = 12, align = 'stretch'},
@@ -72,6 +77,17 @@ end
 function Debug:exit()
     Debug.super.exit(self)
     ui.removeImage(Debug.image)
+end
+
+-- Draws the axes of the world over the canvases that a camera of the island looks through, the view and the overview, and leaves those of the UI alone.
+function Debug:drawAxes(kind)
+    if not self.axes or kind == 'screen' then
+        return
+    end
+    local width = kind == 'target' and 3 / Debug.zoom or 4
+    local bounds = World.bounds
+    graphics2d.drawLine(bounds.x, 0, bounds.x + bounds.width, 0, width, '#FFFF6B5E')
+    graphics2d.drawLine(0, bounds.y, 0, bounds.y + bounds.height, width, '#FF6FDCA0')
 end
 
 function Debug:update(dt)
