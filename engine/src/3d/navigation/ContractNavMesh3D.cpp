@@ -1,13 +1,10 @@
 #include "3d/navigation/ContractNavMesh3D.hpp"
 
-#include <stdexcept>
 #include <string>
 #include <utility>
 
 #include "3d/navigation/ContractCrowd3D.hpp"
 #include "3d/navigation/ContractTypes3D.hpp"
-#include "core/ContractFailure.hpp"
-#include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Result.hpp"
 
@@ -148,32 +145,23 @@ void ContractNavMesh3D::rebuild(std::shared_ptr<const SourceGeometry3D> source, 
     client.rebuild(geometry, area);
 }
 
-// The mesh of a plugin spreads its rebuilds over the jobs of `haylen.core.Jobs` itself.
+// The mesh of a plugin spreads its rebuilds over the jobs of `haylen.core.Jobs` itself. Those whose wait the plugin let go hear so here.
 void ContractNavMesh3D::update(core::JobSystem*) {
     client.update();
+    waits.deliver();
 }
 
-// A failure that the ended owner no longer hears becomes an error of the engine, as one that nothing waits for does.
 void ContractNavMesh3D::whenUpToDate(std::function<void(core::Result<void>)> callback, core::Lifetime owner) {
-    // clang-format off
-    std::function<void(const NavMesh3DClient::Settled&)> settle = [callback = std::move(callback), owner = std::move(owner)](const NavMesh3DClient::Settled& settled) {
-        const bool failed = core::ContractFailure::isGiven(settled.code, settled.message);
-        if (!owner.isEnded()) {
-            callback(failed ? core::Result<void>(core::ContractFailure::read(settled.code, std::string(settled.message))) : core::Result<void>());
-        } else if (failed) {
-            throw std::runtime_error(core::ContractFailure::read(settled.code, std::string(settled.message)).message);
-        }
-    };
-    // clang-format on
-    client.whenUpToDate(core::ContractCallback::make(std::move(settle)));
+    client.whenUpToDate(waits.wait<NavMesh3DClient::Settled>(std::move(callback), std::move(owner)));
 }
 
 std::size_t ContractNavMesh3D::getPendingTileCount() const noexcept {
     return client.getCounts().pendingTiles;
 }
 
+// A mesh that still owes an answer is not up to date, so whoever keeps it until then updates it once more.
 bool ContractNavMesh3D::isUpToDate() const noexcept {
-    return client.getCounts().upToDate;
+    return !waits.isPending() && client.getCounts().upToDate;
 }
 
 NavMesh3D::Triangles ContractNavMesh3D::getTriangles() const {

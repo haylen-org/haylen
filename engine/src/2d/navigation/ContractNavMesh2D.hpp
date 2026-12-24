@@ -11,6 +11,7 @@
 #include "haylen/2d/navigation/NavMesh2DClient.hpp"
 #include "haylen/2d/navigation/NavMeshBackend2D.hpp"
 #include "haylen/core/Result.hpp"
+#include "navigation/UpdateWaits.hpp"
 
 namespace haylen::navigation2d {
 
@@ -67,6 +68,7 @@ class ContractNavMesh2D final : public NavMeshBackend2D {
     math::Rect2D bounds;
     std::size_t tileCount = 0;
     std::vector<std::string> areas;
+    navigation::UpdateWaits waits;
 };
 
 } // namespace haylen::navigation2d

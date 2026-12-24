@@ -11,6 +11,7 @@
 #include "haylen/3d/navigation/NavMesh3DClient.hpp"
 #include "haylen/3d/navigation/NavMeshBackend3D.hpp"
 #include "haylen/core/Result.hpp"
+#include "navigation/UpdateWaits.hpp"
 
 namespace haylen::navigation3d {
 
@@ -67,6 +68,7 @@ class ContractNavMesh3D final : public NavMeshBackend3D {
     math::Box3D bounds;
     std::size_t tileCount = 0;
     std::vector<std::string> areas;
+    navigation::UpdateWaits waits;
 };
 
 } // namespace haylen::navigation3d

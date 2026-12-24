@@ -4,7 +4,9 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
+#include "3d/navigation/LentNavMesh3D.hpp"
 #include "PatrolPlugin.h"
 #include "haylen/3d/navigation/Agent3D.hpp"
 #include "haylen/3d/navigation/Agents3DClient.hpp"
@@ -17,10 +19,12 @@
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Names.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -132,6 +136,24 @@ TEST_F(NavMeshes3DServiceTest, AMeshOfABackendOfAPluginBecomesOneOfTheEngine) {
     EXPECT_EQ(releases, 0);
     mesh.release();
     EXPECT_EQ(releases, 1);
+}
+
+// A plugin that lets the wait for its mesh go without an answer fails it in the next frame, so no coroutine waits for that mesh.
+TEST_F(NavMeshes3DServiceTest, FailsTheWaitForAMeshWhosePluginLetsItGoWithoutAnAnswer) {
+    test::FakeNavigation3DNavMesh3D own;
+    own.answers.getCounts = [] { return NavMesh3DClient::Counts{.upToDate = true}; };
+    own.answers.whenUpToDate = [](HaylenCallback done) { core::ContractCallback(done).release(); };
+    const NavMesh3DClient mesh = app.engine().getClient<NavMeshes3DClient>().fromBackend(own.getClient());
+    const std::shared_ptr<NavMesh3D> held = LentNavMesh3D::find(mesh);
+    ASSERT_NE(held, nullptr);
+
+    std::vector<std::string> failures;
+    held->whenUpToDate([&failures](const core::Result<void>& result) { failures.push_back(result.isOk() ? "up to date" : result.getFailure().message); });
+    EXPECT_FALSE(held->isUpToDate()) << "The mesh still owes the answer.";
+    app.frames(2, kStep);
+    EXPECT_EQ(failures, std::vector<std::string>{"The navigation backend of a plugin let the wait for its mesh go without an answer."});
+    EXPECT_TRUE(held->isUpToDate());
+    mesh.release();
 }
 
 TEST_F(NavMeshes3DServiceTest, FailsInWordsForWhatTheWorldLacks) {
