@@ -55,11 +55,14 @@ void DataValidator::collect() {
                 checks[attribute.accessor].described |= compressed && !accessor.bufferView && !accessor.sparse;
             }
 
-            if (const std::optional<std::size_t> normals = primitive.findAttribute("NORMAL")) {
+            // The integers of quantized normals and tangents round every component, so only floats follow the rules of a unit vector and of a handedness.
+            const std::optional<std::size_t> normals = primitive.findAttribute("NORMAL");
+            if (normals && FormatNames::isFloating(document.accessors[*normals].componentType)) {
                 checks[*normals].normals = "the normals of " + owner;
             }
 
-            if (const std::optional<std::size_t> tangents = primitive.findAttribute("TANGENT")) {
+            const std::optional<std::size_t> tangents = primitive.findAttribute("TANGENT");
+            if (tangents && FormatNames::isFloating(document.accessors[*tangents].componentType)) {
                 checks[*tangents].tangents = "the tangents of " + owner;
             }
 

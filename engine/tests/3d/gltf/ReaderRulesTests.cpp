@@ -725,6 +725,17 @@ TEST_F(ReaderRulesTest, RefusesDataThatBreaksTheRulesOfItsUse) {
     // clang-format on
 }
 
+// The normals and tangents that `KHR_mesh_quantization` stores in integers may tell the bounds of what they store, and the rules of unit vectors never measure those integers.
+TEST_F(ReaderRulesTest, TakesQuantizedNormalsAndTangentsThatTellTheirBounds) {
+    // clang-format off
+    const auto bound = [](test::GltfFiles::File& file) {
+        file.document["accessors"][1].update({{"min", {-127, -127, -127}}, {"max", {127, 127, 127}}});
+        file.document["accessors"][2].update({{"min", {-127, 0, -127, 127}}, {"max", {127, 0, 127, 127}}});
+    };
+    // clang-format on
+    EXPECT_EQ(problemOfFile("mesh-quantized.glb", bound), std::nullopt);
+}
+
 // Sparse indices grow from one to the next and stay below the count of their accessor.
 TEST_F(ReaderRulesTest, RefusesSparseIndicesThatDoNotGrow) {
     // clang-format off
