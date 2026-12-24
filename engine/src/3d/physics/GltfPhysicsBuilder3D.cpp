@@ -141,8 +141,8 @@ void GltfPhysicsBuilder3D::addMovingBody(std::size_t node, std::vector<GltfPhysi
     body.shape = joinParts(node, parts, shapes);
     body.position = placement.transform.position;
     body.rotation = placement.transform.rotation;
-    body.linearVelocity = placement.transform.rotation.rotate(motion.linearVelocity);
-    body.angularVelocity = placement.transform.rotation.rotate(motion.angularVelocity);
+    body.linearVelocity = placement.transform.rotation.rotate({getSense(node, 0, false) * motion.linearVelocity.x, motion.linearVelocity.y, motion.linearVelocity.z});
+    body.angularVelocity = placement.transform.rotation.rotate({motion.angularVelocity.x, getSense(node, 1, true) * motion.angularVelocity.y, getSense(node, 2, true) * motion.angularVelocity.z});
     body.mass = motion.mass;
     body.inertia = motion.inertiaDiagonal;
     if (motion.centerOfMass) {
@@ -272,6 +272,11 @@ Joint3D::Options GltfPhysicsBuilder3D::describeJoint(std::size_t node, const Par
     joint.targetRotation = math::Quat::identity();
     for (const Parser::Limit& limit : kind.limits) {
         Parser::Limit turned = limit;
+        const std::vector<int>& limited = limit.angularAxes.empty() ? limit.linearAxes : limit.angularAxes;
+        if (limited.size() == 1 && getSense(node, limited[0], !limit.angularAxes.empty()) < 0.0F) {
+            turned = turnOver(limit);
+        }
+
         for (int& axis : turned.linearAxes) {
             axis = (axis - first + 3) % 3;
         }
@@ -286,6 +291,9 @@ Joint3D::Options GltfPhysicsBuilder3D::describeJoint(std::size_t node, const Par
     for (const Parser::Drive& drive : kind.drives) {
         Parser::Drive turned = drive;
         turned.axis = (drive.axis - first + 3) % 3;
+        const float sense = getSense(node, drive.axis, drive.type == Parser::Drive::Type::Angular);
+        turned.positionTarget = sense * drive.positionTarget.value_or(0.0F);
+        turned.velocityTarget = sense * drive.velocityTarget.value_or(0.0F);
         applyDrive(joint, turned, reversed);
     }
 
@@ -296,12 +304,26 @@ Joint3D::Options GltfPhysicsBuilder3D::describeJoint(std::size_t node, const Par
     return joint;
 }
 
+// The limit seen from the other way of its axis, whose missing end changes sides too.
+GltfPhysicsBuilder3D::Parser::Limit GltfPhysicsBuilder3D::turnOver(const Parser::Limit& limit) {
+    Parser::Limit turned = limit;
+    turned.min = limit.max ? std::optional(-*limit.max) : std::nullopt;
+    turned.max = limit.min ? std::optional(-*limit.min) : std::nullopt;
+    return turned;
+}
+
+// The mirror of a node stays on the first axis of its placement, so there a distance runs the other way and a turn the same way, while the turns around the other two axes run the other way.
+float GltfPhysicsBuilder3D::getSense(std::size_t node, int axis, bool angular) const {
+    const bool mirrored = placements[node].scale.x < 0.0F;
+    return mirrored && (axis == 0) != angular ? -1.0F : 1.0F;
+}
+
 // A limit of one axis holds that axis between its ends, and limits of more axes that allow no motion fix them, as a cone of no angle does, while a cone holds the swing of the joint within its angle.
 void GltfPhysicsBuilder3D::applyLimit(Joint3D::Options& joint, const Parser::Limit& limit, std::size_t node, bool reversed) const {
     const bool angular = !limit.angularAxes.empty();
     const std::vector<int>& axes = angular ? limit.angularAxes : limit.linearAxes;
     const std::size_t base = angular ? 3 : 0;
-    const bool still = limit.max && *limit.max == 0.0F && limit.min.value_or(0.0F) == 0.0F;
+    const bool still = limit.max && *limit.max == 0.0F && (limit.min ? *limit.min == 0.0F : axes.size() > 1);
     if (angular && limit.stiffness) {
         refuse(node, "softens a limit of the turns of a joint by its \"stiffness\", which a joint holds rigid alone. Leave the stiffness of the limits of turns out");
     }

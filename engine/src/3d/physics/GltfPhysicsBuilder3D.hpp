@@ -30,7 +30,7 @@ class GltfPhysicsBuilder3D final {
   private:
     using Parser = GltfPhysicsParser3D;
 
-    // Where a node of the scene stands in the world, the absolute scale it gives its shapes and the node with a motion that it moves with, itself or a parent.
+    // Where a node of the scene stands in the world, the scale it gives its shapes, which holds a mirror as a minus on x alone, and the node with a motion that it moves with, itself or a parent.
     struct Placement {
         bool inScene = false;
         Body3D::Transform transform{};
@@ -62,6 +62,8 @@ class GltfPhysicsBuilder3D final {
 
     [[nodiscard]] Joint3D::Options describeJoint(std::size_t node, const Parser::JointKind& kind, bool reversed) const;
     void applyLimit(Joint3D::Options& options, const Parser::Limit& limit, std::size_t node, bool reversed) const;
+    [[nodiscard]] static Parser::Limit turnOver(const Parser::Limit& limit);
+    [[nodiscard]] float getSense(std::size_t node, int axis, bool angular) const;
     static void applyDrive(Joint3D::Options& options, const Parser::Drive& drive, bool reversed);
 
     [[nodiscard]] static Body3D::Transform relative(const Body3D::Transform& base, const Body3D::Transform& part);

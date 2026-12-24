@@ -139,6 +139,51 @@ TEST_F(PhysicsGltf3DTest, MirrorsTheShapeOfANodeWithANegativeScale) {
     }
 }
 
+// A ball that flies and spins and a door that its drives slide and turn against their limits move as the mirror image of the same file without the mirror. The slide has no lower end, so its upper end of 0 does not hold it still.
+TEST_F(PhysicsGltf3DTest, MovesTheBodiesOfAMirroredNodeAsTheirMirrorImage) {
+    const math::Quat turn = math::Quat{0.1F, 0.5F, 0.7F, 0.5F}.getNormalized();
+    // clang-format off
+    const auto place = [&](math::Vec3 scale) {
+        return read([&](core::Json& document) {
+            core::Json& joint = document["extensions"]["KHR_physics_rigid_bodies"]["physicsJoints"][0];
+            joint = core::Json::parse(R"({
+                "limits": [{"linearAxes": [0], "max": 0}, {"linearAxes": [1, 2], "max": 0}, {"angularAxes": [0, 2], "max": 0}, {"angularAxes": [1], "min": -0.2, "max": 0.7}],
+                "drives": [{"type": "linear", "mode": "force", "axis": 0, "velocityTarget": -1, "damping": 2000}, {"type": "angular", "mode": "force", "axis": 1, "velocityTarget": 2, "damping": 1000}]
+            })");
+            physicsOf(document, 1)["motion"]["linearVelocity"] = {1, 2, 3};
+            physicsOf(document, 1)["motion"]["angularVelocity"] = {3, 2, 1};
+            document["nodes"].push_back({{"children", {1, 5, 6}}, {"rotation", {turn.x, turn.y, turn.z, turn.w}}, {"scale", {scale.x, scale.y, scale.z}}});
+            document["scenes"][0]["nodes"] = {13};
+        });
+    };
+    // clang-format on
+
+    PhysicsWorld3D plainWorld({.gravity = {}}, backend);
+    const GltfPhysics3D plain(plainWorld, place({1.0F, 1.0F, 1.0F}), {.categories = &categories});
+    const math::Vec3 start = turn.getInverse().rotate(plain.findBody(5)->getPosition());
+    run(plainWorld, 60);
+    const math::Vec3 end = turn.getInverse().rotate(plain.findBody(5)->getPosition());
+    EXPECT_LT(end.x, start.x - 0.5F);
+    EXPECT_LT(end.z, start.z - 0.2F);
+
+    for (const math::Vec3 scale : {math::Vec3{-1.0F, 1.0F, 1.0F}, math::Vec3{1.0F, -1.0F, 1.0F}, math::Vec3{1.0F, 1.0F, -1.0F}, math::Vec3{-1.0F, -1.0F, -1.0F}}) {
+        SCOPED_TRACE(std::format("{} {} {}", scale.x, scale.y, scale.z));
+        PhysicsWorld3D world({.gravity = {}}, backend);
+        const GltfPhysics3D mirrored(world, place(scale), {.categories = &categories});
+        run(world, 60);
+        for (const std::size_t node : {std::size_t{1}, std::size_t{5}}) {
+            const Body3D body = *mirrored.findBody(node);
+            const Body3D twin = *plain.findBody(node);
+            const math::Vec3 position = turn.rotate(scale * turn.getInverse().rotate(twin.getPosition()));
+            const math::Vec3 velocity = turn.rotate(scale * turn.getInverse().rotate(twin.getLinearVelocity()));
+            const math::Vec3 spin = turn.rotate(scale * turn.getInverse().rotate(twin.getAngularVelocity())) * (scale.x * scale.y * scale.z);
+            EXPECT_TRUE(math::Vec3::approximately(body.getPosition(), position, 1.0e-2F)) << node;
+            EXPECT_TRUE(math::Vec3::approximately(body.getLinearVelocity(), velocity, 1.0e-2F)) << node;
+            EXPECT_TRUE(math::Vec3::approximately(body.getAngularVelocity(), spin, 1.0e-2F)) << node;
+        }
+    }
+}
+
 // The cart lands on the ground on its box and its wheel, and the trigger that rides it stays a meter above its middle.
 TEST_F(PhysicsGltf3DTest, MovesATriggerWithTheBodyItRides) {
     PhysicsWorld3D world({}, backend);
