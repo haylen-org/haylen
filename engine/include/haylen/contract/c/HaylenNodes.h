@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `bc105ebc625468db7a111c2c31de93d325991b58970da771e26f59a46be49c13`.
+// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `72e52be77c2ee28696ea842997c07716b8c82be61632a1ff7e19e6044f04dcaf`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -16,6 +16,9 @@ enum HaylenNodesPhase { HAYLEN_NODES_PHASE_FIXED_UPDATE = 0, HAYLEN_NODES_PHASE_
 
 // What a listener of one node hears.
 enum HaylenNodesNodeEvent { HAYLEN_NODES_NODE_EVENT_DESTROYED = 0, HAYLEN_NODES_NODE_EVENT_PARENT_CHANGED = 1, HAYLEN_NODES_NODE_EVENT_CHILD_ADDED = 2, HAYLEN_NODES_NODE_EVENT_CHILD_REMOVED = 3, HAYLEN_NODES_NODE_EVENT_ENABLED_CHANGED = 4 };
+
+// How a build of a prefab over frames ended.
+enum HaylenNodesBuildOutcome { HAYLEN_NODES_BUILD_OUTCOME_COMPLETED = 0, HAYLEN_NODES_BUILD_OUTCOME_CANCELLED = 1, HAYLEN_NODES_BUILD_OUTCOME_FAILED = 2 };
 
 // What the engine tells of a component that a type makes.
 typedef struct HaylenNodesComponentTypeComponent {
@@ -126,6 +129,42 @@ typedef struct HaylenNodesWorldsOptions {
 
 // The id of the type of `HaylenNodesWorldsOptions`, the hash of `haylen.nodes.Worlds.Options`.
 static const uint64_t HAYLEN_NODES_WORLDS_OPTIONS_TYPE = 0x85D6CCFD520CA936ULL;
+
+// A node that an instance changes and its prefab does not hold, such as one that an update of the app took away after a player saved the instance.
+typedef struct HaylenNodesPrefabsMissing {
+    HaylenStruct header;
+    HaylenString prefab;
+    HaylenString instance;
+    HaylenString path;
+    HaylenVariant changes;
+} HaylenNodesPrefabsMissing;
+
+// The id of the type of `HaylenNodesPrefabsMissing`, the hash of `haylen.nodes.Prefabs.Missing`.
+static const uint64_t HAYLEN_NODES_PREFABS_MISSING_TYPE = 0x5F034164691D03A4ULL;
+
+// What to build and where.
+typedef struct HaylenNodesPrefabsInstance {
+    HaylenStruct header;
+    HaylenString path;
+    uint64_t parent;
+    HaylenVariant overrides;
+    HaylenCallback missing;
+} HaylenNodesPrefabsInstance;
+
+// The id of the type of `HaylenNodesPrefabsInstance`, the hash of `haylen.nodes.Prefabs.Instance`.
+static const uint64_t HAYLEN_NODES_PREFABS_INSTANCE_TYPE = 0x2640024702F59E1FULL;
+
+// How a build over frames ended.
+typedef struct HaylenNodesPrefabsBuilt {
+    HaylenStruct header;
+    HaylenHandle build;
+    uint32_t outcome;
+    uint64_t root;
+    HaylenString message;
+} HaylenNodesPrefabsBuilt;
+
+// The id of the type of `HaylenNodesPrefabsBuilt`, the hash of `haylen.nodes.Prefabs.Built`.
+static const uint64_t HAYLEN_NODES_PREFABS_BUILT_TYPE = 0x11CF4EEF0F029B84ULL;
 
 // A component type that a plugin adds, such as a spinner or a health bar, whose components each hold an object of the registered type of its values, which the type makes and destroys and whose properties the engine reads and writes through the accessors of that type. The object of the type stays usable until it destroyed the last component it made, which a tree outside a world keeps until the tree goes.
 typedef struct HaylenNodesComponentTypeTable {
@@ -250,6 +289,19 @@ typedef struct HaylenNodesWorldsTable {
     // Takes a world that a script or another plugin hands over as an object of the registered type `World`, and shares it.
     HaylenResult (*fromInstance)(void* self, HaylenInstance instance, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
 } HaylenNodesWorldsTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenNodesPrefabsTable`.
+static const char HAYLEN_NODES_PREFABS_SERVICE[] = "haylen.nodes.Prefabs";
+
+// Builds the nodes of assets, such as `.prefab` files and models, in the trees that `haylen.nodes.Trees` names, at once or over frames. An instance saves only what it changed of its asset.
+typedef struct HaylenNodesPrefabsTable {
+    // Builds an asset at once and returns the key of its root. It loads what the asset needs during the call and fails with `failed` for a file that does not load, and the tree stays as it was when it fails.
+    HaylenResult (*instantiate)(void* self, uint64_t tree, const HaylenNodesPrefabsInstance* instance, uint64_t* result, HaylenError* error);
+    // Builds an asset over frames, so a large one never holds a frame up: what it needs loads in the background, and its nodes join the tree a few in each frame under a root that stays off until the last of them stands. The callback hears once how the build ended, also when `cancel`, the end of the owner or the end of the world gives it up, which takes its nodes away.
+    HaylenResult (*instantiateAsync)(void* self, uint64_t tree, const HaylenNodesPrefabsInstance* instance, HaylenOwner owner, HaylenCallback built, HaylenHandle* result, HaylenError* error);
+    // Gives a build up. Its callback hears `cancelled` before the call returns, and its nodes go in the next frame.
+    HaylenResult (*cancel)(void* self, HaylenHandle build, HaylenError* error);
+} HaylenNodesPrefabsTable;
 
 #ifdef __cplusplus
 }

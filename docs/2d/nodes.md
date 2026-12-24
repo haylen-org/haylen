@@ -569,6 +569,26 @@ const std::uint64_t stage = worlds.getTree(world, 3);
 const std::uint64_t statue = trees.add(stage, 0, "Statue");
 ```
 
+### Prefabs from plugins
+
+A plugin builds prefabs through `haylen.nodes.Prefabs`. The path names a `.prefab` file or a model. The function `instantiate` builds it at once and returns the key of its root. The function `instantiateAsync` builds it over many frames, as [large prefabs over frames](#large-prefabs-over-frames) explains, and returns a handle. Its callback always hears once how the build ended: `completed`, `failed` with a message, or `cancelled` when the plugin called `cancel`, its owner ended or the tree went away. A build that does not complete leaves no node.
+
+```cpp
+#include "haylen/core/ContractCallback.hpp"
+#include "haylen/nodes/BuildOutcome.hpp"
+#include "haylen/nodes/PrefabsClient.hpp"
+
+// Builds a camp under the node "place", with the client "prefabs" and the owner of the plugin.
+using Built = haylen::nodes::PrefabsClient::Built;
+// clang-format off
+const HaylenHandle build = prefabs.instantiateAsync(tree, {.path = "prefabs/camp.prefab", .parent = place}, owner, haylen::core::ContractCallback::make<Built>([this](const Built& built) {
+    if (built.outcome == haylen::nodes::BuildOutcome::Completed) {
+        camp = built.root;
+    }
+}));
+// clang-format on
+```
+
 ## From C++
 
 The same tree is `haylen::nodes2d::NodeTree2D` in `haylen/2d/nodes/NodeTree2D.hpp`. It derives from `haylen::nodes::NodeTree`, which holds what nodes of every dimension share: the hierarchy, names, tags, data, events, clones and components, as the [3D nodes guide](../3d/nodes.md#from-c) describes. The `nodes::World` of a scene, which `core::Scene::getWorld()` returns, holds the tree whose components the engine runs, which `getTree<nodes2d::NodeTree2D>()` gives, and `NodeTree2D::create()` makes a tree that nothing runs. Its `Node2D` handles derive from `nodes::Node` and watch the tree, so a handle reports `isValid()` as `false` once its node or its tree is gone.

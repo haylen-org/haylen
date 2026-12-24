@@ -24,13 +24,13 @@
 namespace haylen::nodes {
 
 std::uint64_t TreesService::add(std::uint64_t tree, std::uint64_t parent, std::string_view name) {
-    const std::shared_ptr<NodeTree> found = require(tree);
-    return objectsOf(*found).add(*found, requireOrRoot(*found, parent), name).getKey();
+    const std::shared_ptr<NodeTree> found = NodeKeys::requireTree(plugin, tree);
+    return objectsOf(*found).add(*found, NodeKeys::requireOrRoot(*found, parent), name).getKey();
 }
 
 std::uint64_t TreesService::load(std::uint64_t tree, std::uint64_t parent, const core::Variant& description) {
-    const std::shared_ptr<NodeTree> found = require(tree);
-    const Node under = requireOrRoot(*found, parent);
+    const std::shared_ptr<NodeTree> found = NodeKeys::requireTree(plugin, tree);
+    const Node under = NodeKeys::requireOrRoot(*found, parent);
     // clang-format off
     return core::ContractError::asInvalidResult([&] {
         return NodeSerializer::load(*found, under, core::VariantJson::toJson(description), plugin.getComponentTypes(), plugin.getPrefabKinds()).getKey();
@@ -39,69 +39,69 @@ std::uint64_t TreesService::load(std::uint64_t tree, std::uint64_t parent, const
 }
 
 const core::Variant& TreesService::save(std::uint64_t tree, std::uint64_t node) {
-    const std::shared_ptr<NodeTree> found = require(tree);
+    const std::shared_ptr<NodeTree> found = NodeKeys::requireTree(plugin, tree);
     const Node saved = NodeKeys::require(*found, node);
     answer = core::ContractError::asInvalidResult([&] { return core::VariantJson::fromJson(NodeSerializer::save(saved)); });
     return answer;
 }
 
 std::uint64_t TreesService::clone(std::uint64_t tree, std::uint64_t node, std::uint64_t parent) {
-    const std::shared_ptr<NodeTree> found = require(tree);
+    const std::shared_ptr<NodeTree> found = NodeKeys::requireTree(plugin, tree);
     const Node source = NodeKeys::require(*found, node);
-    return found->clone(source, requireOrRoot(*found, parent)).getKey();
+    return found->clone(source, NodeKeys::requireOrRoot(*found, parent)).getKey();
 }
 
 void TreesService::setParent(std::uint64_t tree, std::uint64_t node, const TreesClient::ParentOptions& options) {
-    const std::shared_ptr<NodeTree> found = require(tree);
+    const std::shared_ptr<NodeTree> found = NodeKeys::requireTree(plugin, tree);
     Node moved = NodeKeys::require(*found, node);
-    const Node parent = requireOrRoot(*found, options.parent);
+    const Node parent = NodeKeys::requireOrRoot(*found, options.parent);
     core::ContractError::asInvalidResult([&] { moved.setParent(parent, options.keepWorld); });
 }
 
 void TreesService::destroy(std::uint64_t tree, std::uint64_t node) {
-    const std::shared_ptr<NodeTree> found = require(tree);
+    const std::shared_ptr<NodeTree> found = NodeKeys::requireTree(plugin, tree);
     NodeKeys::require(*found, node).destroy();
 }
 
 void TreesService::clear(std::uint64_t tree) {
-    require(tree)->clear();
+    NodeKeys::requireTree(plugin, tree)->clear();
 }
 
 std::uint64_t TreesService::find(std::uint64_t tree, std::uint64_t from, std::string_view path) {
-    const std::shared_ptr<NodeTree> found = require(tree);
-    const Node start = requireOrRoot(*found, from);
+    const std::shared_ptr<NodeTree> found = NodeKeys::requireTree(plugin, tree);
+    const Node start = NodeKeys::requireOrRoot(*found, from);
     const Node node = start.isValid() ? start.find(path) : found->find(path);
     return node.isValid() ? node.getKey() : 0;
 }
 
 std::uint64_t TreesService::getParent(std::uint64_t tree, std::uint64_t node) {
-    const std::shared_ptr<NodeTree> found = require(tree);
+    const std::shared_ptr<NodeTree> found = NodeKeys::requireTree(plugin, tree);
     const Node parent = NodeKeys::require(*found, node).getParent();
     return parent.isValid() ? parent.getKey() : 0;
 }
 
 void TreesService::getChildren(std::uint64_t tree, std::uint64_t node, HaylenSink children) {
-    const std::shared_ptr<NodeTree> found = require(tree);
-    const Node parent = requireOrRoot(*found, node);
+    const std::shared_ptr<NodeTree> found = NodeKeys::requireTree(plugin, tree);
+    const Node parent = NodeKeys::requireOrRoot(*found, node);
     write(parent.isValid() ? parent.getChildren() : found->getRoots(), children);
 }
 
 std::uint64_t TreesService::getSize(std::uint64_t tree) {
-    return require(tree)->size();
+    return NodeKeys::requireTree(plugin, tree)->size();
 }
 
 void TreesService::addTag(std::uint64_t tree, std::uint64_t node, std::string_view tag) {
-    const std::shared_ptr<NodeTree> found = require(tree);
+    const std::shared_ptr<NodeTree> found = NodeKeys::requireTree(plugin, tree);
     NodeKeys::require(*found, node).addTag(tag);
 }
 
 void TreesService::removeTag(std::uint64_t tree, std::uint64_t node, std::string_view tag) {
-    const std::shared_ptr<NodeTree> found = require(tree);
+    const std::shared_ptr<NodeTree> found = NodeKeys::requireTree(plugin, tree);
     NodeKeys::require(*found, node).removeTag(tag);
 }
 
 void TreesService::getTags(std::uint64_t tree, std::uint64_t node, HaylenSink tags) {
-    const std::shared_ptr<NodeTree> found = require(tree);
+    const std::shared_ptr<NodeTree> found = NodeKeys::requireTree(plugin, tree);
     for (const std::string& tag : NodeKeys::require(*found, node).getTags()) {
         const HaylenNodesTreesTag written = TreesClient::Tag::toC({.name = tag, .next = nullptr});
         tags.write(tags.user, &written);
@@ -109,16 +109,16 @@ void TreesService::getTags(std::uint64_t tree, std::uint64_t node, HaylenSink ta
 }
 
 void TreesService::findTagged(std::uint64_t tree, std::string_view tag, HaylenSink nodes) {
-    write(require(tree)->findTagged(tag), nodes);
+    write(NodeKeys::requireTree(plugin, tree)->findTagged(tag), nodes);
 }
 
 HaylenInstance TreesService::getNode(std::uint64_t tree, std::uint64_t node) {
-    const std::shared_ptr<NodeTree> found = require(tree);
+    const std::shared_ptr<NodeTree> found = NodeKeys::requireTree(plugin, tree);
     return objectsOf(*found).show(NodeKeys::require(*found, node));
 }
 
 void TreesService::writeTransforms(std::uint64_t tree, std::span<const std::uint64_t> nodes, varn_dataview* values) {
-    const std::shared_ptr<NodeTree> found = require(tree);
+    const std::shared_ptr<NodeTree> found = NodeKeys::requireTree(plugin, tree);
     // clang-format off
     core::ContractError::asInvalidResult([&] {
         const core::FloatBuffer floats(varn::dataview::DataView::share(values));
@@ -128,7 +128,7 @@ void TreesService::writeTransforms(std::uint64_t tree, std::span<const std::uint
 }
 
 void TreesService::readTransforms(std::uint64_t tree, std::span<const std::uint64_t> nodes, varn_dataview* values) {
-    const std::shared_ptr<NodeTree> found = require(tree);
+    const std::shared_ptr<NodeTree> found = NodeKeys::requireTree(plugin, tree);
     // clang-format off
     core::ContractError::asInvalidResult([&] {
         core::FloatBuffer floats(varn::dataview::DataView::share(values));
@@ -138,23 +138,23 @@ void TreesService::readTransforms(std::uint64_t tree, std::span<const std::uint6
 }
 
 void TreesService::update(std::uint64_t tree) {
-    require(tree)->update(&engine->getJobs());
+    NodeKeys::requireTree(plugin, tree)->update(&engine->getJobs());
 }
 
 void TreesService::resetInterpolation(std::uint64_t tree, std::uint64_t node) {
-    const std::shared_ptr<NodeTree> found = require(tree);
+    const std::shared_ptr<NodeTree> found = NodeKeys::requireTree(plugin, tree);
     objectsOf(*found).resetInterpolation(NodeKeys::require(*found, node));
 }
 
 void TreesService::addComponent(std::uint64_t tree, std::uint64_t node, std::string_view type, const core::Variant& options) {
-    const std::shared_ptr<NodeTree> found = require(tree);
+    const std::shared_ptr<NodeTree> found = NodeKeys::requireTree(plugin, tree);
     const Node holder = NodeKeys::require(*found, node);
     const std::shared_ptr<const ComponentType> added = requireType(type);
     core::ContractError::asInvalidResult([&] { static_cast<void>(holder.addComponent(added, options.isNil() ? core::Json::object() : core::VariantJson::toJson(options))); });
 }
 
 void TreesService::removeComponent(std::uint64_t tree, std::uint64_t node, std::string_view type) {
-    const std::shared_ptr<NodeTree> found = require(tree);
+    const std::shared_ptr<NodeTree> found = NodeKeys::requireTree(plugin, tree);
     Component component = NodeKeys::require(*found, node).findComponent(requireType(type));
     if (component.isValid()) {
         component.remove();
@@ -162,7 +162,7 @@ void TreesService::removeComponent(std::uint64_t tree, std::uint64_t node, std::
 }
 
 void TreesService::getComponents(std::uint64_t tree, std::uint64_t node, HaylenSink components) {
-    const std::shared_ptr<NodeTree> found = require(tree);
+    const std::shared_ptr<NodeTree> found = NodeKeys::requireTree(plugin, tree);
     for (const Component& component : NodeKeys::require(*found, node).getComponents()) {
         const HaylenNodesTreesComponent written = TreesClient::Component::toC({.type = component.getType()->getName(), .next = nullptr});
         components.write(components.user, &written);
@@ -170,25 +170,25 @@ void TreesService::getComponents(std::uint64_t tree, std::uint64_t node, HaylenS
 }
 
 const core::Variant& TreesService::getComponentProperty(std::uint64_t tree, std::uint64_t node, std::string_view type, std::string_view property) {
-    const std::shared_ptr<NodeTree> found = require(tree);
+    const std::shared_ptr<NodeTree> found = NodeKeys::requireTree(plugin, tree);
     const Component component(NodeKeys::require(*found, node), requireType(type));
     answer = core::ContractError::asInvalidResult([&] { return component.get(property); });
     return answer;
 }
 
 void TreesService::setComponentProperty(std::uint64_t tree, std::uint64_t node, std::string_view type, std::string_view property, const core::Variant& value) {
-    const std::shared_ptr<NodeTree> found = require(tree);
+    const std::shared_ptr<NodeTree> found = NodeKeys::requireTree(plugin, tree);
     Component component(NodeKeys::require(*found, node), requireType(type));
     core::ContractError::asInvalidResult([&] { component.set(property, value); });
 }
 
 void TreesService::setProcessMode(std::uint64_t tree, core::ProcessMode mode) {
-    const std::shared_ptr<NodeTree> found = require(tree);
+    const std::shared_ptr<NodeTree> found = NodeKeys::requireTree(plugin, tree);
     found->setProcessMode(core::ContractEnums::convert<core::ProcessMode>(mode, "process mode"));
 }
 
 core::ProcessMode TreesService::getProcessMode(std::uint64_t tree) {
-    return require(tree)->getProcessMode();
+    return NodeKeys::requireTree(plugin, tree)->getProcessMode();
 }
 
 // The service holds the callback before anything can fail, so a refused listener is released too, and a node that goes releases the listeners that it had.
@@ -198,7 +198,7 @@ void TreesService::listen(std::uint64_t tree, std::uint64_t node, NodeEvent even
         throw core::ContractError(HAYLEN_RESULT_INVALID, "A listener of a node needs a callback.");
     }
 
-    const std::shared_ptr<NodeTree> found = require(tree);
+    const std::shared_ptr<NodeTree> found = NodeKeys::requireTree(plugin, tree);
     const Node target = NodeKeys::require(*found, node);
     const auto kind = core::ContractEnums::convert<NodeEvent>(event, "event of a node");
     core::LifetimesService& lifetimes = engine->getKernel().getLifetimes();
@@ -210,19 +210,6 @@ void TreesService::listen(std::uint64_t tree, std::uint64_t node, NodeEvent even
         held->invoke(arguments.header);
     }, {.priority = 0, .once = false, .owner = lifetime});
     // clang-format on
-}
-
-std::shared_ptr<NodeTree> TreesService::require(std::uint64_t tree) const {
-    std::shared_ptr<NodeTree> found = plugin.findTree(tree);
-    if (!found) {
-        throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("No world of the engine holds a node tree with the key {}. Ask the world or the scene for the key of its tree, which ends with the world.", tree));
-    }
-
-    return found;
-}
-
-Node TreesService::requireOrRoot(const NodeTree& tree, std::uint64_t key) {
-    return key == 0 ? Node{} : NodeKeys::require(tree, key);
 }
 
 std::shared_ptr<const ComponentType> TreesService::requireType(std::string_view name) const {

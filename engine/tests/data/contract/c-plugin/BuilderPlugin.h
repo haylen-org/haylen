@@ -19,10 +19,20 @@ typedef struct TestBuilderTank {
     uint64_t turret;
 } TestBuilderTank;
 
-// The builder of C, which makes a tank in the world of the scene on top, in 2D or in 3D: the node "Hull" at 3 units to the right with the node "Turret" under it, which holds the listener of the audio without its Doppler effect. Taking it apart removes the listener, moves the turret to the root and destroys the hull.
+// A level that builds over frames: how many times the builder heard that its build ended, how it ended and the key of its root.
+typedef struct TestBuilderLevel {
+    HaylenHandle build;
+    uint32_t answers;
+    uint32_t outcome;
+    uint64_t root;
+} TestBuilderLevel;
+
+// The builder of C, which makes a tank in the world of the scene on top, in 2D or in 3D: the node "Hull" at 3 units to the right with the node "Turret" under it, which holds the listener of the audio without its Doppler effect. Taking it apart removes the listener, moves the turret to the root and destroys the hull. It also raises the prefabs of levels over frames, whose answer the level that outlives the build receives.
 typedef struct TestBuilderTable {
     HaylenResult (*build)(void* self, TestBuilderTank* tank, HaylenError* error);
     HaylenResult (*takeApart)(void* self, const TestBuilderTank* tank, HaylenError* error);
+    HaylenResult (*raise)(void* self, uint64_t tree, const char* path, TestBuilderLevel* level, HaylenError* error);
+    HaylenResult (*giveUp)(void* self, const TestBuilderLevel* level, HaylenError* error);
 } TestBuilderTable;
 
 // The entry of the plugin `c-builder`, a plugin of the engine written in C11 that reaches the nodes through the contract alone.

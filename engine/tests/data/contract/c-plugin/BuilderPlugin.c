@@ -10,10 +10,11 @@
 // What the plugin keeps for one engine: the service that it provides and the services that it requires.
 typedef struct BuilderState {
     HaylenServiceProvision provisions[1];
-    HaylenServiceRequirement requirements[3];
+    HaylenServiceRequirement requirements[4];
     HaylenObject types;
     HaylenObject trees;
     HaylenObject scenes;
+    HaylenObject prefabs;
 } BuilderState;
 
 static HaylenString builderText(const char* text) {
@@ -108,8 +109,35 @@ static HaylenResult builderTakeApart(void* self, const TestBuilderTank* tank, Ha
     return result == HAYLEN_RESULT_OK ? trees->destroy(state->trees.self, tank->tree, tank->hull, error) : result;
 }
 
+static HaylenResult levelBuilt(void* user, const HaylenStruct* arguments, HaylenError* error) {
+    TestBuilderLevel* level = (TestBuilderLevel*)user;
+    const HaylenNodesPrefabsBuilt* built = (const HaylenNodesPrefabsBuilt*)arguments;
+    (void)error;
+    ++level->answers;
+    level->outcome = built->outcome;
+    level->root = built->root;
+    return HAYLEN_RESULT_OK;
+}
+
+static HaylenResult builderRaise(void* self, uint64_t tree, const char* path, TestBuilderLevel* level, HaylenError* error) {
+    const BuilderState* state = (const BuilderState*)self;
+    const HaylenNodesPrefabsTable* prefabs = (const HaylenNodesPrefabsTable*)state->prefabs.table;
+    HaylenNodesPrefabsInstance instance;
+    HaylenCallback built = {levelBuilt, NULL, NULL};
+    built.user = level;
+    memset(&instance, 0, sizeof instance);
+    instance.header.type = HAYLEN_NODES_PREFABS_INSTANCE_TYPE;
+    instance.path = builderText(path);
+    return prefabs->instantiateAsync(state->prefabs.self, tree, &instance, 0, built, &level->build, error);
+}
+
+static HaylenResult builderGiveUp(void* self, const TestBuilderLevel* level, HaylenError* error) {
+    const BuilderState* state = (const BuilderState*)self;
+    return ((const HaylenNodesPrefabsTable*)state->prefabs.table)->cancel(state->prefabs.self, level->build, error);
+}
+
 HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_builder(const HaylenKernel* kernel, HaylenPluginDefinition* definition) {
-    static const TestBuilderTable table = {builderBuild, builderTakeApart};
+    static const TestBuilderTable table = {builderBuild, builderTakeApart, builderRaise, builderGiveUp};
     BuilderState* state = (BuilderState*)calloc(1, sizeof *state);
     (void)kernel;
     if (state == NULL) {
@@ -126,6 +154,8 @@ HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_builder(const HaylenKernel* ke
     state->requirements[1].resolved = &state->trees;
     state->requirements[2].service = builderText(HAYLEN_SCENES_SCENES_SERVICE);
     state->requirements[2].resolved = &state->scenes;
+    state->requirements[3].service = builderText(HAYLEN_NODES_PREFABS_SERVICE);
+    state->requirements[3].resolved = &state->prefabs;
 
     memset(definition, 0, sizeof *definition);
     definition->contractVersion = HAYLEN_CONTRACT_VERSION;
@@ -136,7 +166,7 @@ HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_builder(const HaylenKernel* ke
     definition->provisions = state->provisions;
     definition->provisionCount = 1;
     definition->requirements = state->requirements;
-    definition->requirementCount = 3;
+    definition->requirementCount = 4;
     definition->self = state;
     definition->release = free;
     return HAYLEN_RESULT_OK;

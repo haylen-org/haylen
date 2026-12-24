@@ -883,6 +883,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/nodes/PrefabKinds.cpp
   src/nodes/PrefabLoader.cpp
   src/nodes/PrefabResolver.cpp
+  src/nodes/PrefabsService.cpp
   src/nodes/PropertyJson.cpp
   src/nodes/TreesService.cpp
   src/nodes/World.cpp

@@ -67,12 +67,6 @@ class TreesService final : public TreesProvider {
     void listen(std::uint64_t tree, std::uint64_t node, NodeEvent event, HaylenCallback heard, HaylenOwner owner) override;
 
   private:
-    // Returns the tree with the key. Throws `core::ContractError` with `HAYLEN_RESULT_NOT_FOUND` when no world holds it.
-    [[nodiscard]] std::shared_ptr<NodeTree> require(std::uint64_t tree) const;
-
-    // Returns the node of the key, or an invalid node for 0, which stands for the root of the tree.
-    [[nodiscard]] static Node requireOrRoot(const NodeTree& tree, std::uint64_t key);
-
     // Returns the component type of the name. Throws `core::ContractError` with `HAYLEN_RESULT_NOT_FOUND` for one that the engine lacks.
     [[nodiscard]] std::shared_ptr<const ComponentType> requireType(std::string_view name) const;
 

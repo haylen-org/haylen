@@ -37,6 +37,7 @@
 #include "haylen/nodes/NodeSerializer.hpp"
 #include "haylen/nodes/Origins3DClient.hpp"
 #include "haylen/nodes/Prefab.hpp"
+#include "haylen/nodes/PrefabsClient.hpp"
 #include "haylen/nodes/TreesClient.hpp"
 #include "haylen/nodes/WorldsClient.hpp"
 #include "nodes/ComponentTypesService.hpp"
@@ -44,12 +45,13 @@
 #include "nodes/PrefabBuild.hpp"
 #include "nodes/PrefabLoader.hpp"
 #include "nodes/PrefabResolver.hpp"
+#include "nodes/PrefabsService.hpp"
 #include "nodes/TreesService.hpp"
 #include "nodes/WorldsService.hpp"
 
 namespace haylen::nodes {
 
-NodesPlugin::NodesPlugin() : componentTypesService(std::make_unique<ComponentTypesService>(*this)), treesService(std::make_unique<TreesService>(*this)), worldsService(std::make_unique<WorldsService>(*this)), originsService(std::make_unique<nodes3d::Origins3DService>(*this)) {}
+NodesPlugin::NodesPlugin() : componentTypesService(std::make_unique<ComponentTypesService>(*this)), treesService(std::make_unique<TreesService>(*this)), worldsService(std::make_unique<WorldsService>(*this)), prefabsService(std::make_unique<PrefabsService>(*this)), originsService(std::make_unique<nodes3d::Origins3DService>(*this)) {}
 
 NodesPlugin::~NodesPlugin() = default;
 
@@ -60,6 +62,7 @@ void NodesPlugin::define(core::PluginDefinition& definition) {
     definition.provide(ComponentTypesClient::kName, componentTypesService->getObject());
     definition.provide(TreesClient::kName, treesService->getObject());
     definition.provide(WorldsClient::kName, worldsService->getObject());
+    definition.provide(PrefabsClient::kName, prefabsService->getObject());
     definition.provide(Origins3DClient::kName, originsService->getObject());
     definition.require(core::TypesClient::kName, typesObject);
     definition.require(core::EventsClient::kName, eventsObject);
@@ -83,6 +86,7 @@ void NodesPlugin::start(core::Engine& engine) {
     componentTypesService->start(engine, *objects2D, *objects3D);
     treesService->start(engine, *objects2D, *objects3D);
     worldsService->start(engine);
+    prefabsService->start(engine);
     originsService->start(core::TypesClient(typesObject), core::EventsClient(eventsObject));
 
     addPrefabs(engine.getAssets());
@@ -141,6 +145,7 @@ void NodesPlugin::addPrefabs(assets::Manager& manager) {
 // The types that apps and plugins added leave with the stop, since a type that a script describes holds functions of the Lua state, which closes before the plugin goes away.
 // A world that the app still holds, such as one in a global of a script, ends here, while the mixer and every other service that its components use still run.
 void NodesPlugin::stop(core::Engine&) {
+    prefabsService->stop();
     builds.clear();
     core::FailureList failures;
     // clang-format off

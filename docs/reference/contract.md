@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 322 of the contract.
+The engine follows version 323 of the contract.
 
 ## The context ai
 
@@ -6599,6 +6599,16 @@ What a listener of one node hears.
 | `childRemoved` | A child left the node, by a new parent or by its destruction, which the listener receives instead of the node. |
 | `enabledChanged` | The node turned on or off in the hierarchy, by its own flag, the flag of an ancestor or a new parent. |
 
+#### The enum `BuildOutcome` of nodes
+
+How a build of a prefab over frames ended.
+
+| Value | Description |
+| --- | --- |
+| `completed` | Every node stands. |
+| `cancelled` | The build was given up, by `cancel`, the end of its owner or the end of the world, the parent or the root of its nodes. |
+| `failed` | An asset did not load or the tree did not take a node, as the message says. |
+
 ### `haylen.nodes.ComponentType`
 
 An interface. A component type that a plugin adds, such as a spinner or a health bar, whose components each hold an object of the registered type of its values, which the type makes and destroys and whose properties the engine reads and writes through the accessors of that type. The object of the type stays usable until it destroyed the last component it made, which a tree outside a world keeps until the tree goes. The C++ layer calls it through `nodes::ComponentTypeClient` and implements it through `nodes::ComponentTypeProvider`.
@@ -6782,6 +6792,51 @@ How a world starts.
 | Field | Type | Description |
 | --- | --- | --- |
 | `paused` | `bool` | Whether the world starts paused, which runs no component of its trees. |
+
+### `haylen.nodes.Prefabs`
+
+A singleton service. Builds the nodes of assets, such as `.prefab` files and models, in the trees that `haylen.nodes.Trees` names, at once or over frames. An instance saves only what it changed of its asset. The C++ layer calls it through `nodes::PrefabsClient` and implements it through `nodes::PrefabsProvider`.
+
+In Lua: A script builds prefabs with `tree:instantiate` and `tree:instantiateAsync` of `haylen.nodes2d` and `haylen.nodes3d`, which take the prefab itself and answer with the node.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `instantiate(tree: u64, instance: struct<Instance>)` | `u64` | `frame` | `notFound`, `stale`, `invalid`, `failed`, `unsupported` | Builds an asset at once and returns the key of its root. It loads what the asset needs during the call and fails with `failed` for a file that does not load, and the tree stays as it was when it fails. |
+| `instantiateAsync(tree: u64, instance: struct<Instance>, owner: owner, built: callback<Built>)` | `handle<Build>` | `frame` | `notFound`, `stale`, `invalid`, `unsupported` | Builds an asset over frames, so a large one never holds a frame up: what it needs loads in the background, and its nodes join the tree a few in each frame under a root that stays off until the last of them stands. The callback hears once how the build ended, also when `cancel`, the end of the owner or the end of the world gives it up, which takes its nodes away. |
+| `cancel(build: handle<Build>)` | Nothing | `frame` | `stale` | Gives a build up. Its callback hears `cancelled` before the call returns, and its nodes go in the next frame. |
+
+#### The struct `Prefabs.Missing` of nodes
+
+A node that an instance changes and its prefab does not hold, such as one that an update of the app took away after a player saved the instance.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `prefab` | `string` | The file of the prefab. |
+| `instance` | `string` | The path of the names of the instance in its description. |
+| `path` | `string` | The path of the node from the root of the prefab. |
+| `changes` | `variant` | The changes that the instance makes to the node, or `false` for a node that it takes away. |
+
+#### The struct `Prefabs.Instance` of nodes
+
+What to build and where.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `path` | `string` | The path of the asset relative to the content folder. |
+| `parent` | `u64` | The key of the node that the root goes under, or 0 for the root of the tree. |
+| `overrides` | `variant` | The keys that change the root and, under `nodes`, the nodes below it, as a node that names a prefab writes them, or none. |
+| `missing` | `callback<Missing>` | The callback that hears each change whose node the prefab lacks, before the first node joins the tree, while the build goes on without the change. Without it such a change fails the build. |
+
+#### The struct `Prefabs.Built` of nodes
+
+How a build over frames ended.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `build` | `handle<Build>` | The build. |
+| `outcome` | `enum<BuildOutcome>` | How it ended. |
+| `root` | `u64` | The key of the root of the nodes that stand, or 0 for a build that did not complete. |
+| `message` | `string` | The sentence of the failure, or an empty text. |
 
 ## The context particles2d
 

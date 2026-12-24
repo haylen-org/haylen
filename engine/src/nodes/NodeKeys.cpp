@@ -6,6 +6,7 @@
 #include "haylen/core/ContractError.hpp"
 #include "haylen/nodes/Dimension.hpp"
 #include "haylen/nodes/NodeTree.hpp"
+#include "haylen/nodes/NodesPlugin.hpp"
 #include "haylen/nodes/World.hpp"
 
 namespace haylen::nodes {
@@ -21,6 +22,19 @@ Node NodeKeys::require(const NodeTree& tree, std::uint64_t key) {
     }
 
     throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("The tree {} never held a node with the key {}. Use a key that the tree gave.", tree.getKey(), key));
+}
+
+Node NodeKeys::requireOrRoot(const NodeTree& tree, std::uint64_t key) {
+    return key == 0 ? Node{} : require(tree, key);
+}
+
+std::shared_ptr<NodeTree> NodeKeys::requireTree(const NodesPlugin& plugin, std::uint64_t key) {
+    std::shared_ptr<NodeTree> tree = plugin.findTree(key);
+    if (!tree) {
+        throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("No world of the engine holds a node tree with the key {}. Ask the world or the scene for the key of its tree, which ends with the world.", key));
+    }
+
+    return tree;
 }
 
 std::uint64_t NodeKeys::getTree(World& world, std::uint32_t dimension) {
