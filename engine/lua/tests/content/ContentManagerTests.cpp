@@ -660,6 +660,7 @@ TEST_F(ContentManagerTest, UpdatesFromTheChannelAndAppliesTheUpdateOnRestart) {
     engine->frame(1.0 / 60.0);
 
     EXPECT_TRUE(ready);
+    EXPECT_FALSE(engine->getContent().getUpdate()) << "An installed update is no update to install.";
     EXPECT_EQ(engine->getContent().getStatus(), haylen::content::ContentManager::Status::Ready);
     EXPECT_EQ(engine->getAssets().text("data/config.json"), R"({"level": 1})");
     engine->getContent().apply();

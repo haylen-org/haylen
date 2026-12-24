@@ -131,6 +131,16 @@ void ContentManager::fail(const Error& failure) {
     }
 }
 
+// The download of an update goes on after a check that ran beside it ended.
+void ContentManager::settle() {
+    if (installs > 0) {
+        status = Status::Downloading;
+        return;
+    }
+
+    status = readyUpdate ? Status::Ready : Status::Idle;
+}
+
 void ContentManager::start(Transport& network) {
     // Development plays the folder of the app, which holds the group manifest of the rules.
     if (!release) {
@@ -273,7 +283,7 @@ void ContentManager::finishBringingBack(const core::Result<void, Error>& brought
     }
 
     if (failedBefore && status == Status::Failed) {
-        status = readyUpdate ? Status::Ready : Status::Idle;
+        settle();
         error.reset();
     }
 }
@@ -467,8 +477,8 @@ void ContentManager::bringStartFiles() {
 }
 
 void ContentManager::finishStart() {
-    status = Status::Idle;
     holdingStart = false;
+    settle();
     startHold.reset();
 
     // The required content stays readable for the whole run, which matters where the store reads records in from elsewhere, as on the web.
@@ -831,8 +841,12 @@ void ContentManager::check(std::function<void(core::Result<std::optional<Update>
         throw std::runtime_error("The content store of the app could not be opened on this device, so it has no updates. The log of the app tells why.");
     }
 
-    status = Status::Checking;
-    error.reset();
+    // The status tells of the content that the start waits for, which the person sees and tries again, and of an update that comes down before a check beside them.
+    if (!holdingStart && installs == 0) {
+        status = Status::Checking;
+        error.reset();
+    }
+
     // clang-format off
     updater->check([this, manager = lifetime.getLifetime(), done = owner.guard(std::move(done))](const core::Result<std::optional<UpdateOffer>, Error>& found) {
         if (manager.isEnded()) {
@@ -841,15 +855,21 @@ void ContentManager::check(std::function<void(core::Result<std::optional<Update>
 
         if (!found.isOk()) {
             const Error& failure = found.getFailure();
-            fail(failure);
+            if (!holdingStart && installs == 0) {
+                fail(failure);
+            }
+
             engine.getEvents().emit(ContentUpdateFailed{.code = failure.getCode(), .message = failure.what()});
             done(failure);
             return;
         }
 
-        status = readyUpdate ? Status::Ready : Status::Idle;
+        if (!holdingStart) {
+            settle();
+        }
 
         if (!found.getValue()) {
+            offer.reset();
             done(std::optional<Update>());
             return;
         }
@@ -882,30 +902,51 @@ void ContentManager::download(ProgressCallback onProgress, Completion done, core
 }
 
 void ContentManager::installOffer(ProgressCallback onProgress, Completion done) {
-    status = Status::Downloading;
-    error.reset();
-    progress = {.totalBytes = offer->downloadBytes};
+    ++installs;
+    if (!holdingStart) {
+        status = Status::Downloading;
+        error.reset();
+        progress = {.totalBytes = offer->downloadBytes};
+    }
+
     // clang-format off
-    updater->install(*offer, [this, onProgress](const Downloader::Progress& received) {
-        progress = {.receivedBytes = received.receivedBytes, .totalBytes = received.totalBytes};
+    updater->install(*offer, [this, onProgress](const Downloader::Progress& downloaded) {
+        const Progress received{.receivedBytes = downloaded.receivedBytes, .totalBytes = downloaded.totalBytes};
+        if (!holdingStart) {
+            progress = received;
+        }
+
         if (onProgress) {
-            onProgress(progress);
+            onProgress(received);
         }
     }, [this, owner = lifetime.getLifetime(), installing = offer, done = std::move(done)](const core::Result<void, Error>& installed) {
         if (owner.isEnded()) {
             return;
         }
 
+        --installs;
+
         if (!installed.isOk()) {
             const Error& failure = installed.getFailure();
-            fail(failure);
+            if (!holdingStart) {
+                fail(failure);
+            }
+
             engine.getEvents().emit(ContentUpdateFailed{.code = failure.getCode(), .message = failure.what()});
             done(failure);
             return;
         }
 
-        status = Status::Ready;
         readyUpdate = installing;
+        if (!holdingStart) {
+            status = Status::Ready;
+        }
+
+        // Newer content that a check found while this update came down stays the one to install.
+        if (offer && offer->generation <= readyUpdate->generation) {
+            offer.reset();
+        }
+
         engine.getEvents().emit(ContentUpdateReady{.generation = readyUpdate->generation});
         done({});
     });

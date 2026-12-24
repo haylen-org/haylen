@@ -52,7 +52,7 @@ Returns what the content does now:
 | --- | --- |
 | `'idle'` | Nothing runs. |
 | `'checking'` | It asks the channel for an update. |
-| `'downloading'` | It brings the content that the app needs to start, or an update. |
+| `'downloading'` | It brings the content that the app needs to start, or an update, also while a check runs beside it. |
 | `'ready'` | An update is installed and plays from the next start. |
 | `'failed'` | An error happened, which `content.error()` describes. |
 
@@ -121,7 +121,7 @@ end)
 
 #### content.update()
 
-Returns the update that the last check found, or `nil`. The update is a table:
+Returns the update that the last check found, until it is installed, or `nil`. The update is a table:
 
 | Field | Meaning |
 | --- | --- |

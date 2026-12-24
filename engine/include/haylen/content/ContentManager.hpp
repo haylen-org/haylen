@@ -274,6 +274,7 @@ class ContentManager final {
     void prefetchRules();
     void startSurvey();
     void fail(const Error& failure);
+    void settle();
 
     // The network and the state of the app steer the work of the manager: the work that failed for want of a network starts again when it comes back, and the background downloads stop while the app is in the background.
     void listen();
@@ -306,6 +307,7 @@ class ContentManager final {
 
     // The update that was installed last, which a restart plays, also once a check found newer content.
     std::shared_ptr<const UpdateOffer> readyUpdate;
+    std::size_t installs = 0;
     std::shared_ptr<core::LifetimeSource> startHold;
     core::ScopedConnection recoveryReport;
     std::vector<core::ScopedConnection> listeners;
