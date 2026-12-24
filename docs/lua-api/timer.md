@@ -189,7 +189,7 @@ end, {count = 5})
 
 ### scheduler:advance(seconds)
 
-Counts the seconds of one step and calls the timers that are due, in the order their time ran out. Call it once in each step of the simulation, also in the steps that play again after a restore. Seconds that are negative or not finite raise an error.
+Counts the seconds of one step and calls the timers that are due, in the order their time ran out. Call it once in each step of the simulation, also in the steps that play again after a restore. Seconds that are negative or not finite raise an error, and so does a call from the callback of a timer of the scheduler, whose step still runs then.
 
 ```lua
 function match:step(inputs)
@@ -222,7 +222,7 @@ print(timers.size)
 | `A repeating timer needs a positive count, or a negative count to repeat until it is cancelled.` | The option `count` of `timer.every` is `0`. |
 | `A timer needs a finite number of seconds.` | The `seconds` of `timer.after` or `timer.every` is NaN or infinite. |
 | `A timer scheduler advances by a finite number of seconds of 0 or more.` | The `seconds` of `scheduler:advance` is negative, NaN or infinite. |
-| `A timer scheduler saves and restores its timers between its updates, never from the callback of a timer.` | A callback of a timer of a scheduler called `snapshots.save` or `snapshots.restore`. |
+| `A timer scheduler advances, saves and restores its timers between its updates, never from the callback of a timer.` | A callback of a timer of a scheduler called `scheduler:advance`, `snapshots.save` or `snapshots.restore`. |
 | `bad argument #1 to 'cancel' (haylen.Timer expected, got <type>)` | The method `cancel` was called on something that is not a `Timer`, such as with a dot instead of a colon. |
 | `The type "haylen.Timer" has no member "<name>".` | The handle has no member of that name. |
 | `The type "haylen.Timer" has no writable property "<name>".` | The property `active` was written. |

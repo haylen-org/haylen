@@ -123,4 +123,19 @@ TEST_F(TweenSchedulerTest, StartsFromTweensAtOnceAndRefusesWhatCannotRun) {
     EXPECT_THROW(scheduler.add(lamp.lifetime.getLifetime(), {}, 1.0F, {}), std::invalid_argument);
 }
 
+// A step inside a step would end the tweens that the outer one still walks.
+TEST_F(TweenSchedulerTest, RefusesAStepFromTheCompletionOfATween) {
+    int completions = 0;
+    // clang-format off
+    add(TweenProperty::to(Variant::fromNumber(1.0)), 0.1F, {.complete = [&] {
+        ++completions;
+        EXPECT_THROW(scheduler.advance(1.0F), std::logic_error);
+    }});
+    // clang-format on
+    add(TweenProperty::to(Variant::fromNumber(2.0)), 0.1F, {.complete = [&] { ++completions; }});
+    scheduler.advance(0.1F);
+    EXPECT_EQ(completions, 2);
+    EXPECT_DOUBLE_EQ(lamp.brightness, 2.0);
+}
+
 } // namespace haylen::core

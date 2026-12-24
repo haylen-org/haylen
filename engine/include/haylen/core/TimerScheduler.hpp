@@ -69,7 +69,7 @@ class TimerScheduler final {
     // Fires the timers that are due, in the order they expired.
     void fire(const FrameClock& clock);
 
-    // Counts the seconds of one step of a simulation that runs its own steps, such as a match, and fires the timers that are due, so a scheduler of the simulation runs by its steps rather than by the frames. Its timers count the seconds whatever their time scale and as a game that is not paused. Throws `std::invalid_argument` for seconds that are negative or not finite.
+    // Counts the seconds of one step of a simulation that runs its own steps, such as a match, and fires the timers that are due, so a scheduler of the simulation runs by its steps rather than by the frames. Its timers count the seconds whatever their time scale and as a game that is not paused. Throws `std::invalid_argument` for seconds that are negative or not finite, and `std::logic_error` from the callback of a timer, since an update of the scheduler runs then.
     void advance(float seconds);
 
     // Keeps the timers that run now in the state, which `restore` takes back, so the snapshots of a simulation hold its timers through a `core::StatePart`. The timers that ended or that lost their owner stay out of it. Both throw `std::logic_error` from the callback of a timer, since an update of the scheduler runs then.

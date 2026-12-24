@@ -397,6 +397,20 @@ TEST_F(TimerSchedulerTest, RestoresTheTimersOfAStepOfASimulation) {
     EXPECT_THROW(timers.advance(-1.0F), std::invalid_argument);
 }
 
+// A step inside a step would end the timers that the outer one still walks.
+TEST_F(TimerSchedulerTest, RefusesAStepFromTheCallbackOfATimer) {
+    int calls = 0;
+    // clang-format off
+    timers.after(0.1F, [&] {
+        ++calls;
+        EXPECT_THROW(timers.advance(1.0F), std::logic_error);
+    });
+    // clang-format on
+    timers.after(0.2F, [&] { ++calls; });
+    timers.advance(0.2F);
+    EXPECT_EQ(calls, 2);
+}
+
 TEST(Utf8Test, DecodesValidSequences) {
     EXPECT_EQ(Utf8::decode("aé€😀"), (std::u32string{U'a', U'é', U'€', U'\U0001F600'}));
     EXPECT_EQ(Utf8::countCodePoints("aé€😀"), 4U);

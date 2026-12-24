@@ -1002,7 +1002,7 @@ tweens:fromTo(match.state.lift, 1, {y = 0}, {y = 6})
 
 ### scheduler:advance(seconds)
 
-Counts the seconds of one step, writes the values of the tweens that run in the order they were added and calls the `onComplete` of each one that reaches its end. Call it once in each step of the simulation, also in the steps that play again after a restore. A restore writes no value, so the step after it writes them again. Seconds that are negative or not finite raise an error.
+Counts the seconds of one step, writes the values of the tweens that run in the order they were added and calls the `onComplete` of each one that reaches its end. Call it once in each step of the simulation, also in the steps that play again after a restore. A restore writes no value, so the step after it writes them again. Seconds that are negative or not finite raise an error, and so does a call from the `onComplete` of a tween of the scheduler, whose step still runs then.
 
 ```lua
 function match:step(inputs)
@@ -1123,7 +1123,7 @@ These messages come from the functions and methods when they are called.
 | `The type "haylen.Tween" has no writable property "<name>".` | The code wrote a property that is read-only, or `haylen.Timeline` for a timeline. |
 | `A tween of a step scheduler needs a value to animate.` | The table of values of a method of a `TweenScheduler` is empty. |
 | `A tween scheduler advances by a finite number of seconds of 0 or more.` | The `seconds` of `scheduler:advance` is negative, NaN or infinite. |
-| `A tween scheduler saves and restores its tweens between its steps, never from the completion of a tween.` | An `onComplete` of a tween of a scheduler called `snapshots.save` or `snapshots.restore`. |
+| `A tween scheduler advances, saves and restores its tweens between its steps, never from the completion of a tween.` | An `onComplete` of a tween of a scheduler called `scheduler:advance`, `snapshots.save` or `snapshots.restore`. |
 
 These messages stop the app and show the error screen, because they happen while the tween plays.
 

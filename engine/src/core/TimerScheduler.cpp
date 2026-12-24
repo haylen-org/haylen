@@ -160,6 +160,8 @@ void TimerScheduler::advance(float seconds) {
         throw std::invalid_argument("A timer scheduler advances by a finite number of seconds of 0 or more.");
     }
 
+    requireIdle();
+
     // A clock whose one fixed step is the step of the simulation hands every timer the whole step.
     FrameClock step(seconds, seconds, 1);
     step.advance(seconds);
@@ -169,7 +171,7 @@ void TimerScheduler::advance(float seconds) {
 
 void TimerScheduler::requireIdle() const {
     if (updating) {
-        throw std::logic_error("A timer scheduler saves and restores its timers between its updates, never from the callback of a timer.");
+        throw std::logic_error("A timer scheduler advances, saves and restores its timers between its updates, never from the callback of a timer.");
     }
 }
 

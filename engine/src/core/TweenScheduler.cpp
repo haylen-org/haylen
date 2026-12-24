@@ -55,6 +55,8 @@ void TweenScheduler::advance(float seconds) {
         throw std::invalid_argument("A tween scheduler advances by a finite number of seconds of 0 or more.");
     }
 
+    requireIdle();
+
     advancing = true;
     try {
         for (const std::shared_ptr<Tween>& tween : tweens) {
@@ -137,7 +139,7 @@ void TweenScheduler::finishAdvance() {
 
 void TweenScheduler::requireIdle() const {
     if (advancing) {
-        throw std::logic_error("A tween scheduler saves and restores its tweens between its steps, never from the completion of a tween.");
+        throw std::logic_error("A tween scheduler advances, saves and restores its tweens between its steps, never from the completion of a tween.");
     }
 }
 
