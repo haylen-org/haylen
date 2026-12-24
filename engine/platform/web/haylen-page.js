@@ -3122,10 +3122,11 @@ class HaylenTextFields {
         }
     }
 
+    // The element takes the text of the field with its selection, and only what the person typed goes in place of the text that the selection holds.
     replace(target, field, typed) {
         const start = HaylenTextFields.toUtf16(field.text, field.selectionStart);
         const end = HaylenTextFields.toUtf16(field.text, field.selectionEnd);
-        const value = field.text.slice(0, start) + typed + field.text.slice(end);
+        const value = typed ? field.text.slice(0, start) + typed + field.text.slice(end) : field.text;
         if (target.value !== value) {
             target.value = value;
         }

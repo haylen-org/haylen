@@ -24,6 +24,15 @@ export default class TextRowTests {
         await page.waitForText(TextRowTests.kLabel, "lightxthouse lighthouse lighthouse");
     }
 
+    // The app makes the selection of a row that Shift extends, as it selects the word of a double click, and the selected text stays whole.
+    async testASelectionOfTheAppKeepsItsText(page) {
+        await this.startInTheFirstWord(page);
+        await page.press("ArrowDown", ["Shift"]);
+        await page.press("ArrowRight");
+        await page.type("z");
+        await page.waitForText(TextRowTests.kLabel, "lighthouse lightzhouse lighthouse lighthouse lighthouse");
+    }
+
     async testShiftMovesTheStartOfASelectionMadeBackward(page) {
         await this.startInTheFirstWord(page);
         await this.pressTimes(page, "ArrowDown", 2);
