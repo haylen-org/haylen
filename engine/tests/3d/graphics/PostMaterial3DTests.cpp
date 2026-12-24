@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <span>
 #include <stdexcept>
@@ -219,6 +220,25 @@ TEST_F(PostMaterial3DTest, ReadsTheGBufferOfTheViewInPassesOnSmallerImages) {
     fixture.frames(1);
     EXPECT_EQ(refusal, "");
     EXPECT_EQ(countPasses(), singlePasses + 1);
+    ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+}
+
+// Two materials of one shader each draw the variants of their own passes, whichever of them drew first.
+TEST_F(PostMaterial3DTest, DrawsTheVariantOfEachMaterialOfAShader) {
+    graphics::Device& graphics = fixture.engine().getGraphics();
+    const auto plain = std::make_shared<PostMaterial3D>(graphics, PostMaterial3D::Options{.shader = getGlow(), .stage = PostEffect3D::Stage::Lens});
+    const auto bright = std::make_shared<PostMaterial3D>(graphics, PostMaterial3D::Options{.shader = getGlow(), .stage = PostEffect3D::Stage::Lens, .passes = {{.features = {"bright"}}}});
+    const core::Connection one = getRenderer().addPostEffect("plain", plain);
+    const core::Connection two = getRenderer().addPostEffect("bright", bright);
+    camera.post.effects = {{"plain"}};
+    renderWorldEachFrame();
+    fixture.frames(2);
+    const std::uint64_t compiled = graphics.getGpu().getPipelineCounts().compiled;
+
+    camera.post.effects = {{"plain"}, {"bright"}};
+    fixture.frames(1);
+    EXPECT_EQ(refusal, "");
+    EXPECT_EQ(graphics.getGpu().getPipelineCounts().compiled, compiled + 1);
     ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
 }
 

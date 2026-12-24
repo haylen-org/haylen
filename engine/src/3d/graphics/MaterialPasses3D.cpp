@@ -80,8 +80,10 @@ void MaterialPasses3D::addPass(const PostMaterial3D::Pass& pass) {
         throw std::invalid_argument(std::format("The shader \"{}\" holds no variant of its program \"{}\" with the features {}, which pass {} of {} draws. Declare the features with \"@feature\" and the variant with \"@variants\" in its source.", shader.getName(), source, named.empty() ? "none" : named, programs.size() + 1, material));
     }
 
+    core::Fnv1a<std::uint32_t> digest;
+    digest.mix(std::string_view(*variant));
     features.emplace_back("stereo");
-    programs.push_back({.name = std::move(*variant), .stereo = shader.findVariant(source, features), .scale = pass.scale});
+    programs.push_back({.name = std::move(*variant), .stereo = shader.findVariant(source, features), .scale = pass.scale, .pipelines = std::uint64_t{digest.getValue()} << 32U});
 }
 
 bool MaterialPasses3D::declares(int slot) {
@@ -261,7 +263,7 @@ void MaterialPasses3D::draw(const Frame& frame, const graphics::ShaderValues& va
             bindings.samplers[static_cast<std::size_t>(slot.slot)] = device.getSampler(bound.getOptions());
         }
 
-        const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, shader, index, name, drawn.format, drawn.channels, views);
+        const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, shader, programs[index].pipelines, name, drawn.format, drawn.channels, views);
         const bool whole = drawn.channels == gpu::Device::ColorMask::All;
         const gpu::Device::ColorAttachment color{.image = drawn.image, .load = whole ? gpu::Device::Load::DontCare : gpu::Device::Load::Keep};
         ScreenPass3D::drawUniforms(device, frame.composer, color, drawn.width, drawn.height, pipeline, bindings, uniforms, label, views);

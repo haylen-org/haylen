@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <span>
 #include <string>
 #include <string_view>
@@ -24,11 +25,11 @@ class ScreenPass3D final {
         std::span<const std::byte> bytes;
     };
 
-    // The pipeline of a program of the shader that writes the channels of an image of the format in passes of the count of views, which the shader keeps under the index of the program, the format, the channels and the count of views.
-    [[nodiscard]] static gpu::Device::Pipeline getPipeline(graphics::Device& device, graphics::Shader& shader, std::size_t index, std::string_view program, gpu::Device::PixelFormat format, gpu::Device::ColorMask channels, int views = 1);
+    // The pipeline of a program of the shader that writes the channels of an image of the format in passes of the count of views, which the shader keeps under the index of the program, the format, the channels and the count of views. The index takes the bits from 0 to 7 and from 32 on, and every pass over the shader that draws another program or variant takes another one.
+    [[nodiscard]] static gpu::Device::Pipeline getPipeline(graphics::Device& device, graphics::Shader& shader, std::uint64_t index, std::string_view program, gpu::Device::PixelFormat format, gpu::Device::ColorMask channels, int views = 1);
 
     // The pipeline of the variant of the program with the features that draws passes of the count of views, as `getVariant` names it, which the shader keeps as `getPipeline` does, so the variant is found only when the pipeline is made.
-    [[nodiscard]] static gpu::Device::Pipeline getPipeline(graphics::Device& device, graphics::Shader& shader, std::size_t index, std::string_view program, std::span<const std::string_view> features, gpu::Device::PixelFormat format, gpu::Device::ColorMask channels, int views);
+    [[nodiscard]] static gpu::Device::Pipeline getPipeline(graphics::Device& device, graphics::Shader& shader, std::uint64_t index, std::string_view program, std::span<const std::string_view> features, gpu::Device::PixelFormat format, gpu::Device::ColorMask channels, int views);
 
     // The variant of the program with the features that draws passes of the count of views, which takes `stereo` for two views. Throws `std::invalid_argument` for a shader without that variant, which the 3D shader packages of the app leave out without the feature `stereoViews`.
     [[nodiscard]] static std::string getVariant(const graphics::Shader& shader, std::string_view program, std::span<const std::string_view> features, int views);

@@ -16,7 +16,7 @@
 
 namespace haylen::graphics3d {
 
-gpu::Device::Pipeline ScreenPass3D::getPipeline(graphics::Device& device, graphics::Shader& shader, std::size_t index, std::string_view program, gpu::Device::PixelFormat format, gpu::Device::ColorMask channels, int views) {
+gpu::Device::Pipeline ScreenPass3D::getPipeline(graphics::Device& device, graphics::Shader& shader, std::uint64_t index, std::string_view program, gpu::Device::PixelFormat format, gpu::Device::ColorMask channels, int views) {
     const std::uint64_t key = index | (static_cast<std::uint64_t>(format) << 8U) | (static_cast<std::uint64_t>(channels) << 16U) | (static_cast<std::uint64_t>(views) << 24U);
     if (const gpu::Device::Pipeline found = shader.findPipeline(key); found.isValid()) {
         return found;
@@ -28,7 +28,7 @@ gpu::Device::Pipeline ScreenPass3D::getPipeline(graphics::Device& device, graphi
     return shader.keepPipeline(key, std::move(pipeline));
 }
 
-gpu::Device::Pipeline ScreenPass3D::getPipeline(graphics::Device& device, graphics::Shader& shader, std::size_t index, std::string_view program, std::span<const std::string_view> features, gpu::Device::PixelFormat format, gpu::Device::ColorMask channels, int views) {
+gpu::Device::Pipeline ScreenPass3D::getPipeline(graphics::Device& device, graphics::Shader& shader, std::uint64_t index, std::string_view program, std::span<const std::string_view> features, gpu::Device::PixelFormat format, gpu::Device::ColorMask channels, int views) {
     const std::uint64_t key = index | (static_cast<std::uint64_t>(format) << 8U) | (static_cast<std::uint64_t>(channels) << 16U) | (static_cast<std::uint64_t>(views) << 24U);
     if (const gpu::Device::Pipeline found = shader.findPipeline(key); found.isValid()) {
         return found;
