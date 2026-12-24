@@ -14,10 +14,10 @@ namespace haylen::lua::graphics3d {
 // Writes nodes of 3D into GLB files for `haylen.graphics3d`, one node or a list of nodes with everything below them.
 class ModelExport3DBinding final {
   public:
-    // Resolves with the bytes of the file, a string, with `encodeModelAsync(nodes[, {images, quality, animations, owner, cancel}])`.
+    // Resolves with the bytes of the file, a string, with `encodeModelAsync(nodes[, {images, quality, animations, quantize, compress, owner, cancel}])`.
     static int encodeAsync(lua_State* L);
 
-    // Writes the file into the user storage under the path with `writeModelAsync(nodes, path[, {images, quality, animations, owner, cancel}])` and resolves with `true`.
+    // Writes the file into the user storage under the path with `writeModelAsync(nodes, path[, {images, quality, animations, quantize, compress, owner, cancel}])` and resolves with `true`.
     static int writeAsync(lua_State* L);
 
   private:

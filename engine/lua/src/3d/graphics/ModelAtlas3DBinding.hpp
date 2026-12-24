@@ -26,7 +26,7 @@ class ModelAtlas3DBinding final {
   public:
     static void install(lua_State* L);
 
-    // Makes an atlas with `newModelAtlas({unitsPerMeter, pitch, yaw, resolution, pageSize, samples, toneMapping, exposure, owner})`.
+    // Makes an atlas with `newModelAtlas({unitsPerMeter, pitch, yaw, resolution, pageSize, shadows, samples, toneMapping, exposure, owner})`.
     static int create(lua_State* L);
 
   private:

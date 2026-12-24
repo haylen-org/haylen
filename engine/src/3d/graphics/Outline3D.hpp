@@ -107,8 +107,9 @@ class Outline3D final {
     static constexpr std::size_t kSearchSlot = 0;
     static constexpr std::size_t kMaskSlot = 1;
 
-    // The radius of the search in pixels of the view: the widest outline with its glow and one pixel for its fade.
     [[nodiscard]] static std::array<float, 4> encodeColor(const Edge& edge, const math::Color& color) noexcept;
+
+    // The radius of the search in pixels of the view: the widest outline with its glow and one pixel for its fade.
     [[nodiscard]] int getRadius(float pixelsPerPoint) const noexcept;
     [[nodiscard]] gpu::Device::Pipeline getEdgePipeline(graphics::Device& device, graphics::Shader& shader, const Edge& edge) const;
 
