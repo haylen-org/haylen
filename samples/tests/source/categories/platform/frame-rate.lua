@@ -37,6 +37,7 @@ end
 
 function FrameRate:exit()
     window.setFrameRate(self.previous)
+    FrameRate.super.exit(self)
 end
 
 -- Keeps the times of the frames of the last second and the position of the ball at each of the last frames.

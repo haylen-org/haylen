@@ -82,6 +82,7 @@ function RuntimeImages:exit()
     ui.removeImage('@minimap')
     ui.removeImage('@portrait')
     ui.removeImage('@badge')
+    RuntimeImages.super.exit(self)
 end
 
 function RuntimeImages:update(dt)

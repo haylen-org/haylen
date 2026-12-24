@@ -32,6 +32,7 @@ end
 
 function PixelDensity:exit()
     window.setMaxPixelDensity(self.previous)
+    PixelDensity.super.exit(self)
 end
 
 function PixelDensity:update(dt)
