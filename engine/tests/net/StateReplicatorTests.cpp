@@ -917,9 +917,9 @@ TEST_F(StateReplicatorTest, TakesAnObjectThatGoesBetweenThePacketsOfAStep) {
 
 // The page of a hidden tab keeps its connection and runs no frame, so its player confirms nothing until the person comes back.
 TEST_F(StateReplicatorTest, WaitsForAPlayerThatConfirmsNothing) {
-    StateReplicator server({.schema = makeSchema(), .authority = true});
-    StateReplicator playing({.schema = makeSchema(), .localPlayer = 2});
-    StateReplicator away({.schema = makeSchema(), .localPlayer = 3});
+    StateReplicator server({.schema = makeSchema(), .authority = true, .maxObjects = 16});
+    StateReplicator playing({.schema = makeSchema(), .localPlayer = 2, .maxObjects = 16});
+    StateReplicator away({.schema = makeSchema(), .localPlayer = 3, .maxObjects = 16});
     server.addPlayer(2);
     server.addPlayer(3);
     playing.addPlayer(1);
@@ -971,7 +971,13 @@ TEST_F(StateReplicatorTest, WaitsForAPlayerThatConfirmsNothing) {
     const std::uint32_t added = server.addObject(0);
     server.setValue(added, kHealth, whole(42));
     server.setValue(added, kPosition, at(7.0F, 8.0F));
-    run(400, false);
+    run(100, false);
+
+    // The player confirmed none of the removals since then, so the objects after them wait, and only the ones before still travel.
+    EXPECT_TRUE(server.isRelevant(lasting, 3));
+    EXPECT_FALSE(server.isRelevant(passing, 3));
+    EXPECT_TRUE(server.isRelevant(passing, 2));
+    run(300, false);
     const StateReplicator::Stats before = server.getStats(3);
     allocations = 0;
     run(600, false);
