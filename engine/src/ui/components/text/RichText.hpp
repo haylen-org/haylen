@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -66,11 +67,26 @@ class RichText final : public Component {
     void paint(PaintContext& paintContext, Painter& painter) override;
 
   private:
+    // The text of a link, with the count of breaks before its last piece.
+    struct LinkLabel {
+        std::string text;
+        std::size_t breaks = 0;
+    };
+
+    // What screen readers read: the whole text and the text that each link covers.
+    struct Labels {
+        std::string text;
+        std::vector<LinkLabel> links;
+        std::size_t breaks = 0;
+    };
+
     // Makes the rich text match the properties and the theme, keeping its effects and reveal while only the width changes.
     [[nodiscard]] text::RichText& refreshText(Context& context);
     void interactWithLinks(Context& context, math::Vec2 origin);
-    void readLinkLabels();
-    static void appendLinkText(const text::RichTextDocument& document, const std::vector<text::RichTextDocument::Paragraph>& paragraphs, std::vector<std::string>& labels);
+    [[nodiscard]] static Labels readLabels(const text::RichTextDocument& document);
+    static void appendParagraphs(const text::RichTextDocument& document, const std::vector<text::RichTextDocument::Paragraph>& paragraphs, char separator, Labels& labels);
+    static void appendBreak(char separator, Labels& labels);
+    static void appendText(std::u32string_view piece, std::optional<std::size_t> link, Labels& labels);
     void showHint(Context& context, math::Vec2 origin);
 
     TextValue text;
@@ -87,10 +103,11 @@ class RichText final : public Component {
     const Context* preparedFor = nullptr;
     std::uint64_t updatedFrame = 0;
     std::optional<std::size_t> hoveredLink;
+    std::optional<std::string> leftLink;
 
     // Whether each link of the text met its first piece in the frame, kept between frames so they allocate nothing.
     std::vector<bool> reachedLinks;
-    std::vector<std::string> linkLabels;
+    Labels labels;
 };
 
 } // namespace haylen::ui

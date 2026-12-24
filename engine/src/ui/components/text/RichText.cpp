@@ -71,14 +71,18 @@ text::RichText& RichText::refreshText(Context& context) {
             richText->setOptions(std::move(options));
         } else {
             richText = std::make_shared<text::RichText>(std::string(markup), std::move(options), context.getTextRegistry());
-            readLinkLabels();
+            labels = readLabels(richText->getDocument());
         }
     }
 
     if (markup != richText->getMarkup()) {
+        if (hoveredLink) {
+            leftLink = richText->getDocument().links[*hoveredLink];
+        }
+
         richText->setMarkup(std::string(markup));
         hoveredLink.reset();
-        readLinkLabels();
+        labels = readLabels(richText->getDocument());
         restarted = true;
     }
 
@@ -165,7 +169,7 @@ void RichText::interactWithLinks(Context& context, math::Vec2 origin) {
         context.popId();
 
         if (first) {
-            context.getAccessibility().addPart(context, state.id, state.bounds, platform::AccessibilityElement::Role::Link, linkLabels[area.index], 0);
+            context.getAccessibility().addPart(context, state.id, state.bounds, platform::AccessibilityElement::Role::Link, labels.links[area.index].text, 0);
         }
 
         if (first && takesFocus && area.index == 0) {
@@ -180,6 +184,11 @@ void RichText::interactWithLinks(Context& context, math::Vec2 origin) {
         if (state.clicked) {
             context.emit(*this, LinkOpened{.link = links[area.index]});
         }
+    }
+
+    // The pointer leaves the link of a text that went before it enters one of the text that came.
+    if (const std::optional<std::string> left = std::exchange(leftLink, std::nullopt)) {
+        context.emit(*this, LinkHovered{.link = *left, .hovered = false});
     }
 
     if (pointed == hoveredLink) {
@@ -197,34 +206,67 @@ void RichText::interactWithLinks(Context& context, math::Vec2 origin) {
     hoveredLink = pointed;
 }
 
-// Screen readers read each link by the text it covers, wherever its pieces sit in the paragraphs and the cells of tables.
-void RichText::readLinkLabels() {
-    const text::RichTextDocument& document = richText->getDocument();
-    linkLabels.assign(document.links.size(), std::string());
-    appendLinkText(document, document.paragraphs, linkLabels);
+// Reads the text and the text of each link the way a person sees them, without markup, where a new paragraph, a break or the next cell of a table stands between two words.
+RichText::Labels RichText::readLabels(const text::RichTextDocument& document) {
+    Labels labels;
+    labels.links.resize(document.links.size());
+    appendParagraphs(document, document.paragraphs, '\n', labels);
+    return labels;
 }
 
-void RichText::appendLinkText(const text::RichTextDocument& document, const std::vector<text::RichTextDocument::Paragraph>& paragraphs, std::vector<std::string>& labels) {
-    for (const text::RichTextDocument::Paragraph& paragraph : paragraphs) {
-        if (paragraph.kind == text::RichTextDocument::Paragraph::Kind::Table) {
+void RichText::appendParagraphs(const text::RichTextDocument& document, const std::vector<text::RichTextDocument::Paragraph>& paragraphs, char separator, Labels& labels) {
+    using Paragraph = text::RichTextDocument::Paragraph;
+    using Inline = text::RichTextDocument::Inline;
+    for (const Paragraph& paragraph : paragraphs) {
+        appendBreak(separator, labels);
+        if (paragraph.kind == Paragraph::Kind::Table) {
             for (const text::RichTextDocument::Cell& cell : document.tables[paragraph.table].cells) {
-                appendLinkText(document, cell.paragraphs, labels);
+                appendParagraphs(document, cell.paragraphs, ' ', labels);
             }
 
             continue;
         }
 
-        for (const text::RichTextDocument::Inline& piece : paragraph.inlines) {
-            const std::optional<std::size_t> link = document.styles[piece.style].link;
-            if (piece.kind != text::RichTextDocument::Inline::Kind::Text || !link) {
-                continue;
-            }
+        if (paragraph.dropCap) {
+            appendText(paragraph.dropCap->text, document.styles[paragraph.dropCap->style].link, labels);
+        }
 
-            for (const char32_t codePoint : piece.text) {
-                core::Utf8::append(labels[*link], codePoint);
+        for (const Inline& piece : paragraph.inlines) {
+            if (piece.kind == Inline::Kind::Text) {
+                appendText(piece.text, document.styles[piece.style].link, labels);
+            } else if (piece.kind == Inline::Kind::LineBreak) {
+                appendBreak(' ', labels);
             }
         }
     }
+}
+
+void RichText::appendBreak(char separator, Labels& labels) {
+    ++labels.breaks;
+    if (!labels.text.empty() && labels.text.back() != '\n' && labels.text.back() != ' ') {
+        labels.text.push_back(separator);
+    }
+}
+
+// The text of a link that goes on after a break keeps its words apart too.
+void RichText::appendText(std::u32string_view piece, std::optional<std::size_t> link, Labels& labels) {
+    std::string text;
+    for (const char32_t codePoint : piece) {
+        core::Utf8::append(text, codePoint);
+    }
+
+    labels.text += text;
+    if (!link) {
+        return;
+    }
+
+    LinkLabel& label = labels.links[*link];
+    if (!label.text.empty() && label.breaks != labels.breaks) {
+        label.text.push_back(' ');
+    }
+
+    label.text += text;
+    label.breaks = labels.breaks;
 }
 
 void RichText::showHint(Context& context, math::Vec2 origin) {
@@ -243,27 +285,10 @@ void RichText::showHint(Context& context, math::Vec2 origin) {
 
 // Screen readers read the text of the markup without its tags, where the escapes `[lb]` and `[rb]` read as brackets.
 bool RichText::describeAccessibility(Context& context, platform::AccessibilityElement& element) const {
-    element.role = platform::AccessibilityElement::Role::Text;
     const std::string_view markup = context.getText(text);
-    for (std::size_t index = 0; index < markup.size(); ++index) {
-        if (markup[index] != '[') {
-            element.label.push_back(markup[index]);
-            continue;
-        }
-
-        const std::size_t end = markup.find(']', index);
-        if (end == std::string_view::npos) {
-            break;
-        }
-
-        const std::string_view tag = markup.substr(index + 1, end - index - 1);
-        if (tag == "lb" || tag == "rb") {
-            element.label.push_back(tag == "lb" ? '[' : ']');
-        }
-
-        index = end;
-    }
-
+    const bool read = richText != nullptr && richText->getMarkup() == markup;
+    element.role = platform::AccessibilityElement::Role::Text;
+    element.label = read ? labels.text : readLabels(text::RichText::parse(markup)).text;
     return true;
 }
 

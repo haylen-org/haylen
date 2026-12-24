@@ -442,6 +442,21 @@ TEST_F(AccessibilityTreeTest, ReadsAndActivatesTheLinksOfRichText) {
     EXPECT_EQ(fixture.lua("return table.concat(opened, ' ')"), "rules play");
 }
 
+// The words that a break, a cell or a drop cap sets apart on the screen read apart too, and the letter of a drop cap reads with its word.
+TEST_F(AccessibilityTreeTest, ReadsRichTextTheWayItLooks) {
+    // clang-format off
+    fixture.runLua(R"(
+        gui = ui.mount(ui.column{
+            ui.richText{text = '[url=home][dropcap]H[/dropcap]ome[br]again[/url]\n[table=2][cell]Wood[/cell][cell]12[/cell][/table]'},
+        }, {placement = 'screen'})
+    )");
+    // clang-format on
+    fixture.frames(3);
+
+    EXPECT_EQ(get("Home again").role, Element::Role::Link);
+    EXPECT_EQ(get("Home again\nWood 12").role, Element::Role::Text);
+}
+
 // A scroll that brings a row of a list into view brings it into view in the page around the list too, which hides the end of the list, with and without motion.
 TEST_F(AccessibilityTreeTest, BringsANodeIntoViewInEveryScrollThatHoldsIt) {
     mountListInPage();

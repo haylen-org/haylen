@@ -56,6 +56,20 @@ TEST_F(RichTextComponentTest, ReportsLinksAndTheirHover) {
     EXPECT_EQ(findLastEvent("linkHover").value, (core::Json{{"link", "go"}, {"hovered", false}}));
 }
 
+// A text that changes under the pointer takes its links along, so the app hears that the pointer left the one it was on.
+TEST_F(RichTextComponentTest, ReportsThatThePointerLeftALinkWhoseTextChanged) {
+    auto gui = mount(R"({"kind": "column", "padding": 40, "children": [{"kind": "richText", "id": "story", "text": "[url=go]Go on now[/url]"}]})");
+    pointer(platform::Event::Type::MouseMove, getBounds(*gui, "story").getCenter());
+    frames(2);
+    gui->set("story", core::Json{{"text", "Go on now"}});
+    frames(2);
+    EXPECT_EQ(findLastEvent("linkHover").value, (core::Json{{"link", "go"}, {"hovered", false}}));
+
+    gui->set("story", core::Json{{"text", "[url=on]Go on now[/url]"}});
+    frames(2);
+    EXPECT_EQ(findLastEvent("linkHover").value, (core::Json{{"link", "on"}, {"hovered", true}}));
+}
+
 // The text and its links lie inside the padding of the style of the node, so the pointer finds a link where it draws.
 TEST_F(RichTextComponentTest, KeepsItsLinksInsideThePaddingOfItsStyle) {
     auto gui = mount(R"({"kind": "column", "padding": 40, "children": [{"kind": "richText", "id": "story", "text": "[url=go]Go on now[/url]", "style": {"padding": 30}}]})");
