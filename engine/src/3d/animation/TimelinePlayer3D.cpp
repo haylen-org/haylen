@@ -398,15 +398,17 @@ void TimelinePlayer3D::showProperties(float time) {
 }
 
 void TimelinePlayer3D::report(bool completes) {
+    // A listener may set the time or stop the player, so the events and the end stay those of the update, read before the first listener runs.
+    const float end = playhead.getTime();
+    reporting.assign(playhead.getPassed().begin(), playhead.getPassed().end());
     emitting = true;
     try {
         reportCamera();
-        const std::span<const animation::Event> events = timeline->getEvents();
-        for (const std::size_t index : playhead.getPassed()) {
-            eventFired.emit(events[index]);
+        for (const std::size_t event : reporting) {
+            eventFired.emit(timeline->getEvents()[event]);
         }
         if (completes) {
-            completed.emit(animation::Event{.time = playhead.getTime(), .name = timeline->getName()});
+            completed.emit(animation::Event{.time = end, .name = timeline->getName()});
         }
     } catch (...) {
         emitting = false;

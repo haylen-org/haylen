@@ -179,6 +179,9 @@ class TimelinePlayer3D final {
     animation::Playhead playhead;
     bool paused = false;
     bool emitting = false;
+
+    // The events that the running report hands its listeners, which the next one reuses.
+    std::vector<std::size_t> reporting;
     bool cuttingCamera = false;
     nodes3d::Node3D shownCamera;
     Bindings bindings;
