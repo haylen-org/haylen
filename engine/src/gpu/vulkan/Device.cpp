@@ -2666,7 +2666,7 @@ void Device::beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& e
     beginRendering(target, desc.label);
 }
 
-// An attachment whose contents the pass discards leaves its resting layout as undefined, which spares the GPU keeping them. Only the mip level and the layers that the views of the pass draw into leave it, or the whole mip level of a volume, so the pass samples the others where they rest. A depth attachment that the pass resolves, or resolves into, is used in the stage of color attachments too, where Vulkan runs every resolve.
+// An attachment whose contents the pass discards leaves its resting layout as undefined, which spares the GPU keeping them. Only the mip level and the layers that the views of the pass draw into leave it, so the pass samples the others where they rest. A volume leaves it with every slice of the mip level, so it keeps its layout whatever the pass discards, since the slices that the pass does not draw keep their contents. A depth attachment that the pass resolves, or resolves into, is used in the stage of color attachments too, where Vulkan runs every resolve.
 void Device::addTransition(const ImageRecord& record, int mipLevel, int layer, int views, bool keeps, bool resolvesDepth) {
     const bool depth = (record.aspects & VK_IMAGE_ASPECT_DEPTH_BIT) != 0;
     const bool volume = record.description.type == TextureType::Volume;
@@ -2677,7 +2677,7 @@ void Device::addTransition(const ImageRecord& record, int mipLevel, int layer, i
         .image = record.image,
         .range = {.aspectMask = record.aspects, .baseMipLevel = static_cast<std::uint32_t>(mipLevel), .levelCount = 1, .baseArrayLayer = volume ? 0U : static_cast<std::uint32_t>(layer + record.layer), .layerCount = ImageLayouts::getBarrierLayers(record.description.type, static_cast<std::uint32_t>(views))},
         .attachmentLayout = attachmentLayout,
-        .fromLayout = keeps ? record.restLayout : VK_IMAGE_LAYOUT_UNDEFINED,
+        .fromLayout = keeps || volume ? record.restLayout : VK_IMAGE_LAYOUT_UNDEFINED,
         .restLayout = record.restLayout,
         .stages = ImageLayouts::getStages(attachmentLayout) | resolveStages,
         .access = ImageLayouts::getAccess(attachmentLayout) | resolveAccesses,
