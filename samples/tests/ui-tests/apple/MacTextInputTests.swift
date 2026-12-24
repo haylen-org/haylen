@@ -2,7 +2,7 @@
 import AppKit
 import XCTest
 
-// The fields of the test "Text fields" type through the keyboard of the Mac, in a macOS and in a Mac Catalyst app: each key types once, Backspace deletes, a held Backspace goes on deleting while it repeats, an input method composes text, a paste replaces the selection, and Tab moves to the next field.
+// The fields of the test "Text fields" type through the keyboard of the Mac, in a macOS and in a Mac Catalyst app: each key types once, Backspace deletes, a held Backspace goes on deleting while it repeats, an input method composes text, a paste replaces the selection, Undo and Redo step through the edits of the field that edits, and Tab moves to the next field.
 class MacTextInputTests: TestProjectCase {
     // The virtual key code of Backspace on the keyboards of the Mac, which macOS calls "delete".
     static let backspace: UInt16 = 51
@@ -69,6 +69,27 @@ class MacTextInputTests: TestProjectCase {
         app.typeKey("v", modifierFlags: .command)
         expectReport("url", "ilha")
         try saveScreenshot("mac-pasted")
+    }
+
+    // The UI keeps the history of each field, so an undo takes back what the person typed there and never what they typed in the field before.
+    func testUndoStepsThroughTheEditsOfTheFieldThatEdits() throws {
+        startTyping("https://haylen.dev")
+        app.typeKey("a", modifierFlags: [])
+        expectReport("url", "a")
+        app.typeKey("z", modifierFlags: .command)
+        expectReport("url", "")
+        app.typeKey("z", modifierFlags: [.command, .shift])
+        expectReport("url", "a")
+
+        app.typeKey(XCUIKeyboardKey.tab, modifierFlags: [])
+        app.typeKey("b", modifierFlags: [])
+        expectReport("search", "b")
+        app.typeKey("z", modifierFlags: .command)
+        expectReport("search", "")
+        app.typeKey("z", modifierFlags: .command)
+        app.typeKey("c", modifierFlags: [])
+        expectReport("search", "c")
+        try saveScreenshot("mac-undone")
     }
 
     // The address field comes before the search field, so Tab moves the editing there and the next key types into the search field.

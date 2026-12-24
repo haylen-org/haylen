@@ -1,7 +1,7 @@
 import XCTest
 
 #if os(iOS)
-// The address field of the test "Text fields", which capitalizes nothing and sits right above the keyboard, types through the software keyboard: each key types once, Backspace deletes, the screen holds still while the keyboard shows, the text and the keyboard stay when the device turns, the end of the page scrolls above the keyboard, and the keyboard follows the field that edits.
+// The address field of the test "Text fields", which capitalizes nothing and sits right above the keyboard, types through the software keyboard: each key types once, Backspace deletes, the screen holds still while the keyboard shows, the text and the keyboard stay when the device turns, the end of the page scrolls above the keyboard, the keyboard follows the field that edits, and the keys of undo and redo step through the edits of the field.
 class TextInputTests: HaylenUiTestCase {
     // The test project is an app of landscape.
     override var startOrientation: UIDeviceOrientation? {
@@ -32,6 +32,18 @@ class TextInputTests: HaylenUiTestCase {
         typeOnKeyboard("la")
         expectReport("ola")
         try saveScreenshot("text-typed")
+    }
+
+    // UIKit asks the hidden view for the undo of a hardware keyboard, which hands it to the history that the UI keeps.
+    func testTheKeysOfUndoStepThroughTheEditsOfTheField() throws {
+        startTyping()
+        typeOnKeyboard("o")
+        expectReport("o")
+        app.typeKey("z", modifierFlags: .command)
+        expectReport("")
+        app.typeKey("z", modifierFlags: [.command, .shift])
+        expectReport("o")
+        try saveScreenshot("text-undone")
     }
 
     // The keyboard lifts the field once and the page then holds still, so the field keeps its place frame after frame.

@@ -1,13 +1,14 @@
 package com.haylen.app.uitests
 
 import android.text.InputType
+import android.view.KeyEvent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.util.regex.Pattern
 
-// The address field of the test "Text fields" types through the keys of the keyboard of the system: each key types once, Backspace deletes, the keyboard stays open when the field is tapped again, comes back after it hid, starts once on the field that takes the focus from it, and the field keeps its text and its focus when the device turns. The keyboard covers the status line of the test on a phone in landscape, so the tests read the text of the field itself. A field without autocorrection asks the keyboard for no suggestions, and the text area, which takes autocorrection, asks for corrections.
+// The address field of the test "Text fields" types through the keys of the keyboard of the system: each key types once, Backspace deletes, the keyboard stays open when the field is tapped again, comes back after it hid, starts once on the field that takes the focus from it, the field keeps its text and its focus when the device turns, and the keys of undo and redo of a hardware keyboard step through its edits. The keyboard covers the status line of the test on a phone in landscape, so the tests read the text of the field itself. A field without autocorrection asks the keyboard for no suggestions, and the text area, which takes autocorrection, asks for corrections.
 class TextInputTests : HaylenUiTestCase() {
     companion object {
         const val FIELD = "https://haylen.dev"
@@ -39,6 +40,26 @@ class TextInputTests : HaylenUiTestCase() {
         type("la")
         expectText("ola")
         saveScreenshot("text-typed")
+    }
+
+    // The hidden field keeps no history, so the keys reach the one that the UI keeps, where a deletion is a step apart from the letters before it.
+    @Test
+    fun theKeysOfUndoStepThroughTheEditsOfTheField() {
+        val control = KeyEvent.META_CTRL_ON
+        for (key in listOf(KeyEvent.KEYCODE_O, KeyEvent.KEYCODE_I, KeyEvent.KEYCODE_DEL)) {
+            pressHardwareKey(key)
+        }
+
+        expectText("o")
+        pressHardwareKey(KeyEvent.KEYCODE_Z, control)
+        expectText("oi")
+        pressHardwareKey(KeyEvent.KEYCODE_Z, control or KeyEvent.META_SHIFT_ON)
+        expectText("o")
+        pressHardwareKey(KeyEvent.KEYCODE_Z, control)
+        expectText("oi")
+        pressHardwareKey(KeyEvent.KEYCODE_Y, control)
+        expectText("o")
+        saveScreenshot("text-undone")
     }
 
     @Test
@@ -132,6 +153,10 @@ class TextInputTests : HaylenUiTestCase() {
         val report = device.executeShellCommand("dumpsys input_method")
         val editor = Regex("curEditorInfo:\\s+inputType=0x([0-9a-fA-F]+)").find(report) ?: error("The input method service reports no field that the keyboard edits.")
         return editor.groupValues[1].toLong(16).toInt()
+    }
+
+    private fun pressHardwareKey(key: Int, held: Int = 0) {
+        assertTrue("The system refused the key ${KeyEvent.keyCodeToString(key)}.", device.pressKeyCode(key, held))
     }
 
     private fun startTyping() {
