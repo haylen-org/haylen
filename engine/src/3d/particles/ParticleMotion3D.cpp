@@ -285,8 +285,17 @@ void ParticleMotion3D::keepInBounds(std::size_t index) noexcept {
     };
     // clang-format on
     inside = {wrap(inside.x, low.x, high.x), wrap(inside.y, low.y, high.y), wrap(inside.z, low.z, high.z)};
-    if (settle(index, place.fromEmitter(inside), store.velocities[index]) && castsRays()) {
+    if (!settle(index, place.fromEmitter(inside), store.velocities[index])) {
+        return;
+    }
+
+    if (castsRays()) {
         store.flags[index] |= ParticleStore3D::kWrapped;
+    }
+
+    // The trail starts again on this side, so no ribbon runs across the bounds.
+    if (!store.trailCounts.empty()) {
+        store.trailCounts[index] = 0;
     }
 }
 

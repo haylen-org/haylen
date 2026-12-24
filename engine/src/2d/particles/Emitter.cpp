@@ -1060,6 +1060,11 @@ void Emitter::simulate(float deltaSeconds, std::size_t begin, std::size_t end) n
                     if (sticks) {
                         particles.flags[index] |= kWrapped;
                     }
+
+                    // The trail starts again on this side, so no ribbon runs across the bounds.
+                    if (config.trail.length > 0) {
+                        particles.trailCounts[index] = 0;
+                    }
                 }
             }
         }

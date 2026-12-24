@@ -508,6 +508,9 @@ void keep_in_bounds(inout Particle3D particle) {
     vec3 shifted = inside - low;
     vec3 wrapped = low + shifted - size * floor(shifted / max(size, vec3(1e-20)));
     settle(particle, from_emitter(clamp(wrapped, low, high)), particle.velocity);
+
+    // The trail starts again on this side, so no ribbon runs across the bounds.
+    particle.flags &= ~(0xFFu << kTrailShift);
 }
 @end
 

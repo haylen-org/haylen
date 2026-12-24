@@ -116,6 +116,9 @@ const uint kNewestFirst = 1024u;
 // The bit of the flags of a particle that a mirrored emitter spawned.
 const uint kMirrored = 4u;
 
+// The flag of a particle that left the bounds and came back on the other side in this step, so nothing lies on the way between where it was and where it is.
+const uint kWrapped = 8u;
+
 // The words of the arguments.
 const int kParticleGroups = 0;
 const int kBirthGroups = 3;
@@ -325,7 +328,7 @@ void simulate(inout Particle2D particle, float seconds) {
     float rotation = step_place.w;
     bool local_space = has_flag(kLocalSpace);
     particle.age += seconds;
-    particle.flags &= ~kHit;
+    particle.flags &= ~(kHit | kWrapped);
     if ((particle.flags & kStuck) != 0u) {
         return;
     }
@@ -414,6 +417,9 @@ void simulate(inout Particle2D particle, float seconds) {
             } else {
                 vec2 shifted = particle.position - low;
                 particle.position = low + mod(mod(shifted, size) + size, size);
+
+                // The trail starts again on this side, so no ribbon runs across the bounds.
+                particle.flags = (particle.flags & ~(0xFFu << kTrailShift)) | kWrapped;
             }
         }
     }
@@ -677,7 +683,7 @@ RayHit cast_world(vec2 origin, vec2 translation) {
 // Casts the move of a particle from where it was through the shapes of the world, as `Emitter::collideWithWorld` does: the ray reaches the contact radius past the move, and a particle that hits stops that far from the surface.
 void collide_with_world(inout Particle2D particle, vec2 before) {
     vec2 move = particle.position - before;
-    bool moving = (particle.flags & kStuck) == 0u && (move.x != 0.0 || move.y != 0.0);
+    bool moving = (particle.flags & (kStuck | kWrapped)) == 0u && (move.x != 0.0 || move.y != 0.0);
     if (!moving) {
         return;
     }
