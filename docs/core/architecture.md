@@ -243,7 +243,7 @@ Each plugin lives in the folder and namespace of the subsystem that it wires in,
 | `haylen.video` | Opens the videos of the app with the decoder of the platform from the files of the asset `video`, keeps each one current at the start of every frame until it is released, and opens the videos of a file again at the time they show when the assets reload it. |
 | `haylen.spatial2d`, `haylen.spatial3d` | Provide `haylen.spatial2d.Indexes2D` and `haylen.spatial3d.Indexes3D`, the spatial indexes that plugins of any language make. |
 | `haylen.procedural2d` | Provides `haylen.procedural2d.Generators2D`, through which plugins of any language make the grids of 2D maps. |
-| `haylen.procedural3d` | Provides `haylen.procedural3d.Booleans3D`, where plugins add the code that joins, cuts and intersects meshes. |
+| `haylen.procedural3d` | Provides `haylen.procedural3d.Booleans3D`, where plugins add the code that joins, cuts and intersects meshes, and `haylen.procedural3d.Generators3D`, through which plugins of any language make ground, tiles and blocks on the workers. |
 | `haylen.procedural3d.manifold` | Adds the booleans of the library Manifold. It is off until `engine.add` of `haylen.json` names it. |
 | `haylen.gltf` | Keeps the extensions of glTF files that the app and its plugins read themselves, which every read of a file accepts. Provides `haylen.gltf.Extensions`, where plugins add extensions with the readers of their data. |
 | `haylen.gltf.draco` | Provides the encoder of Draco, which compresses the meshes of the glTF files that an app writes. It is off until `engine.add` of `haylen.json` names it. |

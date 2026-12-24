@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `84c9256f44a9a9aa8cf911ff7158dc23681d3a16a010c49c755e5507e914330f`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8c7e3d99957099c22b2582cf1e57777fbf7ba0188ceb511468a3ef524acaebf5`.
 #pragma once
 
 #include <array>
@@ -20,6 +20,7 @@
 #include "haylen/lua/3d/graphics/BehaviorOperations3DClientBinding.hpp"
 #include "haylen/lua/3d/graphics/CameraControls3DClientBinding.hpp"
 #include "haylen/lua/3d/particles/ModulesClientBinding.hpp"
+#include "haylen/lua/3d/procedural/Generators3DClientBinding.hpp"
 #include "haylen/lua/3d/spatial/Indexes3DClientBinding.hpp"
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/ServiceClientBinding.hpp"
@@ -389,6 +390,7 @@ class ContractClients final {
         ContractValues::installObject(L, haylen::lua::platform::AudioStreamClientBinding::kMetatable, haylen::lua::platform::AudioStreamClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::SocketConnectionClientBinding::kMetatable, haylen::lua::platform::SocketConnectionClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::procedural2d::Generators2DClientBinding::kMetatable, haylen::lua::procedural2d::Generators2DClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::procedural3d::Generators3DClientBinding::kMetatable, haylen::lua::procedural3d::Generators3DClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::scenes::ScenesClientBinding::kMetatable, haylen::lua::scenes::ScenesClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::scenes::SceneTypesClientBinding::kMetatable, haylen::lua::scenes::SceneTypesClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::scenes::EffectsClientBinding::kMetatable, haylen::lua::scenes::EffectsClientBinding::getMethods());

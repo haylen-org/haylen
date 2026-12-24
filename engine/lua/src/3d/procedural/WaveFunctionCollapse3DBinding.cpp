@@ -59,41 +59,7 @@ void WaveFunctionCollapse3DBinding::readSides(lua_State* L, const lua::Options& 
     lua_pop(L, 1);
 }
 
-WaveFunctionCollapse3DBinding::WaveFunctionCollapse3D::Rules WaveFunctionCollapse3DBinding::RulesTable::start() const {
-    if (sample) {
-        return WaveFunctionCollapse3D::Rules::fromSample(*sample, {.periodic = periodicSample, .isTurned = isTurned, .turns = turns});
-    }
-    if (hasNames) {
-        return WaveFunctionCollapse3D::Rules::fromSides(set);
-    }
-
-    std::vector<int> placed;
-    placed.reserve(set.tiles.size());
-    for (const WaveFunctionCollapse3D::SidedTile& tile : set.tiles) {
-        placed.push_back(tile.turns);
-    }
-
-    WaveFunctionCollapse3D::Rules rules(placed);
-    for (std::size_t tile = 0; tile < set.tiles.size(); ++tile) {
-        rules.setWeight(tile, set.tiles[tile].weight);
-    }
-
-    return rules;
-}
-
-WaveFunctionCollapse3DBinding::WaveFunctionCollapse3D::Rules WaveFunctionCollapse3DBinding::RulesTable::build() const {
-    WaveFunctionCollapse3D::Rules rules = start();
-    for (const Pair& pair : allowed) {
-        rules.allow(pair.first, pair.second, pair.direction, isTurned);
-    }
-    for (std::size_t tile = 0; tile < weights.size(); ++tile) {
-        rules.setWeight(tile, weights[tile]);
-    }
-
-    return rules;
-}
-
-void WaveFunctionCollapse3DBinding::readTiles(lua_State* L, const lua::Options& fields, RulesTable& table) {
+void WaveFunctionCollapse3DBinding::readTiles(lua_State* L, const lua::Options& fields, TileRuleSet3D& table) {
     // clang-format off
     Procedural3DBinding::readTables(L, fields, "tiles", [L, &table](int index) {
         const lua::Options item(L, index, {kTileFields});
@@ -116,7 +82,7 @@ void WaveFunctionCollapse3DBinding::readTiles(lua_State* L, const lua::Options& 
 }
 
 // Reads the pairs `{first, second, direction, firstTurns, secondTurns}` of `allow`, whose turns are 0 when they are missing.
-void WaveFunctionCollapse3DBinding::readPairs(lua_State* L, const lua::Options& fields, RulesTable& table) {
+void WaveFunctionCollapse3DBinding::readPairs(lua_State* L, const lua::Options& fields, TileRuleSet3D& table) {
     // clang-format off
     Procedural3DBinding::readTables(L, fields, "allow", [L, &table](int index) {
         for (int item = 1; item <= 5; ++item) {
@@ -130,8 +96,8 @@ void WaveFunctionCollapse3DBinding::readPairs(lua_State* L, const lua::Options& 
     // clang-format on
 }
 
-WaveFunctionCollapse3DBinding::RulesTable WaveFunctionCollapse3DBinding::readRules(lua_State* L, const lua::Options& fields) {
-    RulesTable table;
+WaveFunctionCollapse3DBinding::TileRuleSet3D WaveFunctionCollapse3DBinding::readRules(lua_State* L, const lua::Options& fields) {
+    TileRuleSet3D table;
     if (fields.push("sample")) {
         table.sample = lua::Userdata::check<TileGrid3D>(L, -1);
         lua_pop(L, 1);
@@ -187,7 +153,7 @@ int WaveFunctionCollapse3DBinding::waveFunctionCollapse(lua_State* L) {
 int WaveFunctionCollapse3DBinding::waveFunctionCollapseAsync(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
     const lua::Options fields(L, 1, {kRulesFields, kFillFields, lua::Promise::kTieOptions});
-    RulesTable rules = readRules(L, fields);
+    TileRuleSet3D rules = readRules(L, fields);
     WaveFunctionCollapse3D::Options options = readOptions(L, fields);
     haylen::math::Random local(0);
     haylen::math::Random random = lua::math::MathBinding::readGenerator(L, 1, local);

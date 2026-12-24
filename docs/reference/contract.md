@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 366 of the contract.
+The engine follows version 367 of the contract.
 
 ## The context ai
 
@@ -15554,7 +15554,7 @@ How the cells of one terrain turn into the variants of an autotile.
 
 ## The context procedural3d
 
-The generators of 3D content of the engine, which the built-in plugin `haylen.procedural3d` provides: the booleans that join, cut and intersect closed meshes, which plugins add.
+The generators of 3D content of the engine, which the built-in plugin `haylen.procedural3d` provides: the booleans that join, cut and intersect closed meshes, which plugins add, and the worlds of ground, tiles and blocks that it makes for plugins.
 
 The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.procedural3d`.
 
@@ -15617,6 +15617,300 @@ In Lua: Booleans run on the workers of the task pool, where Lua never runs, and 
 | `add(boolean: object<Boolean3D>, owner: owner)` | `handle<Boolean>` | `frame` | `invalid`, `stale` | Adds a boolean under the owner, which combines the meshes of the app until another one is added or it leaves. The object stays valid while it is added, and the call that removes it, or the end of its owner, returns once the calls that workers run inside it ended. |
 | `remove(boolean: handle<Boolean>)` | Nothing | `frame` | `stale` | Removes a boolean. |
 | `getLatest()` | `object<Boolean3D>` | `frame` | `notFound` | Returns the boolean that combines the meshes of the app, which is the one added last, such as one that a boolean of a plugin wraps. |
+
+### `haylen.procedural3d.Generators3D`
+
+A singleton service. The generators of 3D worlds that make no mesh: ground that rain and slides wear, boxes of tiles that fit together and boxes of blocks. The work runs on the workers of the task pool, and each call answers once through its callback on the frame thread, unless its owner ended before. The same options and the same seed make the same world on every platform. The C++ layer calls it through `procedural3d::Generators3DClient` and implements it through `procedural3d::Generators3DProvider`.
+
+In Lua: the module `haylen.procedural3d` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `erode(ground: struct<Heights>, options: struct<ErosionOptions>, owner: owner, eroded: callback<Eroded>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Wears a grid of heights the way rain and gravity do. The outermost heights keep their place in the rain, so grids that share a side still meet there. Fails with `invalid` for another count of heights than the grid has. |
+| `collapseTiles(rules: struct<TileRules>, options: struct<CollapseOptions>, owner: owner, collapsed: callback<Collapsed>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Fills a box with tiles, so every pair of neighbors follows the rules, such as the rooms and stairs of a building or the streets of a town. Fails with `invalid` for a sample or a fixed box whose lists do not have its size. |
+| `fillBlocks(ground: struct<Heights>, options: struct<BlockOptions>, owner: owner, filled: callback<Filled>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Fills a box with the blocks of a ground: each column up to its height, in layers from the top down, and then the veins. Each sample of the heights is one column, and the spacing is the side of a block. Fails with `invalid` for another count of heights than the grid has. |
+
+#### The enum `Generators3D.Outcome` of procedural3d
+
+How a generator ended.
+
+| Value | Description |
+| --- | --- |
+| `completed` | It made what the call asked for. |
+| `unsolved` | Every attempt ran into a contradiction, so the tiles found no way to fit. |
+| `failed` | It could not work with the options. |
+
+#### The enum `Generators3D.Direction` of procedural3d
+
+A side of a cell.
+
+| Value | Description |
+| --- | --- |
+| `right` | Along positive `x`. |
+| `up` | Along positive `y`. |
+| `back` | Along positive `z`. |
+| `left` | Along negative `x`. |
+| `down` | Along negative `y`. |
+| `forward` | Along negative `z`. |
+
+#### The enum `Generators3D.NoiseBasis` of procedural3d
+
+The noise of each octave.
+
+| Value | Description |
+| --- | --- |
+| `perlin` | Gradients on a grid. |
+| `simplex` | Gradients on triangles, with fewer lines along the axes. |
+| `value` | Values on a grid, which look like soft blocks. |
+
+#### The enum `Generators3D.NoiseFractal` of procedural3d
+
+How each octave shapes its noise before the sum.
+
+| Value | Description |
+| --- | --- |
+| `fbm` | As it is. |
+| `billow` | Folded into round billows. |
+| `ridged` | Folded into sharp ridges. |
+| `pingPong` | Bounced back and forth between -1 and 1. |
+
+#### The struct `Generators3D.Heights` of procedural3d
+
+A grid of heights.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `width` | `i32` | The samples along `x`. |
+| `depth` | `i32` | The samples along `z`. |
+| `spacing` | `f32` | The meters between two samples. |
+| `heights` | `list<f32>` | The height of each sample in meters, row after row from the smallest `z`. |
+
+#### The struct `Generators3D.TileGrid` of procedural3d
+
+A box of cells that each hold a tile, the cells along `x` next to each other, then the rows along `y` and then the layers along `z`.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `width` | `i32` | The cells along `x`. |
+| `height` | `i32` | The cells along `y`. |
+| `depth` | `i32` | The cells along `z`. |
+| `tiles` | `list<i32>` | The number of the tile of each cell from 0, or -1 for an empty cell. |
+| `turns` | `list<i32>` | The quarter turns of each tile around `y`, counterclockwise seen from above, or none for tiles that do not turn. |
+
+#### The struct `Generators3D.Blocks` of procedural3d
+
+A box of blocks in the order of `TileGrid`.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `width` | `i32` | The blocks along `x`. |
+| `height` | `i32` | The blocks along `y`. |
+| `depth` | `i32` | The blocks along `z`. |
+| `blocks` | `list<i32>` | The number of each block, from 1 to 65535, or 0 for air. |
+
+#### The struct `Generators3D.Noise` of procedural3d
+
+Noise in the space of the world.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `seed` | `u64` | The seed of the noise. |
+| `frequency` | `f32` | The waves in each meter, above 0. |
+| `basis` | `enum<NoiseBasis>` | The noise of each octave. |
+| `fractal` | `enum<NoiseFractal>` | How each octave shapes its noise. |
+| `octaves` | `i32` | The octaves that the noise sums, from 1 to 16. |
+| `lacunarity` | `f32` | How much finer each octave is than the one before it, such as 2. |
+| `gain` | `f32` | How much of the strength of the octave before it each octave has, such as 0.5. |
+| `pingPongStrength` | `f32` | How far `pingPong` bounces, such as 2. |
+
+#### The struct `Generators3D.Rain` of procedural3d
+
+Drops of rain that run downhill, take ground where they run fast and leave it where they slow down.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `seed` | `u64` | The seed of the places where the drops fall. |
+| `drops` | `i32` | How many drops fall, one to three for each height for most ground, or 0 for no rain. |
+| `steps` | `i32` | The steps until a drop dried up, such as 32. |
+| `inertia` | `f32` | How far a drop keeps its way instead of following the slope, from 0 to 1, such as 0.05. |
+| `capacity` | `f32` | How much ground a fast drop carries, such as 2. |
+| `erosion` | `f32` | The share of the ground that a drop may take which it takes at each step, from 0 to 1, such as 0.3. |
+| `deposition` | `f32` | The share of the ground that a drop must leave which it leaves at each step, from 0 to 1, such as 0.2. |
+| `gravity` | `f32` | How much a slope speeds a drop up, such as 1. |
+| `radius` | `i32` | How many samples wide a drop digs, from 1 to 16, such as 3. |
+
+#### The struct `Generators3D.Slides` of procedural3d
+
+Ground that slides where it stands too steep, which turns cliffs into slopes of rubble.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `passes` | `i32` | How often the ground slides, such as 20, or 0 for no slides. |
+| `restAngle` | `f32` | The steepest slope that rests, in radians, such as 0.6. |
+| `rate` | `f32` | The share of what stands too steep that each pass moves, such as 0.5. |
+
+#### The struct `Generators3D.ErosionOptions` of procedural3d
+
+What wears the ground, the rain before the slides.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `rain` | `struct<Rain>` | The rain. |
+| `slides` | `struct<Slides>` | The slides. |
+
+#### The struct `Generators3D.Eroded` of procedural3d
+
+Worn ground, whose lists stay valid while the callback runs.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `outcome` | `enum<Outcome>` | How the generator ended. |
+| `heights` | `list<f32>` | The new heights in meters, in the order of the ground. |
+| `worn` | `list<f32>` | How many meters each sample lost, such as to paint rock there. |
+| `settled` | `list<f32>` | How many meters each sample gained, such as to paint grass there. |
+| `message` | `string` | The sentence that says why it failed, or an empty text. |
+
+#### The struct `Generators3D.Sides` of procedural3d
+
+A name for each side of a tile as it stands without a turn, or of a box, where an empty text is no name.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `right` | `string` | The side along positive `x`. |
+| `up` | `string` | The side along positive `y`. |
+| `back` | `string` | The side along positive `z`. |
+| `left` | `string` | The side along negative `x`. |
+| `down` | `string` | The side along negative `y`. |
+| `forward` | `string` | The side along negative `z`. |
+
+#### The struct `Generators3D.Tile` of procedural3d
+
+A tile that the box may hold.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `sides` | `struct<Sides>` | The names of its sides. Either every tile has a name on each side or no tile has any and `pairs` holds the rules. |
+| `turns` | `i32` | In how many quarter turns the tile appears: 1, 2, such as a straight road, or 4. |
+| `weight` | `f32` | How often it appears, which its turns share, or 0 for never. |
+
+#### The struct `Generators3D.Connection` of procedural3d
+
+Two names of sides that fit each other besides themselves, such as `wall` and `air`.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `first` | `string` | The one name. |
+| `second` | `string` | The other name. |
+
+#### The struct `Generators3D.Pair` of procedural3d
+
+Two tiles that may sit next to each other, which holds from both of them.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `first` | `i32` | The number of the one tile. |
+| `firstTurns` | `i32` | The quarter turns of the one tile. |
+| `second` | `i32` | The number of the other tile. |
+| `secondTurns` | `i32` | The quarter turns of the other tile. |
+| `direction` | `enum<Direction>` | The side of the first tile that the second one sits on. |
+
+#### The struct `Generators3D.Axes` of procedural3d
+
+The axes that something holds for.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `x` | `bool` | Along `x`. |
+| `y` | `bool` | Along `y`. |
+| `z` | `bool` | Along `z`. |
+
+#### The struct `Generators3D.TileRules` of procedural3d
+
+Which tiles may sit next to which: by the names on their sides, by a sample or by single pairs. Tiles are numbered from 0.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `tiles` | `list<struct<Tile>>` | The tiles, or none for rules from a sample. |
+| `connections` | `list<struct<Connection>>` | The names that fit each other besides themselves. |
+| `oneSided` | `list<string>` | The names that fit only through a connection, such as the upper end of a stair. |
+| `aligned` | `list<string>` | The names that fit above one another only where both tiles have the same turns, such as the two halves of a stair. |
+| `sample` | `struct<TileGrid>` | A small box without an empty cell, whose neighbors teach the rules and the weights, or one without cells. |
+| `sampleTurns` | `list<i32>` | The 1, 2 or 4 quarter turns that each tile of the sample knows apart, or none to find them from the sample. |
+| `weights` | `list<f32>` | The weight of each tile from the tile 0 on, instead of the weights of `tiles` or of the sample, or none to keep those. |
+| `periodicSample` | `struct<Axes>` | The axes along which the sample also pairs the cells across its opposite sides. |
+| `turned` | `bool` | Whether each pair of the sample and of `pairs` also holds in its four quarter turns. |
+| `pairs` | `list<struct<Pair>>` | More pairs. |
+
+#### The struct `Generators3D.CollapseOptions` of procedural3d
+
+The box that tiles fill, by the solver of wave function collapse.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `width` | `i32` | The cells along `x`. |
+| `height` | `i32` | The cells along `y`. |
+| `depth` | `i32` | The cells along `z`. |
+| `periodic` | `struct<Axes>` | The axes along which the tiles also fit across the opposite sides of the box, so boxes next to each other repeat without a seam. |
+| `border` | `struct<Sides>` | The name that everything outside the box shows on each side, such as `ground` below, so only tiles that fit it touch that side, while a side without a name takes every tile. |
+| `fixed` | `struct<TileGrid>` | The tiles that cells must hold, in a box of the same size whose empty cells stay free, or one without cells. |
+| `attempts` | `i32` | How often the solver starts over after a contradiction, from 1 to 1000. |
+| `seed` | `u64` | The seed of the choices. |
+
+#### The struct `Generators3D.Collapsed` of procedural3d
+
+A box of tiles, whose lists stay valid while the callback runs.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `outcome` | `enum<Outcome>` | How the generator ended. |
+| `grid` | `struct<TileGrid>` | The tiles, or no cells when it did not complete. |
+| `message` | `string` | The sentence that says why there are no tiles, or an empty text. |
+
+#### The struct `Generators3D.Layer` of procedural3d
+
+A layer of the ground, from the top of a column down.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `block` | `i32` | Its block. |
+| `thickness` | `i32` | How many blocks thick it is, at least 1. |
+
+#### The struct `Generators3D.Veins` of procedural3d
+
+A block that noise writes into the ground, such as ore, or air for caves.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `block` | `i32` | The block, or 0 for air. |
+| `replacesOne` | `bool` | Whether the veins change only the block `replaced`, such as stone, while they also write into air otherwise. |
+| `replaced` | `i32` | The one block that they change. |
+| `bottom` | `i32` | The lowest layer of blocks of the world that the veins reach. |
+| `top` | `i32` | The highest layer of blocks of the world that the veins reach. |
+| `level` | `f32` | How high the noise rises where the block goes, from -1 to 1, so a higher level makes thinner veins. |
+| `noise` | `struct<Noise>` | The noise. |
+
+#### The struct `Generators3D.BlockOptions` of procedural3d
+
+The box of blocks that the ground fills, a part of a world that boxes next to each other continue.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `x` | `i32` | The place of the first column in the world, in blocks along `x`. |
+| `y` | `i32` | The lowest layer of the box in the world, in blocks along `y`, where the ground starts. |
+| `z` | `i32` | The place of the first column in the world, in blocks along `z`. |
+| `height` | `i32` | The layers of the box, above which the ground is cut. |
+| `layers` | `list<struct<Layer>>` | The layers of each column from its top down, at least one, whose last one reaches the bottom. |
+| `veins` | `list<struct<Veins>>` | The veins, one after the other. |
+
+#### The struct `Generators3D.Filled` of procedural3d
+
+A box of blocks, whose list stays valid while the callback runs.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `outcome` | `enum<Outcome>` | How the generator ended. |
+| `blocks` | `struct<Blocks>` | The blocks, or none when it failed. |
+| `message` | `string` | The sentence that says why it failed, or an empty text. |
 
 ## The context scenes
 

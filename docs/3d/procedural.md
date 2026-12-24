@@ -652,4 +652,49 @@ const auto open = MeshBooleans3D::combine(wall, door, {.operation = MeshBooleans
 
 A plugin that brings a boolean of its own implements the interface `Boolean3D` of the plugin contract and adds it to the registry `haylen.procedural3d.Booleans3D` under an owner. The one added last answers, and the one before it answers again once it leaves. The app then needs no `haylen.procedural3d.manifold`. The boolean takes the points and the corners of two closed solids and writes the points and the faces of the result, each face with the number of the triangle that it comes from. The engine checks both meshes before the call and carries over the attributes and the materials after it, so a plugin only cuts triangles. It runs on worker threads, as the [reference of the contract](../reference/contract.md) says.
 
+### Generators from plugins
+
+A plugin of any language makes worlds through the service `haylen.procedural3d.Generators3D` of the plugin contract, such as a level tool or a language runtime. Three calls take plain lists and give plain lists back:
+
+- The call `erode` wears a grid of heights, as [rain and slides](#ground-that-rain-and-slides-wear) describe. A count of 0 drops or 0 passes leaves a step out.
+- The call `collapseTiles` fills a box with [tiles that fit together](#buildings-of-tiles-that-fit-together), by the names on their sides, by a sample or by single pairs.
+- The call `fillBlocks` turns heights into a box of [blocks](#worlds-of-blocks), with the layers of the ground and the veins of ore or caves in it. Boxes next to each other continue one world, since each one names its place in it.
+
+The work runs on the workers, so a frame never waits for it. Each call copies what it takes, and its callback runs once on the frame thread with the outcome `completed`, `unsolved` when no attempt fit the tiles, or `failed` with the sentence that says why. The lists of an answer stay valid while the callback runs. A call whose owner ends before gets no answer. This plugin of C wears a hill of 129 by 129 samples:
+
+```c
+static HaylenResult hearGround(void* user, const HaylenStruct* arguments, HaylenError* error) {
+    HillState* state = (HillState*)user;
+    const HaylenProcedural3DGenerators3DEroded* eroded = (const HaylenProcedural3DGenerators3DEroded*)arguments;
+    (void)error;
+    if (eroded->outcome == HAYLEN_PROCEDURAL3D_GENERATORS3D_OUTCOME_COMPLETED) {
+        memcpy(state->heights, eroded->heights, eroded->heightsCount * sizeof(float));
+        state->ready = true;
+    }
+
+    return HAYLEN_RESULT_OK;
+}
+
+static HaylenResult wearHill(HillState* state, HaylenError* error) {
+    const HaylenProcedural3DGenerators3DTable* generators = (const HaylenProcedural3DGenerators3DTable*)state->generators.table;
+    const HaylenCallback heard = {hearGround, state, NULL};
+    const HaylenProcedural3DGenerators3DHeights ground = {
+        .header.type = HAYLEN_PROCEDURAL3D_GENERATORS3D_HEIGHTS_TYPE,
+        .width = 129,
+        .depth = 129,
+        .spacing = 2.0F,
+        .heights = state->heights,
+        .heightsCount = 129 * 129,
+    };
+    const HaylenProcedural3DGenerators3DErosionOptions options = {
+        .header.type = HAYLEN_PROCEDURAL3D_GENERATORS3D_EROSION_OPTIONS_TYPE,
+        .rain = {.header.type = HAYLEN_PROCEDURAL3D_GENERATORS3D_RAIN_TYPE, .seed = 11, .drops = 40000, .steps = 32, .inertia = 0.05F, .capacity = 2.0F, .erosion = 0.3F, .deposition = 0.2F, .gravity = 1.0F, .radius = 3},
+        .slides = {.header.type = HAYLEN_PROCEDURAL3D_GENERATORS3D_SLIDES_TYPE, .passes = 10, .restAngle = 0.66F, .rate = 0.5F},
+    };
+    return generators->erode(state->generators.self, &ground, &options, state->owner, heard, error);
+}
+```
+
+In C++ the class `TileRuleSet3D` holds the same description of the rules of tiles as values, and its `build` makes the rules on a worker.
+
 The generators are the optional plugin `haylen.procedural3d`, which the `engine.remove` of `haylen.json` leaves out of an app that makes no content of its own, as the [plugins guide](../core/plugins.md) describes.

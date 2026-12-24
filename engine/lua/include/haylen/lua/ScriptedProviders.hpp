@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ffe71bce3e933378c3ce9b62376722b95a7026439dac5eb274f64dfc0ed4a555`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `7297eac9de1d5aad4c83c544f9f2d5621282da96776463256d24a5810badb37c`.
 #pragma once
 
 #include <array>
@@ -16,6 +16,7 @@
 #include "haylen/lua/3d/graphics/ScriptedBehaviorOperations3DProvider.hpp"
 #include "haylen/lua/3d/graphics/ScriptedCameraControls3DProvider.hpp"
 #include "haylen/lua/3d/particles/ScriptedModulesProvider.hpp"
+#include "haylen/lua/3d/procedural/ScriptedGenerators3DProvider.hpp"
 #include "haylen/lua/3d/spatial/ScriptedIndexes3DProvider.hpp"
 #include "haylen/lua/ScriptedProvider.hpp"
 #include "haylen/lua/ScriptedServicesProvider.hpp"
@@ -386,6 +387,9 @@ class ScriptedProviders final {
         }
         if (service == "haylen.procedural2d.Generators2D") {
             return std::make_unique<haylen::lua::procedural2d::ScriptedGenerators2DProvider>();
+        }
+        if (service == "haylen.procedural3d.Generators3D") {
+            return std::make_unique<haylen::lua::procedural3d::ScriptedGenerators3DProvider>();
         }
         if (service == "haylen.scenes.Scenes") {
             return std::make_unique<haylen::lua::scenes::ScriptedScenesProvider>();

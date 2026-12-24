@@ -1,6 +1,6 @@
 {
   "context": "procedural3d",
-  "documentation": "The generators of 3D content of the engine, which the built-in plugin `haylen.procedural3d` provides: the booleans that join, cut and intersect closed meshes, which plugins add.",
+  "documentation": "The generators of 3D content of the engine, which the built-in plugin `haylen.procedural3d` provides: the booleans that join, cut and intersect closed meshes, which plugins add, and the worlds of ground, tiles and blocks that it makes for plugins.",
   "luaModules": ["haylen.procedural3d"],
   "interfaces": [
     {
@@ -96,6 +96,315 @@
           "errors": ["notFound"],
           "parameters": [],
           "returns": {"type": "object<Boolean3D>", "documentation": "The boolean."}
+        }
+      ]
+    },
+    {
+      "name": "Generators3D",
+      "kind": "singleton",
+      "documentation": "The generators of 3D worlds that make no mesh: ground that rain and slides wear, boxes of tiles that fit together and boxes of blocks. The work runs on the workers of the task pool, and each call answers once through its callback on the frame thread, unless its owner ended before. The same options and the same seed make the same world on every platform.",
+      "lua": {"module": "haylen.procedural3d"},
+      "enums": [
+        {
+          "name": "Outcome",
+          "documentation": "How a generator ended.",
+          "values": [
+            {"name": "completed", "documentation": "It made what the call asked for."},
+            {"name": "unsolved", "documentation": "Every attempt ran into a contradiction, so the tiles found no way to fit."},
+            {"name": "failed", "documentation": "It could not work with the options."}
+          ]
+        },
+        {
+          "name": "Direction",
+          "documentation": "A side of a cell.",
+          "values": [
+            {"name": "right", "documentation": "Along positive `x`."},
+            {"name": "up", "documentation": "Along positive `y`."},
+            {"name": "back", "documentation": "Along positive `z`."},
+            {"name": "left", "documentation": "Along negative `x`."},
+            {"name": "down", "documentation": "Along negative `y`."},
+            {"name": "forward", "documentation": "Along negative `z`."}
+          ]
+        },
+        {
+          "name": "NoiseBasis",
+          "documentation": "The noise of each octave.",
+          "values": [
+            {"name": "perlin", "documentation": "Gradients on a grid."},
+            {"name": "simplex", "documentation": "Gradients on triangles, with fewer lines along the axes."},
+            {"name": "value", "documentation": "Values on a grid, which look like soft blocks."}
+          ]
+        },
+        {
+          "name": "NoiseFractal",
+          "documentation": "How each octave shapes its noise before the sum.",
+          "values": [
+            {"name": "fbm", "documentation": "As it is."},
+            {"name": "billow", "documentation": "Folded into round billows."},
+            {"name": "ridged", "documentation": "Folded into sharp ridges."},
+            {"name": "pingPong", "documentation": "Bounced back and forth between -1 and 1."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Heights",
+          "documentation": "A grid of heights.",
+          "fields": [
+            {"name": "width", "type": "i32", "documentation": "The samples along `x`."},
+            {"name": "depth", "type": "i32", "documentation": "The samples along `z`."},
+            {"name": "spacing", "type": "f32", "documentation": "The meters between two samples."},
+            {"name": "heights", "type": "list<f32>", "documentation": "The height of each sample in meters, row after row from the smallest `z`."}
+          ]
+        },
+        {
+          "name": "TileGrid",
+          "documentation": "A box of cells that each hold a tile, the cells along `x` next to each other, then the rows along `y` and then the layers along `z`.",
+          "fields": [
+            {"name": "width", "type": "i32", "documentation": "The cells along `x`."},
+            {"name": "height", "type": "i32", "documentation": "The cells along `y`."},
+            {"name": "depth", "type": "i32", "documentation": "The cells along `z`."},
+            {"name": "tiles", "type": "list<i32>", "documentation": "The number of the tile of each cell from 0, or -1 for an empty cell."},
+            {"name": "turns", "type": "list<i32>", "documentation": "The quarter turns of each tile around `y`, counterclockwise seen from above, or none for tiles that do not turn."}
+          ]
+        },
+        {
+          "name": "Blocks",
+          "documentation": "A box of blocks in the order of `TileGrid`.",
+          "fields": [
+            {"name": "width", "type": "i32", "documentation": "The blocks along `x`."},
+            {"name": "height", "type": "i32", "documentation": "The blocks along `y`."},
+            {"name": "depth", "type": "i32", "documentation": "The blocks along `z`."},
+            {"name": "blocks", "type": "list<i32>", "documentation": "The number of each block, from 1 to 65535, or 0 for air."}
+          ]
+        },
+        {
+          "name": "Noise",
+          "documentation": "Noise in the space of the world.",
+          "fields": [
+            {"name": "seed", "type": "u64", "documentation": "The seed of the noise."},
+            {"name": "frequency", "type": "f32", "documentation": "The waves in each meter, above 0."},
+            {"name": "basis", "type": "enum<NoiseBasis>", "documentation": "The noise of each octave."},
+            {"name": "fractal", "type": "enum<NoiseFractal>", "documentation": "How each octave shapes its noise."},
+            {"name": "octaves", "type": "i32", "documentation": "The octaves that the noise sums, from 1 to 16."},
+            {"name": "lacunarity", "type": "f32", "documentation": "How much finer each octave is than the one before it, such as 2."},
+            {"name": "gain", "type": "f32", "documentation": "How much of the strength of the octave before it each octave has, such as 0.5."},
+            {"name": "pingPongStrength", "type": "f32", "documentation": "How far `pingPong` bounces, such as 2."}
+          ]
+        },
+        {
+          "name": "Rain",
+          "documentation": "Drops of rain that run downhill, take ground where they run fast and leave it where they slow down.",
+          "fields": [
+            {"name": "seed", "type": "u64", "documentation": "The seed of the places where the drops fall."},
+            {"name": "drops", "type": "i32", "documentation": "How many drops fall, one to three for each height for most ground, or 0 for no rain."},
+            {"name": "steps", "type": "i32", "documentation": "The steps until a drop dried up, such as 32."},
+            {"name": "inertia", "type": "f32", "documentation": "How far a drop keeps its way instead of following the slope, from 0 to 1, such as 0.05."},
+            {"name": "capacity", "type": "f32", "documentation": "How much ground a fast drop carries, such as 2."},
+            {"name": "erosion", "type": "f32", "documentation": "The share of the ground that a drop may take which it takes at each step, from 0 to 1, such as 0.3."},
+            {"name": "deposition", "type": "f32", "documentation": "The share of the ground that a drop must leave which it leaves at each step, from 0 to 1, such as 0.2."},
+            {"name": "gravity", "type": "f32", "documentation": "How much a slope speeds a drop up, such as 1."},
+            {"name": "radius", "type": "i32", "documentation": "How many samples wide a drop digs, from 1 to 16, such as 3."}
+          ]
+        },
+        {
+          "name": "Slides",
+          "documentation": "Ground that slides where it stands too steep, which turns cliffs into slopes of rubble.",
+          "fields": [
+            {"name": "passes", "type": "i32", "documentation": "How often the ground slides, such as 20, or 0 for no slides."},
+            {"name": "restAngle", "type": "f32", "documentation": "The steepest slope that rests, in radians, such as 0.6."},
+            {"name": "rate", "type": "f32", "documentation": "The share of what stands too steep that each pass moves, such as 0.5."}
+          ]
+        },
+        {
+          "name": "ErosionOptions",
+          "documentation": "What wears the ground, the rain before the slides.",
+          "fields": [
+            {"name": "rain", "type": "struct<Rain>", "documentation": "The rain."},
+            {"name": "slides", "type": "struct<Slides>", "documentation": "The slides."}
+          ]
+        },
+        {
+          "name": "Eroded",
+          "documentation": "Worn ground, whose lists stay valid while the callback runs.",
+          "failure": {"state": "outcome", "states": ["failed"], "message": "message"},
+          "fields": [
+            {"name": "outcome", "type": "enum<Outcome>", "documentation": "How the generator ended."},
+            {"name": "heights", "type": "list<f32>", "documentation": "The new heights in meters, in the order of the ground."},
+            {"name": "worn", "type": "list<f32>", "documentation": "How many meters each sample lost, such as to paint rock there."},
+            {"name": "settled", "type": "list<f32>", "documentation": "How many meters each sample gained, such as to paint grass there."},
+            {"name": "message", "type": "string", "documentation": "The sentence that says why it failed, or an empty text."}
+          ]
+        },
+        {
+          "name": "Sides",
+          "documentation": "A name for each side of a tile as it stands without a turn, or of a box, where an empty text is no name.",
+          "fields": [
+            {"name": "right", "type": "string", "documentation": "The side along positive `x`."},
+            {"name": "up", "type": "string", "documentation": "The side along positive `y`."},
+            {"name": "back", "type": "string", "documentation": "The side along positive `z`."},
+            {"name": "left", "type": "string", "documentation": "The side along negative `x`."},
+            {"name": "down", "type": "string", "documentation": "The side along negative `y`."},
+            {"name": "forward", "type": "string", "documentation": "The side along negative `z`."}
+          ]
+        },
+        {
+          "name": "Tile",
+          "documentation": "A tile that the box may hold.",
+          "fields": [
+            {"name": "sides", "type": "struct<Sides>", "documentation": "The names of its sides. Either every tile has a name on each side or no tile has any and `pairs` holds the rules."},
+            {"name": "turns", "type": "i32", "documentation": "In how many quarter turns the tile appears: 1, 2, such as a straight road, or 4."},
+            {"name": "weight", "type": "f32", "documentation": "How often it appears, which its turns share, or 0 for never."}
+          ]
+        },
+        {
+          "name": "Connection",
+          "documentation": "Two names of sides that fit each other besides themselves, such as `wall` and `air`.",
+          "fields": [
+            {"name": "first", "type": "string", "documentation": "The one name."},
+            {"name": "second", "type": "string", "documentation": "The other name."}
+          ]
+        },
+        {
+          "name": "Pair",
+          "documentation": "Two tiles that may sit next to each other, which holds from both of them.",
+          "fields": [
+            {"name": "first", "type": "i32", "documentation": "The number of the one tile."},
+            {"name": "firstTurns", "type": "i32", "documentation": "The quarter turns of the one tile."},
+            {"name": "second", "type": "i32", "documentation": "The number of the other tile."},
+            {"name": "secondTurns", "type": "i32", "documentation": "The quarter turns of the other tile."},
+            {"name": "direction", "type": "enum<Direction>", "documentation": "The side of the first tile that the second one sits on."}
+          ]
+        },
+        {
+          "name": "Axes",
+          "documentation": "The axes that something holds for.",
+          "fields": [
+            {"name": "x", "type": "bool", "documentation": "Along `x`."},
+            {"name": "y", "type": "bool", "documentation": "Along `y`."},
+            {"name": "z", "type": "bool", "documentation": "Along `z`."}
+          ]
+        },
+        {
+          "name": "TileRules",
+          "documentation": "Which tiles may sit next to which: by the names on their sides, by a sample or by single pairs. Tiles are numbered from 0.",
+          "fields": [
+            {"name": "tiles", "type": "list<struct<Tile>>", "documentation": "The tiles, or none for rules from a sample."},
+            {"name": "connections", "type": "list<struct<Connection>>", "documentation": "The names that fit each other besides themselves."},
+            {"name": "oneSided", "type": "list<string>", "documentation": "The names that fit only through a connection, such as the upper end of a stair."},
+            {"name": "aligned", "type": "list<string>", "documentation": "The names that fit above one another only where both tiles have the same turns, such as the two halves of a stair."},
+            {"name": "sample", "type": "struct<TileGrid>", "documentation": "A small box without an empty cell, whose neighbors teach the rules and the weights, or one without cells."},
+            {"name": "sampleTurns", "type": "list<i32>", "documentation": "The 1, 2 or 4 quarter turns that each tile of the sample knows apart, or none to find them from the sample."},
+            {"name": "weights", "type": "list<f32>", "documentation": "The weight of each tile from the tile 0 on, instead of the weights of `tiles` or of the sample, or none to keep those."},
+            {"name": "periodicSample", "type": "struct<Axes>", "documentation": "The axes along which the sample also pairs the cells across its opposite sides."},
+            {"name": "turned", "type": "bool", "documentation": "Whether each pair of the sample and of `pairs` also holds in its four quarter turns."},
+            {"name": "pairs", "type": "list<struct<Pair>>", "documentation": "More pairs."}
+          ]
+        },
+        {
+          "name": "CollapseOptions",
+          "documentation": "The box that tiles fill, by the solver of wave function collapse.",
+          "fields": [
+            {"name": "width", "type": "i32", "documentation": "The cells along `x`."},
+            {"name": "height", "type": "i32", "documentation": "The cells along `y`."},
+            {"name": "depth", "type": "i32", "documentation": "The cells along `z`."},
+            {"name": "periodic", "type": "struct<Axes>", "documentation": "The axes along which the tiles also fit across the opposite sides of the box, so boxes next to each other repeat without a seam."},
+            {"name": "border", "type": "struct<Sides>", "documentation": "The name that everything outside the box shows on each side, such as `ground` below, so only tiles that fit it touch that side, while a side without a name takes every tile."},
+            {"name": "fixed", "type": "struct<TileGrid>", "documentation": "The tiles that cells must hold, in a box of the same size whose empty cells stay free, or one without cells."},
+            {"name": "attempts", "type": "i32", "documentation": "How often the solver starts over after a contradiction, from 1 to 1000."},
+            {"name": "seed", "type": "u64", "documentation": "The seed of the choices."}
+          ]
+        },
+        {
+          "name": "Collapsed",
+          "documentation": "A box of tiles, whose lists stay valid while the callback runs.",
+          "failure": {"state": "outcome", "states": ["failed"], "message": "message"},
+          "fields": [
+            {"name": "outcome", "type": "enum<Outcome>", "documentation": "How the generator ended."},
+            {"name": "grid", "type": "struct<TileGrid>", "documentation": "The tiles, or no cells when it did not complete."},
+            {"name": "message", "type": "string", "documentation": "The sentence that says why there are no tiles, or an empty text."}
+          ]
+        },
+        {
+          "name": "Layer",
+          "documentation": "A layer of the ground, from the top of a column down.",
+          "fields": [
+            {"name": "block", "type": "i32", "documentation": "Its block."},
+            {"name": "thickness", "type": "i32", "documentation": "How many blocks thick it is, at least 1."}
+          ]
+        },
+        {
+          "name": "Veins",
+          "documentation": "A block that noise writes into the ground, such as ore, or air for caves.",
+          "fields": [
+            {"name": "block", "type": "i32", "documentation": "The block, or 0 for air."},
+            {"name": "replacesOne", "type": "bool", "documentation": "Whether the veins change only the block `replaced`, such as stone, while they also write into air otherwise."},
+            {"name": "replaced", "type": "i32", "documentation": "The one block that they change."},
+            {"name": "bottom", "type": "i32", "documentation": "The lowest layer of blocks of the world that the veins reach."},
+            {"name": "top", "type": "i32", "documentation": "The highest layer of blocks of the world that the veins reach."},
+            {"name": "level", "type": "f32", "documentation": "How high the noise rises where the block goes, from -1 to 1, so a higher level makes thinner veins."},
+            {"name": "noise", "type": "struct<Noise>", "documentation": "The noise."}
+          ]
+        },
+        {
+          "name": "BlockOptions",
+          "documentation": "The box of blocks that the ground fills, a part of a world that boxes next to each other continue.",
+          "fields": [
+            {"name": "x", "type": "i32", "documentation": "The place of the first column in the world, in blocks along `x`."},
+            {"name": "y", "type": "i32", "documentation": "The lowest layer of the box in the world, in blocks along `y`, where the ground starts."},
+            {"name": "z", "type": "i32", "documentation": "The place of the first column in the world, in blocks along `z`."},
+            {"name": "height", "type": "i32", "documentation": "The layers of the box, above which the ground is cut."},
+            {"name": "layers", "type": "list<struct<Layer>>", "documentation": "The layers of each column from its top down, at least one, whose last one reaches the bottom."},
+            {"name": "veins", "type": "list<struct<Veins>>", "documentation": "The veins, one after the other."}
+          ]
+        },
+        {
+          "name": "Filled",
+          "documentation": "A box of blocks, whose list stays valid while the callback runs.",
+          "failure": {"state": "outcome", "states": ["failed"], "message": "message"},
+          "fields": [
+            {"name": "outcome", "type": "enum<Outcome>", "documentation": "How the generator ended."},
+            {"name": "blocks", "type": "struct<Blocks>", "documentation": "The blocks, or none when it failed."},
+            {"name": "message", "type": "string", "documentation": "The sentence that says why it failed, or an empty text."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "erode",
+          "documentation": "Wears a grid of heights the way rain and gravity do. The outermost heights keep their place in the rain, so grids that share a side still meet there. Fails with `invalid` for another count of heights than the grid has.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "unsupported"],
+          "parameters": [
+            {"name": "ground", "type": "struct<Heights>", "documentation": "The ground, which the call copies."},
+            {"name": "options", "type": "struct<ErosionOptions>", "documentation": "What wears it."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end gives the work up, or 0."},
+            {"name": "eroded", "type": "callback<Eroded>", "documentation": "Receives the worn ground."}
+          ]
+        },
+        {
+          "name": "collapseTiles",
+          "documentation": "Fills a box with tiles, so every pair of neighbors follows the rules, such as the rooms and stairs of a building or the streets of a town. Fails with `invalid` for a sample or a fixed box whose lists do not have its size.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "unsupported"],
+          "parameters": [
+            {"name": "rules", "type": "struct<TileRules>", "documentation": "The rules, which the call copies."},
+            {"name": "options", "type": "struct<CollapseOptions>", "documentation": "The box."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end gives the work up, or 0."},
+            {"name": "collapsed", "type": "callback<Collapsed>", "documentation": "Receives the tiles."}
+          ]
+        },
+        {
+          "name": "fillBlocks",
+          "documentation": "Fills a box with the blocks of a ground: each column up to its height, in layers from the top down, and then the veins. Each sample of the heights is one column, and the spacing is the side of a block. Fails with `invalid` for another count of heights than the grid has.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "unsupported"],
+          "parameters": [
+            {"name": "ground", "type": "struct<Heights>", "documentation": "The heights of the columns above the layer 0 of the world, which the call copies."},
+            {"name": "options", "type": "struct<BlockOptions>", "documentation": "The box and what fills it."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end gives the work up, or 0."},
+            {"name": "filled", "type": "callback<Filled>", "documentation": "Receives the blocks."}
+          ]
         }
       ]
     }
