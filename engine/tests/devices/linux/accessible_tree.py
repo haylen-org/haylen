@@ -16,8 +16,9 @@ class AccessibleTree:
     COMPONENT = "org.a11y.atspi.Component"
     # The coordinates of the screen, as AT-SPI numbers them.
     SCREEN = 0
-    # The bit of the focus in the states of an element, as AT-SPI numbers them.
+    # The bits of the focus and of an element that shows in the states of an element, as AT-SPI numbers them.
     FOCUSED = 12
+    SHOWING = 25
     # The answers of a bus or an app about an element that left the tree since the tree named it.
     GONE = frozenset(
         {
@@ -77,12 +78,19 @@ class AccessibleTree:
         return left, top, width, height
 
     def is_focused(self, element: Element) -> bool:
+        return self.has_state(element, AccessibleTree.FOCUSED)
+
+    def has_state(self, element: Element, state: int) -> bool:
         (states,) = self.call(element, AccessibleTree.ACCESSIBLE, "GetState")
-        return bool(states[0] & (1 << AccessibleTree.FOCUSED))
+        return bool(states[0] & (1 << state))
+
+    def apps(self) -> list[Element]:
+        """The apps of the session, whose children are their windows."""
+        return self.children(AccessibleTree.Element(AccessibleTree.REGISTRY, AccessibleTree.DESKTOP))
 
     def window(self, process: int) -> Element | None:
         """The first window of the app that runs as the process, or None while the registry does not list it."""
-        for app in self.children(AccessibleTree.Element(AccessibleTree.REGISTRY, AccessibleTree.DESKTOP)):
+        for app in self.apps():
             try:
                 (owner,) = AccessibleTree.ask(self.bus, "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "GetConnectionUnixProcessID", "s", (app.connection,))
                 if owner == process:
@@ -90,6 +98,24 @@ class AccessibleTree:
             except AccessibleTree.GoneError:
                 continue
         return None
+
+    def shown(self, name: str) -> list[str]:
+        """The texts that the windows of the app with the name show, such as those of an input method, or none while it shows no window."""
+        texts = []
+        for app in self.apps():
+            try:
+                walk = self.walk(app) if self.name(app) == name else ()
+                texts += [text for element, text in walk if text and self.is_shown(element)]
+            except AccessibleTree.GoneError:
+                continue
+        return texts
+
+    def is_shown(self, element: Element) -> bool:
+        """Whether the element shows on the screen, which one that left the tree does not."""
+        try:
+            return self.has_state(element, AccessibleTree.SHOWING)
+        except AccessibleTree.GoneError:
+            return False
 
     def walk(self, element: Element) -> Iterator[tuple[Element, str]]:
         """Every element under the element with its name, each before its children and in the order that a screen reader reads them. An element that leaves the tree meanwhile leaves the walk with its children."""

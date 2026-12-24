@@ -17,7 +17,7 @@ class DesktopUiTestCase(ABC):
     def setup_method(self) -> None:
         self.connect()
         arguments = ["--", *self.launch_arguments] if self.launch_arguments else []
-        self.process = subprocess.Popen([self.executable(), *arguments], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.process = subprocess.Popen([self.executable(), *arguments], env=self.environment(), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:
             self.window = self.wait_for_window()
         except BaseException:
@@ -35,6 +35,10 @@ class DesktopUiTestCase(ABC):
         built = os.environ.get("HAYLEN_UI_APP")
         assert built, 'Run the UI tests with "haylen app test <app>", which names the app they drive.'
         return Path(built)
+
+    def environment(self) -> dict[str, str]:
+        """The environment that each test starts the app with, the one of the run."""
+        return dict(os.environ)
 
     @abstractmethod
     def connect(self) -> None:

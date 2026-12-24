@@ -1,5 +1,6 @@
 from accessible_tree import AccessibleTree
 from desktop_ui_test_case import DesktopUiTestCase
+from input_method import InputMethod
 from window_picture import WindowPicture
 from x_display import XDisplay
 
@@ -7,12 +8,21 @@ from x_display import XDisplay
 class HaylenUiTestCase(DesktopUiTestCase):
     """The base of the UI tests of a Haylen app on Linux, which "haylen app test <app> --target linux" runs on an X11 display and a session bus of their own, so they reach nothing of the desktop of the person. The tests read the elements of the app through AT-SPI, as its screen readers do, and press the mouse and the keys through the extension XTEST of the display."""
 
+    # The engine of IBus that the tests of the class type through, such as "mozc-jp", or None for the keyboard alone.
+    input_method: str | None = None
+
     def connect(self) -> None:
         self.display = XDisplay()
         self.tree = AccessibleTree()
+        self.composer = InputMethod(self.input_method) if self.input_method else None
+
+    def environment(self) -> dict[str, str]:
+        return {**super().environment(), "XMODIFIERS": InputMethod.MODIFIERS} if self.composer else super().environment()
 
     def teardown_method(self) -> None:
         super().teardown_method()
+        if self.composer:
+            self.composer.close()
         self.tree.close()
         self.display.close()
 
@@ -65,6 +75,14 @@ class HaylenUiTestCase(DesktopUiTestCase):
             self.wait_for(name, timeout)
         finally:
             self.display.key(key, False)
+
+    def wait_for_composition(self, text: str) -> None:
+        """Waits until the window of the input method shows the text that it composes, which reaches no field before the person commits it."""
+        self.wait_until(f'The input method does not compose "{text}".', lambda: text in self.tree.shown(InputMethod.PANEL), 10)
+
+    def wait_for_no_composition(self) -> None:
+        """Waits until the input method shows no window anymore, once it committed or dropped what it composed."""
+        self.wait_until("The input method still composes text.", lambda: not self.tree.shown(InputMethod.PANEL), 10)
 
     def use_keyboard_layout(self, layout: str) -> None:
         """Switches the keyboard to the layout with the name of X11, such as "us" or "br", as the settings of a desktop do. The keys of `press` then have the names of that layout, such as "dead_tilde" or "ccedilla"."""

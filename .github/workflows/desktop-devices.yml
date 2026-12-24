@@ -189,7 +189,7 @@ jobs:
         uses: ./.github/actions/build-environment
         with:
           engine-packages: "true"
-          packages: xvfb xauth dbus at-spi2-core libxtst6 mesa-vulkan-drivers libvulkan1 libegl-mesa0 libgl1-mesa-dri
+          packages: xvfb xauth dbus at-spi2-core libxtst6 ibus-mozc mesa-vulkan-drivers libvulkan1 libegl-mesa0 libgl1-mesa-dri
       - name: Take the Linux SDK
         uses: ./.github/actions/sdk
         with:
