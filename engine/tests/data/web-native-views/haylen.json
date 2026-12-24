@@ -5,5 +5,8 @@
     "category": "developer",
     "plugins": {
         "view-kit": {}
+    },
+    "graphics3d": {
+        "features": []
     }
 }

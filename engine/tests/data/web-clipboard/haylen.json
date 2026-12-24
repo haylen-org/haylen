@@ -5,5 +5,8 @@
     "category": "developer",
     "ui": {
         "scaleMode": "physical"
+    },
+    "graphics3d": {
+        "features": []
     }
 }

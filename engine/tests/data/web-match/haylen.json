@@ -2,5 +2,8 @@
     "name": "Haylen Web Match",
     "identifier": "com.haylen.app.webmatch",
     "version": "1.0.0",
-    "category": "developer"
+    "category": "developer",
+    "graphics3d": {
+        "features": []
+    }
 }

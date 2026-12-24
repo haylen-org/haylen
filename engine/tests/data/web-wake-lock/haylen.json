@@ -5,5 +5,8 @@
     "category": "developer",
     "window": {
         "keepScreenOn": true
+    },
+    "graphics3d": {
+        "features": []
     }
 }

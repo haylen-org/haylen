@@ -6,5 +6,8 @@
     "plugins": {
         "base-plugin": {},
         "page-plugin": {}
+    },
+    "graphics3d": {
+        "features": []
     }
 }

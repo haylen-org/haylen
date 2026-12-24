@@ -5,5 +5,8 @@
     "category": "developer",
     "content": {
         "delivery": [{"match": "large/**", "mode": "onDemand"}]
+    },
+    "graphics3d": {
+        "features": []
     }
 }

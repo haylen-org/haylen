@@ -5,5 +5,8 @@
     "category": "developer",
     "platforms": {
         "web": {"files": {"index.html": "native/web/index.html"}}
+    },
+    "graphics3d": {
+        "features": []
     }
 }

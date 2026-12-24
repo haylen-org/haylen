@@ -6,5 +6,8 @@
     "orientation": "landscape",
     "ui": {
         "scaleMode": "physical"
+    },
+    "graphics3d": {
+        "features": []
     }
 }
