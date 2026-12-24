@@ -71,6 +71,7 @@ class TexturesService final : public TexturesProvider {
 
     [[nodiscard]] Device& getDevice() const noexcept;
     [[nodiscard]] Texture make(const TexturesClient::Options& options) const;
+    void beginDecode(HaylenHandle waiting, varn_dataview* encoded, const TexturesClient::DecodeOptions& options, const core::Lifetime& owner);
     void finish(HaylenHandle callback, const Decode& decode, const core::JobSystem::Result<TextureImage>& image);
     [[nodiscard]] HaylenHandle take(const Decode& decode, const TextureImage& image);
     static void letGo(const core::ContractCallback& callback, std::uint64_t handle) noexcept;

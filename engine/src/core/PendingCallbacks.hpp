@@ -1,12 +1,15 @@
 #pragma once
 
+#include <format>
 #include <memory>
+#include <string_view>
 #include <utility>
 
 #include "core/OwnedEntries.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractCallback.hpp"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/Lifetime.hpp"
 
 namespace haylen::core {
@@ -14,6 +17,13 @@ namespace haylen::core {
 // The callbacks of calls of the contract that answer in a later frame, such as a read of a file on the I/O pool, each kept until its answer or the end of its owner. The work holds only the handle of its callback, so every callback is released once on the frame thread, whatever thread the work ends on.
 class PendingCallbacks final {
   public:
+    // Throws `ContractError` with `HAYLEN_RESULT_INVALID` for a callback without a function, with the name of the function of the contract that takes it, for a call that does nothing without its answer.
+    static void require(const HaylenCallback& callback, std::string_view function) {
+        if (callback.invoke == nullptr) {
+            throw ContractError(HAYLEN_RESULT_INVALID, std::format("The function \"{}\" needs the callback that receives its result.", function));
+        }
+    }
+
     // Keeps the callback of a call under an owner and starts the work of the call with its handle. A call that fails to start releases its callback, and so does an owner that ended, which throws `ContractError` with `HAYLEN_RESULT_STALE`.
     template <typename Start> void begin(HaylenCallback callback, const LifetimesService& lifetimes, HaylenOwner owner, const Start& start) {
         auto held = std::make_shared<ContractCallback>(callback);
@@ -25,6 +35,10 @@ class PendingCallbacks final {
             static_cast<void>(take(handle));
             throw;
         }
+    }
+
+    [[nodiscard]] bool isWaiting(HaylenHandle handle) const noexcept {
+        return entries.find(handle) != nullptr;
     }
 
     // Hands the callback of a handle its answer and releases it, or drops the answer of a callback whose owner ended.

@@ -3,7 +3,6 @@
 #include <optional>
 #include <span>
 #include <string>
-#include <utility>
 
 #include "core/ContractEnums.hpp"
 #include "core/kernel/LifetimesService.hpp"
@@ -27,44 +26,34 @@ void ReadbacksService::stop() {
     reads.clear();
 }
 
-template <typename Start> void ReadbacksService::begin(core::ContractCallback callback, HaylenOwner owner, std::string_view function, const Start& start) {
-    const HaylenHandle waiting = reads.add(std::move(callback), engine->getKernel().getLifetimes().toLifetime(owner), function);
-    try {
-        DeviceCalls::run([&] { start(waiting); });
-    } catch (...) {
-        reads.drop(waiting);
-        throw;
-    }
-}
-
 void ReadbacksService::readTexture(HaylenHandle texture, const ReadbacksClient::Layer& layer, HaylenOwner owner, HaylenCallback read) {
-    core::ContractCallback callback(read);
-    const Texture& source = textures->get(texture);
-    const Device::TextureLayer place{.mipLevel = DeviceCalls::toInt(layer.mipLevel), .layer = DeviceCalls::toInt(layer.layer)};
-    const auto values = core::ContractEnums::convert<ReadbacksClient::Values>(layer.values, "kind of values");
     // clang-format off
-    begin(std::move(callback), owner, "Readbacks.readTexture", [&](HaylenHandle waiting) {
+    reads.begin(read, engine->getKernel().getLifetimes(), owner, [&](HaylenHandle waiting) {
+        core::PendingCallbacks::require(read, "Readbacks.readTexture");
+        const Texture& source = textures->get(texture);
+        const Device::TextureLayer place{.mipLevel = DeviceCalls::toInt(layer.mipLevel), .layer = DeviceCalls::toInt(layer.layer)};
+        const auto values = core::ContractEnums::convert<ReadbacksClient::Values>(layer.values, "kind of values");
         Device& device = engine->getGraphics();
         if (values == ReadbacksClient::Values::Light) {
-            device.readTextureLight(source, place, receiveLight(waiting), lifetime.getLifetime());
+            DeviceCalls::run([&] { device.readTextureLight(source, place, receiveLight(waiting), lifetime.getLifetime()); });
         } else {
-            device.readTexture(source, place, receiveBytes(waiting), lifetime.getLifetime());
+            DeviceCalls::run([&] { device.readTexture(source, place, receiveBytes(waiting), lifetime.getLifetime()); });
         }
     });
     // clang-format on
 }
 
 void ReadbacksService::readTarget(HaylenHandle target, ReadbacksClient::Values values, HaylenOwner owner, HaylenCallback read) {
-    core::ContractCallback callback(read);
-    const RenderTarget& source = targets->get(target);
-    const auto wanted = core::ContractEnums::convert<ReadbacksClient::Values>(values, "kind of values");
     // clang-format off
-    begin(std::move(callback), owner, "Readbacks.readTarget", [&](HaylenHandle waiting) {
+    reads.begin(read, engine->getKernel().getLifetimes(), owner, [&](HaylenHandle waiting) {
+        core::PendingCallbacks::require(read, "Readbacks.readTarget");
+        const RenderTarget& source = targets->get(target);
+        const auto wanted = core::ContractEnums::convert<ReadbacksClient::Values>(values, "kind of values");
         Device& device = engine->getGraphics();
         if (wanted == ReadbacksClient::Values::Light) {
-            device.readTargetLight(source, receiveLight(waiting), lifetime.getLifetime());
+            DeviceCalls::run([&] { device.readTargetLight(source, receiveLight(waiting), lifetime.getLifetime()); });
         } else {
-            device.readTarget(source, receiveBytes(waiting), lifetime.getLifetime());
+            DeviceCalls::run([&] { device.readTarget(source, receiveBytes(waiting), lifetime.getLifetime()); });
         }
     });
     // clang-format on
@@ -81,7 +70,7 @@ Device::ReadCallback ReadbacksService::receiveBytes(HaylenHandle callback) {
             pixels.pixels = std::as_bytes(image->getPixels());
         }
 
-        finish(callback, pixels);
+        reads.answer(callback, pixels);
     };
     // clang-format on
 }
@@ -97,14 +86,9 @@ Device::LightReadCallback ReadbacksService::receiveLight(HaylenHandle callback) 
             pixels.pixels = std::as_bytes(std::span(light->values));
         }
 
-        finish(callback, pixels);
+        reads.answer(callback, pixels);
     };
     // clang-format on
-}
-
-void ReadbacksService::finish(HaylenHandle callback, const ReadbacksClient::Pixels& pixels) {
-    const HaylenGraphicsReadbacksPixels arguments = ReadbacksClient::Pixels::toC(pixels);
-    reads.invoke(callback, arguments.header);
 }
 
 } // namespace haylen::graphics

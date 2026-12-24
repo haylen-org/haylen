@@ -153,9 +153,18 @@ Texture TexturesService::make(const TexturesClient::Options& options) const {
     return levels.empty() ? device.createTexture(data, options.fill, settings) : device.createTexture(data, settings);
 }
 
-// The worker holds only the bytes of the file and the options, so the callback and the texture that takes the image stay with the frame thread.
 void TexturesService::decode(varn_dataview* encoded, const TexturesClient::DecodeOptions& options, HaylenOwner owner, HaylenCallback decoded) {
-    core::ContractCallback callback(decoded);
+    const core::LifetimesService& lifetimes = engine->getKernel().getLifetimes();
+    // clang-format off
+    decodes.begin(decoded, lifetimes, owner, [&](HaylenHandle waiting) {
+        core::PendingCallbacks::require(decoded, "Textures.decode");
+        beginDecode(waiting, encoded, options, lifetimes.toLifetime(owner));
+    });
+    // clang-format on
+}
+
+// The worker holds only the bytes of the file and the options, so the callback and the texture that takes the image stay with the frame thread.
+void TexturesService::beginDecode(HaylenHandle waiting, varn_dataview* encoded, const TexturesClient::DecodeOptions& options, const core::Lifetime& owner) {
     if (encoded == nullptr) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, "A decode needs the bytes of an image file.");
     }
@@ -165,15 +174,13 @@ void TexturesService::decode(varn_dataview* encoded, const TexturesClient::Decod
         throw core::ContractError(HAYLEN_RESULT_INVALID, "A decode makes a fixed or a dynamic texture. Dispatches of compute programs write the pixels of a storage texture.");
     }
 
-    Decode decode{.options = toOptions(options.settings), .handle = options.into, .owner = engine->getKernel().getLifetimes().toLifetime(owner), .dynamic = usage == TexturesClient::Usage::Dynamic, .label = std::string(options.label)};
+    Decode decode{.options = toOptions(options.settings), .handle = options.into, .owner = owner, .dynamic = usage == TexturesClient::Usage::Dynamic, .label = std::string(options.label)};
     if (options.into != 0) {
         decode.into = get(options.into);
         decode.options = decode.into.getOptions();
     }
 
     const auto sampling = core::ContractEnums::convert<TextureImage::Sampling>(options.sampling, "sampling of an image");
-    const core::Lifetime holder = decode.owner;
-    const HaylenHandle waiting = decodes.add(std::move(callback), holder, "Textures.decode");
     // clang-format off
     static_cast<void>(engine->getJobs().run([view = varn::dataview::DataView::share(encoded), settings = decode.options, sampling, label = decode.label, capabilities = getDevice().getGpu().getCapabilities(), readers = decoders] {
         const std::span<const std::uint8_t> bytes(reinterpret_cast<const std::uint8_t*>(view.data()), view.size());
@@ -182,7 +189,7 @@ void TexturesService::decode(varn_dataview* encoded, const TexturesClient::Decod
         if (!alive.isEnded()) {
             finish(waiting, decode, image);
         }
-    }, {.owner = holder}));
+    }, {.owner = owner}));
     // clang-format on
 }
 
@@ -203,8 +210,7 @@ void TexturesService::finish(HaylenHandle callback, const Decode& decode, const 
     }
 
     result.message = failure;
-    const HaylenGraphicsTexturesDecoded arguments = TexturesClient::Decoded::toC(result);
-    decodes.invoke(callback, arguments.header);
+    decodes.answer(callback, result);
 }
 
 HaylenHandle TexturesService::take(const Decode& decode, const TextureImage& image) {
