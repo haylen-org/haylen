@@ -153,7 +153,7 @@ function OwnEvents:buildGates()
     local opening = OwnEvents.opening
     local leaf, wood = Props.roundedBox(m.vec3(opening.x + 0.06, opening.y + 0.02, 0.08), 0.02), parts.material('coral')
     local arm, metal = Props.roundedBox(m.vec3(0.06, 0.34, 0.06), 0.02), self:material('body')
-    local bulb = graphics3d.newMesh(graphics3d.primitives.sphere({radius = 0.09}))
+    local bulb, unlit = graphics3d.newMesh(graphics3d.primitives.sphere({radius = 0.09})), parts.material(OwnEvents.colors.dark)
     for index, x in ipairs(OwnEvents.places) do
         local wall = self.trees.wall:add({name = 'Gate ' .. index, position = m.vec3(x, 0, 0)})
         local plan = self.trees.plan:add({name = 'Gate ' .. index, x = x, y = 0})
@@ -163,7 +163,7 @@ function OwnEvents:buildGates()
         gate.arm = wall:add({name = 'Arm', position = m.vec3(opening.x / 2 + 0.16, 0.9, OwnEvents.depth / 2 + 0.04)})
         self.meshes:add(gate.arm, arm, metal, m.compose({0, 0.15, 0}))
         local over = m.compose({x, opening.y + 0.32, OwnEvents.depth / 2 + 0.05})
-        gate.dark = self:renderWorld():add({mesh = bulb, materials = {self:material('soft')}, transform = over})
+        gate.dark = self:renderWorld():add({mesh = bulb, materials = {unlit}, transform = over})
         gate.glow = self:renderWorld():add({mesh = bulb, materials = {self:material('accent', {emissive = 6})}, transform = over, visible = false})
         for _, node in ipairs({wall, plan}) do
             node:addComponent('lever', {})

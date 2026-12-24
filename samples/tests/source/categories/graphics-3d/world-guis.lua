@@ -55,7 +55,9 @@ function WorldGuis:enter()
     self:buildPanel()
     self.captions = self.world:addCaptions({point = WorldGuis.hub + m.vec3(0, WorldGuis.blade + 0.2, 0), owner = self})
 
-    self:label({text = 'A GUI, 1.9 by 1.05 meters', at = WorldGuis.middle + m.vec3(0, WorldGuis.size.y / 2, 0), size = 0.1, side = 'above'})
+    -- The label stands to the left of the panel, where neither the panel nor the turbine is, however large its text is.
+    local middle, half = WorldGuis.middle, m.vec3(WorldGuis.size.x / 2, WorldGuis.size.y / 2, 0.1)
+    self:label({text = 'A GUI, 1.9 by 1.05 meters', at = middle - m.vec3(half.x, 0, 0), around = m.box3d(middle - half, middle + half), side = 'left'})
     self:label({text = 'Turbine', at = m.vec3(WorldGuis.hub.x, 0.45, 0), size = 0.1})
     self:frame({
         hint = 'Press the buttons of the panel, drag its slider and read what the keeper says as captions. A press on the panel gives it the keys too, and Back gives them to the test again.',

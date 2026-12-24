@@ -29,6 +29,9 @@ PartsOf3D.bounds = m.box3d({-2.6, 0, -1.95}, {2.6, 2.1, 0.75})
 PartsOf3D.gardenFile = 'plugins/garden.gltf'
 PartsOf3D.extension = 'SAMPLE_plant'
 
+-- The plants that rise over the wall, whose labels show their sway. The others stand behind it, where a label could not reach them.
+PartsOf3D.tallPlants = {sunflower = true, tree = true}
+
 -- How the pass draws the walker, and the color of its shape.
 PartsOf3D.shapeItems = {{id = 'overlay', text = 'Behind the wall'}, {id = 'surfaces', text = 'Where it shows'}, {id = 'paused', text = 'Paused'}}
 PartsOf3D.shapeColor = '#FF59E6FF'
@@ -198,7 +201,9 @@ function PartsOf3D:plant()
         self.garden:destroy()
         self.meshes:removeGone()
         for _, plant in ipairs(self.plants) do
-            self:removeLabel(plant.label)
+            if plant.label then
+                self:removeLabel(plant.label)
+            end
         end
     end
     self.garden = self.tree:add({name = 'Garden'})
@@ -214,7 +219,7 @@ function PartsOf3D:plant()
         local root = self.garden:add({name = node.name, position = node.translation})
         local look = self.looks[data.kind]
         self.meshes:addParts(root, look.mesh, look.materials, m.mat4())
-        local label = self:label({node = root, text = string.format('Sway %.2f', data.sway), box = Plants.box(data.kind), side = 'above', scaleDistance = 7})
+        local label = PartsOf3D.tallPlants[data.kind] and self:label({node = root, text = string.format('Sway %.2f', data.sway), box = Plants.box(data.kind), side = 'above', scaleDistance = 7})
         self.plants[#self.plants + 1] = {node = root, sway = data.sway, label = label}
         most = math.max(most, data.sway)
     end

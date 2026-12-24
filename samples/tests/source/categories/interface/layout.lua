@@ -32,9 +32,14 @@ function layout.stacks()
     return ui.textScale() >= layout.largeText
 end
 
+-- Whether the text is so large that the region scrolls instead of the lists of a page filling the room that is left.
+function layout.scrolls()
+    return ui.textScale() > layout.normalText
+end
+
 -- The `height` of a list that grows with its column: nothing at the normal text size, so the list fills the room that the column leaves it, and the `height` of a few rows once larger text takes that room, so the region scrolls instead.
 function layout.room(height)
-    return ui.textScale() > layout.normalText and height or 0
+    return layout.scrolls() and height or 0
 end
 
 -- A row of columns that fills the test, as `layout.sideBySide` places them, whose columns take the height of their content once larger text needs more than the region has, and move below each other once large text leaves them too little width.
@@ -46,7 +51,7 @@ function layout.columns(node)
             child.minWidth = child.grow and math.min(layout.columnWidth * scale, layout.fullWidth) or child.minWidth
         end
     end
-    node.grow = node.grow or (ui.textScale() > layout.normalText and 0 or 1)
+    node.grow = node.grow or (layout.scrolls() and 0 or 1)
     return layout.sideBySide(node)
 end
 

@@ -82,7 +82,7 @@ function RecycledLists:enter()
         code = RecycledLists.code,
         focus = 'list',
         content = {self:columns()},
-        fixed = not layout.stacks(),
+        fixed = not layout.scrolls(),
     }
     self.rows = self:buildRows()
     self.tileItems = self:buildTiles()

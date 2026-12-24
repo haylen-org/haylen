@@ -64,7 +64,7 @@
       "extensions": {
         "SAMPLE_plant": {
           "kind": "sunflower",
-          "sway": 0.35
+          "sway": 1.6
         }
       }
     },
@@ -78,7 +78,7 @@
       "extensions": {
         "SAMPLE_plant": {
           "kind": "daisy",
-          "sway": 1.6
+          "sway": 0.35
         }
       }
     },
