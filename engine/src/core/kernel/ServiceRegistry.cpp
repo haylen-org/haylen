@@ -56,7 +56,7 @@ HaylenResult ServiceRegistry::findServiceEntry(void* self, HaylenString service,
         const std::string_view name = ContractValues::fromC(service);
         const std::optional<HaylenObject> object = static_cast<const ServiceRegistry*>(self)->find(name);
         if (!object) {
-            throw ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("No plugin provides the service \"{}\".", name));
+            throw ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("No plugin provides the service \"{}\". Add a plugin that provides it to the app, or require the service as optional and go on without it.", name));
         }
 
         *found = *object;

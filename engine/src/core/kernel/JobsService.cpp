@@ -54,7 +54,7 @@ HaylenHandle JobsService::schedule(HaylenCallback work, const JobsClient::Option
     if (options.queue != 0) {
         std::unique_ptr<SerialQueue>* found = queues.find(options.queue);
         if (found == nullptr) {
-            throw ContractError(HAYLEN_RESULT_STALE, std::format("The queue {} does not exist.", options.queue));
+            throw ContractError(HAYLEN_RESULT_STALE, std::format("The queue {} was destroyed or never created. Create one with \"createQueue\", or use 0 for a job without a queue.", options.queue));
         }
 
         queue = found->get();
@@ -98,7 +98,7 @@ HaylenHandle JobsService::createQueue(const JobsClient::QueueOptions& options) {
 // The jobs that a queue holds keep running after it goes, one at a time, since each one runs after the one before it.
 void JobsService::destroyQueue(HaylenHandle queue) {
     if (!queues.remove(queue)) {
-        throw ContractError(HAYLEN_RESULT_STALE, std::format("The queue {} does not exist.", queue));
+        throw ContractError(HAYLEN_RESULT_STALE, std::format("The queue {} was destroyed or never created. Create one with \"createQueue\", or use 0 for a job without a queue.", queue));
     }
 }
 

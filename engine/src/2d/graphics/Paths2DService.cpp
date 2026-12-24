@@ -50,7 +50,7 @@ void Paths2DService::trace(HaylenHandle path, HaylenHandle shape, math::Rect2D a
     const std::shared_ptr<Path>& found = getPath(path);
     const std::shared_ptr<const PolygonShape2D> traced = polygons->getShape(shape);
     if (!traced) {
-        throw core::ContractError(HAYLEN_RESULT_STALE, "No polygon shape has the handle 0.");
+        throw core::ContractError(HAYLEN_RESULT_STALE, "A path traces a polygon shape, while it was given the handle 0. Make a shape with \"PolygonShapes2D\" first.");
     }
 
     core::ContractError::asInvalidResult([&] { traced->trace(area, *found); });

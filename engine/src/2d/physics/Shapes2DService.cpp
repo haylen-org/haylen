@@ -199,7 +199,7 @@ Shapes2DClient::Child Shapes2DService::getChild(HaylenHandle shape, std::uint32_
     const std::scoped_lock lock(mutex);
     Entry* entry = entries.find(shape);
     if (entry == nullptr) {
-        throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The shape {} was released or never lent.", shape));
+        throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The shape {} was released or never lent. A shape that \"create\" made stays until \"release\" or the end of its owner, and one of a body stays while the body holds it.", shape));
     }
 
     const auto* compound = std::get_if<CollisionShape2D::Compound>(&entry->shape->getGeometry());
@@ -240,7 +240,7 @@ std::shared_ptr<const CollisionShape2D> Shapes2DService::require(HaylenHandle ha
 std::shared_ptr<const CollisionShape2D> Shapes2DService::findLocked(HaylenHandle handle) const {
     const Entry* entry = entries.find(handle);
     if (entry == nullptr) {
-        throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The shape {} was released or never lent.", handle));
+        throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The shape {} was released or never lent. A shape that \"create\" made stays until \"release\" or the end of its owner, and one of a body stays while the body holds it.", handle));
     }
 
     return entry->shape;

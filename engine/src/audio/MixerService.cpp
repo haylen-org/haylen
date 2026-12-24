@@ -295,7 +295,7 @@ bool MixerService::isHoldingPlays() noexcept {
 Mixer::BusId MixerService::requireBus(HaylenHandle bus) const {
     const Mixer::BusId target = MixerValues::toBus(bus);
     if (!getMixer().hasBus(target)) {
-        throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The handle {} names no bus of the mixer.", bus));
+        throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The bus {} was removed or never added. Ask for it again with \"findBus\".", bus));
     }
 
     return target;
@@ -315,7 +315,7 @@ void MixerService::removeBus(HaylenHandle bus) {
 HaylenHandle MixerService::findBus(std::string_view name) {
     const std::optional<Mixer::BusId> bus = getMixer().findBus(name);
     if (!bus) {
-        throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("The mixer has no bus named \"{}\".", name));
+        throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("The mixer has no bus named \"{}\". Add it with \"addBus\" first.", name));
     }
 
     return MixerValues::fromBus(*bus);

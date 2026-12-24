@@ -58,7 +58,7 @@ void Backends3DService::remove(HaylenHandle backend) {
 // A backend that a plugin added answers its own object, and a backend of the engine is lent once and stays lent while it is registered.
 Backend3DClient Backends3DService::find(std::string_view name) {
     if (!backends.contains(name)) {
-        throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("No 3D physics backend is named \"{}\".", name));
+        throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("No 3D physics backend is named \"{}\". Add the plugin that adds it to the app.", name));
     }
 
     Backend& backend = backends.get(name);

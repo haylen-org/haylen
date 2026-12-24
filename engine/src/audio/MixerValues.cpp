@@ -103,7 +103,7 @@ std::optional<HaylenHandle> MixerValues::findBus(const MixerClient& mixer, std::
 
 Mixer::BusId MixerValues::toBus(HaylenHandle bus) {
     if (bus == 0 || bus > std::numeric_limits<std::uint32_t>::max()) {
-        throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The handle {} names no bus of the mixer.", bus));
+        throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The bus {} was removed or never added. Ask for it again with \"findBus\".", bus));
     }
 
     return Mixer::BusId{static_cast<std::uint32_t>(bus - 1)};

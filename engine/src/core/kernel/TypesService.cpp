@@ -56,7 +56,7 @@ std::uint32_t TypesService::add(const TypesClient::Definition& definition, TypeA
 std::uint32_t TypesService::find(std::string_view name) {
     const TypeDescriptor* found = types.find(name);
     if (found == nullptr) {
-        throw ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("No type is named \"{}\".", name));
+        throw ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("No type is named \"{}\". Add it with \"add\" first, or require a service of the plugin that adds it, so that plugin starts before.", name));
     }
 
     return found->getId();
@@ -307,7 +307,7 @@ std::vector<std::uint32_t> TypesService::toMarks(const TypeDescriptor::Flags& fl
 
 const TypeDescriptor& TypesService::requireType(std::uint32_t type) const {
     if (type >= types.size()) {
-        throw ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("No type has the id {}.", type));
+        throw ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("No type has the id {}. Use an id that \"add\" or \"find\" returned in this engine.", type));
     }
 
     return types.at(type);

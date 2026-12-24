@@ -58,7 +58,7 @@ void Backends2DService::remove(HaylenHandle backend) {
 // A backend that a plugin added answers its own object, and a backend of the engine is lent once and stays lent while it is registered.
 Backend2DClient Backends2DService::find(std::string_view name) {
     if (!backends.contains(name)) {
-        throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("No 2D navigation backend is named \"{}\".", name));
+        throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("No 2D navigation backend is named \"{}\". Add the plugin that adds it to the app.", name));
     }
 
     std::shared_ptr<Backend2D> backend = backends.get(name);
