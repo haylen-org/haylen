@@ -189,11 +189,15 @@ bool Swapchain::acquire() {
     return drawn;
 }
 
-// A drawable that the frame did not draw stays for the next frame. A layer that presents with the transaction of Core Animation shows its drawable together with the changes of the other layers in the same transaction, such as the places of native views, so the frames that move them present that way, and every other frame presents as soon as the GPU drew it, without waiting for the GPU to schedule it.
+// A drawable that the frame did not draw stays for the next frame. A layer that presents with the transaction of Core Animation shows its drawable together with the changes of the other layers in the same transaction, such as the places of native views, so the frames that move them present that way, and every other frame presents as soon as the GPU drew it, without waiting for the GPU to schedule it. The command buffer keeps nothing that it draws into, so the texture of the drawable waits for the frame in the retire queue, also when the layer goes or takes another size meanwhile, while the drawable itself goes back to the layer.
 bool Swapchain::present(id<MTLCommandBuffer> commands, bool withWindow) {
-    if (!std::exchange(drawn, false)) {
+    if (!drawn) {
         return false;
     }
+
+    retiredObjects.hold().keep();
+    retiredObjects.retire(drawable.texture, recordingFrame);
+    drawn = false;
 
     const BOOL transacted = withWindow ? YES : NO;
     if (layer.presentsWithTransaction != transacted) {
