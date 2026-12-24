@@ -65,6 +65,9 @@ class Splitter final : public Component {
     }
 
   protected:
+    [[nodiscard]] bool takesFocusRequests() const noexcept override {
+        return true;
+    }
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
     void arrangeContent(LayoutContext& layout, const math::Rect2D& bounds) override;
     void render(Context& context, const math::Rect2D& bounds) override;

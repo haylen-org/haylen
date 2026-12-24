@@ -1003,7 +1003,7 @@ void Component::draw(Context& context) {
     }
 
     // Autofocus takes the focus when the node appears and the focus is elsewhere, such as when its GUI mounts or its dialog opens. A focus that the GUI asked for holds only while the person presses nothing after it, since a press chose a control of its own.
-    if (common.autofocus && appeared && isFocusable() && !focus.hasFocusHere()) {
+    if (common.autofocus && appeared && takesFocusRequests() && !focus.hasFocusHere()) {
         requestFocus(context);
     }
 
@@ -1627,7 +1627,7 @@ void Component::showTooltip(Context& context, std::string_view text) {
 }
 
 void Component::command(Context& context, std::string_view name, const core::Json& arguments) {
-    if (name != "focus" || !(isFocusable() || isDragNode())) {
+    if (name != "focus" || !(takesFocusRequests() || isDragNode())) {
         throw std::invalid_argument("The component kind \"" + std::string(getKind()) + "\" does not answer the command \"" + std::string(name) + "\".");
     }
 

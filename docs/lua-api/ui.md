@@ -469,7 +469,7 @@ ui.mount(ui.form{
 
 #### ui.splitter(properties)
 
-A splitter shows panes beside each other, or one above the other, with a handle between each two panes. Each child is a pane. The person drags a handle with the mouse or a finger. On a phone or a tablet the area that takes the finger spans at least the theme `controlHeight` across the handle, whatever the drawn line, and elsewhere it is the gap between the panes. Releasing a handle reports `resize` with the new `sizes`. A handle takes the focus. The arrows along the axis move it by a twentieth of the room, each step reporting `resize`, and the arrows across the axis give the focus to the handle before or after it.
+A splitter shows panes beside each other, or one above the other, with a handle between each two panes. Each child is a pane. The person drags a handle with the mouse or a finger. On a phone or a tablet the area that takes the finger spans at least the theme `controlHeight` across the handle, whatever the drawn line, and elsewhere it is the gap between the panes. Releasing a handle reports `resize` with the new `sizes`. A handle takes the focus, and `autofocus` and the command `focus` of the splitter give it to its first handle. The arrows along the axis move it by a twentieth of the room, each step reporting `resize`, and the arrows across the axis give the focus to the handle before or after it.
 
 Each pane takes its share of the room that the handles leave. The shares are weights, so `{1, 2, 1}` and `{0.25, 0.5, 0.25}` split the room alike. A pane past the end of `sizes` weighs as much as the average of the list, and without `sizes` every pane weighs the same. A pane never gets less than its minimum size while the room holds every minimum, and a room too small for them shrinks the panes by their minimum sizes alike. A move of a handle changes only the two panes beside it. Each pane cuts what it draws at its edges, so content wider than its pane never covers the next one.
 
@@ -6805,10 +6805,10 @@ Sends the command `name` to the node `id`. The table `arguments` is optional, an
 - The commands `'undo'` and `'redo'` step an `inspector` back and forth through its edits, and a `textEditor` through the history of its document.
 - The commands `'selectAll'`, `'addCaretAbove'`, `'addCaretBelow'`, `'goToLine'`, `'markSaved'`, `'findNext'`, `'findPrevious'`, `'selectMatches'`, `'replace'` and `'replaceAll'` edit a `textEditor`, as [its section](#uitexteditorproperties) lists.
 
-These kinds take the focus: `button`, `imageButton`, `menuButton`, `xrButton`, `chip`, `checkbox`, `toggle`, `radioGroup`, `combo`, `segmentedControl`, `textField`, `secretField`, `textArea`, `textEditor`, `codeEditor`, `richTextEditor`, `filterField`, `numberField`, `slider`, `rangeSlider`, `stepper`, `keyCapture`, `colorField`, `list`, `tree`, `slotGrid`, `accordion`, `carousel`, `playArea`, `collection`, `dataGrid`, `treeTable`, `inspector`, `imageView`, `soundView`, `videoView`, `modelView3d`, `runtimeView` and a `richText` with links. Some of them choose an entry:
+These kinds take the focus: `button`, `imageButton`, `menuButton`, `xrButton`, `chip`, `checkbox`, `toggle`, `radioGroup`, `combo`, `segmentedControl`, `textField`, `secretField`, `textArea`, `textEditor`, `codeEditor`, `richTextEditor`, `filterField`, `numberField`, `slider`, `rangeSlider`, `stepper`, `keyCapture`, `colorField`, `list`, `tree`, `slotGrid`, `accordion`, `carousel`, `playArea`, `collection`, `dataGrid`, `treeTable`, `inspector`, `imageView`, `soundView`, `videoView`, `modelView3d`, `runtimeView`, `splitter` and a `richText` with links. Some of them choose an entry:
 
 - A radio group, a list, a tree and a slot grid focus their selected entry. They focus their first entry that can be picked when none is selected, or when the selected one cannot take the focus, such as an item of a closed branch.
-- An accordion focuses its first header.
+- An accordion focuses its first header, and a splitter its first handle.
 - A collection, a data grid and a tree table keep the focus on their focused item, or focus their first item in view.
 - Rich text focuses its first link. Rich text written as plain markup takes the focus as soon as it is mounted or set, and translated rich text once it has drawn.
 

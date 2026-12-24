@@ -294,6 +294,13 @@ void Splitter::storeShares() {
 void Splitter::render(Context& context, const math::Rect2D& bounds) {
     rightToLeft = context.isRightToLeft();
     announceCollapse(context);
+
+    // The focus that the app asks for goes to the first handle, and a splitter without one lets it go.
+    if (takeFocusRequest() && !collapsed && handleCount > 0) {
+        focusedHandle = 0;
+        focusMoved = true;
+    }
+
     if (collapsed) {
         drag.reset();
         if (Component* first = findFirstPane()) {

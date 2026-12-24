@@ -793,6 +793,11 @@ class Component {
         return false;
     }
 
+    // Whether the command `focus` and `autofocus` reach the node, which a kind that is no control itself answers when it hands the focus to a part of its own, such as a splitter to its first handle.
+    [[nodiscard]] virtual bool takesFocusRequests() const noexcept {
+        return isFocusable();
+    }
+
     // A floating component, such as a dialog or a window, draws over everything and takes no room in the layout that holds it.
     [[nodiscard]] virtual bool isFloating() const noexcept {
         return false;

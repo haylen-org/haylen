@@ -140,6 +140,24 @@ TEST_F(SplitterTest, MovesTheHandlesWithTheArrows) {
     EXPECT_EQ(getWidth(*gui, "c"), 154.0F);
 }
 
+// A splitter that appears with `autofocus` and the command `focus` give the focus to the first handle, wherever it was among the handles before.
+TEST_F(SplitterTest, GivesTheFocusToItsFirstHandle) {
+    getFixture().device().setPointerDevice(false);
+    auto gui = mountPanes(R"("autofocus": true, )");
+    frames(2);
+    key(input::Key::Right);
+    frames();
+    EXPECT_EQ(getWidth(*gui, "a"), 153.0F);
+
+    key(input::Key::Down);
+    gui->command(getUi().getContext(), "split", "focus", core::Json::object());
+    frames(2);
+    key(input::Key::Left);
+    frames();
+    EXPECT_EQ(getWidth(*gui, "a"), 133.0F);
+    EXPECT_EQ(getWidth(*gui, "c"), 134.0F);
+}
+
 // A pane cuts what reaches past its share, so a button wider than its pane neither draws over the next pane nor takes the presses there.
 TEST_F(SplitterTest, CutsEveryPaneAtItsEdges) {
     // clang-format off
