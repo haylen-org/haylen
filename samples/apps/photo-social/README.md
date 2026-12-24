@@ -14,7 +14,7 @@ The commands run from the root of the repository:
 | Apple TV simulator | `haylen app run samples/apps/photo-social --target tvos-simulator` |
 | Android device or emulator | `haylen app run samples/apps/photo-social --target android --device <serial>` |
 | Browser | `haylen app run samples/apps/photo-social --target web` |
-| Headless player | `build/engine/macos-debug/bin/haylen-headless samples/apps/photo-social` |
+| Headless player | `build/sdk/desktop-release/macos-arm64/bin/haylen-headless samples/apps/photo-social` |
 
 On the headless platform the app runs a tour by itself: it likes a post, watches and answers a story, shares a post with a friend, whose answer drops in as a banner, comments on a post and deletes the comment after the alert, follows and unfollows a person, searches people, chats, makes a post with a filter and a crop and deletes it after the alert, edits the profile, checks the fields of the sign-in, saves posts, opens links of the scheme and of the web and sends a post to a friend, logs every step and quits.
 

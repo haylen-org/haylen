@@ -14,7 +14,7 @@ The commands run from the root of the repository:
 | Apple TV simulator | `haylen app run samples/apps/ride-hailing --target tvos-simulator` |
 | Android device or emulator | `haylen app run samples/apps/ride-hailing --target android --device <serial>` |
 | Browser | `haylen app run samples/apps/ride-hailing --target web` |
-| Headless player | `build/engine/macos-debug/bin/haylen-headless samples/apps/ride-hailing` |
+| Headless player | `build/sdk/desktop-release/macos-arm64/bin/haylen-headless samples/apps/ride-hailing` |
 | iOS CarPlay test | `haylen app test samples/apps/ride-hailing --target ios-simulator` |
 | Android Automotive OS test | `haylen app test samples/apps/ride-hailing --target android --device <serial>` |
 

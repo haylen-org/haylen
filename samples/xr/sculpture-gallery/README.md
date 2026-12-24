@@ -63,5 +63,5 @@ The hall is quiet, so the pieces and the walls behind them carry the color. The 
 The headless player of the SDK runs the app with a tour by itself: it goes from piece to piece, changes finishes, stops a piece with a tap in the middle of the view, checks that the bar names the piece beside the person, logs every step and quits.
 
 ```sh
-build/engine/macos-debug/bin/haylen-headless samples/xr/sculpture-gallery
+build/sdk/desktop-release/macos-arm64/bin/haylen-headless samples/xr/sculpture-gallery
 ```

@@ -14,7 +14,7 @@ The commands run from the root of the repository:
 | Apple TV simulator | `haylen app run samples/apps/online-store --target tvos-simulator` |
 | Android device or emulator | `haylen app run samples/apps/online-store --target android --device <serial>` |
 | Browser | `haylen app run samples/apps/online-store --target web` |
-| Headless player | `build/engine/macos-debug/bin/haylen-headless samples/apps/online-store` |
+| Headless player | `build/sdk/desktop-release/macos-arm64/bin/haylen-headless samples/apps/online-store` |
 
 On the headless platform the app runs a tour by itself: it browses a category with filters, opens a product, shares it, picks a color and a size, fills the bag, applies a promo code, removes a product, asks before emptying the bag, checks out once without a street and once with it, follows the order through its stages, saves products, opens the account and opens links of the scheme and of the web, logs every step and quits.
 

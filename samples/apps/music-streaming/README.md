@@ -14,7 +14,7 @@ The commands run from the root of the repository:
 | Apple TV simulator | `haylen app run samples/apps/music-streaming --target tvos-simulator` |
 | Android device or emulator | `haylen app run samples/apps/music-streaming --target android --device <serial>` |
 | Browser | `haylen app run samples/apps/music-streaming --target web` |
-| Headless player | `build/engine/macos-debug/bin/haylen-headless samples/apps/music-streaming` |
+| Headless player | `build/sdk/desktop-release/macos-arm64/bin/haylen-headless samples/apps/music-streaming` |
 
 On the headless platform the app runs a tour by itself: it plays a mix, opens the player, seeks, picks a shorter song near the end of the one that plays and checks that the time of the old song never counts for the new one, skips, shuffles, repeats, sets the sleep timer, likes a song, shares it, pulls the queue up from half the screen, reorders it and removes a song, scrolls the favorites, opens an artist, adds a song to a playlist and takes one out, searches, opens a genre and the library, makes a playlist and deletes it after the alert, opens links of the scheme and of the web, browses the library of the car and plays a song from it, logs every step and quits.
 

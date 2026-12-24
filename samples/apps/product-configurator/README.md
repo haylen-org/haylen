@@ -46,5 +46,5 @@ The app looks like a calm showroom of warm paper, ink and clay, in the default f
 The headless player of the SDK runs the app with a tour by itself: it turns the camera to each side, picks a fabric, legs and arms, hides and shows the notes, saves the chair as a 3D file, reviews the order, puts the chair in the cart, asks before starting over and starts over, logs every step and quits.
 
 ```sh
-build/engine/macos-debug/bin/haylen-headless samples/apps/product-configurator
+build/sdk/desktop-release/macos-arm64/bin/haylen-headless samples/apps/product-configurator
 ```
