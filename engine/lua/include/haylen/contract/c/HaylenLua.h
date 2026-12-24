@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/lua.json`, and the digest of the rest of the file is `3d9f4e0ad09e71f3d158045aa8649e851460f947fd3bde0eaf66bb8fd25eb693`.
+// The command "haylen engine contract" generates this file from `engine/contract/lua.json`, and the digest of the rest of the file is `e6ad77fdf0cf1710d46073dabf48e879de2ffe1dc9b264d76c3a47366110d043`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -55,7 +55,7 @@ static const char HAYLEN_LUA_MODULES_SERVICE[] = "haylen.lua.Modules";
 typedef struct HaylenLuaModulesTable {
     // Adds a module under its name, which `require` takes, under an owner whose end removes it, so a later `require` of the name fails while a script keeps what it already required.
     HaylenResult (*add)(void* self, HaylenString name, HaylenObject module, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
-    // Adds a module that takes the place of the module of the engine of the same name, such as `haylen.ui`, under an owner whose end brings the module of the engine back. A script that required the module of the engine before keeps it, and the next `require` gets the module of the plugin.
+    // Adds a module that takes the place of the module of the engine of the same name, such as `haylen.ui`, or of a plugin of the engine that the app leaves out, such as `haylen.graphics3d` of an app that removes the 3D renderer, under an owner whose end brings the module of the engine back. A script that required the module of the engine before keeps it, and the next `require` gets the module of the plugin.
     HaylenResult (*replace)(void* self, HaylenString name, HaylenObject module, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
     // Removes a module.
     HaylenResult (*remove)(void* self, HaylenHandle module, HaylenError* error);

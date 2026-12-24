@@ -2,21 +2,30 @@
 
 #include <lua.hpp>
 
+#include <cstdint>
 #include <memory>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Application.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/core/Stages.hpp"
+#include "haylen/graphics/FrameSourceClient.hpp"
+#include "haylen/graphics/FrameSourceProvider.hpp"
+#include "haylen/graphics/FrameSourcesClient.hpp"
 #include "haylen/lua/Application.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/Module.hpp"
+#include "haylen/lua/ModuleClient.hpp"
+#include "haylen/lua/ModuleProvider.hpp"
+#include "haylen/lua/ModulesClient.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
 #include "support/LuaFixture.hpp"
@@ -191,6 +200,89 @@ class AppPluginTest : public ::testing::Test {
         lua::Application application;
     };
 
+    // A renderer of a plugin, which draws an entry of its own in every frame and gives scripts the module of the 3D renderer that the app removed.
+    class RendererPlugin final : public haylen::core::Plugin, public haylen::graphics::FrameSourceProvider, public lua::ModuleProvider {
+      public:
+        static constexpr std::string_view kService = "acme-renderer.Renderer";
+
+        void define(haylen::core::PluginDefinition& definition) override {
+            definition.setId("acme-renderer");
+            definition.setName("Renderer");
+            definition.provide(*this);
+            definition.require(haylen::core::LifetimesClient::kName, lifetimesObject);
+            definition.require(haylen::graphics::FrameSourcesClient::kName, sourcesObject);
+            definition.require(lua::ModulesClient::kName, modulesObject);
+            definition.hook<&RendererPlugin::render>(haylen::core::Stages::kRender);
+        }
+        void start(haylen::core::Engine&) override {
+            owner = haylen::core::LifetimesClient(lifetimesObject).create({});
+            source = haylen::graphics::FrameSourcesClient(sourcesObject).add(FrameSourceProvider::getClient(), owner);
+            static_cast<void>(lua::ModulesClient(modulesObject).replace("haylen.graphics3d", ModuleProvider::getClient(), owner));
+        }
+        void stop(haylen::core::Engine&) override {
+            haylen::core::LifetimesClient(lifetimesObject).end(owner);
+        }
+        void render(haylen::core::Engine&, const StageContext&) {
+            static_cast<void>(haylen::graphics::FrameSourcesClient(sourcesObject).addEntry(source, 1, 0));
+        }
+
+        std::string_view getSource() noexcept override {
+            return "return {renderer = 'acme'}";
+        }
+        std::uint32_t getFieldCount() noexcept override {
+            return 0;
+        }
+        lua::ModuleClient::Field getField(std::uint32_t) override {
+            throw std::logic_error("The module of the renderer has no objects.");
+        }
+
+        void beginFrame(const haylen::graphics::FrameSourceClient::Frame&) override {}
+        void closeEntry() override {}
+        void prepare() override {}
+        void upload() override {}
+        [[nodiscard]] bool readsScreen() noexcept override {
+            return false;
+        }
+        void renderOffscreen(std::uint64_t) override {}
+        void composite(std::uint64_t, const haylen::graphics::FrameSourceClient::Pass&) override {
+            ++drawn;
+        }
+        void endFrame() noexcept override {}
+        [[nodiscard]] haylen::graphics::FrameSourceClient::Stats getStats() noexcept override {
+            return {};
+        }
+
+        int drawn = 0;
+
+      private:
+        HaylenObject lifetimesObject{};
+        HaylenObject sourcesObject{};
+        HaylenObject modulesObject{};
+        HaylenOwner owner = 0;
+        HaylenHandle source = 0;
+    };
+
+    // Runs a Lua app with the renderer of the plugin `acme-renderer`.
+    class RendererApplication final : public haylen::core::Application {
+      public:
+        void configurePlugins(haylen::core::PluginSet& set) override {
+            application.configurePlugins(set);
+            set.add(std::make_unique<RendererPlugin>());
+        }
+        void configure(haylen::core::AppConfig& config) override {
+            application.configure(config);
+        }
+        void start(haylen::core::Engine& engine) override {
+            application.start(engine);
+        }
+        void stop(haylen::core::Engine& engine) override {
+            application.stop(engine);
+        }
+
+      private:
+        lua::Application application;
+    };
+
     // Adds the plugin to the set of the engine and its module before the Lua of the app runs, the way a C++ app keeps a Lua application. The script plugin runs already, so the module installs at once.
     class PluginApplication final : public haylen::core::Application {
       public:
@@ -259,6 +351,16 @@ TEST_F(AppPluginTest, LeavesOutTheModulesOfThePluginsThatTheSetLacks) {
     EXPECT_EQ(fixture.lua("local ok, message = pcall(require, 'haylen.video') return tostring(ok) .. ' ' .. message"), R"(false The Lua module "haylen.video" needs the plugin "haylen.video", which this app leaves out. Take "haylen.video" out of "engine.remove" in "haylen.json", or add the plugin in the application.)");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(require, 'game.absent') return tostring(ok) .. ' ' .. message"), R"(false The Lua module "game.absent" needs the plugin "game.missing", which this app leaves out. Take "game.missing" out of "engine.remove" in "haylen.json", or add the plugin in the application.)");
     EXPECT_EQ(fixture.lua("return require('game.counter').updates()"), "0");
+}
+
+// The app removes the 3D renderer of the engine, and its scripts require the module of the same name from the plugin whose renderer draws the frames.
+TEST_F(AppPluginTest, DrawsWithTheRendererOfAPluginInThePlaceOfTheOneOfTheEngine) {
+    const std::string config = R"({"name": "Test App", "identifier": "com.haylen.app.tests", "engine": {"remove": ["haylen.graphics3d"]}})";
+    test::LuaFixture fixture({{"haylen.json", config}, {"source/main.lua", "renderer = require('haylen.graphics3d').renderer"}}, std::make_unique<RendererApplication>());
+    fixture.frames(3);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+    EXPECT_EQ(fixture.lua("return renderer"), "acme");
+    EXPECT_GT(fixture.engine().getService<RendererPlugin>().drawn, 0);
 }
 
 // A module that declares that it replaces another takes its place, while a script keeps the module it required before, and a module that takes a name already added or that another replaces already is refused.

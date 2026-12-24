@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 329 of the contract.
+The engine follows version 330 of the contract.
 
 ## The context ai
 
@@ -6117,7 +6117,7 @@ In Lua: Scripts load each module of the registry by its name with `require`, so 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `add(name: string, module: object<Module>, owner: owner)` | `handle<Module>` | `frame` | `invalid`, `stale` | Adds a module under its name, which `require` takes, under an owner whose end removes it, so a later `require` of the name fails while a script keeps what it already required. |
-| `replace(name: string, module: object<Module>, owner: owner)` | `handle<Module>` | `frame` | `invalid`, `stale` | Adds a module that takes the place of the module of the engine of the same name, such as `haylen.ui`, under an owner whose end brings the module of the engine back. A script that required the module of the engine before keeps it, and the next `require` gets the module of the plugin. |
+| `replace(name: string, module: object<Module>, owner: owner)` | `handle<Module>` | `frame` | `invalid`, `stale` | Adds a module that takes the place of the module of the engine of the same name, such as `haylen.ui`, or of a plugin of the engine that the app leaves out, such as `haylen.graphics3d` of an app that removes the 3D renderer, under an owner whose end brings the module of the engine back. A script that required the module of the engine before keeps it, and the next `require` gets the module of the plugin. |
 | `remove(module: handle<Module>)` | Nothing | `frame` | `stale` | Removes a module. |
 
 ### `haylen.lua.Services`

@@ -44,7 +44,7 @@
         },
         {
           "name": "replace",
-          "documentation": "Adds a module that takes the place of the module of the engine of the same name, such as `haylen.ui`, under an owner whose end brings the module of the engine back. A script that required the module of the engine before keeps it, and the next `require` gets the module of the plugin.",
+          "documentation": "Adds a module that takes the place of the module of the engine of the same name, such as `haylen.ui`, or of a plugin of the engine that the app leaves out, such as `haylen.graphics3d` of an app that removes the 3D renderer, under an owner whose end brings the module of the engine back. A script that required the module of the engine before keeps it, and the next `require` gets the module of the plugin.",
           "thread": "frame",
           "errors": [
             "invalid",
