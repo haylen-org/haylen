@@ -302,6 +302,12 @@ void SoftBody3D::skin(std::span<const math::Mat4> joints, bool hard) {
         throw std::invalid_argument(std::format("The template of the 3D soft body skins its vertices to {} joints, and the skin received {} matrices.", expected, joints.size()));
     }
 
+    for (const math::Mat4& joint : joints) {
+        if (!std::ranges::all_of(joint.values, [](float value) { return std::isfinite(value); })) {
+            throw std::invalid_argument("The matrices of the joints of a 3D soft body must hold finite numbers.");
+        }
+    }
+
     owner.changeSimulation().skinSoftBody(id, joints, hard);
 }
 

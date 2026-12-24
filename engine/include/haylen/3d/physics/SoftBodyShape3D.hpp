@@ -117,7 +117,7 @@ class SoftBodyShape3D {
         [[nodiscard]] static Settings box(const Box& box);
         [[nodiscard]] static Settings sphere(const Sphere& sphere);
 
-        // Throws `std::invalid_argument` with a sentence that says what the template takes: vertices that are not finite, more than `kMaxVertices` of them, a face, an edge or a tetrahedron whose vertices repeat, pass the last vertex or lie at one place, a tetrahedron that lies flat, a pinned or skinned vertex past the last one, a mass that is not positive, a compliance below zero, a tether without a pinned vertex or whose stretch is below 1, and a skinned vertex without a weight above zero or with a weight that names a joint without an inverse bind or that is negative.
+        // Throws `std::invalid_argument` with a sentence that says what the template takes: vertices that are not finite, more than `kMaxVertices` of them, a face, an edge or a tetrahedron whose vertices repeat, pass the last vertex or lie at one place, a tetrahedron that lies flat, a pinned or skinned vertex past the last one, a mass that is not positive, a compliance below zero, a tether without a pinned vertex or whose stretch is below 1, an inverse bind that is not finite, and a skinned vertex without a weight above zero or with a weight that names a joint without an inverse bind or that is negative.
         void validate() const;
     };
 

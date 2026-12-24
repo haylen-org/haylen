@@ -319,6 +319,12 @@ void SoftBodyShape3D::Settings::validate() const {
         throw std::invalid_argument("The tether stretch of a 3D soft body is how much longer than at rest a tether lets a vertex go, so it is 1 or more.");
     }
 
+    for (const math::Mat4& bind : inverseBinds) {
+        if (!std::ranges::all_of(bind.values, [](float value) { return std::isfinite(value); })) {
+            throw std::invalid_argument("The inverse binds of a 3D soft body must hold finite numbers.");
+        }
+    }
+
     for (const SkinnedVertex& skinnedVertex : skinned) {
         requireVertex("skinned vertices", skinnedVertex.vertex, count);
         const bool reaches = std::isfinite(skinnedVertex.maxDistance) && skinnedVertex.maxDistance >= 0.0F && std::isfinite(skinnedVertex.backStopRadius) && skinnedVertex.backStopRadius > 0.0F;

@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -293,6 +294,10 @@ TEST_F(SoftBody3DTest, SkinsAClothToTheJointsThatCarryIt) {
     EXPECT_NEAR(positionsOf(cloth)[0].x, 1.5F, 0.01F);
     EXPECT_NEAR(positionsOf(cloth)[8].x, 2.5F, 0.11F);
     EXPECT_EQ(refusal<std::invalid_argument>([&] { cloth.skin({}); }), "The template of the 3D soft body skins its vertices to 1 joints, and the skin received 0 matrices.");
+
+    std::array<math::Mat4, 1> broken{math::Mat4::identity()};
+    broken[0].values[12] = std::numeric_limits<float>::quiet_NaN();
+    EXPECT_EQ(refusal<std::invalid_argument>([&] { cloth.skin(broken); }), "The matrices of the joints of a 3D soft body must hold finite numbers.");
 }
 
 TEST_F(SoftBody3DTest, RefusesTemplatesThatHoldNoSoftBody) {

@@ -1998,7 +1998,7 @@ Ends the attachment of the vertex, which stays pinned where it is.
 
 ### softBody:skin(matrices, hard)
 
-Moves the skinned vertices of the template to where the joints carry them, from the matrices of the joints in the world, a `FloatBuffer` of sixteen numbers for each joint, column by column, or a list of `Mat4` values, one for each inverse bind. Cloth then follows the character it is skinned to and simulates within the distance each vertex allows. With `hard` set to `true`, every skinned vertex goes to its skinned place, as the first skin of a soft body always does, which suits a teleport. A count of matrices other than the joints of the template raises `The template of the 3D soft body skins its vertices to <count> joints, and the skin received <count> matrices.`.
+Moves the skinned vertices of the template to where the joints carry them, from the matrices of the joints in the world, a `FloatBuffer` of sixteen numbers for each joint, column by column, or a list of `Mat4` values, one for each inverse bind. Cloth then follows the character it is skinned to and simulates within the distance each vertex allows. With `hard` set to `true`, every skinned vertex goes to its skinned place, as the first skin of a soft body always does, which suits a teleport. A count of matrices other than the joints of the template raises `The template of the 3D soft body skins its vertices to <count> joints, and the skin received <count> matrices.`, and a matrix with a number that is not finite raises `The matrices of the joints of a 3D soft body must hold finite numbers.`.
 
 ```lua
 function scene:fixedUpdate(seconds)
@@ -3156,6 +3156,7 @@ Destroys the joint. Destroying a destroyed joint does nothing.
 | `Only a pinned vertex of a 3D soft body moves to a target. Pin each vertex before it moves.` | Raised by `softBody:moveVertices`, as its section explains. |
 | `A vertex of a 3D soft body attaches to a live body of its own world.` | Raised by `softBody:attach`, as its section explains. |
 | `The template of the 3D soft body skins its vertices to <count> joints, and the skin received <count> matrices.` | Raised by `softBody:skin`, as its section explains. |
+| `The matrices of the joints of a 3D soft body must hold finite numbers.` | Raised by `softBody:skin`, as its section explains. |
 | `The 3D ragdoll was destroyed.` | Raised by [Ragdoll3D](#ragdoll3d), as its section explains. |
 | `A part of a 3D ragdoll names the bone "<bone>", which its skeleton lacks.` | Raised by `world:addRagdoll`, as its section explains. |
 | `Two parts of a 3D ragdoll name the bone "<bone>". Give each bone one part at most.` | Raised by `world:addRagdoll`, as its section explains. |
@@ -3350,6 +3351,7 @@ Destroys the joint. Destroying a destroyed joint does nothing.
 | `The stretch, shear, bend and volume compliance of a 3D soft body must be finite numbers of zero or more.` | A compliance of a template is out of range. |
 | `The tether stretch of a 3D soft body is how much longer than at rest a tether lets a vertex go, so it is 1 or more.` | The stretch of the tethers of a template is below 1. |
 | `The inverse binds of a 3D soft body take sixteen numbers for each joint, column by column.` | The inverse binds of a template have another size. |
+| `The inverse binds of a 3D soft body must hold finite numbers.` | A number of the inverse binds is not finite. |
 | `A skinned vertex of a 3D soft body names up to <limit> joints, with a weight for each joint.` | A skinned vertex has too many joints, or another number of weights. |
 | `A skinned vertex of a 3D soft body takes a max distance and a back stop distance of zero or more and a back stop radius above zero.` | A distance of a skinned vertex is out of range. |
 | `A skinned vertex of a 3D soft body follows at least one joint, by a weight above zero.` | Every weight of a skinned vertex is zero. |
