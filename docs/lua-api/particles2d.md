@@ -373,11 +373,11 @@ Plays one emitter of the [emitter options](#emitter-options) in the component.
 
 #### particles2d.system(component)
 
-Returns the [`ParticleSystem`](#particlesystem) that the component plays for an effect, or `nil` while it plays none.
+Returns the [`ParticleSystem`](#particlesystem) that the component plays for an effect, or `nil` while it plays none. It stands where the node stands now, so a burst right after leaves from there.
 
 #### particles2d.emitter(component)
 
-Returns the [`ParticleEmitter`](#particleemitter) that the component plays for emitter options, or `nil` while it plays none.
+Returns the [`ParticleEmitter`](#particleemitter) that the component plays for emitter options, or `nil` while it plays none. It stands where the node stands now, so a burst right after leaves from there.
 
 ```lua
 local nodes = require('haylen.nodes')

@@ -50,10 +50,31 @@ class System final {
     // Returns the emitter with the name, or nothing when no emitter has it.
     [[nodiscard]] std::shared_ptr<Emitter> findEmitter(std::string_view name) const;
 
-    math::Vec2 position{};
-    float scale = 1.0F;
-    float rotation = 0.0F;
-    bool mirrored = false;
+    // The place of the system, whose setters move every emitter at once, so a burst right after leaves from there.
+    [[nodiscard]] math::Vec2 getPosition() const noexcept {
+        return position;
+    }
+    void setPosition(math::Vec2 value) noexcept;
+    [[nodiscard]] float getX() const noexcept {
+        return position.x;
+    }
+    void setX(float value) noexcept;
+    [[nodiscard]] float getY() const noexcept {
+        return position.y;
+    }
+    void setY(float value) noexcept;
+    [[nodiscard]] float getScale() const noexcept {
+        return scale;
+    }
+    void setScale(float value) noexcept;
+    [[nodiscard]] float getRotation() const noexcept {
+        return rotation;
+    }
+    void setRotation(float value) noexcept;
+    [[nodiscard]] bool isMirrored() const noexcept {
+        return mirrored;
+    }
+    void setMirrored(bool value) noexcept;
 
   private:
     struct Part {
@@ -64,12 +85,16 @@ class System final {
     };
 
     // Places every emitter at its offset, mirrored, turned and scaled with the system.
-    void place();
+    void place() noexcept;
 
     // Places the emitters without spawning anything along the way they went while the system rested.
     void hold();
     void advance(float deltaSeconds, core::JobSystem* jobs);
 
+    math::Vec2 position{};
+    float scale = 1.0F;
+    float rotation = 0.0F;
+    bool mirrored = false;
     std::vector<Part> parts;
 };
 

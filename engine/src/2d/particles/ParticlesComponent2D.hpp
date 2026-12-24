@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "haylen/2d/graphics/DrawablePool2D.hpp"
+#include "haylen/2d/nodes/Node2D.hpp"
 #include "haylen/2d/nodes/NodeTree2D.hpp"
 #include "haylen/2d/particles/Effect.hpp"
 #include "haylen/2d/particles/Emitter.hpp"
@@ -19,6 +20,7 @@
 #include "haylen/2d/particles/System.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeRegistry.hpp"
+#include "haylen/math/Transform2D.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/ComponentType.hpp"
 
@@ -42,8 +44,9 @@ class ParticlesComponent2D final : public nodes::ComponentType {
         static void describe(core::TypeBuilder<Settings>& type);
     };
 
-    // One set of particles: its settings, the path its effect loaded from, the effect that made them, so a clone makes its own, the system or the emitter that plays, and whether it rested because its node was off.
+    // One set of particles: its node, its settings, the path its effect loaded from, the effect that made them, so a clone makes its own, the system or the emitter that plays, and whether it rested because its node was off.
     struct Entry {
+        nodes2d::Node2D node{};
         Settings settings{};
         std::string loaded{};
         std::shared_ptr<const Effect> effect{};
@@ -81,11 +84,13 @@ class ParticlesComponent2D final : public nodes::ComponentType {
         void setEffect(std::size_t index, std::shared_ptr<const Effect> value);
         void setEmitter(std::size_t index, const EmitterConfig& value);
 
-        [[nodiscard]] const Entry& at(std::size_t index) const noexcept {
-            return entries[index];
-        }
+        // Places what the entry plays at its node as it stands now, so a burst that comes before the next run leaves from there, and returns the entry.
+        const Entry& placeAtNode(std::size_t index);
 
       private:
+        // Places what the entry plays by the world transform of its node, and after a rest without the way that the node went meanwhile.
+        static void place(const Entry& entry, const math::Transform2D& world, bool rested);
+
         nodes2d::NodeTree2D& tree;
         assets::Manager& assets;
         core::JobSystem& jobs;

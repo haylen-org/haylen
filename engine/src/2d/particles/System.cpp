@@ -17,9 +17,11 @@ System::System(const Effect& effect, std::uint64_t seed, const std::shared_ptr<G
         const Effect::Part& part = effect.parts[index];
         parts.push_back({.name = part.name, .offset = part.offset, .scale = part.scale, .emitter = std::make_shared<Emitter>(part.config, seed + index * 977U, gpu)});
     }
+
+    place();
 }
 
-void System::place() {
+void System::place() noexcept {
     for (const Part& part : parts) {
         const math::Vec2 offset{mirrored ? -part.offset.x : part.offset.x, part.offset.y};
         part.emitter->position = position + offset.rotated(rotation) * scale;
@@ -27,6 +29,34 @@ void System::place() {
         part.emitter->rotation = rotation;
         part.emitter->mirrored = mirrored;
     }
+}
+
+void System::setPosition(math::Vec2 value) noexcept {
+    position = value;
+    place();
+}
+
+void System::setX(float value) noexcept {
+    setPosition({value, position.y});
+}
+
+void System::setY(float value) noexcept {
+    setPosition({position.x, value});
+}
+
+void System::setScale(float value) noexcept {
+    scale = value;
+    place();
+}
+
+void System::setRotation(float value) noexcept {
+    rotation = value;
+    place();
+}
+
+void System::setMirrored(bool value) noexcept {
+    mirrored = value;
+    place();
 }
 
 void System::hold() {

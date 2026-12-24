@@ -1169,8 +1169,8 @@ TEST_F(Particles2DTest, SystemsMoveScaleAndRestartTheirEmitters) {
     effect.parts.push_back({.name = "core", .config = {.texture = texture(), .rate = 0.0F, .bursts = {{.count = {2, 2}}}, .cycle = EmitterConfig::Cycle::Once, .duration = 0.1F, .speed = {0.0F, 0.0F}}});
     effect.parts.push_back({.name = "ring", .offset = {10.0F, 0.0F}, .scale = 2.0F, .config = {.texture = texture(), .rate = 0.0F, .bursts = {{.count = {3, 3}}}, .delay = 0.2F, .cycle = EmitterConfig::Cycle::Once, .duration = 0.1F, .speed = {0.0F, 0.0F}}});
     System system(effect, 5);
-    system.position = {100.0F, 50.0F};
-    system.rotation = 1.5707964F;
+    system.setPosition({100.0F, 50.0F});
+    system.setRotation(1.5707964F);
     system.update(0.05F);
     EXPECT_EQ(system.getCount(), 2U);
     const std::shared_ptr<Emitter> coreEmitter = system.findEmitter("core");
@@ -1193,6 +1193,13 @@ TEST_F(Particles2DTest, SystemsMoveScaleAndRestartTheirEmitters) {
     system.setEmitting(false);
     EXPECT_FALSE(system.isEmitting());
     system.restart();
+
+    // A burst right after the system moved leaves from its new place, before any update.
+    system.setX(0.0F);
+    ring->burst(1);
+    ASSERT_EQ(ring->getCount(), 1U);
+    EXPECT_NEAR(ring->getPositions().front().x, 0.0F, 1e-3F);
+    EXPECT_NEAR(ring->getPositions().front().y, 60.0F, 1e-3F);
     EXPECT_TRUE(system.isEmitting());
     EXPECT_EQ(system.getCount(), 0U);
     system.update(0.05F);

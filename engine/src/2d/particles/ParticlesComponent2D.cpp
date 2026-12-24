@@ -44,7 +44,7 @@ void ParticlesComponent2D::setEmitter(const nodes::Component& component, const E
 
 const ParticlesComponent2D::Entry& ParticlesComponent2D::getEntry(const nodes::Component& component) {
     std::size_t index = 0;
-    return poolOf(component, index).at(index);
+    return poolOf(component, index).placeAtNode(index);
 }
 
 // The store makes pools only for the trees of the dimensions that the type supports, which is 2D alone.
@@ -54,8 +54,8 @@ std::unique_ptr<nodes::ComponentPool> ParticlesComponent2D::createPool(nodes::No
 
 ParticlesComponent2D::Pool::Pool(const ParticlesComponent2D& particlesType, nodes2d::NodeTree2D& owner, assets::Manager& manager, core::JobSystem& workers, std::shared_ptr<GpuSimulation2D> simulation) : DrawablePool2D(particlesType), tree(owner), assets(manager), jobs(workers), gpu(std::move(simulation)) {}
 
-void ParticlesComponent2D::Pool::add(const nodes::Node&) {
-    entries.emplace_back();
+void ParticlesComponent2D::Pool::add(const nodes::Node& node) {
+    entries.push_back({.node = nodes2d::Node2D::from(node)});
 }
 
 void ParticlesComponent2D::Pool::remove(std::size_t index) {
@@ -90,8 +90,8 @@ void ParticlesComponent2D::Pool::apply(std::size_t index) {
 }
 
 // A clone plays particles of its own, made from the effect or the settings of the emitter of its source.
-void ParticlesComponent2D::Pool::copy(std::size_t index, const nodes::Node&) {
-    Entry copied{.settings = entries[index].settings, .loaded = entries[index].loaded, .effect = entries[index].effect};
+void ParticlesComponent2D::Pool::copy(std::size_t index, const nodes::Node& node) {
+    Entry copied{.node = nodes2d::Node2D::from(node), .settings = entries[index].settings, .loaded = entries[index].loaded, .effect = entries[index].effect};
     if (copied.effect) {
         copied.system = std::make_shared<System>(*copied.effect, 0, gpu);
     }
@@ -121,6 +121,41 @@ void ParticlesComponent2D::Pool::setEmitter(std::size_t index, const EmitterConf
     entry.loaded.clear();
 }
 
+void ParticlesComponent2D::Pool::place(const Entry& entry, const math::Transform2D& world, bool rested) {
+    const nodes2d::Placement2D placement = nodes2d::Placement2D::of(world);
+    const float scale = std::sqrt(std::fabs(world.getDeterminant()));
+
+    // The placement keeps a mirror on its height, and an emitter swaps left and right, which is the same mirror half a turn further.
+    const bool mirrored = placement.scale.y < 0.0F;
+    const float rotation = mirrored ? math::Math::wrapAngle(placement.rotation + math::Math::kPi) : placement.rotation;
+    if (entry.system) {
+        entry.system->setPosition(placement.position);
+        entry.system->setRotation(rotation);
+        entry.system->setMirrored(mirrored);
+        entry.system->setScale(scale);
+        if (rested) {
+            entry.system->hold();
+        }
+    } else if (entry.emitter) {
+        entry.emitter->position = placement.position;
+        entry.emitter->rotation = rotation;
+        entry.emitter->mirrored = mirrored;
+        entry.emitter->scale = scale;
+        if (rested) {
+            entry.emitter->hold();
+        }
+    }
+}
+
+const ParticlesComponent2D::Entry& ParticlesComponent2D::Pool::placeAtNode(std::size_t index) {
+    const Entry& entry = entries[index];
+    if (entry.system || entry.emitter) {
+        place(entry, entry.node.getWorldTransform(), false);
+    }
+
+    return entry;
+}
+
 // The tree placed its nodes before this phase, so particles are born where their nodes moved this frame.
 void ParticlesComponent2D::Pool::run(nodes::Phase, const Batch& batch) {
     for (std::size_t index = 0; index < entries.size(); ++index) {
@@ -130,33 +165,10 @@ void ParticlesComponent2D::Pool::run(nodes::Phase, const Batch& batch) {
             continue;
         }
 
-        const bool rested = std::exchange(entry.rested, false);
-        const math::Transform2D& world = tree.getWorldState(batch.nodes[index].getIndex()).transform;
-        const nodes2d::Placement2D placement = nodes2d::Placement2D::of(world);
-        const float scale = std::sqrt(std::fabs(world.getDeterminant()));
-
-        // The placement keeps a mirror on its height, and an emitter swaps left and right, which is the same mirror half a turn further.
-        const bool mirrored = placement.scale.y < 0.0F;
-        const float rotation = mirrored ? math::Math::wrapAngle(placement.rotation + math::Math::kPi) : placement.rotation;
+        place(entry, tree.getWorldState(batch.nodes[index].getIndex()).transform, std::exchange(entry.rested, false));
         if (entry.system) {
-            entry.system->position = placement.position;
-            entry.system->rotation = rotation;
-            entry.system->mirrored = mirrored;
-            entry.system->scale = scale;
-            if (rested) {
-                entry.system->hold();
-            }
-
             entry.system->update(batch.deltaSeconds, jobs);
         } else if (entry.emitter) {
-            entry.emitter->position = placement.position;
-            entry.emitter->rotation = rotation;
-            entry.emitter->mirrored = mirrored;
-            entry.emitter->scale = scale;
-            if (rested) {
-                entry.emitter->hold();
-            }
-
             entry.emitter->update(batch.deltaSeconds, jobs);
         }
     }

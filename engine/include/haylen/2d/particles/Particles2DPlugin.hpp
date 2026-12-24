@@ -61,7 +61,7 @@ class Particles2DPlugin final : public core::Plugin {
     // Finds the module of a plugin that `haylen.particles2d.Modules` holds under the name, for the `modules` of an emitter. Throws `core::ContractError` with `HAYLEN_RESULT_NOT_FOUND` for a name that no module holds.
     [[nodiscard]] EmitterConfig::Module findModule(std::string_view name) const;
 
-    // The system that plays the effect of a `particles2d` component, or the emitter that plays its particles, of which one is set while it plays. Throws `std::invalid_argument` for a component of another type.
+    // The system that plays the effect of a `particles2d` component, or the emitter that plays its particles, of which one is set while it plays, placed at the node as it stands now. Throws `std::invalid_argument` for a component of another type.
     [[nodiscard]] std::shared_ptr<System> getSystem(const nodes::Component& component) const;
     [[nodiscard]] std::shared_ptr<Emitter> getEmitter(const nodes::Component& component) const;
 
