@@ -7,7 +7,6 @@
 #include <optional>
 #include <string>
 #include <utility>
-#include <variant>
 #include <vector>
 
 #include "3d/graphics/Camera3DBinding.hpp"
@@ -66,14 +65,7 @@ int SvgExport3DBinding::writeAsync(lua_State* L) {
     const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
     const haylen::core::Lifetime lifetime = cancellation->getLifetime();
     // clang-format off
-    const auto finish = [promise](haylen::core::JobSystem::Result<std::monostate> result) {
-        if (!result.isOk()) {
-            promise.reject(std::move(result.error));
-            return;
-        }
-
-        promise.resolve(true);
-    };
+    const auto finish = [promise](haylen::core::Result<void> result) { promise.settle(std::move(result)); };
     engine.getService<Graphics3DPlugin>().encodeSvg(engine, *world, camera, options, [&files = engine.getStorage(), path = std::move(path), promise, finish, lifetime](std::optional<std::string> image, const std::string& error) {
         if (!image) {
             promise.reject(error);

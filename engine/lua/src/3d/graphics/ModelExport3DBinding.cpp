@@ -8,7 +8,6 @@
 #include <optional>
 #include <string>
 #include <utility>
-#include <variant>
 
 #include "3d/nodes/Nodes3DBinding.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
@@ -61,14 +60,7 @@ int ModelExport3DBinding::writeAsync(lua_State* L) {
     const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
     const haylen::core::Lifetime lifetime = cancellation->getLifetime();
     // clang-format off
-    const auto finish = [promise](haylen::core::JobSystem::Result<std::monostate> result) {
-        if (!result.isOk()) {
-            promise.reject(std::move(result.error));
-            return;
-        }
-
-        promise.resolve(true);
-    };
+    const auto finish = [promise](haylen::core::Result<void> result) { promise.settle(std::move(result)); };
     engine.getService<haylen::graphics3d::Graphics3DPlugin>().encodeModel(engine, nodes, options, [&files = engine.getStorage(), path = std::move(path), promise, finish, lifetime](std::optional<std::vector<std::uint8_t>> file, const std::string& error) {
         if (!file) {
             promise.reject(error);

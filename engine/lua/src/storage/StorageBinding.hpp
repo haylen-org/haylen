@@ -13,8 +13,8 @@
 #include <vector>
 
 #include "haylen/core/ExceptionText.hpp"
-#include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/core/TypeRegistry.hpp"
@@ -84,7 +84,6 @@ class StorageBinding final {
     static void pushInfo(lua_State* L, const haylen::storage::SaveSlots::Info& info);
     static void pushInfoList(lua_State* L, const std::vector<haylen::storage::SaveSlots::Info>& infos);
     static void pushText(lua_State* L, const std::string& text);
-    static void pushDone(lua_State* L, const std::monostate& done);
     static void pushBoolean(lua_State* L, const bool& value);
     static void pushFiles(lua_State* L, const std::vector<std::string>& files);
     static void pushJson(lua_State* L, const haylen::core::Json& value);
@@ -95,16 +94,19 @@ class StorageBinding final {
     template <typename Value, typename Push> [[nodiscard]] static haylen::storage::UserStorage::Done<Value> answer(lua_State* L, const lua::Promise& promise, Push push) {
         lua_State* main = lua::Runtime::getMainThread(L);
         // clang-format off
-        return [promise, main, push = std::move(push)](haylen::core::JobSystem::Result<Value> result) {
+        return [promise, main, push = std::move(push)](haylen::core::Result<Value> result) {
             if (!result.isOk()) {
-                promise.reject(std::move(result.error));
+                promise.reject(std::move(result).getFailure());
                 return;
             }
 
-            settle(main, promise, push, *result.value);
+            settle(main, promise, push, result.getValue());
         };
         // clang-format on
     }
+
+    // Returns the answer of an operation without a value, which resolves the promise with `true`.
+    [[nodiscard]] static haylen::storage::UserStorage::Done<void> answer(const lua::Promise& promise);
 
     // Pushes the value on the main thread `L` in a protected call and resolves the promise with it, or rejects the promise with the error that the push raised, such as a migration that fails or JSON that Lua cannot hold.
     template <typename Value, typename Push> static void settle(lua_State* L, const lua::Promise& promise, const Push& push, const Value& value) {

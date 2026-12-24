@@ -695,9 +695,9 @@ A texture that is no render target reads back through `texture:readAsync` and `t
 The files of textures build on these reads. The method [`texture:writeAsync`](../lua-api/graphics.md#texturewriteasyncpath-options) writes a PNG, a JPEG, an OpenEXR or a KTX2 file into the user storage, and `texture:encodeAsync` returns its bytes. In C++, `graphics::TextureWriter::encode` hands the bytes to a callback. PNG suits a picture that people look at, JPEG a photo to share in a small file, OpenEXR the light of a 3D view that another program edits, and KTX2 a texture that the engine loads again, such as a cube that the app drew once. The task pool encodes the file. The reads of a KTX2 file hold a bounded number of bytes at once, so the layers of a large texture follow over several frames.
 
 ```cpp
-const auto written = [](core::JobSystem::Result<std::monostate> result) {
+const auto written = [](const core::Result<void>& result) {
     if (!result.isOk()) {
-        core::Log::write(core::Log::Level::Error, result.error);
+        core::Log::write(core::Log::Level::Error, result.getFailure().message);
     }
 };
 

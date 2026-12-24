@@ -9,12 +9,12 @@
 #include <thread>
 #include <tuple>
 #include <utility>
-#include <variant>
 #include <vector>
 
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/storage/Preferences.hpp"
 #include "haylen/storage/ResumeState.hpp"
 #include "haylen/storage/SaveSlots.hpp"
@@ -44,16 +44,16 @@ TEST_F(AsyncStorageTest, SavesAndLoadsFilesAndSlotsWithAnswersOnTheFrameThread) 
     bool read = false;
     std::optional<core::Json> profile;
     // clang-format off
-    std::ignore = storage.writeJsonAsync("profile.json", {{"name", "Ada"}}, [this, &written, &read](const core::JobSystem::Result<std::monostate>& result) {
-        EXPECT_TRUE(result.isOk()) << result.error;
+    std::ignore = storage.writeJsonAsync("profile.json", {{"name", "Ada"}}, [this, &written, &read](const core::Result<void>& result) {
+        EXPECT_TRUE(result.isOk());
         EXPECT_EQ(std::this_thread::get_id(), frameThread);
         EXPECT_FALSE(read);
         written = true;
     });
-    std::ignore = storage.readJsonAsync("profile.json", [&profile, &read](core::JobSystem::Result<core::Json> result) {
+    std::ignore = storage.readJsonAsync("profile.json", [&profile, &read](core::Result<core::Json> result) {
         read = true;
-        ASSERT_TRUE(result.isOk()) << result.error;
-        profile = std::move(*result.value);
+        ASSERT_TRUE(result.isOk());
+        profile = std::move(result).getValue();
     });
     // clang-format on
     pollUntil(read);
@@ -68,17 +68,17 @@ TEST_F(AsyncStorageTest, SavesAndLoadsFilesAndSlotsWithAnswersOnTheFrameThread) 
     bool listedAll = false;
     const int persistedBefore = persisted.load();
     // clang-format off
-    std::ignore = slots.writeAsync("hero", {{"level", 3}}, {{"title", "Hero"}}, [&saved](core::JobSystem::Result<SaveSlots::Info> result) {
-        ASSERT_TRUE(result.isOk()) << result.error;
-        saved = std::move(*result.value);
+    std::ignore = slots.writeAsync("hero", {{"level", 3}}, {{"title", "Hero"}}, [&saved](core::Result<SaveSlots::Info> result) {
+        ASSERT_TRUE(result.isOk());
+        saved = std::move(result).getValue();
     });
-    std::ignore = slots.readAsync("hero", [&loaded](core::JobSystem::Result<std::optional<core::Json>> result) {
-        ASSERT_TRUE(result.isOk()) << result.error;
-        loaded = std::move(*result.value);
+    std::ignore = slots.readAsync("hero", [&loaded](core::Result<std::optional<core::Json>> result) {
+        ASSERT_TRUE(result.isOk());
+        loaded = std::move(result).getValue();
     });
-    std::ignore = slots.listAsync([&listed, &listedAll](core::JobSystem::Result<std::vector<SaveSlots::Info>> result) {
-        ASSERT_TRUE(result.isOk()) << result.error;
-        listed = std::move(*result.value);
+    std::ignore = slots.listAsync([&listed, &listedAll](core::Result<std::vector<SaveSlots::Info>> result) {
+        ASSERT_TRUE(result.isOk());
+        listed = std::move(result).getValue();
         listedAll = true;
     });
     // clang-format on
@@ -101,10 +101,10 @@ TEST_F(AsyncStorageTest, WritesWhatThePreferencesAndTheResumeStateHeldAtTheCall)
     resume.set({{"screen", "shop"}});
 
     bool saved = false;
-    std::ignore = preferences.saveAsync([](const core::JobSystem::Result<std::monostate>& result) { EXPECT_TRUE(result.isOk()) << result.error; });
+    std::ignore = preferences.saveAsync([](const core::Result<void>& result) { EXPECT_TRUE(result.isOk()); });
     // clang-format off
-    std::ignore = resume.saveAsync([&saved](const core::JobSystem::Result<std::monostate>& result) {
-        EXPECT_TRUE(result.isOk()) << result.error;
+    std::ignore = resume.saveAsync([&saved](const core::Result<void>& result) {
+        EXPECT_TRUE(result.isOk());
         saved = true;
     });
     // clang-format on
@@ -129,11 +129,10 @@ TEST_F(AsyncStorageTest, AQueuedWriteOfThePreferencesNeverReplacesALaterSave) {
     // clang-format off
     std::ignore = storage.queue([held = release.get_future()]() mutable {
         held.wait();
-        return std::monostate{};
-    }, [](const core::JobSystem::Result<std::monostate>&) {}, UserStorage::Durability::Atomic, {});
+    }, [](const core::Result<void>&) {}, UserStorage::Durability::Atomic, {});
     // clang-format on
     preferences.set("audio.volume", 0.5);
-    std::ignore = preferences.saveAsync([](const core::JobSystem::Result<std::monostate>& result) { EXPECT_TRUE(result.isOk()) << result.error; });
+    std::ignore = preferences.saveAsync([](const core::Result<void>& result) { EXPECT_TRUE(result.isOk()); });
     preferences.set("audio.volume", 0.25);
     preferences.save();
     release.set_value();
@@ -146,15 +145,15 @@ TEST_F(AsyncStorageTest, AQueuedWriteOfThePreferencesNeverReplacesALaterSave) {
 
 TEST_F(AsyncStorageTest, RefusesWhatItCannotWriteAtOnceAndAnswersFailuresWithTheirSentence) {
     SaveSlots slots(storage);
-    EXPECT_THROW(std::ignore = storage.writeJsonAsync("bad.json", std::numeric_limits<double>::infinity(), [](const core::JobSystem::Result<std::monostate>&) { ADD_FAILURE(); }), std::invalid_argument);
-    EXPECT_THROW(std::ignore = slots.writeAsync("hero", std::numeric_limits<double>::quiet_NaN(), core::Json::object(), [](const core::JobSystem::Result<SaveSlots::Info>&) { ADD_FAILURE(); }), std::invalid_argument);
+    EXPECT_THROW(std::ignore = storage.writeJsonAsync("bad.json", std::numeric_limits<double>::infinity(), [](const core::Result<void>&) { ADD_FAILURE(); }), std::invalid_argument);
+    EXPECT_THROW(std::ignore = slots.writeAsync("hero", std::numeric_limits<double>::quiet_NaN(), core::Json::object(), [](const core::Result<SaveSlots::Info>&) { ADD_FAILURE(); }), std::invalid_argument);
 
     std::string failure;
     bool answered = false;
     // clang-format off
-    std::ignore = storage.readTextAsync("missing.txt", [&failure, &answered](const core::JobSystem::Result<std::string>& result) {
-        EXPECT_FALSE(result.value.has_value());
-        failure = result.error;
+    std::ignore = storage.readTextAsync("missing.txt", [&failure, &answered](const core::Result<std::string>& result) {
+        ASSERT_FALSE(result.isOk());
+        failure = result.getFailure().message;
         answered = true;
     });
     // clang-format on
@@ -167,10 +166,10 @@ TEST_F(AsyncStorageTest, DropsTheOperationsOfAnOwnerThatEnded) {
     core::LifetimeSource owner;
     bool answered = false;
     owner.end();
-    std::ignore = storage.writeTextAsync("dropped.txt", "x", [&answered](const core::JobSystem::Result<std::monostate>&) { answered = true; }, owner.getLifetime());
+    std::ignore = storage.writeTextAsync("dropped.txt", "x", [&answered](const core::Result<void>&) { answered = true; }, owner.getLifetime());
 
     bool later = false;
-    std::ignore = storage.writeTextAsync("kept.txt", "y", [&later](const core::JobSystem::Result<std::monostate>&) { later = true; });
+    std::ignore = storage.writeTextAsync("kept.txt", "y", [&later](const core::Result<void>&) { later = true; });
     pollUntil(later);
     EXPECT_FALSE(answered);
     EXPECT_FALSE(storage.exists("dropped.txt"));

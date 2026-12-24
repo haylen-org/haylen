@@ -277,31 +277,28 @@ core::TaskHandle UserStorage::readJsonAsync(std::string path, Done<core::Json> d
     return queue([this, path = std::move(path)] { return core::JsonValidator::parse(readText(path), path); }, std::move(done), Durability::Atomic, std::move(owner));
 }
 
-core::TaskHandle UserStorage::writeAsync(std::string path, std::vector<std::uint8_t> bytes, Done<std::monostate> done, core::Lifetime owner) {
+core::TaskHandle UserStorage::writeAsync(std::string path, std::vector<std::uint8_t> bytes, Done<void> done, core::Lifetime owner) {
     // clang-format off
     return queue([this, path = std::move(path), bytes = std::move(bytes)] {
         write(path, bytes);
-        return std::monostate{};
     }, std::move(done), Durability::Atomic, std::move(owner));
     // clang-format on
 }
 
-core::TaskHandle UserStorage::writeTextAsync(std::string path, std::string text, Done<std::monostate> done, core::Lifetime owner) {
+core::TaskHandle UserStorage::writeTextAsync(std::string path, std::string text, Done<void> done, core::Lifetime owner) {
     // clang-format off
     return queue([this, path = std::move(path), text = std::move(text)] {
         writeText(path, text);
-        return std::monostate{};
     }, std::move(done), Durability::Atomic, std::move(owner));
     // clang-format on
 }
 
 // The value is checked on the calling thread, so a value that JSON cannot hold fails where it was handed over, and its text is made on the I/O pool.
-core::TaskHandle UserStorage::writeJsonAsync(std::string path, core::Json value, Done<std::monostate> done, core::Lifetime owner) {
+core::TaskHandle UserStorage::writeJsonAsync(std::string path, core::Json value, Done<void> done, core::Lifetime owner) {
     core::JsonValidator::requireWritable(value);
     // clang-format off
     return queue([this, path = std::move(path), value = std::move(value)] {
         writeText(path, value.dump(2));
-        return std::monostate{};
     }, std::move(done), Durability::Atomic, std::move(owner));
     // clang-format on
 }

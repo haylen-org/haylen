@@ -3,7 +3,6 @@
 #include <map>
 #include <string>
 #include <string_view>
-#include <variant>
 #include <vector>
 
 #include "haylen/core/TaskHandle.hpp"
@@ -34,7 +33,7 @@ class ResumeStoreService final : public ResumeStoreProvider {
     [[nodiscard]] ResumeStoreClient::Restored getRestored(std::string_view section) override;
 
     // Queues the write of every kept section, or the removal of every written one, with the other operations of the user storage, and returns them.
-    [[nodiscard]] std::vector<Write> writeAll(bool kept, const UserStorage::Done<std::monostate>& done);
+    [[nodiscard]] std::vector<Write> writeAll(bool kept, const UserStorage::Done<void>& done);
 
   private:
     static constexpr std::string_view kFolder = "resume";

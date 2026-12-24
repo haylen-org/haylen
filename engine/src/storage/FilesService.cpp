@@ -4,12 +4,12 @@
 #include <cstdint>
 #include <iterator>
 #include <optional>
-#include <variant>
 #include <vector>
 
+#include "core/ContractFailure.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
-#include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/io/Path.hpp"
 #include "haylen/storage/UserStorage.hpp"
 #include "storage/ContractRefusal.hpp"
@@ -31,10 +31,11 @@ void FilesService::read(std::string_view path, HaylenOwner owner, HaylenCallback
     // clang-format off
     callbacks.begin(answer, *lifetimes, owner, [&](HaylenHandle pending) {
         const auto work = [files = storage, file = readPath(path)] { return files->exists(file) ? Bytes(files->read(file)) : std::nullopt; };
-        static_cast<void>(storage->queue(work, [this, pending](const core::JobSystem::Result<Bytes>& result) {
-            const bool found = result.isOk() && result.value->has_value();
-            const std::span<const std::byte> bytes = found ? std::as_bytes(std::span(**result.value)) : std::span<const std::byte>{};
-            callbacks.answer(pending, FilesClient::Content{.found = found, .bytes = bytes, .message = result.error});
+        static_cast<void>(storage->queue(work, [this, pending](const core::Result<Bytes>& result) {
+            const auto failure = core::ContractFailure::of(result);
+            const bool found = result.isOk() && result.getValue().has_value();
+            const std::span<const std::byte> bytes = found ? std::as_bytes(std::span(*result.getValue())) : std::span<const std::byte>{};
+            callbacks.answer(pending, FilesClient::Content{.found = found, .bytes = bytes, .code = failure.code, .message = failure.message});
         }, UserStorage::Durability::Atomic, alive.getLifetime()));
     });
     // clang-format on
@@ -47,10 +48,10 @@ void FilesService::write(std::string_view path, std::span<const std::byte> bytes
         const auto* first = reinterpret_cast<const std::uint8_t*>(bytes.data());
         const auto work = [files = storage, file = readPath(path), copied = std::vector<std::uint8_t>(first, first + bytes.size()), durability] {
             files->write(file, copied, durability);
-            return std::monostate{};
         };
-        static_cast<void>(storage->queue(work, [this, pending](const core::JobSystem::Result<std::monostate>& result) {
-            callbacks.answer(pending, FilesClient::Written{.message = result.error});
+        static_cast<void>(storage->queue(work, [this, pending](const core::Result<void>& result) {
+            const auto failure = core::ContractFailure::of(result);
+            callbacks.answer(pending, FilesClient::Written{.code = failure.code, .message = failure.message});
         }, durability, alive.getLifetime()));
     });
     // clang-format on
@@ -59,8 +60,9 @@ void FilesService::write(std::string_view path, std::span<const std::byte> bytes
 void FilesService::remove(std::string_view path, HaylenOwner owner, HaylenCallback answer) {
     // clang-format off
     callbacks.begin(answer, *lifetimes, owner, [&](HaylenHandle pending) {
-        static_cast<void>(storage->removeAsync(readPath(path), [this, pending](const core::JobSystem::Result<bool>& result) {
-            callbacks.answer(pending, FilesClient::Removed{.removed = result.value.value_or(false), .message = result.error});
+        static_cast<void>(storage->removeAsync(readPath(path), [this, pending](const core::Result<bool>& result) {
+            const auto failure = core::ContractFailure::of(result);
+            callbacks.answer(pending, FilesClient::Removed{.removed = result.isOk() && result.getValue(), .code = failure.code, .message = failure.message});
         }, alive.getLifetime()));
     });
     // clang-format on
@@ -69,13 +71,14 @@ void FilesService::remove(std::string_view path, HaylenOwner owner, HaylenCallba
 void FilesService::list(std::string_view folder, HaylenOwner owner, HaylenCallback answer) {
     // clang-format off
     callbacks.begin(answer, *lifetimes, owner, [&](HaylenHandle pending) {
-        static_cast<void>(storage->listAsync(readFolder(folder), [this, pending](const core::JobSystem::Result<std::vector<std::string>>& result) {
+        static_cast<void>(storage->listAsync(readFolder(folder), [this, pending](const core::Result<std::vector<std::string>>& result) {
+            const auto failure = core::ContractFailure::of(result);
             std::vector<HaylenString> paths;
             if (result.isOk()) {
-                std::ranges::transform(*result.value, std::back_inserter(paths), [](const std::string& path) { return core::ContractValues::toC(path); });
+                std::ranges::transform(result.getValue(), std::back_inserter(paths), [](const std::string& path) { return core::ContractValues::toC(path); });
             }
 
-            callbacks.answer(pending, FilesClient::Listing{.paths = paths, .message = result.error});
+            callbacks.answer(pending, FilesClient::Listing{.paths = paths, .code = failure.code, .message = failure.message});
         }, alive.getLifetime()));
     });
     // clang-format on

@@ -53,7 +53,7 @@ ResumeStoreClient::Restored ResumeStoreService::getRestored(std::string_view sec
     return {.value = answer, .age = restored.age};
 }
 
-std::vector<ResumeStoreService::Write> ResumeStoreService::writeAll(bool kept, const UserStorage::Done<std::monostate>& done) {
+std::vector<ResumeStoreService::Write> ResumeStoreService::writeAll(bool kept, const UserStorage::Done<void>& done) {
     std::vector<Write> writes;
     writes.reserve(sections.size());
     for (auto& [name, state] : sections) {

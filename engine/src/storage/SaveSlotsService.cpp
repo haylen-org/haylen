@@ -4,7 +4,8 @@
 #include <utility>
 #include <vector>
 
-#include "haylen/core/JobSystem.hpp"
+#include "core/ContractFailure.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/storage/StoredJson.hpp"
 #include "storage/ContractRefusal.hpp"
 
@@ -26,10 +27,11 @@ void SaveSlotsService::write(const SaveSlotsClient::Save& save, HaylenCallback a
         ContractRefusal::run([&] {
             core::Json data = StoredJson::parse(save.data, "The data of a save slot");
             core::Json summary = save.summary.empty() ? core::Json::object() : StoredJson::parse(save.summary, "The summary of a save slot");
-            static_cast<void>(slots->writeAsync(std::string(save.slot), std::move(data), std::move(summary), [this, pending](const core::JobSystem::Result<SaveSlots::Info>& result) {
-                const SaveSlots::Info info = result.value.value_or(SaveSlots::Info{});
+            static_cast<void>(slots->writeAsync(std::string(save.slot), std::move(data), std::move(summary), [this, pending](const core::Result<SaveSlots::Info>& result) {
+                const auto failure = core::ContractFailure::of(result);
+                const SaveSlots::Info info = result.isOk() ? result.getValue() : SaveSlots::Info{};
                 const std::string shown = info.summary.dump();
-                callbacks.answer(pending, SaveSlotsClient::Written{.info = describe(info, shown), .message = result.error});
+                callbacks.answer(pending, SaveSlotsClient::Written{.info = describe(info, shown), .code = failure.code, .message = failure.message});
             }, alive.getLifetime()));
         });
     });
@@ -39,10 +41,11 @@ void SaveSlotsService::write(const SaveSlotsClient::Save& save, HaylenCallback a
 void SaveSlotsService::read(std::string_view slot, HaylenOwner owner, HaylenCallback answer) {
     // clang-format off
     callbacks.begin(answer, *lifetimes, owner, [&](HaylenHandle pending) {
-        static_cast<void>(slots->readAsync(std::string(slot), [this, pending](const core::JobSystem::Result<std::optional<core::Json>>& result) {
-            const bool found = result.isOk() && result.value->has_value();
-            const std::string data = found ? (*result.value)->dump() : std::string{};
-            callbacks.answer(pending, SaveSlotsClient::Loaded{.found = found, .data = data, .message = result.error});
+        static_cast<void>(slots->readAsync(std::string(slot), [this, pending](const core::Result<std::optional<core::Json>>& result) {
+            const auto failure = core::ContractFailure::of(result);
+            const bool found = result.isOk() && result.getValue().has_value();
+            const std::string data = found ? result.getValue()->dump() : std::string{};
+            callbacks.answer(pending, SaveSlotsClient::Loaded{.found = found, .data = data, .code = failure.code, .message = failure.message});
         }, alive.getLifetime()));
     });
     // clang-format on
@@ -51,8 +54,9 @@ void SaveSlotsService::read(std::string_view slot, HaylenOwner owner, HaylenCall
 void SaveSlotsService::remove(std::string_view slot, HaylenOwner owner, HaylenCallback answer) {
     // clang-format off
     callbacks.begin(answer, *lifetimes, owner, [&](HaylenHandle pending) {
-        static_cast<void>(slots->removeAsync(std::string(slot), [this, pending](const core::JobSystem::Result<bool>& result) {
-            callbacks.answer(pending, SaveSlotsClient::Removed{.removed = result.value.value_or(false), .message = result.error});
+        static_cast<void>(slots->removeAsync(std::string(slot), [this, pending](const core::Result<bool>& result) {
+            const auto failure = core::ContractFailure::of(result);
+            callbacks.answer(pending, SaveSlotsClient::Removed{.removed = result.isOk() && result.getValue(), .code = failure.code, .message = failure.message});
         }, alive.getLifetime()));
     });
     // clang-format on
@@ -61,8 +65,9 @@ void SaveSlotsService::remove(std::string_view slot, HaylenOwner owner, HaylenCa
 void SaveSlotsService::list(HaylenOwner owner, HaylenCallback answer) {
     // clang-format off
     callbacks.begin(answer, *lifetimes, owner, [&](HaylenHandle pending) {
-        static_cast<void>(slots->listAsync([this, pending](const core::JobSystem::Result<std::vector<SaveSlots::Info>>& result) {
-            const std::vector<SaveSlots::Info> found = result.value.value_or(std::vector<SaveSlots::Info>{});
+        static_cast<void>(slots->listAsync([this, pending](const core::Result<std::vector<SaveSlots::Info>>& result) {
+            const auto failure = core::ContractFailure::of(result);
+            const std::vector<SaveSlots::Info> found = result.isOk() ? result.getValue() : std::vector<SaveSlots::Info>{};
             std::vector<std::string> summaries;
             summaries.reserve(found.size());
             std::vector<HaylenStorageSaveSlotsInfo> infos;
@@ -72,7 +77,7 @@ void SaveSlotsService::list(HaylenOwner owner, HaylenCallback answer) {
                 infos.push_back(SaveSlotsClient::Info::toC(describe(info, summaries.back())));
             }
 
-            callbacks.answer(pending, SaveSlotsClient::Listing{.slots = infos, .message = result.error});
+            callbacks.answer(pending, SaveSlotsClient::Listing{.slots = infos, .code = failure.code, .message = failure.message});
         }, alive.getLifetime()));
     });
     // clang-format on

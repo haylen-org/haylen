@@ -2,7 +2,6 @@
 
 #include <optional>
 #include <string>
-#include <variant>
 
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Lifetime.hpp"
@@ -35,8 +34,8 @@ class ResumeState final {
     void discard();
 
     // Write and remove as `save` and `discard` do, with the other operations of the user storage on the I/O pool, and answer on the frame thread.
-    core::TaskHandle saveAsync(UserStorage::Done<std::monostate> done, core::Lifetime owner = {});
-    core::TaskHandle discardAsync(UserStorage::Done<std::monostate> done, core::Lifetime owner = {});
+    core::TaskHandle saveAsync(UserStorage::Done<void> done, core::Lifetime owner = {});
+    core::TaskHandle discardAsync(UserStorage::Done<void> done, core::Lifetime owner = {});
 
     [[nodiscard]] const core::Json& getValue() const noexcept {
         return value;

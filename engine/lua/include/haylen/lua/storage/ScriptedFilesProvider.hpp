@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `340fe78fb6fe96f0bb40e3e638460a74af4b021f1e2448badeecf74454bdc4c9`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b5592bf4c751e0a44c898233822b92c66cf38bba0d88ac9aa1b8f5513546a784`.
 #pragma once
 
 #include <cstddef>
@@ -114,6 +114,7 @@ class ScriptedFilesProvider final : public haylen::storage::FilesProvider, publi
         haylen::storage::FilesClient::Content result;
         haylen::lua::ContractValues::readField(L, table, "found", [&] { result.found = haylen::lua::Stack::read<bool>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "bytes", [&] { result.bytes = haylen::lua::ContractValues::readBytes(L, -1, storage); });
+        haylen::lua::ContractValues::readField(L, table, "code", [&] { result.code = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         haylen::lua::ContractValues::readField(L, table, "message", [&] { result.message = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
     }
@@ -123,6 +124,7 @@ class ScriptedFilesProvider final : public haylen::storage::FilesProvider, publi
         const int table = lua_absindex(L, index);
         haylen::storage::FilesClient::Listing result;
         haylen::lua::ContractValues::readField(L, table, "paths", [&] { result.paths = readStringList(L, -1, storage); });
+        haylen::lua::ContractValues::readField(L, table, "code", [&] { result.code = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         haylen::lua::ContractValues::readField(L, table, "message", [&] { result.message = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
     }
@@ -132,6 +134,7 @@ class ScriptedFilesProvider final : public haylen::storage::FilesProvider, publi
         const int table = lua_absindex(L, index);
         haylen::storage::FilesClient::Removed result;
         haylen::lua::ContractValues::readField(L, table, "removed", [&] { result.removed = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "code", [&] { result.code = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         haylen::lua::ContractValues::readField(L, table, "message", [&] { result.message = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
     }
@@ -140,6 +143,7 @@ class ScriptedFilesProvider final : public haylen::storage::FilesProvider, publi
         haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::storage::FilesClient::Written result;
+        haylen::lua::ContractValues::readField(L, table, "code", [&] { result.code = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         haylen::lua::ContractValues::readField(L, table, "message", [&] { result.message = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
     }

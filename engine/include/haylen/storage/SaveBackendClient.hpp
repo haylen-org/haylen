@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `e529a07f53773cbb9833a5d98afcf51b08ff783bd5fafc25a6dd47b4b4770d3e`.
+// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `ff94b9bbafbc66f60af8326f9faa281ec48be397acf133359b736400f3e17add`.
 #pragma once
 
 #include <cstddef>
@@ -19,6 +19,7 @@ class SaveBackendClient final {
   public:
     // The answer of a call that returns nothing.
     struct Done {
+        std::string_view code{};
         std::string_view message{};
         const HaylenStruct* next = nullptr;
 
@@ -26,11 +27,13 @@ class SaveBackendClient final {
             HaylenStorageSaveBackendDone result{};
             result.header.type = HAYLEN_STORAGE_SAVE_BACKEND_DONE_TYPE;
             result.header.next = value.next;
+            result.code = haylen::core::ContractValues::toC(value.code);
             result.message = haylen::core::ContractValues::toC(value.message);
             return result;
         }
         [[nodiscard]] static Done fromC(const HaylenStorageSaveBackendDone& value) noexcept {
             Done result;
+            result.code = haylen::core::ContractValues::fromC(value.code);
             result.message = haylen::core::ContractValues::fromC(value.message);
             result.next = value.header.next;
             return result;
@@ -41,6 +44,7 @@ class SaveBackendClient final {
     struct Downloaded {
         bool found{};
         std::span<const std::byte> bytes{};
+        std::string_view code{};
         std::string_view message{};
         const HaylenStruct* next = nullptr;
 
@@ -50,6 +54,7 @@ class SaveBackendClient final {
             result.header.next = value.next;
             result.found = value.found;
             result.bytes = haylen::core::ContractValues::toC(value.bytes);
+            result.code = haylen::core::ContractValues::toC(value.code);
             result.message = haylen::core::ContractValues::toC(value.message);
             return result;
         }
@@ -57,6 +62,7 @@ class SaveBackendClient final {
             Downloaded result;
             result.found = value.found;
             result.bytes = haylen::core::ContractValues::fromC(value.bytes);
+            result.code = haylen::core::ContractValues::fromC(value.code);
             result.message = haylen::core::ContractValues::fromC(value.message);
             result.next = value.header.next;
             return result;
@@ -66,6 +72,7 @@ class SaveBackendClient final {
     // The answer of a listing.
     struct Listed {
         haylen::core::Variant slots{};
+        std::string_view code{};
         std::string_view message{};
         const HaylenStruct* next = nullptr;
 
@@ -74,12 +81,14 @@ class SaveBackendClient final {
             result.header.type = HAYLEN_STORAGE_SAVE_BACKEND_LISTED_TYPE;
             result.header.next = value.next;
             result.slots = haylen::core::ContractValues::toC(value.slots);
+            result.code = haylen::core::ContractValues::toC(value.code);
             result.message = haylen::core::ContractValues::toC(value.message);
             return result;
         }
         [[nodiscard]] static Listed fromC(const HaylenStorageSaveBackendListed& value) {
             Listed result;
             result.slots = haylen::core::ContractValues::fromC(value.slots);
+            result.code = haylen::core::ContractValues::fromC(value.code);
             result.message = haylen::core::ContractValues::fromC(value.message);
             result.next = value.header.next;
             return result;

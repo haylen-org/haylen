@@ -19,6 +19,7 @@
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/core/SerialQueue.hpp"
 #include "haylen/core/TaskHandle.hpp"
 #include "haylen/storage/FileCodecClient.hpp"
@@ -37,8 +38,8 @@ class UserStorage final {
         Durable,
     };
 
-    // The answer of an asynchronous operation on the frame thread, with its value or the sentence of its failure. An operation without a value answers with `std::monostate`.
-    template <typename T> using Done = std::function<void(core::JobSystem::Result<T>)>;
+    // The answer of an asynchronous operation on the frame thread, with its value or its failure.
+    template <typename T> using Done = std::function<void(core::Result<T>)>;
 
     UserStorage(core::JobSystem& owningJobs, std::filesystem::path folder, std::function<void()> onFlush = {}, std::string refusal = {});
 
@@ -76,28 +77,24 @@ class UserStorage final {
 
     // Parses the file on the I/O pool, and a failure names the file with the line and the column of the mistake.
     core::TaskHandle readJsonAsync(std::string path, Done<core::Json> done, core::Lifetime owner = {});
-    core::TaskHandle writeAsync(std::string path, std::vector<std::uint8_t> bytes, Done<std::monostate> done, core::Lifetime owner = {});
-    core::TaskHandle writeTextAsync(std::string path, std::string text, Done<std::monostate> done, core::Lifetime owner = {});
+    core::TaskHandle writeAsync(std::string path, std::vector<std::uint8_t> bytes, Done<void> done, core::Lifetime owner = {});
+    core::TaskHandle writeTextAsync(std::string path, std::string text, Done<void> done, core::Lifetime owner = {});
 
     // Throws `std::invalid_argument` at once for a string or key that is not valid UTF-8 and a number that is not finite, which JSON cannot hold.
-    core::TaskHandle writeJsonAsync(std::string path, core::Json value, Done<std::monostate> done, core::Lifetime owner = {});
+    core::TaskHandle writeJsonAsync(std::string path, core::Json value, Done<void> done, core::Lifetime owner = {});
     core::TaskHandle removeAsync(std::string path, Done<bool> done, core::Lifetime owner = {});
     core::TaskHandle listAsync(std::string directory, Done<std::vector<std::string>> done, core::Lifetime owner = {});
 
-    // Runs the work on the I/O pool once every operation queued before it finished, and hands its value or the sentence of its failure to the answer on the frame thread, unless the owner ended first. A durable operation commits the user storage with `flush` on the I/O pool before it answers, and a failure of the commit is its answer. Other storage classes, such as the save slots, queue their operations here.
+    // Runs the work on the I/O pool once every operation queued before it finished, and hands its value or its failure to the answer on the frame thread, unless the owner ended first. A durable operation commits the user storage with `flush` on the I/O pool before it answers, and a failure of the commit is its answer. Other storage classes, such as the save slots, queue their operations here.
     template <typename Work> core::TaskHandle queue(Work&& work, Done<std::invoke_result_t<Work&>> done, Durability durability, core::Lifetime owner) {
         using Value = std::invoke_result_t<Work&>;
         // clang-format off
         return operations.post([this, work = std::forward<Work>(work), done = std::move(done), durability, owner]() mutable {
-            auto result = std::make_shared<core::JobSystem::Result<Value>>();
-            try {
-                result->value.emplace(work());
-                if (durability == Durability::Durable) {
-                    flush();
+            auto result = std::make_shared<core::Result<Value>>(core::Result<Value>::attempt(work));
+            if (result->isOk() && durability == Durability::Durable) {
+                if (core::Result<void> committed = core::Result<void>::attempt([this] { flush(); }); !committed.isOk()) {
+                    *result = std::move(committed).getFailure();
                 }
-            } catch (...) {
-                result->value.reset();
-                result->error = core::Failure::from(std::current_exception()).message;
             }
 
             jobs.postToFrame([done = std::move(done), result] { done(std::move(*result)); }, owner);

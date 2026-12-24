@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `f804b0bca08388f56ac4cababa6c3f99567a776bed87e7cb17f5cf2204e66b11`.
+// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `c35da4dfe0508e71d17e49d49fce5ca21a8572fa4fbdafe9ba5098691e4cccbb`.
 #pragma once
 
 #include <cstdint>
@@ -85,6 +85,7 @@ class SaveSlotsClient final {
     // The answer of a write.
     struct Written {
         SaveSlotsClient::Info info{};
+        std::string_view code{};
         std::string_view message{};
         const HaylenStruct* next = nullptr;
 
@@ -93,12 +94,14 @@ class SaveSlotsClient final {
             result.header.type = HAYLEN_STORAGE_SAVE_SLOTS_WRITTEN_TYPE;
             result.header.next = value.next;
             result.info = SaveSlotsClient::Info::toC(value.info);
+            result.code = haylen::core::ContractValues::toC(value.code);
             result.message = haylen::core::ContractValues::toC(value.message);
             return result;
         }
         [[nodiscard]] static Written fromC(const HaylenStorageSaveSlotsWritten& value) noexcept {
             Written result;
             result.info = SaveSlotsClient::Info::fromC(value.info);
+            result.code = haylen::core::ContractValues::fromC(value.code);
             result.message = haylen::core::ContractValues::fromC(value.message);
             result.next = value.header.next;
             return result;
@@ -109,6 +112,7 @@ class SaveSlotsClient final {
     struct Loaded {
         bool found{};
         std::string_view data{};
+        std::string_view code{};
         std::string_view message{};
         const HaylenStruct* next = nullptr;
 
@@ -118,6 +122,7 @@ class SaveSlotsClient final {
             result.header.next = value.next;
             result.found = value.found;
             result.data = haylen::core::ContractValues::toC(value.data);
+            result.code = haylen::core::ContractValues::toC(value.code);
             result.message = haylen::core::ContractValues::toC(value.message);
             return result;
         }
@@ -125,6 +130,7 @@ class SaveSlotsClient final {
             Loaded result;
             result.found = value.found;
             result.data = haylen::core::ContractValues::fromC(value.data);
+            result.code = haylen::core::ContractValues::fromC(value.code);
             result.message = haylen::core::ContractValues::fromC(value.message);
             result.next = value.header.next;
             return result;
@@ -134,6 +140,7 @@ class SaveSlotsClient final {
     // The answer of a removal.
     struct Removed {
         bool removed{};
+        std::string_view code{};
         std::string_view message{};
         const HaylenStruct* next = nullptr;
 
@@ -142,12 +149,14 @@ class SaveSlotsClient final {
             result.header.type = HAYLEN_STORAGE_SAVE_SLOTS_REMOVED_TYPE;
             result.header.next = value.next;
             result.removed = value.removed;
+            result.code = haylen::core::ContractValues::toC(value.code);
             result.message = haylen::core::ContractValues::toC(value.message);
             return result;
         }
         [[nodiscard]] static Removed fromC(const HaylenStorageSaveSlotsRemoved& value) noexcept {
             Removed result;
             result.removed = value.removed;
+            result.code = haylen::core::ContractValues::fromC(value.code);
             result.message = haylen::core::ContractValues::fromC(value.message);
             result.next = value.header.next;
             return result;
@@ -157,6 +166,7 @@ class SaveSlotsClient final {
     // The answer of a listing.
     struct Listing {
         std::span<const HaylenStorageSaveSlotsInfo> slots{};
+        std::string_view code{};
         std::string_view message{};
         const HaylenStruct* next = nullptr;
 
@@ -166,12 +176,14 @@ class SaveSlotsClient final {
             result.header.next = value.next;
             result.slots = value.slots.data();
             result.slotsCount = value.slots.size();
+            result.code = haylen::core::ContractValues::toC(value.code);
             result.message = haylen::core::ContractValues::toC(value.message);
             return result;
         }
         [[nodiscard]] static Listing fromC(const HaylenStorageSaveSlotsListing& value) noexcept {
             Listing result;
             result.slots = value.slotsCount == 0 ? std::span<const HaylenStorageSaveSlotsInfo>() : std::span<const HaylenStorageSaveSlotsInfo>(value.slots, value.slotsCount);
+            result.code = haylen::core::ContractValues::fromC(value.code);
             result.message = haylen::core::ContractValues::fromC(value.message);
             result.next = value.header.next;
             return result;

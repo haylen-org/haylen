@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 422 of the contract.
+The engine follows version 423 of the contract.
 
 ## The context ai
 
@@ -19969,6 +19969,7 @@ The answer of a call that returns nothing.
 
 | Field | Type | Description |
 | --- | --- | --- |
+| `code` | `string` | The code of the failure that apps compare, such as `denied`, which is empty when the call worked and stands for `failed` when only the message tells the failure. |
 | `message` | `string` | Empty when the call worked, or the sentence that says why it failed, such as a player who is not signed in. |
 
 #### The struct `SaveBackend.Downloaded` of storage
@@ -19979,6 +19980,7 @@ The answer of a download.
 | --- | --- | --- |
 | `found` | `bool` | Whether the backend holds the slot. |
 | `bytes` | `bytes` | The bytes of the slot as an upload gave them, which stay valid for the call of the callback alone. |
+| `code` | `string` | The code of the failure that apps compare, such as `denied`, which is empty when the call worked and stands for `failed` when only the message tells the failure. |
 | `message` | `string` | Empty when the call worked, or the sentence that says why it failed, such as a player who is not signed in. |
 
 #### The struct `SaveBackend.Listed` of storage
@@ -19988,6 +19990,7 @@ The answer of a listing.
 | Field | Type | Description |
 | --- | --- | --- |
 | `slots` | `variant` | The list of the names of the slots that the backend holds. |
+| `code` | `string` | The code of the failure that apps compare, such as `denied`, which is empty when the call worked and stands for `failed` when only the message tells the failure. |
 | `message` | `string` | Empty when the call worked, or the sentence that says why it failed, such as a player who is not signed in. |
 
 ### `haylen.storage.Files`
@@ -20011,6 +20014,7 @@ The answer of a read.
 | --- | --- | --- |
 | `found` | `bool` | Whether the storage holds the file. |
 | `bytes` | `bytes` | The bytes of the file, which stay valid while the callback runs. |
+| `code` | `string` | The code of the failure that apps compare, such as `failed`, which is empty when the call worked. |
 | `message` | `string` | Empty when the call worked, or the sentence that says why it failed. |
 
 #### The struct `Files.Written` of storage
@@ -20019,6 +20023,7 @@ The answer of a write.
 
 | Field | Type | Description |
 | --- | --- | --- |
+| `code` | `string` | The code of the failure that apps compare, such as `failed`, which is empty when the call worked. |
 | `message` | `string` | Empty when the call worked, or the sentence that says why it failed. |
 
 #### The struct `Files.Removed` of storage
@@ -20028,6 +20033,7 @@ The answer of a removal.
 | Field | Type | Description |
 | --- | --- | --- |
 | `removed` | `bool` | Whether the storage held the file. |
+| `code` | `string` | The code of the failure that apps compare, such as `failed`, which is empty when the call worked. |
 | `message` | `string` | Empty when the call worked, or the sentence that says why it failed. |
 
 #### The struct `Files.Listing` of storage
@@ -20037,6 +20043,7 @@ The answer of a listing.
 | Field | Type | Description |
 | --- | --- | --- |
 | `paths` | `list<string>` | The path of each file, in their order, which stay valid while the callback runs. |
+| `code` | `string` | The code of the failure that apps compare, such as `failed`, which is empty when the call worked. |
 | `message` | `string` | Empty when the call worked, or the sentence that says why it failed. |
 
 #### The struct `Files.WriteOptions` of storage
@@ -20093,6 +20100,7 @@ The answer of a write.
 | Field | Type | Description |
 | --- | --- | --- |
 | `info` | `struct<Info>` | What the slot holds now. |
+| `code` | `string` | The code of the failure that apps compare, such as `failed`, which is empty when the call worked. |
 | `message` | `string` | Empty when the call worked, or the sentence that says why it failed. |
 
 #### The struct `SaveSlots.Loaded` of storage
@@ -20103,6 +20111,7 @@ The answer of a read.
 | --- | --- | --- |
 | `found` | `bool` | Whether the device holds the slot. |
 | `data` | `string` | The data as JSON text, brought to the save version of the app by its migrations. |
+| `code` | `string` | The code of the failure that apps compare, such as `failed`, which is empty when the call worked. |
 | `message` | `string` | Empty when the call worked, or the sentence that says why it failed. |
 
 #### The struct `SaveSlots.Removed` of storage
@@ -20112,6 +20121,7 @@ The answer of a removal.
 | Field | Type | Description |
 | --- | --- | --- |
 | `removed` | `bool` | Whether the device held the slot. |
+| `code` | `string` | The code of the failure that apps compare, such as `failed`, which is empty when the call worked. |
 | `message` | `string` | Empty when the call worked, or the sentence that says why it failed. |
 
 #### The struct `SaveSlots.Listing` of storage
@@ -20121,6 +20131,7 @@ The answer of a listing.
 | Field | Type | Description |
 | --- | --- | --- |
 | `slots` | `list<struct<Info>>` | Every slot, the newest first and the damaged ones last, which stay valid while the callback runs. |
+| `code` | `string` | The code of the failure that apps compare, such as `failed`, which is empty when the call worked. |
 | `message` | `string` | Empty when the call worked, or the sentence that says why it failed. |
 
 ### `haylen.storage.FileCodec`

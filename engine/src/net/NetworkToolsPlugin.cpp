@@ -104,11 +104,11 @@ void NetworkToolsPlugin::save(std::uint32_t player, std::vector<std::byte> bytes
     const std::string path = std::format("{}/{}-player-{}{}", kRecordingFolder, debug::DebugPlugin::makeCaptureName(), player, kRecordingExtension);
     const std::span<const std::uint8_t> written(reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size());
     // clang-format off
-    static_cast<void>(owner->getStorage().writeAsync(path, {written.begin(), written.end()}, [path](const core::JobSystem::Result<std::monostate>& result) {
+    static_cast<void>(owner->getStorage().writeAsync(path, {written.begin(), written.end()}, [path](const core::Result<void>& result) {
         if (result.isOk()) {
             core::Log::info("The recording of the match is the file \"{}\" of the storage of the app.", path);
         } else {
-            core::Log::warning("The recording of the match could not be written: {}", result.error);
+            core::Log::warning("The recording of the match could not be written: {}", result.getFailure().message);
         }
     }));
     // clang-format on

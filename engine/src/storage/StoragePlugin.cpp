@@ -1,4 +1,5 @@
 #include "haylen/storage/StoragePlugin.hpp"
+#include "haylen/core/Result.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -9,7 +10,6 @@
 #include <string>
 #include <tuple>
 #include <utility>
-#include <variant>
 #include <vector>
 
 #include "core/kernel/LifetimesService.hpp"
@@ -135,11 +135,11 @@ void StoragePlugin::start(core::Engine& engine) {
     listeners.add(events.on<core::Engine::AppInactive>([this](const core::Engine::AppInactive&, core::EventBus::Event&) { comeBack(); }, last));
 }
 
-UserStorage::Done<std::monostate> StoragePlugin::reporting() {
+UserStorage::Done<void> StoragePlugin::reporting() {
     // clang-format off
-    return [](const core::JobSystem::Result<std::monostate>& result) {
+    return [](const core::Result<void>& result) {
         if (!result.isOk()) {
-            core::Log::error("The storage could not write what the app keeps in the background: {}", result.error);
+            core::Log::error("The storage could not write what the app keeps in the background: {}", result.getFailure().message);
         }
     };
     // clang-format on
@@ -157,9 +157,9 @@ std::shared_ptr<StoragePlugin::AwayWrites> StoragePlugin::writeAway(core::Engine
         writes->add(std::move(write.name), std::move(write.task));
     }
 
-    writes->add(std::string(kFiles), engine.getStorage().queue([] { return std::monostate{}; }, reporting(), UserStorage::Durability::Durable, {}));
+    writes->add(std::string(kFiles), engine.getStorage().queue([] {}, reporting(), UserStorage::Durability::Durable, {}));
     for (const auto& [group, storage] : sharedStorages) {
-        writes->add("the files of the app group \"" + group + "\"", storage->queue([] { return std::monostate{}; }, reporting(), UserStorage::Durability::Durable, {}));
+        writes->add("the files of the app group \"" + group + "\"", storage->queue([] {}, reporting(), UserStorage::Durability::Durable, {}));
     }
 
     const std::vector<core::TaskHandle> tasks = writes->getTasks();

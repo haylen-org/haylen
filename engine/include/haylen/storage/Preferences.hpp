@@ -6,7 +6,6 @@
 #include <mutex>
 #include <string>
 #include <string_view>
-#include <variant>
 #include <vector>
 
 #include "haylen/core/Json.hpp"
@@ -26,7 +25,7 @@ class Preferences final {
     void save();
 
     // Writes a copy of the values with the other operations of the user storage on the I/O pool and answers on the frame thread. The values count as saved from the call until the write fails, which makes them unsaved again.
-    core::TaskHandle saveAsync(UserStorage::Done<std::monostate> done, core::Lifetime owner = {});
+    core::TaskHandle saveAsync(UserStorage::Done<void> done, core::Lifetime owner = {});
 
     [[nodiscard]] bool has(std::string_view key) const;
     [[nodiscard]] core::Json get(std::string_view key, const core::Json& defaultValue = nullptr) const;

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3202666fa3babff1b5e9b3830404dd05eb35277db1721b436c0a7959b4b3ead0`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d583d6dd2e239a86b9e3806aa6382a06d7cef0e04c2d8e99618f7ed1f71e65c1`.
 #pragma once
 
 #include <array>
@@ -95,25 +95,31 @@ class SaveBackendClientBinding final {
     }
 
     static void pushStorageSaveBackendDone(lua_State* L, const haylen::storage::SaveBackendClient::Done& value) {
-        lua_createtable(L, 0, 1);
+        lua_createtable(L, 0, 2);
+        haylen::lua::Stack::push(L, value.code);
+        lua_setfield(L, -2, "code");
         haylen::lua::Stack::push(L, value.message);
         lua_setfield(L, -2, "message");
     }
 
     static void pushStorageSaveBackendDownloaded(lua_State* L, const haylen::storage::SaveBackendClient::Downloaded& value) {
-        lua_createtable(L, 0, 3);
+        lua_createtable(L, 0, 4);
         haylen::lua::Stack::push(L, value.found);
         lua_setfield(L, -2, "found");
         haylen::lua::ContractValues::pushBytes(L, value.bytes);
         lua_setfield(L, -2, "bytes");
+        haylen::lua::Stack::push(L, value.code);
+        lua_setfield(L, -2, "code");
         haylen::lua::Stack::push(L, value.message);
         lua_setfield(L, -2, "message");
     }
 
     static void pushStorageSaveBackendListed(lua_State* L, const haylen::storage::SaveBackendClient::Listed& value) {
-        lua_createtable(L, 0, 2);
+        lua_createtable(L, 0, 3);
         haylen::lua::VariantConverter::push(L, value.slots);
         lua_setfield(L, -2, "slots");
+        haylen::lua::Stack::push(L, value.code);
+        lua_setfield(L, -2, "code");
         haylen::lua::Stack::push(L, value.message);
         lua_setfield(L, -2, "message");
     }

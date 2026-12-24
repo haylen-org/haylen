@@ -10,15 +10,14 @@
 #include <string_view>
 #include <tuple>
 #include <utility>
-#include <variant>
 #include <vector>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/Engine.hpp"
-#include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/LifetimesClient.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/storage/CloudSaves.hpp"
 #include "haylen/storage/SaveBackendClient.hpp"
@@ -48,12 +47,12 @@ class CloudSavesTest : public ::testing::Test {
                 return;
             }
 
-            answer(core::ContractCallback(done), SaveBackendClient::Downloaded::toC({.found = true, .bytes = found->second, .message = {}, .next = nullptr}).header);
+            answer(core::ContractCallback(done), SaveBackendClient::Downloaded::toC({.found = true, .bytes = found->second, .code = {}, .message = {}, .next = nullptr}).header);
         }
 
         void removeSlot(std::string_view slot, HaylenCallback done) override {
             if (stored.erase(std::string(slot)) == 0) {
-                core::ContractCallback(done).invoke(SaveBackendClient::Done::toC({.message = "The slot is not in the cloud.", .next = nullptr}).header);
+                core::ContractCallback(done).invoke(SaveBackendClient::Done::toC({.code = "notFound", .message = "The slot is not in the cloud.", .next = nullptr}).header);
                 return;
             }
 
@@ -66,7 +65,7 @@ class CloudSavesTest : public ::testing::Test {
                 names.push_back(core::Variant::fromString(slot));
             }
 
-            const SaveBackendClient::Listed listed{.slots = core::Variant::fromList(std::move(names)), .message = {}, .next = nullptr};
+            const SaveBackendClient::Listed listed{.slots = core::Variant::fromList(std::move(names)), .code = {}, .message = {}, .next = nullptr};
             core::ContractCallback(done).invoke(SaveBackendClient::Listed::toC(listed).header);
         }
 
@@ -85,12 +84,8 @@ class CloudSavesTest : public ::testing::Test {
         }
     };
 
-    // What an operation answered, with the sentence of its failure.
-    template <typename T> struct Outcome {
-        bool answered = false;
-        std::optional<T> value;
-        std::string error;
-    };
+    // What an operation answered, which stays empty until then.
+    template <typename T> using Outcome = std::optional<core::Result<T>>;
 
     void SetUp() override {
         fixture.frames(1);
@@ -108,18 +103,12 @@ class CloudSavesTest : public ::testing::Test {
     }
 
     // Returns the answer of an operation, which keeps what it answered in the outcome.
-    template <typename T> [[nodiscard]] static UserStorage::Done<T> collect(Outcome<T>& outcome) {
-        // clang-format off
-        return [&outcome](core::JobSystem::Result<T> result) {
-            outcome.answered = true;
-            outcome.value = std::move(result.value);
-            outcome.error = std::move(result.error);
-        };
-        // clang-format on
+    template <typename T> [[nodiscard]] static UserStorage::Done<T> collect(std::optional<core::Result<T>>& outcome) {
+        return [&outcome](core::Result<T> result) { outcome.emplace(std::move(result)); };
     }
 
-    template <typename T> void playUntilAnswered(const Outcome<T>& outcome) {
-        ASSERT_TRUE(fixture.frameUntil([&outcome] { return outcome.answered; }));
+    template <typename T> void playUntilAnswered(const std::optional<core::Result<T>>& outcome) {
+        ASSERT_TRUE(fixture.frameUntil([&outcome] { return outcome.has_value(); }));
     }
 
     MemoryBackend backend;
@@ -130,74 +119,78 @@ class CloudSavesTest : public ::testing::Test {
 
 TEST_F(CloudSavesTest, PushesPullsListsAndRemovesTheSlotsOfTheDevice) {
     getSlots().write("hero", {{"level", 3}});
-    Outcome<std::monostate> pushed;
+    Outcome<void> pushed;
     getCloudSaves().push("test.cloud", "hero", collect(pushed));
     playUntilAnswered(pushed);
-    EXPECT_EQ(pushed.error, "");
+    EXPECT_TRUE(pushed->isOk());
     EXPECT_TRUE(backend.stored.contains("hero"));
 
     Outcome<std::vector<std::string>> listed;
     getCloudSaves().listRemote("test.cloud", collect(listed));
     playUntilAnswered(listed);
-    ASSERT_TRUE(listed.value.has_value());
-    EXPECT_EQ(*listed.value, std::vector<std::string>{"hero"});
+    ASSERT_TRUE(listed->isOk());
+    EXPECT_EQ(listed->getValue(), std::vector<std::string>{"hero"});
 
     // The device loses the slot and pulls it back by the policy that replaces it.
     ASSERT_TRUE(getSlots().remove("hero"));
     Outcome<bool> pulled;
     getCloudSaves().pull("test.cloud", "hero", SaveSlots::ImportPolicy::Replace, collect(pulled));
     playUntilAnswered(pulled);
-    ASSERT_TRUE(pulled.value.has_value());
-    EXPECT_TRUE(*pulled.value);
+    ASSERT_TRUE(pulled->isOk());
+    EXPECT_TRUE(pulled->getValue());
     EXPECT_EQ(getSlots().read("hero"), (core::Json{{"level", 3}}));
 
     // A slot that the backend lacks leaves the device as it is.
     Outcome<bool> missing;
     getCloudSaves().pull("test.cloud", "village", SaveSlots::ImportPolicy::Replace, collect(missing));
     playUntilAnswered(missing);
-    ASSERT_TRUE(missing.value.has_value());
-    EXPECT_FALSE(*missing.value);
+    ASSERT_TRUE(missing->isOk());
+    EXPECT_FALSE(missing->getValue());
 
-    Outcome<std::monostate> removed;
+    Outcome<void> removed;
     getCloudSaves().removeRemote("test.cloud", "hero", collect(removed));
     playUntilAnswered(removed);
-    EXPECT_EQ(removed.error, "");
+    EXPECT_TRUE(removed->isOk());
     EXPECT_TRUE(backend.stored.empty());
     EXPECT_TRUE(getSlots().read("hero").has_value());
 }
 
-TEST_F(CloudSavesTest, AnswersTheFailuresOfTheSlotAndOfTheBackendWithTheirSentence) {
-    Outcome<std::monostate> pushed;
+TEST_F(CloudSavesTest, AnswersTheFailuresOfTheSlotAndOfTheBackendWithTheirCodeAndSentence) {
+    Outcome<void> pushed;
     getCloudSaves().push("test.cloud", "nobody", collect(pushed));
     playUntilAnswered(pushed);
-    EXPECT_EQ(pushed.error, "The device holds no save slot \"nobody\" to push.");
+    ASSERT_FALSE(pushed->isOk());
+    EXPECT_EQ(pushed->getFailure().message, "The device holds no save slot \"nobody\" to push.");
 
-    Outcome<std::monostate> removed;
+    Outcome<void> removed;
     getCloudSaves().removeRemote("test.cloud", "nobody", collect(removed));
     playUntilAnswered(removed);
-    EXPECT_EQ(removed.error, "The save backend \"test.cloud\" could not remove the save slot \"nobody\". The slot is not in the cloud.");
+    ASSERT_FALSE(removed->isOk());
+    EXPECT_EQ(removed->getFailure().code, "notFound");
+    EXPECT_EQ(removed->getFailure().message, "The save backend \"test.cloud\" could not remove the save slot \"nobody\". The slot is not in the cloud.");
 
     Outcome<std::vector<std::string>> unknown;
     EXPECT_THROW(getCloudSaves().listRemote("test.missing", collect(unknown)), std::invalid_argument);
-    EXPECT_FALSE(unknown.answered);
+    EXPECT_FALSE(unknown.has_value());
 }
 
 // A backend that leaves before it answers fails the operation, and its late answer reaches nothing.
 TEST_F(CloudSavesTest, FailsTheOperationsOfABackendThatLeftBeforeItAnswered) {
     getSlots().write("hero", {{"level", 1}});
     backend.holding = true;
-    Outcome<std::monostate> pushed;
+    Outcome<void> pushed;
     getCloudSaves().push("test.cloud", "hero", collect(pushed));
     ASSERT_TRUE(fixture.frameUntil([this] { return !backend.held.empty(); }));
-    EXPECT_FALSE(pushed.answered);
+    EXPECT_FALSE(pushed.has_value());
 
     lifetimes.end(owner);
     playUntilAnswered(pushed);
-    EXPECT_EQ(pushed.error, "The save backend \"test.cloud\" was removed before it answered.");
+    ASSERT_FALSE(pushed->isOk());
+    EXPECT_EQ(pushed->getFailure().message, "The save backend \"test.cloud\" was removed before it answered.");
 
-    pushed.error.clear();
+    pushed.reset();
     backend.held.front().invoke(SaveBackendClient::Done::toC({}).header);
-    EXPECT_EQ(pushed.error, "");
+    EXPECT_FALSE(pushed.has_value());
 }
 
 } // namespace haylen::storage

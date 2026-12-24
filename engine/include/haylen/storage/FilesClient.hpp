@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `61f83c86a6fcd831e778a0597540f6264e6d5fd43a8f0835f653b8e8ffea09fb`.
+// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `7883d37005af68df118c92935d14b39fc1ce0be6d772a14d59e97c9372b9c2a4`.
 #pragma once
 
 #include <cstddef>
@@ -20,6 +20,7 @@ class FilesClient final {
     struct Content {
         bool found{};
         std::span<const std::byte> bytes{};
+        std::string_view code{};
         std::string_view message{};
         const HaylenStruct* next = nullptr;
 
@@ -29,6 +30,7 @@ class FilesClient final {
             result.header.next = value.next;
             result.found = value.found;
             result.bytes = haylen::core::ContractValues::toC(value.bytes);
+            result.code = haylen::core::ContractValues::toC(value.code);
             result.message = haylen::core::ContractValues::toC(value.message);
             return result;
         }
@@ -36,6 +38,7 @@ class FilesClient final {
             Content result;
             result.found = value.found;
             result.bytes = haylen::core::ContractValues::fromC(value.bytes);
+            result.code = haylen::core::ContractValues::fromC(value.code);
             result.message = haylen::core::ContractValues::fromC(value.message);
             result.next = value.header.next;
             return result;
@@ -44,6 +47,7 @@ class FilesClient final {
 
     // The answer of a write.
     struct Written {
+        std::string_view code{};
         std::string_view message{};
         const HaylenStruct* next = nullptr;
 
@@ -51,11 +55,13 @@ class FilesClient final {
             HaylenStorageFilesWritten result{};
             result.header.type = HAYLEN_STORAGE_FILES_WRITTEN_TYPE;
             result.header.next = value.next;
+            result.code = haylen::core::ContractValues::toC(value.code);
             result.message = haylen::core::ContractValues::toC(value.message);
             return result;
         }
         [[nodiscard]] static Written fromC(const HaylenStorageFilesWritten& value) noexcept {
             Written result;
+            result.code = haylen::core::ContractValues::fromC(value.code);
             result.message = haylen::core::ContractValues::fromC(value.message);
             result.next = value.header.next;
             return result;
@@ -65,6 +71,7 @@ class FilesClient final {
     // The answer of a removal.
     struct Removed {
         bool removed{};
+        std::string_view code{};
         std::string_view message{};
         const HaylenStruct* next = nullptr;
 
@@ -73,12 +80,14 @@ class FilesClient final {
             result.header.type = HAYLEN_STORAGE_FILES_REMOVED_TYPE;
             result.header.next = value.next;
             result.removed = value.removed;
+            result.code = haylen::core::ContractValues::toC(value.code);
             result.message = haylen::core::ContractValues::toC(value.message);
             return result;
         }
         [[nodiscard]] static Removed fromC(const HaylenStorageFilesRemoved& value) noexcept {
             Removed result;
             result.removed = value.removed;
+            result.code = haylen::core::ContractValues::fromC(value.code);
             result.message = haylen::core::ContractValues::fromC(value.message);
             result.next = value.header.next;
             return result;
@@ -88,6 +97,7 @@ class FilesClient final {
     // The answer of a listing.
     struct Listing {
         std::span<const HaylenString> paths{};
+        std::string_view code{};
         std::string_view message{};
         const HaylenStruct* next = nullptr;
 
@@ -97,12 +107,14 @@ class FilesClient final {
             result.header.next = value.next;
             result.paths = value.paths.data();
             result.pathsCount = value.paths.size();
+            result.code = haylen::core::ContractValues::toC(value.code);
             result.message = haylen::core::ContractValues::toC(value.message);
             return result;
         }
         [[nodiscard]] static Listing fromC(const HaylenStorageFilesListing& value) noexcept {
             Listing result;
             result.paths = value.pathsCount == 0 ? std::span<const HaylenString>() : std::span<const HaylenString>(value.paths, value.pathsCount);
+            result.code = haylen::core::ContractValues::fromC(value.code);
             result.message = haylen::core::ContractValues::fromC(value.message);
             result.next = value.header.next;
             return result;

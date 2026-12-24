@@ -38,6 +38,7 @@
           "name": "Done",
           "documentation": "The answer of a call that returns nothing.",
           "fields": [
+            {"name": "code", "type": "string", "documentation": "The code of the failure that apps compare, such as `denied`, which is empty when the call worked and stands for `failed` when only the message tells the failure."},
             {"name": "message", "type": "string", "documentation": "Empty when the call worked, or the sentence that says why it failed, such as a player who is not signed in."}
           ]
         },
@@ -47,6 +48,7 @@
           "fields": [
             {"name": "found", "type": "bool", "documentation": "Whether the backend holds the slot."},
             {"name": "bytes", "type": "bytes", "documentation": "The bytes of the slot as an upload gave them, which stay valid for the call of the callback alone."},
+            {"name": "code", "type": "string", "documentation": "The code of the failure that apps compare, such as `denied`, which is empty when the call worked and stands for `failed` when only the message tells the failure."},
             {"name": "message", "type": "string", "documentation": "Empty when the call worked, or the sentence that says why it failed, such as a player who is not signed in."}
           ]
         },
@@ -55,6 +57,7 @@
           "documentation": "The answer of a listing.",
           "fields": [
             {"name": "slots", "type": "variant", "documentation": "The list of the names of the slots that the backend holds."},
+            {"name": "code", "type": "string", "documentation": "The code of the failure that apps compare, such as `denied`, which is empty when the call worked and stands for `failed` when only the message tells the failure."},
             {"name": "message", "type": "string", "documentation": "Empty when the call worked, or the sentence that says why it failed, such as a player who is not signed in."}
           ]
         }
@@ -116,6 +119,7 @@
           "fields": [
             {"name": "found", "type": "bool", "documentation": "Whether the storage holds the file."},
             {"name": "bytes", "type": "bytes", "documentation": "The bytes of the file, which stay valid while the callback runs."},
+            {"name": "code", "type": "string", "documentation": "The code of the failure that apps compare, such as `failed`, which is empty when the call worked."},
             {"name": "message", "type": "string", "documentation": "Empty when the call worked, or the sentence that says why it failed."}
           ]
         },
@@ -123,6 +127,7 @@
           "name": "Written",
           "documentation": "The answer of a write.",
           "fields": [
+            {"name": "code", "type": "string", "documentation": "The code of the failure that apps compare, such as `failed`, which is empty when the call worked."},
             {"name": "message", "type": "string", "documentation": "Empty when the call worked, or the sentence that says why it failed."}
           ]
         },
@@ -131,6 +136,7 @@
           "documentation": "The answer of a removal.",
           "fields": [
             {"name": "removed", "type": "bool", "documentation": "Whether the storage held the file."},
+            {"name": "code", "type": "string", "documentation": "The code of the failure that apps compare, such as `failed`, which is empty when the call worked."},
             {"name": "message", "type": "string", "documentation": "Empty when the call worked, or the sentence that says why it failed."}
           ]
         },
@@ -139,6 +145,7 @@
           "documentation": "The answer of a listing.",
           "fields": [
             {"name": "paths", "type": "list<string>", "documentation": "The path of each file, in their order, which stay valid while the callback runs."},
+            {"name": "code", "type": "string", "documentation": "The code of the failure that apps compare, such as `failed`, which is empty when the call worked."},
             {"name": "message", "type": "string", "documentation": "Empty when the call worked, or the sentence that says why it failed."}
           ]
         },
@@ -233,6 +240,7 @@
           "documentation": "The answer of a write.",
           "fields": [
             {"name": "info", "type": "struct<Info>", "documentation": "What the slot holds now."},
+            {"name": "code", "type": "string", "documentation": "The code of the failure that apps compare, such as `failed`, which is empty when the call worked."},
             {"name": "message", "type": "string", "documentation": "Empty when the call worked, or the sentence that says why it failed."}
           ]
         },
@@ -242,6 +250,7 @@
           "fields": [
             {"name": "found", "type": "bool", "documentation": "Whether the device holds the slot."},
             {"name": "data", "type": "string", "documentation": "The data as JSON text, brought to the save version of the app by its migrations."},
+            {"name": "code", "type": "string", "documentation": "The code of the failure that apps compare, such as `failed`, which is empty when the call worked."},
             {"name": "message", "type": "string", "documentation": "Empty when the call worked, or the sentence that says why it failed."}
           ]
         },
@@ -250,6 +259,7 @@
           "documentation": "The answer of a removal.",
           "fields": [
             {"name": "removed", "type": "bool", "documentation": "Whether the device held the slot."},
+            {"name": "code", "type": "string", "documentation": "The code of the failure that apps compare, such as `failed`, which is empty when the call worked."},
             {"name": "message", "type": "string", "documentation": "Empty when the call worked, or the sentence that says why it failed."}
           ]
         },
@@ -258,6 +268,7 @@
           "documentation": "The answer of a listing.",
           "fields": [
             {"name": "slots", "type": "list<struct<Info>>", "documentation": "Every slot, the newest first and the damaged ones last, which stay valid while the callback runs."},
+            {"name": "code", "type": "string", "documentation": "The code of the failure that apps compare, such as `failed`, which is empty when the call worked."},
             {"name": "message", "type": "string", "documentation": "Empty when the call worked, or the sentence that says why it failed."}
           ]
         }

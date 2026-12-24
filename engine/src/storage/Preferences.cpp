@@ -62,13 +62,13 @@ void Preferences::save() {
 }
 
 // A write that waited in the queue while a later save reached the disk is left out, so it never puts older values back.
-core::TaskHandle Preferences::saveAsync(UserStorage::Done<std::monostate> done, core::Lifetime owner) {
+core::TaskHandle Preferences::saveAsync(UserStorage::Done<void> done, core::Lifetime owner) {
     dirty = false;
     // clang-format off
     return userStorage.queue([&storage = userStorage, file = path, saved = values, save = ++saves, shared = writes] {
         const std::scoped_lock lock(shared->mutex);
         if (shared->latest > save) {
-            return std::monostate{};
+            return;
         }
 
         try {
@@ -81,7 +81,6 @@ core::TaskHandle Preferences::saveAsync(UserStorage::Done<std::monostate> done, 
 
         shared->latest = save;
         shared->failed = false;
-        return std::monostate{};
     }, std::move(done), UserStorage::Durability::Atomic, std::move(owner));
     // clang-format on
 }

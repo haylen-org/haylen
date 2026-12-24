@@ -8,7 +8,6 @@
 #include <span>
 #include <string>
 #include <string_view>
-#include <variant>
 #include <vector>
 
 #include "haylen/contract/HaylenContract.h"
@@ -89,7 +88,7 @@ class StoragePlugin final : public core::Plugin {
     static constexpr std::array<std::string_view, 1> kSectionKeys{"appGroups"};
 
     // Logs a write of the lifecycle that failed, where the app goes on as it would without the write.
-    [[nodiscard]] static UserStorage::Done<std::monostate> reporting();
+    [[nodiscard]] static UserStorage::Done<void> reporting();
 
     // Queues the write of the changed preferences, the write or the removal of the sections of the resume store and then the commit of the user storage under a hold, and returns them.
     [[nodiscard]] std::shared_ptr<AwayWrites> writeAway(core::Engine& engine, bool keepResume);

@@ -157,7 +157,7 @@ class Log final : public haylen::core::LogProvider {
 };
 ```
 
-A callback that crosses the contract is held by a `core::ContractCallback`, which releases it exactly once, and `ContractCallback::make` turns a C++ function into a callback. A callback that fails returns its result with its sentence, as every function of the contract does, and `ContractCallback::invoke` throws the failure on the side of the code that invoked it: the exception itself when both sides live in one binary, and a `ContractError` with the sentence when the callback belongs to a plugin that ships as a library. A callback that a class writes by hand runs its body through `ContractCallback::run`.
+A callback that crosses the contract is held by a `core::ContractCallback`, which releases it exactly once, and `ContractCallback::make` turns a C++ function into a callback. An answer that arrives in a callback and may have failed holds a `code` and a `message`, the same two texts that a call which fails at once writes into its error, and both are empty when the work ended well. A callback that fails returns its result with its sentence, as every function of the contract does, and `ContractCallback::invoke` throws the failure on the side of the code that invoked it: the exception itself when both sides live in one binary, and a `ContractError` with the sentence when the callback belongs to a plugin that ships as a library. A callback that a class writes by hand runs its body through `ContractCallback::run`.
 
 ## The rules of the entries
 

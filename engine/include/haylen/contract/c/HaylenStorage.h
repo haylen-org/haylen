@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `086008819336e68dd35a00b85de87ede7e2ef6cab19501b5e6c4d592298a1a55`.
+// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `8006efc631f9ca98ea2a2d8c3322a41659528eddaf170ce462f9be07c669295b`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -13,6 +13,7 @@ extern "C" {
 // The answer of a call that returns nothing.
 typedef struct HaylenStorageSaveBackendDone {
     HaylenStruct header;
+    HaylenString code;
     HaylenString message;
 } HaylenStorageSaveBackendDone;
 
@@ -24,6 +25,7 @@ typedef struct HaylenStorageSaveBackendDownloaded {
     HaylenStruct header;
     bool found;
     HaylenBytes bytes;
+    HaylenString code;
     HaylenString message;
 } HaylenStorageSaveBackendDownloaded;
 
@@ -34,6 +36,7 @@ static const uint64_t HAYLEN_STORAGE_SAVE_BACKEND_DOWNLOADED_TYPE = 0xA0BEC96EAD
 typedef struct HaylenStorageSaveBackendListed {
     HaylenStruct header;
     HaylenVariant slots;
+    HaylenString code;
     HaylenString message;
 } HaylenStorageSaveBackendListed;
 
@@ -45,6 +48,7 @@ typedef struct HaylenStorageFilesContent {
     HaylenStruct header;
     bool found;
     HaylenBytes bytes;
+    HaylenString code;
     HaylenString message;
 } HaylenStorageFilesContent;
 
@@ -54,6 +58,7 @@ static const uint64_t HAYLEN_STORAGE_FILES_CONTENT_TYPE = 0xA24D2F4DD862DC61ULL;
 // The answer of a write.
 typedef struct HaylenStorageFilesWritten {
     HaylenStruct header;
+    HaylenString code;
     HaylenString message;
 } HaylenStorageFilesWritten;
 
@@ -64,6 +69,7 @@ static const uint64_t HAYLEN_STORAGE_FILES_WRITTEN_TYPE = 0x7CF81409DE425023ULL;
 typedef struct HaylenStorageFilesRemoved {
     HaylenStruct header;
     bool removed;
+    HaylenString code;
     HaylenString message;
 } HaylenStorageFilesRemoved;
 
@@ -75,6 +81,7 @@ typedef struct HaylenStorageFilesListing {
     HaylenStruct header;
     const HaylenString* paths;
     size_t pathsCount;
+    HaylenString code;
     HaylenString message;
 } HaylenStorageFilesListing;
 
@@ -122,6 +129,7 @@ static const uint64_t HAYLEN_STORAGE_SAVE_SLOTS_SAVE_TYPE = 0x404B2CCF5549B012UL
 typedef struct HaylenStorageSaveSlotsWritten {
     HaylenStruct header;
     HaylenStorageSaveSlotsInfo info;
+    HaylenString code;
     HaylenString message;
 } HaylenStorageSaveSlotsWritten;
 
@@ -133,6 +141,7 @@ typedef struct HaylenStorageSaveSlotsLoaded {
     HaylenStruct header;
     bool found;
     HaylenString data;
+    HaylenString code;
     HaylenString message;
 } HaylenStorageSaveSlotsLoaded;
 
@@ -143,6 +152,7 @@ static const uint64_t HAYLEN_STORAGE_SAVE_SLOTS_LOADED_TYPE = 0x7B5B20A64EBFD6FE
 typedef struct HaylenStorageSaveSlotsRemoved {
     HaylenStruct header;
     bool removed;
+    HaylenString code;
     HaylenString message;
 } HaylenStorageSaveSlotsRemoved;
 
@@ -154,6 +164,7 @@ typedef struct HaylenStorageSaveSlotsListing {
     HaylenStruct header;
     const HaylenStorageSaveSlotsInfo* slots;
     size_t slotsCount;
+    HaylenString code;
     HaylenString message;
 } HaylenStorageSaveSlotsListing;
 

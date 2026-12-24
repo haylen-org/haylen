@@ -34,7 +34,7 @@ class CloudSavesTest : public ::testing::Test {
 
         void downloadSlot(std::string_view slot, HaylenCallback done) override {
             const auto found = stored.find(slot);
-            const haylen::storage::SaveBackendClient::Downloaded downloaded{.found = found != stored.end(), .bytes = found != stored.end() ? std::span<const std::byte>(found->second) : std::span<const std::byte>(), .message = {}, .next = nullptr};
+            const haylen::storage::SaveBackendClient::Downloaded downloaded{.found = found != stored.end(), .bytes = found != stored.end() ? std::span<const std::byte>(found->second) : std::span<const std::byte>(), .code = {}, .message = {}, .next = nullptr};
             core::ContractCallback(done).invoke(haylen::storage::SaveBackendClient::Downloaded::toC(downloaded).header);
         }
 
@@ -49,7 +49,7 @@ class CloudSavesTest : public ::testing::Test {
                 names.push_back(core::Variant::fromString(slot));
             }
 
-            const haylen::storage::SaveBackendClient::Listed listed{.slots = core::Variant::fromList(std::move(names)), .message = {}, .next = nullptr};
+            const haylen::storage::SaveBackendClient::Listed listed{.slots = core::Variant::fromList(std::move(names)), .code = {}, .message = {}, .next = nullptr};
             core::ContractCallback(done).invoke(haylen::storage::SaveBackendClient::Listed::toC(listed).header);
         }
 

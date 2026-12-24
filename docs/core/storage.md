@@ -162,7 +162,7 @@ A slot that a newer version of the app wrote raises an error instead of losing w
 
 ## Copies on other devices
 
-A player who plays on a phone and a tablet expects one progress. The engine does not upload anything itself, because every store and service has its own cloud. A plugin adds a save backend instead, a store of slots outside the device, to the service `haylen.storage.SaveBackends` of the [plugin contract](../tools/contract.md) under a name with its id in front, such as `game-services.saves`. The backend is an object of the interface `haylen.storage.SaveBackend`, which uploads, downloads, removes and lists slots by their names and answers each call once through its callback. The app then moves its slots by that name, without knowing which cloud keeps them.
+A player who plays on a phone and a tablet expects one progress. The engine does not upload anything itself, because every store and service has its own cloud. A plugin adds a save backend instead, a store of slots outside the device, to the service `haylen.storage.SaveBackends` of the [plugin contract](../tools/contract.md) under a name with its id in front, such as `game-services.saves`. The backend is an object of the interface `haylen.storage.SaveBackend`, which uploads, downloads, removes and lists slots by their names and answers each call once through its callback. A call that fails answers its sentence in `message` and, for a failure that apps tell apart, a code of the plugin or of the contract in `code`, such as `denied` for a player who is not signed in, which the app receives as the code of the failure. The app then moves its slots by that name, without knowing which cloud keeps them.
 
 | Lua | C++ | What it does |
 | --- | --- | --- |
@@ -191,19 +191,19 @@ async.spawn(function()
 end)
 ```
 
-A C++ app reaches the same calls through `StoragePlugin::getCloudSaves`, whose answers come as a `core::JobSystem::Result` on the frame thread.
+A C++ app reaches the same calls through `StoragePlugin::getCloudSaves`, whose answers come as a [`core::Result`](architecture.md#results-and-failures) on the frame thread.
 
 ```cpp
 #include "haylen/core/Engine.hpp"
-#include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/storage/StoragePlugin.hpp"
 
 void pullAutosave(haylen::core::Engine& engine) {
     haylen::storage::CloudSaves& cloud = engine.getService<haylen::storage::StoragePlugin>().getCloudSaves();
-    cloud.pull("game-services.saves", "autosave", haylen::storage::SaveSlots::ImportPolicy::KeepNewer, [](haylen::core::JobSystem::Result<bool> pulled) {
+    cloud.pull("game-services.saves", "autosave", haylen::storage::SaveSlots::ImportPolicy::KeepNewer, [](const haylen::core::Result<bool>& pulled) {
         if (!pulled.isOk()) {
-            haylen::core::Log::warning("{}", pulled.error);
+            haylen::core::Log::warning("{}", pulled.getFailure().message);
         }
     });
 }
@@ -299,7 +299,7 @@ The resume state is not a save. It brings back a place, never progress, so the p
 
 The context `haylen::storage` holds the same parts for C++ apps and plugins. `storage::UserStorage` is the storage folder with atomic reads and writes, which `core::Engine::getStorage` returns. The storage plugin, `storage::StoragePlugin`, owns the `storage::SaveSlots`, the `storage::Preferences`, the sections of the settings and the resume store of the app, which keeps each of its sections in a `storage::ResumeState`. The Lua module is a thin layer over these classes, so a C++ app and a Lua app read and write the same files.
 
-Every operation of the user storage and of the save slots has a form with the suffix `Async`, such as `UserStorage::writeJsonAsync` and `SaveSlots::writeAsync`, and `Preferences` and `ResumeState` have `saveAsync`. It runs on the I/O pool, one operation at a time in the order they were queued, and hands its answer to a function on the frame thread: a `core::JobSystem::Result` with the value or the sentence of the failure. A durable operation, such as the write of a slot, commits the user storage on the I/O pool before it answers. The last argument is an owner, whose end drops the operation that did not start and the answer that did not arrive. Every Lua function with the suffix `Async` is this C++ call with a promise around it.
+Every operation of the user storage and of the save slots has a form with the suffix `Async`, such as `UserStorage::writeJsonAsync` and `SaveSlots::writeAsync`, and `Preferences` and `ResumeState` have `saveAsync`. It runs on the I/O pool, one operation at a time in the order they were queued, and hands its answer to a function on the frame thread: a [`core::Result`](architecture.md#results-and-failures) with the value or the failure. A durable operation, such as the write of a slot, commits the user storage on the I/O pool before it answers. The last argument is an owner, whose end drops the operation that did not start and the answer that did not arrive. Every Lua function with the suffix `Async` is this C++ call with a promise around it.
 
 ```cpp
 #include <tuple>
@@ -307,6 +307,7 @@ Every operation of the user storage and of the save slots has a form with the su
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/storage/StoragePlugin.hpp"
 
 namespace haylen::app {
@@ -316,9 +317,9 @@ class Progress final {
     void saveDay(core::Engine& engine, int day) {
         storage::SaveSlots& slots = engine.getService<storage::StoragePlugin>().getSaveSlots();
         // clang-format off
-        std::ignore = slots.writeAsync("autosave", {{"day", day}}, {{"day", day}}, [](const core::JobSystem::Result<storage::SaveSlots::Info>& result) {
+        std::ignore = slots.writeAsync("autosave", {{"day", day}}, {{"day", day}}, [](const core::Result<storage::SaveSlots::Info>& result) {
             if (!result.isOk()) {
-                core::Log::error("The autosave failed: {}", result.error);
+                core::Log::error("The autosave failed: {}", result.getFailure().message);
             }
         }, lifetimes.getLifetime());
         // clang-format on

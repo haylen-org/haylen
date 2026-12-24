@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `5ce96e63b785462ea4e0335f5792eb31f045cf75941f6d5ced508bbb7c113089`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `32994d025b4396ae4aa9aa6f709b030ce591623690a81ec875d73f777728a784`.
 #pragma once
 
 #include <array>
@@ -127,35 +127,43 @@ class SaveSlotsClientBinding final {
     }
 
     static void pushStorageSaveSlotsListing(lua_State* L, const haylen::storage::SaveSlotsClient::Listing& value) {
-        lua_createtable(L, 0, 2);
+        lua_createtable(L, 0, 3);
         pushStorageSaveSlotsInfoList(L, value.slots);
         lua_setfield(L, -2, "slots");
+        haylen::lua::Stack::push(L, value.code);
+        lua_setfield(L, -2, "code");
         haylen::lua::Stack::push(L, value.message);
         lua_setfield(L, -2, "message");
     }
 
     static void pushStorageSaveSlotsLoaded(lua_State* L, const haylen::storage::SaveSlotsClient::Loaded& value) {
-        lua_createtable(L, 0, 3);
+        lua_createtable(L, 0, 4);
         haylen::lua::Stack::push(L, value.found);
         lua_setfield(L, -2, "found");
         haylen::lua::Stack::push(L, value.data);
         lua_setfield(L, -2, "data");
+        haylen::lua::Stack::push(L, value.code);
+        lua_setfield(L, -2, "code");
         haylen::lua::Stack::push(L, value.message);
         lua_setfield(L, -2, "message");
     }
 
     static void pushStorageSaveSlotsRemoved(lua_State* L, const haylen::storage::SaveSlotsClient::Removed& value) {
-        lua_createtable(L, 0, 2);
+        lua_createtable(L, 0, 3);
         haylen::lua::Stack::push(L, value.removed);
         lua_setfield(L, -2, "removed");
+        haylen::lua::Stack::push(L, value.code);
+        lua_setfield(L, -2, "code");
         haylen::lua::Stack::push(L, value.message);
         lua_setfield(L, -2, "message");
     }
 
     static void pushStorageSaveSlotsWritten(lua_State* L, const haylen::storage::SaveSlotsClient::Written& value) {
-        lua_createtable(L, 0, 2);
+        lua_createtable(L, 0, 3);
         pushStorageSaveSlotsInfo(L, value.info);
         lua_setfield(L, -2, "info");
+        haylen::lua::Stack::push(L, value.code);
+        lua_setfield(L, -2, "code");
         haylen::lua::Stack::push(L, value.message);
         lua_setfield(L, -2, "message");
     }

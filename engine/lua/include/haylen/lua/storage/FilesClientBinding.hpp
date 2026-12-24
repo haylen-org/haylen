@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `789fb47d0bb8e36c02286a9c7fcc354fc55f60b94750625473b274bb1905fc85`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3bf6628bde5be96caa558429dd96e2486bf2779866979bcaa3ac4985c265edf0`.
 #pragma once
 
 #include <array>
@@ -106,33 +106,41 @@ class FilesClientBinding final {
     }
 
     static void pushStorageFilesContent(lua_State* L, const haylen::storage::FilesClient::Content& value) {
-        lua_createtable(L, 0, 3);
+        lua_createtable(L, 0, 4);
         haylen::lua::Stack::push(L, value.found);
         lua_setfield(L, -2, "found");
         haylen::lua::ContractValues::pushBytes(L, value.bytes);
         lua_setfield(L, -2, "bytes");
+        haylen::lua::Stack::push(L, value.code);
+        lua_setfield(L, -2, "code");
         haylen::lua::Stack::push(L, value.message);
         lua_setfield(L, -2, "message");
     }
 
     static void pushStorageFilesListing(lua_State* L, const haylen::storage::FilesClient::Listing& value) {
-        lua_createtable(L, 0, 2);
+        lua_createtable(L, 0, 3);
         pushStringList(L, value.paths);
         lua_setfield(L, -2, "paths");
+        haylen::lua::Stack::push(L, value.code);
+        lua_setfield(L, -2, "code");
         haylen::lua::Stack::push(L, value.message);
         lua_setfield(L, -2, "message");
     }
 
     static void pushStorageFilesRemoved(lua_State* L, const haylen::storage::FilesClient::Removed& value) {
-        lua_createtable(L, 0, 2);
+        lua_createtable(L, 0, 3);
         haylen::lua::Stack::push(L, value.removed);
         lua_setfield(L, -2, "removed");
+        haylen::lua::Stack::push(L, value.code);
+        lua_setfield(L, -2, "code");
         haylen::lua::Stack::push(L, value.message);
         lua_setfield(L, -2, "message");
     }
 
     static void pushStorageFilesWritten(lua_State* L, const haylen::storage::FilesClient::Written& value) {
-        lua_createtable(L, 0, 1);
+        lua_createtable(L, 0, 2);
+        haylen::lua::Stack::push(L, value.code);
+        lua_setfield(L, -2, "code");
         haylen::lua::Stack::push(L, value.message);
         lua_setfield(L, -2, "message");
     }

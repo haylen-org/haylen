@@ -8,18 +8,17 @@
 #include <string>
 #include <string_view>
 #include <tuple>
-#include <variant>
 #include <vector>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
-#include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/core/PluginSet.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/platform/BackgroundHoldProvider.hpp"
 #include "haylen/platform/BackgroundHoldsProvider.hpp"
 #include "haylen/platform/Event.hpp"
@@ -155,8 +154,7 @@ TEST_F(StoragePluginTest, NamesTheWritesThatTheSystemCutShort) {
     // clang-format off
     std::ignore = fixture.engine().getStorage().queue([gate] {
         EXPECT_EQ(gate.wait_for(std::chrono::seconds(10)), std::future_status::ready);
-        return std::monostate{};
-    }, [](const core::JobSystem::Result<std::monostate>&) {}, UserStorage::Durability::Atomic, {});
+    }, [](const core::Result<void>&) {}, UserStorage::Durability::Atomic, {});
     // clang-format on
     keep(R"({"screen": "map"})");
 

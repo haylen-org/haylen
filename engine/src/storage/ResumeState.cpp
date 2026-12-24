@@ -60,7 +60,7 @@ double ResumeState::now() {
 }
 
 // The time of the save is the time of the call, when the app went to the background, and not the time that the I/O pool reached it.
-core::TaskHandle ResumeState::saveAsync(UserStorage::Done<std::monostate> done, core::Lifetime owner) {
+core::TaskHandle ResumeState::saveAsync(UserStorage::Done<void> done, core::Lifetime owner) {
     if (value.is_null()) {
         return discardAsync(std::move(done), std::move(owner));
     }
@@ -69,12 +69,11 @@ core::TaskHandle ResumeState::saveAsync(UserStorage::Done<std::monostate> done, 
     // clang-format off
     return userStorage.queue([&storage = userStorage, file = path, saved = core::Json{{"savedAt", now()}, {"value", value}}] {
         storage.writeText(file, saved.dump(), UserStorage::Durability::Durable);
-        return std::monostate{};
     }, std::move(done), UserStorage::Durability::Durable, std::move(owner));
     // clang-format on
 }
 
-core::TaskHandle ResumeState::discardAsync(UserStorage::Done<std::monostate> done, core::Lifetime owner) {
+core::TaskHandle ResumeState::discardAsync(UserStorage::Done<void> done, core::Lifetime owner) {
     const bool removing = std::exchange(written, false);
     const UserStorage::Durability durability = removing ? UserStorage::Durability::Durable : UserStorage::Durability::Atomic;
     // clang-format off
@@ -82,8 +81,6 @@ core::TaskHandle ResumeState::discardAsync(UserStorage::Done<std::monostate> don
         if (removing) {
             storage.remove(file);
         }
-
-        return std::monostate{};
     }, std::move(done), durability, std::move(owner));
     // clang-format on
 }

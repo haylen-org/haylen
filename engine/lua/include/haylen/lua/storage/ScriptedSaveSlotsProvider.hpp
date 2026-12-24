@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3135805616e772fe73307293cceaf8556153bbeda8af600f3176f8740ee32a80`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `48f9777be3cd7fc5b3561a9105231429a499d0498d2a1c7789455e4103b9f41d`.
 #pragma once
 
 #include <cstddef>
@@ -140,6 +140,7 @@ class ScriptedSaveSlotsProvider final : public haylen::storage::SaveSlotsProvide
         const int table = lua_absindex(L, index);
         haylen::storage::SaveSlotsClient::Listing result;
         haylen::lua::ContractValues::readField(L, table, "slots", [&] { result.slots = readStorageSaveSlotsInfoList(L, -1, storage); });
+        haylen::lua::ContractValues::readField(L, table, "code", [&] { result.code = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         haylen::lua::ContractValues::readField(L, table, "message", [&] { result.message = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
     }
@@ -150,6 +151,7 @@ class ScriptedSaveSlotsProvider final : public haylen::storage::SaveSlotsProvide
         haylen::storage::SaveSlotsClient::Loaded result;
         haylen::lua::ContractValues::readField(L, table, "found", [&] { result.found = haylen::lua::Stack::read<bool>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "data", [&] { result.data = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "code", [&] { result.code = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         haylen::lua::ContractValues::readField(L, table, "message", [&] { result.message = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
     }
@@ -159,6 +161,7 @@ class ScriptedSaveSlotsProvider final : public haylen::storage::SaveSlotsProvide
         const int table = lua_absindex(L, index);
         haylen::storage::SaveSlotsClient::Removed result;
         haylen::lua::ContractValues::readField(L, table, "removed", [&] { result.removed = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "code", [&] { result.code = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         haylen::lua::ContractValues::readField(L, table, "message", [&] { result.message = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
     }
@@ -168,6 +171,7 @@ class ScriptedSaveSlotsProvider final : public haylen::storage::SaveSlotsProvide
         const int table = lua_absindex(L, index);
         haylen::storage::SaveSlotsClient::Written result;
         haylen::lua::ContractValues::readField(L, table, "info", [&] { result.info = readStorageSaveSlotsInfo(L, -1, storage); });
+        haylen::lua::ContractValues::readField(L, table, "code", [&] { result.code = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         haylen::lua::ContractValues::readField(L, table, "message", [&] { result.message = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
     }

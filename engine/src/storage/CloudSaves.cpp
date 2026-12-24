@@ -1,4 +1,5 @@
 #include "haylen/storage/CloudSaves.hpp"
+#include "haylen/core/Result.hpp"
 
 #include <cstddef>
 #include <format>
@@ -9,9 +10,10 @@
 #include <tuple>
 #include <utility>
 
+#include "core/ContractFailure.hpp"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
-#include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Failure.hpp"
 #include "haylen/core/NamedRegistry.hpp"
 #include "haylen/core/Variant.hpp"
 
@@ -21,28 +23,19 @@ template <typename T> void CloudSaves::Answer<T>::watch(const std::shared_ptr<An
     // clang-format off
     answer->removal = backend.lifetime.onEnd([living = std::weak_ptr<Answer>(answer), name = backend.name] {
         if (const std::shared_ptr<Answer> waiting = living.lock()) {
-            waiting->fail(std::format("The save backend \"{}\" was removed before it answered.", name));
+            waiting->settle(core::Failure{.message = std::format("The save backend \"{}\" was removed before it answered.", name)});
         }
     });
     // clang-format on
 }
 
-template <typename T> void CloudSaves::Answer<T>::succeed(T value) {
+template <typename T> void CloudSaves::Answer<T>::settle(core::Result<T> result) {
     if (std::exchange(answered, true) || owner.isEnded()) {
         return;
     }
 
     removal.disconnect();
-    done({.value = std::move(value), .error = {}});
-}
-
-template <typename T> void CloudSaves::Answer<T>::fail(std::string message) {
-    if (std::exchange(answered, true) || owner.isEnded()) {
-        return;
-    }
-
-    removal.disconnect();
-    done({.value = std::nullopt, .error = std::move(message)});
+    done(std::move(result));
 }
 
 CloudSaves::Backend CloudSaves::find(std::string_view backend) const {
@@ -55,48 +48,49 @@ CloudSaves::Backend CloudSaves::find(std::string_view backend) const {
 }
 
 // The slot leaves the device as the bytes of its file, which the backend stores as they are.
-void CloudSaves::push(std::string_view backend, std::string slot, UserStorage::Done<std::monostate> done, core::Lifetime owner) {
+void CloudSaves::push(std::string_view backend, std::string slot, UserStorage::Done<void> done, core::Lifetime owner) {
     Backend found = find(backend);
-    auto answer = std::make_shared<Answer<std::monostate>>(std::move(done), owner);
+    auto answer = std::make_shared<Answer<void>>(std::move(done), owner);
     // clang-format off
-    std::ignore = saveSlots.exportSlotAsync(slot, [found = std::move(found), slot, answer](core::JobSystem::Result<std::optional<std::string>> exported) {
+    std::ignore = saveSlots.exportSlotAsync(slot, [found = std::move(found), slot, answer](core::Result<std::optional<std::string>> exported) {
         if (!exported.isOk()) {
-            answer->fail(std::move(exported.error));
+            answer->settle(std::move(exported).getFailure());
             return;
         }
 
-        if (!exported.value->has_value()) {
-            answer->fail(std::format("The device holds no save slot \"{}\" to push.", slot));
+        const std::optional<std::string>& bytes = exported.getValue();
+        if (!bytes) {
+            answer->settle(core::Failure{.message = std::format("The device holds no save slot \"{}\" to push.", slot)});
             return;
         }
 
-        upload(found, slot, **exported.value, answer);
+        upload(found, slot, *bytes, answer);
     }, owner);
     // clang-format on
 }
 
-void CloudSaves::upload(const Backend& found, const std::string& slot, const std::string& bytes, const std::shared_ptr<Answer<std::monostate>>& answer) {
+void CloudSaves::upload(const Backend& found, const std::string& slot, const std::string& bytes, const std::shared_ptr<Answer<void>>& answer) {
     if (found.lifetime.isEnded()) {
-        answer->fail(std::format("The save backend \"{}\" was removed before it answered.", found.name));
+        answer->settle(core::Failure{.message = std::format("The save backend \"{}\" was removed before it answered.", found.name)});
         return;
     }
 
-    Answer<std::monostate>::watch(answer, found);
+    Answer<void>::watch(answer, found);
     // clang-format off
     std::function<void(const SaveBackendClient::Done&)> uploaded = [answer, name = found.name, slot](const SaveBackendClient::Done& reply) {
         if (!reply.message.empty()) {
-            answer->fail(std::format("The save backend \"{}\" could not store the save slot \"{}\". {}", name, slot, reply.message));
+            answer->settle(core::ContractFailure::read(reply.code, std::format("The save backend \"{}\" could not store the save slot \"{}\". {}", name, slot, reply.message)));
             return;
         }
 
-        answer->succeed({});
+        answer->settle(core::Result<void>());
     };
     // clang-format on
 
     try {
         found.client.uploadSlot(slot, std::as_bytes(std::span(bytes)), core::ContractCallback::make(std::move(uploaded)));
     } catch (const core::ContractError& error) {
-        answer->fail(error.what());
+        answer->settle(core::Failure::from(error));
     }
 }
 
@@ -113,12 +107,12 @@ void CloudSaves::pull(std::string_view backend, std::string slot, SaveSlots::Imp
         }
 
         if (!reply.message.empty()) {
-            answer->fail(std::format("The save backend \"{}\" could not read the save slot \"{}\". {}", name, slot, reply.message));
+            answer->settle(core::ContractFailure::read(reply.code, std::format("The save backend \"{}\" could not read the save slot \"{}\". {}", name, slot, reply.message)));
             return;
         }
 
         if (!reply.found) {
-            answer->succeed(false);
+            answer->settle(false);
             return;
         }
 
@@ -130,20 +124,13 @@ void CloudSaves::pull(std::string_view backend, std::string slot, SaveSlots::Imp
     try {
         found.client.downloadSlot(slot, core::ContractCallback::make(std::move(downloaded)));
     } catch (const core::ContractError& error) {
-        answer->fail(error.what());
+        answer->settle(core::Failure::from(error));
     }
 }
 
 void CloudSaves::importDownload(SaveSlots& slots, const std::string& slot, std::string bytes, SaveSlots::ImportPolicy policy, const std::shared_ptr<Answer<bool>>& answer, const core::Lifetime& owner) {
     // clang-format off
-    std::ignore = slots.importSlotAsync(slot, std::move(bytes), policy, [answer](core::JobSystem::Result<bool> imported) {
-        if (!imported.isOk()) {
-            answer->fail(std::move(imported.error));
-            return;
-        }
-
-        answer->succeed(*imported.value);
-    }, owner);
+    std::ignore = slots.importSlotAsync(slot, std::move(bytes), policy, [answer](core::Result<bool> imported) { answer->settle(std::move(imported)); }, owner);
     // clang-format on
 }
 
@@ -154,55 +141,55 @@ void CloudSaves::listRemote(std::string_view backend, UserStorage::Done<std::vec
     // clang-format off
     std::function<void(const SaveBackendClient::Listed&)> listed = [answer, name = found.name](const SaveBackendClient::Listed& reply) {
         if (!reply.message.empty()) {
-            answer->fail(std::format("The save backend \"{}\" could not list its save slots. {}", name, reply.message));
+            answer->settle(core::ContractFailure::read(reply.code, std::format("The save backend \"{}\" could not list its save slots. {}", name, reply.message)));
             return;
         }
 
         if (reply.slots.getKind() != core::Variant::Kind::List) {
-            answer->fail(std::format("The save backend \"{}\" listed its save slots in something other than a list of their names.", name));
+            answer->settle(core::Failure{.message = std::format("The save backend \"{}\" listed its save slots in something other than a list of their names.", name)});
             return;
         }
 
         std::vector<std::string> slots;
         for (const core::Variant& slot : reply.slots.getList()) {
             if (slot.getKind() != core::Variant::Kind::String) {
-                answer->fail(std::format("The save backend \"{}\" listed a save slot by something other than its name.", name));
+                answer->settle(core::Failure{.message = std::format("The save backend \"{}\" listed a save slot by something other than its name.", name)});
                 return;
             }
 
             slots.push_back(slot.getString());
         }
 
-        answer->succeed(std::move(slots));
+        answer->settle(std::move(slots));
     };
     // clang-format on
 
     try {
         found.client.listSlots(core::ContractCallback::make(std::move(listed)));
     } catch (const core::ContractError& error) {
-        answer->fail(error.what());
+        answer->settle(core::Failure::from(error));
     }
 }
 
-void CloudSaves::removeRemote(std::string_view backend, std::string slot, UserStorage::Done<std::monostate> done, core::Lifetime owner) {
+void CloudSaves::removeRemote(std::string_view backend, std::string slot, UserStorage::Done<void> done, core::Lifetime owner) {
     const Backend found = find(backend);
-    auto answer = std::make_shared<Answer<std::monostate>>(std::move(done), owner);
-    Answer<std::monostate>::watch(answer, found);
+    auto answer = std::make_shared<Answer<void>>(std::move(done), owner);
+    Answer<void>::watch(answer, found);
     // clang-format off
     std::function<void(const SaveBackendClient::Done&)> removed = [answer, name = found.name, slot](const SaveBackendClient::Done& reply) {
         if (!reply.message.empty()) {
-            answer->fail(std::format("The save backend \"{}\" could not remove the save slot \"{}\". {}", name, slot, reply.message));
+            answer->settle(core::ContractFailure::read(reply.code, std::format("The save backend \"{}\" could not remove the save slot \"{}\". {}", name, slot, reply.message)));
             return;
         }
 
-        answer->succeed({});
+        answer->settle(core::Result<void>());
     };
     // clang-format on
 
     try {
         found.client.removeSlot(slot, core::ContractCallback::make(std::move(removed)));
     } catch (const core::ContractError& error) {
-        answer->fail(error.what());
+        answer->settle(core::Failure::from(error));
     }
 }
 

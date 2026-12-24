@@ -772,9 +772,9 @@ const auto keep = [&engine](std::optional<std::vector<std::uint8_t>> file, const
         return;
     }
 
-    engine.getStorage().writeAsync("exports/ship.glb", std::move(*file), [](const haylen::core::JobSystem::Result<std::monostate>& result) {
+    engine.getStorage().writeAsync("exports/ship.glb", std::move(*file), [](const haylen::core::Result<void>& result) {
         if (!result.isOk()) {
-            haylen::core::Log::error("{}", result.error);
+            haylen::core::Log::error("{}", result.getFailure().message);
         }
     });
 };
