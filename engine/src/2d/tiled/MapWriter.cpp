@@ -60,7 +60,6 @@ std::string MapWriter::relative(std::string_view directory, std::string_view pat
     return result;
 }
 
-// File values go back to paths relative to the map, as the loader resolved them, including the file items of lists.
 // Makes file values relative to the folder of the map again, including the file items of lists and of lists nested in them.
 core::Json MapWriter::writeValue(std::string_view type, core::Json value, std::string_view directory) {
     if (type == "file" && value.is_string()) {

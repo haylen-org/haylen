@@ -106,6 +106,10 @@ TEST_F(MapQueryTest, CastsTileRaysOnlyOverTheCellsOfTheLayer) {
     ASSERT_TRUE(chunk.has_value());
     EXPECT_EQ(chunk->column, -3);
     EXPECT_NEAR(chunk->point.x, -48.0F, 1e-3F);
+
+    // A layer without chunks, such as one that just joined the map, holds nothing to hit.
+    walls.chunks.clear();
+    EXPECT_FALSE(MapQuery(endlessMap).castTiles("walls", haylen::math::Ray2D::between({-1000.0F, 8.0F}, {1000.0F, 8.0F})).has_value());
 }
 
 TEST_F(MapQueryTest, CastsRaysOverIsometricAndObliqueTiles) {

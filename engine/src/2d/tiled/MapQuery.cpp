@@ -61,6 +61,10 @@ math::Rect2D MapQuery::getCellBounds(const Layer& layer) noexcept {
         return {0.0F, 0.0F, static_cast<float>(layer.width), static_cast<float>(layer.height)};
     }
 
+    if (layer.chunks.empty()) {
+        return {};
+    }
+
     const auto cellsOf = [](const Layer::Chunk& chunk) { return math::Rect2D{static_cast<float>(chunk.x), static_cast<float>(chunk.y), static_cast<float>(chunk.width), static_cast<float>(chunk.height)}; };
     math::Rect2D bounds = cellsOf(layer.chunks.front());
     for (const Layer::Chunk& chunk : layer.chunks) {
