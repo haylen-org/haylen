@@ -6,9 +6,11 @@
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/gpu/Surface.hpp"
+#include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/platform/Display.hpp"
 #include "haylen/platform/Displays.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/platform/Output.hpp"
 #include "haylen/platform/Outputs.hpp"
 #include "runtime/Process.hpp"
 #include "runtime/headless/Device.hpp"
@@ -243,15 +245,17 @@ TEST_F(DisplayTest, ShowsAnOutputOnAnotherDisplay) {
     EXPECT_EQ(presented->draws, 1);
     EXPECT_FLOAT_EQ(presented->clear.b, 0x30 / 255.0F);
 
-    // A surface that resizes gives the output a target of its size, and one that goes away hides the output until it comes back.
+    // A surface that resizes gives the output a target of its size, and one that goes away hides the output until it comes back with the same target, which keeps its picture.
     fixture.runLua("heard = {}");
     report(fixture, 640, 512);
+    const haylen::graphics::RenderTarget target = fixture.engine().getOutputs().getAll().front()->getTarget();
     fixture.device().setOutputReport(1, {});
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::OutputChanged, .output = 1});
     EXPECT_TRUE(fixture.device().getGpu().getAddedSurfaces().empty());
     report(fixture, 640, 512);
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return output.width .. ' ' .. table.concat(heard, ', ')"), "640 outputResized 640, outputHidden , outputShown 640");
+    EXPECT_TRUE(fixture.engine().getOutputs().getAll().front()->getTarget() == target);
 
     // The pointer over the output reaches the app in its points, apart from the input of the window.
     fixture.runLua("heard = {}");

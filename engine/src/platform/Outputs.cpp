@@ -182,7 +182,9 @@ void Outputs::show(Output& output, const gpu::Surface& surface, float scale, boo
     const bool resized = size != output.surfaceSize;
     output.surfaceSize = size;
     output.scale = scale;
-    if (resized) {
+
+    // An output that comes back at its size keeps its target, so the picture that the app drew shows again.
+    if (!output.target.isValid() || output.target.getSize() != size) {
         output.target = graphics.createRenderTarget(surface.size.width, surface.size.height);
     }
 
