@@ -72,12 +72,12 @@ void PathTessellation::buildFill(FillBuild& fill, float pixel, PolygonMesh& poly
     const math::Rect2D bounds = math::Geometry2D::bounds(outlines.points);
     const std::uint32_t white = math::Color::white().toRgba8();
     if (isSimple(outlines)) {
-        polygons.build(outlines.points, outlines.counts, white, pixel);
+        polygons.build(outlines.points, outlines.counts, white, pixel, {});
     } else {
         const double extent = std::max({std::fabs(static_cast<double>(bounds.getLeft())), std::fabs(static_cast<double>(bounds.getRight())), std::fabs(static_cast<double>(bounds.getTop())), std::fabs(static_cast<double>(bounds.getBottom())), 1.0});
         const double scale = std::min(kGridSteps / static_cast<double>(pixel), kGridLimit / extent);
         resolveOutlines(outlines, fill.rule, scale);
-        polygons.build(simplePoints, simpleCounts, white, pixel);
+        polygons.build(simplePoints, simpleCounts, white, pixel, {});
     }
 
     triangles.vertices.assign(polygons.getVertices().begin(), polygons.getVertices().end());
@@ -284,7 +284,7 @@ void PathTessellation::buildStroke(StrokeBuild& stroke, const Stroke& value, flo
     for (std::size_t outline = 0; outline < outlines.counts.size(); ++outline) {
         const std::uint32_t count = outlines.counts[outline];
         white.closed = outlines.closed[outline] != 0;
-        strokes.build(std::span(outlines.points).subspan(first, count), white, pixel, textureSize);
+        strokes.build(std::span(outlines.points).subspan(first, count), white, pixel, textureSize, {});
         first += count;
 
         const auto base = static_cast<std::uint32_t>(triangles.vertices.size());

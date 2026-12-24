@@ -64,7 +64,7 @@ int StrokeBuilder::arcSteps(float angle, float half) const noexcept {
     return std::max(static_cast<int>(steps), 1);
 }
 
-void StrokeBuilder::build(std::span<const math::Vec2> points, const Stroke& stroke, float pixelSize, math::Vec2 textureSize) {
+void StrokeBuilder::build(std::span<const math::Vec2> points, const Stroke& stroke, float pixelSize, math::Vec2 textureSize, EdgeColor2D edgeColor) {
     validate(points, stroke);
     vertices.clear();
     indices.clear();
@@ -72,6 +72,7 @@ void StrokeBuilder::build(std::span<const math::Vec2> points, const Stroke& stro
     cap = stroke.cap;
     miterLimit = stroke.miterLimit;
     pixel = std::max(pixelSize, 1e-6F);
+    edges = edgeColor;
 
     collect(points, stroke);
 
@@ -344,12 +345,9 @@ void StrokeBuilder::addEndCap(const Node& node, math::Vec2 direction) {
 void StrokeBuilder::emit(const Section& section) {
     const float core = std::max(section.half - pixel * 0.5F, 0.0F);
     const float outer = core + pixel;
-    math::Color full = section.color;
-    full.a *= std::min(1.0F, 2.0F * section.half / pixel) * section.fade;
-    math::Color edge = section.color;
-    edge.a = 0.0F;
-    const std::uint32_t solid = full.toRgba8();
-    const std::uint32_t clear = edge.toRgba8();
+    const float share = std::min(1.0F, 2.0F * section.half / pixel) * section.fade;
+    const std::uint32_t solid = edges.fade(section.color, share).toRgba8();
+    const std::uint32_t clear = edges.clear(solid);
     const float u = section.distance * textureScale;
 
     const auto base = static_cast<std::uint32_t>(vertices.size());

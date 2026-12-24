@@ -137,7 +137,7 @@ TEST(PolygonMesh2DTest, FadesTheEdgeOverOnePixelAtEveryScale) {
     PolygonMesh mesh;
     for (const std::vector<haylen::math::Vec2>* outline : {&square, &reversed}) {
         for (const float pixel : {0.25F, 1.0F, 3.0F}) {
-            mesh.build(*outline, four, color, pixel);
+            mesh.build(*outline, four, color, pixel, {});
             const std::vector<GpuVertex>& vertices = mesh.getVertices();
             ASSERT_EQ(vertices.size(), 8U);
             EXPECT_EQ(mesh.getIndices().size(), 6U + 4U * 6U);
@@ -159,7 +159,7 @@ TEST(PolygonMesh2DTest, FadesTheEdgeOverOnePixelAtEveryScale) {
     // The corner of a spike moves its fringe no further than the miter limit allows.
     const std::vector<haylen::math::Vec2> spike{{0.0F, 0.0F}, {100.0F, 1.0F}, {0.0F, 2.0F}};
     const std::array<std::uint32_t, 1> three{3};
-    mesh.build(spike, three, color, 1.0F);
+    mesh.build(spike, three, color, 1.0F, {});
     EXPECT_LE(std::hypot(mesh.getVertices()[3].position[0] - 100.0F, mesh.getVertices()[3].position[1] - 1.0F), 1.0001F);
 }
 
@@ -169,7 +169,7 @@ TEST(PolygonMesh2DTest, FadesHolesAndJoinsPiecesWithoutASeam) {
     const std::array<std::uint32_t, 2> counts{4, 4};
     const std::uint32_t color = haylen::math::Color::white().toRgba8();
     PolygonMesh mesh;
-    mesh.build(holed, counts, color, 2.0F);
+    mesh.build(holed, counts, color, 2.0F, {});
     const std::vector<GpuVertex>& vertices = mesh.getVertices();
     ASSERT_EQ(vertices.size(), 16U);
     EXPECT_EQ(mesh.getIndices().size(), 8U * 3U + 8U * 6U);
@@ -183,7 +183,7 @@ TEST(PolygonMesh2DTest, FadesHolesAndJoinsPiecesWithoutASeam) {
 
     // The pieces meet along x = 10, where neither fades, and their corners on it slide along it instead of moving off it.
     const std::vector<haylen::math::Vec2> pieces{{0.0F, 0.0F}, {10.0F, 0.0F}, {10.0F, 10.0F}, {0.0F, 10.0F}, {10.0F, 0.0F}, {20.0F, 0.0F}, {20.0F, 10.0F}, {10.0F, 10.0F}};
-    mesh.build(pieces, counts, color, 2.0F);
+    mesh.build(pieces, counts, color, 2.0F, {});
     EXPECT_EQ(mesh.getIndices().size(), 4U * 3U + 6U * 6U);
 
     for (const std::size_t corner : {1U, 2U, 4U, 7U}) {

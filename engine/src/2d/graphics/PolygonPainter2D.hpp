@@ -2,6 +2,7 @@
 
 #include <optional>
 
+#include "2d/graphics/EdgeColor2D.hpp"
 #include "2d/graphics/PathTessellation.hpp"
 #include "2d/graphics/PolygonTessellation2D.hpp"
 #include "haylen/2d/graphics/Box2D.hpp"
@@ -66,10 +67,14 @@ class PolygonPainter2D final {
     [[nodiscard]] static bool isOpaque(const math::Color& color, const graphics::Gradient* gradient) noexcept;
 
     // Returns the bands of a fill up to an edge at the distance, which fades over twice the half.
-    [[nodiscard]] static PolygonTessellation2D::Bands getFill(float distance, float half, math::Color color) noexcept;
+    [[nodiscard]] static PolygonTessellation2D::Bands getFill(float distance, float half, math::Color color, EdgeColor2D edges) noexcept;
 
     // Returns the bands of a fill with a solid border inside an edge at the distance, or of the border alone around a clear fill.
-    [[nodiscard]] static PolygonTessellation2D::Bands getBody(float distance, float width, float half, math::Color fill, math::Color border) noexcept;
+    [[nodiscard]] static PolygonTessellation2D::Bands getBody(float distance, float width, float half, math::Color fill, math::Color border, EdgeColor2D edges) noexcept;
+
+    // Draw the fill, or the fill with its border, whose edges fade as the blend of the draw takes them.
+    void paintFill(const Place& place, float distance, float half, math::Color color, const graphics::Texture& texture, const DrawOrder& order);
+    void paintBody(const Place& place, float distance, float width, float half, math::Color fill, math::Color border, const DrawOrder& order);
 
     void paint(const Place& place, const PolygonTessellation2D::Bands& bands, const graphics::Texture& texture, const DrawOrder& order);
 

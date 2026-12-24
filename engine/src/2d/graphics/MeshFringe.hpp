@@ -5,6 +5,7 @@
 #include <span>
 #include <vector>
 
+#include "2d/graphics/EdgeColor2D.hpp"
 #include "2d/graphics/GpuVertex.hpp"
 #include "haylen/math/Vec2.hpp"
 
@@ -13,8 +14,8 @@ namespace haylen::graphics2d {
 // Fades the outline of a mesh over one pixel, as the edges of every other shape fade. The outline is every edge that only one triangle holds, where vertices at the same place count as one, so the seams of a mesh whose triangles keep vertices of their own stay inside it. The outline moves half a pixel in, carrying the vertices on it, and a fringe fades from it to nothing half a pixel outside, in the colors and texture coordinates of its vertices. The storage stays from mesh to mesh, so a mesh drawn every frame allocates nothing once it has grown.
 class MeshFringe final {
   public:
-    // Replaces the vertices and indices with the mesh and the fringe of its outline, where `pixel` is the size of one pixel in the units of the vertices.
-    void build(std::span<const GpuVertex> meshVertices, std::span<const std::uint32_t> meshIndices, float pixel);
+    // Replaces the vertices and indices with the mesh and the fringe of its outline, where `pixel` is the size of one pixel in the units of the vertices and `edgeColor` how their colors fade.
+    void build(std::span<const GpuVertex> meshVertices, std::span<const std::uint32_t> meshIndices, float pixel, EdgeColor2D edgeColor);
 
     [[nodiscard]] const std::vector<GpuVertex>& getVertices() const noexcept {
         return vertices;
@@ -48,7 +49,7 @@ class MeshFringe final {
     void collectEdges(std::span<const GpuVertex> meshVertices, std::span<const std::uint32_t> meshIndices);
     void findOutline();
     void placeCorners(float half);
-    void addFringe(std::span<const GpuVertex> meshVertices);
+    void addFringe(std::span<const GpuVertex> meshVertices, EdgeColor2D edgeColor);
 
     std::vector<Edge> edges;
     std::vector<Edge> outline;

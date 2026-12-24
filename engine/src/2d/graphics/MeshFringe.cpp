@@ -23,7 +23,7 @@ math::Vec2 MeshFringe::positionOf(const GpuVertex& vertex) noexcept {
     return {vertex.position[0], vertex.position[1]};
 }
 
-void MeshFringe::build(std::span<const GpuVertex> meshVertices, std::span<const std::uint32_t> meshIndices, float pixel) {
+void MeshFringe::build(std::span<const GpuVertex> meshVertices, std::span<const std::uint32_t> meshIndices, float pixel, EdgeColor2D edgeColor) {
     collectEdges(meshVertices, meshIndices);
     findOutline();
     FrameStorage::reserveFor(vertices, meshVertices.size() + outline.size() * 2);
@@ -31,7 +31,7 @@ void MeshFringe::build(std::span<const GpuVertex> meshVertices, std::span<const 
     FrameStorage::reserveFor(indices, meshIndices.size() + outline.size() * 6);
     indices.assign(meshIndices.begin(), meshIndices.end());
     placeCorners(pixel * 0.5F);
-    addFringe(meshVertices);
+    addFringe(meshVertices, edgeColor);
 }
 
 // Every edge of a triangle with an area, with its normal turned away from the third vertex of the triangle.
@@ -113,7 +113,7 @@ void MeshFringe::placeCorners(float half) {
 }
 
 // The outline moves half a pixel in, and every edge of it gains a fringe whose outer side fades to nothing half a pixel out.
-void MeshFringe::addFringe(std::span<const GpuVertex> meshVertices) {
+void MeshFringe::addFringe(std::span<const GpuVertex> meshVertices, EdgeColor2D edgeColor) {
     for (GpuVertex& vertex : vertices) {
         if (const Corner* corner = findCorner(vertex); corner != nullptr) {
             vertex.position[0] -= corner->offset.x;
@@ -129,7 +129,7 @@ void MeshFringe::addFringe(std::span<const GpuVertex> meshVertices) {
             const Corner& corner = *findCorner(meshVertices[point]);
             outer.position[0] = meshVertices[point].position[0] + corner.offset.x;
             outer.position[1] = meshVertices[point].position[1] + corner.offset.y;
-            outer.color &= 0x00FFFFFFU;
+            outer.color = edgeColor.clear(outer.color);
             vertices.push_back(outer);
         }
 

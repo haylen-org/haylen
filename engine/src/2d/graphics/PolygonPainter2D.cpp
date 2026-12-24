@@ -41,30 +41,37 @@ bool PolygonPainter2D::isOpaque(const math::Color& color, const graphics::Gradie
     return std::ranges::all_of(gradient->getStops(), [](const graphics::Gradient::Stop& stop) { return stop.color.a >= 1.0F; });
 }
 
-PolygonTessellation2D::Bands PolygonPainter2D::getFill(float distance, float half, math::Color color) noexcept {
+PolygonTessellation2D::Bands PolygonPainter2D::getFill(float distance, float half, math::Color color, EdgeColor2D edges) noexcept {
     PolygonTessellation2D::Bands bands;
-    bands.add(distance + half, color.withAlpha(0.0F));
+    bands.add(distance + half, edges.fade(color, 0.0F));
     bands.add(distance - half, color);
     return bands;
 }
 
-// The colors of the vertices are straight, so an edge that fades to nothing keeps the color it fades from. A border thinner than the fade never reaches its color, and takes its share of it over the fill.
-PolygonTessellation2D::Bands PolygonPainter2D::getBody(float distance, float width, float half, math::Color fill, math::Color border) noexcept {
+// A border thinner than the fade never reaches its color, and takes its share of it over the fill.
+PolygonTessellation2D::Bands PolygonPainter2D::getBody(float distance, float width, float half, math::Color fill, math::Color border, EdgeColor2D edges) noexcept {
     if (!(width > 0.0F)) {
-        return getFill(distance, half, fill);
+        return getFill(distance, half, fill, edges);
     }
 
     const float share = std::min(width / (2.0F * half), 1.0F);
-    const float alpha = fill.a * (1.0F - share) + border.a * share;
-    const float weight = alpha > 0.0F ? border.a * share / alpha : 0.0F;
-    const math::Color line = math::Color::lerp(fill, border, weight).withAlpha(alpha);
+    const math::Color line = edges.cover(fill, border, share);
+    const math::Color clear = edges.fade(line, 0.0F);
     const float middle = width * 0.5F;
     PolygonTessellation2D::Bands bands{.filled = fill.a > 0.0F};
-    bands.add(distance + half, line.withAlpha(0.0F));
+    bands.add(distance + half, clear);
     bands.add(distance - std::min(half, middle), line);
     bands.add(distance - std::max(width - half, middle), line);
-    bands.add(distance - width - half, bands.filled ? fill : line.withAlpha(0.0F));
+    bands.add(distance - width - half, bands.filled ? fill : clear);
     return bands;
+}
+
+void PolygonPainter2D::paintFill(const Place& place, float distance, float half, math::Color color, const graphics::Texture& texture, const DrawOrder& order) {
+    paint(place, getFill(distance, half, color, EdgeColor2D(order.blend)), texture, order);
+}
+
+void PolygonPainter2D::paintBody(const Place& place, float distance, float width, float half, math::Color fill, math::Color border, const DrawOrder& order) {
+    paint(place, getBody(distance, width, half, fill, border, EdgeColor2D(order.blend)), state.white, order);
 }
 
 void PolygonPainter2D::paint(const Place& place, const PolygonTessellation2D::Bands& bands, const graphics::Texture& texture, const DrawOrder& order) {
@@ -79,14 +86,14 @@ void PolygonPainter2D::drawShape(const Shape& shape, const DrawOrder& order) {
     const float half = std::max(place.pixel, shape.softness) * 0.5F;
     const float width = std::min(shape.borderWidth, std::min(place.size.x, place.size.y) * 0.5F);
     if (!shape.texture.isValid()) {
-        paint(place, getBody(0.0F, width, half, shape.color, shape.borderColor), state.white, order);
+        paintBody(place, 0.0F, width, half, shape.color, shape.borderColor, order);
         return;
     }
 
     const float inset = shape.borderColor.a >= 1.0F ? width * 0.5F : width;
-    paint(place, getFill(-inset, half, shape.color), shape.texture, order);
+    paintFill(place, -inset, half, shape.color, shape.texture, order);
     if (width > 0.0F && shape.borderColor.a > 0.0F) {
-        paint(place, getBody(0.0F, width, half, math::Color::transparent(), shape.borderColor), state.white, order);
+        paintBody(place, 0.0F, width, half, math::Color::transparent(), shape.borderColor, order);
     }
 }
 
@@ -139,7 +146,7 @@ void PolygonPainter2D::drawBody(const Place& place, const math::Rect2D& rect, co
     const bool solid = border.style == Box2D::BorderStyle::Solid;
     if (!box.background.gradient && border.gradient == nullptr && solid) {
         if (color.a > 0.0F || border.isVisible()) {
-            paint(place, getBody(border.outer, border.width, half, color, border.color), state.white, order);
+            paintBody(place, border.outer, border.width, half, color, border.color, order);
         }
 
         return;
@@ -152,12 +159,12 @@ void PolygonPainter2D::drawBody(const Place& place, const math::Rect2D& rect, co
 
     if (box.background.gradient) {
         openMask(place, Renderer2D::MaskMode::Inside, order);
-        paint(place, getFill(edge, half, math::Color::white()), state.white, getInnerOrder(order));
+        paintFill(place, edge, half, math::Color::white(), state.white, getInnerOrder(order));
         endMaskShape();
         fillGradient(place, rect, *box.background.gradient, border.outer, getInnerOrder(order));
         renderer.popMask();
     } else if (color.a > 0.0F) {
-        paint(place, getFill(edge, half, color), state.white, order);
+        paintFill(place, edge, half, color, state.white, order);
     }
 
     drawLine(place, rect, border, order);
@@ -183,7 +190,7 @@ void PolygonPainter2D::drawLine(const Place& place, const math::Rect2D& area, co
 // The dashes run along the middle of the line, a whole number of them around the polygon with gaps that take up what is left, and half a gap at the start and the end of the outline. A dot is a dash without a length between two round caps.
 void PolygonPainter2D::strokeLine(const Place& place, const Line& line, math::Color color, const DrawOrder& order) {
     if (line.style == Box2D::BorderStyle::Solid) {
-        paint(place, getBody(line.outer, line.width, place.pixel * 0.5F, math::Color::transparent(), color), state.white, order);
+        paintBody(place, line.outer, line.width, place.pixel * 0.5F, math::Color::transparent(), color, order);
         return;
     }
 
@@ -207,7 +214,7 @@ void PolygonPainter2D::strokeLine(const Place& place, const Line& line, math::Co
     const float drawn = std::min(dash, step);
     const std::array<float, 2> pattern{drawn, step - drawn};
     const Stroke stroke{.width = line.width, .color = color, .cap = dotted ? Stroke::Cap::Round : Stroke::Cap::Butt, .closed = true, .dashes = pattern, .dashOffset = drawn + pattern[1] * 0.5F};
-    state.strokes.build(outline, stroke, place.pixel, state.white.getSize());
+    state.strokes.build(outline, stroke, place.pixel, state.white.getSize(), EdgeColor2D(order.blend));
     state.addPlacedMesh(state.white, state.strokes.getVertices(), state.strokes.getIndices(), place.placement, order, place.standing);
 }
 
@@ -225,19 +232,18 @@ void PolygonPainter2D::drawOuterShadow(const Place& place, const Box2D::Shadow& 
     const DrawOrder inner = getInnerOrder(order);
     if (!covered) {
         openMask(place, Renderer2D::MaskMode::Outside, order);
-        paint(place, getFill(edge, half, math::Color::white()), state.white, inner);
+        paintFill(place, edge, half, math::Color::white(), state.white, inner);
         endMaskShape();
     }
 
     Place cast = place;
     cast.placement = math::Transform2D::translation(shadow.offset) * place.placement;
-    const PolygonTessellation2D::Bands bands = getFill(edge + shadow.spread, half, shadow.color);
     if (shadow.blur > 0.0F) {
         renderer.beginGroup({.order = covered ? placeGroup(place, order) : inner, .filter = {.blur = shadow.blur * 0.5F / BlurPyramid2D::kDeviation}});
-        paint(cast, bands, state.white, inner);
+        paintFill(cast, edge + shadow.spread, half, shadow.color, state.white, inner);
         renderer.endGroup();
     } else {
-        paint(cast, bands, state.white, covered ? order : inner);
+        paintFill(cast, edge + shadow.spread, half, shadow.color, state.white, covered ? order : inner);
     }
 
     if (!covered) {
@@ -250,7 +256,7 @@ void PolygonPainter2D::drawInnerShadow(const Place& place, const math::Rect2D& c
     const float half = place.pixel * 0.5F;
     const DrawOrder inner = getInnerOrder(order);
     openMask(place, Renderer2D::MaskMode::Inside, order);
-    paint(place, getFill(edge, half, math::Color::white()), state.white, inner);
+    paintFill(place, edge, half, math::Color::white(), state.white, inner);
     endMaskShape();
     renderer.drawRect(cover.expanded(2.0F * place.pixel), shadow.color, inner);
 
@@ -260,15 +266,14 @@ void PolygonPainter2D::drawInnerShadow(const Place& place, const math::Rect2D& c
     erased.blend = graphics::BlendMode::Type::Erase;
     Place cast = place;
     cast.placement = math::Transform2D::translation(shadow.offset) * place.placement;
-    const PolygonTessellation2D::Bands bands = getFill(edge - shadow.spread, half, math::Color::white());
     tint = state.tint;
     state.tint = math::Color::white();
     if (shadow.blur > 0.0F) {
         renderer.beginGroup({.order = erased, .filter = {.blur = shadow.blur * 0.5F / BlurPyramid2D::kDeviation}});
-        paint(cast, bands, state.white, inner);
+        paintFill(cast, edge - shadow.spread, half, math::Color::white(), state.white, inner);
         renderer.endGroup();
     } else {
-        paint(cast, bands, state.white, erased);
+        paintFill(cast, edge - shadow.spread, half, math::Color::white(), state.white, erased);
     }
 
     state.tint = tint;

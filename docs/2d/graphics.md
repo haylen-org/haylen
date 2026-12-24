@@ -465,6 +465,7 @@ Polygons are tessellated instead, since their edges are straight. The fill stops
 - The outlines of a shape fill by the nonzero rule. `math::Triangulator` (`engine/src/math/Triangulator.cpp`) finds the outline around every outline, so an outline wound opposite to the one around it is a hole. It joins every hole to the outline around it through a bridge to a vertex the hole sees, and clips the joined ring one ear at a time.
 - The edge of a hole fades into the hole. An edge that two outlines share, such as the edge between two convex pieces or two chunks of a terrain, gets no fringe. The fills of both outlines reach it, and a corner on it slides along it, so the pieces join without a seam.
 - The triangulator, the edges and the vertices keep their storage in the renderer, so a shape drawn every frame allocates nothing once its buffers have grown.
+- The fringe keeps the color of the shape and loses its alpha, since the blends weigh a color by its alpha. The blend `premultiplied` adds the color as it is, so there every channel fades with the alpha. `EdgeColor2D` (`engine/src/2d/graphics/EdgeColor2D.hpp`) holds this rule for polygons, meshes, strokes and paths alike.
 
 Strokes of `graphics2d.drawStroke`, `Renderer2D::drawStroke` in C++, and the outlines and curves of [paths](#paths) are tessellated the same way by `StrokeBuilder` (`engine/src/2d/graphics/StrokeBuilder.cpp`):
 

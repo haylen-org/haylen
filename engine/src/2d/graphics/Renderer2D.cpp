@@ -16,6 +16,7 @@
 
 #include "2d/graphics/BoxInstance.hpp"
 #include "2d/graphics/CompositeLook.hpp"
+#include "2d/graphics/EdgeColor2D.hpp"
 #include "2d/graphics/FrameStorage.hpp"
 #include "2d/graphics/FrameSubmitter.hpp"
 #include "2d/graphics/PathTessellation.hpp"
@@ -797,7 +798,7 @@ void Renderer2D::addMesh(const graphics::Texture& texture, std::span<const MeshV
         return;
     }
 
-    state->meshFringe.build(packed, indices, state->getPixelSize());
+    state->meshFringe.build(packed, indices, state->getPixelSize(), EdgeColor2D(order.blend));
     state->addMesh(used, state->meshFringe.getVertices(), state->meshFringe.getIndices(), order);
 }
 
@@ -807,7 +808,7 @@ void Renderer2D::drawStroke(std::span<const math::Vec2> points, const Stroke& st
     }
 
     const graphics::Texture& used = stroke.texture.isValid() ? stroke.texture : state->white;
-    state->strokes.build(points, stroke, state->getPixelSize(), used.getSize());
+    state->strokes.build(points, stroke, state->getPixelSize(), used.getSize(), EdgeColor2D(order.blend));
     state->addMesh(used, state->strokes.getVertices(), state->strokes.getIndices(), order);
 }
 
@@ -1176,7 +1177,7 @@ void Renderer2D::drawPolygon(std::span<const math::Vec2> points, std::span<const
     }
 
     PolygonMesh& polygon = state->polygons;
-    polygon.build(points, counts, color.toRgba8(), state->getPixelSize());
+    polygon.build(points, counts, color.toRgba8(), state->getPixelSize(), EdgeColor2D(order.blend));
     state->addMesh(state->white, polygon.getVertices(), polygon.getIndices(), order);
 }
 

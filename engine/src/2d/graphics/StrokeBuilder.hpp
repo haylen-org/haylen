@@ -5,6 +5,7 @@
 #include <span>
 #include <vector>
 
+#include "2d/graphics/EdgeColor2D.hpp"
 #include "2d/graphics/GpuVertex.hpp"
 #include "haylen/2d/graphics/Stroke.hpp"
 #include "haylen/math/Color.hpp"
@@ -19,8 +20,8 @@ class StrokeBuilder final {
     static constexpr int kMaxArcSteps = 64;
     static constexpr float kMinStep = 1e-6F;
 
-    // Replaces the vertices and indices with the triangles of the stroke, where `pixelSize` is the length of one pixel of the destination in the units of the points and `textureSize` the size of the texture in pixels. Throws `std::invalid_argument` for a stroke whose values cannot draw.
-    void build(std::span<const math::Vec2> points, const Stroke& stroke, float pixelSize, math::Vec2 textureSize);
+    // Replaces the vertices and indices with the triangles of the stroke, where `pixelSize` is the length of one pixel of the destination in the units of the points `textureSize` the size of the texture in pixels and `edgeColor` how the colors fade. Throws `std::invalid_argument` for a stroke whose values cannot draw.
+    void build(std::span<const math::Vec2> points, const Stroke& stroke, float pixelSize, math::Vec2 textureSize, EdgeColor2D edgeColor);
 
     // Throws `std::invalid_argument` for a stroke through the points whose values cannot draw, as `build` does before it builds.
     static void validate(std::span<const math::Vec2> points, const Stroke& stroke);
@@ -78,6 +79,7 @@ class StrokeBuilder final {
     float miterLimit = 4.0F;
     float pixel = 1.0F;
     float textureScale = 0.0F;
+    EdgeColor2D edges;
     bool continues = false;
 };
 

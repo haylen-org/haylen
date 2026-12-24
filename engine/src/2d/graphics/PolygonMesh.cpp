@@ -20,13 +20,13 @@ math::Vec2 PolygonMesh::getOffset(math::Vec2 before, math::Vec2 after, float bef
     return offset.clampedLength(limit);
 }
 
-void PolygonMesh::build(std::span<const math::Vec2> points, std::span<const std::uint32_t> counts, std::uint32_t color, float pixel) {
+void PolygonMesh::build(std::span<const math::Vec2> points, std::span<const std::uint32_t> counts, std::uint32_t color, float pixel, EdgeColor2D edgeColor) {
     vertices.clear();
     indices.clear();
     triangulator.triangulate(points, counts);
     markFadingEdges(points, counts);
     findSharedEdges(points, counts);
-    addVertices(points, counts, color, pixel);
+    addVertices(points, counts, color, pixel, edgeColor);
 
     const std::vector<std::uint32_t>& triangles = triangulator.getTriangles();
     const auto fringes = static_cast<std::size_t>(std::ranges::count(fades, 1));
@@ -67,9 +67,9 @@ void PolygonMesh::markFadingEdges(std::span<const math::Vec2> points, std::span<
 }
 
 // Every point gives an inner vertex in the color, where the fill stops, and an outer one without alpha, where the fringe ends.
-void PolygonMesh::addVertices(std::span<const math::Vec2> points, std::span<const std::uint32_t> counts, std::uint32_t color, float pixel) {
+void PolygonMesh::addVertices(std::span<const math::Vec2> points, std::span<const std::uint32_t> counts, std::uint32_t color, float pixel, EdgeColor2D edgeColor) {
     const float half = pixel * 0.5F;
-    const std::uint32_t clear = color & 0x00FFFFFFU;
+    const std::uint32_t clear = edgeColor.clear(color);
     FrameStorage::reserveFor(vertices, points.size() * 2);
     std::uint32_t first = 0;
     for (const std::uint32_t count : counts) {

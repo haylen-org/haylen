@@ -17,7 +17,7 @@ TEST(MeshFringe2DTest, KeepsTheFringeOnACornerWhoseNormalsCancel) {
     const std::vector<std::uint32_t> indices{0, 1, 2, 3, 4, 5};
 
     MeshFringe fringe;
-    fringe.build(vertices, indices, 1.0F);
+    fringe.build(vertices, indices, 1.0F, {});
     ASSERT_GT(fringe.getIndices().size(), indices.size());
     for (const GpuVertex& vertex : fringe.getVertices()) {
         EXPECT_TRUE(std::isfinite(vertex.position[0]) && std::isfinite(vertex.position[1]));

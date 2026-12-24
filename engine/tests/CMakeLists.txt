@@ -24,6 +24,7 @@ set(HAYLEN_TEST_SOURCES
   2d/graphics/DistanceField2DTests.cpp
   2d/graphics/DrawList2DTests.cpp
   2d/graphics/DrawLists2DTests.cpp
+  2d/graphics/EdgeColor2DTests.cpp
   2d/graphics/Filter2DTests.cpp
   2d/graphics/GlassTests.cpp
   2d/graphics/GpuInstanceTests.cpp

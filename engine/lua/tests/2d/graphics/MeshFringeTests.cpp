@@ -27,7 +27,7 @@ class MeshFringe2DTest : public ::testing::Test {
 TEST_F(MeshFringe2DTest, FadesTheOutlineOverOnePixel) {
     const std::array<haylen::graphics2d::GpuVertex, 4> square{vertex(0.0F, 0.0F), vertex(10.0F, 0.0F), vertex(10.0F, 10.0F), vertex(0.0F, 10.0F)};
     const std::array<std::uint32_t, 6> triangles{0, 1, 2, 0, 2, 3};
-    fringe.build(square, triangles, 1.0F);
+    fringe.build(square, triangles, 1.0F, {});
     ASSERT_EQ(fringe.getVertices().size(), 4U + 4U * 2U);
     EXPECT_EQ(fringe.getIndices().size(), 6U + 4U * 6U);
     EXPECT_FLOAT_EQ(fringe.getVertices()[0].position[0], 0.5F);
@@ -42,7 +42,7 @@ TEST_F(MeshFringe2DTest, FadesTheOutlineOverOnePixel) {
 
     const std::array<haylen::graphics2d::GpuVertex, 6> apart{vertex(0.0F, 0.0F), vertex(10.0F, 0.0F), vertex(10.0F, 10.0F), vertex(0.0F, 0.0F), vertex(10.0F, 10.0F), vertex(0.0F, 10.0F)};
     const std::array<std::uint32_t, 6> separate{0, 1, 2, 3, 4, 5};
-    fringe.build(apart, separate, 1.0F);
+    fringe.build(apart, separate, 1.0F, {});
     EXPECT_EQ(fringe.getVertices().size(), 6U + 4U * 2U);
 }
 
