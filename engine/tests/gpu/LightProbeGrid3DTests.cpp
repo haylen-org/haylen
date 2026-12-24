@@ -153,7 +153,7 @@ TEST_P(GpuLightProbeGrid3DTest, SumsTheReflectionsInAClosedRoom) {
     }
 }
 
-// The wall between two rooms keeps the light of one out of the other, though the probes on both sides of it stand around the surfaces of the dark one.
+// The wall between two rooms keeps the light of one out of the other, though the probes on both sides of it stand around the surfaces of the dark one: the wall itself, and the floor right beside it, which the probes of the lit room see only a hand behind the wall.
 TEST_P(GpuLightProbeGrid3DTest, KeepsTheLightOfARoomBehindItsWalls) {
     const Material3D matte = makeMatte({0.5F, 0.5F, 0.5F, 1.0F});
     addBox(*world, {6.0F, 3.0F, 3.0F}, {}, matte, true);
@@ -161,7 +161,7 @@ TEST_P(GpuLightProbeGrid3DTest, KeepsTheLightOfARoomBehindItsWalls) {
     addBox(*world, {0.1F, 2.8F, 2.8F}, {-2.9F, 0.0F, 0.0F}, makeMatte({0.5F, 0.5F, 0.5F, 1.0F}, {4.0F, 4.0F, 4.0F, 1.0F}));
     static_cast<void>(world->addLightProbeGrid({.size = {5.6F, 2.6F, 2.6F}, .counts = {8, 4, 4}, .update = lighting3d::LightProbeGrid3D::Update::Live}));
 
-    // Each view stands at the far end of its room and looks at the wall between them.
+    // The first two views stand at the far end of their room and look at the wall between them, and the last one looks down at the floor beside the wall.
     View lit{.world = world, .camera = camera, .target = target};
     lit.camera.position = {-2.6F, 0.0F, 0.0F};
     lit.camera.rotation = math::Quat::lookRotation({1.0F, 0.0F, 0.0F}, math::Vec3::up());
@@ -170,12 +170,22 @@ TEST_P(GpuLightProbeGrid3DTest, KeepsTheLightOfARoomBehindItsWalls) {
     const float bright = getMean(readTargetLight()).x;
     ASSERT_GT(bright, 0.1F);
 
-    views.front().camera.position = {2.6F, 0.0F, 0.0F};
-    views.front().camera.rotation = math::Quat::lookRotation({-1.0F, 0.0F, 0.0F}, math::Vec3::up());
-    rest();
-    const graphics::Device::TargetLight dark = readTargetLight();
-    for (int block = 0; block < 16; ++block) {
-        EXPECT_LT(getMean(dark, block % 4, block / 4).x, bright * 0.02F) << block % 4 << ", " << block / 4;
+    struct Sight {
+        const char* name;
+        math::Vec3 position;
+        math::Vec3 forward;
+        math::Vec3 up;
+    };
+
+    for (const Sight& sight : {Sight{"wall", {2.6F, 0.0F, 0.0F}, {-1.0F, 0.0F, 0.0F}, math::Vec3::up()}, Sight{"floor", {0.2F, -1.2F, 0.0F}, {0.0F, -1.0F, 0.0F}, math::Vec3::right()}}) {
+        SCOPED_TRACE(sight.name);
+        views.front().camera.position = sight.position;
+        views.front().camera.rotation = math::Quat::lookRotation(sight.forward, sight.up);
+        rest();
+        const graphics::Device::TargetLight dark = readTargetLight();
+        for (int block = 0; block < 16; ++block) {
+            EXPECT_LT(getMean(dark, block % 4, block / 4).x, bright * 0.02F) << block % 4 << ", " << block / 4;
+        }
     }
 }
 

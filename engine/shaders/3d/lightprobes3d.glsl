@@ -1,5 +1,5 @@
-// The programs of the grids of light probes that follow their world. `lightprobes3d_trace` sends rays from each probe through the scene of its world and lights what they meet with the lights, with what it sends out itself and with the light that the grid gathered before, so the light goes around one more corner in every pass. `lightprobes3d_march` sends the rays of the wide levels of a grid through the volume of voxels of a view instead, whose light already went around the corners, so their price stays the same however large the world is. `lightprobes3d_fold` folds the light and the distances of the rays into the state of the probes, `lightprobes3d_move` brings the light along when a grid moves, and `lightprobes3d_light` and `lightprobes3d_sight` draw that state into the pages that every surface reads.
-// A trace reads eight storage buffers, the most that a device promises. A program that needs a ninth reads the light and the distances of the grid from the pages, which hold them too, instead of the state.
+// The programs of the grids of light probes that follow their world. `lightprobes3d_trace` sends rays from each probe through the scene of its world and lights what they meet with the lights, with what it sends out itself and with the light that the grid gathered before, so the light goes around one more corner in every pass. `lightprobes3d_march` sends the rays of the wide levels of a grid through the volume of voxels of a view instead, whose light already went around the corners, so their price stays the same however large the world is. `lightprobes3d_fold` folds the light and the nearness of the rays into the state of the probes, `lightprobes3d_move` brings the light along when a grid moves, and `lightprobes3d_light` and `lightprobes3d_sight` draw that state into the pages that every surface reads.
+// A trace reads eight storage buffers, the most that a device promises. A program that needs a ninth reads the light and the nearness of the grid from the pages, which hold them too, instead of the state.
 @include haylen/screen.glsl
 @include haylen/tone.glsl
 @include haylen/3d/brdf3d.glsl
@@ -31,7 +31,7 @@ layout(binding=0) uniform lightprobes3d_params {
     vec4 grid_irradiance[9];
 };
 
-// The vectors of the state of a probe: the light that feeds the next pass, the light that shows, the distances that it sees in 64 cells of an octahedron, each the mean and the mean of the squares as half floats, and the share of its rays that met the back of a surface with the weight of the probe and the passes that its light and its distances took since the probe came to its place, up to `kProbeGrown`.
+// The vectors of the state of a probe: the light that feeds the next pass, the light that shows, the nearness of what it sees in 64 cells of an octahedron, each the mean and the mean of the squares as half floats, and the share of its rays that met the back of a surface with the weight of the probe and the passes that its light and its nearness took since the probe came to its place, up to `kProbeGrown`.
 const int kProbeVectors = 31;
 const int kProbeShown = 7;
 const int kProbeSeen = 14;
@@ -185,8 +185,8 @@ float probe_weigh(vec3 cell, ivec3 probe, int first, vec3 place, vec3 normal) {
     vec3 way = place - vec3(probe) * cell;
     ivec2 corner = min(ivec2(haylen_probe_place(way) * 8.0), ivec2(7));
     int seen = corner.y * 8 + corner.x;
-    vec2 distances = unpackHalf2x16(probe_held[first + kProbeSeen + seen / 4][seen % 4]);
-    return near.x * near.y * near.z * haylen_probe_sight(distances, length(way) / haylen_probe_reach(cell)) * haylen_probe_facing(way, normal);
+    vec2 nearness = unpackHalf2x16(probe_held[first + kProbeSeen + seen / 4][seen % 4]);
+    return near.x * near.y * near.z * haylen_probe_sight(nearness, length(way) / haylen_probe_reach(cell)) * haylen_probe_facing(way, normal);
 }
 
 // The light that a level of the grid holds for a surface at a point, as the surfaces of the views read it, with the share of the level. A grid of several levels fades each one over its last cells, and any other grid fades outside its box.
@@ -423,7 +423,7 @@ void main() {
         backs += found.a < 0.0 ? 1.0 : 0.0;
 
         // The rays close to the middle of a cell tell what it sees, and the others count only where none came close.
-        float seen = min(abs(found.a) / reach, 1.0);
+        float seen = haylen_probe_nearness(abs(found.a) / reach);
         for (int cell = 0; cell < 4; ++cell) {
             float facing = max(dot(direction, cells[cell]), 0.0);
             float weight = pow(facing, 32.0) + 1e-6 * facing;
@@ -440,13 +440,13 @@ void main() {
     }
     barrier();
 
-    // The distances change with the place of things alone, so they take the slow share.
-    uvec4 distances = probe_state[first + kProbeSeen + part];
+    // The nearness changes with the place of things alone, so it takes the slow share.
+    uvec4 nearness = probe_state[first + kProbeSeen + part];
     for (int cell = 0; cell < 4; ++cell) {
         vec2 seen = sums[cell] / max(weights[cell], 1e-12);
-        distances[cell] = packHalf2x16(mix(unpackHalf2x16(distances[cell]), seen, seen_share));
+        nearness[cell] = packHalf2x16(mix(unpackHalf2x16(nearness[cell]), seen, seen_share));
     }
-    probe_state[first + kProbeSeen + part] = distances;
+    probe_state[first + kProbeSeen + part] = nearness;
     if (part > 0) {
         return;
     }
@@ -641,18 +641,19 @@ void main() {
     }
     probe_moved[first + kMoveInfo] = floatBitsToUint(info);
 
-    float scale = haylen_probe_reach(old_cell) / haylen_probe_reach(cell);
+    // The nearness counts in the reach of the grid, so it grows with it.
+    float scale = haylen_probe_reach(cell) / haylen_probe_reach(old_cell);
     for (int part = 0; part < 16; ++part) {
-        uvec4 distances = uvec4(packHalf2x16(vec2(1.0)));
+        uvec4 nearness = uvec4(packHalf2x16(vec2(1.0)));
         for (int entry = 0; entry < 4 && sees; ++entry) {
             int target = part * 4 + entry;
             vec3 way = haylen_probe_direction((vec2(float(target % 8), float(target / 8)) + 0.5) / 8.0);
             ivec2 corner = min(ivec2(haylen_probe_place(move_to_old(move_to_world(way))) * 8.0), ivec2(7));
             int seen = corner.y * 8 + corner.x;
             vec2 kept = unpackHalf2x16(move_read(nearest + kMoveSeen + seen / 4)[seen % 4]);
-            distances[entry] = packHalf2x16(min(kept * vec2(scale, scale * scale), vec2(1.0)));
+            nearness[entry] = packHalf2x16(clamp(kept * vec2(scale, scale * scale), vec2(1.0), vec2(kHaylenProbeNearest, kHaylenProbeNearest * kHaylenProbeNearest)));
         }
-        probe_moved[first + kMoveSeen + part] = distances;
+        probe_moved[first + kMoveSeen + part] = nearness;
     }
 }
 @end
@@ -715,7 +716,7 @@ void main() {
 @include_block lightprobes3d_page
 @include_block haylen_probe_octahedron3d
 
-// The distances that each probe sees, eight cells on a side with a border of one texel that holds what lies past the edges of the octahedron.
+// The nearness of what each probe sees, eight cells on a side with a border of one texel that holds what lies past the edges of the octahedron.
 void main() {
     ivec2 pixel = ivec2(gl_FragCoord.xy) - page_corner.xy;
     int probe = pixel.y / 10 * page_corner.z + pixel.x / 10;
