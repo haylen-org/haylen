@@ -1,6 +1,5 @@
 #include <gtest/gtest.h>
 
-#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -12,7 +11,6 @@
 #include <vector>
 
 #include "haylen/contract/HaylenContract.h"
-#include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/LifetimesClient.hpp"
@@ -70,6 +68,8 @@ class LanguageSegmentersTest : public ::testing::Test {
         breaks.write(breaks.user, &place);
     }
 
+    // The table of a plugin that brings no `segmentCharacters`, which lives longer than the engine that reads it.
+    HaylenTextLanguageSegmenterTable withoutCharacters{};
     test::FakeTextLanguageSegmenter fake;
     test::EngineFixture fixture;
 };
@@ -86,7 +86,7 @@ TEST_F(LanguageSegmentersTest, BreaksLinesByTheRulesOfASegmenterWhileItsOwnerLiv
     EXPECT_THROW(static_cast<void>(library().getTypesetter()->getSegmenters().add(nullptr, {})), std::invalid_argument);
 }
 
-// A segmenter of the contract reads and writes places in bytes, which count two for the letter é, and leaves the functions that it does not support to the engine without another call.
+// A segmenter of the contract reads and writes places in bytes, which count two for the letter é, and a function that its table leaves out stays with the rules of the engine.
 TEST_F(LanguageSegmentersTest, SplitsTextThroughASegmenterOfAPluginOfAnyLanguage) {
     const core::LifetimesClient lifetimes(fixture.engine().findObject(core::Names::intern(core::LifetimesClient::kName)));
     const HaylenOwner owner = lifetimes.create({.parent = 0, .next = nullptr});
@@ -100,9 +100,6 @@ TEST_F(LanguageSegmentersTest, SplitsTextThroughASegmenterOfAPluginOfAnyLanguage
         writeBreak(breaks, 3, LanguageSegmenterClient::BreakKind::Mandatory);
         return true;
     };
-    fake.answers.segmentCharacters = [](std::string_view, std::span<const HaylenTextLanguageSegmenterCharacterStart>, HaylenSink) -> bool {
-        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The segmenter splits no characters.");
-    };
     fake.answers.segmentScripts = [](std::string_view, std::span<const HaylenTextLanguageSegmenterScriptRun> found, HaylenSink runs) {
         EXPECT_EQ(found.size(), 1U);
         const HaylenTextLanguageSegmenterScriptRun run = LanguageSegmenterClient::ScriptRun::toC({.from = found.front().from, .to = found.front().to, .script = "Khmr", .next = nullptr});
@@ -110,7 +107,11 @@ TEST_F(LanguageSegmentersTest, SplitsTextThroughASegmenterOfAPluginOfAnyLanguage
         return true;
     };
     // clang-format on
-    client().add(fake.getClient(), owner);
+    HaylenObject plugin = fake.getObject();
+    withoutCharacters = *static_cast<const HaylenTextLanguageSegmenterTable*>(plugin.table);
+    withoutCharacters.segmentCharacters = nullptr;
+    plugin.table = &withoutCharacters;
+    client().add(LanguageSegmenterClient(plugin), owner);
 
     Segmenter segmenter(Typesetter::shareSegmenters(library().getTypesetter()));
     const std::u32string text = U"é b c";
@@ -123,9 +124,7 @@ TEST_F(LanguageSegmentersTest, SplitsTextThroughASegmenterOfAPluginOfAnyLanguage
 
     std::vector<bool> starts;
     segmenter.findGraphemeStarts(text, starts);
-    segmenter.findGraphemeStarts(text, starts);
     EXPECT_EQ(starts, std::vector<bool>(5, true));
-    EXPECT_EQ(std::ranges::count(fake.calls, "segmentCharacters"), 1);
 
     std::vector<std::uint32_t> scripts;
     segmenter.findScripts(text, scripts);

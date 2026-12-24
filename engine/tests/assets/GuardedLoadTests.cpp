@@ -28,6 +28,7 @@ class GuardedLoadTest : public ::testing::Test {
             .extensions = {".text"},
             .options = {"most"},
             .guards = {"most"},
+            .normalize = [](const core::Json& options) { return options; },
             .decode = [](Manager::Request& request) {
                 if (request.bytes.size() > request.options.value("most", std::size_t{100})) {
                     throw LoadError(LoadError::Problem::Unreadable, "The text is too long.");

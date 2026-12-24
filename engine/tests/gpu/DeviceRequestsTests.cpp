@@ -19,6 +19,7 @@
 #include "haylen/gpu/DeviceRequests.hpp"
 #include "haylen/gpu/DeviceRequestsClient.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/Owners.hpp"
 
 namespace haylen::gpu {
 
@@ -82,7 +83,7 @@ TEST_F(DeviceRequestsTest, TurnsTheRequestOfAPluginIntoARequestOfTheDevice) {
     const DeviceRequestsClient service(*fixture.engine().getKernel().getServices().find(DeviceRequestsClient::kName));
     PluginRequester plugin;
     const std::size_t before = DeviceRequests::getRequesters().size();
-    const HaylenHandle handle = service.add(plugin.getClient(), "The test plugin", HaylenOwner{});
+    const HaylenHandle handle = service.add(plugin.getClient(), "The test plugin", test::Owners::make(fixture.engine()));
     std::vector<std::shared_ptr<DeviceRequests::Requester>> requesters = DeviceRequests::getRequesters();
     ASSERT_EQ(requesters.size(), before + 1);
     DeviceRequests::Requester& added = *requesters.back();

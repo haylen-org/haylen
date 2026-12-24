@@ -62,6 +62,7 @@
 #include "runtime/RuntimePlugin.hpp"
 #include "runtime/UserDataService.hpp"
 #include "support/LogListener.hpp"
+#include "support/Owners.hpp"
 #include "support/PlainWindow.hpp"
 #include "support/ScaledWindow.hpp"
 #include "support/TemporaryDirectory.hpp"
@@ -512,7 +513,7 @@ class PlayerTest : public ::testing::Test {
         // clang-format off
         embedding.listen(core::ContractCallback::make<core::EmbeddingClient::Report>([&heard](const core::EmbeddingClient::Report& report) {
             heard.push_back(report.kind);
-        }), {});
+        }), {.owner = test::Owners::make(Player::getKernel())});
         // clang-format on
 
         const test::TemporaryDirectory folder;
