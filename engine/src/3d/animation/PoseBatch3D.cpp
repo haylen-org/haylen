@@ -115,8 +115,12 @@ void PoseBatch3D::setTimes(std::span<const float> times) {
         throw std::invalid_argument(std::format("The pose batch holds {} characters, while {} times were given.", characters.size(), times.size()));
     }
 
+    for (const float time : times) {
+        static_cast<void>(checkFinite(time, "time"));
+    }
+
     for (std::size_t index = 0; index < times.size(); ++index) {
-        characters[index].time = wrap(checkFinite(times[index], "time"), characters[index].sampler->getClip().getDuration());
+        characters[index].time = wrap(times[index], characters[index].sampler->getClip().getDuration());
     }
 }
 

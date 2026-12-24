@@ -1427,13 +1427,6 @@ void AnimatorComponent3D::Animator::restoreFade(const Animator3D::State& state, 
 
 // A clip of a tree that the animator holds under the same key goes on with its player, so a restore of the same blend allocates nothing. The clips take the order of the state, since the order in which the weights add up shows in the last bits of the pose, and the clips that came after the state leave.
 void AnimatorComponent3D::Animator::restoreTree(const Animator3D::State& state) {
-    for (const Animator3D::State::Leaf& saved : state.leaves) {
-        if (!findClip(saved.clip)) {
-            throw std::invalid_argument(std::format("The animator of \"{}\" holds no clip named \"{}\", which plays in the state it restores. Add the clip to the animator first.", node.getPath(), saved.clip));
-        }
-        checkTreeMask(skeleton.get(), saved.mask);
-    }
-
     for (std::size_t index = 0; index < state.leaves.size(); ++index) {
         const Animator3D::State::Leaf& saved = state.leaves[index];
         TreeLeaf& leaf = takeTreeLeaf(saved.key, saved.clip, saved.mask.empty() ? nullptr : &saved.mask);

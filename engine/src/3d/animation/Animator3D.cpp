@@ -484,6 +484,13 @@ void Animator3D::restore(const State& state) {
         throw std::invalid_argument("The animator of \"" + component.getNode().getPath() + "\" holds no clip named \"" + state.fading + "\", which plays in the state it restores. Add the clip to the animator first.");
     }
 
+    for (const State::Leaf& saved : state.leaves) {
+        if (!animator.findClip(saved.clip)) {
+            throw std::invalid_argument("The animator of \"" + component.getNode().getPath() + "\" holds no clip named \"" + saved.clip + "\", which plays in the state it restores. Add the clip to the animator first.");
+        }
+        animator.checkTreeMask(animator.skeleton.get(), saved.mask);
+    }
+
     animator.options = state.options;
     animator.holding = state.holding;
     if (starts) {
