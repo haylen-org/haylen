@@ -14,6 +14,7 @@ from haylen.content.model_tool import ModelTool
 from haylen.core.errors.shader_error import ShaderError
 from haylen.core.repository import Repository
 from haylen.development.debug_relay import DebugRelay
+from haylen.development.development_client import DevelopmentClient
 from haylen.development.development_server import DevelopmentServer
 from haylen.development.site_server import SiteServer
 from haylen.development.websocket import WebSocket
@@ -25,6 +26,7 @@ from tests.content.recording_content_tool import RecordingContentTool
 from tests.development.development_fixture import DevelopmentFixture
 from tests.support.fake_blender import FakeBlender
 from tests.support.fake_extension import FakeExtension
+from tests.support.manual_clock import ManualClock
 from tests.support.tooling_fixture import ToolingFixture
 
 
@@ -546,6 +548,36 @@ print(json.dumps({"message": "result", "result": {"files": [source.stem + ".glb"
             stream.close()
             connection.close()
         finally:
+            site.shutdown()
+            site.close()
+
+    def test_an_app_that_stopped_reading_holds_nobody_up_and_leaves_with_the_next_file(self, tmp_path, monkeypatch):
+        fixture = DevelopmentFixture(tmp_path, monkeypatch)
+        server = fixture.server()
+        clock = ManualClock()
+        monkeypatch.setattr(fixture.context.clock, "monotonic", clock.monotonic)
+        site = SiteServer(tmp_path, "127.0.0.1", 0, development=server)
+        threading.Thread(target=site.serve, daemon=True).start()
+
+        # The socket of an app on a phone that sleeps takes only what the buffers of the system hold.
+        asleep, stream, _ = DevelopmentFixture.connect(site.port, server.token)
+        try:
+            asleep.sendall(DevelopmentFixture.masked(WebSocket.TEXT, DevelopmentFixture.hello(server.session, server.revision)))
+            DevelopmentFixture.wait(lambda: bool(server.clients))
+            (fixture.folder / "content" / "map.bin").write_bytes(bytes(DevelopmentServer.MAX_FILE))
+            pushing = threading.Thread(target=server.push, daemon=True)
+            pushing.start()
+            pushing.join(DevelopmentFixture.WAIT_SECONDS)
+            assert not pushing.is_alive()
+            assert server.send_line("stats") == 1
+
+            # The clock moves on until the writes fill the buffers and stop.
+            DevelopmentFixture.wait(lambda: clock.sleep(DevelopmentClient.STALLED_SECONDS + 1) or server.send_line("stats") == 0)
+            DevelopmentFixture.wait(lambda: "An app stopped taking files" in fixture.output.getvalue())
+            assert server.clients == []
+        finally:
+            stream.close()
+            asleep.close()
             site.shutdown()
             site.close()
 

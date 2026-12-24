@@ -567,7 +567,7 @@ class DevelopmentServer:
         handler.wfile.write(upgrade.encode())
         handler.wfile.flush()
         handler.close_connection = True
-        client = DevelopmentClient(handler.wfile)
+        client = DevelopmentClient(handler.wfile, handler.connection, self.context.clock)
         try:
             self.serve(client, handler.rfile)
         except OSError:
@@ -575,7 +575,11 @@ class DevelopmentServer:
         except DevelopmentError as error:
             client.send(WebSocket.CLOSE, WebSocket.TOO_BIG.to_bytes(2, "big"))
             self.terminal.error(error.message)
+        client.close()
         self.drop(client)
+        if client.stalled:
+            self.terminal.warning("An app stopped taking files, such as on a device that sleeps, so the development server let go of its connection. It gets every change once it connects again.")
+            return
         self.terminal.info("An app left the development server.")
 
     def serve(self, client: DevelopmentClient, stream: BinaryIO) -> None:
