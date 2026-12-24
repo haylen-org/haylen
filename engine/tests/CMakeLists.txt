@@ -1009,7 +1009,7 @@ gtest_discover_tests(haylen-tests
   PROPERTIES TIMEOUT 120
 )
 
-# The fuzzers of the content formats, of input recordings, of MessagePack, of the messages of peers, of the packets of UDP sessions, of the messages of lobby servers, of the state packets of a match, of the recordings of a match, of highlight rules, of state graphs, of prefabs, of particle effects of 3D, of image placeholders, of image files, of the OpenEXR images that the content tool converts, of SVG documents, of navigation meshes, of Ogg pages, of TrueType fonts, of glTF files, of compressed splats, of vertex animations, of BMFont files, of the data of 3D physics shapes and of 3D physics queries run their parsers on the inputs libFuzzer generates.
+# The fuzzers of the content formats, of input recordings, of MessagePack, of the messages of peers, of the packets of UDP sessions, of the connections of QUIC, of the messages of lobby servers, of the state packets of a match, of the recordings of a match, of highlight rules, of state graphs, of prefabs, of particle effects of 3D, of image placeholders, of image files, of the OpenEXR images that the content tool converts, of SVG documents, of navigation meshes, of Ogg pages, of TrueType fonts, of glTF files, of compressed splats, of vertex animations, of BMFont files, of the data of 3D physics shapes and of 3D physics queries run their parsers on the inputs libFuzzer generates.
 if(HAYLEN_BUILD_FUZZERS)
   add_executable(haylen-content-fuzzer fuzz/ContentFuzzer.cpp support/ContentParsers.cpp support/ReleaseFixture.cpp support/TemporaryDirectory.cpp support/TestFiles.cpp)
   set_target_properties(haylen-content-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
@@ -1049,6 +1049,16 @@ if(HAYLEN_BUILD_FUZZERS)
   target_link_libraries(haylen-http3-wire-fuzzer PRIVATE haylen::engine)
   target_link_options(haylen-http3-wire-fuzzer PRIVATE -fsanitize=fuzzer)
   haylen_enable_warnings(haylen-http3-wire-fuzzer)
+
+  # The connections of QUIC run where the engine builds it, and its private headers name those of ngtcp2 and the TLS of OpenSSL, so this fuzzer stands in the folder of their tests.
+  if(HAYLEN_QUIC)
+    add_executable(haylen-quic-fuzzer net/quic/QuicFuzzer.cpp)
+    set_target_properties(haylen-quic-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
+    target_include_directories(haylen-quic-fuzzer PRIVATE "${HAYLEN_ENGINE_DIR}/src")
+    target_link_libraries(haylen-quic-fuzzer PRIVATE haylen::engine ngtcp2_crypto_ossl_static ngtcp2_static OpenSSL::SSL OpenSSL::Crypto)
+    target_link_options(haylen-quic-fuzzer PRIVATE -fsanitize=fuzzer)
+    haylen_enable_warnings(haylen-quic-fuzzer)
+  endif()
 
   add_executable(haylen-qpack-fuzzer fuzz/QpackFuzzer.cpp)
   set_target_properties(haylen-qpack-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")

@@ -17,6 +17,7 @@ class Fuzzers:
         "haylen-webtransport-wire-fuzzer",
         "haylen-qpack-fuzzer",
         "haylen-http3-wire-fuzzer",
+        "haylen-quic-fuzzer",
         "haylen-udp-packet-fuzzer",
         "haylen-lobby-message-fuzzer",
         "haylen-state-packet-fuzzer",
