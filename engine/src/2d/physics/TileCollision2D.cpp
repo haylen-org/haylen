@@ -39,6 +39,14 @@ void TileCollision2D::addOutline(const tiled::Object& object, std::span<const ma
         return;
     }
 
+    try {
+        addShapes(object, points, children);
+    } catch (const std::invalid_argument& error) {
+        throw std::invalid_argument("The collision object " + std::to_string(object.id) + " of the Tiled map has no usable shape. " + error.what());
+    }
+}
+
+void TileCollision2D::addShapes(const tiled::Object& object, std::span<const math::Vec2> points, std::vector<CollisionShape2D::Child>& children) {
     const CollisionShape2D::Child settings = readChild(object);
     if (object.shape != tiled::Object::Shape::Polyline) {
         CollisionShape2D::Child& child = children.emplace_back(settings);

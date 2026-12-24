@@ -54,6 +54,7 @@ class TileCollision2D final {
 
     // Adds the outline of one Tiled object as children of a compound, segments for polylines and a polygon for closed shapes.
     static void addOutline(const tiled::Object& object, std::span<const math::Vec2> points, std::vector<CollisionShape2D::Child>& children);
+    static void addShapes(const tiled::Object& object, std::span<const math::Vec2> points, std::vector<CollisionShape2D::Child>& children);
     // Reads the `sensor` and `oneWay` properties of a collision object into the settings of its children.
     [[nodiscard]] static CollisionShape2D::Child readChild(const tiled::Object& object);
     // Reads the `category` and `mask` properties of a layer, which hold collision bits as whole numbers of 32 bits.

@@ -4687,16 +4687,19 @@ Invalid input raises Lua errors with these messages.
 | `The fluid was destroyed.` | A destroyed fluid was used. |
 | `The grabber was destroyed.` | A destroyed grabber was used. |
 | `The tile collision was destroyed.` | A tile collision that ended was used. |
-| `An explosion needs a positive radius.` | The function `world:explode()` or the method `terrain:explode()` got a radius that is not positive. |
+| `An explosion needs a positive and finite radius and a finite impulse.` | The function `world:explode()` or the method `terrain:explode()` got a radius that is not positive and finite, or an impulse that is not finite. |
 | `A terrain needs at least 2 by 2 samples, a positive cell size and chunk size, and a tolerance of at least zero.` | The function `world:addTerrain()` got bad options. |
+| `The values of a terrain and of the shapes that fill or carve it must be finite numbers.` | An option of `world:addTerrain()`, a circle or a point of a polygon is not finite. |
 | `A terrain holds at most 16777216 samples.` | The function `world:addTerrain()` got more than 16777216 samples. |
 | `The terrain needs one value per sample.` | The property `terrain.samples` got a list of another length. |
 | `The sample is outside the terrain.` | The method `terrain:sample()` got a column or row outside the grid. |
 | `A fracture makes from 1 to 1024 pieces.` | The function `physics2d.fracture()` or `physics2d.splitPolygon()` got a piece count outside 1 to 1024. |
 | `A fluid needs a positive particle radius, a larger smoothing radius, from 1 to 64 iterations, a viscosity from 0 to 1, and a density, friction, restitution and top speed of zero or more.` | The function `world:addFluid()` got bad options. |
+| `The values of a fluid must be finite numbers.` | An option of `world:addFluid()`, or the position, the velocity or the area of `fluid:spawn()` or `fluid:fill()` is not finite. |
 | `A fluid holds at most 1048576 particles.` | The function `world:addFluid()` got a `maxParticles` above 1048576. |
 | `particles count from 1` | The method `fluid:remove()` got a position below 1. It comes inside a bad argument error. |
 | `The fluid has no such particle.` | The method `fluid:remove()` got a position past the last particle. |
 | `the buffer needs two values for each particle` | The float buffer of `fluid:positions()` or `fluid:velocities()` is too short. It comes inside a bad argument error. |
 | `The collision property "<name>" of the Tiled layer "<layer>" needs a whole number of 32 bits, from 0 to 4294967295.` | The property `category` or `mask` of a layer of a map of `world:addTileCollision` is not a whole number of 32 bits. |
+| `The collision object <id> of the Tiled map has no usable shape. <reason>` | A collision object of a map of `world:addTileCollision` has no area, such as a rectangle of size zero, or a polyline repeats a point. The number is the one that Tiled shows for the object. |
 | `A tile object uses the tile "<id>", which no tileset of the map holds.` | A collision object of a map of `world:addTileCollision` uses a tile of no tileset. |
