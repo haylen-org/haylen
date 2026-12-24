@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `4966b9aa9b892260c142188deef24e257dafa698ab94c69c46087b53ff95090b`.
+// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `74d0a68804ae7540c9de05ec6b23ea7bf1bd27c49706d4bea34c09382ba62834`.
 #pragma once
 
 #include <cstdint>
@@ -42,7 +42,7 @@ class FileSystemsProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(std::string_view scheme, std::string_view name, PackageClient fileSystem, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(std::string_view scheme, std::string_view name, PackageClient fileSystem, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle fileSystem) = 0;
 
   protected:
@@ -53,6 +53,7 @@ class FileSystemsProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, FileSystemsClient::kName, "add", {}}, [&] {
             haylen::core::ContractArguments::require(fileSystem, FileSystemsClient::kName, "add", "fileSystem");
+            haylen::core::ContractArguments::requireOwner(owner, FileSystemsClient::kName, "add", "owner");
             *result = static_cast<FileSystemsProvider*>(self)->add(haylen::core::ContractValues::fromC(scheme), haylen::core::ContractValues::fromC(name), PackageClient(fileSystem), owner);
         });
         // clang-format on

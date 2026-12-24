@@ -35,6 +35,7 @@
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/lua/Application.hpp"
 #include "haylen/test/FakeContentKeyProvider.hpp"
+#include "support/Owners.hpp"
 #include "support/PluginKeyProvider.hpp"
 #include "support/ReleaseFixture.hpp"
 #include "support/ServiceKeyProvider.hpp"
@@ -294,7 +295,7 @@ TEST_F(BootstrapTest, OpensAReleaseWithTheKeysOfAPluginOfTheProcess) {
     const std::optional<HaylenObject> found = kernel.getServices().find(haylen::content::KeyProvidersClient::kName);
     ASSERT_TRUE(found.has_value());
     const haylen::content::KeyProvidersClient providers(*found);
-    const HaylenHandle heldProvider = providers.add(held.getClient(), 0);
+    const HaylenHandle heldProvider = providers.add(held.getClient(), haylen::test::Owners::make(kernel));
 
     // The build compiles in no key of the release, so the key of the plugin opens it.
     haylen::content::Bootstrap bootstrap = makeBootstrap();
@@ -318,7 +319,7 @@ TEST_F(BootstrapTest, AnswersTheRequestThatAPluginFailsOrLetsGoOf) {
     const std::optional<HaylenObject> found = kernel.getServices().find(haylen::content::KeyProvidersClient::kName);
     ASSERT_TRUE(found.has_value());
     const haylen::content::KeyProvidersClient providers(*found);
-    const HaylenHandle added = providers.add(silent.getClient(), 0);
+    const HaylenHandle added = providers.add(silent.getClient(), haylen::test::Owners::make(kernel));
     {
         const std::unique_ptr<haylen::content::ReleasePackage> package = haylen::content::ReleasePackage::open(release.getFiles(), makeBootstrap());
         const haylen::content::Digest later(test::ServiceKeyProvider::identify(test::ReleaseFixture::makeKey(2)));

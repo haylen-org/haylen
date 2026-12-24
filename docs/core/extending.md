@@ -1283,7 +1283,7 @@ class CardPlugin final : public haylen::core::Plugin {
     }
 
     void startProcess(haylen::core::Kernel&) override {
-        static_cast<void>(haylen::content::StoresClient(stores).add(store.getClient(), 0));
+        haylen::content::StoresClient(stores).add(store.getClient(), getOwner());
     }
 
   private:

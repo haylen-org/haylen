@@ -117,22 +117,22 @@ void Animation3DPlugin::addTimelineType(core::Engine& engine) {
 
 void Animation3DPlugin::addBuiltInModifiers() {
     const core::Lifetime owner = getLifetime();
-    static_cast<void>(skeletonModifiers.add("twoBone", &TwoBoneIk3D::read, owner));
-    static_cast<void>(skeletonModifiers.add("ccd", &CcdIk3D::read, owner));
-    static_cast<void>(skeletonModifiers.add("fabrik", &FabrikIk3D::read, owner));
-    static_cast<void>(skeletonModifiers.add("jacobian", &JacobianIk3D::read, owner));
-    static_cast<void>(skeletonModifiers.add("spline", &SplineIk3D::read, owner));
-    static_cast<void>(skeletonModifiers.add("springBones", &SpringBones3D::read, owner));
-    static_cast<void>(skeletonModifiers.add("footPlacement", &FootPlacement3D::read, owner));
-    static_cast<void>(skeletonModifiers.add("trackedHand", &TrackedHand3D::read, owner));
-    static_cast<void>(skeletonModifiers.add("trackedBody", &TrackedBody3D::read, owner));
-    static_cast<void>(skeletonModifiers.add("trackedFace", &TrackedFace3D::read, owner));
-    static_cast<void>(skeletonModifiers.add("lookAt", &LookAt3D::read, owner));
-    static_cast<void>(skeletonModifiers.add("copyTransform", &CopyTransform3D::read, owner));
-    static_cast<void>(skeletonModifiers.add("convertTransform", &ConvertTransform3D::read, owner));
-    static_cast<void>(skeletonModifiers.add("limitRotation", &LimitRotation3D::read, owner));
-    static_cast<void>(skeletonModifiers.add("limitAngularVelocity", &LimitAngularVelocity3D::read, owner));
-    static_cast<void>(skeletonModifiers.add("twistDistribution", &TwistDistribution3D::read, owner));
+    skeletonModifiers.add("twoBone", &TwoBoneIk3D::read, owner);
+    skeletonModifiers.add("ccd", &CcdIk3D::read, owner);
+    skeletonModifiers.add("fabrik", &FabrikIk3D::read, owner);
+    skeletonModifiers.add("jacobian", &JacobianIk3D::read, owner);
+    skeletonModifiers.add("spline", &SplineIk3D::read, owner);
+    skeletonModifiers.add("springBones", &SpringBones3D::read, owner);
+    skeletonModifiers.add("footPlacement", &FootPlacement3D::read, owner);
+    skeletonModifiers.add("trackedHand", &TrackedHand3D::read, owner);
+    skeletonModifiers.add("trackedBody", &TrackedBody3D::read, owner);
+    skeletonModifiers.add("trackedFace", &TrackedFace3D::read, owner);
+    skeletonModifiers.add("lookAt", &LookAt3D::read, owner);
+    skeletonModifiers.add("copyTransform", &CopyTransform3D::read, owner);
+    skeletonModifiers.add("convertTransform", &ConvertTransform3D::read, owner);
+    skeletonModifiers.add("limitRotation", &LimitRotation3D::read, owner);
+    skeletonModifiers.add("limitAngularVelocity", &LimitAngularVelocity3D::read, owner);
+    skeletonModifiers.add("twistDistribution", &TwistDistribution3D::read, owner);
 }
 
 void Animation3DPlugin::stop(core::Engine&) {

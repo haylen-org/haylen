@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/particles3d.json`, and the digest of the rest of the file is `bba5d422552ed7f8c938d226904fd6fb91f9e83ee7eb7e6ab9eece1aae8b1c6a`.
+// The command "haylen engine contract" generates this file from `engine/contract/particles3d.json`, and the digest of the rest of the file is `9e01798a21ff1f73851f174a2c8759dc0736a52a74fdca4cdc59a4bbdcf0cf84`.
 #pragma once
 
 #include <functional>
@@ -21,7 +21,7 @@ class FakeParticles3DModules3D final : public haylen::particles3d::Modules3DProv
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, haylen::particles3d::Module3DClient module, HaylenOwner owner) override {
+    HaylenHandle add(std::string_view name, haylen::particles3d::Module3DClient module, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(name, module, owner);

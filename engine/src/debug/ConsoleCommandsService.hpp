@@ -26,7 +26,7 @@ class ConsoleCommandsService final : public ConsoleCommandsProvider {
         engine = &owner;
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, std::string_view help, std::span<const HaylenString> parameters, ConsoleCommandClient command, HaylenOwner owner) override;
+    HaylenHandle add(std::string_view name, std::string_view help, std::span<const HaylenString> parameters, ConsoleCommandClient command, HaylenOwner owner) override;
     void remove(HaylenHandle command) override;
 
   private:

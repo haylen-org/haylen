@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `955aed44b33f6e65aa8d9b1aab7887de978df7ae8a3c836fc15e1b7c195cccbd`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `5ec5218bf6165a8147b4d17d6f6e79bc7e8c2f94a3ded4316af830d96fec0b12`.
 #pragma once
 
 #include <cstddef>
@@ -42,7 +42,7 @@ class ImageDecodersProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(ImageDecoderClient decoder, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(ImageDecoderClient decoder, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle decoder) = 0;
     [[nodiscard]] virtual ImageDecoderClient::Size measure(std::span<const std::byte> file) = 0;
     virtual void decode(std::span<const std::byte> file, varn_dataview* target) = 0;
@@ -55,6 +55,7 @@ class ImageDecodersProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ImageDecodersClient::kName, "add", {}}, [&] {
             haylen::core::ContractArguments::require(decoder, ImageDecodersClient::kName, "add", "decoder");
+            haylen::core::ContractArguments::requireOwner(owner, ImageDecodersClient::kName, "add", "owner");
             *result = static_cast<ImageDecodersProvider*>(self)->add(ImageDecoderClient(decoder), owner);
         });
         // clang-format on

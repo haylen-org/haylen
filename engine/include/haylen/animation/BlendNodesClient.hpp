@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `f10e68ae005d2282f170a1cc7a2853838f8d5334aeba0076c567beac1b474aa0`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `c47a8782a518b2d43662af7d2373887214205d66b9e94e15883bf524e28eda98`.
 #pragma once
 
 #include <cstdint>
@@ -27,7 +27,7 @@ class BlendNodesClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, BlendNodeClient node, HaylenOwner owner) const {
+    HaylenHandle add(std::string_view name, BlendNodeClient node, HaylenOwner owner) const {
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->add(self, haylen::core::ContractValues::toC(name), node.getObject(), owner, &result, failure.getError());

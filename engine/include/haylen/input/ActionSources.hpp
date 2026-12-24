@@ -24,7 +24,7 @@ class ActionSources final {
     };
 
     // Adds a source of an action, at rest, until the owner ends or `remove` takes it out, and returns its number. Throws `std::invalid_argument` for an empty name of an action or a source without layouts.
-    [[nodiscard]] std::uint64_t add(std::string action, std::vector<std::string> layouts, core::Lifetime owner);
+    std::uint64_t add(std::string action, std::vector<std::string> layouts, core::Lifetime owner);
 
     // Sets what a source reads from the next update of the action maps on. A source that is gone keeps nothing.
     void update(std::uint64_t source, float value, math::Vec2 vector) noexcept;

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `95da6834206e18e2a14c4a8297c94f2f318ecc7d8dd856b88bbd628372010a58`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ab3c6386a4cc9767e6763cd9800ec898e78751449fdc4d97d2cb437b205af49a`.
 #pragma once
 
 #include <cstddef>
@@ -26,7 +26,7 @@ class ScriptedConsoleCommandsProvider final : public haylen::debug::ConsoleComma
         return getObject();
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, std::string_view help, std::span<const HaylenString> parameters, haylen::debug::ConsoleCommandClient command, HaylenOwner owner) override {
+    HaylenHandle add(std::string_view name, std::string_view help, std::span<const HaylenString> parameters, haylen::debug::ConsoleCommandClient command, HaylenOwner owner) override {
         haylen::lua::ContractValues::Lent lent;
         HaylenHandle result{};
         // clang-format off

@@ -33,7 +33,7 @@ class Antialiasings3DService final : public Antialiasings3DProvider {
         methods.clear();
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, Antialiasing3DClient method, HaylenOwner owner) override;
+    HaylenHandle add(std::string_view name, Antialiasing3DClient method, HaylenOwner owner) override;
     void remove(HaylenHandle method) override;
 
   private:

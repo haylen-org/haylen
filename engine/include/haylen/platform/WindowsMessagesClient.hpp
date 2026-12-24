@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `ec31b3f53d398b9200ab01bf527e19356a117aba55e1a376bda6ce34ffac917b`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `195c2030b94eb6cfcc7e339a5ba6874ebd4ecf482d621149e75f63712e58a2f9`.
 #pragma once
 
 #include <cstdint>
@@ -29,7 +29,7 @@ class WindowsMessagesClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(WindowsMessageHookClient hook, HaylenOwner owner) const {
+    HaylenHandle add(WindowsMessageHookClient hook, HaylenOwner owner) const {
         if (table == nullptr) {
             throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
         }

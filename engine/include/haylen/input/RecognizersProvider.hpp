@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `cfacec534b7b6513fd413d3c9de83633e86d3674a207fb65469bae553603e98f`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `333ab637b1c59fa1a9ac2997e5819bb7224807f34ddfc484e0cabbee6549d993`.
 #pragma once
 
 #include <cstdint>
@@ -43,7 +43,7 @@ class RecognizersProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(RecognizerClient recognizer, std::span<const HaylenString> types, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(RecognizerClient recognizer, std::span<const HaylenString> types, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle recognizer) = 0;
     virtual void emit(HaylenHandle recognizer, const RecognizersClient::Gesture& gesture) = 0;
     virtual void listen(HaylenCallback heard, HaylenOwner owner) = 0;
@@ -56,6 +56,7 @@ class RecognizersProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, RecognizersClient::kName, "add", {}}, [&] {
             haylen::core::ContractArguments::require(recognizer, RecognizersClient::kName, "add", "recognizer");
+            haylen::core::ContractArguments::requireOwner(owner, RecognizersClient::kName, "add", "owner");
             *result = static_cast<RecognizersProvider*>(self)->add(RecognizerClient(recognizer), typesCount == 0 ? std::span<const HaylenString>() : std::span<const HaylenString>(types, typesCount), owner);
         });
         // clang-format on
@@ -79,6 +80,7 @@ class RecognizersProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, RecognizersClient::kName, "listen", {}}, [&]() noexcept {
             haylen::core::ContractArguments::release(heard);
         }, [&](auto& handed) {
+            haylen::core::ContractArguments::requireOwner(owner, RecognizersClient::kName, "listen", "owner");
             handed.pass();
             static_cast<RecognizersProvider*>(self)->listen(heard, owner);
         });

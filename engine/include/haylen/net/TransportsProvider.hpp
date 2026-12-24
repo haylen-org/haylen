@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `cfd6d7a2b78ae076ae1e78610f81168f9964091fce6eb540c2ba31463e3b69d0`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `baa68c26430348f73aa479e248b2f07dbb6492e31484443eb3e6c1bb04dca573`.
 #pragma once
 
 #include <cstdint>
@@ -42,7 +42,7 @@ class TransportsProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(std::string_view name, TransportClient transport, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(std::string_view name, TransportClient transport, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle transport) = 0;
     [[nodiscard]] virtual TransportClient find(std::string_view name) = 0;
 
@@ -54,6 +54,7 @@ class TransportsProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TransportsClient::kName, "add", {}}, [&] {
             haylen::core::ContractArguments::require(transport, TransportsClient::kName, "add", "transport");
+            haylen::core::ContractArguments::requireOwner(owner, TransportsClient::kName, "add", "owner");
             *result = static_cast<TransportsProvider*>(self)->add(haylen::core::ContractValues::fromC(name), TransportClient(transport), owner);
         });
         // clang-format on

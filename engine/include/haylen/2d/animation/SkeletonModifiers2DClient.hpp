@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `6297bf376503f81e29c30f35ccc7b2f13bca0a586617836788f9581bf4960695`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `60bd6866c2b8fe166c034ce7adbeb6f2f9af4c79b40726735c729fcab458942b`.
 #pragma once
 
 #include <cstdint>
@@ -27,7 +27,7 @@ class SkeletonModifiers2DClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, SkeletonModifier2DClient modifier, HaylenOwner owner) const {
+    HaylenHandle add(std::string_view name, SkeletonModifier2DClient modifier, HaylenOwner owner) const {
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->add(self, haylen::core::ContractValues::toC(name), modifier.getObject(), owner, &result, failure.getError());

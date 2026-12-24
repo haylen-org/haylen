@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/conversation.json`, and the digest of the rest of the file is `1032b0cc2fb13fb5fd6de7b113fac68bfdebad4d4dfbf91068058eeb87bec92a`.
+// The command "haylen engine contract" generates this file from `engine/contract/conversation.json`, and the digest of the rest of the file is `b047b3c660b7256dbc14bf91ffd42d3f715598ba73900726217f533084723219`.
 #pragma once
 
 #include <cstdint>
@@ -42,7 +42,7 @@ class StepTypesProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(std::string_view key, StepTypeClient type, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(std::string_view key, StepTypeClient type, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle type) = 0;
 
   protected:
@@ -53,6 +53,7 @@ class StepTypesProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, StepTypesClient::kName, "add", {}}, [&] {
             haylen::core::ContractArguments::require(type, StepTypesClient::kName, "add", "type");
+            haylen::core::ContractArguments::requireOwner(owner, StepTypesClient::kName, "add", "owner");
             *result = static_cast<StepTypesProvider*>(self)->add(haylen::core::ContractValues::fromC(key), StepTypeClient(type), owner);
         });
         // clang-format on

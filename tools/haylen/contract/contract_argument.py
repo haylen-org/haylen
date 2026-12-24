@@ -7,7 +7,7 @@ from haylen.contract.contract_type import ContractType
 
 @dataclass(frozen=True)
 class ContractArgument:
-    """An object or a callback that a call of the contract hands over in its C form: the value that describes it, its type, the expression that reads it, its path as a sentence names it, the loops over the lists that hold it, and the interface of an object."""
+    """An object, a callback or an owner that a call of the contract hands over in its C form: the value that describes it, its type, the expression that reads it, its path as a sentence names it, the loops over the lists that hold it, and the interface of an object."""
 
     value: dict[str, Any]
     parsed: ContractType

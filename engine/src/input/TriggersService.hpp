@@ -28,7 +28,7 @@ class TriggersService final : public input::TriggersProvider {
         engine = &owner;
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, input::TriggerClient trigger, HaylenOwner owner) override;
+    HaylenHandle add(std::string_view name, input::TriggerClient trigger, HaylenOwner owner) override;
     void remove(HaylenHandle trigger) override;
 
   private:

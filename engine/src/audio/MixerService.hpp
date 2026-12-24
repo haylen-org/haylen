@@ -82,7 +82,7 @@ class MixerService final : public MixerProvider {
     [[nodiscard]] float getSend(HaylenHandle voice, HaylenHandle bus) override;
     void setVoiceBus(HaylenHandle voice, HaylenHandle bus) override;
     [[nodiscard]] HaylenHandle getVoiceBus(HaylenHandle voice) noexcept override;
-    [[nodiscard]] HaylenHandle addZone(const MixerClient::Zone& zone, HaylenOwner owner) override;
+    HaylenHandle addZone(const MixerClient::Zone& zone, HaylenOwner owner) override;
     void setZone(HaylenHandle zone, const MixerClient::Zone& value) override;
     [[nodiscard]] MixerClient::Zone getZone(HaylenHandle zone) override;
     void removeZone(HaylenHandle zone) override;
@@ -98,7 +98,7 @@ class MixerService final : public MixerProvider {
     void resumeAll() noexcept override;
     void setHoldingPlays(bool holding) noexcept override;
     [[nodiscard]] bool isHoldingPlays() noexcept override;
-    [[nodiscard]] HaylenHandle addBus(const MixerClient::BusOptions& options, HaylenOwner owner) override;
+    HaylenHandle addBus(const MixerClient::BusOptions& options, HaylenOwner owner) override;
     void removeBus(HaylenHandle bus) override;
     [[nodiscard]] HaylenHandle findBus(std::string_view name) override;
     [[nodiscard]] std::string_view getBusName(HaylenHandle bus) override;

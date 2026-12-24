@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/lua.json`, and the digest of the rest of the file is `bcdaf65257f8a4b87c1736b997b81dece447b1b0a48cb588023174f2d5e4ed60`.
+// The command "haylen engine contract" generates this file from `engine/contract/lua.json`, and the digest of the rest of the file is `b9c2befc62fa2c4d6c15affadc00b86f297db70c9e551c5a7c31953b6ee05464`.
 #pragma once
 
 #include <cstdint>
@@ -42,7 +42,7 @@ class ServicesProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(std::string_view name, ServiceClient service, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(std::string_view name, ServiceClient service, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle service) = 0;
 
   protected:
@@ -53,6 +53,7 @@ class ServicesProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ServicesClient::kName, "add", {}}, [&] {
             haylen::core::ContractArguments::require(service, ServicesClient::kName, "add", "service");
+            haylen::core::ContractArguments::requireOwner(owner, ServicesClient::kName, "add", "owner");
             *result = static_cast<ServicesProvider*>(self)->add(haylen::core::ContractValues::fromC(name), ServiceClient(service), owner);
         });
         // clang-format on

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/terrain3d.json`, and the digest of the rest of the file is `adb4367aac300023777d89f546065966701c9878dd6610e47a25a3ba509a6936`.
+// The command "haylen engine contract" generates this file from `engine/contract/terrain3d.json`, and the digest of the rest of the file is `5e4d6fb1411ba5456dcb404e9cfde2d33a98ce5815edb6cc51912257207701a4`.
 #pragma once
 
 #include <cstdint>
@@ -27,7 +27,7 @@ class TileSources3DClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, TileSource3DClient source, HaylenOwner owner) const {
+    HaylenHandle add(std::string_view name, TileSource3DClient source, HaylenOwner owner) const {
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->add(self, haylen::core::ContractValues::toC(name), source.getObject(), owner, &result, failure.getError());

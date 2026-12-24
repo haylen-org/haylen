@@ -456,8 +456,8 @@ TEST_F(TweensTest, EasesWithTheCurvesThatPluginsAdd) {
     EXPECT_DOUBLE_EQ(lamp.brightness, 2.0);
     fixture.frames(4, 0.125);
 
-    EXPECT_EQ(resultOf([&] { static_cast<void>(easings.add("test.square", square.getClient(), owner)); }), HAYLEN_RESULT_INVALID);
-    EXPECT_EQ(resultOf([&] { static_cast<void>(easings.add("quadOut", square.getClient(), owner)); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { easings.add("test.square", square.getClient(), owner); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { easings.add("quadOut", square.getClient(), owner); }), HAYLEN_RESULT_INVALID);
     easings.remove(curve);
     EXPECT_EQ(engine->getService<core::EasingRegistry>().find("test.square"), nullptr);
     EXPECT_EQ(resultOf([&] { easings.remove(curve); }), HAYLEN_RESULT_STALE);
@@ -466,7 +466,7 @@ TEST_F(TweensTest, EasesWithTheCurvesThatPluginsAdd) {
     const HaylenHandle old = easings.add("test.square", square.getClient(), owner);
     const HaylenOwner next = lifetimes.create({.parent = 0, .next = nullptr});
     lifetimes.retire(owner);
-    static_cast<void>(easings.add("test.square", square.getClient(), next));
+    easings.add("test.square", square.getClient(), next);
     easings.remove(old);
     lifetimes.end(owner);
     EXPECT_NE(engine->getService<core::EasingRegistry>().find("test.square"), nullptr);
@@ -491,12 +491,12 @@ TEST_F(TweensTest, BlendsWithTheInterpolatorsThatPluginsAdd) {
     fixture.frames(1, 0.125);
     EXPECT_DOUBLE_EQ(lamp.brightness, 8.0);
 
-    EXPECT_EQ(resultOf([&] { static_cast<void>(interpolators.add("test.step", step.getClient(), owner)); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { interpolators.add("test.step", step.getClient(), owner); }), HAYLEN_RESULT_INVALID);
     interpolators.remove(added);
     EXPECT_THROW(static_cast<void>(engine->getService<core::InterpolatorRegistry>().resolve("test.step")), std::invalid_argument);
     EXPECT_EQ(resultOf([&] { static_cast<void>(tweens.animate(instanceOf(lamp), "brightness", {}, options)); }), HAYLEN_RESULT_INVALID);
 
-    static_cast<void>(interpolators.add("test.step", step.getClient(), owner));
+    interpolators.add("test.step", step.getClient(), owner);
     lifetimes.end(owner);
     EXPECT_THROW(static_cast<void>(engine->getService<core::InterpolatorRegistry>().resolve("test.step")), std::invalid_argument);
 }

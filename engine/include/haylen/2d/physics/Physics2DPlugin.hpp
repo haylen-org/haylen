@@ -129,8 +129,6 @@ class Physics2DPlugin final : public core::Plugin, public debug::DrawerProvider 
     HaylenObject lifetimesObject{};
     HaylenObject nodesObject{};
     HaylenObject drawingsObject{};
-    debug::DrawingsClient drawings;
-    HaylenHandle drawer = 0;
 };
 
 } // namespace haylen::physics2d

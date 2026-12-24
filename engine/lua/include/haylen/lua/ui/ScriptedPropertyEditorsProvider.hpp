@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `77885d4498d3680dd7834faa55d7b8f8dd596cbd242c100f572699d44f1f1cdd`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c0d69da482faaeeaf1830e48407e6fb4c07da6a7c922fab22d1347eec8a26cdd`.
 #pragma once
 
 #include <lua.hpp>
@@ -26,7 +26,7 @@ class ScriptedPropertyEditorsProvider final : public haylen::ui::PropertyEditors
         return getObject();
     }
 
-    [[nodiscard]] HaylenHandle add(const haylen::ui::PropertyEditorsClient::Match& match, const haylen::core::Variant& cell, haylen::ui::PropertyEditorClient editor, HaylenOwner owner) override {
+    HaylenHandle add(const haylen::ui::PropertyEditorsClient::Match& match, const haylen::core::Variant& cell, haylen::ui::PropertyEditorClient editor, HaylenOwner owner) override {
         haylen::lua::ContractValues::Lent lent;
         HaylenHandle result{};
         // clang-format off

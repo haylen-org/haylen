@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/lua.json`, and the digest of the rest of the file is `a117ecb8fa57a4e04bea543d2a6c6990631d87ccc4d10b405eddc6d384ea88a1`.
+// The command "haylen engine contract" generates this file from `engine/contract/lua.json`, and the digest of the rest of the file is `a25ee1d5a81ff6046d90c567e143afbaeebb39d2fd44b0940b7d39de6ee477de`.
 #pragma once
 
 #include <cstdint>
@@ -40,7 +40,7 @@ class AutoloadsProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(AutoloadClient autoload, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(AutoloadClient autoload, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle autoload) = 0;
 
   protected:
@@ -51,6 +51,7 @@ class AutoloadsProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, AutoloadsClient::kName, "add", {}}, [&] {
             haylen::core::ContractArguments::require(autoload, AutoloadsClient::kName, "add", "autoload");
+            haylen::core::ContractArguments::requireOwner(owner, AutoloadsClient::kName, "add", "owner");
             *result = static_cast<AutoloadsProvider*>(self)->add(AutoloadClient(autoload), owner);
         });
         // clang-format on

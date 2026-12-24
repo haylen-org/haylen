@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `5bd075265617c8cae3faaa4de53ff69b668b79b23ef37ebcdf5b4cc5c8f647a5`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ac89b5af2714cde4f7f16893bef2734431eab056a9d88012fc396c8de7e26090`.
 #pragma once
 
 #include <exception>
@@ -27,7 +27,7 @@ class ScriptedScreenOpenersProvider final : public haylen::platform::ScreenOpene
         return getObject();
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view plugin, std::string_view screen, haylen::platform::ScreenOpenerClient opener, HaylenOwner owner) override {
+    HaylenHandle add(std::string_view plugin, std::string_view screen, haylen::platform::ScreenOpenerClient opener, HaylenOwner owner) override {
         haylen::lua::ContractValues::Lent lent;
         HaylenHandle result{};
         // clang-format off

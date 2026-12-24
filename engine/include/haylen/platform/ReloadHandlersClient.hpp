@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `ce77dec84322f6e184b5a9f8e0b94825bd69220ed9aafbca102c5c4a37fb6216`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `9d2135a967b0258686858465cd29c6fe1255a7cf87d3e82bd8ccce3c4f3f0e02`.
 #pragma once
 
 #include <cstdint>
@@ -27,7 +27,7 @@ class ReloadHandlersClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view folder, std::string_view extension, ReloadHandlerClient handler, HaylenOwner owner) const {
+    HaylenHandle add(std::string_view folder, std::string_view extension, ReloadHandlerClient handler, HaylenOwner owner) const {
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->add(self, haylen::core::ContractValues::toC(folder), haylen::core::ContractValues::toC(extension), handler.getObject(), owner, &result, failure.getError());

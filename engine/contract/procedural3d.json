@@ -72,11 +72,12 @@
         {
           "name": "add",
           "documentation": "Adds a boolean under the owner, which combines the meshes of the app until another one is added or it leaves. The object stays valid while it is added, and the call that removes it, or the end of its owner, returns once the calls that workers run inside it ended.",
+          "registration": "service",
           "thread": "frame",
           "errors": ["invalid", "stale"],
           "parameters": [
             {"name": "boolean", "type": "object<Boolean3D>", "documentation": "The boolean."},
-            {"name": "owner", "type": "owner", "documentation": "The owner, whose end removes the boolean, or 0 for a boolean that stays until it is removed."}
+            {"name": "owner", "type": "owner", "documentation": "The owner, whose end removes the boolean."}
           ],
           "returns": {"type": "handle<Boolean>", "documentation": "The handle that removes the boolean."}
         },

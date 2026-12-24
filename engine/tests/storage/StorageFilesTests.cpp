@@ -33,6 +33,7 @@
 #include "haylen/storage/UserStorage.hpp"
 #include "support/ContractFailure.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/Owners.hpp"
 #include "support/PluginPackage.hpp"
 #include "support/TemporaryDirectory.hpp"
 #include "support/TestApplication.hpp"
@@ -183,7 +184,7 @@ TEST_F(StorageFilesTest, AnAddressReadsAFileOfTheStorageAsAnAsset) {
     io::MemoryPackage files{"other-storage", {}};
     test::PluginPackage other{files};
     try {
-        static_cast<void>(fixture.engine().getClient<io::FileSystemsClient>().add("storage", "other-storage", other.getClient(), 0));
+        fixture.engine().getClient<io::FileSystemsClient>().add("storage", "other-storage", other.getClient(), test::Owners::make(fixture.engine()));
         FAIL() << "A plugin took the scheme of the storage.";
     } catch (const core::ContractError& error) {
         EXPECT_NE(std::string(error.what()).find("\"haylen.storage\""), std::string::npos) << error.what();

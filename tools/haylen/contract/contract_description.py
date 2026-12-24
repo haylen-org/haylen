@@ -1,6 +1,7 @@
 import json
+import re
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 from haylen.contract.contract_entry import ContractEntry
 from haylen.contract.contract_type import ContractType
@@ -14,6 +15,10 @@ class ContractDescription:
     """The description of the plugin contract: the JSON file of each context in a folder, checked against `contract.schema.json`, the protocol of tool extensions in `tooling.json` where the folder holds one, the version and digest that `contract.json` records, and every entry by its qualified name."""
 
     VERSION_FILE = "contract.json"
+    # The names of the functions that register something, by the words of `docs/tools/api-policy.md`.
+    REGISTERING = re.compile(r"add([A-Z0-9]\w*)?|listen|replace")
+    # The kinds of a value that carries the owner of a registration.
+    OWNERS: ClassVar[frozenset[str]] = frozenset({"owner"})
 
     def __init__(self, folder: Path, contexts: list[tuple[str, dict[str, Any]]], tooling: ToolProtocol | None, version: int, recorded: str) -> None:
         self.folder = folder
@@ -137,6 +142,14 @@ class ContractDescription:
         if entry is None:
             return []
         return [f"{field['name']}.{path}" if path else field["name"] for field in entry.data["fields"] for path in self.required_objects(entry.context, entry.owner, field, lists)]
+
+    def registers(self, context: str, owner: str, function: dict[str, Any]) -> bool:
+        """Whether a function has the name and the owner of a registration, such as `add` and `listen`. The owner in the options of a `replace`, such as the one of `Scenes`, ends only the answer of the call."""
+        if ContractDescription.REGISTERING.fullmatch(function["name"]) is None:
+            return False
+        if function["name"] == "replace":
+            return any(parameter["type"] == "owner" for parameter in function["parameters"])
+        return any(self.holds(context, owner, ContractType.parse(parameter["type"]), ContractDescription.OWNERS) for parameter in function["parameters"])
 
     def holds(self, context: str, owner: str | None, parsed: ContractType | None, kinds: frozenset[str]) -> bool:
         """Whether a value of a type holds a value of one of the kinds, directly, in a list or in a field of a struct, such as a variant, whose conversion to C++ may fail."""

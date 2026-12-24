@@ -117,6 +117,17 @@ Every field, parameter and return names one kind. A type of the same holder or c
 
 A function that takes an owner, as an argument or in its options, lists `stale` in its errors, because a call whose owner has ended fails with it. The provider reads the owner before it changes anything, so a refused call leaves nothing behind.
 
+A function named `add`, `add` with a word, `listen` or `replace` that takes an owner is a registration, and its key `registration` says what the registration belongs to:
+
+- With `object`, it belongs to the object whose handle is the first parameter, such as a joint of a physics world. It ends with that object or with its owner, whichever ends first, so the owner `0` stands for the life of the object.
+- With `service`, only its owner ends it, such as an asset type or a painter. The provider refuses the owner `0` with `invalid`, so nothing stays by mistake until the process ends. A plugin of C++ passes `getOwner()`, and a plugin of any language makes an owner with `Lifetimes.create`.
+
+The handle of a registration serves only a caller that ends it earlier, so every other caller drops it.
+
+```json
+{"name": "add", "registration": "service", "documentation": "Adds a painter under an owner, whose end removes it."}
+```
+
 An object that may be missing carries the key `optional` with `true` on its field, its parameter or its return, and the reference writes `or none` after its type. A missing object is a `HaylenObject` without a table in C, a client whose `isPresent` answers `false` in C++ and `nil` in Lua. Every other object is always there, so a script that gives `nil` for one gets an error that names the function with the argument or the field. The generated provider refuses a call without one in the same way, in an argument, in a field of a struct or in an item of a list: the call fails with `invalid` and a sentence that names the argument before the provider runs, and the callbacks and the objects that the call hands over are released, so no provider checks its objects by hand. A function that takes such an object therefore lists `invalid` in its errors, while a function without errors does nothing for a call without it. The generated client checks what a call answers in the same way: a call that succeeds without an object that it has to return, or without one in a field of the struct that it returns, throws a `core::ContractError` with the result `failed` and a sentence that names the interface, the function and the object. A function that returns such an object therefore always lists an error, while one that cannot fail marks its object as `optional`.
 
 ```json
@@ -177,6 +188,7 @@ The command `haylen engine contract` refuses a description that breaks a rule, w
 - A function returns no list, sink or callback, which it takes as a parameter instead.
 - A function without errors carries no variant, whose conversion fails for a value that a language cannot hold.
 - A function that takes a struct names the error `unsupported`, which a struct that the provider does not know and that is marked required fails it with.
+- A registration says with the key `registration` what it belongs to, `object` only where its first parameter names an object and `service` only where it names none, and names the errors `invalid` and `stale`.
 - A service with `absent` names the error `unsupported` in every function that can fail, which its client throws where no plugin provides the service.
 - Every documentation, and the sentence of `absent`, is a sentence that starts with a capital letter or a backtick and ends with a period.
 - Every field of an event takes a kind that a property of the type registry holds: `bool`, `i32`, `u32`, `i64`, `u64`, `f32`, `f64`, `string`, `vec2`, `vec3`, `vec4`, `dvec3`, `quat` or `color`.
@@ -274,8 +286,8 @@ class Painters final : public haylen::core::Plugin, public haylen::test::Painter
     std::optional<haylen::core::ContractRegistry<haylen::test::PainterClient>> registry;
 };
 
-// A plugin adds its painter under an owner of its own.
-const HaylenHandle handle = painters.add(brush.getClient(), owner);
+// A plugin adds its painter under an owner of its own, whose end removes it.
+painters.add(brush.getClient(), owner);
 ```
 
 A registry whose entries code finds by name, such as the transports, the matchmakers and the authenticators of the network, derives its provider from the header-only `core::NamedRegistry` of `haylen/core/NamedRegistry.hpp`. It takes the noun of an entry and an example name for its sentences, refuses a name that does not start with the id of a plugin and a dot and a name that an entry already holds, and finds an entry by name with `find`. Its `resolve` gives the entry with a `core::Lifetime` that ends when the entry leaves, by `remove` or by the end of its owner, so code that keeps an entry fails with a sentence once the entry is gone instead of calling an object that left.

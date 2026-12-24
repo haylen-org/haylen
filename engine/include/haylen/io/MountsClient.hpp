@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `50484382a4d14c2d758c0285c93f08845d9714b2c83d2a0d8b534e6c9416003f`.
+// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `0ffbdded418f0bc4c998e82c6af84c44f3c4b1e2d3dfa38f4b553fb8be5bdf02`.
 #pragma once
 
 #include <cstdint>
@@ -27,7 +27,7 @@ class MountsClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, PackageClient package, HaylenOwner owner) const {
+    HaylenHandle add(std::string_view name, PackageClient package, HaylenOwner owner) const {
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->add(self, haylen::core::ContractValues::toC(name), package.getObject(), owner, &result, failure.getError());
@@ -35,7 +35,7 @@ class MountsClient final {
         return result;
     }
 
-    [[nodiscard]] HaylenHandle addPath(std::string_view path, HaylenOwner owner) const {
+    HaylenHandle addPath(std::string_view path, HaylenOwner owner) const {
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->addPath(self, haylen::core::ContractValues::toC(path), owner, &result, failure.getError());

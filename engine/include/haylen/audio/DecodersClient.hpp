@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `a434c5153cf46c6738e3996947bcaf7dc878bb42d58be9d98db3c75de2bb00f6`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `0316ef4ee16618867b4bfb8e9a668cfe7496ced029c0e7fc62eb4dda6b7e008e`.
 #pragma once
 
 #include <cstdint>
@@ -28,7 +28,7 @@ class DecodersClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(DecoderClient decoder, HaylenOwner owner) const {
+    HaylenHandle add(DecoderClient decoder, HaylenOwner owner) const {
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->add(self, decoder.getObject(), owner, &result, failure.getError());

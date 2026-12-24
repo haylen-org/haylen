@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `ac87914c8c6ff284abe4bd27e072e9def9a356bf6c9bc4c6520396eb1d49603f`.
+// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `4b620d2cf187f9171386af2341ca5249b0295cbbda99f1354e6da6d1c5dc2498`.
 #pragma once
 
 #include <cstdint>
@@ -27,7 +27,7 @@ class FileSystemsClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view scheme, std::string_view name, PackageClient fileSystem, HaylenOwner owner) const {
+    HaylenHandle add(std::string_view scheme, std::string_view name, PackageClient fileSystem, HaylenOwner owner) const {
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->add(self, haylen::core::ContractValues::toC(scheme), haylen::core::ContractValues::toC(name), fileSystem.getObject(), owner, &result, failure.getError());

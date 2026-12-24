@@ -34,7 +34,7 @@ class BehaviorOperations3DService final : public BehaviorOperations3DProvider {
         added.clear();
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view extension, std::string_view name, BehaviorOperation3DClient operation, HaylenOwner owner) override;
+    HaylenHandle add(std::string_view extension, std::string_view name, BehaviorOperation3DClient operation, HaylenOwner owner) override;
     void remove(HaylenHandle operation) override;
 
   private:

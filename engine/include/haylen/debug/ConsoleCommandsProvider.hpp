@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `8ef3ffb57fc8f06e3a28f150682a5c008221191239d231317d9b4d42b16e89b4`.
+// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `12f0033eb8ece9887d68f90f29465cc10b7def77a27b71e32efb532639acda61`.
 #pragma once
 
 #include <cstdint>
@@ -42,7 +42,7 @@ class ConsoleCommandsProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(std::string_view name, std::string_view help, std::span<const HaylenString> parameters, ConsoleCommandClient command, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(std::string_view name, std::string_view help, std::span<const HaylenString> parameters, ConsoleCommandClient command, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle command) = 0;
 
   protected:
@@ -53,6 +53,7 @@ class ConsoleCommandsProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ConsoleCommandsClient::kName, "add", {}}, [&] {
             haylen::core::ContractArguments::require(command, ConsoleCommandsClient::kName, "add", "command");
+            haylen::core::ContractArguments::requireOwner(owner, ConsoleCommandsClient::kName, "add", "owner");
             *result = static_cast<ConsoleCommandsProvider*>(self)->add(haylen::core::ContractValues::fromC(name), haylen::core::ContractValues::fromC(help), parametersCount == 0 ? std::span<const HaylenString>() : std::span<const HaylenString>(parameters, parametersCount), ConsoleCommandClient(command), owner);
         });
         // clang-format on

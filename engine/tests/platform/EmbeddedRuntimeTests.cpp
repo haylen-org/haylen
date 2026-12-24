@@ -58,6 +58,7 @@
 #include "haylen/platform/WindowClient.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/MaterialShaders.hpp"
+#include "support/Owners.hpp"
 #include "support/PluginPackage.hpp"
 #include "support/TestApplication.hpp"
 
@@ -328,7 +329,7 @@ TEST_F(EmbeddedRuntimeTest, RunsForAPluginThroughTheContract) {
     // clang-format off
     onStart = [&host](core::Engine& engine) {
         host = engine.getClient<HostAppClient>();
-        static_cast<void>(host.listen(core::ContractCallback::make<HostAppClient::Message>([&host](const HostAppClient::Message& message) { host.send("pong", message.data); }), 0));
+        host.listen(core::ContractCallback::make<HostAppClient::Message>([&host](const HostAppClient::Message& message) { host.send("pong", message.data); }), test::Owners::make(engine));
     };
     std::vector<std::string> heard;
     const HaylenCallback listener = core::ContractCallback::make<EmbeddedAppsClient::Event>([&heard](const EmbeddedAppsClient::Event& event) {

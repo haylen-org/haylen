@@ -29,7 +29,7 @@ class Booleans3DService final : public Booleans3DProvider {
     // Removes every boolean once the plugin stops.
     void stop() noexcept;
 
-    [[nodiscard]] HaylenHandle add(Boolean3DClient boolean, HaylenOwner owner) override;
+    HaylenHandle add(Boolean3DClient boolean, HaylenOwner owner) override;
     void remove(HaylenHandle boolean) override;
     [[nodiscard]] Boolean3DClient getLatest() override;
 

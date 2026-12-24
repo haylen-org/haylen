@@ -31,7 +31,7 @@ class Passes3DService final : public Passes3DProvider {
         passes.clear();
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, const Passes3DClient::Options& options, HaylenOwner owner) override;
+    HaylenHandle add(std::string_view name, const Passes3DClient::Options& options, HaylenOwner owner) override;
     void remove(HaylenHandle pass) override;
 
   private:

@@ -6284,6 +6284,7 @@
         {
           "name": "add",
           "documentation": "Adds a backend under the owner, failing with `invalid` for a name that another backend holds.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -6298,7 +6299,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner, whose end removes the backend, or 0 for a backend that stays until it is removed."
+              "documentation": "The owner, whose end removes the backend."
             }
           ],
           "returns": {
@@ -7800,6 +7801,7 @@
         {
           "name": "add",
           "documentation": "Adds a joint between two bodies, or between a body and the world. The errors of its values are those of the joints of scripts, such as a lower limit above the upper one.",
+          "registration": "object",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -8720,6 +8722,7 @@
         {
           "name": "add",
           "documentation": "Adds a ragdoll to a world, limp and in the rest pose of its skeleton. The errors of its values are those of the ragdolls of scripts, such as a part on a bone that the skeleton lacks.",
+          "registration": "object",
           "thread": "frame",
           "errors": [
             "notFound",
@@ -9620,6 +9623,7 @@
         {
           "name": "addWheeled",
           "documentation": "Adds a vehicle on wheels to a world. The errors of its values are those of the vehicles of scripts, such as differentials whose shares of the engine do not add up to 1.",
+          "registration": "object",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -9651,6 +9655,7 @@
         {
           "name": "addTracked",
           "documentation": "Adds a vehicle on tracks to a world. The errors of its values are those of the vehicles of scripts, such as a wheel without a track.",
+          "registration": "object",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -10780,6 +10785,7 @@
         {
           "name": "listen",
           "documentation": "Calls a function at the end of every step of a world that had events, with all of them in one list, until the owner ends or the world does. The bodies report the events that their switches ask for, such as `contactEvents` of `body3d`.",
+          "registration": "object",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -10806,6 +10812,7 @@
         {
           "name": "addStepHook",
           "documentation": "Adds a hook that runs at a phase of every step of a world until it is removed, its owner ends or the world ends.",
+          "registration": "object",
           "thread": "frame",
           "errors": [
             "invalid",

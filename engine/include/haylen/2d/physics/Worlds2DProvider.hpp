@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `ca495d4848e2dad6a7c47d22e1330e14164b65f9b8e456394eee348c1353b2b3`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `12f95961a7abf82a4f36f9cd88d7d942b5f852c310a689dceab2c96fa82262ef`.
 #pragma once
 
 #include <cstdint>
@@ -65,9 +65,9 @@ class Worlds2DProvider {
     virtual void queryRect(HaylenHandle world, haylen::math::Rect2D area, const Simulation2DClient::QueryFilter& filter, HaylenSink bodies) = 0;
     virtual void pick(HaylenHandle world, haylen::math::Vec2 point, float radius, const Simulation2DClient::QueryFilter& filter, HaylenSink bodies) = 0;
     virtual void listen(HaylenHandle world, HaylenCallback heard, HaylenOwner owner) = 0;
-    [[nodiscard]] virtual HaylenHandle addStepHook(HaylenHandle world, Worlds2DClient::StepPhase phase, StepHook2DClient hook, HaylenOwner owner) = 0;
+    virtual HaylenHandle addStepHook(HaylenHandle world, Worlds2DClient::StepPhase phase, StepHook2DClient hook, HaylenOwner owner) = 0;
     virtual void removeStepHook(HaylenHandle hook) = 0;
-    [[nodiscard]] virtual HaylenHandle addHelper(HaylenHandle world, WorldHelper2DClient helper, HaylenOwner owner) = 0;
+    virtual HaylenHandle addHelper(HaylenHandle world, WorldHelper2DClient helper, HaylenOwner owner) = 0;
     virtual void removeHelper(HaylenHandle helper) = 0;
     [[nodiscard]] virtual haylen::core::SnapshotPartClient makeSnapshotPart(HaylenHandle world, HaylenOwner owner) = 0;
 

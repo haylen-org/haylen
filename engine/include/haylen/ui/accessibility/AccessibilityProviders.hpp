@@ -19,7 +19,7 @@ class Context;
 class AccessibilityProviders final {
   public:
     // Adds a provider until the connection is disconnected or its owner ends. Throws `std::invalid_argument` for a missing provider or an empty label.
-    [[nodiscard]] core::Connection add(std::string label, std::shared_ptr<AccessibilityProvider> provider, core::Lifetime lifetime);
+    core::Connection add(std::string label, std::shared_ptr<AccessibilityProvider> provider, core::Lifetime lifetime);
 
     // Grafts the providers that live into the tree, in the order they were added.
     void describe(AccessibilityTree& tree, const Context& context, const math::Rect2D& display);

@@ -97,6 +97,12 @@ HaylenOwner LifetimesService::create(const LifetimesClient::Options& options) {
     return owner;
 }
 
+HaylenOwner LifetimesService::follow(const Lifetime& lifetime) {
+    const HaylenOwner owner = create({.parent = 0, .next = nullptr});
+    static_cast<void>(lifetime.onEnd([this, owner] { end(owner); }));
+    return owner;
+}
+
 // The source ends once the lock is released, so an action that its lifetime runs may register or end another owner through the service, such as the action that ends an owner made under it. An owner that ends first takes its action out of the owner it was made under.
 void LifetimesService::end(HaylenOwner target) noexcept {
     std::unique_ptr<LifetimeSource> source;

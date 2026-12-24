@@ -25,7 +25,7 @@ class Extensions final : public ExtensionsProvider {
     void start(core::LifetimesClient lifetimes, std::function<void(HaylenHandle)> leaving);
     void stop() noexcept;
 
-    [[nodiscard]] HaylenHandle add(ExtensionClient extension, HaylenOwner owner) override;
+    HaylenHandle add(ExtensionClient extension, HaylenOwner owner) override;
     void remove(HaylenHandle extension) override;
 
     // The extensions in the order they were added.

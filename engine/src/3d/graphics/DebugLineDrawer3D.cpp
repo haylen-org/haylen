@@ -173,15 +173,22 @@ void DebugLineDrawer3D::DebugDrawerEntry::draw(debug::DebugDrawClient target) {
 }
 
 void DebugLineDrawer3D::removeDebugDrawers() {
+    leaveDrawings();
     for (const std::shared_ptr<DebugDrawerEntry>& entry : debugDrawers) {
-        if (entry->handle != 0 && drawings.isPresent()) {
-            drawings.remove(std::exchange(entry->handle, 0));
-        }
-
         entry->state = nullptr;
     }
 
     debugDrawers.clear();
+}
+
+void DebugLineDrawer3D::leaveDrawings() {
+    if (drawersOwner != 0) {
+        owners.end(std::exchange(drawersOwner, 0));
+    }
+
+    for (const std::shared_ptr<DebugDrawerEntry>& entry : debugDrawers) {
+        entry->handle = 0;
+    }
 }
 
 core::Connection DebugLineDrawer3D::addDebugDrawer(std::string name, Renderer3D::DebugDrawer drawer, core::Lifetime owner) {
@@ -198,8 +205,8 @@ core::Connection DebugLineDrawer3D::addDebugDrawer(std::string name, Renderer3D:
     entry->name = std::move(name);
     entry->drawer = std::move(drawer);
     entry->owner = std::move(owner);
-    if (drawings.isPresent()) {
-        entry->handle = drawings.add(entry->name, entry->getClient(), 0);
+    if (drawersOwner != 0) {
+        entry->handle = drawings.add(entry->name, entry->getClient(), drawersOwner);
     }
 
     debugDrawers.push_back(entry);
@@ -207,20 +214,17 @@ core::Connection DebugLineDrawer3D::addDebugDrawer(std::string name, Renderer3D:
 }
 
 // The drawers leave the drawings they joined and join the new ones.
-void DebugLineDrawer3D::setDrawings(debug::DrawingsClient value) {
-    for (const std::shared_ptr<DebugDrawerEntry>& entry : debugDrawers) {
-        if (entry->handle != 0 && drawings.isPresent()) {
-            drawings.remove(std::exchange(entry->handle, 0));
-        }
-    }
-
+void DebugLineDrawer3D::setDrawings(debug::DrawingsClient value, core::LifetimesClient lifetimes) {
+    leaveDrawings();
     drawings = value;
+    owners = lifetimes;
     if (!drawings.isPresent()) {
         return;
     }
 
+    drawersOwner = owners.create({.parent = 0, .next = nullptr});
     for (const std::shared_ptr<DebugDrawerEntry>& entry : debugDrawers) {
-        entry->handle = drawings.add(entry->name, entry->getClient(), 0);
+        entry->handle = drawings.add(entry->name, entry->getClient(), drawersOwner);
     }
 }
 

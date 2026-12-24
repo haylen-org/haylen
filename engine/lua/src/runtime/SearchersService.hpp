@@ -22,7 +22,7 @@ class SearchersService final : public SearchersProvider {
     // Adds the searcher of the service to the end of `package.searchers` of the state.
     void attach(lua_State* L);
 
-    [[nodiscard]] HaylenHandle add(SearcherClient searcher, HaylenOwner owner) override;
+    HaylenHandle add(SearcherClient searcher, HaylenOwner owner) override;
     void remove(HaylenHandle searcher) override;
 
   private:

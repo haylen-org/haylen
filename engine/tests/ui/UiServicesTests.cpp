@@ -71,6 +71,7 @@
 #include "haylen/ui/paint/DrawListPlayer.hpp"
 #include "runtime/Process.hpp"
 #include "runtime/headless/TextInput.hpp"
+#include "support/Owners.hpp"
 #include "support/UiFixture.hpp"
 
 namespace haylen::ui {
@@ -557,7 +558,7 @@ TEST_F(UiServicesTest, HearsWhatThePersonDoesWithTheMessageOfAPlugin) {
 TEST_F(UiServicesTest, ShowsAMessageInTheStyleOfAPlugin) {
     Bubble style;
     const auto styles = getEngine().getClient<MessageStylesClient>();
-    const HaylenHandle added = styles.add("test.bubble", style.getClient(), 0);
+    const HaylenHandle added = styles.add("test.bubble", style.getClient(), test::Owners::make(getEngine()));
     static_cast<void>(navigation.showMessage(toVariant(R"({"style": "test.bubble", "text": "Ana wrote"})"), 0));
     frames(kSettleFrames);
     ASSERT_TRUE(hasText("Ana wrote"));
@@ -616,7 +617,7 @@ TEST_F(UiServicesTest, PosesTheScreensOfATransitionWithTheEffectOfAPlugin) {
 
     Lift lift;
     const auto effects = getEngine().getClient<NavigationEffectsClient>();
-    const HaylenHandle added = effects.add("test.lift", lift.getClient(), 0);
+    const HaylenHandle added = effects.add("test.lift", lift.getClient(), test::Owners::make(getEngine()));
     navigation.push(stack, detail.getClient(), {.effect = "test.lift", .duration = 1.0F});
     frames(10);
     ASSERT_TRUE(hasText("Detail"));
@@ -695,7 +696,7 @@ TEST_F(UiServicesTest, LaysOutAPresentationWithTheStyleOfAPlugin) {
     Page panel("Panel", log);
     EndPanel style;
     const auto styles = getEngine().getClient<PresentationStylesClient>();
-    const HaylenHandle added = styles.add("test.endPanel", style.getClient(), 0);
+    const HaylenHandle added = styles.add("test.endPanel", style.getClient(), test::Owners::make(getEngine()));
     static_cast<void>(navigation.present({.screen = panel.getClient(), .options = {.style = "test.endPanel", .dismissible = true, .modal = false, .width = 400.0F}}));
     frames(kSettleFrames);
     ASSERT_TRUE(hasText("Panel"));
@@ -757,7 +758,7 @@ TEST_F(UiServicesTest, AddsAKindOfNodesThatAPluginMeasuresAndPaints) {
 // An app may hold a GUI for longer than the UI runs, mounted or not, so the stop of the UI ends each one while the kinds of its nodes still exist.
 TEST_F(UiServicesTest, EndsTheGuisThatAnAppStillHoldsAsItStops) {
     DialKind& kind = dialKind.emplace(addDialType());
-    static_cast<void>(getEngine().getClient<ComponentKindsClient>().add("dial", {.type = kind.type}, kind.getClient(), getEngine().getClient<core::LifetimesClient>().create({})));
+    getEngine().getClient<ComponentKindsClient>().add("dial", {.type = kind.type}, kind.getClient(), getEngine().getClient<core::LifetimesClient>().create({}));
     const std::string tree = R"({"kind": "column", "children": [{"kind": "dial", "id": "volume", "level": 3}]})";
     const std::shared_ptr<Gui> mounted = mount(tree);
     const std::shared_ptr<Gui> closed = mount(tree);
@@ -784,9 +785,9 @@ TEST_F(UiServicesTest, RefusesAKindThatTakesTheNameOfAnotherOrNamesNoType) {
     frames(1);
     const auto kinds = getEngine().getClient<ComponentKindsClient>();
     DialKind& kind = dialKind.emplace(addDialType());
-    EXPECT_EQ(resultOf([&] { static_cast<void>(kinds.add("button", {.type = kind.type}, kind.getClient(), 0)); }), HAYLEN_RESULT_INVALID);
-    EXPECT_EQ(resultOf([&] { static_cast<void>(kinds.add("gauge", {.type = 1'000'000U}, kind.getClient(), 0)); }), HAYLEN_RESULT_NOT_FOUND);
-    EXPECT_EQ(resultOf([&] { static_cast<void>(kinds.add("gauge", {.type = kind.type, .replaces = true}, kind.getClient(), 0)); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { kinds.add("button", {.type = kind.type}, kind.getClient(), test::Owners::make(getEngine())); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { kinds.add("gauge", {.type = 1'000'000U}, kind.getClient(), test::Owners::make(getEngine())); }), HAYLEN_RESULT_NOT_FOUND);
+    EXPECT_EQ(resultOf([&] { kinds.add("gauge", {.type = kind.type, .replaces = true}, kind.getClient(), test::Owners::make(getEngine())); }), HAYLEN_RESULT_INVALID);
 }
 
 // A kind of a plugin declares style properties, which its style, the theme and the node set like the values of every node, and paints with them and with the boxes of its parts.
@@ -797,7 +798,7 @@ TEST_F(UiServicesTest, PaintsAKindOfAPluginWithTheStylePropertiesItDeclares) {
     const std::array<HaylenString, 1> parts{core::ContractValues::toC(std::string_view("track"))};
     const core::Variant properties = toVariant(R"({"needle": "#FF2E9E62", "needleWidth": 4})");
     const core::Variant styles = toVariant(R"({"style": {"track": {"background": "#FF112233"}}})");
-    const HaylenHandle handle = kinds.add("gauge", {.type = kind.type, .parts = parts, .styleProperties = properties, .styles = styles}, kind.getClient(), 0);
+    const HaylenHandle handle = kinds.add("gauge", {.type = kind.type, .parts = parts, .styleProperties = properties, .styles = styles}, kind.getClient(), test::Owners::make(getEngine()));
 
     auto gui = mount(R"({"kind": "column", "align": "start", "children": [{"kind": "gauge", "id": "fuel"}]})");
     frames(2);
@@ -814,7 +815,7 @@ TEST_F(UiServicesTest, PaintsAKindOfAPluginWithTheStylePropertiesItDeclares) {
 
     EXPECT_THROW(gui->set("fuel", {{"style", {{"properties", {{"needles", "#FFC0392B"}}}}}}), std::invalid_argument);
     EXPECT_THROW(gui->set("fuel", {{"style", {{"properties", {{"needle", 2}}}}}}), std::invalid_argument);
-    EXPECT_EQ(resultOf([&] { static_cast<void>(kinds.add("meter", {.type = kind.type, .parts = parts, .styleProperties = toVariant(R"({"track": 1})")}, kind.getClient(), 0)); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { kinds.add("meter", {.type = kind.type, .parts = parts, .styleProperties = toVariant(R"({"track": 1})")}, kind.getClient(), test::Owners::make(getEngine())); }), HAYLEN_RESULT_INVALID);
     kinds.remove(handle);
 }
 
@@ -826,7 +827,7 @@ TEST_F(UiServicesTest, MovesTheStylePropertiesOfAKindOfAPluginThroughItsTransiti
     const std::array<HaylenString, 1> parts{core::ContractValues::toC(std::string_view("track"))};
     const core::Variant properties = toVariant(R"({"needle": "#FF2E9E62", "needleWidth": 4})");
     const core::Variant styles = toVariant(R"({"style": {"transitions": {"needleWidth": {"duration": 0.2, "easing": [0, 0, 1, 1]}}}})");
-    const HaylenHandle handle = kinds.add("gauge", {.type = kind.type, .parts = parts, .styleProperties = properties, .styles = styles}, kind.getClient(), 0);
+    const HaylenHandle handle = kinds.add("gauge", {.type = kind.type, .parts = parts, .styleProperties = properties, .styles = styles}, kind.getClient(), test::Owners::make(getEngine()));
 
     auto gui = mount(R"({"kind": "column", "align": "start", "children": [{"kind": "gauge", "id": "fuel"}]})");
     frames(2);
@@ -853,7 +854,7 @@ TEST_F(UiServicesTest, AddsAContainerKindThatIsAControl) {
     getEngine().getAccessibility().setTreeEnabled(true);
     const auto kinds = getEngine().getClient<ComponentKindsClient>();
     ShelfKind& kind = shelfKind.emplace(addShelfType());
-    const HaylenHandle handle = kinds.add("shelf", {.type = kind.type, .childLimit = 2, .focusable = true, .control = shelfControl.getClient()}, kind.getClient(), 0);
+    const HaylenHandle handle = kinds.add("shelf", {.type = kind.type, .childLimit = 2, .focusable = true, .control = shelfControl.getClient()}, kind.getClient(), test::Owners::make(getEngine()));
 
     auto gui = mount(R"({"kind": "column", "align": "start", "children": [{"kind": "shelf", "id": "shelf", "children": [{"kind": "spacer", "id": "first", "width": 40, "height": 30}, {"kind": "spacer", "id": "second", "width": 60, "height": 30}]}]})");
     frames(2);
@@ -881,7 +882,7 @@ TEST_F(UiServicesTest, AddsAContainerKindThatIsAControl) {
 TEST_F(UiServicesTest, AControlReplacesItsOwnNodeWhileItHearsAnInput) {
     const auto kinds = getEngine().getClient<ComponentKindsClient>();
     ShelfKind& kind = shelfKind.emplace(addShelfType());
-    const HaylenHandle handle = kinds.add("shelf", {.type = kind.type, .childLimit = 2, .focusable = true, .control = shelfControl.getClient()}, kind.getClient(), 0);
+    const HaylenHandle handle = kinds.add("shelf", {.type = kind.type, .childLimit = 2, .focusable = true, .control = shelfControl.getClient()}, kind.getClient(), test::Owners::make(getEngine()));
     const HaylenHandle wizard = guis.mount(toVariant(R"({"kind": "column", "id": "page", "children": [{"kind": "shelf", "id": "next", "width": 80, "height": 30}]})"), {.placement = Placement::Screen, .layer = 0, .owner = 0});
     int destroyedInside = -1;
     // clang-format off
@@ -906,7 +907,7 @@ TEST_F(UiServicesTest, AControlReplacesItsOwnNodeWhileItHearsAnInput) {
 TEST_F(UiServicesTest, AControlOpensASurfaceWhileItHearsAnInput) {
     const auto kinds = getEngine().getClient<ComponentKindsClient>();
     ShelfKind& kind = shelfKind.emplace(addShelfType());
-    const HaylenHandle handle = kinds.add("shelf", {.type = kind.type, .childLimit = 2, .focusable = true, .control = shelfControl.getClient()}, kind.getClient(), 0);
+    const HaylenHandle handle = kinds.add("shelf", {.type = kind.type, .childLimit = 2, .focusable = true, .control = shelfControl.getClient()}, kind.getClient(), test::Owners::make(getEngine()));
     const std::shared_ptr<Surface> shelf = getUi().createSurface({.width = 300, .height = 200});
     const std::shared_ptr<Surface> board = getUi().createSurface({.width = 300, .height = 200});
     const std::shared_ptr<Gui> gui = getUi().createGui(core::Json::parse(R"({"kind": "shelf", "id": "shelf", "autofocus": true, "width": 80, "height": 30})"));
@@ -933,7 +934,7 @@ TEST_F(UiServicesTest, AScreenReaderActsOnAControlTheWayAKeyDoes) {
     getFixture().device().setAccessibilityTreeWanted(true);
     const auto kinds = getEngine().getClient<ComponentKindsClient>();
     ShelfKind& kind = shelfKind.emplace(addShelfType());
-    const HaylenHandle handle = kinds.add("shelf", {.type = kind.type, .childLimit = 2, .focusable = true, .control = shelfControl.getClient()}, kind.getClient(), 0);
+    const HaylenHandle handle = kinds.add("shelf", {.type = kind.type, .childLimit = 2, .focusable = true, .control = shelfControl.getClient()}, kind.getClient(), test::Owners::make(getEngine()));
     const HaylenHandle wizard = guis.mount(toVariant(R"({"kind": "column", "id": "page", "children": [{"kind": "shelf", "id": "next", "width": 80, "height": 30}]})"), {.placement = Placement::Screen, .layer = 0, .owner = 0});
     shelfControl.accepted = [&] { guis.replaceChildren(wizard, "page", toVariant(R"([{"kind": "spacer", "id": "last", "width": 40, "height": 30}])")); };
     frames(2);
@@ -946,7 +947,7 @@ TEST_F(UiServicesTest, AScreenReaderActsOnAControlTheWayAKeyDoes) {
     const auto layers = getEngine().getClient<LayersClient>();
     Cover cover({});
     cover.takesActions = true;
-    const HaylenHandle above = layers.add(cover.getClient(), 10, 0);
+    const HaylenHandle above = layers.add(cover.getClient(), 10, test::Owners::make(getEngine()));
     system.reportAccessibilityAction({.element = next, .action = Element::Activate});
     frames(1);
     EXPECT_EQ(shelfControl.pressed.size(), 1U);
@@ -968,8 +969,8 @@ TEST_F(UiServicesTest, ReplacesABuiltInKindWhileItLives) {
     const auto kinds = getEngine().getClient<ComponentKindsClient>();
     const HaylenOwner owner = lifetimes.create({});
     DialKind& kind = dialKind.emplace(addDialType());
-    static_cast<void>(kinds.add("button", {.type = kind.type, .replaces = true}, kind.getClient(), owner));
-    EXPECT_EQ(resultOf([&] { static_cast<void>(kinds.add("button", {.type = kind.type, .replaces = true}, kind.getClient(), 0)); }), HAYLEN_RESULT_INVALID);
+    kinds.add("button", {.type = kind.type, .replaces = true}, kind.getClient(), owner);
+    EXPECT_EQ(resultOf([&] { kinds.add("button", {.type = kind.type, .replaces = true}, kind.getClient(), test::Owners::make(getEngine())); }), HAYLEN_RESULT_INVALID);
 
     auto replaced = mount(R"({"kind": "column", "align": "start", "children": [{"kind": "button", "id": "dial", "level": 2}]})");
     frames(2);
@@ -989,7 +990,7 @@ TEST_F(UiServicesTest, AddsALayerThatTakesThePointerAndPaints) {
     frames(2);
     const auto layers = getEngine().getClient<LayersClient>();
     Cover cover(getBounds(*gui, "play"));
-    const HaylenHandle handle = layers.add(cover.getClient(), 10, 0);
+    const HaylenHandle handle = layers.add(cover.getClient(), 10, test::Owners::make(getEngine()));
     frames(1);
     EXPECT_GT(cover.draws, 0);
 
@@ -1010,7 +1011,7 @@ TEST_F(UiServicesTest, GraftsTheElementsOfAnAccessibilityProvider) {
     frames(1);
     const auto providers = getEngine().getClient<AccessibilityProvidersClient>();
     Radar radar;
-    const HaylenHandle handle = providers.add("Radar", radar.getClient(), 0);
+    const HaylenHandle handle = providers.add("Radar", radar.getClient(), test::Owners::make(getEngine()));
     frames(2);
     const platform::AccessibilityElement& blip = getElement("Blip");
     EXPECT_EQ(blip.parent, getElement("Radar").id);
@@ -1021,7 +1022,7 @@ TEST_F(UiServicesTest, GraftsTheElementsOfAnAccessibilityProvider) {
     ASSERT_EQ(radar.performed.size(), 1U);
     EXPECT_EQ(radar.performed.front(), std::make_pair(std::uint64_t{7}, platform::AccessibilityClient::Action::Activate));
 
-    EXPECT_EQ(resultOf([&] { static_cast<void>(providers.add("", radar.getClient(), 0)); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { providers.add("", radar.getClient(), test::Owners::make(getEngine())); }), HAYLEN_RESULT_INVALID);
     providers.remove(handle);
     frames(2);
     EXPECT_THROW(static_cast<void>(getElement("Blip")), std::runtime_error);
@@ -1034,7 +1035,7 @@ TEST_F(UiServicesTest, EditsTheFieldOfAPluginThroughTheNativeTextInput) {
     frames(2);
     const auto sessions = getEngine().getClient<TextInputSessionsClient>();
     Entry entry;
-    const HaylenHandle handle = sessions.add({.id = 900, .revision = 1, .text = "Ada", .selectionStart = 3, .selectionEnd = 3}, entry.getClient(), 0);
+    const HaylenHandle handle = sessions.add({.id = 900, .revision = 1, .text = "Ada", .selectionStart = 3, .selectionEnd = 3}, entry.getClient(), test::Owners::make(getEngine()));
     const platform::headless::TextInput& input = getFixture().device().getPlatformTextInput();
     ASSERT_FALSE(input.getPublished().empty());
     EXPECT_EQ(input.getPublished().back().id, 900U);
@@ -1058,7 +1059,7 @@ TEST_F(UiServicesTest, EditsTheFieldOfAPluginThroughTheNativeTextInput) {
     EXPECT_TRUE(input.isEditing());
 
     // A new session takes the input from the field of the GUI, which lets it go without closing it.
-    const HaylenHandle again = sessions.add({.id = 900, .revision = 2, .text = "Ada"}, entry.getClient(), 0);
+    const HaylenHandle again = sessions.add({.id = 900, .revision = 2, .text = "Ada"}, entry.getClient(), test::Owners::make(getEngine()));
     frames(3);
     EXPECT_EQ(input.getPublished().back().id, 900U);
     EXPECT_TRUE(input.isEditing());
@@ -1075,9 +1076,9 @@ TEST_F(UiServicesTest, ASessionThatOpensAsAnotherOneEndsTakesTheInputInItsTurn) 
     Entry next;
     Entry search;
     HaylenHandle last = 0;
-    chat.ended = [&] { last = sessions.add({.id = 902, .revision = 1, .text = "Next"}, next.getClient(), 0); };
-    static_cast<void>(sessions.add({.id = 900, .revision = 1, .text = "Hi"}, chat.getClient(), 0));
-    const HaylenHandle searching = sessions.add({.id = 901, .revision = 1, .text = "Sea"}, search.getClient(), 0);
+    chat.ended = [&] { last = sessions.add({.id = 902, .revision = 1, .text = "Next"}, next.getClient(), test::Owners::make(getEngine())); };
+    sessions.add({.id = 900, .revision = 1, .text = "Hi"}, chat.getClient(), test::Owners::make(getEngine()));
+    const HaylenHandle searching = sessions.add({.id = 901, .revision = 1, .text = "Sea"}, search.getClient(), test::Owners::make(getEngine()));
     EXPECT_EQ(chat.ends, 1);
     EXPECT_EQ(search.ends, 1);
     EXPECT_EQ(resultOf([&] { sessions.remove(searching); }), HAYLEN_RESULT_STALE);
@@ -1092,7 +1093,7 @@ TEST_F(UiServicesTest, UndoesInTheFieldOfAPluginOrLeavesItToThePlugin) {
     frames(1);
     const auto sessions = getEngine().getClient<TextInputSessionsClient>();
     Entry entry;
-    const HaylenHandle handle = sessions.add({.id = 900, .revision = 1, .text = "Ada", .selectionStart = 3, .selectionEnd = 3}, entry.getClient(), 0);
+    const HaylenHandle handle = sessions.add({.id = 900, .revision = 1, .text = "Ada", .selectionStart = 3, .selectionEnd = 3}, entry.getClient(), test::Owners::make(getEngine()));
     const platform::headless::TextInput& input = getFixture().device().getPlatformTextInput();
     EXPECT_FALSE(input.getPublished().back().options.canUndo);
     // clang-format off
@@ -1131,10 +1132,10 @@ TEST_F(UiServicesTest, EditsTheFieldOfAPluginFromTheCharactersAndKeysOfTheWindow
     frames(1);
     const auto sessions = getEngine().getClient<TextInputSessionsClient>();
     Entry entry;
-    EXPECT_EQ(resultOf([&] { static_cast<void>(sessions.add({.id = 0}, entry.getClient(), 0)); }), HAYLEN_RESULT_INVALID);
-    EXPECT_EQ(resultOf([&] { static_cast<void>(sessions.add({.id = 900, .selectionStart = -1}, entry.getClient(), 0)); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { sessions.add({.id = 0}, entry.getClient(), test::Owners::make(getEngine())); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { sessions.add({.id = 900, .selectionStart = -1}, entry.getClient(), test::Owners::make(getEngine())); }), HAYLEN_RESULT_INVALID);
 
-    const HaylenHandle handle = sessions.add({.id = 900, .revision = 1, .text = "Ada", .selectionStart = 3, .selectionEnd = 3}, entry.getClient(), 0);
+    const HaylenHandle handle = sessions.add({.id = 900, .revision = 1, .text = "Ada", .selectionStart = 3, .selectionEnd = 3}, entry.getClient(), test::Owners::make(getEngine()));
     const platform::headless::TextInput& input = getFixture().device().getPlatformTextInput();
     EXPECT_TRUE(input.isEditing());
     type(U" L");

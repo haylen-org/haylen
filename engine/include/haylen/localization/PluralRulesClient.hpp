@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `8de9e6b1f46371bdf728b436a9adfe456f214239165d0ea2474dddfd1c233600`.
+// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `2abac1a63206e6318d04b0777e439a0dd832a914a7af0caaec535d0e9070a103`.
 #pragma once
 
 #include <cstdint>
@@ -27,7 +27,7 @@ class PluralRulesClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view language, PluralRuleClient rule, HaylenOwner owner) const {
+    HaylenHandle add(std::string_view language, PluralRuleClient rule, HaylenOwner owner) const {
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->add(self, haylen::core::ContractValues::toC(language), rule.getObject(), owner, &result, failure.getError());

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `96448d123286bdc7319d9ad694adbde6723ccf79126e14cb1c79fb1fa6b78206`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `05b9118ba672137b55ee93095e22e4070e04d0bdf0f0d0cd2b592a07925616e8`.
 #pragma once
 
 #include <cstdint>
@@ -26,7 +26,7 @@ class LayersClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(LayerClient layer, std::int32_t order, HaylenOwner owner) const {
+    HaylenHandle add(LayerClient layer, std::int32_t order, HaylenOwner owner) const {
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->add(self, layer.getObject(), order, owner, &result, failure.getError());

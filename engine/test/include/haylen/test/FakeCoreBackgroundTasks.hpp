@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `434526ca75b32660b237dec8c38510d0de795aec73d63ed83f623ff415ccad0f`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `d127454ac1907eadf41b746e280ee410aa642c5ab5a0ba85be2827c245415621`.
 #pragma once
 
 #include <functional>
@@ -20,7 +20,7 @@ class FakeCoreBackgroundTasks final : public haylen::core::BackgroundTasksProvid
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(haylen::core::BackgroundTaskClient task, const haylen::core::BackgroundTasksClient::Description& description, HaylenOwner owner) override {
+    HaylenHandle add(haylen::core::BackgroundTaskClient task, const haylen::core::BackgroundTasksClient::Description& description, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(task, description, owner);

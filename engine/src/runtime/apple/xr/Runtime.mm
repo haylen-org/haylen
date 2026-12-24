@@ -134,7 +134,7 @@ void Runtime::forget() noexcept {
 // The state of the layer changes outside the frames of the engine, so the runtime reads it once every frame of the player finished.
 void Runtime::listen() {
     if (!listening) {
-        Process::getCurrent().getEmbedding().listen(core::ContractCallback::make<core::EmbeddingClient::Report>(&Runtime::hearPlayer), {});
+        Process::getCurrent().getEmbedding().listen(core::ContractCallback::make<core::EmbeddingClient::Report>(&Runtime::hearPlayer), {.owner = Process::getCurrent().getKernel().getOwner()});
         listening = true;
     }
 }

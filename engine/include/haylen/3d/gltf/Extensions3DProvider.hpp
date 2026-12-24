@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gltf.json`, and the digest of the rest of the file is `2be6a03652bfefd55ebe8ee85f29f6fd4868a343871d95d73f4e53e796d4d8fc`.
+// The command "haylen engine contract" generates this file from `engine/contract/gltf.json`, and the digest of the rest of the file is `3336e69e562ce02e9026fb290f7cfda811afdd27500ed52805170b33f1d3f927`.
 #pragma once
 
 #include <cstdint>
@@ -8,6 +8,7 @@
 #include "haylen/3d/gltf/ExtensionReader3DClient.hpp"
 #include "haylen/3d/gltf/Extensions3DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -41,7 +42,7 @@ class Extensions3DProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(std::string_view name, ExtensionReader3DClient reader, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(std::string_view name, ExtensionReader3DClient reader, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle extension) = 0;
 
   protected:
@@ -49,7 +50,12 @@ class Extensions3DProvider {
 
   private:
     static HaylenResult addEntry(void* self, HaylenString name, HaylenObject reader, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Extensions3DClient::kName, "add", {}}, [&] { *result = static_cast<Extensions3DProvider*>(self)->add(haylen::core::ContractValues::fromC(name), ExtensionReader3DClient(reader), owner); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Extensions3DClient::kName, "add", {}}, [&] {
+            haylen::core::ContractArguments::requireOwner(owner, Extensions3DClient::kName, "add", "owner");
+            *result = static_cast<Extensions3DProvider*>(self)->add(haylen::core::ContractValues::fromC(name), ExtensionReader3DClient(reader), owner);
+        });
+        // clang-format on
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle extension, HaylenError* error) noexcept {

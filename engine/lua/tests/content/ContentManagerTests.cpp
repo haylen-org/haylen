@@ -53,6 +53,7 @@
 #include "support/ContentAppFixture.hpp"
 #include "support/LogListener.hpp"
 #include "support/LuaFixture.hpp"
+#include "support/Owners.hpp"
 #include "support/PluginPackage.hpp"
 #include "support/TestFiles.hpp"
 
@@ -108,7 +109,7 @@ class ContentManagerTest : public test::ContentAppFixture {
         }
 
         void start(haylen::core::Engine&) override {
-            static_cast<void>(getScreens().add(getClient(), 0));
+            getScreens().add(getClient(), getOwner());
         }
 
         void show() override {
@@ -307,7 +308,7 @@ TEST_F(ContentManagerTest, LoadsTheAssetsThatOnlyAMountedPackageHolds) {
     test::PluginPackage mod(levels);
     run(ship());
     engine->frame(1.0 / 60.0);
-    static_cast<void>(engine->getClient<haylen::io::MountsClient>().add("castle-mod", mod.getClient(), 0));
+    engine->getClient<haylen::io::MountsClient>().add("castle-mod", mod.getClient(), test::Owners::make(*engine));
 
     EXPECT_TRUE(engine->getContent().isLocal("levels/castle.json"));
     EXPECT_EQ(engine->getAssets().load<std::shared_ptr<const haylen::core::Json>>("json", "levels/castle.json")->at("towers"), 4);
@@ -326,7 +327,7 @@ TEST_F(ContentManagerTest, ReadsAMountedFileWithoutTheDownloadOfTheOneThatItCove
     ASSERT_FALSE(engine->getContent().isLocal("levels/forest.json"));
 
     const auto mounts = engine->getClient<haylen::io::MountsClient>();
-    const HaylenHandle mount = mounts.add("forest-mod", mod.getClient(), 0);
+    const HaylenHandle mount = mounts.add("forest-mod", mod.getClient(), test::Owners::make(*engine));
     EXPECT_TRUE(engine->getContent().isLocal("levels/forest.json"));
     EXPECT_EQ(engine->getAssets().load<std::shared_ptr<const haylen::core::Json>>("json", "levels/forest.json")->at("trees"), 3);
 

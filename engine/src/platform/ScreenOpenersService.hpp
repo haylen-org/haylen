@@ -19,7 +19,7 @@ class ScreenOpenersService final : public ScreenOpenersProvider {
   public:
     explicit ScreenOpenersService(core::LifetimesClient lifetimes);
 
-    [[nodiscard]] HaylenHandle add(std::string_view plugin, std::string_view screen, ScreenOpenerClient opener, HaylenOwner owner) override;
+    HaylenHandle add(std::string_view plugin, std::string_view screen, ScreenOpenerClient opener, HaylenOwner owner) override;
     void remove(HaylenHandle opener) override;
 
     [[nodiscard]] ScreenOpenerClient find(std::string_view plugin, std::string_view screen) noexcept override;

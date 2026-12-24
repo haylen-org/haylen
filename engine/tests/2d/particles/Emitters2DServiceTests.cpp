@@ -25,6 +25,7 @@
 #include "haylen/nodes/NodesPlugin.hpp"
 #include "haylen/nodes/World.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/Owners.hpp"
 #include "support/TestFiles.hpp"
 
 namespace haylen::particles2d {
@@ -121,7 +122,7 @@ TEST_F(Emitters2DServiceTest, TheEffectOfAFileStaysLoadedWhileANodePlaysIt) {
 // The emitter whose module destroys its node ends its update first, and the particles of the other nodes go on.
 TEST_F(Emitters2DServiceTest, AModuleDestroysTheNodeOfItsEmitter) {
     Rain rain(node);
-    static_cast<void>(app.engine().getClient<Modules2DClient>().add("test.rain", rain.getClient(), 0));
+    app.engine().getClient<Modules2DClient>().add("test.rain", rain.getClient(), test::Owners::make(app.engine()));
     const Particles2DPlugin& plugin = app.engine().getService<Particles2DPlugin>();
     const graphics::Texture spark = app.engine().getGraphics().createTexture(graphics::Image(4, 4));
     const nodes::Component torch = addParticles();

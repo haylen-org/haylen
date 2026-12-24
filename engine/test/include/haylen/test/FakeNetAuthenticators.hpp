@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `97103394ec4168f7e1e49feee699ecce4629879001b6d644ba61d60ff58d60fa`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `d9e3f6d6b24ad71f3cd3be5d36221d48b19280987abea2018a8f71895d80693e`.
 #pragma once
 
 #include <functional>
@@ -21,7 +21,7 @@ class FakeNetAuthenticators final : public haylen::net::AuthenticatorsProvider {
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, haylen::net::AuthenticatorClient authenticator, HaylenOwner owner) override {
+    HaylenHandle add(std::string_view name, haylen::net::AuthenticatorClient authenticator, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(name, authenticator, owner);

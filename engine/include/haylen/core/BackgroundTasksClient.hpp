@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `9a64e4f815277d1bb9629fe10da7d107c8680cf21430369da87620ee79ebf1f8`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `65a27ce0dfa259053e0149cafb325082a70263957f8766ff7b00fd2c50f3cc21`.
 #pragma once
 
 #include <cstdint>
@@ -50,7 +50,7 @@ class BackgroundTasksClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(BackgroundTaskClient task, const BackgroundTasksClient::Description& description, HaylenOwner owner) const {
+    HaylenHandle add(BackgroundTaskClient task, const BackgroundTasksClient::Description& description, HaylenOwner owner) const {
         const HaylenCoreBackgroundTasksDescription descriptionValue = BackgroundTasksClient::Description::toC(description);
         HaylenHandle result{};
         core::ContractGuard::Collector failure;

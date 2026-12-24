@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `a18b5f18973bec2fa971aafe3616acc1a139a5b6f4cb19c13df8f079afb1fecc`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `f7ef9593de17b23f1fa2d0f8420e87720a6e4f624cf9e4b6915a98998bb535a2`.
 #pragma once
 
 #include <functional>
@@ -21,7 +21,7 @@ class FakePlatformScreenOpeners final : public haylen::platform::ScreenOpenersPr
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(std::string_view plugin, std::string_view screen, haylen::platform::ScreenOpenerClient opener, HaylenOwner owner) override {
+    HaylenHandle add(std::string_view plugin, std::string_view screen, haylen::platform::ScreenOpenerClient opener, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(plugin, screen, opener, owner);

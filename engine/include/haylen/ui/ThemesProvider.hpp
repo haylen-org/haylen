@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `edbb5f92e2a8de5c105ec9611caf3442d1b98fcc671bff6c3a01c5c1da4d157d`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `5055115b01f5924e8620617321c1174bd0f35cfaaa1419d4bf52ecae8fd69fe3`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -41,7 +42,7 @@ class ThemesProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(std::string_view definition, std::string_view base, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(std::string_view definition, std::string_view base, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle theme) = 0;
     virtual void setActive(std::string_view name, const ThemesClient::Change& options) = 0;
     [[nodiscard]] virtual std::string_view getActive() noexcept = 0;
@@ -52,7 +53,12 @@ class ThemesProvider {
 
   private:
     static HaylenResult addEntry(void* self, HaylenString definition, HaylenString base, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ThemesClient::kName, "add", {}}, [&] { *result = static_cast<ThemesProvider*>(self)->add(haylen::core::ContractValues::fromC(definition), haylen::core::ContractValues::fromC(base), owner); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ThemesClient::kName, "add", {}}, [&] {
+            haylen::core::ContractArguments::requireOwner(owner, ThemesClient::kName, "add", "owner");
+            *result = static_cast<ThemesProvider*>(self)->add(haylen::core::ContractValues::fromC(definition), haylen::core::ContractValues::fromC(base), owner);
+        });
+        // clang-format on
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle theme, HaylenError* error) noexcept {

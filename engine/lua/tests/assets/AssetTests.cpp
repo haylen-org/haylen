@@ -825,7 +825,7 @@ TEST_F(AssetsManagerTest, ReplacesATypeByItsNameUntilItsOwnerEnds) {
 
     Document unknown = doubled;
     unknown.name = "level";
-    EXPECT_NE(messageOf([&] { static_cast<void>(assets.addType(doubled, plugin.getLifetime())); }).find("The asset type \"json\" exists already."), std::string::npos);
+    EXPECT_NE(messageOf([&] { assets.addType(doubled, plugin.getLifetime()); }).find("The asset type \"json\" exists already."), std::string::npos);
     EXPECT_NE(messageOf([&] { static_cast<void>(assets.replaceType(number, plugin.getLifetime())); }).find("makes another kind of object"), std::string::npos);
     EXPECT_NE(messageOf([&] { static_cast<void>(assets.replaceType(unknown, plugin.getLifetime())); }).find("No asset type is named \"level\""), std::string::npos);
 
@@ -875,10 +875,10 @@ TEST_F(AssetsManagerTest, RefusesTheOptionsThatATypeDoesNotName) {
     for (const char* reserved : {"owner", "cancel"}) {
         haylen::assets::Manager::Type<std::shared_ptr<int>, int, int> taking = level;
         taking.options.emplace_back(reserved);
-        EXPECT_EQ(messageOf([&] { static_cast<void>(assets.addType(taking, plugin.getLifetime())); }), std::string("The asset type \"level\" names the option \"") + reserved + "\", which every load keeps for itself. Give the option of the type another name.");
+        EXPECT_EQ(messageOf([&] { assets.addType(taking, plugin.getLifetime()); }), std::string("The asset type \"level\" names the option \"") + reserved + "\", which every load keeps for itself. Give the option of the type another name.");
     }
 
-    static_cast<void>(assets.addType(level, plugin.getLifetime()));
+    assets.addType(level, plugin.getLifetime());
     EXPECT_EQ(*assets.load<std::shared_ptr<int>>("level", "levels/one.level", {{"scale", 2}}), 6);
     try {
         static_cast<void>(assets.load<std::shared_ptr<int>>("level", "levels/one.level", {{"speed", 2}}));

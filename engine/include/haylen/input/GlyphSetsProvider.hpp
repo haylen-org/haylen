@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `c30ae798db4bb836512093648f40911a6c46dec04eea4be4c210bc9f7e8d0ac7`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `00e877ada0796948da24f7fef063634d841ada7b2d85701ea47610525e048832`.
 #pragma once
 
 #include <cstdint>
@@ -42,7 +42,7 @@ class GlyphSetsProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(GlyphSetClient set, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(GlyphSetClient set, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle set) = 0;
     [[nodiscard]] virtual std::string_view findGlyph(std::string_view binding, std::uint32_t gamepad) = 0;
 
@@ -54,6 +54,7 @@ class GlyphSetsProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, GlyphSetsClient::kName, "add", {}}, [&] {
             haylen::core::ContractArguments::require(set, GlyphSetsClient::kName, "add", "set");
+            haylen::core::ContractArguments::requireOwner(owner, GlyphSetsClient::kName, "add", "owner");
             *result = static_cast<GlyphSetsProvider*>(self)->add(GlyphSetClient(set), owner);
         });
         // clang-format on

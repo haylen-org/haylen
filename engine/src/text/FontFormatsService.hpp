@@ -23,7 +23,7 @@ class FontFormatsService final : public FontFormatsProvider {
         lifetimes = &owners;
     }
 
-    [[nodiscard]] HaylenHandle add(FontFormatClient format, HaylenOwner owner) override;
+    HaylenHandle add(FontFormatClient format, HaylenOwner owner) override;
     void remove(HaylenHandle format) override;
 
   private:

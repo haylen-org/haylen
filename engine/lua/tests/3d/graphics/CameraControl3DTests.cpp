@@ -10,6 +10,7 @@
 #include "haylen/math/DVec3.hpp"
 #include "haylen/test/FakeGraphics3DCameraControl3D.hpp"
 #include "support/LuaFixture.hpp"
+#include "support/Owners.hpp"
 
 namespace haylen::lua::graphics3d {
 
@@ -125,7 +126,7 @@ TEST_F(CameraControl3DTest, AControlOfAPluginMovesTheCameraByItsName) {
     };
     // clang-format on
     const auto controls = fixture.engine().getClient<haylen::graphics3d::CameraControls3DClient>();
-    const HaylenHandle added = controls.add("film-set.Dolly", dolly.getClient(), 0);
+    const HaylenHandle added = controls.add("film-set.Dolly", dolly.getClient(), test::Owners::make(fixture.engine()));
 
     fixture.runLua("dolly = graphics3d.newCameraControl('film-set.Dolly', camera, {height = 2, target = m.vec3(1, 2, 3)}) dolly:update(1 / 60, {move = m.vec3(0, 0, 1)})");
     EXPECT_EQ(settings, "{\"height\":2}");

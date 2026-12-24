@@ -8,6 +8,7 @@
 #include "haylen/net/HttpInterceptorProvider.hpp"
 #include "haylen/net/HttpInterceptorsClient.hpp"
 #include "support/LuaFixture.hpp"
+#include "support/Owners.hpp"
 
 namespace haylen::lua::net {
 
@@ -40,7 +41,7 @@ class HttpInterceptorTest : public ::testing::Test {
 
 TEST_F(HttpInterceptorTest, ChangesTheRequestsOfScriptsAndHearsTheirAnswers) {
     Signer signer(fixture.engine().getClient<haylen::net::HttpClient>());
-    static_cast<void>(fixture.engine().getClient<haylen::net::HttpInterceptorsClient>().add("test.Signer", signer.getClient(), 0));
+    fixture.engine().getClient<haylen::net::HttpInterceptorsClient>().add("test.Signer", signer.getClient(), haylen::test::Owners::make(fixture.engine()));
 
     // clang-format off
     fixture.runLua(R"(

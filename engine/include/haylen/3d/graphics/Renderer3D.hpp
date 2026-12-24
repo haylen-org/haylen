@@ -37,6 +37,7 @@
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Result.hpp"
 #include "haylen/core/TransitionEffect.hpp"
 #include "haylen/debug/DrawingsClient.hpp"
@@ -475,8 +476,8 @@ class Renderer3D final : public graphics::FrameSource {
         return debugDraw;
     }
 
-    // The debug drawings of the debug plugin, which the 3D plugin hands the renderer as it starts, or none without the plugin. The renderer adds its drawers there and removes them before it ends.
-    void setDrawings(debug::DrawingsClient value);
+    // The debug drawings of the debug plugin, which the 3D plugin hands the renderer as it starts, or none without the plugin. The renderer adds its drawers there under an owner that it makes with `lifetimes`, and ends the owner before it ends itself.
+    void setDrawings(debug::DrawingsClient value, core::LifetimesClient lifetimes);
 
     // Adds the drawing of `getDebugDraw` to the debug drawing of every view of the frame and hands it to the drawers of the debug drawings that are on, through `haylen.debug.Drawings`, so the drawers of the renderer and of plugins fill it in meters, and then to `mark`, which marks what the person selected in the inspector whichever drawings are on, unless it is empty. The 3D plugin calls it once in every frame after the app drew, in the stage `overlay`. A view that has lines draws them over its image, and while a line tests its depth, the view keeps the depth of its surfaces in a G-buffer, where the device samples it and the app keeps the feature `screenEffects` or `transmission`, and otherwise draws its lines over every surface and the log says once why. Throws `std::logic_error` outside the drawing of a frame.
     void drawDebug(const DebugDrawer& mark);

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `bb2c2769e93fe5af0410884cd13b7f8057a7a84cd482391a1f766380665a3ce0`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `d6d9f433257ea03cdb588dd75c7e62bb575585a7bb6515487fc88d5a94b08c8b`.
 #pragma once
 
 #include <cstdint>
@@ -30,7 +30,7 @@ class NativeViewMakersClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view plugin, std::string_view view, NativeViewMakerClient maker, HaylenOwner owner) const {
+    HaylenHandle add(std::string_view plugin, std::string_view view, NativeViewMakerClient maker, HaylenOwner owner) const {
         if (table == nullptr) {
             throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
         }

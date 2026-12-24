@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `909b18464175c8575b43be5f6ef4811f3d606971baf584565dab857a0390ef69`.
+// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `e1a286e81c6d4852e7acd6ceb77fa2cc0bad9094c496557f53d567ad45063992`.
 #pragma once
 
 #include <functional>
@@ -20,7 +20,7 @@ class FakeScenesSceneTypes final : public haylen::scenes::SceneTypesProvider {
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, haylen::scenes::SceneTypeClient type, HaylenOwner owner) override {
+    HaylenHandle add(std::string_view name, haylen::scenes::SceneTypeClient type, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(name, type, owner);

@@ -60,8 +60,9 @@ haylen::core::Connection StagesBinding::addHook(lua_State* L, std::string_view s
     const haylen::core::StageHooksClient hooks(engine.findObject(haylen::core::Names::intern(haylen::core::StageHooksClient::kName)));
     const std::shared_ptr<ScriptedStageHook> hook = std::make_shared<ScriptedStageHook>(L, std::move(function), hooks);
     const haylen::core::StageHooksClient::Placement placement{.plugin = order.plugin, .before = beforeIds, .after = afterIds, .next = nullptr};
-    hook->attach(hooks.add(stage, placement, hook->getClient(), 0));
-    engine.getService<ScriptPlugin>().getModule<modules::StagesModule>().add(hook);
+    ScriptPlugin& scripts = engine.getService<ScriptPlugin>();
+    hook->attach(hooks.add(stage, placement, hook->getClient(), scripts.getScripts()));
+    scripts.getModule<modules::StagesModule>().add(hook);
     return haylen::core::Connection(hook);
 }
 

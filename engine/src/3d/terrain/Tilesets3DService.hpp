@@ -38,7 +38,7 @@ class Tilesets3DService final : public Tilesets3DProvider {
     [[nodiscard]] const std::shared_ptr<Tileset3D>& get(HaylenHandle tileset) const;
 
     // Hands a tileset out under a handle of its own.
-    [[nodiscard]] HaylenHandle add(std::shared_ptr<Tileset3D> tileset, HaylenOwner owner);
+    HaylenHandle add(std::shared_ptr<Tileset3D> tileset, HaylenOwner owner);
 
     [[nodiscard]] Tilesets3DClient::Tile getDefaults() noexcept override;
     [[nodiscard]] HaylenHandle create(HaylenOwner owner, const Tilesets3DClient::Options& options) override;

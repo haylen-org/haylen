@@ -19,7 +19,7 @@ class NativeViewMakersService final : public NativeViewMakersProvider {
   public:
     explicit NativeViewMakersService(core::LifetimesClient lifetimes);
 
-    [[nodiscard]] HaylenHandle add(std::string_view plugin, std::string_view view, NativeViewMakerClient maker, HaylenOwner owner) override;
+    HaylenHandle add(std::string_view plugin, std::string_view view, NativeViewMakerClient maker, HaylenOwner owner) override;
     void remove(HaylenHandle maker) override;
 
     [[nodiscard]] std::optional<NativeViewMakerClient> find(std::string_view plugin, std::string_view view) const;

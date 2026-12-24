@@ -78,7 +78,7 @@ class FakeWriter:
         name = function["name"]
         arguments = ", ".join(parameter["name"] for parameter in function["parameters"])
         call = f"answers.{name}({arguments})"
-        nodiscard = "[[nodiscard]] " if "returns" in function else ""
+        nodiscard = CppLayerWriter.nodiscard(function)
         lines = [f"    {nodiscard}{result_type} {name}({parameters}){qualifier} override {{", f'        calls.emplace_back("{name}");']
         if FakeWriter.returns_variant(function):
             return [*lines, f"        {name}Result = answers.{name} ? {call} : haylen::core::Variant();", f"        return {name}Result;", "    }"]

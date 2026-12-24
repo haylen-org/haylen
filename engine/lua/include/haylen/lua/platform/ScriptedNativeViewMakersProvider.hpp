@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c2028a56fcb624c473659bd5581885a7eeb7465e31f7f9eb47a2a1c498349989`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `119ecab81290c3d80649edc5e448b1037997f907b2ea4ec33c3cac2490d0b626`.
 #pragma once
 
 #include <lua.hpp>
@@ -23,7 +23,7 @@ class ScriptedNativeViewMakersProvider final : public haylen::platform::NativeVi
         return getObject();
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view plugin, std::string_view view, haylen::platform::NativeViewMakerClient maker, HaylenOwner owner) override {
+    HaylenHandle add(std::string_view plugin, std::string_view view, haylen::platform::NativeViewMakerClient maker, HaylenOwner owner) override {
         haylen::lua::ContractValues::Lent lent;
         HaylenHandle result{};
         // clang-format off

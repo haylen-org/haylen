@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `17fb0a09159ac3ae3a64953f14e7fb1ee510f7c1588a66590e291eef1499d489`.
+// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `4318c35c6031e85eebbdb4e1e16966c3bfbf733457b28ec4895af62772fe288b`.
 #pragma once
 
 #include <functional>
@@ -20,7 +20,7 @@ class FakeDebugConsoleCommands final : public haylen::debug::ConsoleCommandsProv
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, std::string_view help, std::span<const HaylenString> parameters, haylen::debug::ConsoleCommandClient command, HaylenOwner owner) override {
+    HaylenHandle add(std::string_view name, std::string_view help, std::span<const HaylenString> parameters, haylen::debug::ConsoleCommandClient command, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(name, help, parameters, command, owner);

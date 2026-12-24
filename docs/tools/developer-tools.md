@@ -84,7 +84,7 @@ class QueuePlugin final : public core::Plugin, public debug::MonitorProvider {
     void start(core::Engine&) override {
         const debug::MonitorsClient monitors(monitorsObject);
         if (monitors.isPresent()) {
-            monitor = monitors.add("Queued jobs", getClient(), 0);
+            monitors.add("Queued jobs", getClient(), getOwner());
         }
     }
 
@@ -94,7 +94,6 @@ class QueuePlugin final : public core::Plugin, public debug::MonitorProvider {
     }
 
     HaylenObject monitorsObject{};
-    HaylenHandle monitor = 0;
     std::vector<int> jobs;
 };
 ```
@@ -186,15 +185,9 @@ class PathsPlugin final : public core::Plugin, public debug::DrawerProvider {
     }
 
     void start(core::Engine&) override {
-        drawings = debug::DrawingsClient(drawingsObject);
+        const debug::DrawingsClient drawings(drawingsObject);
         if (drawings.isPresent()) {
-            drawer = drawings.add("paths", getClient(), 0);
-        }
-    }
-
-    void stop(core::Engine&) override {
-        if (drawer != 0) {
-            drawings.remove(std::exchange(drawer, 0));
+            drawings.add("paths", getClient(), getOwner());
         }
     }
 
@@ -209,8 +202,6 @@ class PathsPlugin final : public core::Plugin, public debug::DrawerProvider {
     }
 
     HaylenObject drawingsObject{};
-    debug::DrawingsClient drawings;
-    HaylenHandle drawer = 0;
 };
 ```
 
@@ -467,7 +458,7 @@ class WavesPlugin final : public core::Plugin, public debug::ConsoleCommandProvi
         const debug::ConsoleCommandsClient commands(commandsObject);
         if (commands.isPresent()) {
             const std::array parameters{core::ContractValues::toC("integer")};
-            command = commands.add("wave", "Starts the wave of the number.", parameters, getClient(), 0);
+            commands.add("wave", "Starts the wave of the number.", parameters, getClient(), getOwner());
         }
     }
 
@@ -479,7 +470,6 @@ class WavesPlugin final : public core::Plugin, public debug::ConsoleCommandProvi
     }
 
     HaylenObject commandsObject{};
-    HaylenHandle command = 0;
     std::string output;
 };
 ```

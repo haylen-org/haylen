@@ -157,7 +157,7 @@ TEST_F(GamepadsTest, RefusesAStateOutsideTheGamepadAndLeavesWithItsOwner) {
     EXPECT_EQ(resultOf([&] { virtualGamepads.write(id, {.buttons = {}, .axes = outside}); }), HAYLEN_RESULT_INVALID);
     const std::array<bool, 16> buttons{};
     EXPECT_EQ(resultOf([&] { virtualGamepads.write(id, {.buttons = buttons, .axes = {}}); }), HAYLEN_RESULT_INVALID);
-    EXPECT_EQ(resultOf([&] { static_cast<void>(virtualGamepads.add(remote.getClient(), {.name = "Odd", .labels = static_cast<GamepadLabels>(9)}, owner)); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { virtualGamepads.add(remote.getClient(), {.name = "Odd", .labels = static_cast<GamepadLabels>(9)}, owner); }), HAYLEN_RESULT_INVALID);
 
     fixture.frames(1);
     EXPECT_EQ(input().getGamepad(0).name, "Remote");

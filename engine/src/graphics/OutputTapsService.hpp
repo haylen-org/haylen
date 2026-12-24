@@ -23,7 +23,7 @@ class OutputTapsService final : public OutputTapsProvider {
     // Lets go of every tap once the plugin stops.
     void stop();
 
-    [[nodiscard]] HaylenHandle add(OutputTapClient tap, HaylenOwner owner) override;
+    HaylenHandle add(OutputTapClient tap, HaylenOwner owner) override;
     void remove(HaylenHandle tap) override;
 
   private:

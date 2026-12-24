@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/conversation.json`, and the digest of the rest of the file is `97e0bf65a190256027e47a941384a570d30cde0ce33d2d360224e66f8043b48c`.
+// The command "haylen engine contract" generates this file from `engine/contract/conversation.json`, and the digest of the rest of the file is `4bcd10bbb8d614f100bb4f2720f707672a63318a289cf12abf9a77f411907ae0`.
 #pragma once
 
 #include <cstdint>
@@ -27,7 +27,7 @@ class StepTypesClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view key, StepTypeClient type, HaylenOwner owner) const {
+    HaylenHandle add(std::string_view key, StepTypeClient type, HaylenOwner owner) const {
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->add(self, haylen::core::ContractValues::toC(key), type.getObject(), owner, &result, failure.getError());

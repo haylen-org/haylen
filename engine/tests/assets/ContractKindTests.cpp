@@ -29,6 +29,7 @@
 #include "haylen/graphics/TexturesClient.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/LogListener.hpp"
+#include "support/Owners.hpp"
 
 namespace haylen::assets {
 
@@ -182,7 +183,7 @@ TEST_F(ContractKindTest, AnObjectBehindASharedPointerComesFromAPluginAndReloads)
     addScores();
     ScoreType goals(fixture.engine().getTypes().get<Score>().getId());
     const auto types = fixture.engine().getClient<TypesClient>();
-    const HaylenHandle added = types.add(goals.getClient(), 0);
+    const HaylenHandle added = types.add(goals.getClient(), test::Owners::make(fixture.engine()));
     const auto score = getAssets().load<std::shared_ptr<Score>>("score", "cup/final.goals");
     EXPECT_EQ(score->points, 3U);
 
@@ -240,8 +241,8 @@ TEST_F(ContractKindTest, RefusesAValueThatNoTypeOfTheEngineSharesAndATypeThatRel
     const auto types = fixture.engine().getClient<TypesClient>();
     ValuedType unknown("Picture", false);
     ValuedType reloading("Texture", true);
-    EXPECT_THROW(static_cast<void>(types.add(unknown.getClient(), 0)), core::ContractError);
-    EXPECT_THROW(static_cast<void>(types.add(reloading.getClient(), 0)), core::ContractError);
+    EXPECT_THROW(types.add(unknown.getClient(), test::Owners::make(fixture.engine())), core::ContractError);
+    EXPECT_THROW(types.add(reloading.getClient(), test::Owners::make(fixture.engine())), core::ContractError);
 }
 
 } // namespace haylen::assets

@@ -50,7 +50,7 @@ void PlatformPlugin::start(core::Engine& engine) {
     if (sections.isPresent()) {
         platform::Window& window = engine.getWindow();
         settings.emplace("window", [&window](core::Json stored) { return captureWindow(window, std::move(stored)); }, [&window](const core::Json& stored) { applyWindow(window, stored); });
-        settings->add(sections);
+        settings->add(sections, getOwner());
     }
 }
 
@@ -82,10 +82,7 @@ void PlatformPlugin::stop(core::Engine& engine) {
     bridgeService->stop();
     accessibilityRelay.detach(engine.getAccessibility());
     bridgeRelay.detach(engine.getPlatform());
-    if (settings) {
-        settings->remove();
-        settings.reset();
-    }
+    settings.reset();
 
     for (const Watched& entry : watched) {
         entry.stream->getExternalTexture()->detach();

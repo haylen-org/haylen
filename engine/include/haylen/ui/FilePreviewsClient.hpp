@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `7708b3dd8b237f6374c7be59fd49f0e939c8631ea6a8434dd02bfee21b2de774`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `dcc4a6a424a3f2bbdc97bb479c6990e14004e66e0e3a56ad282cd96b4f6f5ee0`.
 #pragma once
 
 #include <cstdint>
@@ -49,7 +49,7 @@ class FilePreviewsClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view type, const FilePreviewsClient::View& view, HaylenOwner owner) const {
+    HaylenHandle add(std::string_view type, const FilePreviewsClient::View& view, HaylenOwner owner) const {
         const HaylenUiFilePreviewsView viewValue = FilePreviewsClient::View::toC(view);
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;

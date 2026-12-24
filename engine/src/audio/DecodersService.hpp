@@ -27,7 +27,7 @@ class DecodersService final : public DecodersProvider {
     // Removes the decoders that plugins added once the plugin stops.
     void stop() noexcept;
 
-    [[nodiscard]] HaylenHandle add(DecoderClient decoder, HaylenOwner owner) override;
+    HaylenHandle add(DecoderClient decoder, HaylenOwner owner) override;
     void remove(HaylenHandle decoder) override;
     [[nodiscard]] SoundStreamClient open(io::PackageReaderClient file) override;
 

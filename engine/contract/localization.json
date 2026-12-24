@@ -264,12 +264,13 @@
         {
           "name": "add",
           "documentation": "Adds a source under an owner, whose end removes the source with its texts. The engine asks the source for the current and the fallback language at once.",
+          "registration": "service",
           "thread": "frame",
           "errors": ["invalid", "stale"],
           "parameters": [
             {"name": "name", "type": "string", "documentation": "The name of the source, which starts with the id of the plugin and a dot, such as `remote-texts.Server`."},
             {"name": "source", "type": "object<CatalogSource>", "documentation": "The source."},
-            {"name": "owner", "type": "owner", "documentation": "The owner of the source, or 0 for a source that stays until it is removed."}
+            {"name": "owner", "type": "owner", "documentation": "The owner of the source."}
           ],
           "returns": {"type": "handle<CatalogSource>", "documentation": "The handle of the source, which `deliver` and `remove` take."}
         },
@@ -304,12 +305,13 @@
         {
           "name": "add",
           "documentation": "Adds the plural rules of a language under an owner, whose end removes them. The texts of the catalog take the rules from the next frame.",
+          "registration": "service",
           "thread": "frame",
           "errors": ["invalid", "stale"],
           "parameters": [
             {"name": "language", "type": "string", "documentation": "The language tag, written with `-` or `_` in any case."},
             {"name": "rule", "type": "object<PluralRule>", "documentation": "The rules."},
-            {"name": "owner", "type": "owner", "documentation": "The owner of the rules, or 0 for rules that stay until they are removed."}
+            {"name": "owner", "type": "owner", "documentation": "The owner of the rules."}
           ],
           "returns": {"type": "handle<PluralRule>", "documentation": "The handle of the rules, which `remove` takes."}
         },

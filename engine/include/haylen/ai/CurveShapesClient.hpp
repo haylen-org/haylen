@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `e35615454d07bf1fa9a719e79333721a6240c40d2ee13ef0f4c91607826c801d`.
+// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `1eb57ac33a65871d91d4722972c09e8bc931e55f23222949efb0b624d8a730b4`.
 #pragma once
 
 #include <cstdint>
@@ -27,7 +27,7 @@ class CurveShapesClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, CurveShapeClient entry, HaylenOwner owner) const {
+    HaylenHandle add(std::string_view name, CurveShapeClient entry, HaylenOwner owner) const {
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->add(self, haylen::core::ContractValues::toC(name), entry.getObject(), owner, &result, failure.getError());

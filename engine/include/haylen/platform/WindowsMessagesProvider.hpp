@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `cdaea1bc197092d00ffd215b01f953c167a9a501bb0b0343a732fb862f1dca0a`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `1444628e4775eaa25da65333ffbf77fb92025b7e19785d62f5444a665667ee9f`.
 #pragma once
 
 #include <cstdint>
@@ -40,7 +40,7 @@ class WindowsMessagesProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(WindowsMessageHookClient hook, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(WindowsMessageHookClient hook, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle hook) = 0;
 
   protected:
@@ -51,6 +51,7 @@ class WindowsMessagesProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, WindowsMessagesClient::kName, "add", {}}, [&] {
             haylen::core::ContractArguments::require(hook, WindowsMessagesClient::kName, "add", "hook");
+            haylen::core::ContractArguments::requireOwner(owner, WindowsMessagesClient::kName, "add", "owner");
             *result = static_cast<WindowsMessagesProvider*>(self)->add(WindowsMessageHookClient(hook), owner);
         });
         // clang-format on

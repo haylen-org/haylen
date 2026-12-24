@@ -24,7 +24,7 @@ class VirtualGamepadsService final : public input::VirtualGamepadsProvider {
         lifetimes = &owners;
     }
 
-    [[nodiscard]] HaylenHandle add(input::VirtualGamepadClient gamepad, const input::VirtualGamepadsClient::Description& description, HaylenOwner owner) override;
+    HaylenHandle add(input::VirtualGamepadClient gamepad, const input::VirtualGamepadsClient::Description& description, HaylenOwner owner) override;
     void remove(HaylenHandle gamepad) override;
     void write(HaylenHandle gamepad, const input::VirtualGamepadsClient::State& state) override;
     [[nodiscard]] std::uint32_t getGamepad(HaylenHandle gamepad) override;

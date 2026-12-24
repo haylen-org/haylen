@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `06b6435f2798b300d4afc403d5c1acb0a1fd505882be9e0d7120bfeff6afa07c`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `6b8057f0d58c8df68beaa71f659f2f8b6d8d81bdb1fd180aa2f0e96ed1090792`.
 #pragma once
 
 #include <array>
@@ -212,7 +212,7 @@ class UsersClient final {
         return {table, self};
     }
 
-    [[nodiscard]] std::uint32_t add(const UsersClient::Pairing& pairing, HaylenOwner owner) const {
+    std::uint32_t add(const UsersClient::Pairing& pairing, HaylenOwner owner) const {
         const HaylenInputUsersPairing pairingValue = UsersClient::Pairing::toC(pairing);
         uint32_t result{};
         haylen::core::ContractGuard::Collector failure;

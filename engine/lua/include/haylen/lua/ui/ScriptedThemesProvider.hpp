@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c0154f8878534d995c12676853c30f53d9ec5e4a3c9179b769873705c466fa44`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `692b57b5c7ebfffadcc70ff35a50047bdbccb5a861a799f2a74243fae1c9ed37`.
 #pragma once
 
 #include <exception>
@@ -24,7 +24,7 @@ class ScriptedThemesProvider final : public haylen::ui::ThemesProvider, public h
         return getObject();
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view definition, std::string_view base, HaylenOwner owner) override {
+    HaylenHandle add(std::string_view definition, std::string_view base, HaylenOwner owner) override {
         HaylenHandle result{};
         // clang-format off
         runMethod("add", [&](lua_State* L) {

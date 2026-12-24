@@ -103,7 +103,7 @@ void StoragePlugin::start(core::Engine& engine) {
     readSection(engine);
     owner = core::LifetimesClient(lifetimesObject).create({});
     engine.getStorage().setCodec(FileCodecClient(codecObject));
-    storageMount = io::FileSystemsClient(fileSystemsObject).add(StorageFileSystem::kScheme, kId, StorageFileSystem::lend(engine.getStorage()), 0);
+    io::FileSystemsClient(fileSystemsObject).add(StorageFileSystem::kScheme, kId, StorageFileSystem::lend(engine.getStorage()), owner);
     saveSlots = std::make_unique<SaveSlots>(engine.getStorage());
     filesService->start(engine.getStorage(), engine.getKernel().getLifetimes());
     slotsService->start(*saveSlots, engine.getKernel().getLifetimes());
@@ -206,7 +206,6 @@ void StoragePlugin::stop(core::Engine& engine) {
         writes->finish();
     }
 
-    io::FileSystemsClient(fileSystemsObject).remove(std::exchange(storageMount, 0));
     filesService->stop();
     slotsService->stop();
     cloudService->stop();

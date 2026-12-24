@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `1bd3429bff5f5c9260773fd4aabd15617ec6254d262e4adbef7baff7eedfd252`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `81a025cefdb7a97dcb018655dd6f02a6057db6492d80e925a32b4745121380ae`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -41,7 +42,7 @@ class FontFamiliesProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(std::string_view name, const FontFamiliesClient::Family& family, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(std::string_view name, const FontFamiliesClient::Family& family, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle family) = 0;
 
   protected:
@@ -52,6 +53,7 @@ class FontFamiliesProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, FontFamiliesClient::kName, "add", {{family == nullptr ? nullptr : &family->header, HAYLEN_TEXT_FONT_FAMILIES_FAMILY_TYPE, "haylen.text.FontFamilies.Family"}}}, [&] {
             haylen::core::ContractChain::requireKnown(family->header.next, static_cast<FontFamiliesProvider*>(self)->getKnownChains(), FontFamiliesClient::kName, "add");
+            haylen::core::ContractArguments::requireOwner(owner, FontFamiliesClient::kName, "add", "owner");
             *result = static_cast<FontFamiliesProvider*>(self)->add(haylen::core::ContractValues::fromC(name), FontFamiliesClient::Family::fromC(*family), owner);
         });
         // clang-format on

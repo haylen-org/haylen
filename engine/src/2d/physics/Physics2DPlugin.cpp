@@ -117,17 +117,13 @@ void Physics2DPlugin::start(core::Engine& engine) {
         plugin->getComponentTypes().add(body);
     }
 
-    drawings = debug::DrawingsClient(drawingsObject);
+    const debug::DrawingsClient drawings(drawingsObject);
     if (drawings.isPresent()) {
-        drawer = drawings.add(kDrawing, getClient(), 0);
+        drawings.add(kDrawing, getClient(), getOwner());
     }
 }
 
 void Physics2DPlugin::stop(core::Engine&) {
-    if (drawer != 0) {
-        drawings.remove(std::exchange(drawer, 0));
-    }
-
     backendsService->stop();
     charactersService->stop();
     ragdollsService->stop();

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `6325ad7a16bda91e2e39bfac1c18bceddf30c499e35abdcab9e0a4d9ced1f2b0`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `0dbb3af98f3962671e72865384850cee5122ea35341cd4df1b719dc9f1d593b8`.
 #pragma once
 
 #include <cstdint>
@@ -42,7 +42,7 @@ class DecodersProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(DecoderClient decoder, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(DecoderClient decoder, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle decoder) = 0;
     [[nodiscard]] virtual SoundStreamClient open(haylen::io::PackageReaderClient file) = 0;
 
@@ -54,6 +54,7 @@ class DecodersProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, DecodersClient::kName, "add", {}}, [&] {
             haylen::core::ContractArguments::require(decoder, DecodersClient::kName, "add", "decoder");
+            haylen::core::ContractArguments::requireOwner(owner, DecodersClient::kName, "add", "owner");
             *result = static_cast<DecodersProvider*>(self)->add(DecoderClient(decoder), owner);
         });
         // clang-format on

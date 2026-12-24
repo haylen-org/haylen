@@ -71,14 +71,14 @@ HaylenResult NativeDemoEngine::start(void* self, const HaylenKernel*, HaylenErro
         return typed;
     }
 
-    const HaylenResult networked = plugin->addNetwork(error);
-    if (networked != HAYLEN_RESULT_OK) {
-        return networked;
-    }
-
     const HaylenResult started = plugin->services.start(error);
     if (started != HAYLEN_RESULT_OK) {
         return started;
+    }
+
+    const HaylenResult networked = plugin->addNetwork(error);
+    if (networked != HAYLEN_RESULT_OK) {
+        return networked;
     }
 
     const HaylenResult handled = plugin->addHandler(error);
@@ -128,17 +128,17 @@ HaylenResult NativeDemoEngine::addType(HaylenError* error) const {
     return table->add(types.self, &type, accessors, &id, error);
 }
 
-// Both take no owner, so they stay until the network of the engine stops.
+// Both stay until the engine stops the part, which ends its owner.
 HaylenResult NativeDemoEngine::addNetwork(HaylenError* error) {
     HaylenHandle handle = 0;
     const auto* transportTable = static_cast<const HaylenNetTransportsTable*>(transports.table);
-    const HaylenResult transported = transportTable->add(transports.self, Contract::text("native-demo.Loopback"), loopback.getObject(), 0, &handle, error);
+    const HaylenResult transported = transportTable->add(transports.self, Contract::text("native-demo.Loopback"), loopback.getObject(), services.getOwner(), &handle, error);
     if (transported != HAYLEN_RESULT_OK) {
         return transported;
     }
 
     const auto* matchmakerTable = static_cast<const HaylenNetMatchmakersTable*>(matchmakers.table);
-    return matchmakerTable->add(matchmakers.self, Contract::text("native-demo.Lobbies"), lobbies.getObject(), 0, &handle, error);
+    return matchmakerTable->add(matchmakers.self, Contract::text("native-demo.Lobbies"), lobbies.getObject(), services.getOwner(), &handle, error);
 }
 
 // The handlers of the engine answer before the native parts of the platform, so the part answers this method on every platform.

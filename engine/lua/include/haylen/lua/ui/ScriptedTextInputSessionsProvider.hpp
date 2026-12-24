@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `623eb24b3db133d89f44fdc192af9ecc482fb6b4a5b040033f5907a8746bb294`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8046c9917919d1c03a06f2e788ed6b47f780f8e7364ec00be791f4ff2c5de215`.
 #pragma once
 
 #include <lua.hpp>
@@ -25,7 +25,7 @@ class ScriptedTextInputSessionsProvider final : public haylen::ui::TextInputSess
         return getObject();
     }
 
-    [[nodiscard]] HaylenHandle add(const haylen::platform::TextInputClient::Field& field, haylen::ui::TextInputSessionClient session, HaylenOwner owner) override {
+    HaylenHandle add(const haylen::platform::TextInputClient::Field& field, haylen::ui::TextInputSessionClient session, HaylenOwner owner) override {
         haylen::lua::ContractValues::Lent lent;
         HaylenHandle result{};
         // clang-format off

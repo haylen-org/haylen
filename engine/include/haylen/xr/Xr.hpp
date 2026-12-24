@@ -158,7 +158,7 @@ class Xr final : public RuntimesProvider {
         return extensions;
     }
 
-    [[nodiscard]] HaylenHandle add(RuntimeClient runtime, HaylenOwner owner) override;
+    HaylenHandle add(RuntimeClient runtime, HaylenOwner owner) override;
     void remove(HaylenHandle runtime) override;
 
     // The plugin calls these once it starts and stops, as the frames begin and end, and once a frame went by, so the sessions whose owners ended let their runtimes go.
@@ -214,6 +214,8 @@ class Xr final : public RuntimesProvider {
 
     core::Engine* engine = nullptr;
     input::DevicesClient devices;
+    core::LifetimesClient owners;
+    HaylenOwner devicesOwner = 0;
     std::optional<core::ContractRegistry<RuntimeClient>> runtimes;
     std::vector<HaylenHandle> order;
     std::vector<std::shared_ptr<Session>> sessions;

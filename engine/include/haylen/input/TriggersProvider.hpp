@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `98eaadaea4c7c0c51bfc3c64748158af55f5cc9768c7cdb21480775f5a9fa50a`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `2411ada90c5ab6defb88e9ef2449fcf0632b351a935dc4fbb305fcc2d6eace26`.
 #pragma once
 
 #include <cstdint>
@@ -42,7 +42,7 @@ class TriggersProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(std::string_view name, TriggerClient trigger, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(std::string_view name, TriggerClient trigger, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle trigger) = 0;
 
   protected:
@@ -53,6 +53,7 @@ class TriggersProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TriggersClient::kName, "add", {}}, [&] {
             haylen::core::ContractArguments::require(trigger, TriggersClient::kName, "add", "trigger");
+            haylen::core::ContractArguments::requireOwner(owner, TriggersClient::kName, "add", "owner");
             *result = static_cast<TriggersProvider*>(self)->add(haylen::core::ContractValues::fromC(name), TriggerClient(trigger), owner);
         });
         // clang-format on

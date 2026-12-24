@@ -48,7 +48,7 @@ class Gamepads final {
     }
 
     // Adds a virtual gamepad, which ends with its owner, with every button up and every axis at 0. It takes a gamepad of the app in the next `update`, and its identifiers never repeat.
-    [[nodiscard]] std::uint64_t add(Virtual gamepad, core::Lifetime owner);
+    std::uint64_t add(Virtual gamepad, core::Lifetime owner);
 
     // Removes a virtual gamepad, which the app reads as a gamepad that left in the next `update`. Throws `std::out_of_range` for a gamepad that was removed or whose owner ended.
     void remove(std::uint64_t id);

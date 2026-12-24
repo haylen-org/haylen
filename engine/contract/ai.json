@@ -435,12 +435,13 @@
         {
           "name": "add",
           "documentation": "Adds a kind of behavior node under a name until its owner ends or it is removed.",
+          "registration": "service",
           "thread": "frame",
           "errors": ["invalid", "stale"],
           "parameters": [
             {"name": "name", "type": "string", "documentation": "The name of the kind of behavior node, which starts with the id of the plugin and a dot, such as `combat.attack`, and which no other kind of behavior node holds."},
             {"name": "entry", "type": "object<BehaviorNode>", "documentation": "The kind of behavior node, which stays valid while it is added."},
-            {"name": "owner", "type": "owner", "documentation": "The owner of the kind of behavior node, or 0 for one that stays until it is removed."}
+            {"name": "owner", "type": "owner", "documentation": "The owner of the kind of behavior node."}
           ],
           "returns": {"type": "handle<BehaviorNode>", "documentation": "The handle of the kind of behavior node, which `remove` takes."}
         },
@@ -474,12 +475,13 @@
         {
           "name": "add",
           "documentation": "Adds a shape of response curves under a name until its owner ends or it is removed.",
+          "registration": "service",
           "thread": "frame",
           "errors": ["invalid", "stale"],
           "parameters": [
             {"name": "name", "type": "string", "documentation": "The name of the shape of response curves, which starts with the id of the plugin and a dot, such as `ballistics.arc`, and which no other shape of response curves holds."},
             {"name": "entry", "type": "object<CurveShape>", "documentation": "The shape of response curves, which stays valid while it is added."},
-            {"name": "owner", "type": "owner", "documentation": "The owner of the shape of response curves, or 0 for one that stays until it is removed."}
+            {"name": "owner", "type": "owner", "documentation": "The owner of the shape of response curves."}
           ],
           "returns": {"type": "handle<CurveShape>", "documentation": "The handle of the shape of response curves, which `remove` takes."}
         },

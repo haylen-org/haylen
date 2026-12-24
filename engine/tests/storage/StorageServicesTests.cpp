@@ -27,6 +27,7 @@
 #include "haylen/storage/SettingsSectionsClient.hpp"
 #include "haylen/storage/StoragePlugin.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/Owners.hpp"
 #include "support/TestApplication.hpp"
 
 namespace haylen::storage {
@@ -144,7 +145,7 @@ TEST_F(StorageServicesTest, CapturesAndAppliesTheSectionOfAPluginWithTheKeysOfTh
     EXPECT_THROW(camera.remove(), core::ContractError);
 
     JsonSettingsSection next = makeCamera();
-    next.add(sections);
+    next.add(sections, test::Owners::make(fixture.engine()));
     next.remove();
 }
 
@@ -161,12 +162,12 @@ TEST_F(StorageServicesTest, ASectionAddsAndRemovesOthersWhileTheSettingsApply) {
     JsonSettingsSection first("first", keep, [&](const core::Json&) {
         applied.emplace_back("first");
         leaving.remove();
-        added.add(sections);
+        added.add(sections, test::Owners::make(fixture.engine()));
     });
     // clang-format on
-    first.add(sections);
-    leaving.add(sections);
-    last.add(sections);
+    first.add(sections, test::Owners::make(fixture.engine()));
+    leaving.add(sections, test::Owners::make(fixture.engine()));
+    last.add(sections, test::Owners::make(fixture.engine()));
     for (const std::string key : {"first", "leaving", "last", "added"}) {
         getPreferences().set(key, core::Json{{"kept", true}});
     }
@@ -182,18 +183,18 @@ TEST_F(StorageServicesTest, RefusesASectionThatCannotOwnItsKey) {
     fixture.frames(1);
     const auto sections = fixture.engine().getClient<SettingsSectionsClient>();
     JsonSettingsSection camera = makeCamera();
-    camera.add(sections);
+    camera.add(sections, test::Owners::make(fixture.engine()));
     JsonSettingsSection second = makeCamera();
     try {
-        second.add(sections);
+        second.add(sections, test::Owners::make(fixture.engine()));
         FAIL() << "A second section of one key must be refused.";
     } catch (const core::ContractError& error) {
         EXPECT_EQ(error.getResult(), HAYLEN_RESULT_INVALID);
         EXPECT_STREQ(error.what(), "The settings section \"camera\" already exists. Each key of the preferences has one section.");
     }
 
-    EXPECT_THROW(std::ignore = sections.add("", second.getClient(), 0), core::ContractError);
-    EXPECT_THROW(std::ignore = sections.add("camera.lens", second.getClient(), 0), core::ContractError);
+    EXPECT_THROW(std::ignore = sections.add("", second.getClient(), test::Owners::make(fixture.engine())), core::ContractError);
+    EXPECT_THROW(std::ignore = sections.add("camera.lens", second.getClient(), test::Owners::make(fixture.engine())), core::ContractError);
     EXPECT_THROW(JsonSettingsSection("lens", {}, {}), std::invalid_argument);
     camera.remove();
 }
@@ -203,7 +204,7 @@ TEST_F(StorageServicesTest, NamesThePreferenceThatHoldsAValueOfTheWrongType) {
     fixture.frames(1);
     const auto sections = fixture.engine().getClient<SettingsSectionsClient>();
     JsonSettingsSection camera = makeCamera();
-    camera.add(sections);
+    camera.add(sections, test::Owners::make(fixture.engine()));
     getPreferences().set("camera", 5);
     try {
         sections.apply();
@@ -229,7 +230,7 @@ TEST_F(StorageServicesTest, RefusesASectionThatCapturesNoObject) {
     fixture.frames(1);
     ListSection section;
     const auto sections = fixture.engine().getClient<SettingsSectionsClient>();
-    const HaylenHandle handle = sections.add("list", section.getClient(), 0);
+    const HaylenHandle handle = sections.add("list", section.getClient(), test::Owners::make(fixture.engine()));
     try {
         sections.capture();
         FAIL() << "The capture took a section that is not an object.";

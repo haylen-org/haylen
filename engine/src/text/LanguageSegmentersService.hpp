@@ -23,7 +23,7 @@ class LanguageSegmentersService final : public LanguageSegmentersProvider {
         lifetimes = &owners;
     }
 
-    [[nodiscard]] HaylenHandle add(LanguageSegmenterClient segmenter, HaylenOwner owner) override;
+    HaylenHandle add(LanguageSegmenterClient segmenter, HaylenOwner owner) override;
     void remove(HaylenHandle segmenter) override;
 
   private:

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b89df30c766a5964cd74c1d6f7d85b9b6f11d005aadf19eb6e5a951644fd3f2b`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `1cb6d83a7e59dc8d9ed31a5075c91b7dfae761545b78b24854da809e5ad537db`.
 #pragma once
 
 #include <cstddef>
@@ -28,7 +28,7 @@ class ScriptedRecognizersProvider final : public haylen::input::RecognizersProvi
         return getObject();
     }
 
-    [[nodiscard]] HaylenHandle add(haylen::input::RecognizerClient recognizer, std::span<const HaylenString> types, HaylenOwner owner) override {
+    HaylenHandle add(haylen::input::RecognizerClient recognizer, std::span<const HaylenString> types, HaylenOwner owner) override {
         haylen::lua::ContractValues::Lent lent;
         HaylenHandle result{};
         // clang-format off

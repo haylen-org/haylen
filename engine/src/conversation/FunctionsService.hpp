@@ -28,7 +28,7 @@ class FunctionsService final : public FunctionsProvider {
         lifetimes = &owners;
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, FunctionClient function, HaylenOwner owner) override;
+    HaylenHandle add(std::string_view name, FunctionClient function, HaylenOwner owner) override;
     void remove(HaylenHandle function) override;
 
   private:

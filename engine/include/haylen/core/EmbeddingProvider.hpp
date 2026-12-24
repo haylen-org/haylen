@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `0a399d6d9de496233338b6fc27b15c97ec9611f8702f46a58c4ebab959012556`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `825973bb676322384680071a5f9220f3c05f62a543d3df17151d96951bedd85a`.
 #pragma once
 
 #include <cstdint>
@@ -104,6 +104,7 @@ class EmbeddingProvider {
             }
         }, [&](auto& handed) {
             core::ContractChain::requireKnown(options->header.next, static_cast<EmbeddingProvider*>(self)->getKnownChains(), EmbeddingClient::kName, "listen");
+            core::ContractArguments::requireOwner(options->owner, EmbeddingClient::kName, "listen", "options.owner");
             const auto optionsValue = EmbeddingClient::ListenOptions::fromC(*options);
             handed.pass();
             static_cast<EmbeddingProvider*>(self)->listen(listener, optionsValue);

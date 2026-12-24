@@ -564,9 +564,9 @@ TEST_F(ActionMapTest, ATriggerOfAPluginTurnsTheBindingsIntoPresses) {
     VirtualInput virtualInput;
     core::LifetimeSource plugin;
     // clang-format off
-    static_cast<void>(input.getTriggers().add("fighting.charge", [](const Triggers::Frame& frame) {
+    input.getTriggers().add("fighting.charge", [](const Triggers::Frame& frame) {
         return Triggers::Press{.down = !frame.bound && frame.memory >= frame.seconds, .memory = frame.bound ? frame.boundSeconds : 0.0};
-    }, plugin.getLifetime()));
+    }, plugin.getLifetime());
     // clang-format on
     const graphics::Viewport viewport = makeIdentityViewport();
     // clang-format off

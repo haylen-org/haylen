@@ -113,8 +113,6 @@ class Navigation3DPlugin final : public core::Plugin, public debug::DrawerProvid
     std::shared_ptr<const ObstacleComponent3D> obstacle;
     HaylenObject nodesObject{};
     HaylenObject drawingsObject{};
-    debug::DrawingsClient drawings;
-    HaylenHandle drawer = 0;
 };
 
 } // namespace haylen::navigation3d

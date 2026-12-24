@@ -1,10 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `e32aac72cdcd4391e8d52116a43e08bf9d9e72d8999a8cafe18873d51046b645`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `12677d057eabfabd3d5f3df59e979e47455cc59ae570b55514e336f9f1241878`.
 #pragma once
 
 #include <cstdint>
 #include <span>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -39,7 +40,7 @@ class UsersProvider {
         return {};
     }
 
-    [[nodiscard]] virtual std::uint32_t add(const UsersClient::Pairing& pairing, HaylenOwner owner) = 0;
+    virtual std::uint32_t add(const UsersClient::Pairing& pairing, HaylenOwner owner) = 0;
     virtual void pair(std::uint32_t user, const UsersClient::Pairing& pairing) = 0;
     virtual void remove(std::uint32_t user) noexcept = 0;
     [[nodiscard]] virtual std::uint32_t getGamepadUser(std::uint32_t gamepad) noexcept = 0;
@@ -53,6 +54,7 @@ class UsersProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, UsersClient::kName, "add", {{pairing == nullptr ? nullptr : &pairing->header, HAYLEN_INPUT_USERS_PAIRING_TYPE, "haylen.input.Users.Pairing"}}}, [&] {
             haylen::core::ContractChain::requireKnown(pairing->header.next, static_cast<UsersProvider*>(self)->getKnownChains(), UsersClient::kName, "add");
+            haylen::core::ContractArguments::requireOwner(owner, UsersClient::kName, "add", "owner");
             *result = static_cast<UsersProvider*>(self)->add(UsersClient::Pairing::fromC(*pairing), owner);
         });
         // clang-format on

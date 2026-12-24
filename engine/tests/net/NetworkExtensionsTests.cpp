@@ -35,6 +35,7 @@
 #include "support/HeldAuthenticator.hpp"
 #include "support/LocalTransport.hpp"
 #include "support/MemoryMatchmaker.hpp"
+#include "support/Owners.hpp"
 #include "support/TestApplication.hpp"
 
 namespace haylen::net {
@@ -88,7 +89,7 @@ class NetworkExtensionsTest : public ::testing::Test {
 
         void start(core::Engine& engine) override {
             owner = engine.getClient<core::LifetimesClient>().create({.parent = 0, .next = nullptr});
-            static_cast<void>(MatchmakersClient(matchmakers).add("test-store.Lobbies", store->getClient(), owner));
+            MatchmakersClient(matchmakers).add("test-store.Lobbies", store->getClient(), owner);
         }
 
         void stop(core::Engine& engine) override {
@@ -120,7 +121,7 @@ TEST_F(NetworkExtensionsTest, OpensThePeersOfATransportThatAPluginAddedByName) {
     core::LifetimesClient lifetimes = fixture.engine().getClient<core::LifetimesClient>();
     const HaylenOwner owner = lifetimes.create({.parent = 0, .next = nullptr});
     const TransportsClient transports = fixture.engine().getClient<TransportsClient>();
-    static_cast<void>(transports.add("test.Local", carried.getClient(), owner));
+    transports.add("test.Local", carried.getClient(), owner);
 
     {
         const core::Variant options = core::Variant::fromMap({{"region", core::Variant::fromString("south")}});
@@ -148,7 +149,7 @@ TEST_F(NetworkExtensionsTest, OpensThePeersOfATransportThatAPluginAddedByName) {
     lifetimes.end(owner);
     EXPECT_EQ(refusalOf([&] { static_cast<void>(getNet().openPeer("test.Local", Peer::Role::Server, core::Variant())); }), HAYLEN_RESULT_NOT_FOUND);
     EXPECT_EQ(sentence, R"(No transport is named "test.Local". Add the plugin that provides it to the app.)");
-    static_cast<void>(transports.add("test.Local", carried.getClient(), 0));
+    transports.add("test.Local", carried.getClient(), test::Owners::make(fixture.engine()));
     EXPECT_EQ(transports.find("test.Local").getObject().self, carried.getObject().self);
 }
 
@@ -157,7 +158,7 @@ TEST_F(NetworkExtensionsTest, EndsThePeersOfATransportThatLeaves) {
     const std::shared_ptr<LocalNetwork> network = LocalNetwork::create({});
     test::LocalTransport carried(network);
     const TransportsClient transports = fixture.engine().getClient<TransportsClient>();
-    const HaylenHandle added = transports.add("test.Local", carried.getClient(), 0);
+    const HaylenHandle added = transports.add("test.Local", carried.getClient(), test::Owners::make(fixture.engine()));
     std::optional<Peer> server = getNet().openPeer("test.Local", Peer::Role::Server, core::Variant());
     const std::uint32_t local = server->getLocalPlayer();
     const Peer first = network->addPeer(Peer::Role::Client);
@@ -203,24 +204,24 @@ TEST_F(NetworkExtensionsTest, RefusesANameWithoutItsPluginAndANameThatAnotherEnt
     test::MemoryMatchmaker second;
     const MatchmakersClient matchmakers = fixture.engine().getClient<MatchmakersClient>();
 
-    EXPECT_EQ(refusalOf([&] { static_cast<void>(matchmakers.add("lobbies", first.getClient(), 0)); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(refusalOf([&] { matchmakers.add("lobbies", first.getClient(), test::Owners::make(fixture.engine())); }), HAYLEN_RESULT_INVALID);
     EXPECT_EQ(sentence, R"(The matchmaker "lobbies" needs a name that starts with the id of its plugin and a dot, such as "store-network.Lobbies".)");
 
-    const HaylenHandle added = matchmakers.add("test.Lobbies", first.getClient(), 0);
-    EXPECT_EQ(refusalOf([&] { static_cast<void>(matchmakers.add("test.Lobbies", second.getClient(), 0)); }), HAYLEN_RESULT_INVALID);
+    const HaylenHandle added = matchmakers.add("test.Lobbies", first.getClient(), test::Owners::make(fixture.engine()));
+    EXPECT_EQ(refusalOf([&] { matchmakers.add("test.Lobbies", second.getClient(), test::Owners::make(fixture.engine())); }), HAYLEN_RESULT_INVALID);
     EXPECT_EQ(sentence, R"(The matchmaker "test.Lobbies" was already added. Each name holds one matchmaker.)");
     EXPECT_EQ(matchmakers.find("test.Lobbies").getObject().self, first.getObject().self);
 
     matchmakers.remove(added);
     EXPECT_EQ(refusalOf([&] { matchmakers.remove(added); }), HAYLEN_RESULT_STALE);
     EXPECT_EQ(refusalOf([&] { static_cast<void>(matchmakers.find("test.Lobbies")); }), HAYLEN_RESULT_NOT_FOUND);
-    static_cast<void>(matchmakers.add("test.Lobbies", second.getClient(), 0));
+    matchmakers.add("test.Lobbies", second.getClient(), test::Owners::make(fixture.engine()));
     EXPECT_EQ(matchmakers.find("test.Lobbies").getObject().self, second.getObject().self);
 }
 
 TEST_F(NetworkExtensionsTest, HostsFindsAndJoinsTheLobbiesOfAMatchmaker) {
     test::MemoryMatchmaker matchmaker;
-    static_cast<void>(fixture.engine().getClient<MatchmakersClient>().add("test.Lobbies", matchmaker.getClient(), 0));
+    fixture.engine().getClient<MatchmakersClient>().add("test.Lobbies", matchmaker.getClient(), test::Owners::make(fixture.engine()));
     const core::Variant data = core::Variant::fromMap({{"mode", core::Variant::fromString("race")}});
 
     const std::shared_ptr<Lobby> host = getNet().hostLobby("test.Lobbies", {.maxMembers = 2, .visibility = Lobby::Visibility::Public, .data = data});
@@ -273,7 +274,7 @@ TEST_F(NetworkExtensionsTest, HostsFindsAndJoinsTheLobbiesOfAMatchmaker) {
 TEST_F(NetworkExtensionsTest, ClosesTheLobbiesOfAMatchmakerThatLeaves) {
     test::MemoryMatchmaker matchmaker;
     const MatchmakersClient matchmakers = fixture.engine().getClient<MatchmakersClient>();
-    const HaylenHandle added = matchmakers.add("test.Lobbies", matchmaker.getClient(), 0);
+    const HaylenHandle added = matchmakers.add("test.Lobbies", matchmaker.getClient(), test::Owners::make(fixture.engine()));
     const std::shared_ptr<Lobby> host = getNet().hostLobby("test.Lobbies", {});
     const std::shared_ptr<Lobby> guest = getNet().joinLobby("test.Lobbies", "CODE1");
     static_cast<void>(describe(*guest));
@@ -299,7 +300,7 @@ TEST_F(NetworkExtensionsTest, ClosesALobbyThatTheAppStillHoldsWhenItStops) {
 // A lobby that its holder lets go leaves, so the matchmaker keeps no place of a player that is gone.
 TEST_F(NetworkExtensionsTest, LeavesTheLobbyOnceItsHolderLetsItGo) {
     test::MemoryMatchmaker matchmaker;
-    static_cast<void>(fixture.engine().getClient<MatchmakersClient>().add("test.Lobbies", matchmaker.getClient(), 0));
+    fixture.engine().getClient<MatchmakersClient>().add("test.Lobbies", matchmaker.getClient(), test::Owners::make(fixture.engine()));
     std::shared_ptr<Lobby> lobby = getNet().joinLobby("test.Lobbies", "CODE9");
     EXPECT_EQ(lobby->getState(), Lobby::State::Failed);
     EXPECT_EQ(lobby->getMessage(), "No lobby has this ID or invite code.");
@@ -314,7 +315,7 @@ TEST_F(NetworkExtensionsTest, LeavesTheLobbyOnceItsHolderLetsItGo) {
 // A sign-in answers its function while its owner lasts and never after.
 TEST_F(NetworkExtensionsTest, SignsThePlayerInWhileTheOwnerLasts) {
     test::HeldAuthenticator authenticator;
-    static_cast<void>(fixture.engine().getClient<AuthenticatorsClient>().add("test.Account", authenticator.getClient(), 0));
+    fixture.engine().getClient<AuthenticatorsClient>().add("test.Account", authenticator.getClient(), test::Owners::make(fixture.engine()));
     std::optional<std::string> account;
     std::string ticket;
     core::LifetimeSource owner;

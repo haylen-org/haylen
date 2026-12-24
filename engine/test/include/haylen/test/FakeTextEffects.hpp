@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `556d63d0f43211f284731dde1ff19cda5a862a8b35bf6cc7445ad9928d01e169`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `c32e20daad716320601c39469df3ea71d2c716cb879f53ee886875dc36334763`.
 #pragma once
 
 #include <functional>
@@ -20,7 +20,7 @@ class FakeTextEffects final : public haylen::text::EffectsProvider {
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, haylen::text::EffectClient effect, HaylenOwner owner) override {
+    HaylenHandle add(std::string_view name, haylen::text::EffectClient effect, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(name, effect, owner);

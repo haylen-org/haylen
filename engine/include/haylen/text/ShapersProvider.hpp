@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `c47a6959f71b51143e1b01f4ee8f06799adb6639891ce8efcc95c000449a80e0`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `196fc21c58df620ef9f17d4efaf2ac825347205cd1d9bfda868e564fb9c716f3`.
 #pragma once
 
 #include <cstdint>
@@ -40,7 +40,7 @@ class ShapersProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(ShaperClient shaper, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(ShaperClient shaper, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle shaper) = 0;
 
   protected:
@@ -51,6 +51,7 @@ class ShapersProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ShapersClient::kName, "add", {}}, [&] {
             haylen::core::ContractArguments::require(shaper, ShapersClient::kName, "add", "shaper");
+            haylen::core::ContractArguments::requireOwner(owner, ShapersClient::kName, "add", "owner");
             *result = static_cast<ShapersProvider*>(self)->add(ShaperClient(shaper), owner);
         });
         // clang-format on

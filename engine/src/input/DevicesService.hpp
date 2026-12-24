@@ -37,7 +37,7 @@ class DevicesService final : public input::DevicesProvider {
     // Brings the devices that came, that left and the values that their plugins wrote into the input, which the input plugin does in the stage `haylen.stage.input`.
     void update();
 
-    [[nodiscard]] HaylenHandle add(input::DeviceClient device, const input::DevicesClient::Description& description, HaylenOwner owner) override;
+    HaylenHandle add(input::DeviceClient device, const input::DevicesClient::Description& description, HaylenOwner owner) override;
     void remove(HaylenHandle device) override;
     void write(HaylenHandle device, std::span<const HaylenInputDevicesValue> values) override;
     void rumble(HaylenHandle device, float low, float high, float seconds) override;

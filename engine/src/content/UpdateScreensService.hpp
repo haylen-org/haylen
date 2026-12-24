@@ -27,7 +27,7 @@ class UpdateScreensService final : public UpdateScreensProvider {
     // Hides the screen that shows and removes every screen, which the stop of the plugin needs.
     void stop() noexcept;
 
-    [[nodiscard]] HaylenHandle add(UpdateScreenClient screen, HaylenOwner owner) override;
+    HaylenHandle add(UpdateScreenClient screen, HaylenOwner owner) override;
     void remove(HaylenHandle screen) override;
     void perform(UpdateScreensClient::Action action) override;
 

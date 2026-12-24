@@ -324,6 +324,7 @@
         {
           "name": "add",
           "documentation": "Adds an extension until its owner ends or it is removed. A file that was opened before keeps the extensions of that moment.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -344,7 +345,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner of the extension, or 0 for an extension that stays until it is removed."
+              "documentation": "The owner of the extension."
             }
           ],
           "returns": {

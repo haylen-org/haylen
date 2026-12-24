@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `c3395f59918e5eaf8c560a86f76175f501ee55549fa7f72d4f15738e9af57d4a`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `67372bce02490ad1076791061f1c0501b30fd1d517e51360b6a0b01f09026443`.
 #pragma once
 
 #include <cstdint>
@@ -62,7 +62,7 @@ class HostAppClient final {
         failure.check(code, kName, "send");
     }
 
-    [[nodiscard]] HaylenHandle listen(HaylenCallback listener, HaylenOwner owner) const {
+    HaylenHandle listen(HaylenCallback listener, HaylenOwner owner) const {
         // clang-format off
         haylen::core::ContractArguments::Handover handed([&]() noexcept {
             haylen::core::ContractArguments::release(listener);

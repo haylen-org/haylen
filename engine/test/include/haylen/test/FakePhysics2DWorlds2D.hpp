@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `024937c97e1efaa6a8512020f377491a4eed4716b4fc28d30988c61f809c97d1`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `27e80e14072a1f4fd008181a60518790199d4535f0beedab021daf59759ac897`.
 #pragma once
 
 #include <functional>
@@ -176,7 +176,7 @@ class FakePhysics2DWorlds2D final : public haylen::physics2d::Worlds2DProvider {
         haylen::core::ContractCallback(heard).release();
     }
 
-    [[nodiscard]] HaylenHandle addStepHook(HaylenHandle world, haylen::physics2d::Worlds2DClient::StepPhase phase, haylen::physics2d::StepHook2DClient hook, HaylenOwner owner) override {
+    HaylenHandle addStepHook(HaylenHandle world, haylen::physics2d::Worlds2DClient::StepPhase phase, haylen::physics2d::StepHook2DClient hook, HaylenOwner owner) override {
         calls.emplace_back("addStepHook");
         if (answers.addStepHook) {
             return answers.addStepHook(world, phase, hook, owner);
@@ -191,7 +191,7 @@ class FakePhysics2DWorlds2D final : public haylen::physics2d::Worlds2DProvider {
         }
     }
 
-    [[nodiscard]] HaylenHandle addHelper(HaylenHandle world, haylen::physics2d::WorldHelper2DClient helper, HaylenOwner owner) override {
+    HaylenHandle addHelper(HaylenHandle world, haylen::physics2d::WorldHelper2DClient helper, HaylenOwner owner) override {
         calls.emplace_back("addHelper");
         if (answers.addHelper) {
             return answers.addHelper(world, helper, owner);

@@ -52,7 +52,7 @@ class GuisService final : public GuisProvider {
     [[nodiscard]] bool isVisible(HaylenHandle gui) override;
     void setAnchor(HaylenHandle gui, GuiAnchorClient anchor) override;
     void clearAnchor(HaylenHandle gui) override;
-    [[nodiscard]] HaylenHandle listen(HaylenHandle gui, std::string_view node, std::string_view event, HaylenCallback listener, HaylenOwner owner) override;
+    HaylenHandle listen(HaylenHandle gui, std::string_view node, std::string_view event, HaylenCallback listener, HaylenOwner owner) override;
     void removeListener(HaylenHandle listener) override;
     [[nodiscard]] math::Rect2D getBounds(HaylenHandle gui, std::string_view node) override;
     [[nodiscard]] std::uint32_t getCount() noexcept override;

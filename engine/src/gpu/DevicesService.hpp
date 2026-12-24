@@ -19,7 +19,7 @@ class DevicesService final : public DevicesProvider {
   public:
     explicit DevicesService(const core::LifetimesService& owners);
 
-    [[nodiscard]] HaylenHandle add(Api api, DeviceFactoryClient factory, HaylenOwner owner) override;
+    HaylenHandle add(Api api, DeviceFactoryClient factory, HaylenOwner owner) override;
     void remove(HaylenHandle factory) override;
     void listApis(HaylenSink apis) override;
     [[nodiscard]] bool prepareUnder(HaylenHandle factory, const DeviceFactoryClient::Options& options) override;

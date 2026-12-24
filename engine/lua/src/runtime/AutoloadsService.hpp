@@ -32,7 +32,7 @@ class AutoloadsService final : public AutoloadsProvider {
     void begin(lua_State* L);
     void end() noexcept;
 
-    [[nodiscard]] HaylenHandle add(AutoloadClient autoload, HaylenOwner owner) override;
+    HaylenHandle add(AutoloadClient autoload, HaylenOwner owner) override;
     void remove(HaylenHandle autoload) override;
 
   private:

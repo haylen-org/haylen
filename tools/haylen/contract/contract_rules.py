@@ -6,7 +6,7 @@ from haylen.contract.contract_type import ContractType
 
 
 class ContractRules:
-    """The rules that every entry of the description follows so the contract seldom changes, each broken one as a sentence that names the file and the entry: a creation or configuration function takes an options struct, a function that takes a struct fails with `unsupported` for a required struct that it does not know, a function that takes an object fails with `invalid` without it, a stage has one name, a service that answers without a provider lists `unsupported` in the errors of every function that can fail, a boolean is only the one switch of a function, a kernel is only a parameter of an entry that stays out of Lua, only an object is marked as one that may be missing, only an object that its receiver releases is marked as taken, a function that returns any other object can fail, scripts call every object that they receive and have to release, an enum names its values, every function declares its thread and its errors, and every type names a kind of the contract and an entry that exists."""
+    """The rules that every entry of the description follows so the contract seldom changes, each broken one as a sentence that names the file and the entry: a creation or configuration function takes an options struct, a function that takes a struct fails with `unsupported` for a required struct that it does not know, a function that takes an object fails with `invalid` without it, a function that registers something under an owner says whether that belongs to the service or to the object of its first parameter, a stage has one name, a service that answers without a provider lists `unsupported` in the errors of every function that can fail, a boolean is only the one switch of a function, a kernel is only a parameter of an entry that stays out of Lua, only an object is marked as one that may be missing, only an object that its receiver releases is marked as taken, a function that returns any other object can fail, scripts call every object that they receive and have to release, an enum names its values, every function declares its thread and its errors, and every type names a kind of the contract and an entry that exists."""
 
     # The categories that each kind with an argument names.
     TARGETS: ClassVar[dict[str, tuple[str, ...]]] = {
@@ -24,6 +24,8 @@ class ContractRules:
     CREATING: ClassVar[tuple[str, ...]] = ("create", "configure")
     # The keys whose text becomes a comment, a cell of the reference or a message, by what each one says.
     SENTENCES: ClassVar[dict[str, str]] = {"documentation": "documentation", "absent": "answer without a provider"}
+    # The kinds of the first parameter that names the object of a registration, a handle or the number of a node tree.
+    OBJECTS: ClassVar[frozenset[str]] = frozenset({"handle", "u64"})
     # The kinds of the fields of an event, which the type registry holds as the values of its properties.
     EVENT_KINDS: ClassVar[frozenset[str]] = frozenset({"bool", "i32", "u32", "i64", "u64", "f32", "f64", "string", "vec2", "vec3", "vec4", "dvec3", "quat", "color"})
 
@@ -52,6 +54,7 @@ class ContractRules:
                     found += self.result_problems(file, document["context"], holder["name"], function)
                     found += self.argument_problems(file, document["context"], holder["name"], function)
                     found += self.owner_problems(file, document["context"], holder["name"], function)
+                    found += self.registration_problems(file, document["context"], holder["name"], function)
         return found
 
     def type_problems(self, file: str, document: dict[str, Any]) -> list[str]:
@@ -357,6 +360,34 @@ class ContractRules:
         return [
             f'The file `{file}` describes the function "{holder}.{function["name"]}", which takes an owner, without the error "stale". A call with an owner that has ended fails with it, so add "stale" to its errors.'
         ]
+
+    def registration_problems(self, file: str, context: str, holder: str, function: dict[str, Any]) -> list[str]:
+        """A registration in a service refuses the owner 0 with "invalid", since nothing else would end it, and one in an object that its first parameter names lasts for the life of the object without an owner. So every registration says which one it is, and lists what a call without an owner or with one that has ended fails with."""
+        kind = function.get("registration")
+        place = f'the function "{holder}.{function["name"]}"'
+        if not self.description.registers(context, holder, function):
+            if kind is None:
+                return []
+            return [
+                f'The file `{file}` gives {place} the key "registration", but it takes no owner under the name of a registration. Remove the key, or name the function `add`, `listen` or `replace` and take the owner.'
+            ]
+        if kind is None:
+            return [
+                f'The file `{file}` describes {place}, which registers something under an owner, without the key "registration". Add it with "object" for something that belongs to the object that the first parameter names and ends with it, or with "service" for something that only its owner ends.'
+            ]
+        first = ContractType.parse(function["parameters"][0]["type"])
+        named = first is not None and first.kind in ContractRules.OBJECTS
+        if kind == "object" and not named:
+            return [f'The file `{file}` gives {place} the registration "object", but its first parameter names no object. Take the handle of the object first, or give the registration "service".']
+        if kind == "service" and first is not None and first.kind == "handle":
+            return [
+                f'The file `{file}` gives {place} the registration "service", but its first parameter "{function["parameters"][0]["name"]}" names the object that it belongs to. Give the registration "object".'
+            ]
+        if not {"invalid", "stale"} <= set(function.get("errors", [])):
+            return [
+                f'The file `{file}` describes {place}, which registers something under an owner, without the errors "invalid" and "stale". A call without an owner that it needs fails with the first and one with an owner that has ended with the second, so add both to its errors.'
+            ]
+        return []
 
     @staticmethod
     def function_problems(file: str, holder: str, function: dict[str, Any]) -> list[str]:

@@ -1399,7 +1399,7 @@ ui::Theme Ui::readTheme(core::Engine& engine, const core::JsonReader& definition
     for (const auto& [name, file] : theme.getFontFiles()) {
         if (!library.findFamily(name)) {
             const text::FontFamily::Faces faces{.regular = engine.getAssets().load<std::shared_ptr<text::Font>>("font", file), .systemFonts = library.getSystemFonts()};
-            static_cast<void>(library.addFamily(name, std::make_shared<text::FontFamily>(faces), pluginLifetime));
+            library.addFamily(name, std::make_shared<text::FontFamily>(faces), pluginLifetime);
         }
     }
 

@@ -29,7 +29,7 @@
 
 namespace haylen::xr {
 
-Session::Session(Mode value, Space place, HaylenHandle handle, std::string name, core::Lifetime holder, graphics::Device& device, input::DevicesClient registry, input::ActionSources* sources) : mode(value), space(place), runtimeHandle(handle), runtime(std::move(name)), owner(std::move(holder)), graphics(device), images(device), devices(registry), actionSources(sources) {
+Session::Session(Mode value, Space place, HaylenHandle handle, std::string name, core::Lifetime holder, graphics::Device& device, const InputDevices& inputRegistry, input::ActionSources* sources) : mode(value), space(place), runtimeHandle(handle), runtime(std::move(name)), owner(std::move(holder)), graphics(device), images(device), devices(inputRegistry.registry), devicesOwner(inputRegistry.owner), actionSources(sources) {
     hands[0].handedness = Handedness::Left;
     hands[1].handedness = Handedness::Right;
 }
@@ -1164,7 +1164,7 @@ void Session::addInputDevice(InputSource& source) {
 
     auto device = std::make_unique<InputDevice>(client, source.state.id);
     const std::string_view name = source.profile.empty() ? getInputLayout(source.state.handedness) : std::string_view(source.profile);
-    source.device = devices.add(device->getClient(), {.layout = getInputLayout(source.state.handedness), .name = name, .controls = controls}, 0);
+    source.device = devices.add(device->getClient(), {.layout = getInputLayout(source.state.handedness), .name = name, .controls = controls}, devicesOwner);
     inputDevices.emplace(source.device, std::move(device));
 }
 

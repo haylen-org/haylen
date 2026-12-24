@@ -481,6 +481,7 @@
         {
           "name": "add",
           "documentation": "Adds a function under a name of letters, digits, `_` and `.` that starts with a letter, such as `quests.done`, under an owner whose end removes it. Fails with `invalid` for another name and for a name that another function takes.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -500,7 +501,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner of the function, or 0 for a function that stays until it is removed."
+              "documentation": "The owner of the function."
             }
           ],
           "returns": {
@@ -534,6 +535,7 @@
         {
           "name": "add",
           "documentation": "Adds a kind of step under a key of the id of its plugin, a dot and a word, such as `camera.shot`, under an owner whose end removes it. Fails with `invalid` for a key without a dot and for a key that another kind takes.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -553,7 +555,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner of the kind, or 0 for a kind that stays until it is removed."
+              "documentation": "The owner of the kind."
             }
           ],
           "returns": {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/particles2d.json`, and the digest of the rest of the file is `d2f88b97b224d4be30c1a8679d2a3326c97a5b3656d6ca463fc2d8bd050adefd`.
+// The command "haylen engine contract" generates this file from `engine/contract/particles2d.json`, and the digest of the rest of the file is `c84851a0ca99457a2d54213290a52a3cfc231f13ded11000e3431dc0d6fc9e1a`.
 #pragma once
 
 #include <cstdint>
@@ -42,7 +42,7 @@ class Modules2DProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(std::string_view name, Module2DClient module, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(std::string_view name, Module2DClient module, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle module) = 0;
     [[nodiscard]] virtual Module2DClient find(std::string_view name) = 0;
 
@@ -54,6 +54,7 @@ class Modules2DProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Modules2DClient::kName, "add", {}}, [&] {
             haylen::core::ContractArguments::require(module, Modules2DClient::kName, "add", "module");
+            haylen::core::ContractArguments::requireOwner(owner, Modules2DClient::kName, "add", "owner");
             *result = static_cast<Modules2DProvider*>(self)->add(haylen::core::ContractValues::fromC(name), Module2DClient(module), owner);
         });
         // clang-format on

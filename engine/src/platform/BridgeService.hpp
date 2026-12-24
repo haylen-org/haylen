@@ -35,7 +35,7 @@ class BridgeService final : public BridgeProvider {
     [[nodiscard]] HaylenHandle call(const BridgeClient::Call& call, HaylenCallback answer) override;
     [[nodiscard]] HaylenHandle openScreen(const BridgeClient::Screen& screen, HaylenCallback answer) override;
     void cancel(HaylenHandle call) override;
-    [[nodiscard]] HaylenHandle listen(std::string_view event, HaylenCallback listener, HaylenOwner owner) override;
+    HaylenHandle listen(std::string_view event, HaylenCallback listener, HaylenOwner owner) override;
     void removeListener(HaylenHandle listener) override;
 
   private:

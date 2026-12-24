@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `0e205003f80be04c990d3775427e148b403ab8879014b74535bbecbe45664413`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `964cd454abbb86b46435695b011416546c1d90470de9ade4c465b61b9582ebbe`.
 #pragma once
 
 #include <functional>
@@ -20,7 +20,7 @@ class FakeTextIcons final : public haylen::text::IconsProvider {
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, const haylen::text::IconsClient::Icon& icon, HaylenOwner owner) override {
+    HaylenHandle add(std::string_view name, const haylen::text::IconsClient::Icon& icon, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(name, icon, owner);

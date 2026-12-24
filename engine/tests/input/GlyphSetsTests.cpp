@@ -68,9 +68,9 @@ TEST_F(GlyphSetsTest, AsksTheSetAddedLastFirst) {
     EXPECT_EQ(find("key:space"), "");
 
     // clang-format off
-    static_cast<void>(engine->getService<Input>().getGlyphSets().add([](const GlyphSets::Request& request) {
+    engine->getService<Input>().getGlyphSets().add([](const GlyphSets::Request& request) {
         return request.binding == "button:south" ? std::string("art/jump.png") : std::string();
-    }, app.getLifetime()));
+    }, app.getLifetime());
     // clang-format on
     EXPECT_EQ(find("button:south"), "art/jump.png");
     EXPECT_EQ(find("button:east"), "glyphs/shapes/east-2.png");
@@ -90,7 +90,7 @@ TEST_F(GlyphSetsTest, AsksTheSetAddedLastFirst) {
 
 // A plugin that draws prompts of its own reads the picture that the app added, with the labels of the gamepad that the prompt names.
 TEST_F(GlyphSetsTest, FindsThePictureOfAControlForThePromptOfAPlugin) {
-    static_cast<void>(sets.add(pads.getClient(), owner));
+    sets.add(pads.getClient(), owner);
     EXPECT_EQ(sets.findGlyph("button:south", 2), "glyphs/unknown/south-2.png");
     EXPECT_EQ(sets.findGlyph("key:space", 1), "");
     for (const auto& [binding, gamepad] : {std::pair{"button:jump", 1U}, std::pair{"button:south", 0U}}) {

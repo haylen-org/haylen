@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `fc5cc7daac6f6da66b8d3c7357130599a776ac70ef614b455e9436e7855fa17b`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `8e91bdf752b85a25e02ab4394ffe11c0808a5fe54d6d865f602f70cefa8f25e4`.
 #pragma once
 
 #include <functional>
@@ -77,7 +77,7 @@ class FakeGraphics3DRenderWorlds3D final : public haylen::graphics3d::RenderWorl
         return {};
     }
 
-    [[nodiscard]] HaylenHandle addMesh(HaylenHandle world, HaylenHandle mesh, const haylen::math::Mat4& transform, const haylen::graphics3d::RenderWorlds3DClient::Options& options, HaylenOwner owner) override {
+    HaylenHandle addMesh(HaylenHandle world, HaylenHandle mesh, const haylen::math::Mat4& transform, const haylen::graphics3d::RenderWorlds3DClient::Options& options, HaylenOwner owner) override {
         calls.emplace_back("addMesh");
         if (answers.addMesh) {
             return answers.addMesh(world, mesh, transform, options, owner);
@@ -85,7 +85,7 @@ class FakeGraphics3DRenderWorlds3D final : public haylen::graphics3d::RenderWorl
         return {};
     }
 
-    [[nodiscard]] HaylenHandle addModel(HaylenHandle world, HaylenHandle model, const haylen::math::Mat4& transform, const haylen::graphics3d::RenderWorlds3DClient::Options& options, HaylenOwner owner) override {
+    HaylenHandle addModel(HaylenHandle world, HaylenHandle model, const haylen::math::Mat4& transform, const haylen::graphics3d::RenderWorlds3DClient::Options& options, HaylenOwner owner) override {
         calls.emplace_back("addModel");
         if (answers.addModel) {
             return answers.addModel(world, model, transform, options, owner);
@@ -177,7 +177,7 @@ class FakeGraphics3DRenderWorlds3D final : public haylen::graphics3d::RenderWorl
         }
     }
 
-    [[nodiscard]] HaylenHandle addLight(HaylenHandle world, const haylen::graphics3d::RenderWorlds3DClient::Light& light, HaylenOwner owner) override {
+    HaylenHandle addLight(HaylenHandle world, const haylen::graphics3d::RenderWorlds3DClient::Light& light, HaylenOwner owner) override {
         calls.emplace_back("addLight");
         if (answers.addLight) {
             return answers.addLight(world, light, owner);

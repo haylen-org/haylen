@@ -719,6 +719,7 @@
         {
           "name": "add",
           "documentation": "Adds a source of tiles under a name and an owner. The source added last under a name answers for it, and the one before it answers again once that one left. The call that removes a source, or the end of its owner, returns once the calls that workers run inside it ended, and the tiles that it did not fill wait for the next source of the name.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -738,7 +739,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner, whose end removes the source, or 0 for a source that stays until it is removed."
+              "documentation": "The owner, whose end removes the source."
             }
           ],
           "returns": {

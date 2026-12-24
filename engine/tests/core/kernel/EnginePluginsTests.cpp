@@ -151,6 +151,37 @@ class EnginePluginsTest : public ::testing::Test {
         Connection listener;
     };
 
+    // A plugin that asks for its owner as it is made, starts and stops, and writes the owner or the refusal into the record of the test.
+    class Asker final : public Plugin {
+      public:
+        explicit Asker(std::vector<std::string>& record) : steps(record) {
+            ask();
+        }
+
+        void define(PluginDefinition& definition) override {
+            definition.setId("test.asker");
+        }
+
+        void start(Engine&) override {
+            ask();
+        }
+
+        void stop(Engine&) override {
+            ask();
+        }
+
+      private:
+        void ask() {
+            try {
+                steps.emplace_back(getOwner() != 0 ? "An owner." : "No owner.");
+            } catch (const std::logic_error& error) {
+                steps.emplace_back(error.what());
+            }
+        }
+
+        std::vector<std::string>& steps;
+    };
+
     [[nodiscard]] static int add(Engine& engine, int value) {
         const HaylenObject adder = engine.findObject(Names::intern(Adder::kService));
         return static_cast<const AdderTable*>(adder.table)->add(adder.self, value);
@@ -406,6 +437,16 @@ TEST_F(EnginePluginsTest, StacksAWrapperWhereItsOrderSays) {
     // clang-format on
 
     EXPECT_EQ(add(ordered.engine(), 2), 80);
+}
+
+TEST_F(EnginePluginsTest, GivesAPluginItsOwnerOnlyBetweenItsStartAndItsStop) {
+    std::vector<std::string> steps;
+    {
+        const Fixture fixture([&steps](PluginSet& set) { set.add(std::make_unique<Asker>(steps)); });
+    }
+
+    const std::string reason = " has no owner now. The owner of a plugin lasts from its start until right before it stops, so call \"getOwner\" from \"start\" on and not in \"stop\".";
+    EXPECT_EQ(steps, (std::vector<std::string>{"A plugin that no app added yet" + reason, "An owner.", "The plugin \"test.asker\"" + reason}));
 }
 
 TEST_F(EnginePluginsTest, StartsAPluginAfterTheProvidersOfWhatItRequiresAndAnnouncesEachStart) {

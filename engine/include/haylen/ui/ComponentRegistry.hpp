@@ -55,13 +55,13 @@ class ComponentRegistry final : private core::NamedEntries<RegisteredKind>::Hold
     }
 
     // Registers a kind of C++ as the kinds of the engine register, whose nodes the function makes, until its owner ends or the connection disconnects, such as the kind of a plugin whose nodes draw through the services of the plugin. Throws `std::invalid_argument` for a name that a kind holds.
-    template <typename T> [[nodiscard]] core::Connection add(std::string kind, std::function<std::unique_ptr<Component>()> create, core::Lifetime owner) {
+    template <typename T> core::Connection add(std::string kind, std::function<std::unique_ptr<Component>()> create, core::Lifetime owner) {
         std::shared_ptr<KindDescriptor> descriptor = describeKind<T>(kind);
         return added.add(std::make_shared<RegisteredKind>(RegisteredKind{.name = std::move(kind), .descriptor = std::move(descriptor), .create = std::move(create)}), owner);
     }
 
     // Adds a kind of the given name until its owner ends or the connection disconnects, after which trees no longer build it while the nodes it made keep their description. Every property of the type becomes a property of the kind that lays the node out again when it changes. A kind that replaces a built-in kind builds the nodes of its name until it leaves, when the built-in kind builds them again. A kind of the name of one whose owner retires, as `core::Lifetime::isRetiring` tells while a hot reload runs, waits for that one to leave and takes its place, with its nodes when `RegisteredKind::Shared::takeOver` keeps them. Throws `std::invalid_argument` for a name that a kind holds, the name of a built-in kind that the kind does not replace among them, for a replacement of a name that no built-in kind holds or that another replacement holds, for a kind without its type or the function that makes its nodes, for a property of the type that a kind of the UI already takes, such as `width`, and for a style of the kind or of a variant that names a part the kind does not have.
-    [[nodiscard]] core::Connection add(std::string kind, Kind description, const core::Lifetime& lifetime);
+    core::Connection add(std::string kind, Kind description, const core::Lifetime& lifetime);
 
     // Whether a kind may take the name now, which no kind holds or which a hot reload may hand over.
     [[nodiscard]] bool canAdd(std::string_view kind) const;

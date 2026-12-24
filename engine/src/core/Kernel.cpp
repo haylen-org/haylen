@@ -57,6 +57,7 @@ struct Kernel::State {
     }
 
     LifetimeSource lifetime;
+    HaylenOwner owner = 0;
     ServiceRegistry services;
     LifetimesService lifetimes;
 
@@ -223,6 +224,14 @@ void Kernel::stopPlugins(PluginScope& scope) noexcept {
 
 Lifetime Kernel::getLifetime() const noexcept {
     return state->lifetime.getLifetime();
+}
+
+HaylenOwner Kernel::getOwner() {
+    if (state->owner == 0) {
+        state->owner = state->lifetimes.follow(getLifetime());
+    }
+
+    return state->owner;
 }
 
 void Kernel::reportCheck(std::string_view message) {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `15afe65082e7c7d8ad6bb6a933c639c3e44656c7be1176a78da5ed1b2e1a69cb`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `be7f571685cfa5dab4e18cd850224ee6c214c91faac86251882200c1a9ba20a7`.
 #pragma once
 
 #include <functional>
@@ -21,7 +21,7 @@ class FakeNavigation3DBackends3D final : public haylen::navigation3d::Backends3D
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(haylen::navigation3d::Backend3DClient backend, HaylenOwner owner) override {
+    HaylenHandle add(haylen::navigation3d::Backend3DClient backend, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(backend, owner);

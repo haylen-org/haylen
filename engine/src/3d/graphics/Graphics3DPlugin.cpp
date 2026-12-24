@@ -224,7 +224,7 @@ void Graphics3DPlugin::start(core::Engine& engine) {
     pickSourcesService->start(engine);
     behaviorOperationsService->start(engine);
     cameraControls->start(core::LifetimesClient(lifetimesObject));
-    renderer.setDrawings(debug::DrawingsClient(drawingsObject));
+    renderer.setDrawings(debug::DrawingsClient(drawingsObject), core::LifetimesClient(lifetimesObject));
     // The views of 3D offer their draws to the picking of the debug plugin only in development, as the 2D renderer does, and the debug plugin starts first, since it provides the drawings.
     if (engine.getDevelopmentSession() != nullptr) {
         if (debug::DebugPlugin* debug = engine.findService<debug::DebugPlugin>()) {
@@ -321,11 +321,11 @@ void Graphics3DPlugin::start(core::Engine& engine) {
     const animation::TracksClient tracks(tracksObject);
     if (tracks.isPresent()) {
         materialTrack = std::make_unique<MaterialTrack3D>(*copies);
-        materialTrackHandle = tracks.add(animation3d::Clip3D::kMaterialTrack, materialTrack->getClient(), 0);
+        tracks.add(animation3d::Clip3D::kMaterialTrack, materialTrack->getClient(), getOwner());
         videoTrack = std::make_unique<VideoTrack3D>(media->videos);
-        videoTrackHandle = tracks.add(animation3d::Clip3D::kVideoTrack, videoTrack->getClient(), 0);
+        tracks.add(animation3d::Clip3D::kVideoTrack, videoTrack->getClient(), getOwner());
         soundTrack = std::make_unique<SoundTrack3D>(media->voices);
-        soundTrackHandle = tracks.add(animation3d::Clip3D::kSoundTrack, soundTrack->getClient(), 0);
+        tracks.add(animation3d::Clip3D::kSoundTrack, soundTrack->getClient(), getOwner());
     }
 
     if (nodes::NodesPlugin* plugin = engine.findService<nodes::NodesPlugin>()) {
@@ -349,12 +349,12 @@ void Graphics3DPlugin::addDebugViewCommand(core::Engine& engine) {
     }
 
     // clang-format off
-    static_cast<void>(debug->getConsole().addCommand({
+    debug->getConsole().addCommand({
         .name = "debugView",
         .help = "Shows a value of the surfaces of 3D in place of their light in every view, such as \"wireframe\", \"overdraw\" or \"roughness\", or their light again with \"none\". Without a name it lists the views.",
         .parameters = {{.kind = debug::Console::Kind::String, .optional = true}},
         .handler = [this](const core::Json& arguments) { return runDebugViewCommand(arguments); },
-    }, getLifetime()));
+    }, getLifetime());
     // clang-format on
 }
 
@@ -380,17 +380,17 @@ std::string Graphics3DPlugin::runDebugViewCommand(const core::Json& arguments) {
 }
 
 void Graphics3DPlugin::addNodeDrawers(nodes::NodesPlugin& plugin) {
-    static_cast<void>(renderer.addDebugDrawer("skeletons3d", [this](DebugDraw3D& draw) { mesh->drawSkeletons(draw, kDrawnNodesColor); }, getLifetime()));
+    renderer.addDebugDrawer("skeletons3d", [this](DebugDraw3D& draw) { mesh->drawSkeletons(draw, kDrawnNodesColor); }, getLifetime());
     // clang-format off
-    static_cast<void>(renderer.addDebugDrawer("cameras3d", [this, &plugin](DebugDraw3D& draw) {
+    renderer.addDebugDrawer("cameras3d", [this, &plugin](DebugDraw3D& draw) {
         forEachDrawnTree(plugin, draw, [this, &draw](nodes::NodeTree& tree) { camera->drawCameras(tree, draw, kDrawnNodesColor); });
-    }, getLifetime()));
-    static_cast<void>(renderer.addDebugDrawer("paths3d", [this, &plugin](DebugDraw3D& draw) {
+    }, getLifetime());
+    renderer.addDebugDrawer("paths3d", [this, &plugin](DebugDraw3D& draw) {
         forEachDrawnTree(plugin, draw, [&draw](nodes::NodeTree& tree) { NodeDrawings3D::drawPaths(tree, draw, kDrawnNodesColor); });
-    }, getLifetime()));
-    static_cast<void>(renderer.addDebugDrawer("markers3d", [this, &plugin](DebugDraw3D& draw) {
+    }, getLifetime());
+    renderer.addDebugDrawer("markers3d", [this, &plugin](DebugDraw3D& draw) {
         forEachDrawnTree(plugin, draw, [&draw](nodes::NodeTree& tree) { NodeDrawings3D::drawMarkers(tree, draw); });
-    }, getLifetime()));
+    }, getLifetime());
     // clang-format on
 }
 
@@ -723,12 +723,6 @@ void Graphics3DPlugin::stop(core::Engine& engine) {
     }
 
     transitions.clear();
-    if (materialTrackHandle != 0) {
-        animation::TracksClient(tracksObject).remove(std::exchange(materialTrackHandle, 0));
-        animation::TracksClient(tracksObject).remove(std::exchange(videoTrackHandle, 0));
-        animation::TracksClient(tracksObject).remove(std::exchange(soundTrackHandle, 0));
-    }
-
     materialTrack.reset();
     videoTrack.reset();
     soundTrack.reset();

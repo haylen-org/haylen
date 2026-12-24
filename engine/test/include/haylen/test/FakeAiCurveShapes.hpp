@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `b18d48ee0a36197ad2b4d7e1fda1c8946d52ce71723848fd7296473ac0352105`.
+// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `97edaf3a8661bc61a92daf8376bea96e1f646f6036419c73e376325ad57a6beb`.
 #pragma once
 
 #include <functional>
@@ -21,7 +21,7 @@ class FakeAiCurveShapes final : public haylen::ai::CurveShapesProvider {
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, haylen::ai::CurveShapeClient entry, HaylenOwner owner) override {
+    HaylenHandle add(std::string_view name, haylen::ai::CurveShapeClient entry, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(name, entry, owner);

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/particles2d.json`, and the digest of the rest of the file is `34bfb1af98209dc4053d792a367bf5e24245d2f4b325ded5d32e123075de6b2f`.
+// The command "haylen engine contract" generates this file from `engine/contract/particles2d.json`, and the digest of the rest of the file is `fea3b419b2f93a61855aba1928fe06a7c80b6b7ba5ae11739af7c9c944cabe24`.
 #pragma once
 
 #include <functional>
@@ -21,7 +21,7 @@ class FakeParticles2DModules2D final : public haylen::particles2d::Modules2DProv
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, haylen::particles2d::Module2DClient module, HaylenOwner owner) override {
+    HaylenHandle add(std::string_view name, haylen::particles2d::Module2DClient module, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(name, module, owner);

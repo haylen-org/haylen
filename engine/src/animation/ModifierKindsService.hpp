@@ -33,7 +33,7 @@ template <typename Types> class ModifierKindsService : public Types::Provider {
         added.clear();
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, typename Types::Client modifier, HaylenOwner owner) override {
+    HaylenHandle add(std::string_view name, typename Types::Client modifier, HaylenOwner owner) override {
         const core::Lifetime lifetime = lifetimes->toLifetime(owner);
         Entry entry{.presence = std::make_shared<core::LifetimeSource>()};
         // clang-format off

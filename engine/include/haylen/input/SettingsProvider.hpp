@@ -1,10 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `f11c08b43481e17cdcfcf3460a76d25fad5783b7901d9ced4b84c677def7292d`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `c066bfab8d5053c1e91606a2a5960cb7f214439ccba178931425cbf4c25cb065`.
 #pragma once
 
 #include <cstdint>
 #include <span>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -40,7 +41,7 @@ class SettingsProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(const SettingsClient::Values& values, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(const SettingsClient::Values& values, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle values) = 0;
     [[nodiscard]] virtual SettingsClient::Values getValues() noexcept = 0;
     [[nodiscard]] virtual InputDevice getLastDevice() noexcept = 0;
@@ -53,6 +54,7 @@ class SettingsProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SettingsClient::kName, "add", {{values == nullptr ? nullptr : &values->header, HAYLEN_INPUT_SETTINGS_VALUES_TYPE, "haylen.input.Settings.Values"}}}, [&] {
             haylen::core::ContractChain::requireKnown(values->header.next, static_cast<SettingsProvider*>(self)->getKnownChains(), SettingsClient::kName, "add");
+            haylen::core::ContractArguments::requireOwner(owner, SettingsClient::kName, "add", "owner");
             *result = static_cast<SettingsProvider*>(self)->add(SettingsClient::Values::fromC(*values), owner);
         });
         // clang-format on

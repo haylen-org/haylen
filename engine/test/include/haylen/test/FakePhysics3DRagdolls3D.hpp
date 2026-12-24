@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `eda4b529bba59510738efdce2af6c91e7333553936e27dd336253681205d1b61`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `4c392be50605f20d98beffbf1bfaf27e5e9b3ae523f86d3639a8ef8b9f5174d0`.
 #pragma once
 
 #include <functional>
@@ -46,7 +46,7 @@ class FakePhysics3DRagdolls3D final : public haylen::physics3d::Ragdolls3DProvid
         return {};
     }
 
-    [[nodiscard]] HaylenHandle add(HaylenHandle world, HaylenOwner owner, const haylen::physics3d::Ragdolls3DClient::Options& options) override {
+    HaylenHandle add(HaylenHandle world, HaylenOwner owner, const haylen::physics3d::Ragdolls3DClient::Options& options) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(world, owner, options);

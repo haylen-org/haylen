@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `866f14809742643a0bd486991eb5f4c2533e24b907b7426ebbc63a8826450baa`.
+// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `0fa375594b5b6b1445f3b01284af824d2e353aaa5f0c99c1875f37699aff5f61`.
 #pragma once
 
 #include <cstdint>
@@ -27,7 +27,7 @@ class SettingsSectionsClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view key, SettingsSectionClient section, HaylenOwner owner) const {
+    HaylenHandle add(std::string_view key, SettingsSectionClient section, HaylenOwner owner) const {
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->add(self, haylen::core::ContractValues::toC(key), section.getObject(), owner, &result, failure.getError());

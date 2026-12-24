@@ -25,7 +25,7 @@ class MonitorsService final : public MonitorsProvider {
         engine = &owner;
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, MonitorClient monitor, HaylenOwner owner) override;
+    HaylenHandle add(std::string_view name, MonitorClient monitor, HaylenOwner owner) override;
     void remove(HaylenHandle monitor) override;
 
   private:

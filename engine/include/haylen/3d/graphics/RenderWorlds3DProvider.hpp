@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `fe6ad21dc7ee35f3e33c6e5151251df321e3bb5b73ce337e10d24389b3e89182`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `1c281ccee2afc01d27124fbab34f85a73de1dda23e06cd0143f2c315faca895a`.
 #pragma once
 
 #include <cstdint>
@@ -46,8 +46,8 @@ class RenderWorlds3DProvider {
     [[nodiscard]] virtual HaylenHandle getOfTree(std::uint64_t tree, HaylenOwner owner) = 0;
     [[nodiscard]] virtual RenderWorlds3DClient::Options getDefaults() noexcept = 0;
     [[nodiscard]] virtual RenderWorlds3DClient::Light getDefaultLight() noexcept = 0;
-    [[nodiscard]] virtual HaylenHandle addMesh(HaylenHandle world, HaylenHandle mesh, const haylen::math::Mat4& transform, const RenderWorlds3DClient::Options& options, HaylenOwner owner) = 0;
-    [[nodiscard]] virtual HaylenHandle addModel(HaylenHandle world, HaylenHandle model, const haylen::math::Mat4& transform, const RenderWorlds3DClient::Options& options, HaylenOwner owner) = 0;
+    virtual HaylenHandle addMesh(HaylenHandle world, HaylenHandle mesh, const haylen::math::Mat4& transform, const RenderWorlds3DClient::Options& options, HaylenOwner owner) = 0;
+    virtual HaylenHandle addModel(HaylenHandle world, HaylenHandle model, const haylen::math::Mat4& transform, const RenderWorlds3DClient::Options& options, HaylenOwner owner) = 0;
     virtual void setOptions(HaylenHandle instance, const RenderWorlds3DClient::Options& options) = 0;
     virtual void setTransforms(std::span<const HaylenHandle> instances, varn_dataview* values) = 0;
     virtual void writeTransforms(std::span<const HaylenHandle> instances, varn_dataview* values) = 0;
@@ -60,7 +60,7 @@ class RenderWorlds3DProvider {
     virtual void setCopies(HaylenHandle instance, varn_dataview* matrices, const RenderWorlds3DClient::Copies& copies) = 0;
     virtual void clearCopies(HaylenHandle instance) = 0;
     virtual void remove(HaylenHandle instance) = 0;
-    [[nodiscard]] virtual HaylenHandle addLight(HaylenHandle world, const RenderWorlds3DClient::Light& light, HaylenOwner owner) = 0;
+    virtual HaylenHandle addLight(HaylenHandle world, const RenderWorlds3DClient::Light& light, HaylenOwner owner) = 0;
     virtual void setLight(HaylenHandle light, const RenderWorlds3DClient::Light& value) = 0;
     virtual void removeLight(HaylenHandle light) = 0;
     [[nodiscard]] virtual HaylenHandle holdLoading(HaylenHandle world, HaylenOwner owner) = 0;

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `50d7a46de922af5495a0ad2abc3799b3afc790fb7f03dca0dfe074eeea9b2ed6`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `572180ef0ba86855e2954a45b3ab540df8a41b50098d815977b5b572c32494ee`.
 #pragma once
 
 #include <array>
@@ -607,7 +607,7 @@ class MixerClient final {
         return table->getVoiceBus(self, voice);
     }
 
-    [[nodiscard]] HaylenHandle addZone(const MixerClient::Zone& zone, HaylenOwner owner) const {
+    HaylenHandle addZone(const MixerClient::Zone& zone, HaylenOwner owner) const {
         const HaylenAudioMixerZone zoneValue = MixerClient::Zone::toC(zone);
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
@@ -680,7 +680,7 @@ class MixerClient final {
         return table->isHoldingPlays(self);
     }
 
-    [[nodiscard]] HaylenHandle addBus(const MixerClient::BusOptions& options, HaylenOwner owner) const {
+    HaylenHandle addBus(const MixerClient::BusOptions& options, HaylenOwner owner) const {
         const HaylenAudioMixerBusOptions optionsValue = MixerClient::BusOptions::toC(options);
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;

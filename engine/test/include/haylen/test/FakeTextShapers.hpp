@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `eac4aa1ee2581b665c8b1754b682618ea7f1634d1dcebd28ab460a550cd53315`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `fb13bfac4e87b23aa726f9a03624db9e7c1197ac7729d884ccadaab1452e09d0`.
 #pragma once
 
 #include <functional>
@@ -20,7 +20,7 @@ class FakeTextShapers final : public haylen::text::ShapersProvider {
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(haylen::text::ShaperClient shaper, HaylenOwner owner) override {
+    HaylenHandle add(haylen::text::ShaperClient shaper, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(shaper, owner);

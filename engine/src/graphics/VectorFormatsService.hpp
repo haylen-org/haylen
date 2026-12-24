@@ -23,7 +23,7 @@ class VectorFormatsService final : public VectorFormatsProvider {
         lifetimes = &owners;
     }
 
-    [[nodiscard]] HaylenHandle add(VectorFormatClient format, HaylenOwner owner) override;
+    HaylenHandle add(VectorFormatClient format, HaylenOwner owner) override;
     void remove(HaylenHandle format) override;
 
   private:

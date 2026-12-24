@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `b8f8022f25d41c3335fc3a6e48a7d3a1fe82e567533639704260b54f53142f7c`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `2c27d2b17fb6d90e634cdcc8cac5943d3d8d355b6e41dec27a75468cb7a0e183`.
 #pragma once
 
 #include <functional>
@@ -52,7 +52,7 @@ class FakePhysics3DVehicles3D final : public haylen::physics3d::Vehicles3DProvid
         return {};
     }
 
-    [[nodiscard]] HaylenHandle addWheeled(HaylenHandle world, HaylenOwner owner, const haylen::physics3d::Vehicles3DClient::WheeledOptions& options) override {
+    HaylenHandle addWheeled(HaylenHandle world, HaylenOwner owner, const haylen::physics3d::Vehicles3DClient::WheeledOptions& options) override {
         calls.emplace_back("addWheeled");
         if (answers.addWheeled) {
             return answers.addWheeled(world, owner, options);
@@ -60,7 +60,7 @@ class FakePhysics3DVehicles3D final : public haylen::physics3d::Vehicles3DProvid
         return {};
     }
 
-    [[nodiscard]] HaylenHandle addTracked(HaylenHandle world, HaylenOwner owner, const haylen::physics3d::Vehicles3DClient::TrackedOptions& options) override {
+    HaylenHandle addTracked(HaylenHandle world, HaylenOwner owner, const haylen::physics3d::Vehicles3DClient::TrackedOptions& options) override {
         calls.emplace_back("addTracked");
         if (answers.addTracked) {
             return answers.addTracked(world, owner, options);

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `0e2f198d7287f838911d927eac408b37da02266887203937dc6cc8ac46a2e539`.
+// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `6efc1f6e281546b31c689e74da65313dadb8b6e499bad3e7d7cd0d486f9e8d1d`.
 #pragma once
 
 #include <functional>
@@ -20,7 +20,7 @@ class FakeLocalizationPluralRules final : public haylen::localization::PluralRul
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(std::string_view language, haylen::localization::PluralRuleClient rule, HaylenOwner owner) override {
+    HaylenHandle add(std::string_view language, haylen::localization::PluralRuleClient rule, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(language, rule, owner);

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `4683f9a508ee42202ff2c0e36e317cece651410cdd5dd689af4cbd8eec603d9d`.
+// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `834db209fd8fbd63a6776e4056e56ce78b1543540709137a56ebbe759f8110f7`.
 #pragma once
 
 #include <functional>
@@ -20,7 +20,7 @@ class FakeContentKeyProviders final : public haylen::content::KeyProvidersProvid
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(haylen::content::KeyProviderClient provider, HaylenOwner owner) override {
+    HaylenHandle add(haylen::content::KeyProviderClient provider, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(provider, owner);

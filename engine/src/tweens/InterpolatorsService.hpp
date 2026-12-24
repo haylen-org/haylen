@@ -27,7 +27,7 @@ class InterpolatorsService final : public InterpolatorsProvider {
         lifetimes = &owners;
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, InterpolatorClient interpolator, HaylenOwner owner) override;
+    HaylenHandle add(std::string_view name, InterpolatorClient interpolator, HaylenOwner owner) override;
     void remove(HaylenHandle interpolator) override;
 
   private:

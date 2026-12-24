@@ -518,12 +518,13 @@
         {
           "name": "add",
           "documentation": "Adds a section under a key of the preferences while its owner lasts.",
+          "registration": "service",
           "thread": "frame",
           "errors": ["invalid", "stale"],
           "parameters": [
             {"name": "key", "type": "string", "documentation": "The key of the preferences, without a dot, that no other section holds, such as `audio`."},
             {"name": "section", "type": "object<SettingsSection>", "documentation": "The section."},
-            {"name": "owner", "type": "owner", "documentation": "The owner of the section, or 0 for a section that stays until it is removed."}
+            {"name": "owner", "type": "owner", "documentation": "The owner of the section."}
           ],
           "returns": {"type": "handle<SettingsSection>", "documentation": "The handle of the section, which `remove` takes."}
         },
@@ -620,12 +621,13 @@
         {
           "name": "add",
           "documentation": "Adds a backend under a name until its owner ends or it is removed.",
+          "registration": "service",
           "thread": "frame",
           "errors": ["invalid", "stale"],
           "parameters": [
             {"name": "name", "type": "string", "documentation": "The name of the backend, which starts with the id of the plugin and a dot, such as `cloud.saves`, and which no other backend holds."},
             {"name": "backend", "type": "object<SaveBackend>", "documentation": "The backend, which stays valid while it is added."},
-            {"name": "owner", "type": "owner", "documentation": "The owner of the backend, or 0 for a backend that stays until it is removed."}
+            {"name": "owner", "type": "owner", "documentation": "The owner of the backend."}
           ],
           "returns": {"type": "handle<SaveBackend>", "documentation": "The handle of the backend, which `remove` takes."}
         },

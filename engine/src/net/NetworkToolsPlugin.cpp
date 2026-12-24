@@ -40,15 +40,15 @@ void NetworkToolsPlugin::start(core::Engine& engine) {
     }
 
     engine.getTypes().add<NetworkConditions>();
-    static_cast<void>(tools->addWindow(std::make_shared<NetworkWindow>(*this), getLifetime()));
-    static_cast<void>(tools->getInspector().addRoot(std::string(NetworkInspector::kName), std::make_shared<NetworkInspector>(*net, engine.getTypes()), getLifetime()));
+    tools->addWindow(std::make_shared<NetworkWindow>(*this), getLifetime());
+    tools->getInspector().addRoot(std::string(NetworkInspector::kName), std::make_shared<NetworkInspector>(*net, engine.getTypes()), getLifetime());
     // clang-format off
-    static_cast<void>(tools->getConsole().addCommand({
+    tools->getConsole().addCommand({
         .name = std::string(kCommand),
         .help = "Shows the connections of the match, simulates the network \"none\", \"wifi\", \"mobile\" or \"poor\", or the next one with \"next\", shows or hides the window of the network with \"window\", and starts or stops the recording of the match with \"record\".",
         .parameters = {{.kind = debug::Console::Kind::String, .optional = true}},
         .handler = [this](const core::Json& arguments) { return runCommand(arguments); },
-    }, getLifetime()));
+    }, getLifetime());
     // clang-format on
 }
 

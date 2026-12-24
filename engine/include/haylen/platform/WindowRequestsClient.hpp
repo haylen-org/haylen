@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `1687e295a1917164e3447d04b2c2f7ba02be100629917f3bce6560b61965182f`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `e9628daa797a29cac0ba787386319875d72aa6f85c553356e093a8dbefd94503`.
 #pragma once
 
 #include <cstdint>
@@ -188,7 +188,7 @@ class WindowRequestsClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle addFullscreen(const WindowRequestsClient::FullscreenRequest& request, HaylenCallback answer) const {
+    HaylenHandle addFullscreen(const WindowRequestsClient::FullscreenRequest& request, HaylenCallback answer) const {
         const HaylenPlatformWindowRequestsFullscreenRequest requestValue = WindowRequestsClient::FullscreenRequest::toC(request);
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
@@ -197,7 +197,7 @@ class WindowRequestsClient final {
         return result;
     }
 
-    [[nodiscard]] HaylenHandle addMouseMode(const WindowRequestsClient::MouseModeRequest& request, HaylenCallback answer) const {
+    HaylenHandle addMouseMode(const WindowRequestsClient::MouseModeRequest& request, HaylenCallback answer) const {
         const HaylenPlatformWindowRequestsMouseModeRequest requestValue = WindowRequestsClient::MouseModeRequest::toC(request);
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
@@ -206,7 +206,7 @@ class WindowRequestsClient final {
         return result;
     }
 
-    [[nodiscard]] HaylenHandle addCursor(const WindowRequestsClient::CursorRequest& request) const {
+    HaylenHandle addCursor(const WindowRequestsClient::CursorRequest& request) const {
         const HaylenPlatformWindowRequestsCursorRequest requestValue = WindowRequestsClient::CursorRequest::toC(request);
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
@@ -215,7 +215,7 @@ class WindowRequestsClient final {
         return result;
     }
 
-    [[nodiscard]] HaylenHandle addOrientationLock(const WindowRequestsClient::OrientationLockRequest& request, HaylenCallback answer) const {
+    HaylenHandle addOrientationLock(const WindowRequestsClient::OrientationLockRequest& request, HaylenCallback answer) const {
         const HaylenPlatformWindowRequestsOrientationLockRequest requestValue = WindowRequestsClient::OrientationLockRequest::toC(request);
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
@@ -224,7 +224,7 @@ class WindowRequestsClient final {
         return result;
     }
 
-    [[nodiscard]] HaylenHandle addStatusBar(const WindowRequestsClient::StatusBarRequest& request) const {
+    HaylenHandle addStatusBar(const WindowRequestsClient::StatusBarRequest& request) const {
         const HaylenPlatformWindowRequestsStatusBarRequest requestValue = WindowRequestsClient::StatusBarRequest::toC(request);
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
@@ -233,7 +233,7 @@ class WindowRequestsClient final {
         return result;
     }
 
-    [[nodiscard]] HaylenHandle addKeepScreenOn(const WindowRequestsClient::KeepScreenOnRequest& request, HaylenCallback answer) const {
+    HaylenHandle addKeepScreenOn(const WindowRequestsClient::KeepScreenOnRequest& request, HaylenCallback answer) const {
         const HaylenPlatformWindowRequestsKeepScreenOnRequest requestValue = WindowRequestsClient::KeepScreenOnRequest::toC(request);
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
@@ -242,7 +242,7 @@ class WindowRequestsClient final {
         return result;
     }
 
-    [[nodiscard]] HaylenHandle addFrameRate(const WindowRequestsClient::FrameRateRequest& request) const {
+    HaylenHandle addFrameRate(const WindowRequestsClient::FrameRateRequest& request) const {
         const HaylenPlatformWindowRequestsFrameRateRequest requestValue = WindowRequestsClient::FrameRateRequest::toC(request);
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;

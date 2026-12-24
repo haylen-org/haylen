@@ -30,7 +30,7 @@ class SettingsService final : public input::SettingsProvider {
         engine = &owner;
     }
 
-    [[nodiscard]] HaylenHandle add(const input::SettingsClient::Values& values, HaylenOwner owner) override;
+    HaylenHandle add(const input::SettingsClient::Values& values, HaylenOwner owner) override;
     void remove(HaylenHandle values) override;
     [[nodiscard]] input::SettingsClient::Values getValues() noexcept override;
     [[nodiscard]] input::InputDevice getLastDevice() noexcept override;

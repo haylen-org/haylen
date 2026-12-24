@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `ed6feae6e3a1428f641492d53f48b0c505c5503a53cc053182d829c838a3dd0f`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `2b30968c0d6ec45597e8cea804d41e8961e969a89e2e9068dd3e3a666d9c96dd`.
 #pragma once
 
 #include <functional>
@@ -21,7 +21,7 @@ class FakeGraphics3DCameraControls3D final : public haylen::graphics3d::CameraCo
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, haylen::graphics3d::CameraControl3DClient control, HaylenOwner owner) override {
+    HaylenHandle add(std::string_view name, haylen::graphics3d::CameraControl3DClient control, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(name, control, owner);

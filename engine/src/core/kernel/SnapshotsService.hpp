@@ -17,7 +17,7 @@ class SnapshotsService final : public SnapshotsProvider {
   public:
     SnapshotsService(Snapshots& engineSnapshots, const LifetimesService& owners) noexcept : snapshots(engineSnapshots), lifetimes(owners) {}
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, SnapshotPartClient part, HaylenOwner owner) override;
+    HaylenHandle add(std::string_view name, SnapshotPartClient part, HaylenOwner owner) override;
     void remove(HaylenHandle part) override;
     [[nodiscard]] std::uint64_t save(std::uint64_t step) override;
     void restore(std::uint64_t step) override;

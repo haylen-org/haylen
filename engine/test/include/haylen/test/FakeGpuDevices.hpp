@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `eac477b439f9d98db5847a8e7167e8fb7a5baf0a0a48685f41fce435fe800fe5`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `d6832141c8a862777cf10b72da49bf9d3d4d9626132d851c94d5a7a81b27e770`.
 #pragma once
 
 #include <functional>
@@ -23,7 +23,7 @@ class FakeGpuDevices final : public haylen::gpu::DevicesProvider {
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(haylen::gpu::Api api, haylen::gpu::DeviceFactoryClient factory, HaylenOwner owner) override {
+    HaylenHandle add(haylen::gpu::Api api, haylen::gpu::DeviceFactoryClient factory, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(api, factory, owner);

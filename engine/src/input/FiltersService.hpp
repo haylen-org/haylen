@@ -32,7 +32,7 @@ class FiltersService final : public input::FiltersProvider {
         engine = &owner;
     }
 
-    [[nodiscard]] HaylenHandle add(input::FilterClient filter, HaylenOwner owner) override;
+    HaylenHandle add(input::FilterClient filter, HaylenOwner owner) override;
     void remove(HaylenHandle filter) override;
 
     [[nodiscard]] static input::FilterClient::Input describe(const platform::Event& event, const graphics::Viewport& viewport);

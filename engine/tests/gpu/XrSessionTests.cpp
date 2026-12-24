@@ -29,6 +29,7 @@
 #include "haylen/xr/Session.hpp"
 #include "haylen/xr/Xr.hpp"
 #include "support/DrawingScene.hpp"
+#include "support/Owners.hpp"
 #include "support/TestXrRuntime.hpp"
 
 namespace haylen::gpu {
@@ -71,7 +72,7 @@ class GpuXrSessionTest : public test::Renderer3DFixture {
         runtime.layered = layered;
         runtime.image = {.api = GetParam(), .color = color->describe().handle, .depth = depth->describe().handle, .colorFormat = xr::SessionClient::ColorFormat::Rgba8};
         const xr::RuntimesClient runtimes = engine.getClient<xr::RuntimesClient>();
-        const HaylenHandle added = runtimes.add(runtime.getClient(), 0);
+        const HaylenHandle added = runtimes.add(runtime.getClient(), test::Owners::make(engine));
         std::shared_ptr<xr::Session> session;
         engine.getService<xr::Xr>().requestSession({.mode = xr::Session::Mode::ImmersiveVr}, {}, [&session](xr::Xr::Opening opening) { session = opening.session; });
         test::TestXrRuntime::Session* provided = runtime.getSession();

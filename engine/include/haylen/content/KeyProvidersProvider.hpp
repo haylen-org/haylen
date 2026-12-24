@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `856c677f2944b951f6806a25b69309b100fcc86bb122a0933732f6ccb4f735e4`.
+// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `767bb843c5c078bcd1e6b5fc9ce082363e986a056daa60b620f4e9a021cc8170`.
 #pragma once
 
 #include <cstdint>
@@ -40,7 +40,7 @@ class KeyProvidersProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(KeyProviderClient provider, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(KeyProviderClient provider, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle provider) = 0;
 
   protected:
@@ -51,6 +51,7 @@ class KeyProvidersProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, KeyProvidersClient::kName, "add", {}}, [&] {
             haylen::core::ContractArguments::require(provider, KeyProvidersClient::kName, "add", "provider");
+            haylen::core::ContractArguments::requireOwner(owner, KeyProvidersClient::kName, "add", "owner");
             *result = static_cast<KeyProvidersProvider*>(self)->add(KeyProviderClient(provider), owner);
         });
         // clang-format on

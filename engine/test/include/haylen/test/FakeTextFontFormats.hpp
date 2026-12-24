@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `7fc7488382a4d13bdc4b4094bfe75205877553f1557c4dac21a8b57305452999`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `74e185a46fabc6dea86b9504c93ba4d5af754a5fca8710c50172f915e25ec4d6`.
 #pragma once
 
 #include <functional>
@@ -20,7 +20,7 @@ class FakeTextFontFormats final : public haylen::text::FontFormatsProvider {
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(haylen::text::FontFormatClient format, HaylenOwner owner) override {
+    HaylenHandle add(haylen::text::FontFormatClient format, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(format, owner);

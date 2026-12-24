@@ -73,8 +73,6 @@ class Navigation2DPlugin final : public core::Plugin, public debug::DrawerProvid
     core::LiveObjects<Crowd2D> crowds;
     HaylenObject lifetimesObject{};
     HaylenObject drawingsObject{};
-    debug::DrawingsClient drawings;
-    HaylenHandle drawer = 0;
 };
 
 } // namespace haylen::navigation2d

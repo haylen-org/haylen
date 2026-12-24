@@ -189,7 +189,8 @@ class CppLayerWriter:
                 uses.add('"haylen/core/ContractChecks.hpp"')
             if self.chained(context, name, function):
                 uses.add('"haylen/core/ContractChain.hpp"')
-            if self.refusable(context, name, provider, function) or self.object_checks(context, name, function):
+            refused = self.object_checks(context, name, function) or self.owner_checks(context, name, function)
+            if refused or self.refusable(context, name, provider, function):
                 uses.add('"haylen/core/ContractArguments.hpp"')
                 uses |= self.taken_uses(context, name, function)
         lines = [
@@ -462,7 +463,7 @@ class CppLayerWriter:
         result_type = self.cpp_type(context, owner, returned) if returned is not None else "void"
         parameters = ", ".join(self.parameter(context, owner, parameter) for parameter in function["parameters"])
         qualifiers = " const" + ("" if fails else " noexcept")
-        nodiscard = "[[nodiscard]] " if returned is not None else ""
+        nodiscard = CppLayerWriter.nodiscard(function)
         lines = [f"    {nodiscard}{result_type} {function['name']}({parameters}){qualifiers} {{"]
         releases = self.guarded_releases(context, owner, function, answers_absent)
         if releases:
@@ -529,6 +530,11 @@ class CppLayerWriter:
             return f"const {cpp}& {parameter['name']}"
         return f"{cpp} {parameter['name']}"
 
+    @staticmethod
+    def nodiscard(function: dict[str, Any]) -> str:
+        """The attribute of a function whose result its caller has to use, which the handle of a registration is not, since its owner or its object ends the registration."""
+        return "[[nodiscard]] " if "returns" in function and "registration" not in function else ""
+
     def provider_signature(self, context: str, owner: str, function: dict[str, Any], namespace: str | None = None) -> tuple[str, str, str]:
         """The type that the function of a provider returns, its parameters and its qualifier, as code in the namespace `haylen::<namespace>` names them, the namespace of the context by default."""
         returned = ContractType.parse(function["returns"]["type"]) if "returns" in function else None
@@ -542,7 +548,7 @@ class CppLayerWriter:
 
     def provider_declaration(self, context: str, owner: str, function: dict[str, Any]) -> str:
         result_type, parameters, qualifier = self.provider_signature(context, owner, function)
-        nodiscard = "[[nodiscard]] " if "returns" in function else ""
+        nodiscard = CppLayerWriter.nodiscard(function)
         return f"{nodiscard}virtual {result_type} {function['name']}({parameters}){qualifier} = 0;"
 
     def provider_entry(self, context: str, owner: str, provider: str, function: dict[str, Any]) -> list[str]:
@@ -624,8 +630,8 @@ class CppLayerWriter:
         return checks
 
     def argument_checks(self, context: str, owner: str, provider: str, function: dict[str, Any]) -> list[str]:
-        """The statements that refuse a call before the provider runs, for a chained struct that the provider does not know and for a missing object."""
-        return [*self.chain_checks(context, owner, provider, function), *self.object_checks(context, owner, function)]
+        """The statements that refuse a call before the provider runs, for a chained struct that the provider does not know, for a missing object and for a registration in a service without an owner."""
+        return [*self.chain_checks(context, owner, provider, function), *self.object_checks(context, owner, function), *self.owner_checks(context, owner, function)]
 
     def handing_entry(self, context: str, owner: str, provider: str, function: dict[str, Any], signature: str, arguments: list[str]) -> list[str]:
         """The entry of a function whose call hands callbacks or objects over, which releases them unless the call reaches the provider with every argument read. The structs of a refused call may be missing or of another type, so their fields are read only from a struct of the right one."""
@@ -716,6 +722,17 @@ class CppLayerWriter:
         """The headers of the clients that release the objects which a call hands over."""
         return {f'"{argument.interface.cpp_header()}"' for argument in self.arguments(context, owner, function) if argument.interface is not None and argument.value.get("taken")}
 
+    def owner_checks(self, context: str, owner: str, function: dict[str, Any]) -> list[str]:
+        """The statements that refuse a registration in a service without an owner, whose end ends what it registers, while one that belongs to an object ends with the object."""
+        if function.get("registration") != "service":
+            return []
+        core = ContractNames.scope(context, "core")
+        checks = []
+        for argument in self.arguments(context, owner, function):
+            if argument.parsed.kind == "owner":
+                checks += argument.looped(f'{core}ContractArguments::requireOwner({argument.expression}, {ContractNames.client(owner)}::kName, "{function["name"]}", "{argument.path}");')
+        return checks
+
     def releases_chain(self, context: str, owner: str, function: dict[str, Any]) -> bool:
         """Whether a refused call of the function releases what it hands over with the structs that it chains, which a function that takes a struct and a callback or an object to release does."""
         return self.chained(context, owner, function) and any(argument.parsed.kind == "callback" or argument.value.get("taken") for argument in self.arguments(context, owner, function))
@@ -735,7 +752,7 @@ class CppLayerWriter:
         return checks
 
     def arguments(self, context: str, owner: str, function: dict[str, Any]) -> list[ContractArgument]:
-        """The objects and the callbacks that a call of the function hands over in its C form, as arguments, in the fields of its structs and in the items of its lists."""
+        """The objects, the callbacks and the owners that a call of the function hands over in its C form, as arguments, in the fields of its structs and in the items of its lists."""
         return [
             argument
             for parameter in function["parameters"]
@@ -745,7 +762,7 @@ class CppLayerWriter:
     def visit(self, context: str, owner: str | None, value: dict[str, Any], argument: ContractArgument, access: str, cpp: bool = False) -> list[ContractArgument]:
         """The objects and the callbacks inside an argument, whose expressions read the C form of a call or, with `cpp`, the values of the C++ layer, where the items of a list keep their C form."""
         parsed = argument.parsed
-        if parsed.kind == "callback":
+        if parsed.kind in ("callback", "owner"):
             return [argument]
         if parsed.kind == "list" and parsed.item is not None:
             item = f"item{len(argument.loops)}" if argument.loops else "item"

@@ -2945,6 +2945,7 @@
         {
           "name": "listen",
           "documentation": "Listens to the events of a GUI. They arrive at the next update of the UI after the GUI drew, so the listener may change or unmount any GUI and remove itself. The listener ends with its owner, with `removeListener` and once the GUI unmounted.",
+          "registration": "object",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -3486,6 +3487,7 @@
         {
           "name": "add",
           "documentation": "Builds a theme from its definition on top of another one and adds it under the name of the definition until its owner ends or it is removed. The theme added last under a name answers, and the one before it answers again once that one leaves, those of the engine included. The images, the fonts and the sounds of the theme are on the device, since the call never waits for the network.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "failed",
@@ -3506,7 +3508,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner of the theme, or 0 for a theme that stays until it is removed or another theme without an owner is added under its name."
+              "documentation": "The owner of the theme."
             }
           ],
           "returns": {
@@ -4867,6 +4869,7 @@
         {
           "name": "add",
           "documentation": "Adds an effect under a name and an owner whose end removes it.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -4887,7 +4890,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner of the effect, or 0 for an effect that stays until it is removed."
+              "documentation": "The owner of the effect."
             }
           ],
           "returns": {
@@ -4923,6 +4926,7 @@
         {
           "name": "add",
           "documentation": "Adds a style under a name and an owner whose end removes it. The service reads the traits of the style as it adds it.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -4944,7 +4948,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner of the style, or 0 for a style that stays until it is removed."
+              "documentation": "The owner of the style."
             }
           ],
           "returns": {
@@ -4980,6 +4984,7 @@
         {
           "name": "add",
           "documentation": "Adds a style under a name and an owner whose end removes it. The service reads the traits of the style as it adds it.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -5001,7 +5006,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner of the style, or 0 for a style that stays until it is removed."
+              "documentation": "The owner of the style."
             }
           ],
           "returns": {
@@ -5037,6 +5042,7 @@
         {
           "name": "add",
           "documentation": "Adds a kind under an owner whose end removes it, after which trees no longer build it while its nodes on screen stay until their GUI unmounts. Every property of the registered type becomes a property of the kind, which lays the node out again and paints it when it changes. A kind that replaces a built-in kind builds every node of that name until it leaves, when the built-in kind builds them again.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -5063,7 +5069,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner of the kind, or 0 for a kind that stays until it is removed."
+              "documentation": "The owner of the kind."
             }
           ],
           "returns": {
@@ -5166,6 +5172,7 @@
         {
           "name": "add",
           "documentation": "Shows the files of an asset type with a view until its owner ends or it is removed. The file previews that are built or that change their file afterwards take it.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -5186,7 +5193,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner of the view, or 0 for a view that stays until it is removed."
+              "documentation": "The owner of the view."
             }
           ],
           "returns": {
@@ -5222,6 +5229,7 @@
         {
           "name": "add",
           "documentation": "Adds a layer at an order under an owner whose end removes it.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -5241,7 +5249,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner of the layer, or 0 for a layer that stays until it is removed."
+              "documentation": "The owner of the layer."
             }
           ],
           "returns": {
@@ -5277,6 +5285,7 @@
         {
           "name": "add",
           "documentation": "Adds a provider under an owner whose end removes it, whose elements join the tree of the UI as a group.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -5296,7 +5305,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner of the provider, or 0 for a provider that stays until it is removed."
+              "documentation": "The owner of the provider."
             }
           ],
           "returns": {
@@ -5350,6 +5359,7 @@
         {
           "name": "add",
           "documentation": "Adds an editor until its owner ends or it is removed.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -5375,7 +5385,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner of the editor, or 0 for an editor that stays until it is removed."
+              "documentation": "The owner of the editor."
             }
           ],
           "returns": {
@@ -5411,6 +5421,7 @@
         {
           "name": "add",
           "documentation": "Begins the session of a field, which ends the session of any other field of a plugin and the editing of the fields of the GUIs and asks the platform for its text input, until the session is removed, its owner ends or the editing ends. Where the platform has no native field, as on the desktops, the session edits the text from the characters and the keys of the window, with the input methods of the system, as a field of the GUIs does. The session keeps the history of the field, so an undo and a redo of the person reach the plugin as an edit, until the plugin tells `canUndo` or `canRedo` in the field. From then on the history is the one of the plugin, and its session hears the actions `undo` and `redo`.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -5431,7 +5442,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner of the session, or 0 for a session that lasts until it is removed or the editing ends."
+              "documentation": "The owner of the session."
             }
           ],
           "returns": {
@@ -5489,6 +5500,7 @@
         {
           "name": "add",
           "documentation": "Adds a provider for a language under an owner whose end removes it.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -5514,7 +5526,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner of the provider, or 0 for a provider that stays until it is removed."
+              "documentation": "The owner of the provider."
             }
           ],
           "returns": {

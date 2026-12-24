@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `503a2dae43405d055a98932a6ea14d5b113cc42fa592347d0dbe677ee8680116`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `8e74334de3c442d07f16d086aad014a965a1930d64309fe258811aadeab14435`.
 #pragma once
 
 #include <cstddef>
@@ -29,7 +29,7 @@ class ImageDecodersClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(ImageDecoderClient decoder, HaylenOwner owner) const {
+    HaylenHandle add(ImageDecoderClient decoder, HaylenOwner owner) const {
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->add(self, decoder.getObject(), owner, &result, failure.getError());

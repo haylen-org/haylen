@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `960b54b606f299945e39ab03d906d7e4e7a9eb4937bfa08efd4838920053b53f`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `6d2970381fa4b634175251f5071c61e500c2d62483534846bfb970c879f066ae`.
 #pragma once
 
 #include <cstdint>
@@ -7,6 +7,7 @@
 
 #include "haylen/3d/graphics/PostEffects3DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -41,7 +42,7 @@ class PostEffects3DProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(std::string_view name, const PostEffects3DClient::Options& options, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(std::string_view name, const PostEffects3DClient::Options& options, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle effect) = 0;
     virtual void set(HaylenHandle effect, std::string_view name, std::span<const float> values) = 0;
 
@@ -53,6 +54,7 @@ class PostEffects3DProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PostEffects3DClient::kName, "add", {{options == nullptr ? nullptr : &options->header, HAYLEN_GRAPHICS3D_POST_EFFECTS3D_OPTIONS_TYPE, "haylen.graphics3d.PostEffects3D.Options"}}}, [&] {
             haylen::core::ContractChain::requireKnown(options->header.next, static_cast<PostEffects3DProvider*>(self)->getKnownChains(), PostEffects3DClient::kName, "add");
+            haylen::core::ContractArguments::requireOwner(owner, PostEffects3DClient::kName, "add", "owner");
             *result = static_cast<PostEffects3DProvider*>(self)->add(haylen::core::ContractValues::fromC(name), PostEffects3DClient::Options::fromC(*options), owner);
         });
         // clang-format on

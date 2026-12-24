@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `f686f4a8266ecb58592033add0cf01c71607bd4b8a084c775a023d87285aee28`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `ab44f25d2dea2652339da289b15f44b25b5e7114e2d453cb32f470f602dad4fb`.
 #pragma once
 
 #include <cstdint>
@@ -56,7 +56,7 @@ class GuisProvider {
     [[nodiscard]] virtual bool isVisible(HaylenHandle gui) = 0;
     virtual void setAnchor(HaylenHandle gui, GuiAnchorClient anchor) = 0;
     virtual void clearAnchor(HaylenHandle gui) = 0;
-    [[nodiscard]] virtual HaylenHandle listen(HaylenHandle gui, std::string_view node, std::string_view event, HaylenCallback listener, HaylenOwner owner) = 0;
+    virtual HaylenHandle listen(HaylenHandle gui, std::string_view node, std::string_view event, HaylenCallback listener, HaylenOwner owner) = 0;
     virtual void removeListener(HaylenHandle listener) = 0;
     [[nodiscard]] virtual haylen::math::Rect2D getBounds(HaylenHandle gui, std::string_view node) = 0;
     [[nodiscard]] virtual std::uint32_t getCount() noexcept = 0;

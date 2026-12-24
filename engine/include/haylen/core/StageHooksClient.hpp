@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `f0e6f8a7cacfdb8e5799d95b0c2c9704964d22798259b7d9f3b1477b8bb21bf4`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `20c328a84dd712390a2811fad1d5cf56daed77b6cfb8c61551cdb2bf7c8d299a`.
 #pragma once
 
 #include <cstdint>
@@ -56,7 +56,7 @@ class StageHooksClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view stage, const StageHooksClient::Placement& placement, StageHookClient hook, HaylenOwner owner) const {
+    HaylenHandle add(std::string_view stage, const StageHooksClient::Placement& placement, StageHookClient hook, HaylenOwner owner) const {
         const HaylenCoreStageHooksPlacement placementValue = StageHooksClient::Placement::toC(placement);
         HaylenHandle result{};
         core::ContractGuard::Collector failure;

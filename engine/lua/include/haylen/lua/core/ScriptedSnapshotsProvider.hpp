@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d1ae6eaa1eb66edbfa61299aec61aedece0ddea5dcee032ab9b5f9c1f7d57622`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `0f8befba154eed099ad2d41eee93def2a250031a73d266d1d5f90ed523a9cb0a`.
 #pragma once
 
 #include <exception>
@@ -25,7 +25,7 @@ class ScriptedSnapshotsProvider final : public haylen::core::SnapshotsProvider, 
         return getObject();
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, haylen::core::SnapshotPartClient part, HaylenOwner owner) override {
+    HaylenHandle add(std::string_view name, haylen::core::SnapshotPartClient part, HaylenOwner owner) override {
         haylen::lua::ContractValues::Lent lent;
         HaylenHandle result{};
         // clang-format off

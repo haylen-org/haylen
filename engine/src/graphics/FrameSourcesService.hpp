@@ -30,7 +30,7 @@ class FrameSourcesService final : public FrameSourcesProvider {
     // Destroys the sources that left, which the plugin does at the start of every frame, outside every call of the composer.
     void releaseRetired() noexcept;
 
-    [[nodiscard]] HaylenHandle add(FrameSourceClient source, HaylenOwner owner) override;
+    HaylenHandle add(FrameSourceClient source, HaylenOwner owner) override;
     void remove(HaylenHandle source) override;
     [[nodiscard]] std::uint64_t addEntry(HaylenHandle source, std::uint64_t entry, std::int32_t order) override;
     void addOffscreenEntry(HaylenHandle source, std::uint64_t entry) override;

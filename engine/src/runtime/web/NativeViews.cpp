@@ -90,7 +90,7 @@ NativeViewClient NativeViews::create(HaylenCallback events, const NativeViewsCli
     }
 
     if (!listening) {
-        Process::getCurrent().getEmbedding().listen(core::ContractCallback::make<core::EmbeddingClient::Report>(&NativeViews::hearPlayer), {});
+        Process::getCurrent().getEmbedding().listen(core::ContractCallback::make<core::EmbeddingClient::Report>(&NativeViews::hearPlayer), {.owner = Process::getCurrent().getKernel().getOwner()});
         listening = true;
     }
 

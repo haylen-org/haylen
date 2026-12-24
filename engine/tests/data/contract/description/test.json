@@ -120,6 +120,7 @@
         {
           "name": "add",
           "documentation": "Adds a painter under an owner, whose end removes it.",
+          "registration": "service",
           "thread": "frame",
           "errors": ["invalid", "stale"],
           "parameters": [

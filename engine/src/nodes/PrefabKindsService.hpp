@@ -34,7 +34,7 @@ class PrefabKindsService final : public PrefabKindsProvider {
         kinds.clear();
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view assetType, PrefabKindClient kind, HaylenOwner owner) override;
+    HaylenHandle add(std::string_view assetType, PrefabKindClient kind, HaylenOwner owner) override;
     void remove(HaylenHandle kind) override;
 
   private:

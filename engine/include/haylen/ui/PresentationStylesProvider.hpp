@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `005e31773a24f6225a21b2e5397e37b5a21f11eaf28021788dbe84968e34066c`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `b2515a754dd857b0875833b407b72f8b964ab6bbd773739d1521a03ce2c59872`.
 #pragma once
 
 #include <cstdint>
@@ -42,7 +42,7 @@ class PresentationStylesProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(std::string_view name, PresentationStyleClient style, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(std::string_view name, PresentationStyleClient style, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle style) = 0;
 
   protected:
@@ -53,6 +53,7 @@ class PresentationStylesProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PresentationStylesClient::kName, "add", {}}, [&] {
             haylen::core::ContractArguments::require(style, PresentationStylesClient::kName, "add", "style");
+            haylen::core::ContractArguments::requireOwner(owner, PresentationStylesClient::kName, "add", "owner");
             *result = static_cast<PresentationStylesProvider*>(self)->add(haylen::core::ContractValues::fromC(name), PresentationStyleClient(style), owner);
         });
         // clang-format on

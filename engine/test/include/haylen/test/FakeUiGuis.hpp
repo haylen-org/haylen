@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `0a78aeed5f7aa7ee480eba4e1cb7694aca2837ead4a9071d84845346c8173ee6`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `ced5017d73209d0fd91a53fabf0eb9b1d560f2c5392d7ae7d7174df7cce98e7a`.
 #pragma once
 
 #include <functional>
@@ -112,7 +112,7 @@ class FakeUiGuis final : public haylen::ui::GuisProvider {
         }
     }
 
-    [[nodiscard]] HaylenHandle listen(HaylenHandle gui, std::string_view node, std::string_view event, HaylenCallback listener, HaylenOwner owner) override {
+    HaylenHandle listen(HaylenHandle gui, std::string_view node, std::string_view event, HaylenCallback listener, HaylenOwner owner) override {
         calls.emplace_back("listen");
         if (answers.listen) {
             return answers.listen(gui, node, event, listener, owner);

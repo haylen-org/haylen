@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `ffa4000b7e1c5c726c71b5c519aaa63838df769cd02e6f523947628dd6a7291d`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `002149b37306a51758eecfcab1d9704bbd7e1bb335e95c87f2a2bcd82a3f8808`.
 #pragma once
 
 #include <functional>
@@ -20,7 +20,7 @@ class FakeUiFilePreviews final : public haylen::ui::FilePreviewsProvider {
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(std::string_view type, const haylen::ui::FilePreviewsClient::View& view, HaylenOwner owner) override {
+    HaylenHandle add(std::string_view type, const haylen::ui::FilePreviewsClient::View& view, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(type, view, owner);

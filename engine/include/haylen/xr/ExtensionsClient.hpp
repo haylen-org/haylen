@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `c566cc86de497f5cdfd0856399be889e1ee2f4f731f9bcdf85306ca4f4c1055e`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `447ecfde02b10698c3aa7a62f3086792c46bd340ef6b4ea7631c3befe4b989aa`.
 #pragma once
 
 #include <cstdint>
@@ -26,7 +26,7 @@ class ExtensionsClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(ExtensionClient extension, HaylenOwner owner) const {
+    HaylenHandle add(ExtensionClient extension, HaylenOwner owner) const {
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->add(self, extension.getObject(), owner, &result, failure.getError());

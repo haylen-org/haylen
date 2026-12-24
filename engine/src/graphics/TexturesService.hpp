@@ -40,7 +40,7 @@ class TexturesService final : public TexturesProvider {
     [[nodiscard]] const Texture& get(HaylenHandle texture) const;
 
     // Hands a texture out under a handle of its own.
-    [[nodiscard]] HaylenHandle add(const Texture& texture, HaylenOwner owner);
+    HaylenHandle add(const Texture& texture, HaylenOwner owner);
 
     // The options of a texture that the settings of the contract ask for, whose automatic values stay open for the device.
     [[nodiscard]] static Texture::Options toOptions(const TexturesClient::Settings& settings);

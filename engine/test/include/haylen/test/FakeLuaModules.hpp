@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/lua.json`, and the digest of the rest of the file is `1c4c8160088798c9e6f7b9d36613a53785e9d304726a67b15d00290415420ee5`.
+// The command "haylen engine contract" generates this file from `engine/contract/lua.json`, and the digest of the rest of the file is `17287cf0f4f8a625a04a096d5b52e9fce363874eba68a3e872ea9abaff5482b3`.
 #pragma once
 
 #include <functional>
@@ -21,7 +21,7 @@ class FakeLuaModules final : public haylen::lua::ModulesProvider {
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, haylen::lua::ModuleClient module, HaylenOwner owner) override {
+    HaylenHandle add(std::string_view name, haylen::lua::ModuleClient module, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(name, module, owner);
@@ -29,7 +29,7 @@ class FakeLuaModules final : public haylen::lua::ModulesProvider {
         return {};
     }
 
-    [[nodiscard]] HaylenHandle replace(std::string_view name, haylen::lua::ModuleClient module, HaylenOwner owner) override {
+    HaylenHandle replace(std::string_view name, haylen::lua::ModuleClient module, HaylenOwner owner) override {
         calls.emplace_back("replace");
         if (answers.replace) {
             return answers.replace(name, module, owner);

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `8a1cdc40033fdf97187ba728435b0acb128590b6c976511fecadc3a72353efe7`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `bfadba38511a2a38df14e61604a00c52b3ebe401b823c20238f09ed4c3290fd9`.
 #pragma once
 
 #include <cstdint>
@@ -40,7 +40,7 @@ class VectorFormatsProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(VectorFormatClient format, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(VectorFormatClient format, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle format) = 0;
 
   protected:
@@ -51,6 +51,7 @@ class VectorFormatsProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, VectorFormatsClient::kName, "add", {}}, [&] {
             haylen::core::ContractArguments::require(format, VectorFormatsClient::kName, "add", "format");
+            haylen::core::ContractArguments::requireOwner(owner, VectorFormatsClient::kName, "add", "owner");
             *result = static_cast<VectorFormatsProvider*>(self)->add(VectorFormatClient(format), owner);
         });
         // clang-format on

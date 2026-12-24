@@ -32,7 +32,7 @@ class PickSources3DService final : public PickSources3DProvider {
         sources.clear();
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, PickSource3DClient source, HaylenOwner owner) override;
+    HaylenHandle add(std::string_view name, PickSource3DClient source, HaylenOwner owner) override;
     void remove(HaylenHandle source) override;
 
   private:

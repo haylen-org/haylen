@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `450b11b65a9eaafe9798f8aa5990dc56177fc82f5d1ccedacacff416fc85cfc6`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `1ac73b47394dd539eb3a784b39ea51c552435257ad567ac05adfadc4f52c0c31`.
 #pragma once
 
 #include <cstdint>
@@ -43,7 +43,7 @@ class DevicesProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(Api api, DeviceFactoryClient factory, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(Api api, DeviceFactoryClient factory, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle factory) = 0;
     virtual void listApis(HaylenSink apis) = 0;
     [[nodiscard]] virtual bool prepareUnder(HaylenHandle factory, const DeviceFactoryClient::Options& options) = 0;
@@ -57,6 +57,7 @@ class DevicesProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, DevicesClient::kName, "add", {}}, [&] {
             haylen::core::ContractArguments::require(factory, DevicesClient::kName, "add", "factory");
+            haylen::core::ContractArguments::requireOwner(owner, DevicesClient::kName, "add", "owner");
             *result = static_cast<DevicesProvider*>(self)->add(static_cast<Api>(api), DeviceFactoryClient(factory), owner);
         });
         // clang-format on

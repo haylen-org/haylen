@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `93a0a64137a2852999f2831d577c908876ce08e9ba166eb0a9ac46f9d0c0c7f7`.
+// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `05f4e977521b49d8c4fe17853e0c3b28e350c688c336d2446725cf61c2262154`.
 #pragma once
 
 #include <cstdint>
@@ -28,7 +28,7 @@ class ConsoleCommandsClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, std::string_view help, std::span<const HaylenString> parameters, ConsoleCommandClient command, HaylenOwner owner) const {
+    HaylenHandle add(std::string_view name, std::string_view help, std::span<const HaylenString> parameters, ConsoleCommandClient command, HaylenOwner owner) const {
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->add(self, haylen::core::ContractValues::toC(name), haylen::core::ContractValues::toC(help), parameters.data(), parameters.size(), command.getObject(), owner, &result, failure.getError());

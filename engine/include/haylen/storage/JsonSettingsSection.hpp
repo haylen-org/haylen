@@ -25,10 +25,10 @@ class JsonSettingsSection final : public SettingsSectionProvider {
     JsonSettingsSection(const JsonSettingsSection&) = delete;
     JsonSettingsSection& operator=(const JsonSettingsSection&) = delete;
 
-    // Adds the section under its key, until `remove` or the end of the owner.
-    void add(SettingsSectionsClient sections, HaylenOwner owner = 0);
+    // Adds the section under its key, until `remove` or the end of the owner, such as the owner of the plugin.
+    void add(SettingsSectionsClient sections, HaylenOwner owner);
 
-    // Removes the section that `add` added, which the subsystem does before it stops.
+    // Removes the section that `add` added while its owner still lasts.
     void remove();
 
     [[nodiscard]] std::string_view capture(std::string_view stored) override;

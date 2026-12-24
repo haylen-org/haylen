@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `4948efcf8f0da809d0d905f571169a48cc5f8c26d0dd8fc3870e83a47248c4dd`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `69d18d5441b8109564711363dd221129b3d1d19f39f0797ea8da5fc455475e52`.
 #pragma once
 
 #include <cstdint>
@@ -205,7 +205,7 @@ class Joints3DClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(HaylenHandle world, HaylenOwner owner, const Joints3DClient::Options& options) const {
+    HaylenHandle add(HaylenHandle world, HaylenOwner owner, const Joints3DClient::Options& options) const {
         const HaylenPhysics3DJoints3DOptions optionsValue = Joints3DClient::Options::toC(options);
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;

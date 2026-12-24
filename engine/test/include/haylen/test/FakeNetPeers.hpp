@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `75636afa29a44533f3efaa23e068f03d7516194a49eee0ecaff3dd39d14d0f23`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `cd93cbc03aaf4cdcf6b7e0b02d25a7de6fbdba900632d2a219c36d5d598283bf`.
 #pragma once
 
 #include <functional>
@@ -21,7 +21,7 @@ class FakeNetPeers final : public haylen::net::PeersProvider {
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, haylen::net::PeerClient peer, HaylenOwner owner) override {
+    HaylenHandle add(std::string_view name, haylen::net::PeerClient peer, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(name, peer, owner);

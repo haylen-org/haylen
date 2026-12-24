@@ -25,7 +25,7 @@ class ReloadHandlersService final : public ReloadHandlersProvider {
         engine = &owner;
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view folder, std::string_view extension, ReloadHandlerClient handler, HaylenOwner owner) override;
+    HaylenHandle add(std::string_view folder, std::string_view extension, ReloadHandlerClient handler, HaylenOwner owner) override;
     void remove(HaylenHandle handler) override;
 
   private:

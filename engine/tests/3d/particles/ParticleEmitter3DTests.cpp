@@ -354,7 +354,7 @@ TEST_F(Emitter3DTest, RunsTheModulesOfPluginsThatItNames) {
     const Particles3DPlugin& plugin = fixture.engine().getService<Particles3DPlugin>();
     Wind wind;
     const HaylenOwner owner = lifetimes.create({.parent = 0, .next = nullptr});
-    static_cast<void>(fixture.engine().getClient<Modules3DClient>().add("test.wind", wind.getClient(), owner));
+    fixture.engine().getClient<Modules3DClient>().add("test.wind", wind.getClient(), owner);
     ParticleEmitter3D emitter({.rate = 0.0F, .bursts = {{.count = {4, 4}}}, .speed = {0.0F, 0.0F}, .modules = {plugin.findModule("test.wind")}});
     emitter.update(0.1F);
     emitter.update(0.1F);

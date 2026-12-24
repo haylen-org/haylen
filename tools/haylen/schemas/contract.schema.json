@@ -88,6 +88,10 @@
       "properties": {
         "name": {"$ref": "#/$defs/memberName"},
         "documentation": {"$ref": "#/$defs/documentation"},
+        "registration": {
+          "enum": ["object", "service"],
+          "description": "What something that the function registers under an owner belongs to: the object that the first parameter names, whose end ends it too, or the service, where only its owner ends it."
+        },
         "thread": {"enum": ["frame", "any", "worker", "realtime"]},
         "errors": {"type": "array", "items": {"enum": ["invalid", "notFound", "unsupported", "denied", "cancelled", "timeout", "stale", "wrongThread", "outOfMemory", "failed", "waiting"]}, "uniqueItems": true},
         "parameters": {"type": "array", "items": {"$ref": "#/$defs/field"}},

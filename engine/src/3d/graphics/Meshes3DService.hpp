@@ -43,7 +43,7 @@ class Meshes3DService final : public Meshes3DProvider {
     [[nodiscard]] const Mesh3D& get(HaylenHandle mesh) const;
 
     // Hands a mesh out under a handle of its own.
-    [[nodiscard]] HaylenHandle add(const Mesh3D& mesh, HaylenOwner owner);
+    HaylenHandle add(const Mesh3D& mesh, HaylenOwner owner);
 
     [[nodiscard]] HaylenHandle create(HaylenOwner owner, const Meshes3DClient::Options& options) override;
     void updateVertices(HaylenHandle mesh, std::uint32_t firstVertex, std::uint32_t vertexCount, std::span<const HaylenGraphics3DMeshes3DAttribute> attributes) override;

@@ -590,6 +590,7 @@
         {
           "name": "add",
           "documentation": "Adds a provider of content keys after the bootstrap and the providers added before it, under an owner whose end removes it.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -604,7 +605,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner of the provider, or 0 for a provider that stays until it is removed."
+              "documentation": "The owner of the provider."
             }
           ],
           "returns": {
@@ -640,6 +641,7 @@
         {
           "name": "add",
           "documentation": "Adds a source of packs after the sources added before it, under an owner whose end removes it.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -654,7 +656,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner of the source, or 0 for a source that stays until it is removed."
+              "documentation": "The owner of the source."
             }
           ],
           "returns": {
@@ -690,6 +692,7 @@
         {
           "name": "add",
           "documentation": "Adds a store, which opens the content stores of the releases that open from then on, under an owner whose end removes it.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -704,7 +707,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner of the store, or 0 for a store that stays until it is removed."
+              "documentation": "The owner of the store."
             }
           ],
           "returns": {
@@ -756,6 +759,7 @@
         {
           "name": "add",
           "documentation": "Adds a screen under an owner, whose end removes it. It shows from the next frame that waits for content.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -770,7 +774,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner of the screen, or 0 for a screen that stays until it is removed."
+              "documentation": "The owner of the screen."
             }
           ],
           "returns": {

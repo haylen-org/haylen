@@ -24,10 +24,10 @@ class TypesService final : public TypesProvider {
   public:
     TypesService(Manager& manager, const core::LifetimesService& owners);
 
-    [[nodiscard]] HaylenHandle add(TypeClient type, HaylenOwner owner) override;
-    [[nodiscard]] HaylenHandle replace(TypeClient type, HaylenOwner owner) override;
-    [[nodiscard]] HaylenHandle addExtensions(std::string_view type, std::span<const HaylenString> extensions, HaylenOwner owner) override;
-    [[nodiscard]] HaylenHandle addConverter(std::string_view type, std::span<const HaylenString> extensions, ConverterClient converter, HaylenOwner owner) override;
+    HaylenHandle add(TypeClient type, HaylenOwner owner) override;
+    HaylenHandle replace(TypeClient type, HaylenOwner owner) override;
+    HaylenHandle addExtensions(std::string_view type, std::span<const HaylenString> extensions, HaylenOwner owner) override;
+    HaylenHandle addConverter(std::string_view type, std::span<const HaylenString> extensions, ConverterClient converter, HaylenOwner owner) override;
     void remove(HaylenHandle type) override;
 
   private:

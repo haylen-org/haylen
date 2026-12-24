@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `4a946d37855395c0cf1a82567b13e689ec9be9e0b5256a81d5a9fcdf79f807c9`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `dde92324b902f9e781a43d1495b770856a0d668a19731442a91a530384032cd9`.
 #pragma once
 
 #include <cstdint>
@@ -62,7 +62,7 @@ class SnapshotStoresClient final {
         failure.check(code, kName, "release");
     }
 
-    [[nodiscard]] HaylenHandle add(HaylenHandle store, std::string_view name, SnapshotPartClient part, HaylenOwner owner) const {
+    HaylenHandle add(HaylenHandle store, std::string_view name, SnapshotPartClient part, HaylenOwner owner) const {
         HaylenHandle result{};
         core::ContractGuard::Collector failure;
         const HaylenResult code = table->add(self, store, core::ContractValues::toC(name), part.getObject(), owner, &result, failure.getError());

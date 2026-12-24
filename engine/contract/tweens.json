@@ -969,6 +969,7 @@
         {
           "name": "add",
           "documentation": "Adds an easing curve under an owner, whose end removes it. The name must differ from the standard curves and from every other curve.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -988,7 +989,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner of the curve, or 0 for a curve that stays until it is removed."
+              "documentation": "The owner of the curve."
             }
           ],
           "returns": {
@@ -1022,6 +1023,7 @@
         {
           "name": "add",
           "documentation": "Adds an interpolator under an owner, whose end removes it. The name must differ from every other interpolator.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -1041,7 +1043,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner of the interpolator, or 0 for one that stays until it is removed."
+              "documentation": "The owner of the interpolator."
             }
           ],
           "returns": {
@@ -1075,6 +1077,7 @@
         {
           "name": "add",
           "documentation": "Adds the factory of a motion under an owner, whose end removes it. The name must differ from every other motion.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -1094,7 +1097,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner of the motion, or 0 for one that stays until it is removed."
+              "documentation": "The owner of the motion."
             }
           ],
           "returns": {

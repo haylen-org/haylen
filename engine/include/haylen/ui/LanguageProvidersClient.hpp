@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `bb86a13121cfaa52a56b81869ae537c8e27ed2633bd7df2e086417813a64f21c`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `3d85b40ee47324eff140adb769cdaf66cbbc4aea93bcbddf81fa87dba1d08ef1`.
 #pragma once
 
 #include <cstdint>
@@ -27,7 +27,7 @@ class LanguageProvidersClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view language, LanguageProviderClient provider, const LanguageProviderClient::Capabilities& capabilities, HaylenOwner owner) const {
+    HaylenHandle add(std::string_view language, LanguageProviderClient provider, const LanguageProviderClient::Capabilities& capabilities, HaylenOwner owner) const {
         const HaylenUiLanguageProviderCapabilities capabilitiesValue = LanguageProviderClient::Capabilities::toC(capabilities);
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;

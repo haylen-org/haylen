@@ -749,11 +749,12 @@
         {
           "name": "add",
           "documentation": "Adds a backend under the owner, failing with `invalid` for a name that another backend holds.",
+          "registration": "service",
           "thread": "frame",
           "errors": ["invalid", "stale"],
           "parameters": [
             {"name": "backend", "type": "object<Backend2D>", "documentation": "The backend."},
-            {"name": "owner", "type": "owner", "documentation": "The owner, whose end removes the backend, or 0 for a backend that stays until it is removed."}
+            {"name": "owner", "type": "owner", "documentation": "The owner, whose end removes the backend."}
           ],
           "returns": {"type": "handle<Backend>", "documentation": "The handle that removes the backend."}
         },

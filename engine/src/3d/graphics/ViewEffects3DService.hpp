@@ -33,7 +33,7 @@ class ViewEffects3DService final : public ViewEffects3DProvider {
         effects.clear();
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, ViewEffect3DClient effect, HaylenOwner owner) override;
+    HaylenHandle add(std::string_view name, ViewEffect3DClient effect, HaylenOwner owner) override;
     void remove(HaylenHandle effect) override;
 
   private:

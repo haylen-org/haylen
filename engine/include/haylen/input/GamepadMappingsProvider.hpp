@@ -1,10 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `95b3d166a925ed6efda3cba7d1dfbb6e23c1f1251e5720d6d352cb406f98b114`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `0f0cfba3e3780370cbad143a1f44b373feb51f2b1bf9e1dcc4a098bc5809aefd`.
 #pragma once
 
 #include <cstdint>
 #include <span>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -39,7 +40,7 @@ class GamepadMappingsProvider {
         return {};
     }
 
-    [[nodiscard]] virtual std::uint32_t add(const GamepadMappingsClient::Mapping& mapping, HaylenOwner owner) = 0;
+    virtual std::uint32_t add(const GamepadMappingsClient::Mapping& mapping, HaylenOwner owner) = 0;
     virtual void remove(std::uint32_t mapping) noexcept = 0;
 
   protected:
@@ -50,6 +51,7 @@ class GamepadMappingsProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, GamepadMappingsClient::kName, "add", {{mapping == nullptr ? nullptr : &mapping->header, HAYLEN_INPUT_GAMEPAD_MAPPINGS_MAPPING_TYPE, "haylen.input.GamepadMappings.Mapping"}}}, [&] {
             haylen::core::ContractChain::requireKnown(mapping->header.next, static_cast<GamepadMappingsProvider*>(self)->getKnownChains(), GamepadMappingsClient::kName, "add");
+            haylen::core::ContractArguments::requireOwner(owner, GamepadMappingsClient::kName, "add", "owner");
             *result = static_cast<GamepadMappingsProvider*>(self)->add(GamepadMappingsClient::Mapping::fromC(*mapping), owner);
         });
         // clang-format on

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `325b83e35db02de6e36cf93d896774dd8bde60018ad8c0a1e4f07a5eef29671b`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `f160e5bb742876d400a1472bf42b2097d4b3a7dbda57d95c6114811337830636`.
 #pragma once
 
 #include <functional>
@@ -174,7 +174,7 @@ class FakePhysics3DWorlds3D final : public haylen::physics3d::Worlds3DProvider {
         haylen::core::ContractCallback(heard).release();
     }
 
-    [[nodiscard]] HaylenHandle addStepHook(HaylenHandle world, haylen::physics3d::Worlds3DClient::StepPhase phase, haylen::physics3d::StepHook3DClient hook, HaylenOwner owner) override {
+    HaylenHandle addStepHook(HaylenHandle world, haylen::physics3d::Worlds3DClient::StepPhase phase, haylen::physics3d::StepHook3DClient hook, HaylenOwner owner) override {
         calls.emplace_back("addStepHook");
         if (answers.addStepHook) {
             return answers.addStepHook(world, phase, hook, owner);

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f4c4b6957afc4ac9a1edc7dfc9ed5c9d6e7da88c48f6102d2dfe260ba62cf121`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `9a808cb95ed266c60c9a7334eba9940c8010d1ff6b00f88710b02133d31291a4`.
 #pragma once
 
 #include <lua.hpp>
@@ -23,7 +23,7 @@ class ScriptedWindowsProvider final : public haylen::debug::WindowsProvider, pub
         return getObject();
     }
 
-    [[nodiscard]] HaylenHandle add(haylen::debug::WindowClient window, HaylenOwner owner) override {
+    HaylenHandle add(haylen::debug::WindowClient window, HaylenOwner owner) override {
         haylen::lua::ContractValues::Lent lent;
         HaylenHandle result{};
         // clang-format off

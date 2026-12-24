@@ -32,7 +32,7 @@ class Triggers final {
     using Trigger = std::function<Press(const Frame& frame)>;
 
     // Adds a trigger under a name of the id of its plugin and a word, until the owner ends or `remove` takes it out, and returns its number. Throws `std::invalid_argument` for a name without the id of a plugin in front and for a name that another trigger takes.
-    [[nodiscard]] std::uint64_t add(std::string name, Trigger trigger, core::Lifetime owner);
+    std::uint64_t add(std::string name, Trigger trigger, core::Lifetime owner);
     void remove(std::uint64_t trigger) noexcept;
 
     // Whether a trigger is there, which it is until `remove` takes it out or its owner ends.

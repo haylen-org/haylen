@@ -87,7 +87,7 @@ class PhysicsServices2DTest : public ::testing::Test {
             const Backends2DClient backends(backendsObject);
             owner = core::LifetimesClient(lifetimesObject).create({.parent = 0, .next = nullptr});
             backend = std::make_unique<RelayBackend>(backends.find("box2d"));
-            static_cast<void>(backends.add(backend->getClient(), owner));
+            backends.add(backend->getClient(), owner);
         }
 
         void stop(core::Engine&) override {
@@ -371,8 +371,8 @@ TEST_F(PhysicsServices2DTest, AddsTheStepHooksAndHelpersOfAPluginToAWorldUntilTh
     const HaylenOwner owner = lifetimes.create({.parent = 0, .next = nullptr});
     CountingHook hook;
     CounterHelper helper;
-    static_cast<void>(worlds.addStepHook(handle, Worlds2DClient::StepPhase::Before, hook.getClient(), owner));
-    static_cast<void>(worlds.addHelper(handle, helper.getClient(), owner));
+    worlds.addStepHook(handle, Worlds2DClient::StepPhase::Before, hook.getClient(), owner);
+    worlds.addHelper(handle, helper.getClient(), owner);
     world->step(kStep);
     EXPECT_EQ(hook.runs, 1);
     EXPECT_EQ(hook.ranIn, handle);
@@ -397,7 +397,7 @@ TEST_F(PhysicsServices2DTest, AddsTheStepHooksAndHelpersOfAPluginToAWorldUntilTh
 
     world->destroy();
     try {
-        static_cast<void>(worlds.addStepHook(handle, Worlds2DClient::StepPhase::After, hook.getClient(), lifetimes.create({.parent = 0, .next = nullptr})));
+        worlds.addStepHook(handle, Worlds2DClient::StepPhase::After, hook.getClient(), lifetimes.create({.parent = 0, .next = nullptr}));
         FAIL() << "A hook joined a world that ended.";
     } catch (const core::ContractError& refusal) {
         EXPECT_EQ(refusal.getResult(), HAYLEN_RESULT_STALE);
@@ -434,7 +434,7 @@ TEST_F(PhysicsServices2DTest, FindsOnlyTheBackendsThatAreRegistered) {
     RelayBackend twin(backends.find("box2d"));
     const core::LifetimesClient lifetimes = fixture.engine().getClient<core::LifetimesClient>();
     try {
-        static_cast<void>(backends.add(twin.getClient(), lifetimes.create({.parent = 0, .next = nullptr})));
+        backends.add(twin.getClient(), lifetimes.create({.parent = 0, .next = nullptr}));
         FAIL() << "A second backend of one name was added.";
     } catch (const core::ContractError& refusal) {
         EXPECT_EQ(refusal.getResult(), HAYLEN_RESULT_INVALID);

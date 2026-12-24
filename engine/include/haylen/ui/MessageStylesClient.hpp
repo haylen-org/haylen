@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `37e83fe35d3912c164c25bd6dc523974aece4c079d3f0e2c4611eb49e7f51a1f`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `773c0f364e03de242ef4419c3c15b20034d77b0c10fff20e6594705bbd59853b`.
 #pragma once
 
 #include <cstdint>
@@ -27,7 +27,7 @@ class MessageStylesClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, MessageStyleClient style, HaylenOwner owner) const {
+    HaylenHandle add(std::string_view name, MessageStyleClient style, HaylenOwner owner) const {
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->add(self, haylen::core::ContractValues::toC(name), style.getObject(), owner, &result, failure.getError());

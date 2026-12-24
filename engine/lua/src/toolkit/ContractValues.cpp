@@ -127,7 +127,7 @@ void ContractValues::Storage::keepUntilEnd(lua_State* L, HaylenOwner owner) {
         kept->clear();
     });
     // clang-format on
-    static_cast<void>(lifetimes.addEndAction(owner, ending));
+    lifetimes.addEndAction(owner, ending);
 }
 
 void ContractValues::Storage::clear() noexcept {
@@ -256,7 +256,7 @@ HaylenOwner ContractValues::readOwner(lua_State* L, int index) {
     if (lua_isnil(L, absolute)) {
         owner = Owners::pushDefault(L);
         if (owner == 0) {
-            return 0;
+            return Runtime::getEngine(L).getService<ScriptPlugin>().getScripts();
         }
     } else {
         Owners::checkOwner(L, absolute);

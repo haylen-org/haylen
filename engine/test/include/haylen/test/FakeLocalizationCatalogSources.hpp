@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `ecc35b5b3d674a8bd9bd6a915d239ca429e6a5cc12998d62365220e298874bb4`.
+// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `866d1939051565f01051d397de0dc5654c428d7c1f6dbe6204f81fc9a8dfd549`.
 #pragma once
 
 #include <functional>
@@ -21,7 +21,7 @@ class FakeLocalizationCatalogSources final : public haylen::localization::Catalo
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, haylen::localization::CatalogSourceClient source, HaylenOwner owner) override {
+    HaylenHandle add(std::string_view name, haylen::localization::CatalogSourceClient source, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(name, source, owner);

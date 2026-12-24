@@ -52,6 +52,7 @@
 #include "haylen/xr/Session.hpp"
 #include "haylen/xr/Xr.hpp"
 #include "support/DrawingScene.hpp"
+#include "support/Owners.hpp"
 #include "support/TestXrRuntime.hpp"
 #include "support/UiFixture.hpp"
 
@@ -410,7 +411,7 @@ TEST_F(GuiPanel3DTest, TakesTheGuisOfPluginsThroughTheContract) {
 TEST_F(GuiPanel3DTest, ShowsAsALayerOfASessionThatComposesThem) {
     core::Engine& engine = getEngine();
     runtime.grant(xr::Session::Mode::ImmersiveVr);
-    added = engine.getClient<xr::RuntimesClient>().add(runtime.getClient(), 0);
+    added = engine.getClient<xr::RuntimesClient>().add(runtime.getClient(), test::Owners::make(engine));
     std::shared_ptr<xr::Session> session;
     engine.getService<xr::Xr>().requestSession({.mode = xr::Session::Mode::ImmersiveVr}, {}, [&session](xr::Xr::Opening opening) { session = opening.session; });
     test::TestXrRuntime::Session* provided = runtime.getSession();

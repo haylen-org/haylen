@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `348186dcbca70c6f298393492350c1e2fdb82da8129e877a49311a1cfdaf1be1`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `9b798294d38ec002c7f19155816ca04b5d088e75f9eb153c54052eaca390939e`.
 #pragma once
 
 #include <cstdint>
@@ -51,7 +51,7 @@ class PropertyEditorsClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(const PropertyEditorsClient::Match& match, const haylen::core::Variant& cell, PropertyEditorClient editor, HaylenOwner owner) const {
+    HaylenHandle add(const PropertyEditorsClient::Match& match, const haylen::core::Variant& cell, PropertyEditorClient editor, HaylenOwner owner) const {
         const HaylenUiPropertyEditorsMatch matchValue = PropertyEditorsClient::Match::toC(match);
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;

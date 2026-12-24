@@ -83,7 +83,7 @@ class NavigationService final : public NavigationProvider {
         core::Connection ending;
     };
 
-    [[nodiscard]] HaylenHandle add(NavigationLink::Target target, const core::Lifetime& owner);
+    HaylenHandle add(NavigationLink::Target target, const core::Lifetime& owner);
     [[nodiscard]] HaylenHandle adopt(const std::shared_ptr<NavigationStack>& stack);
     void close(HaylenHandle handle, std::string_view what);
     template <typename T> [[nodiscard]] std::shared_ptr<T> find(HaylenHandle handle, std::string_view what) const;

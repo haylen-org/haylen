@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f87d011e7470a47d90c564caf3e7be946946595f8a1478d448222ee82efaf190`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f91660a6e3e4c231a12dffa40c9db5b002c1a599daeb78920337951b9162560f`.
 #pragma once
 
 #include <cstddef>
@@ -29,7 +29,7 @@ class ScriptedComponentKindsProvider final : public haylen::ui::ComponentKindsPr
         return getObject();
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view kind, const haylen::ui::ComponentKindsClient::Description& description, haylen::ui::ComponentKindClient component, HaylenOwner owner) override {
+    HaylenHandle add(std::string_view kind, const haylen::ui::ComponentKindsClient::Description& description, haylen::ui::ComponentKindClient component, HaylenOwner owner) override {
         haylen::lua::ContractValues::Lent lent;
         HaylenHandle result{};
         // clang-format off

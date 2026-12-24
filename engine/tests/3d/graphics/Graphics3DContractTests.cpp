@@ -37,6 +37,7 @@
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/MaterialShaders.hpp"
+#include "support/Owners.hpp"
 
 namespace haylen::graphics3d {
 
@@ -125,7 +126,7 @@ TEST_F(Graphics3DContractTest, RunsThePostEffectOfAPluginInTheChainOfItsCameras)
     fixture.frames(1);
     const std::size_t plain = countPasses();
 
-    const HaylenHandle effect = postEffects.add("scanlines", {.shader = getBytes(test::MaterialShaders::postScanlines()), .stage = PostEffects3DClient::Stage::Display}, 0);
+    const HaylenHandle effect = postEffects.add("scanlines", {.shader = getBytes(test::MaterialShaders::postScanlines()), .stage = PostEffects3DClient::Stage::Display}, test::Owners::make(fixture.engine()));
     const std::array<float, 1> strength{0.25F};
     postEffects.set(effect, "strength", strength);
     camera.post.effects = {{"scanlines"}};
@@ -169,7 +170,7 @@ TEST_F(Graphics3DContractTest, TestsTheStencilOfTheMaterialOfAPlugin) {
     Materials3DClient::Options options{.baseColor = math::Color::white(), .roughness = 0.5F};
     options.stencil = {.enabled = true, .front = {.compare = Compare::Always, .pass = Operation::Replace}, .back = {.compare = Compare::Never}, .separatesBack = true, .reference = 12, .readMask = 255, .writeMask = 255};
     const HaylenHandle material = materials.create(0, options);
-    const HaylenHandle pass = passes.add("mark", {.material = material, .layers = 1}, 0);
+    const HaylenHandle pass = passes.add("mark", {.material = material, .layers = 1}, test::Owners::make(fixture.engine()));
     fixture.frames(1);
 
     const std::vector<gpu::NullDevice::PassRecord>& drawn = fixture.device().getGpu().getLastFrame().passes;
@@ -193,8 +194,8 @@ TEST_F(Graphics3DContractTest, TestsTheStencilOfTheMaterialOfAPlugin) {
 TEST_F(Graphics3DContractTest, SmoothsTheViewsOfItsCamerasWithTheAntialiasingOfAPlugin) {
     RecordingAntialiasing method;
     const Antialiasings3DClient antialiasings = fixture.engine().getClient<Antialiasings3DClient>();
-    const HaylenHandle added = antialiasings.add("upscaler", method.getClient(), 0);
-    EXPECT_THROW(static_cast<void>(antialiasings.add("upscaler", method.getClient(), 0)), core::ContractError);
+    const HaylenHandle added = antialiasings.add("upscaler", method.getClient(), test::Owners::make(fixture.engine()));
+    EXPECT_THROW(antialiasings.add("upscaler", method.getClient(), test::Owners::make(fixture.engine())), core::ContractError);
     camera.antialiasing = "upscaler";
     fixture.frames(2);
 
@@ -226,7 +227,7 @@ TEST_F(Graphics3DContractTest, HandsTheExposureTheReactiveMaskAndTheColorsOfAVie
     static_cast<void>(world->add({.mesh = box, .materials = {Material3D::create(decal)}, .layers = 1}));
 
     UpscalingAntialiasing method;
-    const HaylenHandle added = fixture.engine().getClient<Antialiasings3DClient>().add("upscaler", method.getClient(), 0);
+    const HaylenHandle added = fixture.engine().getClient<Antialiasings3DClient>().add("upscaler", method.getClient(), test::Owners::make(fixture.engine()));
     camera.antialiasing = "upscaler";
     camera.upscaling = Camera3D::Upscaling::Temporal;
     camera.resolutionScale = 0.5F;
@@ -265,7 +266,7 @@ TEST_F(Graphics3DContractTest, LightsAViewWithoutTheEffectOfAPluginThatLeftBefor
     // clang-format off
     effect.answers.getOutputs = [](ViewEffect3DClient::Tier) { return ViewEffect3DClient::Outputs{.occlusion = 1}; };
     fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([this, &effects, &effect](core::Engine& engine) {
-        const HaylenHandle added = effects.add("shade", effect.getClient(), 0);
+        const HaylenHandle added = effects.add("shade", effect.getClient(), test::Owners::make(engine));
         camera.effects = {"shade"};
         engine.getService<Renderer3D>().render(world, camera);
         effects.remove(added);
@@ -291,7 +292,7 @@ TEST_F(Graphics3DContractTest, FinishesAViewWhoseUpscalerLeftBeforeTheFrameEnded
     camera.resolutionScale = 0.5F;
     // clang-format off
     fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([this, &antialiasings, &method](core::Engine& engine) {
-        const HaylenHandle added = antialiasings.add("upscaler", method.getClient(), 0);
+        const HaylenHandle added = antialiasings.add("upscaler", method.getClient(), test::Owners::make(engine));
         engine.getService<Renderer3D>().render(world, camera);
         antialiasings.remove(added);
     }));
@@ -308,14 +309,14 @@ TEST_F(Graphics3DContractTest, RefusesBytesThatAreNoShaderPackage) {
     const ToneMappings3DClient toneMappings = fixture.engine().getClient<ToneMappings3DClient>();
 
     try {
-        static_cast<void>(toneMappings.add("filmic", garbage, 0));
+        toneMappings.add("filmic", garbage, test::Owners::make(fixture.engine()));
         FAIL() << "A tone mapping took bytes that are no shader package.";
     } catch (const core::ContractError& failure) {
         EXPECT_EQ(failure.getResult(), HAYLEN_RESULT_INVALID);
     }
 
     EXPECT_THROW(static_cast<void>(materials.create(0, {.shader = garbage})), core::ContractError);
-    EXPECT_THROW(static_cast<void>(passes.add("shell", {.material = 99, .layers = 1}, 0)), core::ContractError);
+    EXPECT_THROW(passes.add("shell", {.material = 99, .layers = 1}, test::Owners::make(fixture.engine())), core::ContractError);
 }
 
 } // namespace haylen::graphics3d

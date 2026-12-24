@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `12d22ca6ba9232cc562d3a0d1c49ea3e984d4e88414031c1bf82fd45ab50d942`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `cf7a555351151d3e9bfc7367ea5269d8cf41d79a1421284c597ea92317bf8547`.
 #pragma once
 
 #include <cstdint>
@@ -42,8 +42,8 @@ class Vehicles3DProvider {
 
     [[nodiscard]] virtual Vehicles3DClient::WheeledOptions getDefaultWheeledOptions() noexcept = 0;
     [[nodiscard]] virtual Vehicles3DClient::TrackedOptions getDefaultTrackedOptions() noexcept = 0;
-    [[nodiscard]] virtual HaylenHandle addWheeled(HaylenHandle world, HaylenOwner owner, const Vehicles3DClient::WheeledOptions& options) = 0;
-    [[nodiscard]] virtual HaylenHandle addTracked(HaylenHandle world, HaylenOwner owner, const Vehicles3DClient::TrackedOptions& options) = 0;
+    virtual HaylenHandle addWheeled(HaylenHandle world, HaylenOwner owner, const Vehicles3DClient::WheeledOptions& options) = 0;
+    virtual HaylenHandle addTracked(HaylenHandle world, HaylenOwner owner, const Vehicles3DClient::TrackedOptions& options) = 0;
     virtual void remove(HaylenHandle world, HaylenHandle vehicle) = 0;
     virtual void listVehicles(HaylenHandle world, HaylenSink vehicles) = 0;
     [[nodiscard]] virtual Vehicles3DClient::VehicleOfWorld findOfNode(std::uint64_t tree, std::uint64_t node) = 0;

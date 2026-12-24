@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `b8922684c003348dcf1a7f0f40bc6c2ee6e47eb1e72c57d4e49d7b8b24bed859`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `2daa4cf7821081b3b3b1c5892c8c7b3a4d9b5bee28d7c9df58eb337a63e262ad`.
 #pragma once
 
 #include <array>
@@ -322,7 +322,7 @@ class Worlds2DClient final {
         failure.check(code, kName, "listen");
     }
 
-    [[nodiscard]] HaylenHandle addStepHook(HaylenHandle world, Worlds2DClient::StepPhase phase, StepHook2DClient hook, HaylenOwner owner) const {
+    HaylenHandle addStepHook(HaylenHandle world, Worlds2DClient::StepPhase phase, StepHook2DClient hook, HaylenOwner owner) const {
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->addStepHook(self, world, static_cast<std::uint32_t>(phase), hook.getObject(), owner, &result, failure.getError());
@@ -336,7 +336,7 @@ class Worlds2DClient final {
         failure.check(code, kName, "removeStepHook");
     }
 
-    [[nodiscard]] HaylenHandle addHelper(HaylenHandle world, WorldHelper2DClient helper, HaylenOwner owner) const {
+    HaylenHandle addHelper(HaylenHandle world, WorldHelper2DClient helper, HaylenOwner owner) const {
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->addHelper(self, world, helper.getObject(), owner, &result, failure.getError());

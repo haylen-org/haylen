@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `79b8e574d2fc5fefed55b49e0d441cdb075b1cc4561957ad68b2f6ff2a8321f5`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `19f7ecc08b334e37a5513dc2018350653a1b3de3f98f960534012326f2bf0f62`.
 #pragma once
 
 #include <cstdint>
@@ -42,7 +42,7 @@ class AuthenticatorsProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(std::string_view name, AuthenticatorClient authenticator, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(std::string_view name, AuthenticatorClient authenticator, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle authenticator) = 0;
     [[nodiscard]] virtual AuthenticatorClient find(std::string_view name) = 0;
 
@@ -54,6 +54,7 @@ class AuthenticatorsProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, AuthenticatorsClient::kName, "add", {}}, [&] {
             haylen::core::ContractArguments::require(authenticator, AuthenticatorsClient::kName, "add", "authenticator");
+            haylen::core::ContractArguments::requireOwner(owner, AuthenticatorsClient::kName, "add", "owner");
             *result = static_cast<AuthenticatorsProvider*>(self)->add(haylen::core::ContractValues::fromC(name), AuthenticatorClient(authenticator), owner);
         });
         // clang-format on

@@ -36,7 +36,7 @@ class Materials3DService final : public Materials3DProvider {
     [[nodiscard]] const Material3D& get(HaylenHandle material) const;
 
     // Hands a material out under a handle of its own.
-    [[nodiscard]] HaylenHandle add(const Material3D& material, HaylenOwner owner);
+    HaylenHandle add(const Material3D& material, HaylenOwner owner);
 
     // The tags that the contract hands over as texts, which the materials and the passes of plugins name.
     [[nodiscard]] static std::vector<std::string> readTags(std::span<const HaylenString> tags);

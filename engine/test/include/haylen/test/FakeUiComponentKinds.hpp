@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `a35b09217f979e2ca678a83fe05337aa7154585b5612391f2c6435c929326993`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `041b92877763e91b4e80e16b1457cc943bf36ff6c6cd65180ff4adcdb6887c67`.
 #pragma once
 
 #include <functional>
@@ -20,7 +20,7 @@ class FakeUiComponentKinds final : public haylen::ui::ComponentKindsProvider {
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(std::string_view kind, const haylen::ui::ComponentKindsClient::Description& description, haylen::ui::ComponentKindClient component, HaylenOwner owner) override {
+    HaylenHandle add(std::string_view kind, const haylen::ui::ComponentKindsClient::Description& description, haylen::ui::ComponentKindClient component, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(kind, description, component, owner);

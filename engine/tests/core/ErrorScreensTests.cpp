@@ -15,6 +15,7 @@
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Names.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/Owners.hpp"
 
 namespace haylen::core {
 
@@ -80,8 +81,8 @@ TEST_F(ErrorScreensTest, ShowsEachErrorOnTheScreenAddedLastUntilTheAppGoesBack) 
     ASSERT_TRUE(screens.isPresent());
     Screen first;
     Screen last;
-    static_cast<void>(screens.add(first.getClient(), 0));
-    static_cast<void>(screens.add(last.getClient(), 0));
+    screens.add(first.getClient(), test::Owners::make(fixture.engine()));
+    screens.add(last.getClient(), test::Owners::make(fixture.engine()));
     fixture.engine().setRecoverable(true);
 
     fixture.engine().reportError("The map has no spawn point.");
@@ -107,8 +108,8 @@ TEST_F(ErrorScreensTest, HandsTheErrorOnWhenTheScreenThatShowsItLeavesOrFails) {
     ASSERT_TRUE(screens.isPresent());
     Screen first;
     Screen last;
-    static_cast<void>(screens.add(first.getClient(), 0));
-    const HaylenHandle lastHandle = screens.add(last.getClient(), 0);
+    screens.add(first.getClient(), test::Owners::make(fixture.engine()));
+    const HaylenHandle lastHandle = screens.add(last.getClient(), test::Owners::make(fixture.engine()));
 
     fixture.engine().reportError("The save is damaged.");
     fixture.frames(1);

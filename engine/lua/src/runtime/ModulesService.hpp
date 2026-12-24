@@ -27,8 +27,8 @@ class ModulesService final : public ModulesProvider {
     void attach(lua_State* L);
     void detach() noexcept;
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, ModuleClient module, HaylenOwner owner) override;
-    [[nodiscard]] HaylenHandle replace(std::string_view name, ModuleClient module, HaylenOwner owner) override;
+    HaylenHandle add(std::string_view name, ModuleClient module, HaylenOwner owner) override;
+    HaylenHandle replace(std::string_view name, ModuleClient module, HaylenOwner owner) override;
     void remove(HaylenHandle module) override;
 
   private:

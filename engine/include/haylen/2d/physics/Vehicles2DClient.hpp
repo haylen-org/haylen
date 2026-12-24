@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `867ff07b69ade06ccc8c1308efae36eca78909539e49ded2cc3af86b44e405d2`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `526e36d1bd4157e342ce029771c50b173cf409c8b4c2ccc1dbfafbc8047fbbc4`.
 #pragma once
 
 #include <array>
@@ -357,7 +357,7 @@ class Vehicles2DClient final {
         return Vehicles2DClient::TopDownOptions::fromC(result);
     }
 
-    [[nodiscard]] HaylenHandle add(HaylenHandle world, HaylenOwner owner, const Vehicles2DClient::Options& options) const {
+    HaylenHandle add(HaylenHandle world, HaylenOwner owner, const Vehicles2DClient::Options& options) const {
         const HaylenPhysics2DVehicles2DOptions optionsValue = Vehicles2DClient::Options::toC(options);
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
@@ -366,7 +366,7 @@ class Vehicles2DClient final {
         return result;
     }
 
-    [[nodiscard]] HaylenHandle addTopDown(HaylenHandle world, HaylenOwner owner, const Vehicles2DClient::TopDownOptions& options) const {
+    HaylenHandle addTopDown(HaylenHandle world, HaylenOwner owner, const Vehicles2DClient::TopDownOptions& options) const {
         const HaylenPhysics2DVehicles2DTopDownOptions optionsValue = Vehicles2DClient::TopDownOptions::toC(options);
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;

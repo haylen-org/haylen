@@ -33,7 +33,7 @@ template <typename Client> class ContractRegistry final {
     ContractRegistry& operator=(const ContractRegistry&) = delete;
 
     // Adds the entry under the owner, which removes it when it ends, or under the owner 0 for an entry that stays until `remove`. The generated provider refuses an entry without its object before it calls the registry. Throws `ContractError` with `HAYLEN_RESULT_STALE` for an owner that ended.
-    [[nodiscard]] HaylenHandle add(Client entry, HaylenOwner owner) {
+    HaylenHandle add(Client entry, HaylenOwner owner) {
         const HaylenHandle handle = slots.add({.entry = entry});
         if (owner == 0) {
             return handle;

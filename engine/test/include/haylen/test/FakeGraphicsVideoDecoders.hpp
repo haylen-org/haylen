@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `0f028eb0f808c8b4dbcc6c5604ae93fa857796868607a740d2cc77d260989105`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `83b7801d8914df80b19d5a66ca43c1d53b4fe65485ee467724c8a5e3826a5ba2`.
 #pragma once
 
 #include <functional>
@@ -21,7 +21,7 @@ class FakeGraphicsVideoDecoders final : public haylen::graphics::VideoDecodersPr
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(haylen::graphics::VideoDecoderClient decoder, HaylenOwner owner) override {
+    HaylenHandle add(haylen::graphics::VideoDecoderClient decoder, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(decoder, owner);

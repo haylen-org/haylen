@@ -24,7 +24,7 @@ class Applications final {
     static constexpr std::string_view kCpp = "cpp";
 
     // Adds a kind until the connection is disconnected or its owner ends. Throws `std::invalid_argument` for a missing factory, for a kind that is no name of lowercase letters and digits that starts with a letter, for `lua` and `cpp`, and for a kind that is added already.
-    [[nodiscard]] Connection add(std::string kind, Factory factory, Lifetime owner);
+    Connection add(std::string kind, Factory factory, Lifetime owner);
 
     // Whether a language runtime added the kind.
     [[nodiscard]] bool has(std::string_view kind);

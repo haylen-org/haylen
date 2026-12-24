@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `438a7f625101978f64a5a3252f4eba11e700dc479a9d5012a824a5f58b2ca104`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `e1442e9e4e681981ec4dd15fb5369d62fe3727d89884e524a2878031a6b6e3cc`.
 #pragma once
 
 #include <functional>
@@ -20,7 +20,7 @@ class FakeGraphics3DAntialiasings3D final : public haylen::graphics3d::Antialias
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, haylen::graphics3d::Antialiasing3DClient method, HaylenOwner owner) override {
+    HaylenHandle add(std::string_view name, haylen::graphics3d::Antialiasing3DClient method, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(name, method, owner);

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `6b4ee1238eb130499f87f9855c10650d000e8b6775dc2b340416cec62d8aa5f5`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `a472154db1309ceaa8c254bb9efa58387523689d8cd219ef76ec63a69c8534d4`.
 #pragma once
 
 #include <cstdint>
@@ -66,7 +66,7 @@ class FontFamiliesClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, const FontFamiliesClient::Family& family, HaylenOwner owner) const {
+    HaylenHandle add(std::string_view name, const FontFamiliesClient::Family& family, HaylenOwner owner) const {
         const HaylenTextFontFamiliesFamily familyValue = FontFamiliesClient::Family::toC(family);
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;

@@ -18,6 +18,7 @@
 #include "haylen/io/Package.hpp"
 #include "support/ContractFailure.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/Owners.hpp"
 #include "support/PluginPackage.hpp"
 #include "support/TemporaryDirectory.hpp"
 #include "support/ZipArchives.hpp"
@@ -46,7 +47,7 @@ TEST_F(MountsServiceTest, AMountedPackageCoversTheAssetsOfTheApp) {
     fixture.frames(1);
     core::Engine& engine = fixture.engine();
     const auto mounts = engine.getClient<MountsClient>();
-    const HaylenHandle mount = mounts.add("castle-mod", mod.getClient(), 0);
+    const HaylenHandle mount = mounts.add("castle-mod", mod.getClient(), test::Owners::make(engine));
 
     // The asset of the mod covers the asset of the app, the other assets of the app stay, and listings merge both packages.
     const auto level = engine.getAssets().load<std::shared_ptr<const core::Json>>("json", "levels/one.json");
@@ -68,7 +69,7 @@ TEST_F(MountsServiceTest, AMountEndsWithItsOwner) {
     const auto lifetimes = engine.getClient<core::LifetimesClient>();
     const auto mounts = engine.getClient<MountsClient>();
     const HaylenOwner owner = lifetimes.create({});
-    static_cast<void>(mounts.add("castle-mod", mod.getClient(), owner));
+    mounts.add("castle-mod", mod.getClient(), owner);
     EXPECT_TRUE(engine.getPackage().assetExists("levels/three.json"));
 
     lifetimes.end(owner);
@@ -79,8 +80,8 @@ TEST_F(MountsServiceTest, AMountEndsWithItsOwner) {
 TEST_F(MountsServiceTest, RefusesAMountWithoutANameOrAPackage) {
     fixture.frames(1);
     const auto mounts = fixture.engine().getClient<MountsClient>();
-    EXPECT_THROW(static_cast<void>(mounts.add("", mod.getClient(), 0)), core::ContractError);
-    EXPECT_THROW(static_cast<void>(mounts.add("castle-mod", PackageClient(), 0)), core::ContractError);
+    EXPECT_THROW(mounts.add("", mod.getClient(), test::Owners::make(fixture.engine())), core::ContractError);
+    EXPECT_THROW(mounts.add("castle-mod", PackageClient(), test::Owners::make(fixture.engine())), core::ContractError);
     EXPECT_EQ(mod.getReleases(), 0);
 }
 
@@ -96,8 +97,8 @@ TEST_F(MountsServiceTest, AFolderAndAZipFileOfTheDiskCoverTheAssetsOfTheApp) {
 
     // The package mounted last covers the ones before it, and each one ends with its owner or its handle.
     const HaylenOwner owner = lifetimes.create({});
-    static_cast<void>(mounts.addPath(text(disk.getPath() / "castle"), owner));
-    const HaylenHandle archive = mounts.addPath(text(disk.getPath() / "island.zip"), 0);
+    mounts.addPath(text(disk.getPath() / "castle"), owner);
+    const HaylenHandle archive = mounts.addPath(text(disk.getPath() / "island.zip"), test::Owners::make(fixture.engine()));
     EXPECT_EQ(package.readAssetText("levels/one.json"), "zip");
     EXPECT_EQ(package.listAssets("levels"), (std::vector<std::string>{"levels/four.json", "levels/one.json", "levels/two.json"}));
     mounts.remove(archive);
@@ -106,9 +107,9 @@ TEST_F(MountsServiceTest, AFolderAndAZipFileOfTheDiskCoverTheAssetsOfTheApp) {
     EXPECT_EQ(package.readAssetText("levels/one.json"), R"({"name": "app"})");
 
     disk.write("notes.txt", "no package");
-    EXPECT_EQ(test::ContractFailure::codeOf([&] { static_cast<void>(mounts.addPath("mods/castle", 0)); }), "invalid");
-    EXPECT_EQ(test::ContractFailure::codeOf([&] { static_cast<void>(mounts.addPath(text(disk.getPath() / "missing"), 0)); }), "notFound");
-    EXPECT_EQ(test::ContractFailure::codeOf([&] { static_cast<void>(mounts.addPath(text(disk.getPath() / "notes.txt"), 0)); }), "failed");
+    EXPECT_EQ(test::ContractFailure::codeOf([&] { mounts.addPath("mods/castle", test::Owners::make(fixture.engine())); }), "invalid");
+    EXPECT_EQ(test::ContractFailure::codeOf([&] { mounts.addPath(text(disk.getPath() / "missing"), test::Owners::make(fixture.engine())); }), "notFound");
+    EXPECT_EQ(test::ContractFailure::codeOf([&] { mounts.addPath(text(disk.getPath() / "notes.txt"), test::Owners::make(fixture.engine())); }), "failed");
 }
 
 // A mod comes from someone else, so a link in its folder never hands the app a file of the machine.
@@ -126,7 +127,7 @@ TEST_F(MountsServiceTest, AFolderOfTheDiskFollowsNoLinkOutOfIt) {
 
     std::filesystem::create_symlink(disk.getPath() / "private/diary.txt", disk.getPath() / "castle/content/diary.txt");
     std::filesystem::create_symlink(disk.getPath() / "castle/content/real/map.txt", disk.getPath() / "castle/content/map.txt");
-    static_cast<void>(fixture.engine().getClient<MountsClient>().addPath(text(disk.getPath() / "castle"), 0));
+    fixture.engine().getClient<MountsClient>().addPath(text(disk.getPath() / "castle"), test::Owners::make(fixture.engine()));
 
     EXPECT_EQ(package.readAssetText("map.txt"), "map");
     for (const std::string leak : {"diary.txt", "leak/diary.txt"}) {

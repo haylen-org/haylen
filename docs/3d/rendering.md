@@ -1091,7 +1091,7 @@ class RadarView final {
         world = worlds.create(owner, {});
         haylen::graphics3d::RenderWorlds3DClient::Light light = worlds.getDefaultLight();
         light.direction = {0.0F, -1.0F, -0.5F};
-        static_cast<void>(worlds.addLight(world, light, owner));
+        worlds.addLight(world, light, owner);
         places = views.allocate(ships.size() * sizeof(Place));
     }
 

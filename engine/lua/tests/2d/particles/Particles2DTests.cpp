@@ -14,6 +14,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "support/LuaFixture.hpp"
+#include "support/Owners.hpp"
 #include "support/TestFiles.hpp"
 
 namespace haylen::lua::particles2d {
@@ -89,7 +90,7 @@ TEST(Particles2DTest, NamesTheModulesOfPluginsInTheOptionsOfAnEmitter) {
     // The engine keeps the entry until it stops, so the module outlives the fixture.
     Counter counter;
     test::LuaFixture fixture;
-    static_cast<void>(fixture.engine().getClient<haylen::particles2d::Modules2DClient>().add("test.counter", counter.getClient(), 0));
+    fixture.engine().getClient<haylen::particles2d::Modules2DClient>().add("test.counter", counter.getClient(), test::Owners::make(fixture.engine()));
 
     // clang-format off
     fixture.runLua(R"(

@@ -67,7 +67,7 @@ NativeOverlayClient NativeViews::openOverlay(std::uint32_t output) {
 // Java asks the factory of the plugin once the frame ended, so a view without a factory reports its failure through its events.
 NativeViewClient NativeViews::create(HaylenCallback events, const NativeViewsClient::Options& options) {
     if (!listening) {
-        Process::getCurrent().getEmbedding().listen(core::ContractCallback::make<core::EmbeddingClient::Report>(&NativeViews::hearPlayer), {});
+        Process::getCurrent().getEmbedding().listen(core::ContractCallback::make<core::EmbeddingClient::Report>(&NativeViews::hearPlayer), {.owner = Process::getCurrent().getKernel().getOwner()});
         listening = true;
     }
 

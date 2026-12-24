@@ -45,7 +45,7 @@ NativeViewClient PluginViews::create(HaylenCallback events, const NativeViewsCli
 
     // The child windows of the views take their places once a frame of the engine ended.
     if (layered && !listening) {
-        Process::getCurrent().getEmbedding().listen(core::ContractCallback::make<core::EmbeddingClient::Report>(&PluginViews::hearPlayer), {});
+        Process::getCurrent().getEmbedding().listen(core::ContractCallback::make<core::EmbeddingClient::Report>(&PluginViews::hearPlayer), {.owner = Process::getCurrent().getKernel().getOwner()});
         listening = true;
     }
 

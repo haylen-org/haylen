@@ -20,7 +20,7 @@ class StageHooksService final : public StageHooksProvider {
     // The scope whose stages take the hooks, which the engine makes once its services are in place.
     void setScope(PluginScope* value) noexcept;
 
-    [[nodiscard]] HaylenHandle add(std::string_view stage, const StageHooksClient::Placement& placement, StageHookClient hook, HaylenOwner owner) override;
+    HaylenHandle add(std::string_view stage, const StageHooksClient::Placement& placement, StageHookClient hook, HaylenOwner owner) override;
     void remove(HaylenHandle hook) override;
 
   private:

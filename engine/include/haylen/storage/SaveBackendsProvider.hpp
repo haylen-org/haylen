@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `ba6b365bc9092bdc54b0ef6a66461492ba4260fdcd17be37a157ec475b5222bf`.
+// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `d232c8d1cc8ebb1c136228a18c485de7ee94f0d0b1c8c3dcea41137d25cce254`.
 #pragma once
 
 #include <cstdint>
@@ -42,7 +42,7 @@ class SaveBackendsProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(std::string_view name, SaveBackendClient backend, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(std::string_view name, SaveBackendClient backend, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle backend) = 0;
     [[nodiscard]] virtual SaveBackendClient find(std::string_view name) = 0;
 
@@ -54,6 +54,7 @@ class SaveBackendsProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SaveBackendsClient::kName, "add", {}}, [&] {
             haylen::core::ContractArguments::require(backend, SaveBackendsClient::kName, "add", "backend");
+            haylen::core::ContractArguments::requireOwner(owner, SaveBackendsClient::kName, "add", "owner");
             *result = static_cast<SaveBackendsProvider*>(self)->add(haylen::core::ContractValues::fromC(name), SaveBackendClient(backend), owner);
         });
         // clang-format on

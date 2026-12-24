@@ -33,8 +33,8 @@ void RemoteFilesPlugin::start(core::Engine& engine) {
     const std::string refusal = storage.isAvailable() ? std::string() : std::string("The storage of the app is unavailable, so files of the network have no room for their caches.");
     files = std::make_shared<RemoteFiles>(RemoteFiles::Setup{.jobs = engine.getJobs(), .client = engine.getService<NetPlugin>().getHttp(), .owner = getLifetime(), .folder = refusal.empty() ? storage.getRoot() : std::filesystem::path(), .refusal = refusal, .waits = port::Contract::hasThreads()});
     const io::FileSystemsClient fileSystems(fileSystemsObject);
-    httpFiles = fileSystems.add("http", kId, RemoteFileSystem::lend(files), 0);
-    httpsFiles = fileSystems.add("https", kId, RemoteFileSystem::lend(files), 0);
+    fileSystems.add("http", kId, RemoteFileSystem::lend(files), getOwner());
+    fileSystems.add("https", kId, RemoteFileSystem::lend(files), getOwner());
 }
 
 void RemoteFilesPlugin::update(core::Engine&, const core::Plugin::StageContext&) {
@@ -46,9 +46,6 @@ void RemoteFilesPlugin::stop(core::Engine&) {
 
     // The work that waits for the bytes of a file holds that file, so the last update lets both go.
     files->update();
-    const io::FileSystemsClient fileSystems(fileSystemsObject);
-    fileSystems.remove(httpsFiles);
-    fileSystems.remove(httpFiles);
     files.reset();
 }
 

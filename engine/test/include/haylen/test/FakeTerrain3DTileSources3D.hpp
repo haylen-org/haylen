@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/terrain3d.json`, and the digest of the rest of the file is `59f1687cafe778fde20e8fdb5689334e33033bdf707ecc290e1925136f7f1ea8`.
+// The command "haylen engine contract" generates this file from `engine/contract/terrain3d.json`, and the digest of the rest of the file is `850dd19a35b867c40fd3df74befd3067121e07349aec5a2f94df6642e973a7bc`.
 #pragma once
 
 #include <functional>
@@ -20,7 +20,7 @@ class FakeTerrain3DTileSources3D final : public haylen::terrain3d::TileSources3D
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, haylen::terrain3d::TileSource3DClient source, HaylenOwner owner) override {
+    HaylenHandle add(std::string_view name, haylen::terrain3d::TileSource3DClient source, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(name, source, owner);

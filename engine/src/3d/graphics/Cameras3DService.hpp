@@ -42,7 +42,7 @@ class Cameras3DService final : public Cameras3DProvider {
     void release(HaylenHandle camera) override;
 
   private:
-    [[nodiscard]] HaylenHandle add(const Camera3D& camera, HaylenOwner owner);
+    HaylenHandle add(const Camera3D& camera, HaylenOwner owner);
 
     // Gives a camera the options that the contract hands over and leaves every other one as it is.
     void apply(const Cameras3DClient::Options& options, Camera3D& camera) const;

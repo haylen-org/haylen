@@ -25,7 +25,7 @@ class PropertyEditorsService final : public PropertyEditorsProvider {
         engine = &owner;
     }
 
-    [[nodiscard]] HaylenHandle add(const PropertyEditorsClient::Match& match, const core::Variant& cell, PropertyEditorClient editor, HaylenOwner owner) override;
+    HaylenHandle add(const PropertyEditorsClient::Match& match, const core::Variant& cell, PropertyEditorClient editor, HaylenOwner owner) override;
     void remove(HaylenHandle editor) override;
 
   private:

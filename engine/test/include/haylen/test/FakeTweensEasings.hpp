@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `6b4fd00648ac2e05b9e7b0c0c746cd04c75fced15a65b9b63c8b3c5f8a4aa17e`.
+// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `3ebb4557ee140278119c3a3bbc0fa819d65088f24cca2d45dd80463dab4636b6`.
 #pragma once
 
 #include <functional>
@@ -20,7 +20,7 @@ class FakeTweensEasings final : public haylen::tweens::EasingsProvider {
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, haylen::tweens::EasingClient easing, HaylenOwner owner) override {
+    HaylenHandle add(std::string_view name, haylen::tweens::EasingClient easing, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(name, easing, owner);

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `7651e633ca6e2ed658007e7f1e9b0b3b83e904f7c484b7a59bf2a8782b8ff4c5`.
+// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `bd67dd77098536acf81d158af0f771825917b81ad01b55700b41ccb6026d99cc`.
 #pragma once
 
 #include <cstdint>
@@ -42,7 +42,7 @@ class SceneTypesProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(std::string_view name, SceneTypeClient type, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(std::string_view name, SceneTypeClient type, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle type) = 0;
 
   protected:
@@ -53,6 +53,7 @@ class SceneTypesProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SceneTypesClient::kName, "add", {}}, [&] {
             haylen::core::ContractArguments::require(type, SceneTypesClient::kName, "add", "type");
+            haylen::core::ContractArguments::requireOwner(owner, SceneTypesClient::kName, "add", "owner");
             *result = static_cast<SceneTypesProvider*>(self)->add(haylen::core::ContractValues::fromC(name), SceneTypeClient(type), owner);
         });
         // clang-format on

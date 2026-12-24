@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `f65ae93200c876fa20a723585ba963a0a285784a35cc7350dd3be8b31b3e96e8`.
+// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `e72ad42ac6dd107aeae6e74831a62a63322915d21c20f60400f80e2faee7edda`.
 #pragma once
 
 #include <cstdint>
@@ -42,7 +42,7 @@ class InterpolatorsProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(std::string_view name, InterpolatorClient interpolator, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(std::string_view name, InterpolatorClient interpolator, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle interpolator) = 0;
 
   protected:
@@ -53,6 +53,7 @@ class InterpolatorsProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, InterpolatorsClient::kName, "add", {}}, [&] {
             haylen::core::ContractArguments::require(interpolator, InterpolatorsClient::kName, "add", "interpolator");
+            haylen::core::ContractArguments::requireOwner(owner, InterpolatorsClient::kName, "add", "owner");
             *result = static_cast<InterpolatorsProvider*>(self)->add(haylen::core::ContractValues::fromC(name), InterpolatorClient(interpolator), owner);
         });
         // clang-format on

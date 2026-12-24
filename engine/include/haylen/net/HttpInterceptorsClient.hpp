@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `31a7967b288822d1d01e16fbf15b733d66a4edcf2795d9cab6fd7856e03261df`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `779b33f8c60c2b270e79773079df6c9328d6ff179274b4d88aa52fc0c200b3a7`.
 #pragma once
 
 #include <cstdint>
@@ -27,7 +27,7 @@ class HttpInterceptorsClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, HttpInterceptorClient interceptor, HaylenOwner owner) const {
+    HaylenHandle add(std::string_view name, HttpInterceptorClient interceptor, HaylenOwner owner) const {
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->add(self, haylen::core::ContractValues::toC(name), interceptor.getObject(), owner, &result, failure.getError());

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `53918beb2aac660ee43188e78556c9e838db7c045d72d68585366dae38c5a534`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `629c3c76193b7e38a35d7fa85294031c15e93e7214cac128729521b68d350fdf`.
 #pragma once
 
 #include <cstdint>
@@ -42,7 +42,7 @@ class DeviceRequestsProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(DeviceRequesterClient requester, std::string_view name, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(DeviceRequesterClient requester, std::string_view name, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle requester) = 0;
 
   protected:
@@ -53,6 +53,7 @@ class DeviceRequestsProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, DeviceRequestsClient::kName, "add", {}}, [&] {
             haylen::core::ContractArguments::require(requester, DeviceRequestsClient::kName, "add", "requester");
+            haylen::core::ContractArguments::requireOwner(owner, DeviceRequestsClient::kName, "add", "owner");
             *result = static_cast<DeviceRequestsProvider*>(self)->add(DeviceRequesterClient(requester), haylen::core::ContractValues::fromC(name), owner);
         });
         // clang-format on

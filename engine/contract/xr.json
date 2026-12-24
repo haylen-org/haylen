@@ -1147,11 +1147,12 @@
         {
           "name": "add",
           "documentation": "Adds a runtime under an owner, whose end removes it.",
+          "registration": "service",
           "thread": "frame",
           "errors": ["invalid", "stale"],
           "parameters": [
             {"name": "runtime", "type": "object<Runtime>", "documentation": "The runtime, which stays valid while it is added."},
-            {"name": "owner", "type": "owner", "documentation": "The owner of the runtime, or 0 for a runtime that stays until it is removed."}
+            {"name": "owner", "type": "owner", "documentation": "The owner of the runtime."}
           ],
           "returns": {"type": "handle<Runtime>", "documentation": "The handle of the runtime, which `remove` takes."}
         },
@@ -1173,11 +1174,12 @@
         {
           "name": "add",
           "documentation": "Adds an extension under an owner, whose end removes it.",
+          "registration": "service",
           "thread": "frame",
           "errors": ["invalid", "stale"],
           "parameters": [
             {"name": "extension", "type": "object<Extension>", "documentation": "The extension, which stays valid while it is added."},
-            {"name": "owner", "type": "owner", "documentation": "The owner of the extension, or 0 for an extension that stays until it is removed."}
+            {"name": "owner", "type": "owner", "documentation": "The owner of the extension."}
           ],
           "returns": {"type": "handle<Extension>", "documentation": "The handle of the extension, which `remove` takes."}
         },
@@ -1512,6 +1514,7 @@
         {
           "name": "addAnchor",
           "documentation": "Fixes a place of the space of the session to the world, such as where a hit test met the floor, and returns its number, which `listAnchors` lists it under. A runtime that tracks no anchors keeps it where it is. It fails with `invalid` for a pose without a finite position and a turn of length 1 and for more anchors than a session holds, and with `unsupported` while the session does not run.",
+          "registration": "object",
           "thread": "frame",
           "errors": ["invalid", "stale", "unsupported"],
           "parameters": [
@@ -1534,6 +1537,7 @@
         {
           "name": "addHitTest",
           "documentation": "Casts a ray into the world around the person in every frame from the next one on, such as from the middle of the screen of a phone. It fails with `unsupported` for a runtime that finds no surfaces of the world and while the session does not run, and with `invalid` for a ray without a length, for no kind and for more hit tests than a session holds.",
+          "registration": "object",
           "thread": "frame",
           "errors": ["invalid", "stale", "unsupported"],
           "parameters": [

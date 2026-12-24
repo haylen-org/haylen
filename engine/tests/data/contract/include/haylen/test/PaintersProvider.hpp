@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/tests/data/contract/description/test.json`, and the digest of the rest of the file is `5bb52fb5d5a4cb28c64619fc08039ef59b9d634a30c2d3aba722470f18b38e06`.
+// The command "haylen engine contract" generates this file from `engine/tests/data/contract/description/test.json`, and the digest of the rest of the file is `072a198f3c8fd9e80f46fc8e6e30f3cdda94e6337fdb659eb69b7de7e13a3634`.
 #pragma once
 
 #include <cstdint>
@@ -43,7 +43,7 @@ class PaintersProvider {
     }
 
     [[nodiscard]] virtual PaintersClient::Record getRecord() = 0;
-    [[nodiscard]] virtual HaylenHandle add(PainterClient painter, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(PainterClient painter, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle painter) = 0;
     [[nodiscard]] virtual std::uint32_t paintAll(std::uint32_t strokes, std::string_view label) = 0;
 
@@ -59,6 +59,7 @@ class PaintersProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PaintersClient::kName, "add", {}}, [&] {
             haylen::core::ContractArguments::require(painter, PaintersClient::kName, "add", "painter");
+            haylen::core::ContractArguments::requireOwner(owner, PaintersClient::kName, "add", "owner");
             *result = static_cast<PaintersProvider*>(self)->add(PainterClient(painter), owner);
         });
         // clang-format on

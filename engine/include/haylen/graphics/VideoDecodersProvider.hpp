@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `6e21036615ca040fe5f144e01e40264101b83d43625056164acbd5f9124d414f`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `3bfaf9a6354a3e9fbabdaa4d6cbfc0c4246ede56ce285299a83329e52536ee69`.
 #pragma once
 
 #include <cstdint>
@@ -44,7 +44,7 @@ class VideoDecodersProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(VideoDecoderClient decoder, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(VideoDecoderClient decoder, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle decoder) = 0;
     [[nodiscard]] virtual haylen::platform::VideoReaderClient open(haylen::io::PackageReaderClient file, std::string_view path) = 0;
 
@@ -56,6 +56,7 @@ class VideoDecodersProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, VideoDecodersClient::kName, "add", {}}, [&] {
             haylen::core::ContractArguments::require(decoder, VideoDecodersClient::kName, "add", "decoder");
+            haylen::core::ContractArguments::requireOwner(owner, VideoDecodersClient::kName, "add", "owner");
             *result = static_cast<VideoDecodersProvider*>(self)->add(VideoDecoderClient(decoder), owner);
         });
         // clang-format on

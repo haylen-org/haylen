@@ -4806,7 +4806,7 @@ TEST_F(Renderer3DTest, RunsOnlyTheConnectedEffectsThatItsCameraNames) {
     EXPECT_EQ(refusal, "No effect of 3D views has the name \"missing\". Add the effect with \"addEffect\" before a camera names it.");
 
     std::optional<core::LifetimeSource> owner{std::in_place};
-    static_cast<void>(getRenderer().addEffect("missing", effect, owner->getLifetime()));
+    getRenderer().addEffect("missing", effect, owner->getLifetime());
     EXPECT_THROW(static_cast<void>(getRenderer().addEffect("missing", effect)), std::invalid_argument);
     refusal.clear();
     fixture.frames(1);

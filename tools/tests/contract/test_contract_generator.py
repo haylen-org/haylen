@@ -129,6 +129,49 @@ class ContractGeneratorTest:
             'The file `broken.json` names a parameter of the function "Things.close" "code", which the generated client of a function that fails keeps for its own values. Give the parameter another name.',
         ]
 
+    def test_a_registration_says_what_it_belongs_to_and_only_one_in_a_service_needs_an_owner(self, tmp_path):
+        owner = {"name": "owner", "type": "owner", "documentation": "The owner."}
+        shape = {"name": "shape", "type": "handle<Shape>", "documentation": "The shape."}
+        moved = {"name": "moved", "type": "callback<Point>", "documentation": "The listener."}
+        returned = {"type": "handle<Entry>", "documentation": "The entry."}
+        function = {"documentation": "Registers.", "thread": "frame", "errors": ["invalid", "stale"], "returns": returned}
+        document = ContractFixture.document()
+        document["services"][0]["functions"] = [
+            {**function, "name": "add", "registration": "service", "parameters": [moved, owner]},
+            {**function, "name": "listen", "registration": "object", "parameters": [shape, moved, owner]},
+            {**function, "name": "createEntry", "parameters": [owner, {"name": "options", "type": "struct<Point>", "documentation": "The options."}], "errors": ["invalid", "stale", "unsupported"]},
+        ]
+        description = ContractFixture.description(tmp_path, [document])
+        assert ContractRules(description).problems() == []
+        layer = CppLayerWriter(description).files(description.contexts[0][1])
+        client, provider = (layer[f"haylen/test/Shapes{kind}.hpp"] for kind in ("Client", "Provider"))
+        assert "    HaylenHandle add(HaylenCallback moved, HaylenOwner owner) const {" in client
+        assert "    HaylenHandle listen(HaylenHandle shape, HaylenCallback moved, HaylenOwner owner) const {" in client
+        assert "    [[nodiscard]] HaylenHandle createEntry(HaylenOwner owner, const ShapesClient::Point& options) const {" in client
+        assert "    virtual HaylenHandle add(HaylenCallback moved, HaylenOwner owner) = 0;" in provider
+        assert provider.count("ContractArguments::requireOwner(") == 1
+        assert 'ContractArguments::requireOwner(owner, ShapesClient::kName, "add", "owner");' in provider
+
+    def test_a_registration_whose_key_does_not_fit_its_parameters_is_refused(self, tmp_path):
+        owner = {"name": "owner", "type": "owner", "documentation": "The owner."}
+        shape = {"name": "shape", "type": "handle<Shape>", "documentation": "The shape."}
+        function = {"documentation": "Registers.", "thread": "frame", "errors": ["invalid", "stale"]}
+        document = ContractFixture.document()
+        document["services"][0]["functions"] = [
+            {**function, "name": "add", "parameters": [owner]},
+            {**function, "name": "addPart", "registration": "service", "parameters": [shape, owner]},
+            {**function, "name": "listen", "registration": "object", "parameters": [owner]},
+            {**function, "name": "find", "registration": "service", "parameters": [owner]},
+            {**function, "name": "addLate", "registration": "service", "errors": ["stale"], "parameters": [owner]},
+        ]
+        assert ContractRules(ContractFixture.description(tmp_path, [document])).problems() == [
+            'The file `test.json` describes the function "Shapes.add", which registers something under an owner, without the key "registration". Add it with "object" for something that belongs to the object that the first parameter names and ends with it, or with "service" for something that only its owner ends.',
+            'The file `test.json` gives the function "Shapes.addPart" the registration "service", but its first parameter "shape" names the object that it belongs to. Give the registration "object".',
+            'The file `test.json` gives the function "Shapes.listen" the registration "object", but its first parameter names no object. Take the handle of the object first, or give the registration "service".',
+            'The file `test.json` gives the function "Shapes.find" the key "registration", but it takes no owner under the name of a registration. Remove the key, or name the function `add`, `listen` or `replace` and take the owner.',
+            'The file `test.json` describes the function "Shapes.addLate", which registers something under an owner, without the errors "invalid" and "stale". A call without an owner that it needs fails with the first and one with an owner that has ended with the second, so add both to its errors.',
+        ]
+
     def test_a_description_that_breaks_its_schema_names_the_file(self, tmp_path):
         folder = ContractFixture.folder(tmp_path, [{"context": "Wrong", "documentation": "A context."}])
         with pytest.raises(InvalidManifestError) as raised:

@@ -382,7 +382,7 @@ int AssetsBinding::addPackage(lua_State* L) {
     HaylenOwner owner = 0;
     haylen::core::Connection connection = lua::ContractValues::makeOwner(L, listener.owner, owner);
     try {
-        static_cast<void>(lua::Runtime::getEngine(L).findClient<haylen::io::MountsClient>().addPath(path, owner));
+        lua::Runtime::getEngine(L).findClient<haylen::io::MountsClient>().addPath(path, owner);
     } catch (...) {
         connection.disconnect();
         throw;

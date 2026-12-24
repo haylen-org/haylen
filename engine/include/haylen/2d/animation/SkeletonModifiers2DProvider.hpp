@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `0e57425cbd5af86babc5808c8f4511c6519fdf3a9da2188a6aabff54d53488f5`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `e01205049b3dd195d32cefa323d27c960ba60526b077aafd2218c84fa4e6bccb`.
 #pragma once
 
 #include <cstdint>
@@ -42,7 +42,7 @@ class SkeletonModifiers2DProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(std::string_view name, SkeletonModifier2DClient modifier, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(std::string_view name, SkeletonModifier2DClient modifier, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle modifier) = 0;
 
   protected:
@@ -53,6 +53,7 @@ class SkeletonModifiers2DProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SkeletonModifiers2DClient::kName, "add", {}}, [&] {
             haylen::core::ContractArguments::require(modifier, SkeletonModifiers2DClient::kName, "add", "modifier");
+            haylen::core::ContractArguments::requireOwner(owner, SkeletonModifiers2DClient::kName, "add", "owner");
             *result = static_cast<SkeletonModifiers2DProvider*>(self)->add(haylen::core::ContractValues::fromC(name), SkeletonModifier2DClient(modifier), owner);
         });
         // clang-format on

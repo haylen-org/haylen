@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `2d8179e0b5c0d622afe5f1d6ca004eedc5c454acca9ee8ffd1299b622891d464`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `9627f4568fece21832461eeaedff82c9fa2c44edb2004217eb7cebbd25ea2bc1`.
 #pragma once
 
 #include <lua.hpp>
@@ -23,7 +23,7 @@ class ScriptedGlyphSetsProvider final : public haylen::input::GlyphSetsProvider,
         return getObject();
     }
 
-    [[nodiscard]] HaylenHandle add(haylen::input::GlyphSetClient set, HaylenOwner owner) override {
+    HaylenHandle add(haylen::input::GlyphSetClient set, HaylenOwner owner) override {
         haylen::lua::ContractValues::Lent lent;
         HaylenHandle result{};
         // clang-format off

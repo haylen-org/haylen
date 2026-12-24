@@ -199,7 +199,7 @@ class PackedPoints final : public haylen::gltf::ExtensionReader3DProvider {
 
 void StudioPlugin::start(haylen::core::Engine&) {
     const haylen::gltf::Extensions3DClient extensions(extensionsObject);
-    static_cast<void>(extensions.add("STUDIO_packed_points", packedPoints.getClient(), owner));
+    extensions.add("STUDIO_packed_points", packedPoints.getClient(), owner);
 }
 ```
 

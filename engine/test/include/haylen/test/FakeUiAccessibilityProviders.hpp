@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `bcd64ad6dde858577beccafd90a42e7d878fab5b4ff713b2c9d35bd0b8622af1`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `fc04403f9677bc25b880925312bb6ba34c73caa3aec54e33e3c72549a8a7210f`.
 #pragma once
 
 #include <functional>
@@ -20,7 +20,7 @@ class FakeUiAccessibilityProviders final : public haylen::ui::AccessibilityProvi
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(std::string_view label, haylen::ui::AccessibilityProviderClient provider, HaylenOwner owner) override {
+    HaylenHandle add(std::string_view label, haylen::ui::AccessibilityProviderClient provider, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(label, provider, owner);

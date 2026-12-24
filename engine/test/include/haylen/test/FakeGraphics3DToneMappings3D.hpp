@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `4cad7d7af984a6c6bb6efe6fd181a71b12926fcc1d2a96a55cc05a68a0d176e3`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `34c76ea5bf47574023feac95c5f1d1fc68eae7bb41afed6b314d082394148660`.
 #pragma once
 
 #include <functional>
@@ -20,7 +20,7 @@ class FakeGraphics3DToneMappings3D final : public haylen::graphics3d::ToneMappin
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, std::span<const std::byte> shader, HaylenOwner owner) override {
+    HaylenHandle add(std::string_view name, std::span<const std::byte> shader, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(name, shader, owner);

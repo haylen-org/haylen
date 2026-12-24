@@ -1578,7 +1578,7 @@
           "name": "FullscreenRequest",
           "documentation": "A request of fullscreen on or off, at the mode that the desktop runs in.",
           "fields": [
-            {"name": "owner", "type": "owner", "documentation": "The owner whose end ends the request, or 0 for a request that lasts until it is removed."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end ends the request."},
             {"name": "fullscreen", "type": "bool", "documentation": "Whether the window covers its display."}
           ]
         },
@@ -1586,7 +1586,7 @@
           "name": "MouseModeRequest",
           "documentation": "A request of a mode of the mouse.",
           "fields": [
-            {"name": "owner", "type": "owner", "documentation": "The owner whose end ends the request, or 0 for a request that lasts until it is removed."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end ends the request."},
             {"name": "mode", "type": "enum<Window.MouseMode>", "documentation": "The mode."},
             {"name": "raw", "type": "bool", "documentation": "Whether the mode `locked` reports the counts of the device without the acceleration of the system, which only the mode `locked` takes."}
           ]
@@ -1595,7 +1595,7 @@
           "name": "CursorRequest",
           "documentation": "A request of the cursor over the window.",
           "fields": [
-            {"name": "owner", "type": "owner", "documentation": "The owner whose end ends the request, or 0 for a request that lasts until it is removed."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end ends the request."},
             {"name": "cursor", "type": "enum<Window.Cursor>", "documentation": "The cursor."}
           ]
         },
@@ -1603,7 +1603,7 @@
           "name": "OrientationLockRequest",
           "documentation": "A request of a lock of the orientation of the screen.",
           "fields": [
-            {"name": "owner", "type": "owner", "documentation": "The owner whose end ends the request, or 0 for a request that lasts until it is removed."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end ends the request."},
             {"name": "orientation", "type": "enum<DeviceScreen.Orientation>", "documentation": "The orientations that the screen keeps, or `any` to let it turn freely while the request lasts."}
           ]
         },
@@ -1611,7 +1611,7 @@
           "name": "StatusBarRequest",
           "documentation": "A request of how the status bar shows.",
           "fields": [
-            {"name": "owner", "type": "owner", "documentation": "The owner whose end ends the request, or 0 for a request that lasts until it is removed."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end ends the request."},
             {"name": "statusBar", "type": "enum<DeviceScreen.StatusBar>", "documentation": "How the status bar shows."}
           ]
         },
@@ -1619,14 +1619,14 @@
           "name": "KeepScreenOnRequest",
           "documentation": "A request that keeps the screen on and its saver away while the app shows.",
           "fields": [
-            {"name": "owner", "type": "owner", "documentation": "The owner whose end ends the request, or 0 for a request that lasts until it is removed."}
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end ends the request."}
           ]
         },
         {
           "name": "FrameRateRequest",
           "documentation": "A request of a frame rate.",
           "fields": [
-            {"name": "owner", "type": "owner", "documentation": "The owner whose end ends the request, or 0 for a request that lasts until it is removed."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end ends the request."},
             {"name": "framesPerSecond", "type": "i32", "documentation": "The frames per second, from 0 for a frame at every refresh of the display up to 1000."}
           ]
         }
@@ -1635,6 +1635,7 @@
         {
           "name": "addFullscreen",
           "documentation": "Adds a request of fullscreen, and answers once on the frame thread, during the call or at a later frame, with `granted` once the window applied what the requests combine to, or with the state and the sentence that say why it did not, such as a browser that goes fullscreen only shortly after an input of the person.",
+          "registration": "service",
           "thread": "frame",
           "errors": ["invalid", "stale", "unsupported"],
           "parameters": [
@@ -1646,6 +1647,7 @@
         {
           "name": "addMouseMode",
           "documentation": "Adds a request of a mode of the mouse, and answers like `addFullscreen`, with `unsupported` and the sentence that says why for a mode that the platform cannot keep, such as a phone without a pointer that an app controls.",
+          "registration": "service",
           "thread": "frame",
           "errors": ["invalid", "stale", "unsupported"],
           "parameters": [
@@ -1657,6 +1659,7 @@
         {
           "name": "addCursor",
           "documentation": "Adds a request of the cursor over the window, which shows at once.",
+          "registration": "service",
           "thread": "frame",
           "errors": ["invalid", "stale", "unsupported"],
           "parameters": [
@@ -1667,6 +1670,7 @@
         {
           "name": "addOrientationLock",
           "documentation": "Adds a request of an orientation lock, and answers like `addFullscreen`, with `granted` once the window turned to an orientation of the lock, or with `unsupported` and the sentence that says why where the system keeps the orientation of the window itself.",
+          "registration": "service",
           "thread": "frame",
           "errors": ["invalid", "stale", "unsupported"],
           "parameters": [
@@ -1678,6 +1682,7 @@
         {
           "name": "addStatusBar",
           "documentation": "Adds a request of how the status bar shows, which applies at once where the platform has a status bar.",
+          "registration": "service",
           "thread": "frame",
           "errors": ["invalid", "stale", "unsupported"],
           "parameters": [
@@ -1688,6 +1693,7 @@
         {
           "name": "addKeepScreenOn",
           "documentation": "Adds a request that keeps the screen on, and answers like `addFullscreen`, with `denied` where a browser refuses its wake lock, such as for a page that hides.",
+          "registration": "service",
           "thread": "frame",
           "errors": ["invalid", "stale", "unsupported"],
           "parameters": [
@@ -1699,6 +1705,7 @@
         {
           "name": "addFrameRate",
           "documentation": "Adds a request of a frame rate, which the window runs at from the next frame while no faster rate is asked for.",
+          "registration": "service",
           "thread": "frame",
           "errors": ["invalid", "stale", "unsupported"],
           "parameters": [
@@ -2650,13 +2657,14 @@
         {
           "name": "add",
           "documentation": "Makes the view of the plugin with the maker until it is removed or its owner ends. Fails with `invalid` for an empty plugin or view, or a view that another maker makes.",
+          "registration": "service",
           "thread": "frame",
           "errors": ["invalid", "stale", "unsupported"],
           "parameters": [
             {"name": "plugin", "type": "string", "documentation": "The id of the plugin."},
             {"name": "view", "type": "string", "documentation": "The name of the view in the plugin."},
             {"name": "maker", "type": "object<NativeViewMaker>", "documentation": "The maker."},
-            {"name": "owner", "type": "owner", "documentation": "The owner of the maker, or 0 for a maker that stays until it is removed."}
+            {"name": "owner", "type": "owner", "documentation": "The owner of the maker."}
           ],
           "returns": {"type": "handle<NativeViewMaker>", "documentation": "The handle of the maker, which `remove` takes."}
         },
@@ -2973,12 +2981,13 @@
         {
           "name": "listen",
           "documentation": "Listens to the events of a name, such as `camera.frameReady`, from the native parts and the engine parts of plugins. The first listener of a name hears the retained events that wait for it.",
+          "registration": "service",
           "thread": "frame",
           "errors": ["invalid", "stale"],
           "parameters": [
             {"name": "event", "type": "string", "documentation": "The name of the event."},
             {"name": "listener", "type": "callback<Event>", "documentation": "Hears each event on the frame thread."},
-            {"name": "owner", "type": "owner", "documentation": "The owner whose end removes the listener, or 0 for a listener that lasts as long as the app."}
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end removes the listener."}
           ],
           "returns": {"type": "handle<Listener>", "documentation": "The handle of the listener, which `removeListener` takes."}
         },
@@ -3269,11 +3278,12 @@
         {
           "name": "listen",
           "documentation": "Listens to the messages of the app around this one, which arrive at the start of a frame.",
+          "registration": "service",
           "thread": "frame",
           "errors": ["invalid", "stale", "unsupported"],
           "parameters": [
             {"name": "listener", "type": "callback<Message>", "documentation": "Hears each message on the frame thread."},
-            {"name": "owner", "type": "owner", "documentation": "The owner whose end removes the listener, or 0 for a listener that lasts as long as this app."}
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end removes the listener."}
           ],
           "returns": {"type": "handle<Listener>", "documentation": "The handle of the listener, which `removeListener` takes."}
         },
@@ -3297,12 +3307,13 @@
         {
           "name": "add",
           "documentation": "Answers the calls of the method with the handler until it is removed or its owner ends. Fails with `invalid` for an empty method or a method that another handler answers.",
+          "registration": "service",
           "thread": "frame",
           "errors": ["invalid", "stale"],
           "parameters": [
             {"name": "method", "type": "string", "documentation": "The method, such as `device-camera.scan`."},
             {"name": "handler", "type": "object<BridgeHandler>", "documentation": "The handler."},
-            {"name": "owner", "type": "owner", "documentation": "The owner of the handler, or 0 for a handler that stays until it is removed."}
+            {"name": "owner", "type": "owner", "documentation": "The owner of the handler."}
           ],
           "returns": {"type": "handle<BridgeHandler>", "documentation": "The handle of the handler, which `remove` takes."}
         },
@@ -3336,13 +3347,14 @@
         {
           "name": "add",
           "documentation": "Hands the changed files of the folder, of the extension or of both to the handler until it is removed or its owner ends. Fails with `invalid` for neither a folder nor an extension, a folder outside the source and the content of the app and its plugins and an extension without its dot.",
+          "registration": "service",
           "thread": "frame",
           "errors": ["invalid", "stale"],
           "parameters": [
             {"name": "folder", "type": "string", "documentation": "The folder of the package whose files the handler takes, `source` or `content` of the app or of a plugin or a folder inside one of them, such as `source/scripts`, or an empty text for the files of all of them."},
             {"name": "extension", "type": "string", "documentation": "The extension of the files that the handler takes with its dot, such as `.cs`, or an empty text for every file of the folder."},
             {"name": "handler", "type": "object<ReloadHandler>", "documentation": "The handler."},
-            {"name": "owner", "type": "owner", "documentation": "The owner of the handler, or 0 for a handler that stays until it is removed."}
+            {"name": "owner", "type": "owner", "documentation": "The owner of the handler."}
           ],
           "returns": {"type": "handle<ReloadHandler>", "documentation": "The handle of the handler, which `remove` takes."}
         },
@@ -3399,13 +3411,14 @@
         {
           "name": "add",
           "documentation": "Opens the screen of the plugin with the opener until it is removed or its owner ends. Fails with `invalid` for an empty plugin or screen, or a screen that another opener opens.",
+          "registration": "service",
           "thread": "frame",
           "errors": ["invalid", "stale"],
           "parameters": [
             {"name": "plugin", "type": "string", "documentation": "The id of the plugin."},
             {"name": "screen", "type": "string", "documentation": "The name of the screen in the plugin."},
             {"name": "opener", "type": "object<ScreenOpener>", "documentation": "The opener."},
-            {"name": "owner", "type": "owner", "documentation": "The owner of the opener, or 0 for an opener that stays until it is removed."}
+            {"name": "owner", "type": "owner", "documentation": "The owner of the opener."}
           ],
           "returns": {"type": "handle<ScreenOpener>", "documentation": "The handle of the opener, which `remove` takes."}
         },
@@ -4048,11 +4061,12 @@
         {
           "name": "add",
           "documentation": "Shows the hook every message of the queue of the window until it is removed or its owner ends.",
+          "registration": "service",
           "thread": "frame",
           "errors": ["invalid", "stale", "unsupported"],
           "parameters": [
             {"name": "hook", "type": "object<WindowsMessageHook>", "documentation": "The hook."},
-            {"name": "owner", "type": "owner", "documentation": "The owner of the hook, or 0 for a hook that stays until it is removed."}
+            {"name": "owner", "type": "owner", "documentation": "The owner of the hook."}
           ],
           "returns": {"type": "handle<WindowsMessageHook>", "documentation": "The handle of the hook, which `remove` takes."}
         },

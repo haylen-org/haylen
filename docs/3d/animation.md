@@ -559,7 +559,7 @@ class Drift final : public haylen::animation3d::SkeletonModifier3DProvider {
 
 void StudioPlugin::start(haylen::core::Engine&) {
     const haylen::animation3d::SkeletonModifiers3DClient modifiers(modifiersObject);
-    static_cast<void>(modifiers.add("studio.drift", drift.getClient(), owner));
+    modifiers.add("studio.drift", drift.getClient(), owner);
 }
 ```
 

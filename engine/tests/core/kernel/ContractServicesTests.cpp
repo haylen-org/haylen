@@ -68,6 +68,7 @@
 #include "support/AllocationTracker.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/LogListener.hpp"
+#include "support/Owners.hpp"
 #include "support/TemporaryDirectory.hpp"
 #include "support/TestApplication.hpp"
 #include "support/TestPaths.hpp"
@@ -504,7 +505,7 @@ TEST_F(ContractServicesTest, ReportsAListenerOfALibraryThatThrows) {
 
     Fixture fixture(nullptr, {});
     Engine& engine = fixture.engine();
-    find<EventsClient>(engine).listen(engine.getTypes().get<Engine::AppBackground>().getId(), listener, {.owner = 0, .priority = 0, .channel = "", .next = nullptr});
+    find<EventsClient>(engine).listen(engine.getTypes().get<Engine::AppBackground>().getId(), listener, {.owner = test::Owners::make(engine), .priority = 0, .channel = "", .next = nullptr});
     engine.handleEvent({.type = platform::Event::Type::Suspended});
     ASSERT_NE(engine.getError(), nullptr);
     EXPECT_STREQ(engine.getError()->what(), "The listener of the library failed.");
@@ -586,7 +587,7 @@ TEST_F(ContractServicesTest, CallsTheEndOfAnOwnerOnceAndReleasesItsCallback) {
 
     // A callback that fails inside the end of its owner reaches the frame as an error of the engine.
     const HaylenOwner failing = lifetimes.create({.parent = 0, .next = nullptr});
-    static_cast<void>(lifetimes.addEndAction(failing, ContractCallback::make<LifetimesClient::Ended>([](const LifetimesClient::Ended&) { throw std::runtime_error("The end of the owner failed."); })));
+    lifetimes.addEndAction(failing, ContractCallback::make<LifetimesClient::Ended>([](const LifetimesClient::Ended&) { throw std::runtime_error("The end of the owner failed."); }));
     lifetimes.end(failing);
     fixture.frames(1);
     ASSERT_NE(engine.getError(), nullptr);
@@ -895,7 +896,7 @@ TEST_F(ContractServicesTest, AllocatesNothingForTheEventsOfPluginsThatRepeatEver
     // clang-format off
     events.listen(ticked, ContractCallback::make<EventsClient::Delivery>([&types, count, &last](const EventsClient::Delivery& delivery) {
         last = types.read(delivery.event, count).getInteger();
-    }), {.owner = 0, .priority = 0, .channel = "", .next = nullptr});
+    }), {.owner = test::Owners::make(engine), .priority = 0, .channel = "", .next = nullptr});
     // clang-format on
     fixture.frames(10);
 

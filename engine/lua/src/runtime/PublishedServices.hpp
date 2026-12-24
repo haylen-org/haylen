@@ -29,7 +29,7 @@ class PublishedServices final : public ServicesProvider {
     // Takes the lifetimes of the kernel, whose owners end the services of plugins.
     void start(haylen::core::LifetimesClient lifetimes);
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, ServiceClient service, HaylenOwner owner) override;
+    HaylenHandle add(std::string_view name, ServiceClient service, HaylenOwner owner) override;
     void remove(HaylenHandle service) override;
 
     // Publishes the table of a Lua plugin under the name, and returns the key that `removeTable` takes. Throws `std::invalid_argument` for a name that `add` refuses.

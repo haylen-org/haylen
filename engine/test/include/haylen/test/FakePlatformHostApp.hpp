@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `f504904ff3475825e527ad0731f51098b43420d293ae709347a4d1927e7615cb`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `abe32acf5851bb19c4eee4072c888b38bafb632a442334e8143f31b38395af52`.
 #pragma once
 
 #include <functional>
@@ -29,7 +29,7 @@ class FakePlatformHostApp final : public haylen::platform::HostAppProvider {
         }
     }
 
-    [[nodiscard]] HaylenHandle listen(HaylenCallback listener, HaylenOwner owner) override {
+    HaylenHandle listen(HaylenCallback listener, HaylenOwner owner) override {
         calls.emplace_back("listen");
         if (answers.listen) {
             return answers.listen(listener, owner);

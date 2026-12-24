@@ -37,7 +37,7 @@ class Backends2DService final : public Backends2DProvider {
     // Removes the backends that plugins added once the plugin stops.
     void stop() noexcept;
 
-    [[nodiscard]] HaylenHandle add(Backend2DClient backend, HaylenOwner owner) override;
+    HaylenHandle add(Backend2DClient backend, HaylenOwner owner) override;
     void remove(HaylenHandle backend) override;
     [[nodiscard]] Backend2DClient find(std::string_view name) override;
 

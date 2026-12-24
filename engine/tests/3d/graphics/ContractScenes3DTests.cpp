@@ -98,17 +98,17 @@ TEST_F(ContractScenes3DTest, AnOwnerThatEndedPlacesNothingInTheWorld) {
     options.materials = materials;
 
     const HaylenOwner owner = lifetimes.create({});
-    static_cast<void>(worlds.addMesh(world, mesh, math::Mat4::identity(), options, owner));
-    static_cast<void>(worlds.addLight(world, worlds.getDefaultLight(), owner));
+    worlds.addMesh(world, mesh, math::Mat4::identity(), options, owner);
+    worlds.addLight(world, worlds.getDefaultLight(), owner);
     static_cast<void>(worlds.holdLoading(world, owner));
     EXPECT_EQ(shown.size(), 1U);
     EXPECT_EQ(shown.getLightCount(), 1U);
     EXPECT_TRUE(shown.isLoading());
 
     lifetimes.end(owner);
-    EXPECT_THROW(static_cast<void>(worlds.addMesh(world, mesh, math::Mat4::identity(), options, owner)), core::ContractError);
-    EXPECT_THROW(static_cast<void>(worlds.addModel(world, model, math::Mat4::identity(), options, owner)), core::ContractError);
-    EXPECT_THROW(static_cast<void>(worlds.addLight(world, worlds.getDefaultLight(), owner)), core::ContractError);
+    EXPECT_THROW(worlds.addMesh(world, mesh, math::Mat4::identity(), options, owner), core::ContractError);
+    EXPECT_THROW(worlds.addModel(world, model, math::Mat4::identity(), options, owner), core::ContractError);
+    EXPECT_THROW(worlds.addLight(world, worlds.getDefaultLight(), owner), core::ContractError);
     EXPECT_THROW(static_cast<void>(worlds.holdLoading(world, owner)), core::ContractError);
     EXPECT_EQ(shown.size(), 0U);
     EXPECT_EQ(shown.getLightCount(), 0U);

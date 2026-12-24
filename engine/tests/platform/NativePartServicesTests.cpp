@@ -38,6 +38,7 @@
 #include "haylen/platform/VideoStreamClient.hpp"
 #include "runtime/Process.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/Owners.hpp"
 #include "support/TestApplication.hpp"
 #include "varn/dataview/DataView.h"
 #include "varn/dataview/DataViewJson.h"
@@ -126,7 +127,7 @@ TEST_F(NativePartServicesTest, AnswersACallWithAHandlerOfTheContractBeforeThePla
     fixture.device().setNativePlugins({"camera"});
     Handler handler;
     const BridgeHandlersClient handlers = fixture.engine().getClient<BridgeHandlersClient>();
-    const HaylenHandle added = handlers.add("camera.scan", handler.getClient(), 0);
+    const HaylenHandle added = handlers.add("camera.scan", handler.getClient(), test::Owners::make(fixture.engine()));
     std::optional<Bridge::Result> result;
 
     const std::uint64_t id = fixture.engine().getPlatform().call("camera.scan", {.json = core::Json::object()}, [&result](Bridge::Result value) { result = std::move(value); });
@@ -152,21 +153,21 @@ TEST_F(NativePartServicesTest, KeepsOneNamedHandlerForEachMethodUntilItsOwnerEnd
     core::LifetimesClient lifetimes = fixture.engine().getClient<core::LifetimesClient>();
     const HaylenOwner owner = lifetimes.create({});
     const BridgeHandlersClient handlers = fixture.engine().getClient<BridgeHandlersClient>();
-    static_cast<void>(handlers.add("maps.route", first.getClient(), owner));
+    handlers.add("maps.route", first.getClient(), owner);
 
     try {
-        static_cast<void>(handlers.add("maps.route", second.getClient(), 0));
+        handlers.add("maps.route", second.getClient(), test::Owners::make(fixture.engine()));
         FAIL() << "A second handler took a method that has one.";
     } catch (const core::ContractError& error) {
         EXPECT_EQ(error.getResult(), HAYLEN_RESULT_INVALID);
         EXPECT_STREQ(error.what(), "The method \"maps.route\" has a handler already. Each method holds one handler.");
     }
 
-    EXPECT_THROW(static_cast<void>(handlers.add("", second.getClient(), 0)), core::ContractError);
+    EXPECT_THROW(handlers.add("", second.getClient(), test::Owners::make(fixture.engine())), core::ContractError);
     EXPECT_THROW(getReplies(fixture).emit({.name = "", .payload = "{}"}), core::ContractError);
 
     lifetimes.end(owner);
-    const HaylenHandle added = handlers.add("maps.route", second.getClient(), 0);
+    const HaylenHandle added = handlers.add("maps.route", second.getClient(), test::Owners::make(fixture.engine()));
     static_cast<void>(fixture.engine().getPlatform().call("maps.route", {.json = core::Json::object()}, {}));
 
     EXPECT_TRUE(first.calls.empty());
@@ -178,7 +179,7 @@ TEST_F(NativePartServicesTest, KeepsOneNamedHandlerForEachMethodUntilItsOwnerEnd
 TEST_F(NativePartServicesTest, CallsThePluginsAndHearsTheirEventsThroughTheContract) {
     test::EngineFixture fixture;
     Handler handler;
-    static_cast<void>(fixture.engine().getClient<BridgeHandlersClient>().add("camera.scan", handler.getClient(), 0));
+    fixture.engine().getClient<BridgeHandlersClient>().add("camera.scan", handler.getClient(), test::Owners::make(fixture.engine()));
     const BridgeClient bridge = fixture.engine().getClient<BridgeClient>();
     const core::LifetimesClient lifetimes = fixture.engine().getClient<core::LifetimesClient>();
     std::vector<std::string> answers;
@@ -204,7 +205,7 @@ TEST_F(NativePartServicesTest, CallsThePluginsAndHearsTheirEventsThroughTheContr
     std::vector<std::string> events;
     getReplies(fixture).emit({.name = "camera.ready", .payload = R"({"lens":2})", .retain = true});
     fixture.frames(1);
-    const HaylenHandle listener = bridge.listen("camera.ready", core::ContractCallback::make<BridgeClient::Event>([&events](const BridgeClient::Event& event) { events.emplace_back(event.payload); }), 0);
+    const HaylenHandle listener = bridge.listen("camera.ready", core::ContractCallback::make<BridgeClient::Event>([&events](const BridgeClient::Event& event) { events.emplace_back(event.payload); }), test::Owners::make(fixture.engine()));
     fixture.frames(1);
     bridge.removeListener(listener);
     getReplies(fixture).emit({.name = "camera.ready", .payload = "{}"});
@@ -218,7 +219,7 @@ TEST_F(NativePartServicesTest, CallsThePluginsAndHearsTheirEventsThroughTheContr
 TEST_F(NativePartServicesTest, OpensAScreenOfAPluginThroughTheContract) {
     test::EngineFixture fixture;
     Opener opener;
-    static_cast<void>(fixture.engine().getClient<ScreenOpenersClient>().add("shop", "paywall", opener.getClient(), 0));
+    fixture.engine().getClient<ScreenOpenersClient>().add("shop", "paywall", opener.getClient(), test::Owners::make(fixture.engine()));
     std::string end;
     static_cast<void>(fixture.engine().getClient<BridgeClient>().openScreen({.plugin = "shop", .screen = "paywall"}, core::ContractCallback::make<BridgeClient::Answer>([&end](const BridgeClient::Answer& answer) { end = answer.value; })));
     fixture.frames(2);
@@ -241,7 +242,7 @@ TEST_F(NativePartServicesTest, SendsACallToTheHandlerThatTheResolvedRegistryFind
     ASSERT_NE(studio, nullptr);
     Handler handler;
     const BridgeHandlersClient handlers = fixture.engine().getClient<BridgeHandlersClient>();
-    const HaylenHandle added = handlers.add("maps.route", handler.getClient(), 0);
+    const HaylenHandle added = handlers.add("maps.route", handler.getClient(), test::Owners::make(fixture.engine()));
 
     const std::uint64_t ping = fixture.engine().getPlatform().call("studio.ping", {.json = core::Json::object()}, {});
     const std::uint64_t route = fixture.engine().getPlatform().call("maps.route", {.json = core::Json::object()}, {});
@@ -260,7 +261,7 @@ TEST_F(NativePartServicesTest, OpensAScreenWithAnOpenerOfTheContract) {
     test::EngineFixture fixture;
     Opener opener;
     const ScreenOpenersClient openers = fixture.engine().getClient<ScreenOpenersClient>();
-    const HaylenHandle added = openers.add("shop", "paywall", opener.getClient(), 0);
+    const HaylenHandle added = openers.add("shop", "paywall", opener.getClient(), test::Owners::make(fixture.engine()));
     std::optional<Bridge::Result> result;
 
     static_cast<void>(fixture.engine().getScreens().open("shop", "paywall", {.json = core::Json::object()}, {}, [&result](Bridge::Result value) { result = std::move(value); }));
@@ -283,7 +284,7 @@ TEST_F(NativePartServicesTest, EndsAScreenWhoseOpenerFails) {
     test::EngineFixture fixture;
     Opener opener;
     opener.fails = true;
-    static_cast<void>(fixture.engine().getClient<ScreenOpenersClient>().add("shop", "paywall", opener.getClient(), 0));
+    fixture.engine().getClient<ScreenOpenersClient>().add("shop", "paywall", opener.getClient(), test::Owners::make(fixture.engine()));
     std::optional<Bridge::Result> result;
 
     static_cast<void>(fixture.engine().getScreens().open("shop", "paywall", {.json = core::Json::object()}, {}, [&result](Bridge::Result value) { result = std::move(value); }));

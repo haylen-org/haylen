@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d4a3365517348bbf40f1e9f4f183c500acfe63eb949f17c25d34cc211b6f2ce0`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `828f9fbc078f8175c5a8f79ef657e63c7aa6ddcc9965fb1005e98646ea0a2e84`.
 #pragma once
 
 #include <exception>
@@ -25,7 +25,7 @@ class ScriptedSessionProvider final : public haylen::audio::SessionProvider, pub
         return getObject();
     }
 
-    [[nodiscard]] HaylenHandle addRequest(const haylen::audio::SessionClient::Request& request, HaylenOwner owner) override {
+    HaylenHandle addRequest(const haylen::audio::SessionClient::Request& request, HaylenOwner owner) override {
         HaylenHandle result{};
         // clang-format off
         runMethod("addRequest", [&](lua_State* L) {

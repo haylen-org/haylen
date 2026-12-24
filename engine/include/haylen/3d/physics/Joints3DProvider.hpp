@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `9ebe5382065c89f068b5343516f0921770babadd6e67906630bd9dac8b656b79`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `5cfec150302d0ac55d42fbf4e21549856c4ca556569b3a953e9b0010ad85a9eb`.
 #pragma once
 
 #include <cstdint>
@@ -43,7 +43,7 @@ class Joints3DProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(HaylenHandle world, HaylenOwner owner, const Joints3DClient::Options& options) = 0;
+    virtual HaylenHandle add(HaylenHandle world, HaylenOwner owner, const Joints3DClient::Options& options) = 0;
     virtual void remove(HaylenHandle world, HaylenHandle joint) = 0;
     virtual void listJoints(HaylenHandle world, HaylenHandle body, HaylenSink joints) = 0;
     [[nodiscard]] virtual Simulation3DClient::JointType getType(HaylenHandle world, HaylenHandle joint) = 0;

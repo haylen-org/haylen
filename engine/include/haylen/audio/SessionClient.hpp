@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `5f9c653f6a81c528f500ad711ed1bc14ee22cb0009465f592d205acf34e57fa0`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `355e88f1fa6183a5f9cc885824409f809585bf30fc2759932f3987d42556ffee`.
 #pragma once
 
 #include <array>
@@ -177,7 +177,7 @@ class SessionClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle addRequest(const SessionClient::Request& request, HaylenOwner owner) const {
+    HaylenHandle addRequest(const SessionClient::Request& request, HaylenOwner owner) const {
         const HaylenAudioSessionRequest requestValue = SessionClient::Request::toC(request);
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;

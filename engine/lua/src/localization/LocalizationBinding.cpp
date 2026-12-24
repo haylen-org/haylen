@@ -397,7 +397,7 @@ int LocalizationBinding::addPluralRules(lua_State* L) {
     storage.keepProvider(std::move(rules));
     storage.keepUntilEnd(L, owner);
     try {
-        static_cast<void>(lua::Runtime::getEngine(L).getClient<haylen::localization::PluralRulesClient>().add(language, object, owner));
+        lua::Runtime::getEngine(L).getClient<haylen::localization::PluralRulesClient>().add(language, object, owner);
     } catch (...) {
         connection.disconnect();
         throw;

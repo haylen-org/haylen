@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `6ac9bf964cc48268892d50cdf507b6f5ff422fd25632d4c37927c3625951301f`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `81d41441149484d552391c68c2562e09749bc655989f2e6ef4faa46f9aa8369d`.
 #pragma once
 
 #include <cstdint>
@@ -41,7 +41,7 @@ class ApplicationsProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(const ApplicationsClient::Description& description, ApplicationClient application, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(const ApplicationsClient::Description& description, ApplicationClient application, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle application) = 0;
 
   protected:
@@ -53,6 +53,7 @@ class ApplicationsProvider {
         return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, ApplicationsClient::kName, "add", {{description == nullptr ? nullptr : &description->header, HAYLEN_CORE_APPLICATIONS_DESCRIPTION_TYPE, "haylen.core.Applications.Description"}}}, [&] {
             core::ContractChain::requireKnown(description->header.next, static_cast<ApplicationsProvider*>(self)->getKnownChains(), ApplicationsClient::kName, "add");
             core::ContractArguments::require(application, ApplicationsClient::kName, "add", "application");
+            core::ContractArguments::requireOwner(owner, ApplicationsClient::kName, "add", "owner");
             *result = static_cast<ApplicationsProvider*>(self)->add(ApplicationsClient::Description::fromC(*description), ApplicationClient(application), owner);
         });
         // clang-format on

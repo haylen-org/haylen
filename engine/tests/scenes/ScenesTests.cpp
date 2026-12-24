@@ -36,6 +36,7 @@
 #include "haylen/scenes/TransitionProvider.hpp"
 #include "haylen/scenes/ViewsClient.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/Owners.hpp"
 #include "support/RecordingEffect.hpp"
 #include "support/RecordingScene.hpp"
 
@@ -362,7 +363,7 @@ TEST_F(ScenesTest, EndsALoadThatGoesOnThroughTheHandleOfItsScene) {
 TEST_F(ScenesTest, AsksASceneWhenItRunsAndWhatShowsBelowIt) {
     menus.transparent = true;
     menus.mode = core::ProcessMode::WhenPaused;
-    static_cast<void>(types.add("test.Menu", menus.getClient(), owner));
+    types.add("test.Menu", menus.getClient(), owner);
     const HaylenHandle level = scenes.push("test.Journal", change());
     fixture.frames(1);
     engine->setPaused(true);
@@ -531,7 +532,7 @@ TEST_F(ScenesTest, AddsTheEffectsOfPluginsByName) {
     Factory factory(*engine);
     const EffectsClient effects(engine->findObject(core::Names::intern(EffectsClient::kName)));
     const HaylenHandle added = effects.add("test.band", factory.getClient(), owner);
-    EXPECT_EQ(resultOf([&] { static_cast<void>(effects.add("test.band", factory.getClient(), 0)); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { effects.add("test.band", factory.getClient(), test::Owners::make(*engine)); }), HAYLEN_RESULT_INVALID);
 
     const TransitionClient made = scenes.makeEffect("test.band", {.direction = Direction::UpRight, .color = math::Color::white(), .next = nullptr});
     const TransitionObject* lent = TransitionObject::find(made);
@@ -568,8 +569,8 @@ TEST_F(ScenesTest, AddsTheEffectsOfPluginsByName) {
 
 // A type needs a name of its plugin that no other type holds, and goes with its owner or its removal, while the scenes of the type keep their hooks.
 TEST_F(ScenesTest, AddsAndRemovesTypesOfScenes) {
-    EXPECT_EQ(resultOf([&] { static_cast<void>(types.add("Journal", journal.getClient(), owner)); }), HAYLEN_RESULT_INVALID);
-    EXPECT_EQ(resultOf([&] { static_cast<void>(types.add("test.Journal", journal.getClient(), owner)); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { types.add("Journal", journal.getClient(), owner); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { types.add("test.Journal", journal.getClient(), owner); }), HAYLEN_RESULT_INVALID);
 
     static_cast<void>(scenes.push("test.Journal", change()));
     fixture.frames(1);
@@ -585,7 +586,7 @@ TEST_F(ScenesTest, AddsAndRemovesTypesOfScenes) {
     EXPECT_GT(journal.updates, updates);
 
     const HaylenOwner typeOwner = lifetimes.create({.parent = 0, .next = nullptr});
-    static_cast<void>(types.add("test.Journal", journal.getClient(), typeOwner));
+    types.add("test.Journal", journal.getClient(), typeOwner);
     lifetimes.end(typeOwner);
     EXPECT_EQ(resultOf([&] { static_cast<void>(scenes.push("test.Journal", change())); }), HAYLEN_RESULT_NOT_FOUND);
 }

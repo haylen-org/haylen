@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `6fdf7ff32bdc9636ab676a4a13ea7bc959c71449b6a2cadb7cbd8b8f97be2ca4`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `9b3a8541f94dfbcb61b208e3711d0f099277f65403e5a72bd1fbfc76effac8dc`.
 #pragma once
 
 #include <cstdint>
@@ -40,7 +40,7 @@ class ErrorScreensProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(ErrorScreenClient screen, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(ErrorScreenClient screen, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle screen) = 0;
     virtual void perform(ErrorScreensClient::Action action) = 0;
 
@@ -52,6 +52,7 @@ class ErrorScreensProvider {
         // clang-format off
         return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, ErrorScreensClient::kName, "add", {}}, [&] {
             core::ContractArguments::require(screen, ErrorScreensClient::kName, "add", "screen");
+            core::ContractArguments::requireOwner(owner, ErrorScreensClient::kName, "add", "owner");
             *result = static_cast<ErrorScreensProvider*>(self)->add(ErrorScreenClient(screen), owner);
         });
         // clang-format on

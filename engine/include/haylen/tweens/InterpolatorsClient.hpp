@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `6c05a82aed9b8981d0c2e9bc7272691b4b03979d09dfc5fe54e57606f5c47a91`.
+// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `84ca38869f40a4d8fc1367268f675a9afaedbead44808eb6a6826a781c505d65`.
 #pragma once
 
 #include <cstdint>
@@ -27,7 +27,7 @@ class InterpolatorsClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, InterpolatorClient interpolator, HaylenOwner owner) const {
+    HaylenHandle add(std::string_view name, InterpolatorClient interpolator, HaylenOwner owner) const {
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->add(self, haylen::core::ContractValues::toC(name), interpolator.getObject(), owner, &result, failure.getError());

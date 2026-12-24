@@ -14,6 +14,7 @@
 #include "haylen/math/Vec4.hpp"
 
 #include "support/LuaFixture.hpp"
+#include "support/Owners.hpp"
 #include "varn/dataview/DataView.h"
 
 namespace haylen::lua::animation3d {
@@ -374,8 +375,8 @@ class Animator3DPluginsTest : public ::testing::Test {
 
     Animator3DPluginsTest() {
         haylen::core::Engine& engine = fixture.engine();
-        static_cast<void>(engine.getClient<haylen::animation::TracksClient>().add("test.glow", glow.getClient(), 0));
-        static_cast<void>(engine.getClient<haylen::animation::BlendNodesClient>().add("test.stride", stride.getClient(), 0));
+        engine.getClient<haylen::animation::TracksClient>().add("test.glow", glow.getClient(), test::Owners::make(engine));
+        engine.getClient<haylen::animation::BlendNodesClient>().add("test.stride", stride.getClient(), test::Owners::make(engine));
     }
 
     // The engine keeps the entries of the owner 0 until it stops, so the providers outlive it.

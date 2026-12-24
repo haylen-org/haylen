@@ -44,7 +44,7 @@ class RenderTargetsService final : public RenderTargetsProvider {
 
   private:
     [[nodiscard]] Device& getDevice() const noexcept;
-    [[nodiscard]] HaylenHandle add(const RenderTarget& target, HaylenOwner owner);
+    HaylenHandle add(const RenderTarget& target, HaylenOwner owner);
 
     // The texture of a color that draws sample, which a target over the images of its owner has none of.
     [[nodiscard]] const Texture& getSampled(HaylenHandle target, std::uint32_t color) const;

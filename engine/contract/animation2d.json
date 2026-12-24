@@ -468,6 +468,7 @@
         {
           "name": "add",
           "documentation": "Adds a kind under a name until its owner ends or it is removed.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -487,7 +488,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner of the kind, or 0 for a kind that stays until it is removed."
+              "documentation": "The owner of the kind."
             }
           ],
           "returns": {
@@ -1992,6 +1993,7 @@
         {
           "name": "listen",
           "documentation": "Calls a listener on every event of a kind of an animator, inside the call that moves it, until the animator is gone or the owner ends. An error of the listener reaches the caller that moves the animator.",
+          "registration": "object",
           "thread": "frame",
           "errors": [
             "invalid",

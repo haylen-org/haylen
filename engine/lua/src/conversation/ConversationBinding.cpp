@@ -263,7 +263,7 @@ int ConversationBinding::addFunction(lua_State* L) {
     storage.keepProvider(std::move(function));
     storage.keepUntilEnd(L, owner);
     try {
-        static_cast<void>(lua::Runtime::getEngine(L).getClient<haylen::conversation::FunctionsClient>().add(name, object, owner));
+        lua::Runtime::getEngine(L).getClient<haylen::conversation::FunctionsClient>().add(name, object, owner);
     } catch (...) {
         connection.disconnect();
         throw;
@@ -290,7 +290,7 @@ int ConversationBinding::addStepType(lua_State* L) {
     storage.keepProvider(std::move(type));
     storage.keepUntilEnd(L, owner);
     try {
-        static_cast<void>(lua::Runtime::getEngine(L).getClient<haylen::conversation::StepTypesClient>().add(key, object, owner));
+        lua::Runtime::getEngine(L).getClient<haylen::conversation::StepTypesClient>().add(key, object, owner);
     } catch (...) {
         connection.disconnect();
         throw;

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `5f33f3546e95aafcb72749db17d279349fa5973ac3ff5c22b694fdc89a15db62`.
+// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `17a9829213b39260fb980dfd597b279bcf53a066d6c7f8dede7a496d12ca4ba1`.
 #pragma once
 
 #include <cstdint>
@@ -42,7 +42,7 @@ class MonitorsProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(std::string_view name, MonitorClient monitor, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(std::string_view name, MonitorClient monitor, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle monitor) = 0;
 
   protected:
@@ -53,6 +53,7 @@ class MonitorsProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MonitorsClient::kName, "add", {}}, [&] {
             haylen::core::ContractArguments::require(monitor, MonitorsClient::kName, "add", "monitor");
+            haylen::core::ContractArguments::requireOwner(owner, MonitorsClient::kName, "add", "owner");
             *result = static_cast<MonitorsProvider*>(self)->add(haylen::core::ContractValues::fromC(name), MonitorClient(monitor), owner);
         });
         // clang-format on

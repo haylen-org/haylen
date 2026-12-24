@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `4c598dda1fe6ef3002240d078234b8d22e8407b90a0159abb84fb3506c2d51f2`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `e8f1a3e8f1dd28762754bb10246844dfa983236d6d4203784678be0393b58323`.
 #pragma once
 
 #include <cstdint>
@@ -7,6 +7,7 @@
 
 #include "haylen/3d/graphics/Passes3DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -41,7 +42,7 @@ class Passes3DProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(std::string_view name, const Passes3DClient::Options& options, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(std::string_view name, const Passes3DClient::Options& options, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle pass) = 0;
 
   protected:
@@ -52,6 +53,7 @@ class Passes3DProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Passes3DClient::kName, "add", {{options == nullptr ? nullptr : &options->header, HAYLEN_GRAPHICS3D_PASSES3D_OPTIONS_TYPE, "haylen.graphics3d.Passes3D.Options"}}}, [&] {
             haylen::core::ContractChain::requireKnown(options->header.next, static_cast<Passes3DProvider*>(self)->getKnownChains(), Passes3DClient::kName, "add");
+            haylen::core::ContractArguments::requireOwner(owner, Passes3DClient::kName, "add", "owner");
             *result = static_cast<Passes3DProvider*>(self)->add(haylen::core::ContractValues::fromC(name), Passes3DClient::Options::fromC(*options), owner);
         });
         // clang-format on

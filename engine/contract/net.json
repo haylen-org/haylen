@@ -1379,6 +1379,7 @@
         {
           "name": "add",
           "documentation": "Adds a transport under a name and an owner, whose end removes it. As the transport leaves, every peer that it opened gets its `release` and no call after it.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -1398,7 +1399,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner of the transport, or 0 for a transport that stays until it is removed."
+              "documentation": "The owner of the transport."
             }
           ],
           "returns": {
@@ -1723,12 +1724,13 @@
         {
           "name": "add",
           "documentation": "Shares a peer under a name and an owner, whose end removes it.",
+          "registration": "service",
           "thread": "frame",
           "errors": ["invalid", "stale"],
           "parameters": [
             {"name": "name", "type": "string", "documentation": "The name of the peer, which starts with the id of its plugin and a dot, such as `store-network.Match`, or with a word of the app, such as `my-game.Match`, and which no other shared peer holds."},
             {"name": "peer", "type": "object<Peer>", "documentation": "The peer, which stays valid while it is shared."},
-            {"name": "owner", "type": "owner", "documentation": "The owner of the entry, or 0 for a peer that is shared until it is removed."}
+            {"name": "owner", "type": "owner", "documentation": "The owner of the entry."}
           ],
           "returns": {"type": "handle<Peer>", "documentation": "The handle of the entry, which `remove` takes."}
         },
@@ -1762,6 +1764,7 @@
         {
           "name": "add",
           "documentation": "Adds a matchmaker under a name and an owner, whose end removes it.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -1781,7 +1784,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner of the matchmaker, or 0 for a matchmaker that stays until it is removed."
+              "documentation": "The owner of the matchmaker."
             }
           ],
           "returns": {
@@ -1834,6 +1837,7 @@
         {
           "name": "add",
           "documentation": "Adds an authenticator under a name and an owner, whose end removes it.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -1853,7 +1857,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner of the authenticator, or 0 for an authenticator that stays until it is removed."
+              "documentation": "The owner of the authenticator."
             }
           ],
           "returns": {
@@ -2028,12 +2032,13 @@
         {
           "name": "add",
           "documentation": "Adds an interceptor under a name and an owner, whose end removes it, after which it neither prepares a request nor hears how one ended.",
+          "registration": "service",
           "thread": "frame",
           "errors": ["invalid", "stale"],
           "parameters": [
             {"name": "name", "type": "string", "documentation": "The name of the interceptor, which starts with the id of its plugin and a dot, such as `game-services.SignIn`, and which no other interceptor holds."},
             {"name": "interceptor", "type": "object<HttpInterceptor>", "documentation": "The interceptor, which stays valid while it is added."},
-            {"name": "owner", "type": "owner", "documentation": "The owner of the interceptor, or 0 for an interceptor that stays until it is removed."}
+            {"name": "owner", "type": "owner", "documentation": "The owner of the interceptor."}
           ],
           "returns": {"type": "handle<HttpInterceptor>", "documentation": "The handle of the interceptor, which `remove` takes."}
         },

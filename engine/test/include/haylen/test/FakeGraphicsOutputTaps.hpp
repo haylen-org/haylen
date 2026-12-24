@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `bc592a5e4b511af0e37eba948b4a965c5e7d91c13f634561748c7ad4473d931b`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `f2bf5a96a4415697f382cd7357ea65623d0fc8e2e4c5e5e36a70cd0d478dc7ee`.
 #pragma once
 
 #include <functional>
@@ -20,7 +20,7 @@ class FakeGraphicsOutputTaps final : public haylen::graphics::OutputTapsProvider
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(haylen::graphics::OutputTapClient tap, HaylenOwner owner) override {
+    HaylenHandle add(haylen::graphics::OutputTapClient tap, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(tap, owner);

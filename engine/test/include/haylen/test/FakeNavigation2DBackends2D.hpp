@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `7788cc50ec3a327b3da5258e5f5ac7419c69618d435d1bd4cc217d9354b71a90`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `a6b4ccbc23897c41f8fcc7d7d01c27d137eaafddb3a511273cc7a1f499a6b1ae`.
 #pragma once
 
 #include <functional>
@@ -21,7 +21,7 @@ class FakeNavigation2DBackends2D final : public haylen::navigation2d::Backends2D
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(haylen::navigation2d::Backend2DClient backend, HaylenOwner owner) override {
+    HaylenHandle add(haylen::navigation2d::Backend2DClient backend, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(backend, owner);

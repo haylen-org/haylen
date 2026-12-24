@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `09a83b7de3480774a8136d9256271956dbbb2defbb7425fefac66177005ba74f`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `e576f08045dd5680ed32e75f1a2bcbcf21ac7b5139ce69b1f2e845a44d8235b5`.
 #pragma once
 
 #include <cstdint>
@@ -27,7 +27,7 @@ class Antialiasings3DClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, Antialiasing3DClient method, HaylenOwner owner) const {
+    HaylenHandle add(std::string_view name, Antialiasing3DClient method, HaylenOwner owner) const {
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->add(self, haylen::core::ContractValues::toC(name), method.getObject(), owner, &result, failure.getError());

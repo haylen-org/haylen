@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `a6c5b10b23d26ddaa4d7da20ea214708d5415224a645503b4d638f78dc93f695`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `e71a1943ec26aabe3cc0989aa5e76fa79c08187c178fba758e3019003f43925b`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,7 @@
 
 #include "haylen/audio/SessionClient.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -40,7 +41,7 @@ class SessionProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle addRequest(const SessionClient::Request& request, HaylenOwner owner) = 0;
+    virtual HaylenHandle addRequest(const SessionClient::Request& request, HaylenOwner owner) = 0;
     virtual void removeRequest(HaylenHandle request) = 0;
     [[nodiscard]] virtual haylen::platform::AudioSessionClient::State getState() noexcept = 0;
     [[nodiscard]] virtual SessionClient::Yield getYield() noexcept = 0;
@@ -53,6 +54,7 @@ class SessionProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SessionClient::kName, "addRequest", {{request == nullptr ? nullptr : &request->header, HAYLEN_AUDIO_SESSION_REQUEST_TYPE, "haylen.audio.Session.Request"}}}, [&] {
             haylen::core::ContractChain::requireKnown(request->header.next, static_cast<SessionProvider*>(self)->getKnownChains(), SessionClient::kName, "addRequest");
+            haylen::core::ContractArguments::requireOwner(owner, SessionClient::kName, "addRequest", "owner");
             *result = static_cast<SessionProvider*>(self)->addRequest(SessionClient::Request::fromC(*request), owner);
         });
         // clang-format on

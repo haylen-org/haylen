@@ -30,6 +30,7 @@
 #include "haylen/lua/ServiceProvider.hpp"
 #include "haylen/lua/ServicesClient.hpp"
 #include "support/LuaFixture.hpp"
+#include "support/Owners.hpp"
 
 namespace haylen::lua {
 
@@ -162,7 +163,7 @@ TEST_F(PluginModulesTest, ScriptsUseTheObjectsOfATypeOfAPluginWithNoBinding) {
     MapView view;
     const std::array fields{ModuleClient::Field{.name = "view", .object = {.type = addMapView(engine, accessors), .pointer = &view}, .next = nullptr}};
     PluginModule maps("", fields);
-    const HaylenHandle handle = getModules(engine).add("maps", maps.getClient(), 0);
+    const HaylenHandle handle = getModules(engine).add("maps", maps.getClient(), test::Owners::make(fixture.engine()));
 
     fixture.runLua("maps = require('maps') maps.view.zoom = 2 grown = maps.view:zoomBy(1.5)");
     EXPECT_DOUBLE_EQ(view.zoom, 3.0);
@@ -191,15 +192,15 @@ TEST_F(PluginModulesTest, AModuleOfSourceRunsOnceAScriptRequiresIt) {
     test::LuaFixture fixture;
     haylen::core::Engine& engine = fixture.engine();
     PluginModule greeter("local name = ... return {greet = function(who) return name .. ' greets ' .. who end}", {});
-    const HaylenHandle handle = getModules(engine).add("greeter", greeter.getClient(), 0);
+    const HaylenHandle handle = getModules(engine).add("greeter", greeter.getClient(), test::Owners::make(fixture.engine()));
 
     EXPECT_EQ(fixture.lua("return require('greeter').greet('ana')"), "greeter greets ana");
 
     PluginModule broken("return {", {});
-    EXPECT_THROW(static_cast<void>(getModules(engine).add("broken", broken.getClient(), 0)), haylen::core::ContractError);
-    EXPECT_THROW(static_cast<void>(getModules(engine).add("greeter", greeter.getClient(), 0)), haylen::core::ContractError);
-    EXPECT_THROW(static_cast<void>(getModules(engine).add("haylen.greeter", greeter.getClient(), 0)), haylen::core::ContractError);
-    EXPECT_THROW(static_cast<void>(getModules(engine).add("dataview", greeter.getClient(), 0)), haylen::core::ContractError);
+    EXPECT_THROW(getModules(engine).add("broken", broken.getClient(), test::Owners::make(fixture.engine())), haylen::core::ContractError);
+    EXPECT_THROW(getModules(engine).add("greeter", greeter.getClient(), test::Owners::make(fixture.engine())), haylen::core::ContractError);
+    EXPECT_THROW(getModules(engine).add("haylen.greeter", greeter.getClient(), test::Owners::make(fixture.engine())), haylen::core::ContractError);
+    EXPECT_THROW(getModules(engine).add("dataview", greeter.getClient(), test::Owners::make(fixture.engine())), haylen::core::ContractError);
     getModules(engine).remove(handle);
 }
 
@@ -211,16 +212,16 @@ TEST_F(PluginModulesTest, AModuleOfAPluginReplacesAModuleOfTheEngineUntilItLeave
 
     // A replacement that does not compile leaves the module of the engine as it was.
     PluginModule broken("return {", {});
-    EXPECT_THROW(static_cast<void>(getModules(engine).replace("haylen.log", broken.getClient(), 0)), haylen::core::ContractError);
+    EXPECT_THROW(getModules(engine).replace("haylen.log", broken.getClient(), test::Owners::make(fixture.engine())), haylen::core::ContractError);
     EXPECT_EQ(fixture.lua("return tostring(require('haylen.log') == engineLog)"), "true");
 
-    const HaylenHandle handle = getModules(engine).replace("haylen.log", log.getClient(), 0);
+    const HaylenHandle handle = getModules(engine).replace("haylen.log", log.getClient(), test::Owners::make(fixture.engine()));
 
     // A script that required the module of the engine keeps it, and the next `require` gets the module of the plugin.
     EXPECT_EQ(fixture.lua("return tostring(require('haylen.log').replaced) .. ' ' .. tostring(engineLog.replaced)"), "true nil");
-    EXPECT_THROW(static_cast<void>(getModules(engine).replace("haylen.log", log.getClient(), 0)), haylen::core::ContractError);
-    EXPECT_THROW(static_cast<void>(getModules(engine).replace("maps", log.getClient(), 0)), haylen::core::ContractError);
-    EXPECT_THROW(static_cast<void>(getModules(engine).replace("haylen.nothing", log.getClient(), 0)), haylen::core::ContractError);
+    EXPECT_THROW(getModules(engine).replace("haylen.log", log.getClient(), test::Owners::make(fixture.engine())), haylen::core::ContractError);
+    EXPECT_THROW(getModules(engine).replace("maps", log.getClient(), test::Owners::make(fixture.engine())), haylen::core::ContractError);
+    EXPECT_THROW(getModules(engine).replace("haylen.nothing", log.getClient(), test::Owners::make(fixture.engine())), haylen::core::ContractError);
 
     getModules(engine).remove(handle);
     EXPECT_EQ(fixture.lua("return tostring(require('haylen.log').replaced) .. ' ' .. type(require('haylen.log').info)"), "nil function");
@@ -230,7 +231,7 @@ TEST_F(PluginModulesTest, ASearcherOfAPluginFindsTheModulesThatNoOtherModuleTake
     test::LuaFixture fixture;
     haylen::core::Engine& engine = fixture.engine();
     PluginSearcher levels({{"levels.forest", "local name = ... return {name = name}"}, {"levels.broken", "return {"}});
-    const HaylenHandle handle = getSearchers(engine).add(levels.getClient(), 0);
+    const HaylenHandle handle = getSearchers(engine).add(levels.getClient(), test::Owners::make(fixture.engine()));
 
     EXPECT_EQ(fixture.lua("return require('levels.forest').name"), "levels.forest");
     EXPECT_NE(fixture.lua("return require('levels.desert')").find("No searcher of a plugin finds it."), std::string::npos);
@@ -246,9 +247,9 @@ TEST_F(PluginModulesTest, AnAutoloadOfAPluginLoadsWhileTheAppRunsAndStopsWhenItL
     test::LuaFixture fixture;
     haylen::core::Engine& engine = fixture.engine();
     PluginModule analytics("return {start = function() started = (started or 0) + 1 end, stop = function() stopped = true end}", {});
-    const HaylenHandle module = getModules(engine).add("plugin.analytics-hub", analytics.getClient(), 0);
+    const HaylenHandle module = getModules(engine).add("plugin.analytics-hub", analytics.getClient(), test::Owners::make(fixture.engine()));
     PluginAutoload autoload("plugin.analytics-hub");
-    const HaylenHandle handle = getAutoloads(engine).add(autoload.getClient(), 0);
+    const HaylenHandle handle = getAutoloads(engine).add(autoload.getClient(), test::Owners::make(fixture.engine()));
 
     EXPECT_EQ(fixture.lua("return started .. ' ' .. tostring(require('haylen').autoloads.analyticsHub ~= nil)"), "1 true");
 
@@ -256,7 +257,7 @@ TEST_F(PluginModulesTest, AnAutoloadOfAPluginLoadsWhileTheAppRunsAndStopsWhenItL
     EXPECT_EQ(fixture.lua("return tostring(stopped) .. ' ' .. tostring(require('haylen').autoloads.analyticsHub)"), "true nil");
 
     PluginAutoload missing("plugin.missing");
-    EXPECT_THROW(static_cast<void>(getAutoloads(engine).add(missing.getClient(), 0)), haylen::core::ContractError);
+    EXPECT_THROW(getAutoloads(engine).add(missing.getClient(), test::Owners::make(fixture.engine())), haylen::core::ContractError);
     getModules(engine).remove(module);
 }
 
@@ -267,13 +268,13 @@ TEST_F(PluginModulesTest, AnAutoloadOfAPluginThatFailedOrLeftHearsNothing) {
     fixture.runLua("events = require('haylen.events') heard = {}");
     PluginModule broken("return {start = function() error('no network') end, update = function() heard[#heard + 1] = 'broken' end}", {});
     PluginModule tracker("return {start = function(self) events.on('score', function() heard[#heard + 1] = 'score' end, {owner = self}) end}", {});
-    const HaylenHandle brokenModule = getModules(engine).add("broken", broken.getClient(), 0);
-    const HaylenHandle trackerModule = getModules(engine).add("tracker", tracker.getClient(), 0);
+    const HaylenHandle brokenModule = getModules(engine).add("broken", broken.getClient(), test::Owners::make(fixture.engine()));
+    const HaylenHandle trackerModule = getModules(engine).add("tracker", tracker.getClient(), test::Owners::make(fixture.engine()));
     PluginAutoload brokenAutoload("broken");
     PluginAutoload trackerAutoload("tracker");
 
-    EXPECT_THROW(static_cast<void>(getAutoloads(engine).add(brokenAutoload.getClient(), 0)), haylen::core::ContractError);
-    const HaylenHandle handle = getAutoloads(engine).add(trackerAutoload.getClient(), 0);
+    EXPECT_THROW(getAutoloads(engine).add(brokenAutoload.getClient(), test::Owners::make(fixture.engine())), haylen::core::ContractError);
+    const HaylenHandle handle = getAutoloads(engine).add(trackerAutoload.getClient(), test::Owners::make(fixture.engine()));
     fixture.frames(1);
     fixture.runLua("events.emit('score')");
     getAutoloads(engine).remove(handle);
@@ -294,8 +295,8 @@ TEST_F(PluginModulesTest, ScriptsReachTheServicePublishedLastUnderAName) {
     MapView second{.zoom = 2.0, .open = true};
     PluginService firstService({.type = type, .pointer = &first});
     PluginService secondService({.type = type, .pointer = &second});
-    const HaylenHandle firstHandle = getServices(engine).add("maps.MapView", firstService.getClient(), 0);
-    const HaylenHandle secondHandle = getServices(engine).add("maps.MapView", secondService.getClient(), 0);
+    const HaylenHandle firstHandle = getServices(engine).add("maps.MapView", firstService.getClient(), test::Owners::make(fixture.engine()));
+    const HaylenHandle secondHandle = getServices(engine).add("maps.MapView", secondService.getClient(), test::Owners::make(fixture.engine()));
 
     fixture.runLua("plugins = require('haylen.plugins')");
     EXPECT_EQ(fixture.lua("return plugins.service('maps.MapView').zoom .. ' ' .. tostring(plugins.service('maps.Geocoder'))"), "2.0 nil");
@@ -304,8 +305,8 @@ TEST_F(PluginModulesTest, ScriptsReachTheServicePublishedLastUnderAName) {
     getServices(engine).remove(firstHandle);
     EXPECT_EQ(fixture.lua("return tostring(plugins.service('maps.MapView'))"), "nil");
 
-    EXPECT_THROW(static_cast<void>(getServices(engine).add("maps", firstService.getClient(), 0)), haylen::core::ContractError);
-    EXPECT_THROW(static_cast<void>(getServices(engine).add("haylen.maps.MapView", firstService.getClient(), 0)), haylen::core::ContractError);
+    EXPECT_THROW(getServices(engine).add("maps", firstService.getClient(), test::Owners::make(fixture.engine())), haylen::core::ContractError);
+    EXPECT_THROW(getServices(engine).add("haylen.maps.MapView", firstService.getClient(), test::Owners::make(fixture.engine())), haylen::core::ContractError);
 }
 
 } // namespace haylen::lua

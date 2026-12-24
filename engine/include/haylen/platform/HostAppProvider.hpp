@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `058920e27e73b00da7354ca2cc80716874d09e2c5d40cbaa6397f8e813e7ce80`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `8034484cfdeb8432f97028bbf048fa95e45d84b963352a6cd4a319e0b81f5fb5`.
 #pragma once
 
 #include <cstdint>
@@ -42,7 +42,7 @@ class HostAppProvider {
     }
 
     virtual void send(std::string_view name, std::string_view data) = 0;
-    [[nodiscard]] virtual HaylenHandle listen(HaylenCallback listener, HaylenOwner owner) = 0;
+    virtual HaylenHandle listen(HaylenCallback listener, HaylenOwner owner) = 0;
     virtual void removeListener(HaylenHandle listener) = 0;
 
   protected:
@@ -58,6 +58,7 @@ class HostAppProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, HostAppClient::kName, "listen", {}}, [&]() noexcept {
             haylen::core::ContractArguments::release(listener);
         }, [&](auto& handed) {
+            haylen::core::ContractArguments::requireOwner(owner, HostAppClient::kName, "listen", "owner");
             handed.pass();
             *result = static_cast<HostAppProvider*>(self)->listen(listener, owner);
         });

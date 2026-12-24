@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `2ba3958785e390e944cb34d8e99423e9603618f4b2017fa3c0c2d36f7fe3162c`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `7c8217fa09fcbbcb62f769560cff9000c7e9cf4b775263a811b137e31ae808ea`.
 #pragma once
 
 #include <functional>
@@ -21,7 +21,7 @@ class FakeNetHttpInterceptors final : public haylen::net::HttpInterceptorsProvid
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, haylen::net::HttpInterceptorClient interceptor, HaylenOwner owner) override {
+    HaylenHandle add(std::string_view name, haylen::net::HttpInterceptorClient interceptor, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(name, interceptor, owner);

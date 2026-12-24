@@ -115,12 +115,10 @@ class StoragePlugin final : public core::Plugin {
     HaylenObject codecObject{};
     HaylenObject fileSystemsObject{};
     core::Engine* running = nullptr;
-    // The mount of the file system of the scheme `storage`.
-    HaylenHandle storageMount = 0;
     std::vector<std::string> appGroups;
     std::map<std::string, std::unique_ptr<UserStorage>, std::less<>> sharedStorages;
 
-    // The owner of the holds, from the start of the plugin to the end of its stop, after the last writes.
+    // The owner of the file system of the storage and of the holds, from the start of the plugin to the end of its stop, after the last writes.
     HaylenOwner owner = 0;
     core::ConnectionScope listeners;
 

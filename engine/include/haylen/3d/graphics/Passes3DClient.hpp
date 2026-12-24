@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `16a0366d401a7a34cc65cfd973099c40547db5bfa7d6001922f52335291f8e19`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `875246d030f306eb726253b7c4f32817afaeb23406b78f01a6007305553223c0`.
 #pragma once
 
 #include <array>
@@ -65,7 +65,7 @@ class Passes3DClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, const Passes3DClient::Options& options, HaylenOwner owner) const {
+    HaylenHandle add(std::string_view name, const Passes3DClient::Options& options, HaylenOwner owner) const {
         const HaylenGraphics3DPasses3DOptions optionsValue = Passes3DClient::Options::toC(options);
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;

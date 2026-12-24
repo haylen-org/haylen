@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `d269d6bf4665f74eb48ba65f32a8e0bfce54dd2793b262704fd592392708ab4d`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `40b68144531cd5a35fa14066bd004e9c77aa809cc034a28c85ad5a42ac86981d`.
 #pragma once
 
 #include <cstdint>
@@ -26,7 +26,7 @@ class FiltersClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(FilterClient filter, HaylenOwner owner) const {
+    HaylenHandle add(FilterClient filter, HaylenOwner owner) const {
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->add(self, filter.getObject(), owner, &result, failure.getError());

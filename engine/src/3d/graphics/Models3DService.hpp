@@ -43,7 +43,7 @@ class Models3DService final : public Models3DProvider {
     [[nodiscard]] const Model3D& get(HaylenHandle model) const;
 
     // Hands a model out under a handle of its own.
-    [[nodiscard]] HaylenHandle add(const Model3D& model, const core::Lifetime& owner);
+    HaylenHandle add(const Model3D& model, const core::Lifetime& owner);
 
     [[nodiscard]] HaylenHandle create(HaylenOwner owner, const Models3DClient::Options& options) override;
     void decode(varn_dataview* encoded, const Models3DClient::DecodeOptions& options, HaylenOwner owner, HaylenCallback decoded) override;

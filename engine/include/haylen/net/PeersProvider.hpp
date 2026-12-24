@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `b2e47cae0df0a2b4d20db3bb8d386cc420b5997df10be7110e7982742e977c48`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `173ef9af74e7cda9635527b902bc247dd7af0c33a66edb85d3a5091816d9e05d`.
 #pragma once
 
 #include <cstdint>
@@ -42,7 +42,7 @@ class PeersProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(std::string_view name, PeerClient peer, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(std::string_view name, PeerClient peer, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle peer) = 0;
     [[nodiscard]] virtual PeerClient find(std::string_view name) = 0;
 
@@ -54,6 +54,7 @@ class PeersProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PeersClient::kName, "add", {}}, [&] {
             haylen::core::ContractArguments::require(peer, PeersClient::kName, "add", "peer");
+            haylen::core::ContractArguments::requireOwner(owner, PeersClient::kName, "add", "owner");
             *result = static_cast<PeersProvider*>(self)->add(haylen::core::ContractValues::fromC(name), PeerClient(peer), owner);
         });
         // clang-format on

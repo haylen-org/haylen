@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `1b94dc00248b5be0923fba6a41092d4c782127eb00a6d5b72e595c9cf4baff6a`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `5c9bacf83e624b700d3473856b039027ddb91d251a581f59219dae400cdc2332`.
 #pragma once
 
 #include <cstdint>
@@ -62,6 +62,7 @@ class EventsProvider {
             }
         }, [&](auto& handed) {
             core::ContractChain::requireKnown(options->header.next, static_cast<EventsProvider*>(self)->getKnownChains(), EventsClient::kName, "listen");
+            core::ContractArguments::requireOwner(options->owner, EventsClient::kName, "listen", "options.owner");
             const auto optionsValue = EventsClient::ListenOptions::fromC(*options);
             handed.pass();
             static_cast<EventsProvider*>(self)->listen(type, listener, optionsValue);

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `7531939c5bf49c1f588f9f95251ef3a9baca8793f6639a8f09bb89b2dd97f857`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `2281cc938d7585b00ed3f44afc19fbbee4f8eae6d3724d96d7964add9c9ceb32`.
 #pragma once
 
 #include <functional>
@@ -21,7 +21,7 @@ class FakeUiTextInputSessions final : public haylen::ui::TextInputSessionsProvid
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(const haylen::platform::TextInputClient::Field& field, haylen::ui::TextInputSessionClient session, HaylenOwner owner) override {
+    HaylenHandle add(const haylen::platform::TextInputClient::Field& field, haylen::ui::TextInputSessionClient session, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(field, session, owner);

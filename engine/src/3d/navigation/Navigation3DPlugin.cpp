@@ -78,9 +78,9 @@ void Navigation3DPlugin::start(core::Engine& engine) {
     types.add(obstacle);
     types.add(agent);
 
-    drawings = debug::DrawingsClient(drawingsObject);
+    const debug::DrawingsClient drawings(drawingsObject);
     if (drawings.isPresent()) {
-        drawer = drawings.add(kDrawing, getClient(), 0);
+        drawings.add(kDrawing, getClient(), getOwner());
     }
 }
 
@@ -168,10 +168,6 @@ std::shared_ptr<const nodes::ComponentType> Navigation3DPlugin::getObstacleType(
 }
 
 void Navigation3DPlugin::stop(core::Engine&) {
-    if (drawer != 0) {
-        drawings.remove(std::exchange(drawer, 0));
-    }
-
     meshes.clear();
     rebuilding.clear();
     volumes.clear();

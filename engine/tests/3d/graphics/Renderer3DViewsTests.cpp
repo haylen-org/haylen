@@ -56,6 +56,7 @@
 #include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/Owners.hpp"
 #include "support/TestXrRuntime.hpp"
 
 namespace haylen::graphics3d {
@@ -285,7 +286,7 @@ TEST_F(Renderer3DViewsTest, DrawsTheViewsOfAnXrSessionIntoTheImageOfItsRuntime) 
     static_cast<void>(world->addLight({.direction = {0.0F, -1.0F, -1.0F}, .castsShadows = true}));
     core::Engine& engine = fixture.engine();
     runtime.grant(xr::Session::Mode::ImmersiveVr);
-    static_cast<void>(engine.getClient<xr::RuntimesClient>().add(runtime.getClient(), 0));
+    engine.getClient<xr::RuntimesClient>().add(runtime.getClient(), test::Owners::make(engine));
     std::shared_ptr<xr::Session> session;
     engine.getService<xr::Xr>().requestSession({.mode = xr::Session::Mode::ImmersiveVr}, {}, [&session](xr::Xr::Opening opening) { session = opening.session; });
     test::TestXrRuntime::Session* provided = runtime.getSession();
@@ -330,7 +331,7 @@ TEST_F(Renderer3DViewsTest, FollowsTheFrameRateOfARunningXrSessionInTheAdaptiveQ
     EXPECT_EQ(getRenderer().getQualityAdaptation()->resolutionScale, 1.0F);
 
     runtime.grant(xr::Session::Mode::ImmersiveVr);
-    static_cast<void>(engine.getClient<xr::RuntimesClient>().add(runtime.getClient(), 0));
+    engine.getClient<xr::RuntimesClient>().add(runtime.getClient(), test::Owners::make(engine));
     std::shared_ptr<xr::Session> session;
     engine.getService<xr::Xr>().requestSession({.mode = xr::Session::Mode::ImmersiveVr}, {}, [&session](xr::Xr::Opening opening) { session = opening.session; });
     test::TestXrRuntime::Session* provided = runtime.getSession();
@@ -356,7 +357,7 @@ TEST_F(Renderer3DViewsTest, ShowsTheImageOfTheCameraOfAnArSessionBehindTheWorld)
         }
     };
     // clang-format on
-    static_cast<void>(engine.getClient<xr::RuntimesClient>().add(runtime.getClient(), 0));
+    engine.getClient<xr::RuntimesClient>().add(runtime.getClient(), test::Owners::make(engine));
     std::shared_ptr<xr::Session> session;
     engine.getService<xr::Xr>().requestSession({.mode = xr::Session::Mode::ImmersiveAr}, {}, [&session](xr::Xr::Opening opening) { session = opening.session; });
     test::TestXrRuntime::Session* provided = runtime.getSession();
@@ -397,7 +398,7 @@ TEST_F(Renderer3DViewsTest, LightsTheViewsOfAnArSessionWithTheLightOfTheRoom) {
         tracking.setLight({.ambientIntensity = lux, .ambientColor = math::Color::white(), .mainIntensity = 0.0F, .mainColor = math::Color::white(), .mainDirection = math::Vec3{0.0F, -1.0F, 0.0F}}, {});
     };
     // clang-format on
-    static_cast<void>(engine.getClient<xr::RuntimesClient>().add(runtime.getClient(), 0));
+    engine.getClient<xr::RuntimesClient>().add(runtime.getClient(), test::Owners::make(engine));
     std::shared_ptr<xr::Session> session;
     engine.getService<xr::Xr>().requestSession({.mode = xr::Session::Mode::ImmersiveAr}, {}, [&session](xr::Xr::Opening opening) { session = opening.session; });
     test::TestXrRuntime::Session* provided = runtime.getSession();
@@ -450,7 +451,7 @@ TEST_F(Renderer3DViewsTest, HidesTheWorldBehindTheRoomThatAnArSessionMeasures) {
         }
     };
     // clang-format on
-    static_cast<void>(engine.getClient<xr::RuntimesClient>().add(runtime.getClient(), 0));
+    engine.getClient<xr::RuntimesClient>().add(runtime.getClient(), test::Owners::make(engine));
     std::shared_ptr<xr::Session> session;
     engine.getService<xr::Xr>().requestSession({.mode = xr::Session::Mode::ImmersiveAr}, {}, [&session](xr::Xr::Opening opening) { session = opening.session; });
     test::TestXrRuntime::Session* provided = runtime.getSession();
@@ -490,7 +491,7 @@ TEST_F(Renderer3DViewsTest, DrawsBothEyesOfAnXrSessionInOnePassOfTwoViews) {
     core::Engine& engine = fixture.engine();
     runtime.layered = true;
     runtime.grant(xr::Session::Mode::ImmersiveVr);
-    static_cast<void>(engine.getClient<xr::RuntimesClient>().add(runtime.getClient(), 0));
+    engine.getClient<xr::RuntimesClient>().add(runtime.getClient(), test::Owners::make(engine));
     std::shared_ptr<xr::Session> session;
     engine.getService<xr::Xr>().requestSession({.mode = xr::Session::Mode::ImmersiveVr}, {}, [&session](xr::Xr::Opening opening) { session = opening.session; });
     test::TestXrRuntime::Session* provided = runtime.getSession();
@@ -635,7 +636,7 @@ TEST_F(Renderer3DViewsTest, DrawsTheLayersOfAnXrSessionThatItsRuntimeDoesNotComp
     static_cast<void>(addAt({0.0F, 1.6F, -2.0F}, Material3D::create()));
     core::Engine& engine = fixture.engine();
     runtime.grant(xr::Session::Mode::ImmersiveVr);
-    static_cast<void>(engine.getClient<xr::RuntimesClient>().add(runtime.getClient(), 0));
+    engine.getClient<xr::RuntimesClient>().add(runtime.getClient(), test::Owners::make(engine));
     std::shared_ptr<xr::Session> session;
     engine.getService<xr::Xr>().requestSession({.mode = xr::Session::Mode::ImmersiveVr}, {}, [&session](xr::Xr::Opening opening) { session = opening.session; });
     test::TestXrRuntime::Session* provided = runtime.getSession();

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `6e0b46013883d31d445fb2b800cb9cae28dfece4c6a23351d4182d700538c842`.
+// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `2ddfb0793c4951b6aebbe120a3976fade1cfb2be7aec2ee5e84e1dfe99b4ee4d`.
 #pragma once
 
 #include <functional>
@@ -22,7 +22,7 @@ class FakeNodesComponentTypes final : public haylen::nodes::ComponentTypesProvid
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, const haylen::nodes::ComponentTypesClient::Description& description, haylen::nodes::ComponentTypeClient component, HaylenOwner owner) override {
+    HaylenHandle add(std::string_view name, const haylen::nodes::ComponentTypesClient::Description& description, haylen::nodes::ComponentTypeClient component, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(name, description, component, owner);

@@ -24,7 +24,7 @@ class SceneTypesService final : public SceneTypesProvider {
         lifetimes = &owners;
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, SceneTypeClient type, HaylenOwner owner) override;
+    HaylenHandle add(std::string_view name, SceneTypeClient type, HaylenOwner owner) override;
     void remove(HaylenHandle type) override;
 
     // Returns the type of the name, or nothing for a name that no type holds.

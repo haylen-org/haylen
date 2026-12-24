@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `1ef89f43afdb9fdba422396b20bd97b3f0a77c542d0fea5901542ff9738f2ec3`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `577025867c2ea7806cf60d7801323590bb7e05d9f98426d7b01f369444b9188f`.
 #pragma once
 
 #include <cstdint>
@@ -26,7 +26,7 @@ class OutputTapsClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(OutputTapClient tap, HaylenOwner owner) const {
+    HaylenHandle add(OutputTapClient tap, HaylenOwner owner) const {
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->add(self, tap.getObject(), owner, &result, failure.getError());

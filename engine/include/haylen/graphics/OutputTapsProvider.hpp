@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `3aede8f63e3000be985b0707ae33c937fa668829c92cf9501f886395e7c8069d`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `c78aef4849ca6f4dd0ce7f161ae19149bfe62214f07cdc460bb2376a9b79629b`.
 #pragma once
 
 #include <cstdint>
@@ -40,7 +40,7 @@ class OutputTapsProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(OutputTapClient tap, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(OutputTapClient tap, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle tap) = 0;
 
   protected:
@@ -51,6 +51,7 @@ class OutputTapsProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, OutputTapsClient::kName, "add", {}}, [&] {
             haylen::core::ContractArguments::require(tap, OutputTapsClient::kName, "add", "tap");
+            haylen::core::ContractArguments::requireOwner(owner, OutputTapsClient::kName, "add", "owner");
             *result = static_cast<OutputTapsProvider*>(self)->add(OutputTapClient(tap), owner);
         });
         // clang-format on

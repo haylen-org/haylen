@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `5a6df320305a01728cee653996ae63697e8297902794aed3b5d16ffb24ff3e1a`.
+// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `2e7164c6d8e0b7b9659735de0fc36f110ec330c6deeb24bf9b178b2a1de80bed`.
 #pragma once
 
 #include <functional>
@@ -22,7 +22,7 @@ class FakeStorageSettingsSections final : public haylen::storage::SettingsSectio
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(std::string_view key, haylen::storage::SettingsSectionClient section, HaylenOwner owner) override {
+    HaylenHandle add(std::string_view key, haylen::storage::SettingsSectionClient section, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(key, section, owner);

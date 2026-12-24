@@ -27,7 +27,7 @@ class ComponentKindsService final : public ComponentKindsProvider {
         engine = &owner;
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view kind, const ComponentKindsClient::Description& description, ComponentKindClient component, HaylenOwner owner) override;
+    HaylenHandle add(std::string_view kind, const ComponentKindsClient::Description& description, ComponentKindClient component, HaylenOwner owner) override;
     void remove(HaylenHandle component) override;
 
   private:

@@ -38,7 +38,7 @@ class LightProbes3DService final : public lighting3d::LightProbes3DProvider {
     void release(HaylenHandle light) override;
 
   private:
-    [[nodiscard]] HaylenHandle add(const lighting3d::LightProbes3D& light, HaylenOwner owner);
+    HaylenHandle add(const lighting3d::LightProbes3D& light, HaylenOwner owner);
     [[nodiscard]] const std::shared_ptr<lighting3d::LightProbes3D>& find(HaylenHandle light) const;
 
     const Graphics3DPlugin& plugin;

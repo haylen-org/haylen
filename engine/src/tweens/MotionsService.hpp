@@ -27,7 +27,7 @@ class MotionsService final : public MotionsProvider {
         lifetimes = &owners;
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, MotionFactoryClient factory, HaylenOwner owner) override;
+    HaylenHandle add(std::string_view name, MotionFactoryClient factory, HaylenOwner owner) override;
     void remove(HaylenHandle factory) override;
 
   private:

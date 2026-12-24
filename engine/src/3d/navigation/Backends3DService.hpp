@@ -40,7 +40,7 @@ class Backends3DService final : public Backends3DProvider {
     // Removes the backends that plugins added once the plugin stops.
     void stop() noexcept;
 
-    [[nodiscard]] HaylenHandle add(Backend3DClient backend, HaylenOwner owner) override;
+    HaylenHandle add(Backend3DClient backend, HaylenOwner owner) override;
     void remove(HaylenHandle backend) override;
     [[nodiscard]] Backend3DClient find(std::string_view name) override;
 

@@ -181,7 +181,7 @@ void Runtime::forget() noexcept {
 
 void Runtime::listen() {
     if (!listening) {
-        Process::getCurrent().getEmbedding().listen(core::ContractCallback::make<core::EmbeddingClient::Report>(&Runtime::hearPlayer), {});
+        Process::getCurrent().getEmbedding().listen(core::ContractCallback::make<core::EmbeddingClient::Report>(&Runtime::hearPlayer), {.owner = Process::getCurrent().getKernel().getOwner()});
         listening = true;
     }
 }

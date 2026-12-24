@@ -11,13 +11,14 @@
 // What the plugin keeps for one engine: the service that it provides and the services that it requires.
 typedef struct BuilderState {
     HaylenServiceProvision provisions[1];
-    HaylenServiceRequirement requirements[5];
+    HaylenServiceRequirement requirements[6];
+    HaylenObject lifetimes;
     HaylenObject types;
     HaylenObject trees;
     HaylenObject scenes;
     HaylenObject prefabs;
     HaylenObject kinds;
-    HaylenHandle kind;
+    HaylenOwner owner;
     bool jammed;
 } BuilderState;
 
@@ -186,19 +187,33 @@ static void builderJam(void* self, bool jammed) {
     ((BuilderState*)self)->jammed = jammed;
 }
 
+static HaylenResult builderMakeOwner(BuilderState* state, HaylenError* error) {
+    const HaylenCoreLifetimesTable* lifetimes = (const HaylenCoreLifetimesTable*)state->lifetimes.table;
+    HaylenCoreLifetimesOptions options;
+    memset(&options, 0, sizeof options);
+    options.header.type = HAYLEN_CORE_LIFETIMES_OPTIONS_TYPE;
+    return lifetimes->create(state->lifetimes.self, &options, &state->owner, error);
+}
+
 static HaylenResult builderStart(void* self, const HaylenKernel* kernel, HaylenError* error) {
     static const HaylenNodesPrefabKindTable convoyTable = {convoyCheck, convoyGetDimension, convoyBuild};
     BuilderState* state = (BuilderState*)self;
     HaylenObject convoy;
+    HaylenHandle added = 0;
+    const HaylenResult owned = builderMakeOwner(state, error);
     (void)kernel;
+    if (owned != HAYLEN_RESULT_OK) {
+        return owned;
+    }
+
     convoy.table = &convoyTable;
     convoy.self = state;
-    return ((const HaylenNodesPrefabKindsTable*)state->kinds.table)->add(state->kinds.self, builderText("c-notes.note"), convoy, 0, &state->kind, error);
+    return ((const HaylenNodesPrefabKindsTable*)state->kinds.table)->add(state->kinds.self, builderText("c-notes.note"), convoy, state->owner, &added, error);
 }
 
 static void builderStop(void* self) {
     const BuilderState* state = (const BuilderState*)self;
-    (void)((const HaylenNodesPrefabKindsTable*)state->kinds.table)->remove(state->kinds.self, state->kind, NULL);
+    ((const HaylenCoreLifetimesTable*)state->lifetimes.table)->end(state->lifetimes.self, state->owner);
 }
 
 HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_builder(const HaylenKernel* kernel, HaylenPluginDefinition* definition) {
@@ -223,6 +238,8 @@ HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_builder(const HaylenKernel* ke
     state->requirements[3].resolved = &state->prefabs;
     state->requirements[4].service = builderText(HAYLEN_NODES_PREFAB_KINDS_SERVICE);
     state->requirements[4].resolved = &state->kinds;
+    state->requirements[5].service = builderText(HAYLEN_CORE_LIFETIMES_SERVICE);
+    state->requirements[5].resolved = &state->lifetimes;
 
     memset(definition, 0, sizeof *definition);
     definition->contractVersion = HAYLEN_CONTRACT_VERSION;
@@ -233,7 +250,7 @@ HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_builder(const HaylenKernel* ke
     definition->provisions = state->provisions;
     definition->provisionCount = 1;
     definition->requirements = state->requirements;
-    definition->requirementCount = 5;
+    definition->requirementCount = 6;
     definition->self = state;
     definition->start = builderStart;
     definition->stop = builderStop;

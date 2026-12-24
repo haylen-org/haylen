@@ -31,6 +31,7 @@
 #include "runtime/headless/Device.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/Owners.hpp"
 #include "support/TestApplication.hpp"
 
 namespace haylen::platform {
@@ -308,7 +309,7 @@ TEST_F(DisplaysTest, HandsTheImageOfEveryOutputToTheTapsOfPlugins) {
 
     RecordingTap tap;
     const graphics::OutputTapsClient taps = fixture.engine().getClient<graphics::OutputTapsClient>();
-    const HaylenHandle added = taps.add(tap.getClient(), 0);
+    const HaylenHandle added = taps.add(tap.getClient(), test::Owners::make(fixture.engine()));
     fixture.frames(2);
     ASSERT_EQ(tap.heard.size(), 2U);
     EXPECT_EQ(tap.heard.back().surface, output->getSurface());

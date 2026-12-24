@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `03bd06f6fae27ffdff278e74419e0a6c79e2e5cb80477e82067c00ff99e57673`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `4ae914e2275370ab4ab83f43034af74ea0b1fa67535f6280152a2589dc03f9ed`.
 #pragma once
 
 #include <functional>
@@ -20,7 +20,7 @@ class FakeAnimation2DSkeletonModifiers2D final : public haylen::animation2d::Ske
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, haylen::animation2d::SkeletonModifier2DClient modifier, HaylenOwner owner) override {
+    HaylenHandle add(std::string_view name, haylen::animation2d::SkeletonModifier2DClient modifier, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(name, modifier, owner);

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `4148512d5abd79ad32b64a22d89d24fb2382d2e82dd5553d6f71e5efa6114cae`.
+// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `ddb68eaf8e1f502390522c0a073f434020061298ffcaa9a878573d2cfceb494f`.
 #pragma once
 
 #include <cstdint>
@@ -42,7 +42,7 @@ class MotionsProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(std::string_view name, MotionFactoryClient factory, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(std::string_view name, MotionFactoryClient factory, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle factory) = 0;
 
   protected:
@@ -53,6 +53,7 @@ class MotionsProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MotionsClient::kName, "add", {}}, [&] {
             haylen::core::ContractArguments::require(factory, MotionsClient::kName, "add", "factory");
+            haylen::core::ContractArguments::requireOwner(owner, MotionsClient::kName, "add", "owner");
             *result = static_cast<MotionsProvider*>(self)->add(haylen::core::ContractValues::fromC(name), MotionFactoryClient(factory), owner);
         });
         // clang-format on

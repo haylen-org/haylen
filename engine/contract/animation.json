@@ -312,12 +312,13 @@
         {
           "name": "add",
           "documentation": "Adds a track under a name until its owner ends or it is removed.",
+          "registration": "service",
           "thread": "frame",
           "errors": ["invalid", "stale"],
           "parameters": [
             {"name": "name", "type": "string", "documentation": "The name of the track, which starts with the id of the plugin and a dot, such as `effects.glow`, and which no other track holds."},
             {"name": "track", "type": "object<Track>", "documentation": "The track, which stays valid while it is added."},
-            {"name": "owner", "type": "owner", "documentation": "The owner of the track, or 0 for a track that stays until it is removed."}
+            {"name": "owner", "type": "owner", "documentation": "The owner of the track."}
           ],
           "returns": {"type": "handle<Track>", "documentation": "The handle of the track, which `remove` takes."}
         },
@@ -351,12 +352,13 @@
         {
           "name": "add",
           "documentation": "Adds a blend node under a name until its owner ends or it is removed.",
+          "registration": "service",
           "thread": "frame",
           "errors": ["invalid", "stale"],
           "parameters": [
             {"name": "name", "type": "string", "documentation": "The name of the blend node, which starts with the id of the plugin and a dot, such as `locomotion.walk`, and which no other blend node holds."},
             {"name": "node", "type": "object<BlendNode>", "documentation": "The blend node, which stays valid while it is added."},
-            {"name": "owner", "type": "owner", "documentation": "The owner of the blend node, or 0 for a blend node that stays until it is removed."}
+            {"name": "owner", "type": "owner", "documentation": "The owner of the blend node."}
           ],
           "returns": {"type": "handle<BlendNode>", "documentation": "The handle of the blend node, which `remove` takes."}
         },
@@ -611,6 +613,7 @@
         {
           "name": "listen",
           "documentation": "Calls a listener on every event of a kind of a player, inside the call that moves it, until the player is gone or the owner ends. An error of the listener reaches the caller that moves the player.",
+          "registration": "object",
           "thread": "frame",
           "errors": ["invalid", "stale", "unsupported"],
           "parameters": [

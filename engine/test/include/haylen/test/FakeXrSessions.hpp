@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `d2b7118615c48c2be3b85c73afdc55bcd91a0344f2c120065d08554c57f71f69`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `87b584816828167ef79756eb86c84eb0c13c0c116798bfd91fb867df4ce649fb`.
 #pragma once
 
 #include <functional>
@@ -175,7 +175,7 @@ class FakeXrSessions final : public haylen::xr::SessionsProvider {
         }
     }
 
-    [[nodiscard]] std::uint64_t addAnchor(HaylenHandle session, const haylen::xr::SessionClient::Pose& pose, HaylenOwner owner) override {
+    std::uint64_t addAnchor(HaylenHandle session, const haylen::xr::SessionClient::Pose& pose, HaylenOwner owner) override {
         calls.emplace_back("addAnchor");
         if (answers.addAnchor) {
             return answers.addAnchor(session, pose, owner);
@@ -190,7 +190,7 @@ class FakeXrSessions final : public haylen::xr::SessionsProvider {
         }
     }
 
-    [[nodiscard]] HaylenHandle addHitTest(HaylenHandle session, const haylen::xr::SessionClient::HitTest& test, HaylenOwner owner) override {
+    HaylenHandle addHitTest(HaylenHandle session, const haylen::xr::SessionClient::HitTest& test, HaylenOwner owner) override {
         calls.emplace_back("addHitTest");
         if (answers.addHitTest) {
             return answers.addHitTest(session, test, owner);

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `2c92895a3d68e73e7d5fe3be4d0569aa6a4980b79621129a5df5ba71ad15fb25`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `6982819f1b3f81c638f8126dc1c18894681e00cdade1ff8d92370c23e98d5cf9`.
 #pragma once
 
 #include <lua.hpp>
@@ -23,7 +23,7 @@ class ScriptedPickSources3DProvider final : public haylen::graphics3d::PickSourc
         return getObject();
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, haylen::graphics3d::PickSource3DClient source, HaylenOwner owner) override {
+    HaylenHandle add(std::string_view name, haylen::graphics3d::PickSource3DClient source, HaylenOwner owner) override {
         haylen::lua::ContractValues::Lent lent;
         HaylenHandle result{};
         // clang-format off

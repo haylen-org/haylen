@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `9087f51e89705e122ad51ca16f44df216bbc470c819cd5ba2d4ad59e0b20393e`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `9ee8492d137c8434b7cf6653a5292b535acc898df0fb5d731fec124c2bdab0b9`.
 #pragma once
 
 #include <cstdint>
@@ -40,7 +40,7 @@ class FrameSourcesProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(FrameSourceClient source, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(FrameSourceClient source, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle source) = 0;
     [[nodiscard]] virtual std::uint64_t addEntry(HaylenHandle source, std::uint64_t entry, std::int32_t order) = 0;
     virtual void addOffscreenEntry(HaylenHandle source, std::uint64_t entry) = 0;
@@ -53,6 +53,7 @@ class FrameSourcesProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, FrameSourcesClient::kName, "add", {}}, [&] {
             haylen::core::ContractArguments::require(source, FrameSourcesClient::kName, "add", "source");
+            haylen::core::ContractArguments::requireOwner(owner, FrameSourcesClient::kName, "add", "owner");
             *result = static_cast<FrameSourcesProvider*>(self)->add(FrameSourceClient(source), owner);
         });
         // clang-format on

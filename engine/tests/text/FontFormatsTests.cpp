@@ -34,6 +34,7 @@
 #include "haylen/text/TrueTypeFont.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/FontCollection.hpp"
+#include "support/Owners.hpp"
 
 namespace haylen::text {
 
@@ -207,10 +208,10 @@ TEST_F(FontFormatsTest, LoadsTheFilesOfFormatsOfAPluginOfAnyLanguage) {
         }
     };
     // clang-format on
-    static_cast<void>(client.add(format.getClient(), owner));
+    client.add(format.getClient(), owner);
     assets::Manager& assets = fixture.engine().getAssets();
     core::LifetimeSource extensions;
-    static_cast<void>(assets.addExtensions("font", {".block", ".pack"}, extensions.getLifetime()));
+    assets.addExtensions("font", {".block", ".pack"}, extensions.getLifetime());
 
     {
         const std::shared_ptr<Font> toy = assets.load<std::shared_ptr<Font>>("font", "fonts/toy.block");
@@ -242,7 +243,7 @@ TEST_F(FontFormatsTest, LetsAFaceOfAPluginGoWithItsFont) {
     format.answers.getKind = [](std::span<const std::byte>) { return FontFormatClient::Kind::Face; };
     format.answers.open = [&face](std::span<const std::byte>, std::uint32_t) { return face.getClient(); };
     // clang-format on
-    const HaylenHandle handle = client.add(format.getClient(), 0);
+    const HaylenHandle handle = client.add(format.getClient(), test::Owners::make(fixture.engine()));
 
     FontFormats& formats = fixture.engine().getService<FontLibrary>().getFormats();
     auto font = std::make_unique<TrueTypeFont>(fixture.engine().getGraphics(), formats.decode(blockFile()));

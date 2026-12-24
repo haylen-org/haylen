@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `cb0ef0338a6003b92f06cf46ed33b34c59de8c760920f735a16d98d79882d049`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `d70d4b5d1bd5791be3826169b5ba3d0d717453ea7eaaf2bd124265bc3c37ee2f`.
 #pragma once
 
 #include <cstdint>
@@ -45,7 +45,7 @@ class SnapshotStoresProvider {
 
     [[nodiscard]] virtual HaylenHandle create(HaylenOwner owner, const SnapshotStoresClient::Options& options) = 0;
     virtual void release(HaylenHandle store) = 0;
-    [[nodiscard]] virtual HaylenHandle add(HaylenHandle store, std::string_view name, SnapshotPartClient part, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(HaylenHandle store, std::string_view name, SnapshotPartClient part, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle store, HaylenHandle part) = 0;
     [[nodiscard]] virtual std::uint64_t save(HaylenHandle store, std::uint64_t step) = 0;
     virtual void restore(HaylenHandle store, std::uint64_t step) = 0;

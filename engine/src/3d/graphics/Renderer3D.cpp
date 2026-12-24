@@ -1975,8 +1975,8 @@ core::Connection Renderer3D::addDebugDrawer(std::string name, DebugDrawer drawer
     return state->debugLineDrawer.addDebugDrawer(std::move(name), std::move(drawer), std::move(owner));
 }
 
-void Renderer3D::setDrawings(debug::DrawingsClient value) {
-    state->debugLineDrawer.setDrawings(value);
+void Renderer3D::setDrawings(debug::DrawingsClient value, core::LifetimesClient lifetimes) {
+    state->debugLineDrawer.setDrawings(value, lifetimes);
 }
 
 void Renderer3D::drawDebug(const DebugDrawer& mark) {

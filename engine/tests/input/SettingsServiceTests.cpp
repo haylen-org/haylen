@@ -15,6 +15,7 @@
 #include "haylen/input/SettingsClient.hpp"
 #include "haylen/platform/Event.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/Owners.hpp"
 
 namespace haylen::input {
 
@@ -82,7 +83,7 @@ TEST_F(SettingsServiceTest, TheSettingsAddedLastAnswerUntilTheirOwnerEnds) {
     const auto lifetimes = core::LifetimesClient(engine->findObject(core::Names::intern(core::LifetimesClient::kName)));
     const HaylenOwner owner = lifetimes.create({.parent = 0, .next = nullptr});
     core::LifetimeSource scene;
-    static_cast<void>(input.addSettings({.gamepadDeadzone = 0.3F, .scrollSpeed = 2.0F}, scene.getLifetime()));
+    input.addSettings({.gamepadDeadzone = 0.3F, .scrollSpeed = 2.0F}, scene.getLifetime());
     const HaylenHandle added = settings.add({.hasGamepadDeadzone = true, .gamepadDeadzone = 0.5F, .hasTouchAsMouse = true, .touchAsMouse = true}, owner);
     EXPECT_EQ(input.getGamepadDeadzone(), 0.5F);
     EXPECT_EQ(settings.getValues().scrollSpeed, 2.0F);
@@ -108,7 +109,7 @@ TEST_F(SettingsServiceTest, TheSettingsAddedLastAnswerUntilTheirOwnerEnds) {
 // A number that a setter of the app refuses is refused here too, with the same sentence, and nothing of the call stays.
 TEST_F(SettingsServiceTest, RefusesANumberOutsideTheRangeOfItsSetting) {
     try {
-        static_cast<void>(settings.add({.hasScrollSpeed = true, .scrollSpeed = 3.0F, .gestures = {.hasTapMaxMovement = true, .tapMaxMovement = -1.0F}}, 0));
+        settings.add({.hasScrollSpeed = true, .scrollSpeed = 3.0F, .gestures = {.hasTapMaxMovement = true, .tapMaxMovement = -1.0F}}, test::Owners::make(*engine));
         ADD_FAILURE() << "A tap took a negative movement.";
     } catch (const core::ContractError& error) {
         EXPECT_EQ(error.getResult(), HAYLEN_RESULT_INVALID);

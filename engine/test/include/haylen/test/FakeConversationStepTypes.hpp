@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/conversation.json`, and the digest of the rest of the file is `4bb2c76ad962e9f50108cc9481d5fd200a8829e7a92e4474103798bf67dc1038`.
+// The command "haylen engine contract" generates this file from `engine/contract/conversation.json`, and the digest of the rest of the file is `84c8780dc10ae1b01ccd7bae5d7c4d8c5cb2019f8e0fc8573fbbe1409dbef4fd`.
 #pragma once
 
 #include <functional>
@@ -20,7 +20,7 @@ class FakeConversationStepTypes final : public haylen::conversation::StepTypesPr
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(std::string_view key, haylen::conversation::StepTypeClient type, HaylenOwner owner) override {
+    HaylenHandle add(std::string_view key, haylen::conversation::StepTypeClient type, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(key, type, owner);

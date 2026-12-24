@@ -23,6 +23,7 @@
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Variant.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/Owners.hpp"
 #include "varn/dataview/DataView.h"
 
 namespace haylen::ai {
@@ -244,7 +245,7 @@ TEST_F(AiServicesTest, ATreeTicksTheNodesThatAPluginAddsWithTheirMemoryChildrenA
     const BehaviorTreesClient trees = fixture.engine().getClient<BehaviorTreesClient>();
     const BehaviorNodesClient nodes = fixture.engine().getClient<BehaviorNodesClient>();
     Countdown countdown(trees);
-    const HaylenHandle kind = nodes.add("test.countdown", countdown.getClient(), 0);
+    const HaylenHandle kind = nodes.add("test.countdown", countdown.getClient(), test::Owners::make(fixture.engine()));
 
     const core::Variant wait = describe("wait", {{"seconds", core::Variant::fromNumber(0.0)}});
     const core::Variant node = describe("test.countdown", {{"options", core::Variant::fromMap({{"ticks", core::Variant::fromInteger(3)}})}, {"children", core::Variant::fromList({wait})}});
@@ -306,7 +307,7 @@ TEST_F(AiServicesTest, MachinesRunTheStatesOfPluginsAndSelectorsScoreWithTheShap
 
     const UtilitySelectorsClient selectors = fixture.engine().getClient<UtilitySelectorsClient>();
     Step step;
-    static_cast<void>(fixture.engine().getClient<CurveShapesClient>().add("test.step", step.getClient(), 0));
+    fixture.engine().getClient<CurveShapesClient>().add("test.step", step.getClient(), test::Owners::make(fixture.engine()));
     const HaylenHandle selector = selectors.create(0, {.tolerance = 0.0F, .seed = 7, .next = nullptr});
     const CurveShapeClient::Curve curve{.slope = 1.0F, .exponent = 1.0F, .shift = 0.0F, .offset = 0.0F, .next = nullptr};
     const std::uint32_t attack = selectors.addOption(selector, "attack", 1.0F);

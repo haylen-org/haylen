@@ -37,6 +37,7 @@
 #include "haylen/nodes/TreesClient.hpp"
 #include "haylen/nodes/World.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/Owners.hpp"
 
 namespace haylen::nodes {
 
@@ -230,7 +231,7 @@ TEST_F(ComponentTypesServiceTest, AddsA2DComponentTypeThatTurnsItsNodes) {
 // A component of a plugin gives another node a component of a type that the tree held none of yet, such as the particles of its sparks, while it is made itself.
 TEST_F(ComponentTypesServiceTest, AComponentAddsOneOfAnotherTypeAsItIsMade) {
     Spinner spinner(types, addSpinType());
-    static_cast<void>(componentTypes.add("spinner2d", {.type = spinner.type, .dimensions = kTwoD, .phases = kUpdate}, spinner.getClient(), lifetimes.create({})));
+    componentTypes.add("spinner2d", {.type = spinner.type, .dimensions = kTwoD, .phases = kUpdate}, spinner.getClient(), lifetimes.create({}));
 
     NodesPlugin& plugin = fixture.engine().getService<NodesPlugin>();
     const std::shared_ptr<World> world = plugin.createWorld();
@@ -247,7 +248,7 @@ TEST_F(ComponentTypesServiceTest, AComponentAddsOneOfAnotherTypeAsItIsMade) {
 // A component of a plugin that goes cleans up around its node as its values are destroyed: it takes the parent of the node along, moves its own type to another node and leaves a tree that still holds every other component in its place.
 TEST_F(ComponentTypesServiceTest, AComponentChangesTheTreeAsItIsDestroyed) {
     Spinner spinner(types, addSpinType());
-    static_cast<void>(componentTypes.add("spinner2d", {.type = spinner.type, .dimensions = kTwoD, .phases = kUpdate}, spinner.getClient(), lifetimes.create({})));
+    componentTypes.add("spinner2d", {.type = spinner.type, .dimensions = kTwoD, .phases = kUpdate}, spinner.getClient(), lifetimes.create({}));
 
     NodesPlugin& plugin = fixture.engine().getService<NodesPlugin>();
     const std::shared_ptr<World> world = plugin.createWorld();
@@ -284,7 +285,7 @@ TEST_F(ComponentTypesServiceTest, AComponentChangesTheTreeAsItIsDestroyed) {
 // The setter of a plugin adds and removes components of its own type while a new one or a copy takes its options, and every node keeps the values of its own component.
 TEST_F(ComponentTypesServiceTest, ASetterAddsAComponentOfItsTypeWhileANewOneTakesItsOptions) {
     Spinner spinner(types, addSpinType());
-    static_cast<void>(componentTypes.add("spinner2d", {.type = spinner.type, .dimensions = kTwoD, .phases = kUpdate}, spinner.getClient(), lifetimes.create({})));
+    componentTypes.add("spinner2d", {.type = spinner.type, .dimensions = kTwoD, .phases = kUpdate}, spinner.getClient(), lifetimes.create({}));
 
     NodesPlugin& plugin = fixture.engine().getService<NodesPlugin>();
     const std::shared_ptr<World> world = plugin.createWorld();
@@ -325,7 +326,7 @@ TEST_F(ComponentTypesServiceTest, ASetterAddsAComponentOfItsTypeWhileANewOneTake
 TEST_F(ComponentTypesServiceTest, AMakerTakesItsTypeOrItsNodeAwayWhileItMakesAComponent) {
     Spinner spinner(types, addSpinType());
     const HaylenOwner owner = lifetimes.create({});
-    static_cast<void>(componentTypes.add("spinner2d", {.type = spinner.type, .dimensions = kTwoD, .phases = kUpdate}, spinner.getClient(), owner));
+    componentTypes.add("spinner2d", {.type = spinner.type, .dimensions = kTwoD, .phases = kUpdate}, spinner.getClient(), owner);
 
     NodesPlugin& plugin = fixture.engine().getService<NodesPlugin>();
     const std::shared_ptr<World> world = plugin.createWorld();
@@ -365,7 +366,7 @@ TEST_F(ComponentTypesServiceTest, AMakerTakesItsTypeOrItsNodeAwayWhileItMakesACo
 TEST_F(ComponentTypesServiceTest, AddsA3DComponentTypeThatLiftsItsNodes) {
     Lifter lifter(types, addSpinType());
     const HaylenOwner owner = lifetimes.create({});
-    static_cast<void>(componentTypes.add("lifter3d", {.type = lifter.type, .dimensions = kThreeD, .phases = kUpdate}, lifter.getClient(), owner));
+    componentTypes.add("lifter3d", {.type = lifter.type, .dimensions = kThreeD, .phases = kUpdate}, lifter.getClient(), owner);
 
     NodesPlugin& plugin = fixture.engine().getService<NodesPlugin>();
     const std::shared_ptr<World> world = plugin.createWorld();
@@ -466,11 +467,11 @@ TEST_F(ComponentTypesServiceTest, RefusesATypeWithoutDimensionsPhasesOrRegistere
     constexpr std::array<std::uint32_t, 1> kFourD{4};
     constexpr std::array<std::uint32_t, 1> kNoPhase{7};
 
-    EXPECT_EQ(resultOf([&] { static_cast<void>(componentTypes.add("spinner2d", {.type = spinner.type, .dimensions = kFourD, .phases = kUpdate}, spinner.getClient(), 0)); }), HAYLEN_RESULT_INVALID);
-    EXPECT_EQ(resultOf([&] { static_cast<void>(componentTypes.add("spinner2d", {.type = spinner.type, .dimensions = kTwoD, .phases = kNoPhase}, spinner.getClient(), 0)); }), HAYLEN_RESULT_INVALID);
-    EXPECT_EQ(resultOf([&] { static_cast<void>(componentTypes.add("spinner2d", {.type = spinner.type, .dimensions = kTwoD}, spinner.getClient(), 0)); }), HAYLEN_RESULT_INVALID);
-    EXPECT_EQ(resultOf([&] { static_cast<void>(componentTypes.add("spinner2d", {.type = 1'000'000U, .dimensions = kTwoD, .phases = kUpdate}, spinner.getClient(), 0)); }), HAYLEN_RESULT_NOT_FOUND);
-    EXPECT_EQ(resultOf([&] { static_cast<void>(componentTypes.add("sprite2d", {.type = spinner.type, .dimensions = kTwoD, .phases = kUpdate}, spinner.getClient(), 0)); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { componentTypes.add("spinner2d", {.type = spinner.type, .dimensions = kFourD, .phases = kUpdate}, spinner.getClient(), test::Owners::make(fixture.engine())); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { componentTypes.add("spinner2d", {.type = spinner.type, .dimensions = kTwoD, .phases = kNoPhase}, spinner.getClient(), test::Owners::make(fixture.engine())); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { componentTypes.add("spinner2d", {.type = spinner.type, .dimensions = kTwoD}, spinner.getClient(), test::Owners::make(fixture.engine())); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { componentTypes.add("spinner2d", {.type = 1'000'000U, .dimensions = kTwoD, .phases = kUpdate}, spinner.getClient(), test::Owners::make(fixture.engine())); }), HAYLEN_RESULT_NOT_FOUND);
+    EXPECT_EQ(resultOf([&] { componentTypes.add("sprite2d", {.type = spinner.type, .dimensions = kTwoD, .phases = kUpdate}, spinner.getClient(), test::Owners::make(fixture.engine())); }), HAYLEN_RESULT_INVALID);
 }
 
 } // namespace haylen::nodes

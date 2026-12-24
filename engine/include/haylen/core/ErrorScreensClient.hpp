@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `a5b5f7f71412ed7b3711aeb0e421257b399733f1436310292c53407601953cfd`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `bb9347bfbe218a2465af964da2f05b65a849aa6f27fb40088b3dae97bb006049`.
 #pragma once
 
 #include <array>
@@ -35,7 +35,7 @@ class ErrorScreensClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(ErrorScreenClient screen, HaylenOwner owner) const {
+    HaylenHandle add(ErrorScreenClient screen, HaylenOwner owner) const {
         HaylenHandle result{};
         core::ContractGuard::Collector failure;
         const HaylenResult code = table->add(self, screen.getObject(), owner, &result, failure.getError());

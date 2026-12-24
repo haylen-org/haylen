@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `4ff1ac4be8cdfff703bd71f0cb4165061ccf17026ecd22339b15c4d8ec22bedb`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `79067b1daee5cc3396b6a09784dd2bb2ddcb6dee3192016edda5388f8652707e`.
 #pragma once
 
 #include <functional>
@@ -20,7 +20,7 @@ class FakeTextFontFamilies final : public haylen::text::FontFamiliesProvider {
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, const haylen::text::FontFamiliesClient::Family& family, HaylenOwner owner) override {
+    HaylenHandle add(std::string_view name, const haylen::text::FontFamiliesClient::Family& family, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(name, family, owner);

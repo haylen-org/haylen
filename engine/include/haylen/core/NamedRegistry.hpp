@@ -48,7 +48,7 @@ template <typename Provider, typename Client> class NamedRegistry final : public
         names.clear();
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, Client entry, HaylenOwner owner) override {
+    HaylenHandle add(std::string_view name, Client entry, HaylenOwner owner) override {
         requireStarted();
         const std::size_t dot = name.find('.');
         if (dot == std::string_view::npos || dot == 0 || dot + 1 == name.size()) {

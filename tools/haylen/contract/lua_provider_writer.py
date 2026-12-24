@@ -3,6 +3,7 @@ from typing import Any, ClassVar
 from haylen.contract.contract_description import ContractDescription
 from haylen.contract.contract_names import ContractNames
 from haylen.contract.contract_type import ContractType
+from haylen.contract.cpp_layer_writer import CppLayerWriter
 from haylen.contract.lua_values import LuaValues
 
 
@@ -187,7 +188,7 @@ class LuaProviderWriter:
             if returned.kind in ContractType.VARIANTS:
                 member = f"haylen::core::Variant {name}Result;"
                 result_type = f"const {result_type}&"
-        nodiscard = "[[nodiscard]] " if returned is not None else ""
+        nodiscard = CppLayerWriter.nodiscard(function)
         qualifier = "" if fails else " noexcept"
         head = f"    {nodiscard}{result_type} {name}({', '.join(parameters)}){qualifier} override {{"
 

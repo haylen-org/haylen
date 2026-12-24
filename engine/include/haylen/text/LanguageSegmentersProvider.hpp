@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `8b915210b6406bda6a138b39f5379e640a9cefe59595674efaed0c69c04fd73a`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `b3cb45ec448b534559467191abf37b5ad0e62bb9d773cef4b9faac86c3b5c867`.
 #pragma once
 
 #include <cstdint>
@@ -40,7 +40,7 @@ class LanguageSegmentersProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(LanguageSegmenterClient segmenter, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(LanguageSegmenterClient segmenter, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle segmenter) = 0;
 
   protected:
@@ -51,6 +51,7 @@ class LanguageSegmentersProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, LanguageSegmentersClient::kName, "add", {}}, [&] {
             haylen::core::ContractArguments::require(segmenter, LanguageSegmentersClient::kName, "add", "segmenter");
+            haylen::core::ContractArguments::requireOwner(owner, LanguageSegmentersClient::kName, "add", "owner");
             *result = static_cast<LanguageSegmentersProvider*>(self)->add(LanguageSegmenterClient(segmenter), owner);
         });
         // clang-format on

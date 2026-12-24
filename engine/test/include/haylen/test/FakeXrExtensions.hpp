@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `aafad9478b8e7cf1230c8186f92791c9cc1bad8bb582173418f1038cc44dbe85`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `acbd177633748f39fe465c006fe39417e21a11f0dff43b7cbf662e819f8625fd`.
 #pragma once
 
 #include <functional>
@@ -20,7 +20,7 @@ class FakeXrExtensions final : public haylen::xr::ExtensionsProvider {
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(haylen::xr::ExtensionClient extension, HaylenOwner owner) override {
+    HaylenHandle add(haylen::xr::ExtensionClient extension, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(extension, owner);

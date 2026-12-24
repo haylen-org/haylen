@@ -40,6 +40,7 @@
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Result.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/Owners.hpp"
 #include "varn/dataview/DataView.h"
 
 namespace haylen::content {
@@ -367,7 +368,7 @@ TEST_F(ContentContractTest, TheSourcesOfPacksOfPluginsLeaveWithTheirOwners) {
 
     lifetimes.end(owner);
     EXPECT_THROW(sources.remove(added), core::ContractError);
-    EXPECT_THROW(static_cast<void>(sources.add(provider.getClient(), owner)), core::ContractError);
+    EXPECT_THROW(sources.add(provider.getClient(), owner), core::ContractError);
 }
 
 TEST_F(ContentContractTest, AStoreOfAPluginOpensTheContentStoreUntilItsOwnerEnds) {
@@ -376,7 +377,7 @@ TEST_F(ContentContractTest, AStoreOfAPluginOpensTheContentStoreUntilItsOwnerEnds
     const auto lifetimes = fixture.engine().getClient<core::LifetimesClient>();
     MemoryStore store;
     const HaylenOwner owner = lifetimes.create({});
-    static_cast<void>(stores.add(store.getClient(), owner));
+    stores.add(store.getClient(), owner);
 
     std::unique_ptr<StoreFiles> files = ProcessStores::getShared().open("com.haylen.app.tests");
     ASSERT_NE(files, nullptr);
@@ -405,7 +406,7 @@ TEST_F(ContentContractTest, TheRefusalsOfTheFilesOfAPluginBecomeFailuresOfTheCon
     fixture.frames(1);
     const auto stores = fixture.engine().getClient<StoresClient>();
     MemoryStore store;
-    const HaylenHandle added = stores.add(store.getClient(), 0);
+    const HaylenHandle added = stores.add(store.getClient(), test::Owners::make(fixture.engine()));
     const std::unique_ptr<StoreFiles> files = ProcessStores::getShared().open("com.haylen.app.tests");
     ASSERT_NE(files, nullptr);
     const std::vector<std::uint8_t> bytes{1};

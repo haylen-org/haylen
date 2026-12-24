@@ -19,7 +19,7 @@ class PackSourcesService final : public PackSourcesProvider {
   public:
     PackSourcesService(ContentManager& manager, const core::LifetimesService& owners);
 
-    [[nodiscard]] HaylenHandle add(PackSourceClient source, HaylenOwner owner) override;
+    HaylenHandle add(PackSourceClient source, HaylenOwner owner) override;
     void remove(HaylenHandle source) override;
 
   private:

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `f5b3c3154d6e76180980724aae77f17681ffcd9bb59ee45439b6e9b0125157f7`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `2a23fb1cffb3ed0a39f4d1a6e956fa7fbd7db60f58841c2e4a75ea1a7091ff5a`.
 #pragma once
 
 #include <functional>
@@ -20,7 +20,7 @@ class FakePlatformWindowsMessages final : public haylen::platform::WindowsMessag
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(haylen::platform::WindowsMessageHookClient hook, HaylenOwner owner) override {
+    HaylenHandle add(haylen::platform::WindowsMessageHookClient hook, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(hook, owner);

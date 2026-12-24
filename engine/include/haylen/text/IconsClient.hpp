@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `3ede20596a2b37e117e77a8d02ac1b006bbada904eea0b3e7a59ae334ab3d173`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `2109f19c4ffa088239bced63a1fb362aae8cf55c9416140bd5bf448c4dfe54e4`.
 #pragma once
 
 #include <cstdint>
@@ -57,7 +57,7 @@ class IconsClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, const IconsClient::Icon& icon, HaylenOwner owner) const {
+    HaylenHandle add(std::string_view name, const IconsClient::Icon& icon, HaylenOwner owner) const {
         const HaylenTextIconsIcon iconValue = IconsClient::Icon::toC(icon);
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `6f34957b764e7e46039fae47ac5031d08abb81ea10f967aa35248b078e4af61c`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ca77b01b4298587c49280c2aa7491c06e2c4f74ecd914e9652273a57ba7fb9c6`.
 #pragma once
 
 #include <lua.hpp>
@@ -23,7 +23,7 @@ class ScriptedLanguageSegmentersProvider final : public haylen::text::LanguageSe
         return getObject();
     }
 
-    [[nodiscard]] HaylenHandle add(haylen::text::LanguageSegmenterClient segmenter, HaylenOwner owner) override {
+    HaylenHandle add(haylen::text::LanguageSegmenterClient segmenter, HaylenOwner owner) override {
         haylen::lua::ContractValues::Lent lent;
         HaylenHandle result{};
         // clang-format off

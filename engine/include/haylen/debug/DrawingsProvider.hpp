@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `27f38d817fa31f88f30c18c30e0dca5e55666a0f81ae1570bab7922a65689507`.
+// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `d8708a4923af68a535833bbbae726f31f0cc0e55f4957d6029e3c152b261d72c`.
 #pragma once
 
 #include <cstdint>
@@ -45,7 +45,7 @@ class DrawingsProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(std::string_view name, DrawerClient drawer, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(std::string_view name, DrawerClient drawer, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle drawer) = 0;
     virtual void enable(std::string_view name) noexcept = 0;
     virtual void disable(std::string_view name) noexcept = 0;
@@ -62,6 +62,7 @@ class DrawingsProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, DrawingsClient::kName, "add", {}}, [&] {
             haylen::core::ContractArguments::require(drawer, DrawingsClient::kName, "add", "drawer");
+            haylen::core::ContractArguments::requireOwner(owner, DrawingsClient::kName, "add", "owner");
             *result = static_cast<DrawingsProvider*>(self)->add(haylen::core::ContractValues::fromC(name), DrawerClient(drawer), owner);
         });
         // clang-format on

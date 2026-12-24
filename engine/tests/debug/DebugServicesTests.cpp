@@ -49,6 +49,7 @@
 #include "haylen/ui/Gui.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/Owners.hpp"
 
 namespace haylen::debug {
 
@@ -216,7 +217,7 @@ TEST_F(DebugServicesTest, RefusesADrawerWithoutTheNameOfItsDrawing) {
     const auto drawings = fixture.engine().getClient<DrawingsClient>();
     Recorder recorder;
     try {
-        static_cast<void>(drawings.add("", recorder.getClient(), 0));
+        drawings.add("", recorder.getClient(), test::Owners::make(fixture.engine()));
         FAIL() << "A drawer without a name must be refused.";
     } catch (const core::ContractError& error) {
         EXPECT_EQ(error.getResult(), HAYLEN_RESULT_INVALID);
@@ -249,7 +250,7 @@ TEST_F(DebugServicesTest, RunsTheConsoleCommandOfAPluginFromALine) {
     const auto console = fixture.engine().getClient<ConsoleClient>();
     Command command;
     const std::array parameters{core::ContractValues::toC("integer"), core::ContractValues::toC("string?")};
-    const HaylenHandle added = commands.add("spawn", "Spawns enemies.", parameters, command.getClient(), 0);
+    const HaylenHandle added = commands.add("spawn", "Spawns enemies.", parameters, command.getClient(), test::Owners::make(fixture.engine()));
 
     const ConsoleClient::Result spawned = console.run("spawn 3 bat");
     EXPECT_TRUE(spawned.ok) << spawned.output;
@@ -268,7 +269,7 @@ TEST_F(DebugServicesTest, RefusesAConsoleCommandWithAnUnknownKindOfArgument) {
     Command command;
     const std::array parameters{core::ContractValues::toC("vector")};
     try {
-        static_cast<void>(commands.add("spawn", "Spawns enemies.", parameters, command.getClient(), 0));
+        commands.add("spawn", "Spawns enemies.", parameters, command.getClient(), test::Owners::make(fixture.engine()));
         FAIL() << "A command with an unknown kind of argument must be refused.";
     } catch (const core::ContractError& error) {
         EXPECT_EQ(error.getResult(), HAYLEN_RESULT_INVALID);
@@ -322,8 +323,8 @@ TEST_F(DebugServicesTest, ListsAndEditsTheRootOfAPluginInTheInspectorUntilItsOwn
     inspector.set(Inspector::splitPath("tiny.speed"), "4");
     EXPECT_EQ(values.speed, "4");
     EXPECT_THROW(inspector.list(Inspector::splitPath("tiny.nowhere"), listing), std::invalid_argument);
-    EXPECT_THROW(static_cast<void>(roots.add("tiny", values.getClient(), 0)), core::ContractError);
-    EXPECT_THROW(static_cast<void>(roots.add("objects", values.getClient(), 0)), core::ContractError);
+    EXPECT_THROW(roots.add("tiny", values.getClient(), test::Owners::make(fixture.engine())), core::ContractError);
+    EXPECT_THROW(roots.add("objects", values.getClient(), test::Owners::make(fixture.engine())), core::ContractError);
 
     inspector.highlight(Inspector::splitPath("tiny.speed"));
     EXPECT_EQ(values.highlighted, "speed");
@@ -343,7 +344,7 @@ TEST_F(DebugServicesTest, ShowsTheWindowOfAPluginUntilItsOwnerEnds) {
     const auto windows = fixture.engine().getClient<WindowsClient>();
     const HaylenOwner owner = lifetimes.create({});
     Panel panel;
-    static_cast<void>(windows.add(panel.getClient(), owner));
+    windows.add(panel.getClient(), owner);
     fixture.frames(2);
 
     const DebugPlugin& plugin = fixture.engine().getService<DebugPlugin>();

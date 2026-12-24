@@ -24,6 +24,7 @@
 #include "haylen/platform/System.hpp"
 #include "haylen/platform/SystemInfo.hpp"
 #include "support/LuaFixture.hpp"
+#include "support/Owners.hpp"
 
 namespace haylen::lua::input {
 
@@ -1148,7 +1149,7 @@ TEST_F(InputTest, ReadsAndRumblesTheDevicesOfPlugins) {
     const haylen::input::DevicesClient devices(fixture.engine().findObject(haylen::core::Names::intern(haylen::input::DevicesClient::kName)));
     const std::array<HaylenInputDevicesControl, 2> controls{haylen::input::DevicesClient::Control::toC({.name = "brake", .kind = haylen::input::ControlKind::Axis}), haylen::input::DevicesClient::Control::toC({.name = "tilt", .kind = haylen::input::ControlKind::Vector3})};
     Pedals pedals;
-    const HaylenHandle id = devices.add(pedals.getClient(), {.layout = "pedals", .name = "Test Pedals", .controls = controls}, 0);
+    const HaylenHandle id = devices.add(pedals.getClient(), {.layout = "pedals", .name = "Test Pedals", .controls = controls}, test::Owners::make(fixture.engine()));
     const std::array<HaylenInputDevicesValue, 2> values{haylen::input::DevicesClient::Value::toC({.control = 0, .value = {0.75F, 0.0F, 0.0F, 0.0F}}), haylen::input::DevicesClient::Value::toC({.control = 1, .value = {0.5F, -1.0F, 0.25F, 0.0F}})};
     devices.write(id, values);
     EXPECT_EQ(lua("return input.control('<pedals>/brake')"), "nil");
@@ -1174,7 +1175,7 @@ TEST_F(InputTest, ReadsTheSourcesOfActionsInPlaceOfTheirBindings) {
     const haylen::input::DevicesClient devices(fixture.engine().findObject(haylen::core::Names::intern(haylen::input::DevicesClient::kName)));
     const std::array<HaylenInputDevicesControl, 1> controls{haylen::input::DevicesClient::Control::toC({.name = "brake", .kind = haylen::input::ControlKind::Axis})};
     Pedals pedals;
-    const HaylenHandle id = devices.add(pedals.getClient(), {.layout = "pedals", .name = "Test Pedals", .controls = controls}, 0);
+    const HaylenHandle id = devices.add(pedals.getClient(), {.layout = "pedals", .name = "Test Pedals", .controls = controls}, test::Owners::make(fixture.engine()));
     const std::array<HaylenInputDevicesValue, 1> values{haylen::input::DevicesClient::Value::toC({.control = 0, .value = {1.0F, 0.0F, 0.0F, 0.0F}})};
     devices.write(id, values);
     lua("input.loadActions({actions = {{name = 'stop', type = 'button', bindings = {'<pedals>/brake'}}}}) holder = {} source = input.addActionSource('stop', {'pedals'}, {owner = holder})");

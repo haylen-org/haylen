@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `7909a64ba02c0cb1487a0c5aaf7be20c68559140b38508502973c7f11b9d750c`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `70b3af91a3667a1bd798b895daab03ada86653f6051b5695a30257a7770c8d7a`.
 #pragma once
 
 #include <functional>
@@ -21,7 +21,7 @@ class FakePhysics2DBackends2D final : public haylen::physics2d::Backends2DProvid
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(haylen::physics2d::Backend2DClient backend, HaylenOwner owner) override {
+    HaylenHandle add(haylen::physics2d::Backend2DClient backend, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(backend, owner);

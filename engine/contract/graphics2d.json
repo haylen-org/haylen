@@ -2959,6 +2959,7 @@
         {
           "name": "listen",
           "documentation": "Calls a listener once for each update in which one-shot animations ended, inside the call that moves the batch, until the batch is gone or the owner ends. An error of the listener reaches the caller that moves the batch.",
+          "registration": "object",
           "thread": "frame",
           "errors": ["invalid", "stale"],
           "parameters": [

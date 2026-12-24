@@ -25,7 +25,7 @@ class InspectorRootsService final : public InspectorRootsProvider {
         engine = &owner;
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, InspectorRootClient root, HaylenOwner owner) override;
+    HaylenHandle add(std::string_view name, InspectorRootClient root, HaylenOwner owner) override;
     void remove(HaylenHandle root) override;
 
   private:

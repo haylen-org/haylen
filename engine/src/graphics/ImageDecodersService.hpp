@@ -30,7 +30,7 @@ class ImageDecodersService final : public ImageDecodersProvider {
     // Removes the decoders that plugins added once the plugin stops.
     void stop() noexcept;
 
-    [[nodiscard]] HaylenHandle add(ImageDecoderClient decoder, HaylenOwner owner) override;
+    HaylenHandle add(ImageDecoderClient decoder, HaylenOwner owner) override;
     void remove(HaylenHandle decoder) override;
     [[nodiscard]] ImageDecoderClient::Size measure(std::span<const std::byte> file) override;
     void decode(std::span<const std::byte> file, varn_dataview* target) override;

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `b287c7eec23f1a7de1b6e69ef7b5f8d49835e01f60bc25d1fbd9d2b9e25fb973`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `aa5506445b734f6326bce7468f6b73670e9954b8ed945c332e40866ee8339ad7`.
 #pragma once
 
 #include <functional>
@@ -27,7 +27,7 @@ class FakePlatformWindowRequests final : public haylen::platform::WindowRequests
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle addFullscreen(const haylen::platform::WindowRequestsClient::FullscreenRequest& request, HaylenCallback answer) override {
+    HaylenHandle addFullscreen(const haylen::platform::WindowRequestsClient::FullscreenRequest& request, HaylenCallback answer) override {
         calls.emplace_back("addFullscreen");
         if (answers.addFullscreen) {
             return answers.addFullscreen(request, answer);
@@ -36,7 +36,7 @@ class FakePlatformWindowRequests final : public haylen::platform::WindowRequests
         return {};
     }
 
-    [[nodiscard]] HaylenHandle addMouseMode(const haylen::platform::WindowRequestsClient::MouseModeRequest& request, HaylenCallback answer) override {
+    HaylenHandle addMouseMode(const haylen::platform::WindowRequestsClient::MouseModeRequest& request, HaylenCallback answer) override {
         calls.emplace_back("addMouseMode");
         if (answers.addMouseMode) {
             return answers.addMouseMode(request, answer);
@@ -45,7 +45,7 @@ class FakePlatformWindowRequests final : public haylen::platform::WindowRequests
         return {};
     }
 
-    [[nodiscard]] HaylenHandle addCursor(const haylen::platform::WindowRequestsClient::CursorRequest& request) override {
+    HaylenHandle addCursor(const haylen::platform::WindowRequestsClient::CursorRequest& request) override {
         calls.emplace_back("addCursor");
         if (answers.addCursor) {
             return answers.addCursor(request);
@@ -53,7 +53,7 @@ class FakePlatformWindowRequests final : public haylen::platform::WindowRequests
         return {};
     }
 
-    [[nodiscard]] HaylenHandle addOrientationLock(const haylen::platform::WindowRequestsClient::OrientationLockRequest& request, HaylenCallback answer) override {
+    HaylenHandle addOrientationLock(const haylen::platform::WindowRequestsClient::OrientationLockRequest& request, HaylenCallback answer) override {
         calls.emplace_back("addOrientationLock");
         if (answers.addOrientationLock) {
             return answers.addOrientationLock(request, answer);
@@ -62,7 +62,7 @@ class FakePlatformWindowRequests final : public haylen::platform::WindowRequests
         return {};
     }
 
-    [[nodiscard]] HaylenHandle addStatusBar(const haylen::platform::WindowRequestsClient::StatusBarRequest& request) override {
+    HaylenHandle addStatusBar(const haylen::platform::WindowRequestsClient::StatusBarRequest& request) override {
         calls.emplace_back("addStatusBar");
         if (answers.addStatusBar) {
             return answers.addStatusBar(request);
@@ -70,7 +70,7 @@ class FakePlatformWindowRequests final : public haylen::platform::WindowRequests
         return {};
     }
 
-    [[nodiscard]] HaylenHandle addKeepScreenOn(const haylen::platform::WindowRequestsClient::KeepScreenOnRequest& request, HaylenCallback answer) override {
+    HaylenHandle addKeepScreenOn(const haylen::platform::WindowRequestsClient::KeepScreenOnRequest& request, HaylenCallback answer) override {
         calls.emplace_back("addKeepScreenOn");
         if (answers.addKeepScreenOn) {
             return answers.addKeepScreenOn(request, answer);
@@ -79,7 +79,7 @@ class FakePlatformWindowRequests final : public haylen::platform::WindowRequests
         return {};
     }
 
-    [[nodiscard]] HaylenHandle addFrameRate(const haylen::platform::WindowRequestsClient::FrameRateRequest& request) override {
+    HaylenHandle addFrameRate(const haylen::platform::WindowRequestsClient::FrameRateRequest& request) override {
         calls.emplace_back("addFrameRate");
         if (answers.addFrameRate) {
             return answers.addFrameRate(request);

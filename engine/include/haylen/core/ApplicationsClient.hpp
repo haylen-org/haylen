@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `036ba38ad5e1e02052cc4ae6ea57458625d3388e8fd0d7a480c7ba2815608dbb`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `f3aaab5a44ef91fd8f3d194841d6c0fef738c3f35f942ec4cfe51b6db0efc8a6`.
 #pragma once
 
 #include <cstdint>
@@ -53,7 +53,7 @@ class ApplicationsClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(const ApplicationsClient::Description& description, ApplicationClient application, HaylenOwner owner) const {
+    HaylenHandle add(const ApplicationsClient::Description& description, ApplicationClient application, HaylenOwner owner) const {
         const HaylenCoreApplicationsDescription descriptionValue = ApplicationsClient::Description::toC(description);
         HaylenHandle result{};
         core::ContractGuard::Collector failure;

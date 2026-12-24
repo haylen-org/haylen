@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `79fd4e6c2eb2b1fc7b65183e1f757901f4d204f07d0860a4a97ca30f6381d472`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `e70dbebcf8172d7b119b0c6acdf62dde22e3d9b84975645d093c6b8207c301e9`.
 #pragma once
 
 #include <functional>
@@ -47,7 +47,7 @@ class FakePhysics2DVehicles2D final : public haylen::physics2d::Vehicles2DProvid
         return {};
     }
 
-    [[nodiscard]] HaylenHandle add(HaylenHandle world, HaylenOwner owner, const haylen::physics2d::Vehicles2DClient::Options& options) override {
+    HaylenHandle add(HaylenHandle world, HaylenOwner owner, const haylen::physics2d::Vehicles2DClient::Options& options) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(world, owner, options);
@@ -55,7 +55,7 @@ class FakePhysics2DVehicles2D final : public haylen::physics2d::Vehicles2DProvid
         return {};
     }
 
-    [[nodiscard]] HaylenHandle addTopDown(HaylenHandle world, HaylenOwner owner, const haylen::physics2d::Vehicles2DClient::TopDownOptions& options) override {
+    HaylenHandle addTopDown(HaylenHandle world, HaylenOwner owner, const haylen::physics2d::Vehicles2DClient::TopDownOptions& options) override {
         calls.emplace_back("addTopDown");
         if (answers.addTopDown) {
             return answers.addTopDown(world, owner, options);

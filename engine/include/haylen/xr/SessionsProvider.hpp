@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `4f55484e681d3bf413963395ec156074e71f02394d99209c1c2ab0efec9fceb0`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `c831e05be0c1642ee9286e6ffcad7f84a3451d26bd9ebdca37aa9c054f4e0c02`.
 #pragma once
 
 #include <cstddef>
@@ -65,9 +65,9 @@ class SessionsProvider {
     virtual void listSceneMeshes(HaylenHandle session, HaylenSink meshes) = 0;
     virtual void readSceneMesh(HaylenHandle session, std::uint64_t mesh, varn_dataview* vertices, varn_dataview* indices) = 0;
     virtual void listAnchors(HaylenHandle session, HaylenSink anchors) = 0;
-    [[nodiscard]] virtual std::uint64_t addAnchor(HaylenHandle session, const SessionClient::Pose& pose, HaylenOwner owner) = 0;
+    virtual std::uint64_t addAnchor(HaylenHandle session, const SessionClient::Pose& pose, HaylenOwner owner) = 0;
     virtual void removeAnchor(HaylenHandle session, std::uint64_t anchor) = 0;
-    [[nodiscard]] virtual HaylenHandle addHitTest(HaylenHandle session, const SessionClient::HitTest& test, HaylenOwner owner) = 0;
+    virtual HaylenHandle addHitTest(HaylenHandle session, const SessionClient::HitTest& test, HaylenOwner owner) = 0;
     virtual void readHits(HaylenHandle test, HaylenSink hits) = 0;
     virtual void removeHitTest(HaylenHandle test) = 0;
     virtual void listCameras(HaylenHandle session, HaylenSink cameras) = 0;

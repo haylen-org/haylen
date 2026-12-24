@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/conversation.json`, and the digest of the rest of the file is `676b774cc663a528b18aafea7843f9fb1ff381d0e4409a4d27b5eac384363261`.
+// The command "haylen engine contract" generates this file from `engine/contract/conversation.json`, and the digest of the rest of the file is `411e894e379473a07b864dc020cbe446c615fd51675b90ffa240786a430af672`.
 #pragma once
 
 #include <cstdint>
@@ -42,7 +42,7 @@ class FunctionsProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(std::string_view name, FunctionClient function, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(std::string_view name, FunctionClient function, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle function) = 0;
 
   protected:
@@ -53,6 +53,7 @@ class FunctionsProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, FunctionsClient::kName, "add", {}}, [&] {
             haylen::core::ContractArguments::require(function, FunctionsClient::kName, "add", "function");
+            haylen::core::ContractArguments::requireOwner(owner, FunctionsClient::kName, "add", "owner");
             *result = static_cast<FunctionsProvider*>(self)->add(haylen::core::ContractValues::fromC(name), FunctionClient(function), owner);
         });
         // clang-format on

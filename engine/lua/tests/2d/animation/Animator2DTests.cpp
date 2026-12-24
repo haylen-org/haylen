@@ -14,6 +14,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/math/Vec4.hpp"
 #include "support/LuaFixture.hpp"
+#include "support/Owners.hpp"
 #include "support/SkeletonFiles.hpp"
 #include "support/TestFiles.hpp"
 #include "varn/dataview/DataView.h"
@@ -206,8 +207,8 @@ class Animator2DPluginsTest : public ::testing::Test {
 
     Animator2DPluginsTest() : fixture(makeFiles()) {
         haylen::core::Engine& engine = fixture.engine();
-        static_cast<void>(engine.getClient<haylen::animation::TracksClient>().add("test.glow", glow.getClient(), 0));
-        static_cast<void>(engine.getClient<haylen::animation::BlendNodesClient>().add("test.stride", stride.getClient(), 0));
+        engine.getClient<haylen::animation::TracksClient>().add("test.glow", glow.getClient(), test::Owners::make(engine));
+        engine.getClient<haylen::animation::BlendNodesClient>().add("test.stride", stride.getClient(), test::Owners::make(engine));
     }
 
     [[nodiscard]] static std::map<std::string, std::string> makeFiles() {

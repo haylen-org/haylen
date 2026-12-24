@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 461 of the contract.
+The engine follows version 462 of the contract.
 
 ## The context ai
 
@@ -3142,7 +3142,7 @@ How a sink receives the records.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `owner` | `owner` | The owner whose end removes the sink, or 0 for a sink that lasts as long as the process. |
+| `owner` | `owner` | The owner whose end removes the sink. |
 
 ### `haylen.core.Memory`
 
@@ -3404,7 +3404,7 @@ How a listener hears an event.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `owner` | `owner` | The owner whose end removes the listener, or 0 for a listener that lasts as long as the engine. |
+| `owner` | `owner` | The owner whose end removes the listener. |
 | `priority` | `i32` | The order among the listeners, the highest first, such as `EventBus::kBeforeApp` for a listener that acts before the app. |
 | `channel` | `string` | The channel the listener hears, or an empty text for every channel. |
 
@@ -3574,7 +3574,7 @@ How a sink receives the zones.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `owner` | `owner` | The owner whose end removes the sink, or 0 for a sink that lasts as long as the engine. |
+| `owner` | `owner` | The owner whose end removes the sink. |
 
 ### `haylen.core.StartHolds`
 
@@ -3719,7 +3719,7 @@ How a listener hears the reports.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `owner` | `owner` | The owner whose end removes the listener, or 0 for a listener that lasts as long as the process. |
+| `owner` | `owner` | The owner whose end removes the listener. |
 
 ### `haylen.core.BackgroundTasks`
 
@@ -16895,7 +16895,7 @@ A request of fullscreen on or off, at the mode that the desktop runs in.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `owner` | `owner` | The owner whose end ends the request, or 0 for a request that lasts until it is removed. |
+| `owner` | `owner` | The owner whose end ends the request. |
 | `fullscreen` | `bool` | Whether the window covers its display. |
 
 #### The struct `WindowRequests.MouseModeRequest` of platform
@@ -16904,7 +16904,7 @@ A request of a mode of the mouse.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `owner` | `owner` | The owner whose end ends the request, or 0 for a request that lasts until it is removed. |
+| `owner` | `owner` | The owner whose end ends the request. |
 | `mode` | `enum<Window.MouseMode>` | The mode. |
 | `raw` | `bool` | Whether the mode `locked` reports the counts of the device without the acceleration of the system, which only the mode `locked` takes. |
 
@@ -16914,7 +16914,7 @@ A request of the cursor over the window.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `owner` | `owner` | The owner whose end ends the request, or 0 for a request that lasts until it is removed. |
+| `owner` | `owner` | The owner whose end ends the request. |
 | `cursor` | `enum<Window.Cursor>` | The cursor. |
 
 #### The struct `WindowRequests.OrientationLockRequest` of platform
@@ -16923,7 +16923,7 @@ A request of a lock of the orientation of the screen.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `owner` | `owner` | The owner whose end ends the request, or 0 for a request that lasts until it is removed. |
+| `owner` | `owner` | The owner whose end ends the request. |
 | `orientation` | `enum<DeviceScreen.Orientation>` | The orientations that the screen keeps, or `any` to let it turn freely while the request lasts. |
 
 #### The struct `WindowRequests.StatusBarRequest` of platform
@@ -16932,7 +16932,7 @@ A request of how the status bar shows.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `owner` | `owner` | The owner whose end ends the request, or 0 for a request that lasts until it is removed. |
+| `owner` | `owner` | The owner whose end ends the request. |
 | `statusBar` | `enum<DeviceScreen.StatusBar>` | How the status bar shows. |
 
 #### The struct `WindowRequests.KeepScreenOnRequest` of platform
@@ -16941,7 +16941,7 @@ A request that keeps the screen on and its saver away while the app shows.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `owner` | `owner` | The owner whose end ends the request, or 0 for a request that lasts until it is removed. |
+| `owner` | `owner` | The owner whose end ends the request. |
 
 #### The struct `WindowRequests.FrameRateRequest` of platform
 
@@ -16949,7 +16949,7 @@ A request of a frame rate.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `owner` | `owner` | The owner whose end ends the request, or 0 for a request that lasts until it is removed. |
+| `owner` | `owner` | The owner whose end ends the request. |
 | `framesPerSecond` | `i32` | The frames per second, from 0 for a frame at every refresh of the display up to 1000. |
 
 ### `haylen.platform.Links`

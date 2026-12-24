@@ -1310,6 +1310,7 @@
         {
           "name": "add",
           "documentation": "Adds a type of scene under an owner, whose end removes it. The name starts with the id of the plugin and a dot, such as `maps.Overview`.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -1329,7 +1330,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner of the type, or 0 for a type that stays until it is removed."
+              "documentation": "The owner of the type."
             }
           ],
           "returns": {
@@ -1365,6 +1366,7 @@
         {
           "name": "add",
           "documentation": "Adds a factory of an effect under its name and an owner, whose end removes it.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -1384,7 +1386,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner of the effect, or 0 for an effect that stays until it is removed."
+              "documentation": "The owner of the effect."
             }
           ],
           "returns": {

@@ -34,7 +34,7 @@ class SessionService final : public SessionProvider {
     // Applies the session to the system again, which the end of an interruption deactivated.
     void reapply();
 
-    [[nodiscard]] HaylenHandle addRequest(const SessionClient::Request& request, HaylenOwner owner) override;
+    HaylenHandle addRequest(const SessionClient::Request& request, HaylenOwner owner) override;
     void removeRequest(HaylenHandle request) override;
     [[nodiscard]] Session::State getState() noexcept override;
     [[nodiscard]] Session::Yield getYield() noexcept override;

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `6240ed5535e3aadeb8e8f8c01609c39ee3a25f33fe97ae1e5f64611115f1a067`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `def29e534acbe1209ac6e7f76e73b5756f26c674865adbedb801a2a12ef6d6aa`.
 #pragma once
 
 #include <cstdint>
@@ -41,7 +41,7 @@ class ActionSourcesProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(const ActionSourcesClient::Description& description, ActionSourceClient source, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(const ActionSourcesClient::Description& description, ActionSourceClient source, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle source) = 0;
 
   protected:
@@ -53,6 +53,7 @@ class ActionSourcesProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ActionSourcesClient::kName, "add", {{description == nullptr ? nullptr : &description->header, HAYLEN_INPUT_ACTION_SOURCES_DESCRIPTION_TYPE, "haylen.input.ActionSources.Description"}}}, [&] {
             haylen::core::ContractChain::requireKnown(description->header.next, static_cast<ActionSourcesProvider*>(self)->getKnownChains(), ActionSourcesClient::kName, "add");
             haylen::core::ContractArguments::require(source, ActionSourcesClient::kName, "add", "source");
+            haylen::core::ContractArguments::requireOwner(owner, ActionSourcesClient::kName, "add", "owner");
             *result = static_cast<ActionSourcesProvider*>(self)->add(ActionSourcesClient::Description::fromC(*description), ActionSourceClient(source), owner);
         });
         // clang-format on

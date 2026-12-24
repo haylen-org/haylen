@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `59f2116d156c0d7eae6cf0a07db9aba12b80a8b65e1c7fd1523f7531d805e66b`.
+// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `6129fb9629d9c5c3354292f98f37e93366b549c475195eff3696cc5b08de36c2`.
 #pragma once
 
 #include <cstdint>
@@ -27,7 +27,7 @@ class MotionsClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, MotionFactoryClient factory, HaylenOwner owner) const {
+    HaylenHandle add(std::string_view name, MotionFactoryClient factory, HaylenOwner owner) const {
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->add(self, haylen::core::ContractValues::toC(name), factory.getObject(), owner, &result, failure.getError());

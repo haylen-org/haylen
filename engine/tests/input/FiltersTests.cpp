@@ -77,7 +77,7 @@ class FiltersTest : public ::testing::Test {
 
 // A key that the filter takes never reaches the state of the input or the listeners, and its release follows it there, while the keys it leaves reach the app.
 TEST_F(FiltersTest, KeepsTheKeysItTakesFromTheApp) {
-    static_cast<void>(filters.add(remote.getClient(), owner));
+    filters.add(remote.getClient(), owner);
     key(platform::Event::Type::KeyDown, Key::F1);
     key(platform::Event::Type::KeyDown, Key::A);
     EXPECT_FALSE(engine->getService<Input>().isKeyDown(Key::F1));
@@ -95,7 +95,7 @@ TEST_F(FiltersTest, KeepsTheKeysItTakesFromTheApp) {
 
 // A filter that takes one finger keeps its moves and its end, and the app receives the other fingers alone.
 TEST_F(FiltersTest, TakesOneFingerAndLeavesTheOthersToTheApp) {
-    static_cast<void>(filters.add(remote.getClient(), owner));
+    filters.add(remote.getClient(), owner);
     touch(platform::Event::Type::TouchBegan, {{.id = 1, .position = {10.0F, 10.0F}, .changed = true}});
     touch(platform::Event::Type::TouchBegan, {{.id = 1, .position = {10.0F, 10.0F}, .changed = false}, {.id = 2, .position = {50.0F, 50.0F}, .changed = true}});
     touch(platform::Event::Type::TouchMoved, {{.id = 1, .position = {20.0F, 10.0F}, .changed = true}, {.id = 2, .position = {50.0F, 50.0F}, .changed = false}});
@@ -126,7 +126,7 @@ TEST_F(FiltersTest, KeepsThePressOfARemovedFilterUntilItIsReleased) {
 // A filter that fails lets the input reach the app, and its failure shows on the error screen.
 TEST_F(FiltersTest, LetsTheInputPassWhenAFilterFails) {
     remote.failing = true;
-    static_cast<void>(filters.add(remote.getClient(), owner));
+    filters.add(remote.getClient(), owner);
     key(platform::Event::Type::KeyDown, Key::F1);
 
     EXPECT_TRUE(engine->getService<Input>().isKeyDown(Key::F1));

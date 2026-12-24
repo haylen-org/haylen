@@ -158,7 +158,7 @@ int SegmenterBinding::addLanguageSegmenter(lua_State* L) {
     storage.keepProvider(std::move(segmenter));
     storage.keepUntilEnd(L, owner);
     try {
-        static_cast<void>(lua::Runtime::getEngine(L).getClient<haylen::text::LanguageSegmentersClient>().add(object, owner));
+        lua::Runtime::getEngine(L).getClient<haylen::text::LanguageSegmentersClient>().add(object, owner);
     } catch (...) {
         connection.disconnect();
         throw;

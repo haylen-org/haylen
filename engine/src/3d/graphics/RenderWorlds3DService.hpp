@@ -59,8 +59,8 @@ class RenderWorlds3DService final : public RenderWorlds3DProvider {
     [[nodiscard]] HaylenHandle getOfTree(std::uint64_t tree, HaylenOwner owner) override;
     [[nodiscard]] RenderWorlds3DClient::Options getDefaults() noexcept override;
     [[nodiscard]] RenderWorlds3DClient::Light getDefaultLight() noexcept override;
-    [[nodiscard]] HaylenHandle addMesh(HaylenHandle world, HaylenHandle mesh, const math::Mat4& transform, const RenderWorlds3DClient::Options& options, HaylenOwner owner) override;
-    [[nodiscard]] HaylenHandle addModel(HaylenHandle world, HaylenHandle model, const math::Mat4& transform, const RenderWorlds3DClient::Options& options, HaylenOwner owner) override;
+    HaylenHandle addMesh(HaylenHandle world, HaylenHandle mesh, const math::Mat4& transform, const RenderWorlds3DClient::Options& options, HaylenOwner owner) override;
+    HaylenHandle addModel(HaylenHandle world, HaylenHandle model, const math::Mat4& transform, const RenderWorlds3DClient::Options& options, HaylenOwner owner) override;
     void setOptions(HaylenHandle instance, const RenderWorlds3DClient::Options& options) override;
     void setTransforms(std::span<const HaylenHandle> instances, varn_dataview* values) override;
     void writeTransforms(std::span<const HaylenHandle> instances, varn_dataview* values) override;
@@ -73,7 +73,7 @@ class RenderWorlds3DService final : public RenderWorlds3DProvider {
     void setCopies(HaylenHandle instance, varn_dataview* matrices, const RenderWorlds3DClient::Copies& copies) override;
     void clearCopies(HaylenHandle instance) override;
     void remove(HaylenHandle instance) override;
-    [[nodiscard]] HaylenHandle addLight(HaylenHandle world, const RenderWorlds3DClient::Light& light, HaylenOwner owner) override;
+    HaylenHandle addLight(HaylenHandle world, const RenderWorlds3DClient::Light& light, HaylenOwner owner) override;
     void setLight(HaylenHandle light, const RenderWorlds3DClient::Light& value) override;
     void removeLight(HaylenHandle light) override;
     [[nodiscard]] HaylenHandle holdLoading(HaylenHandle world, HaylenOwner owner) override;

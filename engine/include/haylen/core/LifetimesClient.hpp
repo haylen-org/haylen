@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `97cc626137e8f934a91208a6c6c41d4befb2f22537218de5861328ed2bd93f71`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `aa470ab27bb675cef3abb2383ed63c3a163e55e5dc65a355d8b7f5f16a43a000`.
 #pragma once
 
 #include <cstdint>
@@ -94,7 +94,7 @@ class LifetimesClient final {
         return table->isRetiring(self, target);
     }
 
-    [[nodiscard]] HaylenHandle addEndAction(HaylenOwner target, HaylenCallback callback) const {
+    HaylenHandle addEndAction(HaylenOwner target, HaylenCallback callback) const {
         HaylenHandle result{};
         core::ContractGuard::Collector failure;
         const HaylenResult code = table->addEndAction(self, target, callback, &result, failure.getError());

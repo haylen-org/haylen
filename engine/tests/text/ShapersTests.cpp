@@ -148,7 +148,7 @@ TEST_F(ShapersTest, ShapesThroughAShaperOfAPluginOfAnyLanguageWhileItsOwnerLasts
         return true;
     };
     // clang-format on
-    static_cast<void>(client.add(fake.getClient(), owner));
+    client.add(fake.getClient(), owner);
 
     const std::shared_ptr<const Layout> laid = library().getDefaultFont()->layout("ab", {.size = 10.0F});
     ASSERT_EQ(laid->glyphs.size(), 2U);

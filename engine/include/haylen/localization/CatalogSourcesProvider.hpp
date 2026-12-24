@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `a2e1d843adf4b8249b6ad3694a6a225a1f4ba4cc8c095426464a78cd94bd53e7`.
+// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `fad30e480bfb49df7a5b59270768b39b8d671b5abde575e6132a50c7786c7c8e`.
 #pragma once
 
 #include <cstdint>
@@ -42,7 +42,7 @@ class CatalogSourcesProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(std::string_view name, CatalogSourceClient source, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(std::string_view name, CatalogSourceClient source, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle source) = 0;
     virtual void deliver(HaylenHandle source, std::string_view language, std::string_view texts) = 0;
 
@@ -54,6 +54,7 @@ class CatalogSourcesProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, CatalogSourcesClient::kName, "add", {}}, [&] {
             haylen::core::ContractArguments::require(source, CatalogSourcesClient::kName, "add", "source");
+            haylen::core::ContractArguments::requireOwner(owner, CatalogSourcesClient::kName, "add", "owner");
             *result = static_cast<CatalogSourcesProvider*>(self)->add(haylen::core::ContractValues::fromC(name), CatalogSourceClient(source), owner);
         });
         // clang-format on

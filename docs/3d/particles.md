@@ -560,7 +560,7 @@ HaylenHandle Aquarium::fillTank(HaylenHandle world, HaylenHandle glass, HaylenOw
     const std::array materials{glass};
     haylen::graphics3d::RenderWorlds3DClient::Options placed = worlds.getDefaults();
     placed.materials = materials;
-    static_cast<void>(worlds.addMesh(world, fluids.getMesh(water, owner), haylen::math::Mat4{}, placed, owner));
+    worlds.addMesh(world, fluids.getMesh(water, owner), haylen::math::Mat4{}, placed, owner);
     return water;
 }
 ```

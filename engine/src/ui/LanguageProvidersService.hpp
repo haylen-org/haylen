@@ -25,7 +25,7 @@ class LanguageProvidersService final : public LanguageProvidersProvider {
         engine = &owner;
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view language, LanguageProviderClient provider, const LanguageProviderClient::Capabilities& capabilities, HaylenOwner owner) override;
+    HaylenHandle add(std::string_view language, LanguageProviderClient provider, const LanguageProviderClient::Capabilities& capabilities, HaylenOwner owner) override;
     void remove(HaylenHandle provider) override;
 
   private:

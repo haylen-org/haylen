@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `d1a051e16ed4ad03a93fdfed3a31d785e61281578acb3e285ca528f52f8ffdc7`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `a77b25f40abe73416355fcdf752a6bda500b08165374cfa5a74022032b045538`.
 #pragma once
 
 #include <cstdint>
@@ -173,7 +173,7 @@ class GuisClient final {
         failure.check(code, kName, "clearAnchor");
     }
 
-    [[nodiscard]] HaylenHandle listen(HaylenHandle gui, std::string_view node, std::string_view event, HaylenCallback listener, HaylenOwner owner) const {
+    HaylenHandle listen(HaylenHandle gui, std::string_view node, std::string_view event, HaylenCallback listener, HaylenOwner owner) const {
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->listen(self, gui, haylen::core::ContractValues::toC(node), haylen::core::ContractValues::toC(event), listener, owner, &result, failure.getError());

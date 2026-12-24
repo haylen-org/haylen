@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `4152a61f11269103ad4d3397c444c6a4b6b685029daf2a0dd81b14be4c483fe5`.
+// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `513a71f38ed98f805985dc3e961c685625bd5cbd7b9f3b69af67223d824b1832`.
 #pragma once
 
 #include <cstdint>
@@ -27,7 +27,7 @@ class PrefabKindsClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view assetType, PrefabKindClient kind, HaylenOwner owner) const {
+    HaylenHandle add(std::string_view assetType, PrefabKindClient kind, HaylenOwner owner) const {
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->add(self, haylen::core::ContractValues::toC(assetType), kind.getObject(), owner, &result, failure.getError());

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `883ab6c56309630ecc9c1edaba3aa1d7b119bbcb8c4fb97a14f4ea92812140dd`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `61c9ec4f241aeca1c6dc6164a7abbb8f0efbb0295c7f44194905a12ff445601d`.
 #pragma once
 
 #include <functional>
@@ -20,7 +20,7 @@ class FakeCoreApplications final : public haylen::core::ApplicationsProvider {
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(const haylen::core::ApplicationsClient::Description& description, haylen::core::ApplicationClient application, HaylenOwner owner) override {
+    HaylenHandle add(const haylen::core::ApplicationsClient::Description& description, haylen::core::ApplicationClient application, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(description, application, owner);

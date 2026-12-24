@@ -31,6 +31,7 @@
 #include "haylen/xr/Xr.hpp"
 #include "support/ActionBindings.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/Owners.hpp"
 #include "support/TestXrExtension.hpp"
 #include "support/TestXrRuntime.hpp"
 
@@ -46,7 +47,7 @@ class XrTest : public ::testing::Test {
 
     // Adds the runtime to the registry of the engine, under the owner of the test, as a plugin adds its runtime.
     static void add(core::Engine& engine, test::TestXrRuntime& runtime) {
-        static_cast<void>(engine.getClient<RuntimesClient>().add(runtime.getClient(), 0));
+        engine.getClient<RuntimesClient>().add(runtime.getClient(), test::Owners::make(engine));
     }
 
     // Keeps the states that the bus publishes for the sessions.
@@ -174,7 +175,7 @@ TEST_F(XrTest, AsksTheExtensionsForTheirFeaturesAndPublishesWhatTheyTrack) {
     core::Engine& engine = fixture.engine();
     runtime.grant(Session::Mode::ImmersiveAr);
     add(engine, runtime);
-    const HaylenHandle added = engine.getClient<ExtensionsClient>().add(extension.getClient(), 0);
+    const HaylenHandle added = engine.getClient<ExtensionsClient>().add(extension.getClient(), test::Owners::make(engine));
     std::vector<Xr::PlaneChanged> planes;
     std::vector<Xr::HandChanged> hands;
     const core::ScopedConnection heardPlanes(engine.getEvents().on<Xr::PlaneChanged>([&planes](const Xr::PlaneChanged& changed, core::EventBus::Event&) { planes.push_back(changed); }));
@@ -308,7 +309,7 @@ TEST_F(XrTest, TakesOutAnExtensionThatFailsAFrameAndReportsWhy) {
     core::Engine& engine = fixture.engine();
     runtime.grant(Session::Mode::ImmersiveVr);
     add(engine, runtime);
-    static_cast<void>(engine.getClient<ExtensionsClient>().add(extension.getClient(), 0));
+    engine.getClient<ExtensionsClient>().add(extension.getClient(), test::Owners::make(engine));
     request(engine, {.mode = Session::Mode::ImmersiveVr});
     test::TestXrRuntime::Session* provided = runtime.getSession();
     ASSERT_NE(provided, nullptr);
@@ -776,7 +777,7 @@ TEST_F(XrTest, EndsTheSessionOfARuntimeThatLeaves) {
     const core::ScopedConnection heard = listen(engine);
     const RuntimesClient runtimes = engine.getClient<RuntimesClient>();
     runtime.grant(Session::Mode::ImmersiveVr);
-    const HaylenHandle added = runtimes.add(runtime.getClient(), 0);
+    const HaylenHandle added = runtimes.add(runtime.getClient(), test::Owners::make(engine));
     request(engine, {.mode = Session::Mode::ImmersiveVr});
     ASSERT_NE(runtime.getSession(), nullptr);
     runtime.getSession()->report(Session::State::Ready);
@@ -831,7 +832,7 @@ TEST_F(XrTest, PassesOverARuntimeThatLeavesBeforeItAnswers) {
     first.grant(Session::Mode::ImmersiveVr);
     last.holdsSupport = true;
     add(engine, first);
-    const HaylenHandle added = runtimes.add(last.getClient(), 0);
+    const HaylenHandle added = runtimes.add(last.getClient(), test::Owners::make(engine));
     request(engine, {.mode = Session::Mode::ImmersiveVr});
     EXPECT_EQ(first.getSession(), nullptr);
 

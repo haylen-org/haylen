@@ -25,7 +25,7 @@ class ExtensionsService3D final : public Extensions3DProvider {
     // Removes the extensions that plugins added once the plugin stops.
     void stop() noexcept;
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, ExtensionReader3DClient reader, HaylenOwner owner) override;
+    HaylenHandle add(std::string_view name, ExtensionReader3DClient reader, HaylenOwner owner) override;
     void remove(HaylenHandle extension) override;
 
   private:

@@ -25,7 +25,7 @@ class FilePreviewsService final : public FilePreviewsProvider {
         engine = &owner;
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view type, const FilePreviewsClient::View& view, HaylenOwner owner) override;
+    HaylenHandle add(std::string_view type, const FilePreviewsClient::View& view, HaylenOwner owner) override;
     void remove(HaylenHandle view) override;
 
   private:

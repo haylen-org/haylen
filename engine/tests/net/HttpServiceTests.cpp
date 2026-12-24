@@ -85,7 +85,7 @@ class HttpServiceTest : public ::testing::Test {
 
     [[nodiscard]] HaylenOwner addInterceptor(Interceptor& interceptor) {
         const HaylenOwner owner = lifetimes.create({.parent = 0, .next = nullptr});
-        static_cast<void>(fixture.engine().getClient<HttpInterceptorsClient>().add("test.Signer", interceptor.getClient(), owner));
+        fixture.engine().getClient<HttpInterceptorsClient>().add("test.Signer", interceptor.getClient(), owner);
         return owner;
     }
 

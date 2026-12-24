@@ -68,7 +68,7 @@ TEST_F(PluginCallsTest, TheEndOfAnOwnerWaitsForTheCallsInsideItsPlugin) {
     HeldDecoder decoder;
     const auto lifetimes = fixture.engine().getClient<LifetimesClient>();
     const HaylenOwner owner = lifetimes.create({});
-    static_cast<void>(fixture.engine().getClient<graphics::ImageDecodersClient>().add(decoder.getClient(), owner));
+    fixture.engine().getClient<graphics::ImageDecodersClient>().add(decoder.getClient(), owner);
 
     assets::Manager& assets = fixture.engine().getAssets();
     const auto loading = assets.loadAsync<std::shared_ptr<graphics::Image>>("image", "art/sign.held");

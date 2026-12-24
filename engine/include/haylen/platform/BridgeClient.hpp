@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `85cb0693359fbfbad1666b8239b73655228a7cd1f28b2b4ddc9107901a07af7b`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `d011a3f330795cd7288b32da6268074fe903e2ca4211efc50a61ba75cd9dcfbb`.
 #pragma once
 
 #include <cstddef>
@@ -186,7 +186,7 @@ class BridgeClient final {
         failure.check(code, kName, "cancel");
     }
 
-    [[nodiscard]] HaylenHandle listen(std::string_view event, HaylenCallback listener, HaylenOwner owner) const {
+    HaylenHandle listen(std::string_view event, HaylenCallback listener, HaylenOwner owner) const {
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->listen(self, haylen::core::ContractValues::toC(event), listener, owner, &result, failure.getError());

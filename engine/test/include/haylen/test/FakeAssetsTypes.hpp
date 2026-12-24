@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `67380a16d77975b9c6803228a9095c5f41eeac79a8b0db8acf1496158d62d82c`.
+// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `edb3abfc2ac8ad4b6c57c581b8230ef1ac65d808c73e894a7b66d5cc65436393`.
 #pragma once
 
 #include <functional>
@@ -23,7 +23,7 @@ class FakeAssetsTypes final : public haylen::assets::TypesProvider {
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(haylen::assets::TypeClient type, HaylenOwner owner) override {
+    HaylenHandle add(haylen::assets::TypeClient type, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(type, owner);
@@ -31,7 +31,7 @@ class FakeAssetsTypes final : public haylen::assets::TypesProvider {
         return {};
     }
 
-    [[nodiscard]] HaylenHandle replace(haylen::assets::TypeClient type, HaylenOwner owner) override {
+    HaylenHandle replace(haylen::assets::TypeClient type, HaylenOwner owner) override {
         calls.emplace_back("replace");
         if (answers.replace) {
             return answers.replace(type, owner);
@@ -39,7 +39,7 @@ class FakeAssetsTypes final : public haylen::assets::TypesProvider {
         return {};
     }
 
-    [[nodiscard]] HaylenHandle addExtensions(std::string_view type, std::span<const HaylenString> extensions, HaylenOwner owner) override {
+    HaylenHandle addExtensions(std::string_view type, std::span<const HaylenString> extensions, HaylenOwner owner) override {
         calls.emplace_back("addExtensions");
         if (answers.addExtensions) {
             return answers.addExtensions(type, extensions, owner);
@@ -47,7 +47,7 @@ class FakeAssetsTypes final : public haylen::assets::TypesProvider {
         return {};
     }
 
-    [[nodiscard]] HaylenHandle addConverter(std::string_view type, std::span<const HaylenString> extensions, haylen::assets::ConverterClient converter, HaylenOwner owner) override {
+    HaylenHandle addConverter(std::string_view type, std::span<const HaylenString> extensions, haylen::assets::ConverterClient converter, HaylenOwner owner) override {
         calls.emplace_back("addConverter");
         if (answers.addConverter) {
             return answers.addConverter(type, extensions, converter, owner);

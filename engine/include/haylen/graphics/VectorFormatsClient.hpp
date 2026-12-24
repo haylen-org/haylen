@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `73e7b9f708aed93b931ea7a660f8468ad09dedc2ad728be5f5f371b1edeb411f`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `c98b5bfaea2b52b86377f3b16a8c6b1a376b271bd6b597cd6b76abfeb90ab422`.
 #pragma once
 
 #include <cstdint>
@@ -26,7 +26,7 @@ class VectorFormatsClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(VectorFormatClient format, HaylenOwner owner) const {
+    HaylenHandle add(VectorFormatClient format, HaylenOwner owner) const {
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->add(self, format.getObject(), owner, &result, failure.getError());

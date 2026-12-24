@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e4ce5f155772657271edfb6ff27abfe409ab5d6979dfb2a1274487d6fa094a4b`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `076314a79409cf22e8495dc294a9a3044f64fac60de4f2543c48cb2c70888f25`.
 #pragma once
 
 #include <lua.hpp>
@@ -23,7 +23,7 @@ class ScriptedCurveShapesProvider final : public haylen::ai::CurveShapesProvider
         return getObject();
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, haylen::ai::CurveShapeClient entry, HaylenOwner owner) override {
+    HaylenHandle add(std::string_view name, haylen::ai::CurveShapeClient entry, HaylenOwner owner) override {
         haylen::lua::ContractValues::Lent lent;
         HaylenHandle result{};
         // clang-format off

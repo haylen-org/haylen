@@ -418,7 +418,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner whose end removes the sink, or 0 for a sink that lasts as long as the process."
+              "documentation": "The owner whose end removes the sink."
             }
           ]
         }
@@ -442,6 +442,7 @@
         {
           "name": "addSink",
           "documentation": "Adds a sink that receives every record that reaches the log from now on, of the engine, the scripts and the plugins, with its message as the log prints it, on the thread that writes the record, until its owner ends. The sink neither writes to the log nor adds or removes sinks.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -765,6 +766,7 @@
         {
           "name": "addEndAction",
           "documentation": "Calls a callback once on the frame thread when an owner ends and releases it then, so the provider of a registry ends the entries of an owner with it.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -774,7 +776,7 @@
             {
               "name": "target",
               "type": "owner",
-              "documentation": "The owner, which is not 0, since the owner 0 never ends."
+              "documentation": "The owner."
             },
             {
               "name": "callback",
@@ -1355,7 +1357,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner whose end removes the listener, or 0 for a listener that lasts as long as the engine."
+              "documentation": "The owner whose end removes the listener."
             },
             {
               "name": "priority",
@@ -1374,6 +1376,7 @@
         {
           "name": "listen",
           "documentation": "Listens to the events of a registered event type, delivered on the frame thread.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -1734,6 +1737,7 @@
         {
           "name": "add",
           "documentation": "Adds a screen under an owner, whose end removes it. It shows the next error, and the error that shows while it comes keeps its screen.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -1748,7 +1752,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner of the screen, or 0 for a screen that stays until it is removed."
+              "documentation": "The owner of the screen."
             }
           ],
           "returns": {
@@ -1912,7 +1916,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner whose end removes the sink, or 0 for a sink that lasts as long as the engine."
+              "documentation": "The owner whose end removes the sink."
             }
           ]
         }
@@ -1945,6 +1949,7 @@
         {
           "name": "addSink",
           "documentation": "Adds a sink that receives every zone that closes on the frame thread, of the engine, the scripts and the plugins.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -2041,6 +2046,7 @@
         {
           "name": "add",
           "documentation": "Adds a part under a name and an owner, whose end removes it. Every part that a step saved must still be there when the snapshots take the step back.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -2060,7 +2066,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner of the part, or 0 for a part that stays until it is removed."
+              "documentation": "The owner of the part."
             }
           ],
           "returns": {
@@ -2291,6 +2297,7 @@
         {
           "name": "add",
           "documentation": "Adds a part to a store under a name and an owner, whose end removes it, as the end of the store does.",
+          "registration": "object",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -2315,7 +2322,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner of the part, or 0 for a part that stays until it is removed."
+              "documentation": "The owner of the part, or 0 for a part that lasts as long as the store."
             }
           ],
           "returns": {
@@ -2572,7 +2579,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner whose end removes the listener, or 0 for a listener that lasts as long as the process."
+              "documentation": "The owner whose end removes the listener."
             }
           ]
         }
@@ -2664,6 +2671,7 @@
         {
           "name": "listen",
           "documentation": "Hands the listener every report of the player on the frame thread, from now on until its owner ends.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -2723,6 +2731,7 @@
         {
           "name": "add",
           "documentation": "Starts a task under an owner, whose end expires it, and holds the engine for it.",
+          "registration": "service",
           "thread": "any",
           "errors": [
             "invalid",
@@ -2800,6 +2809,7 @@
         {
           "name": "add",
           "documentation": "Adds a hook to a stage under an owner, whose end removes it. Fails with `invalid` for a stage that the frame does not have and for a placement that contradicts the order of the other hooks of the stage, with a sentence that names the plugins.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -2825,7 +2835,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner of the hook, or 0 for a hook that stays until it is removed."
+              "documentation": "The owner of the hook."
             }
           ],
           "returns": {
@@ -2882,6 +2892,7 @@
         {
           "name": "add",
           "documentation": "Adds the kind of the apps that a language runtime runs, under an owner whose end removes it, from the next app that the player starts on. Fails with `invalid` for a kind that is no name of lowercase letters and digits that starts with a letter, for `lua` and `cpp`, for a kind that another runtime added, for an entry that lies in no folder inside `source` of the package, and for a code that is no suffix of letters and digits after a dot or that is the suffix of the entry.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -2902,7 +2913,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner of the kind, or 0 for a kind that stays until it is removed."
+              "documentation": "The owner of the kind."
             }
           ],
           "returns": {

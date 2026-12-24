@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `7993e6dd3888f4210ea09e5e6394dd14985d6f08767fb84ad37ddcc9c35736ab`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `964bc15aa1e8ce6cec3af5a5aee52f141874e7476e8192c665b44afa259a365a`.
 #pragma once
 
 #include <functional>
@@ -49,7 +49,7 @@ class FakePlatformBridge final : public haylen::platform::BridgeProvider {
         }
     }
 
-    [[nodiscard]] HaylenHandle listen(std::string_view event, HaylenCallback listener, HaylenOwner owner) override {
+    HaylenHandle listen(std::string_view event, HaylenCallback listener, HaylenOwner owner) override {
         calls.emplace_back("listen");
         if (answers.listen) {
             return answers.listen(event, listener, owner);

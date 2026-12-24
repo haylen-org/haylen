@@ -30,7 +30,7 @@ class FontFamiliesService final : public FontFamiliesProvider {
         assets = &manager;
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, const FontFamiliesClient::Family& family, HaylenOwner owner) override;
+    HaylenHandle add(std::string_view name, const FontFamiliesClient::Family& family, HaylenOwner owner) override;
     void remove(HaylenHandle family) override;
 
   private:

@@ -687,6 +687,7 @@
         {
           "name": "add",
           "documentation": "Adds a device under an owner, whose end removes it, and the app reads it from the next stage `haylen.stage.input` on with every control at 0.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -707,7 +708,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner of the device, or 0 for a device that stays until it is removed."
+              "documentation": "The owner of the device."
             }
           ],
           "returns": {
@@ -796,6 +797,7 @@
         {
           "name": "add",
           "documentation": "Adds a filter under an owner, whose end removes it, after the filters that are already there.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -810,7 +812,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner of the filter, or 0 for a filter that stays until it is removed."
+              "documentation": "The owner of the filter."
             }
           ],
           "returns": {
@@ -1712,6 +1714,7 @@
         {
           "name": "listen",
           "documentation": "Calls a listener for every action of a map that goes down or up, until the map is gone or the owner ends. The listeners run in the stage `haylen.stage.input` once every map updated, so a listener may change this map and any other. An action whose context turns off, or that is let go as the app loses the focus, tells its release in the next update.",
+          "registration": "object",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -2253,6 +2256,7 @@
         {
           "name": "add",
           "documentation": "Adds a user paired with its devices under an owner, whose end removes it.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -2268,7 +2272,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner of the user, or 0 for a user that stays until it is removed."
+              "documentation": "The owner of the user."
             }
           ],
           "returns": {
@@ -2360,6 +2364,7 @@
         {
           "name": "add",
           "documentation": "Adds a trigger under a name of the id of its plugin and a word, such as `fighting.charge`, under an owner whose end removes it. Fails with `invalid` for a name without the id of a plugin in front and for a name that another trigger takes.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -2379,7 +2384,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner of the entry, or 0 for an entry that stays until it is removed."
+              "documentation": "The owner of the entry."
             }
           ],
           "returns": {
@@ -2433,6 +2438,7 @@
         {
           "name": "add",
           "documentation": "Adds a source of an action under an owner, whose end removes it. Fails with `invalid` for an empty name of an action or a source without layouts.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -2453,7 +2459,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner of the entry, or 0 for an entry that stays until it is removed."
+              "documentation": "The owner of the entry."
             }
           ],
           "returns": {
@@ -2520,6 +2526,7 @@
         {
           "name": "add",
           "documentation": "Adds a recognizer under an owner, whose end removes it, after the recognizers that are already there. It runs from the next frame on.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -2539,7 +2546,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner of the recognizer, or 0 for a recognizer that stays until it is removed."
+              "documentation": "The owner of the recognizer."
             }
           ],
           "returns": {
@@ -2587,6 +2594,7 @@
         {
           "name": "listen",
           "documentation": "Calls a listener for every gesture, those of the engine and those of the recognizers of plugins alike, until the owner ends. The listeners run in the stage `haylen.stage.input` of the frame that recognized the gesture, once every recognizer ran. A failure of a listener shows on the error screen and keeps no other listener from hearing the gesture.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -2601,7 +2609,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner of the listener, or 0 for a listener that hears until the app stops."
+              "documentation": "The owner of the listener."
             }
           ]
         }
@@ -2627,6 +2635,7 @@
         {
           "name": "add",
           "documentation": "Adds a mapping under an owner, whose end removes it, before the mappings that are already there. Fails with `invalid` for a vendor or a product outside its range.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -2635,7 +2644,7 @@
           ],
           "parameters": [
             {"name": "mapping", "type": "struct<Mapping>", "documentation": "The mapping."},
-            {"name": "owner", "type": "owner", "documentation": "The owner of the mapping, or 0 for a mapping that stays until it is removed."}
+            {"name": "owner", "type": "owner", "documentation": "The owner of the mapping."}
           ],
           "returns": {"type": "u32", "documentation": "The number of the mapping."}
         },
@@ -2659,6 +2668,7 @@
         {
           "name": "add",
           "documentation": "Adds a set of glyphs under an owner, whose end removes it, before the sets that are already there.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -2673,7 +2683,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner of the set, or 0 for a set that stays until it is removed."
+              "documentation": "The owner of the set."
             }
           ],
           "returns": {
@@ -2766,6 +2776,7 @@
         {
           "name": "add",
           "documentation": "Adds a virtual gamepad under an owner, whose end removes it, and the app reads it from the next stage `haylen.stage.input` on with every button up and every axis at 0.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -2786,7 +2797,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner of the gamepad, or 0 for a gamepad that stays until it is removed."
+              "documentation": "The owner of the gamepad."
             }
           ],
           "returns": {
@@ -3002,6 +3013,7 @@
         {
           "name": "add",
           "documentation": "Adds values for the settings that are set, over those of the app and of earlier calls, until the owner ends or they are removed. They act at once, while a press that is down keeps the device it started as. The call fails with `invalid` for a number outside the range of its setting, and with `unsupported` for a setting of the gestures in an app that removes the plugin `haylen.input.gestures`, and then changes nothing.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -3017,7 +3029,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner of the values, or 0 for values that last until they are removed."
+              "documentation": "The owner of the values."
             }
           ],
           "returns": {

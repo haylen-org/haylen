@@ -220,7 +220,7 @@ TEST_F(GpuSimulation3DTest, RefusesWhatOnlyTheCpuSimulates) {
 TEST_F(GpuSimulation3DTest, RunsTheComputeProgramsOfTheModulesOfPlugins) {
     start();
     const HaylenOwner owner = fixture->engine().getClient<core::LifetimesClient>().create({.parent = 0, .next = nullptr});
-    static_cast<void>(fixture->engine().getClient<Modules3DClient>().add("test.drift", drift.getClient(), owner));
+    fixture->engine().getClient<Modules3DClient>().add("test.drift", drift.getClient(), owner);
     const EmitterConfig3D config{.rate = 100.0F, .simulation = Simulation::Gpu, .particleOrder = EmitterConfig3D::ParticleOrder::OldestFirst, .modules = {plugin().findModule("test.drift")}};
     try {
         static_cast<void>(plugin().makeEmitter(config));

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `d1ceca279477c1fe9d632ccf224c2328decf95c4668ac50354b55eabffef6880`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `bc7ea76afb20fe76367b321a29c7977eba6eac58243fc8874ad381cd7d51744e`.
 #pragma once
 
 #include <cstdint>
@@ -70,6 +70,7 @@ class ProfilerProvider {
             }
         }, [&](auto& handed) {
             core::ContractChain::requireKnown(options->header.next, static_cast<ProfilerProvider*>(self)->getKnownChains(), ProfilerClient::kName, "addSink");
+            core::ContractArguments::requireOwner(options->owner, ProfilerClient::kName, "addSink", "options.owner");
             const auto optionsValue = ProfilerClient::SinkOptions::fromC(*options);
             handed.pass();
             static_cast<ProfilerProvider*>(self)->addSink(sink, optionsValue);

@@ -16,7 +16,7 @@ class LanguageProvider;
 class LanguageProviders final {
   public:
     // Adds a provider until the connection is disconnected or its owner ends. Throws `std::invalid_argument` for a missing provider or an empty language.
-    [[nodiscard]] core::Connection add(std::string language, std::shared_ptr<LanguageProvider> provider, core::Lifetime owner);
+    core::Connection add(std::string language, std::shared_ptr<LanguageProvider> provider, core::Lifetime owner);
 
     // The provider that answers a language, or nothing.
     [[nodiscard]] std::shared_ptr<LanguageProvider> find(std::string_view language);

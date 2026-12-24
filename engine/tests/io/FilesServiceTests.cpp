@@ -16,6 +16,7 @@
 #include "haylen/io/PackageClient.hpp"
 #include "haylen/io/PackageReaderClient.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/Owners.hpp"
 #include "support/PluginPackage.hpp"
 #include "varn/dataview/DataView.h"
 
@@ -62,7 +63,7 @@ TEST_F(FilesServiceTest, APluginReadsTheFilesOfTheAppAndOfItsMounts) {
     files.list("banks", {.write = &FilesServiceTest::collect, .user = &banks});
     EXPECT_EQ(banks, (std::vector<std::string>{"banks/city.bank", "banks/sea.bank"}));
 
-    static_cast<void>(engine.getClient<MountsClient>().add("castle-mod", mod.getClient(), 0));
+    engine.getClient<MountsClient>().add("castle-mod", mod.getClient(), test::Owners::make(engine));
     EXPECT_EQ(readAll(files.open("banks/city.bank")), "mod");
 }
 

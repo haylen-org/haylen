@@ -20,13 +20,13 @@ class WindowRequestsService final : public WindowRequestsProvider {
     void start(Window& target, core::LifetimesService& owners) noexcept;
     void stop() noexcept;
 
-    [[nodiscard]] HaylenHandle addFullscreen(const WindowRequestsClient::FullscreenRequest& request, HaylenCallback answer) override;
-    [[nodiscard]] HaylenHandle addMouseMode(const WindowRequestsClient::MouseModeRequest& request, HaylenCallback answer) override;
-    [[nodiscard]] HaylenHandle addCursor(const WindowRequestsClient::CursorRequest& request) override;
-    [[nodiscard]] HaylenHandle addOrientationLock(const WindowRequestsClient::OrientationLockRequest& request, HaylenCallback answer) override;
-    [[nodiscard]] HaylenHandle addStatusBar(const WindowRequestsClient::StatusBarRequest& request) override;
-    [[nodiscard]] HaylenHandle addKeepScreenOn(const WindowRequestsClient::KeepScreenOnRequest& request, HaylenCallback answer) override;
-    [[nodiscard]] HaylenHandle addFrameRate(const WindowRequestsClient::FrameRateRequest& request) override;
+    HaylenHandle addFullscreen(const WindowRequestsClient::FullscreenRequest& request, HaylenCallback answer) override;
+    HaylenHandle addMouseMode(const WindowRequestsClient::MouseModeRequest& request, HaylenCallback answer) override;
+    HaylenHandle addCursor(const WindowRequestsClient::CursorRequest& request) override;
+    HaylenHandle addOrientationLock(const WindowRequestsClient::OrientationLockRequest& request, HaylenCallback answer) override;
+    HaylenHandle addStatusBar(const WindowRequestsClient::StatusBarRequest& request) override;
+    HaylenHandle addKeepScreenOn(const WindowRequestsClient::KeepScreenOnRequest& request, HaylenCallback answer) override;
+    HaylenHandle addFrameRate(const WindowRequestsClient::FrameRateRequest& request) override;
     void remove(HaylenHandle request) override;
 
   private:

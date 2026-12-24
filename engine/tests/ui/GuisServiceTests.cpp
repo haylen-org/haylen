@@ -88,7 +88,7 @@ TEST_F(GuisServiceTest, HearsTheHoverOfANodeUntilItsListenersLeave) {
     guis.replaceChildren(form, "form", button);
     const core::LifetimesClient lifetimes = getEngine().findClient<core::LifetimesClient>();
     const HaylenOwner owner = lifetimes.create({});
-    static_cast<void>(guis.listen(form, "save", "hover", record(), owner));
+    guis.listen(form, "save", "hover", record(), owner);
     const HaylenHandle second = guis.listen(form, "save", "hover", record(), 0);
     guis.replaceChildren(form, "form", button);
     frames(2);

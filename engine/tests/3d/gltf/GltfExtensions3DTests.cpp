@@ -62,7 +62,7 @@ TEST_F(GltfExtensions3DTest, ReadsAFileThatRequiresAnAddedExtension) {
 TEST_F(GltfExtensions3DTest, KeepsTheListUntilANameComesOrGoes) {
     GltfExtensions3D extensions;
     core::LifetimeSource owner;
-    static_cast<void>(extensions.add("VENDOR_b", owner.getLifetime()));
+    extensions.add("VENDOR_b", owner.getLifetime());
     static_cast<void>(extensions.add("VENDOR_a"));
     const std::shared_ptr<const ExtensionSet3D> set = extensions.getSet();
     EXPECT_EQ(names(*set), (Names{"VENDOR_a", "VENDOR_b"}));

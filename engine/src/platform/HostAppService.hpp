@@ -26,7 +26,7 @@ class HostAppService final : public HostAppProvider {
     void stop();
 
     void send(std::string_view name, std::string_view data) override;
-    [[nodiscard]] HaylenHandle listen(HaylenCallback listener, HaylenOwner owner) override;
+    HaylenHandle listen(HaylenCallback listener, HaylenOwner owner) override;
     void removeListener(HaylenHandle listener) override;
 
   private:

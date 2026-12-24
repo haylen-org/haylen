@@ -33,6 +33,7 @@
 #include "haylen/xr/Xr.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/GltfFiles.hpp"
+#include "support/Owners.hpp"
 #include "support/TestFiles.hpp"
 #include "support/TestXrRuntime.hpp"
 
@@ -44,7 +45,7 @@ class XrControllers3DTest : public ::testing::Test {
     void SetUp() override {
         core::Engine& engine = fixture.engine();
         runtime.grant(xr::Session::Mode::ImmersiveVr);
-        static_cast<void>(engine.getClient<xr::RuntimesClient>().add(runtime.getClient(), 0));
+        engine.getClient<xr::RuntimesClient>().add(runtime.getClient(), test::Owners::make(engine));
         engine.getService<xr::Xr>().requestSession({.mode = xr::Session::Mode::ImmersiveVr}, {}, [this](xr::Xr::Opening opening) { session = opening.session; });
         provided = runtime.getSession();
         ASSERT_NE(provided, nullptr);

@@ -25,7 +25,7 @@ class IconsService final : public IconsProvider {
         registry = &icons;
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, const IconsClient::Icon& icon, HaylenOwner owner) override;
+    HaylenHandle add(std::string_view name, const IconsClient::Icon& icon, HaylenOwner owner) override;
     void remove(HaylenHandle icon) override;
 
   private:

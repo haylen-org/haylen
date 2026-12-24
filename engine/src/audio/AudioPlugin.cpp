@@ -173,7 +173,7 @@ void AudioPlugin::start(core::Engine& engine) {
             storedBuses = stored;
         });
         // clang-format on
-        settings->add(sections);
+        settings->add(sections, getOwner());
         busConnection = core::ScopedConnection(output.busAdded.connect([this, &output](Mixer::BusId bus) { applyBus(output, bus, storedBuses); }));
     }
 }
@@ -253,10 +253,7 @@ void AudioPlugin::stop(core::Engine& engine) {
     bufferingConnection.disconnect();
     busConnection.disconnect();
     storedBuses = core::Json::object();
-    if (settings) {
-        settings->remove();
-        settings.reset();
-    }
+    settings.reset();
 
     endMixer(engine.getJobs());
 }

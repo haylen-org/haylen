@@ -83,7 +83,7 @@ class Backends3DTest : public ::testing::Test {
             const Backends3DClient backends(backendsObject);
             owner = core::LifetimesClient(lifetimesObject).create({.parent = 0, .next = nullptr});
             backend = std::make_unique<RelayBackend>(backends.find("recast"));
-            static_cast<void>(backends.add(backend->getClient(), owner));
+            backends.add(backend->getClient(), owner);
         }
 
         void stop(core::Engine&) override {
@@ -229,7 +229,7 @@ TEST_F(Backends3DTest, FindsOnlyTheBackendsThatAreRegistered) {
     RelayBackend twin(backends.find("recast"));
     const core::LifetimesClient lifetimes = fixture->engine().getClient<core::LifetimesClient>();
     try {
-        static_cast<void>(backends.add(twin.getClient(), lifetimes.create({.parent = 0, .next = nullptr})));
+        backends.add(twin.getClient(), lifetimes.create({.parent = 0, .next = nullptr}));
         FAIL() << "A second backend of one name was added.";
     } catch (const core::ContractError& refusal) {
         EXPECT_EQ(refusal.getResult(), HAYLEN_RESULT_INVALID);

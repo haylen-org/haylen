@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `badbee5245c20ffd9e219199cdb9b76c8e4a566fe97d47ff33228e15d0b85eaa`.
+// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `8b3c7bfb8aef731cc4855375f55bb10829998fa25077cf4ff3270e09be1a69db`.
 #pragma once
 
 #include <cstdint>
@@ -27,7 +27,7 @@ class BehaviorNodesClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, BehaviorNodeClient entry, HaylenOwner owner) const {
+    HaylenHandle add(std::string_view name, BehaviorNodeClient entry, HaylenOwner owner) const {
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->add(self, haylen::core::ContractValues::toC(name), entry.getObject(), owner, &result, failure.getError());

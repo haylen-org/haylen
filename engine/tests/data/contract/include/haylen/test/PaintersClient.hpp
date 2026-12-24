@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/tests/data/contract/description/test.json`, and the digest of the rest of the file is `8d846a5a37821cbb3bda44b0b6ae8fe2db65b5fbb9f90dc63bafec8c55aa40c1`.
+// The command "haylen engine contract" generates this file from `engine/tests/data/contract/description/test.json`, and the digest of the rest of the file is `6f336c11ffe00dc9e26b6b5b2b7783725ca413d10db0d457a3a9a90103927fa0`.
 #pragma once
 
 #include <array>
@@ -178,7 +178,7 @@ class PaintersClient final {
         return PaintersClient::Record::fromC(result);
     }
 
-    [[nodiscard]] HaylenHandle add(PainterClient painter, HaylenOwner owner) const {
+    HaylenHandle add(PainterClient painter, HaylenOwner owner) const {
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->add(self, painter.getObject(), owner, &result, failure.getError());

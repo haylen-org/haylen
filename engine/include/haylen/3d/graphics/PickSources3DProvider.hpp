@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `48042ff917abb9d8d28e617380cbe3c0416e9927ba607c0bff79aaab02009342`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `e6d68c3b65c5e15b575652d1d5d89570cf23320b0c2667da1b537ae9df5d9f4e`.
 #pragma once
 
 #include <cstdint>
@@ -42,7 +42,7 @@ class PickSources3DProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(std::string_view name, PickSource3DClient source, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(std::string_view name, PickSource3DClient source, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle source) = 0;
 
   protected:
@@ -53,6 +53,7 @@ class PickSources3DProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PickSources3DClient::kName, "add", {}}, [&] {
             haylen::core::ContractArguments::require(source, PickSources3DClient::kName, "add", "source");
+            haylen::core::ContractArguments::requireOwner(owner, PickSources3DClient::kName, "add", "owner");
             *result = static_cast<PickSources3DProvider*>(self)->add(haylen::core::ContractValues::fromC(name), PickSource3DClient(source), owner);
         });
         // clang-format on

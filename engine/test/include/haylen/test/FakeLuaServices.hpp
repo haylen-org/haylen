@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/lua.json`, and the digest of the rest of the file is `a4a39138d9037066ee7d2acc57a4ad4c698b1af1beed0434fb290a1fea2fd2cf`.
+// The command "haylen engine contract" generates this file from `engine/contract/lua.json`, and the digest of the rest of the file is `d798305458f1430e7aed3bbb02edb038d9cde657036352503e6fce67b9a84dd1`.
 #pragma once
 
 #include <functional>
@@ -20,7 +20,7 @@ class FakeLuaServices final : public haylen::lua::ServicesProvider {
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, haylen::lua::ServiceClient service, HaylenOwner owner) override {
+    HaylenHandle add(std::string_view name, haylen::lua::ServiceClient service, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(name, service, owner);

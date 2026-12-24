@@ -38,6 +38,7 @@
 #include "haylen/nodes/NodesPlugin.hpp"
 #include "haylen/nodes/World.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/Owners.hpp"
 #include "support/SkeletonFiles.hpp"
 #include "support/TestFiles.hpp"
 
@@ -171,7 +172,7 @@ TEST_F(Skeletons2DServiceTest, ACharacterPlaysTheSkeletonOfAFileThatAPluginLoade
 TEST_F(Skeletons2DServiceTest, ATypeOfAPluginLoadsAsASkeletonOfTheEngine) {
     const HaylenHandle atlas = atlases.create(0, {.texture = texture});
     PuppetType type(skeletons, atlas);
-    const HaylenHandle added = app.engine().getClient<assets::TypesClient>().add(type.getClient(), 0);
+    const HaylenHandle added = app.engine().getClient<assets::TypesClient>().add(type.getClient(), test::Owners::make(app.engine()));
     {
         const auto bob = app.engine().getAssets().load<std::shared_ptr<Skeleton2D>>("skeleton2d", "bob.puppet");
         EXPECT_EQ(bob->getBones().size(), 2U);

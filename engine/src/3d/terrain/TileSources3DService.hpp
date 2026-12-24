@@ -30,7 +30,7 @@ class TileSources3DService final : public TileSources3DProvider {
         entries.clear();
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, TileSource3DClient source, HaylenOwner owner) override;
+    HaylenHandle add(std::string_view name, TileSource3DClient source, HaylenOwner owner) override;
     void remove(HaylenHandle source) override;
 
   private:

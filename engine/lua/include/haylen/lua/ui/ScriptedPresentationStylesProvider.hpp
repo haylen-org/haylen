@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `2569f93b8bf06dce08e04e04735850f1620fdb2fa67ef76779db3ff910424ae0`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `44481eaff7452cda2b4699f5df5274e55434e67157cf897c3d4be0072bb117aa`.
 #pragma once
 
 #include <lua.hpp>
@@ -23,7 +23,7 @@ class ScriptedPresentationStylesProvider final : public haylen::ui::Presentation
         return getObject();
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, haylen::ui::PresentationStyleClient style, HaylenOwner owner) override {
+    HaylenHandle add(std::string_view name, haylen::ui::PresentationStyleClient style, HaylenOwner owner) override {
         haylen::lua::ContractValues::Lent lent;
         HaylenHandle result{};
         // clang-format off

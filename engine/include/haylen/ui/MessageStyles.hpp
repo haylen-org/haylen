@@ -16,7 +16,7 @@ class MessageStyles final : public NavigationRegistry<MessageStyle> {
     MessageStyles();
 
     // Adds a style under a name until the connection is disconnected or its owner ends. Throws `std::invalid_argument` for an empty name and for a duration that is negative or not a number.
-    [[nodiscard]] core::Connection add(std::string name, const MessageStyle& style, core::Lifetime owner);
+    core::Connection add(std::string name, const MessageStyle& style, core::Lifetime owner);
 
   private:
     // A toast is a pill at the bottom that a list shows the theme limit of at once, a snackbar a bar across the bottom that stays longer with an action, and a banner a card that drops in at the top. One snackbar and one banner show at a time, and one of a higher priority replaces the one that shows.

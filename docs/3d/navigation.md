@@ -460,7 +460,7 @@ class CountingBackend final : public haylen::navigation3d::Backend3DProvider {
 void CountingPlugin::start(haylen::core::Engine&) {
     const haylen::navigation3d::Backends3DClient backends(backendsObject);
     backend = std::make_unique<CountingBackend>(backends.find("recast"));
-    static_cast<void>(backends.add(backend->getClient(), owner));
+    backends.add(backend->getClient(), owner);
 }
 ```
 

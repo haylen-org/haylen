@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gltf.json`, and the digest of the rest of the file is `6a90359a4a3edd6efc46129284ec93fe226ed85818e0b3fef7db23694692cf6f`.
+// The command "haylen engine contract" generates this file from `engine/contract/gltf.json`, and the digest of the rest of the file is `107dfeadd865959e8da752f17c8f626f08def8a8f9d4a6de46f7ba0a5351f73a`.
 #pragma once
 
 #include <functional>
@@ -20,7 +20,7 @@ class FakeGltfExtensions3D final : public haylen::gltf::Extensions3DProvider {
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, haylen::gltf::ExtensionReader3DClient reader, HaylenOwner owner) override {
+    HaylenHandle add(std::string_view name, haylen::gltf::ExtensionReader3DClient reader, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(name, reader, owner);

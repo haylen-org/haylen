@@ -21,6 +21,7 @@
 #include "haylen/xr/TrackingClient.hpp"
 #include "haylen/xr/Xr.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/Owners.hpp"
 #include "support/TestXrRuntime.hpp"
 
 namespace haylen::xr {
@@ -33,7 +34,7 @@ class XrRoomServiceTest : public ::testing::Test {
         runtime.grant(Session::Mode::ImmersiveAr);
         runtime.findsSurfaces = true;
         runtime.track = [this](const TrackingClient& tracking) { publish(tracking); };
-        static_cast<void>(app.engine().getClient<RuntimesClient>().add(runtime.getClient(), 0));
+        app.engine().getClient<RuntimesClient>().add(runtime.getClient(), test::Owners::make(app.engine()));
         app.engine().getService<Xr>().requestSession({.mode = Session::Mode::ImmersiveAr}, {}, [this](const Xr::Opening& opening) { session = opening.session; });
         ASSERT_NE(runtime.getSession(), nullptr);
         runtime.getSession()->report(Session::State::Focused);

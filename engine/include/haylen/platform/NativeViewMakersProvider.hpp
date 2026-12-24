@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `c5e8421d4923e923dd9779a839586d1b5e43f1324982e0e8f28b8f2c33133a88`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `093714fb007aa4340fb9c20a5380bbc5e7ea849efb83be7b3c85ac9e3a795aaa`.
 #pragma once
 
 #include <cstdint>
@@ -42,7 +42,7 @@ class NativeViewMakersProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(std::string_view plugin, std::string_view view, NativeViewMakerClient maker, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(std::string_view plugin, std::string_view view, NativeViewMakerClient maker, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle maker) = 0;
 
   protected:
@@ -53,6 +53,7 @@ class NativeViewMakersProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NativeViewMakersClient::kName, "add", {}}, [&] {
             haylen::core::ContractArguments::require(maker, NativeViewMakersClient::kName, "add", "maker");
+            haylen::core::ContractArguments::requireOwner(owner, NativeViewMakersClient::kName, "add", "owner");
             *result = static_cast<NativeViewMakersProvider*>(self)->add(haylen::core::ContractValues::fromC(plugin), haylen::core::ContractValues::fromC(view), NativeViewMakerClient(maker), owner);
         });
         // clang-format on

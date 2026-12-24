@@ -88,6 +88,9 @@ class Kernel final {
     // The lifetime of the process, which ends in `shutdown`, so a part of an engine that keeps something for the process, such as the threads of a library, lets go of it there and not with its engine. The system may end a process without telling it, such as an app of a phone, and then the lifetime never ends.
     [[nodiscard]] Lifetime getLifetime() const noexcept;
 
+    // The owner of the contract that ends with the lifetime of the process, for what a part of the platform registers once and keeps for the process.
+    [[nodiscard]] HaylenOwner getOwner();
+
     // Queues an event for the engine of the window that runs, or for the next one, from any thread, which no embedded app takes. The type registry of that engine knows the type, which the plugin of the process registers in the start of its part of the engine.
     template <typename T> void publish(T value) {
         post([value = std::move(value)](EventBus& events) { events.emit(value); });

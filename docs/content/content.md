@@ -268,7 +268,7 @@ class GameKeysPlugin final : public core::Plugin, public content::KeyProviderPro
     }
 
     void startProcess(core::Kernel&) override {
-        provider = content::KeyProvidersClient(providersObject).add(getClient(), 0);
+        content::KeyProvidersClient(providersObject).add(getClient(), getOwner());
     }
 
   private:
@@ -278,7 +278,6 @@ class GameKeysPlugin final : public core::Plugin, public content::KeyProviderPro
     void release() noexcept override {}
 
     HaylenObject providersObject{};
-    HaylenHandle provider = 0;
 };
 ```
 

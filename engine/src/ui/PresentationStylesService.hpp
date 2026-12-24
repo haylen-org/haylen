@@ -25,7 +25,7 @@ class PresentationStylesService final : public PresentationStylesProvider {
         engine = &owner;
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, PresentationStyleClient style, HaylenOwner owner) override;
+    HaylenHandle add(std::string_view name, PresentationStyleClient style, HaylenOwner owner) override;
     void remove(HaylenHandle style) override;
 
   private:

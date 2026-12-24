@@ -63,7 +63,7 @@ class Terrains3DService final : public Terrains3DProvider {
         std::span<std::uint8_t> density{};
     };
 
-    [[nodiscard]] HaylenHandle add(std::shared_ptr<Terrain3D> terrain, HaylenOwner owner);
+    HaylenHandle add(std::shared_ptr<Terrain3D> terrain, HaylenOwner owner);
     [[nodiscard]] const std::shared_ptr<Terrain3D>& find(HaylenHandle terrain) const;
 
     // The region with the numbers that a terrain takes, whose bounds the terrain checks.

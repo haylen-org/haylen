@@ -31,7 +31,7 @@ template <typename T> class NavigationRegistry {
     ~NavigationRegistry() = default;
 
     // Adds an entry under a name until the connection is disconnected or its owner ends. Throws `std::invalid_argument` for a missing entry or an empty name.
-    [[nodiscard]] core::Connection add(std::string name, std::shared_ptr<const T> entry, core::Lifetime owner) {
+    core::Connection add(std::string name, std::shared_ptr<const T> entry, core::Lifetime owner) {
         if (entry == nullptr) {
             throw std::invalid_argument(std::format("The {} \"{}\" was added without the object that answers for it.", noun, name));
         }

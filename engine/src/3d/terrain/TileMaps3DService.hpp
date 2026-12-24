@@ -56,7 +56,7 @@ class TileMaps3DService final : public TileMaps3DProvider {
         std::span<std::uint8_t> orientations{};
     };
 
-    [[nodiscard]] HaylenHandle add(std::shared_ptr<TileMap3D> map, HaylenOwner owner);
+    HaylenHandle add(std::shared_ptr<TileMap3D> map, HaylenOwner owner);
     [[nodiscard]] const std::shared_ptr<TileMap3D>& find(HaylenHandle map) const;
 
     // The region with the numbers that a map takes, whose bounds the map checks.

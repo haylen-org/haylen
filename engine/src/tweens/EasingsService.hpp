@@ -28,7 +28,7 @@ class EasingsService final : public EasingsProvider {
         lifetimes = &owners;
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, EasingClient easing, HaylenOwner owner) override;
+    HaylenHandle add(std::string_view name, EasingClient easing, HaylenOwner owner) override;
     void remove(HaylenHandle easing) override;
 
   private:

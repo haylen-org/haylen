@@ -15,6 +15,7 @@
 #include "support/LocalTransport.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/MemoryMatchmaker.hpp"
+#include "support/Owners.hpp"
 
 namespace haylen::lua::net {
 
@@ -23,9 +24,9 @@ class NetworkExtensionsTest : public ::testing::Test {
   protected:
     NetworkExtensionsTest() {
         haylen::core::Engine& engine = fixture.engine();
-        static_cast<void>(engine.getClient<haylen::net::TransportsClient>().add("test.Local", transport.getClient(), 0));
-        static_cast<void>(engine.getClient<haylen::net::MatchmakersClient>().add("test.Lobbies", matchmaker.getClient(), 0));
-        static_cast<void>(engine.getClient<haylen::net::AuthenticatorsClient>().add("test.Account", authenticator.getClient(), 0));
+        engine.getClient<haylen::net::TransportsClient>().add("test.Local", transport.getClient(), test::Owners::make(engine));
+        engine.getClient<haylen::net::MatchmakersClient>().add("test.Lobbies", matchmaker.getClient(), test::Owners::make(engine));
+        engine.getClient<haylen::net::AuthenticatorsClient>().add("test.Account", authenticator.getClient(), test::Owners::make(engine));
     }
 
     // The engine keeps the entries until it stops, so the providers outlive the fixture.

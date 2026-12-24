@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `80c043a4e03691c832ef65bae1161fd3a74ffb33b7cf1e9f3e8973b94a5f94bf`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `4296763832139fafde8d6ecbc7b4cfa22e4c8281d8f56a5d4d0100777c1fea3b`.
 #pragma once
 
 #include <cstdint>
@@ -41,8 +41,8 @@ class Vehicles2DProvider {
 
     [[nodiscard]] virtual Vehicles2DClient::Options getDefaultOptions() noexcept = 0;
     [[nodiscard]] virtual Vehicles2DClient::TopDownOptions getDefaultTopDownOptions() noexcept = 0;
-    [[nodiscard]] virtual HaylenHandle add(HaylenHandle world, HaylenOwner owner, const Vehicles2DClient::Options& options) = 0;
-    [[nodiscard]] virtual HaylenHandle addTopDown(HaylenHandle world, HaylenOwner owner, const Vehicles2DClient::TopDownOptions& options) = 0;
+    virtual HaylenHandle add(HaylenHandle world, HaylenOwner owner, const Vehicles2DClient::Options& options) = 0;
+    virtual HaylenHandle addTopDown(HaylenHandle world, HaylenOwner owner, const Vehicles2DClient::TopDownOptions& options) = 0;
     virtual void remove(HaylenHandle world, HaylenHandle vehicle) = 0;
     virtual void listVehicles(HaylenHandle world, HaylenSink vehicles) = 0;
     [[nodiscard]] virtual Vehicles2DClient::Kind getKind(HaylenHandle world, HaylenHandle vehicle) = 0;

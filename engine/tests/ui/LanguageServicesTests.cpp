@@ -27,6 +27,7 @@
 #include "haylen/ui/LanguageProviders.hpp"
 #include "haylen/ui/LanguageProvidersClient.hpp"
 #include "runtime/headless/TextInput.hpp"
+#include "support/Owners.hpp"
 #include "support/UiFixture.hpp"
 
 namespace haylen::ui {
@@ -322,7 +323,7 @@ TEST_F(LanguageServicesTest, AsksTheProviderAddedLast) {
     frames(2);
     run(*gui, "suggest");
     EXPECT_TRUE(isDrawn("print"));
-    EXPECT_THROW(static_cast<void>(getUi().getLanguageProviders().add("", provider, lifetimes.getLifetime())), std::invalid_argument);
+    EXPECT_THROW(getUi().getLanguageProviders().add("", provider, lifetimes.getLifetime()), std::invalid_argument);
 }
 
 // A provider of a plugin answers through the registry of the plugin contract in a later frame, hears the cancel of a request that an edit left behind, and the registry refuses a provider that offers nothing.
@@ -330,7 +331,7 @@ TEST_F(LanguageServicesTest, AnswersThroughThePluginContract) {
     const auto providers = getEngine().getClient<LanguageProvidersClient>();
     Plugin plugin;
     const std::array services{static_cast<std::uint32_t>(LanguageProviderClient::Service::Suggestions)};
-    const HaylenHandle handle = providers.add("lua", plugin.getClient(), {.services = services, .suggestionTriggers = ".", .cancels = true}, 0);
+    const HaylenHandle handle = providers.add("lua", plugin.getClient(), {.services = services, .suggestionTriggers = ".", .cancels = true}, test::Owners::make(getEngine()));
     auto gui = mountEditor("");
     run(*gui, "focus");
     type(U"p");
@@ -346,7 +347,7 @@ TEST_F(LanguageServicesTest, AnswersThroughThePluginContract) {
     EXPECT_TRUE(isDrawn("print"));
     EXPECT_TRUE(provider->suggested.empty());
 
-    EXPECT_THROW(static_cast<void>(providers.add("lua", plugin.getClient(), {}, 0)), core::ContractError);
+    EXPECT_THROW(providers.add("lua", plugin.getClient(), {}, test::Owners::make(getEngine())), core::ContractError);
     providers.remove(handle);
 }
 

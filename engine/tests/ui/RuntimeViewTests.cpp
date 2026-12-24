@@ -47,7 +47,7 @@ class RuntimeViewTest : public ::testing::Test, public test::UiFixture {
         }
         void start(core::Engine& engine) override {
             test.child = &engine;
-            static_cast<void>(engine.getService<input::Input>().listen([this](const platform::Event& event) { test.heard.push_back(event); }, test.listening.getLifetime()));
+            engine.getService<input::Input>().listen([this](const platform::Event& event) { test.heard.push_back(event); }, test.listening.getLifetime());
         }
 
       private:

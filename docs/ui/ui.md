@@ -1902,7 +1902,7 @@ using haylen::ui::GuisClient;
 void SignInPanel::open(const Variant& tree, HaylenOwner owner) {
     guis = engine.getClient<GuisClient>();
     panel = guis.mount(tree, {.placement = haylen::ui::Placement::Screen, .layer = 1, .owner = owner});
-    static_cast<void>(guis.listen(panel, "signIn", "click", haylen::core::ContractCallback::make<GuisClient::Event>([this](const GuisClient::Event&) { signIn(); }), owner));
+    guis.listen(panel, "signIn", "click", haylen::core::ContractCallback::make<GuisClient::Event>([this](const GuisClient::Event&) { signIn(); }), owner);
 }
 
 void SignInPanel::signIn() {

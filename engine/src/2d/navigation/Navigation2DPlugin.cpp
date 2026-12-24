@@ -57,9 +57,9 @@ void Navigation2DPlugin::start(core::Engine& engine) {
     engine.getAssets().addKind<std::shared_ptr<NavMesh2D>, NavMesh2D>("navMesh2d", engine.getTypes(), [](NavMesh2D& mesh, const assets::Manager::Request&) { return mesh.shared_from_this(); });
     // clang-format on
 
-    drawings = debug::DrawingsClient(drawingsObject);
+    const debug::DrawingsClient drawings(drawingsObject);
     if (drawings.isPresent()) {
-        drawer = drawings.add(kDrawing, getClient(), 0);
+        drawings.add(kDrawing, getClient(), getOwner());
     }
 }
 
@@ -88,10 +88,6 @@ void Navigation2DPlugin::beginFrame(core::Engine& engine, const core::Plugin::St
 }
 
 void Navigation2DPlugin::stop(core::Engine&) {
-    if (drawer != 0) {
-        drawings.remove(std::exchange(drawer, 0));
-    }
-
     meshes.clear();
     rebuilding.clear();
     crowds.clear();

@@ -40,7 +40,7 @@ class Ragdolls3DService final : public Ragdolls3DProvider {
     void stop();
 
     [[nodiscard]] Ragdolls3DClient::Options getDefaultOptions() noexcept override;
-    [[nodiscard]] HaylenHandle add(HaylenHandle world, HaylenOwner owner, const Ragdolls3DClient::Options& options) override;
+    HaylenHandle add(HaylenHandle world, HaylenOwner owner, const Ragdolls3DClient::Options& options) override;
     void remove(HaylenHandle world, HaylenHandle ragdoll) override;
     void listRagdolls(HaylenHandle world, HaylenSink ragdolls) override;
     [[nodiscard]] HaylenHandle findOfBody(HaylenHandle world, HaylenHandle body) override;

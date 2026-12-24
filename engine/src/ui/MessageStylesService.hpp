@@ -26,7 +26,7 @@ class MessageStylesService final : public MessageStylesProvider {
         engine = &owner;
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, MessageStyleClient style, HaylenOwner owner) override;
+    HaylenHandle add(std::string_view name, MessageStyleClient style, HaylenOwner owner) override;
     void remove(HaylenHandle style) override;
 
   private:

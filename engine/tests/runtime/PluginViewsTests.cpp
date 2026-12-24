@@ -114,7 +114,7 @@ class PluginViewsTest : public ::testing::Test {
 
 // A view of the stream mode reaches the content that its maker made, whose events reach the node, until the node lets the view go.
 TEST_F(PluginViewsTest, MakesStreamViewsWithTheMakerOfTheirPlugin) {
-    static_cast<void>(makers->add("maps", "island", maker.getClient(), 0));
+    makers->add("maps", "island", maker.getClient(), lifetimes.create({}));
     PluginViews views(makers, getMissingChildren());
     EXPECT_EQ(views.getStacking(), NativeViewsClient::Stacking::Above);
 
@@ -142,7 +142,7 @@ TEST_F(PluginViewsTest, MakesStreamViewsWithTheMakerOfTheirPlugin) {
 
 // A view that the platform cannot show fails with the reason, and a view that no maker makes names its plugin.
 TEST_F(PluginViewsTest, RefusesTheViewsThatThePlatformCannotShow) {
-    static_cast<void>(makers->add("maps", "island", maker.getClient(), 0));
+    makers->add("maps", "island", maker.getClient(), lifetimes.create({}));
     PluginViews views(makers, getMissingChildren());
     EXPECT_EQ(fail(views, "island", NativeViewsClient::Mode::Layered), "No child windows here.");
     EXPECT_NE(fail(views, "island", NativeViewsClient::Mode::Texture).find("stream mode"), std::string::npos);
@@ -153,9 +153,9 @@ TEST_F(PluginViewsTest, RefusesTheViewsThatThePlatformCannotShow) {
 // A view holds one maker, and a maker leaves with the owner that added it.
 TEST_F(PluginViewsTest, KeepsOneMakerForEachViewUntilItsOwnerEnds) {
     const HaylenOwner owner = lifetimes.create({});
-    static_cast<void>(makers->add("maps", "island", maker.getClient(), owner));
-    EXPECT_THROW(static_cast<void>(makers->add("maps", "island", maker.getClient(), 0)), core::ContractError);
-    EXPECT_THROW(static_cast<void>(makers->add("", "island", maker.getClient(), 0)), core::ContractError);
+    makers->add("maps", "island", maker.getClient(), owner);
+    EXPECT_THROW(makers->add("maps", "island", maker.getClient(), lifetimes.create({})), core::ContractError);
+    EXPECT_THROW(makers->add("", "island", maker.getClient(), lifetimes.create({})), core::ContractError);
 
     lifetimes.end(owner);
     EXPECT_FALSE(makers->find("maps", "island").has_value());
@@ -178,7 +178,7 @@ TEST_F(PluginViewsTest, StacksWithOverlaysOnlyWhereTheGraphicsApiDrawsIntoThem) 
 // A view of the layered mode lies in the window of the output that shows its GUI, fails where the output shows no window, and fails with its content released once the window of its output closes. The process of the engine lets the views follow the frames of its player.
 TEST_F(PluginViewsTest, ShowsLayeredViewsInTheWindowOfTheirOutput) {
     const test::EngineFixture engine;
-    static_cast<void>(makers->add("maps", "island", maker.getClient(), 0));
+    makers->add("maps", "island", maker.getClient(), lifetimes.create({}));
     std::vector<std::uint32_t> placedOutputs;
     std::vector<std::uint64_t> forgotten;
     PluginViews::Children children;

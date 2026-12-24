@@ -28,7 +28,7 @@ class VideoDecodersService final : public VideoDecodersProvider {
     // Removes the decoders that plugins added once the plugin stops, while the decoders of the platform stay for the files that still open.
     void stop() noexcept;
 
-    [[nodiscard]] HaylenHandle add(VideoDecoderClient decoder, HaylenOwner owner) override;
+    HaylenHandle add(VideoDecoderClient decoder, HaylenOwner owner) override;
     void remove(HaylenHandle decoder) override;
     [[nodiscard]] platform::VideoReaderClient open(io::PackageReaderClient file, std::string_view path) override;
 

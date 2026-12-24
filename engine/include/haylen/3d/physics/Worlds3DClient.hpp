@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `a0954c39cc43dfef4487d9ae15820404a49f5be31f2c52e2c424af3b5b223860`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `ed09155844a0719a97732bf1da67d142683b8a1f78e84c0c506ddb0592c44165`.
 #pragma once
 
 #include <array>
@@ -355,7 +355,7 @@ class Worlds3DClient final {
         failure.check(code, kName, "listen");
     }
 
-    [[nodiscard]] HaylenHandle addStepHook(HaylenHandle world, Worlds3DClient::StepPhase phase, StepHook3DClient hook, HaylenOwner owner) const {
+    HaylenHandle addStepHook(HaylenHandle world, Worlds3DClient::StepPhase phase, StepHook3DClient hook, HaylenOwner owner) const {
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->addStepHook(self, world, static_cast<std::uint32_t>(phase), hook.getObject(), owner, &result, failure.getError());

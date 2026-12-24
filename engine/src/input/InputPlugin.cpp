@@ -107,7 +107,7 @@ void InputPlugin::start(core::Engine& owner) {
     const storage::SettingsSectionsClient sections(sectionsObject);
     if (sections.isPresent()) {
         settings.emplace("input", [this](core::Json stored) { return captureActions(std::move(stored)); }, [this](const core::Json& stored) { applyActions(stored); });
-        settings->add(sections);
+        settings->add(sections, getOwner());
     }
 }
 
@@ -135,10 +135,7 @@ void InputPlugin::stop(core::Engine&) {
     playbacks.stop();
     recordings.stop();
     gamepadMotion.clear();
-    if (settings) {
-        settings->remove();
-        settings.reset();
-    }
+    settings.reset();
 
     core::FailureList failures;
     failures.add(gamepads.takeFailures());

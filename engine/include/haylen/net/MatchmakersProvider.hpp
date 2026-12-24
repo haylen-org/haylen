@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `082c079a84d2fb1d94829daec02b1c3a336777bc35e0378a69557317dc891888`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `4d02c7047d46e0d121e51362c569ad6017bfdeb46b2e2af9908c732271aae463`.
 #pragma once
 
 #include <cstdint>
@@ -42,7 +42,7 @@ class MatchmakersProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(std::string_view name, MatchmakerClient matchmaker, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(std::string_view name, MatchmakerClient matchmaker, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle matchmaker) = 0;
     [[nodiscard]] virtual MatchmakerClient find(std::string_view name) = 0;
 
@@ -54,6 +54,7 @@ class MatchmakersProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MatchmakersClient::kName, "add", {}}, [&] {
             haylen::core::ContractArguments::require(matchmaker, MatchmakersClient::kName, "add", "matchmaker");
+            haylen::core::ContractArguments::requireOwner(owner, MatchmakersClient::kName, "add", "owner");
             *result = static_cast<MatchmakersProvider*>(self)->add(haylen::core::ContractValues::fromC(name), MatchmakerClient(matchmaker), owner);
         });
         // clang-format on

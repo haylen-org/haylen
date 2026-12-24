@@ -27,6 +27,7 @@
 #include "haylen/core/Variant.hpp"
 #include "support/ContractFailure.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/Owners.hpp"
 
 namespace haylen::assets {
 
@@ -208,7 +209,7 @@ TEST_F(ContractAssetsTest, RefusesATypeWithoutTheIdOfItsPluginOrWithATakenName) 
     for (const std::string_view name : {"note", "haylen.note", "c-notes.Note", "c-notes.note"}) {
         NamedType type(name);
         try {
-            static_cast<void>(types.add(type.getClient(), 0));
+            types.add(type.getClient(), test::Owners::make(fixture.engine()));
             ADD_FAILURE() << "The registry added the asset type " << name << ".";
         } catch (const core::ContractError& failure) {
             EXPECT_EQ(failure.getResult(), HAYLEN_RESULT_INVALID) << name;
@@ -221,7 +222,7 @@ TEST_F(ContractAssetsTest, AReplacementLoadsInThePlaceOfATypeOfAPluginUntilItIsR
     Manager& assets = fixture.engine().getAssets();
     const auto types = fixture.engine().getClient<TypesClient>();
     NamedType replacement("c-notes.note");
-    const HaylenHandle replaced = types.replace(replacement.getClient(), 0);
+    const HaylenHandle replaced = types.replace(replacement.getClient(), test::Owners::make(fixture.engine()));
 
     try {
         static_cast<void>(assets.load<std::shared_ptr<ContractAsset>>("c-notes.note", "notes/two.note"));
@@ -240,7 +241,7 @@ TEST_F(ContractAssetsTest, RefusesAReplacementOfATypeOfTheEngineOrOfNoType) {
     for (const std::string_view name : {"json", "c-notes.memo"}) {
         NamedType replacement(name);
         try {
-            static_cast<void>(types.replace(replacement.getClient(), 0));
+            types.replace(replacement.getClient(), test::Owners::make(fixture.engine()));
             ADD_FAILURE() << "The registry replaced the asset type " << name << ".";
         } catch (const core::ContractError& failure) {
             EXPECT_EQ(failure.getResult(), HAYLEN_RESULT_INVALID) << name;
@@ -257,13 +258,13 @@ TEST_F(ContractAssetsTest, ExtensionsOfAPluginLoadAsATypeUntilTheirOwnerEnds) {
     const std::vector<HaylenString> extensions{core::ContractValues::toC(".memo")};
     EXPECT_EQ(assets.findTypeForPath("notes/three.memo"), "");
 
-    static_cast<void>(types.addExtensions("c-notes.note", extensions, owner));
+    types.addExtensions("c-notes.note", extensions, owner);
     EXPECT_EQ(assets.getTypeForPath("notes/three.memo"), "c-notes.note");
     EXPECT_EQ(getLines(assets.load<std::shared_ptr<ContractAsset>>("c-notes.note", "notes/three.memo")->getValue()), 3);
 
     lifetimes.end(owner);
     EXPECT_EQ(assets.findTypeForPath("notes/three.memo"), "");
-    EXPECT_THROW(static_cast<void>(types.addExtensions("c-notes.missing", extensions, 0)), core::ContractError);
+    EXPECT_THROW(types.addExtensions("c-notes.missing", extensions, test::Owners::make(fixture.engine())), core::ContractError);
 }
 
 } // namespace haylen::assets

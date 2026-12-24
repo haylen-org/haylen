@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `b3d063e224ad5136e26cf8e8ebfd477ee260444d5becf1b71d422ca10c080872`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `764f650990fc030470c06260da7e98de156112792237bbf4d802c019a51fefa5`.
 #pragma once
 
 #include <cstdint>
@@ -42,7 +42,7 @@ class ViewEffects3DProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(std::string_view name, ViewEffect3DClient effect, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(std::string_view name, ViewEffect3DClient effect, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle effect) = 0;
 
   protected:
@@ -53,6 +53,7 @@ class ViewEffects3DProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ViewEffects3DClient::kName, "add", {}}, [&] {
             haylen::core::ContractArguments::require(effect, ViewEffects3DClient::kName, "add", "effect");
+            haylen::core::ContractArguments::requireOwner(owner, ViewEffects3DClient::kName, "add", "owner");
             *result = static_cast<ViewEffects3DProvider*>(self)->add(haylen::core::ContractValues::fromC(name), ViewEffect3DClient(effect), owner);
         });
         // clang-format on

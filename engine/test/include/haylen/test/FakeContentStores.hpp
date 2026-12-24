@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `acfd71f722e571c16f0489870e9dfe183dfd75862b61fa771da253d4645b7ef5`.
+// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `708601109d4a259b036fc0fc063ae80fbb12ad511e2e6abf7c1dfd87c1106d91`.
 #pragma once
 
 #include <functional>
@@ -20,7 +20,7 @@ class FakeContentStores final : public haylen::content::StoresProvider {
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(haylen::content::StoreClient store, HaylenOwner owner) override {
+    HaylenHandle add(haylen::content::StoreClient store, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(store, owner);

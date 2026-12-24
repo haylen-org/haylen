@@ -12,6 +12,7 @@
 #include "haylen/xr/RuntimesClient.hpp"
 #include "haylen/xr/Xr.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/Owners.hpp"
 #include "support/TestXrRuntime.hpp"
 
 namespace haylen::xr {
@@ -21,7 +22,7 @@ class RigTest : public ::testing::Test {
   protected:
     // Opens an immersive session in the space `local` that runs and has drawn its first frame.
     void open() {
-        static_cast<void>(fixture.engine().getClient<RuntimesClient>().add(runtime.getClient(), 0));
+        fixture.engine().getClient<RuntimesClient>().add(runtime.getClient(), test::Owners::make(fixture.engine()));
         runtime.grant(Session::Mode::ImmersiveVr);
         // clang-format off
         fixture.engine().getService<Xr>().requestSession({.mode = Session::Mode::ImmersiveVr}, {}, [this](Xr::Opening opening) {
@@ -134,7 +135,7 @@ TEST_F(RigTest, WalksAheadWhileTheHeadLooksStraightDownOrUp) {
 
 // A rig needs a frame of the session before it knows where the head is.
 TEST_F(RigTest, RefusesToSteerBeforeTheSessionDrewAFrame) {
-    static_cast<void>(fixture.engine().getClient<RuntimesClient>().add(runtime.getClient(), 0));
+    fixture.engine().getClient<RuntimesClient>().add(runtime.getClient(), test::Owners::make(fixture.engine()));
     runtime.grant(Session::Mode::ImmersiveVr);
     // clang-format off
     fixture.engine().getService<Xr>().requestSession({.mode = Session::Mode::ImmersiveVr}, {}, [this](Xr::Opening opening) {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `92754c3ee51917bd70a1765b49afebdcbf7389053e122949a8aabaf06d617727`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `0b46f43aa0e6b74d621c643dbbd194f20f38c0b6a7419fe81fcfb4b7f3eabbcd`.
 #pragma once
 
 #include <exception>
@@ -27,7 +27,7 @@ class ScriptedBridgeHandlersProvider final : public haylen::platform::BridgeHand
         return getObject();
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view method, haylen::platform::BridgeHandlerClient handler, HaylenOwner owner) override {
+    HaylenHandle add(std::string_view method, haylen::platform::BridgeHandlerClient handler, HaylenOwner owner) override {
         haylen::lua::ContractValues::Lent lent;
         HaylenHandle result{};
         // clang-format off

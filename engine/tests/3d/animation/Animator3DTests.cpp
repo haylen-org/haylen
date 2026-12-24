@@ -51,6 +51,7 @@
 #include "haylen/nodes/Phase.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/Owners.hpp"
 #include "support/SpinnerComponent3D.hpp"
 #include "varn/dataview/DataView.h"
 
@@ -1066,8 +1067,8 @@ TEST_F(Animator3DTest, RefusesWhatItCannotPlay) {
 TEST_F(Animator3DTest, HandsTheTracksOfPluginsTheirValuesAndBlendsLayersThroughTheBlendNodesOfPlugins) {
     const animation::TracksClient tracks = app.engine().getClient<animation::TracksClient>();
     const animation::BlendNodesClient blendNodes = app.engine().getClient<animation::BlendNodesClient>();
-    const HaylenHandle glowHandle = tracks.add("test.glow", glow.getClient(), 0);
-    static_cast<void>(blendNodes.add("test.stride", stride.getClient(), 0));
+    const HaylenHandle glowHandle = tracks.add("test.glow", glow.getClient(), test::Owners::make(app.engine()));
+    blendNodes.add("test.stride", stride.getClient(), test::Owners::make(app.engine()));
 
     const std::shared_ptr<nodes3d::NodeTree3D> tree = getTree();
     const nodes3d::Node3D character = tree->add({.name = "Hero"});
@@ -1142,7 +1143,7 @@ TEST_F(Animator3DTest, HandsTheTracksOfPluginsTheirValuesAndBlendsLayersThroughT
 
 // A character whose track fails, such as an aura whose effect is gone, reports the failure and keeps no other character from its glow.
 TEST_F(Animator3DTest, HandsEveryTrackItsValueWhenOneFails) {
-    static_cast<void>(app.engine().getClient<animation::TracksClient>().add("test.glow", glow.getClient(), 0));
+    app.engine().getClient<animation::TracksClient>().add("test.glow", glow.getClient(), test::Owners::make(app.engine()));
     const std::shared_ptr<nodes3d::NodeTree3D> tree = getTree();
     std::vector<Animator3D> characters;
     for (const char* name : {"First", "Second"}) {
@@ -1162,7 +1163,7 @@ TEST_F(Animator3DTest, HandsEveryTrackItsValueWhenOneFails) {
 
 // A track of a plugin may run code of the app and a clip may key the clip of its own animator, so an animator starts another clip or goes away while it hands out the values of an update.
 TEST_F(Animator3DTest, LetsATrackAndAKeyedPropertyChangeTheAnimatorThatPlaysThem) {
-    static_cast<void>(app.engine().getClient<animation::TracksClient>().add("test.glow", glow.getClient(), 0));
+    app.engine().getClient<animation::TracksClient>().add("test.glow", glow.getClient(), test::Owners::make(app.engine()));
     std::vector<Track3D> auras;
     for (const char* target : {"The aura of the first hand", "The aura of the second hand"}) {
         auras.push_back(Track3D({.target = target, .property = "test.glow", .type = Track3D::Type::Number, .times = {0.0F, 1.0F}, .values = {1.0F, 1.0F}}));
@@ -1204,7 +1205,7 @@ TEST_F(Animator3DTest, LetsATrackAndAKeyedPropertyChangeTheAnimatorThatPlaysThem
 
 // A track of a plugin may run code of the app while it tells its rest too, so the clip that started last plays, and an animator that went away starts nothing.
 TEST_F(Animator3DTest, LetsARestStartAnotherClipOrRemoveTheAnimator) {
-    static_cast<void>(app.engine().getClient<animation::TracksClient>().add("test.glow", glow.getClient(), 0));
+    app.engine().getClient<animation::TracksClient>().add("test.glow", glow.getClient(), test::Owners::make(app.engine()));
     nodes3d::Node3D hero = getTree()->add({.name = "Hero"});
     Animator3D animator = addAnimator(hero);
     animator.addClip(glowing());
@@ -1240,7 +1241,7 @@ TEST_F(Animator3DTest, LetsARestStartAnotherClipOrRemoveTheAnimator) {
 
 // A blend node of a plugin may run code of the app too, which may remove the animator that asks it, and every other animator still blends.
 TEST_F(Animator3DTest, LetsABlendNodeRemoveTheAnimatorThatAsksIt) {
-    static_cast<void>(app.engine().getClient<animation::BlendNodesClient>().add("test.stride", stride.getClient(), 0));
+    app.engine().getClient<animation::BlendNodesClient>().add("test.stride", stride.getClient(), test::Owners::make(app.engine()));
     std::vector<nodes3d::Node3D> characters;
     std::vector<Animator3D> animators;
     for (const char* name : {"First", "Second"}) {

@@ -84,6 +84,8 @@ void Xr::remove(HaylenHandle runtime) {
 void Xr::start(core::Engine& value, core::LifetimesClient lifetimes, input::DevicesClient inputDevices) {
     engine = &value;
     devices = inputDevices;
+    owners = lifetimes;
+    devicesOwner = owners.create({.parent = 0, .next = nullptr});
     alive = std::make_unique<core::LifetimeSource>();
     runtimes.emplace(RuntimesClient::kName, lifetimes);
     runtimes->setLeaving([this](HaylenHandle handle) { forget(handle); });
@@ -126,6 +128,7 @@ void Xr::stop() noexcept {
     }
 
     sessions.clear();
+    owners.end(std::exchange(devicesOwner, 0));
     extensions.stop();
     order.clear();
     runtimes.reset();
@@ -329,7 +332,7 @@ void Xr::open(const Session::Options& options, Session::Space space, HaylenHandl
     input::Input* input = engine->findService<input::Input>();
     input::ActionSources* sources = input != nullptr ? &input->getActionSources() : nullptr;
     const RuntimeClient::Request request{.mode = options.mode, .space = space, .required = required, .optional = optional, .actions = actions};
-    std::shared_ptr<Session> session(new Session(options.mode, space, handle, std::string(name), owner, engine->getGraphics(), devices, sources));
+    std::shared_ptr<Session> session(new Session(options.mode, space, handle, std::string(name), owner, engine->getGraphics(), {.registry = devices, .owner = devicesOwner}, sources));
     sessions.push_back(session);
     pending.push_back({.session = session, .done = std::move(done)});
     try {

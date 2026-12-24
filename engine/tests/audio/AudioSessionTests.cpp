@@ -85,14 +85,14 @@ TEST_F(AudioSessionTest, TheSessionFollowsItsRequests) {
     EXPECT_FALSE(session.getState().mixWithOthers);
 
     const HaylenOwner owner = lifetimes.create({});
-    static_cast<void>(session.addRequest({.category = Session::Category::Ambient, .mixWithOthers = false, .record = true, .voice = true, .yield = Session::Yield::Duck}, owner));
+    session.addRequest({.category = Session::Category::Ambient, .mixWithOthers = false, .record = true, .voice = true, .yield = Session::Yield::Duck}, owner);
     EXPECT_TRUE(session.getState().record);
     EXPECT_TRUE(session.getState().voice);
     EXPECT_EQ(session.getYield(), Session::Yield::Duck);
     EXPECT_EQ(target.getYield(), Session::Yield::Duck);
 
     lifetimes.end(owner);
-    EXPECT_THROW(static_cast<void>(session.addRequest({.category = Session::Category::Ambient, .mixWithOthers = false, .record = true, .voice = true, .yield = Session::Yield::Duck}, owner)), core::ContractError);
+    EXPECT_THROW(session.addRequest({.category = Session::Category::Ambient, .mixWithOthers = false, .record = true, .voice = true, .yield = Session::Yield::Duck}, owner), core::ContractError);
     EXPECT_FALSE(session.getState().record);
     EXPECT_EQ(target.getYield(), Session::Yield::None);
 

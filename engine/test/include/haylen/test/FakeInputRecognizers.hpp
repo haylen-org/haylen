@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `b5d433f0c169ab8238ce7a4c48104976710afcbc149b0953c463e9de8e37ca61`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `efa7e7d367874984c70442924ce04becc548d12edd075d9a3e77759709598084`.
 #pragma once
 
 #include <functional>
@@ -23,7 +23,7 @@ class FakeInputRecognizers final : public haylen::input::RecognizersProvider {
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(haylen::input::RecognizerClient recognizer, std::span<const HaylenString> types, HaylenOwner owner) override {
+    HaylenHandle add(haylen::input::RecognizerClient recognizer, std::span<const HaylenString> types, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(recognizer, types, owner);

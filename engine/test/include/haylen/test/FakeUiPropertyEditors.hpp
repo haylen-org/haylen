@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `bd3dbf6f1ecfeb25b2f546bda050b4b4e2cc768e329aa9c4bb40c4510f40b673`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `c531b0e5aaae340da00d97808fd21b8528cb943627f43a916c7d920d00053e56`.
 #pragma once
 
 #include <functional>
@@ -20,7 +20,7 @@ class FakeUiPropertyEditors final : public haylen::ui::PropertyEditorsProvider {
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(const haylen::ui::PropertyEditorsClient::Match& match, const haylen::core::Variant& cell, haylen::ui::PropertyEditorClient editor, HaylenOwner owner) override {
+    HaylenHandle add(const haylen::ui::PropertyEditorsClient::Match& match, const haylen::core::Variant& cell, haylen::ui::PropertyEditorClient editor, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(match, cell, editor, owner);

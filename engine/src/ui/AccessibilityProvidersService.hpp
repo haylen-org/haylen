@@ -25,7 +25,7 @@ class AccessibilityProvidersService final : public AccessibilityProvidersProvide
         engine = &owner;
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view label, AccessibilityProviderClient provider, HaylenOwner owner) override;
+    HaylenHandle add(std::string_view label, AccessibilityProviderClient provider, HaylenOwner owner) override;
     void remove(HaylenHandle provider) override;
 
   private:

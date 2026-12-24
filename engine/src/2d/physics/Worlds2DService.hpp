@@ -40,7 +40,7 @@ class Worlds2DService final : public physics::WorldsService<ServiceTypes2D> {
     void queryCircle(HaylenHandle world, math::Vec2 center, float radius, const Simulation2DClient::QueryFilter& filter, HaylenSink bodies) override;
     void queryRect(HaylenHandle world, math::Rect2D area, const Simulation2DClient::QueryFilter& filter, HaylenSink bodies) override;
     void pick(HaylenHandle world, math::Vec2 point, float radius, const Simulation2DClient::QueryFilter& filter, HaylenSink bodies) override;
-    [[nodiscard]] HaylenHandle addHelper(HaylenHandle world, WorldHelper2DClient helper, HaylenOwner owner) override;
+    HaylenHandle addHelper(HaylenHandle world, WorldHelper2DClient helper, HaylenOwner owner) override;
     void removeHelper(HaylenHandle helper) override;
 
   private:

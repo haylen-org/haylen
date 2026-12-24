@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/lua.json`, and the digest of the rest of the file is `26f4868e42e86aa8e990682f7ce4a23799bfd731ad6e0b4833d6546dbe47451f`.
+// The command "haylen engine contract" generates this file from `engine/contract/lua.json`, and the digest of the rest of the file is `04e7f60f6a305a62788a347acd38f4ef299a2cfd4882e80bee2c916a40e451f9`.
 #pragma once
 
 #include <cstdint>
@@ -26,7 +26,7 @@ class SearchersClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(SearcherClient searcher, HaylenOwner owner) const {
+    HaylenHandle add(SearcherClient searcher, HaylenOwner owner) const {
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->add(self, searcher.getObject(), owner, &result, failure.getError());

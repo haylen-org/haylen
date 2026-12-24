@@ -20,8 +20,8 @@ class Vehicles2DService final : public physics::VehiclesService<ServiceTypes2D> 
 
     [[nodiscard]] Vehicles2DClient::Options getDefaultOptions() noexcept override;
     [[nodiscard]] Vehicles2DClient::TopDownOptions getDefaultTopDownOptions() noexcept override;
-    [[nodiscard]] HaylenHandle add(HaylenHandle world, HaylenOwner owner, const Vehicles2DClient::Options& options) override;
-    [[nodiscard]] HaylenHandle addTopDown(HaylenHandle world, HaylenOwner owner, const Vehicles2DClient::TopDownOptions& options) override;
+    HaylenHandle add(HaylenHandle world, HaylenOwner owner, const Vehicles2DClient::Options& options) override;
+    HaylenHandle addTopDown(HaylenHandle world, HaylenOwner owner, const Vehicles2DClient::TopDownOptions& options) override;
     [[nodiscard]] Vehicles2DClient::Input getInput(HaylenHandle world, HaylenHandle vehicle) override;
     void setInput(HaylenHandle world, HaylenHandle vehicle, const Vehicles2DClient::Input& input) override;
     [[nodiscard]] Vehicles2DClient::State getState(HaylenHandle world, HaylenHandle vehicle) override;

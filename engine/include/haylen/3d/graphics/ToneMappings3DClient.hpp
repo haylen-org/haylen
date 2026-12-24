@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `ab975a1020c89fbdaae4996761b4d88198576779591ba537cdea37f520177970`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `3ee8738b05475eb79aed0aba1ad4cc85c579a35f223c140ba355ff29e4f3e318`.
 #pragma once
 
 #include <cstddef>
@@ -27,7 +27,7 @@ class ToneMappings3DClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, std::span<const std::byte> shader, HaylenOwner owner) const {
+    HaylenHandle add(std::string_view name, std::span<const std::byte> shader, HaylenOwner owner) const {
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->add(self, haylen::core::ContractValues::toC(name), haylen::core::ContractValues::toC(shader), owner, &result, failure.getError());

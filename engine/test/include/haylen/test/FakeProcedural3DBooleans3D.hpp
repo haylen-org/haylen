@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/procedural3d.json`, and the digest of the rest of the file is `71bc0862d35ecf0a8df0bc12a64f82c16b0bbf90f01eea346a01e1231ce41efd`.
+// The command "haylen engine contract" generates this file from `engine/contract/procedural3d.json`, and the digest of the rest of the file is `222dd82761a2485de826d07bbaf236d6b48747d3155175877398c99cfa2be2b7`.
 #pragma once
 
 #include <functional>
@@ -21,7 +21,7 @@ class FakeProcedural3DBooleans3D final : public haylen::procedural3d::Booleans3D
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(haylen::procedural3d::Boolean3DClient boolean, HaylenOwner owner) override {
+    HaylenHandle add(haylen::procedural3d::Boolean3DClient boolean, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(boolean, owner);

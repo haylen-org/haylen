@@ -28,7 +28,7 @@ class PluralRulesService final : public PluralRulesProvider {
         lifetimes = &owners;
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view language, PluralRuleClient rule, HaylenOwner owner) override;
+    HaylenHandle add(std::string_view language, PluralRuleClient rule, HaylenOwner owner) override;
     void remove(HaylenHandle rule) override;
 
   private:

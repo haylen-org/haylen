@@ -28,7 +28,7 @@ class GlyphSetsService final : public input::GlyphSetsProvider {
         engine = &owner;
     }
 
-    [[nodiscard]] HaylenHandle add(input::GlyphSetClient set, HaylenOwner owner) override;
+    HaylenHandle add(input::GlyphSetClient set, HaylenOwner owner) override;
     void remove(HaylenHandle set) override;
     [[nodiscard]] std::string_view findGlyph(std::string_view binding, std::uint32_t gamepad) override;
 

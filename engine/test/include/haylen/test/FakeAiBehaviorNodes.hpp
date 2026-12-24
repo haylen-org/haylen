@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `3ff6bc1bd0d4220f20e5037cdef5cc8b8f5361bc17860a478ae6f6bf16cbc90d`.
+// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `12784b309cb5e43ea2b57c4769bab0263aa8284f1b7b793cdb8659e3051a8e72`.
 #pragma once
 
 #include <functional>
@@ -21,7 +21,7 @@ class FakeAiBehaviorNodes final : public haylen::ai::BehaviorNodesProvider {
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, haylen::ai::BehaviorNodeClient entry, HaylenOwner owner) override {
+    HaylenHandle add(std::string_view name, haylen::ai::BehaviorNodeClient entry, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(name, entry, owner);

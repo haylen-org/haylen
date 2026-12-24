@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `e45d6a014071b3e890e2099c1e5e1e8359d742894f82a9df8dda41fdd9e083e6`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `9aaf53344de6342f79511dca1caa93becda578ce0f96e0d76931ba1500f6a33b`.
 #pragma once
 
 #include <cstdint>
@@ -42,7 +42,7 @@ class Backends2DProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(Backend2DClient backend, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(Backend2DClient backend, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle backend) = 0;
     [[nodiscard]] virtual Backend2DClient find(std::string_view name) = 0;
 
@@ -54,6 +54,7 @@ class Backends2DProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Backends2DClient::kName, "add", {}}, [&] {
             haylen::core::ContractArguments::require(backend, Backends2DClient::kName, "add", "backend");
+            haylen::core::ContractArguments::requireOwner(owner, Backends2DClient::kName, "add", "owner");
             *result = static_cast<Backends2DProvider*>(self)->add(Backend2DClient(backend), owner);
         });
         // clang-format on

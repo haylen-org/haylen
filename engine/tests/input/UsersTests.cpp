@@ -24,6 +24,7 @@
 #include "haylen/input/Users.hpp"
 #include "haylen/input/UsersClient.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/Owners.hpp"
 
 namespace haylen::input {
 
@@ -166,7 +167,7 @@ TEST_F(UsersTest, TellsAPluginThatTheGamepadOfItsUserLeftAndCameBack) {
     EXPECT_FALSE(service.isLost(id));
 
     try {
-        static_cast<void>(service.add({.keyboard = false, .mouse = false, .gamepad = 2, .virtualControls = false, .virtualPrefix = {}}, 0));
+        service.add({.keyboard = false, .mouse = false, .gamepad = 2, .virtualControls = false, .virtualPrefix = {}}, test::Owners::make(*engine));
         ADD_FAILURE() << "A second user took the gamepad of the first one.";
     } catch (const core::ContractError& error) {
         EXPECT_EQ(error.getResult(), HAYLEN_RESULT_INVALID);

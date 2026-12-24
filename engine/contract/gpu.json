@@ -2743,6 +2743,7 @@
         {
           "name": "add",
           "documentation": "Adds a requester after the requesters added before it, under an owner whose end removes it.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -2762,7 +2763,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner of the requester, or 0 for a requester that stays until it is removed."
+              "documentation": "The owner of the requester."
             }
           ],
           "returns": {
@@ -2798,12 +2799,13 @@
         {
           "name": "add",
           "documentation": "Adds a factory of the devices of a graphics API over the factories that the API had, under an owner whose end removes it. The devices that start from then on come from it.",
+          "registration": "service",
           "thread": "frame",
           "errors": ["invalid", "stale"],
           "parameters": [
             {"name": "api", "type": "enum<Api>", "documentation": "The graphics API, any but `none`."},
             {"name": "factory", "type": "object<DeviceFactory>", "documentation": "The factory, which the engine releases once it leaves."},
-            {"name": "owner", "type": "owner", "documentation": "The owner of the factory, or 0 for a factory that stays until it is removed."}
+            {"name": "owner", "type": "owner", "documentation": "The owner of the factory."}
           ],
           "returns": {"type": "handle<DeviceFactory>", "documentation": "The handle of the factory, which `remove`, `prepareUnder` and `createUnder` take."}
         },

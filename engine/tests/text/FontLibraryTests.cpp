@@ -115,8 +115,8 @@ TEST_F(FontLibraryTest, ReplacesTheDefaultFamiliesWhileTheirOwnerLives) {
     EXPECT_EQ(library().getDefaultFont(), text->getFaces().regular);
     EXPECT_NE(library().getEngineFont(), text->getFaces().regular);
     EXPECT_NE(library().findFamily("engineMonospace")->getFaces().regular, code->getFaces().regular);
-    EXPECT_THROW(static_cast<void>(library().addFamily("engine", text, plugin.getLifetime())), std::invalid_argument);
-    EXPECT_THROW(static_cast<void>(library().addFamily("engineMonospace", text, plugin.getLifetime())), std::invalid_argument);
+    EXPECT_THROW(library().addFamily("engine", text, plugin.getLifetime()), std::invalid_argument);
+    EXPECT_THROW(library().addFamily("engineMonospace", text, plugin.getLifetime()), std::invalid_argument);
 
     plugin.end();
     EXPECT_EQ(library().getDefaultFont(), regular);
@@ -132,16 +132,16 @@ TEST_F(FontLibraryTest, AddsAFamilyOfAPluginOfAnyLanguageWhileItsOwnerLasts) {
 
     FontFamiliesClient::Family family;
     family.regular = "fonts/title.ttf";
-    static_cast<void>(client.add("default", family, owner));
+    client.add("default", family, owner);
     EXPECT_NE(library().getDefaultFont(), regular);
     EXPECT_EQ(library().getDefaultFamily()->getFaces().systemFonts, library().getSystemFonts());
     lifetimes.end(owner);
     EXPECT_EQ(library().getDefaultFont(), regular);
 
     family.regular = "fonts/notes.txt";
-    EXPECT_THROW(static_cast<void>(client.add("title", family, 0)), core::ContractError);
+    EXPECT_THROW(client.add("title", family, lifetimes.create({})), core::ContractError);
     family.regular = {};
-    EXPECT_THROW(static_cast<void>(client.add("title", family, 0)), core::ContractError);
+    EXPECT_THROW(client.add("title", family, lifetimes.create({})), core::ContractError);
 }
 
 // The `[font]` tags of drawn rich text name the families of the library, and a text lays out again once the family of its name changes.

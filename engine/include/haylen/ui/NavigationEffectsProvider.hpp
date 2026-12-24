@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `96d3368356040cf9c31dd0492e6d012ff0a943ab6cffbd018548427676813e89`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `1b4d327297c9145fcf71c18c50949c7ef4baf6d52f2af6ea0f6c7b0cf4359417`.
 #pragma once
 
 #include <cstdint>
@@ -42,7 +42,7 @@ class NavigationEffectsProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(std::string_view name, NavigationEffectClient effect, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(std::string_view name, NavigationEffectClient effect, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle effect) = 0;
 
   protected:
@@ -53,6 +53,7 @@ class NavigationEffectsProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NavigationEffectsClient::kName, "add", {}}, [&] {
             haylen::core::ContractArguments::require(effect, NavigationEffectsClient::kName, "add", "effect");
+            haylen::core::ContractArguments::requireOwner(owner, NavigationEffectsClient::kName, "add", "owner");
             *result = static_cast<NavigationEffectsProvider*>(self)->add(haylen::core::ContractValues::fromC(name), NavigationEffectClient(effect), owner);
         });
         // clang-format on

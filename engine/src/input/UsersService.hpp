@@ -28,7 +28,7 @@ class UsersService final : public input::UsersProvider {
         engine = &owner;
     }
 
-    [[nodiscard]] std::uint32_t add(const input::UsersClient::Pairing& pairing, HaylenOwner owner) override;
+    std::uint32_t add(const input::UsersClient::Pairing& pairing, HaylenOwner owner) override;
     void pair(std::uint32_t user, const input::UsersClient::Pairing& pairing) override;
     void remove(std::uint32_t user) noexcept override;
     [[nodiscard]] std::uint32_t getGamepadUser(std::uint32_t gamepad) noexcept override;

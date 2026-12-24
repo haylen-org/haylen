@@ -11,6 +11,7 @@
 #include "haylen/xr/RuntimesClient.hpp"
 #include "haylen/xr/Session.hpp"
 #include "haylen/xr/Xr.hpp"
+#include "support/Owners.hpp"
 #include "support/TestXrRuntime.hpp"
 #include "support/UiFixture.hpp"
 
@@ -29,7 +30,7 @@ class XrButtonTest : public ::testing::Test, public test::UiFixture {
     }
 
     void connect() {
-        added = getEngine().getClient<RuntimesClient>().add(runtime.getClient(), 0);
+        added = getEngine().getClient<RuntimesClient>().add(runtime.getClient(), test::Owners::make(getEngine()));
     }
 
     [[nodiscard]] bool isDrawn(std::string_view text) {

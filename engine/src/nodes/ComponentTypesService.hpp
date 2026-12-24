@@ -33,7 +33,7 @@ class ComponentTypesService final : public ComponentTypesProvider {
         objects3D = &lender3D;
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, const ComponentTypesClient::Description& description, ComponentTypeClient component, HaylenOwner owner) override;
+    HaylenHandle add(std::string_view name, const ComponentTypesClient::Description& description, ComponentTypeClient component, HaylenOwner owner) override;
     void remove(HaylenHandle component) override;
     void emit(std::uint64_t tree, std::uint64_t node, std::string_view type, std::string_view event, const core::Variant& value) override;
     void getEvents(std::string_view type, HaylenSink events) override;

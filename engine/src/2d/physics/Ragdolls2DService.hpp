@@ -31,7 +31,7 @@ class Ragdolls2DService final : public Ragdolls2DProvider {
     void stop();
 
     [[nodiscard]] Ragdolls2DClient::Options getDefaultOptions() noexcept override;
-    [[nodiscard]] HaylenHandle add(HaylenHandle world, HaylenOwner owner, const Ragdolls2DClient::Options& options) override;
+    HaylenHandle add(HaylenHandle world, HaylenOwner owner, const Ragdolls2DClient::Options& options) override;
     void remove(HaylenHandle world, HaylenHandle ragdoll) override;
     void listRagdolls(HaylenHandle world, HaylenSink ragdolls) override;
     [[nodiscard]] HaylenHandle findOfBody(HaylenHandle world, HaylenHandle body) override;

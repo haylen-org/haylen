@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/lua.json`, and the digest of the rest of the file is `7c1627af5779c414cb07bc1f5ba370b09e920cf7281f8a207ee12c133e4af925`.
+// The command "haylen engine contract" generates this file from `engine/contract/lua.json`, and the digest of the rest of the file is `3ceafa4184efd1f75387685604e7be37d3089ae83b3eedd1f264cf92dd198e36`.
 #pragma once
 
 #include <cstdint>
@@ -40,7 +40,7 @@ class SearchersProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(SearcherClient searcher, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(SearcherClient searcher, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle searcher) = 0;
 
   protected:
@@ -51,6 +51,7 @@ class SearchersProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SearchersClient::kName, "add", {}}, [&] {
             haylen::core::ContractArguments::require(searcher, SearchersClient::kName, "add", "searcher");
+            haylen::core::ContractArguments::requireOwner(owner, SearchersClient::kName, "add", "owner");
             *result = static_cast<SearchersProvider*>(self)->add(SearcherClient(searcher), owner);
         });
         // clang-format on

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `ad5f13477319424f8b10e220b0a16aa33add77a4d5c669f9cad6ff32f0caf8f9`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `9aca4ef6cb3d134ed56dcfda0e3aba1c8a25a7f73b7b7750e91ddb02f2b8400b`.
 #pragma once
 
 #include <functional>
@@ -20,7 +20,7 @@ class FakeGraphics3DViewEffects3D final : public haylen::graphics3d::ViewEffects
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, haylen::graphics3d::ViewEffect3DClient effect, HaylenOwner owner) override {
+    HaylenHandle add(std::string_view name, haylen::graphics3d::ViewEffect3DClient effect, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(name, effect, owner);

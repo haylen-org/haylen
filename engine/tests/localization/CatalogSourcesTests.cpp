@@ -19,6 +19,7 @@
 #include "haylen/localization/CatalogSourcesClient.hpp"
 #include "haylen/localization/CatalogsClient.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/Owners.hpp"
 
 namespace haylen::localization {
 
@@ -114,8 +115,8 @@ TEST_F(CatalogSourcesTest, LaysTheTextsOfARemoteSourceOverThePackageWhileItsOwne
 TEST_F(CatalogSourcesTest, LaysASourceAddedLaterOverOneAddedBeforeUntilItIsRemoved) {
     Remote first;
     Remote second;
-    const HaylenHandle under = sources.add("test.first", first.getClient(), 0);
-    const HaylenHandle over = sources.add("test.second", second.getClient(), 0);
+    const HaylenHandle under = sources.add("test.first", first.getClient(), test::Owners::make(fixture.engine()));
+    const HaylenHandle over = sources.add("test.second", second.getClient(), test::Owners::make(fixture.engine()));
     sources.deliver(over, "en", R"({"hello": "Hey"})");
     sources.deliver(under, "en", R"({"hello": "Hi", "bye": "See you"})");
 
@@ -131,7 +132,7 @@ TEST_F(CatalogSourcesTest, LaysASourceAddedLaterOverOneAddedBeforeUntilItIsRemov
 // An app that redraws on change draws the frame after a delivery that changes what shows, and the texts of a language that does not show wait for it without a frame.
 TEST_F(CatalogSourcesTest, KeepsTheTextsOfALanguageThatDoesNotShowForLater) {
     Remote remote;
-    const HaylenHandle source = sources.add("test.remote", remote.getClient(), 0);
+    const HaylenHandle source = sources.add("test.remote", remote.getClient(), test::Owners::make(fixture.engine()));
     core::Engine& engine = fixture.engine();
     fixture.frames(core::Engine::kSettleFrames + 2);
     ASSERT_FALSE(engine.isDrawing());
@@ -153,7 +154,7 @@ TEST_F(CatalogSourcesTest, KeepsTheTextsOfALanguageThatDoesNotShowForLater) {
 // The texts of a source are read as a language file of the package is read, so a source cannot hand the catalog what a file could not hold.
 TEST_F(CatalogSourcesTest, RefusesTextsThatALanguageFileCouldNotHold) {
     Remote remote;
-    const HaylenHandle source = sources.add("test.remote", remote.getClient(), 0);
+    const HaylenHandle source = sources.add("test.remote", remote.getClient(), test::Owners::make(fixture.engine()));
 
     EXPECT_EQ(refusalOf([&] { sources.deliver(source, "en", R"({"hello": )"); }), R"(The localization table of "en" from the catalog source "test.remote" is not valid JSON, since it ends before its last value is complete.)");
     EXPECT_EQ(refusalOf([&] { sources.deliver(source, "en", R"({"hello": ])"); }), R"(The localization table of "en" from the catalog source "test.remote" is not valid JSON. Check line 1, column 11.)");
@@ -161,7 +162,7 @@ TEST_F(CatalogSourcesTest, RefusesTextsThatALanguageFileCouldNotHold) {
     EXPECT_EQ(refusalOf([&] { sources.deliver(source, "pt_br", "[]"); }), R"(The localization table of "pt-BR" from the catalog source "test.remote" needs an object, not [].)");
     EXPECT_EQ(refusalOf([&] { sources.deliver(source, "en", R"({"@direction": "sideways"})"); }), R"(The key "@direction" of the localization table of "en" from the catalog source "test.remote" needs "leftToRight" or "rightToLeft", not "sideways".)");
     EXPECT_FALSE(refusalOf([&] { sources.deliver(source, "not a tag!", "{}"); }).empty());
-    EXPECT_EQ(refusalOf([&] { static_cast<void>(sources.add("remote", remote.getClient(), 0)); }), R"(The catalog source "remote" needs a name that starts with the id of its plugin and a dot, such as "remote-texts.Server".)");
+    EXPECT_EQ(refusalOf([&] { sources.add("remote", remote.getClient(), test::Owners::make(fixture.engine())); }), R"(The catalog source "remote" needs a name that starts with the id of its plugin and a dot, such as "remote-texts.Server".)");
     EXPECT_EQ(getText("hello"), "Hello");
 }
 
@@ -214,7 +215,7 @@ TEST_F(CatalogSourcesTest, FindsTheFileOfAnAssetInTheCurrentLanguage) {
 TEST_F(CatalogSourcesTest, FillsTheTextsOfPluginsAndTellsThemOfEveryNewLanguage) {
     const core::Variant arguments = core::Variant::fromMap({{"name", core::Variant::fromString("Ana")}, {"count", core::Variant::fromInteger(2)}});
     Remote remote;
-    const HaylenHandle source = sources.add("test.remote", remote.getClient(), 0);
+    const HaylenHandle source = sources.add("test.remote", remote.getClient(), test::Owners::make(fixture.engine()));
     sources.deliver(source, "en", R"({"greeting": "Hello, {name}!", "apples": {"one": "{count} apple", "other": "{count} apples"}})");
 
     EXPECT_EQ(catalogs.getText("greeting", arguments), "Hello, Ana!");

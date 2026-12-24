@@ -20,7 +20,7 @@ class DeviceRequestsService final : public DeviceRequestsProvider {
   public:
     explicit DeviceRequestsService(const core::LifetimesService& owners);
 
-    [[nodiscard]] HaylenHandle add(DeviceRequesterClient requester, std::string_view name, HaylenOwner owner) override;
+    HaylenHandle add(DeviceRequesterClient requester, std::string_view name, HaylenOwner owner) override;
     void remove(HaylenHandle requester) override;
 
   private:

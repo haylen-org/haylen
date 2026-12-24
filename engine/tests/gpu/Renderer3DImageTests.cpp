@@ -7151,7 +7151,7 @@ TEST_P(GpuRenderer3DTest, MovesParticlesWithTheComputeProgramsOfModules) {
     drift.package.assign(package.begin(), package.end());
     const core::LifetimesClient lifetimes = engine.getClient<core::LifetimesClient>();
     const HaylenOwner owner = lifetimes.create({.parent = 0, .next = nullptr});
-    static_cast<void>(engine.getClient<particles3d::Modules3DClient>().add("test.drift", drift.getClient(), owner));
+    engine.getClient<particles3d::Modules3DClient>().add("test.drift", drift.getClient(), owner);
     const math::Color red{.r = 1.0F, .g = 0.0F, .b = 0.0F, .a = 1.0F};
     const std::shared_ptr<particles3d::ParticleEmitter3D> emitter = plugin.makeEmitter({.rate = 0.0F, .maxParticles = 8, .simulation = Simulation::Gpu, .lifetime = {0.2F, 0.2F}, .speed = {0.0F, 0.0F}, .startSize = {0.5F, 0.5F}, .endSize = {0.5F, 0.5F}, .colors = {red}, .modules = {plugin.findModule("test.drift")}});
     emitter->setPosition(getPlace({22.0F, 32.0F}));

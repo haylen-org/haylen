@@ -30,6 +30,7 @@
 #include "support/EngineFixture.hpp"
 #include "support/FrameRenderer.hpp"
 #include "support/MaterialShaders.hpp"
+#include "support/Owners.hpp"
 
 namespace haylen::particles2d {
 
@@ -177,7 +178,7 @@ TEST_F(GpuSimulation2DTest, RunsEveryBuiltInModuleOnTheGpu) {
 TEST_F(GpuSimulation2DTest, RunsTheComputeProgramsOfTheModulesOfPlugins) {
     start();
     const Modules2DClient modules = fixture->engine().getClient<Modules2DClient>();
-    static_cast<void>(modules.add("test.wind", wind.getClient(), 0));
+    modules.add("test.wind", wind.getClient(), test::Owners::make(fixture->engine()));
     try {
         static_cast<void>(makeEmitter({.texture = texture(), .modules = {plugin().findModule("test.wind")}}));
         ADD_FAILURE() << "An emitter on the GPU took a module without a compute program.";

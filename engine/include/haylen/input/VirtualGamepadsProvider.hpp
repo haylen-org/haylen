@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `20f8173f8aba6ccb2263da83adb2ed2d66e4cb3c3e408fed7a4eed9511ca0c87`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `6ba0b1e24c1dad38df792b4a3e9aeb1a4a547b3ab89b8dd0220d0bf5b50389c5`.
 #pragma once
 
 #include <cstdint>
@@ -41,7 +41,7 @@ class VirtualGamepadsProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(VirtualGamepadClient gamepad, const VirtualGamepadsClient::Description& description, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(VirtualGamepadClient gamepad, const VirtualGamepadsClient::Description& description, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle gamepad) = 0;
     virtual void write(HaylenHandle gamepad, const VirtualGamepadsClient::State& state) = 0;
     [[nodiscard]] virtual std::uint32_t getGamepad(HaylenHandle gamepad) = 0;
@@ -55,6 +55,7 @@ class VirtualGamepadsProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, VirtualGamepadsClient::kName, "add", {{description == nullptr ? nullptr : &description->header, HAYLEN_INPUT_VIRTUAL_GAMEPADS_DESCRIPTION_TYPE, "haylen.input.VirtualGamepads.Description"}}}, [&] {
             haylen::core::ContractChain::requireKnown(description->header.next, static_cast<VirtualGamepadsProvider*>(self)->getKnownChains(), VirtualGamepadsClient::kName, "add");
             haylen::core::ContractArguments::require(gamepad, VirtualGamepadsClient::kName, "add", "gamepad");
+            haylen::core::ContractArguments::requireOwner(owner, VirtualGamepadsClient::kName, "add", "owner");
             *result = static_cast<VirtualGamepadsProvider*>(self)->add(VirtualGamepadClient(gamepad), VirtualGamepadsClient::Description::fromC(*description), owner);
         });
         // clang-format on

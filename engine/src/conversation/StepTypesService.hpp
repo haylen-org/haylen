@@ -28,7 +28,7 @@ class StepTypesService final : public StepTypesProvider {
         lifetimes = &owners;
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view key, StepTypeClient type, HaylenOwner owner) override;
+    HaylenHandle add(std::string_view key, StepTypeClient type, HaylenOwner owner) override;
     void remove(HaylenHandle type) override;
 
   private:

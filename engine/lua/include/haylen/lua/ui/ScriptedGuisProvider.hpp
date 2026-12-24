@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `177715c04f0d6f711c283e8e3ee1d4a9315c489e58983dd2a1e4cfd25b489ae3`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3ba712610d9a15b0e328bb66534f41dcc246a708a5e7332e5ac8f9a6699d29cb`.
 #pragma once
 
 #include <exception>
@@ -146,7 +146,7 @@ class ScriptedGuisProvider final : public haylen::ui::GuisProvider, public hayle
         // clang-format on
     }
 
-    [[nodiscard]] HaylenHandle listen(HaylenHandle gui, std::string_view node, std::string_view event, HaylenCallback listener, HaylenOwner owner) override {
+    HaylenHandle listen(HaylenHandle gui, std::string_view node, std::string_view event, HaylenCallback listener, HaylenOwner owner) override {
         HaylenHandle result{};
         // clang-format off
         runMethod("listen", [&](lua_State* L) {

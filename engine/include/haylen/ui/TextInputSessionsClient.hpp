@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `5f668c11a17c4a51f123f00768f27a5df2495652b03cca55ab40714fbf5799c1`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `0e7cdb92c178c624022ecc62466ef0d4e01dc33924f0f584bfba5b14f62fdf44`.
 #pragma once
 
 #include <cstdint>
@@ -27,7 +27,7 @@ class TextInputSessionsClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(const haylen::platform::TextInputClient::Field& field, TextInputSessionClient session, HaylenOwner owner) const {
+    HaylenHandle add(const haylen::platform::TextInputClient::Field& field, TextInputSessionClient session, HaylenOwner owner) const {
         const HaylenPlatformTextInputField fieldValue = haylen::platform::TextInputClient::Field::toC(field);
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;

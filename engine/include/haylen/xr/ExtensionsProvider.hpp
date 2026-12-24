@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `c7dc1f1f2932b6ca6f4621696333b83f920eb66cd1c660aeec89da533874d4bd`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `2ffb90f26d7e218e3b1826ab057f289135049c64a831dc35eb90bc1bc26c5cdb`.
 #pragma once
 
 #include <cstdint>
@@ -40,7 +40,7 @@ class ExtensionsProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(ExtensionClient extension, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(ExtensionClient extension, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle extension) = 0;
 
   protected:
@@ -51,6 +51,7 @@ class ExtensionsProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ExtensionsClient::kName, "add", {}}, [&] {
             haylen::core::ContractArguments::require(extension, ExtensionsClient::kName, "add", "extension");
+            haylen::core::ContractArguments::requireOwner(owner, ExtensionsClient::kName, "add", "owner");
             *result = static_cast<ExtensionsProvider*>(self)->add(ExtensionClient(extension), owner);
         });
         // clang-format on

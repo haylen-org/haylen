@@ -1,7 +1,10 @@
 #include "haylen/core/Plugin.hpp"
 
+#include <format>
+#include <stdexcept>
 #include <utility>
 
+#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Engine.hpp"
@@ -21,7 +24,22 @@ void Plugin::releaseObjects() noexcept {}
 
 void Plugin::describe(PluginDefinition& definition) {
     define(definition);
+    describedId = definition.getId();
     definition.setEntries({.self = this, .start = &Plugin::startEntry, .stop = &Plugin::stopEntry, .startProcess = &Plugin::startProcessEntry, .stopProcess = &Plugin::stopProcessEntry});
+}
+
+HaylenOwner Plugin::getOwner() {
+    if (startedEngine == nullptr && startedKernel == nullptr) {
+        const std::string subject = describedId.empty() ? "A plugin that no app added yet" : std::format("The plugin \"{}\"", describedId);
+        throw std::logic_error(std::format("{} has no owner now. The owner of a plugin lasts from its start until right before it stops, so call \"getOwner\" from \"start\" on and not in \"stop\".", subject));
+    }
+
+    if (pluginOwner == 0) {
+        Kernel& kernel = startedEngine != nullptr ? startedEngine->getKernel() : *startedKernel;
+        pluginOwner = kernel.getLifetimes().follow(getLifetime());
+    }
+
+    return pluginOwner;
 }
 
 void Plugin::rethrowFailure() {
@@ -72,6 +90,7 @@ void Plugin::startEngine(Engine& engine) {
 // A failure of `stop` stays with the plugin, which the scope that stops it throws again once the stop returns.
 void Plugin::stopEngine() noexcept {
     Engine& stopping = *std::exchange(startedEngine, nullptr);
+    pluginOwner = 0;
     pluginLifetime.end();
     try {
         stop(stopping);
@@ -82,11 +101,14 @@ void Plugin::stopEngine() noexcept {
 
 void Plugin::startKernel(Kernel& kernel) {
     startedKernel = &kernel;
+    pluginLifetime.restart();
     keep([this, &kernel] { startProcess(kernel); });
 }
 
 void Plugin::stopKernel() noexcept {
     Kernel& stopping = *std::exchange(startedKernel, nullptr);
+    pluginOwner = 0;
+    pluginLifetime.end();
     try {
         stopProcess(stopping);
     } catch (...) {

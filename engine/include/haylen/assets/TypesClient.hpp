@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `533ccc713bcb77fbaac33d513dc73dc5401972a3602482ca2ea6a5a72873fc37`.
+// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `f06971111eb9d657b4fc20b9227da7853907046a6e60a7e6417d15502252056f`.
 #pragma once
 
 #include <cstdint>
@@ -29,7 +29,7 @@ class TypesClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(TypeClient type, HaylenOwner owner) const {
+    HaylenHandle add(TypeClient type, HaylenOwner owner) const {
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->add(self, type.getObject(), owner, &result, failure.getError());
@@ -37,7 +37,7 @@ class TypesClient final {
         return result;
     }
 
-    [[nodiscard]] HaylenHandle replace(TypeClient type, HaylenOwner owner) const {
+    HaylenHandle replace(TypeClient type, HaylenOwner owner) const {
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->replace(self, type.getObject(), owner, &result, failure.getError());
@@ -45,7 +45,7 @@ class TypesClient final {
         return result;
     }
 
-    [[nodiscard]] HaylenHandle addExtensions(std::string_view type, std::span<const HaylenString> extensions, HaylenOwner owner) const {
+    HaylenHandle addExtensions(std::string_view type, std::span<const HaylenString> extensions, HaylenOwner owner) const {
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->addExtensions(self, haylen::core::ContractValues::toC(type), extensions.data(), extensions.size(), owner, &result, failure.getError());
@@ -53,7 +53,7 @@ class TypesClient final {
         return result;
     }
 
-    [[nodiscard]] HaylenHandle addConverter(std::string_view type, std::span<const HaylenString> extensions, ConverterClient converter, HaylenOwner owner) const {
+    HaylenHandle addConverter(std::string_view type, std::span<const HaylenString> extensions, ConverterClient converter, HaylenOwner owner) const {
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->addConverter(self, haylen::core::ContractValues::toC(type), extensions.data(), extensions.size(), converter.getObject(), owner, &result, failure.getError());

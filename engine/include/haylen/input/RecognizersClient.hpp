@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `0458f8d0b0de912b8b0c50be8b0add654b5f427d1ea342c1c913500a00ca3651`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `88a6612f9fff8ff8ebce44841c75a6f59f80f65eccf030a5b1055aab77467f6d`.
 #pragma once
 
 #include <cstdint>
@@ -61,7 +61,7 @@ class RecognizersClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(RecognizerClient recognizer, std::span<const HaylenString> types, HaylenOwner owner) const {
+    HaylenHandle add(RecognizerClient recognizer, std::span<const HaylenString> types, HaylenOwner owner) const {
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->add(self, recognizer.getObject(), types.data(), types.size(), owner, &result, failure.getError());

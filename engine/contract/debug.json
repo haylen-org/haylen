@@ -289,12 +289,13 @@
         {
           "name": "add",
           "documentation": "Adds a drawer to a drawing by name, which several drawers may share, under an owner whose end removes it.",
+          "registration": "service",
           "thread": "frame",
           "errors": ["invalid", "stale"],
           "parameters": [
             {"name": "name", "type": "string", "documentation": "The name of the drawing, such as `physics2d`."},
             {"name": "drawer", "type": "object<Drawer>", "documentation": "The drawer."},
-            {"name": "owner", "type": "owner", "documentation": "The owner of the drawer, or 0 for a drawer that stays until it is removed."}
+            {"name": "owner", "type": "owner", "documentation": "The owner of the drawer."}
           ],
           "returns": {"type": "handle<Drawer>", "documentation": "The handle of the drawer, which `remove` takes."}
         },
@@ -374,12 +375,13 @@
         {
           "name": "add",
           "documentation": "Adds a root under a name and an owner whose end removes it.",
+          "registration": "service",
           "thread": "frame",
           "errors": ["invalid", "stale"],
           "parameters": [
             {"name": "name", "type": "string", "documentation": "The name of the root, a key such as `csharp`, which neither `objects` nor another root of a plugin holds."},
             {"name": "root", "type": "object<InspectorRoot>", "documentation": "The root."},
-            {"name": "owner", "type": "owner", "documentation": "The owner of the root, or 0 for a root that stays until it is removed."}
+            {"name": "owner", "type": "owner", "documentation": "The owner of the root."}
           ],
           "returns": {"type": "handle<InspectorRoot>", "documentation": "The handle of the root, which `remove` takes."}
         },
@@ -403,12 +405,13 @@
         {
           "name": "add",
           "documentation": "Adds a monitor under a name, replacing the monitor of the same name, under an owner whose end removes it.",
+          "registration": "service",
           "thread": "frame",
           "errors": ["invalid", "stale"],
           "parameters": [
             {"name": "name", "type": "string", "documentation": "The name of the monitor, which the statistics show."},
             {"name": "monitor", "type": "object<Monitor>", "documentation": "The monitor."},
-            {"name": "owner", "type": "owner", "documentation": "The owner of the monitor, or 0 for a monitor that stays until it is removed."}
+            {"name": "owner", "type": "owner", "documentation": "The owner of the monitor."}
           ],
           "returns": {"type": "handle<Monitor>", "documentation": "The handle of the monitor, which `remove` takes."}
         },
@@ -432,6 +435,7 @@
         {
           "name": "add",
           "documentation": "Adds a command under an owner whose end removes it, which takes the place of the command of the same name until it leaves, so the command that it replaced answers again.",
+          "registration": "service",
           "thread": "frame",
           "errors": ["invalid", "stale"],
           "parameters": [
@@ -439,7 +443,7 @@
             {"name": "help", "type": "string", "documentation": "What the command does, which the command `help` prints."},
             {"name": "parameters", "type": "list<string>", "documentation": "The kinds of the arguments in order, `integer`, `number`, `string`, `boolean` or `text`, each with `?` after it when the argument is optional, where a `text` argument takes the rest of the line and comes last."},
             {"name": "command", "type": "object<ConsoleCommand>", "documentation": "The handler of the command."},
-            {"name": "owner", "type": "owner", "documentation": "The owner of the command, or 0 for a command that stays until it is removed."}
+            {"name": "owner", "type": "owner", "documentation": "The owner of the command."}
           ],
           "returns": {"type": "handle<ConsoleCommand>", "documentation": "The handle of the command, which `remove` takes."}
         },
@@ -536,11 +540,12 @@
         {
           "name": "add",
           "documentation": "Adds a window under an owner whose end removes it.",
+          "registration": "service",
           "thread": "frame",
           "errors": ["invalid", "stale"],
           "parameters": [
             {"name": "window", "type": "object<Window>", "documentation": "The window."},
-            {"name": "owner", "type": "owner", "documentation": "The owner of the window, or 0 for a window that stays until it is removed."}
+            {"name": "owner", "type": "owner", "documentation": "The owner of the window."}
           ],
           "returns": {"type": "handle<Window>", "documentation": "The handle of the window, which `remove` takes."}
         },

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `50d23afd176cf1cab10e560d51488eb82c2599c5766fe2953fdbf0947689253c`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `78b048d3d52dae13ffc1ccd9380d10002853b727b1bf0a11b7bf2aab34538038`.
 #pragma once
 
 #include <cstdint>
@@ -26,7 +26,7 @@ class ShapersClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(ShaperClient shaper, HaylenOwner owner) const {
+    HaylenHandle add(ShaperClient shaper, HaylenOwner owner) const {
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->add(self, shaper.getObject(), owner, &result, failure.getError());

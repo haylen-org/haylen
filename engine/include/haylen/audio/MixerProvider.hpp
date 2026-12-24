@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `79b453358fe9aacffc3ae28ac646441054c11d9b5ccbf58ab30fca5c430e024e`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `d9bd394979fb1671193b9b20bba60f8d71ce3a4eb891a6d715c417b15d6608e9`.
 #pragma once
 
 #include <cstddef>
@@ -90,7 +90,7 @@ class MixerProvider {
     [[nodiscard]] virtual float getSend(HaylenHandle voice, HaylenHandle bus) = 0;
     virtual void setVoiceBus(HaylenHandle voice, HaylenHandle bus) = 0;
     [[nodiscard]] virtual HaylenHandle getVoiceBus(HaylenHandle voice) noexcept = 0;
-    [[nodiscard]] virtual HaylenHandle addZone(const MixerClient::Zone& zone, HaylenOwner owner) = 0;
+    virtual HaylenHandle addZone(const MixerClient::Zone& zone, HaylenOwner owner) = 0;
     virtual void setZone(HaylenHandle zone, const MixerClient::Zone& value) = 0;
     [[nodiscard]] virtual MixerClient::Zone getZone(HaylenHandle zone) = 0;
     virtual void removeZone(HaylenHandle zone) = 0;
@@ -103,7 +103,7 @@ class MixerProvider {
     virtual void resumeAll() noexcept = 0;
     virtual void setHoldingPlays(bool holding) noexcept = 0;
     [[nodiscard]] virtual bool isHoldingPlays() noexcept = 0;
-    [[nodiscard]] virtual HaylenHandle addBus(const MixerClient::BusOptions& options, HaylenOwner owner) = 0;
+    virtual HaylenHandle addBus(const MixerClient::BusOptions& options, HaylenOwner owner) = 0;
     virtual void removeBus(HaylenHandle bus) = 0;
     [[nodiscard]] virtual HaylenHandle findBus(std::string_view name) = 0;
     [[nodiscard]] virtual std::string_view getBusName(HaylenHandle bus) = 0;
@@ -348,6 +348,7 @@ class MixerProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MixerClient::kName, "addZone", {{zone == nullptr ? nullptr : &zone->header, HAYLEN_AUDIO_MIXER_ZONE_TYPE, "haylen.audio.Mixer.Zone"}}}, [&] {
             haylen::core::ContractChain::requireKnown(zone->header.next, static_cast<MixerProvider*>(self)->getKnownChains(), MixerClient::kName, "addZone");
+            haylen::core::ContractArguments::requireOwner(owner, MixerClient::kName, "addZone", "owner");
             *result = static_cast<MixerProvider*>(self)->addZone(MixerClient::Zone::fromC(*zone), owner);
         });
         // clang-format on
@@ -421,6 +422,7 @@ class MixerProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MixerClient::kName, "addBus", {{options == nullptr ? nullptr : &options->header, HAYLEN_AUDIO_MIXER_BUS_OPTIONS_TYPE, "haylen.audio.Mixer.BusOptions"}}}, [&] {
             haylen::core::ContractChain::requireKnown(options->header.next, static_cast<MixerProvider*>(self)->getKnownChains(), MixerClient::kName, "addBus");
+            haylen::core::ContractArguments::requireOwner(owner, MixerClient::kName, "addBus", "owner");
             *result = static_cast<MixerProvider*>(self)->addBus(MixerClient::BusOptions::fromC(*options), owner);
         });
         // clang-format on

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/lua.json`, and the digest of the rest of the file is `bf5e81e2997a0b41b83361622d3ed22c5a3075752e7280af3a934bae01f2e92f`.
+// The command "haylen engine contract" generates this file from `engine/contract/lua.json`, and the digest of the rest of the file is `760b3aced409b717673f6e12c1567362c1afa0d4706cb544fd99d67d88485e6f`.
 #pragma once
 
 #include <cstdint>
@@ -27,7 +27,7 @@ class ModulesClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, ModuleClient module, HaylenOwner owner) const {
+    HaylenHandle add(std::string_view name, ModuleClient module, HaylenOwner owner) const {
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->add(self, haylen::core::ContractValues::toC(name), module.getObject(), owner, &result, failure.getError());
@@ -35,7 +35,7 @@ class ModulesClient final {
         return result;
     }
 
-    [[nodiscard]] HaylenHandle replace(std::string_view name, ModuleClient module, HaylenOwner owner) const {
+    HaylenHandle replace(std::string_view name, ModuleClient module, HaylenOwner owner) const {
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->replace(self, haylen::core::ContractValues::toC(name), module.getObject(), owner, &result, failure.getError());

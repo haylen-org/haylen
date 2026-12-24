@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/particles2d.json`, and the digest of the rest of the file is `23d68dd9c458a23834b4c6f04d0cdb21a6773289cc64b4feaf395aabf8a1dca6`.
+// The command "haylen engine contract" generates this file from `engine/contract/particles2d.json`, and the digest of the rest of the file is `eda8571a9f1490d049bbcd8194de2109568cba5918fd6df4aa4e467e1b4cdc70`.
 #pragma once
 
 #include <cstdint>
@@ -27,7 +27,7 @@ class Modules2DClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, Module2DClient module, HaylenOwner owner) const {
+    HaylenHandle add(std::string_view name, Module2DClient module, HaylenOwner owner) const {
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->add(self, haylen::core::ContractValues::toC(name), module.getObject(), owner, &result, failure.getError());

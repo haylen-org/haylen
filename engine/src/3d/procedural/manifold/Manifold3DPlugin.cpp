@@ -15,9 +15,8 @@ void Manifold3DPlugin::define(core::PluginDefinition& definition) {
     definition.require(Booleans3DClient::kName, booleansObject);
 }
 
-// The boolean lives as long as the plugin, which outlives the registry of the plugin that it requires, so it joins without an owner.
 void Manifold3DPlugin::start(core::Engine&) {
-    static_cast<void>(Booleans3DClient(booleansObject).add(boolean->getClient(), 0));
+    Booleans3DClient(booleansObject).add(boolean->getClient(), getOwner());
 }
 
 } // namespace haylen::procedural3d::manifold

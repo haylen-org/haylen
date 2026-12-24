@@ -35,7 +35,7 @@ class RecognizersService final : public input::RecognizersProvider {
         engine = &owner;
     }
 
-    [[nodiscard]] HaylenHandle add(input::RecognizerClient recognizer, std::span<const HaylenString> types, HaylenOwner owner) override;
+    HaylenHandle add(input::RecognizerClient recognizer, std::span<const HaylenString> types, HaylenOwner owner) override;
     void remove(HaylenHandle recognizer) override;
     void emit(HaylenHandle recognizer, const input::RecognizersClient::Gesture& gesture) override;
     void listen(HaylenCallback heard, HaylenOwner owner) override;

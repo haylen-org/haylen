@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `f50d6dd51d38c3270237c4d839221f4cc97e5222d4df150c0c7aa3647594cae3`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `8d02a48988fe40eca72c57d367287adaf5b6c9cf74afa36d77d269bbfae50e7b`.
 #pragma once
 
 #include <cstdint>
@@ -40,7 +40,7 @@ class FiltersProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(FilterClient filter, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(FilterClient filter, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle filter) = 0;
 
   protected:
@@ -51,6 +51,7 @@ class FiltersProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, FiltersClient::kName, "add", {}}, [&] {
             haylen::core::ContractArguments::require(filter, FiltersClient::kName, "add", "filter");
+            haylen::core::ContractArguments::requireOwner(owner, FiltersClient::kName, "add", "owner");
             *result = static_cast<FiltersProvider*>(self)->add(FilterClient(filter), owner);
         });
         // clang-format on

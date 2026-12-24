@@ -25,8 +25,8 @@ class Vehicles3DService final : public physics::VehiclesService<ServiceTypes3D> 
 
     [[nodiscard]] Vehicles3DClient::WheeledOptions getDefaultWheeledOptions() noexcept override;
     [[nodiscard]] Vehicles3DClient::TrackedOptions getDefaultTrackedOptions() noexcept override;
-    [[nodiscard]] HaylenHandle addWheeled(HaylenHandle world, HaylenOwner owner, const Vehicles3DClient::WheeledOptions& options) override;
-    [[nodiscard]] HaylenHandle addTracked(HaylenHandle world, HaylenOwner owner, const Vehicles3DClient::TrackedOptions& options) override;
+    HaylenHandle addWheeled(HaylenHandle world, HaylenOwner owner, const Vehicles3DClient::WheeledOptions& options) override;
+    HaylenHandle addTracked(HaylenHandle world, HaylenOwner owner, const Vehicles3DClient::TrackedOptions& options) override;
     void remove(HaylenHandle world, HaylenHandle vehicle) override;
     [[nodiscard]] Vehicles3DClient::VehicleOfWorld findOfNode(std::uint64_t tree, std::uint64_t node) override;
     [[nodiscard]] Vehicles3DClient::Input getInput(HaylenHandle world, HaylenHandle vehicle) override;

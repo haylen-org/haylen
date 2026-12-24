@@ -33,7 +33,7 @@ void GesturesPlugin::start(core::Engine& engine) {
         .cancel = [this] { gestures.cancel(); },
     };
     // clang-format on
-    static_cast<void>(list.add(std::move(recognizer), Gesture::kBuiltInTypes, getLifetime()));
+    list.add(std::move(recognizer), Gesture::kBuiltInTypes, getLifetime());
 }
 
 } // namespace haylen::input

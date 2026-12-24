@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `d431093ca9b05d9e668c5d19610772e9d3a05b7a5bacaa7bd74b570eeec95fee`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `9732196c61da80a85eabf7b2cf9db015ff75c2491fe9f39903ef6b7c686e2999`.
 #pragma once
 
 #include <functional>
@@ -22,7 +22,7 @@ class FakeInputDevices final : public haylen::input::DevicesProvider {
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(haylen::input::DeviceClient device, const haylen::input::DevicesClient::Description& description, HaylenOwner owner) override {
+    HaylenHandle add(haylen::input::DeviceClient device, const haylen::input::DevicesClient::Description& description, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(device, description, owner);

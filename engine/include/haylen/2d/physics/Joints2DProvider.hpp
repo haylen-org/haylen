@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `8faa0a09eba6fff2433d3e06d20a5f2d1be1955ade694f5664c431ee00f06948`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `4b9843a1952960cd8449b5704b245859133b00ceb52f7df43ac4f1ed3c2443f9`.
 #pragma once
 
 #include <cstdint>
@@ -42,7 +42,7 @@ class Joints2DProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(HaylenHandle world, HaylenOwner owner, const Joints2DClient::Options& options) = 0;
+    virtual HaylenHandle add(HaylenHandle world, HaylenOwner owner, const Joints2DClient::Options& options) = 0;
     virtual void remove(HaylenHandle world, HaylenHandle joint) = 0;
     virtual void listJoints(HaylenHandle world, HaylenHandle body, HaylenSink joints) = 0;
     [[nodiscard]] virtual Simulation2DClient::JointType getType(HaylenHandle world, HaylenHandle joint) = 0;

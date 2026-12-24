@@ -26,7 +26,7 @@ class SettingsSectionsService final : public SettingsSectionsProvider {
     // Removes every section, which the stop of the plugin needs.
     void stop() noexcept;
 
-    [[nodiscard]] HaylenHandle add(std::string_view key, SettingsSectionClient section, HaylenOwner owner) override;
+    HaylenHandle add(std::string_view key, SettingsSectionClient section, HaylenOwner owner) override;
     void remove(HaylenHandle section) override;
     void capture() override;
     void apply() override;

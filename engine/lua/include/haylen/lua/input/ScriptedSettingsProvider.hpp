@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3c00adcd27e5e2f53a1c637ae06dd6673800c3392709c3e113ad029af45165b7`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `fb60242e2c4d8ba7a059c7e42927f7804230be63b8c02e5e3fdc3d27590ac70b`.
 #pragma once
 
 #include <exception>
@@ -25,7 +25,7 @@ class ScriptedSettingsProvider final : public haylen::input::SettingsProvider, p
         return getObject();
     }
 
-    [[nodiscard]] HaylenHandle add(const haylen::input::SettingsClient::Values& values, HaylenOwner owner) override {
+    HaylenHandle add(const haylen::input::SettingsClient::Values& values, HaylenOwner owner) override {
         HaylenHandle result{};
         // clang-format off
         runMethod("add", [&](lua_State* L) {

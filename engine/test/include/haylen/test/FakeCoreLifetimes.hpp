@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `f6ad02d2f1acd51988f52d041b8b6667419f47b94f1cafdc3b4badefdabc206d`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `ae6b653dfeec3f19648bdd9187ab1db0e2499913d77d01bbe457f61df2cc7bf8`.
 #pragma once
 
 #include <functional>
@@ -72,7 +72,7 @@ class FakeCoreLifetimes final : public haylen::core::LifetimesProvider {
         return {};
     }
 
-    [[nodiscard]] HaylenHandle addEndAction(HaylenOwner target, HaylenCallback callback) override {
+    HaylenHandle addEndAction(HaylenOwner target, HaylenCallback callback) override {
         calls.emplace_back("addEndAction");
         if (answers.addEndAction) {
             return answers.addEndAction(target, callback);

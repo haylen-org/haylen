@@ -13,6 +13,7 @@
         {
           "name": "add",
           "documentation": "Adds a method under a name that the `antialiasing` of a camera names, until its owner ends or it is removed. Fails with `invalid` for an empty name or a name that another method has.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -32,7 +33,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner of the method, or 0 for a method that stays until it is removed."
+              "documentation": "The owner of the method."
             }
           ],
           "returns": {
@@ -68,6 +69,7 @@
         {
           "name": "add",
           "documentation": "Adds an operation of a glTF extension until its owner ends or it is removed. The graphs that start later run it, and a graph that runs keeps the operations it started with.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -92,7 +94,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner of the operation, or 0 for an operation that stays until it is removed."
+              "documentation": "The owner of the operation."
             }
           ],
           "returns": {
@@ -128,6 +130,7 @@
         {
           "name": "add",
           "documentation": "Adds a kind of control under a name and an owner, whose end removes it.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -147,7 +150,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner of the kind, or 0 for a kind that stays until it is removed."
+              "documentation": "The owner of the kind."
             }
           ],
           "returns": {
@@ -2701,6 +2704,7 @@
         {
           "name": "add",
           "documentation": "Adds a pass under a name until its owner ends or it is removed.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -2721,7 +2725,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner whose end removes it, or 0 for one that stays until it is removed."
+              "documentation": "The owner whose end removes it."
             }
           ],
           "returns": {
@@ -2820,6 +2824,7 @@
         {
           "name": "add",
           "documentation": "Adds an effect under a name until its owner ends or it is removed.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -2840,7 +2845,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner whose end removes it, or 0 for one that stays until it is removed."
+              "documentation": "The owner whose end removes it."
             }
           ],
           "returns": {
@@ -3555,6 +3560,7 @@
         {
           "name": "addMesh",
           "documentation": "Adds an instance of a mesh to a world.",
+          "registration": "object",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -3596,6 +3602,7 @@
         {
           "name": "addModel",
           "documentation": "Adds the scene that the file of a model shows to a world, at rest, as one instance: every mesh, cloud of splats and copy of its nodes, which move together. Its lights, cameras, lines, points and animations need nodes, which `Models3D.instantiate` places.",
+          "registration": "object",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -3876,6 +3883,7 @@
         {
           "name": "addLight",
           "documentation": "Adds a light to a world.",
+          "registration": "object",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -4092,6 +4100,7 @@
         {
           "name": "add",
           "documentation": "Adds a tone mapping under a name until its owner ends or it is removed.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -4111,7 +4120,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner whose end removes it, or 0 for one that stays until it is removed."
+              "documentation": "The owner whose end removes it."
             }
           ],
           "returns": {
@@ -4147,6 +4156,7 @@
         {
           "name": "add",
           "documentation": "Adds an effect under a name that the `effects` of a camera names, until its owner ends or it is removed. Fails with `invalid` for an empty name or a name that another effect has.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -4166,7 +4176,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner of the effect, or 0 for an effect that stays until it is removed."
+              "documentation": "The owner of the effect."
             }
           ],
           "returns": {
@@ -4202,6 +4212,7 @@
         {
           "name": "add",
           "documentation": "Adds a source under a name, until its owner ends or it is removed. Fails with `invalid` for an empty name or a name that another source has. The sources are asked in the order of their names, and the first one that places an instance has it.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -4221,7 +4232,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner of the source, or 0 for a source that stays until it is removed."
+              "documentation": "The owner of the source."
             }
           ],
           "returns": {

@@ -595,7 +595,7 @@ int AudioBinding::addBus(lua_State* L) {
     HaylenOwner owner = 0;
     haylen::core::Connection connection = lua::ContractValues::makeOwner(L, lua::Owners::pushOwner(L, fields), owner);
     try {
-        static_cast<void>(getClient(L).addBus({.name = name, .parent = parent.handle}, owner));
+        getClient(L).addBus({.name = name, .parent = parent.handle}, owner);
     } catch (...) {
         connection.disconnect();
         throw;

@@ -14,7 +14,7 @@ class BackgroundTasksService final : public BackgroundTasksProvider {
   public:
     BackgroundTasksService(BackgroundTasks& target, const LifetimesService& owners) noexcept : tasks(target), lifetimes(owners) {}
 
-    [[nodiscard]] HaylenHandle add(BackgroundTaskClient task, const BackgroundTasksClient::Description& description, HaylenOwner owner) override;
+    HaylenHandle add(BackgroundTaskClient task, const BackgroundTasksClient::Description& description, HaylenOwner owner) override;
     void remove(HaylenHandle task) override;
 
   private:

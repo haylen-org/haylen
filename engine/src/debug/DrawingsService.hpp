@@ -25,7 +25,7 @@ class DrawingsService final : public DrawingsProvider {
         engine = &owner;
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, DrawerClient drawer, HaylenOwner owner) override;
+    HaylenHandle add(std::string_view name, DrawerClient drawer, HaylenOwner owner) override;
     void remove(HaylenHandle drawer) override;
     void enable(std::string_view name) noexcept override;
     void disable(std::string_view name) noexcept override;

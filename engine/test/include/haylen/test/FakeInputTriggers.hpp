@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `5ee2cf42828ddee7025f0b68a65c7afd111ddac7a1ec1284c6cce4bafd4524c3`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `9dcf05ad9e073ee30ab54bd8a7dad9d42c7060c3fabd27cf212e4ff6251858ec`.
 #pragma once
 
 #include <functional>
@@ -20,7 +20,7 @@ class FakeInputTriggers final : public haylen::input::TriggersProvider {
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, haylen::input::TriggerClient trigger, HaylenOwner owner) override {
+    HaylenHandle add(std::string_view name, haylen::input::TriggerClient trigger, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(name, trigger, owner);

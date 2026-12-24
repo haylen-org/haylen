@@ -38,8 +38,11 @@ class LifetimesService final : public LifetimesProvider {
     void cancelRetirement(HaylenOwner target) noexcept override;
     [[nodiscard]] bool isEnded(HaylenOwner target) noexcept override;
     [[nodiscard]] bool isRetiring(HaylenOwner target) noexcept override;
-    [[nodiscard]] HaylenHandle addEndAction(HaylenOwner target, HaylenCallback callback) override;
+    HaylenHandle addEndAction(HaylenOwner target, HaylenCallback callback) override;
     void removeEndAction(HaylenHandle action) noexcept override;
+
+    // Makes an owner that ends with a lifetime of C++, such as the one of a plugin or of the process, for the registrations that take an owner of the contract.
+    [[nodiscard]] HaylenOwner follow(const Lifetime& lifetime);
 
     // The number of actions of `addEndAction` that wait for the end of their owners.
     [[nodiscard]] std::size_t getEndActionCount() const noexcept;

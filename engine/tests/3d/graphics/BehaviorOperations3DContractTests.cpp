@@ -25,6 +25,7 @@
 #include "haylen/nodes/NodesPlugin.hpp"
 #include "support/BehaviorModel.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/Owners.hpp"
 
 namespace haylen::graphics3d {
 
@@ -140,9 +141,9 @@ class BehaviorOperations3DContractTest : public ::testing::Test {
 };
 
 TEST_F(BehaviorOperations3DContractTest, RunsTheOperationOfAPlugin) {
-    const HaylenHandle added = operations.add("VENDOR_test", "test/run", tally.getClient(), 0);
-    EXPECT_THROW(static_cast<void>(operations.add("VENDOR_test", "test/run", tally.getClient(), 0)), core::ContractError);
-    EXPECT_THROW(static_cast<void>(operations.add("VENDOR_test", "run", tally.getClient(), 0)), core::ContractError);
+    const HaylenHandle added = operations.add("VENDOR_test", "test/run", tally.getClient(), test::Owners::make(app.engine()));
+    EXPECT_THROW(operations.add("VENDOR_test", "test/run", tally.getClient(), test::Owners::make(app.engine())), core::ContractError);
+    EXPECT_THROW(operations.add("VENDOR_test", "run", tally.getClient(), test::Owners::make(app.engine())), core::ContractError);
 
     const Behavior3D behavior = place();
     run(behavior);
@@ -166,7 +167,7 @@ TEST_F(BehaviorOperations3DContractTest, RunsTheOperationOfAPlugin) {
 TEST_F(BehaviorOperations3DContractTest, LeavesWithTheOwnerThatAddedIt) {
     const core::LifetimesClient lifetimes = app.engine().getClient<core::LifetimesClient>();
     const HaylenOwner owner = lifetimes.create({});
-    static_cast<void>(operations.add("VENDOR_test", "test/run", tally.getClient(), owner));
+    operations.add("VENDOR_test", "test/run", tally.getClient(), owner);
     const Behavior3D behavior = place();
     run(behavior);
     lifetimes.end(owner);
@@ -179,7 +180,7 @@ TEST_F(BehaviorOperations3DContractTest, LeavesWithTheOwnerThatAddedIt) {
 }
 
 TEST_F(BehaviorOperations3DContractTest, RefusesWhatANodeDidNotDeclare) {
-    static_cast<void>(operations.add("VENDOR_test", "test/run", tally.getClient(), 0));
+    operations.add("VENDOR_test", "test/run", tally.getClient(), test::Owners::make(app.engine()));
     tally.misuses = true;
     run(place());
     EXPECT_EQ(results, std::vector<double>{3.0});
@@ -187,7 +188,7 @@ TEST_F(BehaviorOperations3DContractTest, RefusesWhatANodeDidNotDeclare) {
 
 // An operation that does not know a configuration leaves its node without effect, and one that finds a broken rule stops the graph with its sentence.
 TEST_F(BehaviorOperations3DContractTest, AnswersForTheConfigurationOfANode) {
-    static_cast<void>(operations.add("VENDOR_test", "test/run", tally.getClient(), 0));
+    operations.add("VENDOR_test", "test/run", tally.getClient(), test::Owners::make(app.engine()));
     tally.refusal = HAYLEN_RESULT_UNSUPPORTED;
     const Behavior3D silent = place();
     run(silent);

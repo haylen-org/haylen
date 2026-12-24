@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `907cdcf006db3b598d9c9866c6b44395f3f31335a5b9356a800e4d57e1dd47f3`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `2427f8d198f0499541dd86af4b7da1784674059eb862f0e9ce6271010555da6a`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -41,7 +42,7 @@ class FilePreviewsProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(std::string_view type, const FilePreviewsClient::View& view, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(std::string_view type, const FilePreviewsClient::View& view, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle view) = 0;
 
   protected:
@@ -52,6 +53,7 @@ class FilePreviewsProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, FilePreviewsClient::kName, "add", {{view == nullptr ? nullptr : &view->header, HAYLEN_UI_FILE_PREVIEWS_VIEW_TYPE, "haylen.ui.FilePreviews.View"}}}, [&] {
             haylen::core::ContractChain::requireKnown(view->header.next, static_cast<FilePreviewsProvider*>(self)->getKnownChains(), FilePreviewsClient::kName, "add");
+            haylen::core::ContractArguments::requireOwner(owner, FilePreviewsClient::kName, "add", "owner");
             *result = static_cast<FilePreviewsProvider*>(self)->add(haylen::core::ContractValues::fromC(type), FilePreviewsClient::View::fromC(*view), owner);
         });
         // clang-format on

@@ -239,7 +239,7 @@ TEST_F(MixerServiceTest, RefusesTheValuesThatTheMixerCannotTake) {
 
 TEST_F(MixerServiceTest, OpensTheFilesOfADecoderOfAPluginWhileItsOwnerLasts) {
     const HaylenOwner owner = lifetimes.create({.parent = 0, .next = nullptr});
-    static_cast<void>(decoders.add(beep.getClient(), owner));
+    decoders.add(beep.getClient(), owner);
 
     const auto file = std::make_shared<const std::vector<std::uint8_t>>(std::vector<std::uint8_t>{'B', 'E', 'E', 'P', 0, 0, 0, 0});
     const SoundStreamClient stream = decoders.open(io::LentPackageReader::lend(std::make_shared<io::MemoryReader>(file)));
@@ -264,7 +264,7 @@ TEST_F(MixerServiceTest, KeepsTheSpatializerAndTheZonesOfAPluginUntilTheirOwnerE
 
     EXPECT_EQ(resultOf([&] { mixer.setSpatializer(left.getClient(), owner); }), HAYLEN_RESULT_STALE);
     EXPECT_NE(std::dynamic_pointer_cast<PanSpatializer>(getMixer().getSpatializer()), nullptr) << "A refused spatializer must place no voice.";
-    EXPECT_EQ(resultOf([&] { static_cast<void>(mixer.addZone(cave, owner)); }), HAYLEN_RESULT_STALE);
+    EXPECT_EQ(resultOf([&] { mixer.addZone(cave, owner); }), HAYLEN_RESULT_STALE);
     EXPECT_FALSE(getMixer().getZone(zone + 1)) << "A refused zone must change no voice.";
 }
 

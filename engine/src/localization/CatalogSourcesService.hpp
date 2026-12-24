@@ -31,7 +31,7 @@ class CatalogSourcesService final : public CatalogSourcesProvider {
         changed = std::move(onChange);
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, CatalogSourceClient source, HaylenOwner owner) override;
+    HaylenHandle add(std::string_view name, CatalogSourceClient source, HaylenOwner owner) override;
     void remove(HaylenHandle source) override;
     void deliver(HaylenHandle source, std::string_view language, std::string_view texts) override;
 

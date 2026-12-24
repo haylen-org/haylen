@@ -93,7 +93,7 @@ class PhysicsServices3DTest : public ::testing::Test {
             const Backends3DClient backends(backendsObject);
             owner = core::LifetimesClient(lifetimesObject).create({.parent = 0, .next = nullptr});
             backend = std::make_unique<RelayBackend>(backends.find("jolt"));
-            static_cast<void>(backends.add(backend->getClient(), owner));
+            backends.add(backend->getClient(), owner);
         }
 
         void stop(core::Engine&) override {
@@ -331,7 +331,7 @@ TEST_F(PhysicsServices3DTest, AddsTheStepHooksOfAPluginToAWorldUntilTheirOwnerEn
     const core::LifetimesClient lifetimes = fixture.engine().getClient<core::LifetimesClient>();
     const HaylenOwner owner = lifetimes.create({.parent = 0, .next = nullptr});
     CountingHook hook;
-    static_cast<void>(worlds.addStepHook(handle, Worlds3DClient::StepPhase::Before, hook.getClient(), owner));
+    worlds.addStepHook(handle, Worlds3DClient::StepPhase::Before, hook.getClient(), owner);
     world->step(kStep);
     EXPECT_EQ(hook.runs, 1);
     EXPECT_EQ(hook.ranIn, handle);
@@ -343,7 +343,7 @@ TEST_F(PhysicsServices3DTest, AddsTheStepHooksOfAPluginToAWorldUntilTheirOwnerEn
 
     world->destroy();
     try {
-        static_cast<void>(worlds.addStepHook(handle, Worlds3DClient::StepPhase::After, hook.getClient(), lifetimes.create({.parent = 0, .next = nullptr})));
+        worlds.addStepHook(handle, Worlds3DClient::StepPhase::After, hook.getClient(), lifetimes.create({.parent = 0, .next = nullptr}));
         FAIL() << "A hook joined a world that ended.";
     } catch (const core::ContractError& refusal) {
         EXPECT_EQ(refusal.getResult(), HAYLEN_RESULT_STALE);
@@ -380,7 +380,7 @@ TEST_F(PhysicsServices3DTest, FindsOnlyTheBackendsThatAreRegistered) {
     RelayBackend twin(backends.find("jolt"));
     const core::LifetimesClient lifetimes = fixture.engine().getClient<core::LifetimesClient>();
     try {
-        static_cast<void>(backends.add(twin.getClient(), lifetimes.create({.parent = 0, .next = nullptr})));
+        backends.add(twin.getClient(), lifetimes.create({.parent = 0, .next = nullptr}));
         FAIL() << "A second backend of one name was added.";
     } catch (const core::ContractError& refusal) {
         EXPECT_EQ(refusal.getResult(), HAYLEN_RESULT_INVALID);

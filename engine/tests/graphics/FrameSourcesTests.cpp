@@ -16,6 +16,7 @@
 #include "haylen/graphics/Viewport.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/FrameRenderer.hpp"
+#include "support/Owners.hpp"
 
 namespace haylen::graphics {
 
@@ -86,7 +87,7 @@ class FrameSourcesTest : public ::testing::Test {
 };
 
 TEST_F(FrameSourcesTest, DrawsTheEntriesOfAPluginAmongTheCanvasesOf2DByTheirOrder) {
-    const HaylenHandle handle = sources.add(plugin.getClient(), 0);
+    const HaylenHandle handle = sources.add(plugin.getClient(), test::Owners::make(fixture.engine()));
 
     // clang-format off
     test::FrameRenderer::renderOnce(fixture, [this, handle](core::Engine& engine) {
@@ -137,7 +138,7 @@ TEST_F(FrameSourcesTest, DrawsNoMoreOfASourceWhoseOwnerEndsWhileTheFrameRenders)
 }
 
 TEST_F(FrameSourcesTest, RefusesAnEntryOnceTheFrameRenders) {
-    plugin.handle = sources.add(plugin.getClient(), 0);
+    plugin.handle = sources.add(plugin.getClient(), test::Owners::make(fixture.engine()));
     plugin.sources = sources;
 
     // clang-format off

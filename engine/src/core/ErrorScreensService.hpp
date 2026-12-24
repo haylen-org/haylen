@@ -23,7 +23,7 @@ class ErrorScreensService final : public ErrorScreensProvider {
   public:
     ErrorScreensService(Engine& owner, LifetimesClient lifetimes);
 
-    [[nodiscard]] HaylenHandle add(ErrorScreenClient screen, HaylenOwner owner) override;
+    HaylenHandle add(ErrorScreenClient screen, HaylenOwner owner) override;
     void remove(HaylenHandle screen) override;
     void perform(ErrorScreensClient::Action action) override;
 

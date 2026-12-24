@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `babab593c665416507e6254e56a69dd6201f440db04699978ef7f6f54932d68b`.
+// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `1b3206a91ddbd60f2c6e0578ff194a3ff03d081307683388b75e97c43c415e08`.
 #pragma once
 
 #include <cstdint>
@@ -27,7 +27,7 @@ class CatalogSourcesClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, CatalogSourceClient source, HaylenOwner owner) const {
+    HaylenHandle add(std::string_view name, CatalogSourceClient source, HaylenOwner owner) const {
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->add(self, haylen::core::ContractValues::toC(name), source.getObject(), owner, &result, failure.getError());

@@ -15,6 +15,7 @@
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/LifetimesClient.hpp"
 #include "haylen/debug/DrawerProvider.hpp"
 #include "haylen/debug/DrawingsClient.hpp"
 #include "haylen/graphics/FramePass.hpp"
@@ -38,7 +39,7 @@ class DebugLineDrawer3D final {
     static void drawBounds(DebugDraw3D& draw);
     void markShadows(const DebugDraw3D& draw);
     core::Connection addDebugDrawer(std::string name, Renderer3D::DebugDrawer drawer, core::Lifetime owner);
-    void setDrawings(debug::DrawingsClient value);
+    void setDrawings(debug::DrawingsClient value, core::LifetimesClient lifetimes);
     void drawDebugLines(const ViewState3D& view, const graphics::FramePass& pass, const math::Rect2D& clip);
     void removeDebugDrawers();
 
@@ -79,12 +80,17 @@ class DebugLineDrawer3D final {
     void gatherDebugLines(ViewState3D& view);
     void postDebugLabels(const ViewState3D& view);
 
+    // Takes every drawer out of the drawings that it joined.
+    void leaveDrawings();
+
     RendererState3D& shared;
     const ShadowCache3D& shadowCache;
 
-    // The drawers of the debug drawings of the views, the drawings of the debug plugin that they join, the drawing of the view that the drawings fill, and the lines of the views of the frame with their shader.
+    // The drawers of the debug drawings of the views, the drawings of the debug plugin that they join under an owner of the renderer, the drawing of the view that the drawings fill, and the lines of the views of the frame with their shader.
     std::vector<std::shared_ptr<DebugDrawerEntry>> debugDrawers;
     debug::DrawingsClient drawings;
+    core::LifetimesClient owners;
+    HaylenOwner drawersOwner = 0;
     DebugDraw3D* filling = nullptr;
     DebugLines3D debugLines;
     std::optional<graphics::Shader> debugShader;

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `aa222c1e73ed4d0d46c2be40349ae7e2072aa1aa8f1adfd5eacd45e13c8c1f9b`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `e8e71a84feb09f191125ec20741e8f7b323b5c0a1f879c21c05f192501f072bf`.
 #pragma once
 
 #include <cstdint>
@@ -27,7 +27,7 @@ class Backends3DClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(Backend3DClient backend, HaylenOwner owner) const {
+    HaylenHandle add(Backend3DClient backend, HaylenOwner owner) const {
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->add(self, backend.getObject(), owner, &result, failure.getError());

@@ -21,7 +21,7 @@ class SnapshotStoresService final : public SnapshotStoresProvider {
 
     [[nodiscard]] HaylenHandle create(HaylenOwner owner, const SnapshotStoresClient::Options& options) override;
     void release(HaylenHandle store) override;
-    [[nodiscard]] HaylenHandle add(HaylenHandle store, std::string_view name, SnapshotPartClient part, HaylenOwner owner) override;
+    HaylenHandle add(HaylenHandle store, std::string_view name, SnapshotPartClient part, HaylenOwner owner) override;
     void remove(HaylenHandle store, HaylenHandle part) override;
     [[nodiscard]] std::uint64_t save(HaylenHandle store, std::uint64_t step) override;
     void restore(HaylenHandle store, std::uint64_t step) override;

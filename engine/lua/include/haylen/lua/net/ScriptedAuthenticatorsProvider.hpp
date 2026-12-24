@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e6577e9cc433a38b0d6b8fa08397a7c9fbe2de0b58166232ed13f031ed085918`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `228c2ad6e2ea179364db3fd364e38341e8cd7e98f93621dbce778eb7ceecc9fe`.
 #pragma once
 
 #include <lua.hpp>
@@ -26,7 +26,7 @@ class ScriptedAuthenticatorsProvider final : public haylen::net::AuthenticatorsP
         return getObject();
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, haylen::net::AuthenticatorClient authenticator, HaylenOwner owner) override {
+    HaylenHandle add(std::string_view name, haylen::net::AuthenticatorClient authenticator, HaylenOwner owner) override {
         haylen::lua::ContractValues::Lent lent;
         HaylenHandle result{};
         // clang-format off

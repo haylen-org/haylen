@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `666b0d34917919c78734c728ee0ddb292d7911fe26c7f81daff5792cc88eb550`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `d5100d0189867387894780254eb73760db3607ebf713587bb89b8b48602d83cf`.
 #pragma once
 
 #include <cstdint>
@@ -43,7 +43,7 @@ class ComponentKindsProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(std::string_view kind, const ComponentKindsClient::Description& description, ComponentKindClient component, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(std::string_view kind, const ComponentKindsClient::Description& description, ComponentKindClient component, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle component) = 0;
 
   protected:
@@ -55,6 +55,7 @@ class ComponentKindsProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ComponentKindsClient::kName, "add", {{description == nullptr ? nullptr : &description->header, HAYLEN_UI_COMPONENT_KINDS_DESCRIPTION_TYPE, "haylen.ui.ComponentKinds.Description"}}}, [&] {
             haylen::core::ContractChain::requireKnown(description->header.next, static_cast<ComponentKindsProvider*>(self)->getKnownChains(), ComponentKindsClient::kName, "add");
             haylen::core::ContractArguments::require(component, ComponentKindsClient::kName, "add", "component");
+            haylen::core::ContractArguments::requireOwner(owner, ComponentKindsClient::kName, "add", "owner");
             *result = static_cast<ComponentKindsProvider*>(self)->add(haylen::core::ContractValues::fromC(kind), ComponentKindsClient::Description::fromC(*description), ComponentKindClient(component), owner);
         });
         // clang-format on

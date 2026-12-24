@@ -26,6 +26,7 @@
 #include "platform/VideoReaderService.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/FakeVideoDecoder.hpp"
+#include "support/Owners.hpp"
 #include "varn/dataview/DataView.h"
 
 namespace haylen::graphics {
@@ -99,7 +100,7 @@ TEST_F(VideoDecodersTest, OpensTheFilesOfAPluginThroughItsDecoderAndTheRestThrou
     test::FakeGraphicsVideoDecoder fake;
     answerMovies(fake);
     const HaylenOwner owner = lifetimes.create({.parent = 0, .next = nullptr});
-    static_cast<void>(decoders.add(fake.getClient(), owner));
+    decoders.add(fake.getClient(), owner);
 
     const platform::VideoReaderClient movie = decoders.open(lendFile("MOVIE frames"), "videos/intro.movie");
     EXPECT_EQ(movie.getInfo().width, 8);
@@ -121,7 +122,7 @@ TEST_F(VideoDecodersTest, RefusesADecoderWithoutExtensionsAndAStaleRemoval) {
     test::EngineFixture fixture;
     const VideoDecodersClient decoders(fixture.engine().findObject(core::Names::intern(VideoDecodersClient::kName)));
     test::FakeGraphicsVideoDecoder silent;
-    EXPECT_EQ(resultOf([&] { static_cast<void>(decoders.add(silent.getClient(), 0)); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { decoders.add(silent.getClient(), test::Owners::make(fixture.engine())); }), HAYLEN_RESULT_INVALID);
 
     test::FakeGraphicsVideoDecoder dotless;
     // clang-format off
@@ -130,11 +131,11 @@ TEST_F(VideoDecodersTest, RefusesADecoderWithoutExtensionsAndAStaleRemoval) {
         extensions.write(extensions.user, &extension);
     };
     // clang-format on
-    EXPECT_EQ(resultOf([&] { static_cast<void>(decoders.add(dotless.getClient(), 0)); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { decoders.add(dotless.getClient(), test::Owners::make(fixture.engine())); }), HAYLEN_RESULT_INVALID);
 
     test::FakeGraphicsVideoDecoder fake;
     answerMovies(fake);
-    const HaylenHandle handle = decoders.add(fake.getClient(), 0);
+    const HaylenHandle handle = decoders.add(fake.getClient(), test::Owners::make(fixture.engine()));
     decoders.remove(handle);
     EXPECT_EQ(resultOf([&] { decoders.remove(handle); }), HAYLEN_RESULT_STALE);
 }
@@ -150,7 +151,7 @@ TEST_F(VideoDecodersTest, ReleasesTheFileThatNoDecoderOpens) {
     test::FakeGraphicsVideoDecoder failing;
     answerMovies(failing);
     failing.answers.recognizes = [](io::PackageReaderClient) -> bool { throw core::ContractError(HAYLEN_RESULT_FAILED, "The decoder could not read the file."); };
-    static_cast<void>(service.getClient().add(failing.getClient(), 0));
+    service.getClient().add(failing.getClient(), test::Owners::make(fixture.engine()));
     EXPECT_EQ(resultOf([&] { static_cast<void>(service.getClient().open(lendFile("MOVIE frames"), "videos/intro.movie")); }), HAYLEN_RESULT_FAILED);
     EXPECT_TRUE(file.expired());
     service.stop();

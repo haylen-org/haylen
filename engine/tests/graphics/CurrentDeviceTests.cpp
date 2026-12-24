@@ -24,6 +24,7 @@
 #include "haylen/math/Rect2D.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/FrameRenderer.hpp"
+#include "support/Owners.hpp"
 
 namespace haylen::graphics {
 
@@ -142,7 +143,7 @@ class CurrentDeviceTest : public ::testing::Test {
 TEST_F(CurrentDeviceTest, DrawsForAPluginThroughTheDeviceThatReplacesALostOne) {
     Painter painter(fixture);
     FrameSourcesClient sources = fixture.engine().getClient<FrameSourcesClient>();
-    const HaylenHandle handle = sources.add(painter.getClient(), 0);
+    const HaylenHandle handle = sources.add(painter.getClient(), test::Owners::make(fixture.engine()));
     // clang-format off
     test::FrameRenderer::renderOnce(fixture, [&sources, handle](core::Engine&) { sources.addOffscreenEntry(handle, 1); });
     // clang-format on
@@ -179,7 +180,7 @@ TEST_F(CurrentDeviceTest, WritesTheImagesOfAPluginAlongWithThoseOfTheEngine) {
     Painter painter(fixture);
     const HaylenHandle image = painter.device.makeImage({.width = 4, .height = 3, .layers = 1, .mipLevels = 1, .sampleCount = 1, .format = gpu::PixelFormat::Rgba8, .kind = gpu::ImageKind::Dynamic, .label = "written"});
     FrameSourcesClient sources = fixture.engine().getClient<FrameSourcesClient>();
-    const HaylenHandle handle = sources.add(painter.getClient(), 0);
+    const HaylenHandle handle = sources.add(painter.getClient(), test::Owners::make(fixture.engine()));
     const Texture texture = fixture.engine().getGraphics().createDynamicTexture(2, 2, math::Color::white());
     const std::vector<std::uint8_t> changed(16, 0);
     fixture.device().getGpu().setRecordingWrites(true);

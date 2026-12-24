@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gltf.json`, and the digest of the rest of the file is `9686f8cd956c46a3662a157d32ef8507d7477bdc317412e3b0dd8f81c1d847c9`.
+// The command "haylen engine contract" generates this file from `engine/contract/gltf.json`, and the digest of the rest of the file is `99380bf1b13077ce2a3e29a6ab2778dcba78188c1ea5b8cde9531664443f5901`.
 #pragma once
 
 #include <cstdint>
@@ -27,7 +27,7 @@ class Extensions3DClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, ExtensionReader3DClient reader, HaylenOwner owner) const {
+    HaylenHandle add(std::string_view name, ExtensionReader3DClient reader, HaylenOwner owner) const {
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->add(self, haylen::core::ContractValues::toC(name), reader.getObject(), owner, &result, failure.getError());

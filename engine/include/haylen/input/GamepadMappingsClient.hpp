@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `a827f4d3a2395fab18fcbb5955d2303d02b2a08050e3ead191a78e4b19f3f61e`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `7ad867d745c7ec76ffef3ea520b5d06da420fb5dcd5ef2e7f91786d537bf381f`.
 #pragma once
 
 #include <cstdint>
@@ -52,7 +52,7 @@ class GamepadMappingsClient final {
         return {table, self};
     }
 
-    [[nodiscard]] std::uint32_t add(const GamepadMappingsClient::Mapping& mapping, HaylenOwner owner) const {
+    std::uint32_t add(const GamepadMappingsClient::Mapping& mapping, HaylenOwner owner) const {
         const HaylenInputGamepadMappingsMapping mappingValue = GamepadMappingsClient::Mapping::toC(mapping);
         uint32_t result{};
         haylen::core::ContractGuard::Collector failure;

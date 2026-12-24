@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `74df8604fc7e17ac2d579f88d23f303aee3126ae254b5561b85e0ec04c6fa65d`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `581a67ade814aebb4fcbc5290570824a706e165cb1149d27b8f017e83384d9e5`.
 #pragma once
 
 #include <exception>
@@ -24,7 +24,7 @@ class ScriptedUsersProvider final : public haylen::input::UsersProvider, public 
         return getObject();
     }
 
-    [[nodiscard]] std::uint32_t add(const haylen::input::UsersClient::Pairing& pairing, HaylenOwner owner) override {
+    std::uint32_t add(const haylen::input::UsersClient::Pairing& pairing, HaylenOwner owner) override {
         std::uint32_t result{};
         // clang-format off
         runMethod("add", [&](lua_State* L) {

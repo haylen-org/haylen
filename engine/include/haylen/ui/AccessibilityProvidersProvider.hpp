@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `7c0c770e37cf08e58af700b39a7724df697a6d5b0e66bd7a12c319260fe0876b`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `252854368a05804c67ccc46e31d77fc656f4516dc066acc62e0a0221157eb0f4`.
 #pragma once
 
 #include <cstdint>
@@ -42,7 +42,7 @@ class AccessibilityProvidersProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(std::string_view label, AccessibilityProviderClient provider, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(std::string_view label, AccessibilityProviderClient provider, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle provider) = 0;
 
   protected:
@@ -53,6 +53,7 @@ class AccessibilityProvidersProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, AccessibilityProvidersClient::kName, "add", {}}, [&] {
             haylen::core::ContractArguments::require(provider, AccessibilityProvidersClient::kName, "add", "provider");
+            haylen::core::ContractArguments::requireOwner(owner, AccessibilityProvidersClient::kName, "add", "owner");
             *result = static_cast<AccessibilityProvidersProvider*>(self)->add(haylen::core::ContractValues::fromC(label), AccessibilityProviderClient(provider), owner);
         });
         // clang-format on

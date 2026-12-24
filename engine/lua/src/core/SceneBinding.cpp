@@ -448,7 +448,7 @@ int SceneBinding::addEffect(lua_State* L) {
     HaylenOwner owner = 0;
     factory->attach(lua::ContractValues::makeOwner(L, listener.owner, owner));
     try {
-        static_cast<void>(engine.getClient<haylen::scenes::EffectsClient>().add(name, factory->getClient(), owner));
+        engine.getClient<haylen::scenes::EffectsClient>().add(name, factory->getClient(), owner);
     } catch (...) {
         factory->disconnect();
         throw;

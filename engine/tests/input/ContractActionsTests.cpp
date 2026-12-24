@@ -80,14 +80,14 @@ TEST_F(ContractActionsTest, ATriggerOfAPluginPressesTheActionsThatNameIt) {
     EXPECT_FALSE(getActions().isDown("flicker"));
 
     try {
-        static_cast<void>(triggers.add("everyOtherFrame", trigger.getClient(), owner));
+        triggers.add("everyOtherFrame", trigger.getClient(), owner);
         ADD_FAILURE() << "A trigger without the id of its plugin was added.";
     } catch (const core::ContractError& error) {
         EXPECT_EQ(error.getResult(), HAYLEN_RESULT_INVALID);
     }
 
     try {
-        static_cast<void>(triggers.add("test.everyOtherFrame", trigger.getClient(), owner));
+        triggers.add("test.everyOtherFrame", trigger.getClient(), owner);
         ADD_FAILURE() << "A name that another trigger takes was added.";
     } catch (const core::ContractError& error) {
         EXPECT_EQ(error.getResult(), HAYLEN_RESULT_INVALID);
@@ -107,7 +107,7 @@ TEST_F(ContractActionsTest, ATriggerOfAPluginPressesTheActionsThatNameIt) {
 TEST_F(ContractActionsTest, ASourceOfAPluginDrivesItsActionUntilItsOwnerEnds) {
     const ActionSourcesClient sources(engine->findObject(core::Names::intern(ActionSourcesClient::kName)));
     const HaylenString pedals{.data = "pedals", .size = 6};
-    static_cast<void>(sources.add({.action = "brake", .layouts = {&pedals, 1}}, pedal.getClient(), owner));
+    sources.add({.action = "brake", .layouts = {&pedals, 1}}, pedal.getClient(), owner);
     define(R"({"name": "brake", "type": "axis", "positive": ["<pedals>/brake"]})");
     pedal.value = 0.75F;
     fixture.frames(1);
@@ -119,7 +119,7 @@ TEST_F(ContractActionsTest, ASourceOfAPluginDrivesItsActionUntilItsOwnerEnds) {
     EXPECT_FLOAT_EQ(getActions().getValue("brake"), 0.0F);
 
     try {
-        static_cast<void>(sources.add({.action = "", .layouts = {&pedals, 1}}, pedal.getClient(), owner));
+        sources.add({.action = "", .layouts = {&pedals, 1}}, pedal.getClient(), owner);
         ADD_FAILURE() << "A source without an action was added.";
     } catch (const core::ContractError& error) {
         EXPECT_EQ(error.getResult(), HAYLEN_RESULT_INVALID);

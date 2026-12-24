@@ -768,7 +768,7 @@ TEST_F(SkeletonModifier3DTest, MakesModifiersByTheKindThatADescriptionNames) {
     EXPECT_EQ(kinds.getKinds(), (std::vector<std::string>{"lookAt", "spring", "trackedBody", "trackedFace", "twoBone"}));
     spring.disconnect();
     EXPECT_FALSE(kinds.has("spring"));
-    static_cast<void>(kinds.add("spring", &LookAt3D::read, owner.getLifetime()));
+    kinds.add("spring", &LookAt3D::read, owner.getLifetime());
     owner.end();
     EXPECT_FALSE(kinds.has("spring"));
 }

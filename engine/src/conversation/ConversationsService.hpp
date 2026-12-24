@@ -61,7 +61,7 @@ class ConversationsService final : public ConversationsProvider {
     [[nodiscard]] static std::shared_ptr<const Conversation> read(std::string_view document);
 
     // Keeps a walk under a new handle and gathers the commands it runs.
-    [[nodiscard]] HaylenHandle add(std::shared_ptr<ConversationState> state, HaylenOwner owner);
+    HaylenHandle add(std::shared_ptr<ConversationState> state, HaylenOwner owner);
 
     // Returns the walk of a handle, and throws `core::ContractError` with `HAYLEN_RESULT_STALE` for one that was released or whose owner ended.
     [[nodiscard]] Walk& find(HaylenHandle walk);

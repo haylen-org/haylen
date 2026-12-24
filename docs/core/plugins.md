@@ -761,7 +761,7 @@ The runtime of each platform provides the services of the platform, such as `hay
 
 ## Owners, callbacks and jobs
 
-Everything that a plugin registers through the contract, a listener, a sink, a hold or a job, names an owner of `haylen.core.Lifetimes`, whose end removes it and releases its callback once, on the frame thread. The owner 0 lasts as long as the engine, and an owner that ended fails a new registration with `stale`. A callback that the engine calls where no caller hears its failure, such as a sink of the log on the thread that writes a line, hands the failure to the frame thread, where it becomes an error of the engine.
+Everything that a plugin registers through the contract, a listener, a sink, a hold or a job, names an owner of `haylen.core.Lifetimes`, whose end removes it and releases its callback once, on the frame thread. A plugin of C++ passes `getOwner()`, the owner that ends with the plugin, and a plugin of any language makes its own with `create`, as below. What a plugin adds to a service, such as a listener or an asset type, always needs one, since the owner 0 fails it with `invalid`, while a listener of one object, such as a player of clips, takes 0 for the life of that object. An object that the plugin makes and releases itself takes 0 to stay until its `release`. An owner that ended fails a new registration with `stale`. A callback that the engine calls where no caller hears its failure, such as a sink of the log on the thread that writes a line, hands the failure to the frame thread, where it becomes an error of the engine.
 
 ```cpp
 // The plugin requires both services in its definition.

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `bc53294c538c6d2a77aa93087c7fc6b36df49e3b1cafbc1b33426e8cc3771cac`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `5cfe81a19c4a656fdbd1d0dfdaedab779c7f06343bb7860ac60a5404177e8157`.
 #pragma once
 
 #include <cstdint>
@@ -46,7 +46,7 @@ class LifetimesProvider {
     virtual void cancelRetirement(HaylenOwner target) noexcept = 0;
     [[nodiscard]] virtual bool isEnded(HaylenOwner target) noexcept = 0;
     [[nodiscard]] virtual bool isRetiring(HaylenOwner target) noexcept = 0;
-    [[nodiscard]] virtual HaylenHandle addEndAction(HaylenOwner target, HaylenCallback callback) = 0;
+    virtual HaylenHandle addEndAction(HaylenOwner target, HaylenCallback callback) = 0;
     virtual void removeEndAction(HaylenHandle action) noexcept = 0;
 
   protected:
@@ -87,6 +87,7 @@ class LifetimesProvider {
         return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, LifetimesClient::kName, "addEndAction", {}}, [&]() noexcept {
             core::ContractArguments::release(callback);
         }, [&](auto& handed) {
+            core::ContractArguments::requireOwner(target, LifetimesClient::kName, "addEndAction", "target");
             handed.pass();
             *result = static_cast<LifetimesProvider*>(self)->addEndAction(target, callback);
         });

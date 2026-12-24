@@ -41,6 +41,7 @@
 #include "haylen/nodes/Phase.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/Owners.hpp"
 #include "support/SkeletonFiles.hpp"
 #include "support/VectorExpectations.hpp"
 #include "varn/dataview/DataView.h"
@@ -607,9 +608,9 @@ TEST_F(Animator2DTest, HandsTheTracksOfPluginsTheirValuesAndBlendsLayersThroughT
     EXPECT_EQ(resultOf([&] { animator.setSkeleton(glowing); }), HAYLEN_RESULT_NOT_FOUND);
     EXPECT_EQ(animator.getPose(), nullptr);
 
-    const HaylenHandle glowHandle = tracks.add("test.glow", glow.getClient(), 0);
-    static_cast<void>(blendNodes.add("test.stride", stride.getClient(), 0));
-    EXPECT_EQ(resultOf([&] { static_cast<void>(tracks.add("glow", glow.getClient(), 0)); }), HAYLEN_RESULT_INVALID);
+    const HaylenHandle glowHandle = tracks.add("test.glow", glow.getClient(), test::Owners::make(app.engine()));
+    blendNodes.add("test.stride", stride.getClient(), test::Owners::make(app.engine()));
+    EXPECT_EQ(resultOf([&] { tracks.add("glow", glow.getClient(), test::Owners::make(app.engine())); }), HAYLEN_RESULT_INVALID);
     animator.setSkeleton(glowing);
     for (int frame = 0; frame < 5; ++frame) {
         update(*tree, 0.1F);
@@ -669,7 +670,7 @@ TEST_F(Animator2DTest, HandsTheTracksOfPluginsTheirValuesAndBlendsLayersThroughT
 
 // A character whose track fails, such as an aura whose effect is gone, reports the failure and keeps no other character from its glow.
 TEST_F(Animator2DTest, HandsEveryTrackItsValueWhenOneFails) {
-    static_cast<void>(app.engine().getClient<animation::TracksClient>().add("test.glow", glow.getClient(), 0));
+    app.engine().getClient<animation::TracksClient>().add("test.glow", glow.getClient(), test::Owners::make(app.engine()));
     const std::shared_ptr<const Skeleton2D> glowing = test::SkeletonFiles::load(app.engine().getGraphics(), test::SkeletonFiles::kGlowingSkeleton);
     const std::shared_ptr<nodes2d::NodeTree2D> tree = getTree();
     std::vector<Animator2D> characters;
@@ -689,7 +690,7 @@ TEST_F(Animator2DTest, HandsEveryTrackItsValueWhenOneFails) {
 
 // A track of a plugin may run code of the app, which may take the skeleton of the animator that hands it a value or remove an animator, and every other animator still moves.
 TEST_F(Animator2DTest, LetsATrackOfAPluginChangeTheAnimatorThatPlaysIt) {
-    static_cast<void>(app.engine().getClient<animation::TracksClient>().add("test.glow", glow.getClient(), 0));
+    app.engine().getClient<animation::TracksClient>().add("test.glow", glow.getClient(), test::Owners::make(app.engine()));
     const std::shared_ptr<const Skeleton2D> glowing = test::SkeletonFiles::load(app.engine().getGraphics(), test::SkeletonFiles::kGlowingSkeleton);
     nodes2d::Node2D first = getTree()->add({.name = "First"});
     const nodes2d::Node2D second = getTree()->add({.name = "Second"});
@@ -712,7 +713,7 @@ TEST_F(Animator2DTest, LetsATrackOfAPluginChangeTheAnimatorThatPlaysIt) {
 
 // A track of a plugin may run code of the app while it tells its rest too, so the clip that started meanwhile plays from the new skeleton, the skeleton given last stays, and an animator that went away takes none.
 TEST_F(Animator2DTest, LetsARestStartAnotherClipOrRemoveTheAnimator) {
-    static_cast<void>(app.engine().getClient<animation::TracksClient>().add("test.glow", glow.getClient(), 0));
+    app.engine().getClient<animation::TracksClient>().add("test.glow", glow.getClient(), test::Owners::make(app.engine()));
     const std::shared_ptr<const Skeleton2D> glowing = test::SkeletonFiles::load(app.engine().getGraphics(), test::SkeletonFiles::kGlowingSkeleton);
     const std::shared_ptr<const Skeleton2D> plain = hero();
     nodes2d::Node2D character = getTree()->add({.name = "Hero"});
@@ -734,7 +735,7 @@ TEST_F(Animator2DTest, LetsARestStartAnotherClipOrRemoveTheAnimator) {
 
 // A blend node of a plugin may run code of the app too, which may remove the animator that asks it, and every other animator still blends.
 TEST_F(Animator2DTest, LetsABlendNodeRemoveTheAnimatorThatAsksIt) {
-    static_cast<void>(app.engine().getClient<animation::BlendNodesClient>().add("test.stride", stride.getClient(), 0));
+    app.engine().getClient<animation::BlendNodesClient>().add("test.stride", stride.getClient(), test::Owners::make(app.engine()));
     std::vector<nodes2d::Node2D> characters;
     std::vector<Animator2D> animators;
     for (const char* name : {"First", "Second"}) {

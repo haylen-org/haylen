@@ -36,7 +36,7 @@ class LightProfiles3DService final : public lighting3d::LightProfiles3DProvider 
     void release(HaylenHandle profile) override;
 
   private:
-    [[nodiscard]] HaylenHandle add(const lighting3d::LightProfile3D& profile, HaylenOwner owner);
+    HaylenHandle add(const lighting3d::LightProfile3D& profile, HaylenOwner owner);
 
     core::Engine* engine = nullptr;
 

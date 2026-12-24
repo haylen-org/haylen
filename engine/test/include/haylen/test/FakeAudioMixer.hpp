@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `f70abdb50ea9fed11910ff184ccb698f6713b23494e894a00d8e6050dfc08dd6`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `9e3646aa4d6b32de8fe8e6fc46b92c0cc04ce4cbf214959253ff1e826a627c88`.
 #pragma once
 
 #include <functional>
@@ -378,7 +378,7 @@ class FakeAudioMixer final : public haylen::audio::MixerProvider {
         return {};
     }
 
-    [[nodiscard]] HaylenHandle addZone(const haylen::audio::MixerClient::Zone& zone, HaylenOwner owner) override {
+    HaylenHandle addZone(const haylen::audio::MixerClient::Zone& zone, HaylenOwner owner) override {
         calls.emplace_back("addZone");
         if (answers.addZone) {
             return answers.addZone(zone, owner);
@@ -475,7 +475,7 @@ class FakeAudioMixer final : public haylen::audio::MixerProvider {
         return {};
     }
 
-    [[nodiscard]] HaylenHandle addBus(const haylen::audio::MixerClient::BusOptions& options, HaylenOwner owner) override {
+    HaylenHandle addBus(const haylen::audio::MixerClient::BusOptions& options, HaylenOwner owner) override {
         calls.emplace_back("addBus");
         if (answers.addBus) {
             return answers.addBus(options, owner);

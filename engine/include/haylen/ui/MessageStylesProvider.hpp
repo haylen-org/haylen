@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `3f834b212c9b41c953357c6117e5617f44b1d3310ba776175bd04c79cd61ea53`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `a1339d98fb82a39b5b23357fe85ce97e93a83d2fa804aea1b528f0c91c02b8d8`.
 #pragma once
 
 #include <cstdint>
@@ -42,7 +42,7 @@ class MessageStylesProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(std::string_view name, MessageStyleClient style, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(std::string_view name, MessageStyleClient style, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle style) = 0;
 
   protected:
@@ -53,6 +53,7 @@ class MessageStylesProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MessageStylesClient::kName, "add", {}}, [&] {
             haylen::core::ContractArguments::require(style, MessageStylesClient::kName, "add", "style");
+            haylen::core::ContractArguments::requireOwner(owner, MessageStylesClient::kName, "add", "owner");
             *result = static_cast<MessageStylesProvider*>(self)->add(haylen::core::ContractValues::fromC(name), MessageStyleClient(style), owner);
         });
         // clang-format on

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `fae239165888400f3ca7e50bbfc9685b3c4f484a26dd7ca498d20c307c3b6353`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `ab56cc91ff7ff9b75df764198a1e0ca1ea62cb6f489bd71f648bc776ed7a5761`.
 #pragma once
 
 #include <cstdint>
@@ -65,7 +65,7 @@ class Worlds3DProvider {
     virtual void querySphere(HaylenHandle world, haylen::math::Vec3 center, float radius, const Simulation3DClient::QueryFilter& filter, HaylenSink bodies) = 0;
     virtual void queryBox(HaylenHandle world, haylen::math::Box3D box, const Simulation3DClient::QueryFilter& filter, HaylenSink bodies) = 0;
     virtual void listen(HaylenHandle world, HaylenCallback heard, HaylenOwner owner) = 0;
-    [[nodiscard]] virtual HaylenHandle addStepHook(HaylenHandle world, Worlds3DClient::StepPhase phase, StepHook3DClient hook, HaylenOwner owner) = 0;
+    virtual HaylenHandle addStepHook(HaylenHandle world, Worlds3DClient::StepPhase phase, StepHook3DClient hook, HaylenOwner owner) = 0;
     virtual void removeStepHook(HaylenHandle hook) = 0;
     [[nodiscard]] virtual haylen::core::SnapshotPartClient makeSnapshotPart(HaylenHandle world, HaylenOwner owner) = 0;
 

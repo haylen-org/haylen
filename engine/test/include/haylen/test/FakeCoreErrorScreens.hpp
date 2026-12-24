@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `ecc2fed1cbf1059f4e40f711480bc816a1e436ca3218473ebbe297c45c4afdc2`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `c5421a2d5341cd43044875cb5e26603e6283278d5657c722f25418907a998c74`.
 #pragma once
 
 #include <functional>
@@ -21,7 +21,7 @@ class FakeCoreErrorScreens final : public haylen::core::ErrorScreensProvider {
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(haylen::core::ErrorScreenClient screen, HaylenOwner owner) override {
+    HaylenHandle add(haylen::core::ErrorScreenClient screen, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(screen, owner);

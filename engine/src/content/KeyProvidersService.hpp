@@ -19,7 +19,7 @@ class KeyProvidersService final : public KeyProvidersProvider {
   public:
     explicit KeyProvidersService(const core::LifetimesService& owners);
 
-    [[nodiscard]] HaylenHandle add(KeyProviderClient keys, HaylenOwner owner) override;
+    HaylenHandle add(KeyProviderClient keys, HaylenOwner owner) override;
     void remove(HaylenHandle provider) override;
 
   private:

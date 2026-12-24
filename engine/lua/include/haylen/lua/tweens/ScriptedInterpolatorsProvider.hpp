@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e682328e7993ad2b19b8fcb78727bd432fc65b558c2cf1571640ee5e51ec3b40`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c47c733884a684829bfd9279fe59b0e64a90cfe295e92b0a4b953e5dcaeaa6ac`.
 #pragma once
 
 #include <lua.hpp>
@@ -23,7 +23,7 @@ class ScriptedInterpolatorsProvider final : public haylen::tweens::Interpolators
         return getObject();
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, haylen::tweens::InterpolatorClient interpolator, HaylenOwner owner) override {
+    HaylenHandle add(std::string_view name, haylen::tweens::InterpolatorClient interpolator, HaylenOwner owner) override {
         haylen::lua::ContractValues::Lent lent;
         HaylenHandle result{};
         // clang-format off

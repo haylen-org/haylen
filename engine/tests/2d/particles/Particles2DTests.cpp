@@ -964,8 +964,8 @@ TEST_F(Particles2DTest, RunsTheModulesOfPluginsThatTheEmittersName) {
     const HaylenHandle added = modules.add("test.wind", wind.getClient(), owner);
     EXPECT_EQ(modules.find("test.wind").getObject().self, wind.getClient().getObject().self);
 
-    EXPECT_EQ(resultOf([&] { static_cast<void>(modules.add("test.wind", wind.getClient(), owner)); }), HAYLEN_RESULT_INVALID);
-    EXPECT_EQ(resultOf([&] { static_cast<void>(modules.add("wind", wind.getClient(), owner)); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { modules.add("test.wind", wind.getClient(), owner); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { modules.add("wind", wind.getClient(), owner); }), HAYLEN_RESULT_INVALID);
     EXPECT_EQ(resultOf([&] { static_cast<void>(modules.find("test.calm")); }), HAYLEN_RESULT_NOT_FOUND);
     EXPECT_EQ(resultOf([&] { static_cast<void>(plugin.findModule("test.calm")); }), HAYLEN_RESULT_NOT_FOUND);
 
@@ -988,7 +988,7 @@ TEST_F(Particles2DTest, RunsTheModulesOfPluginsThatTheEmittersName) {
     EXPECT_THROW(ParticleEmitter2D({.texture = texture(), .modules = {{.name = "test.wind"}}}), std::invalid_argument);
 
     // The end of the owner takes the module out of the registry as `remove` does.
-    static_cast<void>(modules.add("test.wind", wind.getClient(), owner));
+    modules.add("test.wind", wind.getClient(), owner);
     lifetimes.end(owner);
     EXPECT_EQ(resultOf([&] { static_cast<void>(modules.find("test.wind")); }), HAYLEN_RESULT_NOT_FOUND);
 }
@@ -998,7 +998,7 @@ TEST_F(Particles2DTest, EffectFilesNameTheModulesOfPlugins) {
     const core::LifetimesClient lifetimes = fixture.engine().getClient<core::LifetimesClient>();
     Wind wind;
     const HaylenOwner owner = lifetimes.create({.parent = 0, .next = nullptr});
-    static_cast<void>(fixture.engine().getClient<Modules2DClient>().add("test.wind", wind.getClient(), owner));
+    fixture.engine().getClient<Modules2DClient>().add("test.wind", wind.getClient(), owner);
 
     assets::Manager& assets = fixture.engine().getAssets();
     const auto effect = assets.load<std::shared_ptr<ParticleEffect2D>>("particles2d", "effects/windy.particles");

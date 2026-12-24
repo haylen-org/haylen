@@ -16,6 +16,7 @@
 #include "haylen/text/RichTextOptions.hpp"
 #include "haylen/text/RichTextRegistry.hpp"
 #include "haylen/text/TextPlugin.hpp"
+#include "support/Owners.hpp"
 #include "support/StudioFixture.hpp"
 
 namespace haylen::text {
@@ -42,14 +43,14 @@ TEST_F(IconsServiceTest, AnIconOfATextureKeepsIt) {
     const auto icons = engine.getClient<IconsClient>();
     const auto textures = engine.getClient<graphics::TexturesClient>();
     const HaylenHandle texture = textures.create(0, {.width = 6, .height = 3, .format = gpu::PixelFormat::Rgba8});
-    static_cast<void>(icons.add("painted", {.texture = texture}, 0));
+    icons.add("painted", {.texture = texture}, test::Owners::make(engine));
     textures.release(texture);
 
     const RichTextRegistry::Icon* icon = engine.getService<TextPlugin>().getRegistry()->findIcon("painted");
     ASSERT_NE(icon, nullptr);
     EXPECT_EQ(icon->texture.getWidth(), 6);
-    EXPECT_THROW(static_cast<void>(icons.add("empty", {}, 0)), core::ContractError);
-    EXPECT_THROW(static_cast<void>(icons.add("released", {.texture = texture}, 0)), core::ContractError);
+    EXPECT_THROW(icons.add("empty", {}, test::Owners::make(engine)), core::ContractError);
+    EXPECT_THROW(icons.add("released", {.texture = texture}, test::Owners::make(engine)), core::ContractError);
 }
 
 } // namespace haylen::text

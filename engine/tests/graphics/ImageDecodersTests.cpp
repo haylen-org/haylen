@@ -160,7 +160,7 @@ TEST_F(ImageDecodersTest, DecodesThroughADecoderOfAPluginOfAnyLanguageWhileItsOw
     test::FakeGraphicsImageDecoder fake;
     answerTiny(fake);
     const HaylenOwner owner = lifetimes.create({.parent = 0, .next = nullptr});
-    static_cast<void>(client.add(fake.getClient(), owner));
+    client.add(fake.getClient(), owner);
 
     const std::vector<std::uint8_t> bytes = tiny(2, 1);
     const Image image = fixture.engine().getService<ImageDecoders>().decode(bytes);
@@ -181,7 +181,7 @@ TEST_F(ImageDecodersTest, DecodesThroughADecoderOfAPluginOfAnyLanguageWhileItsOw
     // A texture of the extension that the plugin adds loads through its decoder.
     assets::Manager& assets = fixture.engine().getAssets();
     core::LifetimeSource extensions;
-    static_cast<void>(assets.addExtensions("texture", {".tiny"}, extensions.getLifetime()));
+    assets.addExtensions("texture", {".tiny"}, extensions.getLifetime());
     EXPECT_EQ(assets.getTypeForPath("ui/badge.tiny"), "texture");
     EXPECT_EQ(assets.load<Texture>("texture", "ui/badge.tiny").getWidth(), 2);
 

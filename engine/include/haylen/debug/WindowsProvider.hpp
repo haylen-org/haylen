@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `4343f853504400778b5e9e257d5670e3cc0732264a2aeba63890f378fca4d5ea`.
+// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `5d264d61457fd31f5146768b11722248042160907d80e5b166e021975eccc6e3`.
 #pragma once
 
 #include <cstdint>
@@ -40,7 +40,7 @@ class WindowsProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(WindowClient window, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(WindowClient window, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle window) = 0;
 
   protected:
@@ -51,6 +51,7 @@ class WindowsProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, WindowsClient::kName, "add", {}}, [&] {
             haylen::core::ContractArguments::require(window, WindowsClient::kName, "add", "window");
+            haylen::core::ContractArguments::requireOwner(owner, WindowsClient::kName, "add", "owner");
             *result = static_cast<WindowsProvider*>(self)->add(WindowClient(window), owner);
         });
         // clang-format on

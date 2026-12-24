@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `e2ae16b4ad9a22c8677a36f199a1a0d3585d4d45988cfabc5e7573adc62557d7`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `c77740d90506d9daf71957585282c80c7a5c88cb2afe11791109f8d9d45cc497`.
 #pragma once
 
 #include <cstdint>
@@ -42,7 +42,7 @@ class Backends3DProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(Backend3DClient backend, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(Backend3DClient backend, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle backend) = 0;
     [[nodiscard]] virtual Backend3DClient find(std::string_view name) = 0;
 
@@ -54,6 +54,7 @@ class Backends3DProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Backends3DClient::kName, "add", {}}, [&] {
             haylen::core::ContractArguments::require(backend, Backends3DClient::kName, "add", "backend");
+            haylen::core::ContractArguments::requireOwner(owner, Backends3DClient::kName, "add", "owner");
             *result = static_cast<Backends3DProvider*>(self)->add(Backend3DClient(backend), owner);
         });
         // clang-format on

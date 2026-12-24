@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `22eadb0b17b67ca26416bc60adab703f88df3d2d3b6a7d6bbd5773cd8a642d9a`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `ac407174b431e59f39b873fe1d92e33fa9e95bcc0625806342b0459becc8dd3b`.
 #pragma once
 
 #include <cstdint>
@@ -48,7 +48,7 @@ class BridgeProvider {
     [[nodiscard]] virtual HaylenHandle call(const BridgeClient::Call& call, HaylenCallback answer) = 0;
     [[nodiscard]] virtual HaylenHandle openScreen(const BridgeClient::Screen& screen, HaylenCallback answer) = 0;
     virtual void cancel(HaylenHandle call) = 0;
-    [[nodiscard]] virtual HaylenHandle listen(std::string_view event, HaylenCallback listener, HaylenOwner owner) = 0;
+    virtual HaylenHandle listen(std::string_view event, HaylenCallback listener, HaylenOwner owner) = 0;
     virtual void removeListener(HaylenHandle listener) = 0;
 
   protected:
@@ -96,6 +96,7 @@ class BridgeProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, BridgeClient::kName, "listen", {}}, [&]() noexcept {
             haylen::core::ContractArguments::release(listener);
         }, [&](auto& handed) {
+            haylen::core::ContractArguments::requireOwner(owner, BridgeClient::kName, "listen", "owner");
             handed.pass();
             *result = static_cast<BridgeProvider*>(self)->listen(haylen::core::ContractValues::fromC(event), listener, owner);
         });

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `cbed4d65b360bc7f251e2d2b603c7bff9898ecd42bc0172e9ed1943f4f8ad8dd`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `d608c9e0b1d8b4ef5cd8fcf8deb94f953fc8d85274dd467f4efa7924d1f8d6ee`.
 #pragma once
 
 #include <cstdint>
@@ -68,6 +68,7 @@ class LogProvider {
             }
         }, [&](auto& handed) {
             core::ContractChain::requireKnown(options->header.next, static_cast<LogProvider*>(self)->getKnownChains(), LogClient::kName, "addSink");
+            core::ContractArguments::requireOwner(options->owner, LogClient::kName, "addSink", "options.owner");
             const auto optionsValue = LogClient::SinkOptions::fromC(*options);
             handed.pass();
             static_cast<LogProvider*>(self)->addSink(sink, optionsValue);

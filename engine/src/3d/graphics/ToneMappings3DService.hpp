@@ -32,7 +32,7 @@ class ToneMappings3DService final : public ToneMappings3DProvider {
         toneMappings.clear();
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, std::span<const std::byte> shader, HaylenOwner owner) override;
+    HaylenHandle add(std::string_view name, std::span<const std::byte> shader, HaylenOwner owner) override;
     void remove(HaylenHandle toneMapping) override;
 
   private:

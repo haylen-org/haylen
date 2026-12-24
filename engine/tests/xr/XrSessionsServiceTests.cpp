@@ -24,6 +24,7 @@
 #include "haylen/xr/Xr.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/Owners.hpp"
 #include "support/TestXrExtension.hpp"
 #include "support/TestXrRuntime.hpp"
 
@@ -33,7 +34,7 @@ namespace haylen::xr {
 class XrSessionsServiceTest : public ::testing::Test {
   protected:
     void SetUp() override {
-        static_cast<void>(app.engine().getClient<RuntimesClient>().add(runtime.getClient(), 0));
+        app.engine().getClient<RuntimesClient>().add(runtime.getClient(), test::Owners::make(app.engine()));
     }
 
     [[nodiscard]] const TestPortalTable& getPortal() const {
@@ -109,7 +110,7 @@ TEST_F(XrSessionsServiceTest, APluginOpensASessionFollowsTheHeadAndEndsIt) {
 
 // The hands, the floor, a wall and an anchor that an extension publishes reach a plugin, which reads the triangles of the wall once, and looking again in every frame allocates nothing.
 TEST_F(XrSessionsServiceTest, APluginSeesTheHandsAndTheRoomOfThePerson) {
-    static_cast<void>(app.engine().getClient<ExtensionsClient>().add(extension.getClient(), 0));
+    app.engine().getClient<ExtensionsClient>().add(extension.getClient(), test::Owners::make(app.engine()));
     enter();
     ASSERT_EQ(getPortal().look(portal.self, &failure), HAYLEN_RESULT_OK) << message;
     const TestPortalSight& sight = getKnown().sight;

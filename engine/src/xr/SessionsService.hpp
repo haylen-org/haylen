@@ -51,9 +51,9 @@ class SessionsService final : public SessionsProvider {
     void listSceneMeshes(HaylenHandle session, HaylenSink meshes) override;
     void readSceneMesh(HaylenHandle session, std::uint64_t mesh, varn_dataview* vertices, varn_dataview* indices) override;
     void listAnchors(HaylenHandle session, HaylenSink anchors) override;
-    [[nodiscard]] std::uint64_t addAnchor(HaylenHandle session, const SessionClient::Pose& pose, HaylenOwner owner) override;
+    std::uint64_t addAnchor(HaylenHandle session, const SessionClient::Pose& pose, HaylenOwner owner) override;
     void removeAnchor(HaylenHandle session, std::uint64_t anchor) override;
-    [[nodiscard]] HaylenHandle addHitTest(HaylenHandle session, const SessionClient::HitTest& test, HaylenOwner owner) override;
+    HaylenHandle addHitTest(HaylenHandle session, const SessionClient::HitTest& test, HaylenOwner owner) override;
     void readHits(HaylenHandle test, HaylenSink hits) override;
     void removeHitTest(HaylenHandle test) override;
     void listCameras(HaylenHandle session, HaylenSink cameras) override;

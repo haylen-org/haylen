@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f5efa0a8a30577359c8bf1b2c9cff223cc57e3a46c1d259ca1173aae96881052`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `9f802475fcae05d2f98b33440ef26802cdc3e3dc0a0bde92f50b0d477bc114d7`.
 #pragma once
 
 #include <lua.hpp>
@@ -23,7 +23,7 @@ class ScriptedLayersProvider final : public haylen::ui::LayersProvider, public h
         return getObject();
     }
 
-    [[nodiscard]] HaylenHandle add(haylen::ui::LayerClient layer, std::int32_t order, HaylenOwner owner) override {
+    HaylenHandle add(haylen::ui::LayerClient layer, std::int32_t order, HaylenOwner owner) override {
         haylen::lua::ContractValues::Lent lent;
         HaylenHandle result{};
         // clang-format off

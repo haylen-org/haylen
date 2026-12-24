@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `134e1ab1ee23bf6b10f2650990de4f1c246ac664aa6ca5001b1d254c5ecc5754`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `627104650649c71a6bece3d34586d365687af7dc5536cc6dd933b3280696e77a`.
 #pragma once
 
 #include <cstdint>
@@ -50,7 +50,7 @@ class SnapshotsClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, SnapshotPartClient part, HaylenOwner owner) const {
+    HaylenHandle add(std::string_view name, SnapshotPartClient part, HaylenOwner owner) const {
         HaylenHandle result{};
         core::ContractGuard::Collector failure;
         const HaylenResult code = table->add(self, core::ContractValues::toC(name), part.getObject(), owner, &result, failure.getError());

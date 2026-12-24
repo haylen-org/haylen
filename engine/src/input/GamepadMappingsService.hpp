@@ -28,7 +28,7 @@ class GamepadMappingsService final : public input::GamepadMappingsProvider {
         engine = &owner;
     }
 
-    [[nodiscard]] std::uint32_t add(const input::GamepadMappingsClient::Mapping& mapping, HaylenOwner owner) override;
+    std::uint32_t add(const input::GamepadMappingsClient::Mapping& mapping, HaylenOwner owner) override;
     void remove(std::uint32_t mapping) noexcept override;
 
   private:

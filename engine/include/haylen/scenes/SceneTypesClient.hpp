@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `e177581fe915e76d0453451eb827f0f660cd01d412d4530e66412fcb0bce9d9e`.
+// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `d533d36f1cfe610023ec156f2bb2b56ae2c09c0a7f61702c171d89c1076c7e1b`.
 #pragma once
 
 #include <cstdint>
@@ -27,7 +27,7 @@ class SceneTypesClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, SceneTypeClient type, HaylenOwner owner) const {
+    HaylenHandle add(std::string_view name, SceneTypeClient type, HaylenOwner owner) const {
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->add(self, haylen::core::ContractValues::toC(name), type.getObject(), owner, &result, failure.getError());

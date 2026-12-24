@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `c6f4bf78d498fbef4dd6df199ae3a6d15683aec6a0e818ef5304ea8a25d3e084`.
+// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `8c5517310e5b4b7f67aebbe04dece5b4dba59c9334fbdc882de8d41e0cef9907`.
 #pragma once
 
 #include <cstdint>
@@ -42,7 +42,7 @@ class EffectsProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(std::string_view name, EffectFactoryClient factory, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(std::string_view name, EffectFactoryClient factory, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle factory) = 0;
 
   protected:
@@ -53,6 +53,7 @@ class EffectsProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, EffectsClient::kName, "add", {}}, [&] {
             haylen::core::ContractArguments::require(factory, EffectsClient::kName, "add", "factory");
+            haylen::core::ContractArguments::requireOwner(owner, EffectsClient::kName, "add", "owner");
             *result = static_cast<EffectsProvider*>(self)->add(haylen::core::ContractValues::fromC(name), EffectFactoryClient(factory), owner);
         });
         // clang-format on

@@ -29,7 +29,7 @@ class LogSinks final {
     LogSinks& operator=(const LogSinks&) = delete;
 
     // Adds a sink that hears the lines of the level or above through the function until its connection or its owner ends.
-    [[nodiscard]] haylen::core::Connection add(std::shared_ptr<const lua::Owners::Function> function, haylen::core::Log::Level level, haylen::core::Lifetime owner, haylen::core::JobSystem& jobs, lua_State* L);
+    haylen::core::Connection add(std::shared_ptr<const lua::Owners::Function> function, haylen::core::Log::Level level, haylen::core::Lifetime owner, haylen::core::JobSystem& jobs, lua_State* L);
 
     // Takes every sink out of the log.
     void clear() noexcept;

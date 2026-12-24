@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `9bcfdd292e8a26209dd0494724fc7201255b38d38c3a77965d1b7b26b39a8d5d`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `0f7c5185da2f51ebb1b29e4d182c62085cf4b85a5cd6b3b093847eb2fc227867`.
 #pragma once
 
 #include <functional>
@@ -21,7 +21,7 @@ class FakeAudioDecoders final : public haylen::audio::DecodersProvider {
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(haylen::audio::DecoderClient decoder, HaylenOwner owner) override {
+    HaylenHandle add(haylen::audio::DecoderClient decoder, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(decoder, owner);

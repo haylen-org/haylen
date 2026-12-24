@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `74f142f7f6e7fce83576fb9bbbb2c89ca377c03166d4c305616d66921e3631e8`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `a6ed2e796af75518efd73fa7fc2539d760a325593a34bb2138266292aca23d81`.
 #pragma once
 
 #include <cstdint>
@@ -26,7 +26,7 @@ class FrameSourcesClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(FrameSourceClient source, HaylenOwner owner) const {
+    HaylenHandle add(FrameSourceClient source, HaylenOwner owner) const {
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->add(self, source.getObject(), owner, &result, failure.getError());

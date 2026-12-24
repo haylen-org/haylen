@@ -175,23 +175,25 @@
         {
           "name": "add",
           "documentation": "Mounts a package over the package of the app and the packages mounted before it, under an owner whose end removes the mount.",
+          "registration": "service",
           "thread": "frame",
           "errors": ["invalid", "stale"],
           "parameters": [
             {"name": "name", "type": "string", "documentation": "The name of the package, which messages about its files name, such as `castle-mod`."},
             {"name": "package", "type": "object<Package>", "documentation": "The package, which the engine releases once the mount ended and no read reaches it anymore."},
-            {"name": "owner", "type": "owner", "documentation": "The owner of the mount, or 0 for a mount that stays until it is removed."}
+            {"name": "owner", "type": "owner", "documentation": "The owner of the mount."}
           ],
           "returns": {"type": "handle<Package>", "documentation": "The handle of the mount, which `remove` takes."}
         },
         {
           "name": "addPath",
           "documentation": "Mounts a folder or a zip file of the disk, such as a mod that a store installed, as `add` mounts the package of a plugin, over the package of the app and the packages mounted before it. The files keep their paths from the root of the package, such as `content/textures/hero.png`. A path that leaves the folder and a link that leads out of it name no file, so a mod reads nothing of the machine besides its own files.",
+          "registration": "service",
           "thread": "frame",
           "errors": ["invalid", "notFound", "failed", "stale"],
           "parameters": [
             {"name": "path", "type": "string", "documentation": "The absolute path of the folder or of the zip file."},
-            {"name": "owner", "type": "owner", "documentation": "The owner of the mount, or 0 for a mount that stays until it is removed."}
+            {"name": "owner", "type": "owner", "documentation": "The owner of the mount."}
           ],
           "returns": {"type": "handle<Package>", "documentation": "The handle of the mount, which `remove` takes."}
         },
@@ -215,13 +217,14 @@
         {
           "name": "add",
           "documentation": "Mounts a file system for the addresses of a scheme that no other file system reads, under an owner whose end removes it. A scheme that another one reads fails with `invalid` and the name of the one that holds it.",
+          "registration": "service",
           "thread": "frame",
           "errors": ["invalid", "stale"],
           "parameters": [
             {"name": "scheme", "type": "string", "documentation": "The scheme of the addresses that the file system reads, in lowercase letters, digits, `+`, `-` and `.`, starting with a letter, such as `content` for `content://media/external/images/12`."},
             {"name": "name", "type": "string", "documentation": "The name of the file system, such as the id of the plugin that mounts it, which messages about its files name."},
             {"name": "fileSystem", "type": "object<Package>", "documentation": "The file system, which receives every address of its scheme as it is and which the engine releases once the mount ended and no read reaches it anymore."},
-            {"name": "owner", "type": "owner", "documentation": "The owner of the file system, or 0 for a file system that stays until it is removed."}
+            {"name": "owner", "type": "owner", "documentation": "The owner of the file system."}
           ],
           "returns": {"type": "handle<Package>", "documentation": "The handle of the file system, which `remove` takes."}
         },

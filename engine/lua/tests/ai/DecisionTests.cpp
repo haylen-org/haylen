@@ -11,6 +11,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Variant.hpp"
 #include "support/LuaFixture.hpp"
+#include "support/Owners.hpp"
 
 namespace haylen::lua::ai {
 
@@ -220,8 +221,8 @@ TEST_F(DecisionTest, NamesTheKindsOfNodesAndTheShapesOfCurvesThatPluginsAdd) {
     core::Engine& engine = fixture.engine();
     Marker marker(engine.getClient<haylen::ai::BehaviorTreesClient>());
     Half half;
-    static_cast<void>(engine.getClient<haylen::ai::BehaviorNodesClient>().add("test.marker", marker.getClient(), 0));
-    static_cast<void>(engine.getClient<haylen::ai::CurveShapesClient>().add("test.half", half.getClient(), 0));
+    engine.getClient<haylen::ai::BehaviorNodesClient>().add("test.marker", marker.getClient(), test::Owners::make(engine));
+    engine.getClient<haylen::ai::CurveShapesClient>().add("test.half", half.getClient(), test::Owners::make(engine));
 
     fixture.runLua("tree = ai.newBehaviorTree(ai.sequence({ai.node('test.marker', {mark = 'wall'}, {ai.action(function() return 'running' end)})}))");
     EXPECT_EQ(lua("return tostring(tree:getValue('seen')) .. ' ' .. tree:tick(0)"), "nil running");

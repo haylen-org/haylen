@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `f9fbd619182e4cd4adc14472bf0ed0f87052de92fdf4c5e934ae668967c14f21`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `6fb67434b919fffc2746de13340be120fdda1af1cd4dc1b628b39f8c908452ea`.
 #pragma once
 
 #include <array>
@@ -155,7 +155,7 @@ class Ragdolls2DClient final {
         return Ragdolls2DClient::Options::fromC(result);
     }
 
-    [[nodiscard]] HaylenHandle add(HaylenHandle world, HaylenOwner owner, const Ragdolls2DClient::Options& options) const {
+    HaylenHandle add(HaylenHandle world, HaylenOwner owner, const Ragdolls2DClient::Options& options) const {
         const HaylenPhysics2DRagdolls2DOptions optionsValue = Ragdolls2DClient::Options::toC(options);
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;

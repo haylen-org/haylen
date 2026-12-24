@@ -25,7 +25,7 @@ TEST_F(Booleans3DServiceTest, TheBooleanAddedLastAnswersUntilItsOwnerEnds) {
     const HaylenObject builtIn = booleans.getLatest().getObject();
 
     const HaylenOwner owner = lifetimes.create({});
-    static_cast<void>(booleans.add(own.getClient(), owner));
+    booleans.add(own.getClient(), owner);
     const Boolean3DClient latest = booleans.getLatest();
     latest.combine({}, {}, Boolean3DClient::Operation::Union, {}, {});
     EXPECT_EQ(own.calls.size(), 1U);

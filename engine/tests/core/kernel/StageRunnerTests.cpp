@@ -38,6 +38,7 @@
 #include "haylen/localization/CatalogsClient.hpp"
 #include "support/DefinedPlugin.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/Owners.hpp"
 #include "support/TestApplication.hpp"
 
 namespace haylen::core {
@@ -92,7 +93,7 @@ class StageRunnerTest : public ::testing::Test {
             definition.wrap(StageHooksClient::kName, StageHooksProvider::getObject(), wrapped);
         }
 
-        [[nodiscard]] HaylenHandle add(std::string_view stage, const StageHooksClient::Placement& placement, StageHookClient hook, HaylenOwner owner) override {
+        HaylenHandle add(std::string_view stage, const StageHooksClient::Placement& placement, StageHookClient hook, HaylenOwner owner) override {
             log.push_back(std::format("test.wrapper adds a hook of {}", placement.plugin));
             return StageHooksClient(wrapped).add(stage, placement, hook, owner);
         }
@@ -260,8 +261,8 @@ TEST_F(StageRunnerTest, PlacesTheHooksAddedWhileTheAppRunsAmongTheHooksOfThePlug
     const std::array<HaylenString, 1> beforeA{ContractValues::toC("test.a")};
     AddedLogger early("test.early", log);
     AddedLogger late("test.a.late", log);
-    static_cast<void>(hooks.add(Stages::kUpdate, {.plugin = "test.early", .before = beforeA, .after = {}, .next = nullptr}, early.getClient(), owner));
-    HaylenHandle lateHandle = hooks.add(Stages::kUpdate, {.plugin = "test.a", .before = {}, .after = {}, .next = nullptr}, late.getClient(), 0);
+    hooks.add(Stages::kUpdate, {.plugin = "test.early", .before = beforeA, .after = {}, .next = nullptr}, early.getClient(), owner);
+    HaylenHandle lateHandle = hooks.add(Stages::kUpdate, {.plugin = "test.a", .before = {}, .after = {}, .next = nullptr}, late.getClient(), test::Owners::make(engine));
     app->frames(1);
     EXPECT_EQ(log, (std::vector<std::string>{"test.early", "test.a", "test.a.late", "test.b"}));
 
@@ -274,7 +275,7 @@ TEST_F(StageRunnerTest, PlacesTheHooksAddedWhileTheAppRunsAmongTheHooksOfThePlug
         }
     });
     // clang-format on
-    static_cast<void>(hooks.add(Stages::kUpdate, {.plugin = "test.remover", .before = beforeA, .after = {}, .next = nullptr}, remover.getClient(), 0));
+    hooks.add(Stages::kUpdate, {.plugin = "test.remover", .before = beforeA, .after = {}, .next = nullptr}, remover.getClient(), test::Owners::make(engine));
     app->frames(2);
     EXPECT_EQ(log, (std::vector<std::string>{"test.remover", "test.a", "test.b", "test.remover", "test.a", "test.b"}));
 }
@@ -288,7 +289,7 @@ TEST_F(StageRunnerTest, AddsHooksThroughAPluginThatWrapsTheServiceOfTheEngine) {
     ASSERT_TRUE(hooks.isPresent());
 
     AddedLogger wrapped("test.added", log);
-    static_cast<void>(hooks.add(Stages::kUpdate, {.plugin = "test.added", .before = {}, .after = {}, .next = nullptr}, wrapped.getClient(), 0));
+    hooks.add(Stages::kUpdate, {.plugin = "test.added", .before = {}, .after = {}, .next = nullptr}, wrapped.getClient(), test::Owners::make(app->engine()));
     app->frames(1);
     EXPECT_EQ(log, (std::vector<std::string>{"test.wrapper adds a hook of test.added", "test.added"}));
 }
@@ -302,8 +303,8 @@ TEST_F(StageRunnerTest, RefusesAHookAddedToAStageThatDoesNotExistOrAgainstTheOrd
 
     AddedLogger refused("test.refused", log);
     const std::array<HaylenString, 1> aroundA{ContractValues::toC("test.a")};
-    EXPECT_EQ(resultOf([&] { static_cast<void>(hooks.add("test.missing", {.plugin = "test.refused", .before = {}, .after = {}, .next = nullptr}, refused.getClient(), 0)); }), HAYLEN_RESULT_INVALID);
-    EXPECT_EQ(resultOf([&] { static_cast<void>(hooks.add(Stages::kUpdate, {.plugin = "test.refused", .before = aroundA, .after = aroundA, .next = nullptr}, refused.getClient(), 0)); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { hooks.add("test.missing", {.plugin = "test.refused", .before = {}, .after = {}, .next = nullptr}, refused.getClient(), test::Owners::make(app->engine())); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { hooks.add(Stages::kUpdate, {.plugin = "test.refused", .before = aroundA, .after = aroundA, .next = nullptr}, refused.getClient(), test::Owners::make(app->engine())); }), HAYLEN_RESULT_INVALID);
 
     app->frames(1);
     EXPECT_EQ(log, std::vector<std::string>{"test.a"});

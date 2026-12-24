@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `3dc810979e3451fd4fb39f7efb7a1d0655e9c035b4263f36643e7356f4c06a64`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `98d8b34d7bc5737978e0d980593b5689c7eab17d70a8970b7dd642572d2db16a`.
 #pragma once
 
 #include <functional>
@@ -20,7 +20,7 @@ class FakeUiLayers final : public haylen::ui::LayersProvider {
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(haylen::ui::LayerClient layer, std::int32_t order, HaylenOwner owner) override {
+    HaylenHandle add(haylen::ui::LayerClient layer, std::int32_t order, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(layer, order, owner);

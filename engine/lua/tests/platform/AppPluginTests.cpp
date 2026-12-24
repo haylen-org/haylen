@@ -225,7 +225,7 @@ class AppPluginTest : public ::testing::Test {
         void start(haylen::core::Engine&) override {
             owner = haylen::core::LifetimesClient(lifetimesObject).create({});
             source = haylen::graphics::FrameSourcesClient(sourcesObject).add(FrameSourceProvider::getClient(), owner);
-            static_cast<void>(lua::ModulesClient(modulesObject).replace("haylen.graphics3d", ModuleProvider::getClient(), owner));
+            lua::ModulesClient(modulesObject).replace("haylen.graphics3d", ModuleProvider::getClient(), owner);
         }
         void stop(haylen::core::Engine&) override {
             haylen::core::LifetimesClient(lifetimesObject).end(owner);

@@ -19,7 +19,7 @@ class BridgeHandlersService final : public BridgeHandlersProvider {
   public:
     explicit BridgeHandlersService(core::LifetimesClient lifetimes);
 
-    [[nodiscard]] HaylenHandle add(std::string_view method, BridgeHandlerClient handler, HaylenOwner owner) override;
+    HaylenHandle add(std::string_view method, BridgeHandlerClient handler, HaylenOwner owner) override;
     void remove(HaylenHandle handler) override;
 
     [[nodiscard]] BridgeHandlerClient find(std::string_view method) noexcept override;

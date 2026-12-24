@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `609efa6fda2ac5f513310e277c04e3e90e4e0d060093f6abfbc3effabaf88ca8`.
+// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `7fb3cc4eeff225c1a61bedf8e795df0005808cd0ac917c97dd297149a9fdc596`.
 #pragma once
 
 #include <cstdint>
@@ -42,8 +42,8 @@ class MountsProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(std::string_view name, PackageClient package, HaylenOwner owner) = 0;
-    [[nodiscard]] virtual HaylenHandle addPath(std::string_view path, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(std::string_view name, PackageClient package, HaylenOwner owner) = 0;
+    virtual HaylenHandle addPath(std::string_view path, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle mount) = 0;
 
   protected:
@@ -54,13 +54,19 @@ class MountsProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MountsClient::kName, "add", {}}, [&] {
             haylen::core::ContractArguments::require(package, MountsClient::kName, "add", "package");
+            haylen::core::ContractArguments::requireOwner(owner, MountsClient::kName, "add", "owner");
             *result = static_cast<MountsProvider*>(self)->add(haylen::core::ContractValues::fromC(name), PackageClient(package), owner);
         });
         // clang-format on
     }
 
     static HaylenResult addPathEntry(void* self, HaylenString path, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MountsClient::kName, "addPath", {}}, [&] { *result = static_cast<MountsProvider*>(self)->addPath(haylen::core::ContractValues::fromC(path), owner); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MountsClient::kName, "addPath", {}}, [&] {
+            haylen::core::ContractArguments::requireOwner(owner, MountsClient::kName, "addPath", "owner");
+            *result = static_cast<MountsProvider*>(self)->addPath(haylen::core::ContractValues::fromC(path), owner);
+        });
+        // clang-format on
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle mount, HaylenError* error) noexcept {

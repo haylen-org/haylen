@@ -25,7 +25,7 @@ class NavigationEffectsService final : public NavigationEffectsProvider {
         engine = &owner;
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, NavigationEffectClient effect, HaylenOwner owner) override;
+    HaylenHandle add(std::string_view name, NavigationEffectClient effect, HaylenOwner owner) override;
     void remove(HaylenHandle effect) override;
 
   private:

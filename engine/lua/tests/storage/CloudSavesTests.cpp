@@ -18,6 +18,7 @@
 #include "haylen/storage/SaveBackendProvider.hpp"
 #include "haylen/storage/SaveBackendsClient.hpp"
 #include "support/LuaFixture.hpp"
+#include "support/Owners.hpp"
 
 namespace haylen::lua::storage {
 
@@ -57,7 +58,7 @@ class CloudSavesTest : public ::testing::Test {
     };
 
     void SetUp() override {
-        std::ignore = fixture.engine().getClient<haylen::storage::SaveBackendsClient>().add("test.cloud", backend.getClient(), 0);
+        std::ignore = fixture.engine().getClient<haylen::storage::SaveBackendsClient>().add("test.cloud", backend.getClient(), test::Owners::make(fixture.engine()));
         fixture.runLua("storage = require('haylen.storage') async = require('async')");
     }
 

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `b67eb3c65e9607f14a92634e4460dd476e9d626d5e3107275a6cf095d081b0f6`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `4d0ec964b623f29ad07b285a48293a4b6c71c02556be10f040e150d913fd4128`.
 #pragma once
 
 #include <cstdint>
@@ -43,7 +43,7 @@ class Ragdolls3DProvider {
     }
 
     [[nodiscard]] virtual Ragdolls3DClient::Options getDefaultOptions() noexcept = 0;
-    [[nodiscard]] virtual HaylenHandle add(HaylenHandle world, HaylenOwner owner, const Ragdolls3DClient::Options& options) = 0;
+    virtual HaylenHandle add(HaylenHandle world, HaylenOwner owner, const Ragdolls3DClient::Options& options) = 0;
     virtual void remove(HaylenHandle world, HaylenHandle ragdoll) = 0;
     virtual void listRagdolls(HaylenHandle world, HaylenSink ragdolls) = 0;
     [[nodiscard]] virtual HaylenHandle findOfBody(HaylenHandle world, HaylenHandle body) = 0;

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `58cd1dbb813320ff33d66e91be1bc88454c9c8c314db21f804361bd2900276a9`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `70e310b22bfc0335c0e646a40dc46b9a78f7b021dea366b2bfbfe0888b0427f8`.
 #pragma once
 
 #include <array>
@@ -284,7 +284,7 @@ class Vehicles3DClient final {
         return Vehicles3DClient::TrackedOptions::fromC(result);
     }
 
-    [[nodiscard]] HaylenHandle addWheeled(HaylenHandle world, HaylenOwner owner, const Vehicles3DClient::WheeledOptions& options) const {
+    HaylenHandle addWheeled(HaylenHandle world, HaylenOwner owner, const Vehicles3DClient::WheeledOptions& options) const {
         const HaylenPhysics3DVehicles3DWheeledOptions optionsValue = Vehicles3DClient::WheeledOptions::toC(options);
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
@@ -293,7 +293,7 @@ class Vehicles3DClient final {
         return result;
     }
 
-    [[nodiscard]] HaylenHandle addTracked(HaylenHandle world, HaylenOwner owner, const Vehicles3DClient::TrackedOptions& options) const {
+    HaylenHandle addTracked(HaylenHandle world, HaylenOwner owner, const Vehicles3DClient::TrackedOptions& options) const {
         const HaylenPhysics3DVehicles3DTrackedOptions optionsValue = Vehicles3DClient::TrackedOptions::toC(options);
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;

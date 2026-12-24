@@ -247,10 +247,10 @@ A plugin adds triggers of its own through the registry `haylen.input.Triggers` o
 
 ```cpp
 input::Input& input = engine.getService<input::Input>();
-static_cast<void>(input.getTriggers().add("fighting.charge", [](const input::Triggers::Frame& frame) {
+input.getTriggers().add("fighting.charge", [](const input::Triggers::Frame& frame) {
     const bool charged = frame.memory >= frame.seconds;
     return input::Triggers::Press{.down = !frame.bound && charged, .memory = frame.bound ? frame.boundSeconds : 0.0};
-}, getLifetime()));
+}, getLifetime());
 ```
 
 Contexts let one control mean different things in different moments, such as the south button that jumps on foot and brakes in a car. Each context has a priority and can turn on and off. An enabled context of a higher priority takes the controls that its actions bind from the actions of lower priorities, and the actions of a disabled context read as up. A control held while a context changes presses nothing until the player lets it go, so the button that entered the car never brakes it. The reference explains [contexts](../lua-api/input.md#contexts) in full.

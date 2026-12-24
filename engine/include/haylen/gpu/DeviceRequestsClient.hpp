@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `681bf9ed114ac207f0a15a07565b0dc864b9bf5bd703efb0ffaa57710c455f50`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `c2c691f2415fa3fca6d3296ea117d9a8090e9bbef03cdac3525dd15226c3f274`.
 #pragma once
 
 #include <cstdint>
@@ -27,7 +27,7 @@ class DeviceRequestsClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(DeviceRequesterClient requester, std::string_view name, HaylenOwner owner) const {
+    HaylenHandle add(DeviceRequesterClient requester, std::string_view name, HaylenOwner owner) const {
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->add(self, requester.getObject(), haylen::core::ContractValues::toC(name), owner, &result, failure.getError());

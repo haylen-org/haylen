@@ -61,12 +61,13 @@
         {
           "name": "add",
           "documentation": "Adds a module under a name until its owner ends or it is removed.",
+          "registration": "service",
           "thread": "frame",
           "errors": ["invalid", "stale"],
           "parameters": [
             {"name": "name", "type": "string", "documentation": "The name of the module, which starts with the id of the plugin and a dot, such as `weather.wind`, and which no other module holds."},
             {"name": "module", "type": "object<Module2D>", "documentation": "The module, which stays valid while it is added."},
-            {"name": "owner", "type": "owner", "documentation": "The owner of the module, or 0 for a module that stays until it is removed."}
+            {"name": "owner", "type": "owner", "documentation": "The owner of the module."}
           ],
           "returns": {"type": "handle<Module2D>", "documentation": "The handle of the module, which `remove` takes."}
         },

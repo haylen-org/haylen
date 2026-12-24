@@ -381,11 +381,10 @@ class CameraPlugin final : public core::Plugin {
             }
         });
         // clang-format on
-        settings->add(storage::SettingsSectionsClient(sectionsObject));
+        settings->add(storage::SettingsSectionsClient(sectionsObject), getOwner());
     }
 
     void stop(core::Engine&) override {
-        settings->remove();
         settings.reset();
     }
 

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `d15dd534227b49a1db40de4bf8005a70b1c938ecb7d5eb034c4c09511ad2c64c`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `4511935882be3bad4717b623227a7f4cd4c8d17cb0eb956fda4416b1d6ac637a`.
 #pragma once
 
 #include <functional>
@@ -20,7 +20,7 @@ class FakeUiNavigationEffects final : public haylen::ui::NavigationEffectsProvid
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, haylen::ui::NavigationEffectClient effect, HaylenOwner owner) override {
+    HaylenHandle add(std::string_view name, haylen::ui::NavigationEffectClient effect, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(name, effect, owner);

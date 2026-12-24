@@ -64,13 +64,14 @@
         {
           "name": "add",
           "documentation": "Adds a component type under an owner whose end removes it, which takes its components out of the trees of every world.",
+          "registration": "service",
           "thread": "frame",
           "errors": ["invalid", "notFound", "stale", "unsupported"],
           "parameters": [
             {"name": "name", "type": "string", "documentation": "The name of the type in `camelCase` with the dimension of a type of one dimension, such as `spinner2d`, which no other type takes."},
             {"name": "description", "type": "struct<Description>", "documentation": "What the type holds and when it runs."},
             {"name": "component", "type": "object<ComponentType>", "documentation": "The type, which makes, destroys and runs its components."},
-            {"name": "owner", "type": "owner", "documentation": "The owner of the type, or 0 for a type that stays until it is removed."}
+            {"name": "owner", "type": "owner", "documentation": "The owner of the type."}
           ],
           "returns": {"type": "handle<ComponentType>", "documentation": "The handle of the type, which `remove` takes."}
         },
@@ -528,6 +529,7 @@
         {
           "name": "listen",
           "documentation": "Calls a listener on every event of a kind of a node, until the node is gone or the owner ends.",
+          "registration": "object",
           "thread": "frame",
           "errors": ["notFound", "stale", "invalid"],
           "parameters": [
@@ -758,12 +760,13 @@
         {
           "name": "add",
           "documentation": "Adds the kind of an asset type under an owner whose end removes it. The kind of a type added last answers, and the nodes that stand stay as they are when it leaves.",
+          "registration": "service",
           "thread": "frame",
           "errors": ["invalid", "stale"],
           "parameters": [
             {"name": "assetType", "type": "string", "documentation": "The name of the asset type, such as one of `haylen.assets.Types`."},
             {"name": "kind", "type": "object<PrefabKind>", "documentation": "The kind, which builds the nodes of the assets of the type."},
-            {"name": "owner", "type": "owner", "documentation": "The owner of the kind, or 0 for a kind that stays until it is removed."}
+            {"name": "owner", "type": "owner", "documentation": "The owner of the kind."}
           ],
           "returns": {"type": "handle<PrefabKind>", "documentation": "The handle of the kind, which `remove` takes."}
         },

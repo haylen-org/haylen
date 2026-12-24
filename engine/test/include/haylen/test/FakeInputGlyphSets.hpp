@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `3f926b1305cfe51311c35a171bad47ce309c9c62a1041c04f0fcc20c1b96e1c5`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `56571509bcf9a2ceab3b3b28e26428797b1bfa3894f3bd80998195577175572a`.
 #pragma once
 
 #include <functional>
@@ -21,7 +21,7 @@ class FakeInputGlyphSets final : public haylen::input::GlyphSetsProvider {
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(haylen::input::GlyphSetClient set, HaylenOwner owner) override {
+    HaylenHandle add(haylen::input::GlyphSetClient set, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(set, owner);

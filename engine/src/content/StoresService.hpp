@@ -19,7 +19,7 @@ class StoresService final : public StoresProvider {
   public:
     explicit StoresService(const core::LifetimesService& owners);
 
-    [[nodiscard]] HaylenHandle add(StoreClient store, HaylenOwner owner) override;
+    HaylenHandle add(StoreClient store, HaylenOwner owner) override;
     void remove(HaylenHandle store) override;
 
   private:

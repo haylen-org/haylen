@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `c6a72b8209cd5cbed6809e8a954f50da35d941428e520f06e8baf21e11d8ed92`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `78605c32e7a3953c90edd50c2dfa384d9eaf77b14cb1a9d9e0c8a9bb248368ba`.
 #pragma once
 
 #include <functional>
@@ -20,7 +20,7 @@ class FakeTextLanguageSegmenters final : public haylen::text::LanguageSegmenters
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(haylen::text::LanguageSegmenterClient segmenter, HaylenOwner owner) override {
+    HaylenHandle add(haylen::text::LanguageSegmenterClient segmenter, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(segmenter, owner);

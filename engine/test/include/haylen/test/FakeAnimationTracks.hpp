@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `1207d5df2b4ad1ca2cb299d518ca1fc41d510539d19de5a948b3bf98c8e24978`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `0c1f72bf23596b28b73bec37dfb71da1bab20ce3ae86ceb35f47cff334497aef`.
 #pragma once
 
 #include <functional>
@@ -21,7 +21,7 @@ class FakeAnimationTracks final : public haylen::animation::TracksProvider {
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, haylen::animation::TrackClient track, HaylenOwner owner) override {
+    HaylenHandle add(std::string_view name, haylen::animation::TrackClient track, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(name, track, owner);

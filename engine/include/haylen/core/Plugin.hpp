@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <exception>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -42,10 +43,13 @@ class Plugin {
     // Lets go of what the plugin holds of other plugins, such as the runtime of scripts that keep objects of them. It runs once every plugin of the scope stopped and before the first one is destroyed, in the reverse order of the start, also for a plugin whose start failed, so the last call to an object always finds the plugin that made it.
     virtual void releaseObjects() noexcept;
 
-    // The lifetime of the plugin in the engine that runs it, which starts with the plugin and ends when it stops, so what the plugin registers under it, such as a listener or a request of frames, ends with it.
+    // The lifetime of the plugin in the engine or the process that runs it, which starts with the plugin and ends when it stops, so what the plugin registers under it, such as a listener or a request of frames, ends with it.
     [[nodiscard]] Lifetime getLifetime() const noexcept {
         return pluginLifetime.getLifetime();
     }
+
+    // The owner of the contract that ends with the lifetime of the plugin, which a plugin hands from its start on to the services that take a `HaylenOwner`, so what it registers there leaves right before `stop` or `stopProcess`. Throws `std::logic_error` before the start and from the stop on.
+    [[nodiscard]] HaylenOwner getOwner();
 
     // Fills the definition with the plugin, its lifecycle and what `define` declares.
     void describe(PluginDefinition& definition);
@@ -96,6 +100,8 @@ class Plugin {
     static void stopProcessEntry(void* self) noexcept;
 
     LifetimeSource pluginLifetime;
+    HaylenOwner pluginOwner = 0;
+    std::string describedId;
     Engine* startedEngine = nullptr;
     Kernel* startedKernel = nullptr;
     std::exception_ptr keptFailure;

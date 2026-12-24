@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `8844b1ae22cc7d3fb74ae46de6c797f2aa5363e397cfb53d9987abceef373bcc`.
+// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `892df246d093f9d14c0bbc10e4727a99db853460a11c663482edb83dc4379cd7`.
 #pragma once
 
 #include <cstdint>
@@ -43,10 +43,10 @@ class TypesProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(TypeClient type, HaylenOwner owner) = 0;
-    [[nodiscard]] virtual HaylenHandle replace(TypeClient type, HaylenOwner owner) = 0;
-    [[nodiscard]] virtual HaylenHandle addExtensions(std::string_view type, std::span<const HaylenString> extensions, HaylenOwner owner) = 0;
-    [[nodiscard]] virtual HaylenHandle addConverter(std::string_view type, std::span<const HaylenString> extensions, ConverterClient converter, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(TypeClient type, HaylenOwner owner) = 0;
+    virtual HaylenHandle replace(TypeClient type, HaylenOwner owner) = 0;
+    virtual HaylenHandle addExtensions(std::string_view type, std::span<const HaylenString> extensions, HaylenOwner owner) = 0;
+    virtual HaylenHandle addConverter(std::string_view type, std::span<const HaylenString> extensions, ConverterClient converter, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle type) = 0;
 
   protected:
@@ -57,6 +57,7 @@ class TypesProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TypesClient::kName, "add", {}}, [&] {
             haylen::core::ContractArguments::require(type, TypesClient::kName, "add", "type");
+            haylen::core::ContractArguments::requireOwner(owner, TypesClient::kName, "add", "owner");
             *result = static_cast<TypesProvider*>(self)->add(TypeClient(type), owner);
         });
         // clang-format on
@@ -66,19 +67,26 @@ class TypesProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TypesClient::kName, "replace", {}}, [&] {
             haylen::core::ContractArguments::require(type, TypesClient::kName, "replace", "type");
+            haylen::core::ContractArguments::requireOwner(owner, TypesClient::kName, "replace", "owner");
             *result = static_cast<TypesProvider*>(self)->replace(TypeClient(type), owner);
         });
         // clang-format on
     }
 
     static HaylenResult addExtensionsEntry(void* self, HaylenString type, const HaylenString* extensions, size_t extensionsCount, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TypesClient::kName, "addExtensions", {}}, [&] { *result = static_cast<TypesProvider*>(self)->addExtensions(haylen::core::ContractValues::fromC(type), extensionsCount == 0 ? std::span<const HaylenString>() : std::span<const HaylenString>(extensions, extensionsCount), owner); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TypesClient::kName, "addExtensions", {}}, [&] {
+            haylen::core::ContractArguments::requireOwner(owner, TypesClient::kName, "addExtensions", "owner");
+            *result = static_cast<TypesProvider*>(self)->addExtensions(haylen::core::ContractValues::fromC(type), extensionsCount == 0 ? std::span<const HaylenString>() : std::span<const HaylenString>(extensions, extensionsCount), owner);
+        });
+        // clang-format on
     }
 
     static HaylenResult addConverterEntry(void* self, HaylenString type, const HaylenString* extensions, size_t extensionsCount, HaylenObject converter, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TypesClient::kName, "addConverter", {}}, [&] {
             haylen::core::ContractArguments::require(converter, TypesClient::kName, "addConverter", "converter");
+            haylen::core::ContractArguments::requireOwner(owner, TypesClient::kName, "addConverter", "owner");
             *result = static_cast<TypesProvider*>(self)->addConverter(haylen::core::ContractValues::fromC(type), extensionsCount == 0 ? std::span<const HaylenString>() : std::span<const HaylenString>(extensions, extensionsCount), ConverterClient(converter), owner);
         });
         // clang-format on

@@ -27,6 +27,7 @@
 #include "haylen/text/Segmenter.hpp"
 #include "haylen/text/Typesetter.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/Owners.hpp"
 
 namespace haylen::text {
 
@@ -77,7 +78,7 @@ class LanguageSegmentersTest : public ::testing::Test {
 TEST_F(LanguageSegmentersTest, BreaksLinesByTheRulesOfASegmenterWhileItsOwnerLives) {
     EXPECT_EQ(linesOf("axb xc"), 1U);
     core::LifetimeSource plugin;
-    static_cast<void>(library().getTypesetter()->getSegmenters().add(std::make_shared<CrossSegmenter>(), plugin.getLifetime()));
+    library().getTypesetter()->getSegmenters().add(std::make_shared<CrossSegmenter>(), plugin.getLifetime());
     EXPECT_EQ(linesOf("axb xc"), 3U);
 
     plugin.end();
@@ -109,7 +110,7 @@ TEST_F(LanguageSegmentersTest, SplitsTextThroughASegmenterOfAPluginOfAnyLanguage
         return true;
     };
     // clang-format on
-    static_cast<void>(client().add(fake.getClient(), owner));
+    client().add(fake.getClient(), owner);
 
     Segmenter segmenter(Typesetter::shareSegmenters(library().getTypesetter()));
     const std::u32string text = U"é b c";
@@ -149,7 +150,7 @@ TEST_F(LanguageSegmentersTest, RefusesPlacesThatStartNoCharacterAndRunsThatLeave
         return true;
     };
     // clang-format on
-    static_cast<void>(client().add(fake.getClient(), 0));
+    client().add(fake.getClient(), test::Owners::make(fixture.engine()));
 
     Segmenter segmenter(Typesetter::shareSegmenters(library().getTypesetter()));
     std::vector<Segmenter::Break> breaks;

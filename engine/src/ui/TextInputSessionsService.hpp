@@ -35,7 +35,7 @@ class TextInputSessionsService final : public TextInputSessionsProvider {
     // Ends the session whose owner ended or whose field no longer holds the input, once a frame.
     void update();
 
-    [[nodiscard]] HaylenHandle add(const platform::TextInputClient::Field& field, TextInputSessionClient session, HaylenOwner owner) override;
+    HaylenHandle add(const platform::TextInputClient::Field& field, TextInputSessionClient session, HaylenOwner owner) override;
     void update(HaylenHandle session, const platform::TextInputClient::Field& field) override;
     void remove(HaylenHandle session) override;
 

@@ -348,12 +348,13 @@
         {
           "name": "add",
           "documentation": "Adds a kind under a name until its owner ends or it is removed.",
+          "registration": "service",
           "thread": "frame",
           "errors": ["invalid", "stale"],
           "parameters": [
             {"name": "name", "type": "string", "documentation": "The name of the kind, which starts with the id of the plugin and a dot, such as `mocap.retarget`, and which no other kind holds."},
             {"name": "modifier", "type": "object<SkeletonModifier3D>", "documentation": "The kind, which stays valid while it is added."},
-            {"name": "owner", "type": "owner", "documentation": "The owner of the kind, or 0 for a kind that stays until it is removed."}
+            {"name": "owner", "type": "owner", "documentation": "The owner of the kind."}
           ],
           "returns": {"type": "handle<SkeletonModifier3D>", "documentation": "The handle of the kind, which `remove` takes."}
         },
@@ -1828,6 +1829,7 @@
         {
           "name": "listen",
           "documentation": "Calls a listener on every event of a kind of a player, inside the call that moves it, until the player is gone or the owner ends. An error of the listener reaches the caller that moves the player.",
+          "registration": "object",
           "thread": "frame",
           "errors": ["invalid", "stale", "unsupported"],
           "parameters": [

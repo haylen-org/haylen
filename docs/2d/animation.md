@@ -450,7 +450,7 @@ class Aim final : public haylen::animation2d::SkeletonModifier2DProvider {
 
 void StudioPlugin::start(haylen::core::Engine&) {
     const haylen::animation2d::SkeletonModifiers2DClient modifiers(modifiersObject);
-    static_cast<void>(modifiers.add("studio.aim", aim.getClient(), owner));
+    modifiers.add("studio.aim", aim.getClient(), owner);
 }
 
 void StudioPlugin::watch(std::uint64_t tree, std::uint64_t guard, std::uint64_t hero) {

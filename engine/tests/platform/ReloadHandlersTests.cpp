@@ -20,6 +20,7 @@
 #include "haylen/platform/ReloadHandlerProvider.hpp"
 #include "haylen/platform/ReloadHandlersClient.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/Owners.hpp"
 
 namespace haylen::platform {
 
@@ -122,7 +123,7 @@ TEST_F(ReloadHandlersTest, APluginAddsAHandlerThroughTheContractUntilItsOwnerEnd
     const HaylenOwner owner = lifetimes.create({});
     Shaders shaders;
     const HaylenHandle handler = handlers.add("content/shaders", ".wgsl", shaders.getClient(), owner);
-    EXPECT_THROW(static_cast<void>(handlers.add("", "", shaders.getClient(), 0)), core::ContractError);
+    EXPECT_THROW(handlers.add("", "", shaders.getClient(), test::Owners::make(fixture.engine())), core::ContractError);
 
     core::Json report = apply({"content/shaders/water.wgsl"});
     EXPECT_EQ(report.at("files").at(0).at("change"), "nextLoad");

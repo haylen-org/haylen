@@ -41,7 +41,7 @@ template <typename Types> class JointsService : public Types::JointsProvider {
         engine = nullptr;
     }
 
-    [[nodiscard]] HaylenHandle add(HaylenHandle world, HaylenOwner owner, const typename Client::Options& options) override {
+    HaylenHandle add(HaylenHandle world, HaylenOwner owner, const typename Client::Options& options) override {
         const std::shared_ptr<World> holder = worlds.require(world);
         const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
         const auto type = core::ContractEnums::convert<typename Joint::Type>(options.type, "type of a joint");

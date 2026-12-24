@@ -591,9 +591,6 @@ class Graphics3DPlugin final : public core::Plugin {
     HaylenObject fontsObject{};
     HaylenObject mixerObject{};
     HaylenObject soundDecodersObject{};
-    HaylenHandle materialTrackHandle = 0;
-    HaylenHandle videoTrackHandle = 0;
-    HaylenHandle soundTrackHandle = 0;
 
     // Whether the swapchains of the GPU device hold extended range, which the device settles when it is made.
     bool extendedRange = false;

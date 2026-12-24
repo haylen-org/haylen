@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `9a323f5e8bde8ac40d82742eea2bf652063deafa77c8eeb4fcbe4c6c12c5eb57`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `69f1396bb6bc6dba5c1812a06a16d7c77a30fa37f43d3fbb1826d8d144a9bcb1`.
 #pragma once
 
 #include <cstdint>
@@ -27,7 +27,7 @@ class SkeletonModifiers3DClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, SkeletonModifier3DClient modifier, HaylenOwner owner) const {
+    HaylenHandle add(std::string_view name, SkeletonModifier3DClient modifier, HaylenOwner owner) const {
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->add(self, haylen::core::ContractValues::toC(name), modifier.getObject(), owner, &result, failure.getError());

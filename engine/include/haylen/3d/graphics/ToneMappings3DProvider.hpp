@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `de2a23f75ee023dc76fcb511a9ac86ab0b77cbb6e2f4a219189aa427144026ef`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `7d0127a304ce7087cecde47bbfb3be019cb56dc4a24a5bde6b859e56e20120f6`.
 #pragma once
 
 #include <cstddef>
@@ -8,6 +8,7 @@
 
 #include "haylen/3d/graphics/ToneMappings3DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -41,7 +42,7 @@ class ToneMappings3DProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(std::string_view name, std::span<const std::byte> shader, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(std::string_view name, std::span<const std::byte> shader, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle toneMapping) = 0;
 
   protected:
@@ -49,7 +50,12 @@ class ToneMappings3DProvider {
 
   private:
     static HaylenResult addEntry(void* self, HaylenString name, HaylenBytes shader, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ToneMappings3DClient::kName, "add", {}}, [&] { *result = static_cast<ToneMappings3DProvider*>(self)->add(haylen::core::ContractValues::fromC(name), haylen::core::ContractValues::fromC(shader), owner); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ToneMappings3DClient::kName, "add", {}}, [&] {
+            haylen::core::ContractArguments::requireOwner(owner, ToneMappings3DClient::kName, "add", "owner");
+            *result = static_cast<ToneMappings3DProvider*>(self)->add(haylen::core::ContractValues::fromC(name), haylen::core::ContractValues::fromC(shader), owner);
+        });
+        // clang-format on
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle toneMapping, HaylenError* error) noexcept {

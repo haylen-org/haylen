@@ -33,6 +33,7 @@
 #include "haylen/test/PaintersClient.hpp"
 #include "haylen/test/PaintersProvider.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/Owners.hpp"
 #include "support/TestApplication.hpp"
 
 namespace haylen::core {
@@ -84,7 +85,7 @@ class ContractRegistryTest : public ::testing::Test {
             return record;
         }
 
-        [[nodiscard]] HaylenHandle add(test::PainterClient painter, HaylenOwner owner) override {
+        HaylenHandle add(test::PainterClient painter, HaylenOwner owner) override {
             return registry->add(painter, owner);
         }
 
@@ -148,8 +149,9 @@ TEST_F(ContractRegistryTest, KeepsThePaintersOfPluginsUntilTheirOwnersEndOrTheyA
     Brush owned;
     Brush kept;
     const HaylenOwner owner = lifetimes.create({.parent = 0, .next = nullptr});
+    const HaylenOwner keeper = test::Owners::make(engine);
     const HaylenHandle first = painters.add(owned.getClient(), owner);
-    const HaylenHandle second = painters.add(kept.getClient(), 0);
+    const HaylenHandle second = painters.add(kept.getClient(), keeper);
     EXPECT_EQ(painters.paintAll(3, "both"), 2U);
     EXPECT_EQ(owned.painted, 3U);
     EXPECT_EQ(kept.painted, 3U);
@@ -164,13 +166,14 @@ TEST_F(ContractRegistryTest, KeepsThePaintersOfPluginsUntilTheirOwnersEndOrTheyA
     EXPECT_EQ(painters.paintAll(1, "none"), 0U);
     EXPECT_EQ(resultOf([&] { painters.remove(second); }), HAYLEN_RESULT_STALE);
 
-    // A painter without its object and a painter under an owner that ended are refused, and nothing of them stays.
-    EXPECT_EQ(resultOf([&] { static_cast<void>(painters.add(test::PainterClient(), 0)); }), HAYLEN_RESULT_INVALID);
-    EXPECT_EQ(resultOf([&] { static_cast<void>(painters.add(owned.getClient(), owner)); }), HAYLEN_RESULT_STALE);
+    // A painter without its object, a painter without an owner and a painter under an owner that ended are refused, and nothing of them stays.
+    EXPECT_EQ(resultOf([&] { painters.add(test::PainterClient(), keeper); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { painters.add(owned.getClient(), 0); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { painters.add(owned.getClient(), owner); }), HAYLEN_RESULT_STALE);
     EXPECT_EQ(painters.paintAll(1, "none"), 0U);
 
     // A place that a removed painter left takes the next painter under a handle of its own.
-    const HaylenHandle third = painters.add(kept.getClient(), 0);
+    const HaylenHandle third = painters.add(kept.getClient(), keeper);
     EXPECT_NE(third, first);
     EXPECT_NE(third, second);
     EXPECT_EQ(painters.paintAll(1, "again"), 1U);
@@ -191,7 +194,7 @@ TEST_F(ContractRegistryTest, RefusesAnAnswerWithoutAnObjectThatItHasToHold) {
     EXPECT_EQ(refusal, "The call \"getRecord\" of \"haylen.test.Painters\" succeeded without the object \"painter\" that its answer has to hold. Report it to the author of the plugin that provides it.");
 
     Brush brush;
-    static_cast<void>(painters.add(brush.getClient(), 0));
+    painters.add(brush.getClient(), test::Owners::make(fixture.engine()));
     static_cast<void>(painters.paintAll(3, "round"));
     EXPECT_EQ(painters.getRecord().painter.getObject().self, brush.getObject().self);
 }
@@ -255,7 +258,7 @@ TEST_F(ContractRegistryTest, PublishesTheEventOfTheDescriptionToCppAndToTheContr
     // clang-format on
 
     Brush brush;
-    static_cast<void>(painters.add(brush.getClient(), 0));
+    painters.add(brush.getClient(), test::Owners::make(fixture.engine()));
     EXPECT_EQ(painters.paintAll(4, "round"), 1U);
 
     ASSERT_EQ(fields.size(), 7U);

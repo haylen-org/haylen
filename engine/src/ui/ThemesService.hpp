@@ -25,7 +25,7 @@ class ThemesService final : public ThemesProvider {
         engine = &owner;
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view definition, std::string_view base, HaylenOwner owner) override;
+    HaylenHandle add(std::string_view definition, std::string_view base, HaylenOwner owner) override;
     void remove(HaylenHandle theme) override;
     void setActive(std::string_view name, const ThemesClient::Change& options) override;
     [[nodiscard]] std::string_view getActive() noexcept override;

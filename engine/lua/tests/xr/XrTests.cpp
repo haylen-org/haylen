@@ -14,6 +14,7 @@
 #include "haylen/xr/Session.hpp"
 #include "haylen/xr/TrackingClient.hpp"
 #include "support/LuaFixture.hpp"
+#include "support/Owners.hpp"
 #include "support/TestXrExtension.hpp"
 #include "support/TestXrRuntime.hpp"
 
@@ -121,7 +122,7 @@ TEST_F(XrTest, ReadsTheSourcesOfInputOfASession) {
     test::TestXrRuntime runtime;
     test::LuaFixture fixture;
     runtime.grant(haylen::xr::Session::Mode::ImmersiveVr);
-    static_cast<void>(fixture.engine().getClient<haylen::xr::RuntimesClient>().add(runtime.getClient(), 0));
+    fixture.engine().getClient<haylen::xr::RuntimesClient>().add(runtime.getClient(), test::Owners::make(fixture.engine()));
     const haylen::xr::SessionClient::Location held{.tracked = true, .pose = {.position = {-0.25F, 1.0F, -0.5F}, .orientation = math::Quat::identity()}};
     runtime.inputs = {{.state = {.id = 3, .handedness = haylen::xr::Session::Handedness::Left, .targetRayMode = haylen::xr::Session::TargetRayMode::TrackedPointer, .aim = held, .hasGrip = true, .grip = held, .squeeze = 1.0F, .buttons = haylen::xr::Session::kSqueeze}, .profile = "generic-trigger-squeeze-thumbstick"}};
     // clang-format off
@@ -154,7 +155,7 @@ TEST_F(XrTest, ReadsTheModelsOfTheControllersOfTheRuntime) {
     test::TestXrRuntime runtime;
     test::LuaFixture fixture;
     runtime.grant(haylen::xr::Session::Mode::ImmersiveVr);
-    static_cast<void>(fixture.engine().getClient<haylen::xr::RuntimesClient>().add(runtime.getClient(), 0));
+    fixture.engine().getClient<haylen::xr::RuntimesClient>().add(runtime.getClient(), test::Owners::make(fixture.engine()));
     const haylen::xr::SessionClient::Location root{.tracked = true, .pose = {.position = {0.125F, 1.0F, -0.25F}, .orientation = math::Quat::identity()}};
     const haylen::xr::SessionClient::ModelNode trigger{.visible = false, .pose = {.position = {0.0F, 0.5F, 0.0F}, .orientation = math::Quat::identity()}};
     runtime.models = {{.state = {.id = 7, .handedness = haylen::xr::Session::Handedness::Right, .location = root, .nodeCount = 1}, .data = {std::byte{103}, std::byte{108}, std::byte{84}, std::byte{70}}, .nodes = {{"trigger", trigger}}}};
@@ -192,7 +193,7 @@ TEST_F(XrTest, ShowsTheControllersAndTheRaysOfASession) {
     test::TestXrRuntime runtime;
     test::LuaFixture fixture;
     runtime.grant(haylen::xr::Session::Mode::ImmersiveVr);
-    static_cast<void>(fixture.engine().getClient<haylen::xr::RuntimesClient>().add(runtime.getClient(), 0));
+    fixture.engine().getClient<haylen::xr::RuntimesClient>().add(runtime.getClient(), test::Owners::make(fixture.engine()));
     const haylen::xr::SessionClient::Location held{.tracked = true, .pose = {.position = {0.2F, 1.4F, -0.3F}, .orientation = math::Quat::identity()}};
     runtime.inputs = {{.state = {.id = 5, .handedness = haylen::xr::Session::Handedness::Right, .targetRayMode = haylen::xr::Session::TargetRayMode::TrackedPointer, .aim = held, .hasGrip = true, .grip = held}, .profile = ""}};
     // clang-format off
@@ -276,7 +277,7 @@ TEST_F(XrTest, EntersThroughTheButtonOfTheUi) {
     EXPECT_NE(fixture.lua("ui.mount(ui.xrButton{mode = 'inline'})").find("mode"), std::string::npos);
 
     runtime.grant(haylen::xr::Session::Mode::ImmersiveVr);
-    static_cast<void>(fixture.engine().getClient<haylen::xr::RuntimesClient>().add(runtime.getClient(), 0));
+    fixture.engine().getClient<haylen::xr::RuntimesClient>().add(runtime.getClient(), test::Owners::make(fixture.engine()));
     fixture.runLua("require('haylen.xr').requestSessionAsync({mode = 'immersiveVr'}):catch(function() end)");
     ASSERT_NE(runtime.getSession(), nullptr);
     runtime.getSession()->report(haylen::xr::Session::State::Focused);
@@ -310,7 +311,7 @@ TEST_F(XrTest, MovesARigAroundTheHeadAndMeasuresTheBoundsOfTheArea) {
     test::TestXrRuntime runtime;
     test::LuaFixture fixture;
     runtime.grant(haylen::xr::Session::Mode::ImmersiveVr);
-    static_cast<void>(fixture.engine().getClient<haylen::xr::RuntimesClient>().add(runtime.getClient(), 0));
+    fixture.engine().getClient<haylen::xr::RuntimesClient>().add(runtime.getClient(), test::Owners::make(fixture.engine()));
     // clang-format off
     fixture.runLua(R"(
         xr, async, events, m = require('haylen.xr'), require('async'), require('haylen.events'), require('haylen.math')
@@ -359,8 +360,8 @@ TEST_F(XrTest, ReadsWhatTheExtensionsTrackAndKeepsTheAnchorsOfTheApp) {
     test::TestXrExtension extension;
     test::LuaFixture fixture;
     runtime.grant(haylen::xr::Session::Mode::ImmersiveAr);
-    static_cast<void>(fixture.engine().getClient<haylen::xr::RuntimesClient>().add(runtime.getClient(), 0));
-    static_cast<void>(fixture.engine().getClient<haylen::xr::ExtensionsClient>().add(extension.getClient(), 0));
+    fixture.engine().getClient<haylen::xr::RuntimesClient>().add(runtime.getClient(), test::Owners::make(fixture.engine()));
+    fixture.engine().getClient<haylen::xr::ExtensionsClient>().add(extension.getClient(), test::Owners::make(fixture.engine()));
     // clang-format off
     fixture.runLua(R"(
         xr, async, events, m = require('haylen.xr'), require('async'), require('haylen.events'), require('haylen.math')
@@ -416,7 +417,7 @@ TEST_F(XrTest, ReadsTheBodyAndTheFaceOfThePersonByName) {
         tracking.setBody(joints);
         tracking.setFace({.location = {.tracked = true, .pose = {.position = haylen::math::Vec3{0.0F, 1.5F, 0.0F}, .orientation = haylen::math::Quat::identity()}}, .upperConfidence = 1.0F, .lowerConfidence = 0.5F}, weights);
     };
-    static_cast<void>(fixture.engine().getClient<haylen::xr::RuntimesClient>().add(runtime.getClient(), 0));
+    fixture.engine().getClient<haylen::xr::RuntimesClient>().add(runtime.getClient(), test::Owners::make(fixture.engine()));
     fixture.runLua(R"(
         xr, async, events = require('haylen.xr'), require('async'), require('haylen.events')
         heard = {}
@@ -444,7 +445,7 @@ TEST_F(XrTest, CastsHitTestsAndReadsTheCameraLightAndDepthOfAPhone) {
     test::LuaFixture fixture;
     runtime.grant(haylen::xr::Session::Mode::ImmersiveAr);
     runtime.findsSurfaces = true;
-    static_cast<void>(fixture.engine().getClient<haylen::xr::RuntimesClient>().add(runtime.getClient(), 0));
+    fixture.engine().getClient<haylen::xr::RuntimesClient>().add(runtime.getClient(), test::Owners::make(fixture.engine()));
     const std::vector<std::byte> pixels(8, std::byte{0x80});
     const std::vector<std::uint16_t> millimeters{1500, 0, 2000, 250};
     const std::vector<HaylenVec3> harmonics(9, HaylenVec3{.x = 0.5F, .y = 0.5F, .z = 0.5F});

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `5c8a96dc36bc2861626a4dc8b1a02d999ab20049c016170af436663097b83f9e`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `9a51c0d5c9b06e8a9a0ad36fc6908f7e45c35cd2fa098aa2e30b48cf74db3f99`.
 #pragma once
 
 #include <cstdint>
@@ -77,7 +77,7 @@ class VirtualGamepadsClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(VirtualGamepadClient gamepad, const VirtualGamepadsClient::Description& description, HaylenOwner owner) const {
+    HaylenHandle add(VirtualGamepadClient gamepad, const VirtualGamepadsClient::Description& description, HaylenOwner owner) const {
         const HaylenInputVirtualGamepadsDescription descriptionValue = VirtualGamepadsClient::Description::toC(description);
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;

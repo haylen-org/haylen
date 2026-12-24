@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `1f7596d5f078ce0f3c1f3c3fa84e3deedb710a2f6366411995481859b1b09401`.
+// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `77b3ef909f0621df2b5f8d4ab0595df27c5b2577f7ff7a418a74e2d60b6c6830`.
 #pragma once
 
 #include <functional>
@@ -20,7 +20,7 @@ class FakeDebugWindows final : public haylen::debug::WindowsProvider {
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(haylen::debug::WindowClient window, HaylenOwner owner) override {
+    HaylenHandle add(haylen::debug::WindowClient window, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(window, owner);

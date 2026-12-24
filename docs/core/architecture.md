@@ -1190,7 +1190,7 @@ The function `getPackage` returns the whole package as a `haylen.io.Package`, wh
 
 ### Mounted packages
 
-A plugin mounts a package of its own over the package of the app through the service `haylen.io.Mounts` of the plugin contract, such as a mod or the content that a user made. The plugin implements the interface `haylen.io.Package`, which lists, checks and opens its files, and `Mounts.add` takes it with a name and an owner, or the owner 0 for a mount that stays until the plugin removes it. The engine reads every file from the package mounted last that holds it, then from the packages mounted before it and then from the package of the app, so a mounted `content/textures/hero.png` covers the hero of the app. A covered file counts as on the device, so a load never downloads the file of the app that it covers. Listings merge every package. A file that a mounted package covers is never Lua bytecode, so a mod runs its Lua modules only as text. The mount ends with `Mounts.remove` or with its owner, and the engine releases the package once no read reaches it anymore. A mount covers the files that the app reads after it, so an asset that already loaded keeps what it read, and a plugin mounts its packages before the scene that uses them loads.
+A plugin mounts a package of its own over the package of the app through the service `haylen.io.Mounts` of the plugin contract, such as a mod or the content that a user made. The plugin implements the interface `haylen.io.Package`, which lists, checks and opens its files, and `Mounts.add` takes it with a name and an owner, such as `getOwner()` of the plugin for a mount that lasts as long as the plugin. The engine reads every file from the package mounted last that holds it, then from the packages mounted before it and then from the package of the app, so a mounted `content/textures/hero.png` covers the hero of the app. A covered file counts as on the device, so a load never downloads the file of the app that it covers. Listings merge every package. A file that a mounted package covers is never Lua bytecode, so a mod runs its Lua modules only as text. The mount ends with `Mounts.remove` or with its owner, and the engine releases the package once no read reaches it anymore. A mount covers the files that the app reads after it, so an asset that already loaded keeps what it read, and a plugin mounts its packages before the scene that uses them loads.
 
 A package that lies on the disk as a folder or a zip file, such as an item of a workshop that the store installed, needs no code of its own: `Mounts.addPath` takes its absolute path and an owner and mounts it like any other. Its files are those of someone else, so a path that leaves the folder is refused and a link that leads out of it names no file. Scripts mount the same with [`assets.addPackage`](../lua-api/assets.md#assetsaddpackagepath-options).
 
@@ -1208,12 +1208,7 @@ class ModsPlugin final : public core::Plugin, public io::PackageProvider {
     }
 
     void start(core::Engine& engine) override {
-        mounts = engine.getClient<io::MountsClient>();
-        mount = mounts.add("castle-mod", getClient(), 0);
-    }
-
-    void stop(core::Engine&) override {
-        mounts.remove(mount);
+        engine.getClient<io::MountsClient>().add("castle-mod", getClient(), getOwner());
     }
 
   private:
@@ -1222,9 +1217,6 @@ class ModsPlugin final : public core::Plugin, public io::PackageProvider {
     [[nodiscard]] std::uint64_t getSize(std::string_view path) override;
     [[nodiscard]] io::PackageReaderClient open(std::string_view path) override;
     void release() noexcept override {}
-
-    io::MountsClient mounts;
-    HaylenHandle mount = 0;
 };
 ```
 
@@ -1234,8 +1226,7 @@ A plugin mounts a file system for the addresses of a scheme through the service 
 
 ```cpp
 void PickerPlugin::start(core::Engine& engine) {
-    fileSystems = engine.getClient<io::FileSystemsClient>();
-    fileSystem = fileSystems.add("picked", "file-picker", getClient(), 0);
+    engine.getClient<io::FileSystemsClient>().add("picked", "file-picker", getClient(), getOwner());
 }
 ```
 

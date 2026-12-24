@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `4156259a3fd113596142cff1048e90f4a584ae9bb1d62e6709a8530e06235cdf`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `34af6370cc2d72a0af4aad13409742c16098e7231970d2db056d292112cb82ab`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -41,7 +42,7 @@ class IconsProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(std::string_view name, const IconsClient::Icon& icon, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(std::string_view name, const IconsClient::Icon& icon, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle icon) = 0;
 
   protected:
@@ -52,6 +53,7 @@ class IconsProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, IconsClient::kName, "add", {{icon == nullptr ? nullptr : &icon->header, HAYLEN_TEXT_ICONS_ICON_TYPE, "haylen.text.Icons.Icon"}}}, [&] {
             haylen::core::ContractChain::requireKnown(icon->header.next, static_cast<IconsProvider*>(self)->getKnownChains(), IconsClient::kName, "add");
+            haylen::core::ContractArguments::requireOwner(owner, IconsClient::kName, "add", "owner");
             *result = static_cast<IconsProvider*>(self)->add(haylen::core::ContractValues::fromC(name), IconsClient::Icon::fromC(*icon), owner);
         });
         // clang-format on

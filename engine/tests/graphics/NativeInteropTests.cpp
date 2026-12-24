@@ -16,6 +16,7 @@
 #include "haylen/graphics/FrameSourcesClient.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/FrameRenderer.hpp"
+#include "support/Owners.hpp"
 
 namespace haylen::graphics {
 
@@ -98,7 +99,7 @@ TEST_F(NativeInteropTest, RecordsIntoThePassOfTheComposerAndBetweenThePassesOfAF
     const gpu::Device::Image target = gpu.makeImage({.width = 2, .height = 2, .kind = gpu::Device::ImageKind::RenderTarget, .label = "plugin"});
     plugin.image = target.id;
     FrameSourcesClient sources = fixture.engine().getClient<FrameSourcesClient>();
-    const HaylenHandle handle = sources.add(plugin.getClient(), 0);
+    const HaylenHandle handle = sources.add(plugin.getClient(), test::Owners::make(fixture.engine()));
 
     // clang-format off
     test::FrameRenderer::renderOnce(fixture, [&sources, handle](core::Engine&) {
@@ -122,7 +123,7 @@ TEST_F(NativeInteropTest, EndsTheFrameOfAPluginThatFailsInsideItsScope) {
     plugin.interop = interop;
     plugin.fails = true;
     FrameSourcesClient sources = fixture.engine().getClient<FrameSourcesClient>();
-    const HaylenHandle handle = sources.add(plugin.getClient(), 0);
+    const HaylenHandle handle = sources.add(plugin.getClient(), test::Owners::make(fixture.engine()));
 
     // clang-format off
     test::FrameRenderer::renderOnce(fixture, [&sources, handle](core::Engine&) { static_cast<void>(sources.addEntry(handle, NativeSource::kScreen, 0)); });

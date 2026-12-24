@@ -13,6 +13,7 @@
 #include "haylen/platform/WindowRequestsClient.hpp"
 #include "platform/ContractAnswers.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/Owners.hpp"
 
 namespace haylen::platform {
 
@@ -30,7 +31,7 @@ TEST_F(WindowRequestsTest, ALockOfAPluginHoldsOverTheLockOfTheAppUntilItsOwnerEn
 
     const HaylenOwner owner = lifetimes.create({});
     std::optional<SystemAnswer> granted;
-    static_cast<void>(requests.addOrientationLock({.owner = owner, .orientation = DeviceScreenClient::Orientation::Portrait}, ContractAnswers::make([&granted](SystemAnswer answer) { granted = answer; })));
+    requests.addOrientationLock({.owner = owner, .orientation = DeviceScreenClient::Orientation::Portrait}, ContractAnswers::make([&granted](SystemAnswer answer) { granted = answer; }));
     ASSERT_TRUE(granted.has_value());
     EXPECT_EQ(granted->state, SystemAnswer::State::Granted);
     EXPECT_EQ(fixture.device().getOrientationLock(), Orientation::Portrait);
@@ -78,9 +79,10 @@ TEST_F(WindowRequestsTest, RequestsCombineWithTheValuesOfTheAppByTheirRules) {
     window.setStatusBar(Window::StatusBar::Hidden);
     window.setFrameRate(30);
 
-    const HaylenHandle cursor = requests.addCursor({.owner = 0, .cursor = WindowClient::Cursor::Crosshair});
-    const HaylenHandle statusBar = requests.addStatusBar({.owner = 0, .statusBar = DeviceScreenClient::StatusBar::Dark});
-    const HaylenHandle rate = requests.addFrameRate({.owner = 0, .framesPerSecond = 60});
+    const HaylenOwner owner = test::Owners::make(engine);
+    const HaylenHandle cursor = requests.addCursor({.owner = owner, .cursor = WindowClient::Cursor::Crosshair});
+    const HaylenHandle statusBar = requests.addStatusBar({.owner = owner, .statusBar = DeviceScreenClient::StatusBar::Dark});
+    const HaylenHandle rate = requests.addFrameRate({.owner = owner, .framesPerSecond = 60});
     EXPECT_EQ(window.getCursor(), Window::Cursor::Crosshair);
     EXPECT_EQ(window.getStatusBar(), Window::StatusBar::Dark);
     EXPECT_EQ(window.getFrameRate(), 60);
@@ -93,8 +95,8 @@ TEST_F(WindowRequestsTest, RequestsCombineWithTheValuesOfTheAppByTheirRules) {
     EXPECT_EQ(window.getFrameRate(), 30);
 
     EXPECT_THROW(requests.remove(rate), core::ContractError);
-    EXPECT_THROW(static_cast<void>(requests.addFrameRate({.owner = 0, .framesPerSecond = -1})), core::ContractError);
-    EXPECT_THROW(static_cast<void>(requests.addMouseMode({.owner = 0, .mode = WindowClient::MouseMode::Hidden, .raw = true}, ContractAnswers::make([](SystemAnswer) {}))), core::ContractError);
+    EXPECT_THROW(requests.addFrameRate({.owner = owner, .framesPerSecond = -1}), core::ContractError);
+    EXPECT_THROW(requests.addMouseMode({.owner = owner, .mode = WindowClient::MouseMode::Hidden, .raw = true}, ContractAnswers::make([](SystemAnswer) {})), core::ContractError);
 }
 
 } // namespace haylen::platform

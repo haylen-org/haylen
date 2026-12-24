@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `b8b30bf99745435f233d97357e0628e63698119d9b55cb8daf88304102f3a280`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `496b21bd50d42716c8ab2436cfba75e876edffd6f70fc6c5ce958e61aebe664b`.
 #pragma once
 
 #include <array>
@@ -458,7 +458,7 @@ class RenderWorlds3DClient final {
         return RenderWorlds3DClient::Light::fromC(result);
     }
 
-    [[nodiscard]] HaylenHandle addMesh(HaylenHandle world, HaylenHandle mesh, const haylen::math::Mat4& transform, const RenderWorlds3DClient::Options& options, HaylenOwner owner) const {
+    HaylenHandle addMesh(HaylenHandle world, HaylenHandle mesh, const haylen::math::Mat4& transform, const RenderWorlds3DClient::Options& options, HaylenOwner owner) const {
         const HaylenGraphics3DRenderWorlds3DOptions optionsValue = RenderWorlds3DClient::Options::toC(options);
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
@@ -467,7 +467,7 @@ class RenderWorlds3DClient final {
         return result;
     }
 
-    [[nodiscard]] HaylenHandle addModel(HaylenHandle world, HaylenHandle model, const haylen::math::Mat4& transform, const RenderWorlds3DClient::Options& options, HaylenOwner owner) const {
+    HaylenHandle addModel(HaylenHandle world, HaylenHandle model, const haylen::math::Mat4& transform, const RenderWorlds3DClient::Options& options, HaylenOwner owner) const {
         const HaylenGraphics3DRenderWorlds3DOptions optionsValue = RenderWorlds3DClient::Options::toC(options);
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
@@ -550,7 +550,7 @@ class RenderWorlds3DClient final {
         failure.check(code, kName, "remove");
     }
 
-    [[nodiscard]] HaylenHandle addLight(HaylenHandle world, const RenderWorlds3DClient::Light& light, HaylenOwner owner) const {
+    HaylenHandle addLight(HaylenHandle world, const RenderWorlds3DClient::Light& light, HaylenOwner owner) const {
         const HaylenGraphics3DRenderWorlds3DLight lightValue = RenderWorlds3DClient::Light::toC(light);
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;

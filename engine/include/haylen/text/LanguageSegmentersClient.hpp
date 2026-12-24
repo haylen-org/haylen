@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `c7ab7cdcfc075ca844344a632594bd3170481ee7f30f867e33b6c71f42ac3933`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `0ca6fede1c9339fd41e6b709154d92e620bd3a9f13ba407b4319be9f28efc883`.
 #pragma once
 
 #include <cstdint>
@@ -26,7 +26,7 @@ class LanguageSegmentersClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(LanguageSegmenterClient segmenter, HaylenOwner owner) const {
+    HaylenHandle add(LanguageSegmenterClient segmenter, HaylenOwner owner) const {
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->add(self, segmenter.getObject(), owner, &result, failure.getError());

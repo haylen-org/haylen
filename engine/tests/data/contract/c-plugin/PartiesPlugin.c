@@ -4,10 +4,11 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "haylen/contract/c/HaylenCore.h"
 #include "haylen/contract/c/HaylenNet.h"
 
 // The services that the plugin requires, and the ID of the server of every session.
-enum { PARTIES_REQUIREMENTS = 2, PARTIES_SERVER = 1 };
+enum { PARTIES_REQUIREMENTS = 3, PARTIES_SERVER = 1 };
 
 // One side of the party: its session, its peer and what the last round of its peer told.
 typedef struct PartiesSide {
@@ -24,9 +25,10 @@ typedef struct PartiesState {
     HaylenServiceRequirement requirements[PARTIES_REQUIREMENTS];
     HaylenObject sessions;
     HaylenObject peers;
+    HaylenObject lifetimes;
     PartiesSide server;
     PartiesSide client;
-    HaylenHandle shared;
+    HaylenOwner owner;
     bool webSocket;
     bool answered;
 } PartiesState;
@@ -70,17 +72,31 @@ static HaylenResult partiesEnter(PartiesState* state, PartiesSide* side, uint32_
     return session->addPeer(side->session.self, &side->peer, error);
 }
 
+// The owner of the shared peer, which ends as the party leaves.
+static HaylenResult partiesMakeOwner(PartiesState* state, HaylenError* error) {
+    const HaylenCoreLifetimesTable* lifetimes = (const HaylenCoreLifetimesTable*)state->lifetimes.table;
+    HaylenCoreLifetimesOptions options;
+    memset(&options, 0, sizeof options);
+    options.header.type = HAYLEN_CORE_LIFETIMES_OPTIONS_TYPE;
+    return lifetimes->create(state->lifetimes.self, &options, &state->owner, error);
+}
+
 static HaylenResult partiesHost(void* self, bool webSocket, HaylenError* error) {
     PartiesState* state = (PartiesState*)self;
     const HaylenNetPeersTable* peers = (const HaylenNetPeersTable*)state->peers.table;
+    HaylenHandle shared = 0;
     HaylenResult result = HAYLEN_RESULT_OK;
     state->webSocket = webSocket;
     result = partiesEnter(state, &state->server, HAYLEN_NET_PEER_ROLE_SERVER, 0, error);
+    if (result == HAYLEN_RESULT_OK) {
+        result = partiesMakeOwner(state, error);
+    }
+
     if (result != HAYLEN_RESULT_OK) {
         return result;
     }
 
-    return peers->add(state->peers.self, partiesText(TEST_PARTIES_HOST), state->server.peer, 0, &state->shared, error);
+    return peers->add(state->peers.self, partiesText(TEST_PARTIES_HOST), state->server.peer, state->owner, &shared, error);
 }
 
 // Keeps who joined and who sent something, since the event lasts only for the call.
@@ -160,10 +176,9 @@ static void partiesPart(PartiesSide* side) {
 // The shared peer leaves before its release.
 static void partiesLeave(void* self) {
     PartiesState* state = (PartiesState*)self;
-    const HaylenNetPeersTable* peers = (const HaylenNetPeersTable*)state->peers.table;
-    if (state->shared != 0) {
-        (void)peers->remove(state->peers.self, state->shared, NULL);
-        state->shared = 0;
+    if (state->owner != 0) {
+        ((const HaylenCoreLifetimesTable*)state->lifetimes.table)->end(state->lifetimes.self, state->owner);
+        state->owner = 0;
     }
 
     partiesPart(&state->client);
@@ -192,6 +207,8 @@ HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_parties(const HaylenKernel* ke
     state->requirements[0].resolved = &state->sessions;
     state->requirements[1].service = partiesText(HAYLEN_NET_PEERS_SERVICE);
     state->requirements[1].resolved = &state->peers;
+    state->requirements[2].service = partiesText(HAYLEN_CORE_LIFETIMES_SERVICE);
+    state->requirements[2].resolved = &state->lifetimes;
 
     memset(definition, 0, sizeof *definition);
     definition->contractVersion = HAYLEN_CONTRACT_VERSION;

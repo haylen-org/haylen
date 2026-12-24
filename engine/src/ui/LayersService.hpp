@@ -27,7 +27,7 @@ class LayersService final : public LayersProvider {
         engine = &owner;
     }
 
-    [[nodiscard]] HaylenHandle add(LayerClient layer, std::int32_t order, HaylenOwner owner) override;
+    HaylenHandle add(LayerClient layer, std::int32_t order, HaylenOwner owner) override;
     void remove(HaylenHandle layer) override;
 
   private:

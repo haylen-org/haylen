@@ -35,8 +35,6 @@ class RemoteFilesPlugin final : public core::Plugin {
     HaylenObject fileSystemsObject{};
     HaylenObject netObject{};
     std::shared_ptr<RemoteFiles> files;
-    HaylenHandle httpFiles{};
-    HaylenHandle httpsFiles{};
 };
 
 } // namespace haylen::net

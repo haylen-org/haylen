@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `741af7efc70199d7b8a7b7eefe4bd2a4772262c071d549dcdddfa1d846e43eb1`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `21e06514966c7f0741f5aabe639d92e918158759f017ef8592079fcf1a6dc04b`.
 #pragma once
 
 #include <functional>
@@ -20,7 +20,7 @@ class FakeCoreStageHooks final : public haylen::core::StageHooksProvider {
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] HaylenHandle add(std::string_view stage, const haylen::core::StageHooksClient::Placement& placement, haylen::core::StageHookClient hook, HaylenOwner owner) override {
+    HaylenHandle add(std::string_view stage, const haylen::core::StageHooksClient::Placement& placement, haylen::core::StageHookClient hook, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
             return answers.add(stage, placement, hook, owner);

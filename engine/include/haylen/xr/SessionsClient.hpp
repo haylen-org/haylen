@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `8551642543a1520b170316a708557038a88bf0405bf302d2fd145121dffe2d5c`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `18f1743034d9b853be61034a7ce2859ed87e2a943b254d89dbe2829515f45aa8`.
 #pragma once
 
 #include <array>
@@ -554,7 +554,7 @@ class SessionsClient final {
         failure.check(code, kName, "listAnchors");
     }
 
-    [[nodiscard]] std::uint64_t addAnchor(HaylenHandle session, const SessionClient::Pose& pose, HaylenOwner owner) const {
+    std::uint64_t addAnchor(HaylenHandle session, const SessionClient::Pose& pose, HaylenOwner owner) const {
         const HaylenXrSessionPose poseValue = SessionClient::Pose::toC(pose);
         uint64_t result{};
         haylen::core::ContractGuard::Collector failure;
@@ -569,7 +569,7 @@ class SessionsClient final {
         failure.check(code, kName, "removeAnchor");
     }
 
-    [[nodiscard]] HaylenHandle addHitTest(HaylenHandle session, const SessionClient::HitTest& test, HaylenOwner owner) const {
+    HaylenHandle addHitTest(HaylenHandle session, const SessionClient::HitTest& test, HaylenOwner owner) const {
         const HaylenXrSessionHitTest testValue = SessionClient::HitTest::toC(test);
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;

@@ -33,7 +33,7 @@ class PostEffects3DService final : public PostEffects3DProvider {
         effects.clear();
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, const PostEffects3DClient::Options& options, HaylenOwner owner) override;
+    HaylenHandle add(std::string_view name, const PostEffects3DClient::Options& options, HaylenOwner owner) override;
     void remove(HaylenHandle effect) override;
     void set(HaylenHandle effect, std::string_view name, std::span<const float> values) override;
 

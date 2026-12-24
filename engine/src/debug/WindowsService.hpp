@@ -23,7 +23,7 @@ class WindowsService final : public WindowsProvider {
         engine = &owner;
     }
 
-    [[nodiscard]] HaylenHandle add(WindowClient window, HaylenOwner owner) override;
+    HaylenHandle add(WindowClient window, HaylenOwner owner) override;
     void remove(HaylenHandle window) override;
 
   private:

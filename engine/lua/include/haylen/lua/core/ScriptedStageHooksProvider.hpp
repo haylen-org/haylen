@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a10360bd952489579d910fb0cfa5021ff878dfa19ef5a89e1a26145d2ce4ece8`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `57440cafe711a64943f9dd35d7c905e409beb1c8323634253aa8f337d646f39e`.
 #pragma once
 
 #include <cstddef>
@@ -27,7 +27,7 @@ class ScriptedStageHooksProvider final : public haylen::core::StageHooksProvider
         return getObject();
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view stage, const haylen::core::StageHooksClient::Placement& placement, haylen::core::StageHookClient hook, HaylenOwner owner) override {
+    HaylenHandle add(std::string_view stage, const haylen::core::StageHooksClient::Placement& placement, haylen::core::StageHookClient hook, HaylenOwner owner) override {
         haylen::lua::ContractValues::Lent lent;
         HaylenHandle result{};
         // clang-format off

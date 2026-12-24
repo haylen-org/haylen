@@ -172,10 +172,10 @@ TEST_F(DecodersTest, LoadsTheExtensionsThatAPluginAddsAsSounds) {
     test::EngineFixture fixture({{"content/sfx/alarm.beep", std::string(beep.begin(), beep.end())}});
     assets::Manager& assets = fixture.engine().getAssets();
     core::LifetimeSource plugin;
-    static_cast<void>(fixture.engine().getService<Decoders>().add(std::make_shared<BeepDecoder>(), plugin.getLifetime()));
+    fixture.engine().getService<Decoders>().add(std::make_shared<BeepDecoder>(), plugin.getLifetime());
     EXPECT_THROW(static_cast<void>(assets.getTypeForPath("sfx/alarm.beep")), assets::LoadError);
 
-    static_cast<void>(assets.addExtensions("sound", {".BEEP"}, plugin.getLifetime()));
+    assets.addExtensions("sound", {".BEEP"}, plugin.getLifetime());
     EXPECT_EQ(assets.getTypeForPath("sfx/alarm.beep"), "sound");
     const auto sound = assets.load<std::shared_ptr<SoundData>>("sound", "sfx/alarm.beep");
     ASSERT_NE(sound, nullptr);

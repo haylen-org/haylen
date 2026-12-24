@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `cd1c8c8450a90c640d71e83b1e8185efe89124c5dec91672514f52c3d8408708`.
+// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `70f832d57192f66e57bec5f4fa84f8e335339d333a9621fd76a9a3d7d8c47ffb`.
 #pragma once
 
 #include <cstdint>
@@ -42,7 +42,7 @@ class EasingsProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(std::string_view name, EasingClient easing, HaylenOwner owner) = 0;
+    virtual HaylenHandle add(std::string_view name, EasingClient easing, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle easing) = 0;
 
   protected:
@@ -53,6 +53,7 @@ class EasingsProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, EasingsClient::kName, "add", {}}, [&] {
             haylen::core::ContractArguments::require(easing, EasingsClient::kName, "add", "easing");
+            haylen::core::ContractArguments::requireOwner(owner, EasingsClient::kName, "add", "owner");
             *result = static_cast<EasingsProvider*>(self)->add(haylen::core::ContractValues::fromC(name), EasingClient(easing), owner);
         });
         // clang-format on

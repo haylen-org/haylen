@@ -19,7 +19,7 @@ class Messages final : public WindowsMessagesProvider {
     Messages& operator=(const Messages&) = delete;
     ~Messages() override;
 
-    [[nodiscard]] HaylenHandle add(WindowsMessageHookClient hook, HaylenOwner owner) override;
+    HaylenHandle add(WindowsMessageHookClient hook, HaylenOwner owner) override;
     void remove(HaylenHandle hook) override;
 
   private:

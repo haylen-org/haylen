@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `5c236d2e663d7402150d5050e9010c9d8ae52b1ddcd3e8b902716a8e2d939df7`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `12d6565f2f2488cb0e6dd27f55ea1ac679099919f863e5e576d75ff7f4d589d9`.
 #pragma once
 
 #include <cstdint>
@@ -72,7 +72,7 @@ class ComponentKindsClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view kind, const ComponentKindsClient::Description& description, ComponentKindClient component, HaylenOwner owner) const {
+    HaylenHandle add(std::string_view kind, const ComponentKindsClient::Description& description, ComponentKindClient component, HaylenOwner owner) const {
         const HaylenUiComponentKindsDescription descriptionValue = ComponentKindsClient::Description::toC(description);
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;

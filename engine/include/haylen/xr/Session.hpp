@@ -404,7 +404,13 @@ class Session final {
         std::unique_ptr<TrackingSource> tracking;
     };
 
-    Session(Mode value, Space place, HaylenHandle handle, std::string name, core::Lifetime holder, graphics::Device& device, input::DevicesClient registry, input::ActionSources* sources);
+    // The registry that the input sources join as devices, with the owner that they join under, which outlives every session.
+    struct InputDevices {
+        input::DevicesClient registry;
+        HaylenOwner owner = 0;
+    };
+
+    Session(Mode value, Space place, HaylenHandle handle, std::string name, core::Lifetime holder, graphics::Device& device, const InputDevices& inputRegistry, input::ActionSources* sources);
 
     [[nodiscard]] static HaylenCallback makeEvents(const std::shared_ptr<Session>& session);
 
@@ -507,6 +513,7 @@ class Session final {
     graphics::Device& graphics;
     RuntimeImages images;
     input::DevicesClient devices;
+    HaylenOwner devicesOwner = 0;
     input::ActionSources* actionSources;
     std::vector<std::uint64_t> actions;
     SessionClient client;

@@ -23,7 +23,7 @@ class ShapersService final : public ShapersProvider {
         lifetimes = &owners;
     }
 
-    [[nodiscard]] HaylenHandle add(ShaperClient shaper, HaylenOwner owner) override;
+    HaylenHandle add(ShaperClient shaper, HaylenOwner owner) override;
     void remove(HaylenHandle shaper) override;
 
   private:

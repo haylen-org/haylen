@@ -24,7 +24,7 @@ class EffectsService final : public EffectsProvider {
         registry = &effects;
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, EffectClient effect, HaylenOwner owner) override;
+    HaylenHandle add(std::string_view name, EffectClient effect, HaylenOwner owner) override;
     void remove(HaylenHandle effect) override;
 
   private:

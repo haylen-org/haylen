@@ -187,7 +187,7 @@ TEST_F(TerrainStream3DTest, TakesTheTilesThatASourceRefusedAsItLeftFromTheNextSo
     streamed.update(kHome);
     ASSERT_TRUE(gated->waitForCalls(1));
     added.disconnect();
-    static_cast<void>(sources.add("studio.world", std::make_shared<GatedSource>(), owner.getLifetime()));
+    sources.add("studio.world", std::make_shared<GatedSource>(), owner.getLifetime());
     gated->setOpen(true);
     ASSERT_TRUE(arrive());
     EXPECT_EQ(tiles->getTiles().size(), 5U);

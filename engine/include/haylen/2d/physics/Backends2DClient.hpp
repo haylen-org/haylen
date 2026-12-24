@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `5ed7d19a8ed3072ab49a3105b48dc516f95521de4e392223af7ff907ee7bab23`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `cedbb2b309af843931e3f9fdf7bda12f2de1b875efa4124dde22e3fe1ecab0f1`.
 #pragma once
 
 #include <cstdint>
@@ -27,7 +27,7 @@ class Backends2DClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(Backend2DClient backend, HaylenOwner owner) const {
+    HaylenHandle add(Backend2DClient backend, HaylenOwner owner) const {
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->add(self, backend.getObject(), owner, &result, failure.getError());

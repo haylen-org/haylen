@@ -32,7 +32,7 @@ class EffectsService final : public EffectsProvider {
     // Removes every effect, which the stop of the plugin needs.
     void stop() noexcept;
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, EffectFactoryClient factory, HaylenOwner owner) override;
+    HaylenHandle add(std::string_view name, EffectFactoryClient factory, HaylenOwner owner) override;
     void remove(HaylenHandle factory) override;
 
   private:

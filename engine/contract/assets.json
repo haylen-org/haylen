@@ -291,6 +291,7 @@
         {
           "name": "add",
           "documentation": "Adds an asset type until its owner ends or it is removed, failing with `invalid` for a name without the id of a plugin in front, a name that another type has, a `value` that no asset type of the engine shares, an extension without its dot and an option that every load keeps for itself.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -305,7 +306,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner of the type, or 0 for a type that stays until it is removed."
+              "documentation": "The owner of the type."
             }
           ],
           "returns": {
@@ -316,6 +317,7 @@
         {
           "name": "replace",
           "documentation": "Puts an asset type in the place of the type of the same name, until its owner ends or it is removed, when the type it replaced loads again. The name is that of a type that another plugin added through this registry, or of a type of the engine whose objects the `value` of the replacement names, such as `texture` with the value `Texture`. It fails with `invalid` for a name that no type has, for a type whose loads hand out another kind of object and for what `add` refuses. The assets already in the cache stay as their type made them.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -330,7 +332,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner of the type, or 0 for a type that stays until it is removed."
+              "documentation": "The owner of the type."
             }
           ],
           "returns": {
@@ -341,6 +343,7 @@
         {
           "name": "addExtensions",
           "documentation": "Makes the files of more extensions load as an asset type when a load names no type, until the owner ends or they are removed, such as the files of a format that a decoder of `haylen.audio.Decoders` reads as `sound`. The extensions added last answer first, before the extensions of the types. It fails with `invalid` for a type that does not exist and for an extension that is not one dot followed by a name.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -360,7 +363,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner of the extensions, or 0 for extensions that stay until they are removed."
+              "documentation": "The owner of the extensions."
             }
           ],
           "returns": {
@@ -371,6 +374,7 @@
         {
           "name": "addConverter",
           "documentation": "Makes the files of more extensions load as an existing asset type through a converter, until the owner ends or it is removed, such as the files `.layers` as `texture`. The extensions and converters added last answer first, before the extensions of the types, and the one before answers again once a converter leaves. The assets that a converter made stay with whoever holds them once it left, while a new load of its files, which nothing else reads, fails with the extension that lost its converter. It fails with `invalid` for a type that does not exist, for no extension and for an extension that is not one dot followed by a name.",
+          "registration": "service",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -395,7 +399,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner of the converter, or 0 for a converter that stays until it is removed."
+              "documentation": "The owner of the converter."
             }
           ],
           "returns": {

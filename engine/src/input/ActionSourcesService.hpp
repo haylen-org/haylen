@@ -29,7 +29,7 @@ class ActionSourcesService final : public input::ActionSourcesProvider {
         engine = &owner;
     }
 
-    [[nodiscard]] HaylenHandle add(const input::ActionSourcesClient::Description& description, input::ActionSourceClient source, HaylenOwner owner) override;
+    HaylenHandle add(const input::ActionSourcesClient::Description& description, input::ActionSourceClient source, HaylenOwner owner) override;
     void remove(HaylenHandle source) override;
 
     // Reads every source of a plugin into the sources of the input, which the action maps read in the same stage.

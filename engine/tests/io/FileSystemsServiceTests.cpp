@@ -33,6 +33,7 @@
 #include "haylen/io/PackageReaderClient.hpp"
 #include "io/LentPackageReader.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/Owners.hpp"
 #include "support/TestFiles.hpp"
 
 namespace haylen::io {
@@ -146,7 +147,7 @@ TEST_F(FileSystemsServiceTest, AFileOfAFileSystemLoadsAsATextureByItsAddress) {
     fixture.frames(1);
     core::Engine& engine = fixture.engine();
     const auto fileSystems = engine.getClient<FileSystemsClient>();
-    const HaylenHandle mounted = fileSystems.add("picked", "file-picker", picked.getClient(), 0);
+    const HaylenHandle mounted = fileSystems.add("picked", "file-picker", picked.getClient(), test::Owners::make(engine));
 
     // The file system receives the address as the app wrote it and streams the file through a reader.
     const graphics::Texture photo = engine.getAssets().load<graphics::Texture>("texture", PickedFiles::kPhoto);
@@ -156,13 +157,13 @@ TEST_F(FileSystemsServiceTest, AFileOfAFileSystemLoadsAsATextureByItsAddress) {
 
     // A scheme that a file system reads takes no second one, and once the file system leaves, nothing reads its addresses.
     try {
-        static_cast<void>(fileSystems.add("picked", "photo-library", picked.getClient(), 0));
+        fileSystems.add("picked", "photo-library", picked.getClient(), test::Owners::make(engine));
         FAIL() << "Two file systems read the addresses of one scheme.";
     } catch (const core::ContractError& error) {
         EXPECT_NE(std::string(error.what()).find("\"file-picker\""), std::string::npos) << error.what();
     }
 
-    EXPECT_THROW(static_cast<void>(fileSystems.add("Picked", "photo-library", picked.getClient(), 0)), core::ContractError);
+    EXPECT_THROW(fileSystems.add("Picked", "photo-library", picked.getClient(), test::Owners::make(engine)), core::ContractError);
     fileSystems.remove(mounted);
     EXPECT_EQ(picked.releases, 1);
     EXPECT_FALSE(engine.getPackage().assetExists(PickedFiles::kPhoto));
@@ -174,7 +175,7 @@ TEST_F(FileSystemsServiceTest, AnAsynchronousLoadGoesOnOnceTheBytesOfItsFileArri
     fixture.frames(1);
     core::Engine& engine = fixture.engine();
     const auto fileSystems = engine.getClient<FileSystemsClient>();
-    const HaylenHandle mounted = fileSystems.add("arriving", "arriving-files", arriving.getClient(), 0);
+    const HaylenHandle mounted = fileSystems.add("arriving", "arriving-files", arriving.getClient(), test::Owners::make(engine));
 
     try {
         static_cast<void>(engine.getAssets().load<graphics::Texture>("texture", ArrivingFiles::kPhoto));

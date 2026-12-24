@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `004453f4f739bbef572ef38030bc13b735cb1d64869f0934af0976dfd406d30a`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `5b2c1437270531f6a089336192bfaf77739483cd2408f363e6f45326e078c991`.
 #pragma once
 
 #include <cstdint>
@@ -27,7 +27,7 @@ class NavigationEffectsClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view name, NavigationEffectClient effect, HaylenOwner owner) const {
+    HaylenHandle add(std::string_view name, NavigationEffectClient effect, HaylenOwner owner) const {
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->add(self, haylen::core::ContractValues::toC(name), effect.getObject(), owner, &result, failure.getError());

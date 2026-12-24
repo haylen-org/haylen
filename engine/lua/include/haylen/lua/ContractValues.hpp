@@ -167,7 +167,7 @@ class ContractValues final {
     // Reads a value that lasts for a call, which is an object of a registered type or any value that `VariantConverter::read` takes. The storage keeps the userdata of the object, so the object lives as long as the storage.
     [[nodiscard]] static haylen::core::Variant readCallVariant(lua_State* L, int index, Storage& storage);
 
-    // Pushes an owner of the contract as an integer, which scripts hand back to the functions that take an owner. An owner reads from such an integer, from a value that owns things in scripts, such as a scene or a table, whose end ends the owner, or from `nil`, which takes the default owner of scripts or no owner without one.
+    // Pushes an owner of the contract as an integer, which scripts hand back to the functions that take an owner. An owner reads from such an integer, from a value that owns things in scripts, such as a scene or a table, whose end ends the owner, or from `nil`, which takes the default owner of scripts, or without one the owner that ends with the scripts.
     static void pushOwner(lua_State* L, HaylenOwner owner);
     [[nodiscard]] static HaylenOwner readOwner(lua_State* L, int index);
 

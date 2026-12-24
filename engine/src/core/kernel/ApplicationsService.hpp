@@ -16,7 +16,7 @@ class ApplicationsService final : public ApplicationsProvider {
   public:
     ApplicationsService(Applications& target, const LifetimesService& owners);
 
-    [[nodiscard]] HaylenHandle add(const ApplicationsClient::Description& description, ApplicationClient application, HaylenOwner owner) override;
+    HaylenHandle add(const ApplicationsClient::Description& description, ApplicationClient application, HaylenOwner owner) override;
     void remove(HaylenHandle application) override;
 
   private:
