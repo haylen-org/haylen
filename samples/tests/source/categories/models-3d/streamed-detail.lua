@@ -51,6 +51,7 @@ function StreamedDetail:enter()
     self:build()
     self:placeVases(nodes3d.tree(world))
     self:step()
+    self:showCode()
     self:frame({
         hint = 'Each vase starts as a rough shape with a blurred glaze, and its finer detail comes from the file as the visitor walks up to it. A small budget lets go of the vases behind to make room for the one ahead.',
         controls = {
@@ -61,7 +62,6 @@ function StreamedDetail:enter()
         },
         focus = 'walks',
     })
-    self:showCode()
 end
 
 -- The hall of the gallery with a carpet, its pedestals and its light.
