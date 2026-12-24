@@ -2,12 +2,10 @@
 
 #include <array>
 #include <cstdint>
-#include <functional>
 #include <mutex>
 #include <span>
 #include <string>
 #include <string_view>
-#include <thread>
 #include <utility>
 #include <vector>
 
@@ -15,6 +13,8 @@
 #include <haylen/contract/c/HaylenCore.h>
 #include <haylen/contract/c/HaylenPlatform.h>
 #include <nlohmann/json.hpp>
+
+#include "NativeTestWorkers.hpp"
 
 namespace native_test_plugin {
 
@@ -72,9 +72,6 @@ class NativeTestPlugin final {
     HaylenResult addHandlers(HaylenError* error);
     HaylenResult listenToErrors(HaylenError* error);
 
-    // Runs the work on a thread of the part, which the stop of the part waits for.
-    void runLater(std::function<void()> work);
-
     void echo(std::uint64_t call, const Json& params, std::span<const HaylenBytes> buffers);
     void echoBytes(std::uint64_t call, const Json& params, std::span<const HaylenBytes> buffers);
     void burst(std::uint64_t call, const Json& params, std::span<const HaylenBytes> buffers);
@@ -111,7 +108,7 @@ class NativeTestPlugin final {
     mutable std::mutex mutex;
     std::int32_t errorCount = 0;
     std::string lastError;
-    std::vector<std::jthread> threads;
+    NativeTestWorkers workers;
 };
 
 } // namespace native_test_plugin

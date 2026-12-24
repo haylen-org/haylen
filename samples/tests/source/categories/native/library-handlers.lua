@@ -1,4 +1,4 @@
--- The engine part of the plugin `native-test` adds bridge handlers through the contract and sends events from a thread of its own, and the calls it answers fail with typed errors, time out and get cancelled, on every platform.
+-- The engine part of the plugin `native-test` adds bridge handlers through the contract and sends events from a thread of its own, which a page has none of, and the calls it answers fail with typed errors, time out and get cancelled, on every platform.
 local haylen = require('haylen')
 local bridge = require('haylen.bridge')
 local ui = require('haylen.ui')
@@ -33,7 +33,7 @@ end
 
 -- What answers the handlers on every platform.
 function LibraryHandlers.explanation()
-    return 'The engine part of the plugin "native-test" adds "native-test.echo", "native-test.fail" and "native-test.wait" through the contract as the engine starts it, answers from its own threads, sends "native-test.echoed" from them and hears when the app gives up a call.'
+    return 'The engine part of the plugin "native-test" adds "native-test.echo", "native-test.fail" and "native-test.wait" through the contract as the engine starts it, answers from its own threads, or from the one of the frames in a browser, sends "native-test.echoed" from them and hears when the app gives up a call.'
 end
 
 function LibraryHandlers:exit()
@@ -50,7 +50,7 @@ function LibraryHandlers:run()
         local checks = self.checks
         checks:run('An answer from a thread of the part', function()
             local echo = Checks.call('native-test.echo', {word = 'hello'})
-            expect(echo.thread, true, 'the thread flag')
+            expect(echo.thread, haylen.platform ~= 'web', 'the thread flag')
             return 'The method "native-test.echo" answered "' .. expect(echo.echo.word, 'hello', 'the echo') .. '".'
         end)
         checks:run('An event from a thread of the part', function()

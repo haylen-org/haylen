@@ -972,7 +972,7 @@ add_dependencies(haylen-tests haylen-native-test)
 list(APPEND haylen_test_paths nativeTestLibrary "$<TARGET_FILE:haylen-native-test>" nativeSearchFolder "${CMAKE_CURRENT_BINARY_DIR}/native-search")
 
 # The engine part of the plugin "native-test", which the tests of the bridge, the screens, the streams and the covers add to the engines they play, as an app links in the engine parts of its plugins.
-add_library(haylen-test-native-plugin STATIC native/NativeTestPlugin.cpp)
+add_library(haylen-test-native-plugin STATIC native/NativeTestPlugin.cpp native/NativeTestWorkers.cpp)
 target_include_directories(haylen-test-native-plugin PUBLIC "${CMAKE_CURRENT_LIST_DIR}/native" PRIVATE "${HAYLEN_ENGINE_DIR}/include")
 target_link_libraries(haylen-test-native-plugin PUBLIC nlohmann_json::nlohmann_json PRIVATE Threads::Threads)
 haylen_enable_warnings(haylen-test-native-plugin)

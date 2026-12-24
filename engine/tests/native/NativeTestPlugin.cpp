@@ -61,13 +61,13 @@ HaylenResult NativeTestPlugin::define(const HaylenKernel*, HaylenPluginDefinitio
 
 void NativeTestPlugin::pushFrameLater(std::int32_t width, std::int32_t height, std::int32_t seed) {
     // clang-format off
-    runLater([this, width, height, seed] { pushFrame(width, height, seed); });
+    workers.run([this, width, height, seed] { pushFrame(width, height, seed); });
     // clang-format on
 }
 
 void NativeTestPlugin::pushToneLater(std::int32_t count, std::int32_t value) {
     // clang-format off
-    runLater([this, count, value] { pushTone(count, value); });
+    workers.run([this, count, value] { pushTone(count, value); });
     // clang-format on
 }
 
@@ -95,7 +95,7 @@ bool NativeTestPlugin::isReopenRefused() const {
 
 void NativeTestPlugin::closeScreenLater() {
     // clang-format off
-    runLater([this, id = screen] { finishScreen(id, true, {{"closed", true}, {"thread", true}}); });
+    workers.run([this, id = screen] { finishScreen(id, true, {{"closed", true}, {"thread", NativeTestWorkers::hasThreads()}}); });
     // clang-format on
 }
 
@@ -178,14 +178,14 @@ HaylenResult NativeTestPlugin::start(void* self, const HaylenKernel*, HaylenErro
 
     plugin.log("The native test part is ready.");
     // clang-format off
-    plugin.runLater([&plugin] { plugin.announce(); });
+    plugin.workers.run([&plugin] { plugin.announce(); });
     // clang-format on
     return HAYLEN_RESULT_OK;
 }
 
 void NativeTestPlugin::stop(void* self) {
     auto& plugin = *static_cast<NativeTestPlugin*>(self);
-    plugin.threads.clear();
+    plugin.workers.end();
     while (!plugin.held.empty()) {
         plugin.setCovered(false);
     }
@@ -199,10 +199,6 @@ void NativeTestPlugin::release(void* self) {
     if (plugin->owner != 0) {
         stop(self);
     }
-}
-
-void NativeTestPlugin::runLater(std::function<void()> work) {
-    threads.emplace_back(std::move(work));
 }
 
 HaylenResult NativeTestPlugin::addHandlers(HaylenError* error) {
@@ -298,7 +294,7 @@ HaylenResult NativeTestPlugin::hearError(void* user, const HaylenStruct* argumen
 // Answers from a thread of the part with the parameters it received.
 void NativeTestPlugin::echo(std::uint64_t call, const Json& params, std::span<const HaylenBytes>) {
     // clang-format off
-    runLater([this, call, params] { answerEcho(call, params); });
+    workers.run([this, call, params] { answerEcho(call, params); });
     // clang-format on
 }
 
@@ -311,7 +307,7 @@ void NativeTestPlugin::echoBytes(std::uint64_t call, const Json&, std::span<cons
     }
 
     // clang-format off
-    runLater([this, call, copied = std::move(bytes)] { answerBytes(call, copied); });
+    workers.run([this, call, copied = std::move(bytes)] { answerBytes(call, copied); });
     // clang-format on
 }
 
@@ -382,13 +378,13 @@ void NativeTestPlugin::log(std::string_view message) const {
 }
 
 void NativeTestPlugin::announce() const {
-    emit("native-test.ready", {{"plugin", kId}, {"thread", true}}, {}, false, true);
+    emit("native-test.ready", {{"plugin", kId}, {"thread", NativeTestWorkers::hasThreads()}}, {}, false, true);
 }
 
 // Sends the event `echoed` before the answer, both from the same thread of the part.
 void NativeTestPlugin::answerEcho(std::uint64_t call, const Json& params) const {
-    emit("native-test.echoed", {{"echo", params}, {"thread", true}});
-    resolve(call, true, {{"echo", params}, {"thread", true}});
+    emit("native-test.echoed", {{"echo", params}, {"thread", NativeTestWorkers::hasThreads()}});
+    resolve(call, true, {{"echo", params}, {"thread", NativeTestWorkers::hasThreads()}});
 }
 
 // Refers to the bytes it received and to the reversed bytes in the opposite order of the buffers.

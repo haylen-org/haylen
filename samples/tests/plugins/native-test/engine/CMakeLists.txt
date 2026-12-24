@@ -5,7 +5,15 @@ project(native-test-engine LANGUAGES CXX)
 find_package(haylen CONFIG REQUIRED)
 find_package(Threads REQUIRED)
 
-add_library(haylen-plugin-native-test "${CMAKE_CURRENT_LIST_DIR}/../../../../../engine/tests/native/NativeTestPlugin.cpp")
+set(native_test "${CMAKE_CURRENT_LIST_DIR}/../../../../../engine/tests/native")
+# A page runs no threads besides the one of its frames, so the part does its work on that thread there.
+if(HAYLEN_PLATFORM STREQUAL "web")
+  set(native_test_workers "${native_test}/unavailable/NativeTestWorkers.cpp")
+else()
+  set(native_test_workers "${native_test}/NativeTestWorkers.cpp")
+endif()
+
+add_library(haylen-plugin-native-test "${native_test}/NativeTestPlugin.cpp" "${native_test_workers}")
 target_link_libraries(haylen-plugin-native-test PRIVATE haylen::native Threads::Threads)
 target_compile_features(haylen-plugin-native-test PRIVATE cxx_std_20)
 set_target_properties(haylen-plugin-native-test PROPERTIES CXX_EXTENSIONS OFF CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
