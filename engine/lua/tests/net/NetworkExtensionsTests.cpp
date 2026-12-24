@@ -146,6 +146,30 @@ TEST_F(NetworkExtensionsTest, MeetsAndPlaysThroughALobbyServerFromLua) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
+// A lobby server works in every frame by itself, so it serves its players until its owner ends, whether or not a script holds it.
+TEST_F(NetworkExtensionsTest, ServesTheLobbiesUntilTheOwnerOfTheServerEnds) {
+    // clang-format off
+    fixture.runLua(R"(
+        net = require('haylen.net')
+        holder = {}
+        net.newLobbyServer({owner = holder}):addPeer(net.newPeer('test.Local', 'server'))
+        collectgarbage() collectgarbage()
+        player = net.connectLobbies('test.First', {peer = net.newPeer('test.Local', 'client')})
+    )");
+    const auto playUntil = [this](const std::string& condition) {
+        return fixture.frameUntil([this, &condition] {
+            network->advance(0.1);
+            return fixture.lua("return tostring(" + condition + ")") == "true";
+        });
+    };
+    // clang-format on
+    ASSERT_TRUE(playUntil("player.state == 'connected'"));
+
+    fixture.runLua("holder = nil collectgarbage() collectgarbage()");
+    ASSERT_TRUE(playUntil("player.state == 'closed'"));
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 // Two players whose networks let them reach each other leave the server once their connection over UDP opened, and the server then carries nothing of their match.
 TEST_F(NetworkExtensionsTest, PlaysDirectlyWithTheMembersOfALobbyFromLua) {
     // clang-format off

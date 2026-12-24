@@ -640,6 +640,7 @@ Makes a [`LobbyServer`](#lobbyserver), the meeting place of the players of a gam
 | `maxBytesPerSecond` | number | `1048576` | The bytes that the server carries for one player in a second, `262144` or more. A message and a signal of a direct connection count their bytes, and new data of a lobby counts its bytes once for each member. Beyond them an unreliable message or a signal is lost, and a player that sends a reliable message or new data leaves its lobby. |
 | `maxFailedJoinsPerMinute` | number | `10` | The joins of one player that name no lobby, `1` or more, at once and then in each minute. Beyond them the server refuses every join of the player until time makes room. |
 | `maxAddressFailedJoinsPerMinute` | number | `60` | The same limit for all the players of one address together, so nobody tries invite codes over many connections. The addresses of one IPv6 network count as one, and players behind one router or one proxy share an address. |
+| `owner` | table or userdata | the [default owner](events.md#owners) | An object, such as a scene, whose end closes the server. |
 
 ```lua
 local net = require('haylen.net')
@@ -2491,7 +2492,7 @@ end
 
 ## LobbyServer
 
-A `LobbyServer`, named `haylen.LobbyServer` in messages, is the server that [`net.newLobbyServer`](#netnewlobbyserveroptions) makes. It holds its lobbies in memory alone and works at the start of every frame. It ends with its last reference, so the app keeps it.
+A `LobbyServer`, named `haylen.LobbyServer` in messages, is the server that [`net.newLobbyServer`](#netnewlobbyserveroptions) makes. It holds its lobbies in memory alone and works at the start of every frame. It lasts until it closes, its owner ends or the app stops, whether or not the app holds it.
 
 ### server:addPeer(peer)
 

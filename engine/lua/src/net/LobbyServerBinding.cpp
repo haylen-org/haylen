@@ -1,5 +1,6 @@
 #include "net/LobbyServerBinding.hpp"
 
+#include <memory>
 #include <optional>
 #include <utility>
 
@@ -13,13 +14,15 @@
 #include "haylen/net/NetPlugin.hpp"
 #include "net/Failures.hpp"
 #include "net/PeerBinding.hpp"
+#include "runtime/Owners.hpp"
 
 namespace haylen::lua::net {
 
-// Makes a lobby server with `newLobbyServer({maxLobbies = count, maxMembers = count, maxLobbiesPerPlayer = count, maxRequestsPerSecond = number, maxBytesPerSecond = bytes, maxFailedJoinsPerMinute = number, maxAddressFailedJoinsPerMinute = number})`, which serves the peers that it is given and ends with the last reference to it.
+// Makes a lobby server with `newLobbyServer({maxLobbies = count, maxMembers = count, maxLobbiesPerPlayer = count, maxRequestsPerSecond = number, maxBytesPerSecond = bytes, maxFailedJoinsPerMinute = number, maxAddressFailedJoinsPerMinute = number, owner = owner})`, which serves the peers that it is given until it closes or its owner ends, or the scripts of the app without one, whether or not a script holds it.
 int LobbyServerBinding::newLobbyServer(lua_State* L) {
     haylen::net::LobbyServer::Options options;
-    if (const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kOptions})) {
+    const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kOptions});
+    if (fields) {
         fields->read("maxLobbies", options.maxLobbies);
         fields->read("maxMembers", options.maxMembers);
         fields->read("maxLobbiesPerPlayer", options.maxLobbiesPerPlayer);
@@ -29,7 +32,11 @@ int LobbyServerBinding::newLobbyServer(lua_State* L) {
         fields->read("maxAddressFailedJoinsPerMinute", options.maxAddressFailedJoinsPerMinute);
     }
 
-    lua::Userdata::emplace<haylen::net::LobbyServer>(L, lua::Runtime::getEngine(L).getService<haylen::net::NetPlugin>().createLobbyServer(options));
+    const int owner = lua::Owners::pushOwner(L, fields);
+    std::shared_ptr<haylen::net::LobbyServer> server = lua::Runtime::getEngine(L).getService<haylen::net::NetPlugin>().createLobbyServer(options);
+    lua::Owners::add(L, owner, std::make_shared<Release>(server));
+    lua::Userdata::emplace<haylen::net::LobbyServer>(L, std::move(server));
+    lua::Owners::hold(L, owner);
     return 1;
 }
 

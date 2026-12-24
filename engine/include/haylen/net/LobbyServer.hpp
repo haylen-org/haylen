@@ -64,6 +64,9 @@ class LobbyServer final {
 
     // Ends every lobby and lets go of the peers, which ends the connections of their players.
     void close() noexcept;
+    [[nodiscard]] bool isClosed() const noexcept {
+        return closed;
+    }
 
   private:
     // The peer of the server that a player reached and its ID there.

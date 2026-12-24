@@ -5,7 +5,9 @@
 #include <array>
 #include <memory>
 #include <string_view>
+#include <utility>
 
+#include "haylen/core/Connection.hpp"
 #include "haylen/lua/Type.hpp"
 #include "haylen/net/LobbyServer.hpp"
 
@@ -29,7 +31,26 @@ class LobbyServerBinding final {
     static void addFunctions(lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 7> kOptions{"maxLobbies", "maxMembers", "maxLobbiesPerPlayer", "maxRequestsPerSecond", "maxBytesPerSecond", "maxFailedJoinsPerMinute", "maxAddressFailedJoinsPerMinute"};
+    // Holds the server, which works in every frame by itself, and closes it when its owner ends.
+    class Release final : public haylen::core::Connection::Link {
+      public:
+        explicit Release(std::shared_ptr<haylen::net::LobbyServer> target) : server(std::move(target)) {}
+        void disconnect() override {
+            server->close();
+        }
+        [[nodiscard]] bool isConnected() const noexcept override {
+            return !server->isClosed();
+        }
+        void setBlocked(bool) override {}
+        [[nodiscard]] bool isBlocked() const noexcept override {
+            return false;
+        }
+
+      private:
+        std::shared_ptr<haylen::net::LobbyServer> server;
+    };
+
+    static constexpr std::array<std::string_view, 8> kOptions{"maxLobbies", "maxMembers", "maxLobbiesPerPlayer", "maxRequestsPerSecond", "maxBytesPerSecond", "maxFailedJoinsPerMinute", "maxAddressFailedJoinsPerMinute", "owner"};
 
     static int newLobbyServer(lua_State* L);
     static int addPeer(lua_State* L);
