@@ -83,7 +83,7 @@ class TextSession final {
     // Returns the text that a screen reader put in the field, once.
     [[nodiscard]] std::optional<Replacement> takeReplacement(ItemStack::Id id) noexcept;
 
-    // Moves the editing to the next field of the form of the field being edited, or to the next field outside every form, in the order the fields drew, and returns whether there is one.
+    // Moves the editing to the next field of the form of the field being edited, or to the next field outside every form, in the order the fields drew in the last frame, and returns whether there is one.
     [[nodiscard]] bool focusNextField();
 
     // Returns whether the field takes the focus that `focusNextField` moved to it, once.
@@ -311,6 +311,7 @@ class TextSession final {
     [[nodiscard]] bool isOpenedByAHeldPress() const;
     [[nodiscard]] math::Rect2D toFramebuffer(const math::Rect2D& rect) const noexcept;
     void publishVisibleFields();
+    void noteFollowing();
 
     platform::TextInput& input;
     const KeyState& keys;
@@ -336,6 +337,9 @@ class TextSession final {
     std::optional<platform::TextInput::EditCommand> command;
     std::optional<std::string> pasted;
     ItemStack::Id focusTarget = 0;
+
+    // The field that edited in the last frame with the field after it, or 0 for the last one of its form.
+    std::pair<ItemStack::Id, ItemStack::Id> following;
     std::optional<MenuRequest> menuRequest;
     std::optional<EditMenu> editMenu;
     math::Rect2D editMenuArea;

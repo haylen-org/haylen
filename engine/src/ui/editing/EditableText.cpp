@@ -629,7 +629,11 @@ EditableText::Result EditableText::update(Context& context, const math::Rect2D& 
     TextSession& session = context.getBackend().getTextSession();
     platform::TextInput::Options input = options.input;
     input.rowMoves = multiline || leadsList;
-    session.addField(id, bounds, context.getKeyboardLift(), input);
+    const bool enabled = !context.isDisabled();
+    if (enabled) {
+        session.addField(id, bounds, context.getKeyboardLift(), input);
+    }
+
     editing.setOptions({.multiline = multiline, .secret = secret, .maxLength = static_cast<std::size_t>(std::max(0, options.input.maxLength))});
 
     // A value that the system filled in or the owner changed replaces the text, within the length limit of the field, and the field hands back what it keeps of it, such as the spaces that stand for the line breaks of a field of one line.
@@ -663,7 +667,7 @@ EditableText::Result EditableText::update(Context& context, const math::Rect2D& 
     const PointerFrame& pointer = context.getBackend().getPointer();
     const std::optional<math::Vec2> position = pointer.getPosition();
     const std::optional<math::Vec2> menuPoint = hovered && position && pointer.hasBegun(input::MouseButton::Right) && bounds.contains(*position) ? position : std::nullopt;
-    // A press outside the field, a direction or an accept of a gamepad or a remote that leaves it and a focus that moves to another target, such as with Tab, end the editing.
+    // A press outside the field, a direction or an accept of a gamepad or a remote that leaves it, a focus that moves to another target, such as with Tab, and a field that the app disables end the editing.
     const std::optional<math::Vec2> began = pointer.hasAnyBegun() ? position : std::nullopt;
     const TargetId target = context.getFocus().getFocusedTarget();
     const bool pressedOutside = began && !bounds.contains(*began) && !session.isOnEditingControl(*began);
@@ -672,7 +676,7 @@ EditableText::Result EditableText::update(Context& context, const math::Rect2D& 
     bool cancelled = false;
     const std::optional<FocusDirection> left = std::exchange(leaving, std::nullopt);
     const bool finished = std::exchange(finishing, false);
-    if (editingNow && (pressedOutside || left || finished || (target != 0 && target != id))) {
+    if (editingNow && (!enabled || pressedOutside || left || finished || (target != 0 && target != id))) {
         applySteps(context, submitted, cancelled);
         steps.clear();
         note(context, session.takeLastEdit(id, editing, changedThisFrame, now));
@@ -684,7 +688,7 @@ EditableText::Result EditableText::update(Context& context, const math::Rect2D& 
 
     std::optional<EditingPress> pressed = findEditingPress(context, id);
     bool menuStarts = false;
-    if (!editingNow) {
+    if (!editingNow && enabled) {
         const bool activated = context.getFocus().takeActivation(id, true).pressed;
         if (pressed || menuPoint) {
             begin(context, id, bounds, value, true);
@@ -696,7 +700,7 @@ EditableText::Result EditableText::update(Context& context, const math::Rect2D& 
         pressed.reset();
     }
 
-    if (const std::optional<std::pair<std::uint32_t, std::uint32_t>> characters = session.takeSelection(id)) {
+    if (const std::optional<std::pair<std::uint32_t, std::uint32_t>> characters = session.takeSelection(id); characters && enabled) {
         selectForReader(context, id, bounds, value, *characters);
     }
 
@@ -735,6 +739,12 @@ EditableText::Result EditableText::update(Context& context, const math::Rect2D& 
             submitted = submitted || action == platform::TextInput::Action::Submit;
             end(context);
         }
+    }
+
+    // A return key labelled `next` moves the editing to the next field of the form, as the keyboards of phones do, and submits the field that is the last of its form.
+    if (submitted && options.input.returnKey == platform::TextInput::ReturnKey::Next && session.focusNextField()) {
+        submitted = false;
+        end(context);
     }
 
     steps.clear();

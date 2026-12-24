@@ -1,9 +1,11 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <memory>
 #include <optional>
 #include <stdexcept>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -185,6 +187,47 @@ TEST_F(TextSessionTest, MovesTheReturnKeyNextToTheNextFieldOfItsForm) {
     ui.getEngine().handleEvent({.type = platform::Event::Type::TextAction, .textEdit = {.field = search.id}, .textAction = platform::TextInput::Action::Submit});
     ui.frames(3);
     EXPECT_EQ(getInput().getPublished().back().id, visible[3].id);
+}
+
+// The keys that the UI reads itself, as on Windows and Linux, follow the return key of the field too, past a field that is disabled.
+TEST_F(TextSessionTest, MovesTheEnterKeyToTheNextFieldThatTakesText) {
+    // clang-format off
+    auto gui = ui.mount(R"({"kind": "column", "children": [
+        {"kind": "textField", "id": "name", "returnKey": "next"},
+        {"kind": "textField", "id": "code", "enabled": false},
+        {"kind": "textField", "id": "city", "returnKey": "next"}
+    ]})");
+    // clang-format on
+    focus(*gui, "name");
+    ui.key(input::Key::Enter);
+    ui.frames(3);
+    EXPECT_TRUE(ui.isFocused(*gui, "city"));
+    EXPECT_EQ(std::ranges::count(ui.getEventNames(), "name:submit"), 0);
+
+    ui.key(input::Key::Enter);
+    ui.frames(3);
+    EXPECT_EQ(ui.findLastEvent("submit").id, "city");
+}
+
+// A form that disables its fields while it is on its way closes the keyboard, and the same field takes the next tap once it is enabled again.
+TEST_F(TextSessionTest, EndsTheEditingOfAFieldThatTheAppDisables) {
+    ui.getFixture().device().setNativeTextInput(true);
+    auto gui = ui.mount(R"({"kind": "column", "children": [{"kind": "textField", "id": "name", "value": "Ana"}, {"kind": "textEditor", "id": "notes", "height": 200}]})");
+    for (const std::string id : {"name", "notes"}) {
+        focus(*gui, id);
+        ASSERT_TRUE(getInput().isEditing()) << id;
+
+        gui->set(id, {{"enabled", false}});
+        ui.frames(2);
+        EXPECT_FALSE(getInput().isEditing()) << id;
+        EXPECT_EQ(getInput().getVisibleFields().size(), 1U) << id;
+
+        gui->set(id, {{"enabled", true}});
+        ui.frames(2);
+        ui.click(ui.getBounds(*gui, id).getCenter());
+        ui.frames(2);
+        EXPECT_TRUE(getInput().isEditing()) << id;
+    }
 }
 
 // A right click opens the edit menu of the system at the pointer and starts the editing of the field, and a secret field offers only paste and select all, since it hands nothing to the clipboard. The menu hides once the editing ends.

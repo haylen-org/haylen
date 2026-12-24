@@ -429,20 +429,27 @@ text::Editing::Command TextSession::toCommand(platform::TextInput::EditCommand c
     return text::Editing::Command::SelectAll;
 }
 
-// The fields of a form follow each other in the order they drew, and so do the fields outside every form.
 bool TextSession::focusNextField() {
+    if (active == 0 || following.first != active || following.second == 0) {
+        return false;
+    }
+
+    focusTarget = following.second;
+    return true;
+}
+
+// The fields of a form follow each other in the order they drew, and so do the fields outside every form.
+void TextSession::noteFollowing() {
+    following = {active, 0};
     const auto current = std::ranges::find(fields, active, &Entry::id);
     if (current == fields.end()) {
-        return false;
+        return;
     }
 
     const auto next = std::find_if(current + 1, fields.end(), [this](const Entry& entry) { return entry.form == form; });
-    if (next == fields.end()) {
-        return false;
+    if (next != fields.end()) {
+        following.second = next->id;
     }
-
-    focusTarget = next->id;
-    return true;
 }
 
 bool TextSession::takeFocus(ItemStack::Id id) noexcept {
@@ -585,6 +592,7 @@ void TextSession::publish() {
         }
     }
 
+    noteFollowing();
     if (onWindow) {
         publishVisibleFields();
     }

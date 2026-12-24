@@ -749,11 +749,12 @@ void TextEditor::render(Context& context, const math::Rect2D& bounds) {
     editingNow = context.getItems().getActive() == editorId;
     TextSession& session = context.getBackend().getTextSession();
     const platform::TextInput::Options input{.keyboard = platform::TextInput::Keyboard::Multiline, .capitalization = platform::TextInput::Capitalization::None, .autocorrect = false, .choosing = isChoosing(), .rowMoves = true};
-    if (!readOnly) {
+    const bool enabled = !context.isDisabled();
+    if (!readOnly && enabled) {
         session.addField(editorId, bounds, context.getKeyboardLift(), input, true);
     }
 
-    // A press on the editor, a right click, the navigation or the app start the editing, and a press anywhere else or a focus that moves to another target ends it.
+    // A press on the editor, a right click, the navigation or the app start the editing, and a press anywhere else, a focus that moves to another target or an app that disables the editor ends it.
     const Component* node = context.getDrawingNode();
     const bool pointed = node != nullptr && node->getPointerState().getHoveredPart() == editorId;
     if (pointed) {
@@ -766,7 +767,7 @@ void TextEditor::render(Context& context, const math::Rect2D& bounds) {
     const std::optional<math::Vec2> began = pointer.hasAnyBegun() ? position : std::nullopt;
     const TargetId target = context.getFocus().getFocusedTarget();
     const bool pressedOutside = began && !bounds.contains(*began) && !session.isOnEditingControl(*began) && !holdsPoint(*began);
-    if (editingNow && (pressedOutside || (target != 0 && target != editorId))) {
+    if (editingNow && (!enabled || pressedOutside || (target != 0 && target != editorId))) {
         // The keys and the text that came before it in the frame still reach the document.
         applySteps(context);
         steps.clear();
@@ -775,7 +776,7 @@ void TextEditor::render(Context& context, const math::Rect2D& bounds) {
     }
 
     std::optional<EditableText::EditingPress> pressed = EditableText::findEditingPress(context, editorId);
-    if (!editingNow) {
+    if (!editingNow && enabled) {
         const bool activated = context.getFocus().takeActivation(editorId, true).pressed;
         if (pressed || menuPoint) {
             begin(context, editorId, bounds, true);
