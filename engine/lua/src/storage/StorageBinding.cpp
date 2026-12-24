@@ -32,7 +32,7 @@
 #include "haylen/storage/StoragePlugin.hpp"
 #include "haylen/storage/StoredJson.hpp"
 #include "haylen/storage/UserStorage.hpp"
-#include "storage/WriteFailures.hpp"
+#include "storage/StorageFailures.hpp"
 
 namespace haylen::lua::storage {
 
@@ -120,7 +120,7 @@ template <StorageBinding::Target Where> int StorageBinding::writeText(lua_State*
     const Located located = locate(L, Where);
     const auto path = lua::Stack::read<std::string_view>(L, located.first);
     const auto text = lua::Stack::read<std::string_view>(L, located.first + 1);
-    WriteFailures::run([&] { located.storage.writeText(path, text); });
+    StorageFailures::run([&] { located.storage.writeText(path, text); });
     return 0;
 }
 
@@ -135,7 +135,7 @@ template <StorageBinding::Target Where> int StorageBinding::writeJson(lua_State*
     const Located located = locate(L, Where);
     const std::string_view path = lua::Stack::read<std::string_view>(L, located.first);
     const std::string text = readStorable(L, located.first + 1).dump(2);
-    WriteFailures::run([&] { located.storage.writeText(path, text); });
+    StorageFailures::run([&] { located.storage.writeText(path, text); });
     return 0;
 }
 
@@ -184,10 +184,7 @@ int StorageBinding::group(lua_State* L) {
 
 void StorageBinding::migrate(lua_State* L, const std::string& slot, int fromVersion) {
     const int target = getSaveSlots(L).getVersion();
-    if (fromVersion > target) {
-        throw std::runtime_error(std::format("The save slot \"{}\" has version {}, which is newer than the version {} this app reads.", slot, fromVersion, target));
-    }
-
+    StorageFailures::run([&] { haylen::storage::SaveSlots::requireKnownVersion(slot, fromVersion, target); });
     lua_getfield(L, LUA_REGISTRYINDEX, kMigrations);
     const int migrations = lua_gettop(L);
     for (int current = fromVersion; current < target; ++current) {
@@ -271,7 +268,7 @@ int StorageBinding::importSlot(lua_State* L) {
     const haylen::storage::SaveSlots::ImportPolicy policy = readImportPolicy(L, 3, {kImportOptions});
     const auto slot = lua::Stack::read<std::string_view>(L, 1);
     const auto bytes = lua::Stack::read<std::string_view>(L, 2);
-    const bool imported = WriteFailures::run([&] { return getSaveSlots(L).importSlot(slot, bytes, policy); });
+    const bool imported = StorageFailures::run([&] { return getSaveSlots(L).importSlot(slot, bytes, policy); });
     if (imported) {
         getUserStorage(L).flush();
     }
@@ -285,7 +282,7 @@ int StorageBinding::writeSlot(lua_State* L) {
     const haylen::core::Json summary = lua_isnoneornil(L, 3) ? haylen::core::Json::object() : lua::JsonConverter::read(L, 3);
     const auto slot = lua::Stack::read<std::string_view>(L, 1);
     const haylen::core::Json data = lua::JsonConverter::read(L, 2);
-    const haylen::storage::SaveSlots::Info written = WriteFailures::run([&] { return getSaveSlots(L).write(slot, data, summary); });
+    const haylen::storage::SaveSlots::Info written = StorageFailures::run([&] { return getSaveSlots(L).write(slot, data, summary); });
     getUserStorage(L).flush();
     publishWrite(L, written);
     return 0;
@@ -482,7 +479,22 @@ int StorageBinding::readSlotAsync(lua_State* L) {
     };
     // clang-format on
     if (promise.begin(L, 2, "storage.readSlotAsync")) {
-        std::ignore = getSaveSlots(L).readStoredAsync(std::move(slot), answer<std::optional<haylen::storage::SaveSlots::Stored>>(L, promise, pushSlot));
+        // The version is checked here, since a failure inside the push of the value keeps its sentence and not its code.
+        // clang-format off
+        const auto checked = [&saves = getSaveSlots(L), slot, done = answer<std::optional<haylen::storage::SaveSlots::Stored>>(L, promise, pushSlot)](haylen::core::Result<std::optional<haylen::storage::SaveSlots::Stored>> result) {
+            if (result.isOk() && result.getValue()) {
+                const int version = result.getValue()->info.version;
+                const auto known = haylen::core::Result<void>::attempt([&] { haylen::storage::SaveSlots::requireKnownVersion(slot, version, saves.getVersion()); });
+                if (!known.isOk()) {
+                    done(known.getFailure());
+                    return;
+                }
+            }
+
+            done(std::move(result));
+        };
+        // clang-format on
+        std::ignore = getSaveSlots(L).readStoredAsync(slot, checked);
     }
 
     promise.push(L);

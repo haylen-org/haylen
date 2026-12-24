@@ -158,7 +158,7 @@ if game then
 end
 ```
 
-A slot that a newer version of the app wrote raises an error instead of losing what the newer version knows, which matters when a player keeps an old version on one device. A version with no migration that leads on raises an error too, so a forgotten step shows in the first test instead of in the hands of players.
+A slot that a newer version of the app wrote fails every read, write and import with the code `newerVersion` instead of losing what the newer version knows, which matters when a player keeps an old version on one device. The app tells the player to update it, and only `removeSlot` frees such a slot. A version with no migration that leads on raises an error too, so a forgotten step shows in the first test instead of in the hands of players.
 
 ## Copies on other devices
 

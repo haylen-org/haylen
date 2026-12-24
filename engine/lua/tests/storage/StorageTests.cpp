@@ -354,8 +354,12 @@ TEST(StorageTest, RejectsAnAsynchronousReadWhoseVersionOrMigrationFails) {
         require('async').spawn(function()
             local data, message = storage.readSlotAsync('old'):await()
             results[#results + 1] = tostring(data) .. ' ' .. message
-            data, message = storage.readSlotAsync('newer'):await()
+            local newer
+            data, message, newer = storage.readSlotAsync('newer'):await()
             results[#results + 1] = tostring(data) .. ' ' .. message
+            local _, read = pcall(storage.readSlot, 'newer')
+            local _, write = pcall(storage.writeSlot, 'newer', {gold = 0})
+            results[#results + 1] = newer.code .. ' ' .. read.code .. ' ' .. write.code
             done = true
         end)
     )");
@@ -363,6 +367,7 @@ TEST(StorageTest, RejectsAnAsynchronousReadWhoseVersionOrMigrationFails) {
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return tostring(done)") == "true"; })) << "The coroutine that awaits the failed reads goes on.";
     EXPECT_EQ(fixture.lua("return results[1]"), "nil The gold of the old save cannot be read.");
     EXPECT_NE(fixture.lua("return results[2]").find("nil The save slot \"newer\" has version 3, which is newer than the version 2 this app reads."), std::string::npos);
+    EXPECT_EQ(fixture.lua("return results[3]"), "newerVersion newerVersion newerVersion");
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 

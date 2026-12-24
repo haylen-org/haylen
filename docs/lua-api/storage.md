@@ -403,6 +403,8 @@ Keep your other files out of the `saves` folder. The function `storage.listSlots
 
 Writes `data` to the slot with the current time, and replaces what the slot held. The table `summary` is optional and empty by default. A summary that is not a table, or that is a list, raises `A save summary must be a JSON object.`. The engine reports the write with the event [`saveSlotWritten`](#events).
 
+A slot that a newer version of the app wrote stays as it is. The write raises a table with the code `newerVersion`, so an autosave of an older version never replaces a save that it cannot read. Ask the player to update the app, or remove the slot with `storage.removeSlot` to start it over.
+
 ```lua
 local storage = require('haylen.storage')
 
@@ -414,7 +416,7 @@ storage.writeSlot('slot-1', game, {day = game.day, place = 'Beach'})
 
 Returns the data of the slot, or `nil` when the slot does not exist. Data of an older save version first runs through the [migrations](#storageaddmigrationfromversion-migration) up to the version of the app.
 
-- A slot of a newer version raises `The save slot "<slot>" has version <version>, which is newer than the version <version> this app reads.`.
+- A slot of a newer version raises the table `{code, message}` with the code `newerVersion` and the message `The save slot "<slot>" has version <version>, which is newer than the version <version> this app reads.`.
 - A version that no chain of migrations reaches raises `The save slot "<slot>" has version <version> and no migration reaches version <version>.`.
 - A slot without a sound file or backup raises `The save slot "<slot>" is damaged.`.
 
@@ -607,7 +609,7 @@ end)
 
 #### storage.importSlot(slot, bytes, options)
 
-Writes `bytes`, which `storage.exportSlot` returned on some device, as the slot. Returns whether it wrote them. Bytes that are not a whole slot raise `The imported save slot "<slot>" is damaged.`. A slot of a newer [save version](#save-versions-and-migrations) raises `The save slot "<slot>" has version <version>, which is newer than the version <version> this app reads.` and leaves the slot of the device as it is, so a player who has not updated the app yet keeps a save that it reads. Set the save version before the first import. The table `options` is optional.
+Writes `bytes`, which `storage.exportSlot` returned on some device, as the slot. Returns whether it wrote them. Bytes that are not a whole slot raise `The imported save slot "<slot>" is damaged.`. Bytes of a newer [save version](#save-versions-and-migrations) than the one of the app raise a table with the code `newerVersion` and leave the slot of the device as it is, so a player who has not updated the app yet keeps a save that it reads. A slot of the device of a newer version stays too, whatever the policy, until `storage.removeSlot` removes it. Set the save version before the first import. The table `options` is optional.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -1053,7 +1055,7 @@ These messages come from the save slots.
 | `The save slot name "<slot>" must use 1 to 64 letters, digits, dashes or underscores.` | The slot name is empty, too long or has other characters. |
 | `A save summary must be a JSON object.` | The summary is not a table, or it is a list. |
 | `The save slot "<slot>" is damaged.` | The file of the slot and its backup are not valid JSON, nest their lists and objects more than 256 levels deep, lack a field, hold a revision below 0 or a version outside 1 to 2147483647, fail their checksum, or are damaged for a plugin that [encodes the files](../core/storage.md#encoding-the-files). |
-| `The save slot "<slot>" has version <version>, which is newer than the version <version> this app reads.` | A newer version of the app wrote the slot that the app reads, imports or pulls. |
+| `The save slot "<slot>" has version <version>, which is newer than the version <version> this app reads.` | A newer version of the app wrote the slot that the app reads or writes over, or the bytes that it imports or pulls. The failure has the code `newerVersion`. |
 | `The save slot "<slot>" has version <version> and no migration reaches version <version>.` | A step of the migrations is missing. |
 | `The migration from version <version> returned nothing for the save slot "<slot>". Return the data of version <version> from its function.` | The function of a migration ends without `return data`. |
 | `A save version is a whole number from 1.` | The function `storage.setSaveVersion` received a version below 1. |

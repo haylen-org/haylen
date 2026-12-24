@@ -321,11 +321,22 @@ TEST(SaveSlotsTest, MigratesOldSavesOnRead) {
     std::string newer;
     try {
         static_cast<void>(saves.read("slot-2"));
-    } catch (const std::runtime_error& error) {
+    } catch (const SaveSlots::NewerVersionError& error) {
         newer = error.what();
     }
 
     EXPECT_EQ(newer, "The save slot \"slot-2\" has version 3, which is newer than the version 2 this app reads.");
+
+    // An autosave of the older version never replaces what the newer one saved, until the app removes the slot.
+    const std::optional<std::string> older = saves.exportSlot("slot-1");
+    ASSERT_TRUE(older.has_value());
+    EXPECT_THROW(static_cast<void>(saves.write("slot-2", {{"stamina", 1}})), SaveSlots::NewerVersionError);
+    EXPECT_THROW(static_cast<void>(saves.importSlot("slot-2", *older, SaveSlots::ImportPolicy::Replace)), SaveSlots::NewerVersionError);
+    const std::optional<SaveSlots::Stored> kept = saves.readStored("slot-2");
+    ASSERT_TRUE(kept.has_value());
+    EXPECT_EQ(kept->data, (haylen::core::Json{{"stamina", 5}}));
+    EXPECT_TRUE(saves.remove("slot-2"));
+    EXPECT_EQ(saves.write("slot-2", {{"stamina", 1}}).version, 2);
     EXPECT_THROW(saves.setVersion(0), std::invalid_argument);
     EXPECT_THROW(saves.addMigration(0, [](haylen::core::Json data) { return data; }), std::invalid_argument);
 }
@@ -418,7 +429,7 @@ TEST(SaveSlotsTest, KeepsItsSlotWhenTheCopyComesFromANewerVersionOfTheApp) {
     const std::optional<std::string> newer = tablet.exportSlot("slot");
     ASSERT_TRUE(newer.has_value());
 
-    EXPECT_THROW(static_cast<void>(phone.importSlot("slot", *newer, SaveSlots::ImportPolicy::KeepNewer)), std::runtime_error);
+    EXPECT_THROW(static_cast<void>(phone.importSlot("slot", *newer, SaveSlots::ImportPolicy::KeepNewer)), SaveSlots::NewerVersionError);
     EXPECT_EQ(phone.read("slot"), (haylen::core::Json{{"day", 1}}));
 }
 

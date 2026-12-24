@@ -139,6 +139,16 @@ std::optional<SaveSlots::Sound> SaveSlots::findSound(std::string_view slot) cons
     return Sound{.text = std::move(*backup), .saved = std::move(*previous), .recovered = true};
 }
 
+// An older version of the app cannot read what a newer one saved, so it never writes over it, as an autosave would without a word.
+std::optional<SaveSlots::Sound> SaveSlots::findReplaceable(std::string_view slot) const {
+    std::optional<Sound> sound = findSound(slot);
+    if (sound) {
+        requireKnownVersion(slot, sound->saved.at("version").get<int>(), getVersion());
+    }
+
+    return sound;
+}
+
 // A damaged slot falls back to its backup, the file of the write before, and only a slot without a sound copy fails.
 std::optional<SaveSlots::Sound> SaveSlots::readSound(std::string_view slot) const {
     std::optional<Sound> sound = findSound(slot);
@@ -185,7 +195,7 @@ SaveSlots::Info SaveSlots::store(std::string_view slot, const core::Json& data, 
     const std::scoped_lock lock(writing);
 
     // The revision goes on from the copy that a read of the slot takes, so a slot that a write repaired never counts as older than its copy in the cloud.
-    const std::optional<Sound> sound = findSound(slot);
+    const std::optional<Sound> sound = findReplaceable(slot);
     const std::uint64_t revision = sound ? sound->saved.at("revision").get<std::uint64_t>() : 0;
     core::Json saved{{"version", getVersion()}, {"revision", revision + 1}, {"savedAt", clock()}, {"summary", summary}, {"data", data}};
     saved["checksum"] = checksumOf(saved);
@@ -203,9 +213,15 @@ std::optional<SaveSlots::Stored> SaveSlots::readStored(std::string_view slot) co
     return load(slot);
 }
 
+SaveSlots::NewerVersionError::NewerVersionError(std::string_view slot, int saved, int known) : std::runtime_error(std::format("The save slot \"{}\" has version {}, which is newer than the version {} this app reads.", slot, saved, known)) {}
+
+core::Failure SaveSlots::NewerVersionError::getFailure() const {
+    return {.code = std::string(kCode), .message = what()};
+}
+
 void SaveSlots::requireKnownVersion(std::string_view slot, int saved, int known) {
     if (saved > known) {
-        throw std::runtime_error(std::format("The save slot \"{}\" has version {}, which is newer than the version {} this app reads.", slot, saved, known));
+        throw NewerVersionError(slot, saved, known);
     }
 }
 
@@ -304,7 +320,7 @@ bool SaveSlots::importSlot(std::string_view slot, std::string_view bytes, Import
     const std::string path = pathOf(slot);
     requireKnownVersion(slot, imported->at("version").get<int>(), getVersion());
     const std::scoped_lock lock(writing);
-    const std::optional<Sound> sound = findSound(slot);
+    const std::optional<Sound> sound = findReplaceable(slot);
     if (policy == ImportPolicy::KeepNewer && sound) {
         const auto key = [](const core::Json& value) { return std::pair(value.at("revision").get<std::uint64_t>(), value.at("savedAt").get<std::int64_t>()); };
         if (key(*imported) <= key(sound->saved)) {

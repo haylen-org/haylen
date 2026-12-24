@@ -72,6 +72,7 @@ function SaveVersions:describe(slot)
 end
 
 function SaveVersions:writeOld()
+    storage.removeSlot(kSlot)  -- Version 1 never writes over a slot of version 3.
     storage.setSaveVersion(1)
     storage.writeSlot(kSlot, {items = {'axe', 'rope'}, hp = 3}, {title = 'Version 1'})
     self:note('Wrote the slot as ' .. self:describe(kSlot) .. '.')
