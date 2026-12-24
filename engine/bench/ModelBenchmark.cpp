@@ -209,7 +209,7 @@ class ModelBenchmark final {
         BenchmarkTable::measure("Convex hull of the corners of the sphere", 5, [&sphere] { static_cast<void>(MeshTools3D::convexHull(sphere.positions)); });
         BenchmarkTable::measure("Unwrap a lightmap of the small sphere", 3, [&small] { static_cast<void>(MeshTools3D::unwrap(small, {})); });
 
-        const graphics3d::MeshData3D unwrapped = MeshTools3D::unwrap(small, {.resolution = 512});
+        const graphics3d::MeshData3D unwrapped = MeshTools3D::unwrap(small, {.resolution = 512}).mesh;
         std::vector<float> texels(std::size_t{512} * 512 * 4, 0.5F);
         const MeshTools3D::Lightmap lightmap{.width = 512, .height = 512, .texels = texels};
         const std::array quantized{MeshTools3D::InterleavedAttribute{.semantic = graphics3d::MeshData3D::Semantic::Position, .format = graphics3d::MeshData3D::Format::Half}, MeshTools3D::InterleavedAttribute{.semantic = graphics3d::MeshData3D::Semantic::Normal, .format = graphics3d::MeshData3D::Format::Octahedral}, MeshTools3D::InterleavedAttribute{.semantic = graphics3d::MeshData3D::Semantic::Uv0, .format = graphics3d::MeshData3D::Format::Short}};
