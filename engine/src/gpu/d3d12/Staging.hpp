@@ -16,7 +16,6 @@ class Staging final : public MappedReadback::Staging {
     // The copy holds the bytes of the size, in rows that lie `pitch` bytes apart, once the fence reaches the value of its frame.
     Staging(Microsoft::WRL::ComPtr<ID3D12Resource> copy, Microsoft::WRL::ComPtr<ID3D12Fence> frames, std::uint64_t frameValue, std::size_t size, std::size_t pitch) noexcept;
 
-    // A removed device reports every fence value as passed, and its buffers then refuse to map, so the copy fails.
     [[nodiscard]] Status map(MappedReadback::Mapping& mapping) override;
     void unmap() noexcept override;
 
