@@ -4,6 +4,7 @@
 #include <cstring>
 
 #include "3d/graphics/LightLayers3D.hpp"
+#include "3d/graphics/RadianceVolume3D.hpp"
 #include "3d/graphics/ScreenPass3D.hpp"
 #include "3d/graphics/TraceScene3D.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -13,8 +14,8 @@
 
 namespace haylen::graphics3d {
 
-ProbeRays3D::ProbeRays3D(graphics::Device& graphics, const Shaders3D& packages) : device(graphics), shader(packages.get("lightprobes3d")), traceProgram(graphics, shader, "lightprobes3d_trace"), foldProgram(graphics, shader, "lightprobes3d_fold"), moveProgram(graphics, shader, "lightprobes3d_move") {
-    params = device.createBuffer(kMostRuns * kSlotBytes, {.usage = {.uniform = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-probe-rays3d-params", .announcesLoss = false});
+ProbeRays3D::ProbeRays3D(graphics::Device& graphics, const Shaders3D& packages) : device(graphics), shader(packages.get("lightprobes3d")), traceProgram(graphics, shader, "lightprobes3d_trace"), marchProgram(graphics, shader, "lightprobes3d_march"), foldProgram(graphics, shader, "lightprobes3d_fold"), moveProgram(graphics, shader, "lightprobes3d_move") {
+    params = device.createBuffer(kMostSlots * kSlotBytes, {.usage = {.uniform = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-probe-rays3d-params", .announcesLoss = false});
     rays = device.createBuffer(static_cast<std::size_t>(kMostRunRays) * kRayBytes, {.usage = {.storage = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-probe-rays3d", .announcesLoss = false});
 }
 
@@ -25,8 +26,12 @@ bool ProbeRays3D::isReady() const {
     return traceReady && foldReady && moveReady;
 }
 
+bool ProbeRays3D::canMarch() const {
+    return marchProgram.isReady(device);
+}
+
 std::size_t ProbeRays3D::takeSlot(std::span<const std::byte> block) {
-    const std::size_t slot = runs.size() + moves.size();
+    const std::size_t slot = blocks.size() / kSlotBytes;
     blocks.resize((slot + 1) * kSlotBytes);
     std::memcpy(blocks.data() + slot * kSlotBytes, block.data(), block.size());
     return slot;
@@ -37,15 +42,38 @@ void ProbeRays3D::add(const Move& move, gpu::Device::Buffer before, gpu::Device:
     moves.push_back({.before = before, .state = state, .probes = move.counts[0] * move.counts[1] * move.counts[2], .slot = slot});
 }
 
-void ProbeRays3D::add(const Settings& settings, TraceScene3D& scene, gpu::Device::Image sky, gpu::Device::Buffer state) {
+void ProbeRays3D::add(const Settings& settings, TraceScene3D& scene, const RadianceVolume3D* volume, gpu::Device::Image sky, gpu::Device::Buffer state) {
     const int probes = settings.run[1];
     const std::size_t slot = takeSlot(std::as_bytes(std::span(&settings, 1)));
-    runs.push_back({.scene = &scene, .sky = sky, .state = state, .rays = probes * settings.counts[3], .probes = probes, .slot = slot});
+    std::size_t volumeSlot = slot;
+    if (volume != nullptr) {
+        const ViewEffect3D::Voxels::Block block = volume->makeBlock(scene.getOrigin());
+        volumeSlot = takeSlot(std::as_bytes(std::span(&block, 1)));
+    }
+
+    runs.push_back({.scene = &scene, .volume = volume, .sky = sky, .state = state, .rays = probes * settings.counts[3], .probes = probes, .slot = slot, .volumeSlot = volumeSlot});
 }
 
 void ProbeRays3D::upload() {
-    if (!runs.empty() || !moves.empty()) {
-        device.writeBuffer(params, 0, std::span(blocks).first((runs.size() + moves.size()) * kSlotBytes));
+    if (!blocks.empty()) {
+        device.writeBuffer(params, 0, blocks);
+    }
+}
+
+void ProbeRays3D::bindScene(const Run& run, gpu::Device::ComputeBindings& bindings) const {
+    run.scene->bind(bindings);
+    bindings.storageBuffers[kHeldSlot] = run.state;
+}
+
+void ProbeRays3D::bindVolume(const Run& run, gpu::Device::ComputeBindings& bindings) const {
+    const ViewEffect3D::Voxels voxels = run.volume->getVoxels(run.scene->getOrigin());
+    bindings.uniformBuffers[ViewEffect3D::Voxels::kBlockSlot] = {.buffer = params.getGpuBuffer(), .offset = run.volumeSlot * kSlotBytes};
+    bindings.samplers[ViewEffect3D::Voxels::kSamplerSlot] = voxels.sampler;
+    std::ranges::copy(voxels.smaller, bindings.textures.begin() + ViewEffect3D::Voxels::kSmallerSlot);
+    for (std::size_t level = 0; level < ViewEffect3D::Voxels::kLevels; ++level) {
+        const RadianceVolume3D::Images& images = run.volume->getImages(static_cast<int>(level));
+        bindings.textures[kSurfacesSlot + level] = images.surfaces.get();
+        bindings.textures[kNormalsSlot + level] = images.normals.get();
     }
 }
 
@@ -55,7 +83,9 @@ void ProbeRays3D::trace(graphics::FrameComposer& composer) {
     }
 
     for (const Run& run : runs) {
-        run.scene->renderTextures();
+        if (run.volume == nullptr) {
+            run.scene->renderTextures();
+        }
     }
 
     gpu::Device& gpu = device.getGpu();
@@ -75,13 +105,12 @@ void ProbeRays3D::trace(graphics::FrameComposer& composer) {
     for (const Run& run : runs) {
         const gpu::Device::BufferRange block{.buffer = params.getGpuBuffer(), .offset = run.slot * kSlotBytes};
         gpu::Device::ComputeBindings bindings;
-        run.scene->bind(bindings);
+        run.volume != nullptr ? bindVolume(run, bindings) : bindScene(run, bindings);
         bindings.uniformBuffers[0] = block;
-        bindings.storageBuffers[kHeldSlot] = run.state;
         bindings.storageBuffers[kRaysSlot] = rays.getGpuBuffer();
         bindings.textures[0] = run.sky.isValid() ? run.sky : white;
         bindings.samplers[0] = sampler;
-        gpu.applyComputePipeline(traceProgram.getPipeline(device));
+        gpu.applyComputePipeline((run.volume != nullptr ? marchProgram : traceProgram).getPipeline(device));
         gpu.applyComputeBindings(bindings);
         gpu.dispatch((run.rays + kRayGroup - 1) / kRayGroup, 1, 1);
 

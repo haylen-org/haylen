@@ -463,7 +463,7 @@ camera.samples = nil
 
 ## Effects
 
-The `effects` of a camera name the effects of the screen that its views run on their surfaces before they light themselves, in order, such as `ambientOcclusion`, `contactShadows`, `screenReflections` and `screenGlobalIllumination`, which the [post-processing guide](post-processing.md#effects-of-the-screen) explains. A camera with effects cannot take an `obliquePlane`, whose plane bends the depth that the effects read distances from.
+The `effects` of a camera name the effects of the screen that its views run on their surfaces before they light themselves, in order, such as `ambientOcclusion`, `contactShadows`, `screenReflections`, `screenGlobalIllumination` and `voxelGlobalIllumination`, which the [post-processing guide](post-processing.md#effects-of-the-screen) explains. A camera with effects cannot take an `obliquePlane`, whose plane bends the depth that the effects read distances from.
 
 ```lua
 local m = require('haylen.math')

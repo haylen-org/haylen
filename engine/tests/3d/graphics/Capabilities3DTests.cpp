@@ -75,15 +75,15 @@ TEST_F(Capabilities3DTest, TellsWhatTheViewsOfEachDeviceDraw) {
             capabilities.maxFragmentStorageBuffers = 0;
             capabilities.compute = false;
             capabilities.multisampledTextures = false;
-        }, .reduced = {{Kind::SampleResolve, fallback}, {Kind::Caustics, none}, {Kind::VariableRateShading, none}, {Kind::VolumetricFog, fallback}, {Kind::FogVolumes, fallback}, {Kind::LightProbeGridRays, fallback}, {Kind::PathTracing, none}, {Kind::VolumetricClouds, fallback}}},
+        }, .reduced = {{Kind::SampleResolve, fallback}, {Kind::Caustics, none}, {Kind::VariableRateShading, none}, {Kind::VolumetricFog, fallback}, {Kind::FogVolumes, fallback}, {Kind::LightProbeGridRays, fallback}, {Kind::PathTracing, none}, {Kind::VolumetricClouds, fallback}}, .missingEffects = {"voxelGlobalIllumination"}},
         {.name = "no half floats", .limit = [](Device::Capabilities& capabilities) {
             capabilities.getFormat(Format::Rgba16Float).render = false;
             capabilities.getFormat(Format::Rgba16Float).blend = false;
             capabilities.getFormat(Format::Rgba16Float).mipmaps = false;
-        }, .reduced = {{Kind::ColorFormat, fallback}, {Kind::Environment, none}, {Kind::ReflectionProbes, none}, {Kind::LightProbeGrids, none}, {Kind::LightProbeGridRays, none}, {Kind::Transparency, fallback}, {Kind::Splats, fallback}, {Kind::ShadowFilter, fallback}, {Kind::ShadowTransmittance, none}, {Kind::Caustics, none}, {Kind::VariableRateShading, none}, {Kind::VolumetricClouds, none}}, .missingEffects = {"screenReflections"}},
+        }, .reduced = {{Kind::ColorFormat, fallback}, {Kind::Environment, none}, {Kind::ReflectionProbes, none}, {Kind::LightProbeGrids, none}, {Kind::LightProbeGridRays, none}, {Kind::Transparency, fallback}, {Kind::Splats, fallback}, {Kind::ShadowFilter, fallback}, {Kind::ShadowTransmittance, none}, {Kind::Caustics, none}, {Kind::VariableRateShading, none}, {Kind::VolumetricClouds, none}}, .missingEffects = {"screenReflections", "voxelGlobalIllumination"}},
         {.name = "no sampled depth", .limit = [](Device::Capabilities& capabilities) {
             limitDepths(capabilities, [](Device::FormatSupport& support) { support.sample = false; });
-        }, .reduced = {{Kind::Transmission, none}, {Kind::TransmissionBlur, none}, {Kind::Outlines, none}, {Kind::Shadows, none}, {Kind::ShadowAtlas, none}, {Kind::ShadowEdges, none}, {Kind::ShadowFilter, none}, {Kind::ShadowTransmittance, none}, {Kind::ScreenShadows, none}, {Kind::Caustics, none}, {Kind::Anchors, fallback}, {Kind::SceneDepth, none}, {Kind::VariableRateShading, none}, {Kind::VolumetricClouds, fallback}}, .missingEffects = {"ambientOcclusion", "contactShadows", "screenReflections", "screenGlobalIllumination"}},
+        }, .reduced = {{Kind::Transmission, none}, {Kind::TransmissionBlur, none}, {Kind::Outlines, none}, {Kind::Shadows, none}, {Kind::ShadowAtlas, none}, {Kind::ShadowEdges, none}, {Kind::ShadowFilter, none}, {Kind::ShadowTransmittance, none}, {Kind::ScreenShadows, none}, {Kind::Caustics, none}, {Kind::Anchors, fallback}, {Kind::SceneDepth, none}, {Kind::VariableRateShading, none}, {Kind::VolumetricClouds, fallback}}, .missingEffects = {"ambientOcclusion", "contactShadows", "screenReflections", "screenGlobalIllumination", "voxelGlobalIllumination"}},
         {.name = "broken comparisons", .limit = [](Device::Capabilities& capabilities) {
             capabilities.depthReadsBesideComparisons = false;
         }, .reduced = {{Kind::Transmission, none}, {Kind::TransmissionBlur, none}, {Kind::Shadows, none}, {Kind::ShadowAtlas, none}, {Kind::ShadowEdges, none}, {Kind::ShadowFilter, none}, {Kind::ShadowTransmittance, none}, {Kind::Caustics, none}}},

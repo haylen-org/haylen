@@ -61,6 +61,12 @@ class TraceScene3D final {
         std::uint64_t digest = 0;
     };
 
+    // An instance of the scene, or a copy of a batch, by the box that it fills, with a digest of everything that tells how its surfaces look, so whatever a reader made of them stands while the digest does.
+    struct Surface {
+        math::Box3D box{};
+        std::uint64_t digest = 0;
+    };
+
     // The vectors of the record of a light.
     static constexpr std::size_t kLightVectors = 5;
 
@@ -117,6 +123,17 @@ class TraceScene3D final {
     [[nodiscard]] std::uint64_t getRevision() const noexcept {
         return revision + textures.getRevision();
     }
+
+    // Grows with every change of the textures of the scene, whose colors the digests of the surfaces leave out.
+    [[nodiscard]] std::uint64_t getTexturesRevision() const noexcept {
+        return textures.getRevision();
+    }
+
+    // Grows with every change of the list of the surfaces, which `getSurfaces` returns for a scene that stands.
+    [[nodiscard]] std::uint64_t getSurfacesRevision() const noexcept {
+        return revision;
+    }
+    [[nodiscard]] std::span<const Surface> getSurfaces();
 
     // The lights of a view, by the place of its list in the last update, for a scene that stands.
     [[nodiscard]] const Lights& getLights(std::size_t list) const noexcept {
@@ -203,12 +220,22 @@ class TraceScene3D final {
         std::uint32_t entry = 0;
         std::uint32_t flags = 0;
         std::uint32_t layers = 0;
+        std::uint32_t place = 0;
+        std::uint64_t content = 0;
+    };
+
+    // An instance of the tree by its place in the world, with the digest of its surface besides its materials.
+    struct Placed {
+        math::Box3D box{};
+        std::uint64_t digest = 0;
+        std::uint32_t place = 0;
     };
 
     // The tree of the world with its instances in the order of its leaves.
     struct Tree {
         std::vector<Words> nodes{};
         std::vector<Words> places{};
+        std::vector<Placed> placed{};
         int depth = 0;
     };
 
@@ -223,13 +250,14 @@ class TraceScene3D final {
         std::vector<Role> roles{};
     };
 
-    // The scene that takes the place of the one that stands once the buffers hold all of it: its list, whose instances have their places once the content of every mesh came, its region of the buffers, and its tree with the vectors of it that the buffers hold.
+    // The scene that takes the place of the one that stands once the buffers hold all of it: its list, whose instances have their places once the content of every mesh came, its region of the buffers, its tree with the vectors of it that the buffers hold, and the instances of that tree once they hold all of it.
     struct Draft {
         Listing list{};
         bool placed = false;
         std::size_t region = 0;
         std::optional<Tree> tree{};
         std::size_t written = 0;
+        std::vector<Placed> surfaces{};
         bool uploaded = false;
     };
 
@@ -290,6 +318,7 @@ class TraceScene3D final {
     [[nodiscard]] bool fits(const Extent& extent) const noexcept;
     void placeInstances(const RenderWorld3D& world, const Listing& list, std::size_t instanceCount);
     [[nodiscard]] static Tree buildTree(std::span<const Instance> instances);
+    [[nodiscard]] static std::uint64_t digest(const Instance& instance) noexcept;
 
     // Writes as much of the tree of the world and then of the meshes as a frame takes.
     void upload();
@@ -343,6 +372,7 @@ class TraceScene3D final {
 
     // The scene that the buffers hold, or the last one that the device refused, and the next one.
     Listing shown;
+    std::vector<Placed> shownPlaces;
     std::optional<Draft> draft;
     bool standing = false;
 
@@ -358,6 +388,11 @@ class TraceScene3D final {
     std::vector<std::uint8_t> named;
     Upload uploading;
     std::vector<Words> scratch;
+
+    // The surfaces of the scene that stands, as of a revision.
+    std::vector<Surface> shownSurfaces;
+    std::vector<std::uint64_t> materialDigests;
+    std::uint64_t surfacesRevision = 0;
 
     std::vector<Words> entryRecords;
     std::vector<LightList> lightLists;

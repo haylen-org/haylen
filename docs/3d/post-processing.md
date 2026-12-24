@@ -586,7 +586,7 @@ Each effect reads the G-buffer and writes the light of the screen of the view, w
 - The image of reflections keeps the light that the surfaces mirror, which replaces their reflection of the sky by the share that the effect found.
 - The image of indirect light keeps the light that other surfaces bounce onto each pixel, which the surfaces add to their diffuse light, taking the light of the sky only for the share that found nothing.
 
-The screen comes first. Where another effect of the camera writes reflections or indirect light too, the `screenReflections` and the `screenGlobalIllumination` draw what they found over it and leave it the rest, while an [effect material](#effects-of-an-app) replaces what the effects before it wrote.
+The screen comes first. Where another effect of the camera writes reflections or indirect light too, the `screenReflections` and the `screenGlobalIllumination` draw what they found over it and leave it the rest. The `voxelGlobalIllumination` fills only the share that the effects of the screen left. These three give the same image in every order that the camera names them, while an [effect material](#effects-of-an-app) replaces what the effects before it wrote.
 
 The lit surfaces of a view whose effects write the light of its screen read all three images at their pixel, through programs of their own, while a view without such effects keeps the programs that read none. An image that no effect of the view writes is an image of one black texel in its place, so a view with ambient occlusion alone pays two more reads of one texel that stays in the cache for each lit pixel, and no image of the size of the view. Blended and transmissive surfaces stay out of the G-buffer, so the images tell of the surface behind them, and they take the light of the sky and of the lights without the occlusion, the contact shadows and the reflections of the screen.
 
@@ -606,6 +606,7 @@ The 3D renderer runs on the modern tier on devices whose vertex and fragment sta
 | `contactShadows` | Rays with their history. | Rays with their history, and rays whose steps keep their places where the device draws no half floats. |
 | `screenReflections` | Rays with their history. | Rays with their history, and `unsupported` where the device draws no half floats. |
 | `screenGlobalIllumination` | Rays with their history. | `fallback`: the surfaces take the light of the sky alone. |
+| `voxelGlobalIllumination` | Cones with their history, and `unsupported` where a compute program reads fewer than eight storage buffers or the device writes no images of half floats from it. | `unsupported`: the surfaces keep the light of the sky, the probes and the light maps. |
 
 ### Ambient occlusion
 
@@ -646,6 +647,45 @@ local mirror = graphics3d.newScreenReflections({distance = 30, maxRoughness = 0.
 graphics3d.addEffect('longReflections', mirror)
 print(graphics3d.tier(), graphics3d.newScreenGlobalIllumination():support().state)
 ```
+
+### Global illumination of the voxels
+
+The effects of the screen find only the light of what the view sees. The global illumination of the voxels also finds the light of what lies behind the camera, around a corner or outside the view. A voxel is a small cube of space. The renderer keeps a volume of voxels around the camera, and each voxel near a surface holds the light that this surface sends out: what it glows, and what it throws back from the lamps, the sky and the other surfaces. The effect sends cones from each pixel through this volume, three over the hemisphere for the indirect light and one along the reflection, and gathers the light that they meet.
+
+The effect is off until a camera names it. A panel that glows then lights the next room through the open door, and its light leaves when the panel leaves:
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+camera.effects = {'ambientOcclusion', 'voxelGlobalIllumination'}
+
+local detailed = graphics3d.newVoxelGlobalIllumination({voxelSize = 0.125, distance = 30})
+graphics3d.addEffect('detailedIllumination', detailed, {owner = self})
+print(detailed:support().state)
+```
+
+The volume has four levels around the camera. The voxels of the first level are `voxelSize` meters wide, 0.25 by default, and those of each next level are twice as wide. Two values of the [quality](rendering.md#quality) set its price:
+
+- `voxels.resolution` is the count of voxels along the width of each level, whose height has half as many. With 96 voxels of 0.25 meters, the first level is 24 meters wide and 12 meters high, and the last one 192 and 96 meters. The volume takes about 9 MiB of memory with 64 voxels, 29 MiB with 96 and 69 MiB with 128. Views of one world whose cameras stand close together share one volume.
+- `voxels.blocksPerFrame` is the most blocks of 8 by 8 by 8 voxels whose surfaces change in one frame. Only the blocks around something that moved change, and those that enter while the camera moves. Four times as many blocks take their light anew in a frame.
+
+These rules hold for the volume:
+
+- **It counts the light once.** The cones give a surface its indirect light with a share, how much of the hemisphere they found covered. This light replaces the light of the sky, the [light probes](light-probes.md) and the light maps for that share, and the surface keeps theirs for the rest. A surface that has both a live grid and the volume therefore takes the volume where its cones met surfaces and the grid elsewhere.
+- **It never grows without an end.** A surface throws back at most nine tenths of the light that falls on it, so a closed white room settles at no more than ten times the light of its lamps.
+- **A lamp that goes out leaves it.** The blocks with surfaces take their light one after another, and a round takes as many frames as those blocks divided by four times `voxels.blocksPerFrame`, rounded up. The direct light of the lamp leaves in the first round and its bounces fade over the next ones, and the volume rests after 32 rounds. A room of 100 such blocks at the default of 32 rests after 32 frames, and a street of 1500 after 384. The history of the effect fades over its own frames on top of that.
+- **A still world costs no more light.** Once the volume rests and the view holds still, no block changes and the effect keeps its result.
+- **The first frame is whole.** The volume takes four times the blocks until the app shows its first complete frame, and the splash screen waits until every block has its surfaces and four rounds of light.
+
+A mirror shows the voxels as blocks. The reflections of the volume therefore fade below the roughness of `roughnessFade`, 0.2 by default, down to nothing on a perfect mirror, which keeps the [reflection probes](reflection-probes.md) and the sky. Set `roughnessFade` to 0 to keep the reflections of the volume on every surface, such as in a room without a reflection probe, whose smooth floor would otherwise mirror the sky through its walls. A surface takes its reflections in this order: the screen, the volume, the reflection probes and the sky.
+
+Know these limits before you use it:
+
+- **Light goes through a wall that is thinner than a voxel.** One voxel then holds both sides of the wall. Build the wall at least as thick as `voxelSize`, or make `voxelSize` smaller, which makes every level smaller too. The levels farther away have larger voxels, so the same wall may leak at a distance. A [live grid of light probes](light-probes.md#grids-that-follow-their-world) in the room does not leak through thin walls.
+- Skinned characters, meshes with morph targets, particles, sprites, texts and the materials that [no path sees](path-tracing.md#what-the-usual-drawing-keeps) take the light and throw none back.
+- The volume holds the instances of every layer, also those that the camera leaves out, and each lamp of the view lights all of them, whatever its own `layers` name.
+
+A live grid with several levels reads the same volume, as the [guide of the light probes](light-probes.md#a-grid-around-the-player) explains.
 
 ### Effects of an app
 
@@ -724,9 +764,9 @@ A material with a denoiser stops measuring once a still view gathered every patt
 
 ### Effects of plugins
 
-The renderer offers the effects by name. It offers the built-in ones as `ambientOcclusion`, `contactShadows`, `screenReflections` and `screenGlobalIllumination`, and an app or a plugin adds more with `addEffect`, the same way, so an effect of a plugin reads the same G-buffer and writes the same images as the built-in ones. An effect added with an owner leaves with it, and a camera that names an effect that nobody added raises `No effect of 3D views has the name "<name>". Add the effect with "addEffect" before a camera names it.` A camera with an `obliquePlane` cannot take effects, since the oblique plane bends the depth that the effects read distances from. A device that samples no depth image of the format of the views runs none of these effects, so its views draw without them, and the log says why once for each effect.
+The renderer offers the effects by name. It offers the built-in ones as `ambientOcclusion`, `contactShadows`, `screenReflections`, `screenGlobalIllumination` and `voxelGlobalIllumination`, and an app or a plugin adds more with `addEffect`, the same way, so an effect of a plugin reads the same G-buffer and writes the same images as the built-in ones. An effect added with an owner leaves with it, and a camera that names an effect that nobody added raises `No effect of 3D views has the name "<name>". Add the effect with "addEffect" before a camera names it.` A camera with an `obliquePlane` cannot take effects, since the oblique plane bends the depth that the effects read distances from. A device that samples no depth image of the format of the views runs none of these effects, so its views draw without them, and the log says why once for each effect.
 
-A plugin writes an effect in C++ as a `graphics3d::ViewEffect3D`. It tells how it runs on the tier and the capabilities of the device, what it reads of a view, the motion and the light of the frame before, and the images it writes. Its `render` receives the G-buffer, the matrices of the view in this frame and the one before, the numbers that place its pixels, the images of the light of the screen and the lights with contact shadows, draws its passes through the frame composer and returns `true` while its images still change in a view that holds still. The `written` of the view names the images that the effects before it wrote in this frame. The light there is premultiplied by its share in the alpha, so an effect that keeps the image and blends goes over it or fills the share that is left. Its `getTileChanges` lists, as sentences, what it draws differently in the tiles of a [large capture](rendering.md#captures). Its programs read the G-buffer with the functions of `haylen/3d/view3d.glsl` of the [shader library](../graphics/shaders.md), which unfold the normals and turn a pixel and its depth into a point in the space of the camera on every graphics API, with reversed or logarithmic depth, and a `Denoiser3D` of its own gathers its samples, whose `upsample` brings an image smaller than the view to its size.
+A plugin writes an effect in C++ as a `graphics3d::ViewEffect3D`. It tells how it runs on the tier and the capabilities of the device, what it reads of a view, the motion, the light of the frame before and the volume of voxels around the camera, and the images it writes. Its `render` receives the G-buffer, the matrices of the view in this frame and the one before, the numbers that place its pixels, the images of the light of the screen and the lights with contact shadows, draws its passes through the frame composer and returns `true` while its images still change in a view that holds still. The `written` of the view names the images that the effects before it wrote in this frame. The light there is premultiplied by its share in the alpha, so an effect that keeps the image and blends goes over it or fills the share that is left. An effect that answers a `voxelSize` above 0 in its needs reads the [volume of voxels](#global-illumination-of-the-voxels) in `voxels`, which is null while the volume holds no light yet. Its program pastes the block `haylen_voxels3d` of `haylen/3d/voxels3d.glsl`, whose function `haylen_voxel_cone` gathers the light along a cone, `Voxels::bind` puts the images into the slots of the block, and the numbers of `Voxels::block` go into the slot `Voxels::kBlockSlot`. Effects that ask for different sizes share the volume of the smallest one. Its `getTileChanges` lists, as sentences, what it draws differently in the tiles of a [large capture](rendering.md#captures). Its programs read the G-buffer with the functions of `haylen/3d/view3d.glsl` of the [shader library](../graphics/shaders.md), which unfold the normals and turn a pixel and its depth into a point in the space of the camera on every graphics API, with reversed or logarithmic depth, and a `Denoiser3D` of its own gathers its samples, whose `upsample` brings an image smaller than the view to its size.
 
 ```cpp
 #include <memory>

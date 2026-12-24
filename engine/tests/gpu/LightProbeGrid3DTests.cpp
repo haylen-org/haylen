@@ -294,6 +294,38 @@ TEST_P(GpuLightProbeGrid3DTest, LightsWorldsOfTheirOwnWhereverTheirOriginsAndGri
     }
 }
 
+// A panel glows in one room, and a wall of the next room that no straight line joins to it takes its light around the corner through the volume of voxels: in one view through the cones of the effect, and in another one that names no effect through the wide level of a grid, whose rays go through the same volume. Both views show about the same light, and none of it stays once the panel left.
+TEST_P(GpuLightProbeGrid3DTest, BringsTheLightOfAPanelAroundACornerThroughTheVoxels) {
+    constexpr int kSettledFrames = 128;
+    addBox(*world, {8.0F, 4.0F, 4.0F}, {}, makeMatte({0.7F, 0.7F, 0.7F, 1.0F}), true);
+    addBox(*world, {0.6F, 4.0F, 2.6F}, {0.0F, 0.0F, -0.7F}, makeMatte({0.7F, 0.7F, 0.7F, 1.0F}));
+    const Mesh3D shape = Mesh3D::create(fixture->engine().getGraphics(), Primitives3D::box({.size = {0.1F, 3.0F, 3.0F}}));
+    const MeshInstance3D panel = world->add({.mesh = shape, .materials = {makeMatte({0.5F, 0.5F, 0.5F, 1.0F}, {8.0F, 8.0F, 8.0F, 1.0F})}, .transform = placedAt({-3.85F, 0.0F, 0.0F})});
+    static_cast<void>(world->addLightProbeGrid({.position = {2.0F, 0.0F, 0.0F}, .size = {3.6F, 3.6F, 3.6F}, .counts = {6, 6, 6}, .levels = 2, .update = lighting3d::LightProbeGrid3D::Update::Live}));
+
+    camera.position = {2.4F, 0.0F, 0.5F};
+    const graphics::RenderTarget first = target;
+    useLight();
+    const graphics::RenderTarget second = target;
+    views = {{.world = world, .camera = camera, .target = first}, {.world = world, .camera = camera, .target = second}};
+    views.front().camera.effects = {"voxelGlobalIllumination"};
+    rest();
+    fixture->frames(kSettledFrames);
+    const float probes = getMean(readTargetLight()).x;
+    target = first;
+    const float cones = getMean(readTargetLight()).x;
+    EXPECT_GT(cones, 0.02F);
+    EXPECT_GT(probes, cones * 0.5F);
+    EXPECT_LT(probes, cones * 2.0F);
+
+    world->remove(panel);
+    rest();
+    fixture->frames(kSettledFrames);
+    EXPECT_LT(getMean(readTargetLight()).x, cones * 0.02F);
+    target = second;
+    EXPECT_LT(getMean(readTargetLight()).x, probes * 0.02F);
+}
+
 INSTANTIATE_TEST_SUITE_P(Devices, GpuLightProbeGrid3DTest, ::testing::ValuesIn(test::GpuFixture::getTestedApis()), test::GpuFixture::nameApi);
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(GpuLightProbeGrid3DTest);
 

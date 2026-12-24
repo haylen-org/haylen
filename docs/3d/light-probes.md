@@ -120,6 +120,9 @@ The first level of this grid has a probe for about every meter, and the fourth o
 - Each level fades into the next one over its last cell on every side, and the widest one fades the same way into the ambient light. The option `blendDistance` does nothing. Make the first level large enough that the floor and the walls around the player lie inside its last cell.
 - A view counts each level as one of the 16 grids that it takes, so a grid of 4 levels leaves room for 12 rooms with grids of their own. A grid for a house gives its share before the levels when its `priority` is higher.
 - The rays of a frame go around all the levels, so 4 levels follow a change four times later than one. Raise `lightProbes.raysPerFrame` of the [quality](rendering.md) where the light must follow faster.
+- Where a view of the same world also runs the [global illumination of the voxels](post-processing.md#global-illumination-of-the-voxels), the rays of every level past the first go through the volume of voxels instead of the triangles, as long as the volume holds the whole level. Their price then does not grow with the count of triangles in the world. A ray that leaves the volume sees the sky. The first level always sends its rays through the triangles, so its light stays exact near the player. A grid that takes fewer `captureLayers` than all of them never reads the volume, which holds the instances of every layer.
+
+A surface that has both the grid and that effect takes the light of the voxels for the share that the effect found and the light of the grid for the rest, so nothing counts twice.
 
 A grid that captures the world or gives baked `probes` lights its first level alone, and so does a live grid on a device that traces no rays.
 

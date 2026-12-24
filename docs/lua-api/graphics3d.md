@@ -135,6 +135,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.newContactShadows(options)`](#graphics3dnewcontactshadowsoptions) | New contact shadows | [ContactShadows3D](#contactshadows3d) |
 | [`graphics3d.newScreenReflections(options)`](#graphics3dnewscreenreflectionsoptions) | New reflections of the screen | [ScreenReflections3D](#screenreflections3d) |
 | [`graphics3d.newScreenGlobalIllumination(options)`](#graphics3dnewscreenglobalilluminationoptions) | A new global illumination of the screen | [ScreenGlobalIllumination3D](#screenglobalillumination3d) |
+| [`graphics3d.newVoxelGlobalIllumination(options)`](#graphics3dnewvoxelglobalilluminationoptions) | A new global illumination of the voxels | [VoxelGlobalIllumination3D](#voxelglobalillumination3d) |
 | [`graphics3d.tier()`](#graphics3dtier) | A string | [Effects](#effects) |
 | [`graphics3d.capabilities()`](#graphics3dcapabilities) | A table | [Effects](#effects) |
 | [`graphics3d.addEffect(name, effect, options)`](#graphics3daddeffectname-effect-options) | A `Connection` | [Effects](#effects) |
@@ -1753,6 +1754,7 @@ Returns a table with the quality that the views draw with, which [`graphics3d.se
 | `lights` | integer | The most lights that one view takes, up to [`graphics3d.maxViewLights`](#graphics3dmaxviewlights). |
 | `reflectionProbes` | table | The reflection probes that name no value of their own: `facesPerFrame`, from 1 to 6. |
 | `lightProbes` | table | The grids of light probes that follow their world: `raysPerFrame`, from 1024 to 1048576, the rays that all of them trace together in a frame. |
+| `voxels` | table | The [volumes of voxels](../3d/post-processing.md#global-illumination-of-the-voxels) around the cameras: `resolution`, a multiple of 16 from 32 to 128, the voxels along the width of each level, and `blocksPerFrame`, from 1 to 64, the most blocks whose surfaces change in a frame. |
 | `fog` | table | The grids that the views gather their [volumetric fog](../3d/fog.md#shafts-shadows-and-lamps-in-the-fog) in: `resolution`, the cells in each pixel of the area of a view along both of its sides, from 1/32 to 1/8, whatever the resolution scale, and `slices`, the slices of the distance that the fog reaches, from 32 to 128. |
 | `clouds` | table | The [clouds with a body](../3d/environment.md#clouds-with-a-body): `volumes`, whether they stand in the world or show the flat form of their layer, `resolution`, 1, 0.5 or 0.25, the size of their image against the view, `steps`, from 8 to 256, along the ray of a pixel of that image, and `lightSteps`, from 1 to 16, from each of them toward the sun and the moon. |
 | `antialiasing` | string | The antialiasing that a new camera starts with, empty for none. |
@@ -2082,7 +2084,7 @@ end
 
 ### Effects
 
-The effects of the screen run on the surfaces of a view before they light themselves, in the order that the `effects` of its camera name them, as the [post-processing guide](../3d/post-processing.md#effects-of-the-screen) explains. The renderer offers the built-in ones as `'ambientOcclusion'`, `'contactShadows'`, `'screenReflections'` and `'screenGlobalIllumination'`, each with its default options. Every effect has the method `effect:support()`, which returns how it runs on this device: a table whose `state` is `'supported'`, `'fallback'` where it runs another way, or `'unsupported'` where views leave it out, and whose `reason` says why for the last two.
+The effects of the screen run on the surfaces of a view before they light themselves, in the order that the `effects` of its camera name them, as the [post-processing guide](../3d/post-processing.md#effects-of-the-screen) explains. The renderer offers the built-in ones as `'ambientOcclusion'`, `'contactShadows'`, `'screenReflections'`, `'screenGlobalIllumination'` and `'voxelGlobalIllumination'`, each with its default options. Every effect has the method `effect:support()`, which returns how it runs on this device: a table whose `state` is `'supported'`, `'fallback'` where it runs another way, or `'unsupported'` where views leave it out, and whose `reason` says why for the last two.
 
 #### graphics3d.tier()
 
@@ -2133,7 +2135,7 @@ end
 
 #### graphics3d.addEffect(name, effect, options)
 
-Offers the effect, an `AmbientOcclusion3D`, `ContactShadows3D`, `ScreenReflections3D`, `ScreenGlobalIllumination3D` or an [`EffectMaterial3D`](#effectmaterial3d) of a shader of the app, to the cameras of 3D views under the name and returns the `Connection` that removes it. Another value raises an argument error that names an effect of 3D views. The effect leaves with its owner, and without one it takes the default owner of the code that adds it.
+Offers the effect, an `AmbientOcclusion3D`, `ContactShadows3D`, `ScreenReflections3D`, `ScreenGlobalIllumination3D`, `VoxelGlobalIllumination3D` or an [`EffectMaterial3D`](#effectmaterial3d) of a shader of the app, to the cameras of 3D views under the name and returns the `Connection` that removes it. Another value raises an argument error that names an effect of 3D views. The effect leaves with its owner, and without one it takes the default owner of the code that adds it.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -7607,6 +7609,36 @@ local graphics3d = require('haylen.graphics3d')
 local bounce = graphics3d.newScreenGlobalIllumination({distance = 4})
 graphics3d.addEffect('wideBounce', bounce)
 camera.effects = {'ambientOcclusion', 'wideBounce'}
+```
+
+## VoxelGlobalIllumination3D
+
+A global illumination of the voxels with options of its own, the indirect light and the reflections of the surfaces around the camera, also of those that the view does not see, as the [post-processing guide](../3d/post-processing.md#global-illumination-of-the-voxels) explains. It runs on the modern tier and is `'unsupported'` on the portable tier. The [quality](#graphics3dquality) sets the size and the price of its volume in `voxels`. Its properties read and write, and each takes the check of the options:
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `voxelSize` | number | `0.25` | The size of the smallest voxels in meters, from 0.05 to 4. |
+| `distance` | number | `50` | The farthest a cone travels in meters, above 0. |
+| `roughnessFade` | number | `0.2` | The roughness from 0 to 1 below which the reflections of the voxels fade, where 0 keeps them on every surface. |
+| `history` | number | `0.95` | The share of the history of the cones that each frame keeps, from 0 to 0.98. |
+
+A value that a check refuses raises its sentence:
+
+- `The size of the voxels of the global illumination must be a number of meters from 0.05 to 4.`
+- `The distance of the global illumination of the voxels must be a number of meters above 0.`
+- `The roughness below which the reflections of the voxels fade must be a number from 0 to 1.`
+- `The history of a denoiser must be a share from 0 to 0.98 of the light that each frame keeps.`
+
+### graphics3d.newVoxelGlobalIllumination(options)
+
+Returns a new `VoxelGlobalIllumination3D`, whose options are its properties. An unknown option raises `Unknown option "<key>".`
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local voxels = graphics3d.newVoxelGlobalIllumination({voxelSize = 0.125, roughnessFade = 0})
+graphics3d.addEffect('fineVoxels', voxels)
+camera.effects = {'fineVoxels'}
 ```
 
 ## EffectMaterial3D

@@ -2023,6 +2023,8 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/Quality3D.cpp
     src/3d/graphics/QualityController3D.cpp
     src/3d/graphics/RadialBlur3D.cpp
+    src/3d/graphics/RadianceVolume3D.cpp
+    src/3d/graphics/RadianceVolumes3D.cpp
     src/3d/graphics/RailControl3D.cpp
     src/3d/graphics/ReflectionProbeComponent3D.cpp
     src/3d/graphics/ReflectionProbes3D.cpp
@@ -2109,6 +2111,8 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/VolumeTransfer3D.cpp
     src/3d/graphics/VertexCodec3D.cpp
     src/3d/graphics/ViewLight3D.cpp
+    src/3d/graphics/VoxelBlocks3D.cpp
+    src/3d/graphics/VoxelGlobalIllumination3D.cpp
     src/3d/graphics/Water3D.cpp
     src/3d/graphics/WaterCaustics3D.cpp
     src/3d/graphics/WaterDetail3D.cpp
@@ -2469,6 +2473,7 @@ if(HAYLEN_PLUGIN_GRAPHICS3D)
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/tracetextures3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/lightprobes3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/lightmapbake3d.glsl")
+  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/voxels3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/resolve3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/occlusion3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/denoise3d.glsl")

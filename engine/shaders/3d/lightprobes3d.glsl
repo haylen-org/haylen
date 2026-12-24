@@ -1,4 +1,4 @@
-// The programs of the grids of light probes that follow their world. `lightprobes3d_trace` sends rays from each probe through the scene of its world and lights what they meet with the lights, with what it sends out itself and with the light that the grid gathered before, so the light goes around one more corner in every pass. `lightprobes3d_fold` folds the light and the distances of the rays into the state of the probes, `lightprobes3d_move` brings the light along when a grid moves, and `lightprobes3d_light` and `lightprobes3d_sight` draw that state into the pages that every surface reads.
+// The programs of the grids of light probes that follow their world. `lightprobes3d_trace` sends rays from each probe through the scene of its world and lights what they meet with the lights, with what it sends out itself and with the light that the grid gathered before, so the light goes around one more corner in every pass. `lightprobes3d_march` sends the rays of the wide levels of a grid through the volume of voxels of a view instead, whose light already went around the corners, so their price stays the same however large the world is. `lightprobes3d_fold` folds the light and the distances of the rays into the state of the probes, `lightprobes3d_move` brings the light along when a grid moves, and `lightprobes3d_light` and `lightprobes3d_sight` draw that state into the pages that every surface reads.
 // A trace reads eight storage buffers, the most that a device promises. A program that needs a ninth reads the light and the distances of the grid from the pages, which hold them too, instead of the state.
 @include haylen/screen.glsl
 @include haylen/tone.glsl
@@ -8,6 +8,8 @@
 @include haylen/3d/pathmaterial3d.glsl
 @include haylen/3d/pathlight3d.glsl
 @include haylen/3d/probegrid3d.glsl
+@include haylen/3d/view3d.glsl
+@include haylen/3d/voxels3d.glsl
 
 @block lightprobes3d_grid
 // The sky and the lights of the paths of `haylen/3d/pathlight3d.glsl`, where the third number of the sky is the mip level that the rays read, the three axes of the grid with the distance along the normal at which a surface reads the light, 1 over the blend distance and whether the light that the probes hold counts yet, the half of the size of its first level, its counts with the rays of a probe, the turn of the rays of the pass as a quaternion, the shares that the pass gives the light that feeds the next pass and the light that shows, and whether a jump of the light raises the second, the color behind the surfaces of a world without a sky with the distance in meters that a ray reaches, the first probe of the dispatch in the order of its level in the state with their count, the root of the tree of the world and the layers that the grid sees, the number of the pass with the level of the dispatch and the count of the levels, the middle of each level with the place in the state where its axes start as one number, and the light around the grid as the harmonics of its illuminance.
@@ -80,9 +82,31 @@ vec3 grid_ray(int ray) {
 }
 @end
 
+@block lightprobes3d_ray
+// The ray of an invocation, as the level and the number of its probe there and its number among the rays of the probe, and the place where it starts.
+vec3 probe_find_ray(int index, out int level, out int probe, out int ray) {
+    level = grid_pass.y;
+    probe = grid_run.x + index / grid_counts.w;
+    ray = index % grid_counts.w;
+    ivec3 place = ivec3(probe % grid_counts.x, probe / (grid_counts.x * grid_counts.z), (probe / grid_counts.x) % grid_counts.z) - grid_start(level);
+    place += grid_counts.xyz * ivec3(lessThan(place, ivec3(0)));
+    return grid_levels[level].xyz + grid_to_world(vec3(place) * grid_cell(level) - grid_level_size(level));
+}
+
+// The light that comes back along a ray, or none for a number past the range of floats, which would stay in the light of the grid for good.
+vec4 probe_check(vec4 found) {
+    uvec4 exponents = floatBitsToUint(found) & uvec4(0x7F800000u);
+    if (any(equal(exponents, uvec4(0x7F800000u)))) {
+        return vec4(0.0, 0.0, 0.0, grid_clear.w);
+    }
+    return vec4(min(found.rgb, vec3(65504.0)), found.a);
+}
+@end
+
 @cs lightprobes3d_trace_cs
 #define HAYLEN_LAYERS
 @include_block lightprobes3d_grid
+@include_block lightprobes3d_ray
 @include_block haylen_srgb
 @include_block haylen_brdf3d
 @include_block haylen_shadings3d
@@ -287,28 +311,150 @@ void main() {
         return;
     }
 
-    int level = grid_pass.y;
-    int probe = grid_run.x + index / grid_counts.w;
-    int ray = index % grid_counts.w;
-    ivec3 place = ivec3(probe % grid_counts.x, probe / (grid_counts.x * grid_counts.z), (probe / grid_counts.x) % grid_counts.z) - grid_start(level);
-    place += grid_counts.xyz * ivec3(lessThan(place, ivec3(0)));
-    vec3 origin = grid_levels[level].xyz + grid_to_world(vec3(place) * grid_cell(level) - grid_level_size(level));
+    int level;
+    int probe;
+    int ray;
+    vec3 origin = probe_find_ray(index, level, probe, ray);
     path_random_state = uint(grid_level_probe(level) + probe) * 1973u + uint(ray) * 9277u + uint(grid_pass.x) * 26699u + 1u;
     path_step_random();
     path_random_state ^= path_random_state >> 16u;
     path_step_random();
-    vec4 found = probe_follow(origin, grid_to_world(grid_ray(ray)));
-
-    // A number past the range of floats would stay in the light of the grid for good.
-    uvec4 exponents = floatBitsToUint(found) & uvec4(0x7F800000u);
-    if (any(equal(exponents, uvec4(0x7F800000u)))) {
-        found = vec4(0.0, 0.0, 0.0, grid_clear.w);
-    }
-    probe_rays[index] = vec4(min(found.rgb, vec3(65504.0)), found.a);
+    probe_rays[index] = probe_check(probe_follow(origin, grid_to_world(grid_ray(ray))));
 }
 @end
 
 @program lightprobes3d_trace lightprobes3d_trace_cs
+
+@cs lightprobes3d_march_cs
+@include_block lightprobes3d_grid
+@include_block lightprobes3d_ray
+@include_block haylen_path_sky3d
+@include_block haylen_view3d
+#define HAYLEN_VOXELS_SMALLER
+@include_block haylen_voxels3d
+layout(local_size_x=64) in;
+
+layout(binding=7) buffer lightprobes3d_rays {
+    vec4 probe_rays[];
+};
+
+// The surface closest to each voxel of the levels of the volume and its normal, as `voxels3d.glsl` packs them.
+layout(binding=8) uniform texture3D probe_surfaces0;
+layout(binding=9) uniform texture3D probe_surfaces1;
+layout(binding=10) uniform texture3D probe_surfaces2;
+layout(binding=11) uniform texture3D probe_surfaces3;
+layout(binding=12) uniform texture3D probe_normals0;
+layout(binding=13) uniform texture3D probe_normals1;
+layout(binding=14) uniform texture3D probe_normals2;
+layout(binding=15) uniform texture3D probe_normals3;
+
+// The most steps of a ray, its length over the size of the voxels that it reads at most, and the shortest step and the height above a surface at which it meets it, in voxels.
+const int kMarchSteps = 128;
+const float kMarchDetail = 32.0;
+const float kMarchStep = 0.25;
+
+// The distance to a surface that a voxel tells at most, in voxels, and half of the diagonal of a voxel.
+const float kMarchReach = 4.0;
+const float kMarchCorner = 0.8661;
+
+float probe_read_surface(int level, ivec3 texel) {
+    if (level == 0) {
+        return texelFetch(sampler3D(probe_surfaces0, haylen_voxel_sampler), texel, 0).a;
+    }
+    if (level == 1) {
+        return texelFetch(sampler3D(probe_surfaces1, haylen_voxel_sampler), texel, 0).a;
+    }
+    if (level == 2) {
+        return texelFetch(sampler3D(probe_surfaces2, haylen_voxel_sampler), texel, 0).a;
+    }
+    return texelFetch(sampler3D(probe_surfaces3, haylen_voxel_sampler), texel, 0).a;
+}
+
+vec2 probe_read_normal(int level, ivec3 texel) {
+    if (level == 0) {
+        return texelFetch(sampler3D(probe_normals0, haylen_voxel_sampler), texel, 0).rg;
+    }
+    if (level == 1) {
+        return texelFetch(sampler3D(probe_normals1, haylen_voxel_sampler), texel, 0).rg;
+    }
+    if (level == 2) {
+        return texelFetch(sampler3D(probe_normals2, haylen_voxel_sampler), texel, 0).rg;
+    }
+    return texelFetch(sampler3D(probe_normals3, haylen_voxel_sampler), texel, 0).rg;
+}
+
+// The smallest level that holds a point and whose voxels are not too small for the way that the ray came, or the count of the levels where none does.
+int probe_find_level(vec3 position, float travelled) {
+    int count = int(haylen_voxel_counts.w);
+    for (int level = 0; level < count; ++level) {
+        float size = haylen_voxel_lowest[level].w;
+        if ((size * kMarchDetail >= travelled || level + 1 == count) && haylen_voxel_holds(level, position, size) > 0.0) {
+            return level;
+        }
+    }
+    return count;
+}
+
+// The light that comes back along a ray, with the distance to the first surface, below 0 for the back of one. A step never goes farther than the closest surface, and near one the ray follows the plane that the voxel holds of it.
+vec4 probe_march(vec3 origin, vec3 direction) {
+    float travelled = 0.0;
+    bool left = false;
+    for (int count = 0; count < kMarchSteps && travelled < grid_clear.w; ++count) {
+        vec3 position = origin + direction * travelled;
+        int level = probe_find_level(position, travelled);
+        left = level >= int(haylen_voxel_counts.w);
+        if (left) {
+            break;
+        }
+
+        float size = haylen_voxel_lowest[level].w;
+        vec3 place = position * haylen_voxel_places[level].w + haylen_voxel_places[level].xyz;
+        vec3 voxel = floor(place);
+        ivec3 texel = ivec3(voxel - haylen_voxel_counts.xyz * floor(voxel / haylen_voxel_counts.xyz));
+        float held = floor(probe_read_surface(level, texel) * 255.0 + 0.5);
+        bool behind = held > 127.5;
+        float reach = (held - (behind ? 128.0 : 0.0)) / 127.0 * kMarchReach;
+        if (reach >= 1.0) {
+            travelled += max(reach - kMarchCorner, kMarchStep) * size;
+            continue;
+        }
+
+        vec3 normal = haylen_unfold_normal(probe_read_normal(level, texel));
+        float height = dot(normal, place - voxel - 0.5) + (behind ? -reach : reach);
+        float along = dot(normal, direction);
+        if (along < 0.0 && height <= kMarchStep && height > -2.0 * kMarchStep) {
+            vec4 light = haylen_voxel_read(level, position + normal * size, 1.0);
+            return vec4(light.a > 0.001 ? light.rgb / light.a : vec3(0.0), travelled + clamp(height / -along, 0.0, 1.0) * size);
+        }
+        if (along > 0.0 && height < 0.0 && height >= -kMarchStep) {
+            return vec4(0.0, 0.0, 0.0, -max(travelled, 0.001));
+        }
+        travelled += max(abs(height) * 0.5, kMarchStep) * size;
+    }
+
+    // A ray that creeps along a surface until its last step sees nothing, and one that leaves the volume sees the sky.
+    if (!left && travelled < grid_clear.w) {
+        return vec4(0.0, 0.0, 0.0, travelled);
+    }
+    vec3 beyond = path_sky.w > 0.5 ? path_environment(direction, path_sky.z) * path_sky.x : grid_clear.rgb;
+    return vec4(beyond, grid_clear.w);
+}
+
+void main() {
+    int index = int(gl_GlobalInvocationID.x);
+    if (index >= grid_run.y * grid_counts.w) {
+        return;
+    }
+
+    int level;
+    int probe;
+    int ray;
+    vec3 origin = probe_find_ray(index, level, probe, ray);
+    probe_rays[index] = probe_check(probe_march(origin, grid_to_world(grid_ray(ray))));
+}
+@end
+
+@program lightprobes3d_march lightprobes3d_march_cs
 
 @cs lightprobes3d_fold_cs
 @include_block lightprobes3d_grid

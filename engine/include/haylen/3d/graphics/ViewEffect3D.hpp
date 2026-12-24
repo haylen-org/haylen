@@ -59,10 +59,11 @@ class ViewEffect3D {
         std::string reason;
     };
 
-    // What an effect reads of a view beyond its depth and normals: the motion of each pixel since the frame before, with the depth image of that frame, and the light that the view drew in the frame before.
+    // What an effect reads of a view beyond its depth and normals: the motion of each pixel since the frame before, with the depth image of that frame, the light that the view drew in the frame before, and the volume of voxels around its camera with the light of the world, whose smallest voxels take the size in meters, or 0 for no volume. The effects of a view share one volume of the smallest voxels that one of them asks for.
     struct Needs {
         bool motion = false;
         bool previousLight = false;
+        float voxelSize = 0.0F;
     };
 
     // The images of the light of the screen that an effect writes: the channels of the occlusion image, the image of reflections and the image of indirect light.
@@ -81,7 +82,35 @@ class ViewEffect3D {
         int channel = 1;
     };
 
-    // What an effect reads of a view: the devices it draws with, the shader packages of 3D of the app, the camera, the tier of the renderer, the slot of the view, which keeps its number while the view draws in later frames, so an effect keeps its own images for each slot, the count of the frames that the slot drew before this one, from 0 in its first frame, which its noise follows, and of those in a row that drew the same camera, instances, surfaces and lights, the size of each eye of the view in pixels, the matrices and the numbers that place the pixels of each eye, one eye for a view of one eye and two for a view of two eyes, whose images are arrays of two layers, one for each eye, which the effect draws in passes of two views, the depth image of its G-buffer with the depth it holds where no surface drew and the image of normals and roughness, and the images of the light of the screen. Where the effect asked for them, the motion image holds in each pixel the distance in pixels it moved since the frame before, current minus previous, in its red and green channels and its distance along the camera in that frame in its blue one, and the view holds its depth image, the matrices and the numbers of each eye of that frame and the light it drew, without exposure, which `history` says hold that frame of the same view. The outputs in `written` are those that the effects before this one wrote in this frame, whose light an effect may keep by drawing over or under it, while an image that none of them wrote holds nothing of this frame. The lights that ask for contact shadows come in the order of their channels. The pixels of the view in a point of the screen keep a pattern at one size on every density. The tile places the view in the image it draws a part of, as each tile of a capture does, where the frame counts the frames of the tile so every tile draws the same sequence of noise and jitter. The parameters are those of the scene, while the camera holds its own.
+    // The volume of voxels around the camera of a view, whose levels hold the light that the surfaces of the world send out, as the block `haylen_voxels3d` of `haylen/3d/voxels3d.glsl` reads it: the images of each level with their sampler, and the numbers of the uniform block `haylen_voxels`, which goes into the slot `kBlockSlot`. Its places count from the origin of the world.
+    struct Voxels {
+        static constexpr std::size_t kLevels = 4;
+        static constexpr int kBlockSlot = 2;
+        static constexpr std::size_t kSmallerSlot = 4;
+        static constexpr std::size_t kLightSlot = 8;
+        static constexpr std::size_t kSamplerSlot = 4;
+
+        struct Block {
+            std::array<float, 4> counts{};
+            std::array<std::array<float, 4>, kLevels> places{};
+            std::array<std::array<float, 4>, kLevels> lowest{};
+            std::array<std::array<float, 4>, kLevels> highest{};
+        };
+
+        std::array<gpu::Device::Image, kLevels> light{};
+        std::array<gpu::Device::Image, kLevels> smaller{};
+        gpu::Device::Sampler sampler{};
+        Block block{};
+
+        // Puts the images and the sampler into the slots that the block of the shader library names.
+        void bind(gpu::Device::Bindings& bindings) const noexcept {
+            std::ranges::copy(smaller, bindings.textures.begin() + kSmallerSlot);
+            std::ranges::copy(light, bindings.textures.begin() + kLightSlot);
+            bindings.samplers[kSamplerSlot] = sampler;
+        }
+    };
+
+    // What an effect reads of a view: the devices it draws with, the shader packages of 3D of the app, the camera, the tier of the renderer, the slot of the view, which keeps its number while the view draws in later frames, so an effect keeps its own images for each slot, the count of the frames that the slot drew before this one, from 0 in its first frame, which its noise follows, and of those in a row that drew the same camera, instances, surfaces and lights, the size of each eye of the view in pixels, the matrices and the numbers that place the pixels of each eye, one eye for a view of one eye and two for a view of two eyes, whose images are arrays of two layers, one for each eye, which the effect draws in passes of two views, the depth image of its G-buffer with the depth it holds where no surface drew and the image of normals and roughness, and the images of the light of the screen. Where the effect asked for them, the motion image holds in each pixel the distance in pixels it moved since the frame before, current minus previous, in its red and green channels and its distance along the camera in that frame in its blue one, and the view holds its depth image, the matrices and the numbers of each eye of that frame and the light it drew, without exposure, which `history` says hold that frame of the same view. The volume of voxels stands where an effect asked for one and it holds enough light to show, and is null otherwise, such as in a world without surfaces. The outputs in `written` are those that the effects before this one wrote in this frame, whose light an effect may keep by drawing over or under it, while an image that none of them wrote holds nothing of this frame. The lights that ask for contact shadows come in the order of their channels. The pixels of the view in a point of the screen keep a pattern at one size on every density. The tile places the view in the image it draws a part of, as each tile of a capture does, where the frame counts the frames of the tile so every tile draws the same sequence of noise and jitter. The parameters are those of the scene, while the camera holds its own.
     struct Surfaces {
         graphics::Device& device;
         graphics::FrameComposer& composer;
@@ -102,6 +131,7 @@ class ViewEffect3D {
         gpu::Device::Image previousDepth{};
         std::span<const Eye> previousEyes;
         gpu::Device::Image previousLight{};
+        const Voxels* voxels = nullptr;
         gpu::Device::Image occlusion{};
         gpu::Device::Image reflections{};
         gpu::Device::Image indirect{};

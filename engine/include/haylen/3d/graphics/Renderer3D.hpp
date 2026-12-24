@@ -320,7 +320,7 @@ class Renderer3D final : public graphics::FrameSource {
     // Moves the clock of the reflection probes and the grids of light probes that capture by an interval, which the 3D plugin does in every frame, also in those that an app that redraws on change skips.
     void advanceProbes(double seconds) noexcept;
 
-    // Whether a reflection probe or a grid of light probes that the last frame saw has a capture to draw, which asks for the next frame.
+    // Whether a reflection probe or a grid of light probes that the last frame saw has a capture to draw, or a volume of voxels that it read still takes surfaces or light, which asks for the next frame.
     [[nodiscard]] bool isCapturingProbes() const noexcept;
 
     // Whether a bake of an impostor has views to draw or hands its impostor out in the next frame, which asks for that frame.
@@ -329,7 +329,7 @@ class Renderer3D final : public graphics::FrameSource {
     // Whether a lightmap bakes or waits for its turn, which asks for the next frame.
     [[nodiscard]] bool isBakingLightmaps() const noexcept;
 
-    // Whether a view of the frame sees a reflection probe that has no light yet, or a grid of light probes small enough to wait for. The 3D plugin marks such a frame incomplete, so the splash screen stays until the first captures show.
+    // Whether a view of the frame sees a reflection probe that has no light yet, a grid of light probes small enough to wait for or a volume of voxels that holds no light to show. The 3D plugin marks such a frame incomplete, so the splash screen stays until their first light shows.
     [[nodiscard]] bool isAwaitingProbes() const noexcept;
 
     // Measures how much of the anchor the first view of its camera sees in each frame, from the depth of its G-buffer, which the view then draws in the frames that measure, and hands the share to the anchor a frame or more later. A view measures only when its camera, its world or the point of an anchor changed since it last measured, so a frame that changes nothing measures nothing. The renderer holds the anchor while anything else owns it, and adding it twice changes nothing. Throws `std::invalid_argument` without an anchor.
@@ -351,7 +351,7 @@ class Renderer3D final : public graphics::FrameSource {
     // The samples of each pixel of the views of the cameras that name none: 4 where the device draws 4 samples of the formats of the views, as every graphics API of the engine does, and otherwise the most it draws below 4.
     [[nodiscard]] int getDefaultSamples() const noexcept;
 
-    // Adds an effect that views run on their surfaces when their cameras name it, under a name that no connected effect holds, and returns the connection that removes it, which also ends with its owner, while a blocked connection keeps the views from running the effect. An effect that the device cannot run leaves its images to the effects around it, and the log says once why an effect runs another way or not at all. The renderer offers `AmbientOcclusion3D` as `ambientOcclusion`, `ContactShadows3D` as `contactShadows`, `ScreenReflections3D` as `screenReflections` and `ScreenGlobalIllumination3D` as `screenGlobalIllumination`, each with its default options. Throws `std::invalid_argument` for an empty name, no effect or a name that a connected effect holds.
+    // Adds an effect that views run on their surfaces when their cameras name it, under a name that no connected effect holds, and returns the connection that removes it, which also ends with its owner, while a blocked connection keeps the views from running the effect. An effect that the device cannot run leaves its images to the effects around it, and the log says once why an effect runs another way or not at all. The renderer offers `AmbientOcclusion3D` as `ambientOcclusion`, `ContactShadows3D` as `contactShadows`, `ScreenReflections3D` as `screenReflections`, `ScreenGlobalIllumination3D` as `screenGlobalIllumination` and `VoxelGlobalIllumination3D` as `voxelGlobalIllumination`, each with its default options. Throws `std::invalid_argument` for an empty name, no effect or a name that a connected effect holds.
     core::Connection addEffect(std::string name, std::shared_ptr<ViewEffect3D> effect, core::Lifetime owner = {});
 
     // Adds an antialiasing that views take when their cameras name it, under a name that no connected antialiasing holds, and returns the connection that removes it, which also ends with its owner, while a blocked connection leaves the views of the cameras that name it without antialiasing. An antialiasing that the device cannot run leaves the views to their samples, and the log says once why. The renderer offers `TemporalAntialiasing3D` as `temporal`, `Fxaa3D` as `fxaa` and `Smaa3D` as `smaa`, each with its default options. Throws `std::invalid_argument` for an empty name, no antialiasing or a name that a connected antialiasing holds.

@@ -11,6 +11,7 @@
 #include "3d/graphics/ScreenReflections3DBinding.hpp"
 #include "3d/graphics/Smaa3DBinding.hpp"
 #include "3d/graphics/TemporalAntialiasing3DBinding.hpp"
+#include "3d/graphics/VoxelGlobalIllumination3DBinding.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -33,6 +34,10 @@ std::shared_ptr<haylen::graphics3d::ViewEffect3D> ViewEffect3DBinding::checkEffe
 
     if (lua::Userdata::test<haylen::graphics3d::ScreenGlobalIllumination3D>(L, index) != nullptr) {
         return lua::Userdata::checkShared<haylen::graphics3d::ScreenGlobalIllumination3D>(L, index);
+    }
+
+    if (lua::Userdata::test<haylen::graphics3d::VoxelGlobalIllumination3D>(L, index) != nullptr) {
+        return lua::Userdata::checkShared<haylen::graphics3d::VoxelGlobalIllumination3D>(L, index);
     }
 
     if (lua::Userdata::test<haylen::graphics3d::EffectMaterial3D>(L, index) != nullptr) {
