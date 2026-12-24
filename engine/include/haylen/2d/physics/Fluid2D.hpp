@@ -36,14 +36,14 @@ class Fluid2D final : public WorldHelper2D {
         CollisionFilter2D filter{};
     };
 
-    // Throws `std::invalid_argument` when the radius is not positive, the smoothing radius is not larger than it, there is no iteration, the viscosity is not between 0 and 1, or a density, friction, restitution or speed is negative.
+    // Throws `std::invalid_argument` when the radius is not positive, the smoothing radius is not larger than it, there is no iteration, the viscosity is not between 0 and 1, a density, friction, restitution or speed is negative or a number is not finite.
     Fluid2D(World2D& owner, const Options& settings);
     ~Fluid2D();
 
     Fluid2D(const Fluid2D&) = delete;
     Fluid2D& operator=(const Fluid2D&) = delete;
 
-    // Adds a particle and returns `false` when the fluid is full.
+    // Adds a particle and returns `false` when the fluid is full. Throws `std::invalid_argument` for a position or a velocity that is not finite, as `fill` does for its area.
     bool spawn(math::Vec2 position, math::Vec2 velocity = {});
     // Fills the area with particles half a smoothing radius apart, nudged off a perfect grid, and returns how many it added.
     std::size_t fill(const math::Rect2D& area, math::Vec2 velocity = {});
@@ -75,6 +75,7 @@ class Fluid2D final : public WorldHelper2D {
 
   private:
     static constexpr std::string_view kStateKind = "fluid2d";
+    static constexpr const char* kFiniteMessage = "The values of a fluid must be finite numbers.";
 
     class Collider;
 

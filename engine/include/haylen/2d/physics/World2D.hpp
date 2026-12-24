@@ -87,7 +87,7 @@ class World2D final {
         std::uint64_t layout = 0;
     };
 
-    // Throws `std::invalid_argument` when the scale is not positive, there is no sub-step or thread, or more than one thread has no job system, `std::runtime_error` when the process holds as many live worlds as it keeps, and passes on the `std::runtime_error` of a backend that cannot make another simulation.
+    // Throws `std::invalid_argument` when a setting is not finite or out of the range that its setter keeps, the scale is not positive, there is no sub-step or thread, or more than one thread has no job system, `std::runtime_error` when the process holds as many live worlds as it keeps, and passes on the `std::runtime_error` of a backend that cannot make another simulation.
     World2D(const WorldSettings2D& initial, Backend2D& source, core::JobSystem* jobSystem = nullptr);
     ~World2D();
 
@@ -285,6 +285,13 @@ class World2D final {
     friend class Joint2D;
     friend class Rope2D;
     friend class WorldQueries2D;
+
+    static constexpr const char* kContactHertzMessage = "A physics world needs a positive contact stiffness.";
+    static constexpr const char* kContactDampingMessage = "A physics world needs a positive contact damping ratio.";
+
+    // Throw `std::invalid_argument` for settings that no world starts with.
+    static void checkValues(const WorldSettings2D& value);
+    static math::Vec2 checkGravity(math::Vec2 value);
 
     // Hands the simulation the bridge while the world holds listeners or rules.
     void updateContactHandler();

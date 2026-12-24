@@ -49,7 +49,8 @@ void World2D::ListenerBridge::adjust(const Simulation2D::Contact& contact, Conta
 
 // The slot of the world comes last, once the backend made the simulation, so a world that fails to start holds none.
 World2D::World2D(const WorldSettings2D& initial, Backend2D& source, core::JobSystem* jobSystem) : settings(initial), backend(source), jobs(jobSystem), queries(std::make_unique<WorldQueries2D>(*this)) {
-    if (settings.pixelsPerMeter <= 0.0F || settings.subSteps < 1 || settings.subSteps > kMaxSubSteps || settings.threads < 1) {
+    checkValues(settings);
+    if (!(settings.pixelsPerMeter > 0.0F) || !std::isfinite(settings.pixelsPerMeter) || settings.subSteps < 1 || settings.subSteps > kMaxSubSteps || settings.threads < 1) {
         throw std::invalid_argument("A physics world needs positive pixels per meter, from 1 to " + std::to_string(kMaxSubSteps) + " sub-steps and at least one thread.");
     }
 
@@ -62,6 +63,19 @@ World2D::World2D(const WorldSettings2D& initial, Backend2D& source, core::JobSys
     simulation = source.createSimulation(settings, jobSystem);
     settings = simulation->getSettings();
     key = WorldSlots2D::acquire();
+}
+
+void World2D::checkValues(const WorldSettings2D& value) {
+    checkGravity(value.gravity);
+    ValueValidator2D::checkPositive(value.contactHertz, kContactHertzMessage);
+    ValueValidator2D::checkPositive(value.contactDampingRatio, kContactDampingMessage);
+    for (const std::optional<float>& speed : {value.contactPushSpeed, value.maxLinearSpeed, value.restitutionThreshold, value.hitThreshold}) {
+        ValueValidator2D::checkSpeed(speed.value_or(0.0F));
+    }
+}
+
+math::Vec2 World2D::checkGravity(math::Vec2 value) {
+    return ValueValidator2D::checkFinite(value, "The gravity of a 2D physics world must be a vector of two finite numbers.");
 }
 
 World2D::~World2D() {
@@ -146,6 +160,10 @@ Body2D World2D::addBody(const Body2D::Options& options) {
     Simulation2D& simulated = changeSimulation();
     options.material.validate();
     ValueValidator2D::checkSensorChains(options.shape.get(), options.sensor);
+    ValueValidator2D::checkTransform({.position = options.position, .rotation = options.rotation});
+    ValueValidator2D::checkBody("linear velocity", options.linearVelocity);
+    ValueValidator2D::checkBody("angular velocity", options.angularVelocity);
+    ValueValidator2D::checkBody("gravity scale", options.gravityScale);
     ValueValidator2D::checkDamping(options.linearDamping);
     ValueValidator2D::checkDamping(options.angularDamping);
     ValueValidator2D::checkContinuousThreshold(options.continuousThreshold);
@@ -291,6 +309,8 @@ bool World2D::isDroppingThrough(const Body2D& body) const {
 
 // A hook before the step may start a batch of queries, so the step finishes the reads after the hooks.
 void World2D::step(float deltaSeconds) {
+    checkLive();
+    ValueValidator2D::checkNotNegative(deltaSeconds, "A step of a 2D physics world takes a time of zero seconds or more.");
     releaseBrokenChains();
     const auto hooksStart = std::chrono::steady_clock::now();
     runHooks(StepPhase::Before, deltaSeconds);
@@ -486,6 +506,10 @@ void World2D::readTransforms(std::span<const Body2D> bodies, std::span<float> va
 
 void World2D::writeTransforms(std::span<const Body2D> bodies, std::span<const float> values) {
     checkTransforms(bodies, values.size());
+    for (std::size_t index = 0; index < bodies.size(); ++index) {
+        ValueValidator2D::checkTransform({.position = {values[index * 3], values[index * 3 + 1]}, .rotation = values[index * 3 + 2]});
+    }
+
     Simulation2D& simulated = changeSimulation();
     for (std::size_t index = 0; index < bodies.size(); ++index) {
         simulated.setBodyTransform(bodies[index].getId(), {.position = {values[index * 3], values[index * 3 + 1]}, .rotation = values[index * 3 + 2]});
@@ -494,7 +518,7 @@ void World2D::writeTransforms(std::span<const Body2D> bodies, std::span<const fl
 
 void World2D::setGravity(math::Vec2 value) {
     WorldSettings2D changed = settings;
-    changed.gravity = value;
+    changed.gravity = checkGravity(value);
     configure(changed);
     simulation->wakeAll();
 }
@@ -533,13 +557,13 @@ void World2D::setMaxLinearSpeed(float value) {
 
 void World2D::setContactHertz(float value) {
     WorldSettings2D changed = settings;
-    changed.contactHertz = ValueValidator2D::checkPositive(value, "A physics world needs a positive contact stiffness.");
+    changed.contactHertz = ValueValidator2D::checkPositive(value, kContactHertzMessage);
     configure(changed);
 }
 
 void World2D::setContactDampingRatio(float value) {
     WorldSettings2D changed = settings;
-    changed.contactDampingRatio = ValueValidator2D::checkPositive(value, "A physics world needs a positive contact damping ratio.");
+    changed.contactDampingRatio = ValueValidator2D::checkPositive(value, kContactDampingMessage);
     configure(changed);
 }
 

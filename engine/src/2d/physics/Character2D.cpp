@@ -3,6 +3,7 @@
 #include <cmath>
 #include <stdexcept>
 
+#include "2d/physics/ValueValidator2D.hpp"
 #include "haylen/2d/physics/StateBytes2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
 #include "haylen/math/Math.hpp"
@@ -87,6 +88,7 @@ void Character2D::setFloorDistance(float value) {
 
 math::Vec2 Character2D::move(math::Vec2 delta) {
     CharacterMotion2D& moving = changeMotion();
+    ValueValidator2D::checkFinite(delta, "A character moves by a vector of two finite numbers.");
     const math::Vec2 start = position;
     applyState(moving.move(delta));
     return position - start;
@@ -108,7 +110,8 @@ void Character2D::dropThrough(float seconds) {
 }
 
 void Character2D::setPosition(math::Vec2 value) {
-    applyState(changeMotion().setPosition(value));
+    CharacterMotion2D& moving = changeMotion();
+    applyState(moving.setPosition(ValueValidator2D::checkBody("position", value)));
 }
 
 CharacterGround2D Character2D::getGround() const {

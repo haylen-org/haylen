@@ -61,7 +61,7 @@ class ForceField2D final : public WorldHelper2D {
         bool enabled = true;
     };
 
-    // Throws `std::invalid_argument` for an area without size, a polygon with fewer than three points, a buoyancy area that is not convex, a zero direction, negative drags, density or minimum distance, a lift that is not finite, or an inverse square falloff without a minimum distance.
+    // Throws `std::invalid_argument` for an area without size, a polygon with fewer than three points, a buoyancy area that is not convex, a zero direction, negative drags, density or minimum distance, a number that is not finite, or an inverse square falloff without a minimum distance.
     ForceField2D(World2D& owner, const Options& settings);
     ~ForceField2D();
 
@@ -101,6 +101,7 @@ class ForceField2D final : public WorldHelper2D {
 
   private:
     static constexpr std::string_view kStateKind = "forceField2d";
+    static constexpr const char* kFiniteMessage = "The values of a force field must be finite numbers.";
 
     // Circles and capsules become polygons with this many points on each half turn when they are clipped against water.
     static constexpr int kRoundSteps = 8;

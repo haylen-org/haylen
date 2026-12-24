@@ -32,7 +32,7 @@ struct WorldSettings2D {
     void readSection(const core::JsonReader& section);
 
   private:
-    [[nodiscard]] static float readNotNegative(const core::JsonReader& section, std::string_view key, float value);
+    [[nodiscard]] static float readPositive(const core::JsonReader& section, std::string_view key, float value);
     [[nodiscard]] static std::optional<float> readNotNegative(const core::JsonReader& section, std::string_view key, std::optional<float> value);
     [[nodiscard]] static int readWhole(const core::JsonReader& section, std::string_view key, int value, int highest);
 };

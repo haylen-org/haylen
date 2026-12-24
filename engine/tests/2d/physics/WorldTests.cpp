@@ -371,6 +371,32 @@ TEST_F(World2DTest, RejectsWhatTheSimulationCannotHoldBeforeCreatingIt) {
     EXPECT_EQ(bodies.size(), 1U);
 }
 
+// One number that is not finite, such as one that an app divided by zero, would spread from its body to every body that it meets, so the world refuses it where it comes in and goes on stepping.
+TEST_F(World2DTest, RefusesTheNumbersThatWouldSpreadThroughTheWorld) {
+    constexpr float kNothing = std::numeric_limits<float>::quiet_NaN();
+    constexpr float kEndless = std::numeric_limits<float>::infinity();
+    World2D world{{}, backend};
+    Body2D body = world.addBody({.shape = box({10.0F, 10.0F})});
+    const std::vector<Body2D> bodies{body};
+    const std::vector<std::pair<std::string, std::function<void()>>> refused{
+        {"The position of a 2D body must be a vector of two finite numbers.", [&] { static_cast<void>(world.addBody({.position = {kNothing, 0.0F}})); }}, {"The gravity scale of a 2D body must be a finite number.", [&] { static_cast<void>(world.addBody({.gravityScale = kEndless})); }}, {"The position of a 2D body must be a vector of two finite numbers.", [&] { body.setTransform({0.0F, kNothing}, 0.0F); }}, {"The rotation of a 2D body must be a finite number.", [&] { body.moveTo({}, kNothing, 1.0F); }}, {"The rotation of a 2D body must be a finite number.", [&] { world.writeTransforms(bodies, std::array{1.0F, 2.0F, kEndless}); }}, {"The linear velocity of a 2D body must be a vector of two finite numbers.", [&] { body.setLinearVelocity({kEndless, 0.0F}); }}, {"The angular velocity of a 2D body must be a finite number.", [&] { body.setAngularVelocity(kNothing); }}, {"The force of a 2D body must be a vector of two finite numbers.", [&] { body.applyForce({kNothing, 0.0F}); }}, {"The point of a push of a 2D body must be a vector of two finite numbers.", [&] { body.applyImpulse({1.0F, 0.0F}, math::Vec2{kNothing, 0.0F}); }}, {"The torque of a 2D body must be a finite number.", [&] { body.applyTorque(kNothing); }}, {"The gravity of a 2D physics world must be a vector of two finite numbers.", [&] { world.setGravity({0.0F, kNothing}); }}, {"The gravity of a 2D physics world must be a vector of two finite numbers.", [&] { World2D({.gravity = {kNothing, 0.0F}}, backend); }}, {"A step of a 2D physics world takes a time of zero seconds or more.", [&] { world.step(kNothing); }},
+    };
+
+    for (const auto& [sentence, change] : refused) {
+        try {
+            change();
+            ADD_FAILURE() << "The world took a value that it refuses with: " << sentence;
+        } catch (const std::invalid_argument& refusal) {
+            EXPECT_EQ(refusal.what(), sentence);
+        }
+    }
+
+    simulate(world, 0.5F);
+    EXPECT_EQ(world.getBodyCount(), 1U);
+    EXPECT_GT(body.getPosition().y, 0.0F);
+    EXPECT_LT(body.getPosition().y, 200.0F);
+}
+
 // The simulation of a new world may hand out the body and joint ids of a destroyed one, as the built-in backend does once it reuses the slot of the world, so a handle checks the key of its world as well.
 TEST_F(World2DTest, DetectsHandlesOfADestroyedWorldWhoseSlotANewWorldReuses) {
     Body2D staleBody;

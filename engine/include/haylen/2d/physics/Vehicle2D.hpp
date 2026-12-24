@@ -60,7 +60,7 @@ class Vehicle2D final : public WorldHelper2D {
     Vehicle2D(const Vehicle2D&) = delete;
     Vehicle2D& operator=(const Vehicle2D&) = delete;
 
-    // The input `forward` is the throttle from -1, full reverse, to 1, full ahead, and 0 lets the car roll. The brake runs from 0 to 1 and holds the wheels with that share of the brake. Values outside are clamped.
+    // The input `forward` is the throttle from -1, full reverse, to 1, full ahead, and 0 lets the car roll. The brake runs from 0 to 1 and holds the wheels with that share of the brake. Values outside are clamped, and a value that is not finite throws `std::invalid_argument`.
     void setForward(float value);
     [[nodiscard]] float getForward() const noexcept {
         return forward;

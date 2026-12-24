@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <optional>
 #include <stdexcept>
 
@@ -27,8 +28,8 @@ float Explosion2D::scaleAt(const Options& options, float distance) noexcept {
 }
 
 std::vector<Explosion2D::Hit> Explosion2D::apply(World2D& world, const Options& options) {
-    if (options.radius <= 0.0F) {
-        throw std::invalid_argument("An explosion needs a positive radius.");
+    if (!(options.radius > 0.0F) || !std::isfinite(options.radius) || !std::isfinite(options.impulse)) {
+        throw std::invalid_argument("An explosion needs a positive and finite radius and a finite impulse.");
     }
 
     // Every dynamic body keeps the point of its solid parts closest to the center.

@@ -48,7 +48,8 @@ float Body2D::getRotation() const {
 }
 
 void Body2D::setTransform(math::Vec2 position, float rotation) {
-    checkedWorld().changeSimulation().setBodyTransform(id, {.position = position, .rotation = rotation});
+    Simulation2D& simulation = checkedWorld().changeSimulation();
+    simulation.setBodyTransform(id, ValueValidator2D::checkTransform({.position = position, .rotation = rotation}));
 }
 
 void Body2D::moveTo(math::Vec2 position, float rotation, float seconds) {
@@ -57,7 +58,7 @@ void Body2D::moveTo(math::Vec2 position, float rotation, float seconds) {
         throw std::invalid_argument("A physics body moves to a target over a positive time.");
     }
 
-    simulation.moveBody(id, {.position = position, .rotation = rotation}, seconds);
+    simulation.moveBody(id, ValueValidator2D::checkTransform({.position = position, .rotation = rotation}), seconds);
 }
 
 math::Vec2 Body2D::getLinearVelocity() const {
@@ -65,7 +66,8 @@ math::Vec2 Body2D::getLinearVelocity() const {
 }
 
 void Body2D::setLinearVelocity(math::Vec2 value) {
-    checkedWorld().changeSimulation().setBodyLinearVelocity(id, value);
+    Simulation2D& simulation = checkedWorld().changeSimulation();
+    simulation.setBodyLinearVelocity(id, ValueValidator2D::checkBody("linear velocity", value));
 }
 
 float Body2D::getAngularVelocity() const {
@@ -73,7 +75,8 @@ float Body2D::getAngularVelocity() const {
 }
 
 void Body2D::setAngularVelocity(float value) {
-    checkedWorld().changeSimulation().setBodyValue(id, Simulation2D::BodyValue::AngularVelocity, value);
+    Simulation2D& simulation = checkedWorld().changeSimulation();
+    simulation.setBodyValue(id, Simulation2D::BodyValue::AngularVelocity, ValueValidator2D::checkBody("angular velocity", value));
 }
 
 math::Vec2 Body2D::getVelocityAt(math::Vec2 point) const {
@@ -133,19 +136,25 @@ math::Vec2 Body2D::getWorldCenter() const {
 }
 
 void Body2D::applyForce(math::Vec2 force, std::optional<math::Vec2> point, bool wake) {
-    checkedWorld().changeSimulation().pushBody(id, Simulation2D::Push::Force, force, point, wake);
+    Simulation2D& simulation = checkedWorld().changeSimulation();
+    ValueValidator2D::checkPush("force", force, point);
+    simulation.pushBody(id, Simulation2D::Push::Force, force, point, wake);
 }
 
 void Body2D::applyImpulse(math::Vec2 impulse, std::optional<math::Vec2> point) {
-    checkedWorld().changeSimulation().pushBody(id, Simulation2D::Push::Impulse, impulse, point, true);
+    Simulation2D& simulation = checkedWorld().changeSimulation();
+    ValueValidator2D::checkPush("impulse", impulse, point);
+    simulation.pushBody(id, Simulation2D::Push::Impulse, impulse, point, true);
 }
 
 void Body2D::applyTorque(float torque, bool wake) {
-    checkedWorld().changeSimulation().turnBody(id, Simulation2D::Push::Force, torque, wake);
+    Simulation2D& simulation = checkedWorld().changeSimulation();
+    simulation.turnBody(id, Simulation2D::Push::Force, ValueValidator2D::checkBody("torque", torque), wake);
 }
 
 void Body2D::applyAngularImpulse(float impulse) {
-    checkedWorld().changeSimulation().turnBody(id, Simulation2D::Push::Impulse, impulse, true);
+    Simulation2D& simulation = checkedWorld().changeSimulation();
+    simulation.turnBody(id, Simulation2D::Push::Impulse, ValueValidator2D::checkBody("angular impulse", impulse), true);
 }
 
 float Body2D::getLinearDamping() const {
@@ -171,7 +180,8 @@ float Body2D::getGravityScale() const {
 }
 
 void Body2D::setGravityScale(float value) {
-    checkedWorld().changeSimulation().setBodyValue(id, Simulation2D::BodyValue::GravityScale, value);
+    Simulation2D& simulation = checkedWorld().changeSimulation();
+    simulation.setBodyValue(id, Simulation2D::BodyValue::GravityScale, ValueValidator2D::checkBody("gravity scale", value));
 }
 
 Body2D::MotionLocks Body2D::getMotionLocks() const {

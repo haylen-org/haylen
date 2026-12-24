@@ -12,6 +12,7 @@
 #include <string>
 #include <utility>
 
+#include "2d/physics/ValueValidator2D.hpp"
 #include "haylen/2d/physics/Simulation2D.hpp"
 #include "haylen/2d/physics/StateBytes2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
@@ -564,7 +565,8 @@ class Fluid2D::Collider final {
 };
 
 Fluid2D::Fluid2D(World2D& owner, const Options& settings) : world(owner), options(settings) {
-    const bool materials = options.density >= 0.0F && options.friction >= 0.0F && options.restitution >= 0.0F && std::isfinite(options.gravityScale);
+    ValueValidator2D::checkFinite({options.radius, options.smoothingRadius, options.density, options.friction, options.restitution, options.viscosity, options.gravityScale, options.maxLinearSpeed}, kFiniteMessage);
+    const bool materials = options.density >= 0.0F && options.friction >= 0.0F && options.restitution >= 0.0F;
     const bool motion = options.viscosity >= 0.0F && options.viscosity <= 1.0F && options.iterations >= 1 && options.iterations <= kMaxIterations && options.maxLinearSpeed >= 0.0F;
     if (options.radius <= 0.0F || options.smoothingRadius <= options.radius || !materials || !motion) {
         throw std::invalid_argument("A fluid needs a positive particle radius, a larger smoothing radius, from 1 to " + std::to_string(kMaxIterations) + " iterations, a viscosity from 0 to 1, and a density, friction, restitution and top speed of zero or more.");
@@ -596,6 +598,8 @@ Fluid2D::~Fluid2D() {
 }
 
 bool Fluid2D::spawn(math::Vec2 position, math::Vec2 velocity) {
+    ValueValidator2D::checkFinite(position, kFiniteMessage);
+    ValueValidator2D::checkFinite(velocity, kFiniteMessage);
     if (positions.size() >= options.maxParticles) {
         return false;
     }
@@ -607,9 +611,13 @@ bool Fluid2D::spawn(math::Vec2 position, math::Vec2 velocity) {
 }
 
 std::size_t Fluid2D::fill(const math::Rect2D& area, math::Vec2 velocity) {
+    ValueValidator2D::checkFinite({area.x, area.y, area.width, area.height}, kFiniteMessage);
+
+    // A side longer than the row of every particle that the fluid holds adds no more than that row.
     const float spacing = options.smoothingRadius * 0.5F;
-    const auto columns = static_cast<int>(area.width / spacing);
-    const auto rows = static_cast<int>(area.height / spacing);
+    const auto most = static_cast<float>(options.maxParticles);
+    const auto columns = static_cast<int>(std::clamp(area.width / spacing, 0.0F, most));
+    const auto rows = static_cast<int>(std::clamp(area.height / spacing, 0.0F, most));
     std::size_t added = 0;
     for (int row = 0; row < rows; ++row) {
         for (int column = 0; column < columns; ++column) {

@@ -265,7 +265,7 @@ scene.push({
 
 ### world:step(deltaSeconds)
 
-Advances the simulation by `deltaSeconds`, then calls the event callbacks for the contacts, hits, sensor overlaps and broken joints of this step. Call it from the `fixedUpdate` callback of a scene, with the length of the fixed step. The [guide](../2d/physics.md#what-one-step-does) lists what one step does, in order. An error raised by a callback propagates out of `world:step()`.
+Advances the simulation by `deltaSeconds`, then calls the event callbacks for the contacts, hits, sensor overlaps and broken joints of this step. Call it from the `fixedUpdate` callback of a scene, with the length of the fixed step. The [guide](../2d/physics.md#what-one-step-does) lists what one step does, in order. An error raised by a callback propagates out of `world:step()`. A time that is negative or not finite raises `A step of a 2D physics world takes a time of zero seconds or more.`.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -563,6 +563,7 @@ These errors can happen:
 
 - A count outside 1 to 64 raises `A physics world takes from 1 to 64 sub-steps.`.
 - A speed that is negative or not finite raises `A physics speed needs to be finite and zero or more.`.
+- A gravity with a part that is not finite raises `The gravity of a 2D physics world must be a vector of two finite numbers.`.
 - A contact stiffness that is not positive raises `A physics world needs a positive contact stiffness.`.
 - A contact damping ratio that is not positive raises `A physics world needs a positive contact damping ratio.`.
 - A callback that is not a function or `nil` raises a bad argument error, and so does reading or writing an unknown property.
@@ -1042,7 +1043,7 @@ The path follows the solver of the world. It advances in the sub-steps of the wo
 | `sensors` | boolean | `false` | Whether the path hits sensors, as in a [query filter](#query-filters). |
 | `ignore` | Body2D or list | none | Bodies the path passes through, such as the body that waits to be thrown, as in a [query filter](#query-filters). |
 
-A step that is not positive, a step count outside 1 to 65536, or a negative radius or damping raise `A path prediction needs a positive step, from 1 to 65536 steps, and a radius and damping of zero or more.`. The points of the path raise the errors of the queries once they leave the hundred kilometers that a world holds. A swept circle that starts touching a shape hits it at once. So leave the thrown body out with `ignore` or the mask, as the example does, or predict before the body exists.
+A step that is not positive, a step count outside 1 to 65536, or a negative radius or damping raise `A path prediction needs a positive step, from 1 to 65536 steps, and a radius and damping of zero or more.`. The points of the path raise the errors of the queries once they leave the hundred kilometers that a world holds. A swept circle that starts touching a shape hits it at once. So leave the thrown body out with `ignore` or the mask, as the example does, or predict before the body exists. A position, velocity, step or gravity scale that is not finite raises `A path prediction needs a position, a velocity, a step and a gravity scale of finite numbers.`.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -1411,7 +1412,7 @@ print(#world.contactRules.materials) -- 2
 
 #### world:explode(options)
 
-Pushes the dynamic bodies around a point away from it. It returns a list of `{body, point, impulse}` tables, with the point each body was pushed at and the impulse it took, a `Vec2`. Each body takes the impulse, scaled by the falloff over its distance, at the point of its shapes closest to the center. So bodies hit off center spin. The table `options` is required, and an unknown key raises `Unknown option "<key>".`. A radius that is not positive raises `An explosion needs a positive radius.`.
+Pushes the dynamic bodies around a point away from it. It returns a list of `{body, point, impulse}` tables, with the point each body was pushed at and the impulse it took, a `Vec2`. Each body takes the impulse, scaled by the falloff over its distance, at the point of its shapes closest to the center. So bodies hit off center spin. The table `options` is required, and an unknown key raises `Unknown option "<key>".`. A radius that is not positive and finite or an impulse that is not finite raises `An explosion needs a positive and finite radius and a finite impulse.`.
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -1753,6 +1754,7 @@ Adds a body to the world and returns it. The table `options` is optional, and an
 
 These errors can happen:
 
+- A position, rotation, velocity or gravity scale that is not finite raises `The <value> of a 2D body must be a finite number.` or, for a position or a linear velocity, `The <value> of a 2D body must be a vector of two finite numbers.`.
 - A damping that is negative or not finite raises `A physics body needs a finite damping of zero or more.`.
 - A sleep threshold that is negative or not finite raises `A physics speed needs to be finite and zero or more.`.
 - A continuous threshold that is negative or not finite raises `A physics body needs a finite continuous threshold of zero or more.`.
@@ -1969,7 +1971,7 @@ scene.push({
 
 Applies the force `force`, a `Vec2`, until the next step. Without `point`, the force acts on the center of mass. With a world point `point`, it also makes the body spin.
 
-The force wakes the body and starts its sleep timer again, unless the table `options` gives `wake = false`. A force that does not wake acts only while the body is awake and leaves its sleep timer running, so a body that a steady push holds at rest still falls asleep, as the bodies in a [force field](#forcefield2d) do. Pass `nil` for `point` to push at the center of mass with options, such as `body:applyForce({0, -40}, nil, {wake = false})`. An unknown option raises `Unknown option "<key>".`.
+The force wakes the body and starts its sleep timer again, unless the table `options` gives `wake = false`. A force that does not wake acts only while the body is awake and leaves its sleep timer running, so a body that a steady push holds at rest still falls asleep, as the bodies in a [force field](#forcefield2d) do. Pass `nil` for `point` to push at the center of mass with options, such as `body:applyForce({0, -40}, nil, {wake = false})`. An unknown option raises `Unknown option "<key>".`. A force or a point that is not finite raises `The force of a 2D body must be a vector of two finite numbers.` or the same sentence with `point`, and so do the impulses and torques of the methods below with their names.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -2277,6 +2279,7 @@ The world keeps `data` until the body is destroyed. The method `body:destroy()` 
 These errors can happen:
 
 - A mass, inertia or center of mass that is negative or not finite raises `A physics body needs a finite mass, center of mass and inertia of zero or more.`.
+- A position, rotation, velocity or gravity scale that is not finite raises `The <value> of a 2D body must be a finite number.` or, for a position or a linear velocity, `The <value> of a 2D body must be a vector of two finite numbers.`.
 - A damping that is negative or not finite raises `A physics body needs a finite damping of zero or more.`.
 - A sleep threshold that is negative or not finite raises `A physics speed needs to be finite and zero or more.`. A continuous threshold that is negative or not finite raises `A physics body needs a finite continuous threshold of zero or more.`.
 - A material, a one-way direction or a sensor flag that the options of `world:addBody` refuse raises the same error.
@@ -2558,7 +2561,7 @@ print(link.valid)
 | `motorForce` | number | read | The force the motor of a slider or a distance joint applied in the last step. |
 | `motorTorque` | number | read | The torque the motor of a hinge or a wheel applied in the last step. |
 | `spring` | table | read and write | The option `spring` of a fixed joint, a distance joint, a wheel, a target joint or a motor joint. |
-| `linearOffset`, `angularOffset` | Vec2, number | read and write | The offset of the second body of a motor joint in the space of the first, and the angle between them, which the joint drives toward. |
+| `linearOffset`, `angularOffset` | Vec2, number | read and write | The offset of the second body of a motor joint in the space of the first, and the angle between them, which the joint drives toward. A value that is not finite raises `A motor joint needs a finite linear offset.` or `A motor joint needs a finite angular offset.`. |
 
 A member that the joint type lacks raises one of these sentences: `Only target joints have a target.`, `Only hinges have an angle.`, `Only sliders have a position.`, `Only distance joints have a length.`, `Only distance joints have a rest length.`, `Only hinges, sliders, wheels and distance joints have limits.`, `Only hinges, sliders, wheels, distance joints, target joints and motor joints have a motor.`, `Only sliders and distance joints report a motor force.`, `Only hinges and wheels report a motor torque.`, `Only fixed, distance, wheel, target and motor joints have a spring.` or `Only motor joints have offsets.`.
 
@@ -2854,7 +2857,7 @@ scene.push({
 
 ### character:move(delta)
 
-Moves the character by the distance `delta`, a `Vec2` or `{x, y}` in world units, sliding along what it hits, and returns how far it went as a `Vec2`. On walkable ground, a downward part of the distance, such as gravity, holds the character on the ground instead of sliding it down. The sideways part follows the ground at its full length, and an upward part leaves the ground. The ground the character stands on carries it by how far the ground moved since the last move.
+Moves the character by the distance `delta`, a `Vec2` or `{x, y}` in world units, sliding along what it hits, and returns how far it went as a `Vec2`. On walkable ground, a downward part of the distance, such as gravity, holds the character on the ground instead of sliding it down. The sideways part follows the ground at its full length, and an upward part leaves the ground. The ground the character stands on carries it by how far the ground moved since the last move. A distance that is not finite raises `A character moves by a vector of two finite numbers.`.
 
 ```lua
 local nodes = require('haylen.nodes')
@@ -2959,6 +2962,7 @@ print(hero.valid) -- false
 
 These errors can happen:
 
+- A position that is not finite raises `The position of a 2D body must be a vector of two finite numbers.`.
 - A slope that is negative or not below half pi radians raises `A character needs a slope of zero or more and below half pi radians.`.
 - A floor distance that is negative or not finite raises `A character needs a finite floor distance of zero or more.`.
 - Every member except `valid` and `destroy` raises `The character was destroyed.` once the character is destroyed.
@@ -3382,7 +3386,7 @@ print(vehicle.valid) -- false
 | `drive` | string | read | The driven wheels. |
 | `valid` | boolean | read | The value is `false` once a part was destroyed. |
 
-Every member except `valid` and `destroy` raises `The vehicle was destroyed.` once a part is gone.
+A `forward`, `right` or `brake` that is not finite raises `The controls of a vehicle must be finite numbers.`. Every member except `valid` and `destroy` raises `The vehicle was destroyed.` once a part is gone.
 
 ```lua
 local nodes = require('haylen.nodes')
@@ -3496,7 +3500,7 @@ print(car.valid) -- false
 | `body` | Body2D | read | The body of the car. |
 | `valid` | boolean | read | The value is `false` once the body was destroyed. |
 
-Every member except `valid` and `destroy` raises `The vehicle was destroyed.` once the body is gone.
+A `forward`, `right` or `brake` that is not finite raises `The controls of a vehicle must be finite numbers.`. Every member except `valid` and `destroy` raises `The vehicle was destroyed.` once the body is gone.
 
 ```lua
 local nodes = require('haylen.nodes')
@@ -3532,7 +3536,7 @@ Sample `(column, row)` lies at `{x, y} + {column, row} * cellSize`. So the terra
 | `density`, `friction`, `restitution`, `rollingResistance`, `tangentSpeed`, `oneWay` | number or Vec2 | as in [`world:addBody`](#worldaddbodyoptions) | Material of the ground, which every chunk body takes. |
 | `category`, `mask`, `group` | integer | `1`, all bits, `0` | Collision filter of the ground. |
 
-Fewer than 2 by 2 samples, a cell or chunk size that is not positive or a negative tolerance raise `A terrain needs at least 2 by 2 samples, a positive cell size and chunk size, and a tolerance of at least zero.`. More than 16777216 samples raise `A terrain holds at most 16777216 samples.`. An invalid material raises the error of the [body options](#worldaddbodyoptions).
+Fewer than 2 by 2 samples, a cell or chunk size that is not positive or a negative tolerance raise `A terrain needs at least 2 by 2 samples, a positive cell size and chunk size, and a tolerance of at least zero.`. A size, origin or tolerance that is not finite raises `The values of a terrain and of the shapes that fill or carve it must be finite numbers.`, and so does a circle or a point of a polygon that fills or carves it. More than 16777216 samples raise `A terrain holds at most 16777216 samples.`. An invalid material raises the error of the [body options](#worldaddbodyoptions).
 
 ```lua
 local nodes = require('haylen.nodes')
@@ -3806,7 +3810,7 @@ The table `options` is optional, and an unknown key raises `Unknown option "<key
 | `maxParticles` | integer | `8192` | The most particles the fluid holds, up to 1048576. A larger value raises `A fluid holds at most 1048576 particles.`. |
 | `category`, `mask`, `group` | integer | `1`, all bits, `0` | The shapes the particles collide with, chosen like the shapes that would collide with a shape of this filter, as [collision filtering](#collision-filtering) describes. |
 
-Bad options raise `A fluid needs a positive particle radius, a larger smoothing radius, from 1 to 64 iterations, a viscosity from 0 to 1, and a density, friction, restitution and top speed of zero or more.`. These options are bad:
+Bad options raise `A fluid needs a positive particle radius, a larger smoothing radius, from 1 to 64 iterations, a viscosity from 0 to 1, and a density, friction, restitution and top speed of zero or more.`. An option that is not finite, and a position, a velocity or an area of `fluid:spawn()` and `fluid:fill()` that is not, raises `The values of a fluid must be finite numbers.`. These options are bad:
 
 - A radius that is not positive.
 - A smoothing radius that is not larger than the radius.
@@ -4218,15 +4222,16 @@ The area is a circle of `radius` around the position when the radius is positive
 | `category`, `mask`, `group` | integer | `1`, all bits, `0` | The bodies the field pushes, chosen like the shapes that would collide with a shape of this filter, as [collision filtering](#collision-filtering) describes. |
 | `enabled` | boolean | `true` | Whether the field pushes. |
 
-Bad options raise `A force field needs a circle, a rectangle or a polygon of at least three points, convex for buoyancy, a direction that is not zero, drags, a density and a minimum distance of zero or more, a finite lift, and a minimum distance for an inverse square falloff.`. These options are bad:
+Bad options raise `A force field needs a circle, a rectangle or a polygon of at least three points, convex for buoyancy, a direction that is not zero, drags, a density and a minimum distance of zero or more, and a minimum distance for an inverse square falloff.`. These options are bad:
 
 - An area without size.
 - A polygon of fewer than three points.
 - A buoyancy area that is not convex.
 - A zero direction.
 - A negative drag, density or minimum distance.
-- A lift that is not finite.
 - An inverse square falloff without a minimum distance.
+
+A number that is not finite raises `The values of a force field must be finite numbers.`.
 
 An unknown kind or falloff raises a bad argument error with `unknown value '<name>'`.
 
@@ -4326,7 +4331,7 @@ These errors can happen:
 - A zero direction raises `A force field needs a direction that is not zero.`.
 - A negative density raises `A force field needs a density of zero or more.`.
 - A negative drag raises `A force field needs drags of zero or more.`.
-- A lift that is not finite raises `A force field needs a finite lift.`.
+- A value that is not finite raises `The values of a force field must be finite numbers.`.
 - Every member except `valid` and `destroy` raises `The force field was destroyed.` once the field is destroyed.
 
 ```lua
@@ -4581,8 +4586,10 @@ Invalid input raises Lua errors with these messages.
 | `Too many physics worlds exist at once to create another one.` | The function `physics2d.world()` made a physics world while the backend `box2d` holds as many worlds as it can. |
 | `A physics world takes from 1 to 64 sub-steps.` | The property `world.subSteps` got a count outside 1 to 64. |
 | `A physics speed needs to be finite and zero or more.` | A speed of the world, or the sleep threshold of a body, is negative or not finite. |
-| `A physics world needs a positive contact stiffness.` | The property `world.contactHertz` got a value that is not positive. |
-| `A physics world needs a positive contact damping ratio.` | The property `world.contactDampingRatio` got a value that is not positive. |
+| `A step of a 2D physics world takes a time of zero seconds or more.` | The method `world:step()` got a time that is negative or not finite. |
+| `The gravity of a 2D physics world must be a vector of two finite numbers.` | The option or the property `gravity` of a world holds a part that is not finite. |
+| `A physics world needs a positive contact stiffness.` | The option or the property `contactHertz` of a world got a value that is not positive. |
+| `A physics world needs a positive contact damping ratio.` | The option or the property `contactDampingRatio` of a world got a value that is not positive. |
 | `Body transforms need live bodies of this world.` | The list of `world:readTransforms()` or `world:writeTransforms()` holds a body that was destroyed. |
 | `This list of bodies belongs to another 2D physics world.` | The method `world:readTransforms()` or `world:writeTransforms()` got a list that another world made. |
 | `This 2D body belongs to another 2D physics world.` | A body of another world joined a `BodyList2D`. |
@@ -4590,6 +4597,7 @@ Invalid input raises Lua errors with these messages.
 | `Body transforms take three floats for each body.` | The buffer of `world:readTransforms()` or `world:writeTransforms()` is too short. |
 | `the first position is outside the buffer` | The position `first` of `world:readTransforms()` or `world:writeTransforms()` lies outside the buffer. It comes inside a bad argument error. |
 | `Only a world created with interpolation blends the transforms of its bodies.` | The method `world:readTransforms()` asked for interpolated transforms of a world without `interpolate`. |
+| `A path prediction needs a position, a velocity, a step and a gravity scale of finite numbers.` | The method `world:predictPath()` got a value that is not finite. |
 | `A path prediction needs a positive step, from 1 to 65536 steps, and a radius and damping of zero or more.` | The method `world:predictPath()` got bad options. |
 | `The <what> of a 2D physics query must be a point of finite numbers within the hundred kilometers around the origin that a 2D world holds.` | A query or a cast got a point, such as the origin of a ray or the center of a circle, that is not finite or lies past the hundred kilometers that a world holds. |
 | `The direction of the ray of a 2D physics query must have a length of one. Make the ray with "ray2d" of "haylen.math", which scales its direction.` | A ray cast or a ray of a batch has a direction of another length. |
@@ -4614,12 +4622,15 @@ Invalid input raises Lua errors with these messages.
 | `The hits of a ray batch take six floats for each ray: whether it hit, the distance, the point and the normal.` | The buffer of `batch:readHits()` holds too few values. |
 | `the first position is outside the buffer` | The `first` of `batch:writeRays()` or `batch:readHits()` lies outside the buffer. It comes inside a bad argument error. |
 | `The body was destroyed.` | A destroyed body was used. |
+| `The <value> of a 2D body must be a finite number.` | A rotation, an angular velocity, a gravity scale, a torque or an angular impulse of a body is not finite. |
+| `The <value> of a 2D body must be a vector of two finite numbers.` | A position, a linear velocity, a force, an impulse or the point of a push of a body, or the position of a character, holds a part that is not finite. |
 | `A body moves only to another world.` | The method `body:moveToWorld()` got the world the body is in. |
 | `A physics body needs a finite damping of zero or more.` | A body option or property got a negative or infinite damping. |
 | `A physics body needs a finite mass, center of mass and inertia of zero or more.` | The property `body.mass`, `body.inertia` or `body.centerOfMass` got a negative or infinite value. |
 | `A physics body moves to a target over a positive time.` | The method `body:moveTo()` got a time that is not positive. |
 | `A physics body drops through one-way platforms for a finite time of zero or more.` | The method `body:dropThrough()` or `character:dropThrough()` got a negative or infinite time. |
 | `A character needs a radius of more than 0.01 meters, a step height of zero or more and a height that leaves twice the radius above the step height.` | The method `world:addCharacter()` got a bad size. |
+| `A character moves by a vector of two finite numbers.` | The method `character:move()` got a distance that is not finite. |
 | `A character needs a strength of zero or more.` | The method `world:addCharacter()` got a negative strength. |
 | `A character needs a slope of zero or more and below half pi radians.` | The method `world:addCharacter()` or the property `character.maxSlopeAngle` got a bad slope. |
 | `A character needs a finite floor distance of zero or more.` | The method `world:addCharacter()` or the property `character.floorDistance` got a bad floor distance. |
@@ -4667,18 +4678,22 @@ Invalid input raises Lua errors with these messages.
 | `Only hinges and sliders drive toward a position.` | A motor of position went to a joint other than a hinge or a slider. |
 | `Only hinges, sliders, wheels and distance joints drive at a velocity.` | A motor of velocity went to a joint without one. |
 | `A joint spring needs a finite frequency and damping ratio of zero or more.` | The option or the property `spring`, or the spring of a motor, got a negative or infinite value. |
+| `A motor joint needs a finite linear offset.` | The property `joint.linearOffset` got an offset that is not finite. |
+| `A motor joint needs a finite angular offset.` | The property `joint.angularOffset` got an angle that is not finite. |
 | `A target joint needs a finite target.` | The property `joint.target` got a target that is not finite. |
 | `Only target joints have a target.` and the other messages that start with `Only` | A joint property was used on a joint type that lacks it, as [Joint2D properties](#joint2d-properties) lists. |
 | `The physics joint was destroyed.` | A destroyed joint was used. |
 | `A rope needs from 1 to 4096 segments, two distinct ends and a positive thickness.` | The function `world:addRope()` or `world:addBridge()` got bad options. |
 | `A ragdoll needs a positive height, a negative collision group and a stiffness from 0 to 1.` | The function `world:addRagdoll()` got bad options. |
 | `unknown ragdoll part` | The method `ragdoll:body()` got an unknown part name. It comes inside a bad argument error. |
+| `The controls of a vehicle must be finite numbers.` | The property `forward`, `right` or `brake` of a vehicle got a value that is not finite. |
 | `A vehicle needs a chassis and wheels with a size, a suspension travel of zero or more, a negative collision group, a positive acceleration, top speed and brake, air control of zero or more and an anti-roll from 0 to 1.` | The function `world:addVehicle()` got bad options. |
 | `A top-down vehicle needs a size, a front axle ahead of the rear one, positive accelerations, speeds, brake, grip and steering speed, a steering lock and rolling drag of zero or more, and a hand brake grip and high speed lock from 0 to 1.` | The function `world:addTopDownVehicle()` got bad options. |
 | `The vehicle was destroyed.` | A vehicle whose bodies are gone was used. |
 | `A grabber needs a finite pick radius of zero or more.` | The function `world:addGrabber()` or the property `grabber.pickRadius` got a negative or infinite radius. |
 | `A grabber needs a positive strength, stiffness and damping ratio.` | The function `world:addGrabber()` or a property of the grabber got a value that is not positive. |
-| `A force field needs a circle, a rectangle or a polygon of at least three points, convex for buoyancy, a direction that is not zero, drags, a density and a minimum distance of zero or more, a finite lift, and a minimum distance for an inverse square falloff.` | The function `world:addForceField()` got bad options. |
+| `A force field needs a circle, a rectangle or a polygon of at least three points, convex for buoyancy, a direction that is not zero, drags, a density and a minimum distance of zero or more, and a minimum distance for an inverse square falloff.` | The function `world:addForceField()` got bad options. |
+| `The values of a force field must be finite numbers.` | An option of `world:addForceField()` or a property of a force field is not finite. |
 | `A force field needs a direction that is not zero.` | The property `field.direction` got a zero vector. |
 | `A force field needs a density of zero or more.` | The property `field.density` got a negative value. |
 | `A force field needs drags of zero or more.` | The property `field.linearDrag` or `field.angularDrag` got a negative value. |

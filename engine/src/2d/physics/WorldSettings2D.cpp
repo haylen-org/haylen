@@ -10,29 +10,32 @@ namespace haylen::physics2d {
 void WorldSettings2D::readSection(const core::JsonReader& section) {
     section.requireObject(kSectionKeys);
     section.readInto("gravity", gravity);
-    if (const std::optional<core::JsonReader> scale = section.find("pixelsPerMeter")) {
-        pixelsPerMeter = scale->readFloat();
-        if (!(pixelsPerMeter > 0.0F)) {
-            scale->fail("a number above 0");
-        }
-    }
-
+    pixelsPerMeter = readPositive(section, "pixelsPerMeter", pixelsPerMeter);
     subSteps = readWhole(section, "subSteps", subSteps, World2D::kMaxSubSteps);
     threads = readWhole(section, "threads", threads, World2D::kMaxThreads);
     section.readInto("continuous", continuous);
     section.readInto("sleepEnabled", sleepEnabled);
     section.readInto("interpolate", interpolate);
-    contactHertz = readNotNegative(section, "contactHertz", contactHertz);
-    contactDampingRatio = readNotNegative(section, "contactDampingRatio", contactDampingRatio);
+    contactHertz = readPositive(section, "contactHertz", contactHertz);
+    contactDampingRatio = readPositive(section, "contactDampingRatio", contactDampingRatio);
     contactPushSpeed = readNotNegative(section, "contactPushSpeed", contactPushSpeed);
     maxLinearSpeed = readNotNegative(section, "maxLinearSpeed", maxLinearSpeed);
     restitutionThreshold = readNotNegative(section, "restitutionThreshold", restitutionThreshold);
     hitThreshold = readNotNegative(section, "hitThreshold", hitThreshold);
 }
 
-float WorldSettings2D::readNotNegative(const core::JsonReader& section, std::string_view key, float value) {
+float WorldSettings2D::readPositive(const core::JsonReader& section, std::string_view key, float value) {
     const std::optional<core::JsonReader> found = section.find(key);
-    return found ? found->readFloat(0.0F, std::numeric_limits<float>::max()) : value;
+    if (!found) {
+        return value;
+    }
+
+    const float number = found->readFloat();
+    if (!(number > 0.0F)) {
+        found->fail("a number above 0");
+    }
+
+    return number;
 }
 
 std::optional<float> WorldSettings2D::readNotNegative(const core::JsonReader& section, std::string_view key, std::optional<float> value) {

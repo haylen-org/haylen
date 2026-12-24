@@ -6,6 +6,7 @@
 #include <stdexcept>
 
 #include "2d/physics/JointValidator2D.hpp"
+#include "2d/physics/ValueValidator2D.hpp"
 #include "2d/physics/WorldSlots2D.hpp"
 #include "haylen/2d/physics/Body2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
@@ -123,10 +124,7 @@ math::Vec2 Joint2D::getTarget() const {
 
 void Joint2D::setTarget(math::Vec2 value) {
     World2D& owner = checkedWorld({Type::Target}, "Only target joints have a target.");
-    if (!value.isFinite()) {
-        throw std::invalid_argument("A target joint needs a finite target.");
-    }
-
+    ValueValidator2D::checkFinite(value, "A target joint needs a finite target.");
     owner.changeSimulation().setJointVector(id, Simulation2D::JointVector::Target, value);
 }
 
@@ -205,7 +203,9 @@ math::Vec2 Joint2D::getLinearOffset() const {
 }
 
 void Joint2D::setLinearOffset(math::Vec2 value) {
-    checkedWorld({Type::Motor}, "Only motor joints have offsets.").changeSimulation().setJointVector(id, Simulation2D::JointVector::LinearOffset, value);
+    World2D& owner = checkedWorld({Type::Motor}, "Only motor joints have offsets.");
+    ValueValidator2D::checkFinite(value, "A motor joint needs a finite linear offset.");
+    owner.changeSimulation().setJointVector(id, Simulation2D::JointVector::LinearOffset, value);
 }
 
 float Joint2D::getAngularOffset() const {
@@ -213,7 +213,9 @@ float Joint2D::getAngularOffset() const {
 }
 
 void Joint2D::setAngularOffset(float value) {
-    checkedWorld({Type::Motor}, "Only motor joints have offsets.").changeSimulation().setJointValue(id, Simulation2D::JointValue::AngularOffset, value);
+    World2D& owner = checkedWorld({Type::Motor}, "Only motor joints have offsets.");
+    ValueValidator2D::checkFinite(value, "A motor joint needs a finite angular offset.");
+    owner.changeSimulation().setJointValue(id, Simulation2D::JointValue::AngularOffset, value);
 }
 
 } // namespace haylen::physics2d

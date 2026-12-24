@@ -16,6 +16,10 @@ PathPredictor2D::Path PathPredictor2D::predict(World2D& world, math::Vec2 positi
         throw std::invalid_argument("A path prediction needs a positive step, from 1 to " + std::to_string(kMaxSteps) + " steps, and a radius and damping of zero or more.");
     }
 
+    if (!position.isFinite() || !velocity.isFinite() || !std::isfinite(options.step) || !std::isfinite(options.gravityScale)) {
+        throw std::invalid_argument("A path prediction needs a position, a velocity, a step and a gravity scale of finite numbers.");
+    }
+
     const int subSteps = world.getSubSteps();
     const float subStep = options.step / static_cast<float>(subSteps);
     const math::Vec2 gravity = world.getGravity() * (options.gravityScale * subStep);

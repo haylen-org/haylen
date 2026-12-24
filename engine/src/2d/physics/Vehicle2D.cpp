@@ -5,6 +5,7 @@
 #include <cmath>
 #include <stdexcept>
 
+#include "2d/physics/ValueValidator2D.hpp"
 #include "haylen/2d/physics/Simulation2D.hpp"
 #include "haylen/2d/physics/StateBytes2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
@@ -73,12 +74,12 @@ bool Vehicle2D::isDriven(std::size_t wheel) const noexcept {
 }
 
 void Vehicle2D::setForward(float value) {
-    forward = std::clamp(value, -1.0F, 1.0F);
+    forward = ValueValidator2D::clampControl(value, -1.0F);
     applyControls();
 }
 
 void Vehicle2D::setBrake(float value) {
-    brake = std::clamp(value, 0.0F, 1.0F);
+    brake = ValueValidator2D::clampControl(value, 0.0F);
     applyControls();
 }
 

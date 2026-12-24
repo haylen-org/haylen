@@ -4,6 +4,7 @@
 #include <cmath>
 #include <stdexcept>
 
+#include "2d/physics/ValueValidator2D.hpp"
 #include "haylen/2d/physics/Body2D.hpp"
 #include "haylen/2d/physics/StateBytes2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
@@ -38,11 +39,20 @@ void ForceField2D::destroy() {
 }
 
 void ForceField2D::check() const {
+    ValueValidator2D::checkFinite({options.radius, options.strength, options.density, options.linearDrag, options.angularDrag, options.airDrag, options.lift, options.minDistance}, kFiniteMessage);
+    for (const math::Vec2 value : {options.position, options.direction, options.flow}) {
+        ValueValidator2D::checkFinite(value, kFiniteMessage);
+    }
+
+    for (const math::Vec2 point : area) {
+        ValueValidator2D::checkFinite(point, kFiniteMessage);
+    }
+
     const bool shaped = options.radius > 0.0F || area.size() >= 3;
     const bool convex = options.kind != Kind::Buoyancy || (options.radius <= 0.0F && math::Geometry2D::isConvex(area));
-    const bool drags = options.linearDrag >= 0.0F && options.angularDrag >= 0.0F && options.airDrag >= 0.0F && std::isfinite(options.lift) && options.density >= 0.0F && options.minDistance >= 0.0F;
+    const bool drags = options.linearDrag >= 0.0F && options.angularDrag >= 0.0F && options.airDrag >= 0.0F && options.density >= 0.0F && options.minDistance >= 0.0F;
     if (!shaped || !convex || !drags || options.direction.isZero() || (options.falloff == Falloff::InverseSquare && options.minDistance <= 0.0F)) {
-        throw std::invalid_argument("A force field needs a circle, a rectangle or a polygon of at least three points, convex for buoyancy, a direction that is not zero, drags, a density and a minimum distance of zero or more, a finite lift, and a minimum distance for an inverse square falloff.");
+        throw std::invalid_argument("A force field needs a circle, a rectangle or a polygon of at least three points, convex for buoyancy, a direction that is not zero, drags, a density and a minimum distance of zero or more, and a minimum distance for an inverse square falloff.");
     }
 }
 
@@ -52,12 +62,12 @@ void ForceField2D::setEnabled(bool value) {
 }
 
 void ForceField2D::setStrength(float value) {
-    options.strength = value;
+    options.strength = ValueValidator2D::checkFinite(value, kFiniteMessage);
     wake();
 }
 
 void ForceField2D::setPosition(math::Vec2 value) {
-    options.position = value;
+    options.position = ValueValidator2D::checkFinite(value, kFiniteMessage);
     wake();
 }
 
@@ -66,12 +76,12 @@ void ForceField2D::setDirection(math::Vec2 value) {
         throw std::invalid_argument("A force field needs a direction that is not zero.");
     }
 
-    options.direction = value;
+    options.direction = ValueValidator2D::checkFinite(value, kFiniteMessage);
     wake();
 }
 
 void ForceField2D::setFlow(math::Vec2 value) {
-    options.flow = value;
+    options.flow = ValueValidator2D::checkFinite(value, kFiniteMessage);
     wake();
 }
 
@@ -80,7 +90,7 @@ void ForceField2D::setDensity(float value) {
         throw std::invalid_argument("A force field needs a density of zero or more.");
     }
 
-    options.density = value;
+    options.density = ValueValidator2D::checkFinite(value, kFiniteMessage);
     wake();
 }
 
@@ -89,7 +99,7 @@ void ForceField2D::setLinearDrag(float value) {
         throw std::invalid_argument("A force field needs drags of zero or more.");
     }
 
-    options.linearDrag = value;
+    options.linearDrag = ValueValidator2D::checkFinite(value, kFiniteMessage);
 }
 
 void ForceField2D::setAngularDrag(float value) {
@@ -97,7 +107,7 @@ void ForceField2D::setAngularDrag(float value) {
         throw std::invalid_argument("A force field needs drags of zero or more.");
     }
 
-    options.angularDrag = value;
+    options.angularDrag = ValueValidator2D::checkFinite(value, kFiniteMessage);
 }
 
 void ForceField2D::setAirDrag(float value) {
@@ -105,16 +115,12 @@ void ForceField2D::setAirDrag(float value) {
         throw std::invalid_argument("A force field needs drags of zero or more.");
     }
 
-    options.airDrag = value;
+    options.airDrag = ValueValidator2D::checkFinite(value, kFiniteMessage);
     wake();
 }
 
 void ForceField2D::setLift(float value) {
-    if (!std::isfinite(value)) {
-        throw std::invalid_argument("A force field needs a finite lift.");
-    }
-
-    options.lift = value;
+    options.lift = ValueValidator2D::checkFinite(value, kFiniteMessage);
     wake();
 }
 

@@ -7,6 +7,7 @@
 #include <string>
 #include <utility>
 
+#include "2d/physics/ValueValidator2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/MarchingSquares.hpp"
@@ -16,6 +17,7 @@
 namespace haylen::physics2d {
 
 Terrain2D::Terrain2D(World2D& owner, const Options& settings) : world(owner), options(settings) {
+    ValueValidator2D::checkFinite({settings.cellSize, settings.origin.x, settings.origin.y, settings.simplifyTolerance}, kFiniteMessage);
     if (settings.columns < 2 || settings.rows < 2 || settings.cellSize <= 0.0F || settings.chunkSize < 1 || settings.simplifyTolerance < 0.0F) {
         throw std::invalid_argument("A terrain needs at least 2 by 2 samples, a positive cell size and chunk size, and a tolerance of at least zero.");
     }
@@ -60,7 +62,8 @@ std::uint8_t Terrain2D::getSample(int column, int row) const {
 
 bool Terrain2D::isSolid(math::Vec2 point) const noexcept {
     const math::Vec2 local = (point - options.origin) / options.cellSize;
-    if (local.x < 0.0F || local.y < 0.0F || local.x > static_cast<float>(options.columns - 1) || local.y > static_cast<float>(options.rows - 1)) {
+    const bool inside = local.x >= 0.0F && local.y >= 0.0F && local.x <= static_cast<float>(options.columns - 1) && local.y <= static_cast<float>(options.rows - 1);
+    if (!inside) {
         return false;
     }
 
@@ -79,7 +82,7 @@ Terrain2D::Span Terrain2D::spanAround(const math::Rect2D& area) const noexcept {
     // clang-format off
     const auto sample = [this](float position, float origin, int count, bool upward) {
         const float at = (position - origin) / options.cellSize;
-        return std::clamp(static_cast<int>(upward ? std::ceil(at) : std::floor(at)), 0, count - 1);
+        return static_cast<int>(std::clamp(upward ? std::ceil(at) : std::floor(at), 0.0F, static_cast<float>(count - 1)));
     };
     // clang-format on
     return {sample(grown.getLeft(), options.origin.x, options.columns, false), sample(grown.getTop(), options.origin.y, options.rows, false), sample(grown.getRight(), options.origin.x, options.columns, true), sample(grown.getBottom(), options.origin.y, options.rows, true)};
@@ -124,20 +127,33 @@ float Terrain2D::distanceToPolygon(std::span<const math::Vec2> polygon, math::Ve
     return math::Geometry2D::contains(polygon, point) ? -nearest : nearest;
 }
 
+void Terrain2D::stamp(const math::Circle2D& circle, bool adding) {
+    ValueValidator2D::checkFinite({circle.center.x, circle.center.y, circle.radius}, kFiniteMessage);
+    stamp(circle.getBounds(), adding, [&circle](math::Vec2 point) { return math::Vec2::distance(point, circle.center) - circle.radius; });
+}
+
+void Terrain2D::stamp(std::span<const math::Vec2> polygon, bool adding) {
+    for (const math::Vec2 point : polygon) {
+        ValueValidator2D::checkFinite(point, kFiniteMessage);
+    }
+
+    stamp(math::Geometry2D::bounds(polygon), adding, [polygon](math::Vec2 point) { return distanceToPolygon(polygon, point); });
+}
+
 void Terrain2D::fill(const math::Circle2D& circle) {
-    stamp(circle.getBounds(), true, [&circle](math::Vec2 point) { return math::Vec2::distance(point, circle.center) - circle.radius; });
+    stamp(circle, true);
 }
 
 void Terrain2D::fill(std::span<const math::Vec2> polygon) {
-    stamp(math::Geometry2D::bounds(polygon), true, [polygon](math::Vec2 point) { return distanceToPolygon(polygon, point); });
+    stamp(polygon, true);
 }
 
 void Terrain2D::carve(const math::Circle2D& circle) {
-    stamp(circle.getBounds(), false, [&circle](math::Vec2 point) { return math::Vec2::distance(point, circle.center) - circle.radius; });
+    stamp(circle, false);
 }
 
 void Terrain2D::carve(std::span<const math::Vec2> polygon) {
-    stamp(math::Geometry2D::bounds(polygon), false, [polygon](math::Vec2 point) { return distanceToPolygon(polygon, point); });
+    stamp(polygon, false);
 }
 
 std::vector<Explosion2D::Hit> Terrain2D::explode(const math::Circle2D& crater, const Explosion2D::Options& blast) {

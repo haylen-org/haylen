@@ -34,7 +34,7 @@ class Terrain2D final {
         CollisionFilter2D filter{};
     };
 
-    // Starts empty. Throws `std::invalid_argument` for fewer than 2 samples on a side, a cell size or chunk size that is not positive, a negative tolerance or a material that `Material2D::validate` refuses.
+    // Starts empty. Throws `std::invalid_argument` for fewer than 2 samples on a side, a cell size or chunk size that is not positive, a negative tolerance, a number that is not finite or a material that `Material2D::validate` refuses.
     Terrain2D(World2D& owner, const Options& settings);
     ~Terrain2D();
 
@@ -85,6 +85,8 @@ class Terrain2D final {
     [[nodiscard]] std::vector<Body2D> getBodies() const;
 
   private:
+    static constexpr const char* kFiniteMessage = "The values of a terrain and of the shapes that fill or carve it must be finite numbers.";
+
     // Smoothing relaxes an outline this many times, which straightens slopes as gentle as one cell in eight.
     static constexpr int kSmoothingPasses = 32;
 
@@ -105,6 +107,8 @@ class Terrain2D final {
     [[nodiscard]] Span spanAround(const math::Rect2D& area) const noexcept;
     void markDirty(const Span& span) noexcept;
     // Blends a shape into the samples, where `signedDistance` is negative inside the shape.
+    void stamp(const math::Circle2D& circle, bool adding);
+    void stamp(std::span<const math::Vec2> polygon, bool adding);
     template <typename Distance> void stamp(const math::Rect2D& area, bool adding, Distance&& signedDistance);
     [[nodiscard]] static float distanceToPolygon(std::span<const math::Vec2> polygon, math::Vec2 point) noexcept;
 
