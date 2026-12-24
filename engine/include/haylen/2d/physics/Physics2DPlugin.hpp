@@ -33,6 +33,7 @@ class World2D;
 class TreeWorlds2D;
 class BodyComponent2D;
 class Backends2DService;
+class Bodies2DService;
 class Shapes2DService;
 class Worlds2DService;
 } // namespace haylen::physics2d
@@ -110,6 +111,7 @@ class Physics2DPlugin final : public core::Plugin, public debug::DrawerProvider 
     BackendRegistry2D backends;
     std::unique_ptr<Shapes2DService> shapes;
     std::unique_ptr<Worlds2DService> worldsService;
+    std::unique_ptr<Bodies2DService> bodiesService;
     std::unique_ptr<Backends2DService> backendsService;
     WorldSettings2D defaults;
     CollisionCategories2D categories;

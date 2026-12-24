@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 367 of the contract.
+The engine follows version 368 of the contract.
 
 ## The context ai
 
@@ -10905,7 +10905,7 @@ In Lua: A backend simulates on the threads of the steps and the queries of its w
 
 ### `haylen.physics2d.StepHook2D`
 
-An interface. A function that runs at one phase of every step of a world, such as a plugin that pushes the bodies of a world before it advances or reads where they went after it. The C++ layer calls it through `physics2d::StepHook2DClient` and implements it through `physics2d::StepHook2DProvider`.
+An interface. Runs at a phase of every step of a world, such as a plugin that pushes the bodies of a world before it advances. The hook may call every function of `Worlds2D` and `Bodies2D` on the world: it casts rays, moves and pushes bodies and changes the gravity. Hooks run in the order in which they were added, so the same steps reach the same state on every device. The C++ layer calls it through `physics2d::StepHook2DClient` and implements it through `physics2d::StepHook2DProvider`.
 
 In Lua: Scripts add the hooks of a world with `world:addStepHook` of `haylen.physics2d`, which takes a function.
 
@@ -10938,14 +10938,83 @@ In Lua: Backends simulate on the threads of the steps of their worlds, where Lua
 | `remove(backend: handle<Backend>)` | Nothing | `frame` | `stale` | Removes a backend and destroys the worlds that it simulates. |
 | `find(name: string)` | `object<Backend2D>` | `frame` | `notFound` | Returns the backend of a name, such as the built-in `box2d` that a backend of a plugin wraps, which stays valid while the backend is added. |
 
+### `haylen.physics2d.Bodies2D`
+
+A singleton service. The bodies of the 2D worlds, such as the body that a component `body2d` of a node built, which plugins read, move and push. A body is known by its world and its handle, as the hits and the events of `Worlds2D` name it, and a body that was destroyed fails with `stale`. The type, the shape, the material and the filter of the body of a node are properties of its component, which `haylen.nodes.Trees` sets. The C++ layer calls it through `physics2d::Bodies2DClient` and implements it through `physics2d::Bodies2DProvider`.
+
+In Lua: Scripts reach the bodies through the `Body2D` objects of `haylen.physics2d`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `findOfNode(tree: u64, node: u64)` | `struct<BodyOfNode>` | `frame` | `notFound`, `invalid`, `stale` | Returns the body that the component `body2d` of a node built. The component builds its body at the next frame after it was added, so a node that is new has none yet. |
+| `findNode(world: handle<Worlds2D.World>, body: handle<Simulation2D.Body>)` | `struct<NodeOfBody>` | `frame` | `invalid`, `stale` | Returns the node whose component `body2d` built a body, such as the body that a ray hit. |
+| `getTransform(world: handle<Worlds2D.World>, body: handle<Simulation2D.Body>)` | `struct<Simulation2D.Transform>` | `frame` | `invalid`, `stale` | Returns where a body stands. |
+| `setTransform(world: handle<Worlds2D.World>, body: handle<Simulation2D.Body>, transform: struct<Simulation2D.Transform>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Places a body at once, which suits spawning and respawning. Bodies that push and carry others move with `moveTo`. |
+| `moveTo(world: handle<Worlds2D.World>, body: handle<Simulation2D.Body>, transform: struct<Simulation2D.Transform>, seconds: f32)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Gives a body the velocity that brings it to a transform after a time, normally one step, so a kinematic platform pushes and carries what touches it. |
+| `getLinearVelocity(world: handle<Worlds2D.World>, body: handle<Simulation2D.Body>)` | `vec2` | `frame` | `invalid`, `stale` | Returns the velocity of the center of mass of a body. |
+| `setLinearVelocity(world: handle<Worlds2D.World>, body: handle<Simulation2D.Body>, velocity: vec2)` | Nothing | `frame` | `invalid`, `stale` | Changes the velocity of the center of mass of a body. |
+| `getAngularVelocity(world: handle<Worlds2D.World>, body: handle<Simulation2D.Body>)` | `f32` | `frame` | `invalid`, `stale` | Returns how fast a body turns. |
+| `setAngularVelocity(world: handle<Worlds2D.World>, body: handle<Simulation2D.Body>, velocity: f32)` | Nothing | `frame` | `invalid`, `stale` | Changes how fast a body turns. |
+| `getVelocityAt(world: handle<Worlds2D.World>, body: handle<Simulation2D.Body>, point: vec2)` | `vec2` | `frame` | `invalid`, `stale` | Returns the velocity of a point of the world that moves with a body, which includes its turn. |
+| `getMass(world: handle<Worlds2D.World>, body: handle<Simulation2D.Body>)` | `struct<Mass>` | `frame` | `invalid`, `stale` | Returns the mass of a body, which is zero for a body that no push moves. |
+| `applyForce(world: handle<Worlds2D.World>, body: handle<Simulation2D.Body>, force: vec2, options: struct<PushOptions>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Pushes a dynamic body for the time of the next step, so a push that lasts applies its force before every step. |
+| `applyImpulse(world: handle<Worlds2D.World>, body: handle<Simulation2D.Body>, impulse: vec2, options: struct<PushOptions>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Changes the velocity of a dynamic body at once by an impulse divided by its mass, such as a jump or a blast. |
+| `applyTorque(world: handle<Worlds2D.World>, body: handle<Simulation2D.Body>, torque: f32, options: struct<PushOptions>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Turns a dynamic body for the time of the next step. |
+| `applyAngularImpulse(world: handle<Worlds2D.World>, body: handle<Simulation2D.Body>, impulse: f32)` | Nothing | `frame` | `invalid`, `stale` | Changes the turn of a dynamic body at once. |
+| `isAwake(world: handle<Worlds2D.World>, body: handle<Simulation2D.Body>)` | `bool` | `frame` | `invalid`, `stale` | Tells whether a body moves or may move in the next step, while a body that came to rest sleeps until something wakes it. |
+| `wake(world: handle<Worlds2D.World>, body: handle<Simulation2D.Body>)` | Nothing | `frame` | `invalid`, `stale` | Wakes a body, so the next step moves it. |
+| `sleep(world: handle<Worlds2D.World>, body: handle<Simulation2D.Body>)` | Nothing | `frame` | `invalid`, `stale` | Puts a body to sleep, which stops it until something wakes it, such as a push or a body that touches it. |
+| `getInstance(world: handle<Worlds2D.World>, body: handle<Simulation2D.Body>)` | `instance` | `frame` | `invalid`, `stale` | Returns a body as an object of the registered type `Body2D`, whose every property `haylen.core.Types` reads and writes and which reaches a script as a [`Body2D`](../lua-api/physics2d.md#body2d). The object is valid until the next call of this function. A script receives the body once it holds its world, which `physics2d.world` returns, and `nil` before that. |
+| `fromInstance(instance: instance)` | `struct<BodyOfNode>` | `frame` | `invalid`, `stale` | Returns the body that a script or another plugin hands over as an object of the registered type `Body2D`. |
+
+#### The struct `Bodies2D.BodyOfNode` of physics2d
+
+The body that the component of a node built.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `world` | `handle<Worlds2D.World>` | The world of the body, or 0 while the component waits to build it. |
+| `body` | `handle<Simulation2D.Body>` | The body, or 0. |
+
+#### The struct `Bodies2D.NodeOfBody` of physics2d
+
+The node whose component built a body.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `tree` | `u64` | The key of the tree, or 0 for a body that no component built. |
+| `node` | `u64` | The key of the node, or 0. |
+
+#### The struct `Bodies2D.Mass` of physics2d
+
+The mass of a body.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `mass` | `f32` | The mass in kilograms. |
+| `center` | `vec2` | The center of mass in the world. |
+| `inertia` | `f32` | The rotational inertia around the center of mass in kilograms times squared world units. |
+
+#### The struct `Bodies2D.PushOptions` of physics2d
+
+How a force or an impulse acts, whose zero value pushes the center of mass and wakes the body.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `atPoint` | `bool` | Whether the push acts at `point`, so it also turns a body that it meets off its center of mass. |
+| `point` | `vec2` | The point in the world. |
+| `keepsAsleep` | `bool` | Whether a force leaves a body that sleeps asleep, so it acts only on a body that is awake. An impulse always wakes the body. |
+
 ### `haylen.physics2d.Shapes2D`
 
-A singleton service. The collision shapes of the bodies of 2D worlds as handles, which a backend of a plugin reads the geometry of. A shape never changes, and its handle stays valid while a body or a query that handed it out holds it. The C++ layer calls it through `physics2d::Shapes2DClient` and implements it through `physics2d::Shapes2DProvider`.
+A singleton service. The collision shapes of 2D physics as handles. Plugins make them for the shape casts and overlaps of `Worlds2D`, and a backend of a plugin reads the geometry of the shapes of bodies and queries. A shape never changes. The handle of a shape that a plugin made stays valid until `release`, and one that the engine hands a backend while a body or a query holds the shape. The C++ layer calls it through `physics2d::Shapes2DClient` and implements it through `physics2d::Shapes2DProvider`.
 
 In Lua: Backends read shapes on the threads of the steps and queries of their worlds, where Lua never runs, and scripts make shapes with the shape options of `haylen.physics2d`.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
+| `create(owner: owner, options: struct<Options>)` | `handle<Shape>` | `frame` | `invalid`, `stale`, `unsupported` | Makes a shape. The errors of its values are those of the shapes of scripts, such as a polygon whose sides cross. |
+| `release(shape: handle<Shape>)` | Nothing | `frame` | `stale`, `invalid` | Lets go of a shape that `create` made, which the compounds that hold it keep. |
 | `getShape(shape: handle<Shape>)` | `struct<Shape>` | `any` | `stale` | Returns the geometry of a shape. |
 | `readPoints(shape: handle<Shape>, points: sink<Point>)` | Nothing | `any` | `stale` | Writes the points of a polygon or a chain into the sink. |
 | `readPiece(shape: handle<Shape>, piece: u32, points: sink<Point>)` | Nothing | `any` | `stale`, `invalid` | Writes the corners of one convex piece of a polygon into the sink, at most 8 of them. |
@@ -11014,16 +11083,47 @@ A child of a compound.
 | `ownFilter` | `bool` | Whether the child has a filter of its own instead of the one of the body. |
 | `sensor` | `enum<ChildSensor>` | Whether the parts of the child are sensors. |
 
+#### The struct `Shapes2D.Options` of physics2d
+
+A new shape, of which its kind reads the fields that it has.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `kind` | `enum<ShapeKind>` | The kind. |
+| `radius` | `f32` | The radius of a circle or a capsule. |
+| `size` | `vec2` | The width and height of a box. |
+| `first` | `vec2` | The first point of a capsule or a segment. |
+| `second` | `vec2` | The second point of a capsule or a segment. |
+| `points` | `list<vec2>` | The points of a polygon or a chain. |
+| `loop` | `bool` | Whether a chain joins its last point to the first. |
+| `children` | `list<struct<Child>>` | The children of a compound, each a shape that `create` made with its own place. |
+
 ### `haylen.physics2d.Worlds2D`
 
-A singleton service. The 2D physics worlds that the plugin made for the worlds of nodes, as handles, with the step hooks and helpers that plugins add to them. The C++ layer calls it through `physics2d::Worlds2DClient` and implements it through `physics2d::Worlds2DProvider`.
+A singleton service. The 2D physics worlds that the plugin made for the worlds of nodes, as handles, with their gravity, the rays and shapes that ask what they hold, the events of their steps and the step hooks and helpers that plugins add to them. A step hook and a listener of `listen` run inside a step, where they may call every function of this service and of `Bodies2D` on the world. While the backend itself advances the bodies, such as in a contact filter, those calls fail with `invalid`. The C++ layer calls it through `physics2d::Worlds2DClient` and implements it through `physics2d::Worlds2DProvider`.
 
 In Lua: Scripts reach the worlds through `physics2d.world`, add their hooks with `world:addStepHook` and keep their states through `haylen.snapshots`.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `listWorlds(worlds: sink<World>)` | Nothing | `frame` | None | Writes the worlds that live into the sink. |
-| `addStepHook(world: handle<World>, phase: enum<StepPhase>, hook: object<StepHook2D>, owner: owner)` | `handle<StepHook>` | `frame` | `stale` | Adds a hook that runs at a phase of every step of a world until it is removed, its owner ends or the world ends. |
+| `getOfTree(tree: u64)` | `handle<World>` | `frame` | `notFound`, `invalid`, `failed` | Returns the physics world of the world of nodes that holds a tree of 2D nodes, which the plugin makes with the settings of `physics2d` of `haylen.json` the first time something asks for it. The world ends with its world of nodes. |
+| `getGravity(world: handle<World>)` | `vec2` | `frame` | `invalid`, `stale` | Returns the gravity of a world. |
+| `setGravity(world: handle<World>, gravity: vec2)` | Nothing | `frame` | `invalid`, `stale` | Changes the gravity of a world, which wakes its bodies. |
+| `raycast(world: handle<World>, ray: struct<Simulation2D.Ray>, filter: struct<Simulation2D.QueryFilter>)` | `struct<Hit>` | `frame` | `invalid`, `stale`, `unsupported` | Returns the closest hit of a ray. |
+| `raycastAny(world: handle<World>, ray: struct<Simulation2D.Ray>, filter: struct<Simulation2D.QueryFilter>)` | `struct<Hit>` | `frame` | `invalid`, `stale`, `unsupported` | Returns any hit of a ray, which stops at the first one that it finds and suits a line of sight. |
+| `raycastAll(world: handle<World>, ray: struct<Simulation2D.Ray>, filter: struct<Simulation2D.QueryFilter>, hits: sink<Hit>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Writes every hit of a ray into the sink, sorted from the start of the ray. |
+| `raycastBatch(world: handle<World>, rays: view, filter: struct<Simulation2D.QueryFilter>, hits: view, bodies: view)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Casts many rays in one call on the workers of the engine and writes the closest hit of each one, so thousands of rays cost a fraction of separate calls. The views hold floats of 32 bits, as the batches of rays of scripts do. It takes at most 1048576 rays. |
+| `castShape(world: handle<World>, shape: handle<Shapes2D.Shape>, start: struct<Simulation2D.Transform>, motion: vec2, filter: struct<Simulation2D.QueryFilter>)` | `struct<Hit>` | `frame` | `invalid`, `stale`, `unsupported` | Returns the closest hit of a shape that moves from where it starts. A shape that overlaps a body where it starts hits it at the distance 0, and a shape that does not move hits nothing. |
+| `castShapeAny(world: handle<World>, shape: handle<Shapes2D.Shape>, start: struct<Simulation2D.Transform>, motion: vec2, filter: struct<Simulation2D.QueryFilter>)` | `struct<Hit>` | `frame` | `invalid`, `stale`, `unsupported` | Returns any hit of a shape that moves, which stops at the first one that it finds. |
+| `castShapeAll(world: handle<World>, shape: handle<Shapes2D.Shape>, start: struct<Simulation2D.Transform>, motion: vec2, filter: struct<Simulation2D.QueryFilter>, hits: sink<Hit>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Writes every hit of a shape that moves into the sink, sorted from its start. |
+| `overlapShape(world: handle<World>, shape: handle<Shapes2D.Shape>, transform: struct<Simulation2D.Transform>, filter: struct<Simulation2D.QueryFilter>, bodies: sink<Simulation2D.BodyEntry>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Writes the bodies that a shape overlaps where it stands into the sink, each once. |
+| `queryPoint(world: handle<World>, point: vec2, filter: struct<Simulation2D.QueryFilter>, bodies: sink<Simulation2D.BodyEntry>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Writes the bodies that hold a point into the sink, each once. |
+| `queryCircle(world: handle<World>, center: vec2, radius: f32, filter: struct<Simulation2D.QueryFilter>, bodies: sink<Simulation2D.BodyEntry>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Writes the bodies that overlap a circle into the sink, each once. |
+| `queryRect(world: handle<World>, area: rect, filter: struct<Simulation2D.QueryFilter>, bodies: sink<Simulation2D.BodyEntry>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Writes the bodies whose bounds overlap a rectangle into the sink, each once, which costs the least and may find a body whose shape stays outside. |
+| `pick(world: handle<World>, point: vec2, radius: f32, filter: struct<Simulation2D.QueryFilter>, bodies: sink<Simulation2D.BodyEntry>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Writes the bodies within a radius of a point into the sink, each once and nearest first, which finds thin bodies under a finger. |
+| `listen(world: handle<World>, heard: callback<StepEvents>, owner: owner)` | Nothing | `frame` | `invalid`, `stale` | Calls a function at the end of every step of a world that had events, with all of them in one list, until the owner ends or the world does. The bodies report the events that their switches ask for, such as `contactEvents` of `body2d`. |
+| `addStepHook(world: handle<World>, phase: enum<StepPhase>, hook: object<StepHook2D>, owner: owner)` | `handle<StepHook>` | `frame` | `invalid`, `stale` | Adds a hook that runs at a phase of every step of a world until it is removed, its owner ends or the world ends. |
 | `removeStepHook(hook: handle<StepHook>)` | Nothing | `frame` | `stale` | Removes a hook. |
 | `addHelper(world: handle<World>, helper: object<WorldHelper2D>, owner: owner)` | `handle<Helper>` | `frame` | `stale` | Adds a helper whose state joins the saved states, the layout and the state hash of a world until it is removed, its owner ends or the world ends. |
 | `removeHelper(helper: handle<Helper>)` | Nothing | `frame` | `stale` | Removes a helper. |
@@ -11037,6 +11137,18 @@ When a hook runs in a step.
 | `before` | Before the simulation advances, where forces apply. |
 | `after` | After the simulation advanced, where the new positions are known. |
 
+#### The enum `Worlds2D.EventKind` of physics2d
+
+What happened in a step.
+
+| Value | Description |
+| --- | --- |
+| `contactBegin` | Two bodies began to touch. |
+| `contactEnd` | Two bodies stopped touching. |
+| `hit` | Two bodies hit each other faster than the threshold of hits of the world. |
+| `sensorBegin` | A body entered a sensor, which comes first. |
+| `sensorEnd` | A body left a sensor, which comes first. |
+
 #### The struct `Worlds2D.World` of physics2d
 
 A world that lives.
@@ -11045,6 +11157,44 @@ A world that lives.
 | --- | --- | --- |
 | `world` | `handle<World>` | The world. |
 | `backend` | `string` | The name of the backend that simulates it. |
+
+#### The struct `Worlds2D.Hit` of physics2d
+
+Where a ray or a moving shape met the surface of a body.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `found` | `bool` | Whether it met one, while the other fields of a miss are zero. |
+| `body` | `handle<Simulation2D.Body>` | The body. |
+| `shape` | `i32` | The child of the compound of the body that it met, or -1 for a body of another shape. |
+| `point` | `vec2` | The point of the surface. |
+| `normal` | `vec2` | The normal of the surface. |
+| `distance` | `f32` | How far along the cast the hit lies, in world units. |
+| `fraction` | `f32` | The share of the cast before the hit, from 0 to 1. |
+
+#### The struct `Worlds2D.Event` of physics2d
+
+What two bodies did in a step.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `kind` | `enum<EventKind>` | What happened. |
+| `first` | `handle<Simulation2D.Body>` | The first body, which is the sensor of an event of a sensor. |
+| `second` | `handle<Simulation2D.Body>` | The second body, which is the visitor of a sensor. |
+| `firstShape` | `i32` | The child of the compound of the first body that met, or -1 for a body of another shape. |
+| `secondShape` | `i32` | The child of the compound of the second body that met, or -1. |
+| `normal` | `vec2` | The normal of the contact, which points from the first body toward the second, and zero for an event without a contact. |
+| `speed` | `f32` | How fast the bodies closed in along the normal. |
+| `points` | `list<struct<ContactFilter2D.ContactPoint>>` | The points where the bodies touch. |
+
+#### The struct `Worlds2D.StepEvents` of physics2d
+
+The events of one step of a world.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `world` | `handle<World>` | The world. |
+| `events` | `list<struct<Event>>` | The events by kind, in the order of `EventKind`, and those of a kind in an order that the same steps repeat. |
 
 ## The context physics3d
 

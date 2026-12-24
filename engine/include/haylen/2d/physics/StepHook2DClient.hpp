@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `75af1865691784b61ada478c4cdc9412d71eb7b202df1d64df5622dd3464da30`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `d1ba29df2d6c2f8e770dc62795bbe073eda982e474c8bb8e137b49e6ed30a806`.
 #pragma once
 
 #include <string_view>
@@ -9,7 +9,7 @@
 
 namespace haylen::physics2d {
 
-// The client of the interface `haylen.physics2d.StepHook2D`, which calls the table of its provider. A function that runs at one phase of every step of a world, such as a plugin that pushes the bodies of a world before it advances or reads where they went after it.
+// The client of the interface `haylen.physics2d.StepHook2D`, which calls the table of its provider. Runs at a phase of every step of a world, such as a plugin that pushes the bodies of a world before it advances. The hook may call every function of `Worlds2D` and `Bodies2D` on the world: it casts rays, moves and pushes bodies and changes the gravity. Hooks run in the order in which they were added, so the same steps reach the same state on every device.
 class StepHook2DClient final {
   public:
     static constexpr std::string_view kName = "haylen.physics2d.StepHook2D";

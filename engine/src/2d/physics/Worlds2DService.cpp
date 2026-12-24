@@ -1,80 +1,54 @@
 #include "2d/physics/Worlds2DService.hpp"
 
-#include <format>
 #include <utility>
+#include <vector>
 
-#include "2d/physics/ContractTypes2D.hpp"
+#include "2d/nodes/NodeKeys2D.hpp"
 #include "2d/physics/ContractWorldHelper2D.hpp"
-#include "haylen/2d/physics/World2D.hpp"
-#include "haylen/core/ContractError.hpp"
+#include "2d/physics/Shapes2DService.hpp"
+#include "haylen/2d/nodes/NodeTree2D.hpp"
+#include "haylen/2d/physics/Body2D.hpp"
+#include "haylen/2d/physics/Physics2DPlugin.hpp"
+#include "haylen/2d/physics/QueryFilter2D.hpp"
+#include "haylen/2d/physics/Worlds2DClient.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/nodes/Dimension.hpp"
+#include "haylen/nodes/NodesPlugin.hpp"
+#include "haylen/nodes/World.hpp"
 
 namespace haylen::physics2d {
 
-Worlds2DService::Worlds2DService() = default;
+Worlds2DService::Worlds2DService(Physics2DPlugin& owner, Shapes2DService& lender) noexcept : plugin(owner), shapes(lender) {}
 
 Worlds2DService::~Worlds2DService() {
     stop();
 }
 
-void Worlds2DService::start(core::LifetimesClient lifetimes) {
-    hookEntries = std::make_unique<core::ContractRegistry<StepHook2DClient>>(Worlds2DClient::kName, lifetimes);
-    hookEntries->setLeaving([this](HaylenHandle hook) { dropHook(hook); });
+void Worlds2DService::start(core::Engine& engine, core::LifetimesClient lifetimes) {
+    WorldsService::start(engine);
     helperEntries = std::make_unique<core::ContractRegistry<WorldHelper2DClient>>(Worlds2DClient::kName, lifetimes);
     helperEntries->setLeaving([this](HaylenHandle helper) { dropHelper(helper); });
 }
 
 void Worlds2DService::stop() noexcept {
-    hookEntries.reset();
-    while (!hooks.empty()) {
-        dropHook(hooks.begin()->first);
-    }
-
     helperEntries.reset();
     while (!helpers.empty()) {
         dropHelper(helpers.begin()->first);
     }
 
-    worlds.clear();
+    WorldsService::stop();
 }
 
-void Worlds2DService::add(const std::shared_ptr<World2D>& world) {
-    worlds.removeIf([](const std::weak_ptr<World2D>& known) { return known.expired(); });
-    static_cast<void>(worlds.add(world));
+void Worlds2DService::queryCircle(HaylenHandle world, math::Vec2 center, float radius, const Simulation2DClient::QueryFilter& filter, HaylenSink bodies) {
+    query(world, filter, bodies, [center, radius](World2D& asked, std::vector<Body2D>& found, const QueryFilter2D& resolved) { asked.queryCircle({.center = center, .radius = radius}, found, resolved); });
 }
 
-void Worlds2DService::destroyWorlds(std::string_view backend) {
-    // clang-format off
-    worlds.forEach([backend](HaylenHandle, const std::weak_ptr<World2D>& known) {
-        const std::shared_ptr<World2D> world = known.lock();
-        if (world != nullptr && !world->isDestroyed() && world->getBackendName() == backend) {
-            world->destroy();
-        }
-    });
-    // clang-format on
+void Worlds2DService::queryRect(HaylenHandle world, math::Rect2D area, const Simulation2DClient::QueryFilter& filter, HaylenSink bodies) {
+    query(world, filter, bodies, [area](World2D& asked, std::vector<Body2D>& found, const QueryFilter2D& resolved) { asked.queryRect(area, found, resolved); });
 }
 
-void Worlds2DService::listWorlds(HaylenSink sink) noexcept {
-    // clang-format off
-    worlds.forEach([sink](HaylenHandle handle, const std::weak_ptr<World2D>& known) {
-        const std::shared_ptr<World2D> world = known.lock();
-        if (world != nullptr && !world->isDestroyed()) {
-            ContractTypes2D::write(sink, Worlds2DClient::World{.world = handle, .backend = world->getBackendName()});
-        }
-    });
-    // clang-format on
-}
-
-// The hook runs on the thread that steps the world, and a failure of the plugin fails the step, as a hook of the engine does.
-HaylenHandle Worlds2DService::addStepHook(HaylenHandle world, Worlds2DClient::StepPhase phase, StepHook2DClient hook, HaylenOwner owner) {
-    const std::shared_ptr<World2D> found = require(world);
-    const World2D::StepPhase when = ContractTypes2D::toEnum<World2D::StepPhase>(phase);
-    const HaylenHandle handle = hookEntries->add(hook, owner);
-    hooks.emplace(handle, found->addStepHook(when, [hook, world](float deltaSeconds) { hook.run(world, deltaSeconds); }));
-    return handle;
-}
-
-void Worlds2DService::removeStepHook(HaylenHandle hook) {
-    hookEntries->remove(hook);
+void Worlds2DService::pick(HaylenHandle world, math::Vec2 point, float radius, const Simulation2DClient::QueryFilter& filter, HaylenSink bodies) {
+    query(world, filter, bodies, [point, radius](World2D& asked, std::vector<Body2D>& found, const QueryFilter2D& resolved) { asked.pick(point, radius, found, resolved); });
 }
 
 HaylenHandle Worlds2DService::addHelper(HaylenHandle world, WorldHelper2DClient helper, HaylenOwner owner) {
@@ -90,25 +64,21 @@ void Worlds2DService::removeHelper(HaylenHandle helper) {
     helperEntries->remove(helper);
 }
 
-std::shared_ptr<World2D> Worlds2DService::require(HaylenHandle world) const {
-    const std::weak_ptr<World2D>* known = worlds.find(world);
-    std::shared_ptr<World2D> found = known == nullptr ? nullptr : known->lock();
-    if (found == nullptr || found->isDestroyed()) {
-        throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The 2D physics world {} ended, or the plugin never made it.", world));
-    }
-
+std::shared_ptr<World2D> Worlds2DService::getWorldOfTree(std::uint64_t tree) {
+    const std::shared_ptr<nodes2d::NodeTree2D> wanted = nodes2d::NodeKeys2D::requireTree(getEngine(), tree);
+    std::shared_ptr<World2D> found;
+    // clang-format off
+    getEngine().getService<nodes::NodesPlugin>().forEachWorld([&](nodes::World& world) {
+        if (world.findTree(nodes::Dimension::TwoD) == wanted) {
+            found = plugin.getWorld(world);
+        }
+    });
+    // clang-format on
     return found;
 }
 
-void Worlds2DService::dropHook(HaylenHandle hook) noexcept {
-    const auto found = hooks.find(hook);
-    if (found == hooks.end()) {
-        return;
-    }
-
-    core::Connection leaving = std::move(found->second);
-    hooks.erase(found);
-    leaving.disconnect();
+std::shared_ptr<const CollisionShape2D> Worlds2DService::requireShape(HaylenHandle shape) const {
+    return shapes.require(shape);
 }
 
 // The world lets the helper go before the helper ends.

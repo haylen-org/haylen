@@ -1,8 +1,9 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `8d1333c0c28b8b9252548164df74d64dfff44641e38557155998c61c499472e1`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `db5796433d28f6541e08f43c4a180df996047d5c6843876cafb3727c7b8459c5`.
 #pragma once
 
 #include <array>
 #include <cstdint>
+#include <span>
 #include <string_view>
 
 #include "haylen/2d/physics/Simulation2DClient.hpp"
@@ -15,7 +16,7 @@
 
 namespace haylen::physics2d {
 
-// The client of the service `haylen.physics2d.Shapes2D`, which calls the table of its provider. The collision shapes of the bodies of 2D worlds as handles, which a backend of a plugin reads the geometry of. A shape never changes, and its handle stays valid while a body or a query that handed it out holds it.
+// The client of the service `haylen.physics2d.Shapes2D`, which calls the table of its provider. The collision shapes of 2D physics as handles. Plugins make them for the shape casts and overlaps of `Worlds2D`, and a backend of a plugin reads the geometry of the shapes of bodies and queries. A shape never changes. The handle of a shape that a plugin made stays valid until `release`, and one that the engine hands a backend while a body or a query holds the shape.
 class Shapes2DClient final {
   public:
     // The kind of a shape.
@@ -141,6 +142,49 @@ class Shapes2DClient final {
         }
     };
 
+    // A new shape, of which its kind reads the fields that it has.
+    struct Options {
+        Shapes2DClient::ShapeKind kind{};
+        float radius{};
+        haylen::math::Vec2 size{};
+        haylen::math::Vec2 first{};
+        haylen::math::Vec2 second{};
+        std::span<const HaylenVec2> points{};
+        bool loop{};
+        std::span<const HaylenPhysics2DShapes2DChild> children{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenPhysics2DShapes2DOptions toC(const Options& value) noexcept {
+            HaylenPhysics2DShapes2DOptions result{};
+            result.header.type = HAYLEN_PHYSICS2D_SHAPES2D_OPTIONS_TYPE;
+            result.header.next = value.next;
+            result.kind = static_cast<std::uint32_t>(value.kind);
+            result.radius = value.radius;
+            result.size = haylen::core::ContractValues::toC(value.size);
+            result.first = haylen::core::ContractValues::toC(value.first);
+            result.second = haylen::core::ContractValues::toC(value.second);
+            result.points = value.points.data();
+            result.pointsCount = value.points.size();
+            result.loop = value.loop;
+            result.children = value.children.data();
+            result.childrenCount = value.children.size();
+            return result;
+        }
+        [[nodiscard]] static Options fromC(const HaylenPhysics2DShapes2DOptions& value) noexcept {
+            Options result;
+            result.kind = static_cast<Shapes2DClient::ShapeKind>(value.kind);
+            result.radius = value.radius;
+            result.size = haylen::core::ContractValues::fromC(value.size);
+            result.first = haylen::core::ContractValues::fromC(value.first);
+            result.second = haylen::core::ContractValues::fromC(value.second);
+            result.points = value.pointsCount == 0 ? std::span<const HaylenVec2>() : std::span<const HaylenVec2>(value.points, value.pointsCount);
+            result.loop = value.loop;
+            result.children = value.childrenCount == 0 ? std::span<const HaylenPhysics2DShapes2DChild>() : std::span<const HaylenPhysics2DShapes2DChild>(value.children, value.childrenCount);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
     static constexpr std::string_view kName = "haylen.physics2d.Shapes2D";
 
     Shapes2DClient() = default;
@@ -151,6 +195,21 @@ class Shapes2DClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    [[nodiscard]] HaylenHandle create(HaylenOwner owner, const Shapes2DClient::Options& options) const {
+        const HaylenPhysics2DShapes2DOptions optionsValue = Shapes2DClient::Options::toC(options);
+        HaylenHandle result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->create(self, owner, &optionsValue, &result, failure.getError());
+        failure.check(code, kName, "create");
+        return result;
+    }
+
+    void release(HaylenHandle shape) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->release(self, shape, failure.getError());
+        failure.check(code, kName, "release");
     }
 
     [[nodiscard]] Shapes2DClient::Shape getShape(HaylenHandle shape) const {

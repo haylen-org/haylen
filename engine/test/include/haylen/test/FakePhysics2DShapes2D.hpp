@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `da07142f09713bce7a87ab8b153f8713041a10bd8627a8ff71a3ec6960ea7042`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `81418c647ccd2cbafca8aa336869889ea9f54e5f611029168001bfc65b05f355`.
 #pragma once
 
 #include <functional>
@@ -13,6 +13,8 @@ namespace haylen::test {
 class FakePhysics2DShapes2D final : public haylen::physics2d::Shapes2DProvider {
   public:
     struct Answers {
+        std::function<HaylenHandle(HaylenOwner owner, const haylen::physics2d::Shapes2DClient::Options& options)> create;
+        std::function<void(HaylenHandle shape)> release;
         std::function<haylen::physics2d::Shapes2DClient::Shape(HaylenHandle shape)> getShape;
         std::function<void(HaylenHandle shape, HaylenSink points)> readPoints;
         std::function<void(HaylenHandle shape, std::uint32_t piece, HaylenSink points)> readPiece;
@@ -21,6 +23,21 @@ class FakePhysics2DShapes2D final : public haylen::physics2d::Shapes2DProvider {
 
     Answers answers;
     std::vector<std::string_view> calls;
+
+    [[nodiscard]] HaylenHandle create(HaylenOwner owner, const haylen::physics2d::Shapes2DClient::Options& options) override {
+        calls.emplace_back("create");
+        if (answers.create) {
+            return answers.create(owner, options);
+        }
+        return {};
+    }
+
+    void release(HaylenHandle shape) override {
+        calls.emplace_back("release");
+        if (answers.release) {
+            answers.release(shape);
+        }
+    }
 
     [[nodiscard]] haylen::physics2d::Shapes2DClient::Shape getShape(HaylenHandle shape) override {
         calls.emplace_back("getShape");

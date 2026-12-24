@@ -1,10 +1,12 @@
 #include "2d/physics/BodyBinding.hpp"
 
 #include <format>
+#include <memory>
 #include <optional>
 #include <stdexcept>
 
 #include "2d/lighting/OccluderBinding.hpp"
+#include "2d/physics/BodyComponent2DBinding.hpp"
 #include "2d/physics/CollisionShape2DBinding.hpp"
 #include "2d/physics/Physics2DBinding.hpp"
 #include "2d/physics/Senses2DBinding.hpp"
@@ -14,12 +16,14 @@
 #include "haylen/2d/physics/World2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FrameClock.hpp"
+#include "haylen/core/TypeRegistry.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
+#include "haylen/lua/Userdata.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::lua::physics2d {
@@ -119,8 +123,7 @@ int BodyBinding::getPosition(lua_State* L) {
 }
 
 int BodyBinding::setPosition(lua_State* L) {
-    haylen::physics2d::Body2D& body = check(L);
-    body.setTransform(lua::Stack::read<haylen::math::Vec2>(L, 3), body.getRotation());
+    check(L).setPosition(lua::Stack::read<haylen::math::Vec2>(L, 3));
     return 0;
 }
 
@@ -130,8 +133,7 @@ int BodyBinding::getRotation(lua_State* L) {
 }
 
 int BodyBinding::setRotation(lua_State* L) {
-    haylen::physics2d::Body2D& body = check(L);
-    body.setTransform(body.getPosition(), lua::Stack::read<float>(L, 3));
+    check(L).setRotation(lua::Stack::read<float>(L, 3));
     return 0;
 }
 
@@ -644,8 +646,23 @@ int BodyBinding::equal(lua_State* L) {
     return 1;
 }
 
+// The object that C++ reaches by its properties is the body, which keeps its world with it.
+lua::RegisteredObjects::Object BodyBinding::findObject(lua_State* L, int index) {
+    const auto scripted = std::make_shared<ScriptedHandle<haylen::physics2d::Body2D>>(lua::Userdata::check<ScriptedHandle<haylen::physics2d::Body2D>>(L, index));
+    return {.type = &lua::Runtime::getEngine(L).getTypes().get<haylen::physics2d::Body2D>(), .pointer = std::shared_ptr<void>(scripted, &scripted->handle)};
+}
+
+HaylenInstance BodyBinding::readObject(lua_State* L, int index) {
+    return {.type = lua::Runtime::getEngine(L).getTypes().get<haylen::physics2d::Body2D>().getId(), .pointer = &lua::Userdata::check<ScriptedHandle<haylen::physics2d::Body2D>>(L, index).handle};
+}
+
+void BodyBinding::pushObject(lua_State* L, const void* object) {
+    BodyComponent2DBinding::pushBody(L, *static_cast<const haylen::physics2d::Body2D*>(object));
+}
+
 void BodyBinding::install(lua_State* L) {
     lua::ClassBuilder<ScriptedHandle<haylen::physics2d::Body2D>>(L).function("addChild", &lua::Binding::native<&addChild>).function("removeChild", &lua::Binding::native<&removeChild>).function("overlaps", &lua::Binding::native<&overlaps>).function("outlines", &lua::Binding::native<&outlines>).function("occluders", &lua::Binding::native<&occluders>).function("applyForce", &lua::Binding::native<&applyForce>).function("applyImpulse", &lua::Binding::native<&applyImpulse>).function("applyTorque", &lua::Binding::native<&applyTorque>).function("applyAngularImpulse", &lua::Binding::native<&applyAngularImpulse>).function("setTransform", &lua::Binding::native<&setTransform>).function("moveTo", &lua::Binding::native<&moveTo>).function("velocityAt", &lua::Binding::native<&velocityAt>).function("resetMass", &lua::Binding::native<&resetMass>).function("dropThrough", &lua::Binding::native<&dropThrough>).function("contacts", &lua::Binding::native<&contacts>).function("renderTransform", &lua::Binding::native<&renderTransform>).function("destroy", &lua::Binding::native<&destroy>).function("addSight", &lua::Binding::native<&Senses2DBinding::addSight>).function("addHearing", &lua::Binding::native<&Senses2DBinding::addHearing>).function("moveToWorld", &lua::Binding::native<&moveToWorld>).property("valid", &lua::Binding::native<&isValid>).property("world", &lua::Binding::native<&getWorld>).property("type", &lua::Binding::native<&getType>, &lua::Binding::native<&setType>).property("x", &lua::Binding::native<&getX>, &lua::Binding::native<&setX>).property("y", &lua::Binding::native<&getY>, &lua::Binding::native<&setY>).property("position", &lua::Binding::native<&getPosition>, &lua::Binding::native<&setPosition>).property("rotation", &lua::Binding::native<&getRotation>, &lua::Binding::native<&setRotation>).property("linearVelocity", &lua::Binding::native<&getLinearVelocity>, &lua::Binding::native<&setLinearVelocity>).property("angularVelocity", &lua::Binding::native<&getAngularVelocity>, &lua::Binding::native<&setAngularVelocity>).property("mass", &lua::Binding::native<&getMass>, &lua::Binding::native<&setMass>).property("centerOfMass", &lua::Binding::native<&getCenterOfMass>, &lua::Binding::native<&setCenterOfMass>).property("inertia", &lua::Binding::native<&getInertia>, &lua::Binding::native<&setInertia>).property("worldCenter", &lua::Binding::native<&getWorldCenter>).property("sleepEnabled", &lua::Binding::native<&isSleepEnabled>, &lua::Binding::native<&setSleepEnabled>).property("sleepVelocity", &lua::Binding::native<&getSleepVelocity>, &lua::Binding::native<&setSleepVelocity>).property("awake", &lua::Binding::native<&isAwake>, &lua::Binding::native<&setAwake>).property("enabled", &lua::Binding::native<&isEnabled>, &lua::Binding::native<&setEnabled>).property("linearDamping", &lua::Binding::native<&getLinearDamping>, &lua::Binding::native<&setLinearDamping>).property("angularDamping", &lua::Binding::native<&getAngularDamping>, &lua::Binding::native<&setAngularDamping>).property("gravityScale", &lua::Binding::native<&getGravityScale>, &lua::Binding::native<&setGravityScale>).property("locks", &lua::Binding::native<&getLocks>, &lua::Binding::native<&setLocks>).property("droppingThrough", &lua::Binding::native<&isDroppingThrough>).property("bullet", &lua::Binding::native<&isBullet>, &lua::Binding::native<&setBullet>).property("continuousThreshold", &lua::Binding::native<&getContinuousThreshold>, &lua::Binding::native<&setContinuousThreshold>).property("density", &lua::Binding::native<&getMaterial<&haylen::physics2d::Material2D::density>>, &lua::Binding::native<&setMaterial<&haylen::physics2d::Material2D::density>>).property("friction", &lua::Binding::native<&getMaterial<&haylen::physics2d::Material2D::friction>>, &lua::Binding::native<&setMaterial<&haylen::physics2d::Material2D::friction>>).property("restitution", &lua::Binding::native<&getMaterial<&haylen::physics2d::Material2D::restitution>>, &lua::Binding::native<&setMaterial<&haylen::physics2d::Material2D::restitution>>).property("rollingResistance", &lua::Binding::native<&getMaterial<&haylen::physics2d::Material2D::rollingResistance>>, &lua::Binding::native<&setMaterial<&haylen::physics2d::Material2D::rollingResistance>>).property("tangentSpeed", &lua::Binding::native<&getMaterial<&haylen::physics2d::Material2D::tangentSpeed>>, &lua::Binding::native<&setMaterial<&haylen::physics2d::Material2D::tangentSpeed>>).property("oneWay", &lua::Binding::native<&getOneWay>, &lua::Binding::native<&setOneWay>).property("category", &lua::Binding::native<&getCategory>, &lua::Binding::native<&setCategory>).property("mask", &lua::Binding::native<&getMask>, &lua::Binding::native<&setMask>).property("group", &lua::Binding::native<&getGroup>, &lua::Binding::native<&setGroup>).property("sensor", &lua::Binding::native<&isSensor>, &lua::Binding::native<&setSensor>).property("contactEvents", &lua::Binding::native<&getEvent<&haylen::physics2d::Body2D::Events::contact>>, &lua::Binding::native<&setEvent<&haylen::physics2d::Body2D::Events::contact>>).property("hitEvents", &lua::Binding::native<&getEvent<&haylen::physics2d::Body2D::Events::hit>>, &lua::Binding::native<&setEvent<&haylen::physics2d::Body2D::Events::hit>>).property("sensorEvents", &lua::Binding::native<&getEvent<&haylen::physics2d::Body2D::Events::sensor>>, &lua::Binding::native<&setEvent<&haylen::physics2d::Body2D::Events::sensor>>).property("shape", &lua::Binding::native<&getShape>, &lua::Binding::native<&setShape>).property("childCount", &lua::Binding::native<&getChildCount>).property("bounds", &lua::Binding::native<&getBounds>).property("data", &lua::Binding::native<&getData>, &lua::Binding::native<&setData>).meta("__eq", &lua::Binding::native<&equal>).install();
+    lua::RegisteredObjects::add<ScriptedHandle<haylen::physics2d::Body2D>, haylen::physics2d::Body2D>(L, kAccess);
 }
 
 } // namespace haylen::lua::physics2d

@@ -1,0 +1,89 @@
+#pragma once
+
+#include <cstdint>
+#include <optional>
+#include <string_view>
+
+#include "2d/physics/ContractTypes2D.hpp"
+#include "haylen/2d/nodes/Node2D.hpp"
+#include "haylen/2d/physics/Bodies2DClient.hpp"
+#include "haylen/2d/physics/Bodies2DProvider.hpp"
+#include "haylen/2d/physics/Body2D.hpp"
+#include "haylen/2d/physics/CollisionShape2D.hpp"
+#include "haylen/2d/physics/ContactEvent2D.hpp"
+#include "haylen/2d/physics/ContactFilter2DClient.hpp"
+#include "haylen/2d/physics/ContactPoint2D.hpp"
+#include "haylen/2d/physics/QueryFilter2D.hpp"
+#include "haylen/2d/physics/RayBatch2D.hpp"
+#include "haylen/2d/physics/RaycastHit2D.hpp"
+#include "haylen/2d/physics/SensorEvent2D.hpp"
+#include "haylen/2d/physics/Simulation2DClient.hpp"
+#include "haylen/2d/physics/StepHook2DClient.hpp"
+#include "haylen/2d/physics/World2D.hpp"
+#include "haylen/2d/physics/Worlds2DClient.hpp"
+#include "haylen/2d/physics/Worlds2DProvider.hpp"
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/math/Vec2.hpp"
+
+namespace haylen::physics2d {
+
+// The types of 2D that the providers of the worlds and the bodies take, with the conversions that differ between the dimensions.
+struct ServiceTypes2D {
+    using Provider = Worlds2DProvider;
+    using Client = Worlds2DClient;
+    using BodiesProvider = Bodies2DProvider;
+    using BodiesClient = Bodies2DClient;
+    using Convert = ContractTypes2D;
+    using World = World2D;
+    using Body = Body2D;
+    using Node = nodes2d::Node2D;
+    using Shape = CollisionShape2D;
+    using RayBatch = RayBatch2D;
+    using EngineFilter = QueryFilter2D;
+    using EngineHit = RaycastHit2D;
+    using Vector = math::Vec2;
+    using Turn = float;
+    using Place = Simulation2DClient::Transform;
+    using Ray = Simulation2DClient::Ray;
+    using QueryFilter = Simulation2DClient::QueryFilter;
+    using BodyEntry = Simulation2DClient::BodyEntry;
+    using StepHook = StepHook2DClient;
+    using EventOfC = HaylenPhysics2DWorlds2DEvent;
+    using PointOfC = HaylenPhysics2DContactFilter2DContactPoint;
+
+    static constexpr std::string_view kDimension = "2D";
+
+    [[nodiscard]] static Body2D toBody(World2D& world, HaylenHandle body) noexcept {
+        return {&world, body};
+    }
+
+    [[nodiscard]] static std::int32_t toShapeIndex(std::optional<std::uint32_t> shape) noexcept {
+        return shape ? static_cast<std::int32_t>(*shape) : -1;
+    }
+
+    [[nodiscard]] static PointOfC toPoint(const ContactPoint2D& point) noexcept {
+        return ContactFilter2DClient::ContactPoint::toC({.point = point.point, .separation = point.separation, .normalImpulse = point.normalImpulse, .tangentImpulse = point.tangentImpulse});
+    }
+
+    [[nodiscard]] static Worlds2DClient::Event toEvent(const ContactEvent2D& contact) noexcept {
+        return {.first = contact.first.getId(), .second = contact.second.getId(), .firstShape = toShapeIndex(contact.firstShape), .secondShape = toShapeIndex(contact.secondShape), .normal = contact.normal, .speed = contact.speed};
+    }
+
+    [[nodiscard]] static Worlds2DClient::Event toEvent(const SensorEvent2D& sensor) noexcept {
+        return {.first = sensor.sensor.getId(), .second = sensor.visitor.getId(), .firstShape = toShapeIndex(sensor.sensorShape), .secondShape = toShapeIndex(sensor.visitorShape)};
+    }
+
+    [[nodiscard]] static Place getPlace(const Body2D& body) {
+        return {.position = body.getPosition(), .rotation = body.getRotation()};
+    }
+
+    static void setPlace(Body2D& body, const Place& place) {
+        body.setTransform(place.position, place.rotation);
+    }
+
+    static void moveTo(Body2D& body, const Place& place, float seconds) {
+        body.moveTo(place.position, place.rotation, seconds);
+    }
+};
+
+} // namespace haylen::physics2d

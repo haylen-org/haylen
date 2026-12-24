@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `c578bbcf5c98b4b5685ba7983701c0a384c95d64a8e3527a075ef0bc773b83a9`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `28805ac90c0dcad3b1ad71e51ce6cd5fc305d10f45097cb10f4caa4ff9c64041`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,8 @@
 
 #include "haylen/2d/physics/Shapes2DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractChain.hpp"
+#include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 
 namespace haylen::physics2d {
@@ -37,6 +39,8 @@ class Shapes2DProvider {
         return {};
     }
 
+    [[nodiscard]] virtual HaylenHandle create(HaylenOwner owner, const Shapes2DClient::Options& options) = 0;
+    virtual void release(HaylenHandle shape) = 0;
     [[nodiscard]] virtual Shapes2DClient::Shape getShape(HaylenHandle shape) = 0;
     virtual void readPoints(HaylenHandle shape, HaylenSink points) = 0;
     virtual void readPiece(HaylenHandle shape, std::uint32_t piece, HaylenSink points) = 0;
@@ -46,6 +50,19 @@ class Shapes2DProvider {
     Shapes2DProvider() = default;
 
   private:
+    static HaylenResult createEntry(void* self, HaylenOwner owner, const HaylenPhysics2DShapes2DOptions* options, HaylenHandle* result, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Shapes2DClient::kName, "create", {{options == nullptr ? nullptr : &options->header, HAYLEN_PHYSICS2D_SHAPES2D_OPTIONS_TYPE, "haylen.physics2d.Shapes2D.Options"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<Shapes2DProvider*>(self)->getKnownChains(), Shapes2DClient::kName, "create");
+            *result = static_cast<Shapes2DProvider*>(self)->create(owner, Shapes2DClient::Options::fromC(*options));
+        });
+        // clang-format on
+    }
+
+    static HaylenResult releaseEntry(void* self, HaylenHandle shape, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Shapes2DClient::kName, "release", {}}, [&] { static_cast<Shapes2DProvider*>(self)->release(shape); });
+    }
+
     static HaylenResult getShapeEntry(void* self, HaylenHandle shape, HaylenPhysics2DShapes2DShape* result, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, [&] { *result = Shapes2DClient::Shape::toC(static_cast<Shapes2DProvider*>(self)->getShape(shape)); });
     }
@@ -63,7 +80,7 @@ class Shapes2DProvider {
     }
 
     [[nodiscard]] static const HaylenPhysics2DShapes2DTable& getTable() noexcept {
-        static constexpr HaylenPhysics2DShapes2DTable table{.getShape = &Shapes2DProvider::getShapeEntry, .readPoints = &Shapes2DProvider::readPointsEntry, .readPiece = &Shapes2DProvider::readPieceEntry, .getChild = &Shapes2DProvider::getChildEntry};
+        static constexpr HaylenPhysics2DShapes2DTable table{.create = &Shapes2DProvider::createEntry, .release = &Shapes2DProvider::releaseEntry, .getShape = &Shapes2DProvider::getShapeEntry, .readPoints = &Shapes2DProvider::readPointsEntry, .readPiece = &Shapes2DProvider::readPieceEntry, .getChild = &Shapes2DProvider::getChildEntry};
         return table;
     }
 };

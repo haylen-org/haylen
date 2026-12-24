@@ -112,6 +112,11 @@ class World2D final {
     // Releases the length limits of the ropes that lost a link, runs the hooks before the step, advances the simulation, which breaks the joints loaded beyond their limits, and runs the hooks after the step.
     void step(float deltaSeconds);
 
+    // Whether the backend moves the bodies now, inside a step between the hooks before it and those after it, when only a contact filter runs and the world takes no call.
+    [[nodiscard]] bool isAdvancing() const noexcept {
+        return advancing;
+    }
+
     // Adds a function that runs at the given phase of every step until its connection or its owner ends or the world is destroyed, which is how vehicles, force fields and fluids act on the world. A hook may add and remove hooks, and may destroy the world, which ends the step: each phase runs the hooks it had when it began, except those that ended since. Throws `std::invalid_argument` without a function and `std::logic_error` once the world is destroyed.
     core::Connection addStepHook(StepPhase phase, StepHook hook, core::Lifetime owner = {});
 
@@ -389,6 +394,7 @@ class World2D final {
     // Whether a hook of the end waits for its call, and whether the world ends now or ended.
     bool destroyHooksWait = false;
     bool ending = false;
+    bool advancing = false;
     std::vector<ChainTie> chainTies;
     std::vector<Motion> motions;
     std::vector<Simulation2D::Move> moves;

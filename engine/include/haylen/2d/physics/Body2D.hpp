@@ -12,6 +12,7 @@
 #include "haylen/2d/physics/Material2D.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
@@ -93,6 +94,9 @@ class Body2D final {
     // A handle remembers the key of its world, so it turns invalid once that world is destroyed, even after a new world takes its slot.
     Body2D(World2D* owner, std::uint64_t handle) noexcept;
 
+    // Registers the properties of a body, which the inspector shows and plugins reach through `haylen.core.Types`.
+    static void describe(core::TypeBuilder<Body2D>& type);
+
     [[nodiscard]] bool isValid() const noexcept;
     [[nodiscard]] Type getType() const;
     void setType(Type value);
@@ -101,6 +105,8 @@ class Body2D final {
 
     // Teleports the body, which suits spawning and respawning. A teleport skips every sweep and shoves what the body lands in, so bodies that should push and carry others move with `moveTo` instead.
     void setTransform(math::Vec2 position, float rotation);
+    void setPosition(math::Vec2 value);
+    void setRotation(float value);
 
     // Gives the body the velocity that brings it to the transform after `seconds`, normally one fixed step, so a kinematic platform driven by a path or a tween pushes and carries what touches it. Throws `std::invalid_argument` unless the time is positive.
     void moveTo(math::Vec2 position, float rotation, float seconds);

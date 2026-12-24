@@ -16,6 +16,7 @@
 #include "haylen/core/Fnv1a.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/port/Contract.hpp"
+#include "physics/StepScope.hpp"
 
 namespace haylen::physics2d {
 
@@ -289,7 +290,12 @@ void World2D::step(float deltaSeconds) {
     }
 
     lastStep = deltaSeconds;
-    changeSimulation().step(deltaSeconds);
+    Simulation2D& simulated = changeSimulation();
+    {
+        const physics::StepScope scope(advancing);
+        simulated.step(deltaSeconds);
+    }
+
     events.contactsRead = false;
     events.sensorsRead = false;
     collectJointBreaks();

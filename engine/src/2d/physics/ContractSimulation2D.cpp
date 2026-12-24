@@ -19,7 +19,7 @@ ContractSimulation2D::ContractSimulation2D(Simulation2DClient simulation, Shapes
 ContractSimulation2D::~ContractSimulation2D() {
     client.release();
     for (const auto& [id, body] : bodies) {
-        shapes.release(body.lent);
+        shapes.endLoan(body.lent);
     }
 }
 
@@ -28,12 +28,12 @@ template <typename Call> void ContractSimulation2D::replaceShape(BodyId id, cons
     try {
         core::ContractError::asInvalidArgument([&call, lent] { call(lent); });
     } catch (...) {
-        shapes.release(lent);
+        shapes.endLoan(lent);
         throw;
     }
 
     LentBody& body = bodies.at(id);
-    shapes.release(std::exchange(body.lent, lent));
+    shapes.endLoan(std::exchange(body.lent, lent));
 }
 
 // The breaks are read once after the step into storage that the next step reuses.
@@ -120,7 +120,7 @@ Simulation2D::BodyId ContractSimulation2D::addBody(const Body2D::Options& option
     try {
         id = core::ContractError::asInvalidArgument([this, &crossing] { return client.addBody(crossing); });
     } catch (...) {
-        shapes.release(lent);
+        shapes.endLoan(lent);
         throw;
     }
 
@@ -132,7 +132,7 @@ Simulation2D::BodyId ContractSimulation2D::addBody(const Body2D::Options& option
 void ContractSimulation2D::destroyBody(BodyId id) {
     client.destroyBody(id);
     const auto found = bodies.find(id);
-    shapes.release(found->second.lent);
+    shapes.endLoan(found->second.lent);
     bodies.erase(found);
 }
 

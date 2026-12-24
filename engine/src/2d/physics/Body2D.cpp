@@ -15,6 +15,34 @@ namespace haylen::physics2d {
 
 Body2D::Body2D(World2D* owner, std::uint64_t handle) noexcept : world(owner), worldKey(owner != nullptr ? owner->key : 0), id(handle) {}
 
+void Body2D::describe(core::TypeBuilder<Body2D>& type) {
+    const core::TypeDescriptor::Flags kept{.serialize = true, .inspect = true};
+    const core::TypeDescriptor::Flags moving{.serialize = true, .animate = true, .inspect = true};
+    const core::TypeDescriptor::Flags shown{.inspect = true};
+    type.name("Body2D");
+    type.validity<&Body2D::isValid>();
+    type.property<&Body2D::getType, &Body2D::setType>("type", {.flags = kept});
+    type.property<&Body2D::getPosition, &Body2D::setPosition>("position", {.flags = moving});
+    type.property<&Body2D::getRotation, &Body2D::setRotation>("rotation", {.flags = moving, .unit = "radians"});
+    type.property<&Body2D::getLinearVelocity, &Body2D::setLinearVelocity>("linearVelocity", {.flags = moving});
+    type.property<&Body2D::getAngularVelocity, &Body2D::setAngularVelocity>("angularVelocity", {.flags = moving, .unit = "radians per second"});
+    type.property<&Body2D::getMass, &Body2D::setMass>("mass", {.flags = moving, .unit = "kilograms"});
+    type.property<&Body2D::getInertia, &Body2D::setInertia>("inertia", {.flags = kept});
+    type.property<&Body2D::getCenterOfMass, &Body2D::setCenterOfMass>("centerOfMass", {.flags = kept});
+    type.property<&Body2D::getWorldCenter>("worldCenter", {.flags = shown});
+    type.property<&Body2D::getLinearDamping, &Body2D::setLinearDamping>("linearDamping", {.flags = moving});
+    type.property<&Body2D::getAngularDamping, &Body2D::setAngularDamping>("angularDamping", {.flags = moving});
+    type.property<&Body2D::getGravityScale, &Body2D::setGravityScale>("gravityScale", {.flags = moving});
+    type.property<&Body2D::isBullet, &Body2D::setBullet>("bullet", {.flags = kept});
+    type.property<&Body2D::getContinuousThreshold, &Body2D::setContinuousThreshold>("continuousThreshold", {.flags = kept});
+    type.property<&Body2D::isSleepEnabled, &Body2D::setSleepEnabled>("sleepEnabled", {.flags = kept});
+    type.property<&Body2D::getSleepVelocity, &Body2D::setSleepVelocity>("sleepVelocity", {.flags = kept});
+    type.property<&Body2D::isAwake, &Body2D::setAwake>("awake", {.flags = shown});
+    type.property<&Body2D::isSensor, &Body2D::setSensor>("sensor", {.flags = kept});
+    type.property<&Body2D::isEnabled, &Body2D::setEnabled>("enabled", {.flags = kept});
+    type.method<&Body2D::getVelocityAt>("velocityAt");
+}
+
 World2D& Body2D::checkedWorld() const {
     if (world != nullptr && !WorldSlots2D::isLive(worldKey)) {
         throw std::logic_error("The physics world of the body was destroyed.");
@@ -50,6 +78,14 @@ float Body2D::getRotation() const {
 void Body2D::setTransform(math::Vec2 position, float rotation) {
     Simulation2D& simulation = checkedWorld().changeSimulation();
     simulation.setBodyTransform(id, ValueValidator2D::checkTransform({.position = position, .rotation = rotation}));
+}
+
+void Body2D::setPosition(math::Vec2 value) {
+    setTransform(value, getRotation());
+}
+
+void Body2D::setRotation(float value) {
+    setTransform(getPosition(), value);
 }
 
 void Body2D::moveTo(math::Vec2 position, float rotation, float seconds) {

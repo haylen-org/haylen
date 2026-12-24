@@ -1252,7 +1252,7 @@ A backend implements `physics2d::Backend2D`, which makes a `physics2d::Simulatio
 
 ### Backends of the plugin contract
 
-A plugin of any language reaches 2D physics through three services of the [plugin contract](../reference/contract.md), which the plugin of 2D physics provides. The registry `haylen.physics2d.Backends2D` adds a backend under an owner, removes it and finds a backend by its name. A backend that `find` returns is the object of its plugin, or a loan of a backend of the engine, such as `box2d`, so a plugin wraps the built-in backend instead of writing a physics engine of its own. A backend that leaves, through `remove` or because its owner ends, destroys every world that it simulates first.
+A plugin of any language brings a backend through the [plugin contract](../reference/contract.md). The registry `haylen.physics2d.Backends2D` adds a backend under an owner, removes it and finds a backend by its name. A backend that `find` returns is the object of its plugin, or a loan of a backend of the engine, such as `box2d`, so a plugin wraps the built-in backend instead of writing a physics engine of its own. A backend that leaves, through `remove` or because its owner ends, destroys every world that it simulates first.
 
 A backend of the contract implements the interface `haylen.physics2d.Backend2D`, whose `createSimulation` makes the `haylen.physics2d.Simulation2D` of one world with the settings of the world. The simulation offers what `physics2d::Simulation2D` offers in C++, with bodies, joints, parts and characters as handles. The world still checks every value before it crosses, so a backend of a plugin receives only values that the engine accepts. The shapes of the bodies cross as handles of `haylen.physics2d.Shapes2D`, which reads their geometry, the points of polygons and chains, the pieces of a compound and the children of a compound with their material, filter and sensor flag. A handle of a shape stays valid while a body holds the shape, and for the length of the call of a query that casts it.
 
@@ -1283,9 +1283,70 @@ void RelayPlugin::start(haylen::core::Engine& engine) {
 
 A body takes the structs of the contract that its backend reads in `next` of `Body2D::Options`, such as the material of a solver of a plugin, which the backend finds in the chain of the options of `addBody`. A backend skips a struct that it does not know, and refuses one that its writer marks as required with the code `unsupported`, as the built-in backend does with every struct.
 
-The service `haylen.physics2d.Worlds2D` lists the worlds that the plugin of 2D physics made, with the name of the backend of each one, and adds to a world the step hooks and the helpers of plugins under an owner. A hook of the interface `haylen.physics2d.StepHook2D` runs before or after the simulation advances, on the thread that steps the world, as `World2D::addStepHook` does. A helper of the interface `haylen.physics2d.WorldHelper2D` keeps a state of its own in the snapshots of the world: it writes the state as pieces, takes it back from the front of the bytes and answers how many it read, and mixes its state into the state hash of the world. A hook or a helper leaves when it is removed or its owner ends.
+The service `haylen.physics2d.Worlds2D` also adds the helpers of plugins to a world under an owner, so what a plugin adds to a world rolls back with it. A helper of the interface `haylen.physics2d.WorldHelper2D` keeps a state of its own in the snapshots of the world: it writes the state as pieces, takes it back from the front of the bytes and answers how many it read, and mixes its state into the state hash of the world. A helper leaves when it is removed or its owner ends.
 
-Lua lists the backends with `physics2d.backends()` and names one with the option `backend` of `physics2d.world`, while backends, hooks and helpers are written in C++ or another language that calls C, since a step runs on the workers of the engine, where Lua never runs.
+Lua lists the backends with `physics2d.backends()` and names one with the option `backend` of `physics2d.world`, while backends and helpers are written in C++ or another language that calls C, since a step runs on the workers of the engine, where Lua never runs.
+
+### Worlds and bodies from plugins
+
+A plugin of any language works with the physics of the app through two services of the [plugin contract](../reference/contract.md). The service `haylen.physics2d.Worlds2D` asks a world what it holds and hears its steps, and `haylen.physics2d.Bodies2D` reads, moves and pushes its bodies.
+
+The function `getOfTree` returns the physics world that the 2D nodes of a scene join, by the key of their tree. A body is named by its world and its handle. The function `findOfNode` returns both for the component `body2d` of a node, and `findNode` returns the node of a body, such as the body that a ray hit. A new component builds its body at the next frame, and until then the handle is 0. The handle of a body that was destroyed fails with `stale`.
+
+| What a plugin wants | Functions |
+| --- | --- |
+| Find what lies on a line | `raycast`, `raycastAny`, `raycastAll`, and `raycastBatch` for many rays in one call over views of floats |
+| Find what a moving shape meets | `castShape`, `castShapeAny` and `castShapeAll`, with a shape of `haylen.physics2d.Shapes2D.create` |
+| Find what an area holds | `overlapShape`, `queryPoint`, `queryCircle`, `queryRect` and `pick` |
+| Hear the contacts, hits and sensors | `listen`, which hands over every event of a step in one list |
+| Act before or after each step | `addStepHook` with an object of the interface `haylen.physics2d.StepHook2D` |
+| Move and push a body | `setTransform`, `moveTo`, `setLinearVelocity`, `setAngularVelocity`, `applyForce`, `applyImpulse`, `applyTorque` and `applyAngularImpulse` of `Bodies2D` |
+| Reach every other property of a body | `Bodies2D.getInstance`, whose object `haylen.core.Types` reads and writes by the names of [`Body2D`](../lua-api/physics2d.md#body2d) |
+
+The filter of a query finds nothing while its `mask` is 0, so a plugin sets it to `UINT32_MAX` for every category.
+
+A force acts for one step, so a push that lasts comes from a step hook. This hook of a plugin in C blows the body of a node to the right:
+
+```c
+static HaylenResult windRun(void* self, HaylenHandle world, float deltaSeconds, HaylenError* error) {
+    WindState* state = (WindState*)self;
+    const HaylenPhysics2DBodies2DTable* bodies = (const HaylenPhysics2DBodies2DTable*)state->bodies.table;
+    const HaylenVec2 force = {400.0F, 0.0F};
+    HaylenPhysics2DBodies2DPushOptions options;
+    HaylenPhysics2DBodies2DBodyOfNode found;
+    HaylenResult result = bodies->findOfNode(state->bodies.self, state->tree, state->node, &found, error);
+    (void)deltaSeconds;
+    if (result != HAYLEN_RESULT_OK || found.body == 0) {
+        return result;
+    }
+
+    memset(&options, 0, sizeof options);
+    options.header.type = HAYLEN_PHYSICS2D_BODIES2D_PUSH_OPTIONS_TYPE;
+    return bodies->applyForce(state->bodies.self, world, found.body, force, &options, error);
+}
+
+static HaylenResult windBlow(WindState* state, uint64_t tree, uint64_t node, HaylenError* error) {
+    static const HaylenPhysics2DStepHook2DTable hookTable = {windRun};
+    const HaylenPhysics2DWorlds2DTable* worlds = (const HaylenPhysics2DWorlds2DTable*)state->worlds.table;
+    const HaylenObject hook = {&hookTable, state};
+    HaylenHandle world = 0;
+    HaylenHandle added = 0;
+    HaylenResult result = worlds->getOfTree(state->worlds.self, tree, &world, error);
+    if (result != HAYLEN_RESULT_OK) {
+        return result;
+    }
+
+    state->tree = tree;
+    state->node = node;
+    return worlds->addStepHook(state->worlds.self, world, HAYLEN_PHYSICS2D_WORLDS2D_STEP_PHASE_BEFORE, hook, state->owner, &added, error);
+}
+```
+
+A step hook and a listener run inside a step on the frame thread, and both may call every function of the two services: they cast rays, push and move bodies and change the gravity. Hooks and listeners run in the order in which they were added, and the events of a step come in the order that the same steps repeat, so a plugin that decides by them alone keeps a game with rollback in step on every device. While the backend itself moves the bodies, such as in a contact filter, the world is half way between two states, so every call on it fails with `invalid` and a sentence that says to use a step hook.
+
+The 2D physics plugin registers `Body2D` in the [type registry](../core/types.md) of the engine, by the property names that Lua gives a body. So the object of a body travels between plugins and scripts, a tool reads and writes a body by the names of its properties, and the inspector lists a body that C++ watches.
+
+A world that a script makes again with `physics2d.world(world, options)` ends the one before it, with the handles, the hooks and the listeners that a plugin had there. The plugin then asks `getOfTree` again.
 
 ### One-way rules
 

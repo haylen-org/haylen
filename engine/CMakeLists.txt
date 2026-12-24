@@ -467,6 +467,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/core/ByteWriter.cpp
   src/core/ConnectionHandles.cpp
   src/core/ConnectionScope.cpp
+  src/core/ContractViews.cpp
   src/core/Crypto.cpp
   src/core/DateTime.cpp
   src/core/EasingRegistry.cpp
@@ -1579,6 +1580,7 @@ endif()
 haylen_add_plugin(haylen.physics2d CLASS haylen::physics2d::Physics2DPlugin HEADER haylen/2d/physics/Physics2DPlugin.hpp SOURCES
     src/2d/physics/BackendRegistry2D.cpp
     src/2d/physics/Backends2DService.cpp
+  src/2d/physics/Bodies2DService.cpp
     src/2d/physics/Body2D.cpp
     src/2d/physics/BodyComponent2D.cpp
     src/2d/physics/BodyEvents2D.cpp
