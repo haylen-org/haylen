@@ -12,6 +12,7 @@
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/platform/Bridge.hpp"
 #include "haylen/platform/NativeCallsClient.hpp"
@@ -62,7 +63,7 @@ TEST_F(NativeCallsTest, AnswersACaptureWhileAScreenHidesTheApp) {
     ASSERT_TRUE(fixture.engine().getScreens().isShowing());
 
     bool captured = false;
-    fixture.engine().captureScreen([&captured](const std::optional<graphics::Image>& image, const std::string&) { captured = image.has_value(); });
+    fixture.engine().captureScreen([&captured](const core::Result<graphics::Image>& image) { captured = image.isOk(); });
     EXPECT_TRUE(fixture.frameUntil([&captured] { return captured; }));
     EXPECT_TRUE(fixture.engine().getScreens().isShowing());
 }

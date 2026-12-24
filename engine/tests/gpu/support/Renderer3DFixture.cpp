@@ -13,6 +13,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Result.hpp"
 
 namespace haylen::test {
 
@@ -131,9 +132,13 @@ graphics::Device::TargetLight Renderer3DFixture::readTargetLight() {
     bool done = false;
     const core::LifetimeSource reading;
     // clang-format off
-    fixture->engine().getGraphics().readTargetLight(target, [&](std::optional<graphics::Device::TargetLight> read, const std::string& error) {
-        light = std::move(read);
-        failure = error;
+    fixture->engine().getGraphics().readTargetLight(target, [&](core::Result<graphics::Device::TargetLight> read) {
+        if (read.isOk()) {
+            light = std::move(read).getValue();
+        } else {
+            failure = read.getFailure().message;
+        }
+
         done = true;
     }, reading.getLifetime());
     // clang-format on

@@ -12,6 +12,7 @@
 #include "3d/graphics/TraceMeshes3D.hpp"
 #include "haylen/3d/graphics/Shaders3D.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -515,11 +516,11 @@ void LightmapBakes3D::readPart() {
     run.tracing = false;
     run.reading = true;
     // clang-format off
-    device.readBuffer(run.sums, 0, getPart(*run.surface, run.part).size() * kSumVectors * sizeof(Words), [this](std::optional<std::vector<std::uint8_t>> bytes, const std::string& error) {
-        if (bytes) {
-            takePart(*bytes);
+    device.readBuffer(run.sums, 0, getPart(*run.surface, run.part).size() * kSumVectors * sizeof(Words), [this](const core::Result<std::vector<std::uint8_t>>& bytes) {
+        if (bytes.isOk()) {
+            takePart(bytes.getValue());
         } else {
-            fail(std::format("The light of a lightmap could not be read back from the GPU. {}", error));
+            fail(std::format("The light of a lightmap could not be read back from the GPU. {}", bytes.getFailure().message));
         }
     }, run.owner.getLifetime());
     // clang-format on

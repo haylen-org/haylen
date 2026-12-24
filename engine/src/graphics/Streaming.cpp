@@ -4,6 +4,7 @@
 #include <utility>
 
 #include "haylen/core/Log.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/io/PackageReader.hpp"
 
 namespace haylen::graphics {
@@ -202,16 +203,16 @@ void Streaming::read(const std::shared_ptr<Entry>& entry) {
         } catch (const io::PackageReader::Waiting& waiting) {
             return waiting.getOffset();
         }
-    }, [this, target = std::weak_ptr(entry), load = entry->load](core::JobSystem::Result<std::optional<std::uint64_t>> result) {
+    }, [this, target = std::weak_ptr(entry), load = entry->load](core::Result<std::optional<std::uint64_t>> result) {
         const std::shared_ptr<Entry> loading = target.lock();
         if (!loading || loading->load != load) {
             return;
         }
 
         if (!result.isOk()) {
-            fail(*loading, result.error);
-        } else if (*result.value) {
-            loading->waitingAt = *result.value;
+            fail(*loading, result.getFailure().message);
+        } else if (result.getValue()) {
+            loading->waitingAt = result.getValue();
         } else {
             decode(loading);
         }
@@ -224,7 +225,7 @@ void Streaming::decode(const std::shared_ptr<Entry>& entry) {
     jobs.run([load = entry->load] {
         load->decode();
         return true;
-    }, [target = std::weak_ptr(entry), load = entry->load](core::JobSystem::Result<bool> result) {
+    }, [target = std::weak_ptr(entry), load = entry->load](core::Result<bool> result) {
         const std::shared_ptr<Entry> loading = target.lock();
         if (!loading || loading->load != load) {
             return;
@@ -233,7 +234,7 @@ void Streaming::decode(const std::shared_ptr<Entry>& entry) {
         if (result.isOk()) {
             loading->arrived = true;
         } else {
-            fail(*loading, result.error);
+            fail(*loading, result.getFailure().message);
         }
     }, {.owner = lifetime.getLifetime()});
     // clang-format on

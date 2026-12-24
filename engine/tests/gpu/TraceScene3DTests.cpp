@@ -30,6 +30,7 @@
 #include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/graphics/Buffer.hpp"
 #include "haylen/graphics/ComputeProgram.hpp"
@@ -225,19 +226,20 @@ class GpuTraceScene3DTest : public test::Renderer3DFixture {
 
     [[nodiscard]] std::vector<math::Vec4> read(const graphics::Buffer& results) {
         std::vector<math::Vec4> stops(kRays);
-        std::string failure = "The read never finished.";
         bool done = false;
         const core::LifetimeSource reading;
         // clang-format off
-        fixture->engine().getGraphics().readBuffer(results, 0, results.getSize(), [&](const std::optional<std::vector<std::uint8_t>>& bytes, const std::string& error) {
-            failure = error;
-            done = true;
-            if (bytes) {
-                std::memcpy(stops.data(), bytes->data(), bytes->size());
+        fixture->engine().getGraphics().readBuffer(results, 0, results.getSize(), [&](const core::Result<std::vector<std::uint8_t>>& bytes) {
+            if (bytes.isOk()) {
+                std::memcpy(stops.data(), bytes.getValue().data(), bytes.getValue().size());
+            } else {
+                ADD_FAILURE() << bytes.getFailure().message;
             }
+
+            done = true;
         }, reading.getLifetime());
         // clang-format on
-        EXPECT_TRUE(fixture->frameUntil([&done] { return done; })) << failure;
+        EXPECT_TRUE(fixture->frameUntil([&done] { return done; })) << "The read never finished.";
         return stops;
     }
 

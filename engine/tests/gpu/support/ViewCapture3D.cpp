@@ -9,6 +9,7 @@
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
@@ -36,9 +37,13 @@ graphics::Image ViewCapture3D::read(EngineFixture& fixture, const graphics::Rend
     // The read ends with this call, so a read that the wait gave up on never writes into it later.
     const core::LifetimeSource reading;
     // clang-format off
-    fixture.engine().getGraphics().readTarget(target, [&](std::optional<graphics::Image> read, const std::string& error) {
-        image = std::move(read);
-        failure = error;
+    fixture.engine().getGraphics().readTarget(target, [&](core::Result<graphics::Image> read) {
+        if (read.isOk()) {
+            image = std::move(read).getValue();
+        } else {
+            failure = read.getFailure().message;
+        }
+
         done = true;
     }, reading.getLifetime());
     // clang-format on

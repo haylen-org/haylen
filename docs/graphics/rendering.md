@@ -563,9 +563,9 @@ end)
 ```cpp
 const graphics::TextureCompression options{.alpha = false};
 if (device.getCompressionSupport(terrain, options).format) {
-    device.compressTexture(terrain, options, [this](std::optional<graphics::Texture> texture, const std::string& error) {
-        if (texture) {
-            ground = *texture;
+    device.compressTexture(terrain, options, [this](core::Result<graphics::Texture> texture) {
+        if (texture.isOk()) {
+            ground = std::move(texture).getValue();
         }
     }, getLifetime());
 }
@@ -701,13 +701,13 @@ const auto written = [](const core::Result<void>& result) {
     }
 };
 
-graphics::TextureWriter::encode(engine.getGraphics(), engine.getJobs(), target.getTexture(), graphics::TextureWriter::Format::Exr, {}, [&engine, written](std::optional<std::vector<std::uint8_t>> file, const std::string& error) {
-    if (!file) {
-        core::Log::write(core::Log::Level::Error, error);
+graphics::TextureWriter::encode(engine.getGraphics(), engine.getJobs(), target.getTexture(), graphics::TextureWriter::Format::Exr, {}, [&engine, written](core::Result<std::vector<std::uint8_t>> file) {
+    if (!file.isOk()) {
+        core::Log::write(core::Log::Level::Error, file.getFailure().message);
         return;
     }
 
-    engine.getStorage().writeAsync("shots/light.exr", std::move(*file), written);
+    engine.getStorage().writeAsync("shots/light.exr", std::move(file).getValue(), written);
 }, getLifetime());
 ```
 

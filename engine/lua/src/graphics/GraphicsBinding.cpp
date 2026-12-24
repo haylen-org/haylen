@@ -25,6 +25,7 @@
 #include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/Image.hpp"
@@ -180,13 +181,13 @@ int GraphicsBinding::readBufferAsync(lua_State* L) {
     const lua::Promise promise(engine);
     const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
     // clang-format off
-    engine.getGraphics().readBuffer(buffer, static_cast<std::size_t>(offset), static_cast<std::size_t>(size), [promise](std::optional<std::vector<std::uint8_t>> bytes, const std::string& error) {
-        if (!bytes) {
-            promise.reject(error);
+    engine.getGraphics().readBuffer(buffer, static_cast<std::size_t>(offset), static_cast<std::size_t>(size), [promise](haylen::core::Result<std::vector<std::uint8_t>> bytes) {
+        if (!bytes.isOk()) {
+            promise.reject(std::move(bytes).getFailure());
             return;
         }
 
-        auto shared = std::make_shared<std::vector<std::uint8_t>>(std::move(*bytes));
+        auto shared = std::make_shared<std::vector<std::uint8_t>>(std::move(bytes).getValue());
         promise.resolveWith([shared](lua_State* state) { lua_pushlstring(state, reinterpret_cast<const char*>(shared->data()), shared->size()); });
     }, cancellation->getLifetime());
     // clang-format on

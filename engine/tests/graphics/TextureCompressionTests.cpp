@@ -18,6 +18,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/TextureCompression.hpp"
@@ -100,7 +101,7 @@ TEST_F(TextureCompressionTest, SaysWhyADeviceCompressesNoTexture) {
 
     core::JobSystem jobs([](const std::string& error) { ADD_FAILURE() << error; });
     Device device(std::make_unique<gpu::NullDevice>(gpu::Language::None, plain), jobs);
-    EXPECT_THROW(device.compressTexture(makeTexture(device, Format::Rgba8, 8), {}, [](std::optional<Texture>, const std::string&) { FAIL() << "A refused compression reached its callback."; }), std::runtime_error);
+    EXPECT_THROW(device.compressTexture(makeTexture(device, Format::Rgba8, 8), {}, [](core::Result<Texture>) { FAIL() << "A refused compression reached its callback."; }), std::runtime_error);
     EXPECT_EQ(device.getPendingCompressionCount(), 0U);
 }
 
@@ -120,7 +121,7 @@ TEST_F(TextureCompressionTest, RefusesTexturesAndTargetsThatHoldNoBlocks) {
     EXPECT_NE(refuse(volume, {}).find("no slices of a volume"), std::string::npos);
 
     std::optional<Texture> made;
-    device.compressTexture(flat, {}, [&made](std::optional<Texture> texture, const std::string&) { made = std::move(texture); });
+    device.compressTexture(flat, {}, [&made](core::Result<Texture> texture) { made = std::move(texture).getValue(); });
     ASSERT_TRUE(fixture.frameUntil([&made] { return made.has_value(); }));
     EXPECT_NE(refuse(*made, {}).find("not one of the format \"bc7\""), std::string::npos);
     EXPECT_NE(refuse(flat, {.format = Format::Bc1, .target = *made}).find("keeps its format \"bc7\""), std::string::npos);
@@ -135,12 +136,12 @@ TEST_F(TextureCompressionTest, BoundsTheBlocksOfAFrame) {
 
     // The first compression waits for its encoder, which compiles in the background, so the next one starts to encode in its first frame.
     std::optional<Texture> first;
-    device.compressTexture(makeTexture(device, Format::Rgba8, 8), {}, [&first](std::optional<Texture> texture, const std::string&) { first = std::move(texture); });
+    device.compressTexture(makeTexture(device, Format::Rgba8, 8), {}, [&first](core::Result<Texture> texture) { first = std::move(texture).getValue(); });
     ASSERT_TRUE(fixture.frameUntil([&first] { return first.has_value(); }));
 
     const Texture source = device.createTexture(Device::TextureData{.width = 1024, .height = 1024}, math::Color::white(), {.filter = Texture::Filter::Linear, .wrapU = Texture::Wrap::Repeat, .mipmaps = false});
     std::optional<Texture> made;
-    device.compressTexture(source, {}, [&made](std::optional<Texture> texture, const std::string&) { made = std::move(texture); });
+    device.compressTexture(source, {}, [&made](core::Result<Texture> texture) { made = std::move(texture).getValue(); });
     for (int frame = 0; frame < 3; ++frame) {
         fixture.frames(1);
         EXPECT_FALSE(made.has_value()) << "Frame " << frame;
@@ -159,7 +160,7 @@ TEST_F(TextureCompressionTest, BoundsTheBlocksOfAFrame) {
 
     // A compression whose owner ends while its blocks encode never calls back.
     core::LifetimeSource owner;
-    device.compressTexture(source, {}, [](std::optional<Texture>, const std::string&) { FAIL() << "A compression reached an owner that ended."; }, owner.getLifetime());
+    device.compressTexture(source, {}, [](core::Result<Texture>) { FAIL() << "A compression reached an owner that ended."; }, owner.getLifetime());
     fixture.frames(1);
     owner.end();
     fixture.frames(4);
@@ -172,7 +173,7 @@ TEST_F(TextureCompressionTest, EncodesOnceItsEncoderCompiled) {
     fixture.device().getGpu().holdPipelines(true);
     Device& device = fixture.engine().getGraphics();
     std::optional<Texture> made;
-    device.compressTexture(makeTexture(device, Format::Rgba8, 8), {}, [&made](std::optional<Texture> texture, const std::string&) { made = std::move(texture); });
+    device.compressTexture(makeTexture(device, Format::Rgba8, 8), {}, [&made](core::Result<Texture> texture) { made = std::move(texture).getValue(); });
     fixture.frames(1);
     const std::size_t copies = fixture.device().getGpu().getLastFrame().passes.size();
     for (int frame = 0; frame < 3; ++frame) {
@@ -197,14 +198,14 @@ TEST_F(TextureCompressionTest, NamesACompressedTextureThatALostDeviceEmptied) {
     fixture.engine().getEvents().on<Device::GraphicsRestored>([&restored](const Device::GraphicsRestored& event, core::EventBus::Event&) { restored = event.textures; }, {.owner = listener.getLifetime()});
 
     std::optional<Texture> made;
-    device.compressTexture(source, {}, [&made](std::optional<Texture> texture, const std::string&) { made = std::move(texture); });
+    device.compressTexture(source, {}, [&made](core::Result<Texture> texture) { made = std::move(texture).getValue(); });
     ASSERT_TRUE(fixture.frameUntil([&made] { return made.has_value(); }));
 
     std::string failure;
     // clang-format off
-    device.compressTexture(source, {}, [&failure](std::optional<Texture> texture, const std::string& error) {
-        EXPECT_FALSE(texture.has_value());
-        failure = error;
+    device.compressTexture(source, {}, [&failure](core::Result<Texture> texture) {
+        EXPECT_FALSE(texture.isOk());
+        failure = texture.getFailure().message;
     });
     // clang-format on
     fixture.frames(1);
@@ -214,7 +215,7 @@ TEST_F(TextureCompressionTest, NamesACompressedTextureThatALostDeviceEmptied) {
     EXPECT_NE(std::ranges::find(restored, *made), restored.end());
 
     std::optional<Texture> again;
-    device.compressTexture(source, {.target = *made}, [&again](std::optional<Texture> texture, const std::string&) { again = std::move(texture); });
+    device.compressTexture(source, {.target = *made}, [&again](core::Result<Texture> texture) { again = std::move(texture).getValue(); });
     ASSERT_TRUE(fixture.frameUntil([&again] { return again.has_value(); }));
     EXPECT_EQ(*again, *made);
     const Device::GraphicsRestored left = device.describeRestored();

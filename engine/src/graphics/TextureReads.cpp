@@ -10,7 +10,7 @@
 
 #include "core/EmbeddedFiles.hpp"
 #include "gpu/ImageInfo.hpp"
-#include "haylen/core/ExceptionText.hpp"
+#include "haylen/core/Failure.hpp"
 #include "haylen/core/FailureList.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/TextureResource.hpp"
@@ -39,7 +39,7 @@ void TextureReads::draw(Device& device, Readbacks& readbacks) {
             const Readbacks::Pixels bytes = entry.texture.getResource()->isPremultiplied() ? Readbacks::Pixels::Rendered : Readbacks::Pixels::Straight;
             readbacks.readTarget(target, std::move(entry.done), floats ? Readbacks::Pixels::FloatBits : bytes);
         } catch (const std::exception& error) {
-            failures.attempt([&entry, &error] { Readbacks::fail(entry.done, core::ExceptionText::describe(error)); });
+            failures.attempt([&entry, &error] { Readbacks::fail(entry.done, core::Failure::from(error)); });
         }
     }
 
@@ -48,7 +48,7 @@ void TextureReads::draw(Device& device, Readbacks& readbacks) {
 
 void TextureReads::failAll(const std::string& reason, core::FailureList& failures) {
     for (Waiting& entry : std::exchange(waiting, {})) {
-        failures.attempt([&entry, &reason] { Readbacks::fail(entry.done, reason); });
+        failures.attempt([&entry, &reason] { Readbacks::fail(entry.done, {.message = reason}); });
     }
 }
 

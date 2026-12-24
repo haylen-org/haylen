@@ -24,6 +24,7 @@
 #include "haylen/core/Log.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/core/RingBuffer.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
@@ -408,7 +409,7 @@ class DebugPlugin final : public core::Plugin {
     void publishCrashContext(core::Engine& engine);
     [[nodiscard]] static std::string cut(std::string_view text);
     [[nodiscard]] static std::string describeNames(const std::vector<std::string>& names);
-    void reportCapture(int frames, const std::optional<std::filesystem::path>& path, const std::string& error);
+    void reportCapture(int frames, const core::Result<std::filesystem::path>& path);
 
     // Draws the drawings that are on into the canvas that is about to close.
     void drawOverlay(core::Engine& engine, graphics2d::Renderer2D& renderer);

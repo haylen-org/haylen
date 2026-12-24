@@ -15,6 +15,7 @@
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/Image.hpp"
@@ -70,9 +71,13 @@ class GpuTextureSimulationTest : public test::Renderer3DFixture {
         bool done = false;
         const core::LifetimeSource reading;
         // clang-format off
-        fixture->engine().getGraphics().readTextureLight(texture, {}, [&](std::optional<Device::TargetLight> read, const std::string& error) {
-            light = std::move(read);
-            failure = error;
+        fixture->engine().getGraphics().readTextureLight(texture, {}, [&](core::Result<Device::TargetLight> read) {
+            if (read.isOk()) {
+                light = std::move(read).getValue();
+            } else {
+                failure = read.getFailure().message;
+            }
+
             done = true;
         }, reading.getLifetime());
         // clang-format on

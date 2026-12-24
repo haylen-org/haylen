@@ -21,6 +21,7 @@
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/core/PluginSet.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/Image.hpp"
@@ -135,9 +136,13 @@ class EmbeddedReplayTest : public ::testing::TestWithParam<gpu::Api> {
         bool done = false;
         const core::LifetimeSource reading;
         // clang-format off
-        runtime->capture([&](std::optional<graphics::Image> read, const std::string& error) {
-            image = std::move(read);
-            failure = error;
+        runtime->capture([&](core::Result<graphics::Image> read) {
+            if (read.isOk()) {
+                image = std::move(read).getValue();
+            } else {
+                failure = read.getFailure().message;
+            }
+
             done = true;
         }, reading.getLifetime());
         // clang-format on

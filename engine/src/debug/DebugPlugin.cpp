@@ -36,6 +36,7 @@
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/debug/Inspector.hpp"
 #include "haylen/debug/ObjectCounter.hpp"
@@ -709,9 +710,9 @@ void DebugPlugin::captureGpu(int frames, graphics::Device::CaptureCallback done,
     }
 
     // clang-format off
-    graphics.captureFrames(frames, folder / makeCaptureName(), [this, frames, done = lifetime.guard(std::move(done))](std::optional<std::filesystem::path> path, const std::string& error) {
-        reportCapture(frames, path, error);
-        done(std::move(path), error);
+    graphics.captureFrames(frames, folder / makeCaptureName(), [this, frames, done = lifetime.guard(std::move(done))](core::Result<std::filesystem::path> path) {
+        reportCapture(frames, path);
+        done(std::move(path));
     }, getLifetime());
     // clang-format on
 }
@@ -724,8 +725,9 @@ std::string DebugPlugin::makeCaptureName() {
     return std::format("{:04}-{:02}-{:02}-{:02}-{:02}-{:02}-{:03}", static_cast<int>(date.year()), static_cast<unsigned>(date.month()), static_cast<unsigned>(date.day()), milliseconds / 3600000, milliseconds / 60000 % 60, milliseconds / 1000 % 60, milliseconds % 1000);
 }
 
-void DebugPlugin::reportCapture(int frames, const std::optional<std::filesystem::path>& path, const std::string& error) {
-    if (!path) {
+void DebugPlugin::reportCapture(int frames, const core::Result<std::filesystem::path>& path) {
+    if (!path.isOk()) {
+        const std::string& error = path.getFailure().message;
         const std::string line = std::format("The GPU capture failed: {}", error);
         core::Log::warning("{}", line);
 
@@ -736,7 +738,7 @@ void DebugPlugin::reportCapture(int frames, const std::optional<std::filesystem:
         return;
     }
 
-    const std::u8string text = path->u8string();
+    const std::u8string text = path.getValue().u8string();
     const std::string shown(text.begin(), text.end());
     const std::string_view tool = core::EnumNames<gpu::CaptureTool>::kNames[static_cast<std::size_t>(owner->getGraphics().getCaptureSupport().tool)].first;
     const std::string line = std::format("The GPU capture of {} {} is in \"{}\".", frames, frames == 1 ? "frame" : "frames", shown);
@@ -953,7 +955,7 @@ void DebugPlugin::addBuiltInCommands(core::Engine& engine) {
     }}));
     builtInCommands.push_back(console.addCommand({.name = "gpuCapture", .help = "Captures the next frames of the GPU, 1 unless the line names more, with the capture tool of the graphics API, and prints the path of the file once it ends.", .parameters = {{.kind = Kind::Integer, .optional = true}}, .handler = [this, &engine](const core::Json& arguments) {
         const int frames = arguments.empty() ? 1 : arguments[0].get<int>();
-        captureGpu(frames, [](std::optional<std::filesystem::path>, const std::string&) {});
+        captureGpu(frames, [](core::Result<std::filesystem::path>) {});
         const std::string_view tool = core::EnumNames<gpu::CaptureTool>::kNames[static_cast<std::size_t>(engine.getGraphics().getCaptureSupport().tool)].first;
         return std::format("Capturing the next {} {} with \"{}\".", frames, frames == 1 ? "frame" : "frames", tool);
     }}));

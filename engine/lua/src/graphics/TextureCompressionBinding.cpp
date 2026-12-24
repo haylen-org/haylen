@@ -3,12 +3,11 @@
 #include <lua.hpp>
 
 #include <memory>
-#include <optional>
-#include <string>
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Failure.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
@@ -57,13 +56,13 @@ int TextureCompressionBinding::compressTexture(lua_State* L) {
 
     const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
     // clang-format off
-    device.compressTexture(texture, options, [promise](std::optional<Texture> compressed, const std::string& error) {
-        if (!compressed) {
-            promise.reject(error);
+    device.compressTexture(texture, options, [promise](haylen::core::Result<Texture> compressed) {
+        if (!compressed.isOk()) {
+            promise.reject(std::move(compressed).getFailure());
             return;
         }
 
-        promise.resolveWith([made = *compressed](lua_State* state) { lua::Stack::push(state, made); });
+        promise.resolveWith([made = compressed.getValue()](lua_State* state) { lua::Stack::push(state, made); });
     }, cancellation->getLifetime());
     // clang-format on
     promise.tie(L, 2, "graphics.compressTextureAsync", [cancellation] { cancellation->end(); });

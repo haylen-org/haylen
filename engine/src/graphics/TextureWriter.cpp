@@ -10,6 +10,7 @@
 #include "graphics/ExrWriter.hpp"
 #include "graphics/KtxWriter.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/graphics/TextureResource.hpp"
 #include "haylen/io/Path.hpp"
 #include "haylen/math/ColorSpace.hpp"
@@ -118,17 +119,15 @@ bool TextureWriter::holdsWholeFloats(gpu::Device::PixelFormat format) noexcept {
 
 void TextureWriter::encodeImage(Device& device, core::JobSystem& jobs, const Texture& texture, Format format, const Options& options, Callback done, const core::Lifetime& owner) {
     // clang-format off
-    device.readTexture(texture, options.place, [&jobs, done = std::move(done), owner, format, quality = options.quality.value_or(Image::kDefaultJpegQuality)](std::optional<Image> image, const std::string& error) {
-        if (!image) {
-            done(std::nullopt, error);
+    device.readTexture(texture, options.place, [&jobs, done = std::move(done), owner, format, quality = options.quality.value_or(Image::kDefaultJpegQuality)](core::Result<Image> image) {
+        if (!image.isOk()) {
+            done(std::move(image).getFailure());
             return;
         }
 
-        jobs.run([pixels = std::move(*image), format, quality] {
+        jobs.run([pixels = std::move(image).getValue(), format, quality] {
             return format == Format::Jpeg ? pixels.encodeJpeg(quality) : pixels.encodePng();
-        }, [done](core::JobSystem::Result<std::vector<std::uint8_t>> result) {
-            done(std::move(result.value), result.error);
-        }, {.owner = owner});
+        }, done, {.owner = owner});
     }, owner);
     // clang-format on
 }
@@ -138,18 +137,16 @@ void TextureWriter::encodeExr(Device& device, core::JobSystem& jobs, const Textu
     const Colors colors = texture.isValid() ? getColors(texture) : Colors{};
     const ExrWriter::Precision precision = holdsWholeFloats(texture.getFormat()) ? ExrWriter::Precision::Float : ExrWriter::Precision::Half;
     // clang-format off
-    device.readTextureLight(texture, place, [&jobs, done = std::move(done), owner, colors, precision](std::optional<Device::TargetLight> light, const std::string& error) {
-        if (!light) {
-            done(std::nullopt, error);
+    device.readTextureLight(texture, place, [&jobs, done = std::move(done), owner, colors, precision](core::Result<Device::TargetLight> light) {
+        if (!light.isOk()) {
+            done(std::move(light).getFailure());
             return;
         }
 
-        jobs.run([values = std::move(light->values), width = light->width, height = light->height, colors, precision]() mutable {
-            toLight(values, colors, true);
-            return ExrWriter::write(width, height, values, precision);
-        }, [done](core::JobSystem::Result<std::vector<std::uint8_t>> result) {
-            done(std::move(result.value), result.error);
-        }, {.owner = owner});
+        jobs.run([read = std::move(light).getValue(), colors, precision]() mutable {
+            toLight(read.values, colors, true);
+            return ExrWriter::write(read.width, read.height, read.values, precision);
+        }, done, {.owner = owner});
     }, owner);
     // clang-format on
 }
@@ -184,7 +181,7 @@ void TextureWriter::readLayers(const std::shared_ptr<Ktx2File>& file) {
         }
 
         if (!file->isWhole()) {
-            fail(*file, "The texture took another size while its KTX2 file was written. Write it again.");
+            fail(*file, {.message = "The texture took another size while its KTX2 file was written. Write it again."});
             return;
         }
 
@@ -201,13 +198,13 @@ void TextureWriter::readLayers(const std::shared_ptr<Ktx2File>& file) {
 void TextureWriter::readLayer(const std::shared_ptr<Ktx2File>& file, Device::TextureLayer place, std::size_t readBytes) {
     if (file->bytes) {
         // clang-format off
-        file->device.readTexture(file->texture, place, [file, place, readBytes](std::optional<Image> image, const std::string& error) {
-            if (!image) {
-                fail(*file, error);
+        file->device.readTexture(file->texture, place, [file, place, readBytes](core::Result<Image> image) {
+            if (!image.isOk()) {
+                fail(*file, std::move(image).getFailure());
                 return;
             }
 
-            const std::span<const std::uint8_t> pixels = image->getPixels();
+            const std::span<const std::uint8_t> pixels = image.getValue().getPixels();
             keepLayer(file, place, readBytes, {pixels.begin(), pixels.end()});
         }, file->owner);
         // clang-format on
@@ -215,23 +212,23 @@ void TextureWriter::readLayer(const std::shared_ptr<Ktx2File>& file, Device::Tex
     }
 
     // clang-format off
-    file->device.readTextureLight(file->texture, place, [file, place, readBytes](std::optional<Device::TargetLight> light, const std::string& error) {
-        if (!light) {
-            fail(*file, error);
+    file->device.readTextureLight(file->texture, place, [file, place, readBytes](core::Result<Device::TargetLight> light) {
+        if (!light.isOk()) {
+            fail(*file, std::move(light).getFailure());
             return;
         }
 
         const bool whole = file->format.kind == KtxWriter::Kind::Rgba32Float;
-        file->jobs.run([values = std::move(light->values), colors = file->colors, whole]() mutable {
+        file->jobs.run([values = std::move(light).getValue().values, colors = file->colors, whole]() mutable {
             toLight(values, colors, false);
             return packFloats(values, whole);
-        }, [file, place, readBytes](core::JobSystem::Result<std::vector<std::uint8_t>> result) {
+        }, [file, place, readBytes](core::Result<std::vector<std::uint8_t>> result) {
             if (!result.isOk()) {
-                fail(*file, result.error);
+                fail(*file, std::move(result).getFailure());
                 return;
             }
 
-            keepLayer(file, place, readBytes, std::move(*result.value));
+            keepLayer(file, place, readBytes, std::move(result).getValue());
         }, {.owner = file->owner});
     }, file->owner);
     // clang-format on
@@ -269,19 +266,17 @@ void TextureWriter::finish(const std::shared_ptr<Ktx2File>& file) {
         }
 
         return KtxWriter::write(format, shape, joined, compression);
-    }, [done = std::move(file->done)](core::JobSystem::Result<std::vector<std::uint8_t>> result) {
-        done(std::move(result.value), result.error);
-    }, {.owner = file->owner});
+    }, std::move(file->done), {.owner = file->owner});
     // clang-format on
 }
 
 // The first failure reaches the callback, and the layers that arrive after it go.
-void TextureWriter::fail(Ktx2File& file, const std::string& error) {
+void TextureWriter::fail(Ktx2File& file, core::Failure failure) {
     if (std::exchange(file.failed, true)) {
         return;
     }
 
-    file.done(std::nullopt, error);
+    file.done(std::move(failure));
 }
 
 void TextureWriter::toLight(std::vector<float>& values, Colors colors, bool multiplied) noexcept {

@@ -11,8 +11,8 @@
 #include "gpu/ImageInfo.hpp"
 #include "graphics/DeviceState.hpp"
 #include "graphics/TextureReads.hpp"
-#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/FailureList.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/graphics/TextureResource.hpp"
 
 namespace haylen::graphics {
@@ -194,11 +194,11 @@ void TextureCompressor::draw(Device& device, DeviceState& state, TextureReads& r
         try {
             advance(device, reads, job);
         } catch (const std::exception& error) {
-            job.error = core::ExceptionText::describe(error);
+            job.failure = core::Failure::from(error);
         }
     }
 
-    settle([](const Job& job) { return !job.error.empty(); });
+    settle([](const Job& job) { return job.failure.has_value(); });
     if (jobs.empty()) {
         return;
     }
@@ -327,8 +327,7 @@ void TextureCompressor::copy(DeviceState& state, Job& job) {
 void TextureCompressor::finish() {
     core::FailureList failures;
     for (Job& job : std::exchange(finished, {})) {
-        std::optional<Texture> made = job.error.empty() ? std::optional<Texture>(std::move(job.target)) : std::nullopt;
-        failures.attempt([&job, &made] { job.done(std::move(made), job.error); });
+        failures.attempt([&job] { job.done(job.failure ? core::Result<Texture>(std::move(*job.failure)) : core::Result<Texture>(std::move(job.target))); });
     }
 
     failures.raise();
@@ -338,7 +337,7 @@ void TextureCompressor::failAll(const std::string& reason, core::FailureList& fa
     std::vector<Job> failed = std::exchange(finished, {});
     std::ranges::move(std::exchange(jobs, {}), std::back_inserter(failed));
     for (Job& job : failed) {
-        failures.attempt([&job, &reason] { job.done(std::nullopt, reason); });
+        failures.attempt([&job, &reason] { job.done(core::Failure{.message = reason}); });
     }
 }
 

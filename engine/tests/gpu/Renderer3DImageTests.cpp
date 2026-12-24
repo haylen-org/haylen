@@ -136,6 +136,7 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/LifetimesClient.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/debug/Counters.hpp"
 #include "haylen/gpu/Devices.hpp"
@@ -631,9 +632,13 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Api> {
         // The read ends with this call, so a read that the wait gave up on never writes into it later.
         const core::LifetimeSource reading;
         // clang-format off
-        fixture->engine().getGraphics().readTarget(read, [&](std::optional<graphics::Image> pixels, const std::string& error) {
-            image = std::move(pixels);
-            failure = error;
+        fixture->engine().getGraphics().readTarget(read, [&](core::Result<graphics::Image> pixels) {
+            if (pixels.isOk()) {
+                image = std::move(pixels).getValue();
+            } else {
+                failure = pixels.getFailure().message;
+            }
+
             done = true;
         }, reading.getLifetime());
         // clang-format on
@@ -1819,9 +1824,13 @@ TEST_P(GpuRenderer3DTest, ListsTheLightsOfClustersOnTheGpuAsTheCpuDoes) {
     // The read ends with this test, so a read that the wait gave up on never writes into it later.
     const core::LifetimeSource reading;
     // clang-format off
-    graphics.readBuffer(words, 0, listed, [&](std::optional<std::vector<std::uint8_t>> result, const std::string& error) {
-        read = std::move(result);
-        failure = error;
+    graphics.readBuffer(words, 0, listed, [&](core::Result<std::vector<std::uint8_t>> result) {
+        if (result.isOk()) {
+            read = std::move(result).getValue();
+        } else {
+            failure = result.getFailure().message;
+        }
+
         done = true;
     }, reading.getLifetime());
     // clang-format on
@@ -3872,8 +3881,8 @@ TEST_P(GpuRenderer3DTest, LeavesNoTrailBehindASurfaceThatMovesUnderTemporalAntia
     std::optional<graphics::Image> image;
     const core::LifetimeSource reading;
     // clang-format off
-    fixture->engine().getGraphics().readTarget(target, [&image](std::optional<graphics::Image> read, const std::string&) {
-        image = std::move(read);
+    fixture->engine().getGraphics().readTarget(target, [&image](core::Result<graphics::Image> read) {
+        image = std::move(read).getValue();
     }, reading.getLifetime());
     // clang-format on
     ASSERT_TRUE(fixture->frameUntil([&image] { return image.has_value(); }));
@@ -8181,10 +8190,10 @@ TEST_P(GpuRenderer3DTest, RaisesTheShortWavesOfAWindAsHighAsItsSpectrumSays) {
         for (int square = 0; square < 3; ++square) {
             bool done = false;
             const core::LifetimeSource reading;
-            fixture->engine().getGraphics().readTextureLight(sea.getTexture("water_displacement"), {.layer = first + square}, [&](std::optional<graphics::Device::TargetLight> read, const std::string& error) {
-                EXPECT_TRUE(read.has_value()) << error;
-                for (std::size_t texel = 1; read && texel < read->values.size(); texel += 4) {
-                    heights.push_back(read->values[texel]);
+            fixture->engine().getGraphics().readTextureLight(sea.getTexture("water_displacement"), {.layer = first + square}, [&](core::Result<graphics::Device::TargetLight> read) {
+                EXPECT_TRUE(read.isOk()) << read.getFailure().message;
+                for (std::size_t texel = 1; read.isOk() && texel < read.getValue().values.size(); texel += 4) {
+                    heights.push_back(read.getValue().values[texel]);
                 }
 
                 done = true;
@@ -8268,9 +8277,9 @@ TEST_P(GpuRenderer3DTest, LeavesWakesInTheirPlaceAndCarriesThemWithTheCurrent) {
         Wake wake{.column = static_cast<int>(std::lround(-place[1] * static_cast<float>(kSide))), .row = static_cast<int>(std::lround(-place[2] * static_cast<float>(kSide)))};
         bool done = false;
         const core::LifetimeSource reading;
-        fixture->engine().getGraphics().readTextureLight(sea.getTexture("water_wake_map"), {}, [&](std::optional<graphics::Device::TargetLight> read, const std::string& error) {
-            EXPECT_TRUE(read.has_value()) << error;
-            wake.values = read ? std::move(read->values) : std::vector<float>{};
+        fixture->engine().getGraphics().readTextureLight(sea.getTexture("water_wake_map"), {}, [&](core::Result<graphics::Device::TargetLight> read) {
+            EXPECT_TRUE(read.isOk()) << read.getFailure().message;
+            wake.values = read.isOk() ? std::move(read).getValue().values : std::vector<float>{};
             done = true;
         }, reading.getLifetime());
         EXPECT_TRUE(fixture->frameUntil([&done] { return done; }));
@@ -8824,8 +8833,8 @@ TEST_P(GpuRenderer3DTest, LeavesNoTrailBehindAMeshThatItsPaletteMovesUnderTempor
     std::optional<graphics::Image> image;
     const core::LifetimeSource reading;
     // clang-format off
-    fixture->engine().getGraphics().readTarget(target, [&image](std::optional<graphics::Image> read, const std::string&) {
-        image = std::move(read);
+    fixture->engine().getGraphics().readTarget(target, [&image](core::Result<graphics::Image> read) {
+        image = std::move(read).getValue();
     }, reading.getLifetime());
     // clang-format on
     ASSERT_TRUE(fixture->frameUntil([&image] { return image.has_value(); }));

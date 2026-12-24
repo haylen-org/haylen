@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <vector>
@@ -9,10 +10,10 @@
 
 namespace haylen::gpu {
 
-// A copy to memory that a device of a plugin makes, which it lets go of as it ends.
+// A copy to memory that a device of a plugin makes, which it lets go of as it ends and which fails unless it brings as many bytes as the engine asked for.
 class ContractReadback final : public Device::Readback {
   public:
-    explicit ContractReadback(GraphicsReadbackClient readback) noexcept : client(readback) {}
+    ContractReadback(GraphicsReadbackClient readback, std::size_t wanted) noexcept : client(readback), size(wanted) {}
     ~ContractReadback() override;
     ContractReadback(const ContractReadback&) = delete;
     ContractReadback& operator=(const ContractReadback&) = delete;
@@ -21,6 +22,7 @@ class ContractReadback final : public Device::Readback {
 
   private:
     GraphicsReadbackClient client;
+    std::size_t size;
 };
 
 } // namespace haylen::gpu

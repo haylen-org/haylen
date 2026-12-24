@@ -9,6 +9,7 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/core/Failure.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/ComputeProgram.hpp"
@@ -84,8 +85,8 @@ class TextureCompressor final {
         core::Lifetime owner;
         std::vector<Region> regions{};
 
-        // Why the compression failed, which is empty for one that works.
-        std::string error{};
+        // Why the compression failed, which one that works has none of.
+        std::optional<core::Failure> failure{};
 
         // Whether the pixels hold colors multiplied by their alpha, whether they are linear light that the blocks hold encoded with the curve of sRGB, and whether the blocks hold their alpha.
         bool premultiplied = false;

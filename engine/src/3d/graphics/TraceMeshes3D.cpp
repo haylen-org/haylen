@@ -7,6 +7,7 @@
 
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/graphics/Buffer.hpp"
 #include "haylen/graphics/Device.hpp"
 
@@ -108,12 +109,12 @@ void TraceMeshes3D::read(const Mesh3D& mesh, const Key& key) {
 
 void TraceMeshes3D::readPart(std::uint32_t id, const std::shared_ptr<Reading>& reading, const graphics::Buffer& buffer, std::size_t offset, std::vector<std::byte>& target) {
     // clang-format off
-    device.readBuffer(buffer, offset, target.size(), [this, id, reading, &target](std::optional<std::vector<std::uint8_t>> bytes, const std::string& error) {
-        if (bytes && bytes->size() == target.size()) {
-            std::memcpy(target.data(), bytes->data(), target.size());
+    device.readBuffer(buffer, offset, target.size(), [this, id, reading, &target](core::Result<std::vector<std::uint8_t>> bytes) {
+        if (bytes.isOk()) {
+            std::memcpy(target.data(), bytes.getValue().data(), target.size());
         } else {
             reading->failed = true;
-            reading->error = error;
+            reading->error = bytes.getFailure().message;
         }
 
         if (--reading->missing > 0) {

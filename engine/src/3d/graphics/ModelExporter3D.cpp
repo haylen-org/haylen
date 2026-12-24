@@ -21,6 +21,7 @@
 #include "haylen/3d/gltf/Writer.hpp"
 #include "haylen/3d/lighting/LightHarmonics3D.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/graphics/TextureWriter.hpp"
 #include "haylen/math/ColorSpace.hpp"
 #include "haylen/math/Transform3D.hpp"
@@ -92,24 +93,24 @@ void ModelExporter3D::readImage(const std::shared_ptr<Work>& work) {
         work->done(std::nullopt, error);
     };
     if (work->plan.document.images[place].mimeType == "image/ktx2") {
-        graphics::TextureWriter::encode(work->device, work->jobs, image.texture, graphics::TextureWriter::Format::Ktx2, {}, [work, fail](std::optional<std::vector<std::uint8_t>> file, const std::string& error) {
-            if (!file) {
-                fail(error);
+        graphics::TextureWriter::encode(work->device, work->jobs, image.texture, graphics::TextureWriter::Format::Ktx2, {}, [work, fail](core::Result<std::vector<std::uint8_t>> file) {
+            if (!file.isOk()) {
+                fail(file.getFailure().message);
                 return;
             }
 
-            keepImage(work, std::move(*file));
+            keepImage(work, std::move(file).getValue());
         }, work->owner);
         return;
     }
 
-    work->device.readTexture(image.texture, {.mipLevel = 0, .layer = image.layer}, [work, fail](std::optional<graphics::Image> pixels, const std::string& error) {
-        if (!pixels) {
-            fail(error);
+    work->device.readTexture(image.texture, {.mipLevel = 0, .layer = image.layer}, [work, fail](core::Result<graphics::Image> pixels) {
+        if (!pixels.isOk()) {
+            fail(pixels.getFailure().message);
             return;
         }
 
-        encodeImage(work, std::move(*pixels));
+        encodeImage(work, std::move(pixels).getValue());
     }, work->owner);
     // clang-format on
 }
@@ -153,13 +154,13 @@ void ModelExporter3D::readFace(const std::shared_ptr<Work>& work) {
     }
 
     // clang-format off
-    work->device.readTextureLight(faces[work->faces.size()], {.mipLevel = 0, .layer = 0}, [work](std::optional<graphics::Device::TargetLight> light, const std::string& error) {
-        if (!light) {
-            work->done(std::nullopt, error);
+    work->device.readTextureLight(faces[work->faces.size()], {.mipLevel = 0, .layer = 0}, [work](core::Result<graphics::Device::TargetLight> light) {
+        if (!light.isOk()) {
+            work->done(std::nullopt, light.getFailure().message);
             return;
         }
 
-        work->faces.push_back(std::move(*light));
+        work->faces.push_back(std::move(light).getValue());
         readFace(work);
     }, work->owner);
     // clang-format on

@@ -2,9 +2,9 @@
 
 #include <array>
 #include <chrono>
-#include <string>
 #include <utility>
 
+#include "haylen/core/Result.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
 
 namespace haylen::test {
@@ -26,9 +26,9 @@ void GraphicsFixture::TearDown() {
 graphics::Image GraphicsFixture::readPixels(const graphics::Texture& texture, graphics::Device::TextureLayer place) {
     std::optional<graphics::Image> read;
     // clang-format off
-    wrapped->readTexture(texture, place, [&read](std::optional<graphics::Image> image, const std::string& error) {
-        EXPECT_TRUE(image.has_value()) << error;
-        read = image ? std::move(image) : graphics::Image(1, 1, math::Color::transparent());
+    wrapped->readTexture(texture, place, [&read](core::Result<graphics::Image> image) {
+        EXPECT_TRUE(image.isOk()) << image.getFailure().message;
+        read = image.isOk() ? std::move(image).getValue() : graphics::Image(1, 1, math::Color::transparent());
     });
     // clang-format on
     finish(read);
@@ -38,9 +38,9 @@ graphics::Image GraphicsFixture::readPixels(const graphics::Texture& texture, gr
 std::vector<float> GraphicsFixture::readLight(const graphics::Texture& texture, graphics::Device::TextureLayer place) {
     std::optional<std::vector<float>> read;
     // clang-format off
-    wrapped->readTextureLight(texture, place, [&read](std::optional<graphics::Device::TargetLight> light, const std::string& error) {
-        EXPECT_TRUE(light.has_value()) << error;
-        read = light ? std::move(light->values) : std::vector<float>{};
+    wrapped->readTextureLight(texture, place, [&read](core::Result<graphics::Device::TargetLight> light) {
+        EXPECT_TRUE(light.isOk()) << light.getFailure().message;
+        read = light.isOk() ? std::move(light).getValue().values : std::vector<float>{};
     });
     // clang-format on
     finish(read);

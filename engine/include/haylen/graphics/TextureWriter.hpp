@@ -6,12 +6,12 @@
 #include <functional>
 #include <memory>
 #include <optional>
-#include <string>
 #include <string_view>
 #include <vector>
 
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -46,7 +46,7 @@ class TextureWriter final {
     static constexpr int kDefaultCompression = 3;
 
     // Receives the bytes of the file, or the reason it could not be written.
-    using Callback = std::function<void(std::optional<std::vector<std::uint8_t>> file, const std::string& error)>;
+    using Callback = std::function<void(core::Result<std::vector<std::uint8_t>> file)>;
 
     TextureWriter() = delete;
 
@@ -79,7 +79,7 @@ class TextureWriter final {
     static void readLayer(const std::shared_ptr<Ktx2File>& file, Device::TextureLayer place, std::size_t readBytes);
     static void keepLayer(const std::shared_ptr<Ktx2File>& file, Device::TextureLayer place, std::size_t readBytes, std::vector<std::uint8_t> pixels);
     static void finish(const std::shared_ptr<Ktx2File>& file);
-    static void fail(Ktx2File& file, const std::string& error);
+    static void fail(Ktx2File& file, core::Failure failure);
 
     // Turns the values of a texture into linear light, with straight colors or colors multiplied by their alpha. A color without alpha that a render target holds is light that adds up, and stays.
     static void toLight(std::vector<float>& values, Colors colors, bool multiplied) noexcept;

@@ -9,6 +9,7 @@
 #include <variant>
 #include <vector>
 
+#include "haylen/core/Failure.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/Buffer.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -40,8 +41,8 @@ class Readbacks final {
     // Starts the copies of the reads that the last frame asked for and hands over the finished ones through the task pool, which turns pixels into straight colors with the top row first and puts the top row of light first.
     void process(gpu::Device& gpu, core::JobSystem& jobs);
 
-    // Hands the reason of a failure to the callback of a read.
-    static void fail(TargetCallback& done, const std::string& error);
+    // Hands a failure to the callback of a read.
+    static void fail(const TargetCallback& done, core::Failure failure);
 
     // Hands the reason to the callback of every read that has not finished, whose copies went with the device, and adds what the callbacks fail with.
     void failAll(const std::string& reason, core::FailureList& failures);

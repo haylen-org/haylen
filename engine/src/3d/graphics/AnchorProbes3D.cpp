@@ -5,9 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <optional>
 #include <span>
-#include <string>
 #include <vector>
 
 #include "3d/graphics/Degradations3D.hpp"
@@ -17,6 +15,7 @@
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/Shaders3D.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/TextureResource.hpp"
@@ -174,24 +173,24 @@ void AnchorProbes3D::measure(const Measure& request) {
     request.composer.endPass();
     slot.reading = true;
     // clang-format off
-    device.readTarget(slot.texels, [this, camera = &request.camera](std::optional<graphics::Image> image, const std::string& error) {
-        deliver(camera, image, error);
+    device.readTarget(slot.texels, [this, camera = &request.camera](const core::Result<graphics::Image>& image) {
+        deliver(camera, image);
     }, reads.getLifetime());
     // clang-format on
 }
 
 // A texel without alpha holds no measure, such as on a device that draws nothing, and its anchor keeps the share it had. A read that fails measures again in the next frame, since nothing else would ask for it while the view stands still.
-void AnchorProbes3D::deliver(const Camera3D* camera, const std::optional<graphics::Image>& image, const std::string& error) {
+void AnchorProbes3D::deliver(const Camera3D* camera, const core::Result<graphics::Image>& image) {
     Slot* slot = findSlot(*camera);
     if (slot == nullptr) {
         return;
     }
 
     slot->reading = false;
-    if (!image) {
+    if (!image.isOk()) {
         slot->worldChanged = true;
         if (!failed) {
-            core::Log::warning("The occlusion of 3D anchors could not be read back from the GPU, so they keep how much of them showed before until a later frame reads it. {}", error);
+            core::Log::warning("The occlusion of 3D anchors could not be read back from the GPU, so they keep how much of them showed before until a later frame reads it. {}", image.getFailure().message);
         }
 
         failed = true;
@@ -199,7 +198,7 @@ void AnchorProbes3D::deliver(const Camera3D* camera, const std::optional<graphic
     }
 
     failed = false;
-    const std::span<const std::uint8_t> pixels = image->getPixels();
+    const std::span<const std::uint8_t> pixels = image.getValue().getPixels();
     for (std::size_t index = 0; index < slot->order.size(); ++index) {
         const std::shared_ptr<Anchor3D> anchor = slot->order[index].lock();
         const std::uint8_t alpha = pixels[index * 4 + 3];

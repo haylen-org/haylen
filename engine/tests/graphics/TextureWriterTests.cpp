@@ -6,7 +6,6 @@
 #include <optional>
 #include <span>
 #include <stdexcept>
-#include <string>
 #include <utility>
 #include <vector>
 
@@ -14,6 +13,7 @@
 #include "graphics/KtxTexture.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/TextureWriter.hpp"
@@ -27,9 +27,9 @@ class TextureWriterTest : public ::testing::Test {
     [[nodiscard]] std::vector<std::uint8_t> encode(const Texture& texture, TextureWriter::Format format, const TextureWriter::Options& options = {}) {
         std::optional<std::vector<std::uint8_t>> written;
         // clang-format off
-        TextureWriter::encode(getDevice(), fixture.engine().getJobs(), texture, format, options, [&written](std::optional<std::vector<std::uint8_t>> file, const std::string& error) {
-            EXPECT_TRUE(file.has_value()) << error;
-            written = std::move(file).value_or(std::vector<std::uint8_t>{});
+        TextureWriter::encode(getDevice(), fixture.engine().getJobs(), texture, format, options, [&written](core::Result<std::vector<std::uint8_t>> file) {
+            EXPECT_TRUE(file.isOk()) << file.getFailure().message;
+            written = file.isOk() ? std::move(file).getValue() : std::vector<std::uint8_t>{};
         }, source.getLifetime());
         // clang-format on
         EXPECT_TRUE(fixture.frameUntil([&written] { return written.has_value(); }));
@@ -77,7 +77,7 @@ TEST_F(TextureWriterTest, FindsTheFormatThatAPathNames) {
 // A texture that no read takes, a place that the texture lacks, an option out of its range and an option of another format fail at once, and an owner that ends hears nothing.
 TEST_F(TextureWriterTest, RefusesWhatItCannotWrite) {
     const Texture texture = getDevice().createTexture(4, 4, math::Color::white());
-    const auto refuse = [](std::optional<std::vector<std::uint8_t>>, const std::string&) { FAIL() << "A refused file reached its callback."; };
+    const auto refuse = [](core::Result<std::vector<std::uint8_t>>) { FAIL() << "A refused file reached its callback."; };
     const auto write = [&](const Texture& value, TextureWriter::Format format, const TextureWriter::Options& options) { TextureWriter::encode(getDevice(), fixture.engine().getJobs(), value, format, options, refuse, source.getLifetime()); };
     for (const TextureWriter::Format format : {TextureWriter::Format::Png, TextureWriter::Format::Jpeg, TextureWriter::Format::Exr, TextureWriter::Format::Ktx2}) {
         EXPECT_THROW(write({}, format, {}), std::invalid_argument);

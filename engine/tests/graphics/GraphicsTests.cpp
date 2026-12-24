@@ -22,6 +22,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/gpu/DeviceClient.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
@@ -520,8 +521,8 @@ TEST(DeviceTest, ReadsRenderTargetsAndCapturesTheScreenInLaterFrames) {
     const graphics::RenderTarget target = device.createRenderTarget(8, 4);
     std::optional<graphics::Image> read;
     std::optional<graphics::Image> screen;
-    device.readTarget(target, [&read](std::optional<graphics::Image> image, const std::string&) { read = std::move(image); });
-    fixture.engine().captureScreen([&screen](std::optional<graphics::Image> image, const std::string&) { screen = std::move(image); });
+    device.readTarget(target, [&read](core::Result<graphics::Image> image) { read = std::move(image).getValue(); });
+    fixture.engine().captureScreen([&screen](core::Result<graphics::Image> image) { screen = std::move(image).getValue(); });
     EXPECT_EQ(device.getPendingReadCount(), 1U);
     ASSERT_TRUE(fixture.frameUntil([&read, &screen] { return read.has_value() && screen.has_value(); }));
     EXPECT_EQ(read->getWidth(), 8);
@@ -530,15 +531,15 @@ TEST(DeviceTest, ReadsRenderTargetsAndCapturesTheScreenInLaterFrames) {
     EXPECT_EQ(screen->getWidth(), static_cast<int>(pixels.x));
     EXPECT_EQ(screen->getHeight(), static_cast<int>(pixels.y));
     EXPECT_EQ(device.getPendingReadCount(), 0U);
-    EXPECT_THROW(device.readTarget({}, [](std::optional<graphics::Image>, const std::string&) {}), std::invalid_argument);
+    EXPECT_THROW(device.readTarget({}, [](core::Result<graphics::Image>) {}), std::invalid_argument);
 
-    device.readTarget(target, [](std::optional<graphics::Image>, const std::string&) { FAIL() << "A cancelled read reached its callback."; });
+    device.readTarget(target, [](core::Result<graphics::Image>) { FAIL() << "A cancelled read reached its callback."; });
     device.cancelReads();
     fixture.frames(2);
 
     // A read whose owner ended before it finished never reaches its callback.
     core::LifetimeSource owner;
-    device.readTarget(target, [](std::optional<graphics::Image>, const std::string&) { FAIL() << "A read reached an owner that ended."; }, owner.getLifetime());
+    device.readTarget(target, [](core::Result<graphics::Image>) { FAIL() << "A read reached an owner that ended."; }, owner.getLifetime());
     owner.end();
     fixture.frames(3);
     EXPECT_EQ(device.getPendingReadCount(), 0U);
@@ -550,13 +551,13 @@ TEST(DeviceTest, ReadsTheLightOfRenderTargetsAsFloatsInLaterFrames) {
     graphics::Device& device = fixture.engine().getGraphics();
     const graphics::RenderTarget target = device.createRenderTarget(8, 4, {}, {.colors = {gpu::Device::PixelFormat::Rgba16Float}});
     std::optional<graphics::Device::TargetLight> read;
-    device.readTargetLight(target, [&read](std::optional<graphics::Device::TargetLight> light, const std::string&) { read = std::move(light); });
+    device.readTargetLight(target, [&read](core::Result<graphics::Device::TargetLight> light) { read = std::move(light).getValue(); });
     EXPECT_EQ(device.getPendingReadCount(), 1U);
     ASSERT_TRUE(fixture.frameUntil([&read] { return read.has_value(); }));
     EXPECT_EQ(read->width, 8);
     EXPECT_EQ(read->height, 4);
     EXPECT_EQ(read->values, std::vector<float>(8U * 4U * 4U, 0.0F));
-    EXPECT_THROW(device.readTargetLight({}, [](std::optional<graphics::Device::TargetLight>, const std::string&) {}), std::invalid_argument);
+    EXPECT_THROW(device.readTargetLight({}, [](core::Result<graphics::Device::TargetLight>) {}), std::invalid_argument);
 }
 
 // A layer of a texture of any kind reads back in a later frame through a target that the frame draws, with the size of its mip level, and the light of a format of floats through a target of four colors, which the headless device hands over as zeros. A read that names no level or layer of the texture fails at once.
@@ -569,8 +570,8 @@ TEST(DeviceTest, ReadsTheLayersOfTexturesInLaterFrames) {
     const graphics::Texture volume = device.createTexture(graphics::Device::TextureData{.type = gpu::Device::TextureType::Volume, .width = 4, .height = 2, .depth = 4, .format = gpu::Device::PixelFormat::Rgba16Float, .levels = slices});
     std::optional<graphics::Image> face;
     std::optional<graphics::Device::TargetLight> slice;
-    device.readTexture(cube, {.mipLevel = 1, .layer = 5}, [&face](std::optional<graphics::Image> image, const std::string&) { face = std::move(image); });
-    device.readTextureLight(volume, {.layer = 3}, [&slice](std::optional<graphics::Device::TargetLight> light, const std::string&) { slice = std::move(light); });
+    device.readTexture(cube, {.mipLevel = 1, .layer = 5}, [&face](core::Result<graphics::Image> image) { face = std::move(image).getValue(); });
+    device.readTextureLight(volume, {.layer = 3}, [&slice](core::Result<graphics::Device::TargetLight> light) { slice = std::move(light).getValue(); });
     EXPECT_EQ(device.getPendingReadCount(), 2U);
     ASSERT_TRUE(fixture.frameUntil([&face, &slice] { return face.has_value() && slice.has_value(); }));
     EXPECT_EQ(face->getWidth(), 4);
@@ -580,7 +581,7 @@ TEST(DeviceTest, ReadsTheLayersOfTexturesInLaterFrames) {
     EXPECT_EQ(slice->values, std::vector<float>(4U * 2U * 4U, 0.0F));
     EXPECT_EQ(device.getPendingReadCount(), 0U);
 
-    const auto refuse = [](std::optional<graphics::Image>, const std::string&) { FAIL() << "A refused read reached its callback."; };
+    const auto refuse = [](core::Result<graphics::Image>) { FAIL() << "A refused read reached its callback."; };
     EXPECT_THROW(device.readTexture({}, {}, refuse), std::invalid_argument);
     EXPECT_THROW(device.readTexture(cube, {.mipLevel = 4}, refuse), std::invalid_argument);
     EXPECT_THROW(device.readTexture(cube, {.layer = 6}, refuse), std::invalid_argument);
@@ -647,9 +648,9 @@ TEST(DeviceTest, CapturesTheFramesItIsAskedForAndEndsACaptureThatStops) {
     EXPECT_EQ(device.getCaptureSupport().tool, gpu::CaptureTool::RenderDoc);
 
     std::optional<std::filesystem::path> written;
-    device.captureFrames(2, "captures/first", [&written](std::optional<std::filesystem::path> path, const std::string&) { written = std::move(path); });
+    device.captureFrames(2, "captures/first", [&written](core::Result<std::filesystem::path> path) { written = std::move(path).getValue(); });
     EXPECT_TRUE(device.isCapturing());
-    EXPECT_THROW(device.captureFrames(1, "captures/second", [](std::optional<std::filesystem::path>, const std::string&) {}), std::logic_error);
+    EXPECT_THROW(device.captureFrames(1, "captures/second", [](core::Result<std::filesystem::path>) {}), std::logic_error);
     gpu.commit();
     device.processCapture();
     EXPECT_FALSE(written.has_value());
@@ -658,9 +659,9 @@ TEST(DeviceTest, CapturesTheFramesItIsAskedForAndEndsACaptureThatStops) {
     EXPECT_EQ(written, std::filesystem::path("captures/first.capture"));
     EXPECT_FALSE(device.isCapturing());
     EXPECT_EQ(gpu.getCapturedFrames(), std::vector<std::uint64_t>{2});
-    EXPECT_THROW(device.captureFrames(0, "captures/none", [](std::optional<std::filesystem::path>, const std::string&) {}), std::invalid_argument);
+    EXPECT_THROW(device.captureFrames(0, "captures/none", [](core::Result<std::filesystem::path>) {}), std::invalid_argument);
 
-    device.captureFrames(5, "captures/stopped", [](std::optional<std::filesystem::path>, const std::string&) { FAIL() << "A capture that stopped reached its callback."; });
+    device.captureFrames(5, "captures/stopped", [](core::Result<std::filesystem::path>) { FAIL() << "A capture that stopped reached its callback."; });
     gpu.commit();
     device.cancelCapture();
     EXPECT_FALSE(device.isCapturing());
@@ -674,7 +675,7 @@ TEST(DeviceTest, RefusesACaptureWithoutACaptureTool) {
     EXPECT_EQ(device.getCaptureSupport().tool, gpu::CaptureTool::None);
 
     try {
-        device.captureFrames(1, "captures/frame", [](std::optional<std::filesystem::path>, const std::string&) {});
+        device.captureFrames(1, "captures/frame", [](core::Result<std::filesystem::path>) {});
         FAIL() << "A device without a capture tool started a capture.";
     } catch (const std::runtime_error& error) {
         EXPECT_EQ(error.what(), gpu::NullDevice::kMissingCaptureTool);

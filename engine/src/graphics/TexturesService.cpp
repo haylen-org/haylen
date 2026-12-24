@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cstddef>
-#include <exception>
 #include <format>
 #include <optional>
 #include <span>
@@ -12,13 +11,15 @@
 #include <vector>
 
 #include "core/ContractEnums.hpp"
+#include "core/ContractFailure.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "gpu/PlatformFrames.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Engine.hpp"
-#include "haylen/core/ExceptionText.hpp"
+#include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/graphics/DeviceCalls.hpp"
 #include "haylen/graphics/Image.hpp"
@@ -185,7 +186,7 @@ void TexturesService::beginDecode(HaylenHandle waiting, varn_dataview* encoded, 
     static_cast<void>(engine->getJobs().run([view = varn::dataview::DataView::share(encoded), settings = decode.options, sampling, label = decode.label, capabilities = getDevice().getGpu().getCapabilities(), readers = decoders] {
         const std::span<const std::uint8_t> bytes(reinterpret_cast<const std::uint8_t*>(view.data()), view.size());
         return TextureImage::decode(bytes, settings, capabilities, *readers, label, sampling);
-    }, [this, waiting, alive = lifetime.getLifetime(), decode = std::move(decode)](const core::JobSystem::Result<TextureImage>& image) {
+    }, [this, waiting, alive = lifetime.getLifetime(), decode = std::move(decode)](const core::Result<TextureImage>& image) {
         if (!alive.isEnded()) {
             finish(waiting, decode, image);
         }
@@ -193,23 +194,18 @@ void TexturesService::beginDecode(HaylenHandle waiting, varn_dataview* encoded, 
     // clang-format on
 }
 
-void TexturesService::finish(HaylenHandle callback, const Decode& decode, const core::JobSystem::Result<TextureImage>& image) {
+void TexturesService::finish(HaylenHandle callback, const Decode& decode, const core::Result<TextureImage>& image) {
     if (!decodes.isWaiting(callback)) {
         return;
     }
 
-    std::string failure = image.error;
-    TexturesClient::Decoded result{.outcome = TexturesClient::Outcome::Failed};
-    if (image.isOk()) {
-        try {
-            result.texture = take(decode, *image.value);
-            result.outcome = TexturesClient::Outcome::Completed;
-        } catch (const std::exception& refusal) {
-            failure = core::ExceptionText::describe(refusal);
-        }
+    const core::Result<HaylenHandle> texture = image.isOk() ? core::Result<HaylenHandle>::attempt([&] { return take(decode, image.getValue()); }) : core::Result<HaylenHandle>(image.getFailure());
+    TexturesClient::Decoded result{.outcome = TexturesClient::Outcome::Failed, .message = core::ContractFailure::of(texture).message};
+    if (texture.isOk()) {
+        result.outcome = TexturesClient::Outcome::Completed;
+        result.texture = texture.getValue();
     }
 
-    result.message = failure;
     decodes.answer(callback, result);
 }
 

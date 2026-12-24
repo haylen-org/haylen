@@ -9,9 +9,9 @@
 #include "core/PendingCallbacks.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractCallback.hpp"
-#include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/TextureImage.hpp"
@@ -72,7 +72,7 @@ class TexturesService final : public TexturesProvider {
     [[nodiscard]] Device& getDevice() const noexcept;
     [[nodiscard]] Texture make(const TexturesClient::Options& options) const;
     void beginDecode(HaylenHandle waiting, varn_dataview* encoded, const TexturesClient::DecodeOptions& options, const core::Lifetime& owner);
-    void finish(HaylenHandle callback, const Decode& decode, const core::JobSystem::Result<TextureImage>& image);
+    void finish(HaylenHandle callback, const Decode& decode, const core::Result<TextureImage>& image);
     [[nodiscard]] HaylenHandle take(const Decode& decode, const TextureImage& image);
     static void letGo(const core::ContractCallback& callback, std::uint64_t handle) noexcept;
 

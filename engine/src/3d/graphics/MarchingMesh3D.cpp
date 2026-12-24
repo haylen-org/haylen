@@ -8,6 +8,7 @@
 
 #include "3d/procedural/MarchingCases3D.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/GpuAlgorithms.hpp"
@@ -156,11 +157,11 @@ void MarchingMesh3D::watchCount() {
     watching = true;
     const std::size_t offset = (countCells(options.cells) + 1) * sizeof(std::uint32_t);
     // clang-format off
-    device.readBuffer(places, offset, sizeof(std::uint32_t), [this](const std::optional<std::vector<std::uint8_t>>& bytes, const std::string&) {
+    device.readBuffer(places, offset, sizeof(std::uint32_t), [this](const core::Result<std::vector<std::uint8_t>>& bytes) {
         watching = false;
         std::uint32_t made = 0;
-        if (bytes) {
-            std::memcpy(&made, bytes->data(), sizeof(made));
+        if (bytes.isOk()) {
+            std::memcpy(&made, bytes.getValue().data(), sizeof(made));
         }
 
         warnOf(made);

@@ -7,7 +7,6 @@
 #include <map>
 #include <memory>
 #include <numeric>
-#include <optional>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -20,6 +19,7 @@
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/core/PluginSet.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/graphics/Buffer.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
@@ -116,7 +116,7 @@ TEST_F(QueuedWorkTest, RunsInTheUpdatesThatDrawNothing) {
     const std::array<std::byte, 16> zeros{};
     const Buffer numbers = engine.getGraphics().createBuffer(zeros, {.usage = {.storage = true, .copySource = true}});
     bool answered = false;
-    engine.getGraphics().readBuffer(numbers, 0, zeros.size(), [&answered](const std::optional<std::vector<std::uint8_t>>& bytes, const std::string&) { answered = bytes.has_value(); });
+    engine.getGraphics().readBuffer(numbers, 0, zeros.size(), [&answered](const core::Result<std::vector<std::uint8_t>>& bytes) { answered = bytes.isOk(); });
     EXPECT_TRUE(app.frameUntil([&answered] { return answered; }));
 
     const std::uint64_t committed = device.getCommittedFrames();

@@ -130,6 +130,7 @@
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/debug/Counters.hpp"
 #include "haylen/debug/DrawerProvider.hpp"
 #include "haylen/debug/ObjectCounter.hpp"
@@ -2416,7 +2417,7 @@ struct Renderer3D::State {
     void preparePickImages();
     void renderPick(View& view);
     void drawPickPass(const View& view, const PickJob& job, const MaskView& mask, std::span<const Draw> draws, std::size_t first, bool clears);
-    void answerPick(std::uint64_t number, const std::optional<graphics::Device::TargetLight>& texels, const std::string& error);
+    void answerPick(std::uint64_t number, const core::Result<graphics::Device::TargetLight>& texels);
     [[nodiscard]] static std::uint32_t readPickTexel(const graphics::Device::TargetLight& texels, std::size_t texel) noexcept;
     [[nodiscard]] static Camera3D makePickCamera(const Camera3D& camera, std::uint32_t layers);
     void drawNextSky(graphics::FrameSource& source);
@@ -14902,22 +14903,22 @@ void Renderer3D::State::drawCapture(CaptureJob& job, graphics::FrameSource& sour
 void Renderer3D::State::readCapture(CaptureJob& job) {
     job.step = CaptureStep::Reading;
     // clang-format off
-    device.readTarget(job.target, [this, number = job.number](std::optional<graphics::Image> read, const std::string& error) {
+    device.readTarget(job.target, [this, number = job.number](const core::Result<graphics::Image>& read) {
         if (captures.empty() || captures.front().number != number) {
             return;
         }
 
         CaptureJob& running = captures.front();
-        if (!read) {
+        if (!read.isOk()) {
             const CaptureCallback done = std::move(running.done);
             captures.erase(captures.begin());
-            done(std::nullopt, error);
+            done(std::nullopt, read.getFailure().message);
             return;
         }
 
         const CaptureTile& tile = running.tiles[running.tile];
         const graphics::Image::Area core{.x = static_cast<int>(tile.core.x - tile.part.x), .y = static_cast<int>(tile.core.y - tile.part.y), .width = static_cast<int>(tile.core.width), .height = static_cast<int>(tile.core.height)};
-        running.image.blit(*read, core, static_cast<int>(tile.core.x), static_cast<int>(tile.core.y));
+        running.image.blit(read.getValue(), core, static_cast<int>(tile.core.x), static_cast<int>(tile.core.y));
         ++running.tile;
         if (running.tile < running.tiles.size()) {
             running.step = CaptureStep::Drawing;
@@ -15759,8 +15760,8 @@ void Renderer3D::State::renderPick(View& view) {
 
     job.step = PickStep::Reading;
     // clang-format off
-    device.readTargetLight(job.texels, [this, number = job.number](std::optional<graphics::Device::TargetLight> texels, const std::string& error) {
-        answerPick(number, texels, error);
+    device.readTargetLight(job.texels, [this, number = job.number](const core::Result<graphics::Device::TargetLight>& texels) {
+        answerPick(number, texels);
     }, reading.getLifetime());
     // clang-format on
 }
@@ -15796,7 +15797,7 @@ std::uint32_t Renderer3D::State::readPickTexel(const graphics::Device::TargetLig
 }
 
 // The distance along the camera gives the distance along the ray, whose origin lies on the near plane. An instance that left the world since the frame of the pick answers as nothing does.
-void Renderer3D::State::answerPick(std::uint64_t number, const std::optional<graphics::Device::TargetLight>& texels, const std::string& error) {
+void Renderer3D::State::answerPick(std::uint64_t number, const core::Result<graphics::Device::TargetLight>& texels) {
     const auto found = std::ranges::find(picks, number, &PickJob::number);
     if (found == picks.end()) {
         return;
@@ -15805,19 +15806,19 @@ void Renderer3D::State::answerPick(std::uint64_t number, const std::optional<gra
     PickJob job = std::move(*found);
     picks.erase(found);
     followOrigin(job);
-    if (!texels) {
-        job.done(std::nullopt, error);
+    if (!texels.isOk()) {
+        job.done(std::nullopt, texels.getFailure().message);
         return;
     }
 
-    const std::uint32_t surface = readPickTexel(*texels, 0);
+    const std::uint32_t surface = readPickTexel(texels.getValue(), 0);
     if (surface == 0 || surface > job.surfaces.size() || !job.world->contains(job.surfaces[surface - 1].instance)) {
         job.done(std::nullopt, {});
         return;
     }
 
     const math::Vec3 forward = job.camera.getForward();
-    const auto depthAlong = std::bit_cast<float>(readPickTexel(*texels, 1));
+    const auto depthAlong = std::bit_cast<float>(readPickTexel(texels.getValue(), 1));
     const float distance = (depthAlong - math::Vec3::dot(job.ray.origin - job.camera.position, forward)) / math::Vec3::dot(job.ray.direction, forward);
     const PickedSurface& picked = job.surfaces[surface - 1];
     job.done(Pick{.instance = picked.instance, .copy = picked.copy, .submesh = picked.submesh, .point = job.ray.at(distance), .distance = distance}, {});

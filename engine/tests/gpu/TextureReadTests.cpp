@@ -8,7 +8,6 @@
 #include <limits>
 #include <optional>
 #include <span>
-#include <string>
 #include <utility>
 #include <vector>
 
@@ -16,6 +15,7 @@
 #include "gpu/support/CompressedBlocks.hpp"
 #include "gpu/support/GraphicsFixture.hpp"
 #include "graphics/KtxTexture.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -34,9 +34,9 @@ class GpuTextureReadTest : public test::GraphicsFixture {
     [[nodiscard]] std::vector<std::uint8_t> writeFile(const Texture& texture, TextureWriter::Format format) {
         std::optional<std::vector<std::uint8_t>> written;
         // clang-format off
-        TextureWriter::encode(getGraphics(), getJobs(), texture, format, {}, [&written](std::optional<std::vector<std::uint8_t>> file, const std::string& error) {
-            EXPECT_TRUE(file.has_value()) << error;
-            written = file ? std::move(file) : std::vector<std::uint8_t>{};
+        TextureWriter::encode(getGraphics(), getJobs(), texture, format, {}, [&written](core::Result<std::vector<std::uint8_t>> file) {
+            EXPECT_TRUE(file.isOk()) << file.getFailure().message;
+            written = file.isOk() ? std::move(file).getValue() : std::vector<std::uint8_t>{};
         });
         // clang-format on
         finish(written);

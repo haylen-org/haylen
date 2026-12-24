@@ -4,12 +4,12 @@
 #include <bit>
 #include <cmath>
 #include <span>
-#include <string>
 #include <utility>
 
 #include "3d/graphics/AirOptics3D.hpp"
 #include "haylen/3d/lighting/LightHarmonics3D.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/graphics/TextureResource.hpp"
 #include "haylen/math/Mat3.hpp"
 
@@ -668,7 +668,7 @@ void EnvironmentBaker3D::readHarmonics(Entry& entry, bool blends) {
     const std::uint32_t request = entry.harmonicsRequest;
     entry.awaitsHarmonics = true;
     // clang-format off
-    device.readTargetLight(entry.harmonics, [this, number, request, blends](std::optional<graphics::Device::TargetLight> light, const std::string& error) {
+    device.readTargetLight(entry.harmonics, [this, number, request, blends](core::Result<graphics::Device::TargetLight> light) {
         const auto found = std::ranges::find(entries, number, &Entry::number);
         if (found == entries.end()) {
             return;
@@ -683,8 +683,8 @@ void EnvironmentBaker3D::readHarmonics(Entry& entry, bool blends) {
         found->harmonicsKnown = true;
         found->holdsShares = true;
         found->blendFrames = 0;
-        if (!light) {
-            core::Log::error("The ambient light of an environment of 3D could not be read back from the GPU, so its surfaces take no ambient light from it: {}", error);
+        if (!light.isOk()) {
+            core::Log::error("The ambient light of an environment of 3D could not be read back from the GPU, so its surfaces take no ambient light from it: {}", light.getFailure().message);
             found->irradiance = {};
             return;
         }
@@ -692,7 +692,7 @@ void EnvironmentBaker3D::readHarmonics(Entry& entry, bool blends) {
         Harmonics& taken = moves ? found->blendedTo : found->irradiance;
         for (std::size_t index = 0; index < taken.size(); ++index) {
             const float band = lighting3d::LightHarmonics3D::kIlluminance[index];
-            taken[index] = {light->values[index * 4] * band, light->values[index * 4 + 1] * band, light->values[index * 4 + 2] * band, 0.0F};
+            taken[index] = {light.getValue().values[index * 4] * band, light.getValue().values[index * 4 + 1] * band, light.getValue().values[index * 4 + 2] * band, 0.0F};
         }
 
         if (moves) {

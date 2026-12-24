@@ -1,14 +1,9 @@
 #pragma once
 
 #include <array>
-#include <string>
 #include <string_view>
 
 struct lua_State;
-
-namespace haylen::lua {
-class Promise;
-}
 
 namespace haylen::lua::debug {
 
@@ -22,9 +17,6 @@ class GpuCaptureBinding final {
 
     static int gpuCaptureTool(lua_State* L);
     static int captureGpuAsync(lua_State* L);
-
-    // Rejects with `{message, code}`, handled when the engine logs the failure too.
-    static void reject(lua_State* L, const lua::Promise& promise, std::string_view code, const std::string& message, bool handled);
 };
 
 } // namespace haylen::lua::debug

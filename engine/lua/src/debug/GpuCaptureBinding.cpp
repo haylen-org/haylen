@@ -5,10 +5,10 @@
 #include <array>
 #include <cstddef>
 #include <filesystem>
-#include <optional>
 #include <stdexcept>
 
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/debug/DebugPlugin.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -45,13 +45,13 @@ int GpuCaptureBinding::captureGpuAsync(lua_State* L) {
     const lua::Promise promise(engine);
     const haylen::gpu::Device::CaptureSupport support = graphics.getCaptureSupport();
     if (support.tool == haylen::gpu::CaptureTool::None) {
-        reject(L, promise, "unsupported", support.missing, false);
+        promise.reject({.code = "unsupported", .message = support.missing});
         promise.push(L);
         return 1;
     }
 
     if (graphics.isCapturing()) {
-        reject(L, promise, "busy", "A GPU capture is already recording. Wait for it to end before capturing again.", false);
+        promise.reject({.code = "busy", .message = "A GPU capture is already recording. Wait for it to end before capturing again."});
         promise.push(L);
         return 1;
     }
@@ -62,46 +62,25 @@ int GpuCaptureBinding::captureGpuAsync(lua_State* L) {
         return 1;
     }
 
-    lua_State* main = lua::Runtime::getMainThread(L);
     const std::string_view tool = haylen::core::EnumNames<haylen::gpu::CaptureTool>::kNames[static_cast<std::size_t>(support.tool)].first;
     const int count = static_cast<int>(frames);
-    std::optional<std::string> refusal;
     try {
         // clang-format off
-        engine.getService<haylen::debug::DebugPlugin>().captureGpu(count, [promise, main, tool, count](std::optional<std::filesystem::path> path, const std::string& error) {
-            if (!path) {
-                reject(main, promise, "failed", error, true);
+        engine.getService<haylen::debug::DebugPlugin>().captureGpu(count, [promise, tool, count](haylen::core::Result<std::filesystem::path> path) {
+            if (!path.isOk()) {
+                promise.rejectHandled(std::move(path).getFailure());
                 return;
             }
 
-            const std::u8string text = path->u8string();
+            const std::u8string text = path.getValue().u8string();
             promise.resolve({{"path", std::string(text.begin(), text.end())}, {"tool", tool}, {"frames", count}});
         });
         // clang-format on
     } catch (const std::runtime_error& error) {
-        refusal = error.what();
-    }
-
-    if (refusal) {
-        reject(L, promise, "failed", *refusal, false);
+        promise.reject(haylen::core::Failure::from(error));
     }
 
     return 1;
-}
-
-void GpuCaptureBinding::reject(lua_State* L, const lua::Promise& promise, std::string_view code, const std::string& message, bool handled) {
-    lua_createtable(L, 0, 2);
-    lua::Stack::push(L, message);
-    lua_setfield(L, -2, "message");
-    lua::Stack::push(L, code);
-    lua_setfield(L, -2, "code");
-
-    if (handled) {
-        promise.rejectHandledFailure(L);
-        return;
-    }
-
-    promise.rejectFailure(L);
 }
 
 void GpuCaptureBinding::addFunctions(lua_State* L) {

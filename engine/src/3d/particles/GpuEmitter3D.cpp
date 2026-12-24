@@ -10,6 +10,7 @@
 #include "3d/particles/ParticleLook3D.hpp"
 #include "haylen/3d/particles/HeightField3D.hpp"
 #include "haylen/3d/particles/MeshShape3D.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/GpuAlgorithms.hpp"
@@ -804,7 +805,7 @@ void GpuEmitter3D::readBack(const Block& block) {
     const math::DVec3 origin = shifted;
     const std::size_t size = words * sizeof(std::uint32_t);
     // clang-format off
-    programs.getDevice().readBuffer(state, 0, size, [this, asked, born, origin, size](std::optional<std::vector<std::uint8_t>> bytes, const std::string& error) {
+    programs.getDevice().readBuffer(state, 0, size, [this, asked, born, origin](core::Result<std::vector<std::uint8_t>> bytes) {
         if (asked != generation) {
             return;
         }
@@ -814,11 +815,11 @@ void GpuEmitter3D::readBack(const Block& block) {
             return;
         }
 
-        if (!bytes || bytes->size() < size) {
-            throw std::runtime_error(std::format("The GPU could not count the particles of an emitter: {}", error));
+        if (!bytes.isOk()) {
+            throw std::runtime_error(std::format("The GPU could not count the particles of an emitter: {}", bytes.getFailure().message));
         }
 
-        takeReport(*bytes, born, origin);
+        takeReport(bytes.getValue(), born, origin);
     }, reads.getLifetime());
     // clang-format on
 }

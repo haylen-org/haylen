@@ -5,11 +5,11 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
-#include <string>
 #include <vector>
 
 #include "haylen/3d/graphics/ViewEffect3D.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
@@ -111,7 +111,7 @@ class AnchorProbes3D final {
     [[nodiscard]] static bool isMeasured(const Anchor3D& anchor);
     [[nodiscard]] bool isNamed(const Slot& slot) const noexcept;
     void prepareTexels(Slot& slot);
-    void deliver(const Camera3D* camera, const std::optional<graphics::Image>& image, const std::string& error);
+    void deliver(const Camera3D* camera, const core::Result<graphics::Image>& image);
 
     graphics::Device& device;
     const DeviceSupport3D& deviceSupport;

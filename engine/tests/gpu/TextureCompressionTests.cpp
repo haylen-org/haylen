@@ -7,11 +7,11 @@
 #include <cstdint>
 #include <optional>
 #include <span>
-#include <string>
 #include <utility>
 #include <vector>
 
 #include "gpu/support/GraphicsFixture.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -97,9 +97,9 @@ class GpuTextureCompressionTest : public test::GraphicsFixture {
     [[nodiscard]] Texture compress(const Texture& source, const TextureCompression& options) {
         std::optional<Texture> encoded;
         // clang-format off
-        getGraphics().compressTexture(source, options, [&encoded](std::optional<Texture> texture, const std::string& error) {
-            EXPECT_TRUE(texture.has_value()) << error;
-            encoded = texture.value_or(Texture());
+        getGraphics().compressTexture(source, options, [&encoded](core::Result<Texture> texture) {
+            EXPECT_TRUE(texture.isOk()) << texture.getFailure().message;
+            encoded = texture.isOk() ? std::move(texture).getValue() : Texture();
         });
         // clang-format on
         finish(encoded);

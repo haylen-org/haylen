@@ -11,6 +11,7 @@
 
 #include "gpu/NullDevice.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/debug/Counters.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
@@ -213,7 +214,7 @@ TEST_F(FrameComposerTest, AnswersTheReadsOfAFailedFrameWithTheNextOne) {
     composer.addSource(first);
     first.failing = true;
     int answers = 0;
-    composer.readScreen([&answers](std::optional<Image>, const std::string&) { ++answers; });
+    composer.readScreen([&answers](core::Result<Image>) { ++answers; });
     composer.beginFrame(fixture.engine().getService<graphics::Viewport>(), math::Color::black());
     static_cast<void>(composer.addEntry(first, 0, 0));
     EXPECT_THROW(composer.endFrame(false), std::runtime_error);

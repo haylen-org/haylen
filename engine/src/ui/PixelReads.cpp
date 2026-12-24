@@ -1,12 +1,12 @@
 #include "ui/PixelReads.hpp"
 
-#include <string>
 #include <utility>
 
 #include "haylen/2d/graphics/Camera.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/Sprite.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
@@ -31,14 +31,14 @@ void PixelReads::render(graphics2d::Renderer2D& renderer, graphics::Device& devi
         renderer.draw({.texture = read.texture, .source = read.source, .size = {1.0F, 1.0F}, .pivot = {0.0F, 0.0F}});
 
         // clang-format off
-        device.readTarget(target, [done = std::move(read.done)](std::optional<graphics::Image> image, const std::string& error) {
-            if (!image || image->isEmpty()) {
-                core::Log::warning("The color of a pixel of an image view could not be read back from the GPU, so its pixel event carries no color. {}", error);
+        device.readTarget(target, [done = std::move(read.done)](core::Result<graphics::Image> image) {
+            if (!image.isOk()) {
+                core::Log::warning("The color of a pixel of an image view could not be read back from the GPU, so its pixel event carries no color. {}", image.getFailure().message);
                 done(std::nullopt);
                 return;
             }
 
-            done(image->getPixel(0, 0));
+            done(image.getValue().getPixel(0, 0));
         }, read.owner);
         // clang-format on
     }

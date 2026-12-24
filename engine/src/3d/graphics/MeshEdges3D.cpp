@@ -2,11 +2,10 @@
 
 #include <array>
 #include <cstring>
-#include <optional>
-#include <string>
 #include <utility>
 
 #include "haylen/core/Log.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/graphics/Device.hpp"
 
 namespace haylen::graphics3d {
@@ -60,19 +59,19 @@ MeshEdges3D::Source MeshEdges3D::getSource(const Mesh3D& mesh) noexcept {
 // A read that fails leaves the mesh without edges, which the log says, while the wireframe shows the other meshes.
 void MeshEdges3D::read(const Mesh3D& mesh, const Source& source) {
     // clang-format off
-    device.readBuffer(mesh.getIndexBuffer(), source.offset, source.size, [this, source, id = mesh.getId(), type = mesh.getIndexType()](std::optional<std::vector<std::uint8_t>> bytes, const std::string& error) {
+    device.readBuffer(mesh.getIndexBuffer(), source.offset, source.size, [this, source, id = mesh.getId(), type = mesh.getIndexType()](core::Result<std::vector<std::uint8_t>> bytes) {
         const auto found = entries.find(id);
         if (found == entries.end() || found->second.source != source) {
             return;
         }
 
         found->second.waits = false;
-        if (!bytes) {
-            core::Log::error("The debug view \"wireframe\" cannot read the triangles of a mesh back from the GPU. {} The view leaves the mesh out.", error);
+        if (!bytes.isOk()) {
+            core::Log::error("The debug view \"wireframe\" cannot read the triangles of a mesh back from the GPU. {} The view leaves the mesh out.", bytes.getFailure().message);
             return;
         }
 
-        write(found->second, type, std::as_bytes(std::span(*bytes)));
+        write(found->second, type, std::as_bytes(std::span(bytes.getValue())));
     }, reading.getLifetime());
     // clang-format on
 }

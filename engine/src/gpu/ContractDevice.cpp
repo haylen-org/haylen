@@ -7,6 +7,7 @@
 #include "gpu/DescriptionReader.hpp"
 #include "gpu/LentPacer.hpp"
 #include "gpu/LentQueue.hpp"
+#include "gpu/PixelConverter.hpp"
 #include "gpu/PlatformFrames.hpp"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/platform/BoundaryGuard.hpp"
@@ -454,11 +455,12 @@ void ContractDevice::removeSurface(int surface) {
 }
 
 std::unique_ptr<Device::Readback> ContractDevice::readImage(Image image, int width, int height, ReadbackLayout layout) {
-    return std::make_unique<ContractReadback>(client.readImage(image.id, width, height, layout));
+    const std::size_t bytes = static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * PixelConverter::getPixelBytes(layout);
+    return std::make_unique<ContractReadback>(client.readImage(image.id, width, height, layout), bytes);
 }
 
 std::unique_ptr<Device::Readback> ContractDevice::readBuffer(Buffer buffer, std::size_t offset, std::size_t size) {
-    return std::make_unique<ContractReadback>(client.readBuffer(buffer.id, offset, size));
+    return std::make_unique<ContractReadback>(client.readBuffer(buffer.id, offset, size), size);
 }
 
 Device::CaptureSupport ContractDevice::getCaptureSupport() const {

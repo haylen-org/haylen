@@ -18,6 +18,7 @@
 #include "gpu/support/Renderer3DFixture.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/graphics/Buffer.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
@@ -56,20 +57,21 @@ class GpuAlgorithmsTest : public test::Renderer3DFixture {
     // Reads the numbers after the algorithms of the frame, and checks that none of them wrote past the last number.
     [[nodiscard]] Words read(const Buffer& buffer) {
         Words words(buffer.getSize() / sizeof(std::uint32_t));
-        std::string failure = "The read never finished.";
         bool done = false;
         const core::LifetimeSource reading;
         // clang-format off
-        fixture->engine().getGraphics().readBuffer(buffer, 0, buffer.getSize(), [&](const std::optional<std::vector<std::uint8_t>>& bytes, const std::string& error) {
-            failure = error;
-            done = true;
-            if (bytes) {
-                std::memcpy(words.data(), bytes->data(), buffer.getSize());
+        fixture->engine().getGraphics().readBuffer(buffer, 0, buffer.getSize(), [&](const core::Result<std::vector<std::uint8_t>>& bytes) {
+            if (bytes.isOk()) {
+                std::memcpy(words.data(), bytes.getValue().data(), buffer.getSize());
+            } else {
+                ADD_FAILURE() << bytes.getFailure().message;
             }
+
+            done = true;
         }, reading.getLifetime());
         // clang-format on
-        EXPECT_TRUE(fixture->frameUntil([&done] { return done; })) << failure;
-        EXPECT_EQ(words.back(), kGuard) << "An algorithm wrote past the last number. " << failure;
+        EXPECT_TRUE(fixture->frameUntil([&done] { return done; })) << "The read never finished.";
+        EXPECT_EQ(words.back(), kGuard) << "An algorithm wrote past the last number.";
         words.pop_back();
         return words;
     }

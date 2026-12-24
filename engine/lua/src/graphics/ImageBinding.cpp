@@ -22,6 +22,7 @@
 #include "haylen/core/FloatBuffer.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/ImageDecoders.hpp"
 #include "haylen/graphics/ImagePalette.hpp"
@@ -476,13 +477,13 @@ int ImageBinding::encodeTexture(lua_State* L) {
     const lua::Promise promise(engine);
     const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
     // clang-format off
-    haylen::graphics::TextureWriter::encode(engine.getGraphics(), engine.getJobs(), texture, format, options, [promise](std::optional<std::vector<std::uint8_t>> file, const std::string& error) {
-        if (!file) {
-            promise.reject(error);
+    haylen::graphics::TextureWriter::encode(engine.getGraphics(), engine.getJobs(), texture, format, options, [promise](haylen::core::Result<std::vector<std::uint8_t>> file) {
+        if (!file.isOk()) {
+            promise.reject(std::move(file).getFailure());
             return;
         }
 
-        auto bytes = std::make_shared<std::vector<std::uint8_t>>(std::move(*file));
+        auto bytes = std::make_shared<std::vector<std::uint8_t>>(std::move(file).getValue());
         promise.resolveWith([bytes](lua_State* state) { lua_pushlstring(state, reinterpret_cast<const char*>(bytes->data()), bytes->size()); });
     }, cancellation->getLifetime());
     // clang-format on
@@ -510,13 +511,13 @@ int ImageBinding::writeTexture(lua_State* L) {
     const haylen::core::Lifetime lifetime = cancellation->getLifetime();
     // clang-format off
     const auto finish = [promise](haylen::core::Result<void> result) { promise.settle(std::move(result)); };
-    haylen::graphics::TextureWriter::encode(engine.getGraphics(), engine.getJobs(), texture, *format, options, [&files = engine.getStorage(), path = std::move(path), promise, finish, lifetime](std::optional<std::vector<std::uint8_t>> file, const std::string& error) {
-        if (!file) {
-            promise.reject(error);
+    haylen::graphics::TextureWriter::encode(engine.getGraphics(), engine.getJobs(), texture, *format, options, [&files = engine.getStorage(), path = std::move(path), promise, finish, lifetime](haylen::core::Result<std::vector<std::uint8_t>> file) {
+        if (!file.isOk()) {
+            promise.reject(std::move(file).getFailure());
             return;
         }
 
-        static_cast<void>(files.writeAsync(path, std::move(*file), finish, lifetime));
+        static_cast<void>(files.writeAsync(path, std::move(file).getValue(), finish, lifetime));
     }, lifetime);
     // clang-format on
     promise.tie(L, 3, "texture:writeAsync", [cancellation] { cancellation->end(); });
@@ -565,13 +566,13 @@ int ImageBinding::captureScreen(lua_State* L) {
 
 haylen::graphics::Device::ReadCallback ImageBinding::settle(const lua::Promise& promise) {
     // clang-format off
-    return [promise](std::optional<haylen::graphics::Image> image, const std::string& error) {
-        if (!image) {
-            promise.reject(error);
+    return [promise](haylen::core::Result<haylen::graphics::Image> image) {
+        if (!image.isOk()) {
+            promise.reject(std::move(image).getFailure());
             return;
         }
 
-        auto shared = std::make_shared<haylen::graphics::Image>(std::move(*image));
+        auto shared = std::make_shared<haylen::graphics::Image>(std::move(image).getValue());
         promise.resolveWith([shared](lua_State* state) { lua::Userdata::emplace<haylen::graphics::Image>(state, shared); });
     };
     // clang-format on
@@ -579,15 +580,15 @@ haylen::graphics::Device::ReadCallback ImageBinding::settle(const lua::Promise& 
 
 haylen::graphics::Device::LightReadCallback ImageBinding::settleLight(const lua::Promise& promise) {
     // clang-format off
-    return [promise](std::optional<haylen::graphics::Device::TargetLight> light, const std::string& error) {
-        if (!light) {
-            promise.reject(error);
+    return [promise](haylen::core::Result<haylen::graphics::Device::TargetLight> light) {
+        if (!light.isOk()) {
+            promise.reject(std::move(light).getFailure());
             return;
         }
 
-        auto values = std::make_shared<haylen::core::FloatBuffer>(light->values.size());
-        values->set(0, light->values);
-        promise.resolveWith([values, width = light->width, height = light->height](lua_State* state) { pushLight(state, width, height, values); });
+        auto values = std::make_shared<haylen::core::FloatBuffer>(light.getValue().values.size());
+        values->set(0, light.getValue().values);
+        promise.resolveWith([values, width = light.getValue().width, height = light.getValue().height](lua_State* state) { pushLight(state, width, height, values); });
     };
     // clang-format on
 }

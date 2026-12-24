@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "haylen/core/ExceptionText.hpp"
+#include "haylen/core/Failure.hpp"
 #include "haylen/core/Log.hpp"
 
 namespace haylen::graphics {
@@ -40,11 +41,11 @@ void CaptureRequest::process(gpu::Device& gpu) {
     try {
         path = gpu.endCapture();
     } catch (const std::exception& error) {
-        done(std::nullopt, core::ExceptionText::describe(error));
+        done(core::Failure::from(error));
         return;
     }
 
-    done(std::move(path), {});
+    done(std::move(path));
 }
 
 void CaptureRequest::cancel(gpu::Device& gpu) noexcept {
@@ -53,7 +54,7 @@ void CaptureRequest::cancel(gpu::Device& gpu) noexcept {
 
 void CaptureRequest::fail(gpu::Device& gpu, const std::string& reason) {
     if (const Device::CaptureCallback done = abandon(gpu)) {
-        done(std::nullopt, reason);
+        done(core::Failure{.message = reason});
     }
 }
 

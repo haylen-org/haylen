@@ -1,15 +1,15 @@
 #include "graphics/ReadbacksService.hpp"
 
-#include <optional>
 #include <span>
-#include <string>
 
 #include "core/ContractEnums.hpp"
+#include "core/ContractFailure.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "graphics/RenderTargetsService.hpp"
 #include "graphics/TexturesService.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/graphics/DeviceCalls.hpp"
 #include "haylen/graphics/Image.hpp"
 
@@ -61,13 +61,13 @@ void ReadbacksService::readTarget(HaylenHandle target, ReadbacksClient::Values v
 
 Device::ReadCallback ReadbacksService::receiveBytes(HaylenHandle callback) {
     // clang-format off
-    return [this, callback](const std::optional<Image>& image, const std::string& error) {
-        ReadbacksClient::Pixels pixels{.outcome = ReadbacksClient::Outcome::Failed, .values = ReadbacksClient::Values::Bytes, .message = error};
-        if (image) {
+    return [this, callback](const core::Result<Image>& image) {
+        ReadbacksClient::Pixels pixels{.outcome = ReadbacksClient::Outcome::Failed, .values = ReadbacksClient::Values::Bytes, .message = core::ContractFailure::of(image).message};
+        if (image.isOk()) {
             pixels.outcome = ReadbacksClient::Outcome::Completed;
-            pixels.width = static_cast<std::uint32_t>(image->getWidth());
-            pixels.height = static_cast<std::uint32_t>(image->getHeight());
-            pixels.pixels = std::as_bytes(image->getPixels());
+            pixels.width = static_cast<std::uint32_t>(image.getValue().getWidth());
+            pixels.height = static_cast<std::uint32_t>(image.getValue().getHeight());
+            pixels.pixels = std::as_bytes(image.getValue().getPixels());
         }
 
         reads.answer(callback, pixels);
@@ -77,13 +77,13 @@ Device::ReadCallback ReadbacksService::receiveBytes(HaylenHandle callback) {
 
 Device::LightReadCallback ReadbacksService::receiveLight(HaylenHandle callback) {
     // clang-format off
-    return [this, callback](const std::optional<Device::TargetLight>& light, const std::string& error) {
-        ReadbacksClient::Pixels pixels{.outcome = ReadbacksClient::Outcome::Failed, .values = ReadbacksClient::Values::Light, .message = error};
-        if (light) {
+    return [this, callback](const core::Result<Device::TargetLight>& light) {
+        ReadbacksClient::Pixels pixels{.outcome = ReadbacksClient::Outcome::Failed, .values = ReadbacksClient::Values::Light, .message = core::ContractFailure::of(light).message};
+        if (light.isOk()) {
             pixels.outcome = ReadbacksClient::Outcome::Completed;
-            pixels.width = static_cast<std::uint32_t>(light->width);
-            pixels.height = static_cast<std::uint32_t>(light->height);
-            pixels.pixels = std::as_bytes(std::span(light->values));
+            pixels.width = static_cast<std::uint32_t>(light.getValue().width);
+            pixels.height = static_cast<std::uint32_t>(light.getValue().height);
+            pixels.pixels = std::as_bytes(std::span(light.getValue().values));
         }
 
         reads.answer(callback, pixels);

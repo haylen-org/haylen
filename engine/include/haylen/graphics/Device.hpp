@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/gpu/Device.hpp"
@@ -51,7 +52,7 @@ struct TextureDisplay;
 class Device final {
   public:
     // Receives the pixels of a render target or of a layer of a texture, or the reason they could not be read.
-    using ReadCallback = std::function<void(std::optional<Image> image, const std::string& error)>;
+    using ReadCallback = std::function<void(core::Result<Image> image)>;
 
     // One layer of one mip level of a texture: a layer of an array, a face of a cube, a face of a cube of a cube array or a slice of a volume, in the order of `TextureData`.
     struct TextureLayer {
@@ -67,13 +68,13 @@ class Device final {
     };
 
     // Receives the light of a render target or of a layer of a texture, or the reason it could not be read.
-    using LightReadCallback = std::function<void(std::optional<TargetLight> light, const std::string& error)>;
+    using LightReadCallback = std::function<void(core::Result<TargetLight> light)>;
 
     // Receives the bytes of a range of a buffer, or the reason they could not be read.
-    using BufferReadCallback = std::function<void(std::optional<std::vector<std::uint8_t>> bytes, const std::string& error)>;
+    using BufferReadCallback = std::function<void(core::Result<std::vector<std::uint8_t>> bytes)>;
 
     // Receives the path of the file that the capture tool of the GPU device wrote, or the reason the capture failed.
-    using CaptureCallback = std::function<void(std::optional<std::filesystem::path> path, const std::string& error)>;
+    using CaptureCallback = std::function<void(core::Result<std::filesystem::path> path)>;
 
     // How many objects of one kind the GPU context holds, out of the room it preallocated for them.
     using Pool = gpu::Device::Pool;
@@ -316,8 +317,8 @@ class Device final {
     // Reads the light of one layer of a texture the way `readTexture` reads its pixels, with every channel exactly as the format of the texture holds it, above 1, below 0 or infinite, such as the half floats of an environment or the data that a renderer keeps in a texture. A format of 8 bits a channel gives its bytes over 255.
     void readTextureLight(const Texture& texture, TextureLayer place, LightReadCallback done, core::Lifetime owner = {});
 
-    // Receives the compressed texture, or nothing with the reason.
-    using CompressCallback = std::function<void(std::optional<Texture> texture, const std::string& error)>;
+    // Receives the compressed texture, or the reason it could not be made.
+    using CompressCallback = std::function<void(core::Result<Texture> texture)>;
 
     // Tells whether the device compresses the texture with the options, and the format that the compressed texture takes or the sentence that says why the device cannot, such as one that runs no compute programs, where the app samples the texture as it is. Throws `std::invalid_argument` for a texture and options that no device compresses: a texture that is not valid, that holds depth or that is compressed already, a volume, one that streams its levels, sides that are no multiples of 4, a format that no program encodes, mipmaps that the texture lacks, and a target of another shape or that no compression made.
     [[nodiscard]] TextureCompression::Support getCompressionSupport(const Texture& texture, const TextureCompression& options = {}) const;

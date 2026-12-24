@@ -7,7 +7,6 @@
 #include <format>
 #include <numeric>
 #include <stdexcept>
-#include <string>
 
 #include "haylen/2d/graphics/DistanceField2D.hpp"
 #include "haylen/2d/graphics/LightBuffer2D.hpp"
@@ -16,6 +15,7 @@
 #include "haylen/2d/graphics/SpriteBuffer2D.hpp"
 #include "haylen/2d/particles/ImageShape.hpp"
 #include "haylen/2d/physics/World2D.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "math/NoiseHelper.hpp"
 
@@ -693,7 +693,7 @@ void GpuEmitter2D::readCount() {
     const std::uint64_t asked = changes;
     const std::uint64_t askedGeneration = generation;
     // clang-format off
-    programs.getDevice().readBuffer(state, 0, sizeof(std::uint32_t), [this, asked, askedGeneration](std::optional<std::vector<std::uint8_t>> bytes, const std::string& error) {
+    programs.getDevice().readBuffer(state, 0, sizeof(std::uint32_t), [this, asked, askedGeneration](core::Result<std::vector<std::uint8_t>> bytes) {
         if (askedGeneration != generation) {
             return;
         }
@@ -703,12 +703,12 @@ void GpuEmitter2D::readCount() {
             return;
         }
 
-        if (!bytes || bytes->size() < sizeof(std::uint32_t)) {
-            throw std::runtime_error(std::format("The GPU could not count the particles of an emitter: {}", error));
+        if (!bytes.isOk()) {
+            throw std::runtime_error(std::format("The GPU could not count the particles of an emitter: {}", bytes.getFailure().message));
         }
 
         std::uint32_t live = 0;
-        std::memcpy(&live, bytes->data(), sizeof(live));
+        std::memcpy(&live, bytes.getValue().data(), sizeof(live));
         count = live;
         readChange = asked;
     }, reads.getLifetime());

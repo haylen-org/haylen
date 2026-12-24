@@ -19,6 +19,7 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/platform/Bridge.hpp"
 #include "haylen/platform/Displays.hpp"
@@ -214,7 +215,7 @@ TEST(LifetimeTest, EndsTheAnswersOfTheCallsOfTheEngine) {
         engine.getDisplays().requestEveryScreen(hear("everyScreen"), owner);
         engine.getSystem().setClipboard("Island", hear("setClipboard"), owner);
         engine.getSystem().readClipboard([&heard](const platform::SystemAnswer&, const std::string&) { heard.insert("readClipboard"); }, owner);
-        engine.captureScreen([&heard](const std::optional<graphics::Image>&, const std::string&) { heard.insert("captureScreen"); }, owner);
+        engine.captureScreen([&heard](const core::Result<graphics::Image>&) { heard.insert("captureScreen"); }, owner);
         engine.getContent().acquire({}, {}, [&heard](const std::optional<content::Error>&) { heard.insert("acquire"); }, owner);
         engine.getAssets().preload("nothing", {}, [&heard](const std::vector<std::string>&) { heard.insert("preload"); }, owner);
         static_cast<void>(engine.getPlatform().call("nobody.answers", {.json = Json::object()}, [&heard](const platform::Bridge::Result&) { heard.insert("call"); }, std::nullopt, owner));
