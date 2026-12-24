@@ -18,16 +18,39 @@
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/InplaceFunction.hpp"
 #include "haylen/gpu/Api.hpp"
+#include "haylen/gpu/BlendFactor.hpp"
+#include "haylen/gpu/BlendOperation.hpp"
+#include "haylen/gpu/BorderColor.hpp"
+#include "haylen/gpu/BufferUpdate.hpp"
 #include "haylen/gpu/CaptureTool.hpp"
 #include "haylen/gpu/ColorMatrix.hpp"
 #include "haylen/gpu/ColorRange.hpp"
+#include "haylen/gpu/CompareFunction.hpp"
+#include "haylen/gpu/CullMode.hpp"
+#include "haylen/gpu/DepthResolve.hpp"
+#include "haylen/gpu/ExternalImageKind.hpp"
+#include "haylen/gpu/Filter.hpp"
 #include "haylen/gpu/FrameFormat.hpp"
 #include "haylen/gpu/FrameKind.hpp"
+#include "haylen/gpu/FrontFace.hpp"
+#include "haylen/gpu/ImageKind.hpp"
+#include "haylen/gpu/IndexType.hpp"
 #include "haylen/gpu/Language.hpp"
+#include "haylen/gpu/Load.hpp"
 #include "haylen/gpu/NativeHandles.hpp"
+#include "haylen/gpu/PipelineState.hpp"
 #include "haylen/gpu/PixelFormat.hpp"
+#include "haylen/gpu/Primitive.hpp"
+#include "haylen/gpu/ReadbackLayout.hpp"
+#include "haylen/gpu/SampleType.hpp"
+#include "haylen/gpu/SamplerType.hpp"
+#include "haylen/gpu/Stage.hpp"
+#include "haylen/gpu/StencilOperation.hpp"
+#include "haylen/gpu/Store.hpp"
 #include "haylen/gpu/Surface.hpp"
 #include "haylen/gpu/TextureType.hpp"
+#include "haylen/gpu/VertexFormat.hpp"
+#include "haylen/gpu/Wrap.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Rect2D.hpp"
@@ -52,25 +75,7 @@ class Device {
     static constexpr std::size_t kPixelFormatCount = core::EnumNames<PixelFormat>::kNames.size();
 
     // The formats of vertex attributes. The normalized and float formats feed float inputs of the shader, from 0 to 1 for an unsigned one and from -1 to 1 for a signed one, and `UByte4`, `Short2`, `UShort4` and `UInt` feed integer inputs. `UInt1010102Normalized` packs three values of 10 bits from the lowest bit on and a fourth one of 2 bits into one word. Every graphics API has every one of them.
-    enum class VertexFormat : std::uint8_t {
-        Float,
-        Float2,
-        Float3,
-        Float4,
-        Half2,
-        Half4,
-        UByte4,
-        UByte4Normalized,
-        Byte4Normalized,
-        Short2,
-        Short2Normalized,
-        UShort2Normalized,
-        Short4Normalized,
-        UShort4,
-        UShort4Normalized,
-        UInt,
-        UInt1010102Normalized,
-    };
+    using VertexFormat = haylen::gpu::VertexFormat;
 
     // The bytes that one value of a vertex format takes.
     [[nodiscard]] static constexpr int getSize(VertexFormat format) noexcept {
@@ -101,43 +106,10 @@ class Device {
         return 4;
     }
 
-    enum class Primitive : std::uint8_t {
-        Triangles,
-        TriangleStrip,
-        Lines,
-        LineStrip,
-        Points,
-    };
-
-    enum class IndexType : std::uint8_t {
-        None,
-        Uint16,
-        Uint32,
-    };
-
-    enum class BlendFactor : std::uint8_t {
-        Zero,
-        One,
-        SourceColor,
-        OneMinusSourceColor,
-        SourceAlpha,
-        OneMinusSourceAlpha,
-        DestinationColor,
-        OneMinusDestinationColor,
-        DestinationAlpha,
-        OneMinusDestinationAlpha,
-        SourceAlphaSaturated,
-        BlendColor,
-        OneMinusBlendColor,
-    };
-
-    enum class BlendOperation : std::uint8_t {
-        Add,
-        Subtract,
-        ReverseSubtract,
-        Minimum,
-        Maximum,
-    };
+    using Primitive = haylen::gpu::Primitive;
+    using IndexType = haylen::gpu::IndexType;
+    using BlendFactor = haylen::gpu::BlendFactor;
+    using BlendOperation = haylen::gpu::BlendOperation;
 
     // The channels a pipeline writes into a color target, as bits.
     enum class ColorMask : std::uint8_t {
@@ -150,65 +122,20 @@ class Device {
         All = 15,
     };
 
-    enum class CompareFunction : std::uint8_t {
-        Never,
-        Less,
-        Equal,
-        LessEqual,
-        Greater,
-        NotEqual,
-        GreaterEqual,
-        Always,
-    };
-
-    enum class StencilOperation : std::uint8_t {
-        Keep,
-        Zero,
-        Replace,
-        IncrementClamp,
-        DecrementClamp,
-        Invert,
-        IncrementWrap,
-        DecrementWrap,
-    };
-
-    enum class CullMode : std::uint8_t {
-        None,
-        Front,
-        Back,
-    };
-
-    enum class FrontFace : std::uint8_t {
-        CounterClockwise,
-        Clockwise,
-    };
-
-    enum class Filter : std::uint8_t {
-        Nearest,
-        Linear,
-    };
+    using CompareFunction = haylen::gpu::CompareFunction;
+    using StencilOperation = haylen::gpu::StencilOperation;
+    using CullMode = haylen::gpu::CullMode;
+    using FrontFace = haylen::gpu::FrontFace;
+    using Filter = haylen::gpu::Filter;
 
     // How a sampler reads coordinates outside the image, where `ClampToBorder` reads the border color of the sampler and needs `Capabilities::borderColors`.
-    enum class Wrap : std::uint8_t {
-        ClampToEdge,
-        Repeat,
-        MirroredRepeat,
-        ClampToBorder,
-    };
+    using Wrap = haylen::gpu::Wrap;
 
     // The border colors that every graphics API with border colors has.
-    enum class BorderColor : std::uint8_t {
-        TransparentBlack,
-        OpaqueBlack,
-        OpaqueWhite,
-    };
+    using BorderColor = haylen::gpu::BorderColor;
 
     // The stages of programs: the vertex and fragment stages of a render program, and the one stage of a compute program.
-    enum class Stage : std::uint8_t {
-        Vertex,
-        Fragment,
-        Compute,
-    };
+    using Stage = haylen::gpu::Stage;
 
     // The stages of a program that read a uniform block: one of the stages of a render program or both where both declare the block the same way, or the stage of a compute program.
     struct Stages {
@@ -234,27 +161,11 @@ class Device {
 
     // The types of images: a flat image, an array of flat layers, a volume of slices, a cube of six square faces, and an array of cubes, whose layers hold six faces for each cube and which needs `Capabilities::cubeArrays`.
     using TextureType = haylen::gpu::TextureType;
-
-    enum class SampleType : std::uint8_t {
-        Float,
-        UnfilterableFloat,
-        Depth,
-        SignedInteger,
-        UnsignedInteger,
-    };
-
-    enum class SamplerType : std::uint8_t {
-        Filtering,
-        NonFiltering,
-        Comparison,
-    };
+    using SampleType = haylen::gpu::SampleType;
+    using SamplerType = haylen::gpu::SamplerType;
 
     // How the contents of a buffer change. An immutable buffer keeps the data it was made with. A dynamic buffer keeps its contents and takes new bytes for ranges of it through `writeBuffer` and `copyBuffer` between passes, which the passes after them read and the passes before them never see. A stream buffer takes new contents every frame through `writeBuffer` and holds in a frame only what that frame wrote into it, such as the vertices of the draws of the frame.
-    enum class BufferUpdate : std::uint8_t {
-        Immutable,
-        Dynamic,
-        Stream,
-    };
+    using BufferUpdate = haylen::gpu::BufferUpdate;
 
     // What a buffer serves as: the vertices and the indices of draws, the bytes of uniform blocks, the storage buffers that stages read and compute programs write, the arguments of indirect draws and dispatches, and the source and the destination of copies, where reading it back is a copy too. A uniform buffer is no vertex, index, storage or indirect buffer too, since Direct3D 11 binds a constant buffer as nothing else, and an index buffer is no vertex buffer, since WebGL2 binds a buffer of indices only to copies. Storage needs a device whose stages read storage buffers, `Capabilities::hasStorageBuffers`, or that runs compute programs, holds whole words of 4 bytes and is immutable or dynamic, never a stream, and only a dynamic one takes the writes of compute programs, while indirect arguments need `Capabilities::indirectBuffers`.
     struct BufferUsage {
@@ -270,33 +181,14 @@ class Device {
     };
 
     // A texture keeps the pixels it was made with, a dynamic image of any type takes new pixels for regions of a mip level and a layer of it through `writeImages`, a render target is a color attachment of offscreen passes that draws sample later, a depth stencil image is the depth and stencil attachment of offscreen passes, and a storage image is a flat, array or volume image of one sample that compute programs write a mip level at a time through storage image slots and that draws and compute programs sample later, of a format whose `FormatSupport::storage` holds on a device with `Capabilities::compute`. Dynamic images, render targets and storage images of a format whose `FormatSupport::mipmaps` holds fill their smaller mip levels from their first one through `generateMipmaps`. A dynamic image of a block compressed format takes its blocks through `copyBlocks` alone, holds no value in a mip level and a layer until a copy wrote them, and needs a format whose `FormatSupport::blockCopies` holds. A shading rate image is a flat image of `PixelFormat::R8` of one mip level that takes its bytes through `copyBlocks` alone and that only the `shadingRates` of passes read, on a device with a `Capabilities::shadingRateTile`: each byte is the size of the pixels that the fragment stage shades in one tile of the pass, the exponent of the width in its bits 2 and 3 and the exponent of the height in its bits 0 and 1, so 0 shades every pixel, 1 one pixel for two rows, 4 one for two columns and 5 one for two of each, the largest that the engine writes, and a new image shades every pixel.
-    enum class ImageKind : std::uint8_t {
-        Texture,
-        Dynamic,
-        RenderTarget,
-        DepthStencil,
-        Storage,
-        ShadingRate,
-    };
-
-    enum class Load : std::uint8_t {
-        Clear,
-        Keep,
-        DontCare,
-    };
+    using ImageKind = haylen::gpu::ImageKind;
+    using Load = haylen::gpu::Load;
 
     // Whether a pass keeps what it drew into an attachment once it ends, which tile GPUs skip writing back to memory when the pass discards it.
-    enum class Store : std::uint8_t {
-        Store,
-        Discard,
-    };
+    using Store = haylen::gpu::Store;
 
     // How a depth resolve turns the samples of each pixel into one depth: the depth of its first sample, the smallest of them or the largest of them.
-    enum class DepthResolve : std::uint8_t {
-        SampleZero,
-        Min,
-        Max,
-    };
+    using DepthResolve = haylen::gpu::DepthResolve;
 
     // The handles of the objects of a device, whose id 0 names nothing.
     struct Buffer {
@@ -628,11 +520,7 @@ class Device {
 
     // An image of the graphics API that something outside the device owns and hands it to draw into, such as the image of an eye that an XR runtime gives a frame: a texture, a layer of an array of textures or a face of a cube texture, of a color or a depth format, or on OpenGL, OpenGL ES and WebGL2 a framebuffer whose attachments its owner keeps. The handle is the name of the texture or the framebuffer on OpenGL, OpenGL ES and WebGL2, an `id<MTLTexture>` on Metal, a `VkImage` on Vulkan, an `ID3D11Texture2D` or an `ID3D12Resource` on Direct3D and a `WGPUTexture` on WebGPU. The layer of a cube names its face in the order positive x, negative x, positive y, negative y, positive z and negative z of its six layers. A color image is a render target and a depth image a depth stencil image of one mip level, which passes draw into and nothing samples, views or reads back, and a framebuffer is the one attachment of the passes that draw into it, which draw into the depth that its owner keeps. The foveation, 0 for none, is the object of the graphics API by which every pass that draws into the image shades fewer pixels away from where the person looks, with `Capabilities::foveatedImages`: an `id<MTLRasterizationRateMap>` on Metal, whose screen size is the size of the image while its texture holds fewer pixels, and on Vulkan the `VkImage` of a map of density in the format `VK_FORMAT_R8G8_UNORM`, with a layer for each layer of the image, which its owner keeps in the layout `VK_IMAGE_LAYOUT_FRAGMENT_DENSITY_MAP_OPTIMAL_EXT`, so passes draw into the image as into an image of its whole size on both.
     struct ExternalImage {
-        enum class Kind : std::uint8_t {
-            Texture,
-            Cube,
-            Framebuffer,
-        };
+        using Kind = haylen::gpu::ExternalImageKind;
 
         Kind kind = Kind::Texture;
         std::uint64_t handle = 0;
@@ -829,11 +717,7 @@ class Device {
     };
 
     // How far a device came with a pipeline: `Compiling` while it compiles in the background, `Ready` once a pass may apply it, and `Failed` when its compilation failed, after the device logged why.
-    enum class PipelineState : std::uint8_t {
-        Ready,
-        Compiling,
-        Failed,
-    };
+    using PipelineState = haylen::gpu::PipelineState;
 
     // How far a device came with the stages of a program that `prepareProgram` started, which any copy tells. A preparation of its own has nothing to wait for, such as that of a device that compiles its stages when a pipeline is made.
     class Preparation final {
@@ -1095,10 +979,7 @@ class Device {
     };
 
     // The layout of the pixels that the copy of a render target hands over, whatever the format of the image: four bytes a pixel, which clamp each channel to the range from 0 to 1, or four floats of 32 bits a pixel in the byte order of the machine, which keep each channel as the format stores it, above 1, below 0, infinite or not a number. Both give red, green, blue and alpha in that order, and a channel the format lacks reads as a sampler reads it, zero for color and one for alpha.
-    enum class ReadbackLayout : std::uint8_t {
-        Rgba8,
-        RgbaFloat,
-    };
+    using ReadbackLayout = haylen::gpu::ReadbackLayout;
 
     // A copy to memory the CPU reads, which `poll` hands over once the GPU finished it, and never again. The pixels of a render target come in the `ReadbackLayout` that the read names, from its top row, and a multisampled image is read through its resolve image. The bytes of a buffer come as they are.
     class Readback {
@@ -1312,104 +1193,3 @@ class Device {
 };
 
 } // namespace haylen::gpu
-
-namespace haylen::core {
-
-template <> struct EnumNames<haylen::gpu::Device::IndexType> : EnumTable<haylen::gpu::Device::IndexType> {
-    static constexpr std::array<Entry, 3> kNames{{
-        {"none", Value::None},
-        {"uint16", Value::Uint16},
-        {"uint32", Value::Uint32},
-    }};
-};
-
-template <> struct EnumNames<haylen::gpu::Device::BufferUpdate> : EnumTable<haylen::gpu::Device::BufferUpdate> {
-    static constexpr std::array<Entry, 3> kNames{{
-        {"immutable", Value::Immutable},
-        {"dynamic", Value::Dynamic},
-        {"stream", Value::Stream},
-    }};
-};
-
-template <> struct EnumNames<haylen::gpu::Device::Load> : EnumTable<haylen::gpu::Device::Load> {
-    static constexpr auto kNames = std::to_array<Entry>({
-        {"clear", haylen::gpu::Device::Load::Clear},
-        {"keep", haylen::gpu::Device::Load::Keep},
-        {"dontCare", haylen::gpu::Device::Load::DontCare},
-    });
-};
-
-template <> struct EnumNames<haylen::gpu::Device::Store> : EnumTable<haylen::gpu::Device::Store> {
-    static constexpr auto kNames = std::to_array<Entry>({
-        {"store", haylen::gpu::Device::Store::Store},
-        {"discard", haylen::gpu::Device::Store::Discard},
-    });
-};
-
-template <> struct EnumNames<haylen::gpu::Device::BlendFactor> : EnumTable<haylen::gpu::Device::BlendFactor> {
-    static constexpr std::array<Entry, 13> kNames{{
-        {"zero", Value::Zero},
-        {"one", Value::One},
-        {"sourceColor", Value::SourceColor},
-        {"oneMinusSourceColor", Value::OneMinusSourceColor},
-        {"sourceAlpha", Value::SourceAlpha},
-        {"oneMinusSourceAlpha", Value::OneMinusSourceAlpha},
-        {"destinationColor", Value::DestinationColor},
-        {"oneMinusDestinationColor", Value::OneMinusDestinationColor},
-        {"destinationAlpha", Value::DestinationAlpha},
-        {"oneMinusDestinationAlpha", Value::OneMinusDestinationAlpha},
-        {"sourceAlphaSaturated", Value::SourceAlphaSaturated},
-        {"blendColor", Value::BlendColor},
-        {"oneMinusBlendColor", Value::OneMinusBlendColor},
-    }};
-};
-
-template <> struct EnumNames<haylen::gpu::Device::BlendOperation> : EnumTable<haylen::gpu::Device::BlendOperation> {
-    static constexpr std::array<Entry, 5> kNames{{
-        {"add", Value::Add},
-        {"subtract", Value::Subtract},
-        {"reverseSubtract", Value::ReverseSubtract},
-        {"minimum", Value::Minimum},
-        {"maximum", Value::Maximum},
-    }};
-};
-
-template <> struct EnumNames<haylen::gpu::Device::CompareFunction> : EnumTable<haylen::gpu::Device::CompareFunction> {
-    static constexpr std::array<Entry, 8> kNames{{
-        {"never", Value::Never},
-        {"less", Value::Less},
-        {"equal", Value::Equal},
-        {"lessEqual", Value::LessEqual},
-        {"greater", Value::Greater},
-        {"notEqual", Value::NotEqual},
-        {"greaterEqual", Value::GreaterEqual},
-        {"always", Value::Always},
-    }};
-};
-
-template <> struct EnumNames<haylen::gpu::Device::StencilOperation> : EnumTable<haylen::gpu::Device::StencilOperation> {
-    static constexpr std::array<Entry, 8> kNames{{
-        {"keep", Value::Keep},
-        {"zero", Value::Zero},
-        {"replace", Value::Replace},
-        {"incrementClamp", Value::IncrementClamp},
-        {"decrementClamp", Value::DecrementClamp},
-        {"invert", Value::Invert},
-        {"incrementWrap", Value::IncrementWrap},
-        {"decrementWrap", Value::DecrementWrap},
-    }};
-};
-
-template <> struct EnumNames<haylen::gpu::Device::ExternalImage::Kind> : EnumTable<haylen::gpu::Device::ExternalImage::Kind> {
-    static constexpr std::array<Entry, 3> kNames{{{"texture", Value::Texture}, {"cube", Value::Cube}, {"framebuffer", Value::Framebuffer}}};
-};
-
-template <> struct EnumNames<haylen::gpu::Device::DepthResolve> : EnumTable<haylen::gpu::Device::DepthResolve> {
-    static constexpr std::array<Entry, 3> kNames{{
-        {"sampleZero", Value::SampleZero},
-        {"min", Value::Min},
-        {"max", Value::Max},
-    }};
-};
-
-} // namespace haylen::core

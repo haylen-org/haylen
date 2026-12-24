@@ -211,6 +211,262 @@
         {"name": "cube", "documentation": "The six faces of a cube, in the order positive x, negative x, positive y, negative y, positive z and negative z."},
         {"name": "cubeArray", "documentation": "Several cubes, with six faces each."}
       ]
+    },
+    {
+      "name": "Adapter",
+      "documentation": "Which adapter a GPU device draws with. A device whose graphics API does not tell its GPUs apart or has no software rasterizer takes the adapter that its system gives it.",
+      "values": [
+        {"name": "highPerformance", "documentation": "The most powerful GPU."},
+        {"name": "lowPower", "documentation": "The GPU that uses the least power, such as the integrated GPU of a laptop that has two."},
+        {"name": "software", "documentation": "The software rasterizer of the graphics API, which draws where no GPU does and the same pixels on every machine."}
+      ]
+    },
+    {
+      "name": "VertexFormat",
+      "documentation": "The formats of vertex attributes. The normalized and float formats feed float inputs of the shader, from 0 to 1 for an unsigned one and from -1 to 1 for a signed one, and `uByte4`, `short2`, `uShort4` and `uInt` feed integer inputs.",
+      "values": [
+        {"name": "float", "documentation": "One float."},
+        {"name": "float2", "documentation": "Two floats."},
+        {"name": "float3", "documentation": "Three floats."},
+        {"name": "float4", "documentation": "Four floats."},
+        {"name": "half2", "documentation": "Two floats of 16 bits."},
+        {"name": "half4", "documentation": "Four floats of 16 bits."},
+        {"name": "uByte4", "documentation": "Four unsigned bytes."},
+        {"name": "uByte4Normalized", "documentation": "Four unsigned bytes from 0 to 1."},
+        {"name": "byte4Normalized", "documentation": "Four signed bytes from -1 to 1."},
+        {"name": "short2", "documentation": "Two signed integers of 16 bits."},
+        {"name": "short2Normalized", "documentation": "Two signed integers of 16 bits from -1 to 1."},
+        {"name": "uShort2Normalized", "documentation": "Two unsigned integers of 16 bits from 0 to 1."},
+        {"name": "short4Normalized", "documentation": "Four signed integers of 16 bits from -1 to 1."},
+        {"name": "uShort4", "documentation": "Four unsigned integers of 16 bits."},
+        {"name": "uShort4Normalized", "documentation": "Four unsigned integers of 16 bits from 0 to 1."},
+        {"name": "uInt", "documentation": "One unsigned integer of 32 bits."},
+        {"name": "uInt1010102Normalized", "documentation": "Three values of 10 bits from the lowest bit on and a fourth one of 2 bits in one word, from 0 to 1."}
+      ]
+    },
+    {
+      "name": "Primitive",
+      "documentation": "What the vertices of a draw form.",
+      "values": [
+        {"name": "triangles", "documentation": "A triangle for each three vertices."},
+        {"name": "triangleStrip", "documentation": "A triangle for each vertex after the first two."},
+        {"name": "lines", "documentation": "A line for each two vertices."},
+        {"name": "lineStrip", "documentation": "A line for each vertex after the first."},
+        {"name": "points", "documentation": "A point for each vertex."}
+      ]
+    },
+    {
+      "name": "IndexType",
+      "documentation": "The type of the indices of a draw.",
+      "values": [
+        {"name": "none", "documentation": "A draw without indices."},
+        {"name": "uint16", "documentation": "Indices of 16 bits."},
+        {"name": "uint32", "documentation": "Indices of 32 bits."}
+      ]
+    },
+    {
+      "name": "BlendFactor",
+      "documentation": "What a blend multiplies a color by.",
+      "values": [
+        {"name": "zero", "documentation": "Zero."},
+        {"name": "one", "documentation": "One."},
+        {"name": "sourceColor", "documentation": "The color that the draw writes."},
+        {"name": "oneMinusSourceColor", "documentation": "One minus the color that the draw writes."},
+        {"name": "sourceAlpha", "documentation": "The alpha that the draw writes."},
+        {"name": "oneMinusSourceAlpha", "documentation": "One minus the alpha that the draw writes."},
+        {"name": "destinationColor", "documentation": "The color under the draw."},
+        {"name": "oneMinusDestinationColor", "documentation": "One minus the color under the draw."},
+        {"name": "destinationAlpha", "documentation": "The alpha under the draw."},
+        {"name": "oneMinusDestinationAlpha", "documentation": "One minus the alpha under the draw."},
+        {"name": "sourceAlphaSaturated", "documentation": "The smaller of the alpha that the draw writes and one minus the alpha under it."},
+        {"name": "blendColor", "documentation": "The blend color of the pass."},
+        {"name": "oneMinusBlendColor", "documentation": "One minus the blend color of the pass."}
+      ]
+    },
+    {
+      "name": "BlendOperation",
+      "documentation": "How a blend joins the color of the draw, the source, and the color under it, the destination.",
+      "values": [
+        {"name": "add", "documentation": "The source plus the destination."},
+        {"name": "subtract", "documentation": "The source minus the destination."},
+        {"name": "reverseSubtract", "documentation": "The destination minus the source."},
+        {"name": "minimum", "documentation": "The smaller of both, without their factors."},
+        {"name": "maximum", "documentation": "The larger of both, without their factors."}
+      ]
+    },
+    {
+      "name": "CompareFunction",
+      "documentation": "A comparison of a new value with the one that is there.",
+      "values": [
+        {"name": "never", "documentation": "Never passes."},
+        {"name": "less", "documentation": "Passes a smaller value."},
+        {"name": "equal", "documentation": "Passes an equal value."},
+        {"name": "lessEqual", "documentation": "Passes a smaller or an equal value."},
+        {"name": "greater", "documentation": "Passes a larger value."},
+        {"name": "notEqual", "documentation": "Passes a different value."},
+        {"name": "greaterEqual", "documentation": "Passes a larger or an equal value."},
+        {"name": "always", "documentation": "Always passes."}
+      ]
+    },
+    {
+      "name": "StencilOperation",
+      "documentation": "What a draw does with the stencil under it.",
+      "values": [
+        {"name": "keep", "documentation": "Keeps it."},
+        {"name": "zero", "documentation": "Writes 0."},
+        {"name": "replace", "documentation": "Writes the reference."},
+        {"name": "incrementClamp", "documentation": "Adds one, up to the largest value."},
+        {"name": "decrementClamp", "documentation": "Takes one away, down to 0."},
+        {"name": "invert", "documentation": "Inverts its bits."},
+        {"name": "incrementWrap", "documentation": "Adds one, and starts again at 0 past the largest value."},
+        {"name": "decrementWrap", "documentation": "Takes one away, and starts again at the largest value below 0."}
+      ]
+    },
+    {
+      "name": "CullMode",
+      "documentation": "The faces that a pipeline leaves out.",
+      "values": [
+        {"name": "none", "documentation": "No face."},
+        {"name": "front", "documentation": "The front faces."},
+        {"name": "back", "documentation": "The back faces."}
+      ]
+    },
+    {
+      "name": "FrontFace",
+      "documentation": "The order of the vertices of a front face on the screen.",
+      "values": [
+        {"name": "counterClockwise", "documentation": "Counter-clockwise."},
+        {"name": "clockwise", "documentation": "Clockwise."}
+      ]
+    },
+    {
+      "name": "Filter",
+      "documentation": "How a sampler reads between texels.",
+      "values": [
+        {"name": "nearest", "documentation": "The nearest texel."},
+        {"name": "linear", "documentation": "A blend of the texels around."}
+      ]
+    },
+    {
+      "name": "Wrap",
+      "documentation": "How a sampler reads coordinates outside the image.",
+      "values": [
+        {"name": "clampToEdge", "documentation": "The texel at the edge."},
+        {"name": "repeat", "documentation": "The image again."},
+        {"name": "mirroredRepeat", "documentation": "The image again, mirrored every other time."},
+        {"name": "clampToBorder", "documentation": "The border color of the sampler, on a device with `borderColors`."}
+      ]
+    },
+    {
+      "name": "BorderColor",
+      "documentation": "The border colors that every graphics API with border colors has.",
+      "values": [
+        {"name": "transparentBlack", "documentation": "Transparent black."},
+        {"name": "opaqueBlack", "documentation": "Opaque black."},
+        {"name": "opaqueWhite", "documentation": "Opaque white."}
+      ]
+    },
+    {
+      "name": "Stage",
+      "documentation": "The stages of programs.",
+      "values": [
+        {"name": "vertex", "documentation": "The vertex stage of a render program."},
+        {"name": "fragment", "documentation": "The fragment stage of a render program."},
+        {"name": "compute", "documentation": "The one stage of a compute program."}
+      ]
+    },
+    {
+      "name": "SampleType",
+      "documentation": "What a texture slot of a program reads.",
+      "values": [
+        {"name": "float", "documentation": "Floats that a sampler filters."},
+        {"name": "unfilterableFloat", "documentation": "Floats that a sampler does not filter."},
+        {"name": "depth", "documentation": "A depth."},
+        {"name": "signedInteger", "documentation": "Signed integers."},
+        {"name": "unsignedInteger", "documentation": "Unsigned integers."}
+      ]
+    },
+    {
+      "name": "SamplerType",
+      "documentation": "What a sampler slot of a program does.",
+      "values": [
+        {"name": "filtering", "documentation": "Filters."},
+        {"name": "nonFiltering", "documentation": "Reads the nearest texel."},
+        {"name": "comparison", "documentation": "Compares a depth."}
+      ]
+    },
+    {
+      "name": "BufferUpdate",
+      "documentation": "How the contents of a buffer change.",
+      "values": [
+        {"name": "immutable", "documentation": "A buffer that keeps the data it was made with."},
+        {"name": "dynamic", "documentation": "A buffer that keeps its contents and takes new bytes for ranges of it between passes."},
+        {"name": "stream", "documentation": "A buffer that takes new contents every frame and holds in a frame only what that frame wrote into it."}
+      ]
+    },
+    {
+      "name": "ImageKind",
+      "documentation": "What an image serves as.",
+      "values": [
+        {"name": "texture", "documentation": "An image that keeps the pixels it was made with."},
+        {"name": "dynamic", "documentation": "An image that takes new pixels for regions of it."},
+        {"name": "renderTarget", "documentation": "A color attachment of offscreen passes, which draws sample later."},
+        {"name": "depthStencil", "documentation": "The depth and stencil attachment of offscreen passes."},
+        {"name": "storage", "documentation": "An image that compute programs write and that draws and compute programs sample later."},
+        {"name": "shadingRate", "documentation": "An image of the shading rates of passes, a byte for each tile of `shadingRateTile` pixels."}
+      ]
+    },
+    {
+      "name": "ExternalImageKind",
+      "documentation": "What the handle of an image that something outside the device owns names.",
+      "values": [
+        {"name": "texture", "documentation": "A flat texture or a layer of an array of textures."},
+        {"name": "cube", "documentation": "A face of a cube texture."},
+        {"name": "framebuffer", "documentation": "A framebuffer of OpenGL, OpenGL ES or WebGL2."}
+      ]
+    },
+    {
+      "name": "Load",
+      "documentation": "What a pass starts an attachment with.",
+      "values": [
+        {"name": "clear", "documentation": "The clear value."},
+        {"name": "keep", "documentation": "What the attachment holds."},
+        {"name": "dontCare", "documentation": "Nothing in particular, which the pass draws over."}
+      ]
+    },
+    {
+      "name": "Store",
+      "documentation": "What a pass leaves of an attachment, which tile GPUs skip writing back to memory when the pass discards it.",
+      "values": [
+        {"name": "store", "documentation": "What it drew."},
+        {"name": "discard", "documentation": "Nothing."}
+      ]
+    },
+    {
+      "name": "DepthResolve",
+      "documentation": "How a depth resolve turns the samples of each pixel into one depth.",
+      "values": [
+        {"name": "sampleZero", "documentation": "The depth of the first sample."},
+        {"name": "min", "documentation": "The smallest depth."},
+        {"name": "max", "documentation": "The largest depth."}
+      ]
+    },
+    {
+      "name": "PipelineState",
+      "documentation": "How far a device came with a pipeline.",
+      "values": [
+        {"name": "ready", "documentation": "A pass may apply it."},
+        {"name": "compiling", "documentation": "It compiles in the background."},
+        {"name": "failed", "documentation": "Its compilation failed, after the device logged why."}
+      ]
+    },
+    {
+      "name": "ReadbackLayout",
+      "documentation": "The layout of the pixels of a copy of an image, red, green, blue and alpha in that order.",
+      "values": [
+        {"name": "rgba8", "documentation": "Four bytes a pixel, which clamp each channel to the range from 0 to 1."},
+        {"name": "rgbaFloat", "documentation": "Four floats of 32 bits a pixel, which keep each channel as the format stores it."}
+      ]
     }
   ],
   "structs": [

@@ -1,12 +1,10 @@
 #pragma once
 
-#include <array>
-#include <cstdint>
 #include <memory>
 #include <optional>
 #include <vector>
 
-#include "haylen/core/EnumTable.hpp"
+#include "haylen/gpu/Adapter.hpp"
 #include "haylen/gpu/DeviceRequest.hpp"
 #include "haylen/gpu/PipelineFile.hpp"
 
@@ -15,11 +13,7 @@ namespace haylen::gpu {
 // How a GPU device starts, which every device reads when it is created.
 struct DeviceOptions {
     // Which adapter the device draws with: the most powerful GPU, the GPU that uses the least power, such as the integrated GPU of a laptop that has two, or the software rasterizer of its graphics API, such as WARP on Direct3D, which draws where no GPU does and the same pixels on every machine. A device whose API does not tell its GPUs apart or has no software rasterizer takes the adapter that its system gives it.
-    enum class Adapter : std::uint8_t {
-        HighPerformance,
-        LowPower,
-        Software,
-    };
+    using Adapter = haylen::gpu::Adapter;
 
     // Whether the device turns on the validation of its graphics API and the labels of its objects, which Debug builds and tests do.
     bool validation = false;
@@ -43,11 +37,3 @@ struct DeviceOptions {
 };
 
 } // namespace haylen::gpu
-
-namespace haylen::core {
-
-template <> struct EnumNames<haylen::gpu::DeviceOptions::Adapter> : EnumTable<haylen::gpu::DeviceOptions::Adapter> {
-    static constexpr std::array<Entry, 3> kNames{{{"highPerformance", Value::HighPerformance}, {"lowPower", Value::LowPower}, {"software", Value::Software}}};
-};
-
-} // namespace haylen::core

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `b5f16ab16cc7e88bb4893353cae7fc06da31e18426f6d05c3ed5d7b93919f502`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `f126953cbb0eac0d8d41d058d2830073ef84768230978e72d65297acf85171cc`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -42,6 +42,78 @@ enum HaylenGpuPixelFormat { HAYLEN_GPU_PIXEL_FORMAT_R8 = 0, HAYLEN_GPU_PIXEL_FOR
 
 // The types of textures.
 enum HaylenGpuTextureType { HAYLEN_GPU_TEXTURE_TYPE_FLAT = 0, HAYLEN_GPU_TEXTURE_TYPE_ARRAY = 1, HAYLEN_GPU_TEXTURE_TYPE_VOLUME = 2, HAYLEN_GPU_TEXTURE_TYPE_CUBE = 3, HAYLEN_GPU_TEXTURE_TYPE_CUBE_ARRAY = 4 };
+
+// Which adapter a GPU device draws with. A device whose graphics API does not tell its GPUs apart or has no software rasterizer takes the adapter that its system gives it.
+enum HaylenGpuAdapter { HAYLEN_GPU_ADAPTER_HIGH_PERFORMANCE = 0, HAYLEN_GPU_ADAPTER_LOW_POWER = 1, HAYLEN_GPU_ADAPTER_SOFTWARE = 2 };
+
+// The formats of vertex attributes. The normalized and float formats feed float inputs of the shader, from 0 to 1 for an unsigned one and from -1 to 1 for a signed one, and `uByte4`, `short2`, `uShort4` and `uInt` feed integer inputs.
+enum HaylenGpuVertexFormat { HAYLEN_GPU_VERTEX_FORMAT_FLOAT = 0, HAYLEN_GPU_VERTEX_FORMAT_FLOAT2 = 1, HAYLEN_GPU_VERTEX_FORMAT_FLOAT3 = 2, HAYLEN_GPU_VERTEX_FORMAT_FLOAT4 = 3, HAYLEN_GPU_VERTEX_FORMAT_HALF2 = 4, HAYLEN_GPU_VERTEX_FORMAT_HALF4 = 5, HAYLEN_GPU_VERTEX_FORMAT_U_BYTE4 = 6, HAYLEN_GPU_VERTEX_FORMAT_U_BYTE4_NORMALIZED = 7, HAYLEN_GPU_VERTEX_FORMAT_BYTE4_NORMALIZED = 8, HAYLEN_GPU_VERTEX_FORMAT_SHORT2 = 9, HAYLEN_GPU_VERTEX_FORMAT_SHORT2_NORMALIZED = 10, HAYLEN_GPU_VERTEX_FORMAT_U_SHORT2_NORMALIZED = 11, HAYLEN_GPU_VERTEX_FORMAT_SHORT4_NORMALIZED = 12, HAYLEN_GPU_VERTEX_FORMAT_U_SHORT4 = 13, HAYLEN_GPU_VERTEX_FORMAT_U_SHORT4_NORMALIZED = 14, HAYLEN_GPU_VERTEX_FORMAT_U_INT = 15, HAYLEN_GPU_VERTEX_FORMAT_U_INT1010102_NORMALIZED = 16 };
+
+// What the vertices of a draw form.
+enum HaylenGpuPrimitive { HAYLEN_GPU_PRIMITIVE_TRIANGLES = 0, HAYLEN_GPU_PRIMITIVE_TRIANGLE_STRIP = 1, HAYLEN_GPU_PRIMITIVE_LINES = 2, HAYLEN_GPU_PRIMITIVE_LINE_STRIP = 3, HAYLEN_GPU_PRIMITIVE_POINTS = 4 };
+
+// The type of the indices of a draw.
+enum HaylenGpuIndexType { HAYLEN_GPU_INDEX_TYPE_NONE = 0, HAYLEN_GPU_INDEX_TYPE_UINT16 = 1, HAYLEN_GPU_INDEX_TYPE_UINT32 = 2 };
+
+// What a blend multiplies a color by.
+enum HaylenGpuBlendFactor { HAYLEN_GPU_BLEND_FACTOR_ZERO = 0, HAYLEN_GPU_BLEND_FACTOR_ONE = 1, HAYLEN_GPU_BLEND_FACTOR_SOURCE_COLOR = 2, HAYLEN_GPU_BLEND_FACTOR_ONE_MINUS_SOURCE_COLOR = 3, HAYLEN_GPU_BLEND_FACTOR_SOURCE_ALPHA = 4, HAYLEN_GPU_BLEND_FACTOR_ONE_MINUS_SOURCE_ALPHA = 5, HAYLEN_GPU_BLEND_FACTOR_DESTINATION_COLOR = 6, HAYLEN_GPU_BLEND_FACTOR_ONE_MINUS_DESTINATION_COLOR = 7, HAYLEN_GPU_BLEND_FACTOR_DESTINATION_ALPHA = 8, HAYLEN_GPU_BLEND_FACTOR_ONE_MINUS_DESTINATION_ALPHA = 9, HAYLEN_GPU_BLEND_FACTOR_SOURCE_ALPHA_SATURATED = 10, HAYLEN_GPU_BLEND_FACTOR_BLEND_COLOR = 11, HAYLEN_GPU_BLEND_FACTOR_ONE_MINUS_BLEND_COLOR = 12 };
+
+// How a blend joins the color of the draw, the source, and the color under it, the destination.
+enum HaylenGpuBlendOperation { HAYLEN_GPU_BLEND_OPERATION_ADD = 0, HAYLEN_GPU_BLEND_OPERATION_SUBTRACT = 1, HAYLEN_GPU_BLEND_OPERATION_REVERSE_SUBTRACT = 2, HAYLEN_GPU_BLEND_OPERATION_MINIMUM = 3, HAYLEN_GPU_BLEND_OPERATION_MAXIMUM = 4 };
+
+// A comparison of a new value with the one that is there.
+enum HaylenGpuCompareFunction { HAYLEN_GPU_COMPARE_FUNCTION_NEVER = 0, HAYLEN_GPU_COMPARE_FUNCTION_LESS = 1, HAYLEN_GPU_COMPARE_FUNCTION_EQUAL = 2, HAYLEN_GPU_COMPARE_FUNCTION_LESS_EQUAL = 3, HAYLEN_GPU_COMPARE_FUNCTION_GREATER = 4, HAYLEN_GPU_COMPARE_FUNCTION_NOT_EQUAL = 5, HAYLEN_GPU_COMPARE_FUNCTION_GREATER_EQUAL = 6, HAYLEN_GPU_COMPARE_FUNCTION_ALWAYS = 7 };
+
+// What a draw does with the stencil under it.
+enum HaylenGpuStencilOperation { HAYLEN_GPU_STENCIL_OPERATION_KEEP = 0, HAYLEN_GPU_STENCIL_OPERATION_ZERO = 1, HAYLEN_GPU_STENCIL_OPERATION_REPLACE = 2, HAYLEN_GPU_STENCIL_OPERATION_INCREMENT_CLAMP = 3, HAYLEN_GPU_STENCIL_OPERATION_DECREMENT_CLAMP = 4, HAYLEN_GPU_STENCIL_OPERATION_INVERT = 5, HAYLEN_GPU_STENCIL_OPERATION_INCREMENT_WRAP = 6, HAYLEN_GPU_STENCIL_OPERATION_DECREMENT_WRAP = 7 };
+
+// The faces that a pipeline leaves out.
+enum HaylenGpuCullMode { HAYLEN_GPU_CULL_MODE_NONE = 0, HAYLEN_GPU_CULL_MODE_FRONT = 1, HAYLEN_GPU_CULL_MODE_BACK = 2 };
+
+// The order of the vertices of a front face on the screen.
+enum HaylenGpuFrontFace { HAYLEN_GPU_FRONT_FACE_COUNTER_CLOCKWISE = 0, HAYLEN_GPU_FRONT_FACE_CLOCKWISE = 1 };
+
+// How a sampler reads between texels.
+enum HaylenGpuFilter { HAYLEN_GPU_FILTER_NEAREST = 0, HAYLEN_GPU_FILTER_LINEAR = 1 };
+
+// How a sampler reads coordinates outside the image.
+enum HaylenGpuWrap { HAYLEN_GPU_WRAP_CLAMP_TO_EDGE = 0, HAYLEN_GPU_WRAP_REPEAT = 1, HAYLEN_GPU_WRAP_MIRRORED_REPEAT = 2, HAYLEN_GPU_WRAP_CLAMP_TO_BORDER = 3 };
+
+// The border colors that every graphics API with border colors has.
+enum HaylenGpuBorderColor { HAYLEN_GPU_BORDER_COLOR_TRANSPARENT_BLACK = 0, HAYLEN_GPU_BORDER_COLOR_OPAQUE_BLACK = 1, HAYLEN_GPU_BORDER_COLOR_OPAQUE_WHITE = 2 };
+
+// The stages of programs.
+enum HaylenGpuStage { HAYLEN_GPU_STAGE_VERTEX = 0, HAYLEN_GPU_STAGE_FRAGMENT = 1, HAYLEN_GPU_STAGE_COMPUTE = 2 };
+
+// What a texture slot of a program reads.
+enum HaylenGpuSampleType { HAYLEN_GPU_SAMPLE_TYPE_FLOAT = 0, HAYLEN_GPU_SAMPLE_TYPE_UNFILTERABLE_FLOAT = 1, HAYLEN_GPU_SAMPLE_TYPE_DEPTH = 2, HAYLEN_GPU_SAMPLE_TYPE_SIGNED_INTEGER = 3, HAYLEN_GPU_SAMPLE_TYPE_UNSIGNED_INTEGER = 4 };
+
+// What a sampler slot of a program does.
+enum HaylenGpuSamplerType { HAYLEN_GPU_SAMPLER_TYPE_FILTERING = 0, HAYLEN_GPU_SAMPLER_TYPE_NON_FILTERING = 1, HAYLEN_GPU_SAMPLER_TYPE_COMPARISON = 2 };
+
+// How the contents of a buffer change.
+enum HaylenGpuBufferUpdate { HAYLEN_GPU_BUFFER_UPDATE_IMMUTABLE = 0, HAYLEN_GPU_BUFFER_UPDATE_DYNAMIC = 1, HAYLEN_GPU_BUFFER_UPDATE_STREAM = 2 };
+
+// What an image serves as.
+enum HaylenGpuImageKind { HAYLEN_GPU_IMAGE_KIND_TEXTURE = 0, HAYLEN_GPU_IMAGE_KIND_DYNAMIC = 1, HAYLEN_GPU_IMAGE_KIND_RENDER_TARGET = 2, HAYLEN_GPU_IMAGE_KIND_DEPTH_STENCIL = 3, HAYLEN_GPU_IMAGE_KIND_STORAGE = 4, HAYLEN_GPU_IMAGE_KIND_SHADING_RATE = 5 };
+
+// What the handle of an image that something outside the device owns names.
+enum HaylenGpuExternalImageKind { HAYLEN_GPU_EXTERNAL_IMAGE_KIND_TEXTURE = 0, HAYLEN_GPU_EXTERNAL_IMAGE_KIND_CUBE = 1, HAYLEN_GPU_EXTERNAL_IMAGE_KIND_FRAMEBUFFER = 2 };
+
+// What a pass starts an attachment with.
+enum HaylenGpuLoad { HAYLEN_GPU_LOAD_CLEAR = 0, HAYLEN_GPU_LOAD_KEEP = 1, HAYLEN_GPU_LOAD_DONT_CARE = 2 };
+
+// What a pass leaves of an attachment, which tile GPUs skip writing back to memory when the pass discards it.
+enum HaylenGpuStore { HAYLEN_GPU_STORE_STORE = 0, HAYLEN_GPU_STORE_DISCARD = 1 };
+
+// How a depth resolve turns the samples of each pixel into one depth.
+enum HaylenGpuDepthResolve { HAYLEN_GPU_DEPTH_RESOLVE_SAMPLE_ZERO = 0, HAYLEN_GPU_DEPTH_RESOLVE_MIN = 1, HAYLEN_GPU_DEPTH_RESOLVE_MAX = 2 };
+
+// How far a device came with a pipeline.
+enum HaylenGpuPipelineState { HAYLEN_GPU_PIPELINE_STATE_READY = 0, HAYLEN_GPU_PIPELINE_STATE_COMPILING = 1, HAYLEN_GPU_PIPELINE_STATE_FAILED = 2 };
+
+// The layout of the pixels of a copy of an image, red, green, blue and alpha in that order.
+enum HaylenGpuReadbackLayout { HAYLEN_GPU_READBACK_LAYOUT_RGBA8 = 0, HAYLEN_GPU_READBACK_LAYOUT_RGBA_FLOAT = 1 };
 
 // A frame in a buffer of the platform on the GPU, which the device samples without a copy of its pixels. The producer keeps the buffer as it is, and its fence open, until the engine tells that it let go of the frame.
 typedef struct HaylenGpuPlatformFrame {

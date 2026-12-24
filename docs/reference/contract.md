@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 327 of the contract.
+The engine follows version 328 of the contract.
 
 ## The context ai
 
@@ -3083,6 +3083,286 @@ The types of textures.
 | `volume` | Slices that a shader blends along the third axis. |
 | `cube` | The six faces of a cube, in the order positive x, negative x, positive y, negative y, positive z and negative z. |
 | `cubeArray` | Several cubes, with six faces each. |
+
+#### The enum `Adapter` of gpu
+
+Which adapter a GPU device draws with. A device whose graphics API does not tell its GPUs apart or has no software rasterizer takes the adapter that its system gives it.
+
+| Value | Description |
+| --- | --- |
+| `highPerformance` | The most powerful GPU. |
+| `lowPower` | The GPU that uses the least power, such as the integrated GPU of a laptop that has two. |
+| `software` | The software rasterizer of the graphics API, which draws where no GPU does and the same pixels on every machine. |
+
+#### The enum `VertexFormat` of gpu
+
+The formats of vertex attributes. The normalized and float formats feed float inputs of the shader, from 0 to 1 for an unsigned one and from -1 to 1 for a signed one, and `uByte4`, `short2`, `uShort4` and `uInt` feed integer inputs.
+
+| Value | Description |
+| --- | --- |
+| `float` | One float. |
+| `float2` | Two floats. |
+| `float3` | Three floats. |
+| `float4` | Four floats. |
+| `half2` | Two floats of 16 bits. |
+| `half4` | Four floats of 16 bits. |
+| `uByte4` | Four unsigned bytes. |
+| `uByte4Normalized` | Four unsigned bytes from 0 to 1. |
+| `byte4Normalized` | Four signed bytes from -1 to 1. |
+| `short2` | Two signed integers of 16 bits. |
+| `short2Normalized` | Two signed integers of 16 bits from -1 to 1. |
+| `uShort2Normalized` | Two unsigned integers of 16 bits from 0 to 1. |
+| `short4Normalized` | Four signed integers of 16 bits from -1 to 1. |
+| `uShort4` | Four unsigned integers of 16 bits. |
+| `uShort4Normalized` | Four unsigned integers of 16 bits from 0 to 1. |
+| `uInt` | One unsigned integer of 32 bits. |
+| `uInt1010102Normalized` | Three values of 10 bits from the lowest bit on and a fourth one of 2 bits in one word, from 0 to 1. |
+
+#### The enum `Primitive` of gpu
+
+What the vertices of a draw form.
+
+| Value | Description |
+| --- | --- |
+| `triangles` | A triangle for each three vertices. |
+| `triangleStrip` | A triangle for each vertex after the first two. |
+| `lines` | A line for each two vertices. |
+| `lineStrip` | A line for each vertex after the first. |
+| `points` | A point for each vertex. |
+
+#### The enum `IndexType` of gpu
+
+The type of the indices of a draw.
+
+| Value | Description |
+| --- | --- |
+| `none` | A draw without indices. |
+| `uint16` | Indices of 16 bits. |
+| `uint32` | Indices of 32 bits. |
+
+#### The enum `BlendFactor` of gpu
+
+What a blend multiplies a color by.
+
+| Value | Description |
+| --- | --- |
+| `zero` | Zero. |
+| `one` | One. |
+| `sourceColor` | The color that the draw writes. |
+| `oneMinusSourceColor` | One minus the color that the draw writes. |
+| `sourceAlpha` | The alpha that the draw writes. |
+| `oneMinusSourceAlpha` | One minus the alpha that the draw writes. |
+| `destinationColor` | The color under the draw. |
+| `oneMinusDestinationColor` | One minus the color under the draw. |
+| `destinationAlpha` | The alpha under the draw. |
+| `oneMinusDestinationAlpha` | One minus the alpha under the draw. |
+| `sourceAlphaSaturated` | The smaller of the alpha that the draw writes and one minus the alpha under it. |
+| `blendColor` | The blend color of the pass. |
+| `oneMinusBlendColor` | One minus the blend color of the pass. |
+
+#### The enum `BlendOperation` of gpu
+
+How a blend joins the color of the draw, the source, and the color under it, the destination.
+
+| Value | Description |
+| --- | --- |
+| `add` | The source plus the destination. |
+| `subtract` | The source minus the destination. |
+| `reverseSubtract` | The destination minus the source. |
+| `minimum` | The smaller of both, without their factors. |
+| `maximum` | The larger of both, without their factors. |
+
+#### The enum `CompareFunction` of gpu
+
+A comparison of a new value with the one that is there.
+
+| Value | Description |
+| --- | --- |
+| `never` | Never passes. |
+| `less` | Passes a smaller value. |
+| `equal` | Passes an equal value. |
+| `lessEqual` | Passes a smaller or an equal value. |
+| `greater` | Passes a larger value. |
+| `notEqual` | Passes a different value. |
+| `greaterEqual` | Passes a larger or an equal value. |
+| `always` | Always passes. |
+
+#### The enum `StencilOperation` of gpu
+
+What a draw does with the stencil under it.
+
+| Value | Description |
+| --- | --- |
+| `keep` | Keeps it. |
+| `zero` | Writes 0. |
+| `replace` | Writes the reference. |
+| `incrementClamp` | Adds one, up to the largest value. |
+| `decrementClamp` | Takes one away, down to 0. |
+| `invert` | Inverts its bits. |
+| `incrementWrap` | Adds one, and starts again at 0 past the largest value. |
+| `decrementWrap` | Takes one away, and starts again at the largest value below 0. |
+
+#### The enum `CullMode` of gpu
+
+The faces that a pipeline leaves out.
+
+| Value | Description |
+| --- | --- |
+| `none` | No face. |
+| `front` | The front faces. |
+| `back` | The back faces. |
+
+#### The enum `FrontFace` of gpu
+
+The order of the vertices of a front face on the screen.
+
+| Value | Description |
+| --- | --- |
+| `counterClockwise` | Counter-clockwise. |
+| `clockwise` | Clockwise. |
+
+#### The enum `Filter` of gpu
+
+How a sampler reads between texels.
+
+| Value | Description |
+| --- | --- |
+| `nearest` | The nearest texel. |
+| `linear` | A blend of the texels around. |
+
+#### The enum `Wrap` of gpu
+
+How a sampler reads coordinates outside the image.
+
+| Value | Description |
+| --- | --- |
+| `clampToEdge` | The texel at the edge. |
+| `repeat` | The image again. |
+| `mirroredRepeat` | The image again, mirrored every other time. |
+| `clampToBorder` | The border color of the sampler, on a device with `borderColors`. |
+
+#### The enum `BorderColor` of gpu
+
+The border colors that every graphics API with border colors has.
+
+| Value | Description |
+| --- | --- |
+| `transparentBlack` | Transparent black. |
+| `opaqueBlack` | Opaque black. |
+| `opaqueWhite` | Opaque white. |
+
+#### The enum `Stage` of gpu
+
+The stages of programs.
+
+| Value | Description |
+| --- | --- |
+| `vertex` | The vertex stage of a render program. |
+| `fragment` | The fragment stage of a render program. |
+| `compute` | The one stage of a compute program. |
+
+#### The enum `SampleType` of gpu
+
+What a texture slot of a program reads.
+
+| Value | Description |
+| --- | --- |
+| `float` | Floats that a sampler filters. |
+| `unfilterableFloat` | Floats that a sampler does not filter. |
+| `depth` | A depth. |
+| `signedInteger` | Signed integers. |
+| `unsignedInteger` | Unsigned integers. |
+
+#### The enum `SamplerType` of gpu
+
+What a sampler slot of a program does.
+
+| Value | Description |
+| --- | --- |
+| `filtering` | Filters. |
+| `nonFiltering` | Reads the nearest texel. |
+| `comparison` | Compares a depth. |
+
+#### The enum `BufferUpdate` of gpu
+
+How the contents of a buffer change.
+
+| Value | Description |
+| --- | --- |
+| `immutable` | A buffer that keeps the data it was made with. |
+| `dynamic` | A buffer that keeps its contents and takes new bytes for ranges of it between passes. |
+| `stream` | A buffer that takes new contents every frame and holds in a frame only what that frame wrote into it. |
+
+#### The enum `ImageKind` of gpu
+
+What an image serves as.
+
+| Value | Description |
+| --- | --- |
+| `texture` | An image that keeps the pixels it was made with. |
+| `dynamic` | An image that takes new pixels for regions of it. |
+| `renderTarget` | A color attachment of offscreen passes, which draws sample later. |
+| `depthStencil` | The depth and stencil attachment of offscreen passes. |
+| `storage` | An image that compute programs write and that draws and compute programs sample later. |
+| `shadingRate` | An image of the shading rates of passes, a byte for each tile of `shadingRateTile` pixels. |
+
+#### The enum `ExternalImageKind` of gpu
+
+What the handle of an image that something outside the device owns names.
+
+| Value | Description |
+| --- | --- |
+| `texture` | A flat texture or a layer of an array of textures. |
+| `cube` | A face of a cube texture. |
+| `framebuffer` | A framebuffer of OpenGL, OpenGL ES or WebGL2. |
+
+#### The enum `Load` of gpu
+
+What a pass starts an attachment with.
+
+| Value | Description |
+| --- | --- |
+| `clear` | The clear value. |
+| `keep` | What the attachment holds. |
+| `dontCare` | Nothing in particular, which the pass draws over. |
+
+#### The enum `Store` of gpu
+
+What a pass leaves of an attachment, which tile GPUs skip writing back to memory when the pass discards it.
+
+| Value | Description |
+| --- | --- |
+| `store` | What it drew. |
+| `discard` | Nothing. |
+
+#### The enum `DepthResolve` of gpu
+
+How a depth resolve turns the samples of each pixel into one depth.
+
+| Value | Description |
+| --- | --- |
+| `sampleZero` | The depth of the first sample. |
+| `min` | The smallest depth. |
+| `max` | The largest depth. |
+
+#### The enum `PipelineState` of gpu
+
+How far a device came with a pipeline.
+
+| Value | Description |
+| --- | --- |
+| `ready` | A pass may apply it. |
+| `compiling` | It compiles in the background. |
+| `failed` | Its compilation failed, after the device logged why. |
+
+#### The enum `ReadbackLayout` of gpu
+
+The layout of the pixels of a copy of an image, red, green, blue and alpha in that order.
+
+| Value | Description |
+| --- | --- |
+| `rgba8` | Four bytes a pixel, which clamp each channel to the range from 0 to 1. |
+| `rgbaFloat` | Four floats of 32 bits a pixel, which keep each channel as the format stores it. |
 
 #### The struct `PlatformFrame` of gpu
 
