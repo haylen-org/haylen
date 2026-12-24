@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 431 of the contract.
+The engine follows version 432 of the contract.
 
 ## The context ai
 
@@ -15674,7 +15674,7 @@ A new vehicle on wheels, whose every option counts as it is.
 | `mask` | `u32` | The categories that the chassis and the wheels collide with. |
 | `up` | `vec3` | The up direction of the chassis, of length 1. |
 | `forward` | `vec3` | The forward direction of the chassis, of length 1. |
-| `maxPitchRollAngle` | `f32` | How far the vehicle pitches or rolls, in radians, where a quarter turn and more is no limit. |
+| `maxPitchRollAngle` | `f32` | How far the vehicle pitches or rolls, in radians, up to half a turn, which is no limit. |
 | `wheels` | `list<struct<WheeledVehicleMotion3D.Wheel>>` | The wheels, front wheel first for a motorcycle. |
 | `engine` | `struct<WheeledVehicleMotion3D.VehicleEngine>` | The engine. |
 | `gearbox` | `struct<WheeledVehicleMotion3D.Gearbox>` | The gearbox. |
@@ -15703,7 +15703,7 @@ A new vehicle on tracks, whose every option counts as it is.
 | `mask` | `u32` | The categories that the chassis and the wheels collide with. |
 | `up` | `vec3` | The up direction of the chassis, of length 1. |
 | `forward` | `vec3` | The forward direction of the chassis, of length 1. |
-| `maxPitchRollAngle` | `f32` | How far the vehicle pitches or rolls, in radians, where a quarter turn and more is no limit. |
+| `maxPitchRollAngle` | `f32` | How far the vehicle pitches or rolls, in radians, up to half a turn, which is no limit. |
 | `wheels` | `list<struct<TrackedVehicleMotion3D.Wheel>>` | The wheels, each of which belongs to one track. |
 | `leftTrack` | `struct<TrackedVehicleMotion3D.Track>` | The left track. |
 | `rightTrack` | `struct<TrackedVehicleMotion3D.Track>` | The right track. |

@@ -9380,7 +9380,7 @@
             {
               "name": "maxPitchRollAngle",
               "type": "f32",
-              "documentation": "How far the vehicle pitches or rolls, in radians, where a quarter turn and more is no limit."
+              "documentation": "How far the vehicle pitches or rolls, in radians, up to half a turn, which is no limit."
             },
             {
               "name": "wheels",
@@ -9496,7 +9496,7 @@
             {
               "name": "maxPitchRollAngle",
               "type": "f32",
-              "documentation": "How far the vehicle pitches or rolls, in radians, where a quarter turn and more is no limit."
+              "documentation": "How far the vehicle pitches or rolls, in radians, up to half a turn, which is no limit."
             },
             {
               "name": "wheels",
