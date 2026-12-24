@@ -2149,6 +2149,7 @@ haylen_add_plugin(haylen.physics3d.jolt CLASS haylen::physics3d::jolt::Jolt3DPlu
     src/3d/physics/jolt/StepJobs.cpp
     src/3d/physics/jolt/TrackedConstraint3D.cpp
     src/3d/physics/jolt/VehicleConstraintBuilder3D.cpp
+    src/3d/physics/jolt/VehicleGround3D.cpp
     src/3d/physics/jolt/VirtualCharacter3D.cpp
     src/3d/physics/jolt/WheeledConstraint3D.cpp
 )

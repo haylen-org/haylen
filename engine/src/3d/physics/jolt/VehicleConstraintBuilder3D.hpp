@@ -45,11 +45,11 @@ class VehicleConstraintBuilder3D final {
     static void setEngine(JPH::VehicleEngineSettings& target, const VehicleEngine3D& engine);
     static void setGearbox(JPH::VehicleTransmissionSettings& target, const VehicleGearbox3D& gearbox);
 
-    // Makes the constraint on the chassis, whose wheels cast cylinders down to the ground, which ride over edges more smoothly than rays, with the layer of the chassis, so they find what its mask takes. The constraint drives the chassis until `remove` takes it out.
+    // Makes the constraint on the chassis, whose wheels cast cylinders down to the ground, which ride over edges more smoothly than rays, with the layer that the chassis has in each step, so they find what its mask takes. The constraint drives the chassis until `remove` takes it out.
     [[nodiscard]] static JPH::Ref<JPH::VehicleConstraint> add(JPH::PhysicsSystem& system, JPH::Body& chassis, const JPH::VehicleConstraintSettings& settings);
     static void remove(JPH::PhysicsSystem& system, JPH::VehicleConstraint& constraint);
 
-    // Wakes the chassis, which a sleeping vehicle needs for an input that moves it.
+    // Wakes a chassis in the simulation, which a sleeping vehicle needs for an input that moves it.
     static void wake(JPH::PhysicsSystem& system, const JPH::VehicleConstraint& constraint);
 
     // Returns what every wheel reports after the last step: its transform, contact, suspension and spin.

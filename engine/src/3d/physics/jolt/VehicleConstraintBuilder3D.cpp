@@ -2,7 +2,10 @@
 
 #include <Jolt/Physics/Vehicle/VehicleCollisionTester.h>
 
+#include <memory>
+
 #include "3d/physics/jolt/Converter.hpp"
+#include "3d/physics/jolt/VehicleGround3D.hpp"
 
 namespace haylen::physics3d::jolt {
 
@@ -30,6 +33,17 @@ JPH::Ref<JPH::VehicleConstraint> VehicleConstraintBuilder3D::add(JPH::PhysicsSys
     JPH::Ref<JPH::VehicleConstraint> constraint = new JPH::VehicleConstraint(chassis, settings);
     const JPH::Ref<JPH::VehicleCollisionTester> tester = new JPH::VehicleCollisionTesterCastCylinder(chassis.GetObjectLayer());
     constraint->SetVehicleCollisionTester(tester);
+
+    const auto ground = std::make_shared<VehicleGround3D>(settings.mWheels.size());
+    // clang-format off
+    constraint->SetPreStepCallback([ground, tester](JPH::VehicleConstraint& vehicle, const JPH::PhysicsStepListenerContext&) {
+        tester->SetObjectLayer(vehicle.GetVehicleBody()->GetObjectLayer());
+        ground->read(vehicle);
+    });
+    constraint->SetPostCollideCallback([ground](JPH::VehicleConstraint& vehicle, const JPH::PhysicsStepListenerContext& context) {
+        ground->check(vehicle, *context.mPhysicsSystem);
+    });
+    // clang-format on
     system.AddConstraint(constraint);
     system.AddStepListener(constraint);
     return constraint;
@@ -41,7 +55,10 @@ void VehicleConstraintBuilder3D::remove(JPH::PhysicsSystem& system, JPH::Vehicle
 }
 
 void VehicleConstraintBuilder3D::wake(JPH::PhysicsSystem& system, const JPH::VehicleConstraint& constraint) {
-    system.GetBodyInterfaceNoLock().ActivateBody(constraint.GetVehicleBody()->GetID());
+    const JPH::Body& chassis = *constraint.GetVehicleBody();
+    if (chassis.IsInBroadPhase()) {
+        system.GetBodyInterfaceNoLock().ActivateBody(chassis.GetID());
+    }
 }
 
 // The model of a wheel has its axle along x and its up along y.

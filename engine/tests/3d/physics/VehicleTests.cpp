@@ -552,6 +552,30 @@ TEST_F(PhysicsVehicle3DTest, RefusesTracksWithSentencesThatNameThem) {
     EXPECT_EQ(world.getStats().bodies, 0);
 }
 
+// The chassis of a parked car touches nothing, since its wheels alone hold it, so the car must notice by itself that its ground went.
+TEST_F(PhysicsVehicle3DTest, FallsWhenTheGroundUnderAParkedCarGoesOrTheCarStopsMeetingIt) {
+    for (const bool filtered : {false, true}) {
+        World world({}, backend);
+        Body floor = addFloor(world);
+        WheeledVehicle3D vehicle(world, car());
+        Body chassis = vehicle.getBody();
+        for (int step = 0; step < 900 && chassis.isAwake(); ++step) {
+            world.step(kStep);
+        }
+
+        ASSERT_FALSE(chassis.isAwake());
+        const float parked = chassis.getPosition().y;
+        if (filtered) {
+            chassis.setFilter({.mask = 0});
+        } else {
+            floor.setPosition({0.0F, -10.0F, 0.0F});
+        }
+
+        drive(world, vehicle, WheeledVehicle3D::Input{}, 30);
+        EXPECT_LT(chassis.getPosition().y, parked - 0.5F) << "Filtered " << filtered << ".";
+    }
+}
+
 TEST_F(PhysicsVehicle3DTest, MovesThePointsWhereItsWheelsMeetTheGroundWithTheOrigin) {
     World world({}, backend);
     addFloor(world);
