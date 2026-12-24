@@ -315,7 +315,7 @@ for slot, color in ipairs(colors) do
 end
 
 local world = graphics3d.renderWorld(scene.world(self))
-world:add({mesh = title})
+world:add({mesh = title, materials = {graphics3d.newMaterial({roughness = 0.4})}})
 world:add({mesh = graphics3d.newMesh(data), materials = materials})
 ```
 

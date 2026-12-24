@@ -74,8 +74,8 @@ warehouse:instantiate(tree)
 Each joined mesh draws at a node of its own at the root of its scene, named `merged` with its number, such as `merged 0`, and the nodes that it draws for stay with their names, places, lights and data, without a mesh. Moving or hiding such a node from code therefore moves no triangles, so load a model whose parts the app moves by itself without the option. A mesh stays with its node when:
 
 - a clip or physics moves the node or one above it, or the node is a bone, is hidden or cannot be selected or hovered,
-- it has a skin, morph targets, levels of detail, copies or gaussian splats,
-- its material blends or lets light through, or changes with the variants of the file,
+- it has a skin, morph targets, levels of detail, copies, points, lines or gaussian splats, or more than 65535 vertices,
+- its material blends, lets light through, shows the views of an impostor or changes with the variants of the file,
 - several nodes draw it, since they share one draw already, or several scenes show its node,
 - no other mesh shares its material and its attributes.
 

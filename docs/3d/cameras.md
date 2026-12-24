@@ -87,7 +87,10 @@ local camera = graphics3d.newCamera({position = m.vec3(0, 1, 5)})
 local visible = viewport.visibleRect()
 local pane = {x = visible.x - 200, y = visible.y, width = 800, height = visible.height}
 camera.viewport = {x = (pane.x - visible.x) / visible.width, y = 0, width = pane.width / visible.width, height = 1}
-graphics3d.render(world, camera)
+
+function scene:render()
+    graphics3d.render(world, camera)
+end
 ```
 
 The `layers` of a camera are bits, and the camera draws only what shares a bit with them, such as a camera of a minimap that skips the effects of the player.
@@ -329,7 +332,7 @@ The `clipMode` of the camera, the limit of 8 planes with those of a material and
 A flat surface that shows another view, a mirror, the face of water or glass that a person looks into, or the entrance of a portal, draws that view into a render target, and the material of the surface reads the texture of the target. The functions `graphics3d.reflect`, `graphics3d.refract` and `graphics3d.throughPortal` make the camera of that view from the camera of the frame and the corners of the surface, `lowerLeft`, `lowerRight` and `upperLeft`, whose front faces the side where the edges from the lower left corner to the lower right corner and to the upper left corner turn counter-clockwise. Each camera that comes back has a `screen` projection through the surface and an oblique plane at the surface, so nothing between its eye and the surface hides the view, and it covers its whole target. It keeps the settings of the camera of the frame but its effects, its path tracing, its logarithmic depth, its jitter, its viewport and its scissor. A camera that stands behind the surface sees nothing through it, so the functions return `nil` and the app skips the view.
 
 - A mirror reflects the eye through its plane. Its image runs from the right edge of the mirror to the left one, as a reflection does, so the mesh of the mirror reads it with `u` from 1 at its left edge to 0 at its right one.
-- A mirror without edges, such as the still water of a lake, is a plane, `graphics3d.reflect(camera, m.plane3d(m.vec3(0, 1, 0), 0))`. The camera that comes back keeps the projection of the camera of the frame, a perspective, an orthographic one or a screen, and its image covers the same view turned left to right, so the pixel at `x` of the view reads the image at `1 - x`. The [water of a render world](surfaces.md#reflections) does this by itself.
+- A mirror without edges, such as the still water of a lake, is a plane, `graphics3d.reflect(camera, m.plane3d(m.vec3(0, 1, 0), 0))`. The camera that comes back keeps the projection of the camera of the frame, a perspective, a frustum, an orthographic one or a screen, and its image covers the same view turned left to right, so the pixel at `x` of the view reads the image at `1 - x`. The [water of a render world](surfaces.md#reflections) does this by itself.
 - A refractor looks into what lies behind its surface with an index of refraction, such as 1.33 from air into water. Each point behind the surface shows at the depth that refraction gives it for a view straight onto the surface, such as the floor of a pool that looks closer than it is.
 - A portal looks out of its exit as the camera looks into its entrance, scaled by the width of the exit over the width of the entrance, so the exit takes the proportions of the entrance.
 
@@ -399,7 +402,6 @@ The function `graphics3d.render` draws a view for each eye of a stereo camera, f
 - `'anaglyph'` draws the left eye in red and the right eye in green and blue, for glasses with a red and a cyan lens.
 - `'parallaxBarrier'` draws both eyes at full size in alternate columns of pixels, the left eye in the first column from the left, as a display with a parallax barrier or lenses shows them without glasses.
 - `'interlacedLines'` draws both eyes at full size in alternate rows of pixels, the left eye in the first row from the top, as a passive 3D display with polarized glasses shows them.
-
 - `'lenses'` draws the left eye in the left half and the right eye in the right half for a viewer that holds a phone in front of the eyes behind two lenses, each eye bent against its lens, as [phone viewers](#phone-viewers) explains.
 
 The columns and rows are those of the display, in the turn the person sees it, so the pixels of the window must be the pixels of the display: a window whose `maxPixelDensity` caps its pixels below those of the display stretches the lines across each other. A display or a pair of glasses that takes the eyes the other way around takes `swapEyes = true`, which gives the right eye the left half, the upper half, the red or the first line.
