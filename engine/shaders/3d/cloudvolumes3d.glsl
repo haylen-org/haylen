@@ -475,15 +475,7 @@ vec4 cloud_fog(vec3 direction, float meters, vec2 pixel, int eye) {
 #ifdef HAYLEN_STORAGE_BUFFERS
     if (haylen_fog_grid.x > 0.0) {
         reach = min(haylen_fog_grid.w, meters);
-        front = haylen_fog_gathered(pixel, eye, reach);
-        if (opacity < 1.0) {
-            // The grid holds the fog of the world and its volumes together, and the volumes keep all that they hide.
-            float misty = haylen_fog_through(from + direction * reach, direction, reach);
-            float clouded = haylen_fog_volume_sun.w > 0.5 ? clamp(front.a / max(misty, 1e-6), 1e-6, 1.0) : 1.0;
-            float whole = -log(clamp(misty, 1e-6, 1.0)) - log(clouded);
-            float share = whole > 1e-5 ? -log(clouded) / whole : 0.0;
-            front = vec4(front.rgb * mix(opacity, 1.0, share), (1.0 - (1.0 - misty) * opacity) * clouded);
-        }
+        front = haylen_fog_gathered_background(from, direction, pixel, eye, reach, opacity);
     }
 #endif
 
