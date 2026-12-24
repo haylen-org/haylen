@@ -89,6 +89,7 @@ function NodeTree:enter()
     self.created = 0
     self.copies = 0
     self.destroyedCount = 0
+    self.turretsShown = true
     self.drawn, self.culled = 0, 0
     self.pointer = Pointer()
     self:buildGround()
@@ -180,6 +181,7 @@ function NodeTree:addTank()
         return
     end
     tank:find('tag/label'):component('text2d'):set('text', 'Tank ' .. number)
+    tank:find('turret').visible = self.turretsShown
 end
 
 function NodeTree:destroyTank()
@@ -194,6 +196,7 @@ function NodeTree:destroyTank()
 end
 
 function NodeTree:showTurrets(shown)
+    self.turretsShown = shown
     for _, tank in ipairs(self.tanks) do
         tank:find('turret').visible = shown
     end
