@@ -93,7 +93,7 @@ Each kind runs at one step of the pipeline of an app, for the target and the con
 | `signer` | `haylen app package` | Signs each package of the formats it names, after the package was written. |
 | `report` | `haylen project inspect` | Reports facts of the app, such as the data that the plugin collects, its size or its licenses, which the command shows as a table. |
 
-An importer, a compiler and an asset processor run on the files of `content` of the app and of every plugin whose suffix their `files` name, and the first extension in the order of the plugins that takes a suffix converts its files. They write into the folder `processed` of the product, and the build folder of the app records what each file produced, so a file runs again only when it, its extension, the plugin or the target changed. A preparation of the same inputs therefore runs no task and writes the same project.
+An importer, a compiler and an asset processor run on the files of `content` of the app and of every plugin whose suffix their `files` name. One extension alone takes a file: an importer that names its suffix comes before a compiler, and a compiler before an asset processor, and among the extensions of one kind the first one in the order of the plugins takes it. They write into the folder `processed` of the product, and the build folder of the app records what each file produced, so a file runs again only when it, its extension, the plugin or the target changed. A preparation of the same inputs therefore runs no task and writes the same project.
 
 ## Package formats
 

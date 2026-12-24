@@ -4,7 +4,7 @@ This page explains the plugin contract: the C boundary that every plugin and the
 
 ## What the contract is
 
-A plugin talks to the engine, and to other plugins, only through services. A service is a table of C function pointers with an object that the functions receive first, so a plugin written in C, C++, Rust, Swift or any language that calls C reaches it, and a plugin that ships as a prebuilt binary keeps working with every engine of the same contract version. The contract has four layers:
+A plugin talks to the engine, and to other plugins, only through services. A service is a table of C function pointers with an object that the functions receive first, so a plugin written in C, C++, Rust, Swift or any language that calls C reaches it, and a plugin that ships as a prebuilt binary keeps working with every engine of the same contract version. The contract has these parts:
 
 - The boundary header `engine/include/haylen/contract/HaylenContract.h`, written by hand in C11, holds what every service shares: the value types, the results, the errors, the callbacks, the sinks, the objects, the owners, the header of every struct, the definition that a plugin hands to the kernel and `HAYLEN_PLUGIN_EXPORT`, which every declaration of the entry `haylen_plugin_<id>` of a plugin carries, so the library that holds the entry exports it whichever symbols its build hides.
 - The description in `engine/contract/`, one JSON file for each context of the engine, such as `core.json`, lists the services, interfaces, enums and structs of that context with the documentation of each one. The schema `tools/haylen/schemas/contract.schema.json` describes every key.
@@ -140,10 +140,11 @@ The command `haylen engine contract` refuses a description that breaks a rule, w
 
 - A function that creates or configures something, whose name starts with `create` or `configure`, takes its options in a last parameter `options` of a struct type, so options grow without a new function.
 - A boolean parameter is only the one parameter of a function. Anything else is an enum or a field of an options struct.
-- Every enum names its values, each name once.
+- Every enum names its values, each name once, and a context names each of its stages once.
 - Every function names its thread and its errors, an empty list when it cannot fail.
 - Every type parses as a kind and names an entry that exists.
-- No field takes a name that the C form of a struct keeps for itself: `header`, `next`, `self`, `error` and `result`.
+- No field and no parameter takes a name that the C form of a struct or a function keeps for itself: `header`, `next`, `self`, `error` and `result`, and no parameter of a function that can fail is named `failure` or `code`.
+- No function is named `getObject`, `getClient`, `isPresent` or `getKnownChains`, which the clients and the providers of the C++ layer have themselves.
 - A function returns no list, sink or callback, which it takes as a parameter instead.
 - A function without errors carries no variant, whose conversion fails for a value that a language cannot hold.
 - A function that takes a struct names the error `unsupported`, which a struct that the provider does not know and that is marked required fails it with.
