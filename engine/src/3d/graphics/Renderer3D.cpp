@@ -82,8 +82,7 @@
 #include "3d/graphics/SkyShader3D.hpp"
 #include "3d/graphics/SkySight3D.hpp"
 #include "3d/graphics/SplatDrawer3D.hpp"
-#include "3d/graphics/SplatKeys3D.hpp"
-#include "3d/graphics/SplatOrders3D.hpp"
+#include "3d/graphics/SplatLayer3D.hpp"
 #include "3d/graphics/StereoViewBlock3D.hpp"
 #include "3d/graphics/Substitutes3D.hpp"
 #include "3d/graphics/SurfaceBits3D.hpp"
@@ -135,7 +134,6 @@
 #include "haylen/3d/graphics/ScreenGlobalIllumination3D.hpp"
 #include "haylen/3d/graphics/ScreenReflections3D.hpp"
 #include "haylen/3d/graphics/Smaa3D.hpp"
-#include "haylen/3d/graphics/SplatData3D.hpp"
 #include "haylen/3d/graphics/TemporalAntialiasing3D.hpp"
 #include "haylen/3d/graphics/ViewCells3D.hpp"
 #include "haylen/3d/graphics/VoxelGlobalIllumination3D.hpp"
@@ -1038,14 +1036,6 @@ struct Renderer3D::State {
     void classify(ViewState3D& view, const RenderWorld3D::Instances& instances) const;
     void cullCopies(ViewState3D& view);
     void drawPyramid(ViewState3D& view);
-    void orderSplats();
-    [[nodiscard]] static std::uint64_t getInstanceKey(const RenderWorld3D::Instances& instances, std::uint32_t place) noexcept;
-    [[nodiscard]] static std::size_t findCloudsEnd(const ViewState3D& view, const RenderWorld3D::Instances& instances, std::size_t first);
-    void prepareSplats(ViewState3D& view);
-    void drawSplats(const ViewState3D& view, std::size_t first, std::size_t end);
-    void drawCloud(const ViewState3D& view, const DrawItem3D& draw, const SplatDrawer3D::Look& look, SplatDrawer3D::Part part, const SplatDrawer3D::Target& target);
-    void laySplats(const ViewState3D& view, SplatData3D::ColorSpace colorSpace, bool adds);
-    [[nodiscard]] SplatDrawer3D::Look getSplatLook(const ViewState3D& view) const;
     static void sortDraws(std::vector<DrawItem3D>& draws);
     void addCaster(std::vector<DrawItem3D>& casters, RecordStream3D& stream, const ShadowPlanner3D::Caster& caster, const math::Frustum3D& frustum, const RenderWorld3D::Instances& instances) const;
     void joinRuns(std::vector<DrawItem3D>& draws, RecordStream3D& stream, const RenderWorld3D::Instances& instances, bool casters, std::uint32_t receiverLayers = 0, bool apart = false) const;
@@ -1325,6 +1315,7 @@ struct Renderer3D::State {
     ViewOutput3D viewOutput;
     CopyCulling3D copyCulling;
     ViewImages3D viewImages;
+    SplatLayer3D splatLayer;
 
     // The programs that list the lights of the clusters of the views on a device whose `DeviceSupport3D::listsLights` says so.
     std::optional<graphics::Shader> clustersShader;
@@ -1373,7 +1364,6 @@ struct Renderer3D::State {
     std::vector<graphics::RenderTarget> lensImages;
     std::vector<TargetDepth> targetDepthRecords;
     std::optional<graphics::Shader> weightedShader;
-    std::optional<SplatDrawer3D> splatDrawer;
     QualityController3D qualityController;
     QualityController3D::Uses qualityUses;
     bool untimedNoted = false;
@@ -1467,7 +1457,7 @@ struct Renderer3D::State {
     bool bakeSkyWaits = false;
 };
 
-Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : shared(graphics, workers, frames, packages, settings), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, shared.deviceSupport.drawsMoments(), shared.deviceSupport.drawsTransmittance()), shadowCache(planner), environments(graphics, frames, packages, shared.deviceSupport.getTier(), std::min(settings.decalTextureSize, CloudLayers3D::kMaxShadowSide)), cloudVolumes(graphics, frames, packages), skyShaders(graphics), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getLayerWidth(), planner.getLayerHeight()), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles), radianceVolumes(graphics, frames, packages), impostors(graphics, frames, packages), lightmapBakes(graphics, frames, workers, packages), anchors(graphics, shared.deviceSupport, shared.degradations), sceneDepths(graphics), worldRecords(shared), extensions(shared), variants(shared), binder(shared, worldRecords), pipelines(shared, variants, binder), viewFog({.shared = shared, .shadowImages = shadowImages, .decalAtlas = decalAtlas, .lightLayers = lightLayers}), detailLevels(shared), viewOutput(shared), copyCulling(shared, worldRecords), viewImages(shared, variants) {
+Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : shared(graphics, workers, frames, packages, settings), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, shared.deviceSupport.drawsMoments(), shared.deviceSupport.drawsTransmittance()), shadowCache(planner), environments(graphics, frames, packages, shared.deviceSupport.getTier(), std::min(settings.decalTextureSize, CloudLayers3D::kMaxShadowSide)), cloudVolumes(graphics, frames, packages), skyShaders(graphics), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getLayerWidth(), planner.getLayerHeight()), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles), radianceVolumes(graphics, frames, packages), impostors(graphics, frames, packages), lightmapBakes(graphics, frames, workers, packages), anchors(graphics, shared.deviceSupport, shared.degradations), sceneDepths(graphics), worldRecords(shared), extensions(shared), variants(shared), binder(shared, worldRecords), pipelines(shared, variants, binder), viewFog({.shared = shared, .shadowImages = shadowImages, .decalAtlas = decalAtlas, .lightLayers = lightLayers}), detailLevels(shared), viewOutput(shared), copyCulling(shared, worldRecords), viewImages(shared, variants), splatLayer(shared, binder) {
     // clang-format off
     const auto refill = [this] {
         environments.refill();
@@ -3930,140 +3920,6 @@ void Renderer3D::State::follow(ViewState3D& view, const ViewState3D& leader) con
 
     assignContactShadows(view, taken);
     assignScreenShadows(view, taken);
-}
-
-// Each view orders the splats of its clouds for its own eye once every view culled, without the jitter of its antialiasing, so the order of a still view stays, and the views of a group camera draw the clouds in the order of the view leading them.
-void Renderer3D::State::orderSplats() {
-    for (std::size_t index = 0; index < shared.viewCount; ++index) {
-        ViewState3D& view = shared.views[index];
-        if (view.leader != index || view.splatDraws == 0 || view.picks) {
-            continue;
-        }
-
-        if (!splatDrawer) {
-            splatDrawer.emplace(shared.device, shared.shaders, shared.depth.reversedDepth);
-        }
-
-        const SplatOrders3D::Sorts sorts = splatDrawer->getSorts(shared.composer, shared.jobs);
-        const Camera3D& camera = ViewState3D::getSightCamera(view);
-        SplatKeys3D::Sight sight{.viewProjection = view.grouped ? view.planningViewProjection : view.steadyProjection * view.viewMatrix, .depthRange = shared.depth.depthRange, .eye = camera.position};
-        if (camera.projection == Camera3D::Projection::Orthographic) {
-            sight.along = camera.getForward();
-        }
-
-        const RenderWorld3D::Instances instances = view.world->getInstances();
-        for (const DrawItem3D& draw : view.draws) {
-            if (DrawItem3D::isCloud(instances, draw)) {
-                sight.model = instances.transforms[draw.place];
-                view.splatOrders.order(sorts, getInstanceKey(instances, draw.place), *instances.splats[draw.place], sight);
-            }
-        }
-    }
-
-    // The orders of the clouds that no view of the frame draws leave with their handles of the clouds, those of the slots that no view takes included.
-    for (ViewState3D& view : shared.views) {
-        view.splatOrders.endFrame();
-    }
-}
-
-// A slot that an instance left names another instance with its next generation.
-std::uint64_t Renderer3D::State::getInstanceKey(const RenderWorld3D::Instances& instances, std::uint32_t place) noexcept {
-    const std::uint32_t slot = instances.slots[place];
-    return (static_cast<std::uint64_t>(instances.generations[slot]) << 32U) | slot;
-}
-
-// The end of the run of clouds of one color space that the draw at the place starts, whose splats blend in one layer, since no other surface draws between them.
-std::size_t Renderer3D::State::findCloudsEnd(const ViewState3D& view, const RenderWorld3D::Instances& instances, std::size_t first) {
-    const SplatData3D::ColorSpace colorSpace = instances.splats[view.draws[first].place]->getColorSpace();
-    const std::uint64_t side = view.draws[first].key & SurfaceBits3D::kBeforeClouds;
-    std::size_t end = first + 1;
-    while (end < view.draws.size() && DrawItem3D::isCloud(instances, view.draws[end]) && (view.draws[end].key & SurfaceBits3D::kBeforeClouds) == side && instances.splats[view.draws[end].place]->getColorSpace() == colorSpace) {
-        ++end;
-    }
-
-    return end;
-}
-
-// A view without clouds and the second eye of a pair that draws in one pass of two views keep no layer.
-void Renderer3D::State::prepareSplats(ViewState3D& view) {
-    if (view.splatDraws == 0 || view.eyeLayer == 1) {
-        view.splatLayer = {};
-        view.splatSamples = {};
-        return;
-    }
-
-    const int layers = ViewState3D::getViews(view);
-    const gpu::Device::PixelFormat format = shared.deviceSupport.getSplatFormat(view.samples);
-    shared.degradations.add(Degradation3D::Kind::Splats, format == gpu::Device::PixelFormat::Rgba8 ? view.splatDraws : 0, shared.deviceSupport.getReason(Degradation3D::Kind::Splats), core::Log::Level::Info);
-    const bool kept = view.splatLayer.isValid() && view.splatWidth == view.width && view.splatHeight == view.height && view.splatSampleCount == view.samples && view.splatLayers == layers;
-    if (kept) {
-        return;
-    }
-
-    view.splatWidth = view.width;
-    view.splatHeight = view.height;
-    view.splatSampleCount = view.samples;
-    view.splatLayers = layers;
-    view.splatLayer = shared.makeStepImage(view, view.width, view.height, format, "haylen-splats3d");
-    view.splatSamples = {};
-    if (view.samples > 1) {
-        view.splatSamples = shared.device.makeImage({.width = view.width, .height = view.height, .sampleCount = view.samples, .format = format, .kind = gpu::Device::ImageKind::RenderTarget, .transient = true, .label = "haylen-splats3d-samples"});
-    }
-}
-
-SplatDrawer3D::Look Renderer3D::State::getSplatLook(const ViewState3D& view) const {
-    SplatDrawer3D::Look look{.views = ViewState3D::getViews(view), .width = view.width, .height = view.height, .depthNumbers = view.depthNumbers, .logDepth = view.logarithmicDepth ? view.logDepth : std::array<float, 4>{}, .lights = view.lightsBuffer.getGpuBuffer(), .fogCells = binder.getFogCells(view)};
-    if (view.camera.projection == Camera3D::Projection::Orthographic) {
-        look.rays = math::Vec3{view.block.depthRow[0], view.block.depthRow[1], view.block.depthRow[2]};
-    }
-
-    look.eyes[0] = {.viewProjection = view.viewProjection, .position = view.camera.position};
-    if (view.eyeLayer == 0) {
-        const ViewState3D& second = shared.views[*view.partner];
-        look.eyes[1] = {.viewProjection = second.viewProjection, .position = second.camera.position};
-    }
-
-    return look;
-}
-
-// The clouds of a run draw from the farthest to the nearest into the layer of the view, against the depth of the surfaces that the view drew before them, and blend there in their own color space.
-void Renderer3D::State::drawSplats(const ViewState3D& view, std::size_t first, std::size_t end) {
-    const bool resolves = view.samples > 1;
-    const gpu::Device::ColorAttachment layer{.image = resolves ? view.splatSamples.get() : view.splatLayer.get(), .load = gpu::Device::Load::Clear, .store = resolves ? gpu::Device::Store::Discard : gpu::Device::Store::Store, .clear = math::Color::transparent(), .resolve = resolves ? view.splatLayer.get() : gpu::Device::Image{}};
-    const gpu::Device::DepthStencilAttachment depthAttachment = shared.getViewDepth(view, false, false);
-    shared.composer.beginPass({.colors = std::span(&layer, 1), .depthStencil = depthAttachment, .label = "haylen-splats3d-pass", .views = ViewState3D::getViews(view)});
-    ++shared.stats.passes;
-
-    const math::Rect2D pixels{0.0F, 0.0F, static_cast<float>(view.width), static_cast<float>(view.height)};
-    shared.device.getGpu().applyViewport(pixels);
-    shared.device.getGpu().applyScissor(pixels);
-    const SplatDrawer3D::Look look = getSplatLook(view);
-    const SplatDrawer3D::Target target{.format = shared.deviceSupport.getSplatFormat(view.samples), .depthFormat = view.depthFormat, .samples = view.samples};
-    for (std::size_t index = first; index < end; ++index) {
-        drawCloud(view, view.draws[index], look, SplatDrawer3D::Part::Color, target);
-    }
-
-    shared.composer.endPass();
-}
-
-// A cloud whose pipeline still compiles counts as a draw that waits, as a surface does.
-void Renderer3D::State::drawCloud(const ViewState3D& view, const DrawItem3D& draw, const SplatDrawer3D::Look& look, SplatDrawer3D::Part part, const SplatDrawer3D::Target& target) {
-    const RenderWorld3D::Instances instances = view.world->getInstances();
-    const SplatOrders3D::Entry& order = shared.views[view.leader].splatOrders.get(getInstanceKey(instances, draw.place));
-    if (splatDrawer->draw(order, instances.transforms[draw.place], instances.tints[draw.place], look, part, target)) {
-        ++shared.stats.drawCalls;
-        ++shared.stats.pipelineChanges;
-        return;
-    }
-
-    shared.pipelineWaits.add();
-}
-
-// The layer covers the light of the view, or of both eyes at once, in the pass of its blended surfaces that runs.
-void Renderer3D::State::laySplats(const ViewState3D& view, SplatData3D::ColorSpace colorSpace, bool adds) {
-    splatDrawer->lay(shared.pipelineWaits, {.image = view.splatLayer.get(), .colorSpace = colorSpace, .compresses = view.compresses, .adds = adds, .format = view.format, .depthFormat = view.depthFormat, .samples = view.samples, .views = ViewState3D::getViews(view)});
-    ++shared.stats.drawCalls;
-    ++shared.stats.pipelineChanges;
 }
 
 // The draws of a run of instances that share a submesh, a mesh and a material, which the sort leaves next to each other, become one draw of every instance of the run, whose records a stream lays out one after another. Blended surfaces keep a draw for each instance, since they draw in the order of their distance, and so does a batched instance, which draws the copies of its batch, while casters draw depth alone, in any order. The instances of a run take the same decals, by the layers that the decals of the view ask for.
@@ -6822,7 +6678,7 @@ void Renderer3D::State::drawMaskClouds(const ViewState3D& view, const ViewState3
         return;
     }
 
-    SplatDrawer3D::Look look = getSplatLook(view);
+    SplatDrawer3D::Look look = splatLayer.getSplatLook(view);
     if (!pass.jittered) {
         look.eyes[0].viewProjection = view.steadyProjection * view.viewMatrix;
         if (view.eyeLayer == 0) {
@@ -6835,7 +6691,7 @@ void Renderer3D::State::drawMaskClouds(const ViewState3D& view, const ViewState3
     const SplatDrawer3D::Target target{.format = SurfaceMask3D::kFormat, .depthFormat = getMaskDepthFormat(view), .samples = pass.mask.getSamples(), .sceneDepth = view.surfaceDepths[view.depthIndex].get(), .tolerance = Outline3D::kDepthTolerance};
     for (const DrawItem3D& draw : pass.draws) {
         if (DrawItem3D::isCloud(instances, draw)) {
-            drawCloud(view, draw, look, SplatDrawer3D::Part::Seen, target);
+            splatLayer.drawCloud(view, draw, look, SplatDrawer3D::Part::Seen, target);
         }
     }
 }
@@ -7377,7 +7233,7 @@ void Renderer3D::State::drawView(ViewState3D& view) {
         // The blended surfaces draw in a pass of their own where the transmissive ones read the light behind them, which the pass of the view ends to copy, where the view keeps the light that they add in the second color of its image, and where a cloud of splats draws, whose layer covers the view in a pass that starts there.
         const DrawPass pass = getDrawPass(view, material, drawQueue);
         const bool cloud = DrawItem3D::isCloud(instances, draw);
-        const std::size_t cloudsEnd = cloud ? findCloudsEnd(view, instances, index) : index;
+        const std::size_t cloudsEnd = cloud ? SplatLayer3D::findCloudsEnd(view, instances, index) : index;
         if (pass != current || cloud || reopens) {
             if (!reopens) {
                 shared.composer.endPass();
@@ -7388,7 +7244,7 @@ void Renderer3D::State::drawView(ViewState3D& view) {
             }
 
             if (cloud) {
-                drawSplats(view, index, cloudsEnd);
+                splatLayer.drawSplats(view, index, cloudsEnd);
             }
 
             beginBlendedPass(view, pass, !addedCleared, index == lastPass, view.transmits && current == DrawPass::View ? "haylen-transmission3d-pass" : "haylen-blended3d-pass");
@@ -7399,7 +7255,7 @@ void Renderer3D::State::drawView(ViewState3D& view) {
 
         // The splats of a run of clouds blended in the layer of the view, which covers the light behind them as one surface.
         if (cloud) {
-            laySplats(view, instances.splats[draw.place]->getColorSpace(), pass == DrawPass::Added);
+            splatLayer.laySplats(view, instances.splats[draw.place]->getColorSpace(), pass == DrawPass::Added);
             index = cloudsEnd - 1;
             continue;
         }
@@ -7600,7 +7456,7 @@ std::size_t Renderer3D::State::findLastPass(const ViewState3D& view, std::size_t
         }
 
         if (cloud) {
-            index = findCloudsEnd(view, instances, index) - 1;
+            index = SplatLayer3D::findCloudsEnd(view, instances, index) - 1;
         }
     }
 
@@ -7767,7 +7623,7 @@ void Renderer3D::State::drawReactive(const ViewState3D& view) {
     AppliedState3D applied;
     for (const DrawItem3D& draw : view.draws) {
         if (DrawItem3D::isCloud(instances, draw)) {
-            drawCloud(view, draw, getSplatLook(view), SplatDrawer3D::Part::Coverage, {.format = ViewImages3D::kRevealageFormat, .depthFormat = view.depthFormat});
+            splatLayer.drawCloud(view, draw, splatLayer.getSplatLook(view), SplatDrawer3D::Part::Coverage, {.format = ViewImages3D::kRevealageFormat, .depthFormat = view.depthFormat});
             applied = {};
             continue;
         }
@@ -11814,7 +11670,7 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
         }
     }
 
-    current.orderSplats();
+    current.splatLayer.orderSplats();
 
     // The tiles of spot and point lights collect their casters at the levels that the views chose, once every view planned its lights.
     current.cacheShadows();
@@ -11861,7 +11717,7 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
         }
 
         current.prepareTransparency(view);
-        current.prepareSplats(view);
+        current.splatLayer.prepareSplats(view);
     }
 
     for (std::size_t index = 0; index < current.shared.viewCount; ++index) {

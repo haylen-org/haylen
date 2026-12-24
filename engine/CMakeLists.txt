@@ -2135,6 +2135,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/SplatData3D.cpp
     src/3d/graphics/SplatDrawer3D.cpp
     src/3d/graphics/SplatKeys3D.cpp
+    src/3d/graphics/SplatLayer3D.cpp
     src/3d/graphics/SplatOrder3D.cpp
     src/3d/graphics/SplatOrders3D.cpp
     src/3d/graphics/SplatSorter3D.cpp
