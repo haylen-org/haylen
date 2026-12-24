@@ -63,7 +63,7 @@ function Prediction:enter()
             ui.slider{id = 'delay', accessibilityLabel = 'Delay of a message, in milliseconds', value = self.delay, min = 0, max = 250, step = 10, showValue = true, decimals = 0, onChange = function(event) self:changeDelay(event.value) end},
             ui.button{id = 'push', text = 'The server pushes the disc', onClick = function() self:push() self.untouched = false end},
         },
-        view = {1640, 700},
+        view = {1640, 780},
     }
 end
 
@@ -88,7 +88,8 @@ end
 function Prediction:push()
     local place = self.server.place
     self.server:push(0, place.y < PredictionServer.height / 2 and Prediction.pushReach or -Prediction.pushReach)
-    self.pushes = self.pushes + 1
+    -- The state of the next step is the first one that carries the push to the player.
+    self.pushes, self.pushStep = self.pushes + 1, self.server.place.step
     self.pulses[#self.pulses + 1] = {side = 'server', age = 0}
 end
 
@@ -138,11 +139,13 @@ function Prediction:measure()
         return
     end
 
+    -- The player runs ahead of the server, so its disc is further from the ring than the server is.
     local behind = (player.step - player.confirmed) / player.clock.stepRate * 1000
+    local age = (self.server.place.step - player.confirmed) / player.clock.stepRate * 1000
     if self.predicts then
-        self:status(string.format('The disc answers at once, %.0f ms ahead of what the server confirmed. %s', behind, Prediction.describePushes(self.pushesHeard)), behind)
+        self:status(string.format('The disc answers at once, %.0f ms ahead of what the server confirmed. %s', behind, self:describePushes()), age)
     else
-        self:status(string.format('Without prediction the disc answers %.0f ms late, once the server confirmed the command.', behind), behind)
+        self:status(string.format('Without prediction the disc answers %.0f ms late, once the server confirmed the command.', behind), age)
     end
 
     if self.untouched and self.pushes == 0 then
@@ -152,13 +155,16 @@ function Prediction:measure()
     end
 end
 
-function Prediction.describePushes(count)
+function Prediction:describePushes()
+    local count = self.pushes
     if count == 0 then
         return 'The server has not pushed it yet.'
+    elseif self.player.confirmed <= self.pushStep then
+        return 'The server just pushed it, and the player has not heard of it yet.'
     elseif count == 1 then
-        return 'The server pushed it once, and the push took that long to show.'
+        return 'The server pushed it once, and the player heard of it one message later.'
     end
-    return string.format('The server pushed it %d times, and each push took that long to show.', count)
+    return string.format('The server pushed it %d times, and the player heard of each push one message later.', count)
 end
 
 function Prediction:check()

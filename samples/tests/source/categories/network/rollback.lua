@@ -38,6 +38,8 @@ Rollback.grid = '#14FFFFFF'
 -- A correction shows for this many seconds, and one below this many units shows nothing.
 Rollback.markTime = 0.7
 Rollback.markDistance = 6
+-- Two discs closer than this many units along both axes name themselves on the sides away from each other.
+Rollback.labelReach = 130
 -- The halves compare the hash of a step in every second, and the checks look at this many of them.
 Rollback.hashSteps = 60
 Rollback.checkedHashes = 6
@@ -68,7 +70,7 @@ function Rollback:enter()
             ui.label{text = 'Delay of a message, in milliseconds', font = 'caption', color = 'textMuted'},
             ui.slider{id = 'delay', accessibilityLabel = 'Delay of a message, in milliseconds', value = self.delay, min = 0, max = 250, step = 10, showValue = true, decimals = 0, onChange = function(event) self:changeDelay(event.value) end},
         },
-        view = {1640, 700},
+        view = {1640, 760},
     }
 end
 
@@ -177,8 +179,8 @@ function Rollback:drawHalf(half)
         graphics2d.drawLine(left + 2, top + line * Field.height / 5, left + Field.width - 2, top + line * Field.height / 5, 1.5, Rollback.grid, {layer = 1})
     end
 
-    for _, mark in ipairs(half.marks) do
-        Rollback.drawMark(left, top, mark)
+    for index, mark in ipairs(half.marks) do
+        Rollback.drawMark(left, top, mark, index == #half.marks)
     end
     local ball = player.state.ball
     graphics2d.drawCircle(left + ball.x, top + ball.y, Field.ball, Test.ink, {layer = 3})
@@ -187,17 +189,32 @@ function Rollback:drawHalf(half)
         if slot == half.slot then
             graphics2d.drawRing(left + place.x, top + place.y, Field.radius + 6, 4, Test.ink, {layer = 4})
         end
-        Test.caption(slot == half.slot and 'Own' or 'Guessed', left + place.x, top + place.y - Field.radius - 12, {size = 20, color = Test.ink, anchor = {0.5, 1}, wrap = false, layer = 6})
+        Rollback.drawLabel(slot == half.slot and 'Own' or 'Guessed', left + place.x, top + place.y, Rollback.labelSide(half, slot), Test.ink)
     end
     self:drawPlate(half, center, top + Field.height)
 end
 
--- A correction: the ring where the guess put the disc, and the way to where the steps that played again put it.
-function Rollback.drawMark(left, top, mark)
+-- The side of a disc that its name stands on, -1 above it and 1 below it: away from the other disc while the two are close, and otherwise away from the ring of the last correction.
+function Rollback.labelSide(half, slot)
+    local place, other, mark = half.player.state.players[slot], half.player.state.players[3 - slot], half.marks[#half.marks]
+    if math.abs(place.x - other.x) < Rollback.labelReach and math.abs(place.y - other.y) < Rollback.labelReach then
+        return (place.y > other.y or (place.y == other.y and slot == 2)) and 1 or -1
+    end
+    return slot ~= half.slot and mark and mark.toY > mark.y and 1 or -1
+end
+
+function Rollback.drawLabel(text, x, y, side, color)
+    Test.caption(text, x, y + side * (Field.radius + 12), {size = 22, color = color, anchor = {0.5, side < 0 and 1 or 0}, wrap = false, layer = 6})
+end
+
+-- A correction: the ring where the guess put the disc, and the way to where the steps that played again put it. Only the last one says how many steps played again, on the side away from the disc.
+function Rollback.drawMark(left, top, mark, last)
     local color = m.color(1, 0.54, 0.52, 1 - mark.age / Rollback.markTime)
     graphics2d.drawRing(left + mark.x, top + mark.y, Field.radius, 4, color, {layer = 5})
     graphics2d.drawLine(left + mark.x, top + mark.y, left + mark.toX, top + mark.toY, 5, color, {layer = 5})
-    Test.caption(string.format(mark.steps == 1 and '%d step again' or '%d steps again', mark.steps), left + mark.x, top + mark.y + Field.radius + 10, {size = 20, color = color, anchor = {0.5, 0}, wrap = false, layer = 6})
+    if last then
+        Rollback.drawLabel(string.format(mark.steps == 1 and '%d step again' or '%d steps again', mark.steps), left + mark.x, top + mark.y, mark.toY > mark.y and -1 or 1, color)
+    end
 end
 
 function Rollback:drawPlate(half, center, bottom)
@@ -208,16 +225,7 @@ function Rollback:drawPlate(half, center, bottom)
     local own = half.slot == 1 and hash.left or hash.right
     local equal = hash.left == hash.right
     Test.caption(string.format('Step %d has the hash %016X', hash.step, own), center, bottom + 16, {size = 24, color = equal and Test.green or Test.red, anchor = {0.5, 0}, maxWidth = Field.width, wrap = false, minScale = 0.6})
-    Test.caption(string.format('%s. %s', equal and 'The same on both machines' or 'The machines differ', Rollback.describeRollbacks(half.player)), center, bottom + 50, {size = 20, color = Test.muted, anchor = {0.5, 0}, maxWidth = Field.width, wrap = false, minScale = 0.6})
-end
-
-function Rollback.describeRollbacks(player)
-    if player.rollbacks == 0 then
-        return 'This one guessed right so far.'
-    elseif player.rollbacks == 1 then
-        return string.format('This one corrected a guess once, over a length of %d steps.', player.replayed)
-    end
-    return string.format('This one corrected a guess %d times, the last time over a length of %d steps.', player.rollbacks, player.replayed)
+    Test.caption(equal and 'The same on both machines' or 'The machines differ', center, bottom + 50, {size = 24, color = Test.muted, anchor = {0.5, 0}, maxWidth = Field.width, wrap = false, minScale = 0.6})
 end
 
 function Rollback:draw(area)
