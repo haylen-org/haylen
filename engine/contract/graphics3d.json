@@ -4374,7 +4374,12 @@
             {
               "name": "view",
               "type": "u64",
-              "documentation": "The slot of the view, which keeps its number while the view draws in later frames, so a method keeps its own images for each slot."
+              "documentation": "The slot of the view, which keeps its number while the view draws in later frames."
+            },
+            {
+              "name": "images",
+              "type": "object<EffectImages3D>",
+              "documentation": "The images that the view keeps for the method from frame to frame."
             },
             {
               "name": "frame",
@@ -4555,6 +4560,7 @@
           "thread": "frame",
           "errors": [
             "failed",
+            "invalid",
             "unsupported"
           ],
           "parameters": [
@@ -5289,6 +5295,155 @@
       ]
     },
     {
+      "name": "EffectImages3D",
+      "documentation": "The images of its own that an effect or an antialiasing of a plugin draws into for the view of a frame, which the renderer keeps for the view from frame to frame, as it keeps those of the built-in effects. The effect asks for each one in every frame that uses it. An image that it stopped asking for, such as once the camera names the effect no more, leaves after 60 frames of the view, and all of them leave with the view, so an effect holds no image of a view itself. The object stays valid for the call that hands it over alone.",
+      "lua": {
+        "reason": "An effect of a plugin records its work on the GPU through `haylen.gpu`, which no script reaches, and the effects that a script makes of a shader keep their images by themselves."
+      },
+      "structs": [
+        {
+          "name": "Shape",
+          "documentation": "What an image holds.",
+          "fields": [
+            {
+              "name": "width",
+              "type": "u32",
+              "documentation": "The width in pixels, 1 or more."
+            },
+            {
+              "name": "height",
+              "type": "u32",
+              "documentation": "The height in pixels, 1 or more."
+            },
+            {
+              "name": "eyes",
+              "type": "u32",
+              "documentation": "The layers of the image, one for each eye of the view: 1, or 2 for a view of two eyes."
+            },
+            {
+              "name": "format",
+              "type": "enum<gpu.PixelFormat>",
+              "documentation": "The pixel format, a color that the device draws into."
+            }
+          ]
+        },
+        {
+          "name": "Image",
+          "documentation": "An image to draw into.",
+          "fields": [
+            {
+              "name": "image",
+              "type": "u64",
+              "documentation": "The image, an id of `haylen.gpu.NativeInterop`, or 0 for none."
+            },
+            {
+              "name": "filled",
+              "type": "bool",
+              "documentation": "Whether it holds what the effect drew into it in the frame before of the view. A new image, a cut of the camera and a frame without the effect clear it."
+            }
+          ]
+        },
+        {
+          "name": "Turns",
+          "documentation": "Two images that take turns from frame to frame, as a history needs them.",
+          "fields": [
+            {
+              "name": "current",
+              "type": "u64",
+              "documentation": "The image to draw into."
+            },
+            {
+              "name": "previous",
+              "type": "u64",
+              "documentation": "The image that the frame before of the view drew into."
+            },
+            {
+              "name": "filled",
+              "type": "bool",
+              "documentation": "Whether `previous` holds what the effect drew there in that frame."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "get",
+          "documentation": "Returns the image of a name in this frame, the same one for every request of the frame. Fails with `invalid` for an empty name, for a size that the device cannot make, for a format that it does not draw into and for a name that the frame already asked for with another shape or through the other function.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name that the effect gives the image, a constant of the effect, such as `history`."
+            },
+            {
+              "name": "shape",
+              "type": "struct<Shape>",
+              "documentation": "The size, the layers and the format. A request with another shape than the frame before makes a new image."
+            }
+          ],
+          "returns": {
+            "type": "struct<Image>",
+            "documentation": "The image."
+          }
+        },
+        {
+          "name": "getTurns",
+          "documentation": "Returns the two images of a name, which change places once in each frame that asks for them. Fails with `invalid` as `get` does.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name that the effect gives the image, a constant of the effect, such as `history`."
+            },
+            {
+              "name": "shape",
+              "type": "struct<Shape>",
+              "documentation": "The size, the layers and the format. A request with another shape than the frame before makes a new image."
+            }
+          ],
+          "returns": {
+            "type": "struct<Turns>",
+            "documentation": "The images."
+          }
+        },
+        {
+          "name": "getLast",
+          "documentation": "Returns the image of a pair that the frame before of the view drew into, for an effect that shows it again without drawing, such as in a view that holds still. The pair keeps its places until a frame calls `getTurns`. Fails with `invalid` for a name or a shape that `get` refuses.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name that the effect gives the image, a constant of the effect, such as `history`."
+            },
+            {
+              "name": "shape",
+              "type": "struct<Shape>",
+              "documentation": "The size, the layers and the format. A request with another shape than the frame before makes a new image."
+            }
+          ],
+          "returns": {
+            "type": "struct<Image>",
+            "documentation": "The image, or none when it does not hold that frame."
+          }
+        }
+      ]
+    },
+    {
       "name": "ViewEffect3D",
       "documentation": "An effect of the screen that a plugin runs on the surfaces of the 3D views whose cameras name it, before those surfaces light themselves, as the built-in ambient occlusion, contact shadows, reflections and global illumination do. A view draws its opaque and masked surfaces into a depth image and an image of their normals and roughness, and then runs its effects, which write the light of the screen that the lit surfaces read: how much of the light of the sky reaches each pixel, the contact shadows, the reflections and the indirect light. The effect records its work between the passes of the view on the device that `getGraphicsDevice` of `haylen.gpu.Device` hands out, or through the native scopes of `haylen.gpu.NativeInterop`, and both take the images that the frame names by their ids. Every function runs on the frame thread, and a function that fails ends the frame as a draw that fails does.",
       "lua": {
@@ -5559,7 +5714,12 @@
             {
               "name": "view",
               "type": "u64",
-              "documentation": "The slot of the view, which keeps its number while the view draws in later frames, so an effect keeps its own images for each slot."
+              "documentation": "The slot of the view, which keeps its number while the view draws in later frames."
+            },
+            {
+              "name": "images",
+              "type": "object<EffectImages3D>",
+              "documentation": "The images that the view keeps for the effect from frame to frame."
             },
             {
               "name": "frame",
@@ -5746,6 +5906,7 @@
           "thread": "frame",
           "errors": [
             "failed",
+            "invalid",
             "unsupported"
           ],
           "parameters": [

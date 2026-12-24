@@ -1,9 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `4a1004eeed2ad9ddce6eb30a3319460fedb5fd6bcd437454624121b096df8147`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `5e3bf8e6849e33e5391bea33a7ae297baf5d3beb56ad98ce700698b942ced1db`.
 #pragma once
 
 #include <cstdint>
 #include <string_view>
 
+#include "haylen/3d/graphics/EffectImages3DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenGraphics3D.h"
 #include "haylen/core/ContractGuard.hpp"
@@ -51,6 +52,7 @@ class Antialiasing3DClient final {
     // The view that the method smooths. Images are the ids of `haylen.gpu.NativeInterop`, 0 where the view has none, and an image of a view of two eyes is an array of two layers, one for each eye.
     struct Frame {
         std::uint64_t view{};
+        EffectImages3DClient images{};
         std::uint64_t frame{};
         std::uint32_t views{};
         haylen::math::Vec2 size{};
@@ -80,6 +82,7 @@ class Antialiasing3DClient final {
             result.header.type = HAYLEN_GRAPHICS3D_ANTIALIASING3D_FRAME_TYPE;
             result.header.next = value.next;
             result.view = value.view;
+            result.images = value.images.getObject();
             result.frame = value.frame;
             result.views = value.views;
             result.size = haylen::core::ContractValues::toC(value.size);
@@ -107,6 +110,7 @@ class Antialiasing3DClient final {
         [[nodiscard]] static Frame fromC(const HaylenGraphics3DAntialiasing3DFrame& value) noexcept {
             Frame result;
             result.view = value.view;
+            result.images = EffectImages3DClient(value.images);
             result.frame = value.frame;
             result.views = value.views;
             result.size = haylen::core::ContractValues::fromC(value.size);
