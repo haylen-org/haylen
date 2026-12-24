@@ -756,7 +756,7 @@ uv run samples/games/raft-rumble/tools/check-matches.py --address "$ADDRESS" \
 
 | Option | What it takes |
 | --- | --- |
-| `--address` | The address of the server, as the players reach it. The logs and the terminal show `<server>` in its place. |
+| `--address` | The address of the server, as the players reach it, with its first port when the command of the server names another one with `--port`, such as `192.168.1.20:7480`. The logs and the terminal show `<server>` in its place. |
 | `--server` | The command that runs the server of the game. |
 | `--host` | The command that runs the player who hosts the duels and the parties. |
 | `--player` | A device that plays, as `<machine>/<name>=<command>`. The devices of one machine play in turns, and those of different machines play together. The option repeats. |
