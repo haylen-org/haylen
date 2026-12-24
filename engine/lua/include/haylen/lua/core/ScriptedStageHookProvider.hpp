@@ -1,7 +1,8 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a6306b807acd1f911f890f6f47c4c8c3dd780fd7e8eeecf2353b1d0ba283b252`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b8473142020e32735d52691971417cea9ff55958922d6550e4fb9e4559ac6944`.
 #pragma once
 
 #include <lua.hpp>
+#include <string>
 #include <string_view>
 
 #include "haylen/core/StageHookClient.hpp"
@@ -21,6 +22,10 @@ class ScriptedStageHookProvider final : public haylen::core::StageHookProvider, 
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"run"});
     }
 
     void run(const haylen::core::StageHookClient::Context& context) override {

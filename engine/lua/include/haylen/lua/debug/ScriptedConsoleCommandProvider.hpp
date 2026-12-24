@@ -1,7 +1,8 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `1a2b53f36cc2885d3ea35447bd5794cfddacb1abcf82fd081b694d484f7bcd9e`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `342c7c80a330c553a99b1bced6eef60d2117dd7fdde32ddc585c87f7b81df925`.
 #pragma once
 
 #include <lua.hpp>
+#include <string>
 #include <string_view>
 
 #include "haylen/debug/ConsoleCommandProvider.hpp"
@@ -20,6 +21,10 @@ class ScriptedConsoleCommandProvider final : public haylen::debug::ConsoleComman
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"run"});
     }
 
     [[nodiscard]] std::string_view run(std::string_view arguments) override {

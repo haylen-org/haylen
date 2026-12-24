@@ -1,10 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `7bcfad6e69683a7790f5697dfe099b0b41ad7712eecd4ec64e1e829fc5050bb3`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3da5b18fd9e7c56fd9501250a8fdb501768a898124603edb32552dcc8c9d6054`.
 #pragma once
 
 #include <cstddef>
 #include <exception>
 #include <lua.hpp>
 #include <span>
+#include <string>
 #include <string_view>
 
 #include "haylen/lua/ContractValues.hpp"
@@ -25,6 +26,10 @@ class ScriptedTextInputProvider final : public haylen::platform::TextInputProvid
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"isNative", "edit", "finish", "setVisibleFields", "submitForm", "showEditMenu", "hideEditMenu"});
     }
 
     [[nodiscard]] bool isNative() noexcept override {

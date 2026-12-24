@@ -1,8 +1,9 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `828f9fbc078f8175c5a8f79ef657e63c7aa6ddcc9965fb1005e98646ea0a2e84`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a0f094cf192fdfde5e69887c1cc7bc25933755704b0994e51a2aac6089156713`.
 #pragma once
 
 #include <exception>
 #include <lua.hpp>
+#include <string>
 #include <string_view>
 
 #include "haylen/audio/SessionClient.hpp"
@@ -23,6 +24,10 @@ class ScriptedSessionProvider final : public haylen::audio::SessionProvider, pub
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"addRequest", "removeRequest", "getState", "getYield"});
     }
 
     HaylenHandle addRequest(const haylen::audio::SessionClient::Request& request, HaylenOwner owner) override {

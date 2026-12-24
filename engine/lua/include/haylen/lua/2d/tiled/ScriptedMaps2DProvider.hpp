@@ -1,7 +1,8 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ae372238d5793d1e46cefc69e1752c799723abb1c431413cde171467cdddf116`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8971ba9bdd2bfc8199edc571a27976399f5e03a6ebcbb032222dcb3c7b567887`.
 #pragma once
 
 #include <lua.hpp>
+#include <string>
 #include <string_view>
 
 #include "haylen/2d/tiled/Maps2DClient.hpp"
@@ -24,6 +25,10 @@ class ScriptedMaps2DProvider final : public haylen::tiled::Maps2DProvider, publi
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"load", "release", "getInstance", "getInfo", "getTile", "setTile", "getObjects", "getProperty", "cellToWorld", "worldToCell"});
     }
 
     [[nodiscard]] HaylenHandle load(std::string_view path, HaylenOwner owner) override {

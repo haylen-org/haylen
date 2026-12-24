@@ -1,9 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e6372245eb02d2dbe71e41d1462d14e96d53628ef7184c079be7edfbf4724585`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `40936369660fd61091571718266128813315fded63129cf0b901d6dab199c6aa`.
 #pragma once
 
 #include <array>
 #include <lua.hpp>
 #include <memory>
+#include <string>
 
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
@@ -108,6 +109,9 @@ class TextInputSessionsClientBinding final {
         }
         if (lua_istable(L, index)) {
             auto provider = std::make_unique<haylen::lua::ui::ScriptedTextInputSessionProvider>();
+            if (const std::string missing = provider->findMissing(L, index); !missing.empty()) {
+                haylen::lua::ContractValues::refuseIncomplete(L, index, "haylen.ui.TextInputSession", missing);
+            }
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
             storage.keepProvider(std::move(provider));

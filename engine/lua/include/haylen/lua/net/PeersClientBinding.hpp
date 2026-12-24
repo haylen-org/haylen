@@ -1,9 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `664b3d5a3abac8040f18443363ad925f2546a8cc6326e19436c97713c4df40f7`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b60e653c5581fc155046f658eef536c08a170f5da2f74f30fbb7e19a7ca11059`.
 #pragma once
 
 #include <array>
 #include <lua.hpp>
 #include <memory>
+#include <string>
 
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
@@ -79,6 +80,9 @@ class PeersClientBinding final {
         }
         if (lua_istable(L, index)) {
             auto provider = std::make_unique<haylen::lua::net::ScriptedPeerProvider>();
+            if (const std::string missing = provider->findMissing(L, index); !missing.empty()) {
+                haylen::lua::ContractValues::refuseIncomplete(L, index, "haylen.net.Peer", missing);
+            }
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
             storage.keepProvider(std::move(provider));

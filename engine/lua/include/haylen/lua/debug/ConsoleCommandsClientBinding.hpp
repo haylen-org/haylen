@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `2e7141e78e1abca05a1724f0b3319d16eb3705987d3fbd69b90fcec827736b00`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8e33150905da3900d815eb656b32127d30373d600bf4acbd3f4879c2eb9d3e8d`.
 #pragma once
 
 #include <array>
@@ -6,6 +6,7 @@
 #include <lua.hpp>
 #include <memory>
 #include <span>
+#include <string>
 
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/debug/ConsoleCommandClient.hpp"
@@ -70,6 +71,9 @@ class ConsoleCommandsClientBinding final {
         }
         if (lua_istable(L, index)) {
             auto provider = std::make_unique<haylen::lua::debug::ScriptedConsoleCommandProvider>();
+            if (const std::string missing = provider->findMissing(L, index); !missing.empty()) {
+                haylen::lua::ContractValues::refuseIncomplete(L, index, "haylen.debug.ConsoleCommand", missing);
+            }
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
             storage.keepProvider(std::move(provider));

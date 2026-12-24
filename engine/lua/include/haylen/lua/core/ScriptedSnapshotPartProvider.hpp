@@ -1,8 +1,9 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a2bf09fd0eb64b833832145f89f288df9961ff3086aac39ef7979fed5123156e`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `44a0845c084cc61b8f0ac029334afb40710a3792d7157fb2e0ae55b23ee39c94`.
 #pragma once
 
 #include <exception>
 #include <lua.hpp>
+#include <string>
 #include <string_view>
 
 #include "haylen/core/SnapshotPartProvider.hpp"
@@ -21,6 +22,10 @@ class ScriptedSnapshotPartProvider final : public haylen::core::SnapshotPartProv
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"save", "restore", "discard"});
     }
 
     [[nodiscard]] std::uint64_t save(std::uint64_t step) override {

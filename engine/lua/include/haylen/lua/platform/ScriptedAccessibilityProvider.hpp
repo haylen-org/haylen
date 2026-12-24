@@ -1,10 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `7c63ee769e96a97c507281305f881fe3d7983f4ded3359dba483a0e349ddb21b`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `475568e8717855a4cbd77c7b93f2a1dd6b2f86ebee6c9000a555d2702880d446`.
 #pragma once
 
 #include <cstddef>
 #include <exception>
 #include <lua.hpp>
 #include <span>
+#include <string>
 #include <string_view>
 
 #include "haylen/lua/ContractValues.hpp"
@@ -25,6 +26,10 @@ class ScriptedAccessibilityProvider final : public haylen::platform::Accessibili
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"isWanted", "update", "announce", "setOutputMirror"});
     }
 
     [[nodiscard]] bool isWanted(std::uint32_t output) noexcept override {

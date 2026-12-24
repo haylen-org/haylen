@@ -1,9 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `bd1a252e47f7aa7f490e746eb6e83dce62659d5e8df02d08d6eb4d10224fbbac`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `7fc055c261f18af40b37f983da6bcf74aa02e3309d4d7de6a20548e7cf5ca6c7`.
 #pragma once
 
 #include <array>
 #include <lua.hpp>
 #include <memory>
+#include <string>
 
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
@@ -79,6 +80,9 @@ class HttpInterceptorsClientBinding final {
         }
         if (lua_istable(L, index)) {
             auto provider = std::make_unique<haylen::lua::net::ScriptedHttpInterceptorProvider>();
+            if (const std::string missing = provider->findMissing(L, index); !missing.empty()) {
+                haylen::lua::ContractValues::refuseIncomplete(L, index, "haylen.net.HttpInterceptor", missing);
+            }
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
             storage.keepProvider(std::move(provider));

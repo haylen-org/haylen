@@ -1,7 +1,8 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `689fe60068bf6d1bf0c46218aba4d66700ec760848a174b34363382d03eb0868`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `255b42d786e7107e657a9104a5d2692780cef3a1de4ceafd5e62ad186c7b8e50`.
 #pragma once
 
 #include <lua.hpp>
+#include <string>
 #include <string_view>
 
 #include "haylen/lua/ContractValues.hpp"
@@ -21,6 +22,10 @@ class ScriptedSaveBackendsProvider final : public haylen::storage::SaveBackendsP
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"add", "remove", "find"});
     }
 
     HaylenHandle add(std::string_view name, haylen::storage::SaveBackendClient backend, HaylenOwner owner) override {

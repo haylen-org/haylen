@@ -1,7 +1,8 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `cc6b05bfc4c9d27e1cf03c22552098fef9b2e06eccc596ef0e5587675ba6e10f`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b0d36333fca29aad46f249c7320b9bb82f3194fdd501f8772c527b4b0004b350`.
 #pragma once
 
 #include <lua.hpp>
+#include <string>
 #include <string_view>
 
 #include "haylen/3d/graphics/BehaviorOperation3DClient.hpp"
@@ -21,6 +22,10 @@ class ScriptedBehaviorOperations3DProvider final : public haylen::graphics3d::Be
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"add", "remove"});
     }
 
     HaylenHandle add(std::string_view extension, std::string_view name, haylen::graphics3d::BehaviorOperation3DClient operation, HaylenOwner owner) override {

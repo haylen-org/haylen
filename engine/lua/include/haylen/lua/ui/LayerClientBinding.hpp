@@ -1,9 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a0e0fd02006b0d306e07880838a6b3545fef3e236ee0ea99072abdd64faa4992`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `7b6adfc3ab6ed90d9ec9889af0658e6cc6404d6cb9c8417cfb9aa5ddebd8172a`.
 #pragma once
 
 #include <array>
 #include <lua.hpp>
 #include <memory>
+#include <string>
 
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
@@ -149,6 +150,9 @@ class LayerClientBinding final {
         }
         if (lua_istable(L, index)) {
             auto provider = std::make_unique<haylen::lua::ui::ScriptedPainterProvider>();
+            if (const std::string missing = provider->findMissing(L, index); !missing.empty()) {
+                haylen::lua::ContractValues::refuseIncomplete(L, index, "haylen.ui.Painter", missing);
+            }
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
             storage.keepProvider(std::move(provider));

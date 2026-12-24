@@ -1,8 +1,9 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c20e122c96ad5612b2ba672a5c80fc10e9e9b0e862da548e7b45f4c5a1bcee0f`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `29d6d04ed06aa8f4b0a1e5f6cc39f4688b88d8c0be6fc8a785f8375092ca745f`.
 #pragma once
 
 #include <exception>
 #include <lua.hpp>
+#include <string>
 #include <string_view>
 
 #include "haylen/lua/ContractValues.hpp"
@@ -23,6 +24,10 @@ class ScriptedDisplaysProvider final : public haylen::platform::DisplaysProvider
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"add", "update", "setPresence", "postInput", "remove"});
     }
 
     void add(const haylen::platform::DisplaysClient::Description& description) override {

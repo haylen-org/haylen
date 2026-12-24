@@ -4,8 +4,10 @@
 
 #include <cstdint>
 #include <exception>
+#include <initializer_list>
 #include <memory>
 #include <span>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -42,6 +44,9 @@ class ScriptedProvider : public std::enable_shared_from_this<ScriptedProvider> {
 
     // The object of the provider, which the plugin set hands to the plugins that require the service, or which the C++ layer receives in place of the table.
     [[nodiscard]] virtual HaylenObject getProvidedObject() noexcept = 0;
+
+    // What the table at the index lacks of the functions that the service or the interface needs, as a sentence names it, such as `the function "make"`, or an empty text for a table that is whole. Whoever takes a table asks before it binds it.
+    [[nodiscard]] virtual std::string findMissing(lua_State* L, int index) const;
 
     // Takes the table whose methods the provider calls, from the start of the plugin until it stops.
     void bindTable(Reference value) noexcept;
@@ -84,6 +89,9 @@ class ScriptedProvider : public std::enable_shared_from_this<ScriptedProvider> {
         // clang-format on
         return given;
     }
+
+    // Names the first of the functions that the table at the index lacks as `findMissing` does.
+    [[nodiscard]] static std::string nameMissing(lua_State* L, int index, std::initializer_list<const char*> functions);
 
     // Whether the table at the index has the method.
     [[nodiscard]] static bool hasMethod(lua_State* L, int index, const char* function);

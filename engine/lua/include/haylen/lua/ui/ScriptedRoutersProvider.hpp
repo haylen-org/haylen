@@ -1,9 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8c8ae9eae93e55dec9c9923b1718de54e73890ad805d932f2e89b8282cd9a3d3`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e3e19de228e0e3d320361fcfd1667730d2b7e61a98422a7deef225d8b8087a7d`.
 #pragma once
 
 #include <cstddef>
 #include <lua.hpp>
 #include <span>
+#include <string>
 #include <string_view>
 
 #include "haylen/core/ContractValues.hpp"
@@ -30,6 +31,10 @@ class ScriptedRoutersProvider final : public haylen::ui::RoutersProvider, public
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"create", "open", "push", "match", "getLocation", "save", "restore", "release"});
     }
 
     [[nodiscard]] HaylenHandle create(HaylenOwner owner, haylen::ui::RouteScreensClient screens, const haylen::ui::RoutersClient::Options& options) override {

@@ -1,8 +1,9 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a6914440f7c524d4a6130e6bc698db42a54005cf002459409b09a75828f6a568`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f23fec563035592e082e49799adcfb548f5680ee57ba9acf681d81bee86cca51`.
 #pragma once
 
 #include <exception>
 #include <lua.hpp>
+#include <string>
 #include <string_view>
 
 #include "haylen/lua/ContractValues.hpp"
@@ -21,6 +22,10 @@ class ScriptedCrashReportsProvider final : public haylen::platform::CrashReports
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"setReport", "getContextRoom", "setContext"});
     }
 
     void setReport(std::string_view path) override {

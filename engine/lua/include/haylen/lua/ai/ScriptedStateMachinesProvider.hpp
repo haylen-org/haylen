@@ -1,7 +1,8 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `854a4920d762c2690eda936c54a5d4eb0d6702fa6fc2e963c6c42b99940d76a8`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `760318360bce91413954aa5120ef5f3e1f6110e56d8df273f339d7b11c50c2a8`.
 #pragma once
 
 #include <lua.hpp>
+#include <string>
 #include <string_view>
 
 #include "haylen/ai/MachineStateClient.hpp"
@@ -22,6 +23,10 @@ class ScriptedStateMachinesProvider final : public haylen::ai::StateMachinesProv
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"create", "release", "addState", "change", "update", "getCurrent", "getPrevious", "getElapsed"});
     }
 
     [[nodiscard]] HaylenHandle create(HaylenOwner owner, const haylen::ai::StateMachinesClient::Options& options) override {

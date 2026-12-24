@@ -1,8 +1,9 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `32ba443697f3c5f103f9bff890b533c5c3af8f9062eb3674faa60e044f45a29a`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `61520474cc3877ae180c6c0edc6153e30bd2d57a8215d5c7adb1d234908ef664`.
 #pragma once
 
 #include <exception>
 #include <lua.hpp>
+#include <string>
 #include <string_view>
 
 #include "haylen/core/Variant.hpp"
@@ -24,6 +25,10 @@ class ScriptedHttpProvider final : public haylen::net::HttpProvider, public hayl
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"send", "cancel", "setHeader", "removeHeader", "setUrl", "answer"});
     }
 
     [[nodiscard]] std::uint64_t send(const haylen::net::HttpClient::Request& info, HaylenCallback done) override {

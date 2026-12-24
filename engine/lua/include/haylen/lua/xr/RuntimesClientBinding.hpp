@@ -1,9 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `1f2887745e93e3b4cbd9fc8e95bda5b47d1a3143eea27fa679abe02582b2363f`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `be7eb3a4645d0ed560b9b9f1890373b667214f5c0113d1c4a1c7ab3741721939`.
 #pragma once
 
 #include <array>
 #include <lua.hpp>
 #include <memory>
+#include <string>
 
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
@@ -64,6 +65,9 @@ class RuntimesClientBinding final {
         }
         if (lua_istable(L, index)) {
             auto provider = std::make_unique<haylen::lua::xr::ScriptedRuntimeProvider>();
+            if (const std::string missing = provider->findMissing(L, index); !missing.empty()) {
+                haylen::lua::ContractValues::refuseIncomplete(L, index, "haylen.xr.Runtime", missing);
+            }
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
             storage.keepProvider(std::move(provider));

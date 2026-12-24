@@ -1,9 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ecdfa9a5285626ccdacbb821d5955b9a0d160425849d0fe61abef9cd3f327975`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `6a062d27555099b9269028b6dcb1526ec47290250eb8033101e70aeba9326530`.
 #pragma once
 
 #include <array>
 #include <lua.hpp>
 #include <memory>
+#include <string>
 
 #include "haylen/localization/PluralRuleClient.hpp"
 #include "haylen/localization/PluralRulesClient.hpp"
@@ -65,6 +66,9 @@ class PluralRulesClientBinding final {
         }
         if (lua_istable(L, index)) {
             auto provider = std::make_unique<haylen::lua::localization::ScriptedPluralRuleProvider>();
+            if (const std::string missing = provider->findMissing(L, index); !missing.empty()) {
+                haylen::lua::ContractValues::refuseIncomplete(L, index, "haylen.localization.PluralRule", missing);
+            }
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
             storage.keepProvider(std::move(provider));

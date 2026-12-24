@@ -1,8 +1,9 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ff60f984f8a9d9f46e193aa60cc06ca6579ff4379f6d2ad790517cf2fd711ded`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `6c29a99f0f179b4d580272697fea058c16d45bffcdf567115a943b9666ccb152`.
 #pragma once
 
 #include <exception>
 #include <lua.hpp>
+#include <string>
 #include <string_view>
 
 #include "haylen/lua/ContractValues.hpp"
@@ -22,6 +23,10 @@ class ScriptedWindowSizeProvider final : public haylen::platform::WindowSizeProv
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"requestSize"});
     }
 
     void requestSize(haylen::math::Vec2 points) noexcept override {

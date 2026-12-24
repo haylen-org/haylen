@@ -1,7 +1,8 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a0c1b45696468e52e39999aac5413ea4a3678dcc51b575dabfe9cedf4b8587bc`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a5751144e7ec7ca9bbf1535eb90875c7811ddf9f12191efb1768dfd2da61663b`.
 #pragma once
 
 #include <lua.hpp>
+#include <string>
 #include <string_view>
 
 #include "haylen/input/GlyphSetClient.hpp"
@@ -21,6 +22,10 @@ class ScriptedGlyphSetProvider final : public haylen::input::GlyphSetProvider, p
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"find"});
     }
 
     [[nodiscard]] std::string_view find(const haylen::input::GlyphSetClient::Request& request) override {

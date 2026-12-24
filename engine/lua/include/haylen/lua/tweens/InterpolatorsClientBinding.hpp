@@ -1,9 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ee56b3a71dcd91320deb475ee9607fbba2f330b737b1678e46208ff6bd5a1978`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `38e18affe5896f59aa4171bf0c1fffd17840ced5fd5f5daf03f5072d6e1e20fc`.
 #pragma once
 
 #include <array>
 #include <lua.hpp>
 #include <memory>
+#include <string>
 
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
@@ -65,6 +66,9 @@ class InterpolatorsClientBinding final {
         }
         if (lua_istable(L, index)) {
             auto provider = std::make_unique<haylen::lua::tweens::ScriptedInterpolatorProvider>();
+            if (const std::string missing = provider->findMissing(L, index); !missing.empty()) {
+                haylen::lua::ContractValues::refuseIncomplete(L, index, "haylen.tweens.Interpolator", missing);
+            }
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
             storage.keepProvider(std::move(provider));

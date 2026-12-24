@@ -1,7 +1,8 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `72591b5c12bea7130ba6b58ee6e6772fa21dd75c4b1147b11af059e30288586f`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f00496ceb72020aeb9602ec7e669758929d99d14fbeeb6e3a340ca3eba9032e5`.
 #pragma once
 
 #include <lua.hpp>
+#include <string>
 #include <string_view>
 
 #include "haylen/3d/graphics/GuiPanels3DClient.hpp"
@@ -22,6 +23,10 @@ class ScriptedGuiPanels3DProvider final : public haylen::graphics3d::GuiPanels3D
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"getSurface", "findPoint", "getWorldPoint"});
     }
 
     [[nodiscard]] HaylenHandle getSurface(std::uint64_t tree, std::uint64_t node, HaylenOwner owner) override {

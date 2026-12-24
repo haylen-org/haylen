@@ -1,8 +1,9 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `51ad3c472b24993558cd1221419fe2c113e2e1c2b35604fb2b1bc1c379280274`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e2aeb25ea85a59b3a36bc0fd1e5835ae0c2015789ec21e839c1659c1989f65f6`.
 #pragma once
 
 #include <exception>
 #include <lua.hpp>
+#include <string>
 #include <string_view>
 
 #include "haylen/lua/ContractValues.hpp"
@@ -22,6 +23,10 @@ class ScriptedPeerConnectionProvider final : public haylen::platform::PeerConnec
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"offer", "signal", "send"});
     }
 
     void offer() override {
@@ -55,9 +60,9 @@ class ScriptedPeerConnectionProvider final : public haylen::platform::PeerConnec
         if (isBound()) {
             try {
                 // clang-format off
-                runMethod("release", [&](lua_State* L) {
+                static_cast<void>(tryMethod("release", [&](lua_State* L) {
                     callMethod(L, 0, 0);
-                });
+                }));
                 // clang-format on
             } catch (const std::exception& failure) {
                 reportFailure(failure);

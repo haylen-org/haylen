@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `66f258bb5e21562580bce27b2fe37063a44949be7617db4396c926e04ef9c7c0`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `90502c0a0df463f3cdc31855baa16aa2744a20a1c3c0a6b9a0da2b432485b8d7`.
 #pragma once
 
 #include <cstddef>
@@ -6,6 +6,7 @@
 #include <lua.hpp>
 #include <memory>
 #include <span>
+#include <string>
 #include <string_view>
 
 #include "haylen/core/ContractValues.hpp"
@@ -34,6 +35,10 @@ class ScriptedSocketsProvider final : public haylen::net::SocketsProvider, publi
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"connectWebSocket", "connectSocket", "openUdpSocket", "getOpenSocketCount"});
     }
 
     [[nodiscard]] haylen::net::WebSocketClient connectWebSocket(std::string_view url, const haylen::net::SocketsClient::WebSocketOptions& options, HaylenCallback events) override {
@@ -196,6 +201,9 @@ class ScriptedSocketsProvider final : public haylen::net::SocketsProvider, publi
         }
         if (lua_istable(L, index)) {
             auto provider = std::make_unique<haylen::lua::net::ScriptedSocketProvider>();
+            if (const std::string missing = provider->findMissing(L, index); !missing.empty()) {
+                haylen::lua::ContractValues::refuseIncomplete(L, index, "haylen.net.Socket", missing);
+            }
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
             storage.keepUntilRelease(std::move(provider));
@@ -224,6 +232,9 @@ class ScriptedSocketsProvider final : public haylen::net::SocketsProvider, publi
         }
         if (lua_istable(L, index)) {
             auto provider = std::make_unique<haylen::lua::net::ScriptedUdpSocketProvider>();
+            if (const std::string missing = provider->findMissing(L, index); !missing.empty()) {
+                haylen::lua::ContractValues::refuseIncomplete(L, index, "haylen.net.UdpSocket", missing);
+            }
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
             storage.keepUntilRelease(std::move(provider));
@@ -255,6 +266,9 @@ class ScriptedSocketsProvider final : public haylen::net::SocketsProvider, publi
         }
         if (lua_istable(L, index)) {
             auto provider = std::make_unique<haylen::lua::net::ScriptedWebSocketProvider>();
+            if (const std::string missing = provider->findMissing(L, index); !missing.empty()) {
+                haylen::lua::ContractValues::refuseIncomplete(L, index, "haylen.net.WebSocket", missing);
+            }
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
             storage.keepUntilRelease(std::move(provider));

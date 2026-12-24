@@ -1,9 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `59f834c3d2465ffbe4ecdb08089f6778491488bdc606cc1a0525dc94dcdcc577`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `be361742f8bea29bbff092a2c5a70ddaeada97a97d5d195e59c483a66a2004b1`.
 #pragma once
 
 #include <array>
 #include <lua.hpp>
 #include <memory>
+#include <string>
 
 #include "haylen/debug/MonitorClient.hpp"
 #include "haylen/debug/MonitorsClient.hpp"
@@ -65,6 +66,9 @@ class MonitorsClientBinding final {
         }
         if (lua_istable(L, index)) {
             auto provider = std::make_unique<haylen::lua::debug::ScriptedMonitorProvider>();
+            if (const std::string missing = provider->findMissing(L, index); !missing.empty()) {
+                haylen::lua::ContractValues::refuseIncomplete(L, index, "haylen.debug.Monitor", missing);
+            }
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
             storage.keepProvider(std::move(provider));

@@ -1,10 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `394d67cc99e47657d3d8b9d89b226ce504db43cb1a0831983668bb51134f1498`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a7905aed5ac686114bf2f65a87dcfcf25139cee692d0f0b39a67b2fbb2cb7efc`.
 #pragma once
 
 #include <cstddef>
 #include <exception>
 #include <lua.hpp>
 #include <span>
+#include <string>
 #include <string_view>
 
 #include "haylen/3d/graphics/BehaviorCall3DClient.hpp"
@@ -24,6 +25,10 @@ class ScriptedBehaviorCall3DProvider final : public haylen::graphics3d::Behavior
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"getInput", "setOutput", "follow", "resume", "delay", "cancelDelays", "getState", "setState", "getProperty", "setProperty", "getTime"});
     }
 
     [[nodiscard]] haylen::graphics3d::BehaviorCall3DClient::Value getInput(std::uint32_t input) override {

@@ -1,9 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `9e4fa6138f8dc7cd92137339faeea18ff5026b29c30a7cedb5ffdf175a9ecd88`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `1e87c8167a59e0afcad718adfe72705f58f178004e58d0993d630ea3e068341d`.
 #pragma once
 
 #include <array>
 #include <lua.hpp>
 #include <memory>
+#include <string>
 
 #include "haylen/debug/WindowClient.hpp"
 #include "haylen/debug/WindowsClient.hpp"
@@ -64,6 +65,9 @@ class WindowsClientBinding final {
         }
         if (lua_istable(L, index)) {
             auto provider = std::make_unique<haylen::lua::debug::ScriptedWindowProvider>();
+            if (const std::string missing = provider->findMissing(L, index); !missing.empty()) {
+                haylen::lua::ContractValues::refuseIncomplete(L, index, "haylen.debug.Window", missing);
+            }
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
             storage.keepProvider(std::move(provider));

@@ -1,8 +1,9 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3a812bad9b442bcbddd0db8d761a8908444d8ff9f25b5a2e739a3fbacfc4c17c`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a220890df6d68c87c44ef4a2d22463c104708a919c09a2efb37389c2765e8e6c`.
 #pragma once
 
 #include <exception>
 #include <lua.hpp>
+#include <string>
 #include <string_view>
 
 #include "haylen/gpu/SurfaceKind.hpp"
@@ -25,6 +26,10 @@ class ScriptedNativeOverlayProvider final : public haylen::platform::NativeOverl
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"update", "getSurface"});
     }
 
     void update(const haylen::platform::NativeOverlayClient::Frame& frame) override {
@@ -56,9 +61,9 @@ class ScriptedNativeOverlayProvider final : public haylen::platform::NativeOverl
         if (isBound()) {
             try {
                 // clang-format off
-                runMethod("release", [&](lua_State* L) {
+                static_cast<void>(tryMethod("release", [&](lua_State* L) {
                     callMethod(L, 0, 0);
-                });
+                }));
                 // clang-format on
             } catch (const std::exception& failure) {
                 reportFailure(failure);

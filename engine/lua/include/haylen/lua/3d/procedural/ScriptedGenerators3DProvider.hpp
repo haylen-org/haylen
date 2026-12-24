@@ -1,10 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3e26544e30bbed11d9cbe38d5a2f7a11bab44a45db2bf5dbe5dc49f3d6bdd353`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `787c5ed5e8bc74d5c6aef8f850be6b27a0480848dc9e47f7947a97ba02b2848e`.
 #pragma once
 
 #include <array>
 #include <cstddef>
 #include <lua.hpp>
 #include <span>
+#include <string>
 #include <string_view>
 
 #include "haylen/3d/procedural/Generators3DClient.hpp"
@@ -26,6 +27,10 @@ class ScriptedGenerators3DProvider final : public haylen::procedural3d::Generato
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"erode", "collapseTiles", "fillBlocks", "meshBuilding", "planCity", "growPlant", "growTree", "meshTree", "meshBlocks", "editField", "meshSurface"});
     }
 
     void erode(const haylen::procedural3d::Generators3DClient::Heights& ground, const haylen::procedural3d::Generators3DClient::ErosionOptions& options, HaylenOwner owner, HaylenCallback eroded) override {

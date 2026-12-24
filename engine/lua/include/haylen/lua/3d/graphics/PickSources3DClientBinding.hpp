@@ -1,9 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f8b93b6904663740e4203e73f3e5eb14e2278b81d1179e447921214b580a2c87`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `495c97037e49d728f3ee2a845804967e783df0c00883821eba753c99caa22df5`.
 #pragma once
 
 #include <array>
 #include <lua.hpp>
 #include <memory>
+#include <string>
 
 #include "haylen/3d/graphics/PickSource3DClient.hpp"
 #include "haylen/3d/graphics/PickSources3DClient.hpp"
@@ -65,6 +66,9 @@ class PickSources3DClientBinding final {
         }
         if (lua_istable(L, index)) {
             auto provider = std::make_unique<haylen::lua::graphics3d::ScriptedPickSource3DProvider>();
+            if (const std::string missing = provider->findMissing(L, index); !missing.empty()) {
+                haylen::lua::ContractValues::refuseIncomplete(L, index, "haylen.graphics3d.PickSource3D", missing);
+            }
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
             storage.keepProvider(std::move(provider));

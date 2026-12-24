@@ -1,8 +1,9 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `603c382a558d05040cd6a2c7a19e353270b66fb7b1b5f1c84d8b80f9fdca9bb9`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `142cbb1c2505cf1519f4b355c04d0c4a0c17dfb348793ccc5fce2859530f82ca`.
 #pragma once
 
 #include <exception>
 #include <lua.hpp>
+#include <string>
 #include <string_view>
 
 #include "haylen/lua/ContractValues.hpp"
@@ -25,6 +26,10 @@ class ScriptedGuiAnchorProvider final : public haylen::ui::GuiAnchorProvider, pu
         return getObject();
     }
 
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"locate"});
+    }
+
     [[nodiscard]] haylen::ui::GuiAnchorClient::Spot locate(const haylen::ui::GuiAnchorClient::Frame& frame) override {
         haylen::ui::GuiAnchorClient::Spot result{};
         // clang-format off
@@ -41,9 +46,9 @@ class ScriptedGuiAnchorProvider final : public haylen::ui::GuiAnchorProvider, pu
         if (isBound()) {
             try {
                 // clang-format off
-                runMethod("release", [&](lua_State* L) {
+                static_cast<void>(tryMethod("release", [&](lua_State* L) {
                     callMethod(L, 0, 0);
-                });
+                }));
                 // clang-format on
             } catch (const std::exception& failure) {
                 reportFailure(failure);

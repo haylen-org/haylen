@@ -1,8 +1,9 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `fb60242e2c4d8ba7a059c7e42927f7804230be63b8c02e5e3fdc3d27590ac70b`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `821acad4318585554430edd67b2a24c36db85862d478ea65cc0c151e0c02f469`.
 #pragma once
 
 #include <exception>
 #include <lua.hpp>
+#include <string>
 #include <string_view>
 
 #include "haylen/input/InputDevice.hpp"
@@ -23,6 +24,10 @@ class ScriptedSettingsProvider final : public haylen::input::SettingsProvider, p
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"add", "remove", "getValues", "getLastDevice"});
     }
 
     HaylenHandle add(const haylen::input::SettingsClient::Values& values, HaylenOwner owner) override {

@@ -1,7 +1,8 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f071096edf27711f678af9246e0af41c6701724782cefdd486a8058fa3a6cb5a`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `1c67c4407632496768b2b88693c22ff2b308594daabc16eca97d49ef06e3850d`.
 #pragma once
 
 #include <lua.hpp>
+#include <string>
 #include <string_view>
 
 #include "haylen/conversation/FunctionProvider.hpp"
@@ -22,6 +23,10 @@ class ScriptedFunctionProvider final : public haylen::conversation::FunctionProv
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"call"});
     }
 
     [[nodiscard]] const haylen::core::Variant& call(const haylen::core::Variant& arguments) override {

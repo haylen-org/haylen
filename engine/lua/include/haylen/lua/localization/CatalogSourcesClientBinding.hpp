@@ -1,9 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `fa772286f18b2940b8b928d319c46a6f2b0e92bf6ac7fd6e2c389ecf95cfd04f`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `44ceb65bca0256ee77c686bd83098dd249abb8d29f48ce73d7079e07c9b5d8f0`.
 #pragma once
 
 #include <array>
 #include <lua.hpp>
 #include <memory>
+#include <string>
 
 #include "haylen/localization/CatalogSourceClient.hpp"
 #include "haylen/localization/CatalogSourcesClient.hpp"
@@ -80,6 +81,9 @@ class CatalogSourcesClientBinding final {
         }
         if (lua_istable(L, index)) {
             auto provider = std::make_unique<haylen::lua::localization::ScriptedCatalogSourceProvider>();
+            if (const std::string missing = provider->findMissing(L, index); !missing.empty()) {
+                haylen::lua::ContractValues::refuseIncomplete(L, index, "haylen.localization.CatalogSource", missing);
+            }
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
             storage.keepProvider(std::move(provider));

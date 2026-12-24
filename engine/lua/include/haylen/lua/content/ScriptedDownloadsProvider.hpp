@@ -1,10 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `16e522beeaea50c5014ba2108e1ed418cb63e4694a06ed761e739272db319a73`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `1fef8f1b7911b26b09981fd131ab91f3432ba11440c8f396e3ad47abfcd490a7`.
 #pragma once
 
 #include <cstddef>
 #include <exception>
 #include <lua.hpp>
 #include <span>
+#include <string>
 #include <string_view>
 
 #include "haylen/content/DownloadsClient.hpp"
@@ -25,6 +26,10 @@ class ScriptedDownloadsProvider final : public haylen::content::DownloadsProvide
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"getState", "isLocal", "isGroupLocal", "prefetch", "check", "download", "apply", "cancel"});
     }
 
     [[nodiscard]] haylen::content::DownloadsClient::State getState() override {

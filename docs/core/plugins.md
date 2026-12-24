@@ -524,7 +524,7 @@ class CreditsScene final : public haylen::scenes::SceneTypeProvider {
 };
 ```
 
-A provider in C leaves the pointer of such a function null, and one in Lua has no method of that name. The service refuses an object of C that lacks a function that it needs, with a sentence that names the function, while a call of a method that an object of Lua lacks fails with `unsupported`, as the [contract guide](../tools/contract.md) explains.
+A provider in C leaves the pointer of such a function null, and one in Lua has no method of that name. The service refuses an object that lacks a function that it needs, of C and of Lua alike, with a sentence that names the function, as the [contract guide](../tools/contract.md) explains.
 
 The kernel provides these services, which no plugin removes:
 

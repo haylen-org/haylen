@@ -1,8 +1,9 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `4a435a3f66d2434d050df816f555566e6558aee78b9f130b8f5f677891269989`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `98d57eec367a54f1f9a5603cb9080aad21145660390fa4bf3d85539bc9d2cce9`.
 #pragma once
 
 #include <exception>
 #include <lua.hpp>
+#include <string>
 #include <string_view>
 
 #include "haylen/core/Variant.hpp"
@@ -23,6 +24,10 @@ class ScriptedMotionProvider final : public haylen::tweens::MotionProvider, publ
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"evaluate", "getDistance"});
     }
 
     [[nodiscard]] const haylen::core::Variant& evaluate(const haylen::core::Variant& from, const haylen::core::Variant& to, float progress) override {
@@ -55,9 +60,9 @@ class ScriptedMotionProvider final : public haylen::tweens::MotionProvider, publ
         if (isBound()) {
             try {
                 // clang-format off
-                runMethod("release", [&](lua_State* L) {
+                static_cast<void>(tryMethod("release", [&](lua_State* L) {
                     callMethod(L, 0, 0);
-                });
+                }));
                 // clang-format on
             } catch (const std::exception& failure) {
                 reportFailure(failure);

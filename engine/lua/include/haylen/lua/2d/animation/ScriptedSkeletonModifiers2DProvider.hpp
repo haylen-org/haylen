@@ -1,7 +1,8 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `cc3d346a3b4f82c1ac08a96a820acecbb733b83d0adfc202b4ad39e142572a1d`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ef6e44d927313978029d691e56724efa339756333332798056bb2d3683bb482e`.
 #pragma once
 
 #include <lua.hpp>
+#include <string>
 #include <string_view>
 
 #include "haylen/2d/animation/SkeletonModifier2DClient.hpp"
@@ -21,6 +22,10 @@ class ScriptedSkeletonModifiers2DProvider final : public haylen::animation2d::Sk
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"add", "remove"});
     }
 
     HaylenHandle add(std::string_view name, haylen::animation2d::SkeletonModifier2DClient modifier, HaylenOwner owner) override {

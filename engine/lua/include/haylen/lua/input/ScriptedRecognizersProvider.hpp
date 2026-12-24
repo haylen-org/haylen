@@ -1,9 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `1cb6d83a7e59dc8d9ed31a5075c91b7dfae761545b78b24854da809e5ad537db`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a8440f5693933f1312fbd62b88639eea8600df3831636db478f073325621b198`.
 #pragma once
 
 #include <cstddef>
 #include <lua.hpp>
 #include <span>
+#include <string>
 #include <string_view>
 
 #include "haylen/core/ContractValues.hpp"
@@ -26,6 +27,10 @@ class ScriptedRecognizersProvider final : public haylen::input::RecognizersProvi
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"add", "remove", "emit", "listen"});
     }
 
     HaylenHandle add(haylen::input::RecognizerClient recognizer, std::span<const HaylenString> types, HaylenOwner owner) override {

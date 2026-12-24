@@ -1,9 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `eb5a2b984a97fb245ffcbd8d42cfcbab246e5a2c2807ec119f62d5f5dd40e576`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c49a24e67c3ced71b0cc0ad04f35887466df16c0d3fccc93dc83db49e6334f08`.
 #pragma once
 
 #include <array>
 #include <lua.hpp>
 #include <memory>
+#include <string>
 
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
@@ -64,10 +65,10 @@ class SceneTypesClientBinding final {
             return haylen::scenes::SceneTypeClient(object);
         }
         if (lua_istable(L, index)) {
-            if (const std::string_view missing = haylen::lua::scenes::ScriptedSceneTypeProvider::findMissing(L, index); !missing.empty()) {
+            auto provider = std::make_unique<haylen::lua::scenes::ScriptedSceneTypeProvider>();
+            if (const std::string missing = provider->findMissing(L, index); !missing.empty()) {
                 haylen::lua::ContractValues::refuseIncomplete(L, index, "haylen.scenes.SceneType", missing);
             }
-            auto provider = std::make_unique<haylen::lua::scenes::ScriptedSceneTypeProvider>();
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
             storage.keepProvider(std::move(provider));

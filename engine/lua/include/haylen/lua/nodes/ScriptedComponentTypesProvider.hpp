@@ -1,9 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `27469fbb58d7ae981e06fe93ec37f09fc67f605ecd9e44e7d227c4a0e716eecc`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8c0a3899ed6f54b8da8bb0a7369a0bd6cc87c8faaf58e01abc1c80b3cf9cae89`.
 #pragma once
 
 #include <cstddef>
 #include <lua.hpp>
 #include <span>
+#include <string>
 #include <string_view>
 
 #include "haylen/core/ContractValues.hpp"
@@ -28,6 +29,10 @@ class ScriptedComponentTypesProvider final : public haylen::nodes::ComponentType
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"add", "remove", "emit", "getEvents"});
     }
 
     HaylenHandle add(std::string_view name, const haylen::nodes::ComponentTypesClient::Description& description, haylen::nodes::ComponentTypeClient component, HaylenOwner owner) override {

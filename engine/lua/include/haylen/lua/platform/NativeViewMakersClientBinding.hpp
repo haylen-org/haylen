@@ -1,9 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `46fafd4005a83b53d8ada49a0cfa67987aad5f6b0d4098ea714bd6ff610c77d0`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `7fcbbbe7c466955d7b81dee397bce686591ee05f7a2e0eaff0b3ffa706fe44bf`.
 #pragma once
 
 #include <array>
 #include <lua.hpp>
 #include <memory>
+#include <string>
 
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
@@ -66,6 +67,9 @@ class NativeViewMakersClientBinding final {
         }
         if (lua_istable(L, index)) {
             auto provider = std::make_unique<haylen::lua::platform::ScriptedNativeViewMakerProvider>();
+            if (const std::string missing = provider->findMissing(L, index); !missing.empty()) {
+                haylen::lua::ContractValues::refuseIncomplete(L, index, "haylen.platform.NativeViewMaker", missing);
+            }
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
             storage.keepProvider(std::move(provider));

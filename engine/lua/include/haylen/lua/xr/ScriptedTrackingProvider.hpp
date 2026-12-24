@@ -1,10 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `6c2bfb2ba829998d43dcddb642157de474508ff08ded3ebe1911587a631849fd`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `fa74b6165cc287e500a7c177600216af4dc018de8e12d7c795257a27a6472e93`.
 #pragma once
 
 #include <cstddef>
 #include <exception>
 #include <lua.hpp>
 #include <span>
+#include <string>
 #include <string_view>
 
 #include "haylen/core/ContractValues.hpp"
@@ -28,6 +29,10 @@ class ScriptedTrackingProvider final : public haylen::xr::TrackingProvider, publ
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"setHand", "removeHand", "setPlane", "removePlane", "setMesh", "removeMesh", "setAnchor", "removeAnchor", "setHits", "setCamera", "setCameraPixels", "removeCamera", "setLight", "removeLight", "setDepth", "removeDepth", "setBody", "removeBody", "setFace", "removeFace"});
     }
 
     void setHand(const haylen::xr::TrackingClient::Hand& hand, std::span<const HaylenXrTrackingJoint> joints) override {

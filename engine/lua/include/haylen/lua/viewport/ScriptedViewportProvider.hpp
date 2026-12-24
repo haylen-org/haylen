@@ -1,8 +1,9 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ca958a424fd5191fab1038cec9c2e3f064dc3bdec61be6ef1c018e2263dd33f9`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a905800d9135b0e0e6baeb466b0289772cfa155e0b2dbfb0a859cfcf3e086ab1`.
 #pragma once
 
 #include <exception>
 #include <lua.hpp>
+#include <string>
 #include <string_view>
 
 #include "haylen/lua/ContractValues.hpp"
@@ -24,6 +25,10 @@ class ScriptedViewportProvider final : public haylen::viewport::ViewportProvider
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"getMapping", "setScaling", "setDesignSize", "toDesign", "toFramebuffer"});
     }
 
     [[nodiscard]] haylen::viewport::ViewportClient::Mapping getMapping() noexcept override {

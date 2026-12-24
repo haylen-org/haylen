@@ -1,8 +1,9 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `976f04d339fed4a4f48df43ca22ccacd1ef4cb9d71dc3e39802ad34a174b13dd`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `7ac51e2bc85230894eece6a9a821f1a1151fbe986cbc563605171123ca0d87c0`.
 #pragma once
 
 #include <exception>
 #include <lua.hpp>
+#include <string>
 #include <string_view>
 
 #include "haylen/core/Variant.hpp"
@@ -25,6 +26,10 @@ class ScriptedLobbyProvider final : public haylen::net::LobbyProvider, public ha
         return getObject();
     }
 
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"setData"});
+    }
+
     void setData(const haylen::core::Variant& data) override {
         // clang-format off
         runMethod("setData", [&](lua_State* L) {
@@ -38,9 +43,9 @@ class ScriptedLobbyProvider final : public haylen::net::LobbyProvider, public ha
         if (isBound()) {
             try {
                 // clang-format off
-                runMethod("release", [&](lua_State* L) {
+                static_cast<void>(tryMethod("release", [&](lua_State* L) {
                     callMethod(L, 0, 0);
-                });
+                }));
                 // clang-format on
             } catch (const std::exception& failure) {
                 reportFailure(failure);

@@ -1,9 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `0b46f43aa0e6b74d621c643dbbd194f20f38c0b6a7419fe81fcfb4b7f3eabbcd`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `291e8b113e5b00e1296c1b1907bb3544044e185b2706f44cd58e70ea6030a775`.
 #pragma once
 
 #include <exception>
 #include <lua.hpp>
 #include <memory>
+#include <string>
 #include <string_view>
 
 #include "haylen/lua/ContractValues.hpp"
@@ -25,6 +26,10 @@ class ScriptedBridgeHandlersProvider final : public haylen::platform::BridgeHand
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"add", "remove", "find"});
     }
 
     HaylenHandle add(std::string_view method, haylen::platform::BridgeHandlerClient handler, HaylenOwner owner) override {
@@ -83,6 +88,9 @@ class ScriptedBridgeHandlersProvider final : public haylen::platform::BridgeHand
                 return haylen::platform::BridgeHandlerClient(kept->getProvidedObject());
             }
             auto provider = std::make_unique<haylen::lua::platform::ScriptedBridgeHandlerProvider>();
+            if (const std::string missing = provider->findMissing(L, index); !missing.empty()) {
+                haylen::lua::ContractValues::refuseIncomplete(L, index, "haylen.platform.BridgeHandler", missing);
+            }
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
             storage.keepProvider(std::move(provider));

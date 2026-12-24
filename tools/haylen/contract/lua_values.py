@@ -295,7 +295,12 @@ class LuaValues:
     @staticmethod
     def releases(holder: dict[str, Any]) -> bool:
         """Whether whoever receives an object of the interface lets it go once with its function `release`."""
-        return any(function["name"] == "release" and not function["parameters"] for function in holder.get("functions", []))
+        return any(LuaValues.lets_go(function) for function in holder.get("functions", []))
+
+    @staticmethod
+    def lets_go(function: dict[str, Any]) -> bool:
+        """Whether the function is the `release` that lets go of its object, which a table of Lua may leave out, since Lua lets go of its values by itself."""
+        return function["name"] == "release" and not function["parameters"]
 
     def taken(self, context: str, owner: str | None, parsed: ContractType, marked: bool) -> list[tuple[str, ...]]:
         """The objects of an argument that its call takes over, each by the path of its field through the structs of the argument, which is empty for the argument itself."""
@@ -335,7 +340,7 @@ class LuaValues:
             "    }",
         ]
         if refusal is None:
-            self.uses |= {"<memory>", f'"{LuaValues.folder(entry.context)}/{ContractNames.scripted(entry.name)}.hpp"', '"haylen/lua/Reference.hpp"'}
+            self.uses |= {"<memory>", "<string>", f'"{LuaValues.folder(entry.context)}/{ContractNames.scripted(entry.name)}.hpp"', '"haylen/lua/Reference.hpp"'}
             lines.append("    if (lua_istable(L, index)) {")
             if self.lasting and not released:
                 lines += [
@@ -344,14 +349,11 @@ class LuaValues:
                     "        }",
                 ]
             scripted = f"{LuaValues.namespace(entry.context)}::{ContractNames.scripted(entry.name)}"
-            if entry.data.get("requiresOne") or entry.data.get("together"):
-                lines += [
-                    f"        if (const std::string_view missing = {scripted}::findMissing(L, index); !missing.empty()) {{",
-                    f'            haylen::lua::ContractValues::refuseIncomplete(L, index, "{qualified}", missing);',
-                    "        }",
-                ]
             lines += [
                 f"        auto provider = std::make_unique<{scripted}>();",
+                "        if (const std::string missing = provider->findMissing(L, index); !missing.empty()) {",
+                f'            haylen::lua::ContractValues::refuseIncomplete(L, index, "{qualified}", missing);',
+                "        }",
                 "        provider->bindTable(haylen::lua::Reference(L, index));",
                 "        const HaylenObject made = provider->getProvidedObject();",
                 f"        storage.{'keepUntilRelease' if self.lasting and released else 'keepProvider'}(std::move(provider));",

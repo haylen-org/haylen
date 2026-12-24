@@ -511,7 +511,7 @@ void ContractValues::handOver(lua_State* L, int index, std::initializer_list<con
 }
 
 int ContractValues::refuseIncomplete(lua_State* L, int index, std::string_view interfaceName, std::string_view missing) {
-    return ValueCheck::fail(L, index, std::format("The table of an object \"{}\" needs {}.", interfaceName, missing));
+    return ValueCheck::fail(L, index, std::format("The table of an object \"{}\" needs {}. Add what it lacks to the table.", interfaceName, missing));
 }
 
 int ContractValues::refuseObject(lua_State* L, int index, std::string_view interfaceName, std::string_view refusal) {

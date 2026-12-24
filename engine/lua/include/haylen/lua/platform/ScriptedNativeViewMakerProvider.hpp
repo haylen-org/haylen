@@ -1,8 +1,9 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a44a0dfdcf351e6f686880f5693aaa006dc69a99edbd8096c927a9f4dd4155e6`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ae887fffb993c401a2050b03c50f9c1d95f80c27778566911d846004fe78449b`.
 #pragma once
 
 #include <lua.hpp>
 #include <memory>
+#include <string>
 #include <string_view>
 
 #include "haylen/lua/ContractValues.hpp"
@@ -27,6 +28,10 @@ class ScriptedNativeViewMakerProvider final : public haylen::platform::NativeVie
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"make"});
     }
 
     [[nodiscard]] haylen::platform::NativeViewContentClient make(const haylen::platform::NativeViewMakerClient::Request& request, HaylenCallback events) override {
@@ -79,6 +84,9 @@ class ScriptedNativeViewMakerProvider final : public haylen::platform::NativeVie
         }
         if (lua_istable(L, index)) {
             auto provider = std::make_unique<haylen::lua::platform::ScriptedNativeViewContentProvider>();
+            if (const std::string missing = provider->findMissing(L, index); !missing.empty()) {
+                haylen::lua::ContractValues::refuseIncomplete(L, index, "haylen.platform.NativeViewContent", missing);
+            }
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
             storage.keepUntilRelease(std::move(provider));

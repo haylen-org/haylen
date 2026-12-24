@@ -1,9 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `0f5c5480db07c17056b7625487652d3f78bfb18bbc445244332660cd5920b2e9`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `2f6f9894bfbb5e3218715873ca81b6dae8e229bf331b477346d8df7c55a43ef2`.
 #pragma once
 
 #include <array>
 #include <lua.hpp>
 #include <memory>
+#include <string>
 
 #include "haylen/core/SnapshotPartClient.hpp"
 #include "haylen/core/SnapshotsClient.hpp"
@@ -189,6 +190,9 @@ class SnapshotsClientBinding final {
         }
         if (lua_istable(L, index)) {
             auto provider = std::make_unique<haylen::lua::core::ScriptedSnapshotPartProvider>();
+            if (const std::string missing = provider->findMissing(L, index); !missing.empty()) {
+                haylen::lua::ContractValues::refuseIncomplete(L, index, "haylen.core.SnapshotPart", missing);
+            }
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
             storage.keepProvider(std::move(provider));

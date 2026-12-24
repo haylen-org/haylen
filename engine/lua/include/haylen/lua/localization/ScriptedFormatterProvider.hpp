@@ -1,9 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `363e90d32a1ee328de2d8f38a1dbacb1700d2b5ee52cf669b7079921f26c9340`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `63484ef950376f969ec7637899a85373e40c4cbea2b0d12e58787eddb90b6a0f`.
 #pragma once
 
 #include <cstddef>
 #include <lua.hpp>
 #include <span>
+#include <string>
 #include <string_view>
 
 #include "haylen/core/ContractValues.hpp"
@@ -24,6 +25,10 @@ class ScriptedFormatterProvider final : public haylen::localization::FormatterPr
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"formatNumber", "formatDate", "formatList", "getCalendar", "getMonthName", "getDayName", "getDayPeriodName"});
     }
 
     [[nodiscard]] std::string_view formatNumber(std::string_view language, double value, const haylen::localization::FormatterClient::NumberOptions& options) override {

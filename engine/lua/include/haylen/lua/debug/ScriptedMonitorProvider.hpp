@@ -1,7 +1,8 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `258abc69eb33f9da53b19cdb4a97fddcfad205309cbad1e22b52bcefc3e826c1`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `327fbe600b684ac6eaa71812e82933ab96704b2e84b9a0ec3284a3d2ec4d72d8`.
 #pragma once
 
 #include <lua.hpp>
+#include <string>
 #include <string_view>
 
 #include "haylen/debug/MonitorProvider.hpp"
@@ -20,6 +21,10 @@ class ScriptedMonitorProvider final : public haylen::debug::MonitorProvider, pub
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"sample"});
     }
 
     [[nodiscard]] double sample() override {

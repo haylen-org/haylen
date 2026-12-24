@@ -1,7 +1,8 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `204fc6a2fdeab3ac19776178aeda31474827c153f970a3bbbbac901779bfb5bb`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d6274ab4bd414684b98abfecfb2ef8edf3637aa61332d9ef2548d24d2a7ad32b`.
 #pragma once
 
 #include <lua.hpp>
+#include <string>
 #include <string_view>
 
 #include "haylen/conversation/StepTypeClient.hpp"
@@ -21,6 +22,10 @@ class ScriptedStepTypesProvider final : public haylen::conversation::StepTypesPr
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"add", "remove"});
     }
 
     HaylenHandle add(std::string_view key, haylen::conversation::StepTypeClient type, HaylenOwner owner) override {

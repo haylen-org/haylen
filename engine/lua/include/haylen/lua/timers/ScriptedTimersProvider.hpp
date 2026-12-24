@@ -1,8 +1,9 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `1cf58af8972a4612a946fdc032cfd6fb47255ea9dc6ebce63c9888f1fe97b57e`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3f3a3d383057efd16a4f3a2d37aad9bb909bdb7248aa7549aa35f14050a2a092`.
 #pragma once
 
 #include <exception>
 #include <lua.hpp>
+#include <string>
 #include <string_view>
 
 #include "haylen/lua/ContractValues.hpp"
@@ -22,6 +23,10 @@ class ScriptedTimersProvider final : public haylen::timers::TimersProvider, publ
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"after", "every", "cancel", "pause", "resume", "isActive", "isPaused", "getCount"});
     }
 
     [[nodiscard]] HaylenHandle after(double seconds, HaylenCallback fired, const haylen::timers::TimersClient::Options& options) override {

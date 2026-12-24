@@ -1,8 +1,9 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a24e7712b80e39f7a99f676d321f5e44d23450dee1dc29a24c46eeae9c1de097`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f864bfb3a62c0787048d7864b3665231c3953be99ee7cb64c8f40081a585443f`.
 #pragma once
 
 #include <exception>
 #include <lua.hpp>
+#include <string>
 #include <string_view>
 
 #include "haylen/lua/ContractValues.hpp"
@@ -25,6 +26,10 @@ class ScriptedComponentKindProvider final : public haylen::ui::ComponentKindProv
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"create", "paint"});
     }
 
     [[nodiscard]] HaylenInstance create(const haylen::ui::ComponentKindClient::Node& options) override {

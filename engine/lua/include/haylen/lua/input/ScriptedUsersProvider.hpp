@@ -1,8 +1,9 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `581a67ade814aebb4fcbc5290570824a706e165cb1149d27b8f017e83384d9e5`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `6af8cbe70132947c594566135b54f72fec53e498f3ef57f9ed5bb568c00de6aa`.
 #pragma once
 
 #include <exception>
 #include <lua.hpp>
+#include <string>
 #include <string_view>
 
 #include "haylen/input/UsersClient.hpp"
@@ -22,6 +23,10 @@ class ScriptedUsersProvider final : public haylen::input::UsersProvider, public 
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"add", "pair", "remove", "getGamepadUser", "isLost"});
     }
 
     std::uint32_t add(const haylen::input::UsersClient::Pairing& pairing, HaylenOwner owner) override {

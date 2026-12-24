@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e5f51d0d6fa34ca17ab8fe4c20fba344cad15fd95eab1efe5f271175d4d09d10`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `7f71b62b358bfccfd4039412e28ecbb1b0126e0136b8fa43ba75961723413b13`.
 #pragma once
 
 #include <array>
@@ -6,6 +6,7 @@
 #include <exception>
 #include <lua.hpp>
 #include <span>
+#include <string>
 #include <string_view>
 
 #include "haylen/lua/ContractValues.hpp"
@@ -28,6 +29,10 @@ class ScriptedClipboardProvider final : public haylen::platform::ClipboardProvid
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"setText", "getText", "readText"});
     }
 
     void setText(std::string_view text, HaylenCallback answer) override {

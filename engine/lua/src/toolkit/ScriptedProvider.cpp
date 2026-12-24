@@ -108,6 +108,15 @@ bool ScriptedProvider::pushMethod(lua_State* L, const char* function) const {
     return true;
 }
 
+std::string ScriptedProvider::findMissing(lua_State*, int) const {
+    return {};
+}
+
+std::string ScriptedProvider::nameMissing(lua_State* L, int index, std::initializer_list<const char*> functions) {
+    const auto missing = std::ranges::find_if(functions, [L, index](const char* function) { return !hasMethod(L, index, function); });
+    return missing == functions.end() ? std::string() : std::format("the function \"{}\"", *missing);
+}
+
 bool ScriptedProvider::hasMethod(lua_State* L, int index, const char* function) {
     const bool given = lua_getfield(L, index, function) == LUA_TFUNCTION;
     lua_pop(L, 1);
@@ -115,7 +124,7 @@ bool ScriptedProvider::hasMethod(lua_State* L, int index, const char* function) 
 }
 
 void ScriptedProvider::failMissing(const char* function) const {
-    throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::format("The table that gives \"{}\" has no function \"{}\". Give the table every function of \"{}\".", serviceName, function, serviceName));
+    throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::format("The table that gives \"{}\" lost its function \"{}\" since it was handed over. Keep every function in the table while the plugin runs.", serviceName, function));
 }
 
 void ScriptedProvider::callMethod(lua_State* L, int arguments, int results) {

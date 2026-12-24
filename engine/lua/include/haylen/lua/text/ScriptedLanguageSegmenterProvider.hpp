@@ -1,9 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f8327dfc0198832eee7e1db9fb5d10bc88960bcc6910c4e19b82fccddff5c672`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d65d7638cbc46d9f794eb3ae9a92c3186fa705dccf1313d3fa83a4f54136e512`.
 #pragma once
 
 #include <cstddef>
 #include <lua.hpp>
 #include <span>
+#include <string>
 #include <string_view>
 
 #include "haylen/lua/ContractValues.hpp"
@@ -25,8 +26,7 @@ class ScriptedLanguageSegmenterProvider final : public haylen::text::LanguageSeg
         return getObject();
     }
 
-    // What the table at the index needs of the functions that belong together and does not give, as a sentence names it, or an empty text for a table that is whole.
-    [[nodiscard]] static std::string_view findMissing(lua_State* L, int index) {
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
         if (!hasMethod(L, index, "segmentScripts") && !hasMethod(L, index, "segmentCharacters") && !hasMethod(L, index, "segmentLines")) {
             return "one of the functions \"segmentScripts\", \"segmentCharacters\" and \"segmentLines\"";
         }

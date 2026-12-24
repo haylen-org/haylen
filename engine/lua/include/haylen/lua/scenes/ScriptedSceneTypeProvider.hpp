@@ -1,7 +1,8 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `47a7fac3bdd59d8a37b48f05818ecd4754ee72907fe8de5584425348711e615f`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `fb185f92eb53070a4fbddd31df640774f0bba212944e696645987662ad761875`.
 #pragma once
 
 #include <lua.hpp>
+#include <string>
 #include <string_view>
 
 #include "haylen/core/ProcessMode.hpp"
@@ -25,8 +26,7 @@ class ScriptedSceneTypeProvider final : public haylen::scenes::SceneTypeProvider
         return getObject();
     }
 
-    // What the table at the index needs of the functions that belong together and does not give, as a sentence names it, or an empty text for a table that is whole.
-    [[nodiscard]] static std::string_view findMissing(lua_State* L, int index) {
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
         if (!hasMethod(L, index, "render") && !hasMethod(L, index, "ui") && !hasMethod(L, index, "update") && !hasMethod(L, index, "enter")) {
             return "one of the functions \"render\", \"ui\", \"update\" and \"enter\"";
         }

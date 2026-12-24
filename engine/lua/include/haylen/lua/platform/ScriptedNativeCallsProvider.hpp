@@ -1,9 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `7882d51aac87aa9a16418a24e137ffe4e02270a7abe5de3f3bf4f234c5952e0f`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `165c4c570b2854d2fa7f67bf2e6e700a04ecaa934b13ebc2c894272dbec03160`.
 #pragma once
 
 #include <cstddef>
 #include <lua.hpp>
 #include <span>
+#include <string>
 #include <string_view>
 
 #include "haylen/core/ContractValues.hpp"
@@ -24,6 +25,10 @@ class ScriptedNativeCallsProvider final : public haylen::platform::NativeCallsPr
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"getPlugins", "dispatch", "cancel", "reportError", "deliver"});
     }
 
     [[nodiscard]] haylen::platform::NativeCallsClient::Plugins getPlugins() override {

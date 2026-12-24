@@ -1,7 +1,8 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `076314a79409cf22e8495dc294a9a3044f64fac60de4f2543c48cb2c70888f25`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b88a898b74adf3826e20aa019d0beeb7c2b37d0e6665eeed8947c09ff31db059`.
 #pragma once
 
 #include <lua.hpp>
+#include <string>
 #include <string_view>
 
 #include "haylen/ai/CurveShapeClient.hpp"
@@ -21,6 +22,10 @@ class ScriptedCurveShapesProvider final : public haylen::ai::CurveShapesProvider
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"add", "remove", "find"});
     }
 
     HaylenHandle add(std::string_view name, haylen::ai::CurveShapeClient entry, HaylenOwner owner) override {

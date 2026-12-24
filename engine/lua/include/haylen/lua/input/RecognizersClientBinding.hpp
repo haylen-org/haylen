@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c0c6ecf08eb71a3de2b4bcf8fa9ca651671a7b72d20e1dd635531727dc882c1a`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `61e1e203854e89799ab1d120b23d049a528bef54bc598d3f48f2027f26c569fb`.
 #pragma once
 
 #include <array>
@@ -6,6 +6,7 @@
 #include <lua.hpp>
 #include <memory>
 #include <span>
+#include <string>
 
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/input/RecognizerClient.hpp"
@@ -116,6 +117,9 @@ class RecognizersClientBinding final {
         }
         if (lua_istable(L, index)) {
             auto provider = std::make_unique<haylen::lua::input::ScriptedRecognizerProvider>();
+            if (const std::string missing = provider->findMissing(L, index); !missing.empty()) {
+                haylen::lua::ContractValues::refuseIncomplete(L, index, "haylen.input.Recognizer", missing);
+            }
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
             storage.keepProvider(std::move(provider));

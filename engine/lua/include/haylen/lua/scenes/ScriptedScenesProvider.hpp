@@ -1,8 +1,9 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `0cdb599b4b7c2f9739f962ad8a12afce33a19b96aaa6d6feb5e38167d9b4e92e`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c32ef5dff6c4b97cc4853a84c430887b63627ed7e527733d5b85163b3f92bbb9`.
 #pragma once
 
 #include <exception>
 #include <lua.hpp>
+#include <string>
 #include <string_view>
 
 #include "haylen/core/Variant.hpp"
@@ -29,6 +30,10 @@ class ScriptedScenesProvider final : public haylen::scenes::ScenesProvider, publ
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"push", "replace", "completeLoad", "failLoad", "setLoadProgress", "pop", "getOwner", "getTree", "getDepth", "isTransitioning", "pushScene", "replaceScene", "makeScene", "lendScene", "describe", "popTo", "preload", "cancelPreload", "isPreloaded", "clear", "getScene", "getLoadingViewOpacity", "makeEffect"});
     }
 
     [[nodiscard]] HaylenHandle push(std::string_view type, const haylen::scenes::ScenesClient::Change& options) override {

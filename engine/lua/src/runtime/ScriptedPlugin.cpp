@@ -239,6 +239,10 @@ void ScriptedPlugin::publish(lua_State* L, int index) {
 
         const std::string name = Stack::read<std::string>(L, -2);
         if (Provided* service = findProvided(name, false)) {
+            if (const std::string missing = service->provider->findMissing(L, lua_gettop(L)); !missing.empty()) {
+                throw std::invalid_argument(std::format("The table that the plugin \"{}\" provides for the service \"{}\" needs {}. Add what it lacks to the table.", pluginId, name, missing));
+            }
+
             service->provider->bindTable(Reference(L, -1));
             service->bound = true;
             lua_pop(L, 1);
@@ -282,6 +286,9 @@ void ScriptedPlugin::wrap(lua_State* L, int index) {
         lua_call(L, 1, 1);
         if (!lua_istable(L, -1)) {
             throw std::invalid_argument(std::format("The wrapper of the service \"{}\" of the plugin \"{}\" returns a {}, not the table of the wrapper.", name, pluginId, luaL_typename(L, -1)));
+        }
+        if (const std::string missing = service->provider->findMissing(L, lua_gettop(L)); !missing.empty()) {
+            throw std::invalid_argument(std::format("The table that the plugin \"{}\" puts in front of the service \"{}\" needs {}. Add what it lacks to the table, or hand it to the provider inside.", pluginId, name, missing));
         }
 
         service->provider->bindTable(Reference(L, -1));

@@ -1,8 +1,9 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `078f22f2a52bff669849070c72153627786f5185700f3f2daef0ebacd572af8d`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `4890ade35c069a645d51a7393d071839cf40d0b73cfad3024104426f67379246`.
 #pragma once
 
 #include <exception>
 #include <lua.hpp>
+#include <string>
 #include <string_view>
 
 #include "haylen/lua/ContractValues.hpp"
@@ -21,6 +22,10 @@ class ScriptedBackgroundAudioProvider final : public haylen::platform::Backgroun
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"isDeclared", "setEnabled"});
     }
 
     [[nodiscard]] bool isDeclared() noexcept override {

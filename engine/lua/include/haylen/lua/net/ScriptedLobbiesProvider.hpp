@@ -1,10 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `6876297c1271bc9540604df3eae43f047d158e0804b18eb3073a74747c61b87e`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ac4ae0de6dbe468641f0e46d86ab869cd0ef4859115085db3fda7bfe6042a310`.
 #pragma once
 
 #include <cstddef>
 #include <lua.hpp>
 #include <memory>
 #include <span>
+#include <string>
 #include <string_view>
 
 #include "haylen/core/ContractValues.hpp"
@@ -32,6 +33,10 @@ class ScriptedLobbiesProvider final : public haylen::net::LobbiesProvider, publi
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"connect", "openServer"});
     }
 
     [[nodiscard]] haylen::net::LobbyConnectionClient connect(std::string_view name, haylen::net::PeerClient peer, const haylen::net::LobbiesClient::ConnectOptions& options) override {
@@ -131,6 +136,9 @@ class ScriptedLobbiesProvider final : public haylen::net::LobbiesProvider, publi
         }
         if (lua_istable(L, index)) {
             auto provider = std::make_unique<haylen::lua::net::ScriptedLobbyConnectionProvider>();
+            if (const std::string missing = provider->findMissing(L, index); !missing.empty()) {
+                haylen::lua::ContractValues::refuseIncomplete(L, index, "haylen.net.LobbyConnection", missing);
+            }
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
             storage.keepUntilRelease(std::move(provider));
@@ -147,6 +155,9 @@ class ScriptedLobbiesProvider final : public haylen::net::LobbiesProvider, publi
         }
         if (lua_istable(L, index)) {
             auto provider = std::make_unique<haylen::lua::net::ScriptedLobbyServerProvider>();
+            if (const std::string missing = provider->findMissing(L, index); !missing.empty()) {
+                haylen::lua::ContractValues::refuseIncomplete(L, index, "haylen.net.LobbyServer", missing);
+            }
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
             storage.keepUntilRelease(std::move(provider));

@@ -1,7 +1,8 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d33f2aaa94781039b2b22d614335af5b4c2ea06d4bd5a167f51b9eaabb5de0bc`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `569818731ee2bb50896342f51ae967918e26fd6d79d66ca3f08ac99b937081d2`.
 #pragma once
 
 #include <lua.hpp>
+#include <string>
 #include <string_view>
 
 #include "haylen/input/PlaybacksClient.hpp"
@@ -21,6 +22,10 @@ class ScriptedPlaybacksProvider final : public haylen::input::PlaybacksProvider,
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"create", "release", "getState", "getMask", "advance", "seek"});
     }
 
     [[nodiscard]] HaylenHandle create(HaylenHandle recording, HaylenOwner owner, const haylen::input::PlaybacksClient::Options& options) override {

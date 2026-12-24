@@ -1,9 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `6b25f17de3bdb3dd14cf594a7122ee07902271164e083b5ae0c31f6110e2999e`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `5bab88f402d4cfd7eda390801d388c5875ebd0780f42fea4df533d9ab9ee6861`.
 #pragma once
 
 #include <cstddef>
 #include <lua.hpp>
 #include <span>
+#include <string>
 #include <string_view>
 
 #include "haylen/conversation/ConversationsClient.hpp"
@@ -26,6 +27,10 @@ class ScriptedConversationsProvider final : public haylen::conversation::Convers
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"create", "restore", "release", "getLine", "getChoices", "isFinished", "getNodeName", "getVisits", "advance", "choose", "refreshChoices", "getVariable", "setVariable", "takeCommands", "save"});
     }
 
     [[nodiscard]] HaylenHandle create(std::string_view document, std::string_view node, HaylenOwner owner, const haylen::conversation::ConversationsClient::Options& options) override {

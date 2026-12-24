@@ -1,9 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `94963e309111d8ffcb326777ccf69150397c906e2d28cf1f9a3c0903eeaf198b`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `4fc537d26c8508d42d5f9c3b1ae68461dde19c7b271b23bc26380412960855d1`.
 #pragma once
 
 #include <exception>
 #include <lua.hpp>
 #include <memory>
+#include <string>
 #include <string_view>
 
 #include "haylen/lua/ContractValues.hpp"
@@ -27,6 +28,10 @@ class ScriptedSessionProvider final : public haylen::net::SessionProvider, publi
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"addPeer", "getPort", "getCertificateHash", "getTokenData", "connect", "signal", "receive"});
     }
 
     [[nodiscard]] haylen::net::PeerClient addPeer() override {
@@ -122,9 +127,9 @@ class ScriptedSessionProvider final : public haylen::net::SessionProvider, publi
         if (isBound()) {
             try {
                 // clang-format off
-                runMethod("release", [&](lua_State* L) {
+                static_cast<void>(tryMethod("release", [&](lua_State* L) {
                     callMethod(L, 0, 0);
-                });
+                }));
                 // clang-format on
             } catch (const std::exception& failure) {
                 reportFailure(failure);
@@ -146,6 +151,9 @@ class ScriptedSessionProvider final : public haylen::net::SessionProvider, publi
         }
         if (lua_istable(L, index)) {
             auto provider = std::make_unique<haylen::lua::net::ScriptedPeerProvider>();
+            if (const std::string missing = provider->findMissing(L, index); !missing.empty()) {
+                haylen::lua::ContractValues::refuseIncomplete(L, index, "haylen.net.Peer", missing);
+            }
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
             storage.keepUntilRelease(std::move(provider));

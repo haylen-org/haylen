@@ -1,8 +1,9 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `6fb99f2f932c5f07f311bf65574ae44c3a6cf5d61bf1ecb4be30f44216a20722`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `45e8fa19531b07a7963973272d372601688aa5c0b3c2168c01a1a06c0cd9c865`.
 #pragma once
 
 #include <exception>
 #include <lua.hpp>
+#include <string>
 #include <string_view>
 
 #include "haylen/lua/ContractValues.hpp"
@@ -150,9 +151,9 @@ class ScriptedNativeViewContentProvider final : public haylen::platform::NativeV
         if (isBound()) {
             try {
                 // clang-format off
-                runMethod("release", [&](lua_State* L) {
+                static_cast<void>(tryMethod("release", [&](lua_State* L) {
                     callMethod(L, 0, 0);
-                });
+                }));
                 // clang-format on
             } catch (const std::exception& failure) {
                 reportFailure(failure);

@@ -1,10 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `7dcd97846187ffdbe30341e04fdcf57ed71e2d59148ca5d7dc64f3fe1e00f27e`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `5d5e1316c705cc8c3840d84b6dd5d71f101850cabf7a0da4fec3db4c62dfb4a8`.
 #pragma once
 
 #include <cstddef>
 #include <exception>
 #include <lua.hpp>
 #include <span>
+#include <string>
 #include <string_view>
 
 #include "haylen/core/ContractValues.hpp"
@@ -27,6 +28,10 @@ class ScriptedSessionProvider final : public haylen::xr::SessionProvider, public
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"getState", "beginFrame", "getView", "getTarget", "addLayer", "updateLayer", "getLayerTarget", "removeLayer", "locate", "getBoundsCount", "getBoundsPoint", "getInputCount", "getInputSource", "getInputProfile", "pulse", "requestModels", "getModelCount", "getModel", "getModelData", "getModelNodeName", "getModelNode", "getActionCount", "getActionName", "getActionState", "getFeatureCount", "getFeature", "getBlendModeCount", "getOfferedBlendMode", "getBlendMode", "setBlendMode", "addAnchor", "removeAnchor", "addHitTest", "removeHitTest", "getNative", "endFrame", "getFrameRateCount", "getOfferedFrameRate", "getFrameRate", "requestFrameRate", "requestViewScale", "getFoveation", "setFoveation", "setDepthRange", "close"});
     }
 
     [[nodiscard]] haylen::xr::SessionClient::State getState() noexcept override {
@@ -585,9 +590,9 @@ class ScriptedSessionProvider final : public haylen::xr::SessionProvider, public
         if (isBound()) {
             try {
                 // clang-format off
-                runMethod("release", [&](lua_State* L) {
+                static_cast<void>(tryMethod("release", [&](lua_State* L) {
                     callMethod(L, 0, 0);
-                });
+                }));
                 // clang-format on
             } catch (const std::exception& failure) {
                 reportFailure(failure);

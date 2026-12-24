@@ -1,7 +1,8 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `739f233fe1dc86963e8dcd56077c13aa9663bebf97d268366ae7a2d2b95241d7`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `85cf23ebea495c96b8ad1d5e2b0c6ea189d5510cca538cf46a98129f47787fbe`.
 #pragma once
 
 #include <lua.hpp>
+#include <string>
 #include <string_view>
 
 #include "haylen/core/EventsClient.hpp"
@@ -21,6 +22,10 @@ class ScriptedEventsProvider final : public haylen::core::EventsProvider, public
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"listen", "emit", "consume"});
     }
 
     void listen(std::uint32_t type, HaylenCallback listener, const haylen::core::EventsClient::ListenOptions& options) override {

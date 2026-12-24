@@ -1,9 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `725cf6659df8272770dd250416562f3501b8a2f19e699195b59c91a4d0baa8f0`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `66d1f17018e293a1749f14abf06322ee107278b338f1a13677e3b6c5f4a42760`.
 #pragma once
 
 #include <array>
 #include <lua.hpp>
 #include <memory>
+#include <string>
 
 #include "haylen/core/Variant.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -274,6 +275,9 @@ class GuisClientBinding final {
         }
         if (lua_istable(L, index)) {
             auto provider = std::make_unique<haylen::lua::ui::ScriptedGuiAnchorProvider>();
+            if (const std::string missing = provider->findMissing(L, index); !missing.empty()) {
+                haylen::lua::ContractValues::refuseIncomplete(L, index, "haylen.ui.GuiAnchor", missing);
+            }
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
             storage.keepProvider(std::move(provider));

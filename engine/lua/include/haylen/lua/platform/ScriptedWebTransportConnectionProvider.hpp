@@ -1,8 +1,9 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `07dbcd40aace632fdf0ca672e64ca93144cb81e656e0e0a17754f2a190de2a12`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `557489ef5a6fb26dd8ab41d578e558a99413f04831312aaf745e54b6bab35e83`.
 #pragma once
 
 #include <exception>
 #include <lua.hpp>
+#include <string>
 #include <string_view>
 
 #include "haylen/lua/ContractValues.hpp"
@@ -21,6 +22,10 @@ class ScriptedWebTransportConnectionProvider final : public haylen::platform::We
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"openStream", "write", "finishStream", "resetStream", "sendDatagram", "getBufferedAmount", "close"});
     }
 
     [[nodiscard]] std::int64_t openStream(bool bidirectional) override {
@@ -106,9 +111,9 @@ class ScriptedWebTransportConnectionProvider final : public haylen::platform::We
         if (isBound()) {
             try {
                 // clang-format off
-                runMethod("release", [&](lua_State* L) {
+                static_cast<void>(tryMethod("release", [&](lua_State* L) {
                     callMethod(L, 0, 0);
-                });
+                }));
                 // clang-format on
             } catch (const std::exception& failure) {
                 reportFailure(failure);

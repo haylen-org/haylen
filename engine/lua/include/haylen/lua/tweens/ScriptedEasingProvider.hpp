@@ -1,8 +1,9 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `bd746cb6298ee19c72f06dae2b2559570d827ca1e2ea10eece56b9324c218fca`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b21dad8468168d79204f6eb86e09e90fc70a41777596fae93ef795a9216c3f3a`.
 #pragma once
 
 #include <exception>
 #include <lua.hpp>
+#include <string>
 #include <string_view>
 
 #include "haylen/lua/ContractValues.hpp"
@@ -21,6 +22,10 @@ class ScriptedEasingProvider final : public haylen::tweens::EasingProvider, publ
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"apply"});
     }
 
     [[nodiscard]] float apply(float progress) noexcept override {

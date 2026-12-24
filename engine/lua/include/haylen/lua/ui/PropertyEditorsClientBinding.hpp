@@ -1,9 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a9fac8feca1f1cd1a34a48c2dc48b7612e93005b7575cd690078c7eac9d16478`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `312247019b0badcc22a405367fd57635f40fd37a61bff6dc247bbf5050d7b9b9`.
 #pragma once
 
 #include <array>
 #include <lua.hpp>
 #include <memory>
+#include <string>
 
 #include "haylen/core/Variant.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -68,6 +69,9 @@ class PropertyEditorsClientBinding final {
         }
         if (lua_istable(L, index)) {
             auto provider = std::make_unique<haylen::lua::ui::ScriptedPropertyEditorProvider>();
+            if (const std::string missing = provider->findMissing(L, index); !missing.empty()) {
+                haylen::lua::ContractValues::refuseIncomplete(L, index, "haylen.ui.PropertyEditor", missing);
+            }
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
             storage.keepProvider(std::move(provider));

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `416f74218125c965d50867b0d861812204f1287523e4a40bb567a9f2346320cd`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8718aee315681e0f898fc099b311c909856d8e9492c63cd748c295d3fd6ef7e9`.
 #pragma once
 
 #include <array>
@@ -6,6 +6,7 @@
 #include <exception>
 #include <lua.hpp>
 #include <span>
+#include <string>
 #include <string_view>
 
 #include "haylen/core/ContractValues.hpp"
@@ -31,6 +32,10 @@ class ScriptedDeviceScreenProvider final : public haylen::platform::DeviceScreen
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"getSafeAreaInsets", "getOrientation", "lockOrientation", "setStatusBar", "getStatusBarHeight", "setSystemGestures", "getFold", "getCutouts", "isRound", "getAmbient"});
     }
 
     [[nodiscard]] haylen::platform::EdgeInsets getSafeAreaInsets() noexcept override {

@@ -1,8 +1,9 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `2b7dd0e21246bdfca8c95dd2e01994312d2444c542b4e6abd72809b347572827`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `41b6bba42af379161fe077af445dcc952f2a7ea1aa2277df78f98c92a27f18ed`.
 #pragma once
 
 #include <exception>
 #include <lua.hpp>
+#include <string>
 #include <string_view>
 
 #include "haylen/debug/DebugDrawClient.hpp"
@@ -24,6 +25,10 @@ class ScriptedDrawingsProvider final : public haylen::debug::DrawingsProvider, p
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"add", "remove", "enable", "disable", "isEnabled", "toggle", "draw", "drawLabel"});
     }
 
     HaylenHandle add(std::string_view name, haylen::debug::DrawerClient drawer, HaylenOwner owner) override {

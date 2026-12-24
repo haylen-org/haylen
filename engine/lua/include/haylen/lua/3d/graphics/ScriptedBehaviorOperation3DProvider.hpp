@@ -1,10 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ad5b88e33e5703800334343d50cbfd98dc5f7c36377b69f079f83bc0818b3cd2`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `209cdefc5eba4eda0c94fdbb9584c09700a2310d046d234e0e553cf4cc6a9bff`.
 #pragma once
 
 #include <cstddef>
 #include <exception>
 #include <lua.hpp>
 #include <span>
+#include <string>
 #include <string_view>
 
 #include "haylen/3d/graphics/BehaviorCall3DClient.hpp"
@@ -27,8 +28,10 @@ class ScriptedBehaviorOperation3DProvider final : public haylen::graphics3d::Beh
         return getObject();
     }
 
-    // What the table at the index needs of the functions that belong together and does not give, as a sentence names it, or an empty text for a table that is whole.
-    [[nodiscard]] static std::string_view findMissing(lua_State* L, int index) {
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        if (std::string missing = nameMissing(L, index, {"create"}); !missing.empty()) {
+            return missing;
+        }
         if (!hasMethod(L, index, "evaluate") && !hasMethod(L, index, "activate")) {
             return "one of the functions \"evaluate\" and \"activate\"";
         }

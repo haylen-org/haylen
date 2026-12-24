@@ -1,8 +1,9 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `06be28e215513aa797bc9676a5e965f70eeefe383822f0f663a60b7575df1dbe`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `78e50280c1f8dd4715138c3a34dfe243eabd756a5b26c2832a1b92c538e7ef3a`.
 #pragma once
 
 #include <lua.hpp>
 #include <memory>
+#include <string>
 #include <string_view>
 
 #include "haylen/core/Variant.hpp"
@@ -26,6 +27,10 @@ class ScriptedMotionFactoryProvider final : public haylen::tweens::MotionFactory
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"make"});
     }
 
     [[nodiscard]] haylen::tweens::MotionClient make(const haylen::core::Variant& parameters) override {
@@ -54,6 +59,9 @@ class ScriptedMotionFactoryProvider final : public haylen::tweens::MotionFactory
         }
         if (lua_istable(L, index)) {
             auto provider = std::make_unique<haylen::lua::tweens::ScriptedMotionProvider>();
+            if (const std::string missing = provider->findMissing(L, index); !missing.empty()) {
+                haylen::lua::ContractValues::refuseIncomplete(L, index, "haylen.tweens.Motion", missing);
+            }
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
             storage.keepUntilRelease(std::move(provider));

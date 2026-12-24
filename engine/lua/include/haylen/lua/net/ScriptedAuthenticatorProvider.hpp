@@ -1,8 +1,9 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f7ea98894c4f47b87f754d220e426b82e4ad7626542039c76f32689a964f62ac`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `85faa1b1760aa675b8cd502015e242db2eef9bdf2b6f45928b34ab31c3cf6c0c`.
 #pragma once
 
 #include <array>
 #include <lua.hpp>
+#include <string>
 #include <string_view>
 
 #include "haylen/core/Variant.hpp"
@@ -24,6 +25,10 @@ class ScriptedAuthenticatorProvider final : public haylen::net::AuthenticatorPro
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"signIn", "signOut"});
     }
 
     void signIn(const haylen::core::Variant& options, HaylenCallback done) override {

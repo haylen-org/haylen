@@ -1,7 +1,8 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `9a808cb95ed266c60c9a7334eba9940c8010d1ff6b00f88710b02133d31291a4`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d8b31c905edda897ce270a60f036214c5f208000669d8df3bbad3eea7978014c`.
 #pragma once
 
 #include <lua.hpp>
+#include <string>
 #include <string_view>
 
 #include "haylen/debug/WindowClient.hpp"
@@ -21,6 +22,10 @@ class ScriptedWindowsProvider final : public haylen::debug::WindowsProvider, pub
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"add", "remove"});
     }
 
     HaylenHandle add(haylen::debug::WindowClient window, HaylenOwner owner) override {

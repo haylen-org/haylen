@@ -1,10 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `dee0f6808c8184cf4ed624c634c39e3c57c90c83014627076317ffe0ce781014`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f6ffe9025d2e6e90e81313faa390a3ff1ae638639a0257e6f287bb1ce6e30c8a`.
 #pragma once
 
 #include <cstddef>
 #include <lua.hpp>
 #include <memory>
 #include <span>
+#include <string>
 #include <string_view>
 
 #include "haylen/core/ContractValues.hpp"
@@ -28,6 +29,10 @@ class ScriptedWebTransportsProvider final : public haylen::platform::WebTranspor
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"open"});
     }
 
     [[nodiscard]] haylen::platform::WebTransportConnectionClient open(const haylen::platform::WebTransportsClient::Request& request, HaylenCallback events) override {
@@ -100,6 +105,9 @@ class ScriptedWebTransportsProvider final : public haylen::platform::WebTranspor
         }
         if (lua_istable(L, index)) {
             auto provider = std::make_unique<haylen::lua::platform::ScriptedWebTransportConnectionProvider>();
+            if (const std::string missing = provider->findMissing(L, index); !missing.empty()) {
+                haylen::lua::ContractValues::refuseIncomplete(L, index, "haylen.platform.WebTransportConnection", missing);
+            }
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
             storage.keepUntilRelease(std::move(provider));

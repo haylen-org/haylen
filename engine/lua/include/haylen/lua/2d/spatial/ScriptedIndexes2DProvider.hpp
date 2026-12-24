@@ -1,9 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `0e14a3f73efd07cab6e030f96afd490d99bb4d3fe017a362b097dc9925ade870`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8e382f163055349494c6a608098b75d642385530e835aa79338a74b8ec2d2972`.
 #pragma once
 
 #include <cstddef>
 #include <lua.hpp>
 #include <span>
+#include <string>
 #include <string_view>
 
 #include "haylen/2d/spatial/Indexes2DClient.hpp"
@@ -25,6 +26,10 @@ class ScriptedIndexes2DProvider final : public haylen::spatial2d::Indexes2DProvi
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"create", "release", "set", "setAll", "setCircle", "removeEntry", "clear", "build", "getCount", "query", "queryCircle", "queryPoint", "raycast", "nearest"});
     }
 
     [[nodiscard]] HaylenHandle create(HaylenOwner owner, const haylen::spatial2d::Indexes2DClient::Options& options) override {

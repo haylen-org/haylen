@@ -79,7 +79,7 @@ class LuaProviderWriter:
     def provider(self, context: str, category: str, holder: dict[str, Any], refusals: dict[str, str]) -> str:
         name = holder["name"]
         values = LuaValues(self.description, refusals, lasting=True)
-        values.uses |= {"<string_view>", '"haylen/lua/ScriptedProvider.hpp"', f'"haylen/{ContractNames.folder(context)}/{ContractNames.provider(name)}.hpp"'}
+        values.uses |= {"<string>", "<string_view>", '"haylen/lua/ScriptedProvider.hpp"', f'"haylen/{ContractNames.folder(context)}/{ContractNames.provider(name)}.hpp"'}
         provider = f"haylen::{context}::{ContractNames.provider(name)}"
         functions = holder.get("functions", [])
         kept_results = any(self.keeps_result(context, name, function, values) for function in functions)
@@ -113,7 +113,7 @@ class LuaProviderWriter:
             "    [[nodiscard]] HaylenObject getProvidedObject() noexcept override {",
             "        return getObject();",
             "    }",
-            *LuaProviderWriter.group_lines(holder),
+            *LuaProviderWriter.missing_lines(holder),
             *body,
         ]
         private = [*[line for name in sorted(failures) for line in ("", *failures[name])], *values.helper_lines("    ")]
@@ -134,16 +134,18 @@ class LuaProviderWriter:
         return "\n".join(lines) + "\n"
 
     @staticmethod
-    def group_lines(holder: dict[str, Any]) -> list[str]:
-        """The function that names what a table does not give of the lists `requiresOne` and `together` of its interface, for an interface that has one."""
+    def missing_lines(holder: dict[str, Any]) -> list[str]:
+        """The function that names what a table does not give of the functions that it may not leave out and of the lists `requiresOne` and `together`, for a service or an interface that needs any."""
+        required = [function["name"] for function in holder.get("functions", []) if "optional" not in function and not LuaValues.lets_go(function)]
         groups = [(key, group) for key in ("requiresOne", "together") for group in holder.get(key, [])]
-        if not groups:
+        if not required and not groups:
             return []
-        lines = [
-            "",
-            "    // What the table at the index needs of the functions that belong together and does not give, as a sentence names it, or an empty text for a table that is whole.",
-            "    [[nodiscard]] static std::string_view findMissing(lua_State* L, int index) {",
-        ]
+        lines = ["", "    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {"]
+        named = f"nameMissing(L, index, {{{', '.join(LuaValues.literal(name) for name in required)}}})"
+        if not groups:
+            return [*lines, f"        return {named};", "    }"]
+        if required:
+            lines += [f"        if (std::string missing = {named}; !missing.empty()) {{", "            return missing;", "        }"]
         for key, group in groups:
             tests = [f'hasMethod(L, index, "{name}")' for name in group]
             if key == "requiresOne":
@@ -246,11 +248,13 @@ class LuaProviderWriter:
             base = f"haylen::{context}::{ContractNames.provider(owner)}::{name}({', '.join(parameter['name'] for parameter in function['parameters'])})"
             leaving = [f"    return {base};"] if returned is not None else [f"    {base};"]
             run = ["// clang-format off", f'const bool given = tryMethod("{name}", [&](lua_State* L) {{', *body, "});", "// clang-format on", "if (!given) {", *leaving, "}"]
+        elif LuaValues.lets_go(function):
+            run = ["// clang-format off", f'static_cast<void>(tryMethod("{name}", [&](lua_State* L) {{', *body, "}));", "// clang-format on"]
         else:
             run = ["// clang-format off", f'runMethod("{name}", [&](lua_State* L) {{', *body, "});", "// clang-format on"]
         lines = [head]
         indent = "        "
-        releases = name == "release" and not function["parameters"]
+        releases = LuaValues.lets_go(function)
         if releases:
             lines.append(f"{indent}if (isBound()) {{")
             indent += "    "

@@ -1,7 +1,8 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b6bc2a5882b9c4a5fa1de469e240dc644c5e4038d5dca5a505a5a7797a5a6d20`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `7d038efafe9adcc96e65494ff34e0d1a341315d34ef7e39396ab06fe4f8dda3d`.
 #pragma once
 
 #include <lua.hpp>
+#include <string>
 #include <string_view>
 
 #include "haylen/input/VirtualGamepadProvider.hpp"
@@ -20,6 +21,10 @@ class ScriptedVirtualGamepadProvider final : public haylen::input::VirtualGamepa
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"rumble"});
     }
 
     void rumble(float low, float high, float seconds) override {

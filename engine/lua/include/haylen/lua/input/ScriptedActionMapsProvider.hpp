@@ -1,9 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `78ddea8321c9c86db57f8d7ac2d92b523bf8f231da468f102184da6a6703afb5`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e565214683eb0c81880e0171d96cc814f205c8a625f2a99bec089e6ab6c37394`.
 #pragma once
 
 #include <cstddef>
 #include <lua.hpp>
 #include <span>
+#include <string>
 #include <string_view>
 
 #include "haylen/core/ContractValues.hpp"
@@ -28,6 +29,10 @@ class ScriptedActionMapsProvider final : public haylen::input::ActionMapsProvide
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"create", "fromUser", "fromInstance", "getInstance", "release", "setDevices", "getDevices", "load", "loadFile", "save", "define", "getDefinition", "remove", "clear", "getNames", "setContext", "removeContext", "getContexts", "setDirections", "getDirections", "setFacing", "getFacing", "freeze", "thaw", "isFrozen", "setPressThreshold", "getPressThreshold", "getAction", "readActions", "readStepButtons", "consumePress", "play", "stop", "listen"});
     }
 
     [[nodiscard]] HaylenHandle create(HaylenOwner owner, const haylen::input::ActionMapsClient::Devices& options) override {

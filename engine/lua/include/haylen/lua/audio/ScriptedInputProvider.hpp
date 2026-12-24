@@ -1,8 +1,9 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `4c703e048adb67e5f48192bb0429260df642ffa47bbc7b9a7f26c839099faeba`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `058f90f9bd51a280ea5587137c6d7b0e16ebe1f7868dfe3d0874d70b73c9e91e`.
 #pragma once
 
 #include <lua.hpp>
 #include <memory>
+#include <string>
 #include <string_view>
 
 #include "haylen/audio/InputClient.hpp"
@@ -26,6 +27,10 @@ class ScriptedInputProvider final : public haylen::audio::InputProvider, public 
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"open"});
     }
 
     [[nodiscard]] haylen::audio::RecordingClient open(const haylen::audio::InputClient::Request& request, haylen::audio::SinkClient sink) override {
@@ -66,6 +71,9 @@ class ScriptedInputProvider final : public haylen::audio::InputProvider, public 
         }
         if (lua_istable(L, index)) {
             auto provider = std::make_unique<haylen::lua::audio::ScriptedRecordingProvider>();
+            if (const std::string missing = provider->findMissing(L, index); !missing.empty()) {
+                haylen::lua::ContractValues::refuseIncomplete(L, index, "haylen.audio.Recording", missing);
+            }
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
             storage.keepUntilRelease(std::move(provider));

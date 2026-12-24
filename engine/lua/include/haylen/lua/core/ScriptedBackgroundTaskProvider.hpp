@@ -1,7 +1,8 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `54054f1d771b555c27d16a0cbaa9f1d31a6139c85a7af2868dd15e0b95abde36`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f15b2a8a8e316f67a86f83630f254926663c4274d0dbaf323fa8ed490e60cde0`.
 #pragma once
 
 #include <lua.hpp>
+#include <string>
 #include <string_view>
 
 #include "haylen/core/BackgroundTaskProvider.hpp"
@@ -20,6 +21,10 @@ class ScriptedBackgroundTaskProvider final : public haylen::core::BackgroundTask
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"finish"});
     }
 
     void finish(bool succeeded) override {

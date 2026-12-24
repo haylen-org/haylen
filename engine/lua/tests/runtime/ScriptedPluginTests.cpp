@@ -244,6 +244,26 @@ TEST_F(ScriptedPluginTest, ProvidesAServiceOfTheContractThatItsManifestDeclares)
                 return had
             end
 
+            function Preferences:has(key)
+                return self.values[key] ~= nil
+            end
+
+            function Preferences:getValues()
+                return '{}'
+            end
+
+            function Preferences:clear()
+                self.values = {}
+            end
+
+            function Preferences:isDirty()
+                return false
+            end
+
+            function Preferences:save() end
+
+            function Preferences:load() end
+
             return {provides = {['haylen.storage.Preferences'] = Preferences}}
         )"},
         {"source/main.lua", ""},
@@ -270,14 +290,14 @@ TEST_F(ScriptedPluginTest, WrapsAServiceOfTheContractAndCallsTheProviderInsideIt
 
             Counter.wraps = {
                 ['haylen.storage.Preferences'] = function(inner)
-                    return {
-                        get = function(_, key) return inner:get(key) end,
+                    return setmetatable({
                         set = function(_, key, value)
                             writes = (writes or 0) + 1
                             inner:set(key, value)
                         end,
-                        remove = function(_, key) return inner:remove(key) end,
-                    }
+                    }, {__index = function(_, name)
+                        return function(_, ...) return inner[name](inner, ...) end
+                    end})
                 end,
             }
 
@@ -574,6 +594,10 @@ TEST_F(ScriptedPluginTest, AnswersAFailedCallOfTheContractWithTheCodeOfItsPromis
             local async = require('async')
             local Lobbies = {}
 
+            function Lobbies:hostLobby() end
+
+            function Lobbies:joinLobby() end
+
             function Lobbies:findLobbies(filter)
                 return async.promise(function()
                     async.sleep(1):await()
@@ -601,7 +625,7 @@ TEST_F(ScriptedPluginTest, AnswersAFailedCallOfTheContractWithTheCodeOfItsPromis
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
-// The motions that a table of a script gives belong to their tweens, so each one leaves with its tween while the one of a tween that plays on stays.
+// The motions that a table of a script gives belong to their tweens, so each one leaves with its tween while the one of a tween that plays on stays. Every second one has no function `release`, which a table may leave out.
 TEST_F(ScriptedPluginTest, LetsGoOfTheObjectsOfItsTablesAsTheyAreReleased) {
     // clang-format off
     test::LuaFixture fixture({
@@ -624,8 +648,10 @@ TEST_F(ScriptedPluginTest, LetsGoOfTheObjectsOfItsTablesAsTheyAreReleased) {
                     return math.abs(to - from)
                 end
 
-                function spring:release()
-                    released = released + 1
+                if made % 2 == 0 then
+                    function spring:release()
+                        released = released + 1
+                    end
                 end
 
                 made = made + 1
@@ -657,7 +683,7 @@ TEST_F(ScriptedPluginTest, LetsGoOfTheObjectsOfItsTablesAsTheyAreReleased) {
     // clang-format on
     fixture.frames(8, 0.125);
     ASSERT_EQ(fixture.engine().getError(), nullptr);
-    EXPECT_EQ(fixture.lua("return made .. ' ' .. released .. ' ' .. countKept()"), "41 40 1");
+    EXPECT_EQ(fixture.lua("return made .. ' ' .. released .. ' ' .. countKept()"), "41 20 1");
     EXPECT_EQ(fixture.lua("return tostring(long.x > 0)"), "true");
 }
 
@@ -673,7 +699,7 @@ TEST_F(ScriptedPluginTest, RefusesAFileWithoutATableAServiceNamedAfterAnotherPlu
     expectRefusals(cases);
 }
 
-// A service of the contract needs its declaration in the manifest of the plugin, its table in the plugin file and functions that run on the frame thread, and a contribution needs a registry.
+// A service of the contract needs its declaration in the manifest of the plugin, its table in the plugin file with every function that it calls and functions that run on the frame thread, and a contribution needs a registry and the functions of its interface.
 TEST_F(ScriptedPluginTest, RefusesServicesOfTheContractThatItCannotGive) {
     std::map<std::string, std::string> withMemory = package("return {}");
     withMemory["plugins/maps/plugin.json"] = R"({"contract": 1, "id": "maps", "version": "1.0.0", "platforms": ["ios"], "parts": {"lua": {"provides": ["haylen.core.Memory"]}}})";
@@ -682,12 +708,20 @@ TEST_F(ScriptedPluginTest, RefusesServicesOfTheContractThatItCannotGive) {
     std::map<std::string, std::string> withoutTable = package("return {}");
     withoutTable["haylen.json"] = R"({"name": "Test App", "identifier": "com.haylen.app.tests", "plugins": {"atlas": {}, "maps": {}}, "engine": {"choose": {"haylen.storage.Preferences": "maps"}}})";
     withoutTable["plugins/maps/plugin.json"] = R"({"contract": 1, "id": "maps", "version": "1.0.0", "platforms": ["ios"], "parts": {"lua": {"provides": ["haylen.storage.Preferences"]}}})";
+    std::map<std::string, std::string> withoutFunctions = withoutTable;
+    withoutFunctions["plugins/maps/source/plugin.lua"] = "return {provides = {['haylen.storage.Preferences'] = {get = function() return 'null' end}}}";
+    std::map<std::string, std::string> withoutJoin = package("return {contributes = {['haylen.net.Matchmakers'] = {{name = 'maps.Lobbies', matchmaker = {hostLobby = function() end, findLobbies = function() end}}}}}");
+    withoutJoin["plugins/maps/plugin.json"] = R"({"contract": 1, "id": "maps", "version": "1.0.0", "platforms": ["ios"], "parts": {"lua": {"contributes": ["haylen.net.Matchmakers"]}}})";
+    // clang-format off
     const Refusal cases[] = {
+        {withoutFunctions, "The table that the plugin \"maps\" provides for the service \"haylen.storage.Preferences\" needs the function \"set\". Add what it lacks to the table."},
+        {withoutJoin, "The table of an object \"haylen.net.Matchmaker\" needs the function \"joinLobby\". Add what it lacks to the table."},
         {withMemory, "The plugin \"maps\" declares the service \"haylen.core.Memory\" in \"parts.lua.provides\" of its \"plugin.json\". The service \"haylen.core.Memory\" stays out of Lua."},
         {withoutTable, "while the \"provides\" of its plugin file gives nothing for it."},
         {withoutRegistry, "The plugin \"maps\" declares \"haylen.storage.Preferences\" in \"parts.lua.contributes\" of its \"plugin.json\", which is no registry of the plugin contract"},
         {package("return {provides = {['haylen.storage.Preferences'] = {}}}"), "The plugin \"maps\" provides the service \"haylen.storage.Preferences\" of the engine, which \"parts.lua.provides\" of its \"plugin.json\" does not declare."},
     };
+    // clang-format on
 
     expectRefusals(cases);
 }

@@ -1,7 +1,8 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `119ecab81290c3d80649edc5e448b1037997f907b2ea4ec33c3cac2490d0b626`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c580a52ff31012fa0236e19d69b99718f4bf060dad7309f7004ec5ffea686171`.
 #pragma once
 
 #include <lua.hpp>
+#include <string>
 #include <string_view>
 
 #include "haylen/lua/ContractValues.hpp"
@@ -21,6 +22,10 @@ class ScriptedNativeViewMakersProvider final : public haylen::platform::NativeVi
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"add", "remove"});
     }
 
     HaylenHandle add(std::string_view plugin, std::string_view view, haylen::platform::NativeViewMakerClient maker, HaylenOwner owner) override {

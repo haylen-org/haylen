@@ -206,7 +206,7 @@ class ContractValues final {
     // Raises the error of a value that is neither the client of an interface nor a table that implements it, and so never returns. The refusal is the sentence that says why no table implements the interface, or empty for one that tables implement.
     static int refuseObject(lua_State* L, int index, std::string_view interfaceName, std::string_view refusal = {});
 
-    // Raises the error of a table that implements an interface without the functions that belong together, which `missing` names as `findMissing` of its provider does, and so never returns.
+    // Raises the error of a table that implements an interface without a function that it needs, which `missing` names as `findMissing` of its provider does, and so never returns.
     static int refuseIncomplete(lua_State* L, int index, std::string_view interfaceName, std::string_view missing);
 
   private:

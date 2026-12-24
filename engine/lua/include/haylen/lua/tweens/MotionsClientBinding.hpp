@@ -1,9 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `14fae8b93e069c02de01a99c6aba5337482b7f9c7164cc6dd359d661fe2d84a9`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `7a7ac1c351a19fef70ab108d1416dad6d55e971773c75fdf10d08c4d0e738fb5`.
 #pragma once
 
 #include <array>
 #include <lua.hpp>
 #include <memory>
+#include <string>
 
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
@@ -65,6 +66,9 @@ class MotionsClientBinding final {
         }
         if (lua_istable(L, index)) {
             auto provider = std::make_unique<haylen::lua::tweens::ScriptedMotionFactoryProvider>();
+            if (const std::string missing = provider->findMissing(L, index); !missing.empty()) {
+                haylen::lua::ContractValues::refuseIncomplete(L, index, "haylen.tweens.MotionFactory", missing);
+            }
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
             storage.keepProvider(std::move(provider));

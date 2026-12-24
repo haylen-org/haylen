@@ -1,9 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `2fe271462abcc181918132c1a66e0645bffe70f8a4d08b2e1cabdbaaef6dd5b6`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `2db4f2b00f8f03657214a4befe9756ea93d23d3e102f33ec09503433d7f67e88`.
 #pragma once
 
 #include <exception>
 #include <lua.hpp>
 #include <memory>
+#include <string>
 #include <string_view>
 
 #include "haylen/lua/ContractValues.hpp"
@@ -29,6 +30,10 @@ class ScriptedNativeViewsProvider final : public haylen::platform::NativeViewsPr
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"getStacking", "openOverlay", "create"});
     }
 
     [[nodiscard]] haylen::platform::NativeViewsClient::Stacking getStacking() noexcept override {
@@ -113,6 +118,9 @@ class ScriptedNativeViewsProvider final : public haylen::platform::NativeViewsPr
         }
         if (lua_istable(L, index)) {
             auto provider = std::make_unique<haylen::lua::platform::ScriptedNativeOverlayProvider>();
+            if (const std::string missing = provider->findMissing(L, index); !missing.empty()) {
+                haylen::lua::ContractValues::refuseIncomplete(L, index, "haylen.platform.NativeOverlay", missing);
+            }
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
             storage.keepUntilRelease(std::move(provider));
@@ -129,6 +137,9 @@ class ScriptedNativeViewsProvider final : public haylen::platform::NativeViewsPr
         }
         if (lua_istable(L, index)) {
             auto provider = std::make_unique<haylen::lua::platform::ScriptedNativeViewProvider>();
+            if (const std::string missing = provider->findMissing(L, index); !missing.empty()) {
+                haylen::lua::ContractValues::refuseIncomplete(L, index, "haylen.platform.NativeView", missing);
+            }
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
             storage.keepUntilRelease(std::move(provider));

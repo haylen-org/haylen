@@ -1,8 +1,9 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `86cd42535258e6fbf04a656a9b2a7c9194bd1aea84478873b10cf06dc95a0514`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `911151f145676e2543bec67e7a926b37a3d0a6b4019fb807faddbaa6a30daf53`.
 #pragma once
 
 #include <exception>
 #include <lua.hpp>
+#include <string>
 #include <string_view>
 
 #include "haylen/lua/ContractValues.hpp"
@@ -22,6 +23,10 @@ class ScriptedPainterProvider final : public haylen::ui::PainterProvider, public
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"fillRect", "strokeRect", "fillCircle", "drawLine", "drawText", "drawImage", "pushClip", "popClip", "drawBox", "getTextColor", "getStyleColor", "getStyleNumber"});
     }
 
     void fillRect(haylen::math::Rect2D bounds, float radius, haylen::math::Color color) noexcept override {

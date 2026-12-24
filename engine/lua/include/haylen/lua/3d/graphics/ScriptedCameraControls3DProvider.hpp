@@ -1,7 +1,8 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8298597f1c72973165ae765b5d0b13a023ea269068473bd05aac7ff150a2eb7d`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `0ef8dc4fdc3e663f151502cc53c212dd638a5bdc469d3c47fd0d420da06536f8`.
 #pragma once
 
 #include <lua.hpp>
+#include <string>
 #include <string_view>
 
 #include "haylen/3d/graphics/CameraControl3DClient.hpp"
@@ -21,6 +22,10 @@ class ScriptedCameraControls3DProvider final : public haylen::graphics3d::Camera
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"add", "remove", "find"});
     }
 
     HaylenHandle add(std::string_view name, haylen::graphics3d::CameraControl3DClient control, HaylenOwner owner) override {

@@ -1,10 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b55118443680cbc1ef5294d70381e5994dce1f5687607b47b5b43a1d23f58c43`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `fee62953c74d7489954871a5e51d3c527af79b3989fea3c9db6f6a7f580b21fa`.
 #pragma once
 
 #include <cstddef>
 #include <exception>
 #include <lua.hpp>
 #include <span>
+#include <string>
 #include <string_view>
 
 #include "haylen/core/ContractValues.hpp"
@@ -26,6 +27,10 @@ class ScriptedDesktopProvider final : public haylen::platform::DesktopProvider, 
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"setWindowStyle", "setWindowBackground", "setWindowFrame", "setMousePassthrough", "startWindowDrag", "getWindowLimits", "watchWindow", "updateWindow"});
     }
 
     void setWindowStyle(const haylen::platform::DesktopClient::Style& style) override {

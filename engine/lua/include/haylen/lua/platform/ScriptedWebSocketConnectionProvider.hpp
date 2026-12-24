@@ -1,8 +1,9 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e1c81b95d7bfb51aa6653a8056ed8609e4c42865110c839803af4d0c73038bbf`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `1ab3ef6ebc9ecb0c224f8a1da9d1bb7c896cfb48e25894c32fc9f4459e3da622`.
 #pragma once
 
 #include <exception>
 #include <lua.hpp>
+#include <string>
 #include <string_view>
 
 #include "haylen/lua/ContractValues.hpp"
@@ -22,6 +23,10 @@ class ScriptedWebSocketConnectionProvider final : public haylen::platform::WebSo
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"send", "close", "getBufferedAmount"});
     }
 
     void send(std::span<const std::byte> data, haylen::platform::WebSocketConnectionClient::MessageKind kind) override {
@@ -67,9 +72,9 @@ class ScriptedWebSocketConnectionProvider final : public haylen::platform::WebSo
         if (isBound()) {
             try {
                 // clang-format off
-                runMethod("release", [&](lua_State* L) {
+                static_cast<void>(tryMethod("release", [&](lua_State* L) {
                     callMethod(L, 0, 0);
-                });
+                }));
                 // clang-format on
             } catch (const std::exception& failure) {
                 reportFailure(failure);

@@ -391,31 +391,45 @@ A file that returns no table, a key of the wrong type, a hook without its `stage
 
 #### Services of the contract in Lua
 
-The plugin file gives a service of the [plugin contract](../core/plugins.md) to the other plugins, the engine itself included, when `parts.lua.provides` of its `plugin.json` names the service and the `provides` of the file holds a table under that name. The plugin set reads the list before any Lua runs, so the plugins that require the service start after the Lua part, and `engine.choose` of `haylen.json` picks it over a provider of the engine, as [replacing a part of the engine](../core/plugins.md) describes. Each function of the service calls the method of the table with the same name, with the table first and then the arguments of the call, and reads its result back from what the method returns. A function that the table lacks fails its callers with the code `unsupported`, so give the table every function of the service, as the reference lists them. The example leaves out the functions that the app never calls.
+The plugin file gives a service of the [plugin contract](../core/plugins.md) to the other plugins, the engine itself included, when `parts.lua.provides` of its `plugin.json` names the service and the `provides` of the file holds a table under that name. The plugin set reads the list before any Lua runs, so the plugins that require the service start after the Lua part, and `engine.choose` of `haylen.json` picks it over a provider of the engine, as [replacing a part of the engine](../core/plugins.md) describes. Each function of the service calls the method of the table with the same name, with the table first and then the arguments of the call, and reads its result back from what the method returns. The table gives every function of the service, as the reference lists them, and the app stops on the error screen as it starts, with the name of the first function that is missing. The functions of the example answer a callback, so each one returns the table of its answer.
 
 ```json
-"parts": {"lua": {"provides": ["haylen.storage.Preferences"]}}
+"parts": {"lua": {"provides": ["haylen.storage.Files"]}}
 ```
 
 ```lua
--- plugins/prefs/source/plugin.lua
-local Preferences = {values = {}}
+-- plugins/showroom/source/plugin.lua
+-- The files of an app that runs in a shop window, which stay in memory, so every visitor finds the app as new.
+local Files = {contents = {}}
 
-function Preferences:get(key)
-    return self.values[key] or 'null'
+function Files:read(path)
+    local bytes = self.contents[path]
+    return {found = bytes ~= nil, bytes = bytes or ''}
 end
 
-function Preferences:set(key, value)
-    self.values[key] = value
+function Files:write(path, bytes)
+    self.contents[path] = bytes
+    return {}
 end
 
-function Preferences:remove(key)
-    local had = self.values[key] ~= nil
-    self.values[key] = nil
-    return had
+function Files:remove(path)
+    local removed = self.contents[path] ~= nil
+    self.contents[path] = nil
+    return {removed = removed}
 end
 
-return {provides = {['haylen.storage.Preferences'] = Preferences}}
+function Files:list(folder)
+    local paths = {}
+    for path in pairs(self.contents) do
+        if folder == '' or path:sub(1, #folder + 1) == folder .. '/' then
+            paths[#paths + 1] = path
+        end
+    end
+    table.sort(paths)
+    return {paths = paths}
+end
+
+return {provides = {['haylen.storage.Files'] = Files}}
 ```
 
 Every value of the contract has one form in Lua, in the arguments that a method receives and in what it returns:
@@ -436,7 +450,7 @@ Every value of the contract has one form in Lua, in the arguments that a method 
 | Lists | Tables of the forms of their items. |
 | Callbacks | Callable objects, which a script calls with the table of the value and releases with `release`, and functions, or a callback that the script received, where a script hands a callback over. |
 | Sinks | Callable objects that live for the call that hands them over, and functions, or a sink that the script received, where a script hands a sink over. |
-| Objects of interfaces | Objects with the methods of the interface, and tables with those methods, or an object that the script received, where a script hands one over. A missing object is `nil`, which a script hands over only where the reference of the [plugin contract](../reference/contract.md) writes `or none` after the type, while `nil` for any other object is an error. Some interfaces have objects that scripts call and never implement, such as the `parent` of the options of a timer, whose `getProcessMode` tells the mode that the timer follows, and a table in the place of one is an error with the reason. An object of an interface that stays out of Lua, such as a kind of behavior node that `find` of `haylen.ai.BehaviorNodes` returns, has no methods, so a script only hands it on as it is. Where the reference writes `taken` before the type, such as the `scene` of `pushScene`, the call takes the object over, also when it fails, and so does the caller of a function of the plugin that returns an object with the function `release`. A later use of the object in the script is an error that names who has it, so a script reads what it needs from an object before it hands it over. A function of the plugin that receives a `taken` object owns it, and calls its `release` or hands it on, also before it raises an error. |
+| Objects of interfaces | Objects with the methods of the interface, and tables with those methods, or an object that the script received, where a script hands one over. A table gives the function `release` only when it has something to do as the engine lets the object go, such as a player who leaves a lobby. A missing object is `nil`, which a script hands over only where the reference of the [plugin contract](../reference/contract.md) writes `or none` after the type, while `nil` for any other object is an error. Some interfaces have objects that scripts call and never implement, such as the `parent` of the options of a timer, whose `getProcessMode` tells the mode that the timer follows, and a table in the place of one is an error with the reason. An object of an interface that stays out of Lua, such as a kind of behavior node that `find` of `haylen.ai.BehaviorNodes` returns, has no methods, so a script only hands it on as it is. Where the reference writes `taken` before the type, such as the `scene` of `pushScene`, the call takes the object over, also when it fails, and so does the caller of a function of the plugin that returns an object with the function `release`. A later use of the object in the script is an error that names who has it, so a script reads what it needs from an object before it hands it over. A function of the plugin that receives a `taken` object owns it, and calls its `release` or hands it on, also before it raises an error. |
 
 An object or a sink that the engine lends to a method lives only for that call, so the method calls it there and keeps nothing of it. A table that a script hands over as an object lives for the call, or until the owner of the call ends when the call takes an owner, such as the `add` of a registry. The engine keeps one object for each table that a method gives it, so the `find` of a registry that a script provides must return the same table for the same entry, never a new one at each call. An object with a method `release`, such as the motion of a tween, is the exception: every table is an object of its own until the engine calls its `release`, once. The engine calls no `release` after the plugin stopped, so the `stop` of the plugin lets go of what its objects still hold.
 

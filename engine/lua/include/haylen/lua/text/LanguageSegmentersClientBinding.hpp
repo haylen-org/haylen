@@ -1,9 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8649e760d7d1e945c1cdda6b8f760143faca1e73f2d6860b76b461906228ee04`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `7b05199bb29c9e1772b604724cc95b5b849c68d0eee6e946236bf8670918b769`.
 #pragma once
 
 #include <array>
 #include <lua.hpp>
 #include <memory>
+#include <string>
 
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
@@ -63,10 +64,10 @@ class LanguageSegmentersClientBinding final {
             return haylen::text::LanguageSegmenterClient(object);
         }
         if (lua_istable(L, index)) {
-            if (const std::string_view missing = haylen::lua::text::ScriptedLanguageSegmenterProvider::findMissing(L, index); !missing.empty()) {
+            auto provider = std::make_unique<haylen::lua::text::ScriptedLanguageSegmenterProvider>();
+            if (const std::string missing = provider->findMissing(L, index); !missing.empty()) {
                 haylen::lua::ContractValues::refuseIncomplete(L, index, "haylen.text.LanguageSegmenter", missing);
             }
-            auto provider = std::make_unique<haylen::lua::text::ScriptedLanguageSegmenterProvider>();
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
             storage.keepProvider(std::move(provider));

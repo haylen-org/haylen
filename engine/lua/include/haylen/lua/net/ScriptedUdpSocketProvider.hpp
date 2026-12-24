@@ -1,8 +1,9 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `df475e30bc5070daff8fab7e0b4b9cd8f5723b2b136ec39315c67ad71fd4c4f7`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `aa3464961d549de1f4a352a1825b86bbc06ef738d6c63b3e9e657d70c8d5f2a8`.
 #pragma once
 
 #include <exception>
 #include <lua.hpp>
+#include <string>
 #include <string_view>
 
 #include "haylen/lua/ContractValues.hpp"
@@ -22,6 +23,10 @@ class ScriptedUdpSocketProvider final : public haylen::net::UdpSocketProvider, p
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"getState", "getPort", "send", "getBufferedAmount", "close"});
     }
 
     [[nodiscard]] haylen::net::UdpSocketClient::State getState() noexcept override {
@@ -96,9 +101,9 @@ class ScriptedUdpSocketProvider final : public haylen::net::UdpSocketProvider, p
         if (isBound()) {
             try {
                 // clang-format off
-                runMethod("release", [&](lua_State* L) {
+                static_cast<void>(tryMethod("release", [&](lua_State* L) {
                     callMethod(L, 0, 0);
-                });
+                }));
                 // clang-format on
             } catch (const std::exception& failure) {
                 reportFailure(failure);

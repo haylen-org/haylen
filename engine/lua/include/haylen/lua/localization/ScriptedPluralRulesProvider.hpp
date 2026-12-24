@@ -1,7 +1,8 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a0ab9f74d4b5cdbb79820fe9b9e51769103442a3317326f097bac26f4ac269bf`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d05040d39047bfc2c881b3e0f19ccf4da77b0fd57e0ff8d75efa127fc5188c33`.
 #pragma once
 
 #include <lua.hpp>
+#include <string>
 #include <string_view>
 
 #include "haylen/localization/PluralRuleClient.hpp"
@@ -21,6 +22,10 @@ class ScriptedPluralRulesProvider final : public haylen::localization::PluralRul
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"add", "remove"});
     }
 
     HaylenHandle add(std::string_view language, haylen::localization::PluralRuleClient rule, HaylenOwner owner) override {

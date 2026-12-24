@@ -1,8 +1,9 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d7a35684847d0861cbe17ab5becdff656407dd19c6e9d4918f22d5f26faad251`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `0f761b7b58d08ce69fdc83eb28fa505a6185e0427f11384aea8dff15a2b3263e`.
 #pragma once
 
 #include <lua.hpp>
 #include <memory>
+#include <string>
 #include <string_view>
 
 #include "haylen/lua/ContractValues.hpp"
@@ -24,6 +25,10 @@ class ScriptedTransportsProvider final : public haylen::net::TransportsProvider,
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"add", "remove", "find"});
     }
 
     HaylenHandle add(std::string_view name, haylen::net::TransportClient transport, HaylenOwner owner) override {
@@ -78,6 +83,9 @@ class ScriptedTransportsProvider final : public haylen::net::TransportsProvider,
                 return haylen::net::TransportClient(kept->getProvidedObject());
             }
             auto provider = std::make_unique<haylen::lua::net::ScriptedTransportProvider>();
+            if (const std::string missing = provider->findMissing(L, index); !missing.empty()) {
+                haylen::lua::ContractValues::refuseIncomplete(L, index, "haylen.net.Transport", missing);
+            }
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
             storage.keepProvider(std::move(provider));

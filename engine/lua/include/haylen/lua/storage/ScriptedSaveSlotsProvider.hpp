@@ -1,9 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `2f81b932724e82eef8808ffae4b6224df515c1ca94b602ae2ed1327bc49299d1`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `cc195f0b6b640f7f04dbb4f2b1cc992230922c7bdd9dcc2aaa1a4b6aacc84d25`.
 #pragma once
 
 #include <cstddef>
 #include <lua.hpp>
 #include <span>
+#include <string>
 #include <string_view>
 
 #include "haylen/lua/ContractValues.hpp"
@@ -23,6 +24,10 @@ class ScriptedSaveSlotsProvider final : public haylen::storage::SaveSlotsProvide
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"write", "read", "remove", "list", "exportSlot", "importSlot"});
     }
 
     void write(const haylen::storage::SaveSlotsClient::Save& save, HaylenCallback answer) override {

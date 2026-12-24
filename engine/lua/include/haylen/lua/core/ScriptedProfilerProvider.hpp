@@ -1,7 +1,8 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `6736fb8f8cb378ef1d4bac51c12ff417848b6d690e3d359006fae02808eac89e`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e387ea12b3f793c3566c5851d22a8eee88b231e191299f0ba796e08e98bec204`.
 #pragma once
 
 #include <lua.hpp>
+#include <string>
 #include <string_view>
 
 #include "haylen/core/ProfilerClient.hpp"
@@ -21,6 +22,10 @@ class ScriptedProfilerProvider final : public haylen::core::ProfilerProvider, pu
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"beginZone", "endZone", "addSink"});
     }
 
     void beginZone(std::string_view name) override {

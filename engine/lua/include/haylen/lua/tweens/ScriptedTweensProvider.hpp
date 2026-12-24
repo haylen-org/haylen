@@ -1,8 +1,9 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `2f6f77dd0118042d4500e8e074c0227dbf6ba02354580faac3bb68b3a937cca2`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `91134511b84b94d8524f123f0cf07aa1dad2a71c9702b5e8a49ee3b3c732e79a`.
 #pragma once
 
 #include <exception>
 #include <lua.hpp>
+#include <string>
 #include <string_view>
 
 #include "haylen/core/Variant.hpp"
@@ -26,6 +27,10 @@ class ScriptedTweensProvider final : public haylen::tweens::TweensProvider, publ
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"animate", "animateTrack", "cancel", "complete", "pause", "resume", "restart", "reverse", "seek", "setProgress", "setTweenTimeScale", "getState", "cancelTag", "play", "overwrite", "completeTag", "pauseTag", "resumeTag", "cancelAll", "setTimeScale", "getTimeScale", "getCount"});
     }
 
     [[nodiscard]] HaylenHandle animate(HaylenInstance object, std::string_view property, HaylenCallback finished, const haylen::tweens::TweensClient::Options& options) override {

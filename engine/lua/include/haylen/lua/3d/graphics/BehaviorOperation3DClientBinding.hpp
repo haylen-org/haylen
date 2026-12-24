@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `168796badaeb09d69189263cf7fd4ea41498225cd6aee9e325da1f3306062ad0`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `49940a2ae56f203d3a2ea7aa47efd6344f3c38cbe0e6a45cde98b1bb14d8e89a`.
 #pragma once
 
 #include <array>
@@ -6,6 +6,7 @@
 #include <lua.hpp>
 #include <memory>
 #include <span>
+#include <string>
 
 #include "haylen/3d/graphics/BehaviorCall3DClient.hpp"
 #include "haylen/3d/graphics/BehaviorOperation3DClient.hpp"
@@ -118,6 +119,9 @@ class BehaviorOperation3DClientBinding final {
         }
         if (lua_istable(L, index)) {
             auto provider = std::make_unique<haylen::lua::graphics3d::ScriptedBehaviorCall3DProvider>();
+            if (const std::string missing = provider->findMissing(L, index); !missing.empty()) {
+                haylen::lua::ContractValues::refuseIncomplete(L, index, "haylen.graphics3d.BehaviorCall3D", missing);
+            }
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
             storage.keepProvider(std::move(provider));

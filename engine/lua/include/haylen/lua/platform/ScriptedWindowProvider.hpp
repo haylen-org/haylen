@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d27db913d341262c56e283bbda5288ea274eab98dbe111de94c1ed08b3c14d25`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `cd2d2f89fc61b510657027cf03e37ab9f826c7cd398a5b1100648fbc8c79b37c`.
 #pragma once
 
 #include <array>
@@ -6,6 +6,7 @@
 #include <exception>
 #include <lua.hpp>
 #include <span>
+#include <string>
 #include <string_view>
 
 #include "haylen/gpu/Api.hpp"
@@ -32,6 +33,10 @@ class ScriptedWindowProvider final : public haylen::platform::WindowProvider, pu
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"openFor", "getApi", "hasArea", "getSurface", "isContextLost", "renewContext", "closeSurface", "getFramebufferSize", "getDpiScale", "isFullscreen", "enterFullscreen", "leaveFullscreen", "setTitle", "setCursor", "setMouseMode", "canBeTransparent", "isTakingFrames", "requestClose", "close", "canQuit", "endSplashScreen", "pumpHaltedEvents", "setFocusable", "suspendScreenSaver", "resumeScreenSaver", "setFrameRate", "setVsync", "setMaxPixelDensity"});
     }
 
     void openFor(haylen::gpu::Api api) override {

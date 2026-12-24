@@ -1,7 +1,8 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `92b874645bb07a937b254af54622d2aa04d7901faeb5604cb852f2b7a7c5c1ef`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8438c741a608d106be5e63d2c506348e8a64b2f95fa680db4906655619d6d33d`.
 #pragma once
 
 #include <lua.hpp>
+#include <string>
 #include <string_view>
 
 #include "haylen/lua/ContractValues.hpp"
@@ -21,6 +22,10 @@ class ScriptedRuntimesProvider final : public haylen::xr::RuntimesProvider, publ
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"add", "remove"});
     }
 
     HaylenHandle add(haylen::xr::RuntimeClient runtime, HaylenOwner owner) override {

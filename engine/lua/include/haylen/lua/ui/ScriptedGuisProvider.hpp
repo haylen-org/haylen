@@ -1,8 +1,9 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3ba712610d9a15b0e328bb66534f41dcc246a708a5e7332e5ac8f9a6699d29cb`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `54bbd384962b3efc95496e3a3dec213ddce9bad573f02dc7ab867c1c18fa7744`.
 #pragma once
 
 #include <exception>
 #include <lua.hpp>
+#include <string>
 #include <string_view>
 
 #include "haylen/core/Variant.hpp"
@@ -26,6 +27,10 @@ class ScriptedGuisProvider final : public haylen::ui::GuisProvider, public hayle
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"mount", "unmount", "set", "get", "replaceChildren", "command", "show", "hide", "isVisible", "setAnchor", "clearAnchor", "listen", "removeListener", "getBounds", "getCount"});
     }
 
     [[nodiscard]] HaylenHandle mount(const haylen::core::Variant& tree, const haylen::ui::GuisClient::Mount& options) override {

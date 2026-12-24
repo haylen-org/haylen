@@ -1,9 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `7f1333e3c4c6f1fe7d0d6f31af37d0f19f19226a311e18e6007eb20e7de54cd8`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `dab2fe477ba3c992a7118090b2b725dd8f81cc8737ea56270142508fc63fe335`.
 #pragma once
 
 #include <array>
 #include <lua.hpp>
 #include <memory>
+#include <string>
 
 #include "haylen/conversation/StepTypeClient.hpp"
 #include "haylen/conversation/StepTypesClient.hpp"
@@ -65,6 +66,9 @@ class StepTypesClientBinding final {
         }
         if (lua_istable(L, index)) {
             auto provider = std::make_unique<haylen::lua::conversation::ScriptedStepTypeProvider>();
+            if (const std::string missing = provider->findMissing(L, index); !missing.empty()) {
+                haylen::lua::ContractValues::refuseIncomplete(L, index, "haylen.conversation.StepType", missing);
+            }
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
             storage.keepProvider(std::move(provider));

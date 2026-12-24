@@ -1,8 +1,9 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3ffc614fa08a6774e2a2616c6beca98ed38c6a53725cd5353dbc2a4ee785b662`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `9995ab5e6a239b6986a77a79ff5513a62b8d92fb1f2a3e01853771e9e74eebcc`.
 #pragma once
 
 #include <exception>
 #include <lua.hpp>
+#include <string>
 #include <string_view>
 
 #include "haylen/gpu/SurfaceKind.hpp"
@@ -25,6 +26,10 @@ class ScriptedOutputsProvider final : public haylen::platform::OutputsProvider, 
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"open", "close", "getReport", "prepareSurface", "releaseSurface", "setExternalDisplays"});
     }
 
     [[nodiscard]] std::string_view open(std::uint32_t number, std::string_view display, const haylen::platform::OutputsClient::Options& options) override {

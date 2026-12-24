@@ -1,7 +1,8 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c40af781d21c354f8aad0dbe6597ecf4d5165d3a8451534c12d29e8b7af9cd54`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `85736f4bf665014adb09887c0b1b58377ee0426414a75a0817b927f1012d3858`.
 #pragma once
 
 #include <lua.hpp>
+#include <string>
 #include <string_view>
 
 #include "haylen/ai/PerceptionChange.hpp"
@@ -24,6 +25,10 @@ class ScriptedPerceptionsProvider final : public haylen::ai::PerceptionsProvider
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"create", "release", "report", "update", "getRecords", "forget", "shiftOrigin"});
     }
 
     [[nodiscard]] HaylenHandle create(HaylenOwner owner, const haylen::ai::PerceptionsClient::Options& options) override {

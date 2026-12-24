@@ -1,9 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a8c2625cad9cded50cc11af48f057a6b4f7f865542ac6efa04313a633006fd1f`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `45b7631002016665f24116046b0503817a43f8d50fac903b82b4425525d421cc`.
 #pragma once
 
 #include <cstddef>
 #include <lua.hpp>
 #include <span>
+#include <string>
 #include <string_view>
 
 #include "haylen/2d/procedural/Generators2DClient.hpp"
@@ -23,6 +24,10 @@ class ScriptedGenerators2DProvider final : public haylen::procedural2d::Generato
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"generateCave", "generateWalk", "generateDungeon", "generateMaze", "collapse", "autotile"});
     }
 
     [[nodiscard]] haylen::procedural2d::Generators2DClient::Grid generateCave(const haylen::procedural2d::Generators2DClient::CaveOptions& options) override {

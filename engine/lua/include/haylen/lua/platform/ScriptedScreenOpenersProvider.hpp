@@ -1,9 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ac89b5af2714cde4f7f16893bef2734431eab056a9d88012fc396c8de7e26090`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `1631306f30e1ba056a39f615340fc68559540ed66d1a169bad5c5e44fed66fe0`.
 #pragma once
 
 #include <exception>
 #include <lua.hpp>
 #include <memory>
+#include <string>
 #include <string_view>
 
 #include "haylen/lua/ContractValues.hpp"
@@ -25,6 +26,10 @@ class ScriptedScreenOpenersProvider final : public haylen::platform::ScreenOpene
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"add", "remove", "find"});
     }
 
     HaylenHandle add(std::string_view plugin, std::string_view screen, haylen::platform::ScreenOpenerClient opener, HaylenOwner owner) override {
@@ -85,6 +90,9 @@ class ScriptedScreenOpenersProvider final : public haylen::platform::ScreenOpene
                 return haylen::platform::ScreenOpenerClient(kept->getProvidedObject());
             }
             auto provider = std::make_unique<haylen::lua::platform::ScriptedScreenOpenerProvider>();
+            if (const std::string missing = provider->findMissing(L, index); !missing.empty()) {
+                haylen::lua::ContractValues::refuseIncomplete(L, index, "haylen.platform.ScreenOpener", missing);
+            }
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
             storage.keepProvider(std::move(provider));

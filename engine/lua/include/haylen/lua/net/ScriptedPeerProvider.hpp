@@ -1,8 +1,9 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8d54fb41f8a6f0ff1e79d1cbeafe128b62bf911e11a081ebd8a50cfd317099d7`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d5ae12ceb0a27a1abdf8f7e592a4117f7791aae5158081b45fbf4f63f5d3710f`.
 #pragma once
 
 #include <exception>
 #include <lua.hpp>
+#include <string>
 #include <string_view>
 
 #include "haylen/lua/ContractValues.hpp"
@@ -22,6 +23,10 @@ class ScriptedPeerProvider final : public haylen::net::PeerProvider, public hayl
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"getLocalPlayer", "getRole", "getMaxMessageSize", "send", "receive", "getStats", "disconnect"});
     }
 
     [[nodiscard]] std::uint32_t getLocalPlayer() noexcept override {
@@ -120,9 +125,9 @@ class ScriptedPeerProvider final : public haylen::net::PeerProvider, public hayl
         if (isBound()) {
             try {
                 // clang-format off
-                runMethod("release", [&](lua_State* L) {
+                static_cast<void>(tryMethod("release", [&](lua_State* L) {
                     callMethod(L, 0, 0);
-                });
+                }));
                 // clang-format on
             } catch (const std::exception& failure) {
                 reportFailure(failure);

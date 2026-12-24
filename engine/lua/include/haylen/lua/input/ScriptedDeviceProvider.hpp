@@ -1,7 +1,8 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c8875d8466dadd6bc22d769d857284a6912ea8b3bd4ad6f303b0aaf3496dc35c`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e50b7caec3b4391dc906dee06a7552e771b48bf47204678bd9c372de5ed51414`.
 #pragma once
 
 #include <lua.hpp>
+#include <string>
 #include <string_view>
 
 #include "haylen/input/DeviceProvider.hpp"
@@ -20,6 +21,10 @@ class ScriptedDeviceProvider final : public haylen::input::DeviceProvider, publi
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"rumble"});
     }
 
     void rumble(float low, float high, float seconds) override {

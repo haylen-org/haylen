@@ -1,7 +1,8 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8ba762d6c4ceac43e4e3a0196ffbb2ce075125cea273d57fa004953cbcc7e661`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `071ef5dceb72a507a3b4e2c4bd3d8fc1661abca5af0f186310faffb76ec904de`.
 #pragma once
 
 #include <lua.hpp>
+#include <string>
 #include <string_view>
 
 #include "haylen/input/FilterClient.hpp"
@@ -21,6 +22,10 @@ class ScriptedFiltersProvider final : public haylen::input::FiltersProvider, pub
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"add", "remove"});
     }
 
     HaylenHandle add(haylen::input::FilterClient filter, HaylenOwner owner) override {

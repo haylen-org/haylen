@@ -1,9 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `211b89cc3d3fa8fcaf8a6133148855468b3968a8a9edf1bd61299af08925f599`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ed6c206f0a644da87a50c60e1c9606d077a553366d7a07d33a3284267bec9b19`.
 #pragma once
 
 #include <cstddef>
 #include <lua.hpp>
 #include <span>
+#include <string>
 #include <string_view>
 
 #include "haylen/core/Variant.hpp"
@@ -27,6 +28,10 @@ class ScriptedNavigationProvider final : public haylen::ui::NavigationProvider, 
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"canGoBack", "goBack", "showMessage", "updateMessage", "dismissMessage", "listenMessage", "createStack", "push", "pop", "popToRoot", "replace", "closeStack", "createTabs", "selectTab", "getTabStack", "closeTabs", "createSplit", "showDetail", "clearDetail", "setSplitLayout", "getSplitStack", "closeSplit", "present", "dismiss"});
     }
 
     [[nodiscard]] bool canGoBack() override {

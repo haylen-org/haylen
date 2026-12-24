@@ -1,8 +1,9 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c39d134cbd78a72f3abf005e212a903c56561f0d6f6bb64c355fe8145cd5c464`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `400c8d443b42f65cbcfdd660ec3c23ce2e1b3723e1860be87748d0f4f9bb89fc`.
 #pragma once
 
 #include <exception>
 #include <lua.hpp>
+#include <string>
 #include <string_view>
 
 #include "haylen/lua/ContractValues.hpp"
@@ -22,6 +23,10 @@ class ScriptedComponentChildrenProvider final : public haylen::ui::ComponentChil
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
+        return nameMissing(L, index, {"getCount", "measure", "place"});
     }
 
     [[nodiscard]] std::uint32_t getCount() noexcept override {
