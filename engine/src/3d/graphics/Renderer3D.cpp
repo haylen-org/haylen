@@ -24,6 +24,7 @@
 
 #include "3d/graphics/AnchorProbes3D.hpp"
 #include "3d/graphics/AppliedState3D.hpp"
+#include "3d/graphics/CameraChecks3D.hpp"
 #include "3d/graphics/CameraPrograms3D.hpp"
 #include "3d/graphics/CasterDrawer3D.hpp"
 #include "3d/graphics/ClipCapDrawer3D.hpp"
@@ -434,7 +435,6 @@ struct Renderer3D::State {
     };
 
     [[nodiscard]] std::optional<Placement> placeView(const Camera3D& camera, const math::Rect2D& destination);
-    [[nodiscard]] std::pair<gpu::Device::PixelFormat, int> checkCamera(const Camera3D& camera);
     [[nodiscard]] std::vector<std::string> describeCapture(const CaptureJob& job, const Camera3D& camera) const;
     static void planCapture(CaptureJob& job, int tileSize);
     void drawCapture(CaptureJob& job, graphics::FrameSource& source);
@@ -604,6 +604,7 @@ struct Renderer3D::State {
     DebugViewDrawer3D debugViewDrawer;
     ShadowMaps3D shadowMaps;
     TransparencyDrawer3D transparencyDrawer;
+    CameraChecks3D cameraChecks;
     std::optional<graphics::Shader> transitionShader;
     std::vector<TransitionDraw> transitions;
 
@@ -667,7 +668,7 @@ struct Renderer3D::State {
     graphics::RenderTarget impostorTarget;
 };
 
-Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : shared(graphics, workers, frames, packages, settings), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, shared.deviceSupport.drawsMoments(), shared.deviceSupport.drawsTransmittance()), shadowCache(planner), environments(graphics, frames, packages, shared.deviceSupport.getTier(), std::min(settings.decalTextureSize, CloudLayers3D::kMaxShadowSide)), cloudVolumes(graphics, frames, packages), skyShaders(graphics), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getLayerWidth(), planner.getLayerHeight()), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles), radianceVolumes(graphics, frames, packages), impostors(graphics, frames, packages), lightmapBakes(graphics, frames, workers, packages), anchors(graphics, shared.deviceSupport, shared.degradations), sceneDepths(graphics), worldRecords(shared), extensions(shared), variants(shared), binder(shared, worldRecords), pipelines(shared, variants, binder), viewFog({.shared = shared, .shadowImages = shadowImages, .decalAtlas = decalAtlas, .lightLayers = lightLayers}), detailLevels(shared), viewOutput(shared), copyCulling(shared, worldRecords), viewImages(shared, variants), splatLayer(shared, binder), skyDrawer({.shared = shared, .environments = environments, .skyShaders = skyShaders, .binder = binder}), skyLights({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .skyShaders = skyShaders, .skyDrawer = skyDrawer}), cloudDrawer({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .binder = binder, .skyLights = skyLights}), maskDrawer({.shared = shared, .variants = variants, .binder = binder, .pipelines = pipelines, .splatLayer = splatLayer}), casterDrawer({.shared = shared, .shadowImages = shadowImages, .planner = planner, .variants = variants, .binder = binder, .pipelines = pipelines, .copyCulling = copyCulling}), stillness({.shared = shared, .variants = variants, .pipelines = pipelines, .skyLights = skyLights}), viewLights({.shared = shared, .decalAtlas = decalAtlas, .reflectionProbes = reflectionProbes, .lightProbeGrids = lightProbeGrids, .viewFog = viewFog}), worldLight({.shared = shared, .environments = environments, .lightLayers = lightLayers, .lightProbeGrids = lightProbeGrids, .radianceVolumes = radianceVolumes, .lightmapBakes = lightmapBakes}), targetDepth(shared, casterDrawer), postChain({.shared = shared, .lightLayers = lightLayers, .extensions = extensions, .viewOutput = viewOutput, .viewImages = viewImages, .maskDrawer = maskDrawer}), capDrawer({.shared = shared, .worldRecords = worldRecords, .detailLevels = detailLevels, .stillness = stillness}), screenShadowDrawer(shared, planner, casterDrawer), surfaceDrawer({.shared = shared, .shadowImages = shadowImages, .decalAtlas = decalAtlas, .lightLayers = lightLayers, .variants = variants, .binder = binder, .pipelines = pipelines, .viewImages = viewImages, .skyDrawer = skyDrawer, .stillness = stillness, .viewLights = viewLights}), viewCulling({.shared = shared, .extensions = extensions, .variants = variants, .pipelines = pipelines, .detailLevels = detailLevels, .copyCulling = copyCulling, .stillness = stillness, .capDrawer = capDrawer}), viewPaths({.shared = shared, .binder = binder, .viewLights = viewLights, .surfaceDrawer = surfaceDrawer}), debugViewDrawer({.shared = shared, .variants = variants, .binder = binder, .maskDrawer = maskDrawer, .surfaceDrawer = surfaceDrawer}), shadowMaps({.shared = shared, .shadowImages = shadowImages, .planner = planner, .shadowCache = shadowCache, .lightLayers = lightLayers, .casterDrawer = casterDrawer, .viewCulling = viewCulling}), transparencyDrawer({.shared = shared, .shadowImages = shadowImages, .variants = variants, .binder = binder, .pipelines = pipelines, .viewImages = viewImages, .splatLayer = splatLayer, .surfaceDrawer = surfaceDrawer, .shadowMaps = shadowMaps}) {
+Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : shared(graphics, workers, frames, packages, settings), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, shared.deviceSupport.drawsMoments(), shared.deviceSupport.drawsTransmittance()), shadowCache(planner), environments(graphics, frames, packages, shared.deviceSupport.getTier(), std::min(settings.decalTextureSize, CloudLayers3D::kMaxShadowSide)), cloudVolumes(graphics, frames, packages), skyShaders(graphics), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getLayerWidth(), planner.getLayerHeight()), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles), radianceVolumes(graphics, frames, packages), impostors(graphics, frames, packages), lightmapBakes(graphics, frames, workers, packages), anchors(graphics, shared.deviceSupport, shared.degradations), sceneDepths(graphics), worldRecords(shared), extensions(shared), variants(shared), binder(shared, worldRecords), pipelines(shared, variants, binder), viewFog({.shared = shared, .shadowImages = shadowImages, .decalAtlas = decalAtlas, .lightLayers = lightLayers}), detailLevels(shared), viewOutput(shared), copyCulling(shared, worldRecords), viewImages(shared, variants), splatLayer(shared, binder), skyDrawer({.shared = shared, .environments = environments, .skyShaders = skyShaders, .binder = binder}), skyLights({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .skyShaders = skyShaders, .skyDrawer = skyDrawer}), cloudDrawer({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .binder = binder, .skyLights = skyLights}), maskDrawer({.shared = shared, .variants = variants, .binder = binder, .pipelines = pipelines, .splatLayer = splatLayer}), casterDrawer({.shared = shared, .shadowImages = shadowImages, .planner = planner, .variants = variants, .binder = binder, .pipelines = pipelines, .copyCulling = copyCulling}), stillness({.shared = shared, .variants = variants, .pipelines = pipelines, .skyLights = skyLights}), viewLights({.shared = shared, .decalAtlas = decalAtlas, .reflectionProbes = reflectionProbes, .lightProbeGrids = lightProbeGrids, .viewFog = viewFog}), worldLight({.shared = shared, .environments = environments, .lightLayers = lightLayers, .lightProbeGrids = lightProbeGrids, .radianceVolumes = radianceVolumes, .lightmapBakes = lightmapBakes}), targetDepth(shared, casterDrawer), postChain({.shared = shared, .lightLayers = lightLayers, .extensions = extensions, .viewOutput = viewOutput, .viewImages = viewImages, .maskDrawer = maskDrawer}), capDrawer({.shared = shared, .worldRecords = worldRecords, .detailLevels = detailLevels, .stillness = stillness}), screenShadowDrawer(shared, planner, casterDrawer), surfaceDrawer({.shared = shared, .shadowImages = shadowImages, .decalAtlas = decalAtlas, .lightLayers = lightLayers, .variants = variants, .binder = binder, .pipelines = pipelines, .viewImages = viewImages, .skyDrawer = skyDrawer, .stillness = stillness, .viewLights = viewLights}), viewCulling({.shared = shared, .extensions = extensions, .variants = variants, .pipelines = pipelines, .detailLevels = detailLevels, .copyCulling = copyCulling, .stillness = stillness, .capDrawer = capDrawer}), viewPaths({.shared = shared, .binder = binder, .viewLights = viewLights, .surfaceDrawer = surfaceDrawer}), debugViewDrawer({.shared = shared, .variants = variants, .binder = binder, .maskDrawer = maskDrawer, .surfaceDrawer = surfaceDrawer}), shadowMaps({.shared = shared, .shadowImages = shadowImages, .planner = planner, .shadowCache = shadowCache, .lightLayers = lightLayers, .casterDrawer = casterDrawer, .viewCulling = viewCulling}), transparencyDrawer({.shared = shared, .shadowImages = shadowImages, .variants = variants, .binder = binder, .pipelines = pipelines, .viewImages = viewImages, .splatLayer = splatLayer, .surfaceDrawer = surfaceDrawer, .shadowMaps = shadowMaps}), cameraChecks({.shared = shared, .viewImages = viewImages, .postChain = postChain, .debugViewDrawer = debugViewDrawer}) {
     // clang-format off
     const auto refill = [this] {
         environments.refill();
@@ -1735,7 +1736,7 @@ std::optional<Renderer3D::State::Placement> Renderer3D::State::placeView(const C
         Camera3D::checkPart(*camera.scissor);
     }
 
-    const auto [format, samples] = checkCamera(camera);
+    const auto [format, samples] = cameraChecks.checkCamera(camera);
     const math::Vec2 size{area.width, area.height};
     camera.checkScale();
     const int largest = shared.device.getGpu().getCapabilities().maxImageSize;
@@ -1838,29 +1839,6 @@ void Renderer3D::requireRunning() const {
     }
 }
 
-// The checks of a camera that every view of it takes, which return the format of its light and the samples of its pixels.
-std::pair<gpu::Device::PixelFormat, int> Renderer3D::State::checkCamera(const Camera3D& camera) {
-    camera.checkLogarithmicDepth();
-    camera.checkEffects();
-    camera.checkBackground();
-    Camera3D::checkLodFadeDuration(camera.lodFadeDuration);
-    postChain.checkEffects(camera);
-    postChain.checkAntialiasing(camera);
-    postChain.checkPostEffects(camera);
-    postChain.checkToneMapping(camera);
-    debugViewDrawer.checkDebugView(camera.debugView);
-    ClipPlanes3D::check(camera.clipPlanes);
-    const gpu::Device::PixelFormat format = viewImages.chooseFormat(camera);
-    const int fitting = postChain.gathersSamples(camera) ? 1 : shared.deviceSupport.getDefaultSamples(format);
-    const int samples = camera.samples.value_or(fitting);
-    Camera3D::checkSamples(samples);
-    if (!shared.deviceSupport.drawsSamples(samples, format)) {
-        throw std::invalid_argument(std::format("This device draws no {} samples in the formats of this 3D view. Leave the samples of the camera unset for the count the device draws, {}.", samples, fitting));
-    }
-
-    return {format, samples};
-}
-
 // The tiles cover the image in rows from its top-left corner, each core at most a tile on a side, and each part reaches the guard band past its core within the image, since the whole image shows nothing past its edges.
 void Renderer3D::State::planCapture(CaptureJob& job, int tileSize) {
     const auto band = static_cast<float>(kGuardBand);
@@ -1941,7 +1919,7 @@ void Renderer3D::State::drawCapture(CaptureJob& job, graphics::FrameSource& sour
         job.target = shared.device.createRenderTarget(width, height, {}, {.announcesLoss = false});
     }
 
-    const auto [format, samples] = checkCamera(job.camera);
+    const auto [format, samples] = cameraChecks.checkCamera(job.camera);
     const math::Vec2 size{static_cast<float>(width), static_cast<float>(height)};
     const math::Mat4 wholeProjection = job.camera.getProjectionMatrix({static_cast<float>(job.width), static_cast<float>(job.height)}, shared.depth.depthRange, shared.depth.reversedDepth);
     const ViewSight3D sight{
@@ -2104,7 +2082,7 @@ bool Renderer3D::State::holdsCamera(ViewState3D& view, const std::shared_ptr<Ren
 
 bool Renderer3D::State::drawsCamera(const Camera3D& camera) {
     try {
-        static_cast<void>(checkCamera(camera));
+        static_cast<void>(cameraChecks.checkCamera(camera));
         return true;
     } catch (const std::invalid_argument&) {
         return false;
@@ -2554,7 +2532,7 @@ void Renderer3D::State::drawSkyFaces(SkyJob& job, graphics::FrameSource& source)
     static_cast<void>(ViewState3D::followCamera(*job.world, job.origin, job.camera));
     const int side = job.resolution;
     const math::Vec2 size{static_cast<float>(side), static_cast<float>(side)};
-    const auto [format, samples] = checkCamera(ViewState3D::makeSkyCamera(job.camera, 0));
+    const auto [format, samples] = cameraChecks.checkCamera(ViewState3D::makeSkyCamera(job.camera, 0));
     job.drawn = 0;
     for (std::size_t face = 0; face < ViewState3D::kSkyFaces.size(); ++face) {
         const Camera3D camera = ViewState3D::makeSkyCamera(job.camera, face);
@@ -2610,7 +2588,7 @@ void Renderer3D::State::drawProbeFace(const ProbeFace3D& face, graphics::FrameSo
 
     const Camera3D camera = ViewState3D::makeSkyCamera(placed, face.slot.index % ProbeFace3D::kFaces);
     const math::Vec2 size = face.target.getSize();
-    const auto [format, samples] = checkCamera(camera);
+    const auto [format, samples] = cameraChecks.checkCamera(camera);
     const ViewSight3D sight{.camera = &camera, .position = camera.position, .width = face.target.getWidth(), .height = face.target.getHeight(), .viewMatrix = camera.getViewMatrix(), .projection = camera.getProjectionMatrix(size, shared.depth.depthRange, shared.depth.reversedDepth), .area = {0.0F, 0.0F, size.x, size.y}, .feedsWorld = true, .probeFace = face.slot};
     shared.captureInto(face.target, math::Color::transparent(), [&] { shared.composer.addEntry(source, addView(face.world, sight, sight.area, samples, format), 0); });
     ++(face.slot.owner == ProbeFace3D::Slot::Owner::ReflectionProbe ? shared.stats.reflectionProbeFaces : shared.stats.lightProbeFaces);
@@ -2669,7 +2647,7 @@ void Renderer3D::State::drawImpostors(graphics::FrameSource& source) {
 
         shared.stillParameters = shared.parameters;
         shared.stillParameters.remove(Wind3D::kCollection);
-        const auto [format, samples] = checkCamera(cells.front().camera);
+        const auto [format, samples] = cameraChecks.checkCamera(cells.front().camera);
         // clang-format off
         shared.captureInto(impostorTarget, math::Color::transparent(), [&] {
             for (const ImpostorBakes3D::Cell& cell : cells) {
@@ -2696,7 +2674,7 @@ void Renderer3D::State::drawPreparation(PreparationJob& job, graphics::FrameSour
     }
 
     constexpr auto kSide = static_cast<float>(kPreparedSide);
-    const auto [format, samples] = checkCamera(job.camera);
+    const auto [format, samples] = cameraChecks.checkCamera(job.camera);
     ViewSight3D sight{
         .camera = &job.camera,
         .position = job.camera.position,
@@ -2761,7 +2739,7 @@ void Renderer3D::capture(std::shared_ptr<RenderWorld3D> world, const Camera3D& c
     drawn.scissor.reset();
     drawn.resolutionScale = scale;
     drawn.renderHeight.reset();
-    static_cast<void>(current.checkCamera(drawn));
+    static_cast<void>(current.cameraChecks.checkCamera(drawn));
 
     const math::DVec3 origin = world->getOrigin();
     State::CaptureJob job{.world = std::move(world), .camera = drawn, .origin = origin, .width = options.width, .height = options.height, .scale = scale, .reach = static_cast<int>(std::lround(static_cast<float>(kGuardBand) * scale))};
@@ -2802,7 +2780,7 @@ void Renderer3D::captureSky(std::shared_ptr<RenderWorld3D> world, const Camera3D
         throw std::invalid_argument("A sky looks in every direction, so the camera that captures it clears to a color instead of a background image, which fits one view.");
     }
 
-    static_cast<void>(current.checkCamera(ViewState3D::makeSkyCamera(camera, 0)));
+    static_cast<void>(current.cameraChecks.checkCamera(ViewState3D::makeSkyCamera(camera, 0)));
     const math::DVec3 origin = world->getOrigin();
     current.skies.push_back({.world = std::move(world), .camera = camera, .origin = origin, .environment = std::move(environment), .resolution = options.resolution, .done = owner.guard(std::move(done)), .owner = owner});
     current.shared.shaders.preload();
@@ -2859,7 +2837,7 @@ void Renderer3D::prepareWorld(std::shared_ptr<RenderWorld3D> world, const Camera
     Camera3D drawn = camera;
     drawn.viewport = {0.0F, 0.0F, 1.0F, 1.0F};
     drawn.scissor.reset();
-    static_cast<void>(current.checkCamera(drawn));
+    static_cast<void>(current.cameraChecks.checkCamera(drawn));
     const math::DVec3 origin = world->getOrigin();
     const std::weak_ptr<RenderWorld3D> source = world;
     current.preparations.push_back({.world = std::move(world), .camera = std::move(drawn), .origin = origin, .number = ++current.shared.captureNumber, .done = owner.guard(std::move(done)), .owner = owner, .source = source});
@@ -2911,7 +2889,7 @@ void Renderer3D::pick(std::shared_ptr<RenderWorld3D> world, const Camera3D& came
     }
 
     Camera3D drawn = State::makePickCamera(camera, options.layers);
-    static_cast<void>(current.checkCamera(drawn));
+    static_cast<void>(current.cameraChecks.checkCamera(drawn));
     const math::Rect2D area = camera.getViewArea(options.destination);
     const bool seen = area.contains(options.point) && (!camera.scissor || ViewState3D::placePart(*camera.scissor, options.destination).contains(options.point));
     const math::DVec3 origin = world->getOrigin();
@@ -2994,7 +2972,7 @@ void Renderer3D::State::drawPick(PickJob& job, graphics::FrameSource& source) {
     constexpr math::Rect2D kPixel{0.0F, 0.0F, 1.0F, 1.0F};
     followPick(job);
     try {
-        const auto [format, samples] = checkCamera(job.camera);
+        const auto [format, samples] = cameraChecks.checkCamera(job.camera);
         const math::Mat4 wholeProjection = job.camera.getProjectionMatrix({static_cast<float>(job.width), static_cast<float>(job.height)}, shared.depth.depthRange, shared.depth.reversedDepth);
         const ViewSight3D sight{
             .camera = &job.camera,
