@@ -1,7 +1,8 @@
 #include "3d/gltf/PointerRange.hpp"
 
-#include <algorithm>
 #include <cmath>
+
+#include "haylen/math/Math.hpp"
 
 namespace haylen::gltf {
 
@@ -35,22 +36,29 @@ std::optional<PointerRange> PointerRange::find(AnimationPointer::Property proper
     case Property::IridescenceThicknessMaximum:
     case Property::DiffuseTransmissionColorFactor:
     case Property::MultiscatterColorFactor:
+    case Property::Color:
+    case Property::Intensity:
+    case Property::OrthographicZnear:
         return PointerRange{.min = 0.0F, .words = "be 0 or more"};
     case Property::Ior:
     case Property::IridescenceIor:
         return PointerRange{.min = 1.0F, .words = "be 1 or more"};
     case Property::AttenuationDistance:
+    case Property::Range:
+    case Property::OrthographicYmag:
+    case Property::OrthographicZfar:
+    case Property::PerspectiveZnear:
+    case Property::PerspectiveZfar:
         return PointerRange{.min = std::numeric_limits<float>::min(), .words = "be above 0"};
+    case Property::SpotInnerConeAngle:
+    case Property::SpotOuterConeAngle:
+        return PointerRange{.min = 0.0F, .max = math::Math::kHalfPi, .words = "lie from 0 to pi / 2"};
+    case Property::PerspectiveYfov:
+        return PointerRange{.min = std::numeric_limits<float>::min(), .max = std::nextafter(math::Math::kPi, 0.0F), .words = "lie between 0 and pi, without either end"};
     case Property::ScatterAnisotropy:
         return PointerRange{.min = std::nextafter(-1.0F, 0.0F), .max = std::nextafter(1.0F, 0.0F), .words = "lie between -1 and 1, without either end"};
     default:
         return std::nullopt;
-    }
-}
-
-void PointerRange::clamp(std::span<float> values) const noexcept {
-    for (float& value : values) {
-        value = std::clamp(value, min, max);
     }
 }
 

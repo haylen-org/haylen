@@ -13,7 +13,7 @@
 
 namespace haylen::animation3d {
 
-Track3D::Track3D(Description description) : target(std::move(description.target)), property(std::move(description.property)), type(description.type), interpolation(description.interpolation), times(std::move(description.times)), values(std::move(description.values)), handles(std::move(description.handles)), strings(std::move(description.strings)) {
+Track3D::Track3D(Description description) : target(std::move(description.target)), property(std::move(description.property)), type(description.type), interpolation(description.interpolation), times(std::move(description.times)), values(std::move(description.values)), handles(std::move(description.handles)), strings(std::move(description.strings)), min(description.min), max(description.max) {
     validate();
 }
 
@@ -41,6 +41,7 @@ void Track3D::validate() {
     }
 
     validateTimes();
+    validateLimits();
     const bool onlySteps = type == Type::Boolean || type == Type::String;
     if (onlySteps && interpolation != animation::Interpolation::Step) {
         fail(std::format("holds {} values, which change only by steps, so its interpolation is \"step\"", core::EnumNames<Type>::name(type)));
@@ -68,6 +69,17 @@ void Track3D::validate() {
 
     validateValues();
     validateHandles();
+}
+
+void Track3D::validateLimits() const {
+    constexpr float kInfinity = std::numeric_limits<float>::infinity();
+    if (!(min <= max) || min == kInfinity || max == -kInfinity) {
+        fail(std::format("takes values from {} to {}, while its smallest value lies at or below its largest", min, max));
+    }
+
+    if (isLimited() && (type == Type::Quat || type == Type::Boolean || type == Type::String)) {
+        fail(std::format("names a smallest or a largest value, which a track of the type \"{}\" does not take", core::EnumNames<Type>::name(type)));
+    }
 }
 
 void Track3D::validateTimes() const {
@@ -268,6 +280,17 @@ void Track3D::sample(float time, std::span<float> result, std::size_t& cursor) c
         throw std::invalid_argument(message);
     }
 
+    sampleCurve(time, result, cursor);
+    if (!isLimited()) {
+        return;
+    }
+
+    for (float& component : result) {
+        component = std::clamp(component, min, max);
+    }
+}
+
+void Track3D::sampleCurve(float time, std::span<float> result, std::size_t& cursor) const {
     const std::size_t key = findKey(time, cursor);
     if (key + 1 == times.size() || time <= times[key] || interpolation == animation::Interpolation::Step || type == Type::String) {
         writeKey(key, result);
@@ -386,7 +409,7 @@ void Track3D::cubicDerivative(float time, std::span<float> result) const {
 }
 
 Track3D Track3D::withKeys(std::vector<float> keyTimes, std::vector<float> keyValues, std::vector<float> keyHandles, std::vector<std::string> keyStrings, animation::Interpolation keyInterpolation) const {
-    return Track3D({.target = target, .property = property, .type = type, .interpolation = keyInterpolation, .times = std::move(keyTimes), .values = std::move(keyValues), .handles = std::move(keyHandles), .strings = std::move(keyStrings)});
+    return Track3D({.target = target, .property = property, .type = type, .interpolation = keyInterpolation, .times = std::move(keyTimes), .values = std::move(keyValues), .handles = std::move(keyHandles), .strings = std::move(keyStrings), .min = min, .max = max});
 }
 
 Track3D Track3D::shifted(float seconds) const {
@@ -417,7 +440,7 @@ Track3D Track3D::withKeyAt(float time) const {
     }
 
     std::vector<float> value(components);
-    sample(time, value, cursor);
+    sampleCurve(time, value, cursor);
     std::vector<float> inserted;
     if (interpolation == animation::Interpolation::CubicSpline) {
         std::vector<float> slope(components);
@@ -530,8 +553,8 @@ Track3D Track3D::trimmed(float start, float end) const {
 }
 
 Track3D Track3D::appended(const Track3D& next, float offset) const {
-    if (next.target != target || next.property != property || next.type != type || next.interpolation != interpolation || next.components != components) {
-        std::string message = std::format("{} joins only a track of the same target, property, type, interpolation and number of components, while {} differs.", describe(), next.describe());
+    if (next.target != target || next.property != property || next.type != type || next.interpolation != interpolation || next.components != components || next.min != min || next.max != max) {
+        std::string message = std::format("{} joins only a track of the same target, property, type, interpolation, number of components and range of values, while {} differs.", describe(), next.describe());
         message.front() = 'T';
         throw std::invalid_argument(message);
     }
@@ -792,6 +815,13 @@ Track3D Track3D::relativeTo(std::span<const float> reference) const {
         std::string message = std::format("a reference of {} holds {} numbers, while {} were given.", describe(), components, reference.size());
         message.front() = 'A';
         throw std::invalid_argument(message);
+    }
+
+    if (isLimited()) {
+        Track3D open = withKeys(times, getValues(), handles, strings, interpolation);
+        open.min = -std::numeric_limits<float>::infinity();
+        open.max = std::numeric_limits<float>::infinity();
+        return open.relativeTo(reference);
     }
 
     std::vector<float> keyValues = getValues();

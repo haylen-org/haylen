@@ -1,6 +1,9 @@
 #include "3d/graphics/CameraComponent3D.hpp"
 
+#include <algorithm>
+#include <cmath>
 #include <cstddef>
+#include <limits>
 #include <memory>
 #include <utility>
 
@@ -90,6 +93,25 @@ void CameraComponent3D::Pool::copy(std::size_t index, const nodes::Node& node) {
     Camera3D camera = entries[index].settings.camera;
     ComponentPool::copy(index, node);
     entries.back().settings.camera = std::move(camera);
+}
+
+// The plane that no track moves stays, and where both move the near one gives way, so the view keeps its reach.
+void CameraComponent3D::Pool::limit(std::size_t index, std::span<const core::TypeDescriptor::Property* const> written) {
+    // clang-format off
+    const auto writes = [written](std::string_view name) {
+        return std::ranges::find(written, name, &core::TypeDescriptor::Property::getName) != written.end();
+    };
+    // clang-format on
+    Camera3D& camera = entries[index].settings.camera;
+    if (camera.nearPlane < camera.farPlane) {
+        return;
+    }
+
+    if (writes("nearPlane")) {
+        camera.nearPlane = std::nextafter(camera.farPlane, 0.0F);
+    } else if (writes("farPlane")) {
+        camera.farPlane = std::nextafter(camera.nearPlane, std::numeric_limits<float>::infinity());
+    }
 }
 
 void CameraComponent3D::Pool::run(nodes::Phase, const Batch&) {}

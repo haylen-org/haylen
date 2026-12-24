@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <span>
 #include <string>
@@ -37,7 +38,7 @@ class Track3D final {
         Quantized,
     };
 
-    // The keys of a new track. The values hold the components of each key in order, and a cubic spline holds the in tangent, the value and the out tangent of each key in a row, as glTF does, with tangents in units per second. A Bezier track holds four numbers for each component of each key in `handles`, the time and the value of its in handle and of its out handle as offsets from the key, with the in handle at or before the key and the out handle at or after it, each within the time to the key next to it. A weights track holds as many components as its values give for each key. A string track holds its keys in `strings` and writes the index of its key when it samples.
+    // The keys of a new track. The values hold the components of each key in order, and a cubic spline holds the in tangent, the value and the out tangent of each key in a row, as glTF does, with tangents in units per second. A Bezier track holds four numbers for each component of each key in `handles`, the time and the value of its in handle and of its out handle as offsets from the key, with the in handle at or before the key and the out handle at or after it, each within the time to the key next to it. A weights track holds as many components as its values give for each key. A string track holds its keys in `strings` and writes the index of its key when it samples. A track of numbers, vectors, colors or weights may name the smallest and the largest value that its property takes, and then a sample gives the nearest one where the keys or the curve between them pass either end, such as a spline that swings below an intensity of 0.
     struct Description {
         std::string target{};
         std::string property{};
@@ -47,6 +48,8 @@ class Track3D final {
         std::vector<float> values{};
         std::vector<float> handles{};
         std::vector<std::string> strings{};
+        float min = -std::numeric_limits<float>::infinity();
+        float max = std::numeric_limits<float>::infinity();
     };
 
     // The most keys that an edit makes, such as a resample at a high rate of a long clip.
@@ -72,6 +75,17 @@ class Track3D final {
     }
     [[nodiscard]] Storage getStorage() const noexcept {
         return storage;
+    }
+
+    // The smallest and the largest value that a sample gives, which are infinite for a track that names none.
+    [[nodiscard]] float getMin() const noexcept {
+        return min;
+    }
+    [[nodiscard]] float getMax() const noexcept {
+        return max;
+    }
+    [[nodiscard]] bool isLimited() const noexcept {
+        return min > -std::numeric_limits<float>::infinity() || max < std::numeric_limits<float>::infinity();
     }
 
     // The numbers that a sample writes, one for a string track.
@@ -109,7 +123,7 @@ class Track3D final {
     // Returns the last key at or before the time, or the first key for a time before it. The cursor keeps the key of the last call, so a time near the last one finds its key in a step or two, and any cursor finds the same key. Throws `std::invalid_argument` for a time that is not a number.
     [[nodiscard]] std::size_t findKey(float time, std::size_t& cursor) const;
 
-    // Writes the value at a time into `result`, which holds the components of the track. A time before the first key gives the first value and a time after the last key the last value, and a time on a key gives its value exactly. A string track writes the index of its key and a boolean track 0 or 1. Allocates nothing. Throws `std::invalid_argument` for a time that is not a number or a result of another size, and `std::domain_error` for a cubic spline of quaternions that passes through a quaternion of length zero.
+    // Writes the value at a time into `result`, which holds the components of the track. A time before the first key gives the first value and a time after the last key the last value, and a time on a key gives its value exactly, inside the values that the track takes. A string track writes the index of its key and a boolean track 0 or 1. Allocates nothing. Throws `std::invalid_argument` for a time that is not a number or a result of another size, and `std::domain_error` for a cubic spline of quaternions that passes through a quaternion of length zero.
     void sample(float time, std::span<float> result, std::size_t& cursor) const;
 
     // Returns a track whose keys come `seconds` later. Throws `std::invalid_argument` when a key would come before zero.
@@ -118,7 +132,7 @@ class Track3D final {
     // Returns the part from `start` to `end`, moved to start at zero, with keys of the exact values at both ends. Throws `std::invalid_argument` for ends that are not finite or not in order.
     [[nodiscard]] Track3D trimmed(float start, float end) const;
 
-    // Returns the keys of this track followed by the keys of `next`, which come `offset` seconds later. Throws `std::invalid_argument` for a track of another target, property, type, interpolation or count of components.
+    // Returns the keys of this track followed by the keys of `next`, which come `offset` seconds later. Throws `std::invalid_argument` for a track of another target, property, type, interpolation, count of components or range of values.
     [[nodiscard]] Track3D appended(const Track3D& next, float offset) const;
 
     // Returns keys at a fixed rate from `start` to `end`, the last at `end` exactly, with linear interpolation, or steps for a track of steps. Throws `std::invalid_argument` for a rate that is not positive or for more keys than `kMaxKeys`.
@@ -130,7 +144,7 @@ class Track3D final {
     // Returns the track with its values in 16-bit steps. Throws `std::invalid_argument` for a boolean, string or Bezier track, whose values are not a range of numbers.
     [[nodiscard]] Track3D quantized() const;
 
-    // Returns the same keys with `subtract` applied to each value and tangent, which `Clip3D::toAdditive` uses. The value of the key of the reference is subtracted for numbers, vectors, colors and weights, divides the scale, and turns quaternions by its inverse from the left.
+    // Returns the same keys with `subtract` applied to each value and tangent, which `Clip3D::toAdditive` uses. The value of the key of the reference is subtracted for numbers, vectors, colors and weights, divides the scale, and turns quaternions by its inverse from the left. The differences take every value.
     [[nodiscard]] Track3D relativeTo(std::span<const float> reference) const;
 
     // Describes the track in messages, such as `the "rotation" track of "Hips"`.
@@ -168,6 +182,10 @@ class Track3D final {
     void validateHandles() const;
     [[noreturn]] void fail(const std::string& problem) const;
 
+    void validateLimits() const;
+
+    // The value of the curve at a time, wherever it passes the values that the track takes.
+    void sampleCurve(float time, std::span<float> result, std::size_t& cursor) const;
     void sampleInterval(std::size_t key, float time, std::span<float> result) const;
     void sampleCubic(std::size_t key, float time, std::span<float> result) const;
     void sampleBezier(std::size_t key, float time, std::span<float> result) const;
@@ -195,6 +213,8 @@ class Track3D final {
     std::vector<Range> ranges;
     std::vector<float> handles;
     std::vector<std::string> strings;
+    float min = -std::numeric_limits<float>::infinity();
+    float max = std::numeric_limits<float>::infinity();
 };
 
 } // namespace haylen::animation3d

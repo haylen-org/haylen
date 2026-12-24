@@ -19,6 +19,7 @@
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/TypeBuilder.hpp"
+#include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/nodes/Component.hpp"
@@ -69,6 +70,9 @@ class LightComponent3D final : public nodes::ComponentType {
         // Hands the settings to the light of the component, with the errors of `RenderWorld3D::setLight`, after it loaded the profile and the cookie of a path that changed, with the errors of the assets of the engine.
         void apply(std::size_t index) override;
         void copy(std::size_t index, const nodes::Node& node) override;
+
+        // Keeps the inner angle of the cone below the outer one, and the cone of a spot light that casts shadows below a right angle.
+        void limit(std::size_t index, std::span<const core::TypeDescriptor::Property* const> written) override;
 
         // Follows the render world of the tree and places the light of every component at its node, dark for a node that is off.
         void run(nodes::Phase phase, const Batch& batch) override;

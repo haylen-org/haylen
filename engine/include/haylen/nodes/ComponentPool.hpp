@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <span>
 
+#include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/nodes/ComponentType.hpp"
 #include "haylen/nodes/Node.hpp"
 
@@ -46,6 +47,9 @@ class ComponentPool {
 
     // Makes the component at the index take its values after the store wrote some of them, such as a vehicle that builds again. Throws `std::invalid_argument` for values that do not go together, which the store reports for the write. The default does nothing.
     virtual void apply(std::size_t index);
+
+    // Moves the properties that the limited tracks of a clip wrote to the nearest values that go together, before `apply` takes them, such as an inner angle of a cone that reached its outer one. The other properties of the component keep their values. The default does nothing, for a type whose properties bound no other.
+    virtual void limit(std::size_t index, std::span<const core::TypeDescriptor::Property* const> written);
 
     // Adds the copy of the component at the index for the node of a clone, after the components of the pool. The clone has every one of its nodes in the tree by then, parents first. The default adds a component and copies every property that can be written. A type whose components hold state that its values do not carry, such as what they did so far, overrides it to copy that state too.
     virtual void copy(std::size_t index, const Node& node);

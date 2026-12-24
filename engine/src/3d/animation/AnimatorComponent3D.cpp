@@ -109,13 +109,51 @@ void AnimatorComponent3D::finishPhase(nodes::Phase, float) const {
 void AnimatorComponent3D::writeProperties(core::FailureList& failures) const {
     queue->writingProperties.clear();
     std::swap(queue->writingProperties, queue->propertyValues);
-    for (const PropertyValue& written : queue->writingProperties) {
-        if (written.listeners->alive && written.component.isValid()) {
-            failures.attempt([&written] { writeProperty(written); });
+    const std::span<const PropertyValue> values = queue->writingProperties;
+    std::size_t first = 0;
+    while (first < values.size()) {
+        std::size_t end = first + 1;
+        while (end < values.size() && values[end].listeners == values[first].listeners && values[end].component == values[first].component) {
+            ++end;
         }
+
+        writeComponent(values.subspan(first, end - first), failures);
+        first = end;
     }
 
     queue->writingProperties.clear();
+}
+
+// Two properties that bound each other, such as the angles of a cone, may pass through a pair that does not go together while only one of them is written, so the component checks its values once all of them are there. A write may run code of the app, which may end the animator or take the component away.
+void AnimatorComponent3D::writeComponent(std::span<const PropertyValue> values, core::FailureList& failures) const {
+    queue->limitedProperties.clear();
+    const PropertyValue& first = values.front();
+    for (const PropertyValue& written : values) {
+        if (!first.listeners->alive || !first.component.isValid()) {
+            return;
+        }
+
+        failures.attempt([&written] { writeProperty(written); });
+        if (written.limited) {
+            queue->limitedProperties.push_back(written.property);
+        }
+    }
+
+    if (!first.listeners->alive || !first.component.isValid()) {
+        return;
+    }
+
+    // clang-format off
+    failures.attempt([this, &first] {
+        const nodes::Node& owner = first.component.getNode();
+        const nodes::ComponentStore::Place place = owner.getTree().getComponents().locate(owner, *first.component.getType());
+        if (!queue->limitedProperties.empty()) {
+            place.pool.limit(place.index, queue->limitedProperties);
+        }
+
+        place.pool.apply(place.index);
+    });
+    // clang-format on
 }
 
 void AnimatorComponent3D::writeProperty(const PropertyValue& written) {
@@ -125,7 +163,6 @@ void AnimatorComponent3D::writeProperty(const PropertyValue& written) {
     void* object = place.pool.getValues(place.index);
     const bool mixes = written.share < 1.0F;
     fields.write(object, *written.property, mixes ? Animator::mixValue(fields.read(object, *written.property), written.value, written.share) : written.value);
-    place.pool.apply(place.index);
 }
 
 // A track that a plugin removes while the tracks take their values hears nothing more, and an animator that still plays it fails in its next update.
@@ -1426,6 +1463,12 @@ void AnimatorComponent3D::Animator::bindTracks(const Clip3D& played, std::vector
             nodes.push_back({.offset = offset, .node = std::move(target), .part = *part});
         }
     }
+
+    // clang-format off
+    std::ranges::stable_sort(properties, {}, [](const PropertyTrack& track) {
+        return std::pair(track.component.getNode().getKey(), track.component.getType()->getName());
+    });
+    // clang-format on
 }
 
 // The component is found among the components of the node by the name of its type, so a node that takes the component later reaches the clips that start after it.
@@ -1460,7 +1503,7 @@ std::optional<AnimatorComponent3D::PropertyTrack> AnimatorComponent3D::Animator:
             throw std::invalid_argument(std::format("The clip \"{}\" keys the property \"{}\" of the \"{}\" component of \"{}\" with keys of the type \"{}\", which that property does not take. A track keys a property that tweens animate with keys of its kind, or a property that holds a boolean or a text with a track of booleans or strings.", played.getName(), propertyName, componentName, track.getTarget(), core::EnumNames<Track3D::Type>::name(track.getType())));
         }
 
-        return PropertyTrack{.offset = offset, .type = track.getType(), .component = nodes::Component(target, type), .property = property, .strings = track.getStrings()};
+        return PropertyTrack{.offset = offset, .type = track.getType(), .component = nodes::Component(target, type), .property = property, .limited = track.isLimited(), .strings = track.getStrings()};
     }
 
     return std::nullopt;
@@ -1917,7 +1960,7 @@ void AnimatorComponent3D::Animator::queueProperties(Queue& waiting) {
             track.writtenString = key;
         }
 
-        waiting.propertyValues.push_back({.listeners = listeners, .component = track.component, .property = track.property, .value = keyedValue(track, value)});
+        waiting.propertyValues.push_back({.listeners = listeners, .component = track.component, .property = track.property, .value = keyedValue(track, value), .limited = track.limited});
     }
 
     if (!fading) {
@@ -1929,7 +1972,7 @@ void AnimatorComponent3D::Animator::queueProperties(Queue& waiting) {
     for (const PropertyTrack& track : fadingPropertyTracks) {
         const bool steps = track.type == Track3D::Type::Boolean || track.type == Track3D::Type::String;
         if (!steps && track.component.isValid()) {
-            waiting.propertyValues.push_back({.listeners = listeners, .component = track.component, .property = track.property, .value = keyedValue(track, fadingValues.data() + track.offset), .share = share});
+            waiting.propertyValues.push_back({.listeners = listeners, .component = track.component, .property = track.property, .value = keyedValue(track, fadingValues.data() + track.offset), .share = share, .limited = track.limited});
         }
     }
 }

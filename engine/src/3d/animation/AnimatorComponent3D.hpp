@@ -95,12 +95,13 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         std::vector<float> weights{};
     };
 
-    // A track whose property names a property of a component of a node of the subtree of the animator as `<component>.<property>`, such as `mesh3d.tint`, found once when the clip starts through the type of the values of the component, so the writes of an update look up no name and allocate nothing, besides a text, which the animator writes only when its key changes.
+    // A track whose property names a property of a component of a node of the subtree of the animator as `<component>.<property>`, such as `mesh3d.tint`, found once when the clip starts through the type of the values of the component, so the writes of an update look up no name and allocate nothing, besides a text, which the animator writes only when its key changes. The tracks of one component stand together, so the component takes their values at once, and a limited track names the smallest or the largest value of its property.
     struct PropertyTrack {
         std::size_t offset = 0;
         Track3D::Type type = Track3D::Type::Number;
         nodes::Component component{};
         const core::TypeDescriptor::Property* property = nullptr;
+        bool limited = false;
         std::span<const std::string> strings{};
         std::optional<std::size_t> writtenString{};
     };
@@ -128,6 +129,7 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         const core::TypeDescriptor::Property* property = nullptr;
         core::Variant value{};
         float share = 1.0F;
+        bool limited = false;
     };
 
     // A value that an update of an animator keyed for a target of a track of a plugin, or the rest of a target whose clip stopped, waiting until every animator moved.
@@ -186,11 +188,12 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         varn::dataview::DataView view{};
     };
 
-    // What the pools of every tree keep for the 3D animation plugin around the update phase: the blends that ask their blend nodes before it, the values of properties and of tracks of plugins until the phase ends and the events until `deliverEvents`, each with the list that a delivery walks, and the modifiers of the animators that updated until `applyModifiers`, with the list that it walks, each of which the next one reuses.
+    // What the pools of every tree keep for the 3D animation plugin around the update phase: the blends that ask their blend nodes before it, the values of properties and of tracks of plugins until the phase ends and the events until `deliverEvents`, each with the list that a delivery walks, the limited properties of the component that takes its values, and the modifiers of the animators that updated until `applyModifiers`, with the list that it walks, each of which the next one reuses.
     struct Queue {
         std::vector<std::shared_ptr<Blending>> blends;
         std::vector<PropertyValue> propertyValues;
         std::vector<PropertyValue> writingProperties;
+        std::vector<const core::TypeDescriptor::Property*> limitedProperties;
         std::vector<TrackValue> trackValues;
         std::vector<TrackValue> writingTracks;
         std::vector<Pending> pending;
@@ -639,6 +642,8 @@ class AnimatorComponent3D final : public nodes::ComponentType {
 
     void writeProperties(core::FailureList& failures) const;
     void writeTracks(core::FailureList& failures) const;
+    // Writes the values that one animator keyed for one component, which then takes them together.
+    void writeComponent(std::span<const PropertyValue> values, core::FailureList& failures) const;
     static void writeProperty(const PropertyValue& written);
 
     // Runs the modifiers of one animator over a pose of their own and hands that pose to the animator.

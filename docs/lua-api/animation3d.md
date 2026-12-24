@@ -88,6 +88,7 @@ A `Track3D` holds the keys of one property of one target. It never changes once 
 | `storage` | string | `'float'`, or `'quantized'` for values in 16-bit steps. |
 | `keyCount` | integer | The number of keys. |
 | `componentCount` | integer | The numbers that a sample writes, one for a string track. |
+| `min` and `max` | number | The smallest and the largest value that a sample gives, `-math.huge` and `math.huge` for a track that names none. |
 | `startTime` and `endTime` | number | The times of the first and the last key. |
 | `quantizationError` | number | The most that quantizing moved a value, `0` for floats. |
 | `memorySize` | integer | The bytes that its keys take. |
@@ -106,6 +107,9 @@ Returns a [`Track3D`](#track3d) of the keys of the table `description`, whose un
 | `values` | none | The components of each key in order, a list of numbers or a `FloatBuffer`. A `'cubicSpline'` track holds the in tangent, the value and the out tangent of each key in a row, with tangents in units per second. A `'weights'` track holds as many weights for each key as its values give. A `'quat'` track holds unit quaternions `x, y, z, w` and a `'color'` track linear colors `r, g, b, a`. |
 | `handles` | none | For a `'bezier'` track, four numbers for each component of each key: the time and the value of its in handle and of its out handle as offsets from the key. The in handle comes at or before its key and the out handle at or after it, each within the time to the key next to it. |
 | `strings` | none | For a `'string'` track, the string of each key. |
+| `min` and `max` | `-math.huge` and `math.huge` | The smallest and the largest value that a sample gives in each component. Where the curve between two keys passes one of them, the sample takes the nearest value inside. A `'quat'`, `'boolean'` or `'string'` track takes neither. |
+
+A `min` above the `max` raises `The "<property>" track of "<target>" takes values from <min> to <max>, while its smallest value lies at or below its largest.`, and either one on a track whose type takes none raises `The "<property>" track of "<target>" names a smallest or a largest value, which a track of the type "<type>" does not take.`.
 
 ```lua
 local animation3d = require('haylen.animation3d')
@@ -143,7 +147,7 @@ A track never changes once made, and each of these methods returns a new track m
 | --- | --- |
 | `track:shifted(seconds)` | The keys `seconds` later. A key that would come before zero raises an error that says so. |
 | `track:trimmed(start, finish)` | The part from `start` to `finish`, moved to start at zero, with keys of the exact values at both ends. |
-| `track:appended(next, offset)` | The keys of the track followed by the keys of the track `next`, `offset` seconds later. A track of another target, property, type, interpolation or count of components raises an error that says so. |
+| `track:appended(next, offset)` | The keys of the track followed by the keys of the track `next`, `offset` seconds later. A track of another target, property, type, interpolation, count of components or range of values raises an error that says so. |
 | `track:resampled(framesPerSecond, start, finish)` | Keys at a fixed rate from `start` to `finish`, the whole track unless the call names them, with linear interpolation, or steps for a track of steps. |
 | `track:optimized(tolerance)` | The fewest keys that bring back every key within `tolerance`, in the units of the track and in radians for rotations. |
 | `track:quantized()` | The values in 16-bit steps. A boolean, string or Bezier track raises an error that says so. |
@@ -263,7 +267,7 @@ Returns the part from `start` to `end`, moved to start at zero, with its events.
 
 ### clip:joined(other)
 
-Returns this clip followed by `other`. Tracks of the same property of the same target join, and a track of one clip alone holds its value through the other. A track whose keys end before its clip, or start after the start of `other`, holds its value there too. Two such tracks of different types, interpolations or counts of components raise `The "<property>" track of "<target>" joins only a track of the same target, property, type, interpolation and number of components, while the "<property>" track of "<target>" differs.`.
+Returns this clip followed by `other`. Tracks of the same property of the same target join, and a track of one clip alone holds its value through the other. A track whose keys end before its clip, or start after the start of `other`, holds its value there too. Two such tracks of different types, interpolations, counts of components or ranges of values raise `The "<property>" track of "<target>" joins only a track of the same target, property, type, interpolation, number of components and range of values, while the "<property>" track of "<target>" differs.`.
 
 ### clip:resampled(framesPerSecond)
 

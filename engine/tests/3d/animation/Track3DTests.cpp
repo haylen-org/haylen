@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -153,6 +154,8 @@ TEST_F(Track3DTest, RefusesKeysThatBreakTheRules) {
     EXPECT_EQ(refusal({.target = "Box", .property = "height", .interpolation = animation::Interpolation::Bezier, .times = {0.0F, 1.0F}, .values = {0.0F, 1.0F}, .handles = {0.0F, 0.0F, 2.0F, 0.0F, -0.5F, 0.0F, 0.0F, 0.0F}}), "The \"height\" track of \"Box\" has a handle of key 0 that reaches past the key next to it, so the curve would go back in time.");
     EXPECT_EQ(refusal({.target = "Box", .property = "height", .times = {0.0F}, .values = {1.0F}, .handles = {0.0F, 0.0F, 0.0F, 0.0F}}), "The \"height\" track of \"Box\" holds Bezier handles, while only a Bezier track takes them.");
     EXPECT_EQ(refusal({.target = "Face", .property = "weights", .type = Track3D::Type::Weights, .times = {0.0F, 1.0F}, .values = {0.0F, 1.0F, 0.5F}}), "The \"weights\" track of \"Face\" holds 3 values, which do not give the same number of weights to each of its 2 keys.");
+    EXPECT_EQ(refusal({.target = "Box", .property = "height", .times = {0.0F}, .values = {1.0F}, .min = 2.0F, .max = 1.0F}), "The \"height\" track of \"Box\" takes values from 2 to 1, while its smallest value lies at or below its largest.");
+    EXPECT_EQ(refusal({.target = "Box", .property = "rotation", .type = Track3D::Type::Quat, .times = {0.0F}, .values = {0.0F, 0.0F, 0.0F, 1.0F}, .min = 0.0F}), "The \"rotation\" track of \"Box\" names a smallest or a largest value, which a track of the type \"quat\" does not take.");
     EXPECT_EQ(refusal({.target = "Box", .property = ""}), "A track needs the property it animates, such as \"position\".");
 }
 
@@ -176,6 +179,26 @@ TEST_F(Track3DTest, TrimsKeepTheCurveBetweenTheirEnds) {
     EXPECT_EQ(sample(part, 0.0F), 1.0F);
     EXPECT_EQ(sample(part, 0.5F), 2.0F);
     EXPECT_THROW(static_cast<void>(steps.trimmed(1.0F, 0.5F)), std::invalid_argument);
+}
+
+// A curve that swings past the values that its property takes gives the nearest one there, in the track and in the edits that keep its curve, while the differences to a reference take every value.
+TEST_F(Track3DTest, KeepsItsValuesBetweenItsEnds) {
+    const Track3D open = numbers(animation::Interpolation::CubicSpline, {0.0F, 2.0F}, {0.0F, 1.0F, -8.0F, 8.0F, 1.0F, 0.0F});
+    const Track3D track({.target = "Lamp", .property = "glow", .interpolation = animation::Interpolation::CubicSpline, .times = {0.0F, 2.0F}, .values = open.getValues(), .min = 0.0F});
+    const Track3D part = track.trimmed(1.0F, 2.0F);
+    const Track3D steps = track.quantized();
+    EXPECT_LT(sample(open, 1.0F), -2.0F);
+    for (int step = 0; step <= 40; ++step) {
+        const float time = static_cast<float>(step) * 0.05F;
+        const float expected = std::max(sample(open, time), 0.0F);
+        EXPECT_EQ(sample(track, time), expected) << time;
+        EXPECT_NEAR(sample(steps, time), expected, 1e-3F) << time;
+        if (time >= 1.0F) {
+            EXPECT_NEAR(sample(part, time - 1.0F), expected, 1e-4F) << time;
+        }
+    }
+
+    EXPECT_LT(sample(track.relativeTo(std::vector<float>{1.0F}), 1.0F), -3.0F);
 }
 
 // Resampling writes keys at a fixed rate that end exactly at the end, and optimizing takes away the keys that a line between the kept ones gives back within the tolerance.

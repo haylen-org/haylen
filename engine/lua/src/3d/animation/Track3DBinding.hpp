@@ -27,7 +27,7 @@ class Track3DBinding final {
   public:
     static void install(lua_State* L);
 
-    // Creates a track with `newTrack({target, property, type, interpolation, times, values, handles, strings})`.
+    // Creates a track with `newTrack({target, property, type, interpolation, times, values, handles, strings, min, max})`.
     static int create(lua_State* L);
 
     [[nodiscard]] static const haylen::animation3d::Track3D& check(lua_State* L, int index);
@@ -37,13 +37,15 @@ class Track3DBinding final {
     static void pushValue(lua_State* L, const haylen::animation3d::Track3D& track, std::span<const float> value);
 
   private:
-    static constexpr std::array<std::string_view, 8> kFields{"target", "property", "type", "interpolation", "times", "values", "handles", "strings"};
+    static constexpr std::array<std::string_view, 10> kFields{"target", "property", "type", "interpolation", "times", "values", "handles", "strings", "min", "max"};
 
     // Pushes the numbers as a new float buffer.
     static void pushBuffer(lua_State* L, std::span<const float> values);
 
     static int target(lua_State* L);
     static int property(lua_State* L);
+    static int min(lua_State* L);
+    static int max(lua_State* L);
     static int type(lua_State* L);
     static int interpolation(lua_State* L);
     static int storage(lua_State* L);

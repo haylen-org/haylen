@@ -86,6 +86,8 @@ int Track3DBinding::create(lua_State* L) {
     fields.read("property", description.property);
     fields.read("type", description.type);
     fields.read("interpolation", description.interpolation);
+    fields.read("min", description.min);
+    fields.read("max", description.max);
     for (const auto& [key, numbers] : {std::pair{"times", &description.times}, std::pair{"values", &description.values}, std::pair{"handles", &description.handles}}) {
         lua_getfield(L, 1, key);
         if (!lua_isnil(L, -1)) {
@@ -134,6 +136,16 @@ int Track3DBinding::interpolation(lua_State* L) {
 
 int Track3DBinding::storage(lua_State* L) {
     lua::Stack::push(L, check(L, 1).getStorage());
+    return 1;
+}
+
+int Track3DBinding::min(lua_State* L) {
+    lua::Stack::push(L, check(L, 1).getMin());
+    return 1;
+}
+
+int Track3DBinding::max(lua_State* L) {
+    lua::Stack::push(L, check(L, 1).getMax());
     return 1;
 }
 
@@ -240,7 +252,7 @@ int Track3DBinding::quantized(lua_State* L) {
 }
 
 void Track3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<ScriptedTrack3D>(L).property("target", &lua::Binding::native<&target>).property("property", &lua::Binding::native<&property>).property("type", &lua::Binding::native<&type>).property("interpolation", &lua::Binding::native<&interpolation>).property("storage", &lua::Binding::native<&storage>).property("keyCount", &lua::Binding::native<&keyCount>).property("componentCount", &lua::Binding::native<&componentCount>).property("startTime", &lua::Binding::native<&startTime>).property("endTime", &lua::Binding::native<&endTime>).property("quantizationError", &lua::Binding::native<&quantizationError>).property("memorySize", &lua::Binding::native<&memorySize>).function("times", &lua::Binding::native<&times>).function("values", &lua::Binding::native<&values>).function("handles", &lua::Binding::native<&handles>).function("strings", &lua::Binding::native<&strings>).function("sample", &lua::Binding::native<&sample>).function("shifted", &lua::Binding::native<&shifted>).function("trimmed", &lua::Binding::native<&trimmed>).function("appended", &lua::Binding::native<&appended>).function("resampled", &lua::Binding::native<&resampled>).function("optimized", &lua::Binding::native<&optimized>).function("quantized", &lua::Binding::native<&quantized>).install();
+    lua::ClassBuilder<ScriptedTrack3D>(L).property("target", &lua::Binding::native<&target>).property("property", &lua::Binding::native<&property>).property("type", &lua::Binding::native<&type>).property("interpolation", &lua::Binding::native<&interpolation>).property("storage", &lua::Binding::native<&storage>).property("min", &lua::Binding::native<&min>).property("max", &lua::Binding::native<&max>).property("keyCount", &lua::Binding::native<&keyCount>).property("componentCount", &lua::Binding::native<&componentCount>).property("startTime", &lua::Binding::native<&startTime>).property("endTime", &lua::Binding::native<&endTime>).property("quantizationError", &lua::Binding::native<&quantizationError>).property("memorySize", &lua::Binding::native<&memorySize>).function("times", &lua::Binding::native<&times>).function("values", &lua::Binding::native<&values>).function("handles", &lua::Binding::native<&handles>).function("strings", &lua::Binding::native<&strings>).function("sample", &lua::Binding::native<&sample>).function("shifted", &lua::Binding::native<&shifted>).function("trimmed", &lua::Binding::native<&trimmed>).function("appended", &lua::Binding::native<&appended>).function("resampled", &lua::Binding::native<&resampled>).function("optimized", &lua::Binding::native<&optimized>).function("quantized", &lua::Binding::native<&quantized>).install();
 }
 
 } // namespace haylen::lua::animation3d

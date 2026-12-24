@@ -4,6 +4,8 @@ namespace haylen::nodes {
 
 void ComponentPool::apply(std::size_t) {}
 
+void ComponentPool::limit(std::size_t, std::span<const core::TypeDescriptor::Property* const>) {}
+
 void ComponentPool::leave(std::size_t) {}
 
 void ComponentPool::gatherQuestions(Phase, const Batch&) {}

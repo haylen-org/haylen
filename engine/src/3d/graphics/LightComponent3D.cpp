@@ -1,11 +1,14 @@
 #include "3d/graphics/LightComponent3D.hpp"
 
 #include <algorithm>
+#include <cmath>
+#include <limits>
 #include <memory>
 #include <utility>
 
 #include "haylen/graphics/ComponentTextures.hpp"
 #include "haylen/graphics/TextureAssetOptions.hpp"
+#include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/nodes/ComponentStore.hpp"
@@ -155,6 +158,33 @@ void LightComponent3D::Pool::apply(std::size_t index) {
     static_cast<void>(lighting3d::Light3D::check(entry.settings.light));
     if (entry.instance && attached && entry.node.isValid()) {
         place(entry, entry.node.isWorldEnabled());
+    }
+}
+
+// The angle that no track moves stays, and where both move the inner one gives way, so the cone keeps the reach that the file gives it.
+void LightComponent3D::Pool::limit(std::size_t index, std::span<const core::TypeDescriptor::Property* const> written) {
+    // clang-format off
+    const auto writes = [written](std::string_view name) {
+        return std::ranges::find(written, name, &core::TypeDescriptor::Property::getName) != written.end();
+    };
+    // clang-format on
+    const bool inner = writes("innerConeAngle");
+    const bool outer = writes("outerConeAngle");
+    lighting3d::Light3D& light = entries[index].settings.light;
+    if (outer) {
+        const bool open = light.type != lighting3d::Light3D::Type::Spot || !light.castsShadows;
+        const float widest = open ? math::Math::kHalfPi : std::nextafter(math::Math::kHalfPi, 0.0F);
+        light.outerConeAngle = std::clamp(light.outerConeAngle, std::numeric_limits<float>::min(), widest);
+    }
+
+    if (light.innerConeAngle < light.outerConeAngle) {
+        return;
+    }
+
+    if (inner) {
+        light.innerConeAngle = std::nextafter(light.outerConeAngle, 0.0F);
+    } else if (outer) {
+        light.outerConeAngle = std::nextafter(light.innerConeAngle, math::Math::kHalfPi);
     }
 }
 

@@ -196,10 +196,13 @@ void GltfClip3DReader::addMeshWeights(std::size_t channel, std::size_t mesh) {
 void GltfClip3DReader::addParts(std::size_t channel, const gltf::AnimationPointer& pointer, const std::string& property, Track3D::Type type, float scale) {
     const bool camera = pointer.object == gltf::AnimationPointer::Object::Camera;
     const gltf::Accessor::Type expected = type == Track3D::Type::Color ? gltf::Accessor::Type::Vec3 : gltf::Accessor::Type::Scalar;
+    const std::optional<gltf::PointerRange> range = gltf::PointerRange::find(pointer.property);
+    bool reported = false;
     for (std::size_t node = 0; node < document.nodes.size(); ++node) {
         const std::optional<std::size_t> part = camera ? document.nodes[node].camera : document.nodes[node].light;
         if (part == pointer.index) {
-            tracks.push_back(readChannel(channel, {.target = names[node], .property = property, .type = type, .expected = expected, .scale = scale}));
+            tracks.push_back(readChannel(channel, {.target = names[node], .property = property, .type = type, .expected = expected, .scale = scale, .range = range, .reported = reported}));
+            reported = true;
         }
     }
 }
@@ -242,12 +245,16 @@ Track3D GltfClip3DReader::readChannel(std::size_t channel, const Binding& bindin
     }
 
     description.values = GltfAccessors3D::readFloats(document, sampler.output, owner);
-    for (float& value : description.values) {
-        value = binding.type == Track3D::Type::Boolean ? (value != 0.0F ? 1.0F : 0.0F) : value * binding.scale;
+    if (binding.range) {
+        description.min = binding.range->min * binding.scale;
+        description.max = binding.range->max * binding.scale;
+        if (!binding.reported) {
+            reportKeys(channel, description.values, sampler.interpolation, binding);
+        }
     }
 
-    if (binding.range) {
-        reportKeys(description.values, sampler.interpolation, binding);
+    for (float& value : description.values) {
+        value = binding.type == Track3D::Type::Boolean ? (value != 0.0F ? 1.0F : 0.0F) : value * binding.scale;
     }
 
     // A color of the file gives red, green and blue, and a color of a track holds its alpha too.
@@ -273,12 +280,12 @@ Track3D GltfClip3DReader::readChannel(std::size_t channel, const Binding& bindin
     return small && binding.type != Track3D::Type::Boolean ? track->quantized() : std::move(*track);
 }
 
-// The track that writes the property keeps every value inside its range, so the file plays, and its author hears of the key.
-void GltfClip3DReader::reportKeys(std::span<const float> values, animation::Interpolation interpolation, const Binding& binding) const {
+// The track keeps every value inside the range, so the file plays, and its author hears of the key.
+void GltfClip3DReader::reportKeys(std::size_t channel, std::span<const float> values, animation::Interpolation interpolation, const Binding& binding) const {
     const std::size_t components = gltf::Accessor::getComponentCount(binding.expected);
     const std::optional<float> outside = binding.range->findOutside(values, components, interpolation == animation::Interpolation::CubicSpline);
     if (outside) {
-        core::Log::warning("The animation {} of the glTF file \"{}\" keys \"{}\" with the value {}, which must {}, so the clip plays the nearest value that the material takes. Correct the key in the tool that made the file.", animation, document.file, binding.target, *outside, binding.range->words);
+        core::Log::warning("The animation {} of the glTF file \"{}\" keys \"{}\" with the value {}, which must {}, so the clip plays the nearest value that the property takes. Correct the key in the tool that made the file.", animation, document.file, source.channels[channel].pointer, *outside, binding.range->words);
     }
 }
 

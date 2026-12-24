@@ -51,11 +51,18 @@ TEST_F(Animation3DTest, TracksSampleIntoTheTypesOfTheirValues) {
     EXPECT_EQ(lua("local t = animation3d.newTrack({property = 'height', interpolation = 'bezier', times = {0, 2}, values = {0, 10}, handles = {0, 0, 0.6, 0, -0.6, 0, 0, 0}}) local times, handles = t:times(), t:handles() return #times .. ' ' .. times[2] .. ' ' .. #handles .. string.format(' %.1f ', handles[3]) .. t:values()[2]"), "2 2.0 8 0.6 10.0");
 }
 
+// A track that names its smallest and its largest value never samples past them, and one without them tells of no end.
+TEST_F(Animation3DTest, TracksKeepTheirValuesBetweenTheirEnds) {
+    EXPECT_EQ(lua("local t = animation3d.newTrack({property = 'glow', min = 0, max = 1, times = {0, 1}, values = {-1, 2}}) return t:sample(0) .. ' ' .. t:sample(0.5) .. ' ' .. t:sample(1) .. ' ' .. t.min .. ' ' .. t.max"), "0.0 0.5 1.0 0.0 1.0");
+    EXPECT_EQ(lua("local t = walk.tracks[1] return tostring(t.min == -math.huge) .. ' ' .. tostring(t.max == math.huge)"), "true true");
+    EXPECT_NE(lua("animation3d.newTrack({property = 'glow', min = 2, max = 1, times = {0}, values = {1}})").find("The \"glow\" track takes values from 2 to 1, while its smallest value lies at or below its largest."), std::string::npos);
+}
+
 // A track makes new tracks from its keys one track at a time, as clips do for all their tracks.
 TEST_F(Animation3DTest, EditsOneTrackIntoNewTracks) {
     EXPECT_EQ(lua("local t = walk.tracks[2] return t:shifted(1).startTime .. ' ' .. t:trimmed(0.25, 0.75).endTime .. ' ' .. t:appended(t, 1.5).keyCount .. ' ' .. t:resampled(10).keyCount .. ' ' .. t:resampled(4, 0, 0.5).keyCount"), "1.0 0.5 6 11 3");
     EXPECT_EQ(lua("local t = walk.tracks[1] return t:optimized(0.01).keyCount .. ' ' .. t:quantized().storage .. ' ' .. walk.tracks[2].keyCount"), "2 quantized 3");
-    EXPECT_NE(lua("walk.tracks[1]:appended(walk.tracks[2], 1)").find("joins only a track of the same target, property, type, interpolation and number of components"), std::string::npos);
+    EXPECT_NE(lua("walk.tracks[1]:appended(walk.tracks[2], 1)").find("joins only a track of the same target, property, type, interpolation, number of components and range of values"), std::string::npos);
 }
 
 // Tracks and clips refuse unknown options, unknown names of enums and keys that break the rules, with sentences.

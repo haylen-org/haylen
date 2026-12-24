@@ -12,6 +12,7 @@
 #include "haylen/3d/graphics/DebugDraw3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/core/TypeBuilder.hpp"
+#include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/nodes/Component.hpp"
@@ -54,6 +55,9 @@ class CameraComponent3D final : public nodes::ComponentType {
             return &entries[index].settings;
         }
         void copy(std::size_t index, const nodes::Node& node) override;
+
+        // Keeps the near plane in front of the far one.
+        void limit(std::size_t index, std::span<const core::TypeDescriptor::Property* const> written) override;
         void run(nodes::Phase phase, const Batch& batch) override;
 
         [[nodiscard]] Entry& at(std::size_t index) noexcept {

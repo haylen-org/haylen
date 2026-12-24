@@ -42,6 +42,7 @@
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/ImageDecoders.hpp"
@@ -51,6 +52,7 @@
 #include "haylen/io/Package.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Mat4.hpp"
+#include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -1091,6 +1093,125 @@ TEST_F(Model3DTest, KeepsAnAnimatedMaterialInsideItsValues) {
     listener.stop();
     ASSERT_EQ(warnings.size(), 1U);
     EXPECT_NE(warnings[0].find("The animation 1 of the glTF file \"paint.glb\" keys \"/materials/0/pbrMetallicRoughness/roughnessFactor\" with the value 1.5, which must lie from 0 to 1"), std::string::npos) << warnings[0];
+}
+
+// A clip of a file whose curves pass the values that a light or a camera takes plays the nearest ones, also where one property bounds another, and a key outside them is told once, however many nodes hold the light.
+TEST_F(Model3DTest, KeepsAnimatedLightsAndCamerasInsideTheirValues) {
+    test::GltfFiles::File file = test::GltfFiles::triangle();
+    core::Json& document = file.document;
+    document["cameras"] = {{{"type", "perspective"}, {"perspective", {{"yfov", 1.0}, {"znear", 0.1}, {"zfar", 10.0}}}}, {{"type", "orthographic"}, {"orthographic", {{"xmag", 1.0}, {"ymag", 1.0}, {"znear", 0.5}, {"zfar", 10.0}}}}};
+    document["extensions"]["KHR_lights_punctual"]["lights"] = core::Json::array({core::Json{{"type", "spot"}, {"intensity", 1.0}, {"range", 1.0}, {"spot", {{"innerConeAngle", 0.2}, {"outerConeAngle", 0.8}}}}});
+    document["extensionsUsed"] = {"KHR_animation_pointer", "KHR_lights_punctual"};
+    const core::Json light{{"KHR_lights_punctual", {{"light", 0}}}};
+    document["nodes"].push_back({{"name", "Lens"}, {"camera", 0}});
+    document["nodes"].push_back({{"name", "Plan"}, {"camera", 1}});
+    document["nodes"].push_back({{"name", "Spot"}, {"extensions", light}});
+    document["nodes"].push_back({{"name", "Twin"}, {"extensions", light}});
+    document["scenes"][0]["nodes"] = {0, 1, 2, 3, 4};
+    constexpr std::array<float, 2> kTimes{0.0F, 1.0F};
+    const std::size_t times = test::GltfFiles::addAccessor(file, kTimes, "SCALAR", 2);
+    document["accessors"][times]["min"] = {0.0};
+    document["accessors"][times]["max"] = {1.0};
+    document["animations"] = core::Json::array();
+
+    // clang-format off
+    const auto addClip = [&](const char* name) {
+        document["animations"].push_back({{"name", name}, {"samplers", core::Json::array()}, {"channels", core::Json::array()}});
+    };
+    const auto addChannel = [&](const std::string& pointer, std::size_t output, const char* interpolation) {
+        core::Json& clip = document["animations"].back();
+        clip["samplers"].push_back({{"input", times}, {"output", output}, {"interpolation", interpolation}});
+        clip["channels"].push_back({{"sampler", clip["samplers"].size() - 1}, {"target", {{"path", "pointer"}, {"extensions", {{"KHR_animation_pointer", {{"pointer", pointer}}}}}}}});
+    };
+    // A spline from a value back to it that passes the value plus a quarter of the slope halfway.
+    const auto addSwing = [&](const std::string& pointer, float value, float slope) {
+        addChannel(pointer, test::GltfFiles::addAccessor(file, std::array{0.0F, value, slope, -slope, value, 0.0F}, "SCALAR", 6), "CUBICSPLINE");
+    };
+    const auto addLine = [&](const std::string& pointer, float from, float to) {
+        addChannel(pointer, test::GltfFiles::addAccessor(file, std::array{from, to}, "SCALAR", 2), "LINEAR");
+    };
+    // clang-format on
+
+    const std::string lamp = "/extensions/KHR_lights_punctual/lights/0/";
+    addClip("Swing");
+    addSwing(lamp + "intensity", 1.0F, -8.0F);
+    addSwing(lamp + "range", 1.0F, -8.0F);
+    addSwing(lamp + "spot/innerConeAngle", 0.2F, -4.0F);
+    addSwing(lamp + "spot/outerConeAngle", 1.0F, 4.0F);
+    addChannel(lamp + "color", test::GltfFiles::addAccessor(file, std::array{0.0F, 0.0F, 0.0F, 0.5F, 1.0F, 1.0F, -8.0F, 0.0F, 0.0F, 8.0F, 0.0F, 0.0F, 0.5F, 1.0F, 1.0F, 0.0F, 0.0F, 0.0F}, "VEC3", 6), "CUBICSPLINE");
+    addSwing("/cameras/0/perspective/yfov", 3.0F, 4.0F);
+    addSwing("/cameras/0/perspective/znear", 0.1F, -4.0F);
+    addSwing("/cameras/1/orthographic/ymag", 1.0F, -8.0F);
+    addSwing("/cameras/1/orthographic/znear", 0.5F, -8.0F);
+    addClip("Cross");
+    addSwing(lamp + "spot/innerConeAngle", 0.2F, 4.0F);
+    addLine(lamp + "spot/outerConeAngle", 0.8F, 0.8F);
+    addSwing("/cameras/0/perspective/zfar", 10.0F, -80.0F);
+    addClip("Widen");
+    addLine(lamp + "spot/innerConeAngle", 0.2F, 0.9F);
+    addLine(lamp + "spot/outerConeAngle", 0.4F, 1.2F);
+    addClip("Wrong");
+    addLine(lamp + "intensity", 2.0F, -1.0F);
+    app.package().setFile("content/parts.glb", test::GltfFiles::glb(file));
+
+    std::vector<std::string> warnings;
+    // clang-format off
+    test::LogListener listener([&warnings](core::Log::Level level, std::string_view line) {
+        if (level == core::Log::Level::Warning) {
+            warnings.emplace_back(line);
+        }
+    });
+    // clang-format on
+    const nodes3d::Node3D root = graphics().instantiate(load("parts.glb"), *tree, {}, {});
+    nodes::Component spot = root.find("Spot").findComponent(graphics().getLightType());
+    const nodes::Component lens = root.find("Lens").findComponent(graphics().getCameraType());
+    const nodes::Component plan = root.find("Plan").findComponent(graphics().getCameraType());
+    spot.set("castsShadows", core::Variant::fromBool(true));
+    animation3d::Animator3D animator(root.findComponent(app.engine().getService<animation3d::Animation3DPlugin>().getAnimatorType()));
+    animator.setPaused(true);
+    // clang-format off
+    const auto show = [&](const char* clip, float time) {
+        animator.setClip(clip);
+        animator.setTime(time);
+        app.frames(1);
+        ASSERT_EQ(app.engine().getError(), nullptr) << clip << ": " << app.engine().getError()->what();
+    };
+    // clang-format on
+
+    show("Swing", 0.5F);
+    const lighting3d::Light3D dark = graphics().getLight(spot);
+    EXPECT_EQ(dark.intensity, 0.0F);
+    EXPECT_EQ(dark.color.r, 0.0F);
+    EXPECT_GT(dark.range, 0.0F);
+    EXPECT_LT(dark.range, 1e-6F);
+    EXPECT_EQ(dark.innerConeAngle, 0.0F);
+    EXPECT_NEAR(dark.outerConeAngle, math::Math::kHalfPi, 1e-6F);
+    EXPECT_NEAR(graphics().getCamera(lens).fieldOfView, math::Math::kPi, 1e-6F);
+    EXPECT_GT(graphics().getCamera(lens).nearPlane, 0.0F);
+    EXPECT_GT(graphics().getCamera(plan).orthographicSize, 0.0F);
+    EXPECT_LT(graphics().getCamera(plan).orthographicSize, 1e-6F);
+    EXPECT_EQ(graphics().getCamera(plan).nearPlane, 0.0F);
+
+    // The far plane alone moves, so it stops at the near one, which the clip before left where its last key put it.
+    show("Swing", 0.0F);
+    show("Cross", 0.5F);
+    EXPECT_EQ(graphics().getLight(spot).outerConeAngle, 0.8F);
+    EXPECT_NEAR(graphics().getLight(spot).innerConeAngle, 0.8F, 1e-6F);
+    EXPECT_EQ(graphics().getCamera(lens).nearPlane, 0.1F);
+    EXPECT_NEAR(graphics().getCamera(lens).farPlane, 0.1F, 1e-6F);
+    EXPECT_GT(graphics().getCamera(lens).farPlane, 0.1F);
+
+    // Both angles grow past the outer one of the frame before in one step, which is no crossed pair.
+    show("Widen", 0.0F);
+    show("Widen", 1.0F);
+    EXPECT_EQ(graphics().getLight(spot).innerConeAngle, 0.9F);
+    EXPECT_EQ(graphics().getLight(spot).outerConeAngle, 1.2F);
+
+    show("Wrong", 1.0F);
+    EXPECT_EQ(graphics().getLight(spot).intensity, 0.0F);
+    listener.stop();
+    ASSERT_EQ(warnings.size(), 1U);
+    EXPECT_NE(warnings[0].find("keys \"/extensions/KHR_lights_punctual/lights/0/intensity\" with the value -1, which must be 0 or more"), std::string::npos) << warnings[0];
 }
 
 // A mesh starts from the morph weights of its node, and the animation of the weights of the file moves them as the animator plays it, crossfading into the weights of a clip that keys the same node.
