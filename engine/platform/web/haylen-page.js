@@ -3121,11 +3121,12 @@ class HaylenPageInput {
         this.held = new Set();
     }
 
-    // The scrolls of wheels and trackpads reach the engine with their units: precise devices, which browsers report in pixels, move by the points of the page, and wheels by their steps, of three lines each. The modifiers go as the bits of shift, control, alt and the super key, from the lowest.
+    // The modifiers go as the bits of shift, control, alt and the super key, from the lowest.
     static readModifiers(event) {
         return (event.shiftKey ? 1 : 0) | (event.ctrlKey ? 2 : 0) | (event.altKey ? 4 : 0) | (event.metaKey ? 8 : 0);
     }
 
+    // The scrolls of wheels and trackpads reach the engine with their units: precise devices, which browsers report in pixels, move by the points of the page, and wheels by their steps, of three lines each.
     static readScroll(event) {
         const precise = event.deltaMode === WheelEvent.DOM_DELTA_PIXEL;
         const scale = precise ? -1 : event.deltaMode === WheelEvent.DOM_DELTA_LINE ? -1 / 3 : -10;
