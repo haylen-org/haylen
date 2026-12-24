@@ -276,9 +276,9 @@ void Effect::readMotion(const std::string& key, const core::JsonReader& value, E
         config.damping = value.readFloat();
     } else if (key == "turbulence") {
         value.requireObject({"strength", "frequency", "speed"});
-        config.turbulence.strength = value.readFloat("strength", 0.0F);
-        config.turbulence.frequency = value.readFloat("frequency", 0.01F);
-        config.turbulence.speed = value.readFloat("speed", 0.5F);
+        config.turbulence.strength = value.readFloat("strength", config.turbulence.strength);
+        config.turbulence.frequency = value.readFloat("frequency", config.turbulence.frequency);
+        config.turbulence.speed = value.readFloat("speed", config.turbulence.speed);
     } else if (key == "attractors") {
         // clang-format off
         config.attractors = value.readList<EmitterConfig::Attractor>([](const core::JsonReader& attractor) {
@@ -380,7 +380,7 @@ void Effect::readLook(const std::string& key, const core::JsonReader& value, Emi
         config.tintMode = value.readName<EmitterConfig::TintMode>();
     } else if (key == "light") {
         value.requireObject({"type", "offset", "radius", "color", "intensity", "flicker", "fade"});
-        EmitterConfig::Light made;
+        EmitterConfig::Light made = config.light.value_or(EmitterConfig::Light{});
         if (const std::optional<core::JsonReader> type = value.find("type")) {
             made.type = type->readName<lighting2d::Light::Type>();
         }
@@ -395,8 +395,8 @@ void Effect::readLook(const std::string& key, const core::JsonReader& value, Emi
 
         if (const std::optional<core::JsonReader> flicker = value.find("flicker")) {
             flicker->requireObject({"speed", "amount"});
-            made.flicker.speed = flicker->readFloat("speed", 0.0F);
-            made.flicker.amount = flicker->readFloat("amount", 0.0F);
+            made.flicker.speed = flicker->readFloat("speed", made.flicker.speed);
+            made.flicker.amount = flicker->readFloat("amount", made.flicker.amount);
         }
 
         if (const std::optional<core::JsonReader> fade = value.find("fade")) {
@@ -408,7 +408,7 @@ void Effect::readLook(const std::string& key, const core::JsonReader& value, Emi
         config.light = made;
     } else if (key == "particleLights") {
         value.requireObject({"radius", "intensity", "max"});
-        EmitterConfig::ParticleLights made;
+        EmitterConfig::ParticleLights made = config.particleLights.value_or(EmitterConfig::ParticleLights{});
         made.radius = value.readFloat("radius", made.radius);
         made.intensity = value.readFloat("intensity", made.intensity);
         if (const std::optional<core::JsonReader> most = value.find("max")) {

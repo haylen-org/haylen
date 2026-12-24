@@ -280,7 +280,7 @@ The file takes the keys of the emitter options, except `seed` and `material`, wi
 | `frameGrid`, `turbulence`, `collision`, `trail`, `light`, `particleLights` | Objects with the keys of the options table, where colors are strings, vectors are pairs and `collision.area` is a rectangle. The `texture` of a trail is a path relative to the effect file. |
 | `attractors` | A list of objects with the keys of the options table. |
 | `modules` | A list of the names of modules of plugins. |
-| `subEmitters` | A list of objects whose `effect` is the path of another effect file relative to this one, with `overrides`, an object of emitter keys applied on top of it, and the other keys of the options table. |
+| `subEmitters` | A list of objects whose `effect` is the path of another effect file relative to this one, with `overrides`, an object of emitter keys applied on top of it, whose objects, such as `turbulence` or `light`, keep the values they leave out, and the other keys of the options table. |
 | `shapeImage` | The path of an image relative to the effect file, or `{"path", "source", "alphaThreshold"}`, which the effect reads into an image shape while it loads. |
 | `cycle`, `shape`, `frameMode`, `directionMode`, `colorBlend`, `tintMode`, `boundsMode`, `particleOrder`, `blend` | Names, as in the options table. |
 | `rate`, `rateOverDistance`, `delay`, `duration`, `prewarm`, `frameRate`, `direction`, `spread`, `inheritVelocity`, `damping`, `stretch`, `rotationStep`, `tilt`, `shapeAngle`, `shapeThickness`, `pixelSnap`, `depth`, `sortOffset`, `emission`, `distortion` | Numbers. |
@@ -576,7 +576,7 @@ hit:burst(16)
 
 ### emitter:configure(options)
 
-Changes the configuration. Only the keys present in `options` change, with the same keys, checks and errors as `particles2d.newEmitter`. Live particles stay, and so do the live particles of the sub-emitters that keep their effect. The emission cycle goes on from its moment, so a burst of the new list whose time has passed waits for the next cycle. The key `seed` raises `Unknown option "seed".`, because the random numbers of a running emitter keep going.
+Changes the configuration. Only the keys present in `options` change, with the same keys, checks and errors as `particles2d.newEmitter`. The tables `turbulence`, `collision`, `trail`, `light` and `particleLights` keep the values they leave out. Live particles stay, and so do the live particles of the sub-emitters that keep their effect. The emission cycle goes on from its moment, so a burst of the new list whose time has passed waits for the next cycle. The key `seed` raises `Unknown option "seed".`, because the random numbers of a running emitter keep going.
 
 ```lua
 local graphics = require('haylen.graphics')

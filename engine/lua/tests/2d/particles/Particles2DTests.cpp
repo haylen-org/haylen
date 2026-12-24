@@ -158,6 +158,9 @@ TEST(Particles2DTest, ReadsAndReturnsEveryOption) {
     EXPECT_EQ(fixture.lua("return string.format('%.1f', config.light.flicker.amount) .. ' ' .. config.light.fade .. ' ' .. config.particleLights.max .. ' ' .. config.visibility .. ' ' .. tostring(config.unshaded) .. ' ' .. config.lightMask .. ' ' .. config.distortion"), "0.4 count 4 4 true 2 0.5");
     EXPECT_EQ(fixture.lua("local sub = config.subEmitters[1] return sub.trigger .. ' ' .. sub.count[2] .. ' ' .. tostring(sub.inheritColor) .. ' ' .. string.format('%.1f', sub.effect.lifetime[1])"), "alive 2 true 0.2");
 
+    // A table inside the options keeps the values that it leaves out.
+    EXPECT_EQ(fixture.lua("full:configure({light = {intensity = 1}, particleLights = {max = 3}}) local c = full.config return c.light.radius .. ' ' .. c.light.fade .. ' ' .. c.light.intensity .. ' ' .. string.format('%.1f', c.particleLights.radius) .. ' ' .. c.particleLights.max"), "50.0 count 1.0 10.0 3");
+
     // A configuration goes back into a new emitter as it is, and `false` removes the optional parts.
     EXPECT_EQ(fixture.lua("local copy = particles2d.newEmitter(config) copy:update(0.5) return copy.config.light.radius .. ' ' .. #copy.config.subEmitters"), "50.0 1");
     EXPECT_EQ(fixture.lua("full:configure({light = false, particleLights = false, bounds = false, endSizeScale = false, speedCurve = false, spinCurve = false}) local c = full.config return tostring(c.light) .. ' ' .. tostring(c.particleLights) .. ' ' .. tostring(c.bounds) .. ' ' .. tostring(c.endSizeScale) .. ' ' .. tostring(c.speedCurve) .. ' ' .. tostring(c.spinCurve)"), "nil nil nil nil nil nil");

@@ -418,7 +418,7 @@ void Particles2DBinding::readLight(lua_State* L, haylen::particles2d::EmitterCon
     lua::Table::requireType(L, "light", LUA_TTABLE);
     const int table = lua_gettop(L);
     const lua::Options tableFields(L, table, {kLightFields});
-    haylen::particles2d::EmitterConfig::Light light;
+    haylen::particles2d::EmitterConfig::Light light = config.light.value_or(haylen::particles2d::EmitterConfig::Light{});
     tableFields.read("type", light.type);
     tableFields.read("offset", light.offset);
     tableFields.read("radius", light.radius);
@@ -447,7 +447,7 @@ void Particles2DBinding::readParticleLights(lua_State* L, haylen::particles2d::E
     lua::Table::requireType(L, "particleLights", LUA_TTABLE);
     const int table = lua_gettop(L);
     const lua::Options fields(L, table, {kParticleLightFields});
-    haylen::particles2d::EmitterConfig::ParticleLights lights;
+    haylen::particles2d::EmitterConfig::ParticleLights lights = config.particleLights.value_or(haylen::particles2d::EmitterConfig::ParticleLights{});
     fields.read("radius", lights.radius);
     fields.read("intensity", lights.intensity);
     fields.read("max", lights.max);

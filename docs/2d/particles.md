@@ -52,7 +52,7 @@ Many options take a range: a number, or a pair `{min, max}`. Each particle picks
 
 An effect file, with the extension `.particles`, holds the options of an emitter as JSON. Artists can tune effects in files without touching code, and the same file serves many emitters.
 
-Load a file with `assets.load`, which returns a `ParticleEffect`. Pass it to `particles2d.newEmitter`, with an optional table of overrides that replace some of its options, such as other colors. The file names the `filter` and `wrap` of its textures, and the options of `assets.load` can replace them.
+Load a file with `assets.load`, which returns a `ParticleEffect`. Pass it to `particles2d.newEmitter`, with an optional table of overrides that replace some of its options, such as other colors. A table inside the overrides, such as `light` or `turbulence`, changes only the values it names. The file names the `filter` and `wrap` of its textures, and the options of `assets.load` can replace them.
 
 A composite effect file lists several emitters that play together, each with an offset, a scale and a delay. Create it with `particles2d.newSystem`. A system places every emitter at its offset from the position of the system, turned and scaled with the system. It updates and draws them in the order of the file and restarts them together. The delay of each entry starts the parts in sequence, such as the flash, then the fireball, then the smoke of an explosion.
 

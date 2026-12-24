@@ -1303,7 +1303,8 @@ TEST(Effect2DTest, LoadsEffectFilesAsAssets) {
         // clang-format off
         {"content/effects/explosion.particles", R"({"emitters": [
             {"name": "flash", "effect": "sparks.particles", "offset": [0, -10], "scale": 2, "delay": 0.1, "layerOffset": 2, "overrides": {"rate": 5}},
-            {"name": "smoke", "texture": "../images/spark.png", "rate": 3, "delay": 0.2}
+            {"name": "smoke", "texture": "../images/spark.png", "rate": 3, "delay": 0.2},
+            {"name": "torch", "effect": "everything.particles", "overrides": {"turbulence": {"strength": 5}, "light": {"radius": 60, "flicker": {"speed": 2}}, "particleLights": {"max": 2}}}
         ]})"},
         // clang-format on
         {"content/effects/loop.particles", R"({"texture": "../images/spark.png", "subEmitters": [{"effect": "loop.particles"}]})"},
@@ -1384,7 +1385,7 @@ TEST(Effect2DTest, LoadsEffectFilesAsAssets) {
     // A composite effect lists its emitters, each another file with overrides or the options themselves.
     const auto explosion = assets.load<std::shared_ptr<Effect>>("particles2d", "effects/explosion.particles");
     ASSERT_TRUE(explosion->isComposite());
-    ASSERT_EQ(explosion->parts.size(), 2U);
+    ASSERT_EQ(explosion->parts.size(), 3U);
     EXPECT_EQ(explosion->parts[0].name, "flash");
     EXPECT_EQ(explosion->parts[0].offset, math::Vec2(0.0F, -10.0F));
     EXPECT_FLOAT_EQ(explosion->parts[0].scale, 2.0F);
@@ -1392,7 +1393,16 @@ TEST(Effect2DTest, LoadsEffectFilesAsAssets) {
     EXPECT_FLOAT_EQ(explosion->parts[0].config.delay, 0.1F);
     EXPECT_EQ(explosion->parts[0].config.order.layer, 6);
     EXPECT_EQ(explosion->parts[1].config.texture, assets.load<graphics::Texture>("texture", "images/spark.png"));
-    EXPECT_EQ(System(*explosion).getEmitterCount(), 2U);
+    EXPECT_EQ(System(*explosion).getEmitterCount(), 3U);
+
+    // An object inside the overrides keeps the values it leaves out.
+    const EmitterConfig& torch = explosion->parts[2].config;
+    EXPECT_FLOAT_EQ(torch.turbulence.strength, 5.0F);
+    EXPECT_FLOAT_EQ(torch.turbulence.frequency, 0.02F);
+    EXPECT_FLOAT_EQ(torch.light->radius, 60.0F);
+    EXPECT_EQ(torch.light->fade, EmitterConfig::Light::Fade::Cycle);
+    EXPECT_FLOAT_EQ(torch.light->flicker.amount, 0.2F);
+    EXPECT_FLOAT_EQ(torch.particleLights->radius, 20.0F);
 
     // clang-format off
     const auto failure = [&assets](const std::string& path) {
