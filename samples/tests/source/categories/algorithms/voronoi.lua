@@ -73,7 +73,8 @@ function Voronoi:relax()
     local from = self.points
     haylen.spawn(function()
         local to = procedural2d.relaxAsync(from, kBounds, 1):await()
-        if to and self.points == from then
+        -- A point that the person added while the worker ran has no relaxed place, so that relaxation is dropped.
+        if to and self.points == from and #to == #from then
             self.moves = {from = from, to = to, time = 0}
         end
     end, {owner = self})
