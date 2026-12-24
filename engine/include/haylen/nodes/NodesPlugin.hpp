@@ -157,7 +157,7 @@ class NodesPlugin final : public core::Plugin, private core::NamedEntries<Compon
     // An event that a component told while the components of a phase ran.
     struct ToldEvent {
         Component component;
-        std::string name;
+        HaylenName name = 0;
         core::Variant value;
     };
 
@@ -198,9 +198,10 @@ class NodesPlugin final : public core::Plugin, private core::NamedEntries<Compon
     // The types that run a phase, taken before any of them finishes it, so a type that a script adds or removes then changes nothing of the phase.
     std::vector<std::shared_ptr<const ComponentType>> phaseTypes;
 
-    // Whether the components of a phase run, and the events that they told meanwhile.
+    // Whether the components of a phase run, the events that they told meanwhile and those that reach their listeners now, whose lists keep their storage between frames.
     bool runningPhase = false;
     std::vector<ToldEvent> toldEvents;
+    std::vector<ToldEvent> deliveredEvents;
     HaylenObject mixerObject{};
     core::LiveObjects<World> worlds;
     std::uint32_t worldCount = 0;

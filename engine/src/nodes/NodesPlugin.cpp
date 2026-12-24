@@ -31,6 +31,7 @@
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Names.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/core/TypesClient.hpp"
 #include "haylen/nodes/ComponentTypesClient.hpp"
@@ -407,18 +408,20 @@ void NodesPlugin::emit(const Component& component, std::string_view event, core:
 
     static_cast<void>(components.locate(node, type));
     ComponentEvents::require(type, event);
-    toldEvents.push_back({.component = component, .name = std::string(event), .value = std::move(value)});
+    toldEvents.push_back({.component = component, .name = core::Names::intern(event), .value = std::move(value)});
 }
 
 // A listener may destroy the node of a later event, which nothing hears then.
 void NodesPlugin::deliverEvents() {
     core::FailureList failures;
-    for (const ToldEvent& told : std::exchange(toldEvents, {})) {
+    std::swap(toldEvents, deliveredEvents);
+    for (const ToldEvent& told : deliveredEvents) {
         if (told.component.isValid()) {
-            failures.attempt([&] { told.component.getNode().getTree().getComponents().emit(told.component.getNode(), *told.component.getType(), told.name, told.value); });
+            failures.attempt([&] { told.component.getNode().getTree().getComponents().emit(told.component.getNode(), *told.component.getType(), core::Names::getText(told.name), told.value); });
         }
     }
 
+    deliveredEvents.clear();
     failures.raise();
 }
 
