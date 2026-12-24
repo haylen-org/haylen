@@ -128,7 +128,7 @@ void Clip2D::sample(Pose2D& pose, float time, float weight, const BoneMask2D& ma
         case Property::Attachment:
             if (switches) {
                 const std::string& attachment = track.names[index];
-                pose.slots[track.target].attachment = attachment.empty() ? nullptr : skeleton.findAttachment(pose.skin, track.target, attachment);
+                pose.showAttachment(track.target, attachment.empty() ? nullptr : skeleton.findAttachment(pose.skin, track.target, attachment));
             }
 
             break;

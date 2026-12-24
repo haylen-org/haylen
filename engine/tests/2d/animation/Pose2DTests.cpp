@@ -5,6 +5,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "haylen/2d/animation/Pose2D.hpp"
 #include "haylen/core/Engine.hpp"
@@ -75,6 +76,44 @@ TEST_F(Pose2DTest, ReachesTargetsWithTwoBones) {
     pose.setRest();
     pose.computeWorldTransforms();
     test::VectorExpectations::expectNear(pose.getBoneWorld(lower).apply({30.0F, 0.0F}), {70.0F, -52.0F});
+}
+
+// A character that faces the other way through a negative scale bends its joints to the mirrored side.
+TEST_F(Pose2DTest, MirrorsTheJointsOfACharacterThatTurnsAround) {
+    test::EngineFixture fixture;
+    Pose2D pose = makePose(fixture);
+    pose.setIkMix("reach", 1.0F);
+    pose.setIkTarget("reach", {40.0F, -40.0F});
+    pose.setRest();
+    pose.computeWorldTransforms();
+    const std::size_t lower = findBone(pose, "lower");
+    const math::Vec2 elbow = pose.getBoneWorld(lower).getTranslation();
+
+    pose.scale = {-1.0F, 1.0F};
+    pose.setIkTarget("reach", {-40.0F, -40.0F});
+    pose.setRest();
+    pose.computeWorldTransforms();
+    test::VectorExpectations::expectNear(pose.getBoneWorld(lower).getTranslation(), {-elbow.x, elbow.y});
+    test::VectorExpectations::expectNear(pose.getBoneWorld(lower).apply({30.0F, 0.0F}), {-40.0F, -40.0F});
+}
+
+// A mesh that one of two clips bends goes back to its rest over the crossfade, not at its first frame.
+TEST_F(Pose2DTest, FadesTheDeformOfAClipIntoOneWithoutIt) {
+    test::EngineFixture fixture;
+    Pose2D pose = makePose(fixture);
+    const Skeleton2D& skeleton = pose.getSkeleton();
+    Pose2D::Snapshot base;
+    Pose2D::Snapshot from;
+    pose.save(base);
+    skeleton.findClip("flap")->sample(pose, 1.0F, 1.0F);
+    pose.save(from);
+    pose.restore(base);
+    skeleton.findClip("lift")->sample(pose, 1.0F, 1.0F);
+    pose.blend(base, from, 0.25F, 1.0F);
+
+    const std::vector<float>& offsets = pose.getSlotPose(1).deform;
+    ASSERT_EQ(offsets.size(), 8U);
+    EXPECT_NEAR(offsets[2], 3.0F, 1.0e-5F);
 }
 
 // A bone whose parent is scaled to nothing has no place inside the parent for the target of a transform constraint, so it keeps its position and the pose goes on.

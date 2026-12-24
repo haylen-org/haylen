@@ -40,6 +40,7 @@ class Pose2D final {
         std::vector<SlotPose> slots;
         std::vector<std::size_t> drawOrder;
         std::vector<float> ikMixes;
+        std::vector<bool> ikBends;
         std::vector<math::Vec4> channels;
     };
 
@@ -72,7 +73,7 @@ class Pose2D final {
     void save(Snapshot& snapshot) const;
     void restore(const Snapshot& snapshot);
 
-    // Makes the pose the blend of the clips sampled into `from` and into this pose by the share `mix`, put over `base` by the share `weight` and the shares of the mask, where switches such as attachments come from the clip that holds more than half. Throws `std::invalid_argument` for a mask of another skeleton than the pose.
+    // Makes the pose the blend of the clips sampled into `from` and into this pose by the share `mix`, put over `base` by the share `weight` and the shares of the mask, where switches such as attachments and the bends of inverse kinematics come from the clip that holds more than half, and a deform fades with the attachment it belongs to. Throws `std::invalid_argument` for a mask of another skeleton than the pose.
     void blend(const Snapshot& base, const Snapshot& from, float mix, float weight, const BoneMask2D& mask = {});
 
     // The world transform of a bone and its point, rotation and scale, as of the last `computeWorldTransforms`.
@@ -119,11 +120,23 @@ class Pose2D final {
 
     [[nodiscard]] std::size_t findIkConstraint(std::string_view name) const;
     [[nodiscard]] std::size_t findChannel(std::string_view track, std::string_view target) const;
+
+    // Shows an attachment in a slot, whose deform belongs to the attachment it showed before.
+    void showAttachment(std::size_t slot, const Skeleton2D::Attachment* attachment);
+
+    // Blends the offsets of a slot that shows its attachment already, where a pose that shows another one, as the clip on top did with `posed`, has them at zero.
+    static void blendDeform(SlotPose& to, const Skeleton2D::Attachment* posed, const SlotPose& faded, const SlotPose& under, float mix, float share);
     void composeWorlds();
     void solveIk(std::size_t constraint);
     void solveTransform(const Skeleton2D::TransformConstraint& constraint);
 
-    // Turns a bone so its world angle becomes `worldAngle`, mixed by the share.
+    // The world transform that places a bone, its parent or the root.
+    [[nodiscard]] math::Transform2D getParentWorld(std::size_t bone) const noexcept;
+
+    // The sense of turns under a transform, -1 for a mirrored one, such as that of a character that faces the other way.
+    [[nodiscard]] static float getHandedness(const math::Transform2D& world) noexcept;
+
+    // Turns a bone so its x axis lies along `worldAngle` in the world, mixed by the share. A bone whose parent is scaled to nothing has no direction in the world and stays as it is.
     void aimBone(std::size_t bone, float worldAngle, float mix);
     [[nodiscard]] float worldAngleOf(std::size_t bone) const noexcept;
 

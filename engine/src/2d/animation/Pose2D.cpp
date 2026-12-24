@@ -44,7 +44,14 @@ void Pose2D::setSkin(std::string_view name) {
     skin = *found;
     for (std::size_t slot = 0; slot < slots.size(); ++slot) {
         const std::string& rest = skeleton->getSlots()[slot].attachment;
-        slots[slot].attachment = rest.empty() ? nullptr : skeleton->findAttachment(skin, slot, rest);
+        showAttachment(slot, rest.empty() ? nullptr : skeleton->findAttachment(skin, slot, rest));
+    }
+}
+
+void Pose2D::showAttachment(std::size_t slot, const Skeleton2D::Attachment* attachment) {
+    if (slots[slot].attachment != attachment) {
+        slots[slot].attachment = attachment;
+        slots[slot].deform.clear();
     }
 }
 
@@ -59,7 +66,7 @@ void Pose2D::setAttachment(std::string_view slot, std::string_view name) {
     }
 
     if (name.empty()) {
-        slots[*found].attachment = nullptr;
+        showAttachment(*found, nullptr);
         return;
     }
 
@@ -68,7 +75,7 @@ void Pose2D::setAttachment(std::string_view slot, std::string_view name) {
         throw std::invalid_argument("The slot \"" + std::string(slot) + "\" has no attachment \"" + std::string(name) + "\" in the skin \"" + getSkin() + "\".");
     }
 
-    slots[*found].attachment = attachment;
+    showAttachment(*found, attachment);
 }
 
 std::size_t Pose2D::findIkConstraint(std::string_view name) const {
@@ -120,6 +127,7 @@ void Pose2D::save(Snapshot& snapshot) const {
     snapshot.slots = slots;
     snapshot.drawOrder = drawOrder;
     snapshot.ikMixes = ikMixes;
+    snapshot.ikBends = ikBends;
     snapshot.channels = channels;
 }
 
@@ -128,10 +136,11 @@ void Pose2D::restore(const Snapshot& snapshot) {
     slots = snapshot.slots;
     drawOrder = snapshot.drawOrder;
     ikMixes = snapshot.ikMixes;
+    ikBends = snapshot.ikBends;
     channels = snapshot.channels;
 }
 
-// A mask weighs each bone, slot and constraint by its share, and the draw order and the channels, which belong to no bone, by the share of its channels. A deform that the base lacks is at rest, with every offset at zero.
+// A mask weighs each bone, slot and constraint by its share, and the draw order and the channels, which belong to no bone, by the share of its channels.
 void Pose2D::blend(const Snapshot& base, const Snapshot& from, float mix, float weight, const BoneMask2D& mask) {
     if (!mask.isEmpty() && mask.getSkeleton() != skeleton) {
         throw std::invalid_argument("The bone mask of a blend weighs the bones of another skeleton than the pose. Make the mask for the skeleton of the pose.");
@@ -152,17 +161,12 @@ void Pose2D::blend(const Snapshot& base, const Snapshot& from, float mix, float 
         const SlotPose& faded = from.slots[slot];
         const SlotPose& under = base.slots[slot];
         to.color = math::Color::lerp(under.color, math::Color::lerp(faded.color, to.color, mix), share);
+        const Skeleton2D::Attachment* posed = to.attachment;
         if (mix * share < 0.5F) {
             to.attachment = share * (1.0F - mix) >= 0.5F ? faded.attachment : under.attachment;
         }
 
-        if (to.deform.size() == faded.deform.size()) {
-            for (std::size_t place = 0; place < to.deform.size(); ++place) {
-                const float blended = faded.deform[place] + (to.deform[place] - faded.deform[place]) * mix;
-                const float rest = place < under.deform.size() ? under.deform[place] : 0.0F;
-                to.deform[place] = rest + (blended - rest) * share;
-            }
-        }
+        blendDeform(to, posed, faded, under, mix, share);
     }
 
     const float channelShare = weight * mask.getChannelShare();
@@ -173,11 +177,28 @@ void Pose2D::blend(const Snapshot& base, const Snapshot& from, float mix, float 
     for (std::size_t constraint = 0; constraint < ikMixes.size(); ++constraint) {
         const float share = weight * mask.getIkShare(constraint);
         ikMixes[constraint] = base.ikMixes[constraint] + (from.ikMixes[constraint] + (ikMixes[constraint] - from.ikMixes[constraint]) * mix - base.ikMixes[constraint]) * share;
+        if (mix * share < 0.5F) {
+            ikBends[constraint] = share * (1.0F - mix) >= 0.5F ? from.ikBends[constraint] : base.ikBends[constraint];
+        }
     }
 
     for (std::size_t channel = 0; channel < channels.size(); ++channel) {
         const math::Vec4 blended = from.channels[channel] + (channels[channel] - from.channels[channel]) * mix;
         channels[channel] = base.channels[channel] + (blended - base.channels[channel]) * channelShare;
+    }
+}
+
+void Pose2D::blendDeform(SlotPose& to, const Skeleton2D::Attachment* posed, const SlotPose& faded, const SlotPose& under, float mix, float share) {
+    const std::size_t posedCount = posed == to.attachment ? to.deform.size() : 0;
+    const std::size_t fadedCount = faded.attachment == to.attachment ? faded.deform.size() : 0;
+    const std::size_t underCount = under.attachment == to.attachment ? under.deform.size() : 0;
+    to.deform.resize(std::max({posedCount, fadedCount, underCount}));
+    for (std::size_t place = 0; place < to.deform.size(); ++place) {
+        const float top = place < posedCount ? to.deform[place] : 0.0F;
+        const float below = place < fadedCount ? faded.deform[place] : 0.0F;
+        const float rest = place < underCount ? under.deform[place] : 0.0F;
+        const float blended = below + (top - below) * mix;
+        to.deform[place] = rest + (blended - rest) * share;
     }
 }
 
@@ -213,11 +234,25 @@ float Pose2D::worldAngleOf(std::size_t bone) const noexcept {
     return math::Math::atan2(worlds[bone].b, worlds[bone].a);
 }
 
-void Pose2D::aimBone(std::size_t bone, float worldAngle, float mix) {
+math::Transform2D Pose2D::getParentWorld(std::size_t bone) const noexcept {
     const std::optional<std::size_t> parent = skeleton->getBones()[bone].parent;
-    const math::Transform2D& parentWorld = parent ? worlds[*parent] : worlds[bone];
-    const float parentAngle = parent ? math::Math::atan2(parentWorld.b, parentWorld.a) : rotation;
-    const float wanted = worldAngle - parentAngle;
+    return parent ? worlds[*parent] : math::Transform2D::compose(position, rotation, scale);
+}
+
+float Pose2D::getHandedness(const math::Transform2D& world) noexcept {
+    return world.getDeterminant() < 0.0F ? -1.0F : 1.0F;
+}
+
+// The direction goes through the inverse of the parent, whose sign alone matters to an angle, so a mirrored parent mirrors the turn of the bone.
+void Pose2D::aimBone(std::size_t bone, float worldAngle, float mix) {
+    const math::Transform2D parentWorld = getParentWorld(bone);
+    if (!parentWorld.isInvertible()) {
+        return;
+    }
+
+    const math::Vec2 aim = math::Vec2::fromAngle(worldAngle) * getHandedness(parentWorld);
+    const math::Vec2 local{parentWorld.d * aim.x - parentWorld.c * aim.y, parentWorld.a * aim.y - parentWorld.b * aim.x};
+    const float wanted = local.getAngle() + (bones[bone].scale.x < 0.0F ? std::numbers::pi_v<float> : 0.0F);
     constexpr float kTurn = std::numbers::pi_v<float> * 2.0F;
     float delta = std::fmod(wanted - bones[bone].rotation, kTurn);
     if (delta > std::numbers::pi_v<float>) {
@@ -229,7 +264,7 @@ void Pose2D::aimBone(std::size_t bone, float worldAngle, float mix) {
     bones[bone].rotation += delta * mix;
 }
 
-// One bone points at the target, and two bones bend at the joint by the law of cosines so the end of the child reaches as near the target as their lengths allow.
+// One bone points at the target, and two bones bend at the joint by the law of cosines so the end of the child reaches as near the target as their lengths allow. The joint of a mirrored character bends to the mirrored side.
 void Pose2D::solveIk(std::size_t index) {
     const Skeleton2D::IkConstraint& constraint = skeleton->getIkConstraints()[index];
     const float mix = ikMixes[index];
@@ -252,7 +287,7 @@ void Pose2D::solveIk(std::size_t index) {
     const float lower = skeleton->getBones()[second].length * math::Vec2{worlds[second].a, worlds[second].b}.getLength();
     const float reach = std::clamp((target - origin).getLength(), std::fabs(upper - lower), upper + lower);
     const float cosine = upper > 0.0F && reach > 0.0F ? std::clamp((upper * upper + reach * reach - lower * lower) / (2.0F * upper * reach), -1.0F, 1.0F) : 1.0F;
-    const float bend = math::Math::acos(cosine) * (ikBends[index] ? 1.0F : -1.0F);
+    const float bend = math::Math::acos(cosine) * (ikBends[index] ? 1.0F : -1.0F) * getHandedness(worlds[first]);
     const float toTarget = (target - origin).getAngle();
 
     // The child points from where the parent puts the joint toward the target, measured from the joint the parent ends at.
@@ -267,12 +302,11 @@ void Pose2D::solveTransform(const Skeleton2D::TransformConstraint& constraint) {
     const math::Transform2D& target = worlds[constraint.target];
     for (const std::size_t bone : constraint.bones) {
         if (constraint.rotateMix > 0.0F) {
-            aimBone(bone, worldAngleOf(constraint.target) + constraint.rotation, constraint.rotateMix);
+            aimBone(bone, worldAngleOf(constraint.target) + constraint.rotation * getHandedness(target), constraint.rotateMix);
         }
 
         // A parent scaled to nothing has no place inside it for the target, so the bone keeps its position until the parent grows again.
-        const std::optional<std::size_t> parent = skeleton->getBones()[bone].parent;
-        const math::Transform2D parentWorld = parent ? worlds[*parent] : math::Transform2D::compose(position, rotation, scale);
+        const math::Transform2D parentWorld = getParentWorld(bone);
         if (constraint.translateMix > 0.0F && parentWorld.isInvertible()) {
             const math::Vec2 wanted = parentWorld.getInverse().apply(target.apply(constraint.offset));
             bones[bone].position += (wanted - bones[bone].position) * constraint.translateMix;
