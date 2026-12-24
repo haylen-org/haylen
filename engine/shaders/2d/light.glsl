@@ -54,7 +54,7 @@ in vec2 shape_uv;
 flat in vec4 color;
 // Shape: x is the kind, 0 for point, 1 for spot and 2 for directional lights, y the radius, z the height and w the shadow row, or -1 without shadows.
 flat in vec4 shape;
-// Cone: xy is the direction and zw the cosines of half the inner and half the outer angle.
+// Cone: xy is the direction and zw the cosines of the inner and the outer angle from it.
 flat in vec4 cone;
 // Origin: xy is the light position and z the item mask.
 flat in vec4 origin;
