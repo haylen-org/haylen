@@ -20,7 +20,7 @@ namespace haylen::graphics2d {
 
 class Renderer2D;
 
-// Moves a camera after a target. Every kind of rig follows through the dead zone, the drag margins, the look-ahead, the smoothing and the limits of the camera, and its kind says what it follows. The rig keeps a reference to the camera, which outlives it.
+// Moves a camera after a target. Every kind of rig follows through the dead zone, the drag margins, the look-ahead, the smoothing and the limits of the camera, and its kind says what it follows. The rig keeps a reference to the camera, which outlives it, and a copy of a rig moves the same camera.
 class CameraRig2D final {
   public:
     enum class Kind : std::uint8_t {
@@ -81,13 +81,13 @@ class CameraRig2D final {
     float maxLookAhead = 200.0F;
     float lookAheadSmoothingSpeed = 4.0F;
 
-    CameraRig2D(Kind value, Camera& rigCamera) noexcept : kind(value), camera(rigCamera) {}
+    CameraRig2D(Kind value, Camera& rigCamera) noexcept : kind(value), camera(&rigCamera) {}
 
     [[nodiscard]] Kind getKind() const noexcept {
         return kind;
     }
     [[nodiscard]] Camera& getCamera() const noexcept {
-        return camera;
+        return *camera;
     }
 
     // Moves the camera after the target. A zones rig first picks the zone of the target and eases the limits, zoom and offset of the camera toward it, where limits ease between two zones that have them and arrive at once from outside every zone, where the smoothing `PositionAndLimits` eases the view. A rail rig follows the point of its rail nearest the target.
@@ -161,7 +161,7 @@ class CameraRig2D final {
     void moveGoal(math::Vec2 target, math::Vec2 worldView) noexcept;
 
     Kind kind;
-    Camera& camera;
+    Camera* camera;
 
     // The goal is where the view heads before smoothing and limits, and the lead is how far the look-ahead puts it ahead of the last target.
     math::Vec2 goal{};

@@ -107,7 +107,8 @@ TEST_F(CameraRig2DTest, ReadsAndChangesItsOptionsAndZones) {
     EXPECT_EQ(lua("return first .. ' | ' .. second .. ' | ' .. third"), "0.25 2.0 3000.0 20.0 2 peak | 2 shore nil 2 nil | 0.0,500.0,3000.0,500.0 nil");
     EXPECT_NE(lua("rail:configure({zones = {}})").find("Unknown option \"zones\"."), std::string::npos);
     EXPECT_NE(lua("rig:configure({deadZone = {-1, 0}})").find("The dead zone of a camera rig cannot be negative."), std::string::npos);
-    EXPECT_EQ(lua("return rig.deadZone.x"), "10.0");
+    EXPECT_NE(lua("rig:configure({blendTime = 1, zones = {{name = 'cliff', area = {0, 0, 10, 10}}, {name = 'bay'}}})").find("A camera zone needs a name and an area of a positive size."), std::string::npos);
+    EXPECT_EQ(lua("return rig.deadZone.x .. ' ' .. rig.blendTime .. ' ' .. rig.zones[1].name .. ' ' .. rig.zoneCount"), "10.0 0.25 peak 2");
 }
 
 // The rig keeps its camera alive while the app holds only the rig.

@@ -2656,7 +2656,7 @@ print(rig.kind, rig.camera == camera, rig.zone, rig.zoneCount, rig.blendTime)
 
 ### rig:configure(options)
 
-Changes the options that the table `options` names and keeps the others. It takes what `graphics2d.newCameraRig` takes for the kind of the rig and raises the same errors, and a list of `zones` takes the place of every zone the rig has. A dead zone or drag margins that fail leave the rig as it was.
+Changes the options that the table `options` names and keeps the others. It takes what `graphics2d.newCameraRig` takes for the kind of the rig and raises the same errors, and a list of `zones` takes the place of every zone the rig has. Options that fail leave the whole rig as it was.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')

@@ -68,17 +68,12 @@ haylen::graphics2d::CameraRig2D::Zone CameraRig2DBinding::readZone(lua_State* L,
     return zone;
 }
 
-// The dead zone and the drag margins are checked before they reach the rig, so options that fail leave its slack as it was.
 void CameraRig2DBinding::readFollowing(const lua::Options& fields, haylen::graphics2d::CameraRig2D& rig) {
-    haylen::math::Vec2 deadZone = rig.deadZone;
-    haylen::math::Insets dragMargins = rig.dragMargins;
-    fields.read("deadZone", deadZone);
-    fields.read("dragMargins", dragMargins);
-    checkDeadZone(deadZone);
-    checkDragMargins(dragMargins);
+    fields.read("deadZone", rig.deadZone);
+    fields.read("dragMargins", rig.dragMargins);
+    checkDeadZone(rig.deadZone);
+    checkDragMargins(rig.dragMargins);
 
-    rig.deadZone = deadZone;
-    rig.dragMargins = dragMargins;
     fields.read("smoothing", rig.smoothing);
     fields.read("smoothingSpeed", rig.smoothingSpeed);
     fields.read("dragHorizontal", rig.dragHorizontal);
@@ -167,9 +162,12 @@ int CameraRig2DBinding::create(lua_State* L) {
     return 1;
 }
 
-// Changes the options that the table names with `configure(options)`, which takes what `graphics2d.newCameraRig` takes for the kind of the rig.
+// Changes the options that the table names with `configure(options)`, which takes what `graphics2d.newCameraRig` takes for the kind of the rig. The options reach a copy of the rig first, so options that fail leave the rig as it was.
 int CameraRig2DBinding::configure(lua_State* L) {
-    readOptions(L, 2, check(L));
+    haylen::graphics2d::CameraRig2D& rig = check(L);
+    haylen::graphics2d::CameraRig2D changed = rig;
+    readOptions(L, 2, changed);
+    rig = std::move(changed);
     return 0;
 }
 
