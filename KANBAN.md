@@ -18705,7 +18705,7 @@ Etapa: multijogador. O par de jogo `net::Peer` (KB-582), o encontro de jogadores
 - **Complexity:** 5
 - **Depends on:** [KB-581 · Arquitetura da rede em camadas](#kb-581)
 - **Parent:** [KB-564 · Camada de multijogador](#kb-564)
-- **Progress:** O desenho do lote está em trabalho: o servidor dedicado numa máquina e clientes em outras, pela linha de comando, nas máquinas que o projeto já tem.
+- **Progress:** A verificação de partidas entre máquinas está escrita e na `main`: `samples/games/raft-rumble/tools/check-matches.py` joga o duelo, o grupo e a arena com um servidor e qualquer número de aparelhos e compara o que cada um viu, como `docs/tools/testing.md` descreve. Passou nesta máquina, com os três modelos sob as redes `mobile` e `poor`. Falta o lote entre máquinas de verdade, com o servidor dedicado no Mac alugado e jogadores no simulador do iPhone, no emulador Android e no navegador, e o registro dele no `CLOUD.md`.
 
 #### Description
 
