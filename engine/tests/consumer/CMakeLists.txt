@@ -37,11 +37,11 @@ if(TARGET haylen::headless-player)
   list(APPEND programs haylen-consumer-headless)
 endif()
 
-# The installed SDK holds everything that a built-in plugin compiles against, so a plugin of any project can do what one of the engine does. The project compiles two of them on its own, each from a folder of its build that holds the sources of that plugin and nothing else of `engine/src`, so a source that includes another private header of the engine stops the build. The app links every object of both, so one that the engine brought too would stop the link.
+# The installed SDK holds everything that a built-in plugin compiles against, so a plugin of any project can do what one of the engine does. The project compiles two of them on its own, each from a folder of its build that holds the sources of that plugin, with the headers that it shares with the plugin of the other dimension, and nothing else of `engine/src`, so a source that includes another private header of the engine stops the build. The app links every object of both, so one that the engine brought too would stop the link.
 function(consumer_add_plugin target folder)
-  cmake_parse_arguments(PARSE_ARGV 2 plugin "" "WITHOUT" "")
+  cmake_parse_arguments(PARSE_ARGV 2 plugin "" "SHARED;WITHOUT" "")
   set(root "${CMAKE_CURRENT_BINARY_DIR}/plugins/${target}")
-  file(GLOB_RECURSE files RELATIVE "${engine}/src" CONFIGURE_DEPENDS "${engine}/src/${folder}/*.cpp" "${engine}/src/${folder}/*.hpp")
+  file(GLOB_RECURSE files RELATIVE "${engine}/src" CONFIGURE_DEPENDS "${engine}/src/${folder}/*.cpp" "${engine}/src/${folder}/*.hpp" "${engine}/src/${plugin_SHARED}/*.hpp")
   if(plugin_WITHOUT)
     list(FILTER files EXCLUDE REGEX "^${folder}/${plugin_WITHOUT}/")
   endif()
@@ -66,8 +66,8 @@ function(consumer_add_plugin target folder)
 endfunction()
 
 if(HAYLEN_CONSUMER_MODE STREQUAL "package")
-  consumer_add_plugin(consumer-physics2d 2d/physics WITHOUT box2d)
-  consumer_add_plugin(consumer-navigation2d 2d/navigation)
+  consumer_add_plugin(consumer-physics2d 2d/physics SHARED physics WITHOUT box2d)
+  consumer_add_plugin(consumer-navigation2d 2d/navigation SHARED navigation)
   haylen_add_app(haylen-consumer-server CPP SERVER
     SOURCES PluginsApp.cpp
     CONTENT "${package}"

@@ -141,9 +141,16 @@ haylen engine consumers --mode package --config Release
 
 The project reads the way from its cache variable `HAYLEN_CONSUMER_MODE`. Each way builds in `build/engine/consumers/<mode>-<config>`, in the `Release` configuration by default, which the SDK of `package` matches. The `subdirectory` and `cpm` ways share the dependency cache and the shader compiler of the engine builds. The app of the project runs no Lua, and its build fails when one of its programs holds a symbol of the Lua API, which `nm` lists, or the map of the linker of MSVC. The `subdirectory` and `cpm` ways also build the app as a program of the headless player, `haylen::headless-player`, with the application of its own sources, and run it on the headless platform with the launch argument `--quit`, which makes the app quit once it drew its first frame. The command builds for this machine only. The `linux-apps` and `windows-apps` jobs of [continuous integration](testing.md#continuous-integration) run the `package` way on Linux and Windows, and `linux-apps` also runs the `subdirectory` way.
 
-The `package` way also proves that a plugin outside the repository can do what a built-in one does. The project compiles two optional plugins of the engine on its own: the 2D physics, `haylen.physics2d`, and the 2D navigation, `haylen.navigation2d` with its backend `haylen.navigation2d.delaunay`. Each one compiles in a folder of the build that holds the sources of that plugin alone, against the headers of the installed SDK. So a source that includes a private header of another part of the engine stops the build.
+The `package` way also proves that a plugin outside the repository can do what a built-in one does. The project compiles two optional plugins of the engine on its own: the 2D physics, `haylen.physics2d`, and the 2D navigation, `haylen.navigation2d` with its backend `haylen.navigation2d.delaunay`. Each one compiles in a folder of the build that holds the sources of that plugin and the headers that both dimensions of its subject share, against the headers of the installed SDK. So a source that includes a private header of another part of the engine stops the build.
 
 The app `PluginsApp.cpp` links both libraries whole, in place of the ones of the SDK. The link fails when the SDK brings one of their objects too. The backend `haylen.physics2d.box2d` comes from the SDK, since only the engine compiles against Box2D. The app is a [dedicated server](../network/dedicated-server.md), which the SDK of the desktops holds and which plays without a window. Its scene finds a path around a wall and drops a ball on a floor. It quits once the ball rests there, and anything else ends the server with an error and fails the command.
+
+The server also loads a plugin that comes as a shared library, as a closed plugin does. The project `engine/tests/consumer/library` compiles it from the headers of the SDK alone, with other compiler options than the SDK has:
+
+- It builds in the other configuration, `Debug` for a `Release` SDK. On Windows that is another runtime library with a heap of its own.
+- On Linux, GCC compiles it, while Clang compiles the SDK. Install GCC with `apt install gcc g++`.
+
+The plugin adds a backend of 2D navigation through the [plugin contract](../core/plugins.md). The scene bakes a mesh with it, reads a path and reads the sentence of an error that the library throws, and the library frees the mesh that it made. A second mesh then tells the scene whether the first one came back.
 
 ## haylen_add_app
 
