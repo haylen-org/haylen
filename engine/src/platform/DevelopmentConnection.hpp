@@ -17,6 +17,7 @@
 #include "haylen/core/JsonReader.hpp"
 #include "haylen/core/Result.hpp"
 #include "haylen/io/PackageWatcher.hpp"
+#include "haylen/net/Failure.hpp"
 #include "haylen/net/WebSocket.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
 #include "haylen/platform/WebSocketsClient.hpp"
@@ -76,6 +77,7 @@ class DevelopmentConnection final {
 
     [[nodiscard]] static SaveAnswer readSaveAnswer(const core::JsonReader& reader);
 
+    void tellOutage(const net::Failure& failure);
     void sendHello();
     [[nodiscard]] core::Json listReloadRules() const;
     void receive(std::string_view data, bool binary);
@@ -99,6 +101,9 @@ class DevelopmentConnection final {
     std::vector<std::vector<std::uint8_t>> contents;
     std::string serverSession;
     std::int64_t revision = 0;
+
+    // Whether the log already tells that the server is out of reach, until the app connects again.
+    bool outageTold = false;
     std::vector<io::PackageWatcher::Rule> reloadRules;
 
     // The saves that the server has not answered yet, by the number that its answer names.

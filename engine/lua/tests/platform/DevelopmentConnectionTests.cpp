@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <memory>
 #include <mutex>
@@ -241,6 +242,35 @@ TEST(DevelopmentConnectionTest, WithdrawsTheConsoleLinesOfASessionThatEnds) {
     session.reset();
     EXPECT_TRUE(relay.take().empty());
     EXPECT_TRUE(relay.takeCommandRequests().empty());
+}
+
+// An app that goes on after its run ended, such as on a phone, tries to connect for as long as it plays, and its log tells once that the server is away.
+TEST(DevelopmentConnectionTest, TellsOnceThatTheServerIsAway) {
+    std::atomic<int> attempts = 0;
+    // clang-format off
+    const test::LoopbackServer server([&attempts](test::LoopbackPeer& peer) {
+        test::LoopbackWebSocket socket(peer);
+        static_cast<void>(socket.readRequest());
+        ++attempts;
+    });
+    std::atomic<int> warnings = 0;
+    test::LogListener listener([&warnings](haylen::core::Log::Level, std::string_view line) {
+        warnings += line.find("The development server is out of reach") != std::string_view::npos ? 1 : 0;
+    });
+    // clang-format on
+
+    test::EngineFixture fixture;
+    haylen::platform::ConsoleRelay& relay = haylen::platform::Process::getCurrent().getConsoleRelay();
+    haylen::platform::DevelopmentSession session(haylen::platform::Player::getKernel(), relay, false, std::nullopt, server.getUrl("ws", "/haylen/development?token=test"));
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(20);
+    while (attempts < 3 && std::chrono::steady_clock::now() < deadline) {
+        session.pump();
+        test::EventLoop::yield();
+    }
+
+    // The third attempt starts only once the first two failed.
+    ASSERT_GE(attempts.load(), 3);
+    EXPECT_EQ(warnings.load(), 1);
 }
 
 } // namespace haylen::lua::platform

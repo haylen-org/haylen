@@ -61,7 +61,7 @@ void DevelopmentConnection::open() {
     socket = std::make_unique<net::WebSocket>(*jobs, address, net::WebSocket::Options{.reconnect = {.enabled = true, .maxDelay = kMaxReconnectDelay}, .platformWebSockets = webSockets});
     socket->opened.connect([this] { sendHello(); });
     socket->received.connect([this](std::string_view data, bool binary) { receive(data, binary); });
-    socket->failed.connect([](const net::Failure& failure) { core::Log::warning("The development server is out of reach: {}", failure.message); });
+    socket->failed.connect([this](const net::Failure& failure) { tellOutage(failure); });
     // clang-format off
     socket->disconnected.connect([this](int, std::string_view) {
         if (DevelopmentSession::Extension* debugger = session.getDebugger()) {
@@ -73,10 +73,18 @@ void DevelopmentConnection::open() {
     // clang-format on
 }
 
+// Every attempt to reconnect fails until the server answers again, so an outage writes its warning once and never fills the log of an app whose run ended.
+void DevelopmentConnection::tellOutage(const net::Failure& failure) {
+    if (!std::exchange(outageTold, true)) {
+        core::Log::warning("The development server is out of reach, so saved files do not reach the app, which keeps trying to connect. Start the app again when the command \"haylen app run\" or \"haylen app serve\" that serves it ended. {}", failure.message);
+    }
+}
+
 // The session and revision of the last batch tell the server which files the app already has, so after a restart of the server or the app it sends only what changed since, and the rules tell it which files of the source folders count.
 void DevelopmentConnection::sendHello() {
     batch = nullptr;
     contents.clear();
+    outageTold = false;
     core::Log::info("Connected to the development server at \"{}\".", socket->getUrl());
     socket->send(core::Json{{"type", "hello"}, {"session", serverSession}, {"revision", revision}, {"engine", core::Version::kString}, {"rules", listReloadRules()}}.dump());
 }
