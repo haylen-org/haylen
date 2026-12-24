@@ -150,17 +150,19 @@ TEST_F(KernelTest, AnswersUnsupportedWhereTheSystemForbidsAnAppToEndItself) {
     EXPECT_FALSE(kernel.getExit().has_value());
 }
 
-TEST_F(KernelTest, StopsThePluginsOfTheProcessInReverseOrderOnce) {
+// What an engine keeps for the process goes after the plugins of the process stopped, which may use it until then.
+TEST_F(KernelTest, StopsThePluginsOfTheProcessInReverseOrderOnceBeforeItsLifetimeEnds) {
     add("test.first");
     add("test.second");
     kernel.configure(std::move(set));
     kernel.launch(Kernel::Phase::Ready);
+    kernel.getLifetime().onEnd([this] { steps.emplace_back("lifetime"); });
     steps.clear();
 
     kernel.shutdown();
     kernel.shutdown();
 
-    EXPECT_EQ(steps, (std::vector<std::string>{"test.second stopProcess", "test.first stopProcess"}));
+    EXPECT_EQ(steps, (std::vector<std::string>{"test.second stopProcess", "test.first stopProcess", "lifetime"}));
 }
 
 TEST_F(KernelTest, ConfiguresThePluginsOfTheProcessOnce) {

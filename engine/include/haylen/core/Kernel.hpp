@@ -13,6 +13,7 @@
 #include "haylen/core/AppPlugins.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/FunctionRef.hpp"
+#include "haylen/core/Lifetime.hpp"
 
 namespace haylen::core {
 
@@ -81,8 +82,11 @@ class Kernel final {
     // The tasks that the system runs the app for in the background, which `haylen.core.BackgroundTasks` starts and which hold the engine.
     [[nodiscard]] BackgroundTasks& getBackgroundTasks() noexcept;
 
-    // Stops the plugins of the process in reverse order, where the platform reports the end of the process.
+    // Stops the plugins of the process in reverse order and then ends the lifetime of the process, where the platform reports the end of the process, once the last engine ended.
     void shutdown() noexcept;
+
+    // The lifetime of the process, which ends in `shutdown`, so a part of an engine that keeps something for the process, such as the threads of a library, lets go of it there and not with its engine. The system may end a process without telling it, such as an app of a phone, and then the lifetime never ends.
+    [[nodiscard]] Lifetime getLifetime() const noexcept;
 
     // Queues an event for the engine of the window that runs, or for the next one, from any thread, which no embedded app takes. The type registry of that engine knows the type, which the plugin of the process registers in the start of its part of the engine.
     template <typename T> void publish(T value) {
@@ -110,6 +114,7 @@ class Kernel final {
     struct State;
 
     static void reportCheck(std::string_view message);
+    static void stopPlugins(PluginScope& scope) noexcept;
     void post(std::function<void(EventBus&)> delivery);
 
     std::unique_ptr<State> state;

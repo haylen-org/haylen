@@ -754,6 +754,14 @@ Each platform runs the phases at its own points:
 
 A phase that a platform reaches late runs every phase before it that has not run, so `haylen.launch.ready` always follows the others, and a port that calls only the `launch` of `haylen.core.Embedding` with the ready phase still runs all three. The plugins of the process stop in reverse order where the platform reports the end of the process, such as a quit on the desktops, while phones end processes without notice and a web page lives until it closes, so a plugin never relies on `stopProcess` to keep its data.
 
+A plugin of an engine sometimes keeps something for the whole process, such as the threads of a library that every engine shares. It lets go of it with `Kernel::getLifetime`, which ends once the plugins of the process stopped, after the last engine ended:
+
+```cpp
+engine.getKernel().getLifetime().onEnd(&Threads::end);
+```
+
+The plugin `haylen.net.webrtc` ends the threads of its connections there. It waits at most two seconds for them, and only in an app that opened a connection.
+
 ### The early exit
 
 While the process launches, before its first engine, a plugin of the process may end the process with `haylen.core.Process.exit(status, reason)`, or `Kernel::exit` in C++, such as a store client that restarts the game through itself. The kernel logs the reason, the launch hooks after it do not run, and the platform ends the process with the status before any engine starts. Once the process launched, the call answers `invalid`. Where the system forbids an app to end itself, on iOS, iPadOS, tvOS, visionOS and the web, the call answers `unsupported` with that sentence.

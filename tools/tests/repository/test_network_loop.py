@@ -5,10 +5,10 @@ from tests.support.tracked_files import TrackedFiles
 
 
 class NetworkLoopTest:
-    """The network of the engine runs on the event loop of its job system, so its code starts no thread of its own, and the engine and its tests reach sockets, TLS and HTTP only through Varn and the platform, so no file of the engine names Poco."""
+    """The network of the engine runs on the event loop of its job system, so its code starts no thread of its own. A future alone starts none, since only `std::async` or a thread runs work behind it, so the code may wait on the future that a library answers. The engine and its tests reach sockets, TLS and HTTP only through Varn and the platform, so no file of the engine names Poco."""
 
     NETWORK = ("engine/include/haylen/net", "engine/src/net")
-    THREADS = re.compile(r"\bstd::(?:j?thread|async)\b|#include <(?:thread|future)>")
+    THREADS = re.compile(r"\bstd::(?:j?thread|async)\b|#include <thread>")
     POCO = re.compile(r"\bPoco\b")
 
     @staticmethod

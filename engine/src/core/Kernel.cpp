@@ -31,6 +31,7 @@
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/EngineHolds.hpp"
 #include "haylen/core/ExceptionText.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/LogClient.hpp"
@@ -55,6 +56,7 @@ struct Kernel::State {
         // clang-format on
     }
 
+    LifetimeSource lifetime;
     ServiceRegistry services;
     LifetimesService lifetimes;
 
@@ -192,26 +194,35 @@ BackgroundTasks& Kernel::getBackgroundTasks() noexcept {
     return state->backgroundTasks;
 }
 
-// A plugin that fails to stop still lets the plugins before it stop, and its failure reaches the log, since the process ends.
+// The parts of the engines that keep something for the process let go of it last, since a plugin of the process may use it until it stops.
 void Kernel::shutdown() noexcept {
-    if (state->scope == nullptr) {
-        return;
+    if (state->scope != nullptr) {
+        stopPlugins(*state->scope);
     }
 
-    std::vector<PluginScope::Member>& members = state->scope->getMembers();
+    state->lifetime.end();
+}
+
+// A plugin that fails to stop still lets the plugins before it stop, and its failure reaches the log, since the process ends.
+void Kernel::stopPlugins(PluginScope& scope) noexcept {
+    std::vector<PluginScope::Member>& members = scope.getMembers();
     for (auto member = members.rbegin(); member != members.rend(); ++member) {
         if (!member->isStarted()) {
             continue;
         }
 
         try {
-            state->scope->stopProcess(*member);
+            scope.stopProcess(*member);
         } catch (const std::exception& exception) {
             Log::error("The plugin \"{}\" of the process failed to stop. {}", member->getId(), ExceptionText::describe(exception));
         } catch (...) {
             Log::error("The plugin \"{}\" of the process failed to stop.", member->getId());
         }
     }
+}
+
+Lifetime Kernel::getLifetime() const noexcept {
+    return state->lifetime.getLifetime();
 }
 
 void Kernel::reportCheck(std::string_view message) {

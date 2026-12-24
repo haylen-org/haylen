@@ -3,6 +3,7 @@
 #include <string>
 
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Kernel.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/platform/NetworkClient.hpp"
 #include "haylen/platform/PeerConnectionsClient.hpp"
@@ -29,7 +30,7 @@ void WebRtcPlugin::define(core::PluginDefinition& definition) {
 
 void WebRtcPlugin::start(core::Engine& engine) {
     const platform::NetworkClient network(parts->networkObject);
-    parts->connections.attach(engine.getJobs(), network.isPresent() ? std::string(network.getRequirement()) : std::string());
+    parts->connections.attach(engine.getJobs(), engine.getKernel().getLifetime(), network.isPresent() ? std::string(network.getRequirement()) : std::string());
 }
 
 void WebRtcPlugin::stop(core::Engine&) {

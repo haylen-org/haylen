@@ -14,6 +14,7 @@
 
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/net/WebRtcSession.hpp"
 #include "haylen/platform/PeerConnectionsClient.hpp"
 #include "net/PeerContractTest.hpp"
@@ -28,11 +29,13 @@ class WebRtcConnectionsTest : public ::testing::Test {
     class Harness final : public PeerMembersHarness {
       public:
         Harness() {
-            connections.attach(jobs, "Check the network of the app.");
+            connections.attach(jobs, process.getLifetime(), "Check the network of the app.");
         }
 
+        // The process ends after its last engine closed the connections, which ends the threads that carried them.
         ~Harness() override {
             connections.detach();
+            process.end();
         }
 
         [[nodiscard]] std::string_view getName() const noexcept override {
@@ -124,6 +127,7 @@ class WebRtcConnectionsTest : public ::testing::Test {
         }
 
         core::JobSystem jobs{[](const std::string& error) { ADD_FAILURE() << error; }};
+        core::LifetimeSource process;
         WebRtcConnections connections;
         std::map<std::uint32_t, std::weak_ptr<WebRtcSession>> sessions;
     };
