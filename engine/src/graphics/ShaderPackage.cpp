@@ -194,21 +194,14 @@ void ShaderPackage::readIndex(std::uint64_t area) {
         sources.push_back(read);
     }
 
-    const std::uint32_t layoutCount = cursor.readWord();
-    if (layoutCount > index.size() / kLayoutSize) {
-        throw ShaderPackageError(ShaderPackageError::Problem::Structure);
+    readParts(cursor);
+    const std::uint32_t reflectionCount = readCount(cursor, kReflectionSize);
+    reflections.reserve(reflectionCount);
+    for (std::uint32_t reflection = 0; reflection < reflectionCount; ++reflection) {
+        reflections.push_back(readReflection(cursor));
     }
 
-    layouts.reserve(layoutCount);
-    for (std::uint32_t layout = 0; layout < layoutCount; ++layout) {
-        layouts.push_back(readLayout(cursor));
-    }
-
-    const std::uint32_t interfaceCount = cursor.readWord();
-    if (interfaceCount > index.size() / kInterfaceSize) {
-        throw ShaderPackageError(ShaderPackageError::Problem::Structure);
-    }
-
+    const std::uint32_t interfaceCount = readCount(cursor, kInterfaceSize);
     interfaces.reserve(interfaceCount);
     for (std::uint32_t interface = 0; interface < interfaceCount; ++interface) {
         interfaces.push_back(readInterface(cursor));
@@ -233,100 +226,188 @@ void ShaderPackage::readIndex(std::uint64_t area) {
     }
 }
 
-ShaderPackage::Layout ShaderPackage::readLayout(Cursor& index) {
-    Layout layout;
-    const std::uint8_t attributes = index.readByte();
-    layout.attributes.reserve(attributes);
-    for (std::uint8_t attribute = 0; attribute < attributes; ++attribute) {
-        const int location = index.readByte();
-        const std::string_view attributeName = index.readString();
-        layout.attributes.push_back({.location = location, .name = attributeName, .type = index.readString()});
+// The entries that are left take at least the bytes of their count, so a hostile count never allocates more than the index holds.
+std::uint32_t ShaderPackage::readCount(Cursor& index, std::size_t entrySize) {
+    const std::uint32_t count = index.readWord();
+    if (count > index.getRemaining() / entrySize) {
+        throw ShaderPackageError(ShaderPackageError::Problem::Structure);
     }
 
-    const std::uint8_t blocks = index.readByte();
-    layout.blocks.reserve(blocks);
-    for (std::uint8_t block = 0; block < blocks; ++block) {
-        Block read{.name = index.readString(), .stages = index.readByte(), .slot = index.readByte(), .size = index.readWord()};
-        if (read.stages == 0 || (read.stages & ~(kVertexStageBit | kFragmentStageBit | kComputeStageBit)) != 0) {
-            throw ShaderPackageError(ShaderPackageError::Problem::Structure);
+    return count;
+}
+
+// A number names one of the entries of a table that was read before it.
+std::uint32_t ShaderPackage::readNumber(Cursor& index, std::size_t count) {
+    const std::uint32_t number = index.readWord();
+    if (number >= count) {
+        throw ShaderPackageError(ShaderPackageError::Problem::Structure);
+    }
+
+    return number;
+}
+
+template <typename Item> ShaderLists<Item> ShaderPackage::readLists(Cursor& index, Item (*readItem)(Cursor& index)) {
+    ShaderLists<Item> lists;
+    const std::uint32_t count = readCount(index, kListSize);
+    for (std::uint32_t list = 0; list < count; ++list) {
+        const std::uint8_t items = index.readByte();
+        for (std::uint8_t item = 0; item < items; ++item) {
+            lists.add(readItem(index));
         }
 
-        read.members = readMembers(index);
-        layout.blocks.push_back(std::move(read));
+        lists.finish();
     }
 
-    const std::uint8_t storageBuffers = index.readByte();
-    layout.storageBuffers.reserve(storageBuffers);
-    for (std::uint8_t buffer = 0; buffer < storageBuffers; ++buffer) {
-        StorageBuffer read{.name = index.readString(), .stage = index.readByte(), .slot = index.readByte(), .size = index.readWord(), .stride = index.readWord(), .access = index.readByte()};
-        if (read.access > kMaxAccess) {
-            throw ShaderPackageError(ShaderPackageError::Problem::Structure);
+    return lists;
+}
+
+ShaderLists<std::uint32_t> ShaderPackage::readNumberLists(Cursor& index, std::size_t count) {
+    ShaderLists<std::uint32_t> lists;
+    const std::uint32_t listCount = readCount(index, kListSize);
+    for (std::uint32_t list = 0; list < listCount; ++list) {
+        const std::uint8_t items = index.readByte();
+        for (std::uint8_t item = 0; item < items; ++item) {
+            lists.add(readNumber(index, count));
         }
 
-        read.members = readMembers(index);
-        layout.storageBuffers.push_back(std::move(read));
+        lists.finish();
     }
 
-    const std::uint8_t textures = index.readByte();
-    layout.textures.reserve(textures);
-    for (std::uint8_t texture = 0; texture < textures; ++texture) {
-        layout.textures.push_back({.name = index.readString(), .stage = index.readByte(), .slot = index.readByte(), .type = index.readByte(), .sampleType = index.readByte()});
+    return lists;
+}
+
+// Every table comes before the numbers that name its entries.
+void ShaderPackage::readParts(Cursor& index) {
+    const std::uint32_t blocks = readCount(index, kBlockSize);
+    parts.blocks.reserve(blocks);
+    for (std::uint32_t block = 0; block < blocks; ++block) {
+        parts.blocks.push_back(readBlock(index));
     }
 
-    const std::uint8_t samplers = index.readByte();
-    layout.samplers.reserve(samplers);
-    for (std::uint8_t sampler = 0; sampler < samplers; ++sampler) {
-        layout.samplers.push_back({.name = index.readString(), .stage = index.readByte(), .slot = index.readByte(), .type = index.readByte()});
+    const std::uint32_t storageBuffers = readCount(index, kStorageBufferSize);
+    parts.storageBuffers.reserve(storageBuffers);
+    for (std::uint32_t buffer = 0; buffer < storageBuffers; ++buffer) {
+        parts.storageBuffers.push_back(readStorageBuffer(index));
     }
 
-    // A storage image is written, or read and written, never only read.
-    const std::uint8_t images = index.readByte();
-    layout.images.reserve(images);
-    for (std::uint8_t image = 0; image < images; ++image) {
-        const Image read{.name = index.readString(), .stage = index.readByte(), .slot = index.readByte(), .type = index.readByte(), .format = index.readByte(), .access = index.readByte()};
-        if (read.format > kMaxImageFormat || read.access == 0 || read.access > kMaxAccess) {
-            throw ShaderPackageError(ShaderPackageError::Problem::Structure);
-        }
+    parts.attributeLists = readLists(index, readAttribute);
+    parts.blockLists = readNumberLists(index, parts.blocks.size());
+    parts.storageBufferLists = readNumberLists(index, parts.storageBuffers.size());
+    parts.textureLists = readLists(index, readTexture);
+    parts.samplerLists = readLists(index, readSampler);
+    parts.imageLists = readLists(index, readImage);
+    parts.frameLists = readLists(index, readFrame);
+    parts.pairLists = readLists(index, readPair);
+}
 
-        layout.images.push_back(read);
-    }
-
-    // A frame names a texture of the reflection, and on the targets that read its planes apart also the texture of its chroma and its conversion block.
-    const std::uint8_t frames = index.readByte();
-    layout.frames.reserve(frames);
-    for (std::uint8_t frame = 0; frame < frames; ++frame) {
-        Frame read{.name = index.readString(), .stage = index.readByte(), .texture = index.readByte()};
-        const std::uint8_t planes = index.readByte();
-        if (planes > 1) {
-            throw ShaderPackageError(ShaderPackageError::Problem::Structure);
-        }
-        if (planes == 1) {
-            const int chroma = index.readByte();
-            const int conversion = index.readByte();
-            read.planes = Frame::Planes{.chroma = chroma, .conversion = conversion};
-        }
-
-        const bool texture = std::ranges::find(layout.textures, read.texture, &Texture::slot) != layout.textures.end();
-        const bool chroma = !read.planes || std::ranges::find(layout.textures, read.planes->chroma, &Texture::slot) != layout.textures.end();
-        const bool conversion = !read.planes || std::ranges::find(layout.blocks, read.planes->conversion, &Block::slot) != layout.blocks.end();
-        if (!texture || !chroma || !conversion) {
-            throw ShaderPackageError(ShaderPackageError::Problem::Structure);
-        }
-        layout.frames.push_back(read);
-    }
-
-    const std::uint8_t pairs = index.readByte();
-    layout.pairs.reserve(pairs);
-    for (std::uint8_t pair = 0; pair < pairs; ++pair) {
-        layout.pairs.push_back({.stage = index.readByte(), .texture = index.readByte(), .sampler = index.readByte(), .name = index.readString()});
-    }
-
-    layout.outputs = index.readByte();
-    for (std::uint16_t& size : layout.workgroupSize) {
+ShaderPackage::Reflection ShaderPackage::readReflection(Cursor& index) const {
+    Reflection read{
+        .attributes = readNumber(index, parts.attributeLists.size()),
+        .blocks = readNumber(index, parts.blockLists.size()),
+        .storageBuffers = readNumber(index, parts.storageBufferLists.size()),
+        .textures = readNumber(index, parts.textureLists.size()),
+        .samplers = readNumber(index, parts.samplerLists.size()),
+        .images = readNumber(index, parts.imageLists.size()),
+        .frames = readNumber(index, parts.frameLists.size()),
+        .pairs = readNumber(index, parts.pairLists.size()),
+        .outputs = index.readByte(),
+    };
+    for (std::uint16_t& size : read.workgroupSize) {
         size = index.readShort();
     }
 
+    return read;
+}
+
+ShaderPackage::Layout ShaderPackage::getLayout(std::size_t index) const {
+    const Reflection& reflection = reflections.at(index);
+    const std::span<const Attribute> attributes = parts.attributeLists.get(reflection.attributes);
+    const std::span<const Texture> textures = parts.textureLists.get(reflection.textures);
+    const std::span<const Sampler> samplers = parts.samplerLists.get(reflection.samplers);
+    const std::span<const Image> images = parts.imageLists.get(reflection.images);
+    const std::span<const Frame> frames = parts.frameLists.get(reflection.frames);
+    const std::span<const Pair> pairs = parts.pairLists.get(reflection.pairs);
+    Layout layout{
+        .attributes = {attributes.begin(), attributes.end()},
+        .textures = {textures.begin(), textures.end()},
+        .samplers = {samplers.begin(), samplers.end()},
+        .images = {images.begin(), images.end()},
+        .frames = {frames.begin(), frames.end()},
+        .pairs = {pairs.begin(), pairs.end()},
+        .outputs = reflection.outputs,
+        .workgroupSize = reflection.workgroupSize,
+    };
+    for (const std::uint32_t block : parts.blockLists.get(reflection.blocks)) {
+        layout.blocks.push_back(parts.blocks[block]);
+    }
+
+    for (const std::uint32_t buffer : parts.storageBufferLists.get(reflection.storageBuffers)) {
+        layout.storageBuffers.push_back(parts.storageBuffers[buffer]);
+    }
+
     return layout;
+}
+
+ShaderPackage::Attribute ShaderPackage::readAttribute(Cursor& index) {
+    return {.location = index.readByte(), .name = index.readString(), .type = index.readString()};
+}
+
+ShaderPackage::Block ShaderPackage::readBlock(Cursor& index) {
+    Block read{.name = index.readString(), .stages = index.readByte(), .slot = index.readByte(), .size = index.readWord()};
+    if (read.stages == 0 || (read.stages & ~(kVertexStageBit | kFragmentStageBit | kComputeStageBit)) != 0) {
+        throw ShaderPackageError(ShaderPackageError::Problem::Structure);
+    }
+
+    read.members = readMembers(index);
+    return read;
+}
+
+ShaderPackage::StorageBuffer ShaderPackage::readStorageBuffer(Cursor& index) {
+    StorageBuffer read{.name = index.readString(), .stage = index.readByte(), .slot = index.readByte(), .size = index.readWord(), .stride = index.readWord(), .access = index.readByte()};
+    if (read.access > kMaxAccess) {
+        throw ShaderPackageError(ShaderPackageError::Problem::Structure);
+    }
+
+    read.members = readMembers(index);
+    return read;
+}
+
+ShaderPackage::Texture ShaderPackage::readTexture(Cursor& index) {
+    return {.name = index.readString(), .stage = index.readByte(), .slot = index.readByte(), .type = index.readByte(), .sampleType = index.readByte()};
+}
+
+ShaderPackage::Sampler ShaderPackage::readSampler(Cursor& index) {
+    return {.name = index.readString(), .stage = index.readByte(), .slot = index.readByte(), .type = index.readByte()};
+}
+
+// A storage image is written, or read and written, never only read.
+ShaderPackage::Image ShaderPackage::readImage(Cursor& index) {
+    const Image read{.name = index.readString(), .stage = index.readByte(), .slot = index.readByte(), .type = index.readByte(), .format = index.readByte(), .access = index.readByte()};
+    if (read.format > kMaxImageFormat || read.access == 0 || read.access > kMaxAccess) {
+        throw ShaderPackageError(ShaderPackageError::Problem::Structure);
+    }
+
+    return read;
+}
+
+ShaderPackage::Frame ShaderPackage::readFrame(Cursor& index) {
+    Frame read{.name = index.readString(), .stage = index.readByte(), .texture = index.readByte()};
+    const std::uint8_t planes = index.readByte();
+    if (planes > 1) {
+        throw ShaderPackageError(ShaderPackageError::Problem::Structure);
+    }
+
+    if (planes == 1) {
+        const int chroma = index.readByte();
+        const int conversion = index.readByte();
+        read.planes = Frame::Planes{.chroma = chroma, .conversion = conversion};
+    }
+
+    return read;
+}
+
+ShaderPackage::Pair ShaderPackage::readPair(Cursor& index) {
+    return {.stage = index.readByte(), .texture = index.readByte(), .sampler = index.readByte(), .name = index.readString()};
 }
 
 std::vector<ShaderPackage::Member> ShaderPackage::readMembers(Cursor& index) {
@@ -422,7 +503,7 @@ ShaderPackage::Program ShaderPackage::readProgram(Cursor& index) const {
 
         code.layout = index.readWord();
         code.interfaceIndex = index.readWord();
-        if (code.layout >= layouts.size() || code.interfaceIndex >= interfaces.size() || !hasStagesOf(interfaces[code.interfaceIndex], program.kind)) {
+        if (code.layout >= reflections.size() || code.interfaceIndex >= interfaces.size() || !hasStagesOf(interfaces[code.interfaceIndex], program.kind)) {
             throw ShaderPackageError(ShaderPackageError::Problem::Structure);
         }
 

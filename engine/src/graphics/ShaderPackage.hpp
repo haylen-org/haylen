@@ -11,12 +11,13 @@
 #include <utility>
 #include <vector>
 
+#include "graphics/ShaderLists.hpp"
 #include "haylen/graphics/ShaderPackageError.hpp"
 #include "haylen/io/PackageReader.hpp"
 
 namespace haylen::graphics {
 
-// A shader package of the format that the Haylen shader compiler writes, with every count, offset and size of its bytes checked: it reads its header and its index by range from the reader of its file, with each reflection and interface once, and reads and decodes its chunks of code one at a time, when a source they hold is asked for, and keeps the ones used last within `kMaxKeptBytes` and the dictionaries they decompress with until `letGo`, so it never holds the whole file. Every name of its items is a view into its decompressed index, which the package owns, so a name lives as long as the package, and whatever keeps a name longer copies it. The bytes of a package are hostile until they pass these checks. Every method may run on any thread.
+// A shader package of the format that the Haylen shader compiler writes, with every count, offset and size of its bytes checked: it reads its header and its index by range from the reader of its file, with each reflection, each part that the reflections share and each interface once, and reads and decodes its chunks of code one at a time, when a source they hold is asked for, and keeps the ones used last within `kMaxKeptBytes` and the dictionaries they decompress with until `letGo`, so it never holds the whole file. Every name of its items is a view into its decompressed index, which the package owns, so a name lives as long as the package, and whatever keeps a name longer copies it. The bytes of a package are hostile until they pass these checks. Every method may run on any thread.
 class ShaderPackage final {
   public:
     static constexpr std::array<char, 8> kMagic{'h', 'a', 'y', 'l', 'e', 'n', 's', 'h'};
@@ -161,7 +162,7 @@ class ShaderPackage final {
         int binding = 0;
     };
 
-    // The reflection of a program for a target, which the variants of a program and the targets share: its vertex inputs, uniform blocks, storage buffers, textures, samplers, storage images, stream frames, pairs, color outputs and the size of the workgroups of a compute program.
+    // The reflection of a program for a target with its parts in place, as tools change and write it: its vertex inputs, uniform blocks, storage buffers, textures, samplers, storage images, stream frames, pairs, color outputs and the size of the workgroups of a compute program.
     struct Layout {
         std::vector<Attribute> attributes{};
         std::vector<Block> blocks{};
@@ -171,6 +172,34 @@ class ShaderPackage final {
         std::vector<Image> images{};
         std::vector<Frame> frames{};
         std::vector<Pair> pairs{};
+        int outputs = 0;
+        std::array<std::uint16_t, 3> workgroupSize{};
+    };
+
+    // The parts that the reflections share, each distinct one once, since the variants of a program differ in few of them: the uniform blocks, the storage buffers and the lists of each kind of part, where the lists of blocks and of storage buffers hold the numbers of their items.
+    struct Parts {
+        std::vector<Block> blocks{};
+        std::vector<StorageBuffer> storageBuffers{};
+        ShaderLists<Attribute> attributeLists{};
+        ShaderLists<std::uint32_t> blockLists{};
+        ShaderLists<std::uint32_t> storageBufferLists{};
+        ShaderLists<Texture> textureLists{};
+        ShaderLists<Sampler> samplerLists{};
+        ShaderLists<Image> imageLists{};
+        ShaderLists<Frame> frameLists{};
+        ShaderLists<Pair> pairLists{};
+    };
+
+    // The reflection of a program for a target, which the variants of a program and the targets share, as the package holds it: the numbers of its lists in `Parts`, its color outputs and the size of the workgroups of a compute program.
+    struct Reflection {
+        std::uint32_t attributes = 0;
+        std::uint32_t blocks = 0;
+        std::uint32_t storageBuffers = 0;
+        std::uint32_t textures = 0;
+        std::uint32_t samplers = 0;
+        std::uint32_t images = 0;
+        std::uint32_t frames = 0;
+        std::uint32_t pairs = 0;
         int outputs = 0;
         std::array<std::uint16_t, 3> workgroupSize{};
     };
@@ -266,9 +295,14 @@ class ShaderPackage final {
     [[nodiscard]] const std::vector<std::uint8_t>& getTargets() const noexcept {
         return targets;
     }
-    [[nodiscard]] const std::vector<Layout>& getLayouts() const noexcept {
-        return layouts;
+    [[nodiscard]] const Parts& getParts() const noexcept {
+        return parts;
     }
+    [[nodiscard]] const std::vector<Reflection>& getReflections() const noexcept {
+        return reflections;
+    }
+    // A reflection with a copy of its parts, for the tools that change and write packages.
+    [[nodiscard]] Layout getLayout(std::size_t index) const;
     [[nodiscard]] const std::vector<Interface>& getInterfaces() const noexcept {
         return interfaces;
     }
@@ -327,8 +361,12 @@ class ShaderPackage final {
 
     // The fewest bytes that a member of a block takes in the index: its name and type as empty strings, its count, offset and stride and whether its stage reads it.
     static constexpr std::size_t kMemberSize = 17;
-    // The fewest bytes of a reflection, its counts, its outputs and the size of its workgroups, of an interface, its counts, and of a program, its names as empty strings, its key, its kind, its requirements and the count of its codes.
-    static constexpr std::size_t kLayoutSize = 14;
+    // The fewest bytes of a uniform block and of a storage buffer, each with an empty name and no members, and of a list, its count alone.
+    static constexpr std::size_t kBlockSize = 10;
+    static constexpr std::size_t kStorageBufferSize = 15;
+    static constexpr std::size_t kListSize = 1;
+    // The bytes of a reflection, the numbers of its lists, its outputs and the size of its workgroups, and the fewest bytes of an interface, its counts, and of a program, its names as empty strings, its key, its kind, its requirements and the count of its codes.
+    static constexpr std::size_t kReflectionSize = 39;
     static constexpr std::size_t kInterfaceSize = 7;
     static constexpr std::size_t kProgramSize = 15;
 
@@ -348,7 +386,20 @@ class ShaderPackage final {
     [[nodiscard]] std::vector<std::uint8_t> readRange(std::uint64_t offset, std::size_t size) const;
     [[nodiscard]] static std::vector<Binding> readBindings(Cursor& index);
     [[nodiscard]] static std::vector<Member> readMembers(Cursor& index);
-    [[nodiscard]] static Layout readLayout(Cursor& index);
+    [[nodiscard]] static std::uint32_t readCount(Cursor& index, std::size_t entrySize);
+    [[nodiscard]] static std::uint32_t readNumber(Cursor& index, std::size_t count);
+    [[nodiscard]] static Block readBlock(Cursor& index);
+    [[nodiscard]] static StorageBuffer readStorageBuffer(Cursor& index);
+    [[nodiscard]] static Attribute readAttribute(Cursor& index);
+    [[nodiscard]] static Texture readTexture(Cursor& index);
+    [[nodiscard]] static Sampler readSampler(Cursor& index);
+    [[nodiscard]] static Image readImage(Cursor& index);
+    [[nodiscard]] static Frame readFrame(Cursor& index);
+    [[nodiscard]] static Pair readPair(Cursor& index);
+    template <typename Item> [[nodiscard]] static ShaderLists<Item> readLists(Cursor& index, Item (*readItem)(Cursor& index));
+    [[nodiscard]] static ShaderLists<std::uint32_t> readNumberLists(Cursor& index, std::size_t count);
+    void readParts(Cursor& index);
+    [[nodiscard]] Reflection readReflection(Cursor& index) const;
     [[nodiscard]] static Interface readInterface(Cursor& index);
     [[nodiscard]] static bool hasStagesOf(const Interface& described, std::uint8_t kind) noexcept;
     [[nodiscard]] static Property readProperty(Cursor& index);
@@ -369,7 +420,8 @@ class ShaderPackage final {
     std::vector<Part> dictionaries;
     std::vector<Chunk> chunks;
     std::vector<Source> sources;
-    std::vector<Layout> layouts;
+    Parts parts;
+    std::vector<Reflection> reflections;
     std::vector<Interface> interfaces;
     std::vector<Program> programs;
 

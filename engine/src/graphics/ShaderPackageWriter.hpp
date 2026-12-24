@@ -65,11 +65,20 @@ class ShaderPackageWriter final {
   private:
     class Bytes;
     class Digest;
+    class Table;
+    class LayoutTables;
 
     [[nodiscard]] static std::vector<std::uint8_t> compress(std::span<const std::uint8_t> bytes);
     [[nodiscard]] static std::vector<std::uint8_t> compress(std::span<const std::uint8_t> bytes, const Digest& digest);
     static void writeProgram(Bytes& index, const ShaderPackage::Program& program, const Contents& contents);
-    static void writeLayout(Bytes& index, const ShaderPackage::Layout& layout);
+    [[nodiscard]] static Bytes describeAttributes(const std::vector<ShaderPackage::Attribute>& attributes);
+    [[nodiscard]] static Bytes describeBlock(const ShaderPackage::Block& block);
+    [[nodiscard]] static Bytes describeStorageBuffer(const ShaderPackage::StorageBuffer& buffer);
+    [[nodiscard]] static Bytes describeTextures(const std::vector<ShaderPackage::Texture>& textures);
+    [[nodiscard]] static Bytes describeSamplers(const std::vector<ShaderPackage::Sampler>& samplers);
+    [[nodiscard]] static Bytes describeImages(const std::vector<ShaderPackage::Image>& images);
+    [[nodiscard]] static Bytes describeFrames(const std::vector<ShaderPackage::Frame>& frames);
+    [[nodiscard]] static Bytes describePairs(const std::vector<ShaderPackage::Pair>& pairs);
     static void writeMembers(Bytes& index, const std::vector<ShaderPackage::Member>& members);
     static void writeInterface(Bytes& index, const ShaderPackage::Interface& interface);
     static void writeBindings(Bytes& index, const std::vector<ShaderPackage::Binding>& bindings);
