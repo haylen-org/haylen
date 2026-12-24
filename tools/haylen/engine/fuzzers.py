@@ -39,6 +39,7 @@ class Fuzzers:
         "haylen-point-octree-fuzzer",
         "haylen-spz-fuzzer",
         "haylen-bitmap-font-fuzzer",
+        "haylen-rich-text-fuzzer",
         "haylen-physics-shape-fuzzer",
         "haylen-physics-query-fuzzer",
         "haylen-portable-state-fuzzer",
@@ -58,6 +59,7 @@ class Fuzzers:
         "haylen-image-fuzzer": ("engine", "tests", "data", "images"),
         "haylen-particles3d-fuzzer": ("engine", "tests", "data", "particles3d"),
         "haylen-prefab-fuzzer": ("engine", "tests", "data", "prefabs"),
+        "haylen-rich-text-fuzzer": ("engine", "tests", "data", "rich-text"),
         "haylen-zip-package-fuzzer": ("engine", "tests", "data", "zip-packages"),
     }
     MAXIMUM_LENGTH = 65536

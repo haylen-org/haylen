@@ -1,0 +1,3 @@
+[gradient=gold,#FF8000,red offsets=0,0.5,1 angle=1.57][outline=3 color=black]Title[/outline][/gradient]
+[shadow=2,3 color=#80000000 blur=2][bgcolor=blue][u]under[/u] [s]gone[/s][/bgcolor][/shadow]
+[font=font][size=48]ffi[/size][/font] [code]local x = ffi[/code] [alpha=0.5]half[/alpha]

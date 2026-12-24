@@ -1109,7 +1109,7 @@ gtest_discover_tests(haylen-tests
   PROPERTIES TIMEOUT 120
 )
 
-# The fuzzers of the content formats, of the zip archives of packages, of input recordings, of MessagePack, of the messages of peers and their framing, of the packets of UDP sessions, of the connections of QUIC, of the messages of HTTP/3, QPACK and WebTransport, of the messages of lobby servers, of the state packets of a match, of the recordings of a match, of the portable states of a simulation, of highlight rules, of state graphs, of timelines, of prefabs, of particle effects of 3D, of image placeholders, of image files, of the OpenEXR images that the model tool converts, of color lookup tables, of SVG documents, of the navigation meshes of 2D and 3D, of the shapes and the queries of 3D physics, of the pages of Ogg files, of the files of head-related transfer functions, of TrueType and OpenType fonts, of BMFont files, of glTF files and of their behavior graphs, of compressed splats, of vertex animations, of shader packages and of the code that a GPU device keeps between runs run their parsers on the inputs libFuzzer generates.
+# The fuzzers of the content formats, of the zip archives of packages, of input recordings, of MessagePack, of the messages of peers and their framing, of the packets of UDP sessions, of the connections of QUIC, of the messages of HTTP/3, QPACK and WebTransport, of the messages of lobby servers, of the state packets of a match, of the recordings of a match, of the portable states of a simulation, of highlight rules, of state graphs, of timelines, of prefabs, of particle effects of 3D, of image placeholders, of image files, of the OpenEXR images that the model tool converts, of color lookup tables, of SVG documents, of the navigation meshes of 2D and 3D, of the shapes and the queries of 3D physics, of the pages of Ogg files, of the files of head-related transfer functions, of TrueType and OpenType fonts, of BMFont files, of the markup of rich text, of glTF files and of their behavior graphs, of compressed splats, of vertex animations, of shader packages and of the code that a GPU device keeps between runs run their parsers on the inputs libFuzzer generates.
 if(HAYLEN_BUILD_FUZZERS)
   add_executable(haylen-content-fuzzer fuzz/ContentFuzzer.cpp support/ContentParsers.cpp support/ReleaseFixture.cpp support/TemporaryDirectory.cpp support/TestFiles.cpp)
   set_target_properties(haylen-content-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
@@ -1344,6 +1344,13 @@ if(HAYLEN_BUILD_FUZZERS)
   target_link_libraries(haylen-bitmap-font-fuzzer PRIVATE haylen::engine haylen::gpu)
   target_link_options(haylen-bitmap-font-fuzzer PRIVATE -fsanitize=fuzzer)
   haylen_enable_warnings(haylen-bitmap-font-fuzzer)
+
+  add_executable(haylen-rich-text-fuzzer fuzz/RichTextFuzzer.cpp)
+  set_target_properties(haylen-rich-text-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
+  target_include_directories(haylen-rich-text-fuzzer PRIVATE "${HAYLEN_ENGINE_DIR}/src")
+  target_link_libraries(haylen-rich-text-fuzzer PRIVATE haylen::engine haylen::gpu)
+  target_link_options(haylen-rich-text-fuzzer PRIVATE -fsanitize=fuzzer)
+  haylen_enable_warnings(haylen-rich-text-fuzzer)
 
   add_executable(haylen-physics-shape-fuzzer fuzz/PhysicsShapeFuzzer.cpp support/PhysicsShapeInputs.cpp)
   set_target_properties(haylen-physics-shape-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")

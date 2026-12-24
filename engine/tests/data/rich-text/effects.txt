@@ -1,0 +1,2 @@
+[wave amp=40 freq=2][shake rate=20 level=5]a[/shake][/wave][tornado radius=10]b[/tornado][fade start=2 length=4]cdefg[/fade]
+[rainbow freq=1 sat=0.8 val=0.8 speed=2]rain[/rainbow][pulse freq=1 color=#40FFFFFF ease=-2]beat[/pulse]

@@ -1,0 +1,8 @@
+[center][size=150%][b]The Old Lighthouse[/b][/size][/center]
+[dropcap size=64 margin=8]T[/dropcap]he keeper left a note: [i]"Mind the [color=#FF6A6A]crabs[/color]."[/i]
+[ul bullet=*]
+Collect [color=gold]12 wood[/color] [img=image width=24 region=0,0,16,16 valign=top]
+Press [icon=icon height=30] to light the [glow=6 color=#FF8000]beacon[/glow]
+[/ul]
+[table=2][cell bg=#202020 border=white padding=6]Wood[/cell][cell]12[/cell][cell]Stone[/cell][cell]4[/cell][/table]
+[url=map]Open the map[/url] or [url]https://haylen.dev[/url]

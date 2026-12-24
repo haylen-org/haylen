@@ -1,0 +1,5 @@
+[p align=fill dir=rightToLeft indent=1 hang=2]שלום עולם and مرحبا بالعالم[/p]
+[ol type=i start=3998]one
+two[ol type=a]nested[/ol][/ol]
+[hr width=50% height=2 color=red]
+[hint=Costs 5 coins]price[/hint][pause=0.5][speed=2]fast[/speed][lb]b[rb][br]next
