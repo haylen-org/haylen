@@ -2,10 +2,12 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <future>
 #include <memory>
 #include <optional>
 #include <span>
@@ -97,35 +99,57 @@ class GpuPipelineCacheTest : public test::GpuFixture {
     core::SerialQueue queue{compileJobs, core::JobSystem::Pool::Task};
 };
 
-// A level that needs a thousand pipelines asks for them all at once, and the frames that play meanwhile neither wait for them nor draw with one that is not ready.
-TEST_P(GpuPipelineCacheTest, PlaysFramesWhileAThousandPipelinesCompile) {
+// A level that needs a hundred pipelines asks for them all at once, and each of them draws once the device compiled it. The frames that play meanwhile wait for none of them, which shows where the device compiles on the queue, since the queue holds every pipeline back until those frames came back. The other graphics APIs compile in their driver, whose pace no test holds.
+TEST_P(GpuPipelineCacheTest, PlaysFramesWhileTheQueueHoldsAHundredPipelinesBack) {
     constexpr std::array<Device::BlendFactor, 5> kSources{Device::BlendFactor::Zero, Device::BlendFactor::One, Device::BlendFactor::SourceAlpha, Device::BlendFactor::OneMinusSourceAlpha, Device::BlendFactor::DestinationAlpha};
     constexpr std::array<Device::BlendOperation, 5> kOperations{Device::BlendOperation::Add, Device::BlendOperation::Subtract, Device::BlendOperation::ReverseSubtract, Device::BlendOperation::Minimum, Device::BlendOperation::Maximum};
+    constexpr std::array<Device::ColorMask, 4> kMasks{Device::ColorMask::All, Device::ColorMask::Rgb, Device::ColorMask::Red, Device::ColorMask::Green};
     const Device::Program plane = program("plane");
     const Device::Image target = makeTarget(kSize, kSize);
     const Device::Pipeline ready = makePlanePipeline(std::array<Device::ColorTarget, 1>{});
-    std::vector<Device::Pipeline> pipelines;
-    // The factors and the operations give 250 blends, and the write masks of the red and the green channel make four pipelines of each one.
-    for (int index = 0; index < 1000; ++index) {
-        const auto digit = [index](int unit, std::size_t size) { return static_cast<std::size_t>(index / unit) % size; };
-        const Device::Blend blend{.enabled = true, .sourceColor = kSources[digit(1, 5)], .destinationColor = kSources[digit(5, 5)], .colorOperation = kOperations[digit(25, 5)], .sourceAlpha = digit(125, 2) == 0 ? Device::BlendFactor::One : Device::BlendFactor::SourceAlpha};
-        constexpr std::array<Device::ColorMask, 4> kMasks{Device::ColorMask::All, Device::ColorMask::Rgb, Device::ColorMask::Red, Device::ColorMask::Green};
-        const std::array<Device::ColorTarget, 1> colors{{{.writeMask = kMasks[digit(250, 4)], .blend = blend}}};
-        pipelines.push_back(device().makePipeline({.program = plane, .colors = colors, .compileQueue = &queue, .label = "haylen-test-thousand"}));
+
+    // A frame that waits for the queue comes back only once the queue gives up, and a test that ends early lets the queue go with the promise.
+    const bool queued = GetParam() == Api::Vulkan || GetParam() == Api::Direct3D12;
+    const auto gaveUp = std::make_shared<std::atomic<bool>>(false);
+    std::promise<void> framesPlayed;
+    if (queued) {
+        // clang-format off
+        static_cast<void>(queue.post([gaveUp, played = framesPlayed.get_future().share()] {
+            gaveUp->store(played.wait_for(std::chrono::seconds(20)) == std::future_status::timeout);
+        }));
+        // clang-format on
     }
 
+    // The factors and the operations give 25 blends, and the write masks make four pipelines of each one.
+    std::vector<Device::Pipeline> pipelines;
+    for (std::size_t index = 0; index < 100; ++index) {
+        const Device::Blend blend{.enabled = true, .sourceColor = kSources[index % 5], .destinationColor = Device::BlendFactor::One, .colorOperation = kOperations[index / 5 % 5]};
+        const std::array<Device::ColorTarget, 1> colors{{{.writeMask = kMasks[index / 25], .blend = blend}}};
+        pipelines.push_back(device().makePipeline({.program = plane, .colors = colors, .compileQueue = &queue, .label = "haylen-test-hundred"}));
+    }
+
+    for (int frame = 0; frame < 4; ++frame) {
+        draw(device(), ready, target);
+    }
+
+    EXPECT_TRUE(isNear(read(target, kSize, kSize).at(4, 4), kColor));
     // clang-format off
-    const auto isCompiling = [&] {
-        return std::ranges::any_of(pipelines, [&](Device::Pipeline pipeline) { return device().getPipelineState(pipeline) == Device::PipelineState::Compiling; });
+    const auto countCompiling = [&] {
+        return std::ranges::count_if(pipelines, [&](Device::Pipeline pipeline) { return device().getPipelineState(pipeline) == Device::PipelineState::Compiling; });
     };
     // clang-format on
+    if (queued) {
+        EXPECT_EQ(countCompiling(), std::ssize(pipelines)) << "The device compiled a pipeline away from its queue.";
+        EXPECT_FALSE(gaveUp->load()) << "A frame waited for the pipelines of the queue.";
+    }
+
+    framesPlayed.set_value();
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(120);
-    while (isCompiling() && std::chrono::steady_clock::now() < deadline) {
+    while (countCompiling() > 0 && std::chrono::steady_clock::now() < deadline) {
         draw(device(), ready, target);
         test::EventLoop::yield();
     }
 
-    ASSERT_FALSE(isCompiling());
     for (const Device::Pipeline pipeline : pipelines) {
         ASSERT_EQ(device().getPipelineState(pipeline), Device::PipelineState::Ready);
         draw(device(), pipeline, target);
