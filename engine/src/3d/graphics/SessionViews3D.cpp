@@ -278,9 +278,8 @@ void SessionViews3D::mirror(Renderer3D& renderer, const std::shared_ptr<RenderWo
     drawLayers(renderer, mirrored, options.order);
 }
 
-// The drawn layers follow the layers that the runtime does not compose in the order of the session, and a layer that left the session leaves the world of the layers.
-void SessionViews3D::followLayers(const xr::Session& session, const Camera3D& camera) {
-    const std::span<const std::shared_ptr<xr::Layer>> current = session.getLayers();
+// A layer that left its session leaves the world of the layers, whose surfaces hold its image.
+void SessionViews3D::dropLayers() noexcept {
     for (std::size_t index = layers.size(); index > 0; --index) {
         const std::shared_ptr<xr::Layer> layer = layers[index - 1].layer.lock();
         if (layer != nullptr && !layer->isRemoved() && !layer->isComposed()) {
@@ -293,7 +292,12 @@ void SessionViews3D::followLayers(const xr::Session& session, const Camera3D& ca
 
         layers.erase(layers.begin() + static_cast<std::ptrdiff_t>(index - 1));
     }
+}
 
+// The drawn layers follow the layers that the runtime does not compose in the order of the session, each with the shape that the app gave it last.
+void SessionViews3D::followLayers(const xr::Session& session, const Camera3D& camera) {
+    dropLayers();
+    const std::span<const std::shared_ptr<xr::Layer>> current = session.getLayers();
     const float far = getFarDistance(camera);
     std::size_t placed = 0;
     for (const std::shared_ptr<xr::Layer>& layer : current) {
@@ -318,6 +322,7 @@ void SessionViews3D::followLayers(const xr::Session& session, const Camera3D& ca
             buildLayer(entry, *layer, far);
         }
 
+        entry.shape = layer->getShape();
         placeLayer(entry, placed, session, camera);
         ++placed;
     }
@@ -342,7 +347,6 @@ void SessionViews3D::buildLayer(DrawnLayer& entry, const xr::Layer& layer, float
         entry.instances.push_back(layerWorld->add({.mesh = mesh, .materials = {Material3D::create(surface)}, .castsShadows = false}));
     }
 
-    entry.shape = shape;
     entry.far = far;
 }
 
@@ -397,6 +401,7 @@ void SessionViews3D::drawLayers(Renderer3D& renderer, const Camera3D& eye, int o
 
 void SessionViews3D::endFrame(std::uint64_t frame) noexcept {
     images.endFrame(frame);
+    dropLayers();
 }
 
 // A layer infinitely far lies halfway to the far plane, or a thousand times the near plane away under a far plane at infinity, where the eyes see it without parallax.

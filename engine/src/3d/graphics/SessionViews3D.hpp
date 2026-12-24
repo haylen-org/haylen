@@ -48,7 +48,7 @@ class SessionViews3D final {
 
     void render(Renderer3D& renderer, const std::shared_ptr<RenderWorld3D>& world, const xr::Session& session, const Camera3D& camera, const Renderer3D::SessionOptions& options, std::uint64_t frame);
 
-    // Lets go of the render targets over images that no frame named for a while, such as those of a session that ended.
+    // Lets go of the render targets over images that no frame named for a while, such as those of a session that ended, and of the images of the layers that left their session.
     void endFrame(std::uint64_t frame) noexcept;
 
   private:
@@ -75,6 +75,7 @@ class SessionViews3D final {
     void placeGroup(const Camera3D& camera);
     std::optional<std::size_t> drawImage(Renderer3D& renderer, const std::shared_ptr<RenderWorld3D>& world, const xr::Session& session, std::size_t first, const Renderer3D::SessionOptions& options, std::uint64_t frame);
     void mirror(Renderer3D& renderer, const std::shared_ptr<RenderWorld3D>& world, const Camera3D& camera, const Renderer3D::SessionOptions& options);
+    void dropLayers() noexcept;
     void followLayers(const xr::Session& session, const Camera3D& camera);
     void buildLayer(DrawnLayer& entry, const xr::Layer& layer, float far);
     void placeLayer(const DrawnLayer& entry, std::size_t index, const xr::Session& session, const Camera3D& camera);

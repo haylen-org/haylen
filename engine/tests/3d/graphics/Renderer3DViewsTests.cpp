@@ -619,6 +619,13 @@ TEST_F(Renderer3DViewsTest, DrawsTheLayersOfAnXrSessionThatItsRuntimeDoesNotComp
     fixture.frames(2);
     EXPECT_EQ(getRenderer().getStats().views, 6U);
 
+    // A layer that the app moves behind the viewer leaves the view of each eye.
+    const std::size_t shown = getRenderer().getStats().instances;
+    panel.pose.position = {0.0F, 1.6F, 3.0F};
+    drawnPanel->setShape(panel);
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().instances, shown - 2U);
+
     drawnPanel->remove();
     fixture.frames(1);
     EXPECT_EQ(getRenderer().getStats().views, 4U);
