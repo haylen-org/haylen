@@ -9,10 +9,10 @@ The tests themselves are described in [Testing](testing.md). This page is about 
 Every place runs the same suites:
 
 - The engine tests: `haylen engine test`.
-- The GPU tests, the conformance suite and the reference scenes of the 2D renderer on each graphics API: `haylen engine test --gpu`, or one API with `--graphics-api <name>`.
+- The GPU tests, the conformance suite and the reference scenes of the 2D and 3D renderers on each graphics API: `haylen engine test --gpu`, or one API with `--graphics-api <name>`.
 - The test project in its run-all mode, which runs every test of `samples/tests` for two seconds each and ends with the line "Ran N tests, and none failed.". The launch argument `--run-all` starts it in a window without a person and quits at the end with the status 1 when a test failed, such as `haylen --dev samples/tests --graphics-api openGl -- --run-all` with the desktop player.
 - The benchmarks on each API: `haylen engine bench --gpu`, described in [Benchmarks](benchmarks.md).
-- The tests of the category Stress of the test project, `STR-001` to `STR-004`, whose readout shows the API and the GPU time. The launch arguments `--test <code>` open one of them, such as `haylen --dev samples/tests -- --test STR-001` with the desktop player.
+- The tests of the category Stress of the test project, `STR-001` to `STR-011`, whose readout shows the API and the GPU time. The launch arguments `--test <code>` open one of them, such as `haylen --dev samples/tests -- --test STR-001` with the desktop player.
 
 Two variables change which GPU a device takes:
 
@@ -62,7 +62,7 @@ Each run installs a signed test app, runs it, copies the results back and uninst
 
 #### Plugins on real devices
 
-The plugin tests of the test project and the samples of the plugins run on a device for what a simulator or an emulator cannot show: the camera, the microphone, the haptics, the motion sensors and Bluetooth, and the prompts, the notifications, the back button of Android and the remote of a TV on real hardware. They are [UI tests](testing.md#the-ui-tests), which answer the prompts, tap the notifications, go home, close the app and open it again from a notification without a person:
+The plugin tests of the test project run on a device for what a simulator or an emulator cannot show: the camera and the microphone, and the prompts, the notifications, the back button of Android and the remote of a TV on real hardware. They are [UI tests](testing.md#the-ui-tests), which answer the prompts, tap the notifications, go home, close the app and open it again from a notification without a person:
 
 ```sh
 haylen app test samples/tests --target ios --device <name or UDID>
@@ -70,15 +70,15 @@ haylen app test samples/tests --target tvos --device <name or UDID>
 haylen app test samples/tests --target android --device <serial>
 ```
 
-Each run installs the app and its runner, runs the tests, copies the screenshots back and uninstalls both. An iPhone or an iPad stays unlocked during the run, and an Android device has the confirmation of installs over USB turned off, as the settings of its maker name it. tvOS launches no app while the Apple TV sleeps, so each test of the Apple TV presses the remote before it launches the app, which wakes it as the press of a person does. The checks of each test are the tables of [the UI tests](testing.md#the-tests-of-the-test-project) and of the samples of the plugins.
+Each run installs the app and its runner, runs the tests, copies the screenshots back and uninstalls both. An iPhone or an iPad stays unlocked during the run, and an Android device has the confirmation of installs over USB turned off, as the settings of its maker name it. tvOS launches no app while the Apple TV sleeps, so each test of the Apple TV presses the remote before it launches the app, which wakes it as the press of a person does. The checks of each test are in the tables of [the UI tests](testing.md#the-tests-of-the-test-project). The app of a plugin of another repository brings UI tests of its own, which run the same way for what that plugin reaches, such as the haptics, the motion sensors or Bluetooth.
 
-Each kind of device runs these suites:
+Each kind of device runs these plugin tests:
 
-| Device | Suites |
+| Device | Tests |
 | --- | --- |
-| iPhone or iPad | PLG-008, PLG-009, PLG-016, PLG-017, PLG-019, and the samples of the camera, the microphone, the location, notifications, haptics, motion and Bluetooth |
-| Apple TV | PLG-008, PLG-009, PLG-017, PLG-019 and the keyboard of the search |
-| Android phone or tablet | PLG-008, PLG-009, PLG-015, PLG-016, PLG-017, PLG-019, and the samples |
+| iPhone or iPad | `PLG-008`, `PLG-009`, `PLG-016`, `PLG-017`, `PLG-019`, `PLG-023`, `PLG-024`, `PLG-025`, `PLG-030` and `PLG-033` |
+| Apple TV | `PLG-008`, `PLG-009`, `PLG-017`, `PLG-019`, `PLG-023`, `PLG-024` and `PLG-030`, and the keyboard of the search |
+| Android phone or tablet | `PLG-008`, `PLG-009`, `PLG-015`, `PLG-016`, `PLG-017`, `PLG-019`, `PLG-023`, `PLG-024`, `PLG-025`, `PLG-030`, `PLG-032`, `PLG-033` and `PLG-036` |
 
 The posture of the foldable iPhone in DeviceHub is the one check that no API of the system drives, so it stays out of routine runs.
 
@@ -89,7 +89,7 @@ The web runs in Chrome, which `haylen engine test` starts without a window. Inst
 | What | Command |
 | --- | --- |
 | GPU tests on WebGPU and WebGL2 | `haylen engine test --gpu --target web` builds the GPU tests to WebAssembly, opens them in a page and reads the results back. Add `--graphics-api webGpu` or `--graphics-api webGl2` for one API. |
-| The checks of the page | `haylen engine test --target web` runs the error screen check, the wake lock check, the fullscreen check, the plugin check, the editor check and the memory check, which only a browser can show. Add `--graphics-api webGpu` or `--graphics-api webGl2` for one API. |
+| The checks of the page | `haylen engine test --target web` runs the [checks of the web](testing.md#the-error-screen-check-of-the-web), such as the error screen, the text input, the editor and the memory, which only a browser can show. The option `--browser firefox`, or `--browser safari` with an iOS simulator, runs the clipboard check in that browser instead. Add `--graphics-api webGpu` or `--graphics-api webGl2` for one API. |
 | The test project | `haylen app run samples/tests --target web` serves the page. Open the address it prints, add `?graphicsApi=webGl2` to choose WebGL2 and `&argument=--dimension&argument=3d` to open the menu on the tests of 3D, and start run-all from the menu. |
 
 Headless Chrome draws through SwiftShader, its software rasterizer, so its GPU times measure the processor. To draw on the real GPU of the machine, start Chrome with `--enable-gpu`, and with `--use-angle=metal` on a Mac, then open the same pages. Safari and Firefox open the page of `haylen app run` too, for a check by hand.
