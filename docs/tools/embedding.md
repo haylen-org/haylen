@@ -6,7 +6,7 @@ This guide is for C++ developers who add Haylen to a CMake project of their own.
 
 | Name | Kind | Purpose |
 | --- | --- | --- |
-| `haylen::engine` | Library target, the alias of `haylen-engine` | The whole C++ API, the core of the engine, which holds nothing of Lua. Its include folder is `engine/include`, and it carries the C++20 requirement to every target that links it. In browser builds it also carries `-fwasm-exceptions` and `-sSUPPORT_LONGJMP=wasm`, because Lua errors unwind as C++ exceptions and yields jump back to their resume with `longjmp`, both native to WebAssembly. |
+| `haylen::engine` | Library target, the alias of `haylen-engine` | The whole C++ API, the core of the engine, which holds nothing of Lua. Its include folder is `engine/include`, and it carries the C++20 requirement to every target that links it, with the options that keep the inline functions that the app shares with the engine the same, the x64 instructions and the rounding of floating point numbers. In browser builds it also carries `-msimd128`, and `-fwasm-exceptions` and `-sSUPPORT_LONGJMP=wasm`, because Lua errors unwind as C++ exceptions and yields jump back to their resume with `longjmp`, both native to WebAssembly. |
 | `haylen::runtime` | Library target, the alias of `haylen-runtime` | The player with its service window and launch stack, the platform services, the platform layer, which opens the window, runs the frames and holds the entry point, and the GPU devices, which draw the frames. Linking it turns an executable into a Haylen app, whose sources must define `haylen::core::Application::create()`, `haylen::core::Application::configureProcess`, `haylen::core::AppPlugins::getEntries` with the [plugins that it links in](../core/plugins.md#plugins-of-the-app), `haylen::core::AppPlugins::getBuiltIns` with the [optional built-in plugins](../core/plugins.md#optional-built-in-plugins) that it keeps, `haylen::lua::AppModules::getEntries` with their Lua modules where it runs Lua, and `haylen::platform::AppNativeLibraries::add` with the [native libraries that it links statically](../platform/native.md#static-libraries-on-ios-mac-catalyst-tvos-and-visionos), which the generated projects of the tooling write for every app. In a source build it is an object library, so the entry points always reach the final binary. |
 | `haylen::lua` | Library target, the alias of `haylen-lua` | The Lua layer: the toolkit of bindings in `engine/lua/include`, the binding of every context, the Lua modules, the runtime of the scripts of an app and the Lua development tools, with the Lua runtime of Varn. It links `haylen::engine`, and only an app that runs Lua links it. |
 | `haylen::player` | Object library target, the alias of `haylen-player` | The Lua player, which links `haylen::lua`, the object that defines `haylen::core::Application::create()` with the application that runs `source/main.lua`, and `configureProcess`, which adds no plugin of the process. A Lua app links it, and a C++ app defines the function in its own sources instead, so every app holds exactly one. |
@@ -70,14 +70,14 @@ A local checkout works the same way with `CPMAddPackage(NAME haylen SOURCE_DIR "
 
 ## find_package and the SDK
 
-The SDK is a prebuilt engine for one platform, with the GPU devices of its graphics APIs. A project that uses it needs neither the sources of the engine nor `haylen-shaderc`, because the shaders are compiled into it already. Every static library that the engine links, such as the scheduler of Varn and Box2D, is merged into one `haylen` library, which holds nothing of Lua, the runtime into `haylen-runtime`, and the Lua layer with the Lua runtime of Varn and Lua itself into `haylen-lua`, while the Lua player is one object, `haylen-player`. The desktop SDK also merges the [dedicated server](../network/dedicated-server.md) into `haylen-server`, which a server app links instead of the runtime. The `libraries` of each slice in `haylen-sdk.json` list them with their files.
+The SDK is a prebuilt engine for one platform, with the GPU devices of its graphics APIs. A project that uses it needs neither the sources of the engine nor `haylen-shaderc`, because the shaders are compiled into it already. Every static library that the engine links, such as the scheduler of Varn and Box2D, is merged into one `haylen` library, which holds nothing of Lua, the runtime into `haylen-runtime`, and the Lua layer with the Lua runtime of Varn and Lua itself into `haylen-lua`, while the Lua player is one object, `haylen-player`. The desktop SDK also merges the [dedicated server](../network/dedicated-server.md) into `haylen-server`, which a server app links instead of the runtime, and GoogleTest into `haylen-test`, which the tests of plugins link through `haylen::test`. The `libraries` of each slice in `haylen-sdk.json` list them with their files.
 
 | Installed path | Contents |
 | --- | --- |
 | `lib/` | The static libraries `haylen`, `haylen-runtime` and `haylen-lua`, such as `libhaylen.a`, `libhaylen-runtime.a` and `libhaylen-lua.a`, on the desktops `haylen-server` and `haylen-test`, and the object of the Lua player, `haylen-player.o`, or `haylen-player.obj` with MSVC. Linux distributions where `GNUInstallDirs` picks `lib64/` use that folder instead. |
 | `lib/cmake/haylen/` | `haylen-config.cmake` and `haylen-config-version.cmake`. |
-| `include/` | The public headers of the engine, the generated `haylen/core/Version.hpp`, the headers of nlohmann/json and Lua that they include, and the headers of the data view of Varn, `varn/varn.h` and `varn/dataview/`, with `VarnDataView.h` on Apple platforms. |
-| `share/haylen/` | The folder `cmake/` with `haylen-app.cmake`, which defines `haylen_add_app`, and its helper scripts, the folder `platform/` with the web shell and the scripts of the web runtime, the Apple platform files and the Windows manifest, the `AdapterPreferenceExports.cpp` that Windows apps compile in and, on macOS, `Program.cpp`. The SDK of a [port](../platform/ports.md) adds `haylen-port.json` and the CMake file of its app function. |
+| `include/` | The public headers of the engine, of the Lua layer and of the test kit, the generated `haylen/core/Version.hpp`, the headers of nlohmann/json and Lua that they include, and the headers of the data view of Varn, `varn/varn.h` and `varn/dataview/`, with `VarnDataView.h` on Apple platforms. |
+| `share/haylen/` | The folder `cmake/` with `haylen-app.cmake`, which defines `haylen_add_app`, and its helper scripts, the folder `platform/` with the web shell and the scripts of the web runtime, the Apple platform files and the Windows manifest, the folder `shaders/` with the shader packages of 3D, the folder `licenses/` with the licenses of what the SDK links, the `AdapterPreferenceExports.cpp` that Windows apps compile in and, on macOS, `Program.cpp`. The SDK of a [port](../platform/ports.md) adds `haylen-port.json` and the CMake file of its app function. |
 
 A project finds the SDK like any installed package:
 
@@ -137,7 +137,7 @@ haylen engine consumers --mode subdirectory --mode cpm
 haylen engine consumers --mode package --config Release
 ```
 
-The project reads the way from its cache variable `HAYLEN_CONSUMER_MODE`. Each way builds in `build/engine/consumers/<mode>-<config>`, in the `Release` configuration by default, which the SDK of `package` matches. The `subdirectory` and `cpm` ways share the dependency cache and the shader compiler of the engine builds. The app of the project runs no Lua, and its build fails when one of its programs holds a symbol of the Lua API, which `nm` lists, or the map of the linker of MSVC. The `subdirectory` and `cpm` ways also build the app as a program of the headless player, `haylen::headless-player`, with the application of its own sources, and run it on the headless platform with the launch argument `--quit`, which makes the app quit once it drew its first frame, while the installed SDK has no headless platform. The command builds for this machine only. The `linux-apps` and `windows-apps` jobs of [continuous integration](testing.md#continuous-integration) run the `package` way on Linux and Windows.
+The project reads the way from its cache variable `HAYLEN_CONSUMER_MODE`. Each way builds in `build/engine/consumers/<mode>-<config>`, in the `Release` configuration by default, which the SDK of `package` matches. The `subdirectory` and `cpm` ways share the dependency cache and the shader compiler of the engine builds. The app of the project runs no Lua, and its build fails when one of its programs holds a symbol of the Lua API, which `nm` lists, or the map of the linker of MSVC. The `subdirectory` and `cpm` ways also build the app as a program of the headless player, `haylen::headless-player`, with the application of its own sources, and run it on the headless platform with the launch argument `--quit`, which makes the app quit once it drew its first frame, while the installed SDK has no headless platform. The command builds for this machine only. The `linux-apps` and `windows-apps` jobs of [continuous integration](testing.md#continuous-integration) run the `package` way on Linux and Windows, and `linux-apps` also runs the `subdirectory` way.
 
 ## haylen_add_app
 
@@ -151,12 +151,12 @@ haylen_add_app(<target> LUA|CPP [WITH_LUA] [CONSOLE] [SERVER] [SOURCES <files>..
 | --- | --- |
 | `<target>` | The name of the executable, or of the shared library on Android. |
 | `LUA` | The app runs its Lua modules in the player of the engine. The function links `haylen::player`, whose application runs `source/main.lua`, so a Lua app takes no sources. |
-| `CPP` | The app compiles `SOURCES`, which define `haylen::core::Application::create()` and `haylen::core::Application::configureProcess`. The function never links the player, so every app holds exactly one application, and without `WITH_LUA` it links nothing of Lua. |
+| `CPP` | The app compiles `SOURCES`, which define the functions that [the runtime asks of an app](#what-a-project-gets), as [an app written in C++](#an-app-written-in-c) shows. The function never links the player, so every app holds exactly one application, and without `WITH_LUA` it links nothing of Lua. |
 | `WITH_LUA` | A C++ app whose application runs Lua. The function links the Lua layer `haylen::lua`, as the `cpp.lua` of `haylen.json` asks the backends to. |
 | `CONSOLE` | A Windows app in the console subsystem, which opens a console with the app and starts at the same entry point of the runtime, as `platforms.windows.console` of `haylen.json` asks the desktop backend to. The other systems ignore it. |
 | `SERVER` | The app builds as a [dedicated server](../network/dedicated-server.md), a console program that links `haylen::server` instead of `haylen::runtime` and plays the app at a fixed tick rate without a window, a GPU or an audio device. Only the engine of the desktops holds the server, so the configure stops with a sentence that says so on any other platform. |
 | `SOURCES` | The source files of a C++ app, such as its application and the native handlers of the platform bridge. |
-| `CONTENT` | The folder that the app ships: the staged package of a Debug build, which holds `haylen.json`, `source/`, `content/` and `plugin.json` and `source/` of every plugin, or the protected release of a Release build. The tooling prepares it, and a project that builds the app itself stages it next to its build, as `samples/cpp/embedding` does. |
+| `CONTENT` | The folder that the app ships: the staged package of a Debug build, which holds `haylen.json`, `source/`, `content/` and the `plugin.json`, `source/` and `content/` of every plugin, or the protected release of a Release build. The tooling prepares it, and a project that builds the app itself stages it next to its build, as `samples/cpp/embedding` does. |
 | `BOOTSTRAP` | The bootstrap source that the content tool writes for a protected release, which the binary compiles in to open the release. It makes the build a release build without symbols, as [protected releases](#protected-releases) describes. |
 | `WEB_SHELL` | The HTML shell of the browser build. The default is `engine/platform/web/shell.html`, whose splash, the splash of the engine in `haylen-splash.css` and `haylen-splash.js`, shows the engine logo, a progress bar and the loading text with its percentage. A copy of it with other values of the variables of the splash in a style after the link of `haylen-splash.css` restyles the splash, as the [build guide](build.md#files-of-a-web-build) describes. |
 
@@ -232,7 +232,7 @@ file(REMOVE_RECURSE "${package}")
 file(COPY "${CMAKE_CURRENT_SOURCE_DIR}/haylen.json" "${CMAKE_CURRENT_SOURCE_DIR}/content" DESTINATION "${package}")
 
 haylen_add_app(main CPP
-  SOURCES src/EmbeddingApp.cpp
+  SOURCES src/EmbeddingApp.cpp cmake/AppPlugins.cpp cmake/AppNativeLibraries.cpp
   CONTENT "${package}"
 )
 ```
@@ -242,7 +242,7 @@ cmake -S samples/cpp/embedding -B build/embedding -G Ninja
 cmake --build build/embedding
 ```
 
-The project stages its package in `package/` of its build tree, with `haylen.json` and `content/` alone, since the application never runs Lua, so `CMakeLists.txt` and `src/` never ship. The file `src/EmbeddingApp.cpp` defines the application in a namespace of the project, with the scene that it pushes nested inside it, and `Application::create()`. Its scene draws the symbol of Haylen with a comet of dots that circles it, under a title. A smaller application of the same shape draws a square that circles the middle of the safe area:
+The project stages its package in `package/` of its build tree, with `haylen.json` and `content/` alone, since the application never runs Lua, so `CMakeLists.txt`, `cmake/` and `src/` never ship. The file `src/EmbeddingApp.cpp` defines the application in a namespace of the project, with the scene that it pushes nested inside it, `Application::create()` and `Application::configureProcess`. The two files of `cmake/` define the lists of the plugins and of the native libraries that the app links, which are empty here. The tooling writes those lists for its own builds, so `cpp.sources` never names them. Its scene draws the symbol of Haylen with a comet of dots that circles it, under a title. A smaller application of the same shape draws a square that circles the middle of the safe area, with every definition that a CMake project of its own needs in one file:
 
 ```cpp
 namespace embedding {
@@ -282,7 +282,19 @@ std::unique_ptr<haylen::core::Application> haylen::core::Application::create() {
 }
 
 void haylen::core::Application::configureProcess(haylen::core::PluginSet&) {}
+
+std::span<const haylen::core::AppPlugins::Entry> haylen::core::AppPlugins::getEntries() {
+    return {};
+}
+
+std::span<const haylen::core::AppPlugins::BuiltIn> haylen::core::AppPlugins::getBuiltIns() {
+    return {};
+}
+
+void haylen::platform::AppNativeLibraries::add(haylen::platform::NativeLibraries&) {}
 ```
+
+The app links no plugin and no native library, so those lists are empty. An app that draws in 3D or uses physics lists the [optional built-in plugins](../core/plugins.md#optional-built-in-plugins) that it keeps in `getBuiltIns`.
 
 The class `core::Application` has these hooks:
 
@@ -290,9 +302,10 @@ The class `core::Application` has these hooks:
 - `configurePlugins(PluginSet&)` changes the plugin set of each engine before any plugin starts: it adds the plugins of the app after the plugins of the engine, removes built-ins and chooses the provider of a service. The definitions of the plugins name the sections of `haylen.json` that they read, which `AppConfig::sections` keeps as `haylen.json` wrote them, and the engine refuses every other key that it does not read.
 - `configure(AppConfig&)` runs before the window exists, may change the configuration read from `haylen.json` and reads the sections of the app, whose errors fail the app with their reason.
 - `start(Engine&)` runs once the engine is ready.
+- `prepareDevelopment(DevelopmentSession&)` gives a development session what the scripts of the app bring to it, such as a debugger, before any app of the session plays. An app without scripts leaves it out.
 - `stop(Engine&)` runs when the app ends.
 
-The class `core::Engine` gives access to every service, such as `getFrameComposer()`, `getAssets()`, `getJobs()` and `getPlatform()`, and to every plugin and the services it provides through the class of the service with `getService`, such as the scene stack of `getService<haylen::core::SceneManager>()`, the timers of `getService<haylen::core::TimerScheduler>()`, the tweens of `getService<haylen::core::TweenManager>()`, the input of `getService<haylen::input::Input>()` the 2D renderer of `getService<haylen::graphics2d::Renderer2D>()` and the mixer of `getService<haylen::audio::Audio>().getMixer()`. A `core::Scene` has the same callbacks as a Lua scene. A C++ app links nothing of Lua unless the key `lua` of its `cpp` section is `true`, which links the Lua layer, and then it runs Lua by delegating to a `lua::Application`, as the [Lua guide](../core/lua.md#extending-the-engine-from-c) shows. The [distribution guide](distribution.md#c-apps-and-lua) lists what a C++ app has without Lua and with it.
+The class `core::Engine` gives access to every service, such as `getFrameComposer()`, `getAssets()`, `getJobs()` and `getPlatform()`, and to every plugin and the services it provides through the class of the service with `getService`, such as the scene stack of `getService<haylen::core::SceneManager>()`, the timers of `getService<haylen::core::TimerScheduler>()`, the tweens of `getService<haylen::core::TweenManager>()`, the input of `getService<haylen::input::Input>()`, the 2D renderer of `getService<haylen::graphics2d::Renderer2D>()` and the mixer of `getService<haylen::audio::Audio>().getMixer()`. A `core::Scene` has the same callbacks as a Lua scene. A C++ app links nothing of Lua unless the key `lua` of its `cpp` section is `true`, which links the Lua layer, and then it runs Lua by delegating to a `lua::Application`, as the [Lua guide](../core/lua.md#extending-the-engine-from-c) shows. The [distribution guide](distribution.md#c-apps-and-lua) lists what a C++ app has without Lua and with it.
 
 ## Plugins of an app
 
