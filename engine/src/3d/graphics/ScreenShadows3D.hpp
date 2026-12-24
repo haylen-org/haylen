@@ -57,6 +57,18 @@ class ScreenShadows3D final {
         std::array<float, 4> settings{};
     };
 
+    // How a view sees depth: its projection and its height in pixels, the planes of its camera, and whether its depth images keep fine steps far away, as reversed depth in floats and logarithmic depth do.
+    struct DepthSteps {
+        const math::Mat4& projection;
+        int height = 1;
+        float nearPlane = 0.1F;
+        float farPlane = 1000.0F;
+        bool fine = false;
+    };
+
+    // The two numbers of how far the faces of a volume that see the light move into the body, times the fourth number of a point in clip space and times its square: a share of a pixel, and the steps of a depth image that gets coarse with the distance.
+    [[nodiscard]] static std::array<float, 2> getInset(const DepthSteps& steps) noexcept;
+
     // The slots of the blocks of the volumes: the block of the vertex stage and, with logarithmic depth, the numbers of that depth in the fragment stage.
     static constexpr int kVolumeBlock = 1;
     static constexpr int kVolumeDepthBlock = 0;

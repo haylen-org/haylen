@@ -193,11 +193,19 @@ void ScreenShadowDrawer3D::drawShadowVolumes(const ViewState3D& view, const ligh
     gpu::Device& gpu = shared.device.getGpu();
     const bool positional = light.type != lighting3d::Light3D::Type::Directional;
     const math::Vec3 source = positional ? light.position : light.direction;
+    const bool floats = shared.deviceSupport.getScreenStencilFormat() == gpu::Device::PixelFormat::Depth32FloatStencil8 && shared.deviceSupport.getDepthFormat() == gpu::Device::PixelFormat::Depth32Float;
+    const std::array<float, 2> inset = ScreenShadows3D::getInset({
+        .projection = view.projection,
+        .height = view.height,
+        .nearPlane = view.camera.nearPlane,
+        .farPlane = view.camera.farPlane,
+        .fine = view.logarithmicDepth || (shared.depth.reversedDepth && floats),
+    });
     ScreenShadows3D::VolumeBlock block{
         .viewProjection = view.block.viewProjection,
         .light = {source.x, source.y, source.z, positional ? 1.0F : 0.0F},
         .depthRow = view.block.depthRow,
-        .clipDepth = view.block.clipDepth,
+        .clipDepth = {view.block.clipDepth[0], view.block.clipDepth[1], inset[0], inset[1]},
         .settings = {positional ? light.range : view.shadows.quality.resolve(light).distance, shared.depth.reversedDepth ? 1.0F : 0.0F, view.camera.farPlane, 0.0F},
     };
     ScreenShadows3D::StereoVolumeBlock eyes{.light = block.light, .depthRow = view.stereoBlock.depthRow, .clipDepth = block.clipDepth, .settings = block.settings};

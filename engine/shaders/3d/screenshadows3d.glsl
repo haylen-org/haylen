@@ -75,7 +75,7 @@ void main() {
 
 @vs screenshadows3d_volume_vs
 @requires multiview feature=stereo
-// The matrix from the world to clip space of the view, the world matrix of the instance, the light, its position with 1 or the direction its light travels with 0, the row that gives the depth of a point along the camera, for logarithmic depth the two numbers that turn that depth into the depth of clip space, and the settings: how far the volume reaches from the light in meters, 1 for reversed depth and the distance of the far plane. A view of two eyes holds the matrix and the row of each eye in arrays, which the pass of two views reads for the eye of its view.
+// The matrix from the world to clip space of the view, the world matrix of the instance, the light, its position with 1 or the direction its light travels with 0, the row that gives the depth of a point along the camera, for logarithmic depth the two numbers that turn that depth into the depth of clip space, the two numbers of the inset, and the settings: how far the volume reaches from the light in meters, 1 for reversed depth and the distance of the far plane. A view of two eyes holds the matrix and the row of each eye in arrays, which the pass of two views reads for the eye of its view.
 layout(binding=1) uniform haylen_screenshadows3d_volume_params {
 #ifdef HAYLEN_STEREO
     mat4 volume_eye_view_projection[2];
@@ -113,6 +113,10 @@ void main() {
     vec3 away = volume_light.w > 0.5 ? world.xyz - volume_light.xyz : volume_light.xyz;
     if (dot(normal, away) > 0.0) {
         world.xyz += normalize(away) * volume_settings.x;
+    } else {
+        // The faces that see the light lie on the surfaces that they copy, where the last bits of two depths would decide each pixel, so they move into the body along the light, by a share of a pixel and the steps of the depth image at their distance. The end of the volume that a pixel sees moves by less than the pixel, and a surface that the light grazes, whose depth hardly changes by it, takes next to no light.
+        float along = max((volume_view_projection * world).w, 0.0);
+        world.xyz += normalize(away) * (volume_clip_depth.z * along + volume_clip_depth.w * along * along);
     }
 
     gl_Position = volume_view_projection * world;
