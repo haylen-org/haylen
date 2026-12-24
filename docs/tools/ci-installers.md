@@ -30,7 +30,7 @@ Every job builds the Release configuration. So every result holds the [protected
 ## Before the first run
 
 - The repository holds the app in a folder, `my-game` in the workflow, with `haylen.json`, `source/`, `content/` and the native code of its bridge in the local plugin `app` of `plugins/app/`, which `haylen app new` creates. The app holds no platform project, since every build generates it. The workflow checks the app out into a folder of the same name, because the name of the folder names the executable and the packages of desktop apps.
-- The variable `HAYLEN_REF` names the tag or the commit of the [engine repository](https://github.com/haylen-org/haylen) that builds the app. A tag keeps every run on the same engine, and keeps the caches of the engine SDKs valid.
+- The variable `HAYLEN_REF` names the commit of the [engine repository](https://github.com/haylen-org/haylen) that builds the app. Take the full hash of a commit of `main`, which keeps every run on the same engine and keeps the caches of the engine SDKs valid.
 - The app has its content keys, which `haylen content keys <app>` shows, and creates on the machine of the developer, as [key folders](../content/content.md#key-folders) describe. Every release of an app needs the keys of its earlier releases, so the workflow receives a copy of them.
 - The bundle identifier of `haylen.json` is registered as an App ID in the account of the Apple Developer Program, with an app record in App Store Connect for iOS, tvOS and macOS. The app exists in the Play Console.
 - The Mac App Store accepts only sandboxed apps. So the section `platforms.macos.entitlements` of `haylen.json` holds `com.apple.security.app-sandbox` set to `true`, with the entitlements that the app needs, such as `com.apple.security.network.client`, and the Developer ID build carries them too. The generated project takes them, as the [distribution guide](distribution.md) describes.
@@ -118,8 +118,8 @@ on:
 env:
   # The folder of the app in the repository, whose name also names the executable and the packages of desktop apps.
   APP: my-game
-  # The tag or commit of the engine that builds the app.
-  HAYLEN_REF: v0.0.1
+  # The full hash of the commit of the engine that builds the app.
+  HAYLEN_REF: <commit>
   CPM_SOURCE_CACHE: ${{ github.workspace }}/.cache/cpm
   # The macOS jobs build with Xcode 27.1 or later, which the image "xcode-27" installs.
   DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer

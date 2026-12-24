@@ -472,7 +472,7 @@ The tooling keeps every build tree of the engine under `build/engine/`, apart fr
 | `build/engine/consumers/<mode>-<config>` | The consumer project of [engine consumers](#engine-consumers). |
 | `build/engine/desktop-<config>`, `build/engine/web-<config>`, `build/engine/apple-<slice>-<architecture>-<config>`, `build/engine/android-<abi>-<config>` | The trees of the engine ports, which `haylen sdk build` reuses. The Apple port joins the architectures of a slice in `build/engine/apple-<slice>-<config>`, and the Android port builds its Android libraries with Gradle in `build/engine/android-libraries-<config>`. |
 
-The `haylen` player and every app of [`haylen_add_app`](embedding.md#haylen_add_app) land in `bin/<target>/` inside a tree, and the other executables, such as the tests, the headless player, the content tool and the benchmarks, land in `bin/`. A tree configures again when CMake never configured it, its last configure failed, or another pin of the shader compiler or another uv configured it, so its shaders and its tests never use an old tool. CMake cannot change the generator of a tree, which is why the Xcode generator gets a tree of its own.
+Every app of [`haylen_add_app`](embedding.md#haylen_add_app) and the page of the web player land in `bin/<target>/` inside a tree, and the other executables, such as the desktop player, the tests, the headless player, the content tool and the benchmarks, land in `bin/`. A tree configures again when CMake never configured it, its last configure failed, or another pin of the shader compiler or another uv configured it, so its shaders and its tests never use an old tool. CMake cannot change the generator of a tree, which is why the Xcode generator gets a tree of its own.
 
 ### The toolchain of a tree
 

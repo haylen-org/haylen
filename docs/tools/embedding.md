@@ -21,6 +21,8 @@ When the engine is not the top-level project, its player, tests, benchmarks and 
 cmake -S . -B build -G Ninja -DHAYLEN_GRAPHICS_APIS=vulkan -DHAYLEN_SHADERC=$HOME/tools/haylen-shaderc
 ```
 
+A project on a Mac sets `CMAKE_OSX_DEPLOYMENT_TARGET` to the [oldest version of the engine](build.md#haylenxcframework) or a newer one, since a build for an older system stops at errors of the C++ library. Without it, the app runs only on the version of macOS that builds it and newer ones.
+
 ## add_subdirectory
 
 A project that keeps a Haylen checkout, such as a Git submodule, adds the engine folder directly.
@@ -56,7 +58,7 @@ include(cmake/CPM.cmake)
 CPMAddPackage(
   NAME haylen
   GIT_REPOSITORY https://github.com/haylen-org/haylen.git
-  GIT_TAG v0.0.1
+  GIT_TAG <commit>
   SOURCE_SUBDIR engine
 )
 
@@ -66,7 +68,7 @@ haylen_add_app(my-app CPP
 )
 ```
 
-A local checkout works the same way with `CPMAddPackage(NAME haylen SOURCE_DIR "<checkout>/engine")`, which `samples/cpp/embedding` uses. The engine reuses the CPM that the project already included.
+Take the full hash of a commit of `main` for `<commit>`, so every build of your project gets the same engine. A local checkout works the same way with `CPMAddPackage(NAME haylen SOURCE_DIR "<checkout>/engine")`, which `samples/cpp/embedding` uses. The engine reuses the CPM that the project already included.
 
 ## find_package and the SDK
 
