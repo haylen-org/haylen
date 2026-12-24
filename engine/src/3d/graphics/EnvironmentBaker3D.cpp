@@ -199,15 +199,15 @@ void EnvironmentBaker3D::refill() {
     }
 }
 
-// The bakes of an atmosphere belong to a world and to the height of the eye. An eye that no bake of the environment serves takes one that the frame does not use, so an eye that climbs keeps the light that it stood in until the new one arrives, and otherwise a bake of its own.
+// The bakes of an atmosphere belong to a world and to the height of the eye, and those of a sky that moves with the time to the views or to a capture. An eye that no bake of the environment serves takes one that the frame does not use, so an eye that climbs keeps the light that it stood in until the new one arrives, and otherwise a bake of its own.
 EnvironmentBaker3D::Entry& EnvironmentBaker3D::find(const lighting3d::Environment3D& environment, const SkySight3D& sight, std::uint64_t frame) {
     const std::uint32_t id = environment.getId();
     // clang-format off
     const auto found = std::ranges::find_if(entries, [&](const Entry& entry) {
-        return entry.environment.getId() == id && entry.sight.isNear(sight, kNearMeters, kNearShare) && entry.sight.turn == sight.turn;
+        return entry.environment.getId() == id && entry.sight.isNear(sight, kNearMeters, kNearShare) && entry.sight.turn == sight.turn && entry.sight.captured == sight.captured;
     });
     const auto left = std::ranges::find_if(entries, [&](const Entry& entry) {
-        return entry.environment.getId() == id && entry.usedFrame != frame;
+        return entry.environment.getId() == id && entry.usedFrame != frame && entry.sight.captured == sight.captured;
     });
     // clang-format on
     if (found != entries.end()) {
@@ -228,7 +228,7 @@ SkySight3D EnvironmentBaker3D::getPlace(const lighting3d::Environment3D::Options
         return {};
     }
 
-    SkySight3D place{.world = sight.world, .time = sight.time};
+    SkySight3D place{.world = sight.world, .time = sight.time, .captured = sight.captured};
     if (readsBodies) {
         place.bodies = sight.bodies;
         place.turn = sight.turn;

@@ -4615,8 +4615,8 @@ void Renderer3D::State::foldCamera(View& view) const {
         view.digest = fold(view.digest, getEnvironment(view)->getVersion());
     }
 
-    // Clouds in the wind move behind a camera that holds still, and so does their shadow.
-    if (view.environment && CloudLayers3D::isMoving(getEnvironment(view)->getOptions())) {
+    // Clouds in the wind move behind a camera that holds still, and so does their shadow, but not in a capture, whose sky stays at its moment.
+    if (view.environment && !view.sight.captured && CloudLayers3D::isMoving(getEnvironment(view)->getOptions())) {
         view.readsTime = true;
     }
 
@@ -4625,7 +4625,7 @@ void Renderer3D::State::foldCamera(View& view) const {
         const lighting3d::Environment3D::Options& options = getEnvironment(view)->getOptions();
         const bool showsTime = showsSkyShader(view) && !holdsSkyTime(view);
         view.digest = fold(fold(view.digest, options.shader.getVersion()), view.sharpSky ? 1U : 0U);
-        view.readsTime = view.readsTime || (SkyShader3D::readsTime(options.shader) && (showsTime || options.lightInterval > 0.0F));
+        view.readsTime = view.readsTime || (SkyShader3D::readsTime(options.shader) && (showsTime || (options.lightInterval > 0.0F && !view.sight.captured)));
     }
 
     if (const std::optional<math::Quat> rotation = getSkyRotation(view)) {
@@ -14016,9 +14016,10 @@ void Renderer3D::State::takeEnvironment(View& view) {
     const bool holdsAir = options.sky == lighting3d::Environment3D::Sky::Atmosphere;
     view.sight = SkySight3D::find(*view.world, options, getSkyEye(view), getWorldTurn(view));
 
-    // The tiles of a capture stand at one time, for the clouds and for the shadows of the clouds alike.
+    // The tiles of a capture stand at one time, for the clouds, for their shadows and for the light of the sky alike.
     if (drawsCapture(view)) {
         view.sight.time = findSkyTime(view, view.sight.time);
+        view.sight.captured = CloudLayers3D::isMoving(options) || (options.sky == lighting3d::Environment3D::Sky::Shader && SkyShader3D::readsTime(options.shader));
     }
 
     environments.getClouds().place(view.sight, *environment, frame);
@@ -15546,6 +15547,15 @@ void Renderer3D::State::finishCaptureFrame(View& view) {
         if (job.restarts < kMaxTileFrames) {
             return;
         }
+    }
+
+    // The light of the sky arrives some frames after a tile first asked for it, and the tile then starts over, so every tile gathers the same noise from its first frame on.
+    const bool lights = view.awaitsSky || (view.sight.captured && view.environment && view.environment->follows);
+    if (lights && job.restarts < kMaxTileFrames) {
+        ++job.restarts;
+        job.number = ++captureNumber;
+        job.frames = 0;
+        return;
     }
 
     ++job.frames;
@@ -18817,7 +18827,7 @@ void Renderer3D::endFrame() noexcept {
     const bool skyFollows = current.environments.isFollowing(current.frame);
     for (std::size_t index = 0; index < current.viewCount; ++index) {
         State::View& view = current.views[index];
-        view.settling = view.settling || (skyFollows && view.environment);
+        view.settling = view.settling || (skyFollows && view.environment && !view.sight.captured);
         if (view.probeFace) {
             // A face whose environment waits for its ambient light would keep a dark world, so it draws again too.
             const bool waited = !committed || view.waiting || State::awaitsLight(view);
