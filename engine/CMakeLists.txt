@@ -563,6 +563,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/graphics/CaptureRequest.cpp
   src/graphics/ComputeProgram.cpp
   src/graphics/ComputePrograms.cpp
+  src/graphics/QueuedWork.cpp
   src/graphics/ParticleKernels.cpp
   src/graphics/ColorLut.cpp
   src/graphics/ContentCopy.cpp

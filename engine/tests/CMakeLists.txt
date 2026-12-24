@@ -429,6 +429,7 @@ set(HAYLEN_TEST_SOURCES
   graphics/VideoDecodersTests.cpp
   graphics/NativeInteropTests.cpp
   graphics/PresenterServiceTests.cpp
+  graphics/QueuedWorkTests.cpp
   graphics/GradientTests.cpp
   graphics/RenderGraphTests.cpp
   graphics/GizmoInputTests.cpp

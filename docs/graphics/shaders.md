@@ -460,6 +460,30 @@ A step can name the states that it updates and a program for each one, with `pro
 
 The steps run on the GPU in the order of the calls, before the dispatches and every pass of the frame, with the uniforms as they were at each call. A step never waits for the GPU. A frame that never renders, such as one that fails or the frame of an embedded app whose outer app failed, runs none of its steps and copies: each state then shows its last step or the one before it, and the next steps go on from there, while a new simulation still starts at zero. A device draws into textures of floats when `graphics.formatSupport` tells `render` and `sample` for the format, which WebGL2 and OpenGL ES do through the extension `EXT_color_buffer_float`. Where it is missing, making the simulation fails with the code `unsupported` and a sentence that says so.
 
+### Work in updates that draw nothing
+
+An update can run without drawing, such as in a minimized desktop app whose `lifecycle.halt` is `"never"`, in a hidden tab, or on a phone while a native screen covers the picture. The steps, copies, dispatches and writes that the app queued in such an update still run on the GPU at the end of it, in a frame of the GPU that draws no canvas and presents nothing. The simulation goes on as if the app drew, and a read of a buffer or of a texture settles there too. A read or a capture of the screen waits for the next frame that draws. An update that queued nothing gives the GPU no work.
+
+iOS, iPadOS, tvOS, visionOS, Mac Catalyst and Android suspend apps in the background and run no work of theirs on the GPU there. On these systems the queue waits while the app is in the background, and the work runs in order in the first frame after the app comes back. The queue takes up to 1024 passes, dispatches and copies and 16 megabytes of writes. The next call raises an error that says so, such as `simulation:step`, `graphics.dispatch` or `buffer:write`. An app that keeps updating in the background stops its GPU work at `appBackground` and goes on at `appActive`:
+
+```lua
+local events = require('haylen.events')
+
+function Springs.enter(self)
+    self.stepping = true
+    events.on('appBackground', function() self.stepping = false end, {owner = self})
+    events.on('appActive', function() self.stepping = true end, {owner = self})
+end
+
+function Springs.update(self)
+    if self.stepping then
+        self.simulation:step()
+    end
+end
+```
+
+The simulations of the engine, such as the particles, the cloth and the water that run on the GPU, wait by themselves there.
+
 ### Steps that wait for a program
 
 The programs of the states start to compile in the background when the app makes the simulation, and a program that only `programs` names starts with the first step that takes it. A step whose program still compiles waits, and the frame does not. The step keeps the uniforms and textures of its call, and every step and copy after it waits behind it, so their order never changes and nothing that the app asked for is lost, such as a drop that falls into the water in the first frame. Until then each state shows what it held. Once the program compiled, the steps that waited run in the order of their calls, those of up to four frames in each frame, so the simulation reaches the place where it would stand without the wait and no single frame pays for all of them.

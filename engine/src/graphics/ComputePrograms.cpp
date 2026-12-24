@@ -66,7 +66,7 @@ bool ComputePrograms::isReady() {
         ready = program.isReady(device) && ready;
     }
 
-    return ready;
+    return ready && !composer.isHoldingWork();
 }
 
 const ComputeProgram& ComputePrograms::get(std::size_t program) {
@@ -111,6 +111,10 @@ void ComputePrograms::dispatch(const ComputeProgram& program, std::initializer_l
 
 // A frame that outgrows the buffer moves on to a buffer twice as large, while the dispatches that read the old one keep it until the frame ends.
 ComputeProgram::Resource ComputePrograms::writeUniforms(std::span<const std::byte> block) {
+    if (std::exchange(uniformFrame, getFrame()) != getFrame()) {
+        uniformOffset = 0;
+    }
+
     const std::size_t slot = (block.size() + gpu::Device::kUniformBufferAlignment - 1) / gpu::Device::kUniformBufferAlignment * gpu::Device::kUniformBufferAlignment;
     if (!uniforms.isValid() || uniformOffset + slot > uniforms.getSize()) {
         const std::size_t size = std::max({uniforms.isValid() ? uniforms.getSize() * 2 : 0, kUniformSlots * gpu::Device::kUniformBufferAlignment, uniformOffset + slot});
@@ -127,7 +131,7 @@ ComputeProgram::Resource ComputePrograms::writeUniforms(std::span<const std::byt
 // The buffers stay for later frames, so words that change several times in every frame make buffers only in the first of them.
 void ComputePrograms::writeWords(Words& words, std::span<const std::uint32_t> values, std::string_view label) {
     const std::span<const std::byte> bytes = std::as_bytes(values);
-    const auto isUnread = [this](const Words::Copy& copy) { return copy.readIn != frame; };
+    const auto isUnread = [this](const Words::Copy& copy) { return copy.readIn != getFrame(); };
     const auto takes = [&](const Words::Copy& copy) { return isUnread(copy) && copy.buffer.getSize() >= bytes.size(); };
     if (words.current >= words.copies.size() || !takes(words.copies[words.current])) {
         auto place = std::ranges::find_if(words.copies, takes);
@@ -148,13 +152,12 @@ void ComputePrograms::writeWords(Words& words, std::span<const std::uint32_t> va
 
 ComputeProgram::Resource ComputePrograms::readWords(Words& words) const {
     Words::Copy& copy = words.copies.at(words.current);
-    copy.readIn = frame;
+    copy.readIn = getFrame();
     return {.buffer = copy.buffer};
 }
 
-void ComputePrograms::endFrame() noexcept {
-    uniformOffset = 0;
-    ++frame;
+std::uint64_t ComputePrograms::getFrame() const noexcept {
+    return composer.getSubmission();
 }
 
 } // namespace haylen::graphics

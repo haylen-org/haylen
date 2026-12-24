@@ -127,7 +127,6 @@ WaterCaustics3D WaterKit3D::makeCaustics(int side, float area) const {
 }
 
 void WaterKit3D::endFrame() noexcept {
-    programs->endFrame();
     waited = std::exchange(waiting, false);
 }
 

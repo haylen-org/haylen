@@ -119,13 +119,6 @@ class GpuSimulation3D final {
     }
     [[nodiscard]] bool isClothReady();
 
-    // Lets go of the uniforms of the dispatches of the frame.
-    void endFrame() noexcept {
-        programs.endFrame();
-        fluidPrograms.endFrame();
-        clothPrograms.endFrame();
-    }
-
     [[nodiscard]] const graphics::ComputeProgram& getProgram(Program program) {
         return programs.get(static_cast<std::size_t>(program));
     }

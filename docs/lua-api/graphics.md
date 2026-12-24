@@ -2270,7 +2270,7 @@ print(table.concat(blur.workgroupSize, ' by '))
 
 ### graphics.dispatch(program, options)
 
-Runs the compute program in the frame. The dispatches of a frame run in the order of the calls, after the textures and the buffers that the frame writes reached the GPU and before every pass of the frame, so each dispatch sees what the ones before it wrote, and every draw of the frame sees what they all wrote. The frame keeps the program and what its bindings name until it ends. A program that did not compile yet compiles on the spot, so the result is always right while the frame waits, and the property [`ready`](#computeprogram) of the program tells when a dispatch waits no more.
+Runs the compute program in the frame, also when [the update draws nothing](../graphics/shaders.md#work-in-updates-that-draw-nothing). The dispatches of a frame run in the order of the calls, after the textures and the buffers that the frame writes reached the GPU and before every pass of the frame, so each dispatch sees what the ones before it wrote, and every draw of the frame sees what they all wrote. The frame keeps the program and what its bindings name until it ends. A program that did not compile yet compiles on the spot, so the result is always right while the frame waits, and the property [`ready`](#computeprogram) of the program tells when a dispatch waits no more.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -2351,7 +2351,7 @@ end
 
 ### simulation:step(options)
 
-Steps every state once, or `count` times when `options` is a number. The programs of a step all read the states as the step before left them, with the uniforms and textures as they are at the call. The steps of a frame run in the order of the calls, before the dispatches and the passes of the frame, so every draw of the frame shows the last step. A frame that fails before it renders runs none of its steps, and the next ones go on from the last step of each state or the one before it. While a program compiles, the steps that take it and everything after them [wait with the values of their calls](../graphics/shaders.md#steps-that-wait-for-a-program) and then run in their order, and `simulation.ready` tells when they ran.
+Steps every state once, or `count` times when `options` is a number. The programs of a step all read the states as the step before left them, with the uniforms and textures as they are at the call. The steps of a frame run in the order of the calls, before the dispatches and the passes of the frame, so every draw of the frame shows the last step. A frame that fails before it renders runs none of its steps, and the next ones go on from the last step of each state or the one before it. While a program compiles, the steps that take it and everything after them [wait with the values of their calls](../graphics/shaders.md#steps-that-wait-for-a-program) and then run in their order, and `simulation.ready` tells when they ran. The steps of an update that draws nothing [run too](../graphics/shaders.md#work-in-updates-that-draw-nothing), besides in the background of a system that suspends apps, where they wait and a step past the bound of the queue raises an error.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -2532,6 +2532,7 @@ These messages come from the functions and methods of the module.
 
 | Message | Cause |
 | --- | --- |
+| `The app is in the background, where this system runs no work on the GPU, and <count> passes or <count> megabytes of writes wait already. Stop stepping simulations, dispatching compute programs and writing buffers when the app hears "appBackground", and go on when it hears "appActive".` | A step, a dispatch, a copy or a write passed the bound of the [work that waits in the background](../graphics/shaders.md#work-in-updates-that-draw-nothing). |
 | `Texture dimensions must be positive.` | A texture or render target has a size of 0 or less. |
 | `The "budget" of the streamed textures and meshes must be from 0 to 1048576 megabytes.` | The `budget` of `graphics.setStreaming` is out of range. |
 | `The pixels that a texture covers on the screen must be more than 0.` | The `pixels` of `texture:requestLevels` are 0 or less. |

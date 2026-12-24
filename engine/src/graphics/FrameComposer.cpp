@@ -13,6 +13,7 @@
 #include <utility>
 
 #include "core/EmbeddedFiles.hpp"
+#include "graphics/DeviceState.hpp"
 #include "graphics/PresenterService.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/debug/Counters.hpp"
@@ -167,6 +168,10 @@ struct FrameComposer::State {
     FrameComposer* outer = nullptr;
     std::function<void()> renderInOuter;
     bool waiting = false;
+
+    // Whether what waits is the queued work alone, and how many frames of the GPU took the queued work.
+    bool working = false;
+    std::uint64_t submission = 0;
     bool transparent = false;
     std::vector<FrameComposer*> joined;
     std::vector<gpu::Device::ImageWrite> frameWrites;
@@ -436,6 +441,7 @@ void FrameComposer::dispatch(const ComputeProgram& program, const ComputeProgram
     }
 
     program.check(current.device, dispatch);
+    current.device.state->work.addPass();
     current.dispatches.push_back({.program = program, .dispatch = dispatch});
 }
 
@@ -445,6 +451,7 @@ void FrameComposer::addImagePass(ImagePass pass, std::span<const ImagePass::Bloc
         throw std::logic_error("The frame renders, so it takes no more passes over images. Step a simulation while the app updates or draws the frame.");
     }
 
+    current.device.state->work.addPass();
     const std::size_t begin = current.imagePassBlocks.size();
     for (const ImagePass::Block& block : blocks) {
         current.imagePassBlocks.push_back({.slot = block.slot, .offset = current.imagePassBytes.size(), .size = block.bytes.size()});
@@ -600,11 +607,78 @@ bool FrameComposer::isWaiting() const noexcept {
     return state->waiting;
 }
 
+// The queued work that no frame of the composer it joins took stays for the next one.
 void FrameComposer::dropFrame() noexcept {
-    if (state->waiting) {
-        std::erase(state->outer->state->joined, this);
-        finishFrame();
+    State& current = *state;
+    if (!current.waiting) {
+        return;
     }
+
+    std::erase(current.outer->state->joined, this);
+    if (current.working) {
+        current.working = false;
+        current.waiting = false;
+        return;
+    }
+
+    finishFrame();
+}
+
+void FrameComposer::holdWork(bool value) noexcept {
+    state->device.state->work.setHeld(value);
+}
+
+bool FrameComposer::isHoldingWork() const noexcept {
+    return state->device.state->work.isHeld();
+}
+
+std::uint64_t FrameComposer::getSubmission() const noexcept {
+    return state->submission;
+}
+
+// A read or a compression goes on in every frame of the GPU until it answered.
+bool FrameComposer::hasWork() const noexcept {
+    const State& current = *state;
+    const Device& device = current.device;
+    const bool queued = !current.imagePasses.empty() || !current.dispatches.empty() || !current.joined.empty();
+    return queued || !device.state->work.isEmpty() || device.getPendingReadCount() > 0 || device.getPendingCompressionCount() > 0;
+}
+
+void FrameComposer::submitWork() {
+    State& current = *state;
+    if (!hasWork()) {
+        return;
+    }
+
+    current.passCount = 0;
+    current.stats = {};
+    current.working = true;
+    if (current.outer != nullptr) {
+        current.outer->state->joined.push_back(this);
+        current.waiting = true;
+        return;
+    }
+
+    try {
+        writeImages();
+    } catch (...) {
+        closeFailedFrame();
+        throw;
+    }
+
+    renderFrame();
+}
+
+void FrameComposer::dropWork() noexcept {
+    State& current = *state;
+    current.dispatches.clear();
+    current.algorithms.finishFrame();
+    current.imagePasses.clear();
+    current.imagePassBlocks.clear();
+    current.imagePassBytes.clear();
+    current.imagePassTextures.clear();
+    current.device.state->work.clear();
+    ++current.submission;
 }
 
 void FrameComposer::endFrame(bool transparent) {
@@ -661,15 +735,17 @@ void FrameComposer::gatherWrites(std::vector<gpu::Device::ImageWrite>& writes) {
 
 void FrameComposer::renderFrame() {
     State& current = *state;
+    if (current.working) {
+        renderWork();
+        return;
+    }
+
     try {
         current.device.finishUploads();
         visitSources([this](FrameSource& source) { source.upload(*this); });
 
         current.submitting = true;
-        renderJoined();
-        current.device.drawImageClears(*this);
-        runImagePasses();
-        runDispatches();
+        runWork();
         buildGraph();
         current.graph.compile();
         current.graph.execute(*this);
@@ -696,11 +772,34 @@ void FrameComposer::renderFrame() {
     finishFrame();
 }
 
+// No pass of the frame draws into a swapchain, so it presents nothing.
+void FrameComposer::renderWork() {
+    State& current = *state;
+    try {
+        current.device.finishUploads();
+        current.submitting = true;
+        runWork();
+        current.device.drawCompressions();
+        current.device.drawTextureReads();
+        current.submitting = false;
+        current.device.getGpu().commit();
+    } catch (...) {
+        closeFailedFrame();
+        throw;
+    }
+
+    finishWork();
+}
+
 // The frames that joined this one render first, since what this one draws samples their images.
-void FrameComposer::renderJoined() {
+void FrameComposer::runWork() {
     for (FrameComposer* inner : state->joined) {
         inner->state->renderInOuter();
     }
+
+    state->device.drawImageClears(*this);
+    runImagePasses();
+    runDispatches();
 }
 
 // A draw can still fail inside a pass, such as a material whose program the GPU device rejects, and a plugin inside its native scope, so the scope, the groups and the pass close and the frame ends before the error goes on, and the next frame starts clean. The groups of the pass close before it ends and the others after it.
@@ -734,7 +833,11 @@ void FrameComposer::closeFailedFrame() {
         gpu.commit();
     }
 
-    finishFrame();
+    if (current.working) {
+        finishWork();
+    } else {
+        finishFrame();
+    }
 }
 
 void FrameComposer::setWindowShown(bool value) noexcept {
@@ -1148,17 +1251,28 @@ gpu::Device::Pipeline FrameComposer::getCopyPipeline(const FramePass& pass, bool
     return current.filter->keepPipeline(key, std::move(made));
 }
 
-// Every source drops the frame, and the composer keeps only what lives between frames. A frame that joined this one and never rendered, since this one failed before, ends with it.
-void FrameComposer::finishFrame() noexcept {
+// A frame that joined this one and never rendered, since this one failed before, ends with it, while the queued work that joined it stays.
+void FrameComposer::finishWork() noexcept {
     State& current = *state;
     for (FrameComposer* inner : current.joined) {
-        if (inner->isWaiting()) {
+        if (inner->state->working) {
+            inner->state->working = false;
+            inner->state->waiting = false;
+        } else if (inner->isWaiting()) {
             inner->finishFrame();
         }
     }
 
     current.joined.clear();
     current.waiting = false;
+    current.working = false;
+    dropWork();
+}
+
+// Every source drops the frame, and the composer keeps only what lives between frames.
+void FrameComposer::finishFrame() noexcept {
+    State& current = *state;
+    finishWork();
     visitSources([](FrameSource& source) { source.endFrame(); });
     std::erase(current.sources, nullptr);
     current.entries.clear();
@@ -1167,12 +1281,6 @@ void FrameComposer::finishFrame() noexcept {
     current.closedCaptures.clear();
     current.presentations.clear();
     current.imageWrites.clear();
-    current.dispatches.clear();
-    current.algorithms.finishFrame();
-    current.imagePasses.clear();
-    current.imagePassBlocks.clear();
-    current.imagePassBytes.clear();
-    current.imagePassTextures.clear();
     current.cutsWindow = false;
 }
 

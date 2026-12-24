@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "CounterPlugin.h"
+#include "gpu/NullDevice.hpp"
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/AppPlugins.hpp"
 #include "haylen/core/Engine.hpp"
@@ -33,6 +34,9 @@
 #include "haylen/debug/ObjectAccount.hpp"
 #include "haylen/debug/ObjectCounter.hpp"
 #include "haylen/debug/TrackedObject.hpp"
+#include "haylen/graphics/FrameComposer.hpp"
+#include "haylen/graphics/Shader.hpp"
+#include "haylen/graphics/TextureSimulation.hpp"
 #include "haylen/input/GamepadButton.hpp"
 #include "haylen/input/GamepadState.hpp"
 #include "haylen/input/Input.hpp"
@@ -46,6 +50,7 @@
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/WindowClient.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/MaterialShaders.hpp"
 #include "support/TestApplication.hpp"
 
 namespace haylen::platform {
@@ -581,6 +586,33 @@ TEST_F(EmbeddedRuntimeTest, NamesTheObjectsThatTheAppLeftBehind) {
     ASSERT_EQ(runtime->getLeaks().size(), 1U);
     EXPECT_EQ(runtime->getLeaks().front().name, "HeldByTheTest");
     EXPECT_EQ(runtime->getLeaks().front().count, 1U);
+}
+
+// The app around it updates though its window takes no frame, and the dispatches and steps of the embedded app still run on the GPU, once each.
+TEST_F(EmbeddedRuntimeTest, RunsItsQueuedWorkWhileTheAppAroundItDrawsNothing) {
+    const std::shared_ptr<EmbeddedRuntime> runtime = create();
+    runtime->start();
+    ASSERT_NE(runtime->getEngine(), nullptr);
+    graphics::FrameComposer& composer = runtime->getEngine()->getFrameComposer();
+    {
+        graphics::TextureSimulation simulation(composer, {.shader = graphics::Shader::parse(test::MaterialShaders::read("simulation"), "shaders/simulation.shader"), .width = 4, .height = 4, .states = {{.name = "position"}, {.name = "velocity"}}});
+        ASSERT_TRUE(app.frameUntil([&] { return simulation.isReady(composer); }));
+        app.device().setTakingFrames(false);
+        app.frames(2);
+
+        const gpu::NullDevice& device = app.device().getGpu();
+        const std::uint64_t committed = device.getCommittedFrames();
+        simulation.step(composer);
+        app.frames(1);
+        EXPECT_EQ(device.getCommittedFrames(), committed + 1);
+        EXPECT_EQ(device.getLastFrame().passes.size(), 2U);
+
+        app.frames(3);
+        EXPECT_EQ(device.getCommittedFrames(), committed + 1);
+    }
+
+    EXPECT_EQ(app.engine().getError(), nullptr);
+    EXPECT_EQ(runtime->getStatus(), EmbeddedRuntime::Status::Running);
 }
 
 // Many apps start, play and end next to each other, and none of them leaves an object behind.

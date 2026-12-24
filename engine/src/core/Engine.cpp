@@ -56,6 +56,7 @@
 #include "haylen/input/VirtualInput.hpp"
 #include "haylen/io/FileSystemsClient.hpp"
 #include "haylen/io/MountsClient.hpp"
+#include "haylen/platform/BackgroundHoldsClient.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
 #include "haylen/platform/Displays.hpp"
 #include "haylen/platform/Event.hpp"
@@ -376,12 +377,15 @@ void Engine::frame(double frameSeconds) {
         reportError(exception);
     }
 
-    // A halted app lets no time pass, and an app in the background draws nothing, so it does no GPU work. A covered app draws one frame once the cover began, which shows it covered and stays on screen, and no more while the cover lasts, and an opaque screen of a plugin hides the app, which draws nothing under it. A window without area, such as a canvas that its page hides, shows nothing, so the app draws nothing and lays nothing out until it has an area again.
+    // A halted app lets no time pass, and an app in the background draws nothing. A covered app draws one frame once the cover began, which shows it covered and stays on screen, and no more while the cover lasts, and an opaque screen of a plugin hides the app, which draws nothing under it. A window without area, such as a canvas that its page hides, shows nothing, so the app draws nothing and lays nothing out until it has an area again.
     finishRestoring();
     const bool restoring = current.restoringGraphics;
     const bool halted = platform.isHalted() || restoring;
     const bool hidden = platform.isHidden();
     const bool taking = platform.isTakingFrames();
+
+    // A system that suspends apps in the background runs no work on the GPU there. The app around an embedded app takes the work of both.
+    current.composer->holdWork(hidden && !current.embedded && findClient<platform::BackgroundHoldsClient>().isPresent());
     runner.beginFrame(platform.canDraw() && !restoring);
     current.clock.advance(halted ? 0.0 : frameSeconds);
     const double delta = current.clock.getDelta();
@@ -437,6 +441,8 @@ void Engine::frame(double frameSeconds) {
     presenter.mark(graphics::PresenterClient::FrameMarker::SimulationEnd, number);
     if (runner.isDrawing()) {
         runner.drawFrame();
+    } else if (!restoring) {
+        runner.submitWork();
     }
 
     // The deferred code of an embedded app may change what its frame draws, so it runs once the app around it rendered the frame.
@@ -452,6 +458,7 @@ void Engine::frame(double frameSeconds) {
 void Engine::loseGraphics(std::unique_ptr<gpu::Device> standIn) {
     EngineState& current = *state;
     current.composer->dropFrame();
+    current.composer->dropWork();
     current.waitingFrame.reset();
     reportFailures(current.graphics->releaseGpu(std::move(standIn)));
 }
@@ -459,6 +466,7 @@ void Engine::loseGraphics(std::unique_ptr<gpu::Device> standIn) {
 void Engine::loseGraphicsObjects(gpu::Device& standIn) {
     EngineState& current = *state;
     current.composer->dropFrame();
+    current.composer->dropWork();
     current.waitingFrame.reset();
     reportFailures(current.graphics->releaseObjects(standIn));
 }
@@ -526,7 +534,12 @@ void Engine::completeFrame() {
     const double frameSeconds = *std::exchange(current.waitingFrame, std::nullopt);
     current.composer->dropFrame();
     current.profiler.resumeFrame();
-    current.frameRunner->finishDrawing();
+    if (current.frameRunner->isDrawing()) {
+        current.frameRunner->finishDrawing();
+    } else {
+        current.frameRunner->finishWork();
+    }
+
     endFrame(frameSeconds);
 }
 

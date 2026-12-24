@@ -13,6 +13,7 @@
 #include "graphics/CaptureRequest.hpp"
 #include "graphics/DeviceObjects.hpp"
 #include "graphics/ImageClears.hpp"
+#include "graphics/QueuedWork.hpp"
 #include "graphics/Readbacks.hpp"
 #include "graphics/ResourceGraveyard.hpp"
 #include "graphics/SamplerCache.hpp"
@@ -102,6 +103,7 @@ struct DeviceState {
     TextureReads textureReads;
     TextureCompressor compressor;
     ImageClears imageClears;
+    QueuedWork work;
     CaptureRequest capture;
 
     // The uses of the native scope of a plugin that is open.

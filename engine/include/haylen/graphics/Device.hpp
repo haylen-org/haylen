@@ -482,6 +482,10 @@ class Device final {
     // A compute program that compiles in the background asks the device to go on with it.
     friend class ComputeProgram;
 
+    // The composer and the algorithms count the passes and dispatches that wait for a frame of the GPU next to the writes of buffers.
+    friend class FrameComposer;
+    friend class GpuAlgorithms;
+
     // Keeps a compute program until its compile in the background ended, once however many frames ask for it.
     void followCompile(const ComputeProgram& program);
 

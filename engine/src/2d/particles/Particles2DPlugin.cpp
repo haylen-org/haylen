@@ -140,8 +140,6 @@ void Particles2DPlugin::endFrame(core::Engine& engine, const core::Plugin::Stage
     if (gpuSimulation->takeWaiting()) {
         engine.getFrames().markIncomplete();
     }
-
-    gpuSimulation->getPrograms().endFrame();
 }
 
 EmitterConfig::Module Particles2DPlugin::findModule(std::string_view name) const {

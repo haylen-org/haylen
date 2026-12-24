@@ -143,6 +143,7 @@ void Device::writeBuffer(const Buffer& buffer, std::size_t offset, std::span<con
     // A stream buffer takes the bytes of a frame whatever their count, and a dynamic one whole words.
     const bool stream = buffer.isValid() && buffer.getUpdate() == Buffer::Update::Stream;
     validateRange(buffer, offset, data.size(), "write", !stream);
+    state->work.addWrite(data.size());
     state->gpu->writeBuffer(buffer.getGpuBuffer(), offset, data);
     if (data.size() == buffer.getSize()) {
         buffer.getResource()->emptied = false;
@@ -161,6 +162,7 @@ void Device::copyBuffer(const Buffer& source, std::size_t sourceOffset, const Bu
         throw std::invalid_argument("A copy moves bytes between two buffers. Copy through a buffer of its own to move bytes inside one buffer.");
     }
 
+    state->work.addPass();
     state->gpu->copyBuffer(source.getGpuBuffer(), sourceOffset, destination.getGpuBuffer(), destinationOffset, size);
     if (size == destination.getSize()) {
         destination.getResource()->emptied = false;

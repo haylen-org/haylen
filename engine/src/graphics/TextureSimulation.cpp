@@ -333,6 +333,7 @@ TextureSimulation::Progress TextureSimulation::advance(FrameComposer& composer) 
 
 void TextureSimulation::hold(FrameComposer& composer, Call call) const {
     call.frame = data->frame;
+    composer.getDevice().state->work.addPass();
     data->held.push_back(std::move(call));
     composer.followSimulation(*this);
 }
@@ -365,6 +366,7 @@ void TextureSimulation::step(FrameComposer& composer, int count, std::span<const
         }
     }
 
+    const QueuedWork::Batch batch(device.state->work);
     bindStates();
     if (compile(device, programs) && data->held.empty()) {
         run(composer, programs, count, data->values);
@@ -453,6 +455,7 @@ void TextureSimulation::write(FrameComposer& composer, std::string_view state, c
         throw std::invalid_argument(std::format("The state \"{}\" of the simulation takes a flat texture of colors of {} by {} pixels.", state, data->options.width, data->options.height));
     }
 
+    const QueuedWork::Batch batch(composer.getDevice().state->work);
     if (data->held.empty()) {
         copy(composer, index, texture);
         return;

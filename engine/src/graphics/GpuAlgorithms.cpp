@@ -7,6 +7,7 @@
 #include <stdexcept>
 
 #include "core/EmbeddedFiles.hpp"
+#include "graphics/DeviceState.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/ComputeProgram.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -67,6 +68,7 @@ bool GpuAlgorithms::isReady() {
 }
 
 void GpuAlgorithms::sort(const Buffer& keys, const SortOptions& options) {
+    const QueuedWork::Batch batch(composer.getDevice().state->work);
     const bool counting = options.method == SortMethod::Counting;
     const std::size_t count = readCount(keys, "keys", options.count, options.method == SortMethod::Bitonic ? kSortBlock : kBlock);
     checkBuffer(keys, "keys", count, true);
@@ -103,6 +105,7 @@ void GpuAlgorithms::sort(const Buffer& keys, const SortOptions& options) {
 }
 
 void GpuAlgorithms::scan(const Buffer& numbers, const ScanOptions& options) {
+    const QueuedWork::Batch batch(composer.getDevice().state->work);
     const std::size_t count = readCount(numbers, "numbers", options.count);
     const bool moves = options.target.isValid() && options.target != numbers;
     const Buffer& target = moves ? options.target : numbers;
@@ -115,6 +118,7 @@ void GpuAlgorithms::scan(const Buffer& numbers, const ScanOptions& options) {
 }
 
 void GpuAlgorithms::reduce(const Buffer& numbers, const Buffer& target, const ReduceOptions& options) {
+    const QueuedWork::Batch batch(composer.getDevice().state->work);
     const std::size_t count = readCount(numbers, "numbers", options.count);
     checkOffset(target, "target", options.offset);
     checkApart(std::array{numbers, target});
@@ -123,6 +127,7 @@ void GpuAlgorithms::reduce(const Buffer& numbers, const Buffer& target, const Re
 
 // The sum of the flags before each number is its place in the target.
 void GpuAlgorithms::compact(const Buffer& flags, const Buffer& target, const CompactOptions& options) {
+    const QueuedWork::Batch batch(composer.getDevice().state->work);
     const std::size_t count = readCount(flags, "flags", options.count);
     checkBuffer(target, "target", count, true);
     if (options.source.isValid()) {
@@ -149,6 +154,7 @@ void GpuAlgorithms::compact(const Buffer& flags, const Buffer& target, const Com
 }
 
 void GpuAlgorithms::histogram(const Buffer& numbers, const Buffer& target, const HistogramOptions& options) {
+    const QueuedWork::Batch batch(composer.getDevice().state->work);
     const std::size_t count = readCount(numbers, "numbers", options.count);
     const std::size_t bins = readCount(target, "target", options.bins);
     checkBuffer(target, "target", bins, true);

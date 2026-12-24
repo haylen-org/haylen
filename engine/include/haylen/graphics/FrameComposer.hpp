@@ -154,13 +154,13 @@ class FrameComposer final : public debug::StatsSource {
     // The passes of the last frame that rendered, or those so far of the frame that renders, whose storage the next frame reuses.
     [[nodiscard]] std::span<const PassInfo> getPasses() const noexcept;
 
-    // Runs a dispatch of a compute program in the frame, in the order of the calls, once the textures and buffers that the frame writes reached the GPU and before the passes of its entries, which see what it wrote. The composer keeps the program and the resources of the dispatch until the frame ends. Throws what `ComputeProgram::check` throws, and `std::logic_error` once the frame renders.
+    // Runs a dispatch of a compute program in the next frame of the GPU, which `submitWork` submits when the frame draws nothing, in the order of the calls, once the textures and buffers that the frame writes reached the GPU and before the passes of its entries, which see what it wrote. The composer keeps the program and the resources of the dispatch until the frame ends. Throws what `ComputeProgram::check` throws, and `std::logic_error` once the frame renders.
     void dispatch(const ComputeProgram& program, const ComputeProgram::Dispatch& dispatch);
 
     // The algorithms that sort, sum and count the numbers of storage buffers with dispatches of the frame.
     [[nodiscard]] GpuAlgorithms& getAlgorithms() noexcept;
 
-    // Draws a pass over an image in the frame, in the order of the calls, once the textures and buffers that the frame writes reached the GPU and before its dispatches and the passes of its entries, which see what it drew. The composer keeps the owner of the pass and the textures until the frame ends, and the label stays valid until then. A frame that is dropped or that fails before them draws none of them. Throws `std::logic_error` once the frame renders.
+    // Draws a pass over an image in the next frame of the GPU, which `submitWork` submits when the frame draws nothing, in the order of the calls, once the textures and buffers that the frame writes reached the GPU and before its dispatches and the passes of its entries, which see what it drew. The composer keeps the owner of the pass and the textures until the frame ends, and the label stays valid until then. A frame that is dropped or that fails before them draws none of them. Throws `std::logic_error` once the frame renders.
     void addImagePass(ImagePass pass, std::span<const ImagePass::Block> blocks, std::span<const Texture> textures);
 
     // Takes the simulation further in every frame until it is ready, which a simulation asks for while a program of it compiles or its steps wait for one.
@@ -213,6 +213,19 @@ class FrameComposer final : public debug::StatsSource {
     // Drops the frame that waits, such as when its app stops before the frame around it rendered.
     void dropFrame() noexcept;
 
+    // Runs the queued work, the passes over images, the dispatches and the writes that the app asked for since the last frame, with the reads of buffers and textures and the compressions that wait, in a frame of the GPU that draws no entry and presents nothing, for an update whose frame does not draw. A composer that joins another one leaves its work to the next frame of that one. Does nothing while no work waits. Throws what a pass or a dispatch throws, and the frame then ends without the others.
+    void submitWork();
+
+    // Drops the queued work, such as when the GPU device was lost with what it would have changed.
+    void dropWork() noexcept;
+
+    // Sets whether the queued work waits because the app is in the background of a system that suspends apps, which runs no work on the GPU there. The queue then takes work up to a bound, and a call past it throws `std::runtime_error`.
+    void holdWork(bool value) noexcept;
+    [[nodiscard]] bool isHoldingWork() const noexcept;
+
+    // How many frames of the GPU took the queued work, which tells what writes the values of each dispatch when it starts over.
+    [[nodiscard]] std::uint64_t getSubmission() const noexcept;
+
     // Renders the frame and presents it through the presenter, or leaves it to the composer that `joinFrames` names. A transparent window composes the alpha of the frame with the desktop, and every other frame keeps alpha 1 whatever it draws. A failure inside a pass ends it and the frame before it goes on, and every source drops what it recorded either way.
     void endFrame(bool transparent);
 
@@ -234,7 +247,8 @@ class FrameComposer final : public debug::StatsSource {
     void prepareFrame();
     void writeImages();
     void gatherWrites(std::vector<gpu::Device::ImageWrite>& writes);
-    void renderJoined();
+    void renderWork();
+    void runWork();
     void runImagePasses();
     void runDispatches();
     void buildGraph();
@@ -263,7 +277,9 @@ class FrameComposer final : public debug::StatsSource {
     void pushPendingGroups();
     [[nodiscard]] PassInfo& recordPass(std::string_view label);
     void closeFailedFrame();
+    void finishWork() noexcept;
     void finishFrame() noexcept;
+    [[nodiscard]] bool hasWork() const noexcept;
 
     std::unique_ptr<State> state;
 };

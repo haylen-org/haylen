@@ -70,7 +70,7 @@ class ComputePrograms final {
         return composer;
     }
 
-    // Whether every program compiled, so none of their dispatches waits. The first call starts the compiles in the background, and a simulation runs once they ended. Throws `std::runtime_error` with the sentence of a program that does not compile.
+    // Whether every program compiled and frames of the GPU take their dispatches, which they do not while the composer holds the queued work in the background, so none of them waits. The first call starts the compiles in the background, and a simulation runs once they ended. Throws `std::runtime_error` with the sentence of a program that does not compile.
     [[nodiscard]] bool isReady();
 
     // The program at the place of its name in the names of the constructor.
@@ -91,13 +91,8 @@ class ComputePrograms final {
     // The words that `writeWords` wrote last, for a dispatch of this frame.
     [[nodiscard]] ComputeProgram::Resource readWords(Words& words) const;
 
-    // Starts the uniform blocks of the next frame once the composer submitted a frame, which the owner does in the stage `haylen.stage.endFrame`, so every dispatch until a frame renders reads a block of its own.
-    void endFrame() noexcept;
-
-    // The frames that ended, which tell a simulation whether it wrote its draws in this frame.
-    [[nodiscard]] std::uint64_t getFrame() const noexcept {
-        return frame;
-    }
+    // The frames of the GPU that took the dispatches, which tell a simulation whether it wrote its draws in this frame.
+    [[nodiscard]] std::uint64_t getFrame() const noexcept;
 
   private:
     static constexpr std::size_t kUniformSlots = 64;
@@ -115,7 +110,9 @@ class ComputePrograms final {
     std::vector<ComputeProgram> programs;
     Buffer uniforms;
     std::size_t uniformOffset = 0;
-    std::uint64_t frame = 0;
+
+    // The frame whose dispatches the uniform blocks belong to, since every dispatch of a frame reads a block of its own.
+    std::uint64_t uniformFrame = 0;
 };
 
 } // namespace haylen::graphics

@@ -34,6 +34,12 @@ class FrameRunner final {
     // Runs what follows the submission of the frame and records whether it drew the app complete.
     void finishDrawing();
 
+    // Hands the GPU what the app queued for it in a frame that does not draw, or leaves it to the frame of the app around an embedded app, whose engine calls `finishWork` once that frame was submitted.
+    void submitWork();
+
+    // Answers the reads and hands the GPU device the programs that decoded, after a frame of the GPU.
+    void finishWork();
+
     void requestRedraw() noexcept;
     void setRedraw(platform::Window::Redraw value) noexcept;
     [[nodiscard]] platform::Window::Redraw getRedraw() const noexcept;

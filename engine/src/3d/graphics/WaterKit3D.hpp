@@ -88,7 +88,7 @@ class WaterKit3D final {
     // Makes the picture of the caustics of so many texels along a side of a square of so many meters.
     [[nodiscard]] WaterCaustics3D makeCaustics(int side, float area) const;
 
-    // Ends the frame of the programs, and tells whether a water of the last frame waited for them.
+    // Ends the frame, and tells whether a water of the last frame waited for the programs.
     void endFrame() noexcept;
     [[nodiscard]] bool isWaiting() const noexcept {
         return waited;

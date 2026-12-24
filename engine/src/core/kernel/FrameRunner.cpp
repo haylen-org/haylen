@@ -189,6 +189,40 @@ void FrameRunner::render() {
     }
 }
 
+// The steps of simulations that waited for their programs go on as they do in a frame that draws.
+void FrameRunner::submitWork() {
+    graphics::FrameComposer& composer = *state.composer;
+    if (composer.isHoldingWork()) {
+        return;
+    }
+
+    try {
+        const debug::ProfileScope scope(state.profiler, "submit");
+        static_cast<void>(composer.advanceSimulations());
+        composer.submitWork();
+    } catch (const std::exception& exception) {
+        engine.reportError(exception);
+    }
+
+    if (!composer.isWaiting()) {
+        finishWork();
+    }
+}
+
+void FrameRunner::finishWork() {
+    try {
+        state.graphics->processReads(*state.jobs);
+    } catch (const std::exception& exception) {
+        engine.reportError(exception);
+    }
+
+    try {
+        state.graphics->processPreparations();
+    } catch (const std::exception& exception) {
+        engine.reportError(exception);
+    }
+}
+
 void FrameRunner::finishDrawing() {
     try {
         state.composer->processReads();
