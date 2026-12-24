@@ -144,6 +144,9 @@ function Rides.request(from, to, kindId, payment)
         driver = driver,
         stage = 1,
         elapsed = 0,
+        stars = 5,
+        tip = 0,
+        messages = {},
         title = to.name,
     }
     Rides.current = trip
@@ -188,12 +191,12 @@ function Rides.cancel()
     events.emit('tripChanged', trip)
 end
 
--- Ends a trip that arrived with its rating and tip, keeps it in the activity and pays it.
-function Rides.finish(stars, tip)
+-- Ends a trip that arrived with its rating and tip, keeps it in the activity and pays it. A wallet that holds less than the trip costs leaves the payment to the first card.
+function Rides.finish()
     local trip = Rides.current
     local from, to = Places.find(trip.from), Places.find(trip.to)
     local kind = Rides.kind(trip.kind)
-    local total = trip.fare + tip
+    local total = trip.fare + trip.tip
     table.insert(Rides.past, 1, {
         id = 'trip-' .. (#Rides.past + 1),
         type = 'trip',
@@ -208,10 +211,14 @@ function Rides.finish(stars, tip)
         month = 'Today',
         driver = trip.driver,
         art = kind.art,
-        stars = stars,
+        stars = trip.stars,
     })
     if trip.payment == 'wallet' then
-        Rides.wallet.balance = Rides.wallet.balance - total
+        if Rides.wallet.balance >= total then
+            Rides.wallet.balance = Rides.wallet.balance - total
+        else
+            events.emit('notice', 'Your wallet holds less than ' .. Rides.money(total) .. ', so your ' .. Rides.wallet.cards[1].text:lower() .. ' paid the ride.')
+        end
     end
     table.insert(Rides.wallet.transactions, 1, {id = 'move-now-' .. #Rides.past, type = 'move', icon = 'car', title = 'Ride to ' .. to.name, caption = 'Today · ' .. kind.name, amount = '-' .. Rides.money(total)})
     Rides.current = nil

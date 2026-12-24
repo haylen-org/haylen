@@ -30,7 +30,7 @@ function Tour.steps()
         {'Open the details of the ride', function() Shell.top():openDetails() end},
         {'Pull the details up', function() Shell.top().details.detent = 2 end},
         {'Arrive', function() Rides.current.elapsed = Rides.stageStart(Rides.current, 5) end},
-        {'Rate the ride', function() local page = Shell.top() page.stars, page.tip = 5, 2 page.gui:set('tip', {selected = '2'}) end},
+        {'Rate the ride', function() Rides.current.tip = 2 Shell.top().gui:set('tip', {selected = '2'}) end},
         {'Finish the ride', function() Shell.top():finish() end},
         {'Open the menu', function() Shell.openMenu() end},
         {'Open the trips', function() Shell.openPage('trips') end},

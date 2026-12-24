@@ -23,11 +23,23 @@ Trip.replies = {'I am at the pickup point.', 'I will be there in two minutes.', 
 Trip.reasons = {{id = 'plans', text = 'My plans changed'}, {id = 'long', text = 'The driver takes too long'}, {id = 'wrong', text = 'I picked the wrong place'}, {id = 'other', text = 'Another reason'}}
 Trip.plate = {colors = {accent = Style.color.ink, onAccent = Style.color.yellow}, fonts = {caption = {size = Style.type.label}}}
 
--- The chat with the driver in a sheet that rests at half the screen and opens to nearly all of it, which keeps its lines while the trip goes on.
+-- The chat with the driver in a sheet that rests at half the screen and opens to nearly all of it, whose lines the trip keeps.
 local Chat = haylen.class('Chat', ui.Screen)
 
 function Chat:init(trip)
     self.trip = trip
+end
+
+-- The lines of the chat, those of the rider in yellow at the end of the row and those of the driver at its start.
+function Chat:lines()
+    local space = Style.space
+    local lines = {}
+    for index, message in ipairs(self.trip.messages) do
+        local color = message.mine and Style.color.yellow or Style.color.mist
+        local card = ui.card{padding = {space.xs, space.m}, style = {colors = {raised = color, border = color}}, ui.label{text = message.text}}
+        lines[index] = message.mine and ui.row{gap = 0, ui.spacer{grow = 1}, card} or ui.row{gap = 0, card, ui.spacer{grow = 1}}
+    end
+    return lines
 end
 
 function Chat:build()
@@ -40,21 +52,20 @@ function Chat:build()
     end
     return ui.column{gap = space.m, padding = {space.xs, space.l, space.l, space.l},
         ui.row{gap = space.s,
-            ui.label{text = 'Message ' .. self.trip.trip.driver.name, font = 'heading', grow = 1},
+            ui.label{text = 'Message ' .. self.trip.driver.name, font = 'heading', grow = 1},
             ui.button{id = 'close', text = 'Close', onClick = function() self.presentation:dismiss() end},
         },
         ui.label{text = 'Messages go to your driver.', color = 'textMuted'},
-        ui.scroll{grow = 1, height = 0, ui.column{id = 'chatLines', gap = space.xs, children = self.trip.chat}},
+        ui.scroll{grow = 1, height = 0, ui.column{id = 'chatLines', gap = space.xs, children = self:lines()}},
         ui.row(replies),
     }
 end
 
 function Chat:send(text)
-    local space = Style.space
-    local chat = self.trip.chat
-    chat[#chat + 1] = ui.row{gap = 0, ui.spacer{grow = 1}, ui.card{padding = {space.xs, space.m}, style = {colors = {raised = Style.color.yellow, border = Style.color.yellow}}, ui.label{text = text}}}
-    chat[#chat + 1] = ui.row{gap = 0, ui.card{padding = {space.xs, space.m}, style = {colors = {raised = Style.color.mist, border = Style.color.mist}}, ui.label{text = 'Thanks, see you soon!'}}, ui.spacer{grow = 1}}
-    self.gui:replaceChildren('chatLines', chat)
+    local messages = self.trip.messages
+    messages[#messages + 1] = {text = text, mine = true}
+    messages[#messages + 1] = {text = 'Thanks, see you soon!', mine = false}
+    self.gui:replaceChildren('chatLines', self:lines())
 end
 
 -- The details of the ride in a sheet over the map that leaves the map to the person, resting at half the screen and opening to nearly all of it: the pickup and the destination, the driver and the car, the kind of ride, the payment and the fare.
@@ -122,8 +133,6 @@ function Trip:tree()
     self.trip = Rides.current
     self.map = MapView()
     self.font = assets.font('fonts/barlow-semibold.ttf')
-    self.stars, self.tip = 5, 0
-    self.chat = {}
     return ui.stack{id = 'root'}
 end
 
@@ -137,7 +146,9 @@ end
 
 function Trip:layoutChanged(wide)
     local space = Style.space
-    local driver = self.trip.driver
+    local trip = self.trip
+    local driver = trip.driver
+    self.shownMinutes, self.shownValue = nil, nil
     self.gui:replaceChildren('root', {
         Shell.mapButton('back', 'back', 'Back to the map', ui.goBack, {anchor = wide and 'topRight' or 'topLeft', margin = space.m}),
         Shell.mapButton('recenter', 'locate', 'Show the whole route', function()
@@ -183,12 +194,12 @@ function Trip:layoutChanged(wide)
             },
             ui.column{id = 'rating', visible = false, gap = space.s,
                 ui.label{text = 'How was your ride with ' .. driver.name .. '?', font = 'button'},
-                ui.segmentedControl{id = 'stars', items = Trip.stars, selected = '5', accessibilityLabel = 'Stars', onChange = function(event)
-                    self.stars = tonumber(event.value)
+                ui.segmentedControl{id = 'stars', items = Trip.stars, selected = tostring(trip.stars), accessibilityLabel = 'Stars', onChange = function(event)
+                    trip.stars = tonumber(event.value)
                 end},
                 ui.label{text = 'Add a tip', font = 'caption', color = 'textMuted', margin = {space.xs, 0, 0, 0}},
-                ui.segmentedControl{id = 'tip', items = Trip.tips, selected = '0', accessibilityLabel = 'Tip', onChange = function(event)
-                    self.tip = tonumber(event.value)
+                ui.segmentedControl{id = 'tip', items = Trip.tips, selected = tostring(trip.tip), accessibilityLabel = 'Tip', onChange = function(event)
+                    trip.tip = tonumber(event.value)
                 end},
                 ui.button{id = 'done', text = 'Done', variant = 'primary', align = 'stretch', height = 72, margin = {space.xs, 0, 0, 0}, onClick = function()
                     self:finish()
@@ -218,15 +229,28 @@ function Trip:showStage()
     gui:set('searching', {visible = stage.id == 'searching'})
     gui:set('driver', {visible = stage.id ~= 'searching'})
     gui:set('actions', {visible = stage.id ~= 'arrived'})
-    gui:set('cancelAction', {visible = stage.id == 'searching' or stage.id == 'coming' or stage.id == 'waiting'})
+    local cancellable = stage.id == 'searching' or stage.id == 'coming' or stage.id == 'waiting'
+    gui:set('cancelAction', {visible = cancellable})
     gui:set('shareAction', {visible = stage.id == 'riding'})
     gui:set('rating', {visible = stage.id == 'arrived'})
     gui:set('minutesBox', {visible = stage.id ~= 'arrived'})
     gui:set('progress', {visible = stage.id ~= 'arrived'})
+
+    -- A ride that started is no longer cancelled, so the questions of the cancel close with its button.
+    if not cancellable then
+        Trip.dismiss(self.cancelSheet)
+        Trip.dismiss(self.cancelAlert)
+    end
+end
+
+function Trip.dismiss(presentation)
+    if presentation and not presentation.dismissed then
+        presentation:dismiss()
+    end
 end
 
 function Trip:openChat()
-    self.chatSheet = ui.present(Chat(self), {detents = {'medium', 'large'}, owner = self})
+    self.chatSheet = ui.present(Chat(self.trip), {detents = {'medium', 'large'}, owner = self})
 end
 
 -- The safety tools point at their button on a wide window and rise from the bottom of a phone.
@@ -283,7 +307,7 @@ end
 
 function Trip:finish()
     local name = Places.find(self.trip.to).name
-    Rides.finish(self.stars, self.tip)
+    Rides.finish()
     Shell.notify('Thanks for riding. Your trip to ' .. name .. ' is in your trips.', 'success')
     Shell.showHome()
 end
