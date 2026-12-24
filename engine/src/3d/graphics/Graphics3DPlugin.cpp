@@ -857,6 +857,7 @@ void Graphics3DPlugin::moveSounds(core::Engine&, const core::Plugin::StageContex
 }
 
 void Graphics3DPlugin::syncMeshes(core::Engine&, const core::Plugin::StageContext&) {
+    renderer.takeQuality();
     for (const std::weak_ptr<ModelAtlas3D>& held : modelAtlases) {
         if (const std::shared_ptr<ModelAtlas3D> atlas = held.lock()) {
             atlas->prepare();

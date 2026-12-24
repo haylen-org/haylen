@@ -14979,7 +14979,7 @@ void Renderer3D::State::prepareQuality() {
     }
 }
 
-// A change takes effect before the frame plans its views, once a frame named the views that it prepares and none of them is left. The state holds no change while the callback runs, which may ask for another one.
+// A change takes effect before the app draws the views of the frame, which take their size from it, once a frame named the views that it prepares and none of them is left. The state holds no change while the callback runs, which may ask for another one.
 void Renderer3D::State::finishQualityChange() {
     if (!qualityChange) {
         return;
@@ -15788,7 +15788,6 @@ void Renderer3D::drawCaptures(bool appShown) {
     std::erase_if(current.skies, [](const State::SkyJob& job) { return job.owner.isEnded(); });
     std::erase_if(current.preparations, [](const State::PreparationJob& job) { return job.owner.isEnded(); });
     std::erase_if(current.picks, [](const State::PickJob& job) { return job.owner.isEnded(); });
-    current.finishQualityChange();
     current.lightmapBakes.collect();
     current.lightmapBakes.deliver();
     const bool captures = isCapturing() || isCapturingProbes() || isBakingImpostors() || isBakingLightmaps();
@@ -17167,6 +17166,10 @@ void Renderer3D::setQuality(const Quality3D& value, QualityCallback done, core::
 const Quality3D& Renderer3D::getQuality() const {
     requireRunning();
     return state->quality;
+}
+
+void Renderer3D::takeQuality() {
+    state->finishQualityChange();
 }
 
 bool Renderer3D::isChangingQuality() const noexcept {

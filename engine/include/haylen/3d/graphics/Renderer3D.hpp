@@ -427,6 +427,9 @@ class Renderer3D final : public graphics::FrameSource {
     // Changes what the renderer spends on light and shadow while the app runs, and calls `done` on the frame thread with true once the views draw with it. A quality of another shadow filter first compiles what the views of the app need with it, over the next frames, while they draw on with the quality they have, so no surface leaves the screen, and any other takes effect in the frame that the app draws next. Another change before that takes its place, whose `done` is called with false, as it is when the renderer stops, and a change whose owner ends leaves the quality as it is without a word. Throws `std::invalid_argument` as `Quality3D::check` does.
     void setQuality(const Quality3D& value, QualityCallback done = {}, core::Lifetime owner = {});
 
+    // Takes the change of the quality that waits once its programs are there, which the 3D plugin calls once in every frame before the app draws, so every view of the frame draws with one quality.
+    void takeQuality();
+
     // The quality that the views draw with, and whether a change of it waits, which keeps an app that redraws on change drawing.
     [[nodiscard]] const Quality3D& getQuality() const;
     [[nodiscard]] bool isChangingQuality() const noexcept;
