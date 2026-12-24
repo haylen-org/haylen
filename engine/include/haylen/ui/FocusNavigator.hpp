@@ -426,6 +426,7 @@ class FocusNavigator final {
     [[nodiscard]] bool isPeer(const Target& source, const Target& target) const noexcept;
     [[nodiscard]] std::optional<Found> search(const Target& source, const math::Rect2D& from, std::optional<std::size_t> scope, FocusDirection direction, const Area* area = nullptr) const;
     [[nodiscard]] std::optional<Found> searchAround(const Target& source, FocusDirection direction);
+    [[nodiscard]] math::Rect2D getDeparture(const Target& source, const Area* within = nullptr) const noexcept;
 
     // Whether an area lies in the navigation space, the focus scope and the overlay of a target, and scrolls along a direction.
     [[nodiscard]] bool isAreaAlong(const Target& source, const Area& area, FocusDirection direction) const noexcept;

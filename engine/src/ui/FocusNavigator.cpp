@@ -773,16 +773,39 @@ std::optional<FocusNavigator::Found> FocusNavigator::search(const Target& source
     return found ? std::optional(candidates[*found]) : std::nullopt;
 }
 
+// A control that the areas around it scrolled away leaves from the edge of their view that lies nearest to it, since the place where it would stand past the view can lie beyond the controls around the area.
+math::Rect2D FocusNavigator::getDeparture(const Target& source, const Area* within) const noexcept {
+    const auto index = static_cast<std::size_t>(&source - drawn.targets.data());
+    math::Rect2D place = source.place;
+    for (const Area& area : drawn.areas) {
+        if (&area == within) {
+            break;
+        }
+
+        const math::Rect2D& view = area.place.view;
+        if (!area.holds(index) || place.intersects(view)) {
+            continue;
+        }
+
+        const double across = Scroller::getNearestShift(place.x - view.x, place.width, view.width);
+        const double down = Scroller::getNearestShift(place.y - view.y, place.height, view.height);
+        place = place.translated({static_cast<float>(-across), static_cast<float>(-down)});
+    }
+
+    return place;
+}
+
 // A node that wraps along the direction keeps the move inside it and starts again from its other side when nothing lies ahead. A collection does not draw every item, so it answers a wrap along its axis itself.
 std::optional<FocusNavigator::Found> FocusNavigator::searchAround(const Target& source, FocusDirection direction) {
     const Node& node = drawn.nodes[source.node];
     const std::optional<std::size_t> trap = findTrap(node.scope);
     const std::optional<std::size_t> wrap = findWrap(node.scope, trap, direction);
+    const math::Rect2D place = getDeparture(source);
     if (!wrap) {
-        return search(source, source.place, trap, direction);
+        return search(source, place, trap, direction);
     }
 
-    if (const std::optional<Found> ahead = search(source, source.place, wrap, direction)) {
+    if (const std::optional<Found> ahead = search(source, place, wrap, direction)) {
         return ahead;
     }
 
@@ -793,7 +816,7 @@ std::optional<FocusNavigator::Found> FocusNavigator::searchAround(const Target& 
         return std::nullopt;
     }
 
-    return search(source, FocusSearch::wrap(source.place, scope.bounds, direction), wrap, direction);
+    return search(source, FocusSearch::wrap(place, scope.bounds, direction), wrap, direction);
 }
 
 std::optional<std::size_t> FocusNavigator::findCollection(std::optional<std::size_t> scope) const noexcept {
@@ -941,7 +964,7 @@ bool FocusNavigator::moveInAreas(const Target& source, FocusDirection direction)
 
         const float length = getLength(area.place);
         const bool returning = !source.shown && getGap(source.bounds, area.place, direction) >= 0.0F;
-        const std::optional<Found> next = returning ? Found{.target = &source, .bounds = source.bounds} : search(source, source.place, trap, direction, &area);
+        const std::optional<Found> next = returning ? Found{.target = &source, .bounds = source.bounds} : search(source, getDeparture(source, &area), trap, direction, &area);
         if (next) {
             const float shownLength = std::min(isSideways(direction) ? next->bounds.width : next->bounds.height, length);
             const float reach = next->hidden ? -shownLength * kReachShare : length * kReachShare;
