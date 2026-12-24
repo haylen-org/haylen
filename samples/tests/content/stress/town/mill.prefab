@@ -1,0 +1,20 @@
+{
+    "dimension": 3,
+    "name": "mill",
+    "children": [
+        {
+            "prefab": "stress/town/mill.glb",
+            "name": "model"
+        },
+        {
+            "prefab": "stress/town/flag.glb",
+            "name": "flag",
+            "position": [
+                -0.82,
+                0,
+                0.82
+            ],
+            "visible": false
+        }
+    ]
+}
