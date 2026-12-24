@@ -23,11 +23,10 @@ RandomPoints::Outline RandomPoints::getOutline(const dtMeshTile& tile, const dtP
 }
 
 float RandomPoints::getArea(const Outline& outline) {
+    // The corners count from the first one, since far from the origin the products of their positions round by more than a polygon holds.
     float twice = 0.0F;
-    for (std::size_t corner = 0; corner < outline.count; ++corner) {
-        const math::Vec2 a = outline.points[corner];
-        const math::Vec2 b = outline.points[(corner + 1) % outline.count];
-        twice += a.x * b.y - b.x * a.y;
+    for (std::size_t corner = 1; corner + 1 < outline.count; ++corner) {
+        twice += math::Vec2::cross(outline.points[corner] - outline.points[0], outline.points[corner + 1] - outline.points[0]);
     }
 
     return twice * 0.5F;
