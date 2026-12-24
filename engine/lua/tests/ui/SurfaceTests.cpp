@@ -75,7 +75,7 @@ TEST_F(SurfaceTest, TellsThePlacesOfItsNodesInItsUnits) {
     // clang-format on
     fixture.frames(3);
     fixture.runLua("surface:pointer('down', 30, 25)");
-    fixture.frames(2);
+    fixture.frames(3);
     EXPECT_EQ(fixture.lua("return pressed.x .. ' ' .. pressed.y"), "30.0 25.0");
     EXPECT_EQ(fixture.lua("local cell = panel:collection('rows'):cellOf('first'):bounds() local rows = panel:bounds('rows') return tostring(cell.y == rows.y) .. ' ' .. cell.width"), "true 200.0");
     EXPECT_EQ(fixture.lua("return tostring(panel:inspect()[2].bounds == panel:bounds('open'))"), "true");

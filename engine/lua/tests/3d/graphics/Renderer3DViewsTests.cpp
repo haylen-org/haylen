@@ -169,7 +169,7 @@ TEST_F(Renderer3DViewsTest, BakesTheImpostorOfAMeshAsItsLastLevel) {
 
     EXPECT_NE(lua("graphics3d.bakeImpostorAsync(box, {paint}, {viewSize = 100})").find("The size of a view of an impostor is a power of two from 16 to 512 pixels, but it is 100."), std::string::npos);
     EXPECT_NE(lua("graphics3d.bakeImpostorAsync(box, {graphics3d.newMaterial({alphaMode = 'blend'})})").find("so it takes no material that shows what lies behind it."), std::string::npos);
-    EXPECT_NE(lua("graphics3d.meshTools.addImpostorLevel(data)").find("The screen size of the level of an impostor"), std::string::npos);
+    EXPECT_NE(lua("graphics3d.meshTools.addImpostorLevel(data, {screenSize = 0.1})").find("The screen size of the level of an impostor"), std::string::npos);
 }
 
 // A preparation resolves once the pipelines of the world are ready, rejects once it is cancelled, and refuses an option it does not know.

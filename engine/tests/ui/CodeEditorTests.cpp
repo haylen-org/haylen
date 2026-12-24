@@ -333,7 +333,9 @@ TEST_F(CodeEditorTest, DrawsHighlightedCodeWithoutAllocating) {
 }
 
 // The rules of a language highlight an edited line without allocating, so its edit allocates what the edit of a text without a language does.
+// The first editor grows the lists that the editors of the app share, such as the texts that the platform may still edit, so the edits of two later ones compare.
 TEST_F(CodeEditorTest, HighlightsAnEditedLineWithoutAllocating) {
+    static_cast<void>(measureEdit("main.txt"));
     const std::size_t plain = measureEdit("main.txt");
     EXPECT_EQ(measureEdit("main.lua"), plain);
 }
