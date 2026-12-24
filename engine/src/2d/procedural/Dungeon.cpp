@@ -2,9 +2,12 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <limits>
+#include <numeric>
 #include <stdexcept>
 #include <string>
+#include <tuple>
 
 #include "haylen/math/Random.hpp"
 
@@ -46,10 +49,56 @@ void Dungeon::connect(std::size_t first, std::size_t second, math::Random& rando
     result.connections.emplace_back(first, second);
 }
 
-// Returns the rooms of the leaf after splitting it, joining the closest rooms of its two halves.
-std::vector<std::size_t> Dungeon::splitLeaf(const Leaf& leaf, const Options& options, math::Random& random, Result& result) {
-    const bool splitsAcross = leaf.width >= options.minimumLeafSize * 2;
-    const bool splitsDown = leaf.height >= options.minimumLeafSize * 2;
+std::int64_t Dungeon::measureDistanceSquared(const Room& first, const Room& second) noexcept {
+    const std::int64_t x = std::int64_t{first.getCenterX()} - second.getCenterX();
+    const std::int64_t y = std::int64_t{first.getCenterY()} - second.getCenterY();
+    return x * x + y * y;
+}
+
+// Finds the closest rooms on the two sides of a split, the rooms from `begin` to `middle` and those from `middle` to the end, where a tie goes to the rooms placed first. Rooms are measured from the split outward, which ends once the gap along the split axis alone is larger than the best distance.
+std::pair<std::size_t, std::size_t> Dungeon::findClosest(const std::vector<Room>& rooms, std::size_t begin, std::size_t middle, bool across) {
+    std::vector<std::size_t> before(middle - begin);
+    std::vector<std::size_t> after(rooms.size() - middle);
+    std::iota(before.begin(), before.end(), begin);
+    std::iota(after.begin(), after.end(), middle);
+
+    // clang-format off
+    const auto position = [&rooms, across](std::size_t room) {
+        return std::int64_t{across ? rooms[room].getCenterX() : rooms[room].getCenterY()};
+    };
+    // clang-format on
+    std::ranges::sort(before, [&position](std::size_t lhs, std::size_t rhs) { return std::pair(-position(lhs), lhs) < std::pair(-position(rhs), rhs); });
+    std::ranges::sort(after, [&position](std::size_t lhs, std::size_t rhs) { return std::pair(position(lhs), lhs) < std::pair(position(rhs), rhs); });
+
+    std::pair<std::size_t, std::size_t> closest{begin, middle};
+    std::int64_t best = std::numeric_limits<std::int64_t>::max();
+    for (const std::size_t first : before) {
+        const std::int64_t nearest = position(after.front()) - position(first);
+        if (nearest * nearest > best) {
+            break;
+        }
+
+        for (const std::size_t second : after) {
+            const std::int64_t gap = position(second) - position(first);
+            if (gap * gap > best) {
+                break;
+            }
+
+            const std::int64_t distance = measureDistanceSquared(rooms[first], rooms[second]);
+            if (std::tuple(distance, first, second) < std::tuple(best, closest.first, closest.second)) {
+                best = distance;
+                closest = {first, second};
+            }
+        }
+    }
+
+    return closest;
+}
+
+// Splits the leaf until its parts are small and gives each part a room, joining the closest rooms of the two halves of every split.
+void Dungeon::splitLeaf(const Leaf& leaf, const Options& options, math::Random& random, Result& result) {
+    const bool splitsAcross = leaf.width / 2 >= options.minimumLeafSize;
+    const bool splitsDown = leaf.height / 2 >= options.minimumLeafSize;
     if (!splitsAcross && !splitsDown) {
         const int room = options.minimumRoomSize;
         const int width = random.range(room, std::min(options.maximumRoomSize, leaf.width - options.padding * 2));
@@ -58,7 +107,7 @@ std::vector<std::size_t> Dungeon::splitLeaf(const Leaf& leaf, const Options& opt
         const int y = leaf.y + options.padding + random.range(0, leaf.height - options.padding * 2 - height);
         result.rooms.push_back({x, y, width, height});
         carveRoom(result.rooms.back(), result.grid);
-        return {result.rooms.size() - 1};
+        return;
     }
 
     // Long parts split across their long side, and square ones either way.
@@ -81,26 +130,13 @@ std::vector<std::size_t> Dungeon::splitLeaf(const Leaf& leaf, const Options& opt
         second.height = leaf.height - at;
     }
 
-    std::vector<std::size_t> rooms = splitLeaf(first, options, random, result);
-    const std::vector<std::size_t> others = splitLeaf(second, options, random, result);
+    const std::size_t begin = result.rooms.size();
+    splitLeaf(first, options, random, result);
+    const std::size_t middle = result.rooms.size();
+    splitLeaf(second, options, random, result);
 
-    std::pair<std::size_t, std::size_t> closest{rooms.front(), others.front()};
-    long best = std::numeric_limits<long>::max();
-    for (const std::size_t room : rooms) {
-        for (const std::size_t other : others) {
-            const long dx = result.rooms[room].getCenterX() - result.rooms[other].getCenterX();
-            const long dy = result.rooms[room].getCenterY() - result.rooms[other].getCenterY();
-            if (dx * dx + dy * dy < best) {
-                best = dx * dx + dy * dy;
-                closest = {room, other};
-            }
-        }
-    }
-
-    connect(closest.first, closest.second, random, result);
-
-    rooms.insert(rooms.end(), others.begin(), others.end());
-    return rooms;
+    const auto [from, to] = findClosest(result.rooms, begin, middle, across);
+    connect(from, to, random, result);
 }
 
 void Dungeon::placeRooms(const Options& options, math::Random& random, Result& result) {
@@ -120,32 +156,31 @@ void Dungeon::placeRooms(const Options& options, math::Random& random, Result& r
         }
     }
 
-    // Prim's algorithm joins every room through the shortest set of corridors between centers.
-    std::vector<bool> joined(result.rooms.size(), false);
-    if (!joined.empty()) {
-        joined.front() = true;
+    joinRooms(random, result);
+}
+
+// Prim's algorithm joins every room through the shortest set of corridors between centers, where each room out of the tree keeps the closest room of the tree. A tie goes to the rooms placed first.
+void Dungeon::joinRooms(math::Random& random, Result& result) {
+    const std::vector<Room>& rooms = result.rooms;
+    std::vector<Link> waiting;
+    for (std::size_t room = 1; room < rooms.size(); ++room) {
+        waiting.push_back({.distance = measureDistanceSquared(rooms.front(), rooms[room]), .from = 0, .to = room});
     }
 
-    for (std::size_t added = 1; added < result.rooms.size(); ++added) {
-        std::pair<std::size_t, std::size_t> closest{0, 0};
-        long best = std::numeric_limits<long>::max();
-        for (std::size_t from = 0; from < result.rooms.size(); ++from) {
-            for (std::size_t to = 0; to < result.rooms.size(); ++to) {
-                if (!joined[from] || joined[to]) {
-                    continue;
-                }
+    while (!waiting.empty()) {
+        const auto shortest = std::ranges::min_element(waiting, [](const Link& lhs, const Link& rhs) { return std::tie(lhs.distance, lhs.from, lhs.to) < std::tie(rhs.distance, rhs.from, rhs.to); });
+        const Link link = *shortest;
+        *shortest = waiting.back();
+        waiting.pop_back();
+        connect(link.from, link.to, random, result);
 
-                const long dx = result.rooms[from].getCenterX() - result.rooms[to].getCenterX();
-                const long dy = result.rooms[from].getCenterY() - result.rooms[to].getCenterY();
-                if (dx * dx + dy * dy < best) {
-                    best = dx * dx + dy * dy;
-                    closest = {from, to};
-                }
+        for (Link& other : waiting) {
+            const std::int64_t distance = measureDistanceSquared(rooms[link.to], rooms[other.to]);
+            if (std::tie(distance, link.to) < std::tie(other.distance, other.from)) {
+                other.distance = distance;
+                other.from = link.to;
             }
         }
-
-        joined[closest.second] = true;
-        connect(closest.first, closest.second, random, result);
     }
 }
 
@@ -158,14 +193,14 @@ Dungeon::Result Dungeon::generate(const Options& options, math::Random& random) 
         throw std::invalid_argument("A dungeon takes at most " + std::to_string(kMaxRoomAttempts) + " room attempts and " + std::to_string(kMaxRooms) + " rooms.");
     }
 
-    const int smallest = options.minimumRoomSize + options.padding * 2;
+    const std::int64_t smallest = std::int64_t{options.minimumRoomSize} + std::int64_t{options.padding} * 2;
     if (options.width < smallest || options.height < smallest || (options.method == DungeonMethod::Bsp && options.minimumLeafSize < smallest)) {
         throw std::invalid_argument("The dungeon and its leaves must fit the smallest room with its padding.");
     }
 
     Result result{.grid = spatial2d::CellGrid(options.width, options.height, kWall)};
     if (options.method == DungeonMethod::Bsp) {
-        static_cast<void>(splitLeaf({0, 0, options.width, options.height}, options, random, result));
+        splitLeaf({0, 0, options.width, options.height}, options, random, result);
     } else {
         placeRooms(options, random, result);
     }

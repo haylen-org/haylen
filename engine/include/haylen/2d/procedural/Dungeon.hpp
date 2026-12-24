@@ -67,8 +67,18 @@ class Dungeon final {
         int height = 0;
     };
 
-    [[nodiscard]] static std::vector<std::size_t> splitLeaf(const Leaf& leaf, const Options& options, math::Random& random, Result& result);
+    // The distance between the centers of a room of the tree and of a room out of it, squared.
+    struct Link {
+        std::int64_t distance = 0;
+        std::size_t from = 0;
+        std::size_t to = 0;
+    };
+
+    [[nodiscard]] static std::int64_t measureDistanceSquared(const Room& first, const Room& second) noexcept;
+    [[nodiscard]] static std::pair<std::size_t, std::size_t> findClosest(const std::vector<Room>& rooms, std::size_t begin, std::size_t middle, bool across);
+    static void splitLeaf(const Leaf& leaf, const Options& options, math::Random& random, Result& result);
     static void placeRooms(const Options& options, math::Random& random, Result& result);
+    static void joinRooms(math::Random& random, Result& result);
     static void connect(std::size_t first, std::size_t second, math::Random& random, Result& result);
     static void carveRoom(const Room& room, spatial2d::CellGrid& grid);
     static void carveLine(int fromX, int fromY, int toX, int toY, spatial2d::CellGrid& grid);
