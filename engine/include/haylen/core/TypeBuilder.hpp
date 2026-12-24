@@ -221,7 +221,8 @@ template <typename T> class TypeBuilder final {
         return held ? EnumNames<Enum>::kNames[*found].first : std::string_view();
     }
     static void readDefaults(TypeDescriptor::Definition& described) {
-        const T fresh{};
+        // MSVC stops with an internal error on braces here once a default member of the type reads a temporary that braces make.
+        const T fresh = T();
         readDefaultsOf(described, fresh);
     }
     template <auto Make> static void readMadeDefaults(TypeDescriptor::Definition& described) {
