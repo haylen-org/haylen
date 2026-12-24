@@ -26,25 +26,25 @@ class QualityController3DTest : public ::testing::Test {
         double sunShadows = 0.0;
         std::vector<double> times{};
 
-        [[nodiscard]] double getTime(const QualityController3D& controller) const {
-            const QualityAdaptation3D adaptation = controller.getAdaptation();
+        [[nodiscard]] double getTime(const QualityController3D& quality) const {
+            const QualityAdaptation3D adaptation = quality.getAdaptation();
             const double local = adaptation.localShadowScale * adaptation.localShadowScale;
             const double sun = adaptation.sunShadowScale * adaptation.sunShadowScale;
             return fixed + (pixels * adaptation.resolutionScale * adaptation.resolutionScale) + (localShadows * local) + (sunShadows * sun);
         }
 
         // Draws frames and returns the kinds of the steps and the scales of the views as they changed.
-        std::vector<std::string> draw(QualityController3D& controller, int frames, const QualityController3D::Uses& uses) {
+        std::vector<std::string> draw(QualityController3D& quality, int frames, const QualityController3D::Uses& uses) {
             std::vector<std::string> changes;
             for (int frame = 0; frame < frames; ++frame) {
-                times.push_back(getTime(controller));
+                times.push_back(getTime(quality));
                 if (times.size() <= kLate) {
                     continue;
                 }
 
-                const std::string before = describe(controller);
-                controller.addFrame({.seconds = times[times.size() - 1 - kLate], .frame = times.size() - kLate}, kInterval, uses);
-                if (const std::string after = describe(controller); after != before) {
+                const std::string before = describe(quality);
+                quality.addFrame({.seconds = times[times.size() - 1 - kLate], .frame = times.size() - kLate}, kInterval, uses);
+                if (const std::string after = describe(quality); after != before) {
                     changes.push_back(after);
                 }
             }
@@ -52,8 +52,8 @@ class QualityController3DTest : public ::testing::Test {
             return changes;
         }
 
-        [[nodiscard]] static std::string describe(const QualityController3D& controller) {
-            const QualityAdaptation3D adaptation = controller.getAdaptation();
+        [[nodiscard]] static std::string describe(const QualityController3D& quality) {
+            const QualityAdaptation3D adaptation = quality.getAdaptation();
             const int percent = static_cast<int>(adaptation.resolutionScale * 100.0F + 0.5F);
             return std::string(core::EnumNames<Step>::name(adaptation.step)) + " " + std::to_string(percent);
         }
