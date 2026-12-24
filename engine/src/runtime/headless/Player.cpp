@@ -1,13 +1,16 @@
 #include "runtime/headless/Player.hpp"
 
+#include <algorithm>
 #include <charconv>
 #include <chrono>
 #include <exception>
 #include <filesystem>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include "haylen/contract/HaylenContract.h"
@@ -15,6 +18,7 @@
 #include "haylen/core/EmbeddingClient.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Log.hpp"
+#include "platform/LaunchOptions.hpp"
 #include "runtime/EmbeddingService.hpp"
 #include "runtime/Player.hpp"
 #include "runtime/Process.hpp"
@@ -22,38 +26,35 @@
 
 namespace haylen::platform::headless {
 
-std::optional<Player::Options> Player::parse(int argc, char** argv) {
+// The count of the frames is the one option of this player alone, and the rest of the command line is the one of every player, whose reader knows its options.
+std::optional<Player::Options> Player::parse(std::vector<std::string> commandLine) {
     Options options;
-    for (int index = 1; index < argc; ++index) {
-        const std::string_view argument = argv[index];
-        if (argument == "--") {
-            options.arguments.assign(argv + index + 1, argv + argc);
-            break;
-        }
-
-        if (argument == "--dev") {
-            options.development = true;
-        } else if (argument == "--plugins" && index + 1 < argc) {
-            options.plugins = argv[++index];
-        } else if (argument == "--frames" && index + 1 < argc) {
-            const std::string_view count = argv[++index];
-            long long value = 0;
-            if (std::from_chars(count.data(), count.data() + count.size(), value).ptr != count.data() + count.size() || value <= 0) {
-                return std::nullopt;
-            }
-
-            options.frames = value;
-        } else if (options.package.empty() && !argument.starts_with("--")) {
-            options.package = argument;
-        } else {
+    const auto separator = std::ranges::find(commandLine, "--");
+    const auto frames = std::find(commandLine.begin(), separator, "--frames");
+    if (frames != separator) {
+        const auto count = std::next(frames);
+        long long value = 0;
+        if (count == separator || std::from_chars(count->data(), count->data() + count->size(), value).ptr != count->data() + count->size() || value <= 0) {
             return std::nullopt;
         }
+
+        options.frames = value;
+        commandLine.erase(frames, std::next(count));
     }
 
-    if (options.package.empty()) {
+    std::vector<char*> arguments;
+    arguments.reserve(commandLine.size());
+    for (std::string& argument : commandLine) {
+        arguments.push_back(argument.data());
+    }
+
+    const LaunchOptions launch = LaunchOptions::parse(static_cast<int>(arguments.size()), arguments.data());
+    if (launch.package.empty() || !launch.ignored.empty()) {
         return std::nullopt;
     }
 
+    options.plugins = launch.plugins;
+    options.commandLine = std::move(commandLine);
     return options;
 }
 
@@ -71,14 +72,13 @@ int Player::play(const Options& options) {
     Device device(options.dataDirectory.value_or(std::filesystem::temp_directory_path() / "haylen-headless"));
     Process process(device.getRuntime());
     EmbeddingService& embedding = process.getEmbedding();
-    if (!platform::Player::loadPlugins(options.plugins.value_or(std::filesystem::path{})) || !embedding.launch(core::EmbeddingClient::Phase::Early) || !embedding.launch(core::EmbeddingClient::Phase::Platform)) {
+    if (!platform::Player::loadPlugins(options.plugins) || !embedding.launch(core::EmbeddingClient::Phase::Early) || !embedding.launch(core::EmbeddingClient::Phase::Platform)) {
         return embedding.getExitStatus();
     }
 
-    const std::vector<std::string> commandLine = getCommandLine(options);
     std::vector<HaylenString> arguments;
-    arguments.reserve(commandLine.size());
-    for (const std::string& argument : commandLine) {
+    arguments.reserve(options.commandLine.size());
+    for (const std::string& argument : options.commandLine) {
         arguments.push_back(core::ContractValues::toC(std::string_view(argument)));
     }
 
@@ -107,18 +107,6 @@ int Player::play(const Options& options) {
 
     embedding.destroy();
     return device.getErrorReports().empty() ? embedding.getExitStatus() : 1;
-}
-
-// The player reads the package, the development session and the arguments of the app from a command line, as the desktop player does, while the process loaded the libraries of the plugins before it launched.
-std::vector<std::string> Player::getCommandLine(const Options& options) {
-    std::vector<std::string> commandLine{"haylen-headless", options.package.string()};
-    if (options.development) {
-        commandLine.emplace_back("--dev");
-    }
-
-    commandLine.emplace_back("--");
-    commandLine.insert(commandLine.end(), options.arguments.begin(), options.arguments.end());
-    return commandLine;
 }
 
 } // namespace haylen::platform::headless

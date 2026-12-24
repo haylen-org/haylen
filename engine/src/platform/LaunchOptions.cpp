@@ -38,9 +38,12 @@ LaunchOptions LaunchOptions::parse(int argc, char** argv) {
             const std::string_view file = argv[++index];
             options.link = FileUrl::fromPath(std::filesystem::path(std::u8string(file.begin(), file.end())));
         } else if (argument.starts_with('-') && !argument.starts_with("--") && hasValue) {
+            options.ignored.emplace_back(argument);
             ++index;
         } else if (!argument.starts_with('-') && options.package.empty()) {
             options.package = argument;
+        } else {
+            options.ignored.emplace_back(argument);
         }
     }
 

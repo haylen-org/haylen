@@ -182,7 +182,7 @@ TEST(DevelopmentConnectionTest, PlaysALaunchedAppInDevelopmentWithTheServerItNam
     // clang-format on
 
     const test::TemporaryDirectory data;
-    EXPECT_EQ(haylen::platform::headless::Player::run({.package = launcher.getPath(), .frames = 600, .dataDirectory = data.getPath()}), 7);
+    EXPECT_EQ(haylen::platform::headless::Player::run({.commandLine = {"haylen-headless", launcher.getPath().string()}, .frames = 600, .dataDirectory = data.getPath()}), 7);
     const std::vector<haylen::core::Json> messages = server.getMessages();
     EXPECT_TRUE(std::ranges::any_of(messages, [](const haylen::core::Json& message) { return message.at("type") == "hello"; }));
 }

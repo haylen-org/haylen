@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -11,6 +12,7 @@
 #include "haylen/core/AppPlugins.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/platform/native/AppNativeLibraries.hpp"
+#include "haylen/platform/native/NativeLibraries.hpp"
 #include "runtime/headless/Player.hpp"
 #include "support/LogListener.hpp"
 #include "support/TemporaryDirectory.hpp"
@@ -28,7 +30,21 @@ class HeadlessPlayerTest : public ::testing::Test {
     // Plays the app with the source of its main module and the launch arguments, and returns the exit status of the player.
     int play(const std::string& main, long long frames = 60, std::vector<std::string> arguments = {}) {
         app.write("source/main.lua", main);
-        return haylen::platform::headless::Player::run({.package = app.getPath(), .frames = frames, .dataDirectory = data.getPath(), .arguments = std::move(arguments)});
+        std::vector<std::string> commandLine{"--frames", std::to_string(frames), "--"};
+        commandLine.insert(commandLine.end(), arguments.begin(), arguments.end());
+        return run(std::move(commandLine));
+    }
+
+    // Runs the player with the command line that the app and the options make, and returns its exit status, or 2 for a command line that it refuses.
+    int run(std::vector<std::string> arguments) {
+        arguments.insert(arguments.begin(), {"haylen-headless", app.getPath().string()});
+        std::optional<haylen::platform::headless::Player::Options> options = haylen::platform::headless::Player::parse(std::move(arguments));
+        if (!options) {
+            return 2;
+        }
+
+        options->dataDirectory = data.getPath();
+        return haylen::platform::headless::Player::run(*options);
     }
 
     // Plays an app that quits at once with the plugins of the list, as "haylen app run" writes it into the build folder of the app, and returns the exit status of the player with the lines that it logged.
@@ -41,7 +57,7 @@ class HeadlessPlayerTest : public ::testing::Test {
             lines.emplace_back(line);
         });
         // clang-format on
-        const int status = haylen::platform::headless::Player::run({.package = app.getPath(), .frames = 60, .plugins = build.getPath() / "haylen-plugins.json", .dataDirectory = data.getPath()});
+        const int status = run({"--plugins", (build.getPath() / "haylen-plugins.json").string(), "--frames", "60"});
         listener.stop();
         return {status, std::move(lines)};
     }
@@ -75,6 +91,18 @@ TEST_F(HeadlessPlayerTest, StopsOnALibraryOfAPluginThatDoesNotLoad) {
     const auto [entryStatus, entryLines] = playWithPlugins(R"({"plugins": [{"id": "c-counter", "library": ")" + library + R"(", "entry": "haylen_plugin_absent", "scope": "engine", "chooses": [], "parameters": {}}]})");
     EXPECT_EQ(entryStatus, 1);
     EXPECT_TRUE(logged(entryLines, "The library \"" + library + "\" of the plugin \"c-counter\" lacks its entry \"haylen_plugin_absent\"."));
+}
+
+// The app loads a library by its name from a folder of "--native", which may repeat, as in the player, and an option that the player does not know stops the run before the app starts.
+TEST_F(HeadlessPlayerTest, LoadsANativeLibraryFromTheFoldersOfItsCommandLine) {
+    // The library stays loaded for the rest of the process, so its copy lies in the build tree, and its name is in no folder that the platform searches.
+    const std::filesystem::path folder = test::TestPaths::getNativeSearchFolder() / "headless-player";
+    std::filesystem::create_directories(folder);
+    std::filesystem::copy_file(test::TestPaths::getNativeTestLibrary(), folder / haylen::platform::NativeLibraries::getFileNames("native-headless").front(), std::filesystem::copy_options::update_existing);
+    app.write("source/main.lua", "require('haylen.native').load('native-headless') require('haylen').quit({status = 6})");
+    EXPECT_EQ(run({"--native", build.getPath().string(), "--native", folder.string(), "--frames", "60"}), 6);
+    EXPECT_EQ(run({"--nativ", folder.string()}), 2);
+    EXPECT_EQ(run({"--frames", "none"}), 2);
 }
 
 TEST_F(HeadlessPlayerTest, ExitsWithTheStatusTheAppQuitWith) {

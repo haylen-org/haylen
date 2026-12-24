@@ -48,6 +48,7 @@ TEST_F(LaunchOptionsTest, LeavesTheOptionsOfTheSystemWithTheirValues) {
     EXPECT_EQ(parse({"app", "-apple::Languages", "(es-419,en)", "--dev"}).package, "app");
     EXPECT_TRUE(parse({"app", "-apple::Languages", "(es-419,en)", "--dev"}).development);
     EXPECT_EQ(parse({"--unknown", "app"}).package, "app");
+    EXPECT_EQ(parse({"--unknown", "app", "-apple::Languages", "(pt-BR)", "other", "--native"}).ignored, (std::vector<std::string>{"--unknown", "-apple::Languages", "other", "--native"}));
 }
 
 // Every argument after "--" reaches the app as it is, even one that the player would read, and the player reads none of them.

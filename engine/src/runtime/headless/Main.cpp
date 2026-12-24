@@ -9,9 +9,9 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    const std::optional<haylen::platform::headless::Player::Options> options = haylen::platform::headless::Player::parse(argc, argv);
+    const std::optional<haylen::platform::headless::Player::Options> options = haylen::platform::headless::Player::parse({argv, argv + argc});
     if (!options) {
-        std::fprintf(stderr, "Usage: \"haylen-headless <app folder or zip> [--frames <count>] [--dev] [-- <arguments of the app>]\".\n");
+        std::fprintf(stderr, "Usage: \"haylen-headless <app folder or zip> [--frames <count>] [--dev] [--native <folder>] [--plugins <file>] [-- <arguments of the app>]\".\n");
         return 2;
     }
 
