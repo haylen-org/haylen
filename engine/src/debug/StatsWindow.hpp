@@ -37,6 +37,10 @@ class StatsWindow final : public Window {
     static constexpr std::string_view kTitle = "Statistics";
     static constexpr std::string_view kDrawingsHint = "Each drawing that is on draws over every canvas of the app.";
     static constexpr std::string_view kDrawingPrefix = "drawing:";
+
+    // The ids of the bars of the pools and of the labels of the monitors are these prefixes with the place of each one.
+    static constexpr std::string_view kPoolPrefix = "pool";
+    static constexpr std::string_view kMonitorValuePrefix = "monitorValue";
     static constexpr float kFrameChartMaximum = 50.0F;
     static constexpr float kTableHeight = 280.0F;
     static constexpr float kChartHeight = 120.0F;
@@ -111,6 +115,9 @@ class StatsWindow final : public Window {
     void showText(ui::Gui& gui, std::string_view id, std::string_view text, std::string_view color = "text");
     void showVisible(ui::Gui& gui, std::string_view id, bool visible);
 
+    // Forgets what the nodes whose ids start with the prefix show, since the list that holds them builds them again.
+    void forgetTexts(std::string_view prefix);
+
     // Starts a row of a table and returns the storage of its cells, emptied.
     std::span<std::string> addRow(Table& table);
 
@@ -156,8 +163,7 @@ class StatsWindow final : public Window {
     std::vector<float> shownFractions;
     std::vector<std::string> shownMonitors;
     std::vector<std::vector<float>> shownMonitorValues;
-    std::size_t shownLogLines = 0;
-    std::string shownLastLine;
+    std::vector<LogLine> shownLog;
 
     std::array<Table, 6> tables{{{"profiler", 3, {}, 0, {}, {}}, {"scenes", 4, {}, 0, {}, {}}, {"rendering", 2, {}, 0, {}, {}}, {"objects", 5, {}, 0, {}, {}}, {"events", 4, {}, 0, {}, {}}, {"signals", 4, {}, 0, {}, {}}}};
     const ui::Gui* connected = nullptr;

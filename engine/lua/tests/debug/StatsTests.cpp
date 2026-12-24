@@ -745,6 +745,30 @@ TEST_F(StatsWindowTest, TurnsTheDrawingsFromTheirSwitches) {
     EXPECT_EQ(toggle->at("checked"), false);
 }
 
+// A monitor whose value stays keeps its text when another monitor comes and the window builds the charts again.
+TEST_F(StatsWindowTest, KeepsTheTextOfAMonitorWhenAnotherOneComes) {
+    test::LuaUiFixture fixture;
+    haylen::debug::DebugPlugin& plugin = fixture.getEngine().getService<haylen::debug::DebugPlugin>();
+    const haylen::core::Connection first = plugin.addMonitor("a", [] { return std::optional(1.0); });
+    plugin.setStatsMode(haylen::debug::StatsDisplay::Mode::Full);
+    fixture.frames(2);
+
+    const std::shared_ptr<haylen::ui::Gui> gui = plugin.findWindow(haylen::debug::StatsWindow::kTitle);
+    ASSERT_NE(gui, nullptr);
+    const std::string id = std::string(haylen::debug::StatsWindow::kMonitorValuePrefix) + "0";
+    // clang-format off
+    const auto readText = [&gui, &id] {
+        const std::optional<haylen::core::Json> label = gui->getProperties(id);
+        return label ? label->value("text", std::string()) : std::string();
+    };
+    // clang-format on
+    EXPECT_EQ(readText(), "a 1");
+
+    const haylen::core::Connection second = plugin.addMonitor("b", [] { return std::optional(2.0); });
+    fixture.frames(2);
+    EXPECT_EQ(readText(), "a 1");
+}
+
 // The debug windows draw in the colors of the debug theme whatever the theme of the app, so a light theme leaves them dark.
 TEST_F(StatsWindowTest, DrawsTheDebugWindowsInTheDebugThemeWhateverTheThemeOfTheApp) {
     test::LuaUiFixture fixture;

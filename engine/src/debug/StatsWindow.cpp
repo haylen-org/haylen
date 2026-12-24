@@ -86,8 +86,7 @@ core::Json StatsWindow::buildBody() {
     shownFractions.clear();
     shownMonitors.clear();
     shownMonitorValues.clear();
-    shownLogLines = 0;
-    shownLastLine.clear();
+    shownLog.clear();
     connected = nullptr;
 
     const auto label = [](std::string_view id) { return core::Json{{"kind", "label"}, {"id", id}, {"text", ""}}; };
@@ -147,6 +146,10 @@ void StatsWindow::showText(ui::Gui& gui, std::string_view id, std::string_view t
     }
 
     gui.set(id, changes);
+}
+
+void StatsWindow::forgetTexts(std::string_view prefix) {
+    std::erase_if(texts, [prefix](const auto& entry) { return entry.first.starts_with(prefix); });
 }
 
 void StatsWindow::showVisible(ui::Gui& gui, std::string_view id, bool visible) {
@@ -371,8 +374,9 @@ void StatsWindow::updatePools(ui::Gui& gui) {
     if (!same) {
         core::Json bars = core::Json::array();
         shownPools.clear();
+        forgetTexts(kPoolPrefix);
         for (std::size_t index = 0; index < pools.size(); ++index) {
-            bars.push_back({{"kind", "progress"}, {"id", formatId("pool", index)}});
+            bars.push_back({{"kind", "progress"}, {"id", formatId(kPoolPrefix, index)}});
             shownPools.emplace_back(pools[index].name);
         }
 
@@ -383,10 +387,10 @@ void StatsWindow::updatePools(ui::Gui& gui) {
     for (std::size_t index = 0; index < pools.size(); ++index) {
         const graphics::Device::Pool& pool = pools[index];
         const float fraction = pool.size > 0 ? static_cast<float>(pool.used) / static_cast<float>(pool.size) : 0.0F;
-        showText(gui, formatId("pool", index), formatLine("Pool \"{}\" {} / {}", pool.name, pool.used, pool.size), {});
+        showText(gui, formatId(kPoolPrefix, index), formatLine("Pool \"{}\" {} / {}", pool.name, pool.used, pool.size), {});
         if (shownFractions[index] != fraction) {
             shownFractions[index] = fraction;
-            gui.set(formatId("pool", index), {{"value", fraction}, {"tone", fraction > 0.9F ? "danger" : "accent"}});
+            gui.set(formatId(kPoolPrefix, index), {{"value", fraction}, {"tone", fraction > 0.9F ? "danger" : "accent"}});
         }
     }
 }
@@ -441,8 +445,9 @@ void StatsWindow::updateMonitors(ui::Gui& gui) {
     if (!same) {
         core::Json charts = core::Json::array();
         shownMonitors.clear();
+        forgetTexts(kMonitorValuePrefix);
         for (std::size_t index = 0; index < monitors.size(); ++index) {
-            charts.push_back({{"kind", "label"}, {"id", formatId("monitorValue", index)}, {"text", ""}});
+            charts.push_back({{"kind", "label"}, {"id", formatId(kMonitorValuePrefix, index)}, {"text", ""}});
             charts.push_back({{"kind", "chart"}, {"id", formatId("monitor", index)}, {"height", kMonitorHeight}, {"series", core::Json::array({{{"id", "values"}, {"values", core::Json::array()}}})}});
             shownMonitors.push_back(monitors[index]->getName());
         }
@@ -453,7 +458,7 @@ void StatsWindow::updateMonitors(ui::Gui& gui) {
 
     for (std::size_t index = 0; index < monitors.size(); ++index) {
         const Monitor& monitor = *monitors[index];
-        showText(gui, formatId("monitorValue", index), formatLine("{} {:.3g}", monitor.getName(), monitor.getValue()));
+        showText(gui, formatId(kMonitorValuePrefix, index), formatLine("{} {:.3g}", monitor.getName(), monitor.getValue()));
         monitor.readHistory(monitorHistory);
         if (monitorHistory != shownMonitorValues[index]) {
             shownMonitorValues[index] = monitorHistory;
@@ -462,9 +467,9 @@ void StatsWindow::updateMonitors(ui::Gui& gui) {
     }
 }
 
-// The log builds its lines again only when a line came since the last update.
+// The log builds its lines again only when they differ from the lines it shows.
 void StatsWindow::updateLog(ui::Gui& gui) {
-    if (log.size() == shownLogLines && (log.empty() || log.back().text == shownLastLine)) {
+    if (std::ranges::equal(log, shownLog, [](const LogLine& entry, const LogLine& shown) { return entry.level == shown.level && entry.text == shown.text; })) {
         return;
     }
 
@@ -474,8 +479,7 @@ void StatsWindow::updateLog(ui::Gui& gui) {
     }
 
     gui.replaceChildren("log", lines);
-    shownLogLines = log.size();
-    shownLastLine = log.empty() ? std::string() : log.back().text;
+    shownLog = log;
 }
 
 } // namespace haylen::debug
