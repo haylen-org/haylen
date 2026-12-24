@@ -45,7 +45,7 @@ Every caret of the editor takes every command: typing, deleting, moving by chara
 | Add a caret where the mouse presses | Option and a click | Alt and a click |
 | Leave only the main caret | Escape | Escape |
 
-The commands `addCaretAbove` and `addCaretBelow` of `gui:command` add carets on touch screens, where no key does, such as from a button of the toolbar of the app. Escape with one caret ends the editing, so a second escape and then Tab move the focus on, while Tab inside the editor types a tab.
+The commands `addCaretAbove` and `addCaretBelow` of `gui:command` add carets on touch screens, where no key does, such as from a button of the toolbar of the app. Escape with one caret ends the editing, so a second escape and then Tab move the focus on, while Tab inside the editor types a tab. Shift+Tab moves the focus to the control before the editor.
 
 ```lua
 local ui = require('haylen.ui')

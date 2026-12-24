@@ -41,10 +41,6 @@ void KeyState::handleKey(const KeyEvent& event) noexcept {
     heardDown.set(index, down);
 }
 
-void KeyState::tapKey(input::Key key) noexcept {
-    heardPressed.set(indexOf(key));
-}
-
 void KeyState::beginFrame(float seconds, const NavigationInput& navigation, const std::bitset<NavigationInput::kActionCount>& up) noexcept {
     for (std::size_t index = 0; index < keys.size(); ++index) {
         Hold& key = keys[index];

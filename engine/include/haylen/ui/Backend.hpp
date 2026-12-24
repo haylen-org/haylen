@@ -58,7 +58,9 @@ class Backend final {
     // Hears a pointer, a key or text that reached the GUI layer. The mouse and a pen drive the pointer of the UI, and the first finger down drives it until it lifts. Each frame takes the pointer inputs that it reads, which fill the pointer frame.
     void handlePointer(const PointerEvent& event);
     void handleKey(const KeyEvent& event);
-    void handleText(const TextEvent& event);
+
+    // Returns whether the text asks the focus to move on from the field that edits, as the tab key of a native field does, which no key tells.
+    [[nodiscard]] bool handleText(const TextEvent& event);
 
     // Returns the pane that takes the pointer at a point in UI units, the topmost pane with input that drew there in the last frame.
     [[nodiscard]] std::optional<Panes::Id> findPointerPane(math::Vec2 point) const {
@@ -318,7 +320,7 @@ class Backend final {
     void handleTouch(const PointerEvent& event);
     void pushPointer(const PointerFrame::Input& input);
     void takePointerInputs(float seconds);
-    void handleTextAction(const TextEvent& event);
+    [[nodiscard]] bool handleTextAction(const TextEvent& event);
 
     // Marks the navigation actions that read as up in the keys of the frame: those that `withheld` marks, and while a text field takes text, those whose keys type it, so Space types a space and Enter starts a new line while gamepad buttons still accept and cancel.
     [[nodiscard]] std::bitset<NavigationInput::kActionCount> findUpActions(const input::Input& input, const NavigationInput& navigation, const std::bitset<NavigationInput::kActionCount>& withheld) const;

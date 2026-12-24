@@ -242,7 +242,10 @@ bool GuiLayer::handleText(const TextEvent& event) {
         }
     }
 
-    backend.handleText(event);
+    if (backend.handleText(event)) {
+        focus.tabFrom(0, event.action == platform::TextInput::Action::Previous);
+    }
+
     return backend.isEditingText();
 }
 

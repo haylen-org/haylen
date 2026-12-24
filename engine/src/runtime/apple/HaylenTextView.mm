@@ -7,19 +7,21 @@
 
 // While the UI shows a list of choices at the caret, the arrows of a hardware keyboard move in it and the return and tab keys accept the chosen one.
 - (NSArray<UIKeyCommand*>*)keyCommands {
+    UIKeyCommand* backTab = [UIKeyCommand keyCommandWithInput:@"\t" modifierFlags:UIKeyModifierShift action:@selector(previous:)];
     UIKeyCommand* escape = [UIKeyCommand keyCommandWithInput:UIKeyInputEscape modifierFlags:0 action:@selector(cancel:)];
+    backTab.wantsPriorityOverSystemBehavior = YES;
     escape.wantsPriorityOverSystemBehavior = YES;
     if (!self.editor.choosing) {
         UIKeyCommand* tab = [UIKeyCommand keyCommandWithInput:@"\t" modifierFlags:0 action:@selector(next:)];
         tab.wantsPriorityOverSystemBehavior = YES;
-        return [[@[ tab, escape ] arrayByAddingObjectsFromArray:self.editor.selectionCommands] arrayByAddingObjectsFromArray:self.editor.rowCommands];
+        return [[@[ tab, backTab, escape ] arrayByAddingObjectsFromArray:self.editor.selectionCommands] arrayByAddingObjectsFromArray:self.editor.rowCommands];
     }
 
     UIKeyCommand* up = [UIKeyCommand keyCommandWithInput:UIKeyInputUpArrow modifierFlags:0 action:@selector(previousChoice:)];
     UIKeyCommand* down = [UIKeyCommand keyCommandWithInput:UIKeyInputDownArrow modifierFlags:0 action:@selector(nextChoice:)];
     UIKeyCommand* tab = [UIKeyCommand keyCommandWithInput:@"\t" modifierFlags:0 action:@selector(choose:)];
     UIKeyCommand* enter = [UIKeyCommand keyCommandWithInput:@"\r" modifierFlags:0 action:@selector(choose:)];
-    NSArray<UIKeyCommand*>* commands = @[ up, down, tab, enter, escape ];
+    NSArray<UIKeyCommand*>* commands = @[ up, down, tab, backTab, enter, escape ];
     for (UIKeyCommand* command in commands) {
         command.wantsPriorityOverSystemBehavior = YES;
     }
@@ -37,6 +39,10 @@
 
 - (void)next:(UIKeyCommand*)command {
     [self.editor act:haylen::platform::TextInput::Action::Next];
+}
+
+- (void)previous:(UIKeyCommand*)command {
+    [self.editor act:haylen::platform::TextInput::Action::Previous];
 }
 
 - (void)previousChoice:(UIKeyCommand*)command {

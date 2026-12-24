@@ -90,6 +90,7 @@ std::optional<TextEditing::Binding> TextSession::findMove(platform::TextInput::A
     case Action::PreviousChoice:
     case Action::NextChoice:
     case Action::Choose:
+    case Action::Previous:
         break;
     }
 

@@ -7,10 +7,12 @@
 
 - (NSArray<UIKeyCommand*>*)keyCommands {
     UIKeyCommand* tab = [UIKeyCommand keyCommandWithInput:@"\t" modifierFlags:0 action:@selector(next:)];
+    UIKeyCommand* backTab = [UIKeyCommand keyCommandWithInput:@"\t" modifierFlags:UIKeyModifierShift action:@selector(previous:)];
     UIKeyCommand* escape = [UIKeyCommand keyCommandWithInput:UIKeyInputEscape modifierFlags:0 action:@selector(cancel:)];
     tab.wantsPriorityOverSystemBehavior = YES;
+    backTab.wantsPriorityOverSystemBehavior = YES;
     escape.wantsPriorityOverSystemBehavior = YES;
-    NSArray<UIKeyCommand*>* commands = @[ tab, escape ];
+    NSArray<UIKeyCommand*>* commands = @[ tab, backTab, escape ];
 #if TARGET_OS_TV
     return commands;
 #else
@@ -30,6 +32,10 @@
 
 - (void)next:(UIKeyCommand*)command {
     [self.editor act:haylen::platform::TextInput::Action::Next];
+}
+
+- (void)previous:(UIKeyCommand*)command {
+    [self.editor act:haylen::platform::TextInput::Action::Previous];
 }
 
 - (void)cancel:(UIKeyCommand*)command {

@@ -17,6 +17,9 @@ std::vector<Event> KeyboardTranslator::translate(const Event& event) {
         case TextInput::Action::Next:
             press(events, input::Key::Tab);
             break;
+        case TextInput::Action::Previous:
+            press(events, input::Key::Tab, {.shift = true});
+            break;
         case TextInput::Action::Cancel:
             press(events, input::Key::Escape);
             break;
@@ -69,9 +72,9 @@ std::vector<Event> KeyboardTranslator::translate(const Event& event) {
     return events;
 }
 
-void KeyboardTranslator::press(std::vector<Event>& events, input::Key key) {
-    events.push_back({.type = Event::Type::KeyDown, .key = key, .typedOnScreen = true});
-    events.push_back({.type = Event::Type::KeyUp, .key = key, .typedOnScreen = true});
+void KeyboardTranslator::press(std::vector<Event>& events, input::Key key, input::KeyModifiers modifiers) {
+    events.push_back({.type = Event::Type::KeyDown, .key = key, .typedOnScreen = true, .modifiers = modifiers});
+    events.push_back({.type = Event::Type::KeyUp, .key = key, .typedOnScreen = true, .modifiers = modifiers});
 }
 
 } // namespace haylen::platform

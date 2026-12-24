@@ -538,7 +538,7 @@ TEST_F(TextInputTest, SelectsFromTheCaretAfterTyping) {
     EXPECT_EQ(getPublished().selectionEnd, 3);
 }
 
-TEST_F(TextInputTest, TurnsActionsIntoSubmitNextCancelAndDismiss) {
+TEST_F(TextInputTest, TurnsActionsIntoSubmitNextPreviousCancelAndDismiss) {
     // clang-format off
     auto gui = mount(R"({"kind": "column", "children": [
         {"kind": "textField", "id": "first", "value": "a"},
@@ -556,6 +556,10 @@ TEST_F(TextInputTest, TurnsActionsIntoSubmitNextCancelAndDismiss) {
     EXPECT_FALSE(getInput().isEditing());
 
     focus(*gui, "first");
+    act(TextInput::Action::Next);
+    EXPECT_EQ(getPublished().id, fields[1].id);
+    act(TextInput::Action::Previous);
+    EXPECT_EQ(getPublished().id, fields[0].id);
     act(TextInput::Action::Next);
     EXPECT_EQ(getPublished().id, fields[1].id);
 

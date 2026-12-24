@@ -73,7 +73,7 @@ class TextInput {
         SelectAll,
     };
 
-    // What the user asks for with the return, tab and escape keys, or by closing the keyboard, and, while the field chooses, with the arrow keys that move in the list of choices at the caret and the return and tab keys that accept the chosen one. A field that leaves the moves between its rows to the UI asks for them too, each one to move the caret or to extend the selection: to the row above or below, to the left or the right end of the row, to its start or its end, and by a page.
+    // What the user asks for with the return, tab and escape keys, or by closing the keyboard, where tab moves to the next field and tab with shift to the one before, and, while the field chooses, with the arrow keys that move in the list of choices at the caret and the return and tab keys that accept the chosen one. A field that leaves the moves between its rows to the UI asks for them too, each one to move the caret or to extend the selection: to the row above or below, to the left or the right end of the row, to its start or its end, and by a page.
     enum class Action : std::uint8_t {
         Submit,
         Next,
@@ -98,6 +98,7 @@ class TextInput {
         ExtendRowEnd,
         ExtendPageUp,
         ExtendPageDown,
+        Previous,
     };
 
     struct Options {
@@ -260,8 +261,8 @@ template <> struct EnumNames<haylen::platform::TextInput::EditCommand> : EnumTab
 };
 
 template <> struct EnumNames<platform::TextInput::Action> : EnumTable<platform::TextInput::Action> {
-    static constexpr std::array<Entry, 23> kNames{{
-        {"submit", Value::Submit}, {"next", Value::Next}, {"cancel", Value::Cancel}, {"dismissed", Value::Dismissed}, {"previousChoice", Value::PreviousChoice}, {"nextChoice", Value::NextChoice}, {"choose", Value::Choose}, {"moveRowUp", Value::MoveRowUp}, {"moveRowDown", Value::MoveRowDown}, {"moveRowLeft", Value::MoveRowLeft}, {"moveRowRight", Value::MoveRowRight}, {"moveRowStart", Value::MoveRowStart}, {"moveRowEnd", Value::MoveRowEnd}, {"movePageUp", Value::MovePageUp}, {"movePageDown", Value::MovePageDown}, {"extendRowUp", Value::ExtendRowUp}, {"extendRowDown", Value::ExtendRowDown}, {"extendRowLeft", Value::ExtendRowLeft}, {"extendRowRight", Value::ExtendRowRight}, {"extendRowStart", Value::ExtendRowStart}, {"extendRowEnd", Value::ExtendRowEnd}, {"extendPageUp", Value::ExtendPageUp}, {"extendPageDown", Value::ExtendPageDown},
+    static constexpr std::array<Entry, 24> kNames{{
+        {"submit", Value::Submit}, {"next", Value::Next}, {"cancel", Value::Cancel}, {"dismissed", Value::Dismissed}, {"previousChoice", Value::PreviousChoice}, {"nextChoice", Value::NextChoice}, {"choose", Value::Choose}, {"moveRowUp", Value::MoveRowUp}, {"moveRowDown", Value::MoveRowDown}, {"moveRowLeft", Value::MoveRowLeft}, {"moveRowRight", Value::MoveRowRight}, {"moveRowStart", Value::MoveRowStart}, {"moveRowEnd", Value::MoveRowEnd}, {"movePageUp", Value::MovePageUp}, {"movePageDown", Value::MovePageDown}, {"extendRowUp", Value::ExtendRowUp}, {"extendRowDown", Value::ExtendRowDown}, {"extendRowLeft", Value::ExtendRowLeft}, {"extendRowRight", Value::ExtendRowRight}, {"extendRowStart", Value::ExtendRowStart}, {"extendRowEnd", Value::ExtendRowEnd}, {"extendPageUp", Value::ExtendPageUp}, {"extendPageDown", Value::ExtendPageDown}, {"previous", Value::Previous},
     }};
 };
 

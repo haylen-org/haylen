@@ -296,7 +296,7 @@ using haylen::platform::TextInput;
     return found != moves.end() ? std::optional(found->second) : std::nullopt;
 }
 
-// Return submits a single line and breaks a text area, tab moves on, escape cancels, and the text never takes a tab.
+// Return submits a single line and breaks a text area, tab moves on and with Shift back, escape cancels, and the text never takes a tab.
 // While the UI shows a list of choices at the caret, the arrows move in it and the return and tab keys accept the chosen one, so the field leaves them to the UI.
 - (BOOL)textView:(NSTextView*)textView doCommandBySelector:(SEL)command {
     if (choosing && (command == @selector(moveUp:) || command == @selector(moveDown:))) {
@@ -327,6 +327,7 @@ using haylen::platform::TextInput;
     }
 
     if (command == @selector(insertBacktab:)) {
+        BoundaryGuard::run(__func__, [&] { haylen::platform::apple::TextInput::act(field, TextInput::Action::Previous); });
         return YES;
     }
 

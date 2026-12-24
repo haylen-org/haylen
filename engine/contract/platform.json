@@ -2433,7 +2433,8 @@
             {"name": "extendRowStart", "documentation": "The person extended the selection to the start of the row, and from there to the start of its line, in a field that leaves the moves between its rows to the UI."},
             {"name": "extendRowEnd", "documentation": "The person extended the selection to the end of the row, and from there to the end of its line, in a field that leaves the moves between its rows to the UI."},
             {"name": "extendPageUp", "documentation": "The person extended the selection a page up in a field that leaves the moves between its rows to the UI."},
-            {"name": "extendPageDown", "documentation": "The person extended the selection a page down in a field that leaves the moves between its rows to the UI."}
+            {"name": "extendPageDown", "documentation": "The person extended the selection a page down in a field that leaves the moves between its rows to the UI."},
+            {"name": "previous", "documentation": "The person moved to the field before."}
           ]
         }
       ],

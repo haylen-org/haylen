@@ -2701,7 +2701,7 @@ class HaylenTextFields {
         this.page.callEngine("haylen_web_text_edited", ["number", "number", "string", "number", "number", "number", "number"], values);
     }
 
-    // Actions are 0 for submit, 1 for next, 2 for cancel, 3 for a keyboard the user closed, and, while the field chooses in the list at its caret, 4 and 5 for the arrows that move up and down in it and 6 for the return and tab keys that accept the chosen choice. A field whose UI moves the caret between the rows sends the moves of `readRowMove`.
+    // Actions are 0 for submit, 1 for next, 2 for cancel, 3 for a keyboard the user closed, and, while the field chooses in the list at its caret, 4 and 5 for the arrows that move up and down in it and 6 for the return and tab keys that accept the chosen choice. Tab with Shift is 23, for the field before. A field whose UI moves the caret between the rows sends the moves of `readRowMove`.
     static readAction(event, field) {
         if (event.type !== "keydown" || event.isComposing || event.keyCode === 229) {
             return -1;
@@ -2720,8 +2720,12 @@ class HaylenTextFields {
             return 0;
         }
 
-        if (event.key === "Tab" || event.key === "Escape") {
-            return event.key === "Tab" ? 1 : 2;
+        if (event.key === "Tab") {
+            return event.shiftKey ? 23 : 1;
+        }
+
+        if (event.key === "Escape") {
+            return 2;
         }
 
         return field.rowMoves ? HaylenTextFields.readRowMove(event) : -1;

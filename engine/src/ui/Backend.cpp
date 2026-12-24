@@ -110,7 +110,7 @@ void Backend::handleKey(const KeyEvent& event) {
     keys.handleKey(event);
 }
 
-void Backend::handleText(const TextEvent& event) {
+bool Backend::handleText(const TextEvent& event) {
     switch (event.kind) {
     case TextEvent::Kind::Character:
         break;
@@ -118,8 +118,7 @@ void Backend::handleText(const TextEvent& event) {
         textSession->receiveEdit(event.edit);
         break;
     case TextEvent::Kind::Action:
-        handleTextAction(event);
-        break;
+        return handleTextAction(event);
     case TextEvent::Kind::Autofill:
         textSession->receiveAutofill(event.edit);
         break;
@@ -127,6 +126,8 @@ void Backend::handleText(const TextEvent& event) {
         runEditCommand(event.edit.field, event.command);
         break;
     }
+
+    return false;
 }
 
 // A command answers only the field that edits when the person picks it.
@@ -340,25 +341,25 @@ void Backend::takePointerInputs(float seconds) {
     pointer.advance(seconds);
 }
 
-// Tab moves on to the next control, as a physical keyboard does, unless the field types it, while the editor of the field applies a submit, cancel or dismiss itself. A return key labelled `next` moves the editing to the next field of the form, as the keyboards of phones do, and submits the field that is the last of its form.
-void Backend::handleTextAction(const TextEvent& event) {
+// Tab moves to the next control and tab with shift to the one before, as the keys of a physical keyboard do, while a field that types tabs takes the first alone and the editor of the field applies a submit, cancel or dismiss itself. A return key labelled `next` moves the editing to the next field of the form, as the keyboards of phones do, and submits the field that is the last of its form.
+bool Backend::handleTextAction(const TextEvent& event) {
     const std::uint64_t field = textSession->getActiveField();
     if (field == 0 || event.edit.field != field) {
-        return;
+        return false;
     }
 
     const platform::TextInput::Action action = event.action;
     const bool returnsToNext = action == platform::TextInput::Action::Submit && textSession->getOptions().returnKey == platform::TextInput::ReturnKey::Next;
     if (returnsToNext && textSession->focusNextField()) {
-        return;
+        return false;
     }
 
-    if (action != platform::TextInput::Action::Next || textSession->isTypingTabs()) {
+    const bool movesFocus = action == platform::TextInput::Action::Previous || (action == platform::TextInput::Action::Next && !textSession->isTypingTabs());
+    if (!movesFocus) {
         textSession->receiveAction(action);
-        return;
     }
 
-    keys.tapKey(input::Key::Tab);
+    return movesFocus;
 }
 
 std::bitset<NavigationInput::kActionCount> Backend::findUpActions(const input::Input& input, const NavigationInput& navigation, const std::bitset<NavigationInput::kActionCount>& withheld) const {

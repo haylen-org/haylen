@@ -25,9 +25,6 @@ class KeyState final {
     // Hears a key that went down, repeated or went up since the last frame.
     void handleKey(const KeyEvent& event) noexcept;
 
-    // Presses and releases a key at once, such as the tab that the next key of an on-screen keyboard sends.
-    void tapKey(input::Key key) noexcept;
-
     // Starts a frame of `seconds`: the keys heard since the last frame become the presses of this one, and the navigation actions read from `navigation` as down unless `up` marks them, such as the actions that a layer above the UI holds.
     void beginFrame(float seconds, const NavigationInput& navigation, const std::bitset<NavigationInput::kActionCount>& up) noexcept;
 

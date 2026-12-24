@@ -37,6 +37,7 @@ final class HaylenEditText extends EditText {
     private static final int ACTION_MOVE_ROW_END = 12;
     private static final int ACTION_MOVE_PAGE_UP = 13;
     private static final int ACTION_MOVE_PAGE_DOWN = 14;
+    private static final int ACTION_PREVIOUS = 23;
 
     // The actions that extend the selection follow the ones that move the caret, in the same order.
     private static final int EXTENDING_ACTIONS = 8;
@@ -267,11 +268,14 @@ final class HaylenEditText extends EditText {
         typed.accept(field, text);
     }
 
-    // Hardware keyboards press tab to move on, escape to cancel and return to submit a single line, while the UI shows a list of choices at the caret, whose arrows move in it and whose return and tab keys accept the chosen one.
+    // Hardware keyboards press tab to move on, tab with Shift to move back, escape to cancel and return to submit a single line, while the UI shows a list of choices at the caret, whose arrows move in it and whose return and tab keys accept the chosen one.
     private boolean onEditKey(int code, KeyEvent event) {
         int action = -1;
+        boolean backTab = code == KeyEvent.KEYCODE_TAB && event.isShiftPressed();
         boolean accepts = code == KeyEvent.KEYCODE_TAB || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER;
-        if (choosing && code == KeyEvent.KEYCODE_DPAD_UP) {
+        if (backTab) {
+            action = ACTION_PREVIOUS;
+        } else if (choosing && code == KeyEvent.KEYCODE_DPAD_UP) {
             action = ACTION_PREVIOUS_CHOICE;
         } else if (choosing && code == KeyEvent.KEYCODE_DPAD_DOWN) {
             action = ACTION_NEXT_CHOICE;

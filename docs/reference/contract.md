@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 305 of the contract.
+The engine follows version 306 of the contract.
 
 ## The context ai
 
@@ -10426,6 +10426,7 @@ What the person asked for with a key of a native text field or by closing its ke
 | `extendRowEnd` | The person extended the selection to the end of the row, and from there to the end of its line, in a field that leaves the moves between its rows to the UI. |
 | `extendPageUp` | The person extended the selection a page up in a field that leaves the moves between its rows to the UI. |
 | `extendPageDown` | The person extended the selection a page down in a field that leaves the moves between its rows to the UI. |
+| `previous` | The person moved to the field before. |
 
 #### The struct `EventQueue.Pen` of platform
 

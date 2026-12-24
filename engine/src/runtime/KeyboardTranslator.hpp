@@ -15,7 +15,7 @@ class KeyboardTranslator final {
     [[nodiscard]] std::vector<Event> translate(const Event& event);
 
   private:
-    static void press(std::vector<Event>& events, input::Key key);
+    static void press(std::vector<Event>& events, input::Key key, input::KeyModifiers modifiers = {});
 
     std::u32string committed;
     std::uint64_t revision = 0;

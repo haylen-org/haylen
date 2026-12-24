@@ -129,7 +129,7 @@ class FocusNavigator final {
     bool pressTarget(TargetId item);
     bool stepTarget(TargetId item, FocusDirection direction);
 
-    // Moves the focus in the next frame as Tab does from a target of the last frame, forward or backward as Shift and Tab do, or as the Tab key does when the target is not there, such as for a native view whose own controls the focus of the keyboard left past their last or their first one.
+    // Moves the focus in the next frame as Tab does from a target of the last frame, forward or backward as Shift and Tab do, or as the Tab key does when the target is not there or for no target, such as for a native view whose own controls the focus of the keyboard left past their last or their first one and for the tab key of a native text field.
     void tabFrom(TargetId item, bool backward);
 
     // Whether Shift and Tab moved the focus onto the target, which still holds it, so a native view takes the focus at its last control.
