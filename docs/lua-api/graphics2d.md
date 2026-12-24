@@ -1991,7 +1991,7 @@ print('A pixel spans ' .. graphics2d.pixelSize() .. ' units')
 
 Shows how the canvases of the screen cost the GPU in place of their picture, from the next frame until another call changes it. The name is `'overdraw'`, or `'none'` for the picture again.
 
-The view `'overdraw'` shows how many draws cover each pixel. A frame starts white, and every draw darkens the pixels that it covers by one step: one layer is pale yellow, four are orange, eight are red and sixteen are nearly black. A draw that covers a pixel costs the same whether you see it or not, so an invisible panel and the clear corners of a big picture count too. The draws inside a group count like the ones around it. The view leaves out the lights, the post-processing and the blurs, and what the app draws into a render target keeps its picture. The [performance guidance](../2d/graphics.md#performance-guidance) tells what to do about red places.
+The view `'overdraw'` shows how many draws cover each pixel. A frame starts white, and every draw darkens the pixels that it covers by one step: one layer is pale yellow, four are orange, eight are red and sixteen are dark red. A draw that covers a pixel costs the same whether you see it or not, so an invisible panel and the clear corners of a big picture count too. The draws inside a group count like the ones around it. The view leaves out the lights, the post-processing and the blurs, and what the app draws into a render target keeps its picture. The [performance guidance](../2d/graphics.md#performance-guidance) tells what to do about red places.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')

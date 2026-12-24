@@ -11,7 +11,7 @@
 
 namespace haylen::navigation2d {
 
-// The backends that can bake the navigation meshes of 2D of the app by name, and the one that new meshes take: the backend that `choose` or `select` names, or the first backend added while none is named. Any thread reads it, since the `.navmesh` files of the app decode on workers, and a backend that a reader got stays alive while the reader holds it.
+// The backends that can bake the navigation meshes of 2D of the app by name, and the one that new meshes take: the backend that `choose` or `select` names, or the first backend added while none is named. Any thread reads it, since the `.navmesh2d` files of the app decode on workers, and a backend that a reader got stays alive while the reader holds it.
 class BackendRegistry2D final {
   public:
     // Throws `std::invalid_argument` when a backend of the same name is registered already.

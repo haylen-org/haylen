@@ -94,7 +94,6 @@ class ClipPlayer2D final {
         return playhead.isFinished();
     }
 
-    // Whether an update moves its time: it is not paused, not at the end of a clip that plays once, and its speed is not zero.
     [[nodiscard]] State save() const noexcept {
         return {.playhead = playhead.save(), .paused = paused};
     }
@@ -105,6 +104,7 @@ class ClipPlayer2D final {
         paused = state.paused;
     }
 
+    // Whether an update moves its time: it is not paused, not at the end of a clip that plays once, and its speed is not zero.
     [[nodiscard]] bool isMoving() const noexcept {
         return !paused && !playhead.isFinished() && playhead.getSpeed() != 0.0F;
     }

@@ -272,7 +272,7 @@ void ComponentStore::load(const Node& node, const core::Json& components, const 
     }
 }
 
-// The pools only grow, so a phase walks the pools the store had when it began, and a pool reads its arrays without a copy.
+// No pool changes the components of the tree while it runs a phase, so the phase walks the pools and reads their arrays without a copy.
 void ComponentStore::run(Phase phase, float deltaSeconds) {
     const std::size_t count = pools.size();
     for (std::size_t index = 0; index < count; ++index) {

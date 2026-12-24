@@ -20,7 +20,7 @@ class StrokeBuilder final {
     static constexpr int kMaxArcSteps = 64;
     static constexpr float kMinStep = 1e-6F;
 
-    // Replaces the vertices and indices with the triangles of the stroke, where `pixelSize` is the length of one pixel of the destination in the units of the points `textureSize` the size of the texture in pixels and `edgeColor` how the colors fade. Throws `std::invalid_argument` for a stroke whose values cannot draw.
+    // Replaces the vertices and indices with the triangles of the stroke, where `pixelSize` is the length of one pixel of the destination in the units of the points, `textureSize` the size of the texture in pixels and `edgeColor` how the colors fade. Throws `std::invalid_argument` for a stroke whose values cannot draw.
     void build(std::span<const math::Vec2> points, const Stroke& stroke, float pixelSize, math::Vec2 textureSize, EdgeColor2D edgeColor);
 
     // Throws `std::invalid_argument` for a stroke through the points whose values cannot draw, as `build` does before it builds.
