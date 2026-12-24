@@ -14,9 +14,3 @@ class FileSuffix:
     def ends_with(path: str | PurePath, endings: Iterable[str]) -> bool:
         """Whether a path ends with one of the endings, each of which may hold several suffixes, such as `.tile.json`."""
         return str(path).lower().endswith(tuple(ending.lower() for ending in endings))
-
-    @staticmethod
-    def lowered(path: str) -> str:
-        """A path or a pattern of paths with its suffix in lowercase and the rest as it is."""
-        suffix = PurePath(path).suffix
-        return path.removesuffix(suffix) + suffix.lower()

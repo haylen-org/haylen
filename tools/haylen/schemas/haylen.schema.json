@@ -165,7 +165,7 @@
                         "type": "object",
                         "additionalProperties": false,
                         "properties": {
-                            "match": {"type": "string"},
+                            "match": {"type": "string", "description": "A pattern of asset paths, relative to \"content\" or under the prefix \"@<id>/\" of the content of a plugin, such as \"world/asia/**\". The suffix of a file matches in any case."},
                             "group": {"type": "string"},
                             "mode": {"enum": ["required", "prefetch", "onDemand"]},
                             "pack": {"type": "string"}

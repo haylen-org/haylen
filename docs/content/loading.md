@@ -558,7 +558,7 @@ What an asset names comes down with it. A map brings its tilesets, a `.gltf` fil
 
 A required asset stays on the disk until the app loads it. A prefetched asset costs storage and no memory until a load or a preload decodes it. A synchronous load never waits for the network, and every asynchronous path brings the asset first. Lua modules, `haylen.json` and plugins are always required and belong to the build of the app.
 
-The `delivery` rules of the `content` section of `haylen.json` match asset paths, relative to `content/` or under the prefix `@<id>/` of the [content of a plugin](../platform/plugins.md#content-of-a-plugin), where `**` stands for any folders, `*` for any name inside a folder and `?` for one character. The first rule that matches an asset decides it. The key `updates.baseUrl` names the server that `content publish` fills, from which assets download. The [delivery settings](content.md#delivery) list every key with its default and its errors.
+The `delivery` rules of the `content` section of `haylen.json` match asset paths, relative to `content/` or under the prefix `@<id>/` of the [content of a plugin](../platform/plugins.md#content-of-a-plugin), where `**` stands for any characters across folders, `*` for any characters inside one folder and `?` for one character. The suffix of a file matches in any case, so `*.png` also takes `Map.PNG`, and every other letter matches as it is. The first rule that matches an asset decides it. The key `updates.baseUrl` names the server that `content publish` fills, from which assets download. The [delivery settings](content.md#delivery) list every key with its default and its errors.
 
 ### An optional region
 

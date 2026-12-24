@@ -1,8 +1,10 @@
+import json
 from typing import ClassVar
 
 import pytest
 
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
+from haylen.core.repository import Repository
 from haylen.model.app_manifest import AppManifest
 from haylen.model.asset_profiles import AssetProfiles
 from tests.support.tooling_fixture import ToolingFixture
@@ -30,12 +32,12 @@ class AssetProfilesTest:
         assert AssetProfiles.of_asset(section, "skies/dawn.png") is None
         assert AssetProfiles.of_asset(section, "ui/shop/coin.png")["quality"] == 0.8
 
-    def test_a_rule_matches_the_suffix_of_a_file_in_any_case_and_the_rest_of_its_path_as_it_is(self):
-        for pattern in ("ui/*.png", "ui/*.PNG"):
-            section = {**AssetProfilesTest.TEXTURES, "rules": [{"match": pattern, "profile": "ui"}]}
-            assert AssetProfiles.of_asset(section, "ui/coin.png")["quality"] == 0.8
-            assert AssetProfiles.of_asset(section, "ui/Coin.PNG")["quality"] == 0.8
-            assert AssetProfiles.of_asset(section, "UI/coin.png") is None
+    def test_a_rule_matches_the_paths_that_the_engine_matches(self):
+        cases = json.loads((Repository.ROOT / "engine" / "tests" / "data" / "path-patterns.json").read_text(encoding="utf-8"))
+        assert cases, "The engine test PathTest reads the same cases, so every rule of haylen.json matches alike."
+        for case in cases:
+            section = {**AssetProfilesTest.TEXTURES, "rules": [{"match": case["pattern"], "profile": "ui"}]}
+            assert (AssetProfiles.of_asset(section, case["path"]) is not None) == case["matches"], case
 
     def test_names_the_profiles_whose_formats_differ_between_platforms(self):
         assert AssetProfiles.differing_formats(AssetProfilesTest.TEXTURES, ("android", "ios")) == ("ui",)

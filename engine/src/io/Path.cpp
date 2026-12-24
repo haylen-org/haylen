@@ -5,6 +5,8 @@
 #include <stdexcept>
 #include <vector>
 
+#include "haylen/core/Utf8.hpp"
+
 namespace haylen::io {
 
 std::string Path::normalize(std::string_view path) {
@@ -246,44 +248,66 @@ bool Path::isInside(std::string_view path, std::string_view folder) noexcept {
 }
 
 bool Path::matches(std::string_view pattern, std::string_view path) noexcept {
+    return matchesRest(pattern, extension(pattern).size(), path, extension(path).size());
+}
+
+// The rest of a text is within its suffix once it is no longer than the suffix.
+char Path::frontOf(std::string_view rest, std::size_t suffix) noexcept {
+    const char letter = rest.front();
+    return rest.size() <= suffix ? static_cast<char>(std::tolower(static_cast<unsigned char>(letter))) : letter;
+}
+
+bool Path::matchesRest(std::string_view pattern, std::size_t patternSuffix, std::string_view path, std::size_t pathSuffix) noexcept {
     if (pattern.empty()) {
         return path.empty();
     }
 
     if (pattern.starts_with("**")) {
         // A `**/` also matches no folder at all, so `maps/**/a.tmj` matches `maps/a.tmj`.
-        if (pattern.starts_with("**/") && matches(pattern.substr(3), path)) {
+        if (pattern.starts_with("**/") && matchesRest(pattern.substr(3), patternSuffix, path, pathSuffix)) {
             return true;
         }
 
-        for (std::size_t taken = 0; taken <= path.size(); ++taken) {
-            if (matches(pattern.substr(2), path.substr(taken))) {
-                return true;
+        std::size_t taken = 0;
+        while (!matchesRest(pattern.substr(2), patternSuffix, path.substr(taken), pathSuffix)) {
+            if (taken == path.size()) {
+                return false;
             }
+
+            static_cast<void>(core::Utf8::decode(path, taken));
         }
 
-        return false;
+        return true;
     }
 
     if (pattern.front() == '*') {
-        for (std::size_t taken = 0; taken <= path.size(); ++taken) {
-            if (matches(pattern.substr(1), path.substr(taken))) {
-                return true;
-            }
-
-            if (taken < path.size() && path[taken] == '/') {
+        std::size_t taken = 0;
+        while (!matchesRest(pattern.substr(1), patternSuffix, path.substr(taken), pathSuffix)) {
+            if (taken == path.size() || path[taken] == '/') {
                 return false;
             }
+
+            static_cast<void>(core::Utf8::decode(path, taken));
         }
 
+        return true;
+    }
+
+    if (path.empty()) {
         return false;
     }
 
-    if (path.empty() || (pattern.front() != path.front() && (pattern.front() != '?' || path.front() == '/'))) {
+    if (pattern.front() == '?' && path.front() != '/') {
+        std::size_t taken = 0;
+        static_cast<void>(core::Utf8::decode(path, taken));
+        return matchesRest(pattern.substr(1), patternSuffix, path.substr(taken), pathSuffix);
+    }
+
+    if (frontOf(pattern, patternSuffix) != frontOf(path, pathSuffix)) {
         return false;
     }
 
-    return matches(pattern.substr(1), path.substr(1));
+    return matchesRest(pattern.substr(1), patternSuffix, path.substr(1), pathSuffix);
 }
 
 } // namespace haylen::io

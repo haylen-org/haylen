@@ -24,6 +24,7 @@
 #include "support/AllocationTracker.hpp"
 #include "support/TemporaryDirectory.hpp"
 #include "support/TestFiles.hpp"
+#include "support/TestPaths.hpp"
 #include "support/ZipArchives.hpp"
 
 namespace haylen::io {
@@ -110,17 +111,15 @@ TEST(PathTest, NamesTheContentOfPlugins) {
     EXPECT_THROW(static_cast<void>(Path::normalizeAsset("@Ocean/a.png")), std::invalid_argument);
 }
 
-TEST(PathTest, MatchesPatternsOfFoldersAndNames) {
-    EXPECT_TRUE(Path::matches("world/asia/**", "world/asia/maps/tokyo.tmj"));
-    EXPECT_TRUE(Path::matches("world/**/tokyo.tmj", "world/tokyo.tmj"));
-    EXPECT_TRUE(Path::matches("**/*.ogg", "music/theme.ogg"));
-    EXPECT_TRUE(Path::matches("**/a*", "x/ab/a1"));
-    EXPECT_TRUE(Path::matches("levels/level-?.json", "levels/level-3.json"));
-    EXPECT_FALSE(Path::matches("levels/*.json", "levels/forest/one.json"));
-    EXPECT_FALSE(Path::matches("levels/?", "levels//"));
-    EXPECT_FALSE(Path::matches("world/asia/**", "world/asian/a.png"));
-    EXPECT_TRUE(Path::matches("*", "readme"));
-    EXPECT_FALSE(Path::matches("*", "a/b"));
+// The tooling tests the same cases of `engine/tests/data/path-patterns.json`, so the rules of `content.delivery`, which the engine reads, and those of `textures` and `models`, which the tooling reads, match alike.
+TEST(PathTest, MatchesThePatternsThatTheToolingMatches) {
+    const core::Json cases = core::Json::parse(test::TestFiles::readText(test::TestPaths::getData() / "path-patterns.json"));
+    ASSERT_FALSE(cases.empty());
+    for (const core::Json& entry : cases) {
+        const std::string pattern = entry.at("pattern").get<std::string>();
+        const std::string path = entry.at("path").get<std::string>();
+        EXPECT_EQ(Path::matches(pattern, path), entry.at("matches").get<bool>()) << pattern << " and " << path;
+    }
 }
 
 // Runs each test on every source of a package, which names its run of the test.

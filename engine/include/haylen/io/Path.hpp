@@ -74,7 +74,7 @@ class Path final {
     // Tells whether a normalized path lies under a normalized folder. Every path lies under the empty root folder.
     [[nodiscard]] static bool isInside(std::string_view path, std::string_view folder) noexcept;
 
-    // Tells whether a path matches a pattern, where `**` stands for any run of characters across folders, `*` for any run inside one folder and `?` for one character other than `/`.
+    // Tells whether a path matches a pattern, where `**` stands for any run of characters across folders, `*` for any run inside one folder and `?` for one character other than `/`. The suffix of a file matches in any case.
     [[nodiscard]] static bool matches(std::string_view pattern, std::string_view path) noexcept;
 
   private:
@@ -89,6 +89,12 @@ class Path final {
 
     // The part of the path of an asset of a plugin after the prefix and the id of the plugin.
     [[nodiscard]] static std::string_view getPluginRelative(std::string_view path, std::string_view id) noexcept;
+
+    // The first letter of the rest of a path or a pattern, in lowercase within its suffix of `suffix` bytes.
+    [[nodiscard]] static char frontOf(std::string_view rest, std::size_t suffix) noexcept;
+
+    // Matches the rests of a pattern and of a path, whose suffixes have the given sizes in bytes.
+    [[nodiscard]] static bool matchesRest(std::string_view pattern, std::size_t patternSuffix, std::string_view path, std::size_t pathSuffix) noexcept;
 };
 
 } // namespace haylen::io
