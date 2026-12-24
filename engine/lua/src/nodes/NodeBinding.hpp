@@ -118,7 +118,6 @@ class NodeBinding final {
     static constexpr std::array<std::string_view, 2> kLoadFields{"parent", "onMissing"};
     static constexpr std::array<std::string_view, 3> kInstanceFields{"parent", "overrides", "onMissing"};
     static constexpr std::array<std::string_view, 2> kWorldInstanceFields{"overrides", "onMissing"};
-    static constexpr std::string_view kEndedMessage = "The world, the parent or the root of the prefab went before all of its nodes stood.";
 
     // The keys of the trees among the parts of a world, in the order of `nodes::World::kDimensions`.
     static constexpr std::array<std::string_view, 2> kTreeParts{"tree2d", "tree3d"};

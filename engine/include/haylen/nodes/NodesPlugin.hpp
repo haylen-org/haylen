@@ -16,6 +16,7 @@
 #include "haylen/core/NamedEntries.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/ComponentTypes.hpp"
@@ -89,8 +90,8 @@ class NodesPlugin final : public core::Plugin, private core::NamedEntries<Compon
         MissingNode::Listener onMissing{};
     };
 
-    // Receives the root of a prefab that stands whole, or an invalid node with the reason for a build that failed, or without one for a build whose world, parent or root went before it ended.
-    using InstanceCallback = std::function<void(const Node& root, const std::string& error)>;
+    // Receives the root of a prefab that stands whole, or why its build failed, with the code `core::Failure::kCancelled` for a build whose world, parent or root went before it ended.
+    using InstanceCallback = std::function<void(core::Result<Node> root)>;
 
     // Builds a prefab in a tree of a world over frames, so a large one never holds up a frame: what it names and the assets of its components load in the background, and its nodes join the tree within the build budget of each frame, under a root that stays off until the last of them stands. The build calls back on the frame thread, never once the owner ended, and one that ends early takes its nodes away in the next frame. Throws `std::invalid_argument` for a prefab of another dimension than the tree, for a parent of another tree and for overrides of another shape.
     void instantiateAsync(std::shared_ptr<const Prefab> prefab, const std::shared_ptr<NodeTree>& tree, InstanceOptions options, InstanceCallback done);

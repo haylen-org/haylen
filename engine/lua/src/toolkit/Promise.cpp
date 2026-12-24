@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/lua/CodedError.hpp"
 #include "haylen/lua/JsonConverter.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
@@ -82,7 +83,15 @@ void Promise::settle(haylen::core::Result<void> result) const {
     if (result.isOk()) {
         resolve(true);
     } else {
-        reject(std::move(result).getFailure());
+        fail(std::move(result).getFailure());
+    }
+}
+
+void Promise::fail(haylen::core::Failure failure) const {
+    if (failure.code == haylen::core::Failure::kCancelled) {
+        rejectHandled(std::move(failure));
+    } else {
+        reject(std::move(failure));
     }
 }
 

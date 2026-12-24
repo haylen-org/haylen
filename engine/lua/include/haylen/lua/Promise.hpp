@@ -3,6 +3,7 @@
 #include <lua.hpp>
 
 #include <array>
+#include <concepts>
 #include <functional>
 #include <memory>
 #include <string>
@@ -10,6 +11,7 @@
 #include <utility>
 
 #include "haylen/core/Failure.hpp"
+#include "haylen/core/FailureSource.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Result.hpp"
@@ -50,10 +52,10 @@ class Promise final {
     // The function runs on the frame thread when the coroutine resumes and pushes exactly one value.
     void resolveWith(std::function<void(lua_State* L)> pushValue) const;
 
-    // Settles the promise with the result of a job on the frame thread: it rejects with the failure of a job that failed, or resolves with the value the job made, which `pushValue(L, value)` pushes for every coroutine that awaits it.
+    // Settles the promise with the result of a job on the frame thread: it rejects with the failure of a job that failed, handled when its code is `core::Failure::kCancelled`, or resolves with the value the job made, which `pushValue(L, value)` pushes for every coroutine that awaits it.
     template <typename T, typename Push> void settle(haylen::core::Result<T> result, Push pushValue) const {
         if (!result.isOk()) {
-            reject(std::move(result).getFailure());
+            fail(std::move(result).getFailure());
             return;
         }
 
@@ -63,6 +65,14 @@ class Promise final {
 
     // Settles the promise with the result of a call without a value, which Lua receives as `true`.
     void settle(haylen::core::Result<void> result) const;
+
+    // Settle the promise with the result of a context whose error tells more than a code, such as `assets::LoadError`, as the ones above do.
+    template <typename T, std::derived_from<haylen::core::FailureSource> Error, typename Push> void settle(haylen::core::Result<T, Error> result, Push pushValue) const {
+        settle(result.isOk() ? haylen::core::Result<T>(std::move(result).getValue()) : haylen::core::Result<T>(result.getFailure().getFailure()), std::move(pushValue));
+    }
+    template <std::derived_from<haylen::core::FailureSource> Error> void settle(const haylen::core::Result<void, Error>& result) const {
+        settle(result.isOk() ? haylen::core::Result<void>() : haylen::core::Result<void>(result.getFailure().getFailure()));
+    }
 
     // Settles the promise with the answer of a context that `core::Result` has not reached yet.
     template <typename T, typename Push> void settle(haylen::core::JobSystem::Result<T> result, Push pushValue) const {
@@ -87,6 +97,9 @@ class Promise final {
   private:
     // The metatable name of the promises of Varn.
     static constexpr const char* kVarnType = "varn.Promise";
+
+    // Rejects with the failure of a result.
+    void fail(haylen::core::Failure failure) const;
 
     static void pushFailure(lua_State* L, const haylen::core::Failure& failure);
     static void rejectDescribed(const std::shared_ptr<varn::async::Promise>& target, haylen::core::Failure failure, bool handled);

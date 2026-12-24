@@ -11,6 +11,7 @@
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/nodes/ComponentTypes.hpp"
@@ -568,24 +569,24 @@ void WorldCells3D::build(Entry& entry, bool far) {
 
     auto prefab = std::make_shared<const nodes::Prefab>(far ? *entry.cell.farPrefab : *entry.cell.prefab);
     // clang-format off
-    plugin.instantiateAsync(std::move(prefab), tree.lock(), std::move(instance), [this, &entry, far](const nodes::Node& node, const std::string& error) {
-        run([this, &entry, far, &node, &error] { finish(entry, far, node, error); });
+    plugin.instantiateAsync(std::move(prefab), tree.lock(), std::move(instance), [this, &entry, far](const core::Result<nodes::Node>& node) {
+        run([this, &entry, far, &node] { finish(entry, far, node); });
     });
     // clang-format on
 }
 
-// A build without a node and without a reason lost its place, so the next update starts it again.
-void WorldCells3D::finish(Entry& entry, bool far, const nodes::Node& node, const std::string& error) {
-    if (!error.empty()) {
-        fail(entry, far, error);
+// A build that was cancelled lost its place, so the next update starts it again.
+void WorldCells3D::finish(Entry& entry, bool far, const core::Result<nodes::Node>& node) {
+    if (!node.isOk() && node.getFailure().code != core::Failure::kCancelled) {
+        fail(entry, far, node.getFailure().message);
         return;
     }
 
     Part& part = far ? entry.far : entry.content;
     giveUp(part);
     part.error.clear();
-    if (node.isValid()) {
-        part.node = Node3D::from(node);
+    if (node.isOk()) {
+        part.node = Node3D::from(node.getValue());
         part.stage = Part::Stage::Standing;
     }
 
@@ -593,7 +594,7 @@ void WorldCells3D::finish(Entry& entry, bool far, const nodes::Node& node, const
         return;
     }
 
-    if (node.isValid()) {
+    if (node.isOk()) {
         showContent(entry, true);
         setState(entry, State::Loaded);
     } else {

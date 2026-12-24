@@ -13,6 +13,7 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/ProcessMode.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/lua/Cancellation.hpp"
 #include "haylen/lua/JsonConverter.hpp"
 #include "haylen/lua/Options.hpp"
@@ -447,14 +448,8 @@ int NodeBinding::instantiateAsync(lua_State* L, const std::shared_ptr<NodeTree>&
     const lua::Promise promise(engine);
     const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
     // clang-format off
-    engine.getService<haylen::nodes::NodesPlugin>().instantiateAsync(std::move(prefab), tree, {.parent = parent, .overrides = std::move(overrides), .owner = cancellation->getLifetime(), .onMissing = std::move(onMissing)}, [promise](const Node& root, const std::string& error) {
-        if (!error.empty()) {
-            promise.reject(error);
-        } else if (!root.isValid()) {
-            promise.rejectHandled(haylen::core::Failure{.code = "cancelled", .message = std::string(kEndedMessage)});
-        } else {
-            promise.resolveWith([root](lua_State* state) { pushNode(state, root); });
-        }
+    engine.getService<haylen::nodes::NodesPlugin>().instantiateAsync(std::move(prefab), tree, {.parent = parent, .overrides = std::move(overrides), .owner = cancellation->getLifetime(), .onMissing = std::move(onMissing)}, [promise](haylen::core::Result<Node> root) {
+        promise.settle(std::move(root), &pushNode);
     });
     // clang-format on
     promise.tie(L, 3, function, [cancellation] { cancellation->end(); });

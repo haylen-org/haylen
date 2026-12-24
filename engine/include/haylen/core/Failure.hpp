@@ -13,6 +13,9 @@ struct Failure {
     // The code of a failure that has only its sentence, since nothing about it tells it apart from any other.
     static constexpr std::string_view kFailed = "failed";
 
+    // The code of a call that ended without an answer, since the app gave it up or what it worked on went.
+    static constexpr std::string_view kCancelled = "cancelled";
+
     std::string code{kFailed};
     std::string message{};
     Json data{};

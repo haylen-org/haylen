@@ -18,6 +18,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -67,17 +68,11 @@ class PrefabTest : public ::testing::Test {
         return nodes2d::Node2D::from(NodeSerializer::load(*tree, {}, description, getNodes().getComponentTypes(), getNodes().getPrefabKinds(), onMissing));
     }
 
-    // How a build over frames ended: its root, or the reason of its failure.
-    struct Outcome {
-        Node root{};
-        std::string error{};
-    };
-
     // Starts a build of the squad over frames, whose outcome the test reads once it ended.
-    std::shared_ptr<const std::optional<Outcome>> startSquad(NodesPlugin::InstanceOptions options) {
-        const auto outcome = std::make_shared<std::optional<Outcome>>();
+    std::shared_ptr<const std::optional<core::Result<Node>>> startSquad(NodesPlugin::InstanceOptions options) {
+        const auto outcome = std::make_shared<std::optional<core::Result<Node>>>();
         const auto squad = fixture.engine().getAssets().load<std::shared_ptr<Prefab>>("prefab", "squad.prefab");
-        getNodes().instantiateAsync(squad, tree, std::move(options), [outcome](const Node& root, const std::string& error) { *outcome = Outcome{.root = root, .error = error}; });
+        getNodes().instantiateAsync(squad, tree, std::move(options), [outcome](core::Result<Node> root) { *outcome = std::move(root); });
         return outcome;
     }
 
@@ -233,10 +228,9 @@ TEST_F(PrefabTest, BuildsOverFramesUnderARootThatStaysOffUntilItStandsWhole) {
     }));
     // clang-format on
     EXPECT_GE(partial, 5U);
-    EXPECT_EQ((*outcome)->error, "");
-    ASSERT_TRUE((*outcome)->root.isValid());
-    EXPECT_TRUE((*outcome)->root.isEnabled());
-    EXPECT_EQ(NodeSerializer::save((*outcome)->root), expected);
+    ASSERT_TRUE((*outcome)->isOk()) << (*outcome)->getFailure().message;
+    EXPECT_TRUE((*outcome)->getValue().isEnabled());
+    EXPECT_EQ(NodeSerializer::save((*outcome)->getValue()), expected);
 }
 
 TEST_F(PrefabTest, LeavesNoNodeOfABuildThatEndsEarly) {
@@ -253,15 +247,15 @@ TEST_F(PrefabTest, LeavesNoNodeOfABuildThatEndsEarly) {
         EXPECT_FALSE(outcome->has_value());
     }
 
-    // The app takes the parent away, so the build ends without a root and without an error.
+    // The app takes the parent away, so the build ends as one that was cancelled.
     Node parent = tree->add({.name = "level"});
     const auto lost = startSquad({.parent = parent});
     ASSERT_TRUE(fixture.frameUntil(hasNodes));
     parent.destroy();
     ASSERT_TRUE(fixture.frameUntil([&lost] { return lost->has_value(); }));
     EXPECT_EQ(tree->size(), 0U);
-    EXPECT_FALSE((*lost)->root.isValid());
-    EXPECT_EQ((*lost)->error, "");
+    ASSERT_FALSE((*lost)->isOk());
+    EXPECT_EQ((*lost)->getFailure().code, core::Failure::kCancelled);
 
     // An asset that a component needs is missing, which the build tells before any node joins the tree.
     const auto failed = startSquad({.overrides = core::Json::parse(R"({"components": {"sprite2d": {"texture": "lost.png"}}})")});
@@ -271,8 +265,8 @@ TEST_F(PrefabTest, LeavesNoNodeOfABuildThatEndsEarly) {
         return failed->has_value();
     }));
     // clang-format on
-    EXPECT_FALSE((*failed)->root.isValid());
-    EXPECT_NE((*failed)->error.find("lost.png"), std::string::npos) << (*failed)->error;
+    ASSERT_FALSE((*failed)->isOk());
+    EXPECT_NE((*failed)->getFailure().message.find("lost.png"), std::string::npos) << (*failed)->getFailure().message;
 }
 
 TEST_F(PrefabTest, SaysWhatIsWrongWithTheUseOfAPrefab) {
@@ -308,7 +302,7 @@ TEST_F(PrefabTest, BuildsInThePlaceThatItWasAskedForAfterTheOriginMoved) {
     setFile("tower.prefab", R"({"dimension": 3, "name": "tower", "position": [1000, 0, 0], "children": [{"name": "flag", "position": [0, 8, 0]}, {"name": "sign", "position": [1004, 0, 0], "inheritPosition": false}]})");
     const std::shared_ptr<nodes3d::NodeTree3D> place = world->getTree<nodes3d::NodeTree3D>();
     std::optional<nodes3d::Node3D> tower;
-    getNodes().instantiateAsync(std::make_shared<const Prefab>(Prefab::of("tower.prefab", Dimension::ThreeD)), place, {}, [&tower](const Node& root, const std::string&) { tower = nodes3d::Node3D::from(root); });
+    getNodes().instantiateAsync(std::make_shared<const Prefab>(Prefab::of("tower.prefab", Dimension::ThreeD)), place, {}, [&tower](const core::Result<Node>& root) { tower = nodes3d::Node3D::from(root.getValue()); });
     place->shiftOrigin({1000.0, 0.0, 0.0});
     ASSERT_TRUE(fixture.frameUntil([&tower] { return tower.has_value(); }));
     ASSERT_TRUE(tower->isValid());

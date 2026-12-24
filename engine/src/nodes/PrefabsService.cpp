@@ -8,6 +8,7 @@
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/nodes/Prefab.hpp"
 #include "nodes/NodeKeys.hpp"
 
@@ -35,9 +36,13 @@ HaylenHandle PrefabsService::instantiateAsync(std::uint64_t tree, const PrefabsC
     asked.options.owner = build->running.getLifetime();
     // clang-format off
     core::ContractError::asInvalidResult([&] {
-        plugin.instantiateAsync(std::move(asked.prefab), asked.tree, std::move(asked.options), [this, build](const Node& root, const std::string& error) {
-            const BuildOutcome ended = root.isValid() ? BuildOutcome::Completed : BuildOutcome::Cancelled;
-            answer(*build, error.empty() ? ended : BuildOutcome::Failed, root.isValid() ? root.getKey() : 0, error);
+        plugin.instantiateAsync(std::move(asked.prefab), asked.tree, std::move(asked.options), [this, build](const core::Result<Node>& root) {
+            if (root.isOk()) {
+                answer(*build, BuildOutcome::Completed, root.getValue().getKey(), {});
+            } else {
+                const core::Failure& failure = root.getFailure();
+                answer(*build, failure.code == core::Failure::kCancelled ? BuildOutcome::Cancelled : BuildOutcome::Failed, 0, failure.message);
+            }
 
             // The callback of the plugin may have cancelled the build or ended its owner, which took the entry away.
             if (builds.find(build->handle) != nullptr) {

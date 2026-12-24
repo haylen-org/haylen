@@ -9,6 +9,7 @@
 #include "haylen/assets/Handle.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/nodes/ComponentType.hpp"
 #include "haylen/nodes/MissingNode.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
@@ -54,8 +55,11 @@ class PrefabBuild final {
     // Tells the listener of the changes whose nodes the prefabs lack, before the first node joins the tree.
     void tellMissing();
 
-    // Ends the build and calls back with the root, or with none and the reason for a build that failed.
-    void finish(const Node& root, const std::string& error);
+    // The failure of a build whose world, parent or root went.
+    [[nodiscard]] static core::Failure makeLostFailure();
+
+    // Ends the build and calls back with the root or the failure.
+    void finish(core::Result<Node> result);
 
     NodesPlugin& nodes;
     assets::Manager& assets;

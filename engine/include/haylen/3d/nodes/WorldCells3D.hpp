@@ -21,6 +21,7 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/core/Signal.hpp"
 #include "haylen/math/Box3D.hpp"
 #include "haylen/math/DVec3.hpp"
@@ -277,7 +278,7 @@ class WorldCells3D final {
     void startLoads();
     void start(Entry& entry, bool far);
     void build(Entry& entry, bool far);
-    void finish(Entry& entry, bool far, const nodes::Node& node, const std::string& error);
+    void finish(Entry& entry, bool far, const core::Result<nodes::Node>& node);
     void fail(Entry& entry, bool far, const std::string& error);
     void giveUp(Part& part);
 

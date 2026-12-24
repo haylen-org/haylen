@@ -3,12 +3,13 @@
 #include <algorithm>
 #include <exception>
 #include <iterator>
+#include <optional>
 #include <unordered_set>
 #include <utility>
 
 #include "haylen/assets/LoadError.hpp"
 #include "haylen/assets/LoadState.hpp"
-#include "haylen/core/ExceptionText.hpp"
+#include "haylen/core/Result.hpp"
 #include "nodes/PrefabResolver.hpp"
 
 namespace haylen::nodes {
@@ -27,22 +28,27 @@ PrefabBuild::Progress PrefabBuild::advance() {
             loader->cancel();
         }
 
-        finish({}, {});
+        finish(makeLostFailure());
         return Progress::Ended;
     }
 
     Progress progress = Progress::Ended;
-    std::string error;
+    std::optional<core::Failure> failure;
     try {
         progress = step();
-    } catch (const std::exception& failure) {
-        error = core::ExceptionText::describe(failure);
+    } catch (const std::exception& error) {
+        failure = core::Failure::from(error);
     }
 
     // The callbacks run code of the app, whose failure is no failure of the build.
     tellMissing();
     if (progress == Progress::Ended) {
-        finish(error.empty() ? loader->getRoot() : Node{}, error);
+        const Node root = failure ? Node{} : loader->getRoot();
+        if (!failure && !root.isValid()) {
+            failure = makeLostFailure();
+        }
+
+        finish(failure ? core::Result<Node>(std::move(*failure)) : core::Result<Node>(root));
     }
 
     return progress;
@@ -138,17 +144,20 @@ void PrefabBuild::load(const std::string& type, const std::string& path, const c
     loads.push_back(assets.holdAsync(type, path, {.options = optionValues, .cancellation = loading.getLifetime()}));
 }
 
-void PrefabBuild::finish(const Node& root, const std::string& error) {
+core::Failure PrefabBuild::makeLostFailure() {
+    return {.code = std::string(core::Failure::kCancelled), .message = "The world, the parent or the root of the prefab went before all of its nodes stood."};
+}
+
+void PrefabBuild::finish(core::Result<Node> result) {
     ended = true;
     loading.end();
     loads.clear();
 
-    const Node built = root;
     loader.reset();
     const NodesPlugin::InstanceCallback callback = std::move(done);
     done = nullptr;
     if (callback && !options.owner.isEnded()) {
-        callback(built, error);
+        callback(std::move(result));
     }
 }
 
