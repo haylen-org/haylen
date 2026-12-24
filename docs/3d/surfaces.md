@@ -354,7 +354,7 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 @variants surface3d (caster) [normal] (fragdepth)
 ```
 
-A surface that writes its depth turns off the early depth test of the GPU for its pixels, so its mesh should stay close around the shape. The renderer gives it the depth of the pass, its distance along the camera and the eye of the pass through the draw, and a source that leaves `fragdepth` out keeps the depth of its mesh.
+A surface that writes its depth turns off the early depth test of the GPU for its pixels, so its mesh should stay close around the shape. The renderer gives it the depth of the pass, its distance along the camera and the eye of the pass through the draw, and a source that leaves `fragdepth` out keeps the depth of its mesh. The motion of the G-buffer takes the shape as fixed to its mesh, so a shape that moves with its mesh or that a camera moves past keeps its image sharp under temporal antialiasing.
 
 ## Shells
 

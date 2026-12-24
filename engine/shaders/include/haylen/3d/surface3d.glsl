@@ -100,9 +100,12 @@ flat out vec4 haylen_tint;
 flat out float haylen_identity;
 #endif
 #ifdef HAYLEN_MOTION
-out float haylen_previous_camera_depth;
 out vec4 haylen_current_clip;
 out vec4 haylen_previous_clip;
+#ifdef HAYLEN_FRAGMENT_DEPTH
+// What the way from the camera to the vertex adds to the previous clip, by which a point that the hook moves along the ray finds its own.
+out vec4 haylen_previous_way;
+#endif
 flat out vec4 haylen_motion_pixels;
 #endif
 #if defined(HAYLEN_CUT) || defined(HAYLEN_EXTENSIONS)
@@ -272,8 +275,10 @@ void main() {
     haylen_vertex(before);
     vec4 previous_world = vec4(before.world_position, 1.0);
     haylen_current_clip = gl_Position;
-    haylen_previous_clip = haylen_previous_view_projection * previous_world;
-    haylen_previous_camera_depth = dot(haylen_previous_depth_row, previous_world);
+    haylen_previous_clip = haylen_previous_place(previous_world);
+#ifdef HAYLEN_FRAGMENT_DEPTH
+    haylen_previous_way = haylen_previous_place(vec4(-haylen_toward_camera(v.world_position), 0.0));
+#endif
     haylen_motion_pixels = haylen_view_pixels;
 #endif
 #ifdef HAYLEN_GBUFFER
@@ -333,9 +338,11 @@ flat in vec4 haylen_tint;
 flat in float haylen_identity;
 #endif
 #ifdef HAYLEN_MOTION
-in float haylen_previous_camera_depth;
 in vec4 haylen_current_clip;
 in vec4 haylen_previous_clip;
+#ifdef HAYLEN_FRAGMENT_DEPTH
+in vec4 haylen_previous_way;
+#endif
 flat in vec4 haylen_motion_pixels;
 #endif
 #if defined(HAYLEN_CUT) || defined(HAYLEN_EXTENSIONS)
@@ -882,8 +889,13 @@ void main() {
     haylen_frag_color = vec4(haylen_fold_normal(s.normal), s.roughness, haylen_identity);
 #ifdef HAYLEN_MOTION
     // The pixels that the point of the surface moved by since the frame before, and its distance along the camera then. Both clip positions reach the fragment through the same interpolation, so a point that stays keeps no motion where a GPU snaps the corners of a triangle to its grid of subpixels, which moves the pixel of the fragment from the point.
-    vec2 moved = (haylen_current_clip.xy / haylen_current_clip.w - haylen_previous_clip.xy / haylen_previous_clip.w) * vec2(0.5, -0.5);
-    haylen_frag_motion = vec4(moved * haylen_motion_pixels.xy, haylen_previous_camera_depth, 1.0);
+    vec4 before = haylen_previous_clip;
+#ifdef HAYLEN_FRAGMENT_DEPTH
+    // A point that the hook moved along the ray moved with the mesh, and stays in its pixel at another distance from the camera.
+    before += haylen_previous_way * haylen_draw_past(s.position, haylen_world_place.w);
+#endif
+    vec2 moved = (haylen_current_clip.xy / haylen_current_clip.w - before.xy / before.w) * vec2(0.5, -0.5);
+    haylen_frag_motion = vec4(moved * haylen_motion_pixels.xy, before.z, 1.0);
 #endif
 #elif defined(HAYLEN_REVEAL)
     // The revealage multiplies what it holds by 1 minus the alpha of the surface, which is 1 at every point that the alpha of an opaque, a masked or a hashed surface leaves.
