@@ -1368,6 +1368,7 @@ The runtimes of XR with the support of each mode, the sessions of the app with t
 | `XRS-002` | Controllers and rays | Three targets that an immersive session points at, with the controllers at the grips and the beams of their rays, the targets that a ray meets lit and those that a trigger picked marked, and the actions of the app that the runtime reads itself. |  |
 | `XRS-003` | Augmented reality | A crate and a floor lamp that a session of augmented reality places in a room that a runtime of the plugin "native-demo" makes up, with the image of its camera behind them, the depth of the room hiding the foot of the lamp behind the sideboard, the light of the room on the crates, and a ring on the hits of a ray where a tap places a crate on an anchor. |  |
 | `XRS-004` | The way into XR | The button of the UI that opens an immersive session and closes it, beside the scene and on a panel of the world, which the rays of the controllers and hands press in the headset to light three lamps, with the panel in the world or as a layer that the runtime composes and captions that greet who enters. |  |
+| `XRS-005` | Comfort | The rig that carries the space of a session through a world larger than the room, with a teleport along an arc, turns in steps or smooth, a walk whose vignette darkens the edges of the view, a standing or seated posture and the way back to the start, seen from outside and through the eyes of the person. |  |
 
 ### Stress
 
