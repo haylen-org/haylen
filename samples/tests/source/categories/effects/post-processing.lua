@@ -152,10 +152,14 @@ function PostProcessing:enter()
         ui.row{gap = 8, children = presets[1]},
         ui.row{gap = 8, children = presets[2]},
         ui.toggle{id = 'enabled', text = 'Post-processing on', checked = self.enabled, onChange = function(event) self.enabled = event.checked end},
-        ui.toggle{id = 'dither', text = 'Dither the gradients', checked = self.post.dither, onChange = function(event) self.post.dither = event.checked end},
+        ui.toggle{id = 'dither', text = 'Dither the gradients', checked = self.post.dither, onChange = function(event)
+            self.post.dither = event.checked
+            self:markPreset(nil)
+        end},
         ui.formField{label = 'Color grading', ui.combo{id = 'grade', items = grades, selected = self.grade, onChange = function(event)
             self.grade = event.value
             self.post.colorLut = self.luts[event.value]
+            self:markPreset(nil)
         end}},
     }
     for _, slider in ipairs(PostProcessing.sliders) do
