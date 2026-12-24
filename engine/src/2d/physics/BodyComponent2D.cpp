@@ -159,7 +159,7 @@ void BodyComponent2D::Pool::apply(std::size_t index) {
     }
 }
 
-// A tree that changes its world lets go of every body first. The run then builds what waits, moves the bodies that follow their nodes toward them and places the nodes of the bodies that move them.
+// A tree that changes its world lets go of every body first. The run then builds what waits, reads where the nodes that bodies follow stand and places the nodes of the bodies that move them.
 void BodyComponent2D::Pool::run(nodes::Phase, const Batch& batch) {
     const std::shared_ptr<World2D> world = worlds->find(tree);
     if (world != attached) {
@@ -173,7 +173,7 @@ void BodyComponent2D::Pool::run(nodes::Phase, const Batch& batch) {
 
     ++runCount;
     buildPending(world, batch);
-    follow(batch);
+    readGoals(batch);
     placeAwake(*world, batch);
 }
 
@@ -189,12 +189,14 @@ BodyEvents2D::Signals& BodyComponent2D::Pool::getSignals(std::size_t index) {
 
 void BodyComponent2D::Pool::attach(const std::shared_ptr<World2D>& world) {
     if (attached) {
-        stepHook.disconnect();
+        followHook.disconnect();
+        reportHook.disconnect();
     }
 
     attached = world;
     if (attached) {
-        stepHook = attached->addStepHook(World2D::StepPhase::After, [this](float) { report(); });
+        followHook = attached->addStepHook(World2D::StepPhase::Before, [this](float stepSeconds) { follow(stepSeconds); });
+        reportHook = attached->addStepHook(World2D::StepPhase::After, [this](float) { report(); });
     }
 }
 
@@ -273,6 +275,7 @@ void BodyComponent2D::Pool::release(Entry& entry) {
 
     entry.body.reset();
     entry.world.reset();
+    entry.goal.reset();
 }
 
 void BodyComponent2D::Pool::forget(std::size_t index) {
@@ -331,17 +334,38 @@ void BodyComponent2D::Pool::build(std::size_t index, const std::shared_ptr<World
     }
 }
 
-// A body moves to its node through its velocities over the time of the frame, so it pushes and carries what it meets in the next step.
-void BodyComponent2D::Pool::follow(const Batch& batch) {
-    if (batch.deltaSeconds <= 0.0F) {
-        return;
-    }
-
+// A body whose node turned off keeps none of the velocity that took it toward the node.
+void BodyComponent2D::Pool::readGoals(const Batch& batch) {
     for (const std::uint64_t id : following) {
         const std::size_t index = byBody.at(id);
         Entry& entry = entries[index];
-        if (batch.active[index] != 0 && entry.body->isValid()) {
-            entry.body->moveTo(entry.node.getWorldPosition(), entry.node.getWorldRotation(), batch.deltaSeconds);
+        if (batch.active[index] != 0) {
+            entry.goal = Body2D::Transform{.position = entry.node.getWorldPosition(), .rotation = entry.node.getWorldRotation()};
+            continue;
+        }
+
+        if (entry.goal && entry.body->isValid()) {
+            entry.body->setLinearVelocity({});
+            entry.body->setAngularVelocity(0.0F);
+        }
+
+        entry.goal.reset();
+    }
+}
+
+// A body moves through its velocities, so it pushes and carries what it meets. The steps that the frame still owes share the way, so the body moves evenly on a display slower than the steps and never passes its node on a faster one.
+void BodyComponent2D::Pool::follow(float stepSeconds) const {
+    if (stepSeconds <= 0.0F) {
+        return;
+    }
+
+    const auto owedSteps = clock != nullptr ? static_cast<float>(std::floor(clock->getInterpolation())) : 0.0F;
+    const float seconds = stepSeconds * (1.0F + owedSteps);
+    for (const std::uint64_t id : following) {
+        const Entry& entry = entries[byBody.at(id)];
+        if (entry.goal && entry.body->isValid()) {
+            Body2D body = *entry.body;
+            body.moveTo(entry.goal->position, entry.goal->rotation, seconds);
         }
     }
 }

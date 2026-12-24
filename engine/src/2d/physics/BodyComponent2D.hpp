@@ -77,6 +77,9 @@ class BodyComponent2D final : public nodes::ComponentType {
 
         // The listeners of the events of the body, which only a component that something listens to has.
         std::shared_ptr<BodyEvents2D::Signals> signals{};
+
+        // The place that a body that follows its node moves to in the next steps, which it has only while its node is on.
+        std::optional<Body2D::Transform> goal{};
     };
 
     class Pool final : public nodes::ComponentPool {
@@ -131,8 +134,10 @@ class BodyComponent2D final : public nodes::ComponentType {
         void release(Entry& entry);
         void build(std::size_t index, const std::shared_ptr<World2D>& world);
         void buildPending(const std::shared_ptr<World2D>& world, const Batch& batch);
-        // Moves the bodies that follow their nodes toward them over the time of the frame.
-        void follow(const Batch& batch);
+        // Reads where the nodes that bodies follow stand, and stops the bodies whose nodes turned off.
+        void readGoals(const Batch& batch);
+        // Moves the bodies that follow their nodes, which arrive with the last fixed step of the frame.
+        void follow(float stepSeconds) const;
         // Places the nodes of the awake bodies that move their nodes, and once more the nodes placed in the run before whose bodies fell asleep since, at the place they rest.
         void placeAwake(World2D& world, const Batch& batch);
         void place(Entry& entry, bool blend) const;
@@ -151,7 +156,8 @@ class BodyComponent2D final : public nodes::ComponentType {
         nodes2d::NodeTree2D& tree;
         std::vector<Entry> entries;
         std::shared_ptr<World2D> attached;
-        core::Connection stepHook;
+        core::Connection followHook;
+        core::Connection reportHook;
         std::size_t listenedCount = 0;
         std::unordered_map<std::uint64_t, std::size_t> byBody;
         std::vector<std::size_t> pending;

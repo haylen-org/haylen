@@ -87,6 +87,30 @@ TEST_F(BodyComponent2DTest, MovesTheNodesOfItsBodies) {
     EXPECT_THROW(static_cast<void>(physics().findBody(tree->add({}).addComponent(nodes().getComponentTypes().find("sprite2d")))), std::invalid_argument);
 }
 
+// A display faster than the steps plays several frames between two steps, and the body arrives at its node in each step instead of passing it. A node that turns off leaves its body where it is.
+TEST_F(BodyComponent2DTest, FollowsItsNodeOnAFastDisplayUntilTheNodeTurnsOff) {
+    const nodes::Component lift = addBody({0.0F, 0.0F}, {{"type", "kinematic"}, {"shape", "circle"}});
+    nodes2d::Node2D node = nodes2d::Node2D::from(lift.getNode());
+    app.frames(1, kStep);
+    const std::optional<Body2D> body = physics().findBody(lift);
+    ASSERT_TRUE(body.has_value());
+
+    for (int step = 0; step < 60; ++step) {
+        const float goal = node.getPosition().x;
+        world->step(static_cast<float>(kStep));
+        EXPECT_NEAR(body->getPosition().x, goal, 0.01F);
+        for (int frame = 0; frame < 4; ++frame) {
+            node.setPosition({node.getPosition().x + 0.5F, 0.0F});
+            app.frames(1, kStep / 4.0);
+        }
+    }
+
+    node.setEnabled(false);
+    const float rest = body->getPosition().x;
+    run(30);
+    EXPECT_NEAR(body->getPosition().x, rest, 0.01F);
+}
+
 // An app may destroy the body that a component made, and the node of a kinematic body then moves on alone.
 TEST_F(BodyComponent2DTest, KeepsRunningOnceTheAppDestroysABodyThatFollowsItsNode) {
     const nodes::Component lift = addBody({200.0F, 200.0F}, {{"type", "kinematic"}, {"shape", "circle"}});
