@@ -47,6 +47,7 @@ void CasterDrawer3D::loadPreskinning() {
 
 // The occluders draw their depth through the caster variants of their surface shaders with the projection of the view, whose jitter their copies draw through too.
 void CasterDrawer3D::drawPyramid(ViewState3D& view) {
+    view.pyramidFrame = shared.frame;
     view.pyramid.prepare(shared.device, view.width, view.height, shared.deviceSupport.getDepthFormat(), shared.depth.reversedDepth);
     const gpu::Device::DepthStencilAttachment attachment{.image = view.pyramid.getImage(), .depthLoad = gpu::Device::Load::Clear, .depthStore = gpu::Device::Store::Store, .clearDepth = shared.depth.reversedDepth ? 0.0F : 1.0F};
     shared.composer.beginPass({.depthStencil = attachment, .label = "haylen-occluders3d-pass"});

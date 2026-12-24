@@ -510,11 +510,12 @@ struct ViewState3D {
     std::size_t lodDraws = 0;
     OcclusionBuffer3D occluders;
 
-    // What the loop over the instances of the world does with each one, which the job system finds for every instance ahead of it, and the draws of the surfaces that hide copies of the view on the GPU, with the depth they draw.
+    // What the loop over the instances of the world does with each one, which the job system finds for every instance ahead of it, and the draws of the surfaces that hide copies of the view on the GPU, with the depth they draw and the last frame that drew it.
     std::vector<Verdict> verdicts;
     std::vector<std::pair<float, std::uint32_t>> occluderShares;
     std::vector<DrawItem3D> occluderDraws;
     DepthPyramid3D pyramid;
+    std::uint64_t pyramidFrame = 0;
 
     // Whether the GPU culls copies of the draws of the view in this frame, and whether occluders may hide them.
     bool culls = false;

@@ -41,12 +41,16 @@ void PostChain3D::releaseSteps(ViewState3D& view) {
     view.shadingRates = {};
 }
 
-// Every effect that the camera names must be connected.
+// Every effect that the camera names must be connected, and the camera names each one once, since an effect of the screen takes no settings from its camera and would only write the same images again.
 void PostChain3D::checkEffects(const Camera3D& camera) const {
     for (const std::string& name : camera.effects) {
         const auto found = extensions.getEffects().find(name);
         if (found == extensions.getEffects().end() || !found->second->isConnected()) {
             throw std::invalid_argument(std::format("No effect of 3D views has the name \"{}\". Add the effect with \"addEffect\" before a camera names it.", name));
+        }
+
+        if (std::ranges::count(camera.effects, name) > 1) {
+            throw std::invalid_argument(std::format("The camera names the effect \"{}\" of 3D views more than once. An effect of the screen runs once in a view, so name it once in the effects of the camera.", name));
         }
     }
 }

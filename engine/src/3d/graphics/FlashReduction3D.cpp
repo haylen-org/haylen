@@ -3,27 +3,23 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
-#include <cstdint>
 #include <optional>
 #include <span>
 #include <stdexcept>
 
 #include "3d/graphics/ScreenPass3D.hpp"
 #include "haylen/graphics/Device.hpp"
-#include "haylen/graphics/GpuObject.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/Texture.hpp"
 
 namespace haylen::graphics3d {
 
-// The programs of the effect and the images that it keeps for each slot of a view: the luminance of the frame, and the two images of the limits of its cells, which take turns, one with the limits of the frame before while the other takes those of the frame.
+// The programs of the effect and the time that the view of each slot held still.
 struct FlashReduction3D::State {
-    struct History {
-        graphics::GpuObject<gpu::Device::Image> measured;
-        std::array<graphics::GpuObject<gpu::Device::Image>, 2> limits;
-        std::size_t index = 0;
-        std::uint64_t frame = 0;
-        float stillTime = 0.0F;
+    // The images of a view: the luminance of the frame, and the limits of its cells in this frame and in the frame before.
+    struct Images {
+        gpu::Device::Image measured{};
+        EffectImages3D::Turns limits{};
     };
 
     // The block of each program holds one row, which `flash3d.glsl` describes.
@@ -36,16 +32,15 @@ struct FlashReduction3D::State {
 
     State(graphics::Device& graphics, const Options& settings) : device(graphics), options(settings) {}
 
-    [[nodiscard]] History& prepareHistory(std::size_t view);
-    [[nodiscard]] graphics::GpuObject<gpu::Device::Image> makeImage(int side, gpu::Device::PixelFormat format);
-    void measure(const Frame& frame, const History& history);
-    void limit(const Frame& frame, History& history, float rise, bool fresh);
-    void dim(const Frame& frame, const History& history, gpu::Device::Image light, gpu::Device::Image output);
+    [[nodiscard]] float& getStillTime(std::size_t view);
+    void measure(const Frame& frame, const Images& images);
+    void limit(const Frame& frame, const Images& images, float rise);
+    void dim(const Frame& frame, const Images& images, gpu::Device::Image light, gpu::Device::Image output);
 
     graphics::Device& device;
     std::optional<graphics::Shader> shader;
     Options options;
-    std::vector<History> histories;
+    std::vector<float> stillTimes;
 };
 
 void FlashReduction3D::Options::check() const {
@@ -54,27 +49,15 @@ void FlashReduction3D::Options::check() const {
     }
 }
 
-FlashReduction3D::State::History& FlashReduction3D::State::prepareHistory(std::size_t view) {
-    if (view >= histories.size()) {
-        histories.resize(view + 1);
+float& FlashReduction3D::State::getStillTime(std::size_t view) {
+    if (view >= stillTimes.size()) {
+        stillTimes.resize(view + 1);
     }
 
-    History& history = histories[view];
-    if (!history.measured.isValid()) {
-        history.measured = makeImage(kMeasuredSide, kMeasuredFormat);
-        for (graphics::GpuObject<gpu::Device::Image>& image : history.limits) {
-            image = makeImage(kCells, kLimitFormat);
-        }
-    }
-
-    return history;
+    return stillTimes[view];
 }
 
-graphics::GpuObject<gpu::Device::Image> FlashReduction3D::State::makeImage(int side, gpu::Device::PixelFormat format) {
-    return device.makeImage({.width = side, .height = side, .format = format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-flash3d"});
-}
-
-void FlashReduction3D::State::measure(const Frame& frame, const History& history) {
+void FlashReduction3D::State::measure(const Frame& frame, const Images& images) {
     constexpr float kLookup = 1.0F / static_cast<float>(4 * kMeasuredSide);
     constexpr std::array<std::string_view, 1> kLayer{"layer"};
     const bool layers = frame.eyes.size() > 1;
@@ -85,32 +68,30 @@ void FlashReduction3D::State::measure(const Frame& frame, const History& history
     bindings.textures[0] = frame.light;
     bindings.samplers[0] = device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
     const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(frame.composer, *shader, "flash3d_measure", features, kMeasuredFormat, gpu::Device::ColorMask::All, 1);
-    const gpu::Device::ColorAttachment output{.image = history.measured.get(), .load = gpu::Device::Load::DontCare};
+    const gpu::Device::ColorAttachment output{.image = images.measured, .load = gpu::Device::Load::DontCare};
     ScreenPass3D::draw(device, frame.composer, output, kMeasuredSide, kMeasuredSide, pipeline, bindings, std::as_bytes(std::span(&settings, 1)), "haylen-flash3d-measure-pass");
 }
 
-void FlashReduction3D::State::limit(const Frame& frame, History& history, float rise, bool fresh) {
-    const std::size_t next = history.index ^ 1U;
-    const Row settings{rise, fresh ? 1.0F : 0.0F, 0.0F, 0.0F};
+void FlashReduction3D::State::limit(const Frame& frame, const Images& images, float rise) {
+    const Row settings{rise, images.limits.filled ? 0.0F : 1.0F, 0.0F, 0.0F};
 
     gpu::Device::Bindings bindings;
-    bindings.textures[0] = history.measured.get();
-    bindings.textures[1] = history.limits[history.index].get();
+    bindings.textures[0] = images.measured;
+    bindings.textures[1] = images.limits.previous;
     bindings.samplers[0] = device.getSampler({.filter = graphics::Texture::Filter::Nearest, .mipmaps = false});
     const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(frame.composer, *shader, "flash3d_limit", kLimitFormat, gpu::Device::ColorMask::All);
-    const gpu::Device::ColorAttachment output{.image = history.limits[next].get(), .load = gpu::Device::Load::DontCare};
+    const gpu::Device::ColorAttachment output{.image = images.limits.current, .load = gpu::Device::Load::DontCare};
     ScreenPass3D::draw(device, frame.composer, output, kCells, kCells, pipeline, bindings, std::as_bytes(std::span(&settings, 1)), "haylen-flash3d-limit-pass");
-    history.index = next;
 }
 
-void FlashReduction3D::State::dim(const Frame& frame, const History& history, gpu::Device::Image light, gpu::Device::Image output) {
+void FlashReduction3D::State::dim(const Frame& frame, const Images& images, gpu::Device::Image light, gpu::Device::Image output) {
     const Row size{1.0F / static_cast<float>(frame.width), 1.0F / static_cast<float>(frame.height), 0.0F, 0.0F};
     const auto views = static_cast<int>(frame.eyes.size());
 
     gpu::Device::Bindings bindings;
     bindings.textures[0] = light;
     bindings.samplers[0] = device.getSampler({.filter = graphics::Texture::Filter::Nearest, .mipmaps = false});
-    bindings.textures[1] = history.limits[history.index].get();
+    bindings.textures[1] = images.limits.current;
     bindings.samplers[1] = device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
     const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(frame.composer, *shader, "flash3d_dim", {}, frame.format, gpu::Device::ColorMask::All, views);
     const gpu::Device::ColorAttachment target{.image = output, .load = gpu::Device::Load::DontCare};
@@ -172,18 +153,21 @@ FlashReduction3D::Result FlashReduction3D::render(const Frame& frame) {
         current.shader->prepare(current.device);
     }
 
-    State::History& history = current.prepareHistory(frame.view);
-    const bool fresh = !frame.history || history.frame + 1 != frame.frame;
-    history.frame = frame.frame;
-    history.stillTime = fresh || frame.stillFrames == 0 ? 0.0F : history.stillTime + frame.seconds;
-    current.measure(frame, history);
-    current.limit(frame, history, options.maxRise * frame.seconds, fresh);
-    current.dim(frame, history, frame.light, frame.output);
+    const State::Images images{
+        .measured = frame.images.get("measured", {.width = State::kMeasuredSide, .height = State::kMeasuredSide, .format = State::kMeasuredFormat}).image,
+        .limits = frame.images.getTurns("limits", {.width = State::kCells, .height = State::kCells, .format = State::kLimitFormat}),
+    };
+    const bool goesOn = images.limits.filled;
+    float& stillTime = current.getStillTime(frame.view);
+    stillTime = !goesOn || frame.stillFrames == 0 ? 0.0F : stillTime + frame.seconds;
+    current.measure(frame, images);
+    current.limit(frame, images, options.maxRise * frame.seconds);
+    current.dim(frame, images, frame.light, frame.output);
     if (frame.additive.isValid()) {
-        current.dim(frame, history, frame.additive, frame.additiveOutput);
+        current.dim(frame, images, frame.additive, frame.additiveOutput);
     }
 
-    return {.light = frame.output, .additive = frame.additive.isValid() ? frame.additiveOutput : gpu::Device::Image{}, .settling = !fresh && history.stillTime * options.maxRise < 1.0F};
+    return {.light = frame.output, .additive = frame.additive.isValid() ? frame.additiveOutput : gpu::Device::Image{}, .settling = goesOn && stillTime * options.maxRise < 1.0F};
 }
 
 } // namespace haylen::graphics3d

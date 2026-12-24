@@ -15,21 +15,12 @@
 #include "3d/graphics/ScreenPass3D.hpp"
 #include "haylen/3d/graphics/ViewEffect3D.hpp"
 #include "haylen/graphics/Device.hpp"
-#include "haylen/graphics/GpuObject.hpp"
 #include "haylen/graphics/Shader.hpp"
 
 namespace haylen::graphics3d {
 
-// The programs of the effect and the images of the tiles that it keeps for each slot of a view: the longest move of the pixels of each tile in each row of the motion image, that of each tile and that of the tiles around each one, with a layer for each eye of a view of two eyes.
+// The programs of the effect and the images of the tiles that it draws into: the longest move of the pixels of each tile in each row of the motion image, that of each tile and that of the tiles around each one, with a layer for each eye of a view of two eyes.
 struct MotionBlur3D::State {
-    struct Tiles {
-        std::array<graphics::GpuObject<gpu::Device::Image>, 3> images{};
-        int columns = 0;
-        int height = 0;
-        int side = 0;
-        int views = 0;
-    };
-
     // The blocks of the programs, laid out under the std140 rules, whose rows `camera3d.glsl` describes. The block of the blur holds the numbers of each eye, of which the program of one view reads the first.
     struct TilesBlock {
         std::array<float, 4> settings{};
@@ -50,19 +41,14 @@ struct MotionBlur3D::State {
 
     // The tiles keep moves of a fraction of a pixel, so they take the half floats of the motion image.
     static constexpr gpu::Device::PixelFormat kTilesFormat = ViewEffect3D::kMotionFormat;
-    static constexpr std::size_t kAcrossImage = 0;
-    static constexpr std::size_t kDownImage = 1;
-    static constexpr std::size_t kSpreadImage = 2;
 
     State(graphics::Device& graphics, const Options& settings) : device(graphics), options(settings) {}
 
-    [[nodiscard]] Tiles& prepareTiles(std::size_t view, int width, int height, int side, int views);
     [[nodiscard]] gpu::Device::Image measureTiles(const Frame& frame, graphics::Shader& program, float intensity, float bounded, int side);
 
     graphics::Device& device;
     std::optional<graphics::Shader> shader;
     Options options;
-    std::vector<Tiles> tiles;
 };
 
 void MotionBlur3D::Options::check() const {
@@ -79,40 +65,19 @@ void MotionBlur3D::Options::check() const {
     }
 }
 
-// A slot keeps its images while the motion image, the side of its tiles and its count of views stay.
-MotionBlur3D::State::Tiles& MotionBlur3D::State::prepareTiles(std::size_t view, int width, int height, int side, int views) {
-    if (view >= tiles.size()) {
-        tiles.resize(view + 1);
-    }
-
-    Tiles& kept = tiles[view];
-    const int columns = (width + side - 1) / side;
-    if (kept.images[0].isValid() && kept.columns == columns && kept.height == height && kept.side == side && kept.views == views) {
-        return kept;
-    }
-
-    kept.columns = columns;
-    kept.height = height;
-    kept.side = side;
-    kept.views = views;
-    const int rows = (height + side - 1) / side;
-    const gpu::Device::TextureType type = views > 1 ? gpu::Device::TextureType::Array : gpu::Device::TextureType::Flat;
-    for (std::size_t index = 0; index < kept.images.size(); ++index) {
-        kept.images[index] = device.makeImage({.type = type, .width = columns, .height = index == kAcrossImage ? height : rows, .layers = views, .format = kTilesFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-motion3d-tiles"});
-    }
-
-    return kept;
-}
-
 // The tiles take the motion image in two passes, first across and then down, so they read each of its pixels once whatever their side, and a third pass gives each tile what moves in the tiles around it.
 gpu::Device::Image MotionBlur3D::State::measureTiles(const Frame& frame, graphics::Shader& program, float intensity, float bounded, int side) {
     const std::array<float, 4>& size = frame.eyes.front().reconstruction.size;
     const int width = static_cast<int>(size[0]);
     const int height = static_cast<int>(size[1]);
     const int views = CameraEffect3D::getViews(frame);
-    const Tiles& kept = prepareTiles(frame.view, width, height, side, views);
+    const int columns = (width + side - 1) / side;
     const int rows = (height + side - 1) / side;
-    const auto lastColumn = static_cast<float>(kept.columns - 1);
+    const EffectImages3D::Shape tiles{.width = columns, .height = rows, .eyes = views, .format = kTilesFormat};
+    const gpu::Device::Image acrossImage = frame.images.get("across", {.width = columns, .height = height, .eyes = views, .format = kTilesFormat}).image;
+    const gpu::Device::Image downImage = frame.images.get("down", tiles).image;
+    const gpu::Device::Image spreadImage = frame.images.get("spread", tiles).image;
+    const auto lastColumn = static_cast<float>(columns - 1);
     const std::array<TilesBlock, 2> blocks{{
         {.settings = {intensity, bounded, static_cast<float>(side), 0.0F}, .motion = {static_cast<float>(frame.width) / size[0], static_cast<float>(frame.height) / size[1], size[0] - 1.0F, size[1] - 1.0F}},
         {.settings = {intensity, bounded, static_cast<float>(side), 1.0F}, .motion = {1.0F, 1.0F, lastColumn, size[1] - 1.0F}},
@@ -122,19 +87,19 @@ gpu::Device::Image MotionBlur3D::State::measureTiles(const Frame& frame, graphic
     gpu::Device::Bindings bindings;
     bindings.textures[0] = frame.motion;
     bindings.samplers[0] = device.getSampler({.filter = graphics::Texture::Filter::Nearest, .mipmaps = false});
-    const gpu::Device::ColorAttachment across{.image = kept.images[kAcrossImage].get(), .load = gpu::Device::Load::DontCare};
-    ScreenPass3D::draw(device, frame.composer, across, kept.columns, height, measuring, bindings, std::as_bytes(std::span(&blocks[0], 1)), "haylen-motion3d-across-pass", views);
+    const gpu::Device::ColorAttachment across{.image = acrossImage, .load = gpu::Device::Load::DontCare};
+    ScreenPass3D::draw(device, frame.composer, across, columns, height, measuring, bindings, std::as_bytes(std::span(&blocks[0], 1)), "haylen-motion3d-across-pass", views);
 
-    bindings.textures[0] = kept.images[kAcrossImage].get();
-    const gpu::Device::ColorAttachment down{.image = kept.images[kDownImage].get(), .load = gpu::Device::Load::DontCare};
-    ScreenPass3D::draw(device, frame.composer, down, kept.columns, rows, measuring, bindings, std::as_bytes(std::span(&blocks[1], 1)), "haylen-motion3d-down-pass", views);
+    bindings.textures[0] = acrossImage;
+    const gpu::Device::ColorAttachment down{.image = downImage, .load = gpu::Device::Load::DontCare};
+    ScreenPass3D::draw(device, frame.composer, down, columns, rows, measuring, bindings, std::as_bytes(std::span(&blocks[1], 1)), "haylen-motion3d-down-pass", views);
 
     const SpreadBlock spread{.settings = {lastColumn, static_cast<float>(rows - 1), 0.0F, 0.0F}};
-    bindings.textures[0] = kept.images[kDownImage].get();
-    const gpu::Device::ColorAttachment around{.image = kept.images[kSpreadImage].get(), .load = gpu::Device::Load::DontCare};
+    bindings.textures[0] = downImage;
+    const gpu::Device::ColorAttachment around{.image = spreadImage, .load = gpu::Device::Load::DontCare};
     const gpu::Device::Pipeline spreading = ScreenPass3D::getPipeline(frame.composer, program, "motion3d_spread", {}, kTilesFormat, gpu::Device::ColorMask::All, views);
-    ScreenPass3D::draw(device, frame.composer, around, kept.columns, rows, spreading, bindings, std::as_bytes(std::span(&spread, 1)), "haylen-motion3d-spread-pass", views);
-    return kept.images[kSpreadImage].get();
+    ScreenPass3D::draw(device, frame.composer, around, columns, rows, spreading, bindings, std::as_bytes(std::span(&spread, 1)), "haylen-motion3d-spread-pass", views);
+    return spreadImage;
 }
 
 MotionBlur3D::MotionBlur3D(graphics::Device& device) : MotionBlur3D(device, Options{}) {}

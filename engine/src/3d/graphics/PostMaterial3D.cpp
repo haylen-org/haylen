@@ -116,7 +116,7 @@ PostMaterial3D::Result PostMaterial3D::draw(const Frame& frame, const graphics::
     const std::array<MaterialPasses3D::ViewImage, 3> images{{{.slot = MaterialPasses3D::kDepthSlot, .image = frame.depth}, {.slot = MaterialPasses3D::kNormalsSlot, .image = frame.normals}, {.slot = MaterialPasses3D::kMotionSlot, .image = frame.motion}}};
     const MaterialPasses3D::Frame drawing{
         .composer = frame.composer,
-        .view = frame.view,
+        .passImages = frame.images,
         .width = frame.width,
         .height = frame.height,
         .format = frame.format,

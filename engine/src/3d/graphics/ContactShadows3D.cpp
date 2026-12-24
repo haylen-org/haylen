@@ -16,22 +16,13 @@
 #include "3d/graphics/TilePlace3D.hpp"
 #include "haylen/3d/graphics/Denoiser3D.hpp"
 #include "haylen/graphics/Device.hpp"
-#include "haylen/graphics/GpuObject.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/Texture.hpp"
 
 namespace haylen::graphics3d {
 
-// The programs of the effect, its denoiser and the image of the shares of light that it keeps for each slot of a view.
+// The programs of the effect and its denoiser.
 struct ContactShadows3D::State {
-    // The image of the shares of a view, an array of a layer for each eye of a view of two eyes, which keeps its size and count of views while the view does.
-    struct Shares {
-        graphics::GpuObject<gpu::Device::Image> image;
-        int width = 0;
-        int height = 0;
-        int views = 0;
-    };
-
     // The block of both programs, laid out under the std140 rules, whose rows `contact3d.glsl` describes.
     struct Block {
         ViewEffect3D::Reconstruction reconstruction;
@@ -67,7 +58,6 @@ struct ContactShadows3D::State {
 
     void loadShader(const Shaders3D& shaders);
     [[nodiscard]] bool gathers() const noexcept;
-    [[nodiscard]] const Shares& prepareShares(std::size_t view, int width, int height, int views);
     [[nodiscard]] gpu::Device::Pipeline getPipeline(graphics::FrameComposer& composer, std::size_t program, gpu::Device::PixelFormat format, gpu::Device::ColorMask mask, int views);
     [[nodiscard]] static std::array<float, 4> placeLight(const ContactLight& light, const math::Mat4& turn);
     [[nodiscard]] static StereoBlock makeStereoBlock(const Block& block, std::span<const ViewEffect3D::Eye> eyes, std::span<const ContactLight> lights);
@@ -76,7 +66,6 @@ struct ContactShadows3D::State {
     std::optional<graphics::Shader> shader;
     std::optional<Denoiser3D> denoiser;
     Options options;
-    std::vector<Shares> shares;
     // The names of the variants of the programs, for one view and for two, which the effect finds the first time a view of that count draws.
     std::array<std::array<std::string, kFeatures.size()>, 2> programs;
 };
@@ -108,26 +97,6 @@ void ContactShadows3D::State::loadShader(const Shaders3D& shaders) {
 bool ContactShadows3D::State::gathers() const noexcept {
     const gpu::Device::FormatSupport& support = device.getGpu().getCapabilities().getFormat(kLightFormat);
     return support.render && support.filter;
-}
-
-// A view of two eyes keeps a layer of the image of shares for each eye.
-const ContactShadows3D::State::Shares& ContactShadows3D::State::prepareShares(std::size_t view, int width, int height, int views) {
-    if (view >= shares.size()) {
-        shares.resize(view + 1);
-    }
-
-    Shares& slot = shares[view];
-    if (slot.image.isValid() && slot.width == width && slot.height == height && slot.views == views) {
-        return slot;
-    }
-
-    const gpu::Device::PixelFormat format = gathers() ? kLightFormat : kOcclusionFormat;
-    const gpu::Device::TextureType type = views > 1 ? gpu::Device::TextureType::Array : gpu::Device::TextureType::Flat;
-    slot.image = device.makeImage({.type = type, .width = width, .height = height, .layers = views, .format = format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-contact3d"});
-    slot.width = width;
-    slot.height = height;
-    slot.views = views;
-    return slot;
 }
 
 gpu::Device::Pipeline ContactShadows3D::State::getPipeline(graphics::FrameComposer& composer, std::size_t program, gpu::Device::PixelFormat format, gpu::Device::ColorMask mask, int views) {
@@ -223,7 +192,8 @@ bool ContactShadows3D::render(const Surfaces& surfaces) {
     State& current = *state;
     current.loadShader(surfaces.shaders);
     const int views = static_cast<int>(surfaces.eyes.size());
-    const State::Shares& image = current.prepareShares(surfaces.view, surfaces.width, surfaces.height, views);
+    const gpu::Device::PixelFormat format = current.gathers() ? kLightFormat : kOcclusionFormat;
+    const gpu::Device::Image shares = surfaces.images.get("shares", {.width = surfaces.width, .height = surfaces.height, .eyes = views, .format = format}).image;
     const bool gathers = current.gathers() && surfaces.motion.isValid();
     const ViewEffect3D::Eye& first = surfaces.eyes.front();
     const std::array<float, 16>& view = first.viewMatrix.values;
@@ -247,7 +217,6 @@ bool ContactShadows3D::render(const Surfaces& surfaces) {
     const State::StereoBlock stereo = views > 1 ? State::makeStereoBlock(block, surfaces.eyes, lights) : State::StereoBlock{};
     const std::span<const std::byte> settings = views > 1 ? std::as_bytes(std::span(&stereo, 1)) : std::as_bytes(std::span(&block, 1));
 
-    const gpu::Device::PixelFormat format = current.gathers() ? kLightFormat : kOcclusionFormat;
     const gpu::Device::Sampler nearest = current.device.getSampler({.filter = graphics::Texture::Filter::Nearest});
     gpu::Device::Bindings march;
     march.textures[State::kDepthSlot] = surfaces.depth;
@@ -258,13 +227,13 @@ bool ContactShadows3D::render(const Surfaces& surfaces) {
         current.denoiser.emplace(current.device, kLightFormat, Denoiser3D::Options{.history = current.options.history, .spatialPasses = 0});
     }
 
-    const gpu::Device::ColorAttachment marched{.image = image.image.get(), .load = gpu::Device::Load::DontCare};
+    const gpu::Device::ColorAttachment marched{.image = shares, .load = gpu::Device::Load::DontCare};
     const gpu::Device::Pipeline marching = current.getPipeline(surfaces.composer, 0, format, gpu::Device::ColorMask::All, views);
     if (!gathers || !current.denoiser->keeps(surfaces)) {
         ScreenPass3D::draw(current.device, surfaces.composer, marched, surfaces.width, surfaces.height, marching, march, settings, "haylen-contact3d-pass", views);
     }
 
-    gpu::Device::Image result = image.image.get();
+    gpu::Device::Image result = shares;
     if (gathers) {
         result = current.denoiser->denoise(surfaces, result, surfaces.width, surfaces.height);
     }

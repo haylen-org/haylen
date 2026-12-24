@@ -15,31 +15,10 @@
 
 namespace haylen::graphics3d {
 
-ScreenTrace3D::ScreenTrace3D(graphics::Device& graphics, Source origin, bool spreads, const Denoiser3D::Options& denoising) : device(graphics), source(origin), indirect(spreads), denoiser(graphics, ViewEffect3D::kLightFormat, denoising) {}
+ScreenTrace3D::ScreenTrace3D(graphics::Device& graphics, Source origin, bool spreads, const Denoiser3D::Options& denoising) : device(graphics), source(origin), indirect(spreads), denoiser(graphics, ViewEffect3D::kLightFormat, denoising, spreads ? "indirect" : "reflections") {}
 
 void ScreenTrace3D::setDenoising(const Denoiser3D::Options& value) {
     denoiser.setOptions(value);
-}
-
-// The image of half the size covers every pixel of the view, so a view of an odd size takes one more row or column, and a view of two eyes keeps a layer of it for each eye.
-const ScreenTrace3D::Half& ScreenTrace3D::prepareHalf(std::size_t view, int width, int height, int views) {
-    if (view >= halves.size()) {
-        halves.resize(view + 1);
-    }
-
-    Half& half = halves[view];
-    const int halfWidth = (width + 1) / 2;
-    const int halfHeight = (height + 1) / 2;
-    if (half.image.isValid() && half.width == halfWidth && half.height == halfHeight && half.views == views) {
-        return half;
-    }
-
-    const gpu::Device::TextureType type = views > 1 ? gpu::Device::TextureType::Array : gpu::Device::TextureType::Flat;
-    half.image = device.makeImage({.type = type, .width = halfWidth, .height = halfHeight, .layers = views, .format = ViewEffect3D::kLightFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-reflection3d-half"});
-    half.width = halfWidth;
-    half.height = halfHeight;
-    half.views = views;
-    return half;
 }
 
 std::span<const std::string_view> ScreenTrace3D::getFeatures(Program program) noexcept {
@@ -142,7 +121,9 @@ bool ScreenTrace3D::render(const ViewEffect3D::Surfaces& surfaces, const Setting
         denoiser.restart();
     }
 
-    const Half& half = prepareHalf(surfaces.view, surfaces.width, surfaces.height, views);
+    // The image of half the size covers every pixel of the view, so a view of an odd size takes one more row or column.
+    const EffectImages3D::Shape half{.width = (surfaces.width + 1) / 2, .height = (surfaces.height + 1) / 2, .eyes = views, .format = ViewEffect3D::kLightFormat};
+    const gpu::Device::Image halfImage = surfaces.images.get(indirect ? "indirect-half" : "reflections-half", half).image;
     const ViewEffect3D::Eye& first = surfaces.eyes.front();
     const std::array<float, 16>& view = first.viewMatrix.values;
     const bool turns = surfaces.motion.isValid();
@@ -177,12 +158,12 @@ bool ScreenTrace3D::render(const ViewEffect3D::Surfaces& surfaces, const Setting
         trace.samplers[kPreviousSlot] = device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
     }
 
-    const gpu::Device::ColorAttachment rays{.image = half.image.get(), .load = gpu::Device::Load::DontCare};
+    const gpu::Device::ColorAttachment rays{.image = halfImage, .load = gpu::Device::Load::DontCare};
     if (!denoiser.keeps(surfaces)) {
         ScreenPass3D::drawUniforms(device, surfaces.composer, rays, half.width, half.height, getPipeline(surfaces.composer, getGathering(), views), trace, std::span(blocks).first(blockCount), "haylen-reflection3d-pass", views);
     }
 
-    const gpu::Device::Image denoised = denoiser.denoise(surfaces, half.image.get(), half.width, half.height);
+    const gpu::Device::Image denoised = denoiser.denoise(surfaces, halfImage, half.width, half.height);
     gpu::Device::Bindings upsample;
     upsample.textures[kDepthSlot] = surfaces.depth;
     upsample.samplers[kDepthSlot] = nearest;

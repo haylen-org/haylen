@@ -2,7 +2,6 @@
 
 #include <array>
 #include <cmath>
-#include <cstdint>
 #include <format>
 #include <optional>
 #include <span>
@@ -15,23 +14,13 @@
 #include "3d/graphics/TilePlace3D.hpp"
 #include "haylen/3d/graphics/Denoiser3D.hpp"
 #include "haylen/graphics/Device.hpp"
-#include "haylen/graphics/GpuObject.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/Texture.hpp"
 
 namespace haylen::graphics3d {
 
-// The programs and pipelines of the effect, the denoiser of the horizons and the image of half the size that it keeps for each slot of a view.
+// The programs and pipelines of the effect and the denoiser of the horizons.
 struct AmbientOcclusion3D::State {
-    // The image of half the size of a view, an array of a layer for each eye of a view of two eyes, which keeps its size, format and count of views while the view and the method do.
-    struct Half {
-        graphics::GpuObject<gpu::Device::Image> image;
-        int width = 0;
-        int height = 0;
-        int views = 0;
-        gpu::Device::PixelFormat format = gpu::Device::PixelFormat::Rgba8;
-    };
-
     // The block of the programs, laid out under the std140 rules: the numbers that place the pixels of the view, the rows of the turn of the world into the space of the camera, the settings, the size of the image of half the size and the frame that turns the slices of the horizons.
     struct Block {
         ViewEffect3D::Reconstruction reconstruction;
@@ -70,7 +59,6 @@ struct AmbientOcclusion3D::State {
     State(graphics::Device& graphics, const Options& settings);
 
     void loadShader(const Shaders3D& shaders);
-    [[nodiscard]] const Half& prepareHalf(std::size_t view, int width, int height, int views, gpu::Device::PixelFormat format);
     [[nodiscard]] gpu::Device::Pipeline getPipeline(graphics::FrameComposer& composer, std::size_t program, gpu::Device::PixelFormat format, gpu::Device::ColorMask mask, int views);
     [[nodiscard]] Denoiser3D& getDenoiser();
     [[nodiscard]] static StereoBlock makeStereoBlock(const Block& block, std::span<const ViewEffect3D::Eye> eyes);
@@ -79,7 +67,6 @@ struct AmbientOcclusion3D::State {
     std::optional<graphics::Shader> shader;
     std::optional<Denoiser3D> denoiser;
     Options options;
-    std::vector<Half> halves;
 
     // The names of the variants of the programs, for one view and for two, which the effect finds the first time a view of that count draws.
     std::array<std::array<std::string, kFeatures.size()>, 2> programs;
@@ -111,28 +98,6 @@ void AmbientOcclusion3D::Options::check() const {
     }
 
     Denoiser3D::Options{.history = history}.check();
-}
-
-// The image of half the size covers every pixel of the view, so a view of an odd size takes one more row or column, and a view of two eyes keeps a layer of it for each eye.
-const AmbientOcclusion3D::State::Half& AmbientOcclusion3D::State::prepareHalf(std::size_t view, int width, int height, int views, gpu::Device::PixelFormat format) {
-    if (view >= halves.size()) {
-        halves.resize(view + 1);
-    }
-
-    Half& half = halves[view];
-    const int halfWidth = (width + 1) / 2;
-    const int halfHeight = (height + 1) / 2;
-    if (half.image.isValid() && half.width == halfWidth && half.height == halfHeight && half.views == views && half.format == format) {
-        return half;
-    }
-
-    const gpu::Device::TextureType type = views > 1 ? gpu::Device::TextureType::Array : gpu::Device::TextureType::Flat;
-    half.image = device.makeImage({.type = type, .width = halfWidth, .height = halfHeight, .layers = views, .format = format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-occlusion3d-half"});
-    half.width = halfWidth;
-    half.height = halfHeight;
-    half.views = views;
-    half.format = format;
-    return half;
 }
 
 gpu::Device::Pipeline AmbientOcclusion3D::State::getPipeline(graphics::FrameComposer& composer, std::size_t program, gpu::Device::PixelFormat format, gpu::Device::ColorMask mask, int views) {
@@ -232,9 +197,11 @@ bool AmbientOcclusion3D::render(const Surfaces& surfaces) {
     current.loadShader(surfaces.shaders);
     const Method method = getMethod(surfaces.tier, current.device.getGpu().getCapabilities());
     const bool horizons = method == Method::Horizons;
-    const gpu::Device::PixelFormat halfFormat = horizons ? kLightFormat : kOcclusionFormat;
     const int views = static_cast<int>(surfaces.eyes.size());
-    const State::Half& half = current.prepareHalf(surfaces.view, surfaces.width, surfaces.height, views, halfFormat);
+
+    // The image of half the size covers every pixel of the view, so a view of an odd size takes one more row or column.
+    const EffectImages3D::Shape half{.width = (surfaces.width + 1) / 2, .height = (surfaces.height + 1) / 2, .eyes = views, .format = horizons ? kLightFormat : kOcclusionFormat};
+    const gpu::Device::Image halfImage = surfaces.images.get("half", half).image;
     const Options& options = current.options;
     const ViewEffect3D::Eye& first = surfaces.eyes.front();
     const std::array<float, 16>& view = first.viewMatrix.values;
@@ -262,12 +229,12 @@ bool AmbientOcclusion3D::render(const Surfaces& surfaces) {
     measure.textures[State::kNormalsSlot] = surfaces.normals;
     measure.samplers[State::kNormalsSlot] = nearest;
     const std::size_t program = horizons ? State::kHorizonsProgram : State::kHemisphereProgram;
-    const gpu::Device::ColorAttachment measured{.image = half.image.get(), .load = gpu::Device::Load::DontCare};
+    const gpu::Device::ColorAttachment measured{.image = halfImage, .load = gpu::Device::Load::DontCare};
     if (!horizons || !current.getDenoiser().keeps(surfaces)) {
         ScreenPass3D::draw(current.device, surfaces.composer, measured, half.width, half.height, current.getPipeline(surfaces.composer, program, half.format, gpu::Device::ColorMask::All, views), measure, settings, "haylen-occlusion3d-pass", views);
     }
 
-    gpu::Device::Image blurred = half.image.get();
+    gpu::Device::Image blurred = halfImage;
     if (horizons) {
         blurred = current.getDenoiser().denoise(surfaces, blurred, half.width, half.height);
     }
