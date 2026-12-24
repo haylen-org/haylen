@@ -141,18 +141,12 @@ float dof3d_blur(ivec2 texel, float row) {
 @end
 
 @block dof3d_aperture
-// The share of the radius that the light reaches at an angle through an aperture of straight blades, all of it through a round one, whose blades are 0.
-float dof3d_shape(float angle, float blades) {
-    if (blades < 2.5) {
-        return 1.0;
-    }
+// The gather looks up the texels of a square grid whose lines lie a whole count of texels apart, the finest one that holds the radius of a blur in this many cells. The fill then spreads each lookup over the cells around it, whose shares add up to 1 everywhere, so a bright light opens into one even disc at every radius.
+const float kCells = 6.5;
 
-    float side = 6.28318531 / blades;
-    return cos(side * 0.5) / cos(mod(angle, side) - side * 0.5);
+float dof3d_stride(float blur) {
+    return max(ceil(blur / kCells - 0.001), 1.0);
 }
-
-// The share of the radius of the blur that the last program of the gather spreads its lookups over, which the lookups of the first leave free at the rim.
-const float kFill = 0.17;
 @end
 
 @fs dof3d_coc_fs
@@ -210,85 +204,143 @@ layout(location=1) out vec4 frag_front;
 
 @include_block dof3d_aperture
 
-// The rings of lookups, of which each has 8 more than the one inside it, and the small ring that shares the weight of the middle, which finds what a little blur in front of the focus spreads.
-const int kRings = 3;
-const float kInner = 0.12;
-const float kInnerWeight = 1.0 / 9.0;
+// The aperture: the way from its middle to the middle of a side as a share of its radius, and its area over the square of that way, which for a round one is the area of a circle of radius 1.
+vec2 dof3d_measure_aperture() {
+    float blades = settings.w;
+    float half_side = 3.14159265 / max(blades, 3.0);
+    return blades < 2.5 ? vec2(1.0, 3.14159265) : vec2(cos(half_side), blades * tan(half_side));
+}
 
-// The light in front of the focus with its weight, the largest of its blurs, and the light behind it with its weight.
+// How far an offset lies from the middle of an aperture of straight blades along the way to the side that it points at, or from the middle of a round one.
+float dof3d_way(vec2 offset) {
+    float size = length(offset);
+    if (settings.w < 2.5 || size == 0.0) {
+        return size;
+    }
+
+    float side = 6.28318531 / settings.w;
+    return size * cos(mod(atan(offset.y, offset.x), side) - side * 0.5);
+}
+
+// The share of a cell that lies inside an aperture whose sides are so far from its middle.
+float dof3d_cover(float side, float way, float cell) {
+    return clamp((side - way) / cell + 0.5, 0.0, 1.0);
+}
+
+// The light in front of the focus with its weight, the largest of its blurs, the light behind it with its weight, and the weight of the whole disc.
 vec4 front_light;
 float front_blur;
 vec4 back_light;
+float disc_weight;
 
-float dof3d_reaches(float blur, float radius) {
-    return clamp(blur - radius + 1.0, 0.0, 1.0) * clamp(blur, 0.0, 1.0);
+vec4 dof3d_look(vec2 offset) {
+    return textureLod(haylen_layer_sampler(coc_image, coc_sampler), haylen_layer_point((gl_FragCoord.xy + offset) * settings.xy), 0.0);
 }
 
-// Takes the light of a lookup: in front of the focus where its blur reaches the pixel, and behind it where its blur reaches the pixel too, so a sharp surface gives none, or for a pixel in front of the focus wherever the lookup lies behind that front.
-void dof3d_take(float blur, float angle, float radius, float weight) {
-    float away = radius * (1.0 - kFill) * dof3d_shape(angle, settings.w);
-    vec4 other = textureLod(haylen_layer_sampler(coc_image, coc_sampler), haylen_layer_point((gl_FragCoord.xy + vec2(cos(angle), sin(angle)) * away) * settings.xy), 0.0);
-    float front = dof3d_reaches(-other.a, radius) * weight;
-    front_light += vec4(other.rgb, 1.0) * front;
-    front_blur = front > 0.0 ? max(front_blur, -other.a) : front_blur;
-
-    float back = blur < -0.5 ? step(-0.5, other.a) : dof3d_reaches(other.a, radius);
-    back_light += vec4(other.rgb, 1.0) * back * weight;
+void dof3d_take_front(vec4 other, float weight) {
+    front_light += vec4(other.rgb, 1.0) * weight;
+    front_blur = weight > 0.0 ? max(front_blur, -other.a) : front_blur;
 }
 
-void dof3d_take_rings(float blur, float radius) {
-    for (int ring = 1; ring <= kRings; ++ring) {
-        int count = ring * 8;
-        for (int index = 0; index < count; ++index) {
-            dof3d_take(blur, 6.28318531 * float(index) / float(count), radius * float(ring) / float(kRings), 1.0);
+// A blur below the cells of the grid would spread between its lines, so its share of the middle cell goes to nine lookups inside that cell.
+float dof3d_share_inside(float side, float stride) {
+    return stride > 1.5 ? clamp(2.0 - side * 2.0 / stride, 0.0, 1.0) : 0.0;
+}
+
+float dof3d_inner_stride(float stride) {
+    return max(floor(stride / 3.0 + 0.5), 1.0);
+}
+
+// Takes the light of the grid over the radius: in front of the focus where the blur of a lookup reaches the pixel, and behind it, over the radius of its own, where the blur reaches the pixel too, so a sharp surface gives none, or for a pixel in front of the focus wherever the lookup lies behind that front.
+void dof3d_take_grid(float blur, float radius, float back_radius, float stride, float apothem) {
+    int side = int(radius / stride + 0.5 / apothem);
+    for (int y = -side; y <= side; ++y) {
+        for (int x = -side; x <= side; ++x) {
+            vec2 offset = vec2(float(x), float(y)) * stride;
+            float way = dof3d_way(offset);
+            float inside = dof3d_cover(radius * apothem, way, stride);
+            if (inside == 0.0) {
+                continue;
+            }
+
+            vec4 other = dof3d_look(offset);
+            float reached = min(dof3d_cover(-other.a * apothem, way, stride), inside) * clamp(-other.a, 0.0, 1.0);
+            reached *= way == 0.0 ? 1.0 - dof3d_share_inside(-other.a * apothem, stride) : 1.0;
+            dof3d_take_front(other, reached);
+            disc_weight += inside;
+
+            float back = blur < -0.5 ? step(-0.5, other.a) : dof3d_cover(other.a * apothem, way, stride) * clamp(other.a, 0.0, 1.0);
+            back_light += vec4(other.rgb, 1.0) * min(back, dof3d_cover(back_radius * apothem, way, stride));
         }
     }
 }
 
-// The share of the weight of all lookups that a blur reaches.
-float dof3d_expected(float blur, float radius) {
-    float sum = kInnerWeight + 8.0 * kInnerWeight * clamp(blur - kInner * radius + 1.0, 0.0, 1.0);
-    for (int ring = 1; ring <= kRings; ++ring) {
-        sum += float(ring * 8) * clamp(blur - radius * float(ring) / float(kRings) + 1.0, 0.0, 1.0);
+void dof3d_take_inside(float stride, float apothem) {
+    float inner = dof3d_inner_stride(stride);
+    for (int index = 0; index < 9; ++index) {
+        vec2 offset = vec2(float(index % 3 - 1), float(index / 3 - 1)) * inner;
+        vec4 other = dof3d_look(offset);
+        float side = -other.a * apothem;
+        dof3d_take_front(other, dof3d_cover(side, dof3d_way(offset), inner) * clamp(-other.a, 0.0, 1.0) * dof3d_share_inside(side, stride) / 9.0);
     }
-    return sum;
+}
+
+// The weight of the lookups that a blur reaches, from the area of its disc in cells.
+float dof3d_expected(float side, float stride, float area) {
+    float cells = side / stride;
+    float weight = area * (cells * cells + 1.0 / 12.0);
+    if (stride < 1.5) {
+        return weight;
+    }
+
+    float inner = side / dof3d_inner_stride(stride);
+    return min(area * (inner * inner + 1.0 / 12.0) / 9.0, 1.0) + max(weight - 1.0, 0.0);
 }
 
 void main() {
-    vec4 center = textureLod(haylen_layer_sampler(coc_image, coc_sampler), haylen_layer_point(gl_FragCoord.xy * settings.xy), 0.0);
+    vec4 center = dof3d_look(vec2(0.0));
     float most = settings.z;
     float own = abs(center.a);
+    vec2 aperture = dof3d_measure_aperture();
+    float stride = dof3d_stride(most);
+    float own_stride = dof3d_stride(own);
 
     // The lookups over the most blur find everything in front of the focus that spreads over the pixel. The light of the pixel itself counts behind the front only where nothing else does.
     front_light = vec4(0.0);
     front_blur = max(-center.a, 0.0);
     back_light = vec4(center.rgb, 1.0) * 1e-4;
-    dof3d_take(center.a, 0.0, 0.0, kInnerWeight);
-    for (int index = 0; index < 8; ++index) {
-        dof3d_take(center.a, 0.78539816 * float(index), most * kInner, kInnerWeight);
+    disc_weight = 0.0;
+    dof3d_take_grid(center.a, most, own > 0.5 ? own : most, stride, aperture.x);
+    if (stride > 1.5) {
+        dof3d_take_inside(stride, aperture.x);
     }
-    dof3d_take_rings(center.a, most);
-    float covered = clamp(front_light.a / dof3d_expected(front_blur, most), 0.0, 1.0);
+    float covered = clamp(front_light.a / dof3d_expected(front_blur * aperture.x, stride, aperture.y), 0.0, 1.0);
     vec4 front = vec4(front_light.rgb / max(front_light.a, 1e-4), 1.0) * covered;
-    float reach = max(own, front_blur);
 
-    // A pixel of a smaller blur gathers over its own disc, which the lookups over the most blur would find only a few points of.
-    if (own > 0.5 && own < most * 0.95) {
+    // The cells that the fill spreads the light over: those of the grid that found it, or of the blur of a front that is smaller. A sharp pixel that found no front takes the widest, so it still shows the small bright lights in front that only the grids of its neighbors met.
+    float spread = own > 0.5 ? own_stride : stride;
+    if (front_blur > 0.0) {
+        spread = max(own > 0.5 ? own_stride : 1.0, clamp(front_blur, 1.0, stride));
+    }
+
+    // A pixel of a smaller blur gathers over a finer grid of its own disc.
+    if (own > 0.5 && own_stride < stride) {
         float share = center.a < 0.0 ? clamp((own / front_blur - 0.6) / 0.3, 0.0, 1.0) : 0.0;
         front_light = vec4(0.0);
         back_light = vec4(center.rgb, 1.0) * 1e-4;
-        dof3d_take(center.a, 0.0, 0.0, 1.0);
-        dof3d_take_rings(center.a, own);
-        front = mix(front, front_light / float(1 + 4 * kRings * (kRings + 1)), share);
+        disc_weight = 0.0;
+        dof3d_take_grid(center.a, own, own, own_stride, aperture.x);
+        front = mix(front, front_light / disc_weight, share);
+        spread = mix(spread, own_stride, share);
     }
-    frag_back = vec4(back_light.rgb / back_light.a, reach);
+    frag_back = vec4(back_light.rgb / back_light.a, spread);
     frag_front = front;
 }
 @end
 
 @fs dof3d_fill_fs
 @include_block haylen_stereo3d
-// The settings of the gather. A small disc of 8 lookups around each pixel, a share of the blur that reaches it, joins the points that the gather leaves of a bright light into an even disc, with a ring of 8 more inside it where that disc is wider than 2 pixels, whose points lie farther apart.
+// The settings of the gather. Each pixel spreads what the gathers around it found over the cells of their grid, whose shares fall off from the middle of a cell to the middle of the next, with lookups between two texels that each take both by their shares.
 layout(binding=0) uniform dof3d_fill_params {
     vec4 settings;
 };
@@ -300,23 +352,36 @@ layout(binding=1) uniform sampler front_sampler;
 layout(location=0) out vec4 frag_back;
 layout(location=1) out vec4 frag_front;
 
-@include_block dof3d_aperture
+// The most lookups along a side of the cells, past which they lie farther apart than two texels.
+const float kMostLookups = 6.0;
 
+// The place of a lookup along an axis, in texels from the pixel, and its share.
+vec2 dof3d_place(int index, float count, float unit) {
+    float first = float(index) * 2.0 - count;
+    vec2 shares = 1.0 - abs(vec2(first, first + 1.0)) / count;
+    float share = shares.x + shares.y;
+    return vec2((first + shares.y / share) * unit, share / count);
+}
+
+// A front reaches the pixel only from as far as the cells that found it, so the edge of a small blur stays in its place.
 void main() {
-    vec4 back = textureLod(haylen_layer_sampler(back_image, back_sampler), haylen_layer_point(gl_FragCoord.xy * settings.xy), 0.0);
-    vec4 front = textureLod(haylen_layer_sampler(front_image, front_sampler), haylen_layer_point(gl_FragCoord.xy * settings.xy), 0.0);
-    float reach = back.a * kFill;
-    int count = reach > 2.0 ? 16 : 8;
-    for (int index = 0; index < count; ++index) {
-        bool inside = index >= 8;
-        float angle = 0.78539816 * (float(index) + (inside ? 0.0 : 0.5));
-        float away = reach * (inside ? 0.55 : 1.0) * dof3d_shape(angle, settings.w);
-        vec2 place = (gl_FragCoord.xy + vec2(cos(angle), sin(angle)) * away) * settings.xy;
-        back += textureLod(haylen_layer_sampler(back_image, back_sampler), haylen_layer_point(place), 0.0);
-        front += textureLod(haylen_layer_sampler(front_image, front_sampler), haylen_layer_point(place), 0.0);
+    float spread = textureLod(haylen_layer_sampler(back_image, back_sampler), haylen_layer_point(gl_FragCoord.xy * settings.xy), 0.0).a;
+    float count = clamp(ceil(spread - 0.001), 1.0, kMostLookups);
+    float unit = spread / count;
+    frag_back = vec4(0.0);
+    frag_front = vec4(0.0);
+    for (int y = 0; y < int(count); ++y) {
+        vec2 row = dof3d_place(y, count, unit);
+        for (int x = 0; x < int(count); ++x) {
+            vec2 column = dof3d_place(x, count, unit);
+            vec2 place = (gl_FragCoord.xy + vec2(column.x, row.x)) * settings.xy;
+            vec4 back = textureLod(haylen_layer_sampler(back_image, back_sampler), haylen_layer_point(place), 0.0);
+            vec4 front = textureLod(haylen_layer_sampler(front_image, front_sampler), haylen_layer_point(place), 0.0);
+            float share = column.y * row.y;
+            frag_back += back * share;
+            frag_front += front * share * clamp(back.a - max(abs(column.x), abs(row.x)) + 1.0, 0.0, 1.0);
+        }
     }
-    frag_back = back / float(count + 1);
-    frag_front = front / float(count + 1);
 }
 @end
 
