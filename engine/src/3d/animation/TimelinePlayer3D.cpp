@@ -320,7 +320,7 @@ void TimelinePlayer3D::showClips(float time) {
             animator.crossfade(segment.clip, {.seconds = previousEnd - segment.start, .curve = segment.ease, .elapsed = time - segment.start, .time = clipTime, .from = previous->clip, .fromTime = findClipTime(*previous, binding.durations[index - 1], time)});
         } else {
             if (animator.getClip() != segment.clip || animator.isCrossfading()) {
-                animator.setClip(segment.clip);
+                animator.crossfade(segment.clip, {});
             }
             animator.setTime(clipTime);
         }

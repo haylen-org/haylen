@@ -184,7 +184,7 @@ class Animator3D final {
     // The name of the clip that plays, or that waits until the animator holds a clip of the name, which is empty when the animator plays nothing.
     [[nodiscard]] const std::string& getClip() const;
 
-    // Plays the clip of the name from its start, or from its end while the speed is negative, or stops for an empty name. Throws `std::invalid_argument` for a name that no clip of the animator has and for a clip that keys a property that a component of the subtree lacks or that takes no keys of its type, which leaves the animator as it was.
+    // Plays the clip of the name from its start, or from its end while the speed is negative, or stops for an empty name. The clip that the animator has already goes on as it plays, and `setTime` starts it over. Throws `std::invalid_argument` for a name that no clip of the animator has and for a clip that keys a property that a component of the subtree lacks or that takes no keys of its type, which leaves the animator as it was.
     void setClip(std::string_view name);
 
     // Plays the clip of the name while the clip that plays, or the clip that the crossfade names, fades out. Called again with the clips of the crossfade that goes on, it moves that crossfade to the times it names and allocates nothing, so a paused animator shows any moment between two clips. Throws `std::invalid_argument` for a name that no clip of the animator has, seconds that are not finite or below zero, elapsed seconds outside the fade and a time outside its clip, which leaves the animator as it was.

@@ -22,6 +22,10 @@ void ClipPlayer3D::setClip(std::shared_ptr<const Clip3D> value) {
         throw std::invalid_argument("A clip player needs a clip to play.");
     }
 
+    if (value == clip) {
+        return;
+    }
+
     clip = std::move(value);
     values.assign(clip->getValueCount(), 0.0F);
     cursors.assign(clip->getTracks().size(), 0);

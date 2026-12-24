@@ -54,7 +54,7 @@ class ClipPlayer2D final {
         return skeleton;
     }
 
-    // Plays another clip of the skeleton from its start, or from its end while the speed is negative. Throws `std::invalid_argument` for a clip the skeleton lacks.
+    // Plays another clip of the skeleton from its start, or from its end while the speed is negative. The clip that the player has already goes on as it plays, and `setTime` starts it over. Throws `std::invalid_argument` for a clip the skeleton lacks.
     void setClip(std::string_view name);
 
     // The time in the clip, from zero to its duration.

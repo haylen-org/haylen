@@ -23,7 +23,7 @@ class AnimatorGroup3D final {
     // The animators of the group, in the order they joined it.
     [[nodiscard]] std::span<const Animator3D> getAnimators();
 
-    // The clip that the group plays by name, or nothing until the group plays one. Setting it plays the clip from its start on every animator. Throws `std::invalid_argument` before any animator changes for a name that an animator of the group lacks.
+    // The clip that the group plays by name, or nothing until the group plays one. Setting another one plays that clip from its start on every animator, while the one that the group plays already goes on. Throws `std::invalid_argument` before any animator changes for a name that an animator of the group lacks.
     [[nodiscard]] const std::optional<std::string>& getClip() const noexcept {
         return clip;
     }

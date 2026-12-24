@@ -256,6 +256,7 @@ TEST_F(Animator3DTest, ControlsAGroupOfAnimatorsTogether) {
     // clang-format on
     fixture.frames(15);
     EXPECT_EQ(lua("group:add(other) return string.format('%d %.2f %.2f %s %s', #group.animators, other.time, group.time, tostring(group.paused), group.loop)"), "2 0.50 0.50 nil loop");
+    EXPECT_EQ(lua("group.clip = 'stride' other.clip = 'stride' return string.format('%.2f %.2f', other.time, group.time)"), "0.50 0.50");
     EXPECT_EQ(lua("group.paused = true return tostring(other.paused)"), "true");
     EXPECT_EQ(lua("local ok, message = pcall(function() group.clip = 'run' end) return message:match('An animator .*')"), "An animator of the group holds no clip named \"run\". Add the clip to every animator of the group first.");
     EXPECT_EQ(lua("group:remove(other) return #group.animators"), "1");

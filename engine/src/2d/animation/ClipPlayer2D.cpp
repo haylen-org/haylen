@@ -29,6 +29,10 @@ void ClipPlayer2D::setClip(std::string_view name) {
         throw std::invalid_argument("The skeleton has no clip \"" + std::string(name) + "\".");
     }
 
+    if (found == clip) {
+        return;
+    }
+
     clip = found;
     playhead.start(clip->duration);
 }

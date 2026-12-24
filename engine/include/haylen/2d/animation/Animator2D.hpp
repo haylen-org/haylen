@@ -140,7 +140,7 @@ class Animator2D final {
     // The name of the clip that plays, or that waits until the skeleton holds a clip of the name, which is empty when the animator plays nothing.
     [[nodiscard]] const std::string& getClip() const;
 
-    // Plays the clip of the name from its start, or from its end while the speed is negative, or stops for an empty name. Throws `std::invalid_argument` for an animator without a skeleton and a name that no clip of its skeleton has.
+    // Plays the clip of the name from its start, or from its end while the speed is negative, or stops for an empty name. The clip that the animator has already goes on as it plays, and `setTime` starts it over. Throws `std::invalid_argument` for an animator without a skeleton and a name that no clip of its skeleton has.
     void setClip(std::string_view name);
 
     // Whether a clip plays, and that clip, or null.

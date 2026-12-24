@@ -74,6 +74,17 @@ TEST_F(ClipPlayer3DTest, PausesWhereItStands) {
     EXPECT_EQ(reported, (std::vector<std::string>{"start", "middle"}));
 }
 
+// The clip that a player has already goes on as it plays, so an app that writes it in every frame never holds it at its start.
+TEST_F(ClipPlayer3DTest, GoesOnWhenItsClipIsSetAgain) {
+    ClipPlayer3D player(clip);
+    for (int frame = 0; frame < 3; ++frame) {
+        player.setClip(clip);
+        player.update(0.25F);
+    }
+
+    EXPECT_EQ(player.getTime(), 0.75F);
+}
+
 // A player that plays once stops at its end, reports the end once, and leaves it when its speed turns back.
 TEST_F(ClipPlayer3DTest, StopsAtTheEndOnce) {
     ClipPlayer3D player(clip, {.loop = animation::Loop::Once});

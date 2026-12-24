@@ -190,6 +190,9 @@ class AnimatorComponent2D final : public nodes::ComponentType {
         }
         void setClip(std::string value);
 
+        // Plays the clip of the name from its start, also the one that plays already.
+        void startClip(std::string value);
+
         // How the playing clip plays, or how the next clip starts while none plays, with the errors of `ClipPlayer2D`.
         [[nodiscard]] float getTime() const noexcept;
         void setTime(float value);
@@ -212,7 +215,7 @@ class AnimatorComponent2D final : public nodes::ComponentType {
         // Starts the clip that the animator names when its skeleton holds a clip of that name, or stops playing without one. It ends a crossfade.
         void start();
 
-        // Plays the clip of the name from its start, as `setClip` does, while the clip that played fades out as the fade says, or at once for zero seconds or no clip that played.
+        // Plays the clip of the name from its start, as `startClip` does, while the clip that played fades out as the fade says, or at once for zero seconds or no clip that played.
         void crossFade(std::string name, const animation::StateGraph::Fade& fade);
 
         // Gives the animator a skeleton, with a new pose at its rest and the tracks of its channels, or takes it away for null, and starts its clip and the clips of its layers again, unless `askRests` returns nothing, with the errors of `Animator2D::setSkeleton`.

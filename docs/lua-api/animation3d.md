@@ -333,7 +333,7 @@ A `ClipPlayer3D` plays one clip. Each update moves its time by the seconds times
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
-| `clip` | Clip3D | read and write | The clip it plays. A new clip plays from its start, or from its end while the speed is negative. |
+| `clip` | Clip3D | read and write | The clip it plays. Another clip plays from its start, or from its end while the speed is negative, and the one that plays already goes on, so `time = 0` starts it over. |
 | `time` | number | read and write | The time in the clip. Setting it moves there without passing the events between, and the next update reports the events at that time. A time outside the clip raises `The time <time> lies outside the clip "<name>", which lasts <duration> seconds.`. |
 | `speed` | number | read and write | How fast it plays, negative to play backward. A speed that is not finite raises `The speed of a clip player is a finite number, while it was given <speed>.`. |
 | `paused` | boolean | read and write | Whether updates leave it where it stands. |
@@ -523,7 +523,7 @@ An `Animator3D` is the handle of the `animator3d` component of a 3D node, which 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
 | `valid` | boolean | read | Whether its node still holds the animator. |
-| `clip` | string or nil | read and write | The name of the clip that plays, or that waits until a clip of that name joins the animator, or nil for none. Setting it plays that clip from its start, nil stops, and a name of no clip of the animator raises `The animator of "<path>" holds no clip named "<name>". Add the clip to the animator first.`. |
+| `clip` | string or nil | read and write | The name of the clip that plays, or that waits until a clip of that name joins the animator, or nil for none. Setting another one plays that clip from its start, the one that plays already goes on, so `time = 0` starts it over, nil stops, and a name of no clip of the animator raises `The animator of "<path>" holds no clip named "<name>". Add the clip to the animator first.`. |
 | `crossfading` | boolean | read | Whether a clip fades out under the clip that plays, as [`animator:crossfade`](#animatorcrossfadeclip-options) and the transitions of state graphs start. Setting `clip` ends it. |
 | `playing` | boolean | read | Whether a clip plays, which needs the clip that `clip` names. |
 | `time` | number | read and write | The time in the clip, as `ClipPlayer3D` has it, or the time the next clip starts at while none plays. |
@@ -829,7 +829,7 @@ An `AnimatorGroup3D` holds animators that the app controls together, such as the
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
 | `animators` | list of Animator3D | read | The animators of the group, in the order they joined it. |
-| `clip` | string or nil | read and write | The clip that the group plays by name, or nil until it plays one. Setting it plays the clip from its start on every animator, and a name that an animator lacks raises `An animator of the group holds no clip named "<name>". Add the clip to every animator of the group first.` before any animator changes. |
+| `clip` | string or nil | read and write | The clip that the group plays by name, or nil until it plays one. Setting another one plays that clip from its start on every animator, the one that the group plays already goes on, so `time = 0` starts it over, and a name that an animator lacks raises `An animator of the group holds no clip named "<name>". Add the clip to every animator of the group first.` before any animator changes. |
 | `paused` | boolean or nil | read and write | Whether the animators hold their time, or nil until the group sets it. |
 | `speed` | number or nil | read and write | The speed of every animator, or nil until the group sets it. A speed that is not finite raises `The speed of an animator group is a finite number.`. |
 | `loop` | string or nil | read and write | `'loop'`, `'once'` or `'pingPong'` for every animator, or nil until the group sets it. |

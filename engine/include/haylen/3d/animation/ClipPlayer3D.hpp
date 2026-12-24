@@ -51,7 +51,7 @@ class ClipPlayer3D final {
         return clip;
     }
 
-    // Plays another clip from its start, or from its end while the speed is negative.
+    // Plays another clip from its start, or from its end while the speed is negative. The clip that the player has already goes on as it plays, and `setTime` starts it over.
     void setClip(std::shared_ptr<const Clip3D> value);
 
     // The time in the clip, from zero to its duration.

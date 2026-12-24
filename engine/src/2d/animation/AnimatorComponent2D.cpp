@@ -360,6 +360,12 @@ void AnimatorComponent2D::Entry::leave() const noexcept {
 }
 
 void AnimatorComponent2D::Entry::setClip(std::string value) {
+    if (value != clip) {
+        startClip(std::move(value));
+    }
+}
+
+void AnimatorComponent2D::Entry::startClip(std::string value) {
     clip = std::move(value);
     options.time.reset();
     start();
@@ -454,7 +460,7 @@ void AnimatorComponent2D::Entry::crossFade(std::string name, const animation::St
         leaving->setPaused(false);
     }
 
-    setClip(std::move(name));
+    startClip(std::move(name));
     if (!leaving || !playback.player) {
         return;
     }

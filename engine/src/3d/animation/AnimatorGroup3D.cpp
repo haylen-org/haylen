@@ -61,11 +61,15 @@ void AnimatorGroup3D::setClip(std::string_view name) {
         }
     }
 
-    // A track of a plugin that a clip keys may change the group or end an animator while it tells its rest, so the group walks a copy.
+    if (clip == name) {
+        return;
+    }
+
+    // Every animator starts the clip, also one that plays it on its own, so they move in step. A track of a plugin that a clip keys may change the group or end an animator while it tells its rest, so the group walks a copy.
     clip = std::string(name);
     for (Animator3D& animator : std::vector<Animator3D>(animators)) {
         if (animator.isValid()) {
-            animator.setClip(*clip);
+            animator.crossfade(*clip, {});
         }
     }
 }

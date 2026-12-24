@@ -849,7 +849,7 @@ An `Animator2D` is the handle of the `animator2d` component of a 2D node, which 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
 | `valid` | boolean | read | Whether its node still holds the animator. |
-| `clip` | string or nil | read and write | The name of the clip that plays, or nil for none. Setting it plays that clip from its start and nil stops. An animator without a skeleton raises `The animator of "<path>" has no skeleton, so it has no clip "<name>" to play. Give it a skeleton first.`, and a name of no clip of the skeleton raises `The skeleton of the animator of "<path>" holds no clip named "<name>".`. |
+| `clip` | string or nil | read and write | The name of the clip that plays, or nil for none. Setting another one plays that clip from its start, the one that plays already goes on, so `time = 0` starts it over, and nil stops. An animator without a skeleton raises `The animator of "<path>" has no skeleton, so it has no clip "<name>" to play. Give it a skeleton first.`, and a name of no clip of the skeleton raises `The skeleton of the animator of "<path>" holds no clip named "<name>".`. |
 | `playing` | boolean | read | Whether a clip plays, which needs the skeleton and the clip that `clip` names. |
 | `time` | number | read and write | The time in the clip, as `ClipPlayer2D` has it, or the time the next clip starts at while none plays. A time outside the clip raises `The time <time> lies outside the clip "<name>", which lasts <seconds> seconds.`, and a time below zero while none plays raises `The time of an animator is a finite number of seconds from zero, while it was given <value>.`. |
 | `speed` | number | read and write | How fast it plays, negative to play backward. |
@@ -1111,7 +1111,7 @@ scene.push({
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
-| `clip` | string | read and write | The clip it plays. Setting it plays the new clip from its start. A clip the skeleton lacks raises `The skeleton has no clip "<name>".` |
+| `clip` | string | read and write | The clip it plays. Setting another one plays that clip from its start, and the one that plays already goes on, so `time = 0` starts it over. A clip the skeleton lacks raises `The skeleton has no clip "<name>".` |
 | `time` | number | read and write | The time of the clip in seconds. Setting it moves without the events it skips, and a time outside the clip raises `The time <time> lies outside the clip "<name>", which lasts <seconds> seconds.` |
 | `speed` | number | read and write | The playback speed, negative to play backward. A speed that is not finite raises `The speed of a clip player is a finite number, while it was given <value>.` |
 | `paused` | boolean | read and write | Whether updates leave the time where it is. |

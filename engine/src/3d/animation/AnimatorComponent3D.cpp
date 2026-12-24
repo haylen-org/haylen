@@ -568,6 +568,10 @@ void AnimatorComponent3D::Animator::leave() const noexcept {
 }
 
 void AnimatorComponent3D::Animator::setClip(std::string value) {
+    if (value == clip) {
+        return;
+    }
+
     std::shared_ptr<const Clip3D> named = findClip(value);
     std::optional<AskedTracks> asked = askTracks(named, nullptr);
     if (!asked) {

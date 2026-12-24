@@ -59,6 +59,7 @@ TEST_F(Animator2DTest, PlaysItsClipOnThePoseOfItsSkeleton) {
     fixture.runLua("animator.skeleton = skeleton animator.pose.skin = 'sword'");
     fixture.frames(30);
     EXPECT_EQ(lua("return string.format('%.2f %.1f %s %d', animator.time, math.deg(animator.pose:bone('upper').rotation), animator.pose.skin, #animator.skeleton.bones)"), "0.50 45.0 sword 5");
+    EXPECT_EQ(lua("animator.clip = 'wave' component:set('clip', 'wave') return string.format('%.2f', animator.time)"), "0.50");
     EXPECT_EQ(lua("return component:get('clip') .. ' ' .. string.format('%.2f', component:get('time')) .. ' ' .. animator.loop"), "wave 0.50 once");
 
     fixture.runLua("animator.paused = true component:set('speed', 2)");
