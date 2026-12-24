@@ -125,8 +125,11 @@ class ContentBenchmark final {
         printValue("Bytes the update stores beyond the release", static_cast<double>(update.content.statistics.storedBytes) / 1024.0, "KiB");
         printValue("Bytes of chunks the update reuses", static_cast<double>(update.content.statistics.reusedBytes) / kMegabyte, "MiB");
 
-        report("Plan the ranges of 100000 records", [] { planRanges(); }, 0.0);
-        report("Add 256 records of 256 KiB to the local store", [&] { addRecords(root / "store", compatibility.application); }, 256.0 * kRecordSize / kMegabyte);
+        // The records are made before their rows, which time the work of the engine alone.
+        const std::vector<content::RangePlanner::Span> spans = makeSpans();
+        report("Plan the ranges of 100000 records", [&] { static_cast<void>(content::RangePlanner::plan(spans)); }, 0.0);
+        const std::vector<std::vector<std::uint8_t>> records = sealRecords();
+        report("Add 256 records of 256 KiB to the local store", [&] { addRecords(root / "store", compatibility.application, keyId, records); }, 256.0 * kRecordSize / kMegabyte);
 
         // A release of tens of thousands of small files keeps opening and finding files cheap.
         writeManyFiles(root / "many");
@@ -388,7 +391,8 @@ class ContentBenchmark final {
         }
     }
 
-    static void planRanges() {
+    // The places of 100000 records in a shard, of which a device lacks two in every three.
+    static std::vector<content::RangePlanner::Span> makeSpans() {
         std::vector<content::RangePlanner::Span> records;
         std::uint64_t offset = 0;
         std::mt19937_64 generator(11);
@@ -402,13 +406,12 @@ class ContentBenchmark final {
             offset += size;
         }
 
-        static_cast<void>(content::RangePlanner::plan(records));
+        return records;
     }
 
-    static void addRecords(const std::filesystem::path& folder, const content::Digest& application) {
+    // Seals records of random bytes as a download brings them, each its header with its ciphertext.
+    static std::vector<std::vector<std::uint8_t>> sealRecords() {
         const content::ContentKey key(makeKey(1));
-        content::KeyRing ring;
-        const content::Digest keyId = ring.add(makeKey(1));
         std::vector<std::vector<std::uint8_t>> records;
         for (std::uint32_t index = 0; index < 256; ++index) {
             const std::vector<std::uint8_t> plain = randomBytes(kRecordSize, 100 + index);
@@ -420,6 +423,10 @@ class ContentBenchmark final {
             records.push_back(std::move(bytes));
         }
 
+        return records;
+    }
+
+    static void addRecords(const std::filesystem::path& folder, const content::Digest& application, const content::Digest& keyId, const std::vector<std::vector<std::uint8_t>>& records) {
         content::LocalStore store(std::make_unique<content::FolderStoreFiles>(folder), application, 1);
         for (const std::vector<std::uint8_t>& record : records) {
             store.addRecord(keyId, record);
