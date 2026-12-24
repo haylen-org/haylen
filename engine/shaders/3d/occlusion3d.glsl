@@ -160,7 +160,9 @@ float find_horizon(vec2 pixel, vec2 direction, float reach, float jitter, vec3 p
             highest = max(highest, mix(lowest, dot(toward, v) / max(distance, 1e-4), fade));
         }
     }
-    return highest;
+
+    // Rounding may lift the cosine a little past 1, which has no angle.
+    return min(highest, 1.0);
 }
 
 // Each slice through the eye and the normal raises a horizon on each side, and the cosine-weighted share of the sky between the horizons, projected onto the slice, adds up over the slices into the light that reaches the surface.
