@@ -35,7 +35,7 @@ function Hud.hearts()
     for index = 1, config.player.hearts do
         hearts[index] = ui.icon{id = 'heart' .. index, image = widgets.icon('heart'), size = 52}
     end
-    return ui.row{gap = 6, class = 'chip', children = hearts}
+    return ui.row{gap = 6, class = 'chip', align = 'start', children = hearts}
 end
 
 function Hud:init(cove, onPause)
@@ -55,7 +55,7 @@ function Hud:init(cove, onPause)
                 ui.column{
                     gap = 12,
                     Hud.hearts(),
-                    ui.row{id = 'cargo', gap = 12, class = 'chip', visible = false, ui.icon{image = widgets.icon('barrel'), size = 44}, ui.label{id = 'cargoText', wrap = false}},
+                    ui.row{id = 'cargo', gap = 12, class = 'chip', align = 'start', visible = false, ui.icon{image = widgets.icon('barrel'), size = 44}, ui.label{id = 'cargoText', wrap = false}},
                 },
                 ui.spacer{grow = 1},
                 ui.row{
