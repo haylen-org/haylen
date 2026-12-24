@@ -24,7 +24,20 @@ ConversationState::ConversationState(std::shared_ptr<const Conversation> graph, 
     }
 }
 
+ConversationState::Walking::Walking(ConversationState& held) : state(held) {
+    if (state.walking) {
+        throw std::logic_error("The conversation runs a function or a step now, so the code of that call cannot start it, go on or choose. Do it once the call returned, such as in a listener of a command.");
+    }
+
+    state.walking = true;
+}
+
+ConversationState::Walking::~Walking() {
+    state.walking = false;
+}
+
 void ConversationState::start(std::string_view name) {
+    const Walking walk(*this);
     const std::optional<std::size_t> found = conversation->findNode(name);
     if (!found) {
         throw std::invalid_argument(std::format("The conversation has no node \"{}\".", name));
@@ -41,6 +54,7 @@ void ConversationState::start(std::string_view name) {
 }
 
 void ConversationState::advance() {
+    const Walking walk(*this);
     if (finished || !started) {
         throw std::logic_error("The conversation has finished. Start it again to go on.");
     }
@@ -54,6 +68,7 @@ void ConversationState::advance() {
 }
 
 void ConversationState::choose(std::size_t place) {
+    const Walking walk(*this);
     if (choices.empty()) {
         throw std::logic_error("The conversation offers no choices now.");
     }
@@ -81,6 +96,7 @@ void ConversationState::choose(std::size_t place) {
 }
 
 bool ConversationState::refreshChoices() {
+    const Walking walk(*this);
     if (!offering) {
         return false;
     }

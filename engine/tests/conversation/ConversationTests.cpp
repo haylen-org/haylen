@@ -472,6 +472,21 @@ TEST_F(ConversationTest, CallsTheFunctionsAndRunsTheKindsOfStepsThatPluginsAdd) 
     EXPECT_NE(refusal(R"({"nodes": {"a": {"steps": [{"take": 1}]}}})").find("nor the key of a kind of step that a plugin adds"), std::string::npos);
 }
 
+TEST_F(ConversationTest, RefusesToWalkOnFromInsideAStep) {
+    ConversationState* walk = nullptr;
+    // clang-format off
+    const haylen::core::Connection skip = extensions.addStepType("tour.skip", [&walk](const haylen::core::Json&, const haylen::core::Json&) {
+        EXPECT_THROW(walk->advance(), std::logic_error);
+        return haylen::core::Json();
+    }, {});
+    // clang-format on
+    ConversationState state(read(R"({"nodes": {"start": {"steps": [{"text": "One"}, {"tour.skip": {}}, {"text": "Two"}, {"text": "Three"}]}}})"), extensions, {}, 1);
+    walk = &state;
+    state.start("start");
+    state.advance();
+    EXPECT_EQ(lineOf(state).text, "Two");
+}
+
 TEST_F(ConversationTest, AnExtensionThatEndsFromInsideItsOwnCallFinishesTheCall) {
     const std::shared_ptr<const Conversation> gate = read(R"({"nodes": {"gate": {"steps": [{"text": "open", "if": "once.first() == 1"}, {"text": "again", "if": "once.first() == 2"}]}}})");
     haylen::core::Connection first;

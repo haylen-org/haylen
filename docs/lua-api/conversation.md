@@ -609,6 +609,7 @@ These messages are raised by the functions and methods. The [file errors](#file-
 | `The key "<key>" of the saved conversation <reason>.`, or `The saved conversation lacks the key "<key>".` | The save of `talk:restore` is broken or belongs to another conversation. |
 | `The conversation waits for a choice. Call "choose" with one of its choices.` | The method `state:advance` ran while choices wait. |
 | `The conversation has finished. Start it again to go on.` | The method `state:advance` ran after the walk ended. |
+| `The conversation runs a function or a step now, so the code of that call cannot start it, go on or choose. Do it once the call returned, such as in a listener of a command.` | A function or a kind of step called `state:advance`, `state:choose` or `state:refreshChoices` of the walk that runs it. |
 | `The conversation offers no choices now.` | The method `state:choose` ran while no choice waits. |
 | `The conversation offers <count> choices, so there is no choice <index>.` | The position of `state:choose` is past the list. |
 | `bad argument #1 to 'choose' (expected a choice from 1)` | The position of `state:choose` is below 1. |

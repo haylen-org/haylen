@@ -47,7 +47,7 @@ class ConversationState final {
     ConversationState(const ConversationState&) = delete;
     ConversationState& operator=(const ConversationState&) = delete;
 
-    // Enters the node and runs to its first line, its choices or the end. Throws `std::invalid_argument` for a node the conversation lacks.
+    // Enters the node and runs to its first line, its choices or the end. Throws `std::invalid_argument` for a node the conversation lacks. This call, `advance`, `choose` and `refreshChoices` throw `std::logic_error` from inside a function or a kind of step that the walk runs, whose place in the walk they would move.
     void start(std::string_view node);
 
     // Goes on from the line it shows. Throws `std::logic_error` while it offers choices or once it finished.
@@ -93,6 +93,19 @@ class ConversationState final {
     // Steps that run in a row without a line, such as jumps in a loop, end the walk with an error past this count.
     static constexpr std::size_t kMaxSteps = 10000;
 
+    // Holds the walk in its place for a call that moves it, and throws while another one does.
+    class Walking final {
+      public:
+        explicit Walking(ConversationState& held);
+        ~Walking();
+
+        Walking(const Walking&) = delete;
+        Walking& operator=(const Walking&) = delete;
+
+      private:
+        ConversationState& state;
+    };
+
     void enter(std::size_t node);
     void run();
     [[nodiscard]] std::vector<Choice> findChoices() const;
@@ -122,6 +135,7 @@ class ConversationState final {
     // Whether the walk stands at the choices of its node, also while their conditions allow none of them.
     bool offering = false;
     bool delivering = false;
+    bool walking = false;
 };
 
 } // namespace haylen::conversation
