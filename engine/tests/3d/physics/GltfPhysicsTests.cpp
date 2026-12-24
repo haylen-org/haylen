@@ -157,7 +157,7 @@ TEST_F(PhysicsGltf3DTest, ReportsWhatEntersTheTriggerOfABodyAndNeverThatBody) {
     EXPECT_TRUE(visited);
 }
 
-// The hinge holds the edge of the door where the hinge is, lets the door turn around the vertical axis alone, which its drive turns at two radians a second, and stops it at one radian.
+// The hinge holds the edge of the door where the hinge is, lets the door turn around the vertical axis alone and stops it at one radian. The damping of its drive brings the 400 kilograms of the door toward two radians a second with at most 1000 newton meters, as the formula of the extension says.
 TEST_F(PhysicsGltf3DTest, HangsTheDoorOnItsHingeWithItsLimitsAndItsDrive) {
     World world({}, backend);
     const gltf::Document document = read();
@@ -167,8 +167,16 @@ TEST_F(PhysicsGltf3DTest, HangsTheDoorOnItsHingeWithItsLimitsAndItsDrive) {
     EXPECT_FALSE(physics.findJoint(6)->getSecond());
     const Body door = *physics.findBody(5);
 
+    constexpr int kParts = 2000;
+    constexpr float kPart = 20.0F * kStep / static_cast<float>(kParts);
+    const float inertia = door.getInertia().y + door.getMass() * 0.25F;
+    float speed = 0.0F;
+    for (int part = 0; part < kParts; ++part) {
+        speed += (std::min(1000.0F * (2.0F - speed), 1000.0F) / inertia - door.getAngularDamping() * speed) * kPart;
+    }
+
     run(world, 20);
-    EXPECT_NEAR(door.getAngularVelocity().y, 2.0F, 0.1F);
+    EXPECT_NEAR(door.getAngularVelocity().y, speed, 0.05F);
     run(world, 100);
     const math::Quat turn = door.getRotation();
     const float angle = 2.0F * std::acos(std::min(1.0F, std::abs(turn.w)));
