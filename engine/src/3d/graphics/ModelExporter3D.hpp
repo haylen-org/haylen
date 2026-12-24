@@ -53,6 +53,8 @@ class ModelExporter3D final {
         float scale = 1.0F;
     };
 
+    // Tells on the frame thread what the file leaves out, each sentence once: what the nodes ask for before the images are read, and what the triangles hold once the file is written.
+    static void logWarnings(ModelPlan3D& plan);
     static void readImage(const std::shared_ptr<Work>& work);
     static void encodeImage(const std::shared_ptr<Work>& work, graphics::Image image);
     static void keepImage(const std::shared_ptr<Work>& work, std::vector<std::uint8_t> file);

@@ -67,11 +67,16 @@ void ModelExporter3D::encode(const Source& source, std::span<const nodes3d::Node
         plan.warnings.insert("The export of a model leaves out the sounds of its copies.");
     }
 
+    logWarnings(plan);
+    readImage(work);
+}
+
+void ModelExporter3D::logWarnings(ModelPlan3D& plan) {
     for (const std::string& warning : plan.warnings) {
         core::Log::warning("{}", warning);
     }
 
-    readImage(work);
+    plan.warnings.clear();
 }
 
 void ModelExporter3D::readImage(const std::shared_ptr<Work>& work) {
@@ -202,6 +207,7 @@ void ModelExporter3D::finish(const std::shared_ptr<Work>& work) {
     work->jobs.run([work] {
         return write(work->plan, work->images, work->options, work->draco);
     }, [work](core::JobSystem::Result<std::vector<std::uint8_t>> result) {
+        logWarnings(work->plan);
         work->done(std::move(result.value), result.error);
     }, {.owner = work->owner});
     // clang-format on
