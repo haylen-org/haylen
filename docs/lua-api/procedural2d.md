@@ -124,6 +124,7 @@ These errors come from wrong options:
 
 - A map of another type raises `The "densityMap" option takes a function or a noise table.`, or the same message that names `biome`.
 - A density below 0 or not finite, or a spacing that is not positive and finite, raises `Scattering needs a finite density of at least zero and a finite positive spacing.`
+- A region with an edge that is not finite raises `Scattering needs a region whose edges are finite.`
 - A `'poisson'` scatter with a density map and without a finite `maximumSpacing` of at least `spacing` raises `Poisson scattering with a density map needs a finite "maximumSpacing" of at least the spacing.`
 - Layers without a `biome` raise `Scatter layers need a biome function.`
 - A `biome` without `layers` raises `The biome of a scatter picks a layer, so it needs "layers".`
@@ -971,6 +972,7 @@ These messages come from the functions and methods of the module. Messages that 
 | `The "densityMap" option takes a function or a noise table.` | A map of a scatter is another type. The same message names `biome`. |
 | `Asynchronous scattering takes a noise table for "densityMap" instead of a function.` | A map of `procedural2d.scatterAsync` is a function. The same message names `biome`. |
 | `Scattering needs a finite density of at least zero and a finite positive spacing.` | The `density` or the `spacing` of a scatter is out of range. |
+| `Scattering needs a region whose edges are finite.` | The `region` of a scatter holds a number that is not finite. |
 | `Poisson scattering with a density map needs a finite "maximumSpacing" of at least the spacing.` | A Poisson scatter with a density map has no valid `maximumSpacing`. |
 | `Poisson sampling needs between 1 and 1000 attempts.` | The `attempts` of a scatter are out of range. |
 | `Scatter layers need a biome function.` | A scatter has `layers` but no `biome`. |

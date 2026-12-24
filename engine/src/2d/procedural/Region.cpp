@@ -24,7 +24,7 @@ Region Region::circle(math::Vec2 middle, float radius) {
 }
 
 Region Region::ring(math::Vec2 middle, float inner, float outer) {
-    if (inner < 0.0F || inner > outer) {
+    if (!(inner >= 0.0F && inner <= outer)) {
         throw std::invalid_argument("A ring needs an inner radius between zero and its outer radius.");
     }
 

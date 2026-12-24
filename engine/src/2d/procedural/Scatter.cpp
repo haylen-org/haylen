@@ -22,7 +22,7 @@ bool Scatter::keepsByDensity(const Options& options, math::Vec2 point, math::Ran
 }
 
 void Scatter::requirePointCount(double count) {
-    if (count > kMaxPoints) {
+    if (!(count <= kMaxPoints)) {
         throw std::invalid_argument("Scattering over this region would need more than 16777216 points, so the density must be lower or the spacing larger.");
     }
 }
@@ -98,6 +98,11 @@ std::vector<math::Vec2> Scatter::place(const Region& region, const Options& opti
 std::vector<Scatter::Point> Scatter::generate(const Region& region, const Options& options, math::Random& random) {
     if (!(options.density >= 0.0F) || !std::isfinite(options.density) || !(options.spacing > 0.0F) || !std::isfinite(options.spacing)) {
         throw std::invalid_argument("Scattering needs a finite density of at least zero and a finite positive spacing.");
+    }
+
+    const math::Rect2D bounds = region.getBounds();
+    if (!bounds.getMin().isFinite() || !bounds.getMax().isFinite()) {
+        throw std::invalid_argument("Scattering needs a region whose edges are finite.");
     }
 
     if (options.method == Method::Poisson && options.densityMap && !(options.maximumSpacing >= options.spacing && std::isfinite(options.maximumSpacing))) {

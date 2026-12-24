@@ -52,7 +52,7 @@ class Scatter final {
         std::uint32_t type = 0;
     };
 
-    // Throws `std::invalid_argument` for a density that is negative or not finite, a spacing that is not positive and finite, a Poisson density map without a `maximumSpacing` of at least the spacing, a region that would need more than 16777216 points or Poisson grid cells, layers without a biome function, a biome function without layers, or weights that `math::WeightedChoice` rejects.
+    // Throws `std::invalid_argument` for a density that is negative or not finite, a spacing that is not positive and finite, a region whose edges are not finite, a Poisson density map without a `maximumSpacing` of at least the spacing, a region that would need more than 16777216 points or Poisson grid cells, layers without a biome function, a biome function without layers, or weights that `math::WeightedChoice` rejects.
     [[nodiscard]] static std::vector<Point> generate(const Region& region, const Options& options, math::Random& random);
 
   private:

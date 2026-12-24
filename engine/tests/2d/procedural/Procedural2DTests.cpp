@@ -102,6 +102,8 @@ TEST_F(Procedural2DTest, ScatterRefusesSettingsThatNeverFinish) {
     EXPECT_THROW(static_cast<void>(Scatter::generate(area, {.density = 1000.0F}, random)), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(Scatter::generate(area, {.method = Scatter::Method::Grid, .spacing = 1e-4F}, random)), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(Scatter::generate(Region::rect({0.0F, 0.0F, 3e38F, 3e38F}), {.method = Scatter::Method::Grid}, random)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Scatter::generate(Region::circle({nan, 0.0F}, 50.0F), {}, random)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Region::circle({}, nan)), std::invalid_argument);
     EXPECT_TRUE(Scatter::generate(Region::rect({0.0F, 0.0F, 0.0F, 3e38F}), {.method = Scatter::Method::Grid}, random).empty());
 
     // Poisson spacing that follows a density map needs the far end of its range.
@@ -230,6 +232,15 @@ TEST_F(Procedural2DTest, DungeonsJoinEveryRoom) {
     math::Random random(1);
     EXPECT_THROW(static_cast<void>(Dungeon::generate({.minimumRoomSize = 6, .maximumRoomSize = 4}, random)), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(Dungeon::generate({.minimumRoomSize = 9, .minimumLeafSize = 10}, random)), std::invalid_argument);
+}
+
+// The most rooms that a dungeon takes join in a moment, although each one looks for the closest room of the others.
+TEST_F(Procedural2DTest, JoinsThousandsOfRooms) {
+    math::Random random(9);
+    const Dungeon::Result dungeon = Dungeon::generate({.method = DungeonMethod::Placement, .width = 1024, .height = 1024, .maximumRooms = Dungeon::kMaxRooms, .roomAttempts = 100000}, random);
+    EXPECT_EQ(dungeon.rooms.size(), static_cast<std::size_t>(Dungeon::kMaxRooms));
+    EXPECT_EQ(dungeon.connections.size(), dungeon.rooms.size() - 1);
+    EXPECT_EQ(countFloorRegions(dungeon.grid), 1U);
 }
 
 TEST_F(Procedural2DTest, MazesArePerfect) {
