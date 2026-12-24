@@ -1095,6 +1095,7 @@ void Collection::runBinders() {
 
 // Every bound cell measures every frame, which the layout cache of a cell answers until something in it changes, and a length that changed moves the lines after it.
 void Collection::measureCells(LayoutContext& cellLayout) {
+    float tallestShown = 0.0F;
     for (const std::shared_ptr<CollectionCell>& cell : cells) {
         const std::size_t index = cell->index;
         if (cell->waiting || sizes->isFixed(index)) {
@@ -1104,10 +1105,16 @@ void Collection::measureCells(LayoutContext& cellLayout) {
         const float available = isVertical() ? placement->getSlot(index).crossLength : Constraints::kUnbounded;
         const math::Vec2 size = cell->root->measure(cellLayout, Constraints::forWidth(available));
         if (!isVertical()) {
-            tallest = std::max(tallest, size.y);
+            tallestShown = std::max(tallestShown, size.y);
         }
 
         placement->measure(index, isVertical() ? size.y : size.x);
+    }
+
+    // The heights measured in another theme or at another text scale say nothing about the cells of now.
+    if (tallestShown > 0.0F) {
+        const bool same = std::exchange(tallestRevision, cellLayout.getRevision()) == cellLayout.getRevision();
+        tallest = same ? std::max(tallest, tallestShown) : tallestShown;
     }
 }
 
@@ -1172,7 +1179,7 @@ math::Insets Collection::getContentPadding(Context& context) const {
     return getStylePadding() + padding.resolve(context.isRightToLeft());
 }
 
-// A vertical collection is as long as its content, within its size bounds, and a horizontal one is as tall as the tallest cell it has measured, which never shrinks while it lives.
+// A vertical collection is as long as its content, within its size bounds, and a horizontal one is as tall as the tallest cell it has measured, which never shrinks until the theme, the fonts, the text scale or the writing of the UI changes.
 math::Vec2 Collection::measureContent(LayoutContext& layoutPass, const Constraints& constraints) {
     Context& context = layoutPass.getContext();
     const float availableWidth = constraints.getAvailableWidth();

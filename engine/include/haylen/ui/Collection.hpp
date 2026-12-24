@@ -620,6 +620,7 @@ class Collection : public Component {
     float gapLength = 0.0F;
     std::size_t laneCount = 1;
     float tallest = 0.0F;
+    std::uint64_t tallestRevision = 0;
 
     // The length of the content and the tallest cell that the size of the collection followed when the layout last measured it.
     double reportedLength = 0.0;

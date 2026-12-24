@@ -1097,6 +1097,22 @@ TEST_F(CollectionTest, LeavesGesturesAcrossItsAxisToTheScrollAroundIt) {
     EXPECT_EQ(countEvents("select"), 0U);
 }
 
+// A shelf without a height keeps the height of its tallest cell as the person scrolls, and takes the smaller height of its cells once their text shrinks.
+TEST_F(CollectionTest, ShrinksAHorizontalCollectionWithItsText) {
+    auto gui = mountCollection(R"({"kind": "collection", "id": "list", "axis": "horizontal", "width": 1000, "types": {"tile": {"template": {"kind": "label", "part": "title", "bind": {"text": "title"}}}}})");
+    Collection& list = gui->getCollection("list");
+    show(list, makeItems(6));
+    const float height = list.getBounds().height;
+
+    getUi().setTextScale(2.0F);
+    frames(3);
+    EXPECT_GT(list.getBounds().height, height);
+
+    getUi().setTextScale(1.0F);
+    frames(3);
+    EXPECT_EQ(list.getBounds().height, height);
+}
+
 // A language that changes while a list shows, for the whole app or for one of its pages, moves what lies inside the cells, which keep their rectangles.
 TEST_F(CollectionTest, MirrorsTheInsideOfItsCellsOnceTheDirectionChanges) {
     // clang-format off

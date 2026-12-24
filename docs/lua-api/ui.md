@@ -1865,7 +1865,7 @@ A collection shows any number of items of several types, in a vertical or horizo
 
 The app gives a collection its items through the [`UiCollection`](#uicollection) that [`gui:collection(id)`](#guicollectionid) returns: as a Lua list with `setItems`, or in pages with `setPages`. The section [Collections](#collections) describes types, templates and bindings. The one child of the node, such as an `emptyState`, shows while the collection has no items.
 
-A vertical collection is as long as its content within its size bounds, like `scroll`. So it needs a `height`, a `maxHeight` or `grow` to scroll, and it fills the width it gets. A horizontal collection needs a `width`, or `grow` along a row. It is as tall as its `height`, or as the tallest cell it has measured, which never shrinks while it lives.
+A vertical collection is as long as its content within its size bounds, like `scroll`. So it needs a `height`, a `maxHeight` or `grow` to scroll, and it fills the width it gets. A horizontal collection needs a `width`, or `grow` along a row. It is as tall as its `height`, or as the tallest cell it has measured. That height never shrinks as the person scrolls, and starts again from the cells in view once the theme, the fonts, the text scale, the direction or the language of the UI changes.
 
 The player scrolls a collection in these ways:
 
