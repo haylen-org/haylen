@@ -7341,7 +7341,11 @@ void Renderer3D::State::prepareSplats(View& view) {
 }
 
 SplatDrawer3D::Look Renderer3D::State::getSplatLook(const View& view) const {
-    SplatDrawer3D::Look look{.views = getViews(view), .parallel = view.camera.projection == Camera3D::Projection::Orthographic, .width = view.width, .height = view.height, .depthNumbers = view.depthNumbers, .logDepth = view.logarithmicDepth ? view.logDepth : std::array<float, 4>{}, .lights = view.lightsBuffer.getGpuBuffer(), .fogCells = getFogCells(view)};
+    SplatDrawer3D::Look look{.views = getViews(view), .width = view.width, .height = view.height, .depthNumbers = view.depthNumbers, .logDepth = view.logarithmicDepth ? view.logDepth : std::array<float, 4>{}, .lights = view.lightsBuffer.getGpuBuffer(), .fogCells = getFogCells(view)};
+    if (view.camera.projection == Camera3D::Projection::Orthographic) {
+        look.rays = math::Vec3{view.block.depthRow[0], view.block.depthRow[1], view.block.depthRow[2]};
+    }
+
     look.eyes[0] = {.viewProjection = view.viewProjection, .position = view.camera.position};
     if (view.eyeLayer == 0) {
         const View& second = views[*view.partner];

@@ -16,7 +16,7 @@
 @requires multiview feature=stereo
 @include_block haylen_view3d
 
-// The matrices from the space of the cloud to the clip space of each eye and the eyes in that space, with 1 in their fourth numbers for a cloud that takes the fog of the view and 2 for one that a camera of parallel rays sees through it, the matrix from the space of the cloud to the world, the turn of the directions of the cloud into the space of its harmonics, the tint of the instance in the color space of the cloud, the size of the view in pixels with the degree of the harmonics and the texels that the higher harmonics of a splat take, the numbers of logarithmic depth, and 1 for a cloud in the colors of display sRGB and 0 for one in linear light.
+// The matrices from the space of the cloud to the clip space of each eye and the eyes in that space, with 1 in their fourth numbers for a cloud that takes the fog of the view and 2 for one that a camera of parallel rays sees through it, the matrix from the space of the cloud to the world, the turn of the directions of the cloud into the space of its harmonics, the tint of the instance in the color space of the cloud, the size of the view in pixels with the degree of the harmonics and the texels that the higher harmonics of a splat take, the numbers of logarithmic depth, and 1 for a cloud in the colors of display sRGB and 0 for one in linear light, with the direction in the space of the cloud that the rays of a camera of parallel rays run along, or 0 in all three numbers for a camera that sees from one point.
 layout(binding=0) uniform splat3d_draw {
     mat4 splat_clip[2];
     vec4 splat_eye[2];
@@ -238,11 +238,13 @@ void main() {
     splat_offset = vec2(corner == 1 || corner == 2 ? 3.0 : -3.0, corner > 1 ? 3.0 : -3.0);
     vec2 pixels = splat_offset.x * sqrt(major) * major_axis + splat_offset.y * sqrt(minor) * minor_axis;
 
-    // The harmonics take the direction from the eye to the splat in their space, so a cloud that its instance turns keeps its colors on its splats. A color below 0 clamps to 0.
+    // The harmonics take the direction in which the camera sees the splat in their space, so a cloud that its instance turns keeps its colors on its splats. A color below 0 clamps to 0.
     vec3 color = base.rgb;
     int degree = int(splat_view.z);
     if (degree > 0) {
-        vec3 direction = normalize(mat3(splat_turn) * (center - splat_eye[eye].xyz));
+        vec3 rays = splat_space.yzw;
+        vec3 sight = dot(rays, rays) > 0.0 ? rays : center - splat_eye[eye].xyz;
+        vec3 direction = normalize(mat3(splat_turn) * sight);
         color += splat_higher_harmonics(splat, degree, int(splat_view.w), scale.w, direction);
     }
 
