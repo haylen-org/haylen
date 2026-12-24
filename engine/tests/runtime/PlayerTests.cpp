@@ -52,6 +52,7 @@
 #include "haylen/platform/WindowProvider.hpp"
 #include "haylen/platform/native/AppNativeLibraries.hpp"
 #include "haylen/port/Provision.hpp"
+#include "io/OverlayPackage.hpp"
 #include "platform/NativeOverlays.hpp"
 #include "platform/RuntimeServices.hpp"
 #include "platform/SystemDisplaysService.hpp"
@@ -68,6 +69,7 @@
 #include "support/ScaledWindow.hpp"
 #include "support/TemporaryDirectory.hpp"
 #include "support/TestApplication.hpp"
+#include "support/TestFiles.hpp"
 #include "support/ZipArchives.hpp"
 
 namespace haylen::platform {
@@ -121,6 +123,7 @@ class PlayerTest : public ::testing::Test {
         NextAppMissed = 18,
         LaunchedAppKept = 19,
         PackageNotReopened = 20,
+        EditsMissed = 21,
     };
 
     // The status that the plugin of the process ends the process with.
@@ -169,10 +172,10 @@ class PlayerTest : public ::testing::Test {
     // The owner of the GPU devices of the port, which lasts for the process of a test.
     static inline core::LifetimeSource& devices = *new core::LifetimeSource();
 
-    // Creates the player for the command line on a port whose GPU devices the function makes.
-    static void create(std::span<char*> arguments, DeviceMaker make) {
+    // Creates the player for the command line on a port whose GPU devices the function makes, with what its runtime allows.
+    static void create(std::span<char*> arguments, DeviceMaker make, const Player::Options& options = {}) {
         gpu::Devices::add(gpu::Api::Port, std::make_unique<PortDevices>(std::move(make)), devices.getLifetime());
-        Player::create(static_cast<int>(arguments.size()), arguments.data(), {});
+        Player::create(static_cast<int>(arguments.size()), arguments.data(), options);
     }
 
     // The links of a platform that starts a process for every link, which cannot be listened for where the platform refuses them, as when the system refuses the channel that the links of later processes come through.
@@ -817,6 +820,40 @@ class PlayerTest : public ::testing::Test {
         return error != nullptr && std::string_view(error->what()).find("\"" + std::string(name) + "\" is damaged") != std::string_view::npos;
     }
 
+    // Plays an app whose files the embedder edits, as a page does, while it launched another app, and tells whether the next start of the first app plays the edited files and whether a file written while it plays reaches it.
+    [[nodiscard]] static Outcome editFiles(const std::filesystem::path& userData) {
+        const auto platform = std::make_shared<Platform>(userData);
+        if (!startProcess(platform)) {
+            return Outcome::TestFailed;
+        }
+
+        const test::TemporaryDirectory first;
+        first.write("haylen.json", R"({"name": "First"})");
+        const test::TemporaryDirectory launched;
+        launched.write("haylen.json", R"({"name": "Launched"})");
+        std::string program = "haylen";
+        std::string package = first.getPath().string();
+        std::array<char*, 2> arguments{program.data(), package.data()};
+        create(arguments, [](const gpu::DeviceOptions&) { return std::make_unique<gpu::NullDevice>(); }, {.overlaysEveryPackage = true});
+        Player::initialize();
+        Player::frame(1.0 / 60.0);
+        startedEngines.back()->requestLaunch({.package = launched.getPath()});
+        Player::frame(1.0 / 60.0);
+        Player::frame(1.0 / 60.0);
+        const bool launchedPlays = Player::getEngine()->getConfig().name == "Launched";
+
+        Player::getOverlay().setFile("haylen.json", test::TestFiles::bytes(R"({"name": "Edited"})"));
+        Player::restart();
+        Player::frame(1.0 / 60.0);
+        const core::Engine* running = Player::getEngine();
+        const bool restarted = running->getConfig().name == "Edited" && !running->isLaunched();
+
+        Player::getOverlay().setFile("content/note.txt", test::TestFiles::bytes("Written while it plays."));
+        const bool reached = Player::getEngine()->getPackage().exists("content/note.txt");
+        Player::cleanup();
+        return launchedPlays && restarted && reached ? Outcome::Clean : Outcome::EditsMissed;
+    }
+
     // Plays an app that launches another, and tells whether back stayed with the first app until it played its first frame, went to the system only from the root of the first app while it did not take back, and whether the launched app kept playing through presses of back, those of a back callback included.
     [[nodiscard]] static Outcome routeBacks(const std::filesystem::path& userData) {
         const auto platform = std::make_shared<Platform>(userData);
@@ -911,6 +948,12 @@ TEST_F(PlayerTest, PlaysAnAppThatTheEmbedderDrivesThroughTheContract) {
 TEST_F(PlayerTest, PlaysTheFirstAppAgainWhateverAppItLaunched) {
     GTEST_FLAG_SET(death_test_style, "threadsafe");
     EXPECT_EXIT(std::exit(static_cast<int>(runWithUserData(restartLauncher))), ::testing::ExitedWithCode(static_cast<int>(Outcome::Clean)), "");
+}
+
+// The files that a page writes belong to the first app of the process, whatever app plays, and reach it both at its next start and while it plays.
+TEST_F(PlayerTest, PlaysTheFilesThatAnEmbedderWroteBehindALaunchedApp) {
+    GTEST_FLAG_SET(death_test_style, "threadsafe");
+    EXPECT_EXIT(std::exit(static_cast<int>(runWithUserData(editFiles))), ::testing::ExitedWithCode(static_cast<int>(Outcome::Clean)), "");
 }
 
 // A person who repairs a package that did not open restarts the app from its error screen, which tells the same reason until the package opens.
