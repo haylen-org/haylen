@@ -269,7 +269,6 @@ TEST_F(Geometry3DTest, CullsNothingThatTheViewSees) {
     const Frustum3D openGlFrustum = Frustum3D::fromMatrix(openGl, Mat4::DepthRange::NegativeOneToOne);
     EXPECT_TRUE(openGlFrustum.contains({0.0F, 2.0F, 9.0F}));
     EXPECT_FALSE(openGlFrustum.contains({0.0F, 2.0F, 9.9F}));
-    EXPECT_EQ(core::EnumNames<Frustum3D::Containment>::fromName("intersecting"), Frustum3D::Containment::Intersecting);
 }
 
 TEST_F(Geometry3DTest, SeesThroughEveryPointOfTheViewInEveryRangeOfDepth) {

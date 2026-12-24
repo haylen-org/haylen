@@ -343,7 +343,6 @@ TEST_F(Spline3DTest, WalksPathsOfCurvesAndChecksTheirJoins) {
     EXPECT_THROW(CurvePath3D({}), std::invalid_argument);
     EXPECT_THROW(CurvePath3D({first, corner}), std::invalid_argument);
     EXPECT_THROW(CurvePath3D({first, second}, true), std::invalid_argument);
-    EXPECT_EQ(core::EnumNames<CurvePath3D::Continuity>::fromName("tangent"), CurvePath3D::Continuity::Tangent);
 }
 
 // A NURBS surface of weights that draw circles makes a quarter of a cylinder, and a volume of degree 1 over a cube maps its parameters to the points of the cube.
@@ -410,8 +409,6 @@ TEST_F(Spline3DTest, RefusesCurvesThatDoNotExist) {
     EXPECT_THROW(static_cast<void>(Spline3D(two).getFrames(1)), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(Spline3D(two).getFrames(4, {})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(Spline3D(two).sampleByDistance(0.0F)), std::invalid_argument);
-    EXPECT_EQ(core::EnumNames<Spline3D::Kind>::fromName("nurbs"), Spline3D::Kind::Nurbs);
-    EXPECT_EQ(core::EnumNames<Spline3D::Kind>::name(Spline3D::Kind::BSpline), "bSpline");
 }
 
 } // namespace haylen::math

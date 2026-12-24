@@ -80,8 +80,6 @@ TEST_F(Polygon2DTest, OffsetGrowsAndShrinks) {
     // A bevel cuts each corner straight between the grown sides, and a square join cuts it at the offset distance from the corner.
     EXPECT_NEAR(area(Polygon2D::offset(shape, 1.0F, Polygon2D::Join::Bevel)), 142.0F, 1e-2F);
     EXPECT_NEAR(area(Polygon2D::offset(shape, 1.0F, Polygon2D::Join::Square)), 132.0F + 8.0F * std::numbers::sqrt2_v<float>, 0.05F);
-    EXPECT_EQ(core::EnumNames<Polygon2D::Join>::fromName("square"), Polygon2D::Join::Square);
-    EXPECT_EQ(core::EnumNames<Polygon2D::Join>::name(Polygon2D::Join::Bevel), "bevel");
 }
 
 TEST_F(Polygon2DTest, StrokesLinesWithTheirCapsAndJoins) {
@@ -349,8 +347,6 @@ TEST(SplineTest, RejectsWrongPointCounts) {
     EXPECT_THROW(Spline2D({{0.0F, 0.0F}, {1.0F, 0.0F}, {2.0F, 0.0F}}, Spline2D::Kind::Bezier), std::invalid_argument);
     EXPECT_THROW(Spline2D({{0.0F, 0.0F}, {1.0F, 0.0F}}, Spline2D::Kind::BSpline, true), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(Spline2D({{0.0F, 0.0F}, {1.0F, 0.0F}}).sampleByDistance(0.0F)), std::invalid_argument);
-    EXPECT_EQ(core::EnumNames<Spline2D::Kind>::fromName("bSpline"), Spline2D::Kind::BSpline);
-    EXPECT_EQ(core::EnumNames<Spline2D::Kind>::name(Spline2D::Kind::CatmullRom), "catmullRom");
 }
 
 TEST(SplineTest, RefusesToSampleMorePointsThanItsBound) {

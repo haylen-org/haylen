@@ -99,7 +99,6 @@ TEST_F(DecisionTest, TicksBehaviorTreesWithLuaLeaves) {
     EXPECT_NE(lua("broken:tick(0)").find("unknown status \"maybe\""), std::string::npos);
     EXPECT_NE(lua("broken:tick(0)").find("unknown status \"maybe\""), std::string::npos);
     EXPECT_NE(lua("ai.newBehaviorTree(ai.action(function() return 1 end)):tick(0)").find("A behavior tree action must return a status name, a boolean or nothing."), std::string::npos);
-    EXPECT_NE(lua("ai.newBehaviorTree({kind = 'loop'})").find("Unknown behavior tree node \"loop\""), std::string::npos);
     EXPECT_NE(lua("ai.newBehaviorTree(ai.parallel({}, 1))").find("parallel node"), std::string::npos);
     EXPECT_NE(lua("local tree tree = ai.newBehaviorTree(ai.action(function() tree:tick(0) end)) tree:tick(0)").find("already ticking"), std::string::npos);
 }

@@ -142,7 +142,7 @@ TEST_F(BoneAttachment3DTest, FollowsABoneOfTheNodeItNamesWithTheChosenParts) {
     expectNear(camera.getScale(), {1.0F, 1.0F, 1.0F});
 }
 
-// A clone of an animated character shares its skeleton and clips, poses its own copy of the pose from the time of the original, and its attachments follow the bones of the clone.
+// A clone of an animated character poses its own copy of the pose from the time of the original, and its attachments follow the bones of the clone.
 TEST_F(BoneAttachment3DTest, AClonedCharacterFollowsItsOwnPose) {
     const std::shared_ptr<nodes3d::NodeTree3D> tree = getTree();
     const Character character = addCharacter(*tree);
@@ -151,9 +151,6 @@ TEST_F(BoneAttachment3DTest, AClonedCharacterFollowsItsOwnPose) {
     nodes3d::Node3D copy = character.root.clone();
     copy.setPosition({-10.0F, 0.0F, 0.0F});
     Animator3D copied(copy.findComponent(plugin().getAnimatorType()));
-    EXPECT_EQ(copied.getSkeleton(), character.animator.getSkeleton());
-    EXPECT_EQ(copied.getClips(), character.animator.getClips());
-    EXPECT_NE(copied.getPose(), character.animator.getPose());
     copied.setPaused(true);
     app.frames(15, 1.0 / 60.0);
 

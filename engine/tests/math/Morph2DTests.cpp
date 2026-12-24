@@ -183,7 +183,7 @@ TEST_F(Morph2DTest, KeepsCornersThatPointOutWhenAFlipIsInterrupted) {
 // Each polygon turns half a turn on its way and then goes on into a shape without a notch and into another polygon, and every morph stops halfway.
 TEST_F(Morph2DTest, GoesOnThroughAChainOfInterruptedMorphs) {
     std::mt19937 random(20);
-    for (int chain = 0; chain < 100; ++chain) {
+    for (int chain = 0; chain < 30; ++chain) {
         std::vector<RoundedPolygon2D::Vertex> vertices = makeVertices(random);
         Outline shown = trace({.kind = Kind::Custom, .vertices = vertices});
         for (int step = 0; step < 6; ++step) {

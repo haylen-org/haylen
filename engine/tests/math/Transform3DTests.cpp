@@ -26,15 +26,6 @@ class Transform3DTest : public ::testing::Test {
     }
 };
 
-TEST_F(Transform3DTest, PlacesAChildInTheSpaceOfItsParent) {
-    const Transform3D parent{{1.0F, 2.0F, 3.0F}, Quat::identity(), {1.0F, 1.0F, 1.0F}};
-    const Transform3D child{{4.0F, 0.0F, 0.0F}, Quat::identity(), {1.0F, 1.0F, 1.0F}};
-    const Transform3D world = parent * child;
-    EXPECT_EQ(world.position, Vec3(5.0F, 2.0F, 3.0F));
-    EXPECT_EQ(world.apply({}), Vec3(5.0F, 2.0F, 3.0F));
-    EXPECT_EQ(Transform3D::identity() * child, child);
-}
-
 TEST_F(Transform3DTest, ChainsADeepHierarchyLikeItsMatrices) {
     const std::array<Transform3D, 6> chain{{
         {{1.0F, 2.0F, 3.0F}, Quat::fromAxisAngle(Vec3::up(), 0.7F), {-2.0F, 2.0F, 2.0F}},

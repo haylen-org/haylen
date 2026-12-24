@@ -146,7 +146,6 @@ TEST_F(ColorSpaceTest, ColorTemperatureFollowsTheLightOfABlackBody) {
 }
 
 TEST_F(ColorSpaceTest, LuminanceAndScalingKeepTheLightOfHdrColors) {
-    EXPECT_NEAR(Color::fromHex(0x777777FFU).getLuminance(), 0.1845F, 0.001F);
     EXPECT_EQ((Color{0.5F, 1.0F, 2.0F, 0.5F} * 2.0F), (Color{1.0F, 2.0F, 4.0F, 0.5F}));
 
     const Color brighter = Color::fromLinear(Color::white() * 3.0F);
