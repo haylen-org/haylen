@@ -195,8 +195,18 @@ void AudioGraphParser::requireOrder() const {
     }
 
     if (ready.size() < data.nodes.size()) {
-        const auto looped = std::ranges::find_if(waits, [](std::size_t count) { return count > 0; });
-        fail(std::format("The connections of the audio graph lead from the node {} back to it, which no audio graph may do.", looped - waits.begin()));
+        // A node that waits may only follow the loop, and a walk back through the nodes that wait ends inside it.
+        const auto waiting = std::ranges::find_if(waits, [](std::size_t count) { return count > 0; });
+        auto looped = static_cast<std::size_t>(waiting - waits.begin());
+        for (std::size_t step = 0; step < waits.size(); ++step) {
+            // clang-format off
+            looped = std::ranges::find_if(data.connections, [&waits, looped](const SoundGraph::Connection& connection) {
+                return connection.to.node == looped && waits[connection.from.node] > 0;
+            })->from.node;
+            // clang-format on
+        }
+
+        fail(std::format("The connections of the audio graph lead from the node {} back to it, which no audio graph may do.", looped));
     }
 }
 
