@@ -20,7 +20,7 @@ RichText.styles = [==[
 [b]Bold[/b], [i]italic[/i], [u]underline[/u], [s]strike[/s] and [code]code()[/code].
 [color=#FF6A6A]Colors[/color], [bgcolor=#604C7DFF] backgrounds [/bgcolor], [size=150%]sizes[/size] and [alpha=0.5]alpha[/alpha].
 [outline=3 color=#FF402000][color=gold]Outline[/color][/outline], [shadow=3,3 color=#C0000000 blur=2]shadow[/shadow] and [glow=6 color=#FF8000]glow[/glow].
-[font=lilitaOne]A font the fantasy theme registered[/font] next to the body font.
+[font=lilitaOne]A font of the fantasy theme[/font] next to the body font.
 Twelve coins [img=interface/themes/fantasy/icons/coin.png height=34] or press [icon=confirm height=34] to open the chest [icon=coin height=34].
 Read the [url=manual]manual[/url], the [url=map]map[/url] or the [hint=Frequently asked questions]FAQ[/hint].]==]
 

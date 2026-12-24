@@ -150,7 +150,7 @@ function enemy:runTimers(dt)
     end
 end
 
-function enemy:update(dt, neighbours)
+function enemy:update(dt, neighbors)
     if self.burnTime then
         self:burn(dt)
         return
@@ -199,7 +199,7 @@ function enemy:update(dt, neighbours)
     else
         force = self.agent:arrive({wx, wy}, 80)
     end
-    force = force + self.agent:separation(neighbours, 80) * 1.6
+    force = force + self.agent:separation(neighbors, 80) * 1.6
     self.agent:apply(force, dt)
     local velocity = self.agent.velocity
     local attacking = unit.busy(self, 'attack')

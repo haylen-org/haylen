@@ -72,10 +72,10 @@ class FighterPacker:
             while stack:
                 x, y = stack.pop()
                 group.append((x, y))
-                for neighbour in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)):
-                    if neighbour in red:
-                        red.remove(neighbour)
-                        stack.append(neighbour)
+                for neighbor in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)):
+                    if neighbor in red:
+                        red.remove(neighbor)
+                        stack.append(neighbor)
             if len(group) > 200:
                 xs, ys = [x for x, _ in group], [y for _, y in group]
                 boxes.append((min(xs), min(ys), max(xs), max(ys)))

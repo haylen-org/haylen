@@ -131,7 +131,7 @@ function CustomEffects:update(dt)
     for _, sample in ipairs(self.samples) do
         sample.text:update(dt)
     end
-    self:status('The registered effects are ' .. self.names .. '.')
+    self:status('The effects that this test adds are ' .. self.names .. '.')
 end
 
 -- Draws the effects in two columns, each tag in the mono font above the text it animates, far enough above it that letters which hop never reach the tag.

@@ -19,7 +19,7 @@ local focus = ui.focused()  -- The GUI and the id of the focused node.]]
 FocusNavigation.help = [==[
 [ul]
 A direction goes to the nearest control that way, preferring controls in line with the focused one.
-[code]focusLeft[/code], [code]focusRight[/code], [code]focusUp[/code] and [code]focusDown[/code] name a neighbour instead.
+[code]focusLeft[/code], [code]focusRight[/code], [code]focusUp[/code] and [code]focusDown[/code] name a neighbor instead.
 [code]focusScope[/code] keeps the focus inside a node until the player cancels.
 [code]focusWrap[/code] wraps a move off one end of a row to its other end.
 [code]focusRing = false[/code] lets a node draw its own focus from its focus and blur events.
@@ -39,7 +39,7 @@ function FocusNavigation:enter()
         code = FocusNavigation.code,
         focus = 'n5',
         content = {layout.columns{
-            ui.column{grow = 3, gap = 24, layout.columns{grow = 0, self:neighbours(), self:explicit()}, layout.columns{grow = 0, self:scope(), self:wrap()}},
+            ui.column{grow = 3, gap = 24, layout.columns{grow = 0, self:neighbors(), self:explicit()}, layout.columns{grow = 0, self:scope(), self:wrap()}},
             layout.section('How the focus moves', {grow = 2, ui.richText{text = FocusNavigation.help}}),
         }},
     }
@@ -50,7 +50,7 @@ function FocusNavigation:pressed(event)
 end
 
 -- A grid of buttons, where each direction moves to the next button that way.
-function FocusNavigation:neighbours()
+function FocusNavigation:neighbors()
     local cells = {}
     for index = 1, 8 do
         local id = 'n' .. index
@@ -61,7 +61,7 @@ end
 
 function FocusNavigation:explicit()
     local press = function(event) self:pressed(event) end
-    return layout.section('Explicit neighbours', {grow = 1,
+    return layout.section('Explicit neighbors', {grow = 1,
         ui.label{text = 'Right from A skips to C, and down from any of them goes to the scope entry.', color = 'textMuted'},
         ui.row{wrap = true, gap = 16,
             ui.button{id = 'a', text = 'A', width = 120, focusRight = 'c', focusDown = 'enter-scope', onClick = press},

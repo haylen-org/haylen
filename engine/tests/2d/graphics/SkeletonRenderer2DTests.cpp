@@ -30,7 +30,7 @@ TEST_F(SkeletonRenderer2DTest, MeasuresTheRegionsAndDeformedMeshesOfThePose) {
     EXPECT_GE(after.getRight(), before.getRight());
 }
 
-TEST_F(SkeletonRenderer2DTest, DrawsNeighbouringSlotsOfOneBlendModeAsOneMesh) {
+TEST_F(SkeletonRenderer2DTest, DrawsNeighboringSlotsOfOneBlendModeAsOneMesh) {
     test::EngineFixture fixture;
     animation2d::Pose2D pose(test::SkeletonFiles::load(fixture.engine().getGraphics()));
     pose.setSkin("sword");

@@ -1068,7 +1068,7 @@ TEST(Renderer2DTest, LightsShadowsAndShadesLitCanvases) {
 }
 
 // Neighboring lights of one blend mode and shape draw as the instances of one call, so a canvas of hundreds of lights costs a few calls, and lights of other kinds keep their order.
-TEST(Renderer2DTest, DrawsNeighbouringLightsAlikeInOneCall) {
+TEST(Renderer2DTest, DrawsNeighboringLightsAlikeInOneCall) {
     test::EngineFixture fixture;
     const graphics::Texture texture = fixture.engine().getGraphics().createTexture(graphics::Image(8, 8, math::Color::white()));
     using Light = lighting2d::Light2D;

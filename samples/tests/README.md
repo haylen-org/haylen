@@ -335,7 +335,7 @@ TrueType, OpenType and bitmap fonts, families and fallbacks, complex scripts, wr
 | `TXT-008` | Wrapping | Words that wrap at a width, lines that break between Chinese and Japanese characters, long words and line spacing. |  |
 | `TXT-009` | Rich text tags | Every tag of the markup: styles, colors, sizes, outlines, links, hints, images, icons, paragraphs, lists, rules, tables and drop caps. |  |
 | `TXT-010` | Effects and typewriter | The built-in effects with their attributes, and a dialogue revealed like a typewriter with pauses and speed changes. |  |
-| `TXT-011` | Custom effects | Text effects and inline icons registered from Lua. |  |
+| `TXT-011` | Custom effects | Text effects and inline icons added from Lua. |  |
 | `TXT-012` | Measuring text | Text sizes, glyph quads, ascent, baseline and line height, glyph metrics, shaped advances with kerning, and rich text layouts. |  |
 | `TXT-013` | Outlines and small text | Outlines that reach the letters beside them at every size, and small text that moves at its exact place or snapped to whole pixels. |  |
 | `TXT-014` | Fitting text in a box | A name that shrinks to fit the width of its plate and a story that shrinks until its lines fit the height of its box, down to the smallest scale. |  |

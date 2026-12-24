@@ -74,7 +74,7 @@ class IslandMap:
         return 0 <= x < IslandMap.WIDTH and 0 <= y < IslandMap.HEIGHT and grid[y][x]
 
     @staticmethod
-    def neighbours(grid: list[list[bool]], x: int, y: int) -> int:
+    def neighbors(grid: list[list[bool]], x: int, y: int) -> int:
         return sum(1 for dy in (-1, 0, 1) for dx in (-1, 0, 1) if (dx or dy) and IslandMap.filled(grid, x + dx, y + dy))
 
     @staticmethod
@@ -108,7 +108,7 @@ class IslandMap:
 
         # Cellular smoothing rounds the coast, then only the largest island stays and lakes inside it fill in.
         for _ in range(3):
-            grid = [[IslandMap.neighbours(grid, x, y) >= 5 or (grid[y][x] and IslandMap.neighbours(grid, x, y) >= 4) for x in range(IslandMap.WIDTH)] for y in range(IslandMap.HEIGHT)]
+            grid = [[IslandMap.neighbors(grid, x, y) >= 5 or (grid[y][x] and IslandMap.neighbors(grid, x, y) >= 4) for x in range(IslandMap.WIDTH)] for y in range(IslandMap.HEIGHT)]
         land = IslandMap.largest_region(grid, True)
         grid = [[(x, y) in land for x in range(IslandMap.WIDTH)] for y in range(IslandMap.HEIGHT)]
         ocean = IslandMap.largest_region(grid, False)
@@ -131,7 +131,7 @@ class IslandMap:
                 surrounded = all(IslandMap.filled(land, x + dx, y + dy) for dy in range(-3, 5) for dx in range(-3, 4))
                 grid[y][x] = inside and surrounded
         for _ in range(2):
-            grid = [[grid[y][x] and IslandMap.neighbours(grid, x, y) >= 4 for x in range(IslandMap.WIDTH)] for y in range(IslandMap.HEIGHT)]
+            grid = [[grid[y][x] and IslandMap.neighbors(grid, x, y) >= 4 for x in range(IslandMap.WIDTH)] for y in range(IslandMap.HEIGHT)]
         region = IslandMap.largest_region(grid, True)
 
         # Every column hangs down to the lowest row, so the cliff along the south side runs straight.
@@ -341,7 +341,7 @@ class IslandMap:
     def build_map(seed: int, package: Path) -> dict:
         rng = random.Random(seed)
         land = IslandMap.island_mask(rng)
-        grass = [[land[y][x] and IslandMap.neighbours(land, x, y) == 8 for x in range(IslandMap.WIDTH)] for y in range(IslandMap.HEIGHT)]
+        grass = [[land[y][x] and IslandMap.neighbors(land, x, y) == 8 for x in range(IslandMap.WIDTH)] for y in range(IslandMap.HEIGHT)]
         plateau = IslandMap.plateau_mask(grass, rng)
         cliff = [[y > 0 and plateau[y - 1][x] and not plateau[y][x] for x in range(IslandMap.WIDTH)] for y in range(IslandMap.HEIGHT)]
         walkable = [[land[y][x] and not plateau[y][x] and not cliff[y][x] for x in range(IslandMap.WIDTH)] for y in range(IslandMap.HEIGHT)]
@@ -372,7 +372,7 @@ class IslandMap:
         foam = [0] * (IslandMap.WIDTH * IslandMap.HEIGHT)
         for y in range(IslandMap.HEIGHT):
             for x in range(IslandMap.WIDTH):
-                if land[y][x] and IslandMap.neighbours(land, x, y) < 8:
+                if land[y][x] and IslandMap.neighbors(land, x, y) < 8:
                     foam[y * IslandMap.WIDTH + x] = firstgid["foam.tsj"]
 
         objects = IslandMap.Objects()
@@ -414,7 +414,7 @@ class IslandMap:
         for _ in range(40):
             x, y = rng.randrange(IslandMap.WIDTH), rng.randrange(IslandMap.HEIGHT)
             near_land = any(IslandMap.filled(land, x + dx, y + dy) for dy in range(-3, 4) for dx in range(-3, 4))
-            if not land[y][x] and IslandMap.neighbours(land, x, y) == 0 and near_land and (x, y) not in taken:
+            if not land[y][x] and IslandMap.neighbors(land, x, y) == 0 and near_land and (x, y) not in taken:
                 taken.add((x, y))
                 decorations.append(decoration("water_rock", (x + 0.5) * IslandMap.TILE, (y + 0.8) * IslandMap.TILE))
         clouds = [decoration(rng.choice(IslandMap.CLOUDS), rng.uniform(0, IslandMap.WIDTH * IslandMap.TILE), rng.uniform(300, IslandMap.HEIGHT * IslandMap.TILE)) for _ in range(7)]
