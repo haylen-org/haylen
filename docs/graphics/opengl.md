@@ -92,7 +92,7 @@ Every call that changes OpenGL state goes through a state cache. The cache knows
 
 | Capability | Where the device has it |
 | --- | --- |
-| Blend per target | On OpenGL, on OpenGL ES 3.2 and with `GL_OES_draw_buffers_indexed` or `GL_EXT_draw_buffers_indexed`. WebGL2 applies the blend and write mask of the first target to all of them. |
+| Blend per target | On OpenGL, on OpenGL ES 3.2 and with `GL_OES_draw_buffers_indexed` or `GL_EXT_draw_buffers_indexed`, and on WebGL2 with `OES_draw_buffers_indexed`, which current browsers offer. A device without them applies the blend and write mask of the first target to all of them. |
 | Float render targets | Always on OpenGL. OpenGL ES and WebGL2 draw into 16-bit float targets with `GL_EXT_color_buffer_half_float` or `GL_EXT_color_buffer_float`, and into 32-bit float targets with `GL_EXT_color_buffer_float`. Blending into 32-bit float targets needs `GL_EXT_float_blend`, and filtering 32-bit float textures linearly needs `GL_OES_texture_float_linear`. |
 | GPU time | On OpenGL, on OpenGL ES with `GL_EXT_disjoint_timer_query` and on WebGL2 with `EXT_disjoint_timer_query_webgl2`, as the sum of a query around each pass of the frame, so no query spans the flush that ends a pass. A frame whose timing the GPU disturbed is dropped, except on a driver of the [driver issues](rhi.md#driver-issues) that refuses to say so. |
 | GPU time of each pass | The query of each pass that the time of the frame adds up. |

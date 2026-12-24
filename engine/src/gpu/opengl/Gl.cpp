@@ -19,6 +19,33 @@ EM_JS(void, haylen_js_framebuffer_texture_multiview, (std::uint32_t target, std:
     GL.currentContext.GLctx.haylenMultiview.framebufferTextureMultiviewOVR(target, attachment, GL.textures[texture], level, baseView, views);
 });
 
+// The browser offers a blend and a write mask for each color target through the extension `OES_draw_buffers_indexed` of WebGL2, which Emscripten neither lists nor binds either.
+EM_JS(int, haylen_js_enables_webgl_indexed_blend, (), {
+    const context = GL.currentContext.GLctx;
+    context.haylenIndexedBlend = context.getExtension("OES_draw_buffers_indexed");
+    return context.haylenIndexedBlend ? 1 : 0;
+});
+
+EM_JS(void, haylen_js_enablei, (std::uint32_t capability, std::uint32_t target), {
+    GL.currentContext.GLctx.haylenIndexedBlend.enableiOES(capability, target);
+});
+
+EM_JS(void, haylen_js_disablei, (std::uint32_t capability, std::uint32_t target), {
+    GL.currentContext.GLctx.haylenIndexedBlend.disableiOES(capability, target);
+});
+
+EM_JS(void, haylen_js_blend_func_separatei, (std::uint32_t target, std::uint32_t sourceColor, std::uint32_t destinationColor, std::uint32_t sourceAlpha, std::uint32_t destinationAlpha), {
+    GL.currentContext.GLctx.haylenIndexedBlend.blendFuncSeparateiOES(target, sourceColor, destinationColor, sourceAlpha, destinationAlpha);
+});
+
+EM_JS(void, haylen_js_blend_equation_separatei, (std::uint32_t target, std::uint32_t color, std::uint32_t alpha), {
+    GL.currentContext.GLctx.haylenIndexedBlend.blendEquationSeparateiOES(target, color, alpha);
+});
+
+EM_JS(void, haylen_js_color_maski, (std::uint32_t target, std::uint8_t red, std::uint8_t green, std::uint8_t blue, std::uint8_t alpha), {
+    GL.currentContext.GLctx.haylenIndexedBlend.colorMaskiOES(target, red !== 0, green !== 0, blue !== 0, alpha !== 0);
+});
+
 // The browser offers one extension for every profile of ASTC, which lists the profiles that the GPU takes.
 EM_JS(int, haylen_js_has_webgl_astc_hdr, (), {
     const extension = GL.currentContext.GLctx.getExtension("WEBGL_compressed_texture_astc");
@@ -157,6 +184,7 @@ void Gl::readFeatures() {
         features.etc2 = hasExtension("GL_WEBGL_compressed_texture_etc");
         features.astc = hasExtension("GL_WEBGL_compressed_texture_astc");
 #if defined(__EMSCRIPTEN__)
+        features.drawBuffersIndexed = haylen_js_enables_webgl_indexed_blend() != 0;
         features.astcHdr = haylen_js_has_webgl_astc_hdr() != 0;
         features.multiview = haylen_js_enables_webgl_multiview() != 0;
 #endif
@@ -388,7 +416,15 @@ void Gl::loadOptional(GlContext& context) {
         features.indirectDrawCount = multiDrawArraysIndirectCount != nullptr && multiDrawElementsIndirectCount != nullptr;
     }
 
-    if (features.drawBuffersIndexed) {
+    if (features.drawBuffersIndexed && isWeb()) {
+#if defined(__EMSCRIPTEN__)
+        enablei = &haylen_js_enablei;
+        disablei = &haylen_js_disablei;
+        blendFuncSeparatei = &haylen_js_blend_func_separatei;
+        blendEquationSeparatei = &haylen_js_blend_equation_separatei;
+        colorMaski = &haylen_js_color_maski;
+#endif
+    } else if (features.drawBuffersIndexed) {
         bindSuffixed(context, enablei, "glEnablei", suffixes.drawBuffersIndexed);
         bindSuffixed(context, disablei, "glDisablei", suffixes.drawBuffersIndexed);
         bindSuffixed(context, blendFuncSeparatei, "glBlendFuncSeparatei", suffixes.drawBuffersIndexed);
