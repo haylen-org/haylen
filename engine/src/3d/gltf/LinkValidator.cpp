@@ -191,10 +191,14 @@ void LinkValidator::validatePrimitive(const Mesh::Primitive& primitive, const st
         }
     };
     // clang-format on
-    for (const std::optional<Material::TextureInfo>* texture : {&material.baseColorTexture, &material.metallicRoughnessTexture, &material.normalTexture, &material.occlusionTexture, &material.emissiveTexture}) {
-        if (texture->has_value()) {
-            check(**texture);
+    for (const AnimationPointer::Texture slot : core::EnumNames<AnimationPointer::Texture>::values()) {
+        if (const Material::TextureInfo* texture = AnimationPointer::getTexture(material, slot)) {
+            check(*texture);
         }
+    }
+
+    if (material.impostor) {
+        check(material.impostor->normalDepthTexture);
     }
 
     if (material.lightMap) {

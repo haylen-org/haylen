@@ -9,6 +9,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "haylen/3d/gltf/Reader.hpp"
@@ -331,6 +332,41 @@ TEST_F(ReaderRulesTest, NeedsTheCoordinatesThatTheTransformOfATextureNames) {
     // clang-format on
     EXPECT_EQ(read(1, 0), std::nullopt);
     EXPECT_EQ(read(0, 1), Problem::InvalidAttribute);
+}
+
+// The textures of the extensions of a material read at sets of texture coordinates as those of its core do, so a mesh without the set is refused.
+TEST_F(ReaderRulesTest, NeedsTheCoordinatesOfTheTexturesOfMaterialExtensions) {
+    // clang-format off
+    const std::vector<std::pair<std::string, std::string>> textures{
+        {"KHR_materials_anisotropy", "anisotropyTexture"},
+        {"KHR_materials_clearcoat", "clearcoatTexture"},
+        {"KHR_materials_clearcoat", "clearcoatRoughnessTexture"},
+        {"KHR_materials_clearcoat", "clearcoatNormalTexture"},
+        {"KHR_materials_diffuse_transmission", "diffuseTransmissionTexture"},
+        {"KHR_materials_diffuse_transmission", "diffuseTransmissionColorTexture"},
+        {"KHR_materials_iridescence", "iridescenceTexture"},
+        {"KHR_materials_iridescence", "iridescenceThicknessTexture"},
+        {"KHR_materials_retroreflection", "retroreflectionTexture"},
+        {"KHR_materials_scatter", "scatterStrengthTexture"},
+        {"KHR_materials_scatter", "multiscatterColorTexture"},
+        {"KHR_materials_sheen", "sheenColorTexture"},
+        {"KHR_materials_sheen", "sheenRoughnessTexture"},
+        {"KHR_materials_specular", "specularTexture"},
+        {"KHR_materials_specular", "specularColorTexture"},
+        {"KHR_materials_transmission", "transmissionTexture"},
+        {"KHR_materials_volume", "thicknessTexture"},
+    };
+    const auto read = [](const std::string& extension, const std::string& texture, int set) {
+        return problemOfFile("textured-materials.glb", [&](test::GltfFiles::File& file) {
+            file.document["extensionsUsed"] = {extension};
+            file.document["materials"][0]["extensions"] = {{extension, {{texture, {{"index", 0}, {"texCoord", set}}}}}};
+        });
+    };
+    // clang-format on
+    for (const auto& [extension, texture] : textures) {
+        EXPECT_EQ(read(extension, texture, 0), std::nullopt) << texture;
+        EXPECT_EQ(read(extension, texture, 1), Problem::InvalidAttribute) << texture;
+    }
 }
 
 // The compressed streams of meshoptimizer obey the rules of their extensions, the fallback buffer holds only what streams decode into, and the attributes take the formats of `KHR_mesh_quantization` only in a file that uses it.

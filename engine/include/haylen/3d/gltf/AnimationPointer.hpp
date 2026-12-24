@@ -150,6 +150,9 @@ struct AnimationPointer {
     // Gives a material the layer or the texture transform that holds the property, at values that change nothing, so a channel may animate it. It never makes a texture, so a property of a texture that the material lacks stays without a holder.
     void hold(Material& material) const;
 
+    // The texture that a material reads for a slot, or null for a slot without one.
+    [[nodiscard]] static const Material::TextureInfo* getTexture(const Material& material, Texture slot) noexcept;
+
   private:
     // The index of an object at the start of `rest`, written without leading zeros and followed by a slash, which leaves `rest` after the slash.
     [[nodiscard]] static std::optional<std::size_t> readIndex(std::string_view& rest) noexcept;

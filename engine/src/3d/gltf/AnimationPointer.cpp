@@ -202,11 +202,16 @@ template <typename Held> auto AnimationPointer::findTexture(Held& material, Text
     return nullptr;
 }
 
+const Material::TextureInfo* AnimationPointer::getTexture(const Material& material, Texture slot) noexcept {
+    const std::optional<Material::TextureInfo>* info = findTexture(material, slot);
+    return info != nullptr && info->has_value() ? &**info : nullptr;
+}
+
 // A property of a layer of a material exists once the material has the extension of the layer, and a texture transform once the texture has one.
 bool AnimationPointer::isHeldBy(const Material& material) const noexcept {
     if (texture != Texture::None) {
-        const std::optional<Material::TextureInfo>* info = findTexture(material, texture);
-        return info != nullptr && info->has_value() && (*info)->transform.has_value();
+        const Material::TextureInfo* info = getTexture(material, texture);
+        return info != nullptr && info->transform.has_value();
     }
 
     switch (property) {
