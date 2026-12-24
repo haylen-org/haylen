@@ -261,7 +261,7 @@ void ModelView3D::followItem(ui::Context& context, const math::Rect2D& bounds, b
 
 // The vertical wheel and the trackpad zoom in as they scroll up and out as they scroll down, and the area of the wheel reaches its top end at the nearest distance.
 float ModelView3D::takeWheelSteps(ui::Context& context, const math::Rect2D& bounds) {
-    if (!control) {
+    if (!control || control->getOptions().zoomSpeed <= 0.0F) {
         return 0.0F;
     }
 
@@ -277,7 +277,7 @@ float ModelView3D::takeWheelSteps(ui::Context& context, const math::Rect2D& boun
 // Two fingers zoom by how much farther apart they are than in the last frame, so the model grows as the fingers spread.
 float ModelView3D::takePinchSteps() {
     const ui::PointerState& state = getPointerState();
-    if (!state.isPinched() || !control) {
+    if (!state.isPinched() || !control || control->getOptions().zoomSpeed <= 0.0F) {
         pinched.reset();
         return 0.0F;
     }

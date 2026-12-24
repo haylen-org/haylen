@@ -21,7 +21,7 @@ OrbitControl3D::OrbitControl3D(const Options& value) : options(value) {
     checkAmount(value.rotateSpeed, "rotate speed");
     checkAmount(value.panSpeed, "pan speed");
     checkAmount(value.moveSpeed, "move speed");
-    checkAmount(value.zoomSpeed, "zoom speed");
+    checkZoomShare(value.zoomSpeed);
     checkAmount(value.fastFactor, "fast factor");
     checkAmount(value.smoothing, "smoothing");
     checkAmount(value.inertia, "inertia");

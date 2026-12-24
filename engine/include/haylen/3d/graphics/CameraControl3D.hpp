@@ -100,6 +100,9 @@ class CameraControl3D {
     // Throws `std::invalid_argument` for a value that is not a finite number of 0 or more, which the sentence names.
     static void checkAmount(float value, const char* what);
 
+    // Throws `std::invalid_argument` for a zoom speed that is not a share from 0 to below 1 of the distance, which a step of zoom takes.
+    static void checkZoomShare(float value);
+
   private:
     // Sends the zoom of the input toward the point of the screen when it lies in the view.
     static void focus(Input& input, const std::optional<math::Rect2D>& view, math::Vec2 point) noexcept;

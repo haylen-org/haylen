@@ -220,4 +220,10 @@ void CameraControl3D::checkAmount(float value, const char* what) {
     }
 }
 
+void CameraControl3D::checkZoomShare(float value) {
+    if (!(value >= 0.0F && value < 1.0F)) {
+        throw std::invalid_argument("The zoom speed of an orbit or a follow control must be a share of the distance from 0 to below 1.");
+    }
+}
+
 } // namespace haylen::graphics3d

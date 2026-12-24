@@ -21,7 +21,7 @@ FollowControl3D::FollowControl3D(Options value) : options(std::move(value)) {
         throw std::invalid_argument("The pitch limits of a follow control must lie within a right angle up and down, with the least at most the most.");
     }
     checkAmount(options.rotateSpeed, "rotate speed");
-    checkAmount(options.zoomSpeed, "zoom speed");
+    checkZoomShare(options.zoomSpeed);
     checkAmount(options.margin, "margin");
     checkAmount(options.followSmoothing, "follow smoothing");
     checkAmount(options.turnSmoothing, "turn smoothing");

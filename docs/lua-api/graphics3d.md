@@ -2711,7 +2711,7 @@ Returns a [`CameraControl3D`](#cameracontrol3d) that turns the `Camera3D` around
 | `rotateSpeed` | number | `0.005` | The radians that a point of rotation turns. |
 | `panSpeed` | number | `0.002` | The share of the distance that a point of pan moves the target. |
 | `moveSpeed` | number | `1` | The share of the distance that a second of a move key moves the target. |
-| `zoomSpeed` | number | `0.1` | The share of the distance that a step of zoom takes. |
+| `zoomSpeed` | number | `0.1` | The share of the distance that a step of zoom takes, from 0, which holds the zoom still, to below 1. |
 | `fastFactor` | number | `3` | How many times faster the fast input pans and moves. |
 | `smoothing` | number | `0.08` | The seconds over which the camera eases toward its goal, `0` for none. |
 | `inertia` | number | `0.6` | The seconds over which a flick of `'trackball'` slows down. |
@@ -2722,7 +2722,8 @@ These raise their sentences:
 - `The target bounds of an orbit control must be a box whose corners are finite, with its least corner at most its most along each axis.`
 - `The distances of an orbit control must be finite numbers above 0, with the least at most the most.`
 - `The pitch limits of an orbit control must lie within a right angle up and down, with the least at most the most.`
-- `The <name> of a camera control must be a finite number of 0 or more.`, for the speeds, the `fastFactor`, the `smoothing` and the `inertia`.
+- `The <name> of a camera control must be a finite number of 0 or more.`, for the other speeds, the `fastFactor`, the `smoothing` and the `inertia`.
+- `The zoom speed of an orbit or a follow control must be a share of the distance from 0 to below 1.`
 
 ```lua
 local m = require('haylen.math')
@@ -2776,7 +2777,7 @@ Returns a [`CameraControl3D`](#cameracontrol3d) that follows a target from behin
 | `minPitch` | number | `-1.2` | The lowest pitch in radians, at least `-math.pi / 2`. |
 | `maxPitch` | number | `1.2` | The highest pitch in radians, at most `math.pi / 2`. |
 | `rotateSpeed` | number | `0.005` | The radians that a point of rotation turns. |
-| `zoomSpeed` | number | `0.1` | The share of the length that a step of zoom takes. |
+| `zoomSpeed` | number | `0.1` | The share of the length that a step of zoom takes, from 0, which holds the zoom still, to below 1. |
 | `margin` | number | `0.2` | The meters that the arm keeps from what the probe hits. |
 | `followSmoothing` | number | `0.12` | The seconds over which the pivot follows the target. |
 | `turnSmoothing` | number | `0.05` | The seconds over which the arm turns. |
@@ -2788,7 +2789,8 @@ These raise their sentences:
 - `The target and the pivot of a follow control must be finite.`
 - `The distances of a follow control must be finite numbers above 0, with the least at most the most.`
 - `The pitch limits of a follow control must lie within a right angle up and down, with the least at most the most.`
-- `The <name> of a camera control must be a finite number of 0 or more.`, for the speeds, the `margin` and the smoothing.
+- `The <name> of a camera control must be a finite number of 0 or more.`, for the `rotateSpeed`, the `margin` and the smoothing.
+- `The zoom speed of an orbit or a follow control must be a share of the distance from 0 to below 1.`
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
@@ -7720,6 +7722,7 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `Only an orbit control looks from a side of its target. Use "graphics3d.newOrbitControl" to turn a camera to an axis.` | Raised by `control:lookFrom`, as its section explains. |
 | `The pitch limits of a fly control must lie within a right angle up and down, with the least at most the most.` | Raised by `graphics3d.newFlyControl`, as its section explains. |
 | `The <name> of a camera control must be a finite number of 0 or more.` | Raised by `graphics3d.newFlyControl`, as its section explains. |
+| `The zoom speed of an orbit or a follow control must be a share of the distance from 0 to below 1.` | The `zoomSpeed` of an [orbit control](#graphics3dneworbitcontrolcamera-options) or a [follow control](#graphics3dnewfollowcontrolcamera-options) lies outside that range. |
 | `The rail of a rail control needs a length above 0.` | Raised by `graphics3d.newRailControl`, as its section explains. |
 | `The target of a rail control must be finite.` | Raised by `graphics3d.newRailControl`, as its section explains. |
 | `The trauma of a camera shake must be finite.` | Raised by [CameraShake3D](#camerashake3d), as its section explains. |
