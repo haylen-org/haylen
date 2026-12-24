@@ -165,7 +165,7 @@ function Picking:update(dt)
 
     local rendering = debugging.stats().rendering
     self:status(string.format('Drawn %d, coarser %d, past their distance %d', rendering.instances3D or 0, rendering.lodDraws3D or 0, rendering.distanceCulled3D or 0))
-    if not self.results and (rendering.views3D or 0) > 0 then
+    if not self.results and self:hasDrawn() then
         self:checkLevels()
     end
 end

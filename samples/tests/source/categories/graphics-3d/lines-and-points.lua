@@ -145,7 +145,7 @@ end
 
 -- A ray that passes beside the middle of the first segment of the chart meets it only with a threshold that reaches it. A ray meets lines where the last frame drew them, so the check waits for the first frame that draws the view.
 function LinesAndPoints:check()
-    if self.results or graphics3d.stats().views == 0 then
+    if self.results or not self:hasDrawn() then
         return
     end
     self.results = Results(self.entry.code)
