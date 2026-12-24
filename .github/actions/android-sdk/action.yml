@@ -1,0 +1,27 @@
+name: Android SDK
+description: Joins the slices of the Android SDK that other jobs of the run built and hands the SDK to the jobs that build apps with it, for the job that waits for the slices, which runs it after the checkout.
+
+runs:
+  using: composite
+  steps:
+    - name: Set up the build
+      uses: ./.github/actions/build-environment
+
+    - name: Take the slices
+      uses: ./.github/actions/sdk
+      with:
+        name: android-slice-*
+
+    - name: Join the slices
+      shell: bash
+      run: uv run --locked haylen --verbose sdk join build/slices/*
+
+    - name: Hand over the SDK
+      uses: ./.github/actions/sdk
+      with:
+        name: android-sdk
+        folder: build/sdk/android-release
+        upload: "true"
+
+    - name: Save the caches
+      uses: ./.github/actions/caches

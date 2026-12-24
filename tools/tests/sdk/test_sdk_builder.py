@@ -10,11 +10,12 @@ from tests.support.tooling_fixture import ToolingFixture
 
 
 class SdkBuilderTest:
-    """Only an engine port that declares the operation `dynamicRuntime` builds a dynamic runtime, and asking another port for one stops before anything builds."""
+    """An engine port builds a dynamic runtime or its slices alone only when it declares the operation, and asking another port for one stops before anything builds."""
 
-    def test_refuses_a_dynamic_runtime_of_a_port_without_one(self, tmp_path):
+    @pytest.mark.parametrize(("option", "problem"), [("dynamic_runtime", "builds no dynamic runtime"), ("slices_only", "builds no parts apart from its slices")])
+    def test_refuses_what_the_port_does_not_declare(self, tmp_path, option, problem):
         fixture = ToolingFixture(tmp_path)
         registry = BackendRegistry(fixture.context, [("FakeBackend", lambda: FakeBackend)], [("FakePort", lambda: FakePort)])
 
-        with pytest.raises(UnsupportedTargetError, match='The engine port "fake" builds no dynamic runtime'):
-            SdkBuilder(fixture.context, registry).build(("fake",), Configuration.RELEASE, None, tmp_path / "sdk", dynamic_runtime=True)
+        with pytest.raises(UnsupportedTargetError, match=f'The engine port "fake" {problem}'):
+            SdkBuilder(fixture.context, registry).build(("fake",), Configuration.RELEASE, None, tmp_path / "sdk", **{option: True})

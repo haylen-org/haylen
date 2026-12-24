@@ -34,10 +34,17 @@ class SdkBuildCommand(Command):
             action="store_true",
             help="Build the dynamic runtime of the web SDK, the player of a web editor that loads the engine parts of plugins, as a slice of its own next to the slices that apps link.",
         )
+        parser.add_argument(
+            "--slices-only",
+            action="store_true",
+            help='Build the slices without the parts that every slice shares, such as the Android libraries and the shader packages of 3D of the Android SDK, which "sdk join" takes from an SDK that holds them.',
+        )
         parser.add_argument("--output", help='The folder to install the SDK into instead of the build folder of the checkout, such as a folder that "HAYLEN_SDK_PATH" names.')
 
     def run(self, arguments: argparse.Namespace, session: CommandSession) -> Mapping[str, object]:
         output = Path(arguments.output).expanduser().resolve() if arguments.output else None
         architectures = tuple(arguments.architectures) if arguments.architectures else None
-        manifest = SdkBuilder(session.context, session.registry).build(tuple(arguments.targets), Configuration(arguments.config), architectures, output, dynamic_runtime=arguments.dynamic_runtime)
+        manifest = SdkBuilder(session.context, session.registry).build(
+            tuple(arguments.targets), Configuration(arguments.config), architectures, output, dynamic_runtime=arguments.dynamic_runtime, slices_only=arguments.slices_only
+        )
         return {**manifest.describe(), "folder": str(manifest.folder)}

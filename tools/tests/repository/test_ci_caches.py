@@ -25,8 +25,8 @@ class CiCachesTest:
     ACTIONS = Repository.ROOT / ".github" / "actions"
     WORKFLOWS = Repository.ROOT / ".github" / "workflows"
     # The actions that set up a build, and the actions that set one up and save the caches at their end, which a job runs as its last action.
-    BUILDERS = ("./.github/actions/build-environment", "./.github/actions/apple-slice", "./.github/actions/engine-sdk")
-    SAVING = ("apple-slice", "engine-sdk")
+    BUILDERS = ("./.github/actions/build-environment", "./.github/actions/android-sdk", "./.github/actions/android-slice", "./.github/actions/apple-slice", "./.github/actions/engine-sdk")
+    SAVING = ("android-sdk", "android-slice", "apple-slice", "engine-sdk")
     HARFBUZZ = "aaef1c0d6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a10"
     HARFBUZZ_NEXT = "77b1e2d3c4b5a6978877665544332211ffeeddcc"
     SDL = "1b01ffc455d944b7"

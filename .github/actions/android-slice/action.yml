@@ -1,0 +1,50 @@
+name: Android slice
+description: Builds the slice of one ABI of the Android SDK and hands it to the job of the run that joins the slices, for the jobs of the slices, which run it after the checkout. The slice of one job of the run also holds the parts that every ABI shares, the Android libraries and the shader packages of 3D.
+
+inputs:
+  abi:
+    description: The ABI of the slice, such as "arm64-v8a".
+    required: true
+  shared:
+    description: Whether the job also builds the parts that every ABI shares, which one job of the run does.
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    # The job of the shared parts alone runs Gradle, so it alone restores and saves what Gradle downloads.
+    - name: Set up the build
+      uses: ./.github/actions/build-environment
+      with:
+        dependencies: android-slice-${{ inputs.abi }}
+        ndk: "true"
+        android: "true"
+        gradle: ${{ inputs.shared == 'true' && 'android-sdk' || '' }}
+        shaders: android-release
+        save-tools: ${{ inputs.shared == 'true' && 'gradle' || '' }}
+
+    - name: Build the slice
+      id: shaders
+      shell: bash
+      run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} sdk build --keep-going --target android --architecture ${{ inputs.abi }} ${{ inputs.shared != 'true' && '--slices-only' || '' }} --output build/slices/${{ inputs.abi }}
+
+    # The other slices compile only the shaders of 2D that the engine embeds, which the job of the shared parts compiles and saves too.
+    - name: Save the stages of the shaders
+      uses: ./.github/actions/shader-stages
+      if: always() && inputs.shared == 'true'
+      with:
+        outcome: ${{ steps.shaders.outcome }}
+
+    - name: Hand over the slice
+      uses: ./.github/actions/sdk
+      with:
+        name: android-slice-${{ inputs.abi }}
+        folder: build/slices/${{ inputs.abi }}
+        upload: "true"
+
+    - name: Report the compiler cache
+      uses: ./.github/actions/compiler-cache
+      if: always()
+
+    - name: Save the caches
+      uses: ./.github/actions/caches

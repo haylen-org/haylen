@@ -19,9 +19,17 @@ class SdkBuilder:
         self.registry = registry
 
     def build(
-        self, targets: tuple[str, ...], configuration: Configuration, architectures: tuple[str, ...] | None, output: Path | None, reason: str = "", *, dynamic_runtime: bool = False
+        self,
+        targets: tuple[str, ...],
+        configuration: Configuration,
+        architectures: tuple[str, ...] | None,
+        output: Path | None,
+        reason: str = "",
+        *,
+        dynamic_runtime: bool = False,
+        slices_only: bool = False,
     ) -> SdkManifest:
-        """Builds the SDK of backend targets that one engine port serves, in some architectures or the default ones of the targets, or with `dynamic_runtime` the slice of the dynamic runtime of a port that declares it, and says in its step why it builds when a reason is given."""
+        """Builds the SDK of backend targets that one engine port serves, in some architectures or the default ones of the targets, or with `dynamic_runtime` the slice of the dynamic runtime of a port that declares it, or with `slices_only` the slices without the parts that they share, and says in its step why it builds when a reason is given."""
         matches = [self.registry.port_for(self.registry.target(name)) for name in targets]
         ports = {port.name: port for port, _ in matches}
         if len(ports) != 1:
@@ -31,6 +39,8 @@ class SdkBuilder:
         port_targets = tuple(target.name for _, target in matches)
         if dynamic_runtime and Operation.DYNAMIC_RUNTIME not in port.description.operations:
             raise UnsupportedTargetError(f'The engine port "{port.description.name}" builds no dynamic runtime, which only the web SDK holds for web editors. Leave out "--dynamic-runtime".')
+        if slices_only and Operation.SLICES_ONLY not in port.description.operations:
+            raise UnsupportedTargetError(f'The engine port "{port.description.name}" builds no parts apart from its slices. Leave out "--slices-only".')
 
         for name in port_targets:
             report = port.port.check_environment(name)
@@ -38,7 +48,7 @@ class SdkBuilder:
                 lines = "\n".join(f"  {problem}" for problem in report.missing)
                 raise MissingToolchainError(f'This machine lacks what the engine port "{port.description.name}" needs to build "{name}":\n{lines}')
         folder = output or Repository.SDKS / f"{port.description.name}-{configuration.value.lower()}"
-        request = SdkRequest(port_targets, configuration, architectures, Repository.engine_revision(), folder, dynamic_runtime)
+        request = SdkRequest(port_targets, configuration, architectures, Repository.engine_revision(), folder, dynamic_runtime, slices_only)
 
         names = ", ".join(f'"{name}"' for name in port_targets)
         self.context.terminal.step(f'Building the engine SDK of {names} with the engine port "{port.description.name}" in the "{configuration.value}" configuration')

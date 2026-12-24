@@ -42,18 +42,47 @@ jobs:
         with:
           platform: linux
 
-  # The Android SDK of every ABI, with the Android libraries in its local Maven repository.
-  android-sdk:
-    name: Android SDK
+  # The slices of the Android SDK build side by side, one ABI in each job, and the job `android-sdk` joins them. The job of arm64-v8a also builds the parts that every ABI shares, the Android libraries and the shader packages of 3D.
+  android-shared-sdk:
+    name: Android Shared SDK
     runs-on: ubuntu-latest
-    timeout-minutes: 330
+    timeout-minutes: 320
     steps:
       - name: Check out
         uses: actions/checkout@v7
-      - name: Build the SDK
-        uses: ./.github/actions/engine-sdk
+      - name: Build the slice
+        uses: ./.github/actions/android-slice
         with:
-          platform: android
+          abi: arm64-v8a
+          shared: "true"
+
+  android-slice-sdk:
+    name: Android Slice SDK
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [armeabi-v7a, x86_64]
+    runs-on: ubuntu-latest
+    timeout-minutes: 200
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Build the slice
+        uses: ./.github/actions/android-slice
+        with:
+          abi: ${{ matrix.abi }}
+
+  # The Android SDK of every ABI, with the Android libraries in its local Maven repository.
+  android-sdk:
+    name: Android SDK
+    needs: [android-shared-sdk, android-slice-sdk]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Join the slices
+        uses: ./.github/actions/android-sdk
 
   # The emulator of an x86-64 image runs on the KVM of the runner and draws through SwiftShader.
   android-gpu:

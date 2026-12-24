@@ -8,7 +8,6 @@ from types import MappingProxyType
 
 from haylen.cmake.cmake_tree import CMakeTree
 from haylen.cmake.engine_sdk_tree import EngineSdkTree
-from haylen.core.errors.invalid_option_error import InvalidOptionError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.folders import Folders
 from haylen.core.host import Host
@@ -116,20 +115,12 @@ class ApplePort(EnginePort):
 
     def join_sdks(self, request: SdkJoinRequest) -> SdkManifest:
         """Gathers the slices of the SDKs into the frameworks of a new SDK, with the shared files of the first SDK, which every SDK of the same engine sources holds alike."""
-        sources = {manifest.folder for manifest in request.manifests}
-        if request.folder.resolve() in sources:
-            raise InvalidOptionError(f"The joined SDK goes into `{Repository.shown(request.folder)}`, which holds one of the SDKs to join. Name another folder.")
-
         slices: dict[str, ApplePort.Slice] = {}
-        for manifest in request.manifests:
-            for entry in manifest.slices:
-                target = ApplePlatform.of_system(entry.system, entry.environment)
-                if target.slice in slices:
-                    raise UnsupportedTargetError(f'More than one of the SDKs to join holds the slice "{target.slice}". Join SDKs that hold different slices.')
-                library = manifest.folder / entry.libraries[SdkSlice.ENGINE]
-                lua = manifest.folder / entry.libraries[SdkSlice.LUA]
-                licenses = ApplePort.located(manifest.folder, entry.licenses)
-                slices[target.slice] = ApplePort.Slice(target, library, lua, entry.architectures, manifest.folder / entry.files[SdkSlice.SHADERS], licenses)
+        for name, (manifest, entry) in request.slices(lambda entry: ApplePlatform.of_system(entry.system, entry.environment).slice).items():
+            library = manifest.folder / entry.libraries[SdkSlice.ENGINE]
+            lua = manifest.folder / entry.libraries[SdkSlice.LUA]
+            licenses = ApplePort.located(manifest.folder, entry.licenses)
+            slices[name] = ApplePort.Slice(ApplePlatform.of_slice(name), library, lua, entry.architectures, manifest.folder / entry.files[SdkSlice.SHADERS], licenses)
 
         first = request.manifests[0]
         Folders.remove(request.folder)

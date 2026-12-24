@@ -609,10 +609,10 @@ Result: `devices`, each with `backend`, `identifier`, `name`, `kind`, `system`, 
 ### sdk build
 
 ```sh
-haylen sdk build --target <name> [--target <name>...] [--config Debug|Release] [--architecture <name>...] [--dynamic-runtime] [--output <folder>] [--keep-going]
+haylen sdk build --target <name> [--target <name>...] [--config Debug|Release] [--architecture <name>...] [--dynamic-runtime] [--slices-only] [--output <folder>] [--keep-going]
 ```
 
-Builds the engine for one or more targets with the engine port that serves them, and installs the SDK that apps build against. It is the command that compiles the engine for apps, and the app commands that build run it themselves for an SDK that is missing or stale. Every target must belong to one port, the configuration is `Release` by default, and the SDK goes to `build/sdk/<port>-<configuration>/` unless `--output` names another folder. Building a target later adds its slice to an SDK of the same engine sources and configuration. With `--dynamic-runtime`, the engine port builds instead the slice of its dynamic runtime, which only the web has: the player of a web editor, which loads the engine parts of plugins, as [loading the engine parts of plugins](../tools/build.md#loading-the-engine-parts-of-plugins) describes. No app build takes that slice, and `plugin package --target web` needs it. With `--keep-going`, the build goes on after a failed source, as [`engine build`](#engine-build) describes, and a build that failed still installs no SDK.
+Builds the engine for one or more targets with the engine port that serves them, and installs the SDK that apps build against. It is the command that compiles the engine for apps, and the app commands that build run it themselves for an SDK that is missing or stale. Every target must belong to one port, the configuration is `Release` by default, and the SDK goes to `build/sdk/<port>-<configuration>/` unless `--output` names another folder. Building a target later adds its slice to an SDK of the same engine sources and configuration. With `--dynamic-runtime`, the engine port builds instead the slice of its dynamic runtime, which only the web has: the player of a web editor, which loads the engine parts of plugins, as [loading the engine parts of plugins](../tools/build.md#loading-the-engine-parts-of-plugins) describes. No app build takes that slice, and `plugin package --target web` needs it. With `--slices-only`, the engine port builds the slices without what all of them share, which only the Android port offers: the SDK then lacks the Android libraries and the shader packages of 3D, and no app builds with it until [`sdk join`](#sdk-join) takes them from an SDK that holds them. With `--keep-going`, the build goes on after a failed source, as [`engine build`](#engine-build) describes, and a build that failed still installs no SDK.
 
 | Target | SDK |
 | --- | --- |
@@ -629,12 +629,18 @@ Result: the manifest `haylen-sdk.json` of the SDK with its `folder`: `format`, `
 haylen sdk join <folder> [<folder>...] [--output <folder>]
 ```
 
-Joins SDKs that hold different slices into one SDK, such as SDKs that several machines built side by side with `sdk build --output`. The SDKs must come from one engine port, the same engine sources and the same configuration, no two of them may hold the same slice, and the port must declare the operation `join`, which the Apple port does. The joined SDK goes to `build/sdk/<port>-<configuration>/` unless `--output` names another folder, which cannot be one of the SDKs it joins.
+Joins SDKs that hold different slices into one SDK, such as SDKs that several machines built side by side with `sdk build --output`. The SDKs must come from one engine port, the same engine sources and the same configuration, no two of them may hold the same slice, and the port must declare the operation `join`, which the Apple and Android ports do. What every slice of the Android SDK shares comes from the first SDK that holds it, so at least one of them must be built without `--slices-only`. The joined SDK goes to `build/sdk/<port>-<configuration>/` unless `--output` names another folder, which cannot be one of the SDKs it joins.
 
 ```sh
 haylen sdk build --target ios --target ios-simulator --architecture arm64 --output build/slices/ios
 haylen sdk build --target tvos --target tvos-simulator --architecture arm64 --output build/slices/tvos
 haylen sdk join build/slices/ios build/slices/tvos
+```
+
+```sh
+haylen sdk build --target android --architecture arm64-v8a --output build/slices/arm64-v8a
+haylen sdk build --target android --architecture x86_64 --slices-only --output build/slices/x86_64
+haylen sdk join build/slices/arm64-v8a build/slices/x86_64
 ```
 
 Result: the manifest of the joined SDK with its `folder`, as `sdk build` prints it.

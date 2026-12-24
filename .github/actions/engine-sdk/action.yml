@@ -1,32 +1,29 @@
 name: Engine SDK
-description: Builds the engine SDK of one platform and hands it to the other jobs of the run, for the jobs of the SDKs, which run it after the checkout. The desktop SDK of "linux", "windows" or "macos" holds the player and the content tool, the SDK of "web" the web player, and the SDK of "android" every ABI with the Android libraries in its local Maven repository.
+description: Builds the engine SDK of one platform and hands it to the other jobs of the run, for the jobs of the SDKs, which run it after the checkout. The desktop SDK of "linux", "windows" or "macos" holds the player and the content tool, and the SDK of "web" the web player.
 
 inputs:
   platform:
-    description: The platform of the SDK, one of "linux", "windows", "macos", "web" and "android".
+    description: The platform of the SDK, one of "linux", "windows", "macos" and "web".
     required: true
 
 runs:
   using: composite
   steps:
-    # Every SDK but the web SDK keeps the prebuilt packages of its dependencies under its own name, the web SDK and the Android SDK save the tools that they alone download, and only Linux installs the packages that the engine builds with.
+    # Every SDK but the web SDK keeps the prebuilt packages of its dependencies under its own name, the web SDK saves the tools that it alone downloads, and only Linux installs the packages that the engine builds with.
     - name: Set up the build
       uses: ./.github/actions/build-environment
       with:
         dependencies: ${{ inputs.platform != 'web' && format('{0}-sdk', inputs.platform) || '' }}
         engine-packages: ${{ inputs.platform == 'linux' }}
         emscripten: ${{ inputs.platform == 'web' }}
-        ndk: ${{ inputs.platform == 'android' }}
-        android: ${{ inputs.platform == 'android' }}
-        gradle: ${{ inputs.platform == 'android' && 'android-sdk' || '' }}
         shaders: ${{ inputs.platform }}-release
-        save-tools: ${{ inputs.platform == 'web' && 'emscripten' || inputs.platform == 'android' && 'gradle' || '' }}
+        save-tools: ${{ inputs.platform == 'web' && 'emscripten' || '' }}
 
-    # The desktops build the target `player`, and the web and Android build the target of their name, each into the release folder of its engine port. Windows runs the step in PowerShell, since its Bash puts the Perl of Git, which lacks modules that the configure of OpenSSL loads, before the Perl of the image.
+    # The desktops build the target `player` and the web its own target, each into the release folder of its engine port. Windows runs the step in PowerShell, since its Bash puts the Perl of Git, which lacks modules that the configure of OpenSSL loads, before the Perl of the image.
     - name: Build the SDK
       id: shaders
       shell: ${{ runner.os == 'Windows' && 'pwsh' || 'bash' }}
-      run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} sdk build --keep-going --target ${{ (inputs.platform == 'web' || inputs.platform == 'android') && inputs.platform || 'player' }}
+      run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} sdk build --keep-going --target ${{ inputs.platform == 'web' && 'web' || 'player' }}
 
     - name: Save the stages of the shaders
       uses: ./.github/actions/shader-stages
@@ -38,7 +35,7 @@ runs:
       uses: ./.github/actions/sdk
       with:
         name: ${{ inputs.platform }}-sdk
-        folder: build/sdk/${{ (inputs.platform == 'web' || inputs.platform == 'android') && inputs.platform || 'desktop' }}-release
+        folder: build/sdk/${{ inputs.platform == 'web' && 'web' || 'desktop' }}-release
         upload: "true"
 
     - name: Print the crash reports

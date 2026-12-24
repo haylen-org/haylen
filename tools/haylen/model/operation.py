@@ -15,4 +15,5 @@ class Operation(StrEnum):
     CHECK = "check"
     PREBUILD = "prebuild"
     JOIN = "join"
+    SLICES_ONLY = "slicesOnly"
     DYNAMIC_RUNTIME = "dynamicRuntime"
