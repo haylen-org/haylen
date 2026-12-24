@@ -28,6 +28,7 @@ function SignIn:build()
                 self:submit()
             end},
         },
+        ui.label{id = 'warning', text = 'This is a demo. Do not type a real password, because a public test service receives it.', font = 'caption', align = 'stretch'},
         ui.alert{id = 'failure', tone = 'danger', title = '', message = '', visible = false},
         -- The spinner turns inside the start of the button, so the button keeps its width while the service answers.
         ui.stack{align = 'stretch',
