@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `7a130468d9cb4b80c6b9c7e23efe166dc047689a79be00929533dfe6da49f798`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `d0daa14b1534d880122c093c85e8372111344c42be1bcffc61ac68d370fc4784`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -1204,7 +1204,7 @@ typedef struct HaylenPhysics3DSimulation3DTable {
     void (*getBodyTransform)(void* self, HaylenHandle body, HaylenPhysics3DBodyTransform3D* result);
     // Moves a body at once.
     HaylenResult (*setBodyTransform)(void* self, HaylenHandle body, const HaylenPhysics3DBodyTransform3D* value, HaylenError* error);
-    // Moves a kinematic body to a transform over the seconds through its velocities.
+    // Moves a kinematic or dynamic body to a transform over the seconds through its velocities.
     HaylenResult (*moveBody)(void* self, HaylenHandle body, const HaylenPhysics3DBodyTransform3D* target, float seconds, HaylenError* error);
     // Copies the transforms of the bodies into the view, seven numbers each: `x`, `y`, `z` and the `x`, `y`, `z` and `w` of the rotation.
     void (*readBodyTransforms)(void* self, const HaylenHandle* bodies, size_t bodiesCount, varn_dataview* values);

@@ -926,7 +926,7 @@
           "fields": [
             {"name": "category", "type": "u32", "documentation": "The categories of the body."},
             {"name": "mask", "type": "u32", "documentation": "The categories it collides with."},
-            {"name": "group", "type": "i32", "documentation": "The group, whose bodies never collide with each other when it is not 0."}
+            {"name": "group", "type": "i32", "documentation": "The group, whose bodies always collide with each other when it is positive and never when it is negative, whatever their categories and masks, and 0 for none."}
           ]
         },
         {
@@ -971,7 +971,7 @@
           "fields": [
             {"name": "surface", "type": "vec3", "documentation": "A point of the surface."},
             {"name": "normal", "type": "vec3", "documentation": "The normal of the surface."},
-            {"name": "buoyancy", "type": "f32", "documentation": "The share of the weight of the water that pushes up."},
+            {"name": "buoyancy", "type": "f32", "documentation": "The density of the water over that of the body, so 1 floats the body level and more lifts it."},
             {"name": "linearDrag", "type": "f32", "documentation": "The drag of the motion."},
             {"name": "angularDrag", "type": "f32", "documentation": "The drag of the turn."},
             {"name": "flow", "type": "vec3", "documentation": "The velocity of the water."},
@@ -1464,7 +1464,7 @@
         },
         {
           "name": "moveBody",
-          "documentation": "Moves a kinematic body to a transform over the seconds through its velocities.",
+          "documentation": "Moves a kinematic or dynamic body to a transform over the seconds through its velocities.",
           "thread": "any",
           "errors": ["unsupported"],
           "parameters": [
@@ -2456,13 +2456,13 @@
           "values": [
             {"name": "sphere", "documentation": "A sphere of `radius`."},
             {"name": "box", "documentation": "A box of `size`, with `convexRadius` when `hasConvexRadius` is set."},
-            {"name": "capsule", "documentation": "A capsule of `height` between the centers of its caps and `radius`."},
-            {"name": "taperedCapsule", "documentation": "A capsule of `height` with `topRadius` and `bottomRadius`."},
+            {"name": "capsule", "documentation": "A capsule of `radius` whose `height` runs from the bottom of its lower cap to the top of its upper cap."},
+            {"name": "taperedCapsule", "documentation": "A capsule with `topRadius` and `bottomRadius` whose `height` runs from the bottom of its lower cap to the top of its upper cap."},
             {"name": "cylinder", "documentation": "A cylinder of `height` and `radius`, with `convexRadius` when `hasConvexRadius` is set."},
             {"name": "taperedCylinder", "documentation": "A cylinder of `height` with `topRadius` and `bottomRadius`, with `convexRadius` when `hasConvexRadius` is set."},
             {"name": "convexHull", "documentation": "The hull of `points` with `convexRadius`."},
             {"name": "mesh", "documentation": "The triangles of `positions`, three numbers for each vertex, and `indices`, three for each triangle."},
-            {"name": "heightField", "documentation": "A grid of `sampleCount` by `sampleCount` `heights`, with `scale`, `offset` and the `holes` of its cells."},
+            {"name": "heightField", "documentation": "A grid of `sampleCount` by `sampleCount` `heights`, with `scale`, `offset` and the `holes`, the samples without collision."},
             {"name": "plane", "documentation": "The half space under the plane of `normal` and `distance`, as large as `halfExtent`."},
             {"name": "staticCompound", "documentation": "The `children` in one shape that never changes."},
             {"name": "mutableCompound", "documentation": "The `children` in one shape, of which each body takes its own copy that changes."},
@@ -2510,7 +2510,7 @@
             {"name": "sampleCount", "type": "i32", "documentation": "The samples of a side of a height field."},
             {"name": "scale", "type": "vec3", "documentation": "The scale of a height field or of a scaled shape."},
             {"name": "offset", "type": "vec3", "documentation": "The offset of a height field or of the center of mass."},
-            {"name": "holes", "type": "list<u32>", "documentation": "The cells of a height field that hold nothing."},
+            {"name": "holes", "type": "list<u32>", "documentation": "The samples of a height field without collision, by their places in `heights`."},
             {"name": "normal", "type": "vec3", "documentation": "The normal of a plane."},
             {"name": "distance", "type": "f32", "documentation": "The distance of a plane from the origin, in meters."},
             {"name": "halfExtent", "type": "f32", "documentation": "Half of the size of a plane, in meters."},

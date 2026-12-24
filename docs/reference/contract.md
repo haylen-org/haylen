@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 302 of the contract.
+The engine follows version 303 of the contract.
 
 ## The context ai
 
@@ -7941,7 +7941,7 @@ In Lua: The world calls its simulation on the threads of its steps and queries, 
 | `setMotionLocks(body: handle<Body>, value: struct<MotionLocks>)` | Nothing | `any` | `unsupported` | Locks the axes of a body. |
 | `getBodyTransform(body: handle<Body>)` | `struct<BodyTransform3D>` | `any` | None | Returns where a body stands. |
 | `setBodyTransform(body: handle<Body>, value: struct<BodyTransform3D>)` | Nothing | `any` | `unsupported` | Moves a body at once. |
-| `moveBody(body: handle<Body>, target: struct<BodyTransform3D>, seconds: f32)` | Nothing | `any` | `unsupported` | Moves a kinematic body to a transform over the seconds through its velocities. |
+| `moveBody(body: handle<Body>, target: struct<BodyTransform3D>, seconds: f32)` | Nothing | `any` | `unsupported` | Moves a kinematic or dynamic body to a transform over the seconds through its velocities. |
 | `readBodyTransforms(bodies: list<handle<Body>>, values: view)` | Nothing | `any` | None | Copies the transforms of the bodies into the view, seven numbers each: `x`, `y`, `z` and the `x`, `y`, `z` and `w` of the rotation. |
 | `writeBodyTransforms(bodies: list<handle<Body>>, values: view)` | Nothing | `any` | None | Moves the bodies to the transforms of the view, seven numbers each, as `readBodyTransforms` writes them. |
 | `getBodyVector(body: handle<Body>, which: enum<BodyVector>)` | `vec3` | `any` | None | Returns a vector of a body. |
@@ -8374,7 +8374,7 @@ Which bodies collide.
 | --- | --- | --- |
 | `category` | `u32` | The categories of the body. |
 | `mask` | `u32` | The categories it collides with. |
-| `group` | `i32` | The group, whose bodies never collide with each other when it is not 0. |
+| `group` | `i32` | The group, whose bodies always collide with each other when it is positive and never when it is negative, whatever their categories and masks, and 0 for none. |
 
 #### The struct `Simulation3D.BodyOptions` of physics3d
 
@@ -8421,7 +8421,7 @@ A surface of water that floats a body for the next step.
 | --- | --- | --- |
 | `surface` | `vec3` | A point of the surface. |
 | `normal` | `vec3` | The normal of the surface. |
-| `buoyancy` | `f32` | The share of the weight of the water that pushes up. |
+| `buoyancy` | `f32` | The density of the water over that of the body, so 1 floats the body level and more lifts it. |
 | `linearDrag` | `f32` | The drag of the motion. |
 | `angularDrag` | `f32` | The drag of the turn. |
 | `flow` | `vec3` | The velocity of the water. |
@@ -8736,13 +8736,13 @@ The geometry of a shape.
 | --- | --- |
 | `sphere` | A sphere of `radius`. |
 | `box` | A box of `size`, with `convexRadius` when `hasConvexRadius` is set. |
-| `capsule` | A capsule of `height` between the centers of its caps and `radius`. |
-| `taperedCapsule` | A capsule of `height` with `topRadius` and `bottomRadius`. |
+| `capsule` | A capsule of `radius` whose `height` runs from the bottom of its lower cap to the top of its upper cap. |
+| `taperedCapsule` | A capsule with `topRadius` and `bottomRadius` whose `height` runs from the bottom of its lower cap to the top of its upper cap. |
 | `cylinder` | A cylinder of `height` and `radius`, with `convexRadius` when `hasConvexRadius` is set. |
 | `taperedCylinder` | A cylinder of `height` with `topRadius` and `bottomRadius`, with `convexRadius` when `hasConvexRadius` is set. |
 | `convexHull` | The hull of `points` with `convexRadius`. |
 | `mesh` | The triangles of `positions`, three numbers for each vertex, and `indices`, three for each triangle. |
-| `heightField` | A grid of `sampleCount` by `sampleCount` `heights`, with `scale`, `offset` and the `holes` of its cells. |
+| `heightField` | A grid of `sampleCount` by `sampleCount` `heights`, with `scale`, `offset` and the `holes`, the samples without collision. |
 | `plane` | The half space under the plane of `normal` and `distance`, as large as `halfExtent`. |
 | `staticCompound` | The `children` in one shape that never changes. |
 | `mutableCompound` | The `children` in one shape, of which each body takes its own copy that changes. |
@@ -8791,7 +8791,7 @@ A shape that the engine checked, which takes the fields that its kind names.
 | `sampleCount` | `i32` | The samples of a side of a height field. |
 | `scale` | `vec3` | The scale of a height field or of a scaled shape. |
 | `offset` | `vec3` | The offset of a height field or of the center of mass. |
-| `holes` | `list<u32>` | The cells of a height field that hold nothing. |
+| `holes` | `list<u32>` | The samples of a height field without collision, by their places in `heights`. |
 | `normal` | `vec3` | The normal of a plane. |
 | `distance` | `f32` | The distance of a plane from the origin, in meters. |
 | `halfExtent` | `f32` | Half of the size of a plane, in meters. |
