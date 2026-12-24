@@ -31,8 +31,8 @@ void Compatibility::checkEnvelope(const Manifest& manifest) const {
         throw Error(Error::Code::ManifestIncompatible, std::format("The manifest \"{}\" needs an app build from {} to {}, and this app is build {}.", name, envelope.minimumAppBuild, envelope.maximumAppBuild, appBuild));
     }
 
-    if (!envelope.luaAbi.empty() && envelope.luaAbi != luaAbi) {
-        throw Error(Error::Code::LuaBytecodeIncompatible, "The manifest \"" + name + "\" holds Lua bytecode of the ABI \"" + envelope.luaAbi + "\", and this build of the app loads \"" + luaAbi + "\". Build the release again with the content tool of this engine.");
+    if (!envelope.moduleAbi.empty() && envelope.moduleAbi != moduleAbi) {
+        throw Error(Error::Code::ModuleBytecodeIncompatible, "The manifest \"" + name + "\" holds module bytecode of the ABI \"" + envelope.moduleAbi + "\", and this build of the app loads \"" + moduleAbi + "\". Build the release again with the content tool of this engine.");
     }
 }
 

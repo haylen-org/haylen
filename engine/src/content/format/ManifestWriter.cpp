@@ -16,7 +16,7 @@ std::vector<std::uint8_t> ManifestWriter::writeContext(const Manifest::Envelope&
     writer.write(static_cast<std::uint8_t>(fields.domain)).writeZeros(1).write(ShardHeader::kVersion).write(Catalog::kVersion).writeZeros(sizeof(std::uint16_t));
     writer.writeDigest(fields.application).writeDigest(fields.signingKeyId).writeDigest(fields.contentKeyId);
     writer.write(fields.generation).writeDigest(fields.previousManifest).write(fields.minimumAppBuild).write(fields.maximumAppBuild);
-    writer.writeString(fields.profile).writeString(fields.channel).writeString(fields.luaAbi).write(std::uint64_t{fields.shards.size()});
+    writer.writeString(fields.profile).writeString(fields.channel).writeString(fields.moduleAbi).write(std::uint64_t{fields.shards.size()});
     for (const ShardReference& shard : fields.shards) {
         writer.writeDigest(shard.shardId).write(shard.fileSize).writeDigest(shard.fileDigest);
     }
@@ -25,8 +25,8 @@ std::vector<std::uint8_t> ManifestWriter::writeContext(const Manifest::Envelope&
 }
 
 std::vector<std::uint8_t> ManifestWriter::write(Manifest::Envelope fields, std::span<const std::uint8_t> catalog, const ContentKey& contentKey, const SigningKey& signingKey) {
-    if (fields.profile.empty() || !Manifest::isValidName(fields.profile) || !Manifest::isValidName(fields.channel) || !Manifest::isValidName(fields.luaAbi)) {
-        throw std::invalid_argument("A manifest needs a profile, and its profile, channel and Lua ABI use at most 64 lowercase letters, digits, dashes and dots.");
+    if (fields.profile.empty() || !Manifest::isValidName(fields.profile) || !Manifest::isValidName(fields.channel) || !Manifest::isValidName(fields.moduleAbi)) {
+        throw std::invalid_argument("A manifest needs a profile, and its profile, channel and module ABI use at most 64 lowercase letters, digits, dashes and dots.");
     }
 
     if (fields.minimumAppBuild > fields.maximumAppBuild || fields.shards.size() > Manifest::kMaximumShards || catalog.size() > Manifest::kMaximumCatalogSize) {

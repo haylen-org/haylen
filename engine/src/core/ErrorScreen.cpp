@@ -56,7 +56,7 @@ std::vector<ErrorScreen::SourceLine> ErrorScreen::readExcerpt() const {
     io::Package& package = engine.getPackage();
 
     // A protected release holds its modules as bytecode, whose source text no package keeps.
-    if (file.empty() || error.getLine() <= 0 || !package.exists(file) || package.isLuaBytecode(file)) {
+    if (file.empty() || error.getLine() <= 0 || !package.exists(file) || package.isModuleBytecode(file)) {
         return {};
     }
 

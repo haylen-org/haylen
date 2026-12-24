@@ -143,7 +143,7 @@ class BootstrapTest : public ::testing::Test {
 
     // The bootstrap that a release build of the test app compiles in.
     [[nodiscard]] haylen::content::Bootstrap makeBootstrap() const {
-        haylen::content::Bootstrap bootstrap{.identifier = std::string(test::ReleaseFixture::kIdentifier), .appBuild = test::ReleaseFixture::kAppBuild, .profile = std::string(test::ReleaseFixture::kProfile), .luaAbi = release.getCompiler().getAbi()};
+        haylen::content::Bootstrap bootstrap{.identifier = std::string(test::ReleaseFixture::kIdentifier), .appBuild = test::ReleaseFixture::kAppBuild, .profile = std::string(test::ReleaseFixture::kProfile), .moduleAbi = release.getCompiler().getAbi()};
         haylen::content::Bootstrap::PublicKey trusted{};
         std::ranges::copy(release.getSigningKey().getVerifyingKey().getBytes(), trusted.begin());
         bootstrap.trustedKeys.push_back(trusted);
@@ -216,14 +216,14 @@ TEST_F(BootstrapTest, SealsKeysThatOnlyTheProviderOpens) {
 TEST_F(BootstrapTest, OpensTheReleaseOfItsApp) {
     const std::unique_ptr<haylen::io::Package> package = haylen::content::ReleasePackage::open(release.getFiles(), makeBootstrap());
     EXPECT_EQ(package->readAssetText("data/config.json"), R"({"level": 3})");
-    EXPECT_TRUE(package->isLuaBytecode("source/main.lua"));
+    EXPECT_TRUE(package->isModuleBytecode("source/main.lua"));
 
     // A development build ships the package itself, which opens as it is with or without a bootstrap.
     const auto plain = std::make_shared<haylen::io::MemoryPackage>("plain", std::map<std::string, std::vector<std::uint8_t>>{{"haylen.json", test::TestFiles::bytes("{}")}});
     EXPECT_EQ(haylen::content::BundledPackage::open(plain, nullptr), plain);
     const haylen::content::Bootstrap bootstrap = makeBootstrap();
     const std::shared_ptr<haylen::io::Package> folder = haylen::io::Package::openDirectory(release.getFolder());
-    EXPECT_TRUE(haylen::content::BundledPackage::open(folder, &bootstrap)->isLuaBytecode("source/main.lua"));
+    EXPECT_TRUE(haylen::content::BundledPackage::open(folder, &bootstrap)->isModuleBytecode("source/main.lua"));
 }
 
 // A port opens the release that ships with its app through the public API, with the files of a content store of its own, which every file of the store goes through.

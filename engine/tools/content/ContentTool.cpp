@@ -200,8 +200,8 @@ void ContentTool::printDomain(const ReleaseInspector::Domain& domain, bool chunk
     const haylen::content::Manifest::Envelope& envelope = domain.envelope;
     output << std::format("The {} domain has the manifest \"{}\", generation {} of the profile \"{}\" for app builds {} to {}, with {} shards.\n", core::EnumNames<haylen::content::Manifest::Domain>::name(envelope.domain), domain.manifest.toHex(), envelope.generation, envelope.profile, envelope.minimumAppBuild, envelope.maximumAppBuild, envelope.shards.size());
 
-    if (!envelope.luaAbi.empty()) {
-        output << "  Its Lua bytecode has the ABI \"" << envelope.luaAbi << "\".\n";
+    if (!envelope.moduleAbi.empty()) {
+        output << "  Its Lua bytecode has the ABI \"" << envelope.moduleAbi << "\".\n";
     }
 
     for (std::size_t index = 0; index < envelope.shards.size(); ++index) {
@@ -415,7 +415,7 @@ std::string_view ContentTool::describeKind(haylen::content::Catalog::Kind kind) 
     switch (kind) {
     case haylen::content::Catalog::Kind::File:
         return "data";
-    case haylen::content::Catalog::Kind::LuaBytecode:
+    case haylen::content::Catalog::Kind::ModuleBytecode:
         return "Lua bytecode";
     case haylen::content::Catalog::Kind::CompiledCode:
         return "compiled code";

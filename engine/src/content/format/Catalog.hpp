@@ -26,10 +26,10 @@ class Catalog final {
     static constexpr std::size_t kMaximumPathLength = 1024;
     static constexpr std::array<std::uint8_t, 4> kMagic = {'H', 'C', 'A', 'T'};
 
-    // What a file holds: plain data, the bytecode of a Lua module, which only the app domain holds and only the module loader of the engine loads, or the code that the compiler of a language runtime wrote for a source of the app, which only the source folder of the app domain holds.
+    // What a file holds: plain data, the bytecode of a module of the scripts of the app, which only the app domain holds and only the module loader of the engine loads, or the code that the compiler of a language runtime wrote for a source of the app, which only the source folder of the app domain holds.
     enum class Kind : std::uint8_t {
         File = 0,
-        LuaBytecode = 1,
+        ModuleBytecode = 1,
         CompiledCode = 2,
     };
 

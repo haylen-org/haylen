@@ -33,8 +33,8 @@ class RecordingPackage final : public Package {
     [[nodiscard]] std::optional<std::string> getLocation() const override {
         return source.getLocation();
     }
-    [[nodiscard]] bool isLuaBytecode(std::string_view path) const override {
-        return source.isLuaBytecode(path);
+    [[nodiscard]] bool isModuleBytecode(std::string_view path) const override {
+        return source.isModuleBytecode(path);
     }
 
     // Adds a file that the reader opens later, by its package path.

@@ -473,7 +473,7 @@ TEST(OverlayPackageTest, ReadsReplacedFilesOverTheBaseAndHidesRemovedOnes) {
     EXPECT_EQ(overlay.list("source"), (std::vector<std::string>{"source/a.lua", "source/d.lua"}));
     EXPECT_EQ(overlay.list("content"), (std::vector<std::string>{"content/c.json", "content/e.json"}));
     EXPECT_EQ(overlay.getName(), "base");
-    EXPECT_FALSE(overlay.isLuaBytecode("source/a.lua"));
+    EXPECT_FALSE(overlay.isModuleBytecode("source/a.lua"));
     EXPECT_EQ(base->readText("source/a.lua"), "a");
 
     overlay.setFile("source/b.lua", test::TestFiles::bytes("back"));

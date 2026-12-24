@@ -44,8 +44,8 @@ bool HpakPackage::isKept(const Catalog::File& file) const {
     return true;
 }
 
-bool HpakPackage::isLuaBytecode(std::string_view path) const {
-    return find(path).kind == Catalog::Kind::LuaBytecode;
+bool HpakPackage::isModuleBytecode(std::string_view path) const {
+    return find(path).kind == Catalog::Kind::ModuleBytecode;
 }
 
 std::vector<std::string> HpakPackage::list(std::string_view directory) const {

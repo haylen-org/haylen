@@ -85,7 +85,7 @@ std::string Package::resolvedText(const std::filesystem::path& resolved) {
     return {reinterpret_cast<const char*>(text.data()), text.size()};
 }
 
-bool Package::isLuaBytecode(std::string_view) const {
+bool Package::isModuleBytecode(std::string_view) const {
     return false;
 }
 

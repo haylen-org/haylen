@@ -15,6 +15,8 @@ class BytecodeCompiler final : public haylen::content::ModuleCompiler {
     // The format that `BytecodeAbi` names.
     [[nodiscard]] std::string getAbi() const override;
 
+    [[nodiscard]] std::string_view getExtension() const noexcept override;
+
     // Compiles the text of a module, named by its package path, into a binary chunk. Throws `std::invalid_argument` with the message of Lua, which names the module and the line, for a module that does not compile.
     [[nodiscard]] std::vector<std::uint8_t> compile(std::string_view source, std::string_view path) const override;
 };

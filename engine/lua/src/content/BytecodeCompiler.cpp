@@ -14,6 +14,10 @@ std::string BytecodeCompiler::getAbi() const {
     return BytecodeAbi::get();
 }
 
+std::string_view BytecodeCompiler::getExtension() const noexcept {
+    return ".lua";
+}
+
 std::vector<std::uint8_t> BytecodeCompiler::compile(std::string_view source, std::string_view path) const {
     const std::unique_ptr<lua_State, decltype(&lua_close)> state(luaL_newstate(), &lua_close);
 

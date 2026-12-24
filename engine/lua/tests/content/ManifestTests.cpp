@@ -32,7 +32,7 @@ class ManifestTest : public ::testing::Test {
     static constexpr std::size_t kProfileOffset = 176;
 
     // The format of the Lua bytecode of a build, as the bootstrap and the manifests name it.
-    static constexpr std::string_view kLuaAbi = "lua-5.5-f0-i4-x4-l8-n8-le";
+    static constexpr std::string_view kModuleAbi = "lua-5.5-f0-i4-x4-l8-n8-le";
 
     ManifestTest() : signingKey(test::ReleaseFixture::makeKey(101)), trusted{signingKey.getVerifyingKey()} {
         keyId = keys.add(test::ReleaseFixture::makeKey(1));
@@ -191,25 +191,25 @@ TEST_F(ManifestTest, KeepsEachDomainToItsOwnFiles) {
     expectCode(haylen::content::Error::Code::CorruptCatalog, [&] { static_cast<void>(decrypt(haylen::content::Manifest::Domain::Content, "haylen.json", haylen::content::Delivery::Required)); });
 }
 
-TEST_F(ManifestTest, KeepsLuaBytecodeToTheModulesOfTheAppDomain) {
+TEST_F(ManifestTest, KeepsBytecodeToTheModulesOfTheAppDomain) {
     haylen::content::Manifest::Envelope app = makeEnvelope(haylen::content::Manifest::Domain::App);
-    app.luaAbi = kLuaAbi;
-    const auto decrypt = [this](const haylen::content::Manifest::Envelope& envelope, const std::string& path) { return haylen::content::Manifest::read(write(envelope, makeCatalog(path, haylen::content::Delivery::Required, haylen::content::Catalog::Kind::LuaBytecode)), trusted).decryptCatalog(keys).getFileCount(); };
+    app.moduleAbi = kModuleAbi;
+    const auto decrypt = [this](const haylen::content::Manifest::Envelope& envelope, const std::string& path) { return haylen::content::Manifest::read(write(envelope, makeCatalog(path, haylen::content::Delivery::Required, haylen::content::Catalog::Kind::ModuleBytecode)), trusted).decryptCatalog(keys).getFileCount(); };
     EXPECT_EQ(decrypt(app, "source/main.lua"), 1U);
     EXPECT_EQ(decrypt(app, "source/scenes/menu.lua"), 1U);
     EXPECT_EQ(decrypt(app, "plugins/ads/source/init.lua"), 1U);
-    EXPECT_EQ(haylen::content::Manifest::read(write(app, makeCatalog("source/main.lua")), trusted).getEnvelope().luaAbi, kLuaAbi);
+    EXPECT_EQ(haylen::content::Manifest::read(write(app, makeCatalog("source/main.lua")), trusted).getEnvelope().moduleAbi, kModuleAbi);
 
-    for (const char* path : {"haylen.json", "source/notes.txt", "plugins/ads/plugin.json", "plugins/ads/main.lua", "plugins/source/init.lua"}) {
+    for (const char* path : {"haylen.json", "plugins/ads/plugin.json", "plugins/ads/main.lua", "plugins/source/init.lua"}) {
         expectCode(haylen::content::Error::Code::CorruptCatalog, [&] { static_cast<void>(decrypt(app, path)); });
     }
 
-    EXPECT_FALSE(haylen::content::Manifest::isLuaModule("content/script.lua")) << "Only the source folders of the app and its plugins hold modules.";
+    EXPECT_FALSE(haylen::content::Manifest::isSource("content/script.lua")) << "Only the source folders of the app and its plugins hold modules.";
 
     haylen::content::Manifest::Envelope content = makeEnvelope(haylen::content::Manifest::Domain::Content);
-    content.luaAbi = kLuaAbi;
+    content.moduleAbi = kModuleAbi;
     expectCode(haylen::content::Error::Code::CorruptCatalog, [&] { static_cast<void>(decrypt(content, "content/script.lua")); });
-    app.luaAbi.clear();
+    app.moduleAbi.clear();
     expectCode(haylen::content::Error::Code::CorruptCatalog, [&] { static_cast<void>(decrypt(app, "source/main.lua")); });
 }
 
@@ -217,7 +217,7 @@ TEST_F(ManifestTest, KeepsCompiledCodeToTheSourceFolderOfTheAppDomain) {
     const auto decrypt = [this](haylen::content::Manifest::Domain domain, const std::string& path) { return haylen::content::Manifest::read(write(makeEnvelope(domain), makeCatalog(path, haylen::content::Delivery::Required, haylen::content::Catalog::Kind::CompiledCode)), trusted).decryptCatalog(keys).getFileCount(); };
     EXPECT_EQ(decrypt(haylen::content::Manifest::Domain::App, "source/tiny/main.tinyc"), 1U);
 
-    for (const char* path : {"haylen.json", "source/main.lua", "plugins/tiny/source/main.tinyc"}) {
+    for (const char* path : {"haylen.json", "plugins/tiny/source/main.tinyc"}) {
         expectCode(haylen::content::Error::Code::CorruptCatalog, [&] { static_cast<void>(decrypt(haylen::content::Manifest::Domain::App, path)); });
     }
 
@@ -226,7 +226,7 @@ TEST_F(ManifestTest, KeepsCompiledCodeToTheSourceFolderOfTheAppDomain) {
 
 TEST_F(ManifestTest, ChecksTheCompatibilityOfTheApp) {
     const haylen::content::Manifest manifest = haylen::content::Manifest::read(write(), trusted);
-    const haylen::content::Compatibility compatibility{.application = haylen::content::Manifest::identifyApplication("com.haylen.app.tests"), .appBuild = 5, .profile = "desktop", .luaAbi = std::string(kLuaAbi)};
+    const haylen::content::Compatibility compatibility{.application = haylen::content::Manifest::identifyApplication("com.haylen.app.tests"), .appBuild = 5, .profile = "desktop", .moduleAbi = std::string(kModuleAbi)};
     compatibility.check(manifest);
     haylen::content::Compatibility newest = compatibility;
     newest.appBuild = 9;
@@ -247,11 +247,11 @@ TEST_F(ManifestTest, ChecksTheCompatibilityOfTheApp) {
 
     // Bytecode loads only into a build whose Lua writes the same binary chunks.
     haylen::content::Manifest::Envelope app = makeEnvelope(haylen::content::Manifest::Domain::App);
-    app.luaAbi = "lua-5.4-f0-i4-x4-l8-n8-le";
-    const haylen::content::Manifest older54 = haylen::content::Manifest::read(write(app, makeCatalog("source/main.lua", haylen::content::Delivery::Required, haylen::content::Catalog::Kind::LuaBytecode)), trusted);
-    expectCode(haylen::content::Error::Code::LuaBytecodeIncompatible, [&] { compatibility.check(older54); });
-    app.luaAbi = kLuaAbi;
-    compatibility.check(haylen::content::Manifest::read(write(app, makeCatalog("source/main.lua", haylen::content::Delivery::Required, haylen::content::Catalog::Kind::LuaBytecode)), trusted));
+    app.moduleAbi = "lua-5.4-f0-i4-x4-l8-n8-le";
+    const haylen::content::Manifest older54 = haylen::content::Manifest::read(write(app, makeCatalog("source/main.lua", haylen::content::Delivery::Required, haylen::content::Catalog::Kind::ModuleBytecode)), trusted);
+    expectCode(haylen::content::Error::Code::ModuleBytecodeIncompatible, [&] { compatibility.check(older54); });
+    app.moduleAbi = kModuleAbi;
+    compatibility.check(haylen::content::Manifest::read(write(app, makeCatalog("source/main.lua", haylen::content::Delivery::Required, haylen::content::Catalog::Kind::ModuleBytecode)), trusted));
 }
 
 TEST_F(ManifestTest, RejectsInvalidEnvelopes) {
@@ -265,7 +265,7 @@ TEST_F(ManifestTest, RejectsInvalidEnvelopes) {
     envelope.minimumAppBuild = 10;
     EXPECT_THROW(static_cast<void>(write(envelope, makeCatalog("content/a.png"))), std::invalid_argument);
     envelope = makeEnvelope();
-    envelope.luaAbi = "Lua 5.5";
+    envelope.moduleAbi = "Lua 5.5";
     EXPECT_THROW(static_cast<void>(write(envelope, makeCatalog("content/a.png"))), std::invalid_argument);
 }
 

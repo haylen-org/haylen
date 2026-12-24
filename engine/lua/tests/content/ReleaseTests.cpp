@@ -57,11 +57,11 @@ TEST_F(ReleaseTest, RunsModulesPluginsAndAutoloadsFromBytecode) {
     EXPECT_EQ(readGlobal("loaded"), "menu true player");
 
     for (const char* path : {"source/main.lua", "source/scenes/menu.lua", "source/state/player.lua", "plugins/ads/source/init.lua"}) {
-        EXPECT_TRUE(package->isLuaBytecode(path)) << path;
+        EXPECT_TRUE(package->isModuleBytecode(path)) << path;
     }
 
-    EXPECT_FALSE(package->isLuaBytecode("haylen.json"));
-    EXPECT_FALSE(package->isLuaBytecode("plugins/ads/plugin.json"));
+    EXPECT_FALSE(package->isModuleBytecode("haylen.json"));
+    EXPECT_FALSE(package->isModuleBytecode("plugins/ads/plugin.json"));
 }
 
 TEST_F(ReleaseTest, ReportsErrorsWithTheModuleTheLineAndTheLocals) {
@@ -84,19 +84,19 @@ TEST_F(ReleaseTest, LoadsBytecodeOnlyFromAnAuthenticatedRelease) {
     test::LuaFixture fixture({{"source/main.lua", std::string(chunk.begin(), chunk.end())}});
     ASSERT_NE(fixture.engine().getError(), nullptr);
     EXPECT_NE(fixture.engine().getError()->getMessage().find("binary chunk"), std::string::npos) << fixture.engine().getError()->getMessage();
-    EXPECT_FALSE(fixture.package().isLuaBytecode("source/main.lua"));
+    EXPECT_FALSE(fixture.package().isModuleBytecode("source/main.lua"));
 }
 
-TEST_F(ReleaseTest, RefusesBytecodeOfAnotherLuaAbi) {
+TEST_F(ReleaseTest, RefusesBytecodeOfAnotherAbi) {
     release.build({{"haylen.json", R"({"name": "Release Lua", "identifier": "com.haylen.app.tests"})"}, {"source/main.lua", "loaded = true"}});
     haylen::content::Compatibility other = release.getCompatibility();
-    other.luaAbi = "lua-5.4-f0-i4-x4-l8-n8-le";
+    other.moduleAbi = "lua-5.4-f0-i4-x4-l8-n8-le";
     const haylen::content::VerifyingKey trusted = release.getSigningKey().getVerifyingKey();
     try {
         static_cast<void>(haylen::content::ReleasePackage::open(release.getFiles(), release.getKeys(), std::span(&trusted, 1), other));
-        FAIL() << "A release of another Lua ABI must not open.";
+        FAIL() << "A release of another module ABI must not open.";
     } catch (const haylen::content::Error& error) {
-        EXPECT_EQ(error.getCode(), haylen::content::Error::Code::LuaBytecodeIncompatible) << error.what();
+        EXPECT_EQ(error.getCode(), haylen::content::Error::Code::ModuleBytecodeIncompatible) << error.what();
     }
 }
 

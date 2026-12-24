@@ -47,7 +47,7 @@ class MountedPackage final : public Package {
     [[nodiscard]] std::uint64_t getFileSize(std::string_view path) const override;
     [[nodiscard]] std::unique_ptr<PackageReader> openReader(std::string_view path) const override;
     [[nodiscard]] std::vector<std::string> list(std::string_view directory) const override;
-    [[nodiscard]] bool isLuaBytecode(std::string_view path) const override;
+    [[nodiscard]] bool isModuleBytecode(std::string_view path) const override;
     [[nodiscard]] std::optional<std::string> getLocation() const override {
         return app->getLocation();
     }

@@ -69,7 +69,7 @@ ReleaseBuilder::Domain ReleaseBuilder::buildRelease(const io::Package& app, cons
     std::unique_ptr<io::MemoryPackage> compiled;
     if (domain == Manifest::Domain::App) {
         compiled = compileModules(app, compiler, options.compiledCode, inputs);
-        envelope.luaAbi = compiler.getAbi();
+        envelope.moduleAbi = compiler.getAbi();
     }
 
     DomainBuild built = buildDomain(compiled ? *compiled : app, std::move(inputs), std::move(envelope), previous ? &*previous : nullptr, earlier, output, options.shardTarget);
@@ -125,9 +125,9 @@ std::unique_ptr<io::MemoryPackage> ReleaseBuilder::compileModules(const io::Pack
     std::map<std::string, std::vector<std::uint8_t>> files;
     for (ContentBuilder::Input& input : inputs) {
         std::vector<std::uint8_t> bytes = app.read(input.path);
-        if (Manifest::isLuaModule(input.path)) {
+        if (Manifest::isSource(input.path) && io::Path::extension(input.path) == compiler.getExtension()) {
             bytes = compiler.compile({reinterpret_cast<const char*>(bytes.data()), bytes.size()}, input.path);
-            input.kind = Catalog::Kind::LuaBytecode;
+            input.kind = Catalog::Kind::ModuleBytecode;
         } else if (io::Path::isInside(input.path, io::Path::kSourceDirectory) && std::ranges::find(compiledCode, io::Path::extension(input.path)) != compiledCode.end()) {
             input.kind = Catalog::Kind::CompiledCode;
         }

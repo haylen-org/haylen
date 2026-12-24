@@ -33,7 +33,7 @@ class OverlayPackage final : public Package {
     [[nodiscard]] std::optional<std::string> getLocation() const override {
         return base->getLocation();
     }
-    [[nodiscard]] bool isLuaBytecode(std::string_view path) const override;
+    [[nodiscard]] bool isModuleBytecode(std::string_view path) const override;
 
   private:
     using Bytes = std::shared_ptr<const std::vector<std::uint8_t>>;

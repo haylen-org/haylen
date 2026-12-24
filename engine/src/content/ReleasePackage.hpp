@@ -63,7 +63,7 @@ class ReleasePackage final : public io::Package {
     [[nodiscard]] std::uint64_t getFileSize(std::string_view path) const override;
     [[nodiscard]] std::unique_ptr<io::PackageReader> openReader(std::string_view path) const override;
     [[nodiscard]] std::vector<std::string> list(std::string_view directory) const override;
-    [[nodiscard]] bool isLuaBytecode(std::string_view path) const override;
+    [[nodiscard]] bool isModuleBytecode(std::string_view path) const override;
 
     // Verifies a content manifest of the app, checks it against the build and decrypts its catalog, ready to mount. Throws the error of the check that fails.
     [[nodiscard]] std::shared_ptr<const Content> load(std::vector<std::uint8_t> manifestBytes) const;

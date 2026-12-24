@@ -133,7 +133,7 @@ TEST_F(ReleaseAcceptanceTest, UpdatesCodeAndContentWithNewShardsOnly) {
     EXPECT_EQ(added.size(), 2U) << "Each domain adds one shard.";
     EXPECT_EQ(release.getStatistics(haylen::content::Manifest::Domain::App).newChunks, 1U);
     EXPECT_EQ(release.getStatistics(haylen::content::Manifest::Domain::Content).newChunks, 1U);
-    EXPECT_TRUE(release.open()->isLuaBytecode("source/scenes/island.lua"));
+    EXPECT_TRUE(release.open()->isModuleBytecode("source/scenes/island.lua"));
 }
 
 } // namespace haylen::lua::content

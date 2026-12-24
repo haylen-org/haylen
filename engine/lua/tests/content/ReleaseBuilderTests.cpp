@@ -81,6 +81,9 @@ class ReleaseBuilderTest : public ::testing::Test {
         [[nodiscard]] std::string getAbi() const override {
             return "marked-1";
         }
+        [[nodiscard]] std::string_view getExtension() const noexcept override {
+            return ".lua";
+        }
         [[nodiscard]] std::vector<std::uint8_t> compile(std::string_view source, std::string_view path) const override {
             return test::TestFiles::bytes("compiled " + std::string(path) + ": " + std::string(source));
         }
@@ -149,14 +152,14 @@ TEST_F(ReleaseBuilderTest, CompilesTheModulesWithItsCompiler) {
 
     const haylen::content::VerifyingKey trusted = fixture.getSigningKey().getVerifyingKey();
     haylen::content::Compatibility compatibility = fixture.getCompatibility();
-    compatibility.luaAbi = compiler.getAbi();
+    compatibility.moduleAbi = compiler.getAbi();
     const std::unique_ptr<haylen::io::Package> release = haylen::content::ReleasePackage::open(haylen::io::Package::openDirectory(directory.getPath() / "marked"), fixture.getKeys(), std::span(&trusted, 1), compatibility);
     EXPECT_EQ(release->readText("source/main.lua"), "compiled source/main.lua: loaded = true");
     EXPECT_EQ(release->readText("plugins/ads/source/init.lua"), "compiled plugins/ads/source/init.lua: return {}");
-    EXPECT_TRUE(release->isLuaBytecode("source/main.lua"));
+    EXPECT_TRUE(release->isModuleBytecode("source/main.lua"));
     EXPECT_EQ(release->readText("content/data/config.json"), R"({"level": 3})");
 
-    compatibility.luaAbi = fixture.getCompiler().getAbi();
+    compatibility.moduleAbi = fixture.getCompiler().getAbi();
     EXPECT_THROW(static_cast<void>(haylen::content::ReleasePackage::open(haylen::io::Package::openDirectory(directory.getPath() / "marked"), fixture.getKeys(), std::span(&trusted, 1), compatibility)), haylen::content::Error);
 }
 
@@ -181,7 +184,7 @@ TEST_F(ReleaseBuilderTest, MarksTheCodeOfTheCompilersOfLanguageRuntimes) {
     EXPECT_EQ(kindOf("source/tiny/main.tinyc"), haylen::content::Catalog::Kind::CompiledCode);
     EXPECT_EQ(kindOf("source/tiny/notes.txt"), haylen::content::Catalog::Kind::File);
     EXPECT_EQ(kindOf("plugins/ads/source/banner.tinyc"), haylen::content::Catalog::Kind::File);
-    EXPECT_EQ(kindOf("source/main.lua"), haylen::content::Catalog::Kind::LuaBytecode);
+    EXPECT_EQ(kindOf("source/main.lua"), haylen::content::Catalog::Kind::ModuleBytecode);
     EXPECT_EQ(open("compiled")->readText("source/tiny/main.tinyc"), "tinyc 1\nlog Hello\n");
 }
 

@@ -49,7 +49,7 @@ std::unique_ptr<ReleasePackage> ReleasePackage::open(std::shared_ptr<const io::P
         trusted.emplace_back(key);
     }
 
-    const Compatibility compatibility{.application = Manifest::identifyApplication(bootstrap.identifier), .appBuild = bootstrap.appBuild, .profile = bootstrap.profile, .luaAbi = bootstrap.luaAbi};
+    const Compatibility compatibility{.application = Manifest::identifyApplication(bootstrap.identifier), .appBuild = bootstrap.appBuild, .profile = bootstrap.profile, .moduleAbi = bootstrap.moduleAbi};
 
     // The store that a plugin of the process adds opens in the place of the store of the platform. The store only holds what downloads can bring again, so a device that refuses it leaves the app with the content it ships.
     std::shared_ptr<LocalStore> store;
@@ -297,8 +297,8 @@ std::unique_ptr<io::PackageReader> ReleasePackage::openReader(std::string_view p
     return getDomain(path)->openReader(path);
 }
 
-bool ReleasePackage::isLuaBytecode(std::string_view path) const {
-    return getDomain(path)->isLuaBytecode(path);
+bool ReleasePackage::isModuleBytecode(std::string_view path) const {
+    return getDomain(path)->isModuleBytecode(path);
 }
 
 bool ReleasePackage::isLocal(std::string_view path) const {

@@ -58,8 +58,8 @@ std::unique_ptr<PackageReader> OverlayPackage::openReader(std::string_view path)
     return std::make_unique<MemoryReader>(*own);
 }
 
-bool OverlayPackage::isLuaBytecode(std::string_view path) const {
-    return !findOwn(path) && base->isLuaBytecode(path);
+bool OverlayPackage::isModuleBytecode(std::string_view path) const {
+    return !findOwn(path) && base->isModuleBytecode(path);
 }
 
 std::vector<std::string> OverlayPackage::list(std::string_view directory) const {

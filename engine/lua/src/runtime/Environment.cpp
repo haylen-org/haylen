@@ -182,7 +182,7 @@ void Environment::installFailureHandler(lua_State* L) {
 
 int Environment::loadModule(lua_State* L, const haylen::io::Package& package, const std::string& path) {
     std::vector<std::uint8_t> bytes = package.read(path);
-    const bool bytecode = package.isLuaBytecode(path);
+    const bool bytecode = package.isModuleBytecode(path);
     const std::string chunkName = "@" + path;
     const int status = luaL_loadbufferx(L, reinterpret_cast<const char*>(bytes.data()), bytes.size(), chunkName.c_str(), bytecode ? "b" : "t");
 

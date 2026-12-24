@@ -109,10 +109,10 @@ std::vector<std::string> MountedPackage::list(std::string_view directory) const 
     return require(*current, directory).list(directory);
 }
 
-bool MountedPackage::isLuaBytecode(std::string_view path) const {
+bool MountedPackage::isModuleBytecode(std::string_view path) const {
     const std::shared_ptr<const View> current = getView();
     const Package* files = find(*current, path);
-    return files != nullptr && files->isLuaBytecode(path);
+    return files != nullptr && files->isModuleBytecode(path);
 }
 
 } // namespace haylen::io

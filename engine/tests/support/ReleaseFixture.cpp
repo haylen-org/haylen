@@ -28,7 +28,7 @@ std::shared_ptr<const content::ContentKey> ReleaseFixture::getContentKey() const
 }
 
 content::Compatibility ReleaseFixture::getCompatibility() const {
-    return {.application = content::Manifest::identifyApplication(kIdentifier), .appBuild = kAppBuild, .profile = std::string(kProfile), .luaAbi = compiler->getAbi()};
+    return {.application = content::Manifest::identifyApplication(kIdentifier), .appBuild = kAppBuild, .profile = std::string(kProfile), .moduleAbi = compiler->getAbi()};
 }
 
 const content::ContentBuilder::Statistics& ReleaseFixture::getStatistics(content::Manifest::Domain domain) const {

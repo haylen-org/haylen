@@ -87,12 +87,12 @@ TEST_F(ContentCatalogTest, KeepsTheKindOfEveryFile) {
     haylen::content::CatalogWriter writer;
     const haylen::content::Catalog::Chunk chunk = makeChunk(1, 10);
     writer.addChunk(chunk);
-    writer.addFile("source/main.lua", haylen::content::Delivery::Required, std::vector{chunk.storedId}, haylen::content::Catalog::Kind::LuaBytecode);
+    writer.addFile("source/main.lua", haylen::content::Delivery::Required, std::vector{chunk.storedId}, haylen::content::Catalog::Kind::ModuleBytecode);
     writer.addFile("source/notes.txt", haylen::content::Delivery::Required, std::vector{chunk.storedId});
     std::vector<std::uint8_t> bytes = writer.write();
 
     const haylen::content::Catalog catalog = haylen::content::Catalog::parse(bytes, 1);
-    EXPECT_EQ(catalog.getFile(0).kind, haylen::content::Catalog::Kind::LuaBytecode);
+    EXPECT_EQ(catalog.getFile(0).kind, haylen::content::Catalog::Kind::ModuleBytecode);
     EXPECT_EQ(catalog.getFile(1).kind, haylen::content::Catalog::Kind::File);
 
     // The kind of the first file lies at byte 12 of its row, right after the header, and no kind follows compiled code.

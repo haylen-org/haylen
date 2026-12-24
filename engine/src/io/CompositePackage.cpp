@@ -37,8 +37,8 @@ std::optional<std::string> CompositePackage::getLocation() const {
     return layers.front()->getLocation();
 }
 
-bool CompositePackage::isLuaBytecode(std::string_view path) const {
-    return find(path).isLuaBytecode(path);
+bool CompositePackage::isModuleBytecode(std::string_view path) const {
+    return find(path).isModuleBytecode(path);
 }
 
 std::vector<std::string> CompositePackage::list(std::string_view directory) const {

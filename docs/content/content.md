@@ -153,21 +153,21 @@ Records hold only ciphertext, so the cache holds no plain content. Sealing is de
 
 ## Lua bytecode
 
-A release ships no Lua text. The class `lua::content::BytecodeCompiler` of the Lua layer, the module compiler that the content tool gives the release builder, compiles every Lua module of the app domain, the files ending in `.lua` under `source` and under `source` of every plugin, with the Lua that the engine itself runs. The catalog marks each one as `LuaBytecode` under the path of its module. So `require('scenes.menu')`, the autoloads and `source/main.lua` resolve exactly as they do in development. A module that does not compile stops the build with the message of Lua, which names the file and the line. Compiling is deterministic, so an unchanged module keeps its chunk and its record from build to build, and a release loads its modules without parsing them.
+A release ships no Lua text. The class `lua::content::BytecodeCompiler` of the Lua layer, the module compiler that the content tool gives the release builder, compiles every Lua module of the app domain, the files of the extension that its `getExtension` names, `.lua`, under `source` of the app and of every plugin, with the Lua that the engine itself runs. The catalog marks each one as `ModuleBytecode` under the path of its module. So `require('scenes.menu')`, the autoloads and `source/main.lua` resolve exactly as they do in development. A module that does not compile stops the build with the message of Lua, which names the file and the line. Compiling is deterministic, so an unchanged module keeps its chunk and its record from build to build, and a release loads its modules without parsing them.
 
 The bytecode keeps all of its debug information. The chunk name is the package path of the module, such as `source/scenes/menu.lua`, and the lines and the names of local variables stay. So an error in a release reads as in development, as [errors in a release](loading.md#errors-in-a-release) shows. No folder of the machine that built the release enters a chunk, and the bytecode is encrypted in its shard like every other file.
 
 ### The format of the bytecode
 
-Bytecode of the wrong format can crash the Lua virtual machine, so its format is part of the release. The function `BytecodeAbi::get` names the format from the header that Lua writes into every chunk, such as `lua-5.5-f0-i4-x4-l8-n8-le`. The name holds the version of Lua, its format, the sizes of an `int`, an instruction, a Lua integer and a Lua number, and the byte order. The compiler names it with `ModuleCompiler::getAbi`, the app manifest records it, and the content tool writes it into the bootstrap of the build, as `Bootstrap::luaAbi`, from its own Lua, which is the Lua of the SDK that the app links. A release or an update whose bytecode has another format is refused with `LuaBytecodeIncompatible` before the build reads a module. Every target of the engine runs a little-endian Lua with those sizes, the 32-bit ARM of Android TV and the web included. So the bytecode that the content tool compiles on the build machine loads everywhere.
+Bytecode of the wrong format can crash the Lua virtual machine, so its format is part of the release. The function `BytecodeAbi::get` names the format from the header that Lua writes into every chunk, such as `lua-5.5-f0-i4-x4-l8-n8-le`. The name holds the version of Lua, its format, the sizes of an `int`, an instruction, a Lua integer and a Lua number, and the byte order. The compiler names it with `ModuleCompiler::getAbi`, the app manifest records it, and the content tool writes it into the bootstrap of the build, as `Bootstrap::moduleAbi`, from its own Lua, which is the Lua of the SDK that the app links. A release or an update whose bytecode has another format is refused with `ModuleBytecodeIncompatible` before the build reads a module. Every target of the engine runs a little-endian Lua with those sizes, the 32-bit ARM of Android TV and the web included. So the bytecode that the content tool compiles on the build machine loads everywhere.
 
 ### Who may load bytecode
 
-Lua never checks the values that bytecode builds, so app code still loads chunks only as text: `load`, `loadfile` and `dofile` refuse bytecode, and `string.dump` does not exist. The module loader of the engine is the one place that loads bytecode. It does so only for a file that `io::Package::isLuaBytecode` reports, which only the package of a protected release does, for the files that its signed and encrypted catalog marks. A bytecode file in a folder, a zip archive or a package in memory loads as text and fails. So bytecode that does not come from a release built with the keys of the app never runs. The loader wipes the bytes of a module once Lua read them.
+Lua never checks the values that bytecode builds, so app code still loads chunks only as text: `load`, `loadfile` and `dofile` refuse bytecode, and `string.dump` does not exist. The module loader of the engine is the one place that loads bytecode. It does so only for a file that `io::Package::isModuleBytecode` reports, which only the package of a protected release does, for the files that its signed and encrypted catalog marks. A bytecode file in a folder, a zip archive or a package in memory loads as text and fails. So bytecode that does not come from a release built with the keys of the app never runs. The loader wipes the bytes of a module once Lua read them.
 
 ## Compiled code of language runtimes
 
-The app of a [language runtime](../core/languages.md) ships the code that the compiler of the runtime wrote for its sources, such as `source/tiny/main.tinyc`. The release builder marks the files under `source` of the app whose suffix `ReleaseBuilder::Options::compiledCode` names as `CompiledCode` in the catalog, and keeps their bytes as the compiler wrote them, encrypted in their shards like every other file. The content tool takes the suffixes with `haylen-content build --compiled-code .tinyc`, joined by commas, and the tooling hands it the `code` of the runtime of every app. A catalog that marks a file outside `source` of the app domain, or a Lua module, as compiled code is damaged, and `haylen-content inspect` names the kind of each file, such as `compiled code`.
+The app of a [language runtime](../core/languages.md) ships the code that the compiler of the runtime wrote for its sources, such as `source/tiny/main.tinyc`. The release builder marks the files under `source` of the app whose suffix `ReleaseBuilder::Options::compiledCode` names as `CompiledCode` in the catalog, and keeps their bytes as the compiler wrote them, encrypted in their shards like every other file. The content tool takes the suffixes with `haylen-content build --compiled-code .tinyc`, joined by commas, and the tooling hands it the `code` of the runtime of every app. A catalog that marks a file outside `source` of the app domain as compiled code is damaged, and `haylen-content inspect` names the kind of each file, such as `compiled code`.
 
 ```cpp
 content::ReleaseBuilder::Result result = builder.build(*io::Package::openDirectory(appFolder), compiler, releaseFolder, std::nullopt, {.profile = "apple", .appBuild = 14, .compiledCode = {".tinyc"}});
@@ -236,7 +236,7 @@ The private signing key exists only where content is published. An app carries o
 
 An app opens the release it ships with the bootstrap that its release build compiles in, `content::Bootstrap` in `haylen/content/Bootstrap.hpp`. The bootstrap holds:
 
-- The identifier of the app, its build number, its content profile and the format of the Lua bytecode that the build loads, which a release must match.
+- The identifier of the app, its build number, its content profile and the format of the module bytecode that the build loads, which a release must match.
 - The public keys that sign its manifests.
 - The `content::KeyProvider` of its content keys.
 
@@ -385,7 +385,7 @@ The plain catalog is a header of 64 bytes followed by four tables, in this order
 | --- | --- | --- |
 | 0 | 8 | Offset of the path in the string table. |
 | 8 | 4 | Length of the path, at most 1024 bytes. |
-| 12 | 1 | Kind: 0 for a file, 1 for Lua bytecode, 2 for the compiled code of a language runtime. |
+| 12 | 1 | Kind: 0 for a file, 1 for the bytecode of a module, 2 for the compiled code of a language runtime. |
 | 13 | 1 | Delivery: 0 required, 1 prefetch, 2 on demand. |
 | 14 | 2 | Reserved. |
 | 16 | 8 | Size. |
@@ -434,7 +434,7 @@ The delivery of a file says when its encrypted bytes must be on the device: befo
 | 168 | 8 | Maximum app build. |
 | 176 | String | Profile, the platform and store the content was made for, of at most 64 lowercase letters, digits, dashes and dots, and never empty. |
 | | String | Channel, with the characters of a profile, empty for none. |
-| | String | Lua ABI, the format of the Lua bytecode of the catalog, with the characters of a profile, empty for a catalog without bytecode. |
+| | String | Module ABI, the format of the module bytecode of the catalog, with the characters of a profile, empty for a catalog without bytecode. |
 | | 8 | Number of shards. |
 | | 72 each | Shards: shard ID, file size and file digest. |
 | | 8 | Size of the encrypted catalog. |
@@ -462,7 +462,7 @@ The envelope before the catalog fields is the context of the manifest, the addit
 
 ## Compatibility and generations
 
-A `content::Compatibility` holds what the running build accepts: the digest of its app, its build number, its profile and the ABI of its Lua, which whoever opens or builds the release gives it, such as the bootstrap of the build. A manifest of another app, one made for another profile, or one whose range of app builds leaves the build out raises `ManifestIncompatible` with the reason. A manifest whose Lua bytecode has another ABI raises `LuaBytecodeIncompatible`. The versions of the shard and catalog formats are checked when a manifest is read, and unknown versions raise `UnsupportedVersion`.
+A `content::Compatibility` holds what the running build accepts: the digest of its app, its build number, its profile and the ABI of the module bytecode that it loads, which whoever opens or builds the release gives it, such as the bootstrap of the build. A manifest of another app, one made for another profile, or one whose range of app builds leaves the build out raises `ManifestIncompatible` with the reason. A manifest whose module bytecode has another ABI raises `ModuleBytecodeIncompatible`. The versions of the shard and catalog formats are checked when a manifest is read, and unknown versions raise `UnsupportedVersion`.
 
 The publisher of a channel raises the generation with every release. The function `ChannelDescriptor::offersUpdate` tells whether a descriptor offers content newer than the generation and the manifest that the app accepted last. It raises `ManifestRollbackRejected` for an older generation, or for the same generation with another manifest, so a server that replays an old descriptor cannot roll an app back. A rollback is published as a new generation that names the earlier content. The function `ChannelDescriptor::describes` tells whether a manifest is the content manifest that a descriptor names for its app, channel and generation.
 
@@ -962,7 +962,7 @@ The method `isRetryable` tells whether trying again may succeed without a new bu
 | `MissingChunk` | A shard does not hold a chunk that its catalog places in it, or a chunk or a part of a shard is not on the device yet and must be downloaded before it is read. |
 | `MissingShard` | The file of a shard that a manifest names is missing. |
 | `MissingManifest` | A publication tree lacks a manifest that a channel names, the content store lost the manifest of the content that the app plays, or a release build finds plain files or nothing in the place of the protected release it plays. |
-| `LuaBytecodeIncompatible` | The app manifest holds Lua bytecode of another ABI than the Lua of the running build loads. |
+| `ModuleBytecodeIncompatible` | The app manifest holds module bytecode of another ABI than the running build loads. |
 | `NetworkOffline` | The server could not be reached. |
 | `NetworkTimeout` | A request passed its deadline. |
 | `NetworkCancelled` | A download or a check for an update was cancelled. |

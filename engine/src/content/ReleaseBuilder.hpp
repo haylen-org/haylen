@@ -25,7 +25,7 @@
 
 namespace haylen::content {
 
-// Builds the protected release of an app package into a folder of its own: the app domain from `haylen.json`, the Lua modules under `source`, which the module compiler turns into bytecode, the code that the compilers of language runtimes wrote under `source`, and the manifest and Lua modules of every plugin the app lists, and the content domain from the assets under `content`, each into its own shards and signed manifest. Nothing else of the package folder takes part, so the platform projects, notes and build files next to it never reach a release, and a file can never move from one domain to the other. A build that follows an earlier release of the app reuses its shards the way `ContentBuilder` does, and links or copies the shards it keeps into the new folder, so unchanged content keeps its shard files byte for byte. The earlier release may lie anywhere under its folder, as in the depots of a store, an unpacked app or a release folder, and only the shards the folder holds can be kept.
+// Builds the protected release of an app package into a folder of its own: the app domain from `haylen.json`, the modules under `source`, which the module compiler turns into bytecode, the code that the compilers of language runtimes wrote under `source`, and the manifest and the modules of every plugin the app lists, and the content domain from the assets under `content`, each into its own shards and signed manifest. Nothing else of the package folder takes part, so the platform projects, notes and build files next to it never reach a release, and a file can never move from one domain to the other. A build that follows an earlier release of the app reuses its shards the way `ContentBuilder` does, and links or copies the shards it keeps into the new folder, so unchanged content keeps its shard files byte for byte. The earlier release may lie anywhere under its folder, as in the depots of a store, an unpacked app or a release folder, and only the shards the folder holds can be kept.
 class ReleaseBuilder final {
   public:
     struct Options {
@@ -81,7 +81,7 @@ class ReleaseBuilder final {
 
     [[nodiscard]] Domain buildRelease(const io::Package& app, const ModuleCompiler& compiler, const core::AppConfig& config, Manifest::Domain domain, const std::filesystem::path& output, const EarlierFiles& earlier, const Options& options) const;
 
-    // Turns the Lua modules of the app domain into bytecode and marks them so, marks the files of the source folder of the app with a suffix of compiled code, and keeps every other file as it is.
+    // Turns the modules of the app domain into bytecode and marks them so, marks the files of the source folder of the app with a suffix of compiled code, and keeps every other file as it is.
     [[nodiscard]] static std::unique_ptr<io::MemoryPackage> compileModules(const io::Package& app, const ModuleCompiler& compiler, std::span<const std::string> compiledCode, std::vector<ContentBuilder::Input>& inputs);
     static void keepShard(const std::filesystem::path& source, const std::filesystem::path& output, const ShardReference& shard);
 

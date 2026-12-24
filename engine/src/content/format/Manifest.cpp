@@ -19,16 +19,12 @@ bool Manifest::isValidName(std::string_view name) noexcept {
     return name.size() <= kMaximumNameLength && std::ranges::all_of(name, [](char character) { return (character >= 'a' && character <= 'z') || (character >= '0' && character <= '9') || character == '-' || character == '.'; });
 }
 
-bool Manifest::isLuaModule(std::string_view path) noexcept {
-    if (io::Path::extension(path) != ".lua") {
-        return false;
-    }
-
+bool Manifest::isSource(std::string_view path) noexcept {
     if (io::Path::isInside(path, io::Path::kSourceDirectory)) {
         return true;
     }
 
-    // The modules of a plugin live under `plugins/<id>/source`.
+    // The sources of a plugin live under `plugins/<id>/source`.
     if (!io::Path::isInside(path, io::Path::kPluginsDirectory)) {
         return false;
     }
@@ -121,8 +117,8 @@ void Manifest::parseEnvelope(std::span<const std::uint8_t> signedBytes) {
     envelope.maximumAppBuild = reader.read<std::uint64_t>();
     envelope.profile = reader.readString(kMaximumNameLength);
     envelope.channel = reader.readString(kMaximumNameLength);
-    envelope.luaAbi = reader.readString(kMaximumNameLength);
-    if (envelope.profile.empty() || !isValidName(envelope.profile) || !isValidName(envelope.channel) || !isValidName(envelope.luaAbi) || envelope.minimumAppBuild > envelope.maximumAppBuild) {
+    envelope.moduleAbi = reader.readString(kMaximumNameLength);
+    if (envelope.profile.empty() || !isValidName(envelope.profile) || !isValidName(envelope.channel) || !isValidName(envelope.moduleAbi) || envelope.minimumAppBuild > envelope.maximumAppBuild) {
         reader.fail();
     }
 
@@ -175,13 +171,13 @@ void Manifest::checkFiles(const Catalog& catalog) const {
             throw Error(Error::Code::CorruptCatalog, "The catalog of the manifest \"" + id.toHex() + "\" is damaged or was not made by this version of Haylen.");
         }
 
-        // Only the app domain holds bytecode, only of Lua modules, and only in the ABI its envelope signs.
-        if (file.kind == Catalog::Kind::LuaBytecode && (envelope.domain != Domain::App || !isLuaModule(file.path) || envelope.luaAbi.empty())) {
+        // Only the app domain holds bytecode, only in the source folders of the app and its plugins, and only in the ABI its envelope signs.
+        if (file.kind == Catalog::Kind::ModuleBytecode && (envelope.domain != Domain::App || !isSource(file.path) || envelope.moduleAbi.empty())) {
             throw Error(Error::Code::CorruptCatalog, "The catalog of the manifest \"" + id.toHex() + "\" is damaged or was not made by this version of Haylen.");
         }
 
-        // The code of a language runtime lies in the source folder of the app, never in a plugin or under the name of a Lua module.
-        if (file.kind == Catalog::Kind::CompiledCode && (envelope.domain != Domain::App || !io::Path::isInside(file.path, io::Path::kSourceDirectory) || isLuaModule(file.path))) {
+        // The code of a language runtime lies in the source folder of the app, never in a plugin.
+        if (file.kind == Catalog::Kind::CompiledCode && (envelope.domain != Domain::App || !io::Path::isInside(file.path, io::Path::kSourceDirectory))) {
             throw Error(Error::Code::CorruptCatalog, "The catalog of the manifest \"" + id.toHex() + "\" is damaged or was not made by this version of Haylen.");
         }
     }

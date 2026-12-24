@@ -100,7 +100,7 @@ TEST_F(HpakPackageTest, ServesTheFilesOfTheApp) {
         paths.push_back(path);
         EXPECT_TRUE(package->exists(path));
         const bool module = path.ends_with(".lua");
-        EXPECT_EQ(package->isLuaBytecode(path), module) << path;
+        EXPECT_EQ(package->isModuleBytecode(path), module) << path;
 
         if (module) {
             const std::vector<std::uint8_t> chunk = package->read(path);
@@ -273,7 +273,7 @@ TEST_F(HpakPackageTest, NamesAMissingFileByItsPathInThePackage) {
     }));
     // clang-format on
     const std::string message = "The package file \"app.hmanifest/content/missing.png\" was not found.";
-    for (const std::function<void()>& action : std::vector<std::function<void()>>{[&] { static_cast<void>(package.getFileSize("content/missing.png")); }, [&] { static_cast<void>(package.openReader("./content/missing.png")); }, [&] { static_cast<void>(package.isLuaBytecode("content/missing.png")); }}) {
+    for (const std::function<void()>& action : std::vector<std::function<void()>>{[&] { static_cast<void>(package.getFileSize("content/missing.png")); }, [&] { static_cast<void>(package.openReader("./content/missing.png")); }, [&] { static_cast<void>(package.isModuleBytecode("content/missing.png")); }}) {
         try {
             action();
             ADD_FAILURE() << "A missing file must fail.";

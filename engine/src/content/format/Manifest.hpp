@@ -29,7 +29,7 @@ class Manifest final {
     static constexpr std::uint64_t kMaximumShards = std::uint64_t{1} << 20;
     static constexpr std::uint64_t kMaximumCatalogSize = std::uint64_t{512} << 20;
 
-    // The app domain holds `haylen.json`, the Lua modules and the plugins, which belong to one build of the app. The content domain holds the assets, which updates may replace.
+    // The app domain holds `haylen.json`, the modules of the scripts and the plugins, which belong to one build of the app. The content domain holds the assets, which updates may replace.
     enum class Domain : std::uint8_t {
         App = 0,
         Content = 1,
@@ -41,8 +41,8 @@ class Manifest final {
         std::string profile{};
         std::string channel{};
 
-        // The ABI of the Lua bytecode that the catalog holds, empty when it holds none.
-        std::string luaAbi{};
+        // The ABI of the module bytecode that the catalog holds, empty when it holds none.
+        std::string moduleAbi{};
         std::uint64_t generation = 0;
         Digest previousManifest{};
         std::uint64_t minimumAppBuild = 0;
@@ -55,10 +55,10 @@ class Manifest final {
     // The digest that names an app in manifests, from its identifier.
     [[nodiscard]] static Digest identifyApplication(std::string_view identifier) noexcept;
 
-    // Tells whether a package path names a Lua module of the app or of a plugin, the only files that may be Lua bytecode.
-    [[nodiscard]] static bool isLuaModule(std::string_view path) noexcept;
+    // Tells whether a package path lies in the source folder of the app or of a plugin, the only places of module bytecode.
+    [[nodiscard]] static bool isSource(std::string_view path) noexcept;
 
-    // Tells whether a name suits a profile, a channel or a Lua ABI: at most 64 lowercase letters, digits, dashes and dots.
+    // Tells whether a name suits a profile, a channel or a module ABI: at most 64 lowercase letters, digits, dashes and dots.
     [[nodiscard]] static bool isValidName(std::string_view name) noexcept;
 
     // Verifies the signature with the trusted key of the signing key ID and reads the envelope. Throws `UnsupportedFormat`, `UnsupportedVersion`, `CorruptManifest` or `ManifestSignatureInvalid`.
@@ -73,7 +73,7 @@ class Manifest final {
         return id;
     }
 
-    // Checks the catalog against the digest the envelope signs, decrypts it with the content key the envelope names, and checks that every file belongs to the domain of the manifest and that only Lua modules of the app domain are Lua bytecode, of the ABI the envelope names. Throws `UnknownKeyId`, `CatalogAuthenticationFailed` or `CorruptCatalog`.
+    // Checks the catalog against the digest the envelope signs, decrypts it with the content key the envelope names, and checks that every file belongs to the domain of the manifest and that module bytecode lies only in the source folders of the app domain, in the ABI the envelope names. Throws `UnknownKeyId`, `CatalogAuthenticationFailed` or `CorruptCatalog`.
     [[nodiscard]] Catalog decryptCatalog(const KeyRing& keys) const;
 
   private:

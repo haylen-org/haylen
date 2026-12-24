@@ -102,7 +102,7 @@ ReleaseInspector::Verification ReleaseInspector::verify(const std::filesystem::p
 
     // Reading every file whole checks every chunk, with the build range and profile the manifests themselves name.
     const haylen::content::Manifest::Envelope& envelope = app.getEnvelope();
-    const haylen::content::Compatibility compatibility{.application = envelope.application, .appBuild = envelope.minimumAppBuild, .profile = envelope.profile, .luaAbi = envelope.luaAbi};
+    const haylen::content::Compatibility compatibility{.application = envelope.application, .appBuild = envelope.minimumAppBuild, .profile = envelope.profile, .moduleAbi = envelope.moduleAbi};
     const std::unique_ptr<io::Package> package = haylen::content::ReleasePackage::open(io::Package::openDirectory(folder), keys, trusted, compatibility);
     std::vector<std::uint8_t> buffer(haylen::content::ChunkRecord::kMaximumPlainSize);
     for (const std::string& path : package->list("")) {

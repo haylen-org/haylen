@@ -91,7 +91,7 @@ The development tools of the engine reach the code of the app through hooks that
 
 Each hook holds one runtime at a time, so one app runs the code of one language. The Lua layer fills the hooks from its plugins and its modules, and empties each one when its runtime stops.
 
-The core still knows the files of Lua. The package watcher and the hot reload treat the files of `source/` that end in `.lua` as code and restart the app for `source/main.lua`, and a protected release compiles its Lua modules into bytecode for the `luaAbi` that its bootstrap records.
+The core still knows the files of Lua. The package watcher and the hot reload treat the files of `source/` that end in `.lua` as code and restart the app for `source/main.lua`. A protected release knows no language: the compiler that the content tool hands the release builder names the files that are modules and the format of their bytecode, which the bootstrap of the app records as `moduleAbi`.
 
 ## Rules for a module
 
