@@ -604,7 +604,10 @@ struct Renderer3D::State {
         InstanceAttributes3D attributes{};
         Stream shadowStream{};
 
-        // The signatures of the programs that the instances of the world draw through, those that no view on the screen saw when they joined, with an instance of each, and the instances that wait for their pipelines.
+        // The keys of the cameras and the lights whose programs a view of the world drew through or a preparation readied.
+        std::unordered_set<std::uint64_t> sights{};
+
+        // The signatures of the programs that every view of the world draws through, and those that a preparation of the whole world readied for one camera, folded into the key of that camera. After them come the instances that joined while no view on the screen showed the world, one for each new signature, and the instances that wait for their pipelines.
         std::unordered_set<std::uint64_t> programs{};
         std::vector<MeshInstance3D> unseen{};
         std::vector<Arrival> arrivals{};
@@ -798,6 +801,8 @@ struct Renderer3D::State {
         // What a view on the screen waits for: the camera or the lights whose programs the job readies, by their key, or the arrivals of a world, by the number that they joined under, with the programs that the view draws through and whether the job holds every program of the world.
         std::uint64_t coming = 0;
         std::uint64_t arrival = 0;
+
+        // The world that the job readies, which its own world stands for where that one holds an instance for each program alone.
         std::weak_ptr<RenderWorld3D> source{};
         std::uint64_t expected = 0;
         std::uint64_t traits = 0;
@@ -847,7 +852,7 @@ struct Renderer3D::State {
         core::Lifetime owner{};
     };
 
-    // An instance that stands for every one of its world with the same mesh, materials, layers and shadows in a view that prepares, at one level of detail.
+    // An instance that stands for every one of its world with the same mesh, materials, layers, shadows, stencil and cuts in a view that prepares, at one level of detail.
     struct PreparedInstance {
         std::uint32_t place = 0;
         std::uint32_t level = 0;
@@ -2465,6 +2470,9 @@ struct Renderer3D::State {
     void finishCaptureFrame(View& view);
     void finishPreparedFrame(const View& view);
 
+    // Whether the arrivals of the job change the passes of their view, so every other program of the world has to be ready for those passes too.
+    [[nodiscard]] static bool preparesWhole(const PreparationJob& job) noexcept;
+
     // The quality that the shadows of a view are planned with, which is the one that waits for a view that prepares.
     [[nodiscard]] const Quality3D& getPlannedQuality(const View& view) const noexcept;
     void prepareQuality();
@@ -2473,8 +2481,17 @@ struct Renderer3D::State {
     [[nodiscard]] bool holdsCamera(View& view, const std::shared_ptr<RenderWorld3D>& world, const Camera3D& camera, bool shows);
     [[nodiscard]] bool drawsCamera(const Camera3D& camera);
     void holdLights(View& view, std::size_t taken) const;
+
+    // The buffer of a world, or null for a world that no view drew yet.
+    [[nodiscard]] WorldBuffer* findBuffer(const std::weak_ptr<RenderWorld3D>& world) noexcept;
     void prepareComing();
     void takeArrivals(WorldBuffer& buffer, std::size_t index);
+
+    // Whether a preparation of the app readied the programs of a signature for every view on the screen that draws the world of the buffer.
+    [[nodiscard]] bool isReady(const WorldBuffer& buffer, std::size_t index, std::uint64_t signature) const;
+
+    // Takes the programs of a job, whose last frame drew them all without waiting, as ready.
+    void keepReady(const PreparationJob& job, const View& view);
     void prepareArrivals(const RenderWorld3D& world, std::size_t buffer, std::span<const std::uint32_t> places, std::uint64_t number);
     static void showArrivals(RenderWorld3D& world, std::span<const Arrival> arrivals);
     void finishPreparation(PreparationJob job, const core::Result<void>& prepared);
@@ -2483,11 +2500,20 @@ struct Renderer3D::State {
     // A world with one instance for each of the programs that the places draw through, or for every one of the world without places, and the lights that pick programs, so a preparation costs what its programs cost whatever the count of the instances of the world.
     [[nodiscard]] std::shared_ptr<RenderWorld3D> gatherPrograms(const RenderWorld3D& world, std::optional<std::span<const std::uint32_t>> places);
     static void copyInstance(RenderWorld3D& into, const RenderWorld3D::Instances& instances, std::uint32_t place);
+
+    // A group of one plane stands for the clip groups of an instance, since the programs follow whether planes cut it and what closes the cut, never where they lie.
+    [[nodiscard]] static ClipGroup3D copyClips(RenderWorld3D& into, const RenderWorld3D::Instances& instances, std::uint32_t place);
     static void copyLights(RenderWorld3D& into, const RenderWorld3D& world);
 
     // A number that tells the programs that an instance draws through from those of another one.
     [[nodiscard]] std::uint64_t getSignature(const RenderWorld3D::Instances& instances, std::uint32_t place);
     [[nodiscard]] std::uint64_t getSignature(const Mesh3D& mesh, const Material3D& material);
+
+    // The signature of an instance that comes after another one, whose signature it takes where nothing that picks a program differs, so thousands of copies cost one signature and a short comparison each.
+    [[nodiscard]] std::uint64_t followSignature(const RenderWorld3D::Instances& instances, std::uint32_t place, std::optional<std::uint32_t> before, std::uint64_t signature);
+
+    // Everything of an instance besides its mesh and its materials that picks a program.
+    [[nodiscard]] static std::uint64_t getInstanceTraits(const RenderWorld3D::Instances& instances, std::uint32_t place) noexcept;
     [[nodiscard]] static SurfaceTraits getSurfaceTraits(const View& view) noexcept;
     void finishQualityChange();
     void startAdaptation();
@@ -3269,7 +3295,7 @@ struct Renderer3D::State {
     std::vector<SkyJob> skies;
     std::vector<PreparationJob> preparations;
 
-    // The cameras and the lights whose programs every view of a world drew through or a preparation readied, by their keys, and the number of the last arrivals.
+    // The signatures that a preparation readied in any world, each folded into the key of its camera and the traits of its view, so an instance that was prepared in a world of its own shows at once in another one that draws the same way, and the number of the last arrivals.
     std::unordered_set<std::uint64_t> readyPrograms;
     std::uint64_t arrivalNumber = 0;
     std::vector<PickJob> picks;
@@ -4819,17 +4845,19 @@ math::Rect2D Renderer3D::State::getDestination(std::size_t destination) const {
 
 // A world takes the buffer it had in earlier frames, or a new one.
 void Renderer3D::State::claimBuffer(View& view) {
-    for (std::size_t index = 0; index < buffers.size(); ++index) {
-        WorldBuffer& candidate = buffers[index];
-        if (!candidate.world.owner_before(view.world) && !view.world.owner_before(candidate.world)) {
-            candidate.drawn = true;
-            view.buffer = index;
-            return;
-        }
+    if (WorldBuffer* const kept = findBuffer(view.world)) {
+        kept->drawn = true;
+        view.buffer = static_cast<std::size_t>(kept - buffers.data());
+        return;
     }
 
     view.buffer = buffers.size();
     buffers.push_back({.world = view.world, .buffer = {}, .capacity = 0, .drawn = true});
+}
+
+Renderer3D::State::WorldBuffer* Renderer3D::State::findBuffer(const std::weak_ptr<RenderWorld3D>& world) noexcept {
+    const auto found = std::ranges::find_if(buffers, [&world](const WorldBuffer& buffer) { return !buffer.world.owner_before(world) && !world.owner_before(buffer.world); });
+    return found != buffers.end() ? &*found : nullptr;
 }
 
 // The first view on the screen that draws a world draws the depth that something asked the world for, or its first view without one there, such as the first eye of a headset, so the depth stays with one camera while the app keeps its views.
@@ -6976,7 +7004,7 @@ void Renderer3D::State::listSurface(View& view, Draw draw, const RenderWorld3D::
     }
 }
 
-// A view that prepares draws one instance for all those that share a mesh, materials, layers and shadows, at every level of detail, whether it is hidden, far away or out of sight, so the work follows the assets of the world and never the count of its instances.
+// A view that prepares draws one instance for all those that share a mesh, materials, layers, shadows, a stencil and what cuts them, at every level of detail, whether it is hidden, far away or out of sight, so the work follows the assets of the world and never the count of its instances.
 void Renderer3D::State::listPrepared(View& view, const RenderWorld3D::Instances& instances, bool shadowed) const {
     const std::uint32_t layers = getSightCamera(view).layers;
     std::unordered_set<std::uint64_t> listed;
@@ -6990,8 +7018,8 @@ void Renderer3D::State::listPrepared(View& view, const RenderWorld3D::Instances&
         const Mesh3D& mesh = instances.meshes[place];
         const bool drawn = instances.shadowOnly[place] == 0 && (instances.layers[place] & layers) != 0;
         const bool grouped = instances.getMember(place) != nullptr;
-        const std::array<bool, 6> traits{drawn, grouped, instances.castsShadows[place] != 0, instances.outlines[place].has_value(), instances.getCopyCount(place, false) != 0, instances.getCopyCount(place, true) != 0};
-        std::uint64_t key = fold(fold(0, mesh.getId()), instances.layers[place]);
+        const std::array<bool, 3> traits{drawn, grouped, instances.getCopyCount(place, false) != 0};
+        std::uint64_t key = fold(getInstanceTraits(instances, place), mesh.getId());
         for (const bool trait : traits) {
             key = fold(key, trait ? 1U : 0U);
         }
@@ -10076,6 +10104,7 @@ void Renderer3D::State::prepareCasters(const View& view) {
         transmittance.caustics = CausticsBlock{};
     }
 
+    bool transmits = false;
     for (const PreparedInstance& prepared : view.prepared) {
         const std::span<const MeshData3D::Submesh> submeshes = instances.meshes[prepared.place].getSubmeshes(prepared.level);
         for (std::uint32_t submesh = 0; submesh < submeshes.size(); ++submesh) {
@@ -10088,6 +10117,7 @@ void Renderer3D::State::prepareCasters(const View& view) {
 
                 const Draw caster{.key = mirrored ? ShadowPlanner3D::kMirroredKey : 0U, .place = prepared.place, .submesh = submesh, .level = prepared.level};
                 if (cast == ShadowPlanner3D::Cast::Transmittance && (depths || moments)) {
+                    transmits = true;
                     prepareCaster(transmittance, caster);
                 }
 
@@ -10106,6 +10136,11 @@ void Renderer3D::State::prepareCasters(const View& view) {
                 }
             }
         }
+    }
+
+    // A transparent caster that shows nowhere yet is in no tile, so no tile of the preparation clears its part of the transmittance map.
+    if (transmits) {
+        static_cast<void>(waitsForPipeline(getWhitePipeline()));
     }
 }
 
@@ -14535,7 +14570,7 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     degradations.add(Degradation3D::Kind::ColorFormat, view.compresses && !camera.colorFormat ? 1 : 0, deviceSupport.getReason(Degradation3D::Kind::ColorFormat), core::Log::Level::Info);
     degradations.add(Degradation3D::Kind::Samples, fewer ? 1 : 0, deviceSupport.getReason(Degradation3D::Kind::Samples), core::Log::Level::Info);
     degradations.add(Degradation3D::Kind::AutoExposure, camera.autoExposure && !view.adapts ? 1 : 0, deviceSupport.getReason(Degradation3D::Kind::AutoExposure));
-    ++stats.views;
+    stats.views += view.prepares ? 0U : 1U;
     world->seeParts(shownView);
     return viewCount++;
 }
@@ -15199,8 +15234,39 @@ void Renderer3D::State::finishPreparedFrame(const View& view) {
     job.traits = second ? job.traits : view.traitsDigest;
     if (view.waiting) {
         job.ready = 0;
-    } else if (!second) {
-        ++job.ready;
+    } else if (!second && ++job.ready == kPreparedFrames && !preparesWhole(job)) {
+        keepReady(job, view);
+    }
+}
+
+bool Renderer3D::State::preparesWhole(const PreparationJob& job) noexcept {
+    return job.arrival != 0 && !job.whole && job.traits != job.expected;
+}
+
+void Renderer3D::State::keepReady(const PreparationJob& job, const View& view) {
+    WorldBuffer* const buffer = findBuffer(job.source);
+    if (buffer != nullptr) {
+        buffer->sights.insert(view.cameraKey);
+        buffer->sights.insert(view.lightsKey);
+    }
+
+    const RenderWorld3D::Instances instances = job.world->getInstances();
+    const std::uint64_t drawn = fold(view.cameraKey, job.traits);
+    std::optional<std::uint32_t> before;
+    std::uint64_t signature = 0;
+    for (std::uint32_t place = 0; place < instances.meshes.size(); ++place) {
+        const std::uint64_t taken = followSignature(instances, place, before, signature);
+        const bool repeats = before && taken == signature;
+        before = place;
+        signature = taken;
+        if (repeats) {
+            continue;
+        }
+
+        readyPrograms.insert(fold(drawn, signature));
+        if (buffer != nullptr) {
+            buffer->programs.insert(fold(view.cameraKey, signature));
+        }
     }
 }
 
@@ -15210,9 +15276,10 @@ const Quality3D& Renderer3D::State::getPlannedQuality(const View& view) const no
 
 // A view draws through the programs of its camera at once while it shows nothing yet, on a device that compiles every pipeline as it is made, and once those programs are ready. A camera whose effects left with their plugin holds nothing.
 bool Renderer3D::State::holdsCamera(View& view, const std::shared_ptr<RenderWorld3D>& world, const Camera3D& camera, bool shows) {
-    const std::uint64_t key = fold(CameraPrograms3D::getKey(camera), std::hash<const RenderWorld3D*>{}(world.get()));
-    const bool waits = shows && pipelineWaits.hasWaited() && view.shownWorld.lock() == world && key != view.cameraKey && !readyPrograms.contains(key);
-    if (waits) {
+    const std::uint64_t key = CameraPrograms3D::getKey(camera);
+    const bool changes = shows && pipelineWaits.hasWaited() && view.shownWorld.lock() == world && key != view.cameraKey;
+    const WorldBuffer* const buffer = changes ? findBuffer(world) : nullptr;
+    if (buffer != nullptr && !buffer->sights.contains(key)) {
         view.heldCamera = camera;
         CameraPrograms3D::keep(view.heldCamera, view.camera);
         if (drawsCamera(view.heldCamera)) {
@@ -15252,7 +15319,7 @@ void Renderer3D::State::holdLights(View& view, std::size_t taken) const {
     }
 
     const std::uint64_t key = fold(fold(view.cameraKey, traits.maps ? 1U : 0U), traits.screen ? 1U : 0U);
-    const bool waits = view.shows && pipelineWaits.hasWaited() && key != view.lightsKey && !readyPrograms.contains(key);
+    const bool waits = view.shows && pipelineWaits.hasWaited() && key != view.lightsKey && !buffers[view.buffer].sights.contains(key);
     view.comingLights = waits && view.comingCamera == 0 ? key : 0;
     if (!waits) {
         view.lightsKey = key;
@@ -15269,7 +15336,7 @@ void Renderer3D::State::prepareComing() {
     for (std::size_t index = 0; index < viewCount; ++index) {
         const View& view = views[index];
         const std::uint64_t key = view.comingCamera != 0 ? view.comingCamera : view.comingLights;
-        const bool prepares = std::ranges::any_of(preparations, [key](const PreparationJob& job) { return job.coming == key; });
+        const bool prepares = std::ranges::any_of(preparations, [key, &view](const PreparationJob& job) { return job.coming == key && job.source.lock() == view.world; });
         if (key == 0 || prepares) {
             continue;
         }
@@ -15281,7 +15348,7 @@ void Renderer3D::State::prepareComing() {
 }
 
 Renderer3D::State::PreparationJob Renderer3D::State::makePreparation(const View& view, std::shared_ptr<RenderWorld3D> world) {
-    PreparationJob job{.world = std::move(world), .camera = view.givenCamera, .number = ++captureNumber};
+    PreparationJob job{.world = std::move(world), .camera = view.givenCamera, .number = ++captureNumber, .source = view.world};
     job.origin = job.world->getOrigin();
     job.camera.viewport = {0.0F, 0.0F, 1.0F, 1.0F};
     job.camera.scissor.reset();
@@ -15303,15 +15370,23 @@ void Renderer3D::State::takeArrivals(WorldBuffer& buffer, std::size_t index) {
     std::vector<std::uint32_t> coming;
     if (shows) {
         for (const MeshInstance3D instance : std::exchange(buffer.unseen, {})) {
-            if (world->contains(instance)) {
-                coming.push_back(instances.placesOfSlots[instance.slot]);
+            if (!world->contains(instance)) {
+                continue;
+            }
+
+            const std::uint32_t place = instances.placesOfSlots[instance.slot];
+            if (!isReady(buffer, index, getSignature(instances, place))) {
+                coming.push_back(place);
             }
         }
     }
 
     const std::uint64_t number = arrivalNumber + 1;
+    std::optional<std::uint32_t> before;
+    std::uint64_t signature = 0;
     for (const std::uint32_t place : world->getJoined()) {
-        const std::uint64_t signature = getSignature(instances, place);
+        signature = followSignature(instances, place, before, signature);
+        before = place;
         const MeshInstance3D instance{.slot = instances.slots[place], .generation = instances.generations[instances.slots[place]]};
         if (!shows) {
             if (buffer.programs.insert(signature).second) {
@@ -15321,11 +15396,16 @@ void Renderer3D::State::takeArrivals(WorldBuffer& buffer, std::size_t index) {
             continue;
         }
 
-        const auto known = std::ranges::find(buffer.arrivals, signature, &Arrival::signature);
         if (buffer.programs.contains(signature)) {
             continue;
         }
 
+        if (isReady(buffer, index, signature)) {
+            buffer.programs.insert(signature);
+            continue;
+        }
+
+        const auto known = std::ranges::find(buffer.arrivals, signature, &Arrival::signature);
         if (known == buffer.arrivals.end()) {
             coming.push_back(place);
         }
@@ -15339,6 +15419,15 @@ void Renderer3D::State::takeArrivals(WorldBuffer& buffer, std::size_t index) {
         arrivalNumber = number;
         prepareArrivals(*world, index, coming, number);
     }
+}
+
+bool Renderer3D::State::isReady(const WorldBuffer& buffer, std::size_t index, std::uint64_t signature) const {
+    // clang-format off
+    return std::ranges::all_of(std::span(views).first(viewCount), [&](const View& view) {
+        const bool draws = view.buffer == index && view.shows;
+        return !draws || buffer.programs.contains(fold(view.cameraKey, signature)) || readyPrograms.contains(fold(fold(view.cameraKey, view.traitsDigest), signature));
+    });
+    // clang-format on
 }
 
 // The arrivals prepare for each way that the views on the screen draw their world.
@@ -15355,7 +15444,6 @@ void Renderer3D::State::prepareArrivals(const RenderWorld3D& world, std::size_t 
         prepared.push_back(key);
         PreparationJob job = makePreparation(view, programs);
         job.arrival = number;
-        job.source = buffers[buffer].world;
         job.expected = view.traitsDigest;
         job.like = getSurfaceTraits(view);
         preparations.insert(preparations.begin(), std::move(job));
@@ -15377,8 +15465,9 @@ void Renderer3D::State::finishPreparation(PreparationJob job, const core::Result
     }
 
     const std::shared_ptr<RenderWorld3D> source = job.source.lock();
+    WorldBuffer* const buffer = findBuffer(job.source);
     if (job.arrival != 0 && source) {
-        if (prepared.isOk() && !job.whole && job.traits != job.expected) {
+        if (prepared.isOk() && preparesWhole(job)) {
             job.world = gatherPrograms(*source, std::nullopt);
             job.origin = job.world->getOrigin();
             job.ready = 0;
@@ -15388,8 +15477,7 @@ void Renderer3D::State::finishPreparation(PreparationJob job, const core::Result
         }
 
         const bool prepares = std::ranges::any_of(preparations, [&job](const PreparationJob& other) { return other.arrival == job.arrival; });
-        const auto buffer = std::ranges::find_if(buffers, [&source](const WorldBuffer& candidate) { return candidate.world.lock() == source; });
-        if (!prepares && buffer != buffers.end()) {
+        if (!prepares && buffer != nullptr) {
             const auto arrived = std::ranges::stable_partition(buffer->arrivals, [&job](const Arrival& arrival) { return arrival.number != job.arrival; });
             for (const Arrival& arrival : arrived) {
                 buffer->programs.insert(arrival.signature);
@@ -15400,8 +15488,8 @@ void Renderer3D::State::finishPreparation(PreparationJob job, const core::Result
         }
     }
 
-    if (job.coming != 0) {
-        readyPrograms.insert(job.coming);
+    if (job.coming != 0 && buffer != nullptr) {
+        buffer->sights.insert(job.coming);
     }
 
     if (job.done) {
@@ -15413,10 +15501,14 @@ std::shared_ptr<RenderWorld3D> Renderer3D::State::gatherPrograms(const RenderWor
     const RenderWorld3D::Instances instances = world.getInstances();
     auto gathered = std::make_shared<RenderWorld3D>();
     std::unordered_set<std::uint64_t> taken;
+    std::optional<std::uint32_t> before;
+    std::uint64_t signature = 0;
     const std::size_t count = places ? places->size() : instances.meshes.size();
     for (std::size_t index = 0; index < count; ++index) {
         const std::uint32_t place = places ? (*places)[index] : static_cast<std::uint32_t>(index);
-        if (taken.insert(getSignature(instances, place)).second) {
+        signature = followSignature(instances, place, before, signature);
+        before = place;
+        if (taken.insert(signature).second) {
             copyInstance(*gathered, instances, place);
         }
     }
@@ -15434,9 +15526,11 @@ void Renderer3D::State::copyInstance(RenderWorld3D& into, const RenderWorld3D::I
         .materials = instances.materials[place],
         .attributes = instances.attributes[place],
         .layers = instances.layers[place],
+        .stencil = instances.stencils[place],
         .castsShadows = instances.castsShadows[place] != 0,
         .receivesShadows = instances.receivesShadows[place] != 0,
         .shadowOnly = instances.shadowOnly[place] != 0,
+        .clipGroup = copyClips(into, instances, place),
         .outline = instances.outlines[place],
         .dualQuaternions = instances.dualQuaternions[place] != 0,
     };
@@ -15453,6 +15547,22 @@ void Renderer3D::State::copyInstance(RenderWorld3D& into, const RenderWorld3D::I
     }
 }
 
+ClipGroup3D Renderer3D::State::copyClips(RenderWorld3D& into, const RenderWorld3D::Instances& instances, std::uint32_t place) {
+    const ClipGroup3D group = instances.clipGroups[place];
+    if (instances.clips->countPlanes(group, false) == 0) {
+        return {};
+    }
+
+    ClipPlanes3D planes;
+    instances.clips->gather(group, false, planes);
+    ClipGroups3D::Options options{.planes = {planes.getPlanes().front()}, .shadows = instances.clips->countPlanes(group, true) != 0};
+    if (const Material3D* const cap = instances.clips->findCap(group)) {
+        options.cap = *cap;
+    }
+
+    return into.addClipGroup(options);
+}
+
 // One light of each kind of shadow picks the same programs as all of them, so the preparation takes no more room of the shadow maps than those.
 void Renderer3D::State::copyLights(RenderWorld3D& into, const RenderWorld3D& world) {
     std::vector<std::uint64_t> taken;
@@ -15467,18 +15577,32 @@ void Renderer3D::State::copyLights(RenderWorld3D& into, const RenderWorld3D& wor
 }
 
 std::uint64_t Renderer3D::State::getSignature(const RenderWorld3D::Instances& instances, std::uint32_t place) {
-    const std::array<bool, 5> traits{instances.castsShadows[place] != 0, instances.shadowOnly[place] != 0, instances.outlines[place].has_value(), instances.splats[place].has_value(), instances.getCopyCount(place, true) != 0};
-    std::uint64_t signature = fold(0, instances.layers[place]);
-    for (const bool trait : traits) {
-        signature = fold(signature, trait ? 1U : 0U);
-    }
-
-    const Mesh3D& mesh = instances.meshes[place];
-    for (const MeshData3D::Submesh& submesh : mesh.getSubmeshes(0)) {
-        signature = fold(signature, getSignature(mesh, getMaterial(instances.materials[place], submesh.material)));
+    std::uint64_t signature = getInstanceTraits(instances, place);
+    for (const Material3D& material : instances.materials[place]) {
+        signature = fold(signature, getSignature(instances.meshes[place], material));
     }
 
     return signature;
+}
+
+std::uint64_t Renderer3D::State::followSignature(const RenderWorld3D::Instances& instances, std::uint32_t place, std::optional<std::uint32_t> before, std::uint64_t signature) {
+    const bool sameMesh = before && instances.meshes[*before] == instances.meshes[place];
+    const bool same = sameMesh && instances.materials[*before] == instances.materials[place] && getInstanceTraits(instances, *before) == getInstanceTraits(instances, place);
+    return same ? signature : getSignature(instances, place);
+}
+
+// The attributes, the custom data, the pose, the kind of its skin and whether shadows fall on the instance reach the same programs as values.
+std::uint64_t Renderer3D::State::getInstanceTraits(const RenderWorld3D::Instances& instances, std::uint32_t place) noexcept {
+    const ClipGroup3D group = instances.clipGroups[place];
+    const bool clips = instances.clips->countPlanes(group, false) != 0;
+    const Material3D* const cap = clips ? instances.clips->findCap(group) : nullptr;
+    const std::array<bool, 7> traits{instances.castsShadows[place] != 0, instances.shadowOnly[place] != 0, instances.outlines[place].has_value(), instances.splats[place].has_value(), instances.getCopyCount(place, true) != 0, clips, instances.clips->countPlanes(group, true) != 0};
+    std::uint64_t digest = 0;
+    for (const bool trait : traits) {
+        digest = (digest << 1U) | (trait ? 1U : 0U);
+    }
+
+    return fold(fold(fold(digest, instances.layers[place]), instances.stencils[place]), cap != nullptr ? cap->getId() : 0U);
 }
 
 std::uint64_t Renderer3D::State::getSignature(const Mesh3D& mesh, const Material3D& material) {
@@ -15486,12 +15610,22 @@ std::uint64_t Renderer3D::State::getSignature(const Mesh3D& mesh, const Material
     const graphics::Shader& shader = getSurfaceShader(material);
     core::Fnv1a<std::uint64_t> signature(getStateKey(getPipelineBits(mesh, material, true, Material3D::isTransmissive(options)), RenderState::of(options)));
     signature.mix(shader.getName());
-    for (const std::uint64_t part : {static_cast<std::uint64_t>(shader.getVersion()), static_cast<std::uint64_t>(options.alphaMode), static_cast<std::uint64_t>(options.model), static_cast<std::uint64_t>(planner.getCast(material))}) {
+    for (const std::uint64_t part : {static_cast<std::uint64_t>(shader.getVersion()), static_cast<std::uint64_t>(options.alphaMode), static_cast<std::uint64_t>(options.model), static_cast<std::uint64_t>(planner.getCast(material)), std::uint64_t{ShadowPlanner3D::getCasterBits(mesh, material, true, false)}, std::uint64_t{ShadowPlanner3D::getCasterBits(mesh, material, true, true)}}) {
         signature.mix(part);
     }
 
-    for (const bool trait : {options.doubleSided, options.singlePass, options.reactive, isUntoned(material), isSoft(material), writesDepth(options), material.hasCaster(), material.hasContour(), material.hasWireframe(), material.hasExtensions(), material.hasExtendedAlpha(), material.getShells() > 0}) {
+    const Material3D* const cap = material.findClipCap();
+    for (const bool trait : {options.doubleSided, options.singlePass, options.reactive, options.overlay, isUntoned(material), isSoft(material), writesDepth(options), focusesCaustics(material), material.hasCaster(), material.hasContour(), material.hasContour() && mesh.getContourNormals().isValid(), material.hasWireframe(), material.drawsSurface(), material.hasExtensions(), material.hasExtendedAlpha(), material.getShells() > 0, !options.clipPlanes.empty(), options.clipShadows, cap != nullptr}) {
         signature.mix(trait ? std::uint64_t{1} : std::uint64_t{0});
+    }
+
+    // The passes of the views pick the surfaces that they draw by these names.
+    for (const std::string& tag : options.tags) {
+        signature.mix(tag);
+    }
+
+    if (cap != nullptr && cap != &material) {
+        signature.mix(getSignature(mesh, *cap));
     }
 
     return signature.getValue();
@@ -15972,7 +16106,8 @@ void Renderer3D::prepareWorld(std::shared_ptr<RenderWorld3D> world, const Camera
     drawn.scissor.reset();
     static_cast<void>(current.checkCamera(drawn));
     const math::DVec3 origin = world->getOrigin();
-    current.preparations.push_back({.world = std::move(world), .camera = std::move(drawn), .origin = origin, .number = ++current.captureNumber, .done = owner.guard(std::move(done)), .owner = owner});
+    const std::weak_ptr<RenderWorld3D> source = world;
+    current.preparations.push_back({.world = std::move(world), .camera = std::move(drawn), .origin = origin, .number = ++current.captureNumber, .done = owner.guard(std::move(done)), .owner = owner, .source = source});
     current.shaders.preload();
 }
 
@@ -17307,7 +17442,7 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
     }
 
     for (std::size_t index = 0; index < current.viewCount; ++index) {
-        if (current.views[index].picks) {
+        if (current.views[index].picks || current.views[index].prepares) {
             continue;
         }
 
@@ -17690,8 +17825,8 @@ void Renderer3D::State::renderView(View& view) {
     const bool arrives = stays && !view.prepares && !buffers[view.buffer].arrivals.empty();
     view.waiting = isWaiting(view, before) || arrives || (stays && (awaitsLight(view) || reflectionProbes.isWaiting() || lightProbeGrids.isWaiting() || radianceVolumes.isWaiting()));
     if (view.capture == 0 && !view.waiting) {
-        readyPrograms.insert(view.cameraKey);
-        readyPrograms.insert(view.lightsKey);
+        buffers[view.buffer].sights.insert(view.cameraKey);
+        buffers[view.buffer].sights.insert(view.lightsKey);
     }
 }
 

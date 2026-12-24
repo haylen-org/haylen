@@ -957,7 +957,7 @@ class RenderWorld3D final : public std::enable_shared_from_this<RenderWorld3D> {
     }
     void clearJoined() noexcept;
 
-    // Whether an instance waits for its pipelines, which keeps it out of every pass and every shadow while a view on the screen shows the rest of the world. Only the renderer sets it, and `isVisible`, the picks and the rays keep telling what the app asked for.
+    // Whether an instance waits for its pipelines, which keeps it out of every pass and every shadow while a view on the screen shows the rest of the world. Only the renderer sets it. The answer of `isVisible` and the rays that the app casts into the world keep to what the app asked for, while a pick through the GPU finds what the view shows, so it passes the instance until it is in.
     void setAwaitsPipelines(MeshInstance3D instance, bool value);
     [[nodiscard]] bool isAwaitingPipelines(MeshInstance3D instance) const;
     [[nodiscard]] bool hasChanged() const noexcept {

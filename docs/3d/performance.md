@@ -435,7 +435,7 @@ if (renderer.isCompilingPipelines()) {
 
 A view that shows a picture never goes blank for a pipeline. What comes to it waits, and the view goes on with what it had:
 
-- An object that joins the world, or becomes visible, with a material whose programs nothing drew before stays out of every pass until they compiled, its shadow and its depth too. It then comes in whole. An object whose programs are known, such as an enemy with a copy of a material, shows in the same frame.
+- An object that joins the world, or becomes visible, with a material whose programs nothing drew before stays out of every pass until they compiled, its shadow and its depth too. It then comes in whole. An object whose programs are known, such as an enemy with a copy of a material, shows in the same frame. So does an object that [`graphics3d.prepareAsync`](../lua-api/graphics3d.md#graphics3dprepareasyncworld-camera-options) prepared, as [the next section](#a-world-that-is-ready-before-it-shows) shows.
 - A camera that names another effect, antialiasing, upscaling, count of samples, format or tone mapping keeps those that the view shows, and takes all the new ones in one frame once their programs compiled. The rest of the camera, such as its place and its exposure, moves on at once. Programs that were ready once come back at once.
 - The first shadows of a view change the programs of every surface, so the view draws without them until those programs compiled.
 
@@ -466,7 +466,7 @@ function Level:load()
 end
 ```
 
-The renderer draws the world for a few frames into a small image that nobody sees, through a camera with the settings of yours. It draws one instance for each mix of a mesh, its materials, its layers and its shadows, at every level of detail, so the work follows the assets of the level and never the count of its instances. Hidden instances and instances out of sight take part too, so add the enemies that come later to the world, hidden, before you call it. An instance that shows none of its [copies](surfaces.md#batches) takes no part until it shows one.
+The renderer draws the world for a few frames into a small image that nobody sees, through a camera with the settings of yours. It draws one instance for each mix of a mesh, its materials, its layers, its shadows, its stencil and what cuts it, at every level of detail, so the work follows the assets of the level and never the count of its instances. Hidden instances and instances out of sight take part too, so add the enemies that come later to the world, hidden, before you call it. Each one then shows in the same frame in which you make it visible. An enemy can also prepare in a world of its own. It shows at once in the level when both worlds draw the same way, so give that world the lights of the level and prepare it with the camera of the level. An instance that shows none of its [copies](surfaces.md#batches) takes no part until it shows one.
 
 Three things decide what compiles:
 

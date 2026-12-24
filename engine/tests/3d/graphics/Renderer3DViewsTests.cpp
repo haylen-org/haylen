@@ -906,7 +906,7 @@ TEST_F(Renderer3DViewsTest, KeepsTheCameraOfAViewUntilTheProgramsOfTheNewOneComp
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
-// An object that joins a world on the screen with a material that nothing drew before stays out of every pass, its shadow too, until its programs compiled, while the objects around it draw on. It then comes in whole, and another one with a copy of its material comes at once.
+// An object that joins a world on the screen with a material that nothing drew before stays out of every pass, its shadow too, until its programs compiled, while the objects around it draw on. It then comes in whole, and another one with a copy of its material comes at once, as one does that the app prepared, hidden in the world or in a world of its own.
 TEST_F(Renderer3DViewsTest, BringsAnObjectInWholeOnceItsProgramsCompiled) {
     static_cast<void>(world->addLight({.direction = {0.0F, -1.0F, -1.0F}, .castsShadows = true}));
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
@@ -936,6 +936,30 @@ TEST_F(Renderer3DViewsTest, BringsAnObjectInWholeOnceItsProgramsCompiled) {
     const MeshInstance3D second = addAt({-1.0F, 0.0F, 0.0F}, Material3D::create(masked));
     fixture.frames(1);
     EXPECT_FALSE(world->isAwaitingPipelines(second));
+    EXPECT_FALSE(getRenderer().isCapturing());
+
+    // clang-format off
+    const auto prepare = [this](const std::shared_ptr<RenderWorld3D>& prepared) {
+        const core::LifetimeSource owner;
+        bool ready = false;
+        getRenderer().prepareWorld(prepared, group, [&ready](const core::Result<void>& answer) { ready = answer.isOk(); }, owner.getLifetime());
+        return fixture.frameUntil([&ready] { return ready; });
+    };
+    // clang-format on
+    const MeshInstance3D hidden = world->add({.mesh = mesh, .materials = {Material3D::create({.alphaMode = Material3D::AlphaMode::Blend})}, .visible = false});
+    ASSERT_TRUE(prepare(world));
+    world->setVisible(hidden, true);
+    fixture.frames(1);
+    EXPECT_FALSE(world->isAwaitingPipelines(hidden)) << "An object that the app prepared in the world waited.";
+
+    const Material3D apart = Material3D::create({.alphaMode = Material3D::AlphaMode::Mask});
+    const std::shared_ptr<RenderWorld3D> stage = std::make_shared<RenderWorld3D>();
+    static_cast<void>(stage->addLight({.direction = {0.0F, -1.0F, -1.0F}, .castsShadows = true}));
+    static_cast<void>(stage->add({.mesh = mesh, .materials = {apart}}));
+    ASSERT_TRUE(prepare(stage));
+    const MeshInstance3D brought = addAt({0.0F, 1.0F, 0.0F}, apart);
+    fixture.frames(1);
+    EXPECT_FALSE(world->isAwaitingPipelines(brought)) << "An object that the app prepared in a world of its own waited.";
     EXPECT_FALSE(getRenderer().isCapturing());
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
