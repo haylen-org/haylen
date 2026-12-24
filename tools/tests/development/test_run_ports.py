@@ -31,6 +31,14 @@ class RunPortsTest:
         with RunPorts(terminal) as ports, pytest.raises(InvalidOptionError, match=re.escape('"--port" takes a port from 1 to 65535, not 70000')):
             ports.take("the run", "--port", 70000, 8000)
 
+    def test_a_named_address_that_is_not_of_this_machine_fails_before_anything_builds(self, tmp_path, monkeypatch):
+        terminal = DevelopmentFixture(tmp_path, monkeypatch).context.terminal
+        for host in ("192.0.2.1", "http://127.0.0.1", "phone.invalid"):
+            with pytest.raises(InvalidOptionError, match=re.escape(f'The option "--host" names "{host}", which is no address of this machine.')):
+                RunPorts(terminal, host=host)
+        with RunPorts(terminal, host="127.0.0.1") as ports:
+            assert ports.take("the run", "--port", 0, 8000) > 0
+
     def test_a_second_command_takes_the_next_free_port_while_the_first_one_still_builds(self, tmp_path, monkeypatch):
         fixture = DevelopmentFixture(tmp_path, monkeypatch)
         usual = DevelopmentFixture.free_port()

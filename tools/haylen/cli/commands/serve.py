@@ -34,7 +34,7 @@ class ServeCommand(Command):
             raise DevelopmentError(f"The folder `{Repository.shown(folder)}` does not exist. Name the folder of a web page.")
 
         address = DevelopmentAddress.of(DevelopmentReach.LOOPBACK, arguments.host)
-        with RunPorts(session.terminal) as ports:
+        with RunPorts(session.terminal, host=arguments.host) as ports:
             port = ports.take("the web server", "--port", arguments.port, ServerArguments.PORT)
         with SiteServer(folder, address.listen, port, arguments.coep, arguments.coop) as server:
             session.terminal.success(f"Serving `{Repository.shown(folder)}` at `{server.url}`")

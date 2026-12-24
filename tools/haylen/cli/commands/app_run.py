@@ -36,7 +36,7 @@ class AppRunCommand(Command):
     def run(self, arguments: argparse.Namespace, session: CommandSession) -> Mapping[str, object]:
         pipeline = session.pipeline
         request = pipeline.run_request(Arguments.request(arguments, session, arguments.previous_release), arguments.device)
-        with RunPorts(session.terminal, request.app_folder) as ports:
+        with RunPorts(session.terminal, request.app_folder, arguments.host) as ports:
             debugged = request.configuration is Configuration.DEBUG and AppManifest.load(request.app_folder, request.profile).serves_debugger
             launch = AppRunCommand.launch(arguments, request, ports, debugged)
             server = AppRunCommand.server(arguments, pipeline, request, launch, ports, debugged)
