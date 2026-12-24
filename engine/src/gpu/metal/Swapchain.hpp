@@ -113,10 +113,10 @@ class Swapchain final {
     // Whether a pass of the frame that records drew the drawable.
     bool drawn = false;
 
-    // The display link that paces the window, its delegate, which the display link holds weakly, and what the pacing asked for.
+    // The display link that paces the window, its delegate, which the display link holds weakly, and what the pacing asked for. A call of the function holds it too, since the frame that it plays may pace the window anew or end the device.
     id link = nil;
     id linkDelegate = nil;
-    std::function<void()> paced;
+    std::shared_ptr<const std::function<void()>> paced;
     int pacedRate = 0;
 
     id<MTLTexture> multisample = nil;

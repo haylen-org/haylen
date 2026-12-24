@@ -50,7 +50,7 @@ void Swapchain::attach(const Surface& surface) {
     setVsync(surface.vsync);
     resize(surface.size);
 
-    if (paced) {
+    if (paced != nullptr) {
         startLink();
     }
 }
@@ -87,9 +87,9 @@ void Swapchain::resize(const Surface::Size& size) noexcept {
 
 bool Swapchain::pace(int framesPerSecond, std::function<void()> due) {
     if (@available(macOS 14.0, iOS 17.0, tvOS 17.0, *)) {
-        paced = std::move(due);
+        paced = due ? std::make_shared<const std::function<void()>>(std::move(due)) : nullptr;
         pacedRate = framesPerSecond;
-        if (!paced) {
+        if (paced == nullptr) {
             stopLink();
             return true;
         }
@@ -146,13 +146,14 @@ void Swapchain::stopLink() noexcept {
     }
 }
 
-// The drawable of an update that no frame drew goes back to the layer as the next one comes, so frames that draw nothing, such as those of an app under a native screen, never hold the drawables of the layer. A drawable that a frame drew and has not presented yet, as while the debugger holds the frame, stays with that frame, and the frame that the call plays then draws nothing into the window.
+// The drawable of an update that no frame drew goes back to the layer as the next one comes, so frames that draw nothing, such as those of an app under a native screen, never hold the drawables of the layer. A drawable that a frame drew and has not presented yet, as while the debugger holds the frame, stays with that frame, and the frame that the call plays then draws nothing into the window. That frame may replace a lost device and end this swapchain, so nothing here runs after the call.
 void Swapchain::receive(id<CAMetalDrawable> offered) {
     if (!drawn) {
         drawable = offered;
     }
 
-    paced();
+    const std::shared_ptr<const std::function<void()>> due = paced;
+    (*due)();
 }
 
 // A drawable that no frame drew holds no command of the GPU, so one that the wait for the display or the display link took before the surface resized goes back to the layer at once, which keeps the layer from running out of drawables. A frame keeps the drawable it drew until it presents it. While the display link paces the window, the drawables come from it alone.
