@@ -86,7 +86,7 @@ function Collections:columns()
         }),
         layout.section('Component "table"', {grow = 1, align = 'stretch',
             ui.table{
-                columns = {{text = 'Captain'}, {text = 'Days', width = layout.grown(90), align = 'center'}, {text = 'Score', width = layout.grown(120), align = 'end'}},
+                columns = {{text = 'Captain'}, {text = 'Days', width = 90, align = 'center'}, {text = 'Score', width = 120, align = 'end'}},
                 rows = rows,
                 selected = 'ana',
                 onSelect = function(event) self:report('The table selected "' .. event.item .. '".') end,
