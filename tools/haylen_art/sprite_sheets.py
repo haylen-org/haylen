@@ -58,13 +58,14 @@ class SpriteSheets:
         return SpriteFrame(margin + index % columns * (width + spacing), margin + index // columns * (height + spacing), width, height, behind=behind)
 
     @staticmethod
-    def tileset_clips(path: Path, behind: dict[str, int]) -> dict[str, list[SpriteFrame]]:
+    def tileset_clips(path: Path, behind: dict[str, int]) -> list[tuple[str, list[SpriteFrame]]]:
+        """Returns a clip for every animated tile, named after the type of the tile, which several tiles may share."""
         tileset = json.loads(path.read_text(encoding="utf-8"))
-        clips = {}
+        clips = []
         for entry in tileset.get("tiles", []):
             if "animation" in entry:
                 name = str(entry.get("type") or entry.get("class") or entry["id"])
-                clips[name] = [SpriteSheets.tile(tileset, step["tileid"], behind.get(name)) for step in entry["animation"]]
+                clips.append((name, [SpriteSheets.tile(tileset, step["tileid"], behind.get(name)) for step in entry["animation"]]))
         return clips
 
     @staticmethod
@@ -78,12 +79,12 @@ class SpriteSheets:
         return (Repository.ROOT / sheet["atlas"]).parent / document["meta"]["image"]
 
     @staticmethod
-    def clips_of(sheet: dict) -> dict[str, list[SpriteFrame]]:
+    def clips_of(sheet: dict) -> list[tuple[str, list[SpriteFrame]]]:
         if "grid" in sheet:
-            return SpriteSheets.grid_clips(sheet)
+            return list(SpriteSheets.grid_clips(sheet).items())
         if "tileset" in sheet:
             return SpriteSheets.tileset_clips(Repository.ROOT / sheet["tileset"], sheet.get("behind", {}))
-        return SpriteSheets.atlas_clips(Repository.ROOT / sheet["atlas"])
+        return list(SpriteSheets.atlas_clips(Repository.ROOT / sheet["atlas"]).items())
 
     @staticmethod
     def spread(measures: list[tuple[float, ...]], index: int) -> float:
@@ -134,7 +135,7 @@ class SpriteSheets:
         image = Image.read(path)
         free = sheet.get("free", {})
         moved = 0
-        for clip, frames in SpriteSheets.clips_of(sheet).items():
+        for clip, frames in SpriteSheets.clips_of(sheet):
             pivot = sheet.get("pivots", {}).get(clip, sheet["pivot"])
             if clip in free or not SpriteSheets.drift(frames, image, pivot):
                 continue
@@ -159,8 +160,8 @@ class SpriteSheets:
             image = Image.read(SpriteSheets.image_of(sheet))
             free = sheet.get("free", {})
             clips = SpriteSheets.clips_of(sheet)
-            problems += [f'The sheet `{name}` frees the clip "{clip}", which it does not have.' for clip in free if clip not in clips]
-            for clip, frames in clips.items():
+            problems += [f'The sheet `{name}` frees the clip "{clip}", which it does not have.' for clip in free if clip not in dict(clips)]
+            for clip, frames in clips:
                 if clip in free:
                     continue
                 pivot = sheet.get("pivots", {}).get(clip, sheet["pivot"])
