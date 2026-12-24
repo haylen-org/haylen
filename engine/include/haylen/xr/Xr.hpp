@@ -142,7 +142,7 @@ class Xr final : public RuntimesProvider {
     // Tells whether a runtime runs sessions of the mode, and calls the function once on the frame thread with `granted`, `prompt` where the runtime asks the person first, or `denied` or `unsupported` with the reasons of every runtime it asked, unless the owner ended before.
     void getSupport(Session::Mode mode, const core::Lifetime& owner, SupportDone done);
 
-    // Asks the runtime that grants the mode first for a session, and calls the function once on the frame thread with the session once the system made it, or with why there is none, unless the owner ended before. The session belongs to the owner and ends with it. Throws what `checkRequest` throws.
+    // Asks the runtime that grants the mode first for a session, and calls the function once on the frame thread with the session once the system made it, or with why there is none, unless the owner ended before. An immersive session that another request opened while the runtimes answered this one fails it. The session belongs to the owner and ends with it. Throws what `checkRequest` throws.
     void requestSession(Session::Options options, const core::Lifetime& owner, OpeningDone done);
 
     // Throws `std::invalid_argument` for a request of an immersive session while another immersive session is open, since the person sees one immersive world at a time.
@@ -195,6 +195,7 @@ class Xr final : public RuntimesProvider {
         OpeningDone done;
     };
 
+    [[nodiscard]] bool hasImmersiveSession() const noexcept;
     void ask(const std::shared_ptr<Inquiry>& inquiry);
     static void finish(const std::shared_ptr<Inquiry>& inquiry);
 
@@ -208,6 +209,8 @@ class Xr final : public RuntimesProvider {
     [[nodiscard]] static std::vector<RuntimeClient::ActionBinding> listActions(const input::ActionMap& map);
     [[nodiscard]] static std::optional<RuntimeClient::ActionBinding> readActionBinding(const input::ActionMap::Action& action, const input::ActionMap::Binding& binding);
     void answer(Session& session, Opening opening);
+
+    static constexpr std::string_view kSecondSession = "An immersive session of XR is open already. Close it before you ask for another one.";
 
     core::Engine* engine = nullptr;
     input::DevicesClient devices;

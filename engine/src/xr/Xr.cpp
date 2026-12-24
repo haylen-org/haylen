@@ -42,16 +42,25 @@ void Xr::requestSession(Session::Options options, const core::Lifetime& owner, O
             return;
         }
 
+        // Another request may have opened its session while the runtimes answered this one.
+        if (options.mode != Session::Mode::Inline && hasImmersiveSession()) {
+            done({.session = nullptr, .refusal = Refusal::Failed, .message = std::string(kSecondSession)});
+            return;
+        }
+
         open(options, space, *runtime, owner, std::move(done));
     });
     // clang-format on
 }
 
 void Xr::checkRequest(const Session::Options& options) const {
-    const auto isImmersive = [](const std::shared_ptr<Session>& session) { return session->getMode() != Session::Mode::Inline && session->getState() != Session::State::Ended; };
-    if (options.mode != Session::Mode::Inline && std::ranges::any_of(sessions, isImmersive)) {
-        throw std::invalid_argument("An immersive session of XR is open already. Close it before you ask for another one.");
+    if (options.mode != Session::Mode::Inline && hasImmersiveSession()) {
+        throw std::invalid_argument(std::string(kSecondSession));
     }
+}
+
+bool Xr::hasImmersiveSession() const noexcept {
+    return std::ranges::any_of(sessions, [](const std::shared_ptr<Session>& session) { return session->getMode() != Session::Mode::Inline && session->getState() != Session::State::Ended; });
 }
 
 HaylenHandle Xr::add(RuntimeClient runtime, HaylenOwner owner) {

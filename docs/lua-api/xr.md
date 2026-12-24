@@ -405,7 +405,7 @@ The sessions publish these events on [`haylen.events`](events.md#engine-events).
 
 | Message | Cause |
 | --- | --- |
-| `An immersive session of XR is open already. Close it before you ask for another one.` | The function `xr.requestSessionAsync` asked for an immersive session while one is open. |
+| `An immersive session of XR is open already. Close it before you ask for another one.` | The function `xr.requestSessionAsync` asked for an immersive session while one is open. It raises the sentence, or rejects with the code `failed` where another request opened its session while the runtimes still answered this one. |
 | `The session of XR does not run, so it locates no space. Locate spaces while its state is "running", "visible" or "focused".` | The method `session:locate` ran on a session that does not run. |
 | `The session of XR ended, so it takes no frame rate.` | The method `session:requestFrameRate` ran on an ended session. |
 | `The session of XR ended, so it takes no scale of its views.` | The method `session:requestViewScale` ran on an ended session. |

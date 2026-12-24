@@ -798,6 +798,29 @@ TEST_F(XrTest, EndsTheSessionOfARuntimeThatLeaves) {
     EXPECT_EQ(std::ranges::count(states, Session::State::Ended), 1);
 }
 
+// Two requests for an immersive session may wait for the same runtimes, and only the first one opens its session, since the person sees one immersive world at a time.
+TEST_F(XrTest, OpensOneImmersiveSessionForRequestsThatWaitTogether) {
+    test::TestXrRuntime runtime;
+    test::EngineFixture fixture;
+    core::Engine& engine = fixture.engine();
+    runtime.grant(Session::Mode::ImmersiveVr);
+    runtime.holdsSupport = true;
+    add(engine, runtime);
+    std::optional<Xr::Opening> first;
+    engine.getService<Xr>().requestSession({.mode = Session::Mode::ImmersiveVr}, {}, [&first](Xr::Opening value) { first = std::move(value); });
+    request(engine, {.mode = Session::Mode::ImmersiveVr});
+
+    runtime.grantHeldSupport();
+    ASSERT_NE(runtime.getSession(), nullptr);
+    runtime.getSession()->report(Session::State::Focused);
+    ASSERT_TRUE(first.has_value());
+    EXPECT_NE(first->session, nullptr);
+    ASSERT_TRUE(opening.has_value());
+    EXPECT_EQ(opening->session, nullptr);
+    EXPECT_EQ(opening->refusal, Xr::Refusal::Failed);
+    EXPECT_EQ(engine.getService<Xr>().getSessions().size(), 1U);
+}
+
 // The engine passes over a runtime that left before it answered whether it runs a mode, and asks the next one.
 TEST_F(XrTest, PassesOverARuntimeThatLeavesBeforeItAnswers) {
     test::TestXrRuntime first;
