@@ -101,6 +101,10 @@ void Grabber3D::update(float deltaSeconds) {
         return;
     }
 
+    if (!held->isEnabled()) {
+        return;
+    }
+
     const math::Vec3 handle = getHandle();
     const math::Mat3 effectiveMass = getEffectiveMass(*held, handle - held->getWorldCenter());
 

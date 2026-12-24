@@ -51,6 +51,10 @@ void Hearing3D::checkOcclusion(float value) {
     }
 }
 
+bool Hearing3D::isListening() const {
+    return options.enabled && options.body.isValid() && options.body.isEnabled();
+}
+
 void Hearing3D::setEnabled(bool value) {
     options.enabled = value;
 }

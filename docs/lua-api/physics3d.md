@@ -2350,7 +2350,7 @@ Gives the body a sight and returns it. The table `options` is optional, and an u
 | `forward` | Vec3 | `{0, 0, -1}` | Where the eye looks, in the space of the body, the forward of the engine by default. |
 | `mask` | string, integer or list | every category | The categories of the bodies it sees. |
 | `occluders` | string, integer or list | every category | The categories of the bodies that block its lines. |
-| `enabled` | boolean | `true` | Whether it looks. |
+| `enabled` | boolean | `true` | Whether it looks. One whose body is not enabled sees nothing until the body is enabled again. |
 
 - An angle out of range raises `The angle of a 3D sight must be a number of radians above 0 and at most two pi.`.
 - A range of zero or less raises `The range of a 3D sight must be a finite number of meters above zero.`, and a lose range below it raises `The lose range of a 3D sight must be a finite number of meters at or above its range.`.
@@ -2408,7 +2408,7 @@ Gives the body a hearing and returns it. The table `options` is optional, and an
 | `mask` | string, integer or list | every category | The teams of the noises it hears. |
 | `occlusion` | number | `0` | The share of its strength that a noise loses behind a wall, from 0 to 1. |
 | `occluders` | string, integer or list | every category | The categories of the bodies that muffle noises. |
-| `enabled` | boolean | `true` | Whether it listens. |
+| `enabled` | boolean | `true` | Whether it listens. One whose body is not enabled hears nothing until the body is enabled again. |
 
 - A range of zero or less raises `The range of a 3D hearing must be a finite number of meters above zero.`.
 - An occlusion out of 0 to 1 raises `The occlusion of a 3D hearing must be a number from 0 to 1.`.

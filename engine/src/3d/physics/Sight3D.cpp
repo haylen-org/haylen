@@ -73,6 +73,10 @@ bool Sight3D::wasVisible(std::uint64_t id) const noexcept {
     return std::ranges::binary_search(visibleIds, id);
 }
 
+bool Sight3D::isLooking() const {
+    return options.enabled && options.body.isValid() && options.body.isEnabled();
+}
+
 void Sight3D::setEnabled(bool value) {
     options.enabled = value;
 }

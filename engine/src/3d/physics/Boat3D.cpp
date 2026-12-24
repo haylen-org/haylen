@@ -116,7 +116,7 @@ void Boat3D::update(float deltaSeconds) {
     inWater = false;
     Body& body = options.body;
     const bool floats = water.isValid() && water.getOptions().kind == ForceField3D::Kind::Buoyancy && water.getOptions().enabled;
-    if (deltaSeconds <= 0.0F || !floats || !body.isValid() || body.getType() != Body::Type::Dynamic) {
+    if (deltaSeconds <= 0.0F || !floats || !body.isValid() || !body.isEnabled() || body.getType() != Body::Type::Dynamic) {
         return;
     }
 
