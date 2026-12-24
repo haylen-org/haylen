@@ -90,8 +90,11 @@ final class HaylenRuntimeViewRequest implements HaylenViewRequest {
             return;
         }
 
-        String json = wrapped instanceof String value ? JSONObject.quote(value) : wrapped.toString();
-        report(HaylenNativeViews.PLUGIN, 0, 0, event, json, null);
+        try {
+            report(HaylenNativeViews.PLUGIN, 0, 0, event, HaylenPayload.write(wrapped), null);
+        } catch (JSONException error) {
+            Log.e(TAG, "The native view \"" + name + "\" of the plugin \"" + plugin + "\" sends the event \"" + event + "\" with data that JSON cannot hold, so the event is dropped: " + error.getMessage());
+        }
     }
 
     @Override

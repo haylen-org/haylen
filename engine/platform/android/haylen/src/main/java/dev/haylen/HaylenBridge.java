@@ -242,7 +242,7 @@ final class HaylenBridge {
                 failure.put("data", JSONObject.wrap(data));
             }
 
-            return utf8(failure.toString());
+            return utf8(HaylenPayload.write(failure));
         } catch (JSONException error) {
             return utf8(JSONObject.quote(text));
         }

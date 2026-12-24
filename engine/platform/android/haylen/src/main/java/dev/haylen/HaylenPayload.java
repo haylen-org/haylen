@@ -32,8 +32,17 @@ final class HaylenPayload {
     static HaylenPayload encode(Object value) throws JSONException {
         List<Object> buffers = new ArrayList<>();
         Object prepared = prepare(value, buffers);
-        String json = prepared instanceof String ? JSONObject.quote((String) prepared) : prepared.toString();
-        return new HaylenPayload(json.getBytes(StandardCharsets.UTF_8), buffers.toArray());
+        return new HaylenPayload(write(prepared).getBytes(StandardCharsets.UTF_8), buffers.toArray());
+    }
+
+    // The text of a value of `org.json`, a string or a number. A list takes any number, and its text is `null` once one of them has no form in JSON.
+    static String write(Object value) throws JSONException {
+        String list = new JSONArray().put(value).toString();
+        if (list == null) {
+            throw new JSONException("One of its numbers is infinite or not a number, which JSON cannot hold.");
+        }
+
+        return list.substring(1, list.length() - 1);
     }
 
     // Parses JSON text in which every `{"$bytes": N}` becomes buffer `N` and every token one of the views that came with it, so objects arrive as `JSONObject` with `byte[]` values where the app sent bytes and `VarnDataView` values where it sent views.
