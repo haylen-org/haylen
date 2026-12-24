@@ -1,4 +1,4 @@
--- Distance field: `graphics2d.newDistanceField` measures three turning crates, a pillar and an orb at the cursor every frame, `graphics2d.drawDistanceField` draws their soft shadows from a lamp that circles them, their glow, outline and fill, and drops of water that `emitter:setCollisionField` gives the same field bounce off every shape.
+-- Distance field: `graphics2d.newDistanceField` measures three turning crates, a pillar and an orb at the cursor every frame, `graphics2d.drawDistanceField` draws their soft shadows from a lamp that circles them, their glow, outline and fill, and drops of water that `emitter:setCollisionField` gives the same field bounce off every shape. The field covers what the play area shows, whatever the shape of the window, so no shadow ends before the edge of the view.
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local lighting2d = require('haylen.lighting2d')
@@ -10,18 +10,21 @@ local ParticleTest = require('categories.particles-2d.particle-test')
 local DistanceField = haylen.class('DistanceField', ParticleTest)
 
 DistanceField.code = [[
-local field = graphics2d.newDistanceField({area = {-960, -540, 1920, 1080}, columns = 480, rows = 270})
+local field = graphics2d.newDistanceField({area = {%d, %d, %d, %d}, columns = %d, rows = %d})
 field:build({occluders = crates, circles = {{center = {x, y}, radius = 90}}, boxes = {pillar}})
 graphics2d.drawDistanceField(field, {light = lamp, softness = 8, glowRadius = 40, outlineWidth = 4})
 drops:setCollisionField(field)  -- Water bounces off the same shapes.]]
 
-DistanceField.area = {-960, -540, 1920, 1080}
+-- The side of a cell of the field in world units, which grows for a view so long that it would need more cells than `most` along a side, and how many cells the field goes on past each edge of the view.
+DistanceField.cell = 4
+DistanceField.most = 2000
+DistanceField.border = 4
+
 DistanceField.pillar = {-60, 60, 120, 340}
 DistanceField.crates = {{-560, -60, 90}, {520, 20, 110}, {-300, 250, 70}}
 
 function DistanceField:init(entry)
     DistanceField.super.init(self, entry)
-    self.field = graphics2d.newDistanceField({area = DistanceField.area, columns = 480, rows = 270})
     self.crates = {}
     for index, crate in ipairs(DistanceField.crates) do
         local half = crate[3]
@@ -36,13 +39,32 @@ function DistanceField:init(entry)
     self.time = 0
     self.drops = particles2d.newEmitter(ParticleTest.look('droplet', {rate = 90, lifetime = {4, 5}, speed = {80, 140}, direction = 1.5708, spread = 0.5, gravity = {0, 900}, startSize = 18, endSize = 18, colors = {'#FFA8D8FF', '#FF6AB4F0', '#006AB4F0'}, colorTimes = {0, 0.8, 1}, shape = 'rectangle', shapeSize = {1500, 4}, collision = {type = 'field', bounce = 0.45, friction = 0.1, sizeScale = 0.6}, maxParticles = 600, layer = 3, seed = 225}))
     self.drops.y = -560
+    self:cover(ParticleTest.view[1], ParticleTest.view[2])
+end
+
+-- Makes the field over a view of a width and a height in world units around the origin, with a border past its edges, for the drops and for the card.
+function DistanceField:cover(width, height)
+    local cell = math.max(DistanceField.cell, math.ceil(math.max(width, height) / DistanceField.most))
+    local columns = math.ceil(width / cell / 2 + DistanceField.border) * 2
+    local rows = math.ceil(height / cell / 2 + DistanceField.border) * 2
+    local area = {-columns * cell // 2, -rows * cell // 2, columns * cell, rows * cell}
+    self.field = graphics2d.newDistanceField({area = area, columns = columns, rows = rows})
     self.drops:setCollisionField(self.field)
+    self.source = string.format(DistanceField.code, area[1], area[2], area[3], area[4], columns, rows)
+end
+
+-- The play area shows more of the world on a wide or a tall window, so the field takes its new shape.
+function DistanceField:resize(area)
+    DistanceField.super.resize(self, area)
+    local zoom = math.min(area.width / ParticleTest.view[1], area.height / ParticleTest.view[2])
+    self:cover(area.width / zoom, area.height / zoom)
+    self:setCode(self.source)
 end
 
 function DistanceField:enter()
     self:frame{
         hint = 'The orb follows the cursor and pushes the water aside. A click, a tap, E, Enter, Space or the south button stops the crates turning or starts them again.',
-        code = DistanceField.code,
+        code = self.source,
         cursor = true,
         controls = {
             ui.toggle{id = 'shadows', text = 'Shadows from the lamp', checked = self.shadows, onChange = function(event) self.shadows = event.checked end},
@@ -70,7 +92,7 @@ function DistanceField:update(dt)
     self.style.light[1], self.style.light[2] = math.cos(self.time * 0.6) * 760, -380 + math.sin(self.time * 0.6) * 120
     self.field:build(self.shapes)
     self.drops:update(dt)
-    self:report('The field measures 5 shapes in 480 by 270 cells every frame, and %d drops of water bounce off them.', self.drops.count)
+    self:report('The field measures 5 shapes in %d by %d cells every frame, and %d drops of water bounce off them.', self.field.columns, self.field.rows, self.drops.count)
 end
 
 function DistanceField:draw(area)
