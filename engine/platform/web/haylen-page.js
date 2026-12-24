@@ -3518,7 +3518,13 @@ class HaylenPageVideos {
     connectSound(video) {
         const [output] = this.page.audio.outputs.values();
 
-        if (!output || !output.node) {
+        if (!output) {
+            video.silent = true;
+            video.element.muted = true;
+            return;
+        }
+
+        if (!output.node) {
             return;
         }
 
@@ -3600,7 +3606,7 @@ class HaylenPageVideos {
     }
 
     open(id, type, parts) {
-        const video = { id, url: URL.createObjectURL(new Blob(parts, { type })), element: null, canvas: null, context: null, shownTime: -1, error: "", tap: null, samples: [], waitingForUser: false, capturing: false, sentTime: -1, seeks: 0, posted: "" };
+        const video = { id, url: URL.createObjectURL(new Blob(parts, { type })), element: null, canvas: null, context: null, shownTime: -1, error: "", tap: null, samples: [], waitingForUser: false, silent: false, capturing: false, sentTime: -1, seeks: 0, posted: "" };
         this.videos.set(id, video);
         const element = document.createElement("video");
         element.playsInline = true;
@@ -3715,7 +3721,7 @@ class HaylenPageVideos {
         for (const video of this.videos.values()) {
             if (video.waitingForUser) {
                 video.waitingForUser = false;
-                video.element.muted = false;
+                video.element.muted = video.silent;
             }
         }
     }

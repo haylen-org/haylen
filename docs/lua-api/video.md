@@ -40,7 +40,7 @@ Returns a [`Video`](#video) of `file`, a [`VideoFile`](#videofile) that [`assets
 | `rate` | number | `1` | The speed of the playback, from 0.25 to 4. The sound plays faster and higher, or slower and lower, with it. |
 | `volume` | number | `1` | The volume of the sound, zero or more. |
 | `muted` | boolean | `false` | Silences the sound and keeps the volume. |
-| `bus` | string | `'music'` | The bus of [`haylen.audio`](audio.md) that the sound plays on. |
+| `bus` | string | `'music'` | The bus of [`haylen.audio`](audio.md) that the sound plays on, which an app that removes the plugin `haylen.audio` ignores. |
 | `processMode` | string | `'inherit'` | Whether the pause of the game holds the video, its picture and its sound. The modes `'inherit'` and `'pausable'` hold it, `'whenPaused'` plays only while the game is paused, `'always'` never holds it and `'disabled'` always does. |
 | `target` | Texture | none | A flat [`dynamic` texture](graphics.md#graphicsnewtexturewidth-height-options) that shows the picture in place of one of the video, such as one that repeats and keeps mipmaps. It keeps the pixels it holds until the first frame, and takes the size of the video with it. |
 | `owner` | table or userdata | the default owner | Releases the video when the owner ends, as the [owners of `haylen.events`](events.md#owners) describe. |

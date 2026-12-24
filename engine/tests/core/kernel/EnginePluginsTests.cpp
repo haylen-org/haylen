@@ -305,7 +305,7 @@ TEST_F(EnginePluginsTest, AddsOnlyTheOptionalPluginsThatTheProgramLinks) {
 
 // An app removes any built-in plugin: the app draws its frames without it, with its interface and the statistics, or the check of the set names the plugin that needs it before anything starts.
 TEST_F(EnginePluginsTest, DrawsWithoutABuiltInPluginOrNamesThePluginThatNeedsIt) {
-    std::vector<std::vector<std::string>> removals{{"haylen.audio", "haylen.video"}, {"haylen.audio", "haylen.video", "haylen.scenes"}};
+    std::vector<std::vector<std::string>> removals{{"haylen.audio", "haylen.scenes"}};
     {
         test::EngineFixture fixture;
         test::TestApplication application(nullptr, {});

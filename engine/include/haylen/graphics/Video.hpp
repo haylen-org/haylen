@@ -36,7 +36,7 @@ class Video final {
         Failed,
     };
 
-    // The sound plays through the bus of the mixer that `bus` names.
+    // The sound plays through the bus of the mixer that `bus` names, which an app without the audio plugin ignores.
     struct Options {
         std::string bus{"music"};
         float volume = 1.0F;
@@ -63,7 +63,7 @@ class Video final {
     // How many frames the decoding keeps ready ahead of the playback, which a paused video decodes besides the frame it shows and then stops.
     static constexpr std::size_t kFramesAhead = 4;
 
-    // Throws `std::invalid_argument` for a rate outside `kMinimumRate` to `kMaximumRate`, a volume that is negative or a bus that the mixer does not have. The video loads once `load` hands it the opener of its decoder.
+    // Throws `std::invalid_argument` for a rate outside `kMinimumRate` to `kMaximumRate`, a volume that is negative or a bus that the mixer does not have. The video loads once `load` hands it the opener of its decoder. With an empty mixer, which an app without the audio plugin has, it plays as a file without a sound track.
     Video(core::JobSystem& jobs, Device& device, ExternalTextures& externalTextures, audio::MixerClient mixer, const Options& options);
 
     // Stops the sound. Decoding that still runs finishes on its worker and lets go of the decoder there.
@@ -254,6 +254,9 @@ class Video final {
     std::optional<bool> followedRuns;
     std::uint64_t frameCount = 0;
     HaylenHandle voice{};
+
+    // Whether a decoder with a clock of its own hands sound that no mixer plays, which the video takes and drops, so it never piles up in the decoder.
+    bool dropsSound = false;
 
     // The frames of the ring that the voice read as of the last frame, the seconds since it read any, those that sound waited for it meanwhile, and whether it reads again after the output held the sound for long.
     std::size_t readFrames = 0;

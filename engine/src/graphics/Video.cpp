@@ -71,12 +71,14 @@ Video::Video(core::JobSystem& jobSystem, Device& graphics, ExternalTextures& ext
     }
 
     // The sound starts once the video opened, so a bus that the mixer does not have is refused here, where the app asks for it.
-    const std::optional<HaylenHandle> found = audio::MixerValues::findBus(mixer, options.bus);
-    if (!found) {
-        throw std::invalid_argument(std::format("The video plays its sound through the audio bus \"{}\", which does not exist. Add it with \"audio.addBus\" first.", options.bus));
-    }
+    if (mixer.isPresent()) {
+        const std::optional<HaylenHandle> found = audio::MixerValues::findBus(mixer, options.bus);
+        if (!found) {
+            throw std::invalid_argument(std::format("The video plays its sound through the audio bus \"{}\", which does not exist. Add it with \"audio.addBus\" first.", options.bus));
+        }
 
-    bus = *found;
+        bus = *found;
+    }
 
     pictureEntry = core::ScopedConnection(externalTextures.add(picture, {}));
 }
@@ -524,6 +526,12 @@ void Video::finishOpening(std::string failure) {
         return;
     }
 
+    // Without a mixer the video plays as a file without a sound track, so nothing decodes its sound and its time follows the frames.
+    if (!mixer.isPresent()) {
+        dropsSound = shared->info.clocked && shared->info.channels > 0;
+        shared->info.channels = 0;
+    }
+
     // A size that the device cannot hold fails the video like a file that its decoder refuses, and the picture takes the size of the video, transparent until its first frame.
     const platform::VideoReaderClient::Info& info = shared->info;
     std::string oversize = describeOversize(info.width, info.height);
@@ -616,6 +624,9 @@ void Video::updateClocked() {
     if (shared->info.channels > 0 && shared->sound) {
         static_cast<void>(readAudio(decoder, shared->samples, time));
         pushSound(*shared);
+    } else if (dropsSound) {
+        static_cast<void>(readAudio(decoder, shared->samples, time));
+        shared->samples.clear();
     }
 
     if (read == Read::End && playing) {

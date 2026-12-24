@@ -26,7 +26,7 @@ void VideoPlugin::define(core::PluginDefinition& definition) {
     definition.provide(*this);
     definition.provide(VideoDecodersClient::kName, decoders->getObject());
     definition.require(ExternalTextures::kService, externalTexturesObject);
-    definition.require(audio::MixerClient::kName, mixerObject);
+    definition.require(audio::MixerClient::kName, mixerObject, core::PluginDefinition::Need::Optional);
     definition.require(platform::SystemVideoDecodersClient::kName, systemDecodersObject, core::PluginDefinition::Need::Optional);
     definition.hook<&VideoPlugin::requestFrames>(core::Stages::kPlatform);
     definition.hook<&VideoPlugin::beginFrame>(core::Stages::kPreUpdate, {.before = {"haylen.graphics"}, .after = {}});
@@ -84,7 +84,7 @@ bool VideoPlugin::isMoving() const {
 }
 
 std::shared_ptr<Video> VideoPlugin::create(core::Engine& engine, std::shared_ptr<VideoFile> file, const Video::Options& options) {
-    auto video = std::make_shared<Video>(engine.getJobs(), engine.getGraphics(), engine.getService<ExternalTextures>(), engine.getClient<audio::MixerClient>(), options);
+    auto video = std::make_shared<Video>(engine.getJobs(), engine.getGraphics(), engine.getService<ExternalTextures>(), engine.findClient<audio::MixerClient>(), options);
     videos.push_back(video);
     Video::Opener opener = makeOpener(engine, *file);
     video->load(std::move(file), std::move(opener));
@@ -93,7 +93,7 @@ std::shared_ptr<Video> VideoPlugin::create(core::Engine& engine, std::shared_ptr
 
 // The load settles on the frame thread, and its entry leaves at the start of a later frame, once the video took its file or its failure, since the handle that settles it is the one the entry holds.
 std::shared_ptr<Video> VideoPlugin::create(core::Engine& engine, std::string_view path, const Video::Options& options) {
-    auto video = std::make_shared<Video>(engine.getJobs(), engine.getGraphics(), engine.getService<ExternalTextures>(), engine.getClient<audio::MixerClient>(), options);
+    auto video = std::make_shared<Video>(engine.getJobs(), engine.getGraphics(), engine.getService<ExternalTextures>(), engine.findClient<audio::MixerClient>(), options);
     assets::Handle<std::shared_ptr<VideoFile>> file = engine.getAssets().loadAsync<std::shared_ptr<VideoFile>>("video", path);
     videos.push_back(video);
 

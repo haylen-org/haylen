@@ -6,7 +6,7 @@ This guide explains how an app plays video files with the module `haylen.video`:
 
 A video in Haylen is not a window or a player of its own. It is a [`Video`](../lua-api/video.md#video) object that writes its current picture into a texture, and the app draws that texture like any other. So an intro covers the screen as a sprite, a tutorial clip shows inside a card of the UI, a menu has an animated background, and a monitor in a game level plays a clip on a shape with rounded corners. The same texture may draw several times in one frame.
 
-The sound of the video plays through the mixer of [`haylen.audio`](../audio/audio.md), on a bus that the app picks, so the music volume of the settings also turns down the sound of a cutscene.
+The sound of the video plays through the mixer of [`haylen.audio`](../audio/audio.md), on a bus that the app picks, so the music volume of the settings also turns down the sound of a cutscene. In an app that removes the plugin `haylen.audio`, a video plays as a file without a sound track, and its option `bus` names nothing.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
