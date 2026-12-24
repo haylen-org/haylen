@@ -202,6 +202,7 @@ The class `VolumeData3D` holds the values and `Graphics3DPlugin::createVolume` m
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/Volume3D.hpp"
 #include "haylen/3d/graphics/VolumeData3D.hpp"
+#include "haylen/core/Engine.hpp"
 
 using haylen::graphics3d::VolumeData3D;
 

@@ -100,11 +100,15 @@ end)
 ```
 
 ```cpp
-graphics3d::MaterialGraph3D graph;
-graph.addParameter("tint", {.type = graphics3d::MaterialGraph3D::ValueType::Vec3, .color = true});
-graph.addNode("surface", {.id = "out", .inputs = {{"baseColor", graphics3d::MaterialGraph3D::Link{.parameter = "tint"}}, {"roughness", 0.6F}}});
-if (graphics3d::MaterialGraph3D::canSave(engine)) {
-    graph.save(engine, "shaders/tinted.materialgraph", [](const std::optional<core::AppError>& failure) { report(failure); }, owner);
+#include "haylen/3d/graphics/MaterialGraph3D.hpp"
+
+using haylen::graphics3d::MaterialGraph3D;
+
+MaterialGraph3D graph;
+graph.addParameter("tint", {.type = MaterialGraph3D::ValueType::Vec3, .color = true});
+graph.addNode("surface", {.id = "out", .inputs = {{"baseColor", MaterialGraph3D::Link{.parameter = "tint"}}, {"roughness", 0.6F}}});
+if (MaterialGraph3D::canSave(engine)) {
+    graph.save(engine, "shaders/tinted.materialgraph", [](const std::optional<haylen::core::AppError>& failure) { report(failure); }, owner);
 }
 ```
 

@@ -117,9 +117,9 @@ Everything that the view does with its light stays the same: the exposure, the t
 Some surfaces have no form that paths can meet. The view draws them as usual, over the image and hidden by what stands in front of them, but no path sees them, so they cast no shadow in the image and no mirror shows them:
 
 - Materials with a [surface shader](surfaces.md), a [raw shader](raw-shaders.md) or a [material graph](material-graphs.md).
-- The models `shadowOnly`, `normal`, `depth`, `distance` and `matcap`, and materials with an environment mapping, a blend besides `normal`, a stencil, [clip planes](materials.md#cutting-surfaces-with-planes), an overlay or lines alone.
+- The models `shadowOnly`, `normal`, `depth`, `distance` and `matcap`, and materials with an environment mapping, a blend besides `normal`, a stencil, [clip planes](materials.md#cutting-surfaces-with-planes), an overlay, lines alone, `toneMapped = false`, a `colorWrite` that leaves channels out or a `depthTest` besides `nearer` and `nearerOrEqual`.
 - Instances that a [clip group](materials.md#clip-groups) with planes cuts.
-- Skinned meshes and meshes with morph targets, which move on the GPU.
+- Skinned meshes, meshes with morph targets and [batches written by compute programs](surfaces.md#batches-written-by-compute-programs), which move on the GPU.
 - Sprites, texts, lines, points, particles, splats, [volumes](volumes.md) and decals.
 
 A blended surface or glass that the paths see writes no depth, so a surface of this list draws over the glass that stands in front of it.
@@ -140,7 +140,7 @@ The paths leave out these parts of a material or a light:
 
 ## Cameras and devices
 
-A view needs a device that runs compute programs with 8 storage buffers and reads storage buffers in its fragment stage. WebGL2 and OpenGL ES have none of them. The [capabilities](performance.md#what-a-device-draws-with-less) tell before the first frame, under the kind `pathTracing`:
+A view needs a device that runs compute programs with 8 storage buffers and reads storage buffers in its fragment stage. WebGL2 and OpenGL ES 3.0 have neither. The [capabilities](performance.md#what-a-device-draws-with-less) tell before the first frame, under the kind `pathTracing`:
 
 ```lua
 local paths = graphics3d.capabilities().features.pathTracing
@@ -149,7 +149,7 @@ if paths.state ~= 'supported' then
 end
 ```
 
-A device that lacks it draws the surfaces, and the log says so once. The views of the two eyes of a headset and a camera with an [oblique plane](cameras.md#oblique-planes) or [clip planes](cameras.md#clip-planes) trace no paths, and their progress says why.
+A device that lacks it draws the surfaces, and the log says so once. The views of the two eyes of a headset and a camera with an [oblique plane](cameras.md#oblique-planes) or [clip planes](cameras.md#clip-planes) trace no paths, and their progress says why. A world whose surfaces or a view whose image outgrow one storage buffer of the device answers `unsupported` with its reason too. A [debug view](performance.md#seeing-why-with-a-debug-view) shows the surfaces while it is on.
 
 ## What it costs
 

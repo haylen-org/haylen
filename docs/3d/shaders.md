@@ -1,6 +1,6 @@
 # 🧩 3D shaders
 
-This guide helps to pick the kind of shader for a look of 3D that the options of a material do not give, and shows the smallest one of each kind. Every shader of an app is a file of the Haylen shader language that the build compiles for every graphics API, as the [shaders guide](../graphics/shaders.md) of the engine explains, and a material, a camera or a node takes it. A shader is text, and Haylen has no graph of nodes that draws one.
+This guide helps to pick the kind of shader for a look of 3D that the options of a material do not give, and shows the smallest one of each kind. Every shader of an app is a file of the Haylen shader language that the build compiles for every graphics API, as the [shaders guide](../graphics/shaders.md) of the engine explains, and a material, a camera or a node takes it. A shader is text, and a [material graph](material-graphs.md) builds the same looks out of nodes, without code.
 
 ## Which shader fits
 
@@ -8,6 +8,7 @@ This guide helps to pick the kind of shader for a look of 3D that the options of
 | --- | --- | --- |
 | Options of a material are enough: textures, layers, relief, glass or toon shading. | None. The [materials guide](materials.md) lists them. | Everything. |
 | A surface with a color, a relief or a movement of its own, such as lava, a dissolve, a flag or a hologram. | A [surface shader](surfaces.md) | Lights, shadows, reflections, fades, the G-buffer and every pass of the view. |
+| A surface, a particle, a sky, a fog or an image that a person builds in an editor, out of nodes and links. | A [material graph](material-graphs.md) | The same as for the shader of its output. |
 | A surface that shades in its own way, such as cells of ink or velvet. | A surface shader with a [light hook](surfaces.md#coverage-and-light-hooks). | The choice of lights with their shadows, and every pass. |
 | A vertex and a fragment stage written whole, such as a port of a shader that exists. | A [raw shader](raw-shaders.md) | The place of the draw in the passes, with the depth and the shadow of the mesh. |
 | The image of a view, such as scanlines, a vignette or an outline over everything. | A [post material](post-processing.md#post-materials) | The passes before and after it, with the depth and the normals of the surfaces. |

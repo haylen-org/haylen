@@ -8,7 +8,7 @@ The engine reads the settings of the system and follows them in every 3D view.
 
 | Setting | What the engine does |
 | --- | --- |
-| Reduced motion | Camera shakes and the bob of a walk hold still, the motion blur and the radial blur leave the view, the grain of film stops, and captions move at once. |
+| Reduced motion | Camera shakes and the bob of a walk hold still, the motion blur, the radial blur and the afterimage leave the view, the grain of film and the faults of a glitch hold still, outlines stop pulsing, and captions move at once. |
 | Reduced motion with the effect `'flashReduction'` | Light that comes up too fast over a large part of the view is dimmed. |
 | Text size | Texts with `screenSize`, captions and the GUIs of panels grow. |
 | High contrast | Texts take an outline that stands out from their color, and the GUIs of panels take their high contrast theme. |

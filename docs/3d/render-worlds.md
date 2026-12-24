@@ -38,7 +38,7 @@ A light keeps its handle the same way: `world:removeLight` removes it, a removed
 
 Picking finds the instance under the pointer or along any ray, such as the object a person taps, the spot a tool paints on or the ground under a cursor. The function `world:raycast` returns the hit closest to the start of a `Ray3D`, or `nil`, `world:raycastAll` returns the list of the hits of every instance that the ray meets, from its start, and `camera:ray` makes the ray under a point of the screen. A hit tells the instance, the copy of its batch, the submesh and the triangle it hit, the point and the normal in the world, the smooth normal and the texture coordinate at that point, whether the ray met the front of the triangle or a cap, and its distance. It tests the real triangles of each mesh, so a tap on the gap of a ring or the hole of a doughnut passes through to what lies behind.
 
-Only meshes made with `pickable = true` take part, since a pickable mesh keeps its triangles on the CPU besides the GPU, and only the sprites, the texts, the lines and the points whose `pickable` is `true`. The ray reaches only the instances whose `layers` share a bit with the `layers` of its options, every layer by default, and only the visible instances unless its option `hidden` is `true`. It tests the sphere around each instance first, the sphere of each copy of a batch next, and then the tree of triangles of its mesh, which the mesh builds at its first pick and a dynamic mesh builds again at the first pick after an update, so a world of many instances answers fast. The function `mesh:raycast` casts a ray in the space of the mesh, without a world.
+Only meshes made with `pickable = true` take part, since a pickable mesh keeps its triangles on the CPU besides the GPU, and only the sprites, the texts, the lines, the points and the volumes whose `pickable` is `true`, and the panels of GUIs that are `interactive`. The ray reaches only the instances whose `layers` share a bit with the `layers` of its options, every layer by default, and only the visible instances unless its option `hidden` is `true`. It tests the sphere around each instance first, the sphere of each copy of a batch next, and then the tree of triangles of its mesh, which the mesh builds at its first pick and a dynamic mesh builds again at the first pick after an update, so a world of many instances answers fast. The function `mesh:raycast` casts a ray in the space of the mesh, without a world.
 
 A ray meets each thing as the person sees it:
 
@@ -46,6 +46,7 @@ A ray meets each thing as the person sees it:
 - A [sprite or a text](billboards.md#pick-a-billboard) that faces the camera meets it turned the same way. The option `camera` names the camera that the person looks through, which also gives the size of a billboard whose `screenSize` is `true`.
 - A [line or a point](lines-and-points.md#pick-a-line-or-a-point) meets it within its width, and within the options `threshold`, in meters, and `screenThreshold`, in points of the screen, past its edge, so a finger finds a thin line.
 - What [clip planes](materials.md#cutting-surfaces-with-planes) cut away lets the ray pass, so a tap into an opened engine meets the piston inside it. The ray ends at a [cap](materials.md#caps) that closes the cut where the body is solid behind it, so a tap on the section of a block finds the block and not what stands behind it. The planes of the clip groups and of the materials always count, and those of a camera count for a ray that names it in the option `camera`.
+- A [volume](volumes.md#picking) meets it where half of the light of the ray is gone, so the ray goes through thin mist and stops at a bone.
 - A vertex animation, a surface shader that moves its vertices, such as the leaves of a tree in the wind, and a cloud of splats move or draw on the GPU alone, so a ray meets the mesh as it was made or nothing at all. The [pick through the GPU](#picking-through-the-gpu) finds what a shader moves.
 
 ```lua
@@ -85,7 +86,7 @@ The function `graphics3d.pickAsync` finds the surface that a camera shows at a p
 | | `world:raycast` | `graphics3d.pickAsync` |
 | --- | --- | --- |
 | Answers | At once | A few frames later, through a promise |
-| Finds | Pickable meshes, sprites, texts, lines and points | Every surface that the camera shows, besides splats |
+| Finds | Pickable meshes, sprites, texts, lines, points and volumes, and interactive panels | Every surface that the camera shows, besides splats |
 | Tells | The instance, copy, submesh, triangle, normals, texture coordinates, point and distance | The instance, copy, submesh, point and distance |
 | Serves | A press that acts now, a ray that starts anywhere, a tool that paints | A tap on a scene of large, moving or detailed meshes |
 
