@@ -7946,7 +7946,7 @@ TEST_P(GpuRenderer3DTest, MirrorsWhatStandsBehindTheWaterInEveryView) {
     }
 }
 
-// From under still water the sky shows only within about 49 degrees of straight up, and past that the surface mirrors the dark depths of the water.
+// From under still water the sky shows only within about 49 degrees of straight up, and past that the surface mirrors the dark depths of the water. Water that transmits light shows what the view drew over it, its white background here, and other water the light of the sky.
 TEST_P(GpuRenderer3DTest, ShowsTheSkyFromBelowTheWaterOnlyThroughItsWindow) {
     for (const float transmission : {0.0F, 1.0F}) {
         graphics3d::Material3D sea = addSea(4, 60.0F, transmission);
@@ -7959,6 +7959,7 @@ TEST_P(GpuRenderer3DTest, ShowsTheSkyFromBelowTheWaterOnlyThroughItsWindow) {
         const std::shared_ptr<graphics3d::Water3D> water = addWater(sea);
         water->setUnderwater(false);
         const graphics3d::LightInstance3D sky = world->addLight({.type = lighting3d::Light3D::Type::Hemisphere, .color = {1.0F, 1.0F, 1.0F, 1.0F}, .groundColor = {1.0F, 1.0F, 1.0F, 1.0F}, .intensity = math::Math::kPi});
+        camera.clearColor = math::Color::white();
         camera.position = {0.0F, -3.0F, 0.0F};
         // clang-format off
         const auto readToward = [&](float degrees) {
@@ -8063,7 +8064,7 @@ TEST_P(GpuRenderer3DTest, GathersTheLightOfASunIntoLinesUnderTheWaterAlone) {
     const graphics::Image lines = readScene();
     const auto [mean, most] = measure(lines);
 
-    // The lines of these waves that pass eight times the mean hold about 0.065 of the light, which the bed loses, so its mean lies near 0.0935.
+    // The sampler blends the encoded texels that the light reads, which takes about 5 % of the light of lines as thin as these, and the cut at eight times the mean takes less than 1 % at the mip level of this view, so the mean lies near 0.094.
     EXPECT_NEAR(mean, 0.1F, 0.01F);
     EXPECT_GT(most, 0.3F);
 

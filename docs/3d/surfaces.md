@@ -918,7 +918,7 @@ The water lies over the light of the finished scene, so a blended surface, such 
 
 #### The surface from below
 
-A diver who looks up sees the sky only through a round window overhead, since water bends light. Around that window, about 49 degrees from straight up, the surface turns into a mirror. The water draws both: inside the window it shows the bent sky, or the surfaces above the water that the view shows when the material transmits light, and around it the `water_color` under the light that falls on the water. The grid of the water needs a material with `doubleSided` to show from below.
+A diver who looks up sees the sky only through a round window overhead, since water bends light. Around that window, about 49 degrees from straight up, the surface turns into a mirror. The water draws both: inside the window it shows the bent sky, and around it the `water_color` under the light that falls on the water. When the material transmits light, the window shows what the view draws above the water instead, its surfaces and its background, so a world without a sky shows the `clearColor` of the camera there, as it does above the water. The grid of the water needs a material with `doubleSided` to show from below.
 
 #### Foam and far water
 
