@@ -18,7 +18,7 @@ namespace haylen::gltf {
 using Problem = ReadError::Problem;
 using Component = Accessor::ComponentType;
 
-DracoDecoder::DracoDecoder(Document& target, const Limits& readerLimits, const Diagnostics& documentDiagnostics) : document(target), limits(readerLimits), diagnostics(documentDiagnostics) {}
+DracoDecoder::DracoDecoder(Document& target, const Limits& readerLimits, const Diagnostics& documentDiagnostics) : document(target), limits(readerLimits), diagnostics(documentDiagnostics), fillOfAccessor(target.accessors.size()) {}
 
 std::vector<double> DracoDecoder::decode(Document& document, const Limits& limits, const Diagnostics& diagnostics) {
     std::vector<double> steps(document.accessors.size(), 0.0);
@@ -34,20 +34,11 @@ std::vector<double> DracoDecoder::decode(Document& document, const Limits& limit
     decoded.data.resize(static_cast<std::size_t>(decoded.byteLength));
 
     // Each buffer view of Draco data decodes once, however many primitives and accessors it fills.
-    std::vector<std::size_t> views;
-    for (const Fill& fill : decoder.fills) {
-        if (std::ranges::find(views, fill.bufferView) == views.end()) {
-            views.push_back(fill.bufferView);
-        }
-    }
-
-    for (const std::size_t view : views) {
-        Decoded mesh = decoder.decodeMesh(view);
-        for (const Fill& fill : decoder.fills) {
-            if (fill.bufferView != view) {
-                continue;
-            }
-
+    for (auto first = decoder.fills.begin(); first != decoder.fills.end();) {
+        const auto end = std::ranges::upper_bound(first, decoder.fills.end(), first->bufferView, {}, &Fill::bufferView);
+        const std::span<const Fill> group(first, end);
+        Decoded mesh = decoder.decodeMesh(first->bufferView, group);
+        for (const Fill& fill : group) {
             const Accessor& accessor = document.accessors[fill.accessor];
             const std::span<std::uint8_t> target = std::span(decoded.data).subspan(static_cast<std::size_t>(fill.byteOffset), static_cast<std::size_t>(accessor.count * fill.byteStride));
             if (fill.attribute) {
@@ -57,6 +48,8 @@ std::vector<double> DracoDecoder::decode(Document& document, const Limits& limit
                 decoder.fillIndices(*mesh.mesh, fill, target);
             }
         }
+
+        first = end;
     }
 
     const std::size_t buffer = document.buffers.size();
@@ -105,17 +98,21 @@ void DracoDecoder::collect() {
             addFill(*primitive.indices, draco.bufferView, std::nullopt, "the indices of " + owner);
         }
     }
+
+    std::ranges::stable_sort(fills, {}, &Fill::bufferView);
 }
 
 void DracoDecoder::addFill(std::size_t accessor, std::size_t bufferView, std::optional<std::uint32_t> attribute, const std::string& owner) {
-    const auto found = std::ranges::find(fills, accessor, &Fill::accessor);
-    if (found == fills.end()) {
+    std::optional<std::size_t>& place = fillOfAccessor[accessor];
+    if (!place) {
+        place = fills.size();
         fills.push_back(Fill{.accessor = accessor, .bufferView = bufferView, .attribute = attribute, .owner = owner});
         return;
     }
 
-    if (found->bufferView != bufferView || found->attribute != attribute) {
-        diagnostics.invalid(Problem::UsageConflict, "accessor " + std::to_string(accessor) + " holds both " + found->owner + " and " + owner + ", which compressed meshes give different data");
+    const Fill& found = fills[*place];
+    if (found.bufferView != bufferView || found.attribute != attribute) {
+        diagnostics.invalid(Problem::UsageConflict, "accessor " + std::to_string(accessor) + " holds both " + found.owner + " and " + owner + ", which compressed meshes give different data");
     }
 }
 
@@ -144,7 +141,7 @@ std::uint64_t DracoDecoder::layOut() {
 }
 
 // The decoder of the method that the header names decodes the mesh and keeps the quantized form of its attributes, which the decoder of the whole format drops.
-DracoDecoder::Decoded DracoDecoder::decodeMesh(std::size_t bufferView) const {
+DracoDecoder::Decoded DracoDecoder::decodeMesh(std::size_t bufferView, std::span<const Fill> group) const {
     const BufferView& view = document.bufferViews[bufferView];
     const std::span<const std::uint8_t> bytes = std::span<const std::uint8_t>(document.buffers[view.buffer].data).subspan(static_cast<std::size_t>(view.byteOffset), static_cast<std::size_t>(view.byteLength));
     draco::DecoderBuffer buffer;
@@ -158,25 +155,23 @@ DracoDecoder::Decoded DracoDecoder::decodeMesh(std::size_t bufferView) const {
     }
 
     if (header.encoder_method == draco::MESH_EDGEBREAKER_ENCODING) {
-        return decodeWithin<draco::MeshEdgebreakerDecoder>(buffer, bufferView, problem);
+        return decodeWithin<draco::MeshEdgebreakerDecoder>(buffer, bufferView, group, problem);
     }
 
     if (header.encoder_method == draco::MESH_SEQUENTIAL_ENCODING) {
-        return decodeWithin<draco::MeshSequentialDecoder>(buffer, bufferView, problem);
+        return decodeWithin<draco::MeshSequentialDecoder>(buffer, bufferView, group, problem);
     }
 
     diagnostics.invalid(Problem::CompressedData, problem);
 }
 
-template <typename Base> DracoDecoder::Decoded DracoDecoder::decodeWithin(draco::DecoderBuffer& buffer, std::size_t bufferView, const std::string& problem) const {
+template <typename Base> DracoDecoder::Decoded DracoDecoder::decodeWithin(draco::DecoderBuffer& buffer, std::size_t bufferView, std::span<const Fill> group, const std::string& problem) const {
     using Decoder = BoundedDracoDecoder<Base>;
     typename Decoder::Bounds bounds{.attributeBytes = limits.maxBufferBytes};
-    for (const Fill& fill : fills) {
-        if (fill.bufferView == bufferView) {
-            const std::uint64_t count = document.accessors[fill.accessor].count;
-            std::uint64_t& most = fill.attribute ? bounds.vertices : bounds.triangles;
-            most = std::max(most, fill.attribute ? count : count / 3);
-        }
+    for (const Fill& fill : group) {
+        const std::uint64_t count = document.accessors[fill.accessor].count;
+        std::uint64_t& most = fill.attribute ? bounds.vertices : bounds.triangles;
+        most = std::max(most, fill.attribute ? count : count / 3);
     }
 
     auto decoder = std::make_unique<Decoder>(bounds);

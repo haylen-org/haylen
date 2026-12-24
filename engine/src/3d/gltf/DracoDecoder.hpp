@@ -44,13 +44,14 @@ class DracoDecoder final {
 
     DracoDecoder(Document& target, const Limits& readerLimits, const Diagnostics& documentDiagnostics);
 
+    // Gathers the accessors that the compressed meshes fill, ordered by the buffer view of their data.
     void collect();
     void addFill(std::size_t accessor, std::size_t bufferView, std::optional<std::uint32_t> attribute, const std::string& owner);
     // Places the bytes of every accessor in the buffer of decoded data and returns its length, within what the reader takes.
     [[nodiscard]] std::uint64_t layOut();
-    [[nodiscard]] Decoded decodeMesh(std::size_t bufferView) const;
-    // Decodes the data with the decoder of its method, within what the accessors that it fills hold, and names the problem of data that does not decode.
-    template <typename Base> [[nodiscard]] Decoded decodeWithin(draco::DecoderBuffer& buffer, std::size_t bufferView, const std::string& problem) const;
+    [[nodiscard]] Decoded decodeMesh(std::size_t bufferView, std::span<const Fill> group) const;
+    // Decodes the data with the decoder of its method, within what the accessors of its group of fills hold, and names the problem of data that does not decode.
+    template <typename Base> [[nodiscard]] Decoded decodeWithin(draco::DecoderBuffer& buffer, std::size_t bufferView, std::span<const Fill> group, const std::string& problem) const;
     [[nodiscard]] static double getStep(Decoded& decoded, const Fill& fill);
     void fillAttribute(const draco::Mesh& mesh, const Fill& fill, std::span<std::uint8_t> target) const;
     void fillIndices(const draco::Mesh& mesh, const Fill& fill, std::span<std::uint8_t> target) const;
@@ -61,6 +62,9 @@ class DracoDecoder final {
     const Limits& limits;
     const Diagnostics& diagnostics;
     std::vector<Fill> fills;
+
+    // The place in `fills` of each accessor of the document while `collect` gathers them.
+    std::vector<std::optional<std::size_t>> fillOfAccessor;
 };
 
 } // namespace haylen::gltf
