@@ -417,7 +417,7 @@ The lists hold the entries in the form that [`animation3d.newTimeline`](#animati
 
 ### animation3d.newTimeline(description)
 
-Returns a [`Timeline3D`](#timeline3d) of a description table, or of the `.timeline` file of a package path, which loads as the asset type `timeline3d` and which every load of the file shares. A changed file reloads in place, and its players move to it at the time they reached. The description takes these keys, and a node is a path of names under the root of a player, such as `'hero/sword'`, or `''` for the root itself:
+Returns a [`Timeline3D`](#timeline3d) of a description table, or of the `.timeline` file of a package path, which loads as the asset type `timeline3d` and which every load of the file shares. A changed file reloads in place, and its players move to it at the time they reached, while a player whose root node is gone shows nothing any more. The description takes these keys, and a node is a path of names under the root of a player, such as `'hero/sword'`, or `''` for the root itself:
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -1220,6 +1220,7 @@ Keys that break the rules of a track raise a sentence that names the track and t
 | `The blend parameter of the animator of "<path>" needs finite numbers.` | Raised by the `blendParameter` of an animator, as its section explains. |
 | `The blend node "<name>" of the animator of "<path>" blends the layer "<layer>". Take the blend away before the layer.` | Raised by `animator:removeLayer`, as its section explains. |
 | `The animator has no skeleton, so it has no pose. Give it one with "skeleton" first.` | `animator:modelMatrix` runs without a skeleton. |
+| `The root node of the timeline player was destroyed, so the player has no nodes to show the sequence on.` | A player updates, or moves its time, after its root node went. |
 | `The timeline names the node "<path>", which "<root>" lacks under it.` | A node of a sequence is no node under the root of its player. |
 | `The node "<path>" holds no "<type>" component for the clips of the timeline. Add one to the node first.` | A node of a clip track has no `animator3d`, or a node of a sound or a track has no component of its type. |
 | `The animator of "<path>" holds no clip named "<clip>" for the timeline. Add the clip to the animator first.` | A segment names a clip that the animator of its node lacks. |

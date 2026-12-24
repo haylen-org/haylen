@@ -52,7 +52,8 @@ TimelinePlayer3D::TimelinePlayer3D(std::shared_ptr<const Timeline3D> sequence, n
             throw std::logic_error("The timeline \"" + timeline->getName() + "\" cannot be replaced while one of its players shows it. Replace it once the update of the player ended.");
         }
 
-        checked = bind(fresh);
+        // A player whose root is gone shows nothing any more, so it holds back no change of the sequence that other players share.
+        checked = root.isValid() ? bind(fresh) : Bindings{};
     }, {.owner = following.getLifetime()}));
     // clang-format on
     static_cast<void>(timeline->onReplaced([this] { follow(); }, {.owner = following.getLifetime()}));
@@ -195,7 +196,9 @@ void TimelinePlayer3D::follow() {
     state.duration = duration;
     state.phase = std::min(state.phase, state.loop == animation::Loop::PingPong ? 2.0F * duration : duration);
     playhead.restore(state);
-    show();
+    if (root.isValid()) {
+        show();
+    }
 }
 
 void TimelinePlayer3D::setTime(float value) {
@@ -242,7 +245,7 @@ void TimelinePlayer3D::stop() {
 
 nodes3d::Node3D TimelinePlayer3D::getCamera() const {
     const std::span<const Timeline3D::CameraCut> cuts = timeline->getCameras();
-    if (cuts.empty()) {
+    if (cuts.empty() || !root.isValid()) {
         return {};
     }
 
@@ -272,6 +275,10 @@ void TimelinePlayer3D::update(float deltaSeconds) {
 
 // The clip that an animator starts may key a track of a plugin, which may run code of the app while it tells its rest.
 void TimelinePlayer3D::show() {
+    if (!root.isValid()) {
+        throw std::logic_error("The root node of the timeline player was destroyed, so the player has no nodes to show the sequence on.");
+    }
+
     const float time = playhead.getTime();
     const bool nested = std::exchange(showing, true);
     try {
@@ -519,7 +526,7 @@ void TimelinePlayer3D::report(bool completes) {
 
 // A listener that moves the time while it hears a change leaves the change that it makes to this report.
 void TimelinePlayer3D::reportCamera() {
-    if (cuttingCamera) {
+    if (cuttingCamera || !root.isValid()) {
         return;
     }
 

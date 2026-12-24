@@ -348,6 +348,20 @@ TEST_F(TimelinePlayer3DTest, FollowsAReplacedSequenceAndRefusesOneItCannotPlay) 
     EXPECT_FALSE(player->getCamera().isValid());
 }
 
+// The player of a finished scene stays until the script lets go of it, and holds back no change of the sequence for the player of the next scene.
+TEST_F(TimelinePlayer3DTest, ReplacesASequenceWhosePlayerLostItsRoot) {
+    const std::shared_ptr<Timeline3D> timeline = read(R"({"duration": 2, "properties": [{"node": "", "property": "position", "keys": [{"time": 0, "value": [0, 1, 0]}]}]})");
+    nodes3d::Node3D finished = world->getTree<nodes3d::NodeTree3D>()->add({.name = "Finished"});
+    TimelinePlayer3D over(timeline, finished, types(), {});
+    const std::shared_ptr<TimelinePlayer3D> player = play(timeline);
+    finished.destroy();
+
+    timeline->replace(std::move(*read(R"({"duration": 1, "cameras": [{"time": 0, "node": "Lamp"}], "properties": [{"node": "Lamp", "property": "position", "keys": [{"time": 0, "value": [0, 3, 0]}]}]})")));
+    EXPECT_FLOAT_EQ(lamp.getPosition().y, 3.0F);
+    EXPECT_FALSE(over.getCamera().isValid());
+    EXPECT_THROW(over.update(0.1F), std::logic_error);
+}
+
 // An editor may replace the sequence as it hears an event, so the listeners still hear the events and the end of the sequence that the update played.
 TEST_F(TimelinePlayer3DTest, ReportsAnUpdateWholeWhenAListenerReplacesTheSequence) {
     const std::shared_ptr<Timeline3D> timeline = read(kScene);

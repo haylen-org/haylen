@@ -121,7 +121,7 @@ class Timeline3D final : public assets::SharedAsset<Timeline3D> {
         return properties;
     }
 
-    // Replaces the sequence with `fresh`, as the reload of a changed `.timeline` file does, once every player of the sequence checked that it plays `fresh`, and then moves each player to it at the time it reached, and the players report their cuts to other cameras once they all moved. Throws the error of the first player that refuses `fresh`, which leaves the sequence and its players as they were.
+    // Replaces the sequence with `fresh`, as the reload of a changed `.timeline` file does, once every player of the sequence checked that it plays `fresh`, and then moves each player to it at the time it reached, and the players report their cuts to other cameras once they all moved. Throws the error of the first player that refuses `fresh`, which leaves the sequence and its players as they were. A player whose root node is gone refuses nothing.
     void replace(Timeline3D fresh);
 
     // Connects a slot to `replace`, which hears the sequence that comes before anything changes and throws to refuse it, hears that the sequence holds the new one, or hears that every player follows the new one, until its owner ends.
