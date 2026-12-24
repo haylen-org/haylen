@@ -162,10 +162,11 @@ void MeshPicking3D::bend(const Mesh3D::Pose& pose) {
         return;
     }
 
+    // The pose counts as bent only at the end, so weights that the targets refuse are refused again the next time.
+    posed.bent = false;
     posed.palette.assign(pose.palette.begin(), pose.palette.end());
     posed.morphWeights.assign(pose.morphWeights.begin(), pose.morphWeights.end());
     posed.dualQuaternions = pose.dualQuaternions;
-    posed.bent = true;
     posed.positions = positions;
     posed.normals = normals;
     if (morphs) {
@@ -173,6 +174,7 @@ void MeshPicking3D::bend(const Mesh3D::Pose& pose) {
     }
 
     if (!skin) {
+        posed.bent = true;
         return;
     }
 
@@ -188,6 +190,8 @@ void MeshPicking3D::bend(const Mesh3D::Pose& pose) {
             bendByMatrices(vertex);
         }
     }
+
+    posed.bent = true;
 }
 
 void MeshPicking3D::bendByMatrices(std::size_t vertex) {
