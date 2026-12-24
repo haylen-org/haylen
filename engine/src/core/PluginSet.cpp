@@ -145,6 +145,14 @@ bool PluginSet::contains(std::string_view id) const noexcept {
     return find(id) != nullptr;
 }
 
+void PluginSet::withhold(std::string_view service) {
+    withheld.emplace_back(service);
+}
+
+bool PluginSet::reaches(std::string_view service) const {
+    return std::ranges::find(withheld, service) == withheld.end() && kernel->provides(service);
+}
+
 std::vector<std::string_view> PluginSet::getConfigSections() const {
     std::vector<std::string_view> sections = kernel->getConfigSections();
     for (const std::unique_ptr<Entry>& entry : entries) {
@@ -311,13 +319,17 @@ void PluginSet::checkRequirements() const {
             }
 
             const bool optional = (requirement.flags & HAYLEN_REQUIREMENT_OPTIONAL) != 0;
-            if (provider != nullptr || optional || kernel->provides(service) || Engine::provides(service)) {
+            if (provider != nullptr || optional || reaches(service) || Engine::provides(service)) {
                 continue;
             }
 
             const auto removed = std::ranges::find(removedProvisions, service, &std::pair<std::string, std::string>::first);
             if (removed != removedProvisions.end()) {
                 throw Error(Error::Problem::Missing, std::format("The plugin \"{0}\" requires the service \"{1}\", which the plugin \"{2}\" provides, and the app removes \"{2}\". Keep \"{2}\", or add a plugin that provides the service.", entry->id, service, removed->second));
+            }
+
+            if (std::ranges::find(withheld, service) != withheld.end()) {
+                throw Error(Error::Problem::Missing, std::format("The plugin \"{}\" requires the service \"{}\", which an embedded app does not reach. A plugin that runs in an embedded app marks the service as optional and works without it.", entry->id, service));
             }
 
             throw Error(Error::Problem::Missing, std::format("The plugin \"{}\" requires the service \"{}\", which no plugin provides. Add a plugin that provides it.", entry->id, service));
@@ -381,7 +393,11 @@ void PluginSet::checkWrappers() const {
                 throw Error(Error::Problem::EngineService, std::format("The plugin \"{}\" of the process wraps the service \"{}\", which each engine provides. A plugin of the process wraps only services of the process, since it starts before any engine.", entry->id, service));
             }
 
-            if (provider == nullptr && !kernel->provides(service) && !Engine::provides(service)) {
+            if (provider == nullptr && !reaches(service) && !Engine::provides(service)) {
+                if (std::ranges::find(withheld, service) != withheld.end()) {
+                    throw Error(Error::Problem::Missing, std::format("The plugin \"{}\" wraps the service \"{}\", which an embedded app does not reach. Leave the plugin out of the embedded app.", entry->id, service));
+                }
+
                 throw Error(Error::Problem::Missing, std::format("The plugin \"{}\" wraps the service \"{}\", which no plugin provides. Add a plugin that provides it.", entry->id, service));
             }
 

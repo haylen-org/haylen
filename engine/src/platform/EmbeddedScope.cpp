@@ -1,11 +1,10 @@
 #include "platform/EmbeddedScope.hpp"
 
-#include <algorithm>
-
 #include "core/kernel/ServiceRegistry.hpp"
 #include "haylen/audio/InputClient.hpp"
 #include "haylen/audio/OutputClient.hpp"
 #include "haylen/core/EmbeddingClient.hpp"
+#include "haylen/core/PluginSet.hpp"
 #include "haylen/platform/AccessibilityClient.hpp"
 #include "haylen/platform/AudioRouteClient.hpp"
 #include "haylen/platform/AudioSessionClient.hpp"
@@ -36,18 +35,16 @@ namespace haylen::platform {
 
 const std::array<std::string_view, 25> EmbeddedScope::kWithheld{WindowClient::kName, WindowSizeClient::kName, DeviceScreenClient::kName, DesktopClient::kName, TextInputClient::kName, TurnScreenClient::kName, OutputsClient::kName, NativeViewsClient::kName, NativeViewMakersClient::kName, NativeCallsClient::kName, ScreensClient::kName, CoversClient::kName, LinksClient::kName, AccessibilityClient::kName, AudioRouteClient::kName, AudioSessionClient::kName, BackgroundAudioClient::kName, GamepadsClient::kName, CrashReportsClient::kName, EventQueueClient::kName, StreamsClient::kName, core::EmbeddingClient::kName, audio::OutputClient::kName, audio::InputClient::kName, xr::SystemRuntimeClient::kName};
 
-void EmbeddedScope::apply(core::ServiceRegistry& services, const core::Engine::Setup& setup) {
+void EmbeddedScope::withhold(core::PluginSet& set) {
     for (const std::string_view service : kWithheld) {
-        services.withhold(service);
+        set.withhold(service);
     }
+}
 
+void EmbeddedScope::provide(core::ServiceRegistry& services, const core::Engine::Setup& setup) {
     services.set(BridgeHandlersClient::kName, setup.bridgeHandlers.getObject());
     services.set(ScreenOpenersClient::kName, setup.screenOpeners.getObject());
     services.set(NativeRepliesClient::kName, setup.nativeReplies.getObject());
-}
-
-bool EmbeddedScope::reaches(const core::Engine::Setup& setup, std::string_view service) noexcept {
-    return !setup.embedded || std::ranges::find(kWithheld, service) == kWithheld.end();
 }
 
 } // namespace haylen::platform

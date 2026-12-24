@@ -129,6 +129,23 @@ game:start()
 
 The engine parts of the native plugins that the program links in, or that the desktop player loads, join the engine of an embedded app for the plugins that its `haylen.json` lists, as they join every engine of the program, each engine with [an object of the part of its own](../core/plugins.md#the-object-of-a-definition), and stay out of an embedded app that does not list them. A plugin that the embedded app lists and whose engine part the program lacks runs its Lua API alone, as on a platform without a native part of the plugin.
 
+An engine part never reaches the services of the window of the host in an embedded app, such as `haylen.platform.Window`, `haylen.platform.NativeCalls` and `haylen.platform.Streams`. A plugin that can work without one of them requires it as [optional](../core/plugins.md#services) and checks its object before it calls it. A plugin that requires one without that mark, or that wraps one, stops the embedded app with a sentence that names the plugin and the service, and the host keeps running.
+
+```cpp
+void define(haylen::core::PluginDefinition& definition) override {
+    definition.setId("app.presence");
+    definition.require(haylen::platform::WindowClient::kName, window, haylen::core::PluginDefinition::Need::Optional);
+}
+
+void start(haylen::core::Engine& engine) override {
+    if (window.table == nullptr) {
+        return;
+    }
+
+    followWindow(engine);
+}
+```
+
 ## Failures stay inside
 
 An error of the embedded app shows its error screen in its texture and reaches the host as the event `error`, with the same report as the event `appErrorRaised` of the app that raised it. The host keeps running, and `runtime:restart()` starts the app again. A quit of the embedded app stops it alone and reaches the host as the event `quit` with its status.

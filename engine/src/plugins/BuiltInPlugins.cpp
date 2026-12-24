@@ -36,7 +36,6 @@
 #include "input/InputPlugin.hpp"
 #include "net/NetworkToolsPlugin.hpp"
 #include "net/Quic.hpp"
-#include "platform/EmbeddedScope.hpp"
 #include "platform/LaunchStack.hpp"
 #include "platform/NativeRepliesService.hpp"
 #include "platform/ReturnHoldPlugin.hpp"
@@ -94,7 +93,7 @@ void BuiltInPlugins::addAll(core::PluginSet& set, const core::Engine::Setup& set
     set.addBuiltIn(std::make_unique<content::ContentPlugin>());
     set.addBuiltIn(std::make_unique<text::TextPlugin>());
     set.addBuiltIn(std::make_unique<animation::AnimationPlugin>());
-    set.addBuiltIn(std::make_unique<audio::AudioPlugin>(getAudioSetup(setup)));
+    set.addBuiltIn(std::make_unique<audio::AudioPlugin>(getAudioSetup(set, setup)));
     set.addBuiltIn(std::make_unique<nodes::NodesPlugin>());
     set.addBuiltIn(std::make_unique<graphics2d::Graphics2DPlugin>());
     set.addBuiltIn(std::make_unique<animation2d::Animation2DPlugin>());
@@ -202,8 +201,8 @@ void BuiltInPlugins::addLinked(core::PluginSet& set, std::span<const core::AppPl
 }
 
 // The mix plays through the device of the system where the audio library of the engine knows it, unless a runtime or a plugin provides the audio output that the audio plugin requires.
-audio::Mixer::Setup BuiltInPlugins::getAudioSetup(const core::Engine::Setup& setup) {
-    const bool reachesRoute = platform::EmbeddedScope::reaches(setup, platform::AudioRouteClient::kName);
+audio::Mixer::Setup BuiltInPlugins::getAudioSetup(const core::PluginSet& set, const core::Engine::Setup& setup) {
+    const bool reachesRoute = set.reaches(platform::AudioRouteClient::kName);
     const platform::AudioRouteClient route = reachesRoute ? platform::RuntimeServices::find<platform::AudioRouteClient>(setup.kernel) : platform::AudioRouteClient{};
     return {.device = setup.audioDevice, .keepsTime = !setup.audioDevice, .route = route};
 }

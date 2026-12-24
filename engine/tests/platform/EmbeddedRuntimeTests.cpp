@@ -15,6 +15,7 @@
 
 #include "CounterPlugin.h"
 #include "gpu/NullDevice.hpp"
+#include "haylen/contract/HaylenContract.h"
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/AppPlugins.hpp"
 #include "haylen/core/Engine.hpp"
@@ -67,6 +68,9 @@ class EmbeddedRuntimeTest : public ::testing::Test {
             definition.setId("test.child");
             definition.setName("Child");
             definition.hook<&Child::update>(core::Stages::kUpdate);
+            if (test.onDefine) {
+                test.onDefine(definition);
+            }
         }
         void start(core::Engine& engine) override {
             if (test.onStart) {
@@ -109,6 +113,7 @@ class EmbeddedRuntimeTest : public ::testing::Test {
     }
 
     test::EngineFixture app{{{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests"})"}}};
+    std::function<void(core::PluginDefinition&)> onDefine;
     std::function<void(core::Engine&)> onStart;
     std::function<void(core::Engine&)> onUpdate;
     int updates = 0;
@@ -141,6 +146,27 @@ TEST_F(EmbeddedRuntimeTest, ReachesNoServiceOfTheWindowOfTheAppAroundIt) {
     EXPECT_EQ(app.engine().findService<EmbeddedHostPlugin>(), nullptr);
     EXPECT_NE(child.findService<EmbeddedHostPlugin>(), nullptr);
     EXPECT_FLOAT_EQ(child.getWindow().getDpiScale(), 2.0F);
+}
+
+// A plugin that needs the window stops the embedded app with a sentence instead of calling a window that is not there, and one that works without it runs.
+TEST_F(EmbeddedRuntimeTest, StopsAPluginThatRequiresAServiceOfTheWindow) {
+    HaylenObject window{};
+    auto need = core::PluginDefinition::Need::Required;
+    onDefine = [&window, &need](core::PluginDefinition& definition) { definition.require(WindowClient::kName, window, need); };
+    std::string message;
+    const std::shared_ptr<EmbeddedRuntime> runtime = create();
+    runtime->failed.connect([&message](const core::AppError& error, std::string_view) { message = error.getMessage(); });
+    runtime->start();
+
+    ASSERT_TRUE(app.frameUntil([&message] { return !message.empty(); }));
+    EXPECT_NE(message.find("The plugin \"test.child\" requires the service \"haylen.platform.Window\", which an embedded app does not reach."), std::string::npos) << message;
+    EXPECT_EQ(updates, 0);
+    EXPECT_EQ(app.engine().getError(), nullptr);
+
+    need = core::PluginDefinition::Need::Optional;
+    runtime->restart();
+    ASSERT_TRUE(app.frameUntil([this] { return updates > 0; }));
+    EXPECT_EQ(window.table, nullptr);
 }
 
 TEST_F(EmbeddedRuntimeTest, KeepsTheAppAroundItRunningWhenTheAppFails) {

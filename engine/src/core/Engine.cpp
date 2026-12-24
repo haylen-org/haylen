@@ -76,6 +76,10 @@ namespace haylen::core {
 PluginSet Engine::createPlugins(const Setup& setup, Application& application, std::span<const AppPlugins::BuiltIn> builtIns, const AppConfig::EnginePlugins& engine, std::span<const AppPlugins::Entry> appPlugins, std::shared_ptr<const io::Package> package) {
     PluginSet set(setup.kernel);
     set.setPackage(std::move(package));
+    if (setup.embedded) {
+        platform::EmbeddedScope::withhold(set);
+    }
+
     plugins::BuiltInPlugins::addAll(set, setup, builtIns, engine.add);
     for (const AppPlugins::Entry& plugin : appPlugins) {
         set.add(plugin.id, plugin.entry);
@@ -123,8 +127,12 @@ Engine::Engine(const Setup& setup, std::unique_ptr<gpu::Device> device, std::sha
     plugins.check(PluginDefinition::Scope::Engine);
     state = std::make_unique<EngineState>(setup, std::move(package), std::move(config), std::move(application), std::move(plugins));
     EngineState& current = *state;
+    for (const std::string& service : current.pluginSet.getWithheld()) {
+        current.services.withhold(service);
+    }
+
     if (setup.embedded) {
-        platform::EmbeddedScope::apply(current.services, setup);
+        platform::EmbeddedScope::provide(current.services, setup);
     }
 
     FrameThread::set(std::this_thread::get_id());

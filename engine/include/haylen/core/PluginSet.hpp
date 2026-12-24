@@ -79,6 +79,15 @@ class PluginSet final {
 
     [[nodiscard]] bool contains(std::string_view id) const noexcept;
 
+    // Keeps a service of the process from the plugins of the set, such as the window from an app that another app runs inside it, whose engine then withholds it too. Only a plugin of the set still provides it.
+    void withhold(std::string_view service);
+    [[nodiscard]] const std::vector<std::string>& getWithheld() const noexcept {
+        return withheld;
+    }
+
+    // Whether the process hands the service to the scope of the set.
+    [[nodiscard]] bool reaches(std::string_view service) const;
+
     // The sections of `haylen.json` that the plugins of the set and of the process read.
     [[nodiscard]] std::vector<std::string_view> getConfigSections() const;
 
@@ -151,6 +160,8 @@ class PluginSet final {
     std::shared_ptr<const io::Package> package;
     std::vector<std::unique_ptr<Entry>> entries;
     std::vector<std::pair<std::string, std::string>> choices;
+
+    std::vector<std::string> withheld;
 
     // The services of the plugins that left the set, each with the plugin that provided it, so a plugin that requires one names the plugin that the app removed.
     std::vector<std::pair<std::string, std::string>> removedProvisions;

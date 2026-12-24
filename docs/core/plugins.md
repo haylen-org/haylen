@@ -255,7 +255,7 @@ The engine checks the whole set before the first plugin starts, and refuses it w
 | `Unknown` | The app removed a plugin that the set does not hold. |
 | `Choice` | The app chose a provider that the set does not hold or that does not provide the service. |
 | `TwoProviders` | Two plugins provide one service and the app chose none of them. |
-| `Missing` | Nothing provides a service that a plugin requires or wraps. |
+| `Missing` | Nothing provides a service that a plugin requires or wraps, or the set belongs to an [embedded app](../platform/embedded-apps.md), which does not reach it. |
 | `EngineService` | A plugin of the process requires or wraps a service that only an engine or its plugins provide. |
 | `Cycle` | Plugins require each other, or their wrappers stand before and after each other. |
 | `Scope` | A plugin of the process is in the set of an engine, or a plugin of an engine in the set of the process. |
@@ -685,7 +685,7 @@ class StudioThreads final : public haylen::core::Plugin, public haylen::core::Ex
 };
 ```
 
-The kernel of the process, `core::Kernel`, holds the services of the kernel and the services of the plugins of the process, and each engine makes a registry of its own on top of it, which finds the services of the process. So a plugin of an engine requires a service of the process like any other, while a plugin of the process never requires a service of an engine, since none may run. A plugin of the process also has a part of the engine: its `start` and `stop` run for every engine of the window, before the plugins of the engine, where it hooks stages, registers types and listens to the events of that engine. An [embedded app](../platform/embedded-apps.md) runs without the parts of the engine of the plugins of the process, and its registry withholds the services of the process that belong to the window, so it finds only the services that every app shares.
+The kernel of the process, `core::Kernel`, holds the services of the kernel and the services of the plugins of the process, and each engine makes a registry of its own on top of it, which finds the services of the process. So a plugin of an engine requires a service of the process like any other, while a plugin of the process never requires a service of an engine, since none may run. A plugin of the process also has a part of the engine: its `start` and `stop` run for every engine of the window, before the plugins of the engine, where it hooks stages, registers types and listens to the events of that engine. An [embedded app](../platform/embedded-apps.md) runs without the parts of the engine of the plugins of the process, and its registry withholds the services of the process that belong to the window, so it finds only the services that every app shares. A service that it withholds counts as missing: a plugin that requires or wraps one stops the embedded app, and one that requires it as optional gets an empty object and runs without it.
 
 A plugin of the process publishes events for the engine of the window with `Kernel::publish`, from any thread. The engine delivers them on its frame thread at the start of the next frame, and events published while no engine runs, such as from `startProcess`, wait for the next engine. The type of the event is registered by the part of the engine of the plugin in its `start`.
 

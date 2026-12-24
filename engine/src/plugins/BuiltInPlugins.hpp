@@ -40,7 +40,7 @@ class BuiltInPlugins final {
 
     [[nodiscard]] static bool isOffByDefault(std::string_view id) noexcept;
     static void addLinked(core::PluginSet& set, std::span<const core::AppPlugins::BuiltIn> linked, std::string_view id);
-    [[nodiscard]] static audio::Mixer::Setup getAudioSetup(const core::Engine::Setup& setup);
+    [[nodiscard]] static audio::Mixer::Setup getAudioSetup(const core::PluginSet& set, const core::Engine::Setup& setup);
 };
 
 } // namespace haylen::plugins
