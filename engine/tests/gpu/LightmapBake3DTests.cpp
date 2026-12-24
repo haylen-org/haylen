@@ -24,6 +24,7 @@
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Math.hpp"
+#include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::graphics3d {
@@ -53,8 +54,8 @@ class GpuLightmapBake3DTest : public test::Renderer3DFixture {
         return Material3D::create({.baseColor = math::Color::fromLinear(albedo), .roughness = 1.0F, .specular = 0.0F});
     }
 
-    MeshInstance3D add(const MeshData3D& data, const Material3D& material, math::Vec3 position = {}, std::uint32_t layers = 1) {
-        return world->add({.mesh = Mesh3D::create(fixture->engine().getGraphics(), data), .materials = {material}, .transform = placedAt(position), .layers = layers});
+    MeshInstance3D add(const MeshData3D& data, const Material3D& material, math::Vec3 position = {}, std::uint32_t layers = 1, math::Quat rotation = math::Quat::identity()) {
+        return world->add({.mesh = Mesh3D::create(fixture->engine().getGraphics(), data), .materials = {material}, .transform = placedAt(position, rotation), .layers = layers});
     }
 
     // A square floor of 4 meters whose lightmap runs along x to the right.
@@ -151,6 +152,18 @@ TEST_P(GpuLightmapBake3DTest, TakesTheLightOfTheSky) {
     EXPECT_NEAR(light.x, sky.x * math::Math::kPi, 0.05F);
     EXPECT_NEAR(light.y, sky.y * math::Math::kPi, 0.03F);
     EXPECT_NEAR(light.z, sky.z * math::Math::kPi, 0.02F);
+}
+
+// A wall of 6 meters that stands a meter beside the floor holds back the sky behind it, also where it turns its back, which no camera sees, to the floor. A point at a distance `d` from a long wall of the height `h` loses `(1 - d / sqrt(d * d + h * h)) / 2` of the light of an even sky.
+TEST_P(GpuLightmapBake3DTest, KeepsTheSkyBehindTheBackOfAWall) {
+    world->setEnvironment(lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Color, .color = math::Color::white(), .resolution = 16}));
+    static_cast<void>(add(Primitives3D::plane({.size = {6.0F, 200.0F}}), makeMatte(math::Color::black()), {3.0F, 3.0F, 0.0F}, 1, math::Quat::between(math::Vec3::up(), math::Vec3::right())));
+    std::vector<Baked> bakes{{.options = {.width = 32, .height = 32}}};
+    ASSERT_NO_FATAL_FAILURE(bake(addFloor(), bakes));
+
+    // The mean over the floor, whose points stand from 1 to 5 meters from the wall.
+    constexpr float kOpen = 0.716F * math::Math::kPi;
+    EXPECT_NEAR(getMean(*bakes.front().result, 0, 32).x, kOpen, kOpen * 0.02F);
 }
 
 INSTANTIATE_TEST_SUITE_P(Devices, GpuLightmapBake3DTest, ::testing::ValuesIn(test::GpuFixture::getTestedApis()), test::GpuFixture::nameApi);

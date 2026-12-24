@@ -71,12 +71,13 @@ const float kPathFar = 1e30;
 
 uint path_seen_layers();
 
-// What a ray looks for: what the camera or a bounce of the light sees, the lamps past what holds their light back, the sky and the areas of light past everything that they light, or what lies around a light probe, whose rays stop at both sides of every surface.
+// What a ray looks for: what the camera or a bounce of the light sees, the lamps past what holds their light back, the sky and the areas of light past everything that they light, what lies around a light probe, whose rays stop at both sides of every surface, or the sky for paths that stop there too.
 const int kPathSees = 0;
 const int kPathSeesCamera = 1;
 const int kPathSeesLamp = 2;
 const int kPathSeesSky = 3;
 const int kPathSeesProbe = 4;
+const int kPathSeesOpenSky = 5;
 
 int path_ray = kPathSees;
 
@@ -124,7 +125,7 @@ bool haylen_trace_accept(HaylenTraceHit hit, vec3 direction) {
         return false;
     }
 
-    bool seen = front || path_ray == kPathSeesProbe || (kind & (kPathDoubleSided | kPathVolume)) != 0u;
+    bool seen = front || path_ray == kPathSeesProbe || path_ray == kPathSeesOpenSky || (kind & (kPathDoubleSided | kPathVolume)) != 0u;
     bool shown = shadow ? (kind & (front ? kPathFrontShadows : kPathBackShadows)) != 0u : seen;
     if (!shown) {
         return false;

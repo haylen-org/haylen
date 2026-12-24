@@ -100,7 +100,7 @@ vec3 bake_light_from_sky(PathPoint point, vec2 pair) {
     }
     float density = path_sky_density(l);
     float weight = path_weigh(density, facing / kPathPi);
-    return path_environment(l, 0.0) * path_reach(path_leave(point, l), l, kPathFar, kPathSeesSky) * (path_sky.x * facing * weight / density);
+    return path_environment(l, 0.0) * path_reach(path_leave(point, l), l, kPathFar, kPathSeesOpenSky) * (path_sky.x * facing * weight / density);
 }
 
 // The illuminance that one path finds for a point, with 1 for a path whose first ray meets the back of a wall. The light that a surface scatters toward the point before it is its illuminance times its color over pi, and the density of a direction is its cosine over pi, so the illuminance at each surface of the path only takes the colors of those between.
