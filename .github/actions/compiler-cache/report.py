@@ -21,6 +21,7 @@ class CompilerCacheReport:
         print("### Compiler cache\n")
         print(f"- {hits} of {cacheable} compiles came from the cache ({rate:.2f} %), and {misses} compiled because the cache held no object for them.")
         print(f"- Reading the objects from the cache took {reading:.0f} seconds in all, {reading / hits if hits else 0:.3f} seconds each, and the compiles that missed took {compiling:.0f} seconds.")
+        print(f"- The cache took {stats['cache_writes']} new objects, and {stats['cache_write_errors']} writes failed.")
         if failures:
             print(f"- {failures} compiles failed, which are the checks of the configure steps that probe the compiler.")
         if uncacheable:
