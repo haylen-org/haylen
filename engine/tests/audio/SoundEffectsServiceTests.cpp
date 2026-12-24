@@ -34,7 +34,7 @@
 namespace haylen::audio {
 
 // Plugins of every language make the effects of the engine through `haylen.audio.Effects`, such as the lowpass that a plugin of C puts on the music behind a menu.
-class EffectsServiceTest : public ::testing::Test {
+class SoundEffectsServiceTest : public ::testing::Test {
   protected:
     static constexpr std::uint32_t kSize = 1024;
     static constexpr std::size_t kToneBin = 64;
@@ -73,7 +73,7 @@ class EffectsServiceTest : public ::testing::Test {
     HaylenError failure{.user = &message, .write = &keep};
 };
 
-TEST_F(EffectsServiceTest, APluginMakesAnimatesAndRemovesAnEffectOfTheEngine) {
+TEST_F(SoundEffectsServiceTest, APluginMakesAnimatesAndRemovesAnEffectOfTheEngine) {
     ASSERT_EQ(getMixer().getBusEffects(Mixer::kMusic).size(), 1U);
     const auto lowpass = std::dynamic_pointer_cast<Filter>(getMixer().getBusEffects(Mixer::kMusic).front());
     ASSERT_NE(lowpass, nullptr);
@@ -93,7 +93,7 @@ TEST_F(EffectsServiceTest, APluginMakesAnimatesAndRemovesAnEffectOfTheEngine) {
     EXPECT_TRUE(getMixer().getBusEffects(Mixer::kMusic).empty());
 }
 
-TEST_F(EffectsServiceTest, APluginSetsTheLimiterThatTheEnginePutOnTheMasterBus) {
+TEST_F(SoundEffectsServiceTest, APluginSetsTheLimiterThatTheEnginePutOnTheMasterBus) {
     const auto limiter = std::dynamic_pointer_cast<Limiter>(getMixer().getBusEffects(Mixer::kMaster).front());
     ASSERT_NE(limiter, nullptr);
     ASSERT_EQ(getMuffle().setCeiling(muffle.self, 0.5F, &failure), HAYLEN_RESULT_OK) << message;
@@ -103,7 +103,7 @@ TEST_F(EffectsServiceTest, APluginSetsTheLimiterThatTheEnginePutOnTheMasterBus) 
     EXPECT_FLOAT_EQ(limiter->getThreshold(), 0.5F);
 }
 
-TEST_F(EffectsServiceTest, AnAnalyzerWritesTheSpectrumIntoTheMemoryOfThePlugin) {
+TEST_F(SoundEffectsServiceTest, AnAnalyzerWritesTheSpectrumIntoTheMemoryOfThePlugin) {
     const HaylenHandle analyzer = make("analyzer", core::Variant::fromMap({{"size", core::Variant::fromNumber(kSize)}, {"smoothing", core::Variant::fromNumber(0.0)}, {"maxDecibels", core::Variant::fromNumber(0.0)}}));
     Mixer& mixer = getMixer();
     const HaylenHandle bus = app.engine().getClient<MixerClient>().findBus("sfx");
@@ -128,7 +128,7 @@ TEST_F(EffectsServiceTest, AnAnalyzerWritesTheSpectrumIntoTheMemoryOfThePlugin) 
     EXPECT_GT(std::ranges::max(levels), 0.1F);
 }
 
-TEST_F(EffectsServiceTest, FailsInWordsForWhatItCannotMake) {
+TEST_F(SoundEffectsServiceTest, FailsInWordsForWhatItCannotMake) {
     EXPECT_NE(failureOf(HAYLEN_RESULT_INVALID, [&] { static_cast<void>(make("echo", {})); }).find("\"bitcrusher\", not \"echo\"."), std::string::npos);
     EXPECT_NE(failureOf(HAYLEN_RESULT_INVALID, [&] { static_cast<void>(make("lowpass", core::Variant::fromMap({{"gain", core::Variant::fromNumber(3.0)}}))); }).find("options map of the audio effect \"lowpass\" has the unknown key \"gain\". It takes \"cutoff\" or \"q\"."), std::string::npos);
     EXPECT_FALSE(failureOf(HAYLEN_RESULT_INVALID, [&] { static_cast<void>(make("reverb", core::Variant::fromMap({{"wet", core::Variant::fromNumber(2.0)}}))); }).empty());

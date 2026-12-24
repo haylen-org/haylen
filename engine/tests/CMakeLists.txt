@@ -340,7 +340,6 @@ set(HAYLEN_TEST_SOURCES
   audio/BinauralTests.cpp
   audio/ContractEffectTests.cpp
   audio/DecodersTests.cpp
-  audio/EffectsServiceTests.cpp
   audio/FormattedOutputTests.cpp
   audio/FreeverbTests.cpp
   audio/HrtfFileTests.cpp
@@ -350,6 +349,7 @@ set(HAYLEN_TEST_SOURCES
   audio/OggPageIndexTests.cpp
   audio/PulledOutputTests.cpp
   audio/RemoteSoundTests.cpp
+  audio/SoundEffectsServiceTests.cpp
   audio/SoundGraphTests.cpp
   audio/SoundTests.cpp
   audio/SoundsServiceTests.cpp
