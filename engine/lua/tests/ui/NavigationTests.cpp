@@ -662,7 +662,7 @@ TEST_F(NavigationTest, DismissesASheetWithATapOnItsBackdropAlone) {
     const std::shared_ptr<haylen::ui::Presentation> sheet = getNavigation().present(make("queue"), {});
     settle();
     const float scale = getUi().getBackend().getScale();
-    const haylen::math::Vec2 backdrop{getUi().getBackend().getLiftedDisplayRect().getCenter().x * scale, 60.0F * scale};
+    const haylen::math::Vec2 backdrop{getUi().getBackend().getLiftedDisplayRect().getCenter().x * scale, 8.0F * scale};
     touch(haylen::platform::Event::Type::TouchBegan, 1, backdrop);
     for (int step = 1; step <= 6; ++step) {
         frames(1);

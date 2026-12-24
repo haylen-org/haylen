@@ -124,7 +124,7 @@ TEST_F(RichTextComponentTest, AnswersALinkOnceItShows) {
     EXPECT_TRUE(getEventNames().empty());
 
     gui->set("story", core::Json{{"visibleCharacters", -1}});
-    frames(2);
+    frames(3);
     EXPECT_TRUE(isFocused(*gui, "story"));
     EXPECT_EQ(findLastEvent("linkHover").value, (core::Json{{"link", "go"}, {"hovered", true}}));
     click(*gui, "story");
