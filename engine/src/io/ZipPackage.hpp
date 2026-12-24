@@ -31,7 +31,7 @@ class ZipPackage final : public Package {
     }
 
   private:
-    // The most bytes that deflate makes of one compressed byte.
+    // The most bytes that deflate makes of one compressed byte. Deflate is the only compression that the build of libzip reads, so it bounds every entry that is not stored.
     static constexpr std::uint64_t kMostDeflated = 1032;
 
     void checkEntries() const;
