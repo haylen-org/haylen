@@ -21,7 +21,7 @@ struct SplatData3D {
         Linear,
     };
 
-    // The axes that the splats of a file lie in: `RightUpBack` with `x` to the right, `y` up and `z` toward the viewer, which a camera of Haylen without a turn sees upright from the front, and `LeftUpFront` with `x` to the left and `z` away from the back, as glTF looks at a model, half a turn around `y` from the first.
+    // The axes that the splats of a file lie in: `RightUpBack` with `x` to the right, `y` up and `z` toward the viewer, which a camera of Haylen without a turn sees upright from the front, and `LeftUpFront` with `x` to the left and `z` away from the viewer, as glTF looks at a model, half a turn around `y` from the first.
     enum class Axes : std::uint8_t {
         RightUpBack,
         LeftUpFront,

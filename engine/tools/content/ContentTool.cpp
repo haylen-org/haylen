@@ -316,7 +316,7 @@ graphics3d::Features3D ContentTool::readFeatures(const std::filesystem::path& ap
     return section != config.sections.end() ? graphics3d::Features3D::readSection(section->second) : graphics3d::Features3D{};
 }
 
-// Writes the shader packages of 3D of an app from those of the SDK by the features of 3D that its `haylen.json` declares, or only measures them without "--output", and prints each package with the variants and the bytes it keeps, as JSON with "--json".
+// Writes the shader packages of 3D of an app from those of the SDK by the features of 3D that its `haylen.json` declares, or only measures them without `--output`, and prints each package with the variants and the bytes it keeps, as JSON with `--json`.
 void ContentTool::runShaders(common::CommandLine& arguments) {
     const std::filesystem::path app = arguments.takeOption("app");
     const std::filesystem::path sdk = arguments.takeOption("sdk");
@@ -347,7 +347,7 @@ void ContentTool::runShaders(common::CommandLine& arguments) {
     output << std::format("The shaders of 3D of the app take {} of {} bytes.\n", bytes, fullBytes);
 }
 
-// Prints whether an app draws in 3D and the features of the shaders of 3D that the features of its `haylen.json` leave out, which the compiler of its surface and raw shaders takes, as JSON with "--json".
+// Prints whether an app draws in 3D and the features of the shaders of 3D that the features of its `haylen.json` leave out, which the compiler of its surface and raw shaders takes, as JSON with `--json`.
 void ContentTool::runFeatures(common::CommandLine& arguments) {
     const std::filesystem::path app = arguments.takeOption("app");
     const bool json = arguments.takeFlag("json");
@@ -414,7 +414,7 @@ void ContentTool::runBootstrap(common::CommandLine& arguments) {
     output << "Wrote the bootstrap of \"" << store.getIdentifier() << "\" for the profile \"" << profile << "\" into \"" << file.generic_string() << "\".\n";
 }
 
-// The suffixes are a list joined by commas, such as ".tinyc,.wasm", of a dot followed by letters and digits, and never ".lua", whose modules turn into bytecode.
+// The suffixes are a list joined by commas, such as `.tinyc,.wasm`, of a dot followed by letters and digits, and never `.lua`, whose modules turn into bytecode.
 std::vector<std::string> ContentTool::readSuffixes(std::string_view list) {
     std::vector<std::string> suffixes;
     for (const auto part : std::views::split(list, ',')) {

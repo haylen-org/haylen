@@ -1,5 +1,4 @@
 # The content tool `haylen-content` builds, verifies, inspects, compares and publishes the protected releases of apps on the machine that builds them, with the format library of the engine, and writes the shader packages of 3D of apps from those of the SDK, and the tests link its library to check it.
-# The content tool writes the shader packages of apps by the features of the 3D renderer.
 if(NOT HAYLEN_PLUGIN_GRAPHICS3D)
   message(FATAL_ERROR "The content tool writes the shader packages of 3D, so it needs \"HAYLEN_PLUGIN_GRAPHICS3D\" on. Turn it on, or turn \"HAYLEN_BUILD_TOOLS\" and \"HAYLEN_BUILD_TESTS\" off.")
 endif()

@@ -52,7 +52,7 @@ class BakedSky final {
     [[nodiscard]] float getDensity(math::Vec3 direction) const noexcept;
 
   private:
-    // The columns of the panorama that every other sky becomes and the most that a panorama keeps, since the light that a surface gathers holds nothing finer.
+    // The columns of the panorama that the six faces of a cube become and the most that a panorama keeps, since the light that a surface gathers holds nothing finer.
     static constexpr int kFaceColumns = 512;
     static constexpr int kMaxColumns = 1024;
 

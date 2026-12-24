@@ -81,7 +81,7 @@ class SplatDrawer3D final {
     // What orders the clouds of the views of the frame.
     [[nodiscard]] SplatOrders3D::Sorts getSorts(graphics::FrameComposer& composer, core::JobSystem& jobs);
 
-    // Draws the splats of the order with the matrix and the tint of its instance in the pass that runs, and returns whether it did, `false` while the pipeline of the draw still compiles.
+    // Draws the splats of the order with the matrix and the tint of its instance in the pass that runs, and returns whether it did, `false` while the programs of the sort or the pipeline of the draw still compile.
     [[nodiscard]] bool draw(const SplatOrders3D::Entry& entry, const math::Mat4& model, math::Color tint, const Look& look, Part part, const Target& target);
 
     // Lays the layer over the view in the pass that runs, whose depth attachment has the format that the layer names.

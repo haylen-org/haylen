@@ -28,11 +28,11 @@ class CommandLine final {
     [[nodiscard]] std::optional<std::string> takeOptional(std::string_view name);
     [[nodiscard]] std::optional<std::uint64_t> takeOptionalNumber(std::string_view name);
     [[nodiscard]] std::optional<double> takeOptionalDecimal(std::string_view name);
-    // Reads an option of numbers apart by commas, such as `--levels 0.5,0.25`, or none without the option.
+    // Reads an option of numbers separated by commas, such as `--levels 0.5,0.25`, or none without the option.
     [[nodiscard]] std::vector<double> takeDecimals(std::string_view name);
-    // Reads an option of texts apart by commas, or none without the option.
+    // Reads an option of texts separated by commas, or none without the option.
     [[nodiscard]] std::vector<std::string> takeList(std::string_view name);
-    // Reads an option of names of an enum apart by commas, such as `--formats astc,none`, or none without the option.
+    // Reads an option of names of an enum separated by commas, such as `--formats astc,none`, or none without the option.
     template <typename Enum> [[nodiscard]] std::vector<Enum> takeNames(std::string_view name);
     [[nodiscard]] std::uint64_t takeNumber(std::string_view name);
     [[nodiscard]] bool takeFlag(std::string_view name);

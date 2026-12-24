@@ -93,7 +93,7 @@ LightmapBaker::Result LightmapBaker::bake(const Request& request) {
     return result;
 }
 
-// The images and the buffers that a ".gltf" file names lie beside it, so the output finds them only in the folder of the model.
+// The images and the buffers that a `.gltf` file names lie beside it, so the output finds them only in the folder of the model.
 void LightmapBaker::checkRequest(const Request& request) {
     const std::filesystem::path model(request.model);
     const std::filesystem::path output(request.output);

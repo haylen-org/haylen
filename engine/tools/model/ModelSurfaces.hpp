@@ -21,7 +21,7 @@
 
 namespace haylen::tools::model {
 
-// The model that an impostor shows: its meshes joined at rest into triangles, the sphere around them and what the materials of the file show at each point of them, read from their images.
+// The model that an impostor shows or that a bake of light lights: its meshes joined at rest into triangles, the sphere around them and what the materials of the file show at each point of them, read from their images.
 class ModelSurfaces final {
   public:
     struct Triangle {

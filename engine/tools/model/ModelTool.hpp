@@ -14,7 +14,7 @@
 
 namespace haylen::tools::model {
 
-// The command line of `haylen-model`, the host tool that the tooling runs from the desktop SDK to prepare the models and textures of apps with the format library of the engine: it prepares their glTF files for the devices that draw them, encodes their images into KTX2 textures, bakes the convex hulls of the colliders and the pieces of the breakable nodes of their glTF files, bakes the light of the scenes that they show into lightmaps, bakes the ground of those scenes into navigation meshes and bakes their clips into vertex animations for crowds. Every command writes the same bytes for the same inputs and options.
+// The command line of `haylen-model`, the host tool that the tooling runs from the desktop SDK to prepare the models and textures of apps with the format library of the engine: it prepares their glTF files for the devices that draw them, encodes their images into KTX2 textures, combines the meshes of their nodes, bakes the convex hulls of their colliders, the pieces of their breakable nodes and the impostors of their models, bakes the light of the scenes that they show into lightmaps and probes, bakes the ground of those scenes into navigation meshes and bakes their clips into vertex animations for crowds. Every command writes the same bytes for the same inputs and options.
 class ModelTool final {
   public:
     ModelTool(std::ostream& output, std::ostream& errors);

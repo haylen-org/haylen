@@ -21,7 +21,7 @@
 
 namespace haylen::tools::content {
 
-// The command line of `haylen-content`, the host tool that the tooling runs from the desktop SDK to create the keys of apps, to build, verify, inspect, compare, publish and compact their protected releases with the format library of the engine, and to tell the features of the shaders of 3D that an app leaves out. Every command of releases takes the key folder of the app it works on, and nothing it prints holds a key.
+// The command line of `haylen-content`, the host tool that the tooling runs from the desktop SDK to create the keys of apps, to build, verify, stage, inspect, compare, publish and compact their protected releases with the format library of the engine, to write the bootstrap that a release build compiles in and the shader packages of 3D of an app, and to tell the features of the shaders of 3D that an app leaves out. Every command of releases takes the key folder of the app it works on, and nothing it prints holds a key.
 class ContentTool final {
   public:
     ContentTool(std::ostream& output, std::ostream& errors);

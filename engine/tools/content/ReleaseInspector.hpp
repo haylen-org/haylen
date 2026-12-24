@@ -90,7 +90,7 @@ class ReleaseInspector final {
 
     [[nodiscard]] static Difference compare(const Domain& before, const Domain& after);
 
-    // The bytes the files hold together, and the bytes of their distinct chunks, whose difference deduplication saves.
+    // The bytes the files hold together, the bytes of their distinct chunks, whose difference deduplication saves, and the bytes that the stored records of those chunks take.
     [[nodiscard]] static std::uint64_t getFileBytes(const Domain& domain) noexcept;
     [[nodiscard]] static std::uint64_t getChunkBytes(const Domain& domain) noexcept;
     [[nodiscard]] static std::uint64_t getStoredBytes(const Domain& domain) noexcept;

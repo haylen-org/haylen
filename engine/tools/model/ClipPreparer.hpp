@@ -37,7 +37,7 @@ class ClipPreparer final {
         double end = 0.0;
     };
 
-    // What a preparation does to the animations, each part off by default. The type `ClipPreparation` of the type registry describes the numbers and the flag, and the clips and the tracks come beside them.
+    // What a preparation does to the animations, each part off by default. The type `ClipPreparation` of the type registry describes the numbers and the flags, and the clips and the tracks come beside them.
     struct Options {
         // The clips to cut, or none to keep the animations of the file whole.
         std::vector<Cut> clips;

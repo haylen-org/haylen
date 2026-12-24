@@ -49,7 +49,7 @@ class VertexAnimationBaker final {
     [[nodiscard]] static Result bake(const Request& request);
 
   private:
-    // Returns the path of the output in the content of the app, whose folders it makes.
+    // Returns the path of the output in the content of the app.
     [[nodiscard]] static std::filesystem::path placeOutput(const Request& request);
 };
 

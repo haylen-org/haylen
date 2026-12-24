@@ -56,7 +56,7 @@ std::vector<ImagePreparer::Image> ImagePreparer::prepare(GltfRepacker& repacker,
     return images;
 }
 
-// The maps of the layers of a material and of an image-based light reach the GPU packed from their pixels, a procedural graph paints from the pixels of the images it reads, a video starts from the pixels of the image of its texture, and the other maps of a surface reach the GPU as the textures they are.
+// The maps of the layers of a material, the lightmaps, the reflection probes and the image-based lights reach the GPU through their pixels, a procedural graph paints from the pixels of the images it reads, a video starts from the pixels of the image of its texture, and the other maps of a surface reach the GPU as the textures they are.
 void ImagePreparer::findUses() {
     for (const gltf::Material& material : document.materials) {
         addUse(material.baseColorTexture, &Uses::colors);

@@ -4,10 +4,10 @@
 
 namespace haylen::tools::model {
 
-// Runs the work of an encoder of textures on every processor of the machine, since the tool encodes on the machine that builds the app and nothing else waits for it.
+// Runs the work of an encoder of textures or of a bake on every processor of the machine that builds the app.
 class EncoderThreads final {
   public:
-    // The threads that an encoding runs on, at least one.
+    // The threads that the work runs on, at least one.
     [[nodiscard]] static unsigned getCount() noexcept;
 
     // Runs the work once on each of `count` threads with the index of its thread, waits for all of them and throws the first failure of a thread once every thread ended.

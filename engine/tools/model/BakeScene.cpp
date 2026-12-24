@@ -157,7 +157,7 @@ ModelSurfaces::Look BakeScene::getLook(const Hit& hit, float solidAngle) const {
     return surfaces.getLook({.triangle = hit.triangle, .shares = hit.shares, .front = hit.front, .samples = areas[hit.triangle] / footprint});
 }
 
-// The light fades with its distance, its cone and its profile as the shader of the surfaces of the engine fades it, so a light that bakes looks as it did before.
+// The light fades with its distance, its cone and its profile as the shader of the surfaces of the engine fades it, so a baked light looks as it does when the app draws it.
 std::optional<BakeScene::Reach> BakeScene::illuminate(const lighting3d::Light3D& light, math::Vec3 point, math::Vec3 normal, math::Vec2 numbers) {
     using Type = lighting3d::Light3D::Type;
     const math::Vec2 disk = LightSampling::fill(numbers);

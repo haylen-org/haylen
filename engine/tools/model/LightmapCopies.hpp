@@ -84,8 +84,10 @@ class LightmapCopies final {
     [[nodiscard]] bool readsSecondSet(std::size_t mesh) const;
     [[nodiscard]] std::vector<std::size_t> getMaterials(std::size_t mesh) const;
 
-    // The coordinates that the bake makes give the copy that shrinks the mesh most the texels that the density asks for, and return the size of its region with the scale of that copy.
+    // Gives the mesh new coordinates, in which the copy that shrinks it most takes the texels that the density asks for, and gives every copy the size of its region by its scale against that one.
     void unwrap(graphics3d::MeshData3D& mesh, std::size_t source, std::span<Node> users) const;
+
+    // Gives every copy the size of its region in the coordinates that the mesh has.
     void measure(const graphics3d::MeshData3D& mesh, std::size_t source, std::span<Node> users) const;
 
     // Whether the parts of the mesh lie too close in the texels of a measured copy.
