@@ -53,11 +53,13 @@ class ImportedModelsTest:
         return ImportedModels(self.tooling.context).update(layout)
 
     @staticmethod
-    def saved_meanwhile(conversion: ModelConversion, convert: Callable[..., list[Path]], model: Path, *arguments: object) -> list[Path]:
-        """A conversion while whose Blender runs the developer saves the model."""
+    def saved_meanwhile(conversion: ModelConversion, convert: Callable[..., list[Path]], model: Path, *arguments: object, saved: str) -> list[Path]:
+        """A conversion while whose Blender runs the developer saves a file beside the model, or the model itself, as it was."""
         named = convert(conversion, model, *arguments)
-        model.write_text("moved", encoding="utf-8")
-        model.write_text("rock", encoding="utf-8")
+        file = model.with_name(saved)
+        text = file.read_text(encoding="utf-8")
+        file.write_text("moved", encoding="utf-8")
+        file.write_text(text, encoding="utf-8")
         return named
 
     def test_the_package_carries_the_glb_file_of_a_model_of_the_app_and_of_a_plugin_in_place_of_it(self):
@@ -128,13 +130,14 @@ class ImportedModelsTest:
         assert PreparedRecord.read(PreparedRecord.file(layout.imported)) == {}
         assert "content/rock.mtl" in layout.files()
 
-    def test_a_model_that_is_saved_while_blender_reads_it_converts_again(self, monkeypatch):
-        source = self.file("rock.obj", "rock")
-        monkeypatch.setattr(ModelConversion, "convert", functools.partialmethod(ImportedModelsTest.saved_meanwhile, ModelConversion.convert))
+    @pytest.mark.parametrize("saved", ["rock.obj", "rock.mtl"])
+    def test_a_model_converts_again_when_it_or_a_file_it_names_was_saved_while_blender_read_it(self, monkeypatch, saved):
+        self.file("rock.obj", "rock\nnames rock.mtl")
+        self.file("rock.mtl", "gray")
+        monkeypatch.setattr(ModelConversion, "convert", functools.partialmethod(ImportedModelsTest.saved_meanwhile, ModelConversion.convert, saved=saved))
         assert self.update(self.layout()) == ["content/rock.obj"]
         monkeypatch.undo()
         monkeypatch.setattr(Repository, "APPS", self.tooling.folder / "apps")
-        assert source.read_text(encoding="utf-8") == "rock"
         assert self.update(self.layout()) == ["content/rock.obj"]
         assert self.update(self.layout()) == []
 

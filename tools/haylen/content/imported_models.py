@@ -95,14 +95,23 @@ class ImportedModels:
         output = ModelFormats.output(path)
         stamp = FileStamps.digest({path: source})
         with StagedFiles.folder(layout.imported) as folder:
+            started = folder.stat().st_mtime_ns
             staged = folder / Path(output).name
             named = self.conversion.convert(source, staged, scale, ModelMetadata(path=PackageLayout.asset_path(path)))
             reads = {str(file): PreparedAssets.file_digest(file) for file in named}
             StagedFiles.place(staged, layout.imported / output)
+            # The folder changes as the GLB file leaves it, so its time tells when the digests above were taken.
+            ended = folder.stat().st_mtime_ns
         self.context.terminal.success(f"Converted `{Repository.shown(source)}` into `{output}` of the package.")
-        # A model that was saved while Blender read it may not be the one that the GLB file holds, so it converts again.
+        # A model that was saved while Blender read it, or a file that it names, may not be the one that the GLB file holds, so it converts again.
+        reads |= {name: PreparedAssets.UNKNOWN for name in reads if ImportedModels.saved_between(Path(name), started, ended)}
         unchanged = FileStamps.digest({path: source}) == stamp
         return {"inputs": inputs if unchanged else PreparedAssets.UNKNOWN, "outputs": {output: PreparedAssets.file_digest(layout.imported / output)}, "replaces": [], "reads": reads}
+
+    @staticmethod
+    def saved_between(file: Path, started: int, ended: int) -> bool:
+        """Whether a file was saved between two times of the file system, in nanoseconds."""
+        return file.is_file() and started <= file.stat().st_mtime_ns <= ended
 
     @staticmethod
     def without_gone(record: Mapping[str, Mapping[str, object]], models: Collection[str], layout: PackageLayout) -> dict[str, Mapping[str, object]]:
