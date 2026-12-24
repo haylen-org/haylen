@@ -167,7 +167,7 @@ The `terrain3d` component of a node keeps such a surface for each tile by itself
 
 ## Physics and navigation
 
-The property `collider` of the component of a node keeps the colliders of the ground by itself. An app without the component makes the body: a terrain becomes the heightfield shape of 3D physics with the same triangles and holes, for a static body. It also adds its triangles to the geometry that a navigation mesh bakes from, in an area of its own when the app wants a cost for walking on it.
+The property `collider` of the component of a node keeps the colliders of the ground by itself. In an app that [removes 3D physics](../core/plugins.md#optional-built-in-plugins), the ground draws as before and collides with nothing. An app without the component makes the body: a terrain becomes the heightfield shape of 3D physics with the same triangles and holes, for a static body. It also adds its triangles to the geometry that a navigation mesh bakes from, in an area of its own when the app wants a cost for walking on it.
 
 ```lua
 local nodes = require('haylen.nodes')

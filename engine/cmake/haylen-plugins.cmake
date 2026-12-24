@@ -10,9 +10,9 @@ function(haylen_plugin_names id out_target out_option)
   set(${out_option} "HAYLEN_PLUGIN_${option}" PARENT_SCOPE)
 endfunction()
 
-# Adds the optional built-in plugin `id` with the class `CLASS` of the public header `HEADER`, whose static library compiles `SOURCES`, links the libraries of `LIBRARIES` and builds on the optional plugins of `NEEDS`, which the build holds before it. A plugin whose option is on while a plugin it needs is off stops the configuration with both options.
+# Adds the optional built-in plugin `id` with the class `CLASS` of the public header `HEADER`, whose static library compiles `SOURCES`, links the libraries of `LIBRARIES` and builds on the optional plugins of `NEEDS`, without which it does not run. The optional plugins of `CALLS` are the ones whose code it calls only while the app keeps them, so an app that removes one of them keeps the plugin. The build holds the plugins of both lists before it, and a plugin whose option is on while one of them is off stops the configuration with both options.
 function(haylen_add_plugin id)
-  cmake_parse_arguments(PARSE_ARGV 1 plugin "" "CLASS;HEADER" "NEEDS;SOURCES;LIBRARIES")
+  cmake_parse_arguments(PARSE_ARGV 1 plugin "" "CLASS;HEADER" "NEEDS;CALLS;SOURCES;LIBRARIES")
   haylen_plugin_names("${id}" target option)
   option(${option} "Build the optional built-in plugin ${id}, which the program of an app links only while its haylen.json keeps the plugin, or adds one that is off by default." ON)
   set_property(GLOBAL APPEND PROPERTY HAYLEN_PLUGIN_OPTIONS "${option}")
@@ -21,7 +21,7 @@ function(haylen_add_plugin id)
   endif()
 
   set(needed)
-  foreach(need IN LISTS plugin_NEEDS)
+  foreach(need IN LISTS plugin_NEEDS plugin_CALLS)
     haylen_plugin_names("${need}" need_target need_option)
     if(NOT ${need_option})
       message(FATAL_ERROR "The plugin \"${id}\" builds on the plugin \"${need}\", whose option \"${need_option}\" is off. Turn \"${need_option}\" on, or turn \"${option}\" off.")

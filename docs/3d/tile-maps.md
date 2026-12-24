@@ -73,7 +73,7 @@ end
 
 The component draws all copies of a tile within 16 cells on a side at once, so a level of thousands of tiles costs a few draws, and it skips the parts that the camera does not see.
 
-The tiles that have a collider collide in the physics world of the node, and a tile without one makes no body. The tiles of each part of 16 cells that share a friction and a restitution are one static body, so a ball rolls over their joints without a bump. A contact therefore names the body of that part and not the tile. To learn which tile something hit, ask the map for the cell a little behind the point of the contact:
+The tiles that have a collider collide in the physics world of the node, and a tile without one makes no body. In an app that [removes 3D physics](../core/plugins.md#optional-built-in-plugins), the map draws as before and collides with nothing. The tiles of each part of 16 cells that share a friction and a restitution are one static body, so a ball rolls over their joints without a bump. A contact therefore names the body of that part and not the tile. To learn which tile something hit, ask the map for the cell a little behind the point of the contact:
 
 ```lua
 local hit = physicsWorld:raycast(ray)

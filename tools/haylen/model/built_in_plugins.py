@@ -6,7 +6,7 @@ from haylen.model.app_manifest import AppManifest
 
 
 class BuiltInPlugins:
-    """The optional built-in plugins of the engine, which every SDK that `haylen sdk build` makes holds, each a static library of its own in the build of the engine. The program of an app links the ones that the `remove` of the `engine` section of its `haylen.json` keeps, and one that is off by default only when the `add` of the section names it, with the Lua modules of those plugins when the app runs Lua, so the code of a removed plugin and of the libraries it brings, such as Box2D, Jolt Physics or Recast, never reaches the app. A removal takes the optional plugins that build on the plugin along, as the engine does."""
+    """The optional built-in plugins of the engine, which every SDK that `haylen sdk build` makes holds, each a static library of its own in the build of the engine. The program of an app links the ones that the `remove` of the `engine` section of its `haylen.json` keeps, and one that is off by default only when the `add` of the section names it, with the Lua modules of those plugins when the app runs Lua, so a removed plugin and the libraries it brings, such as Box2D, Jolt Physics or Recast, never reach the app. A removal takes the optional plugins that build on the plugin along, as the engine does."""
 
     @dataclass(frozen=True)
     class Module:
@@ -18,7 +18,7 @@ class BuiltInPlugins:
 
     @dataclass(frozen=True)
     class Plugin:
-        """An optional plugin, with its class, the public header that declares it, the optional plugins whose code it builds on, its Lua modules and whether it stays off until the app adds it."""
+        """An optional plugin, with its class, the public header that declares it, the optional plugins that it does not run without, its Lua modules and whether it stays off until the app adds it."""
 
         id: str
         cpp_class: str
@@ -101,7 +101,7 @@ class BuiltInPlugins:
             "haylen.navigation3d",
             "haylen::navigation3d::Navigation3DPlugin",
             "haylen/3d/navigation/Navigation3DPlugin.hpp",
-            ("haylen.graphics3d", "haylen.physics3d"),
+            (),
             (Module("haylen.navigation3d", "haylen::lua::modules::Navigation3DModule", "haylen/lua/modules/Navigation3DModule.hpp"),),
         ),
         Plugin("haylen.navigation3d.recast", "haylen::navigation3d::recast::Recast3DPlugin", "haylen/3d/navigation/recast/Recast3DPlugin.hpp", ("haylen.navigation3d",), ()),
@@ -109,7 +109,7 @@ class BuiltInPlugins:
             "haylen.terrain3d",
             "haylen::terrain3d::Terrain3DPlugin",
             "haylen/3d/terrain/Terrain3DPlugin.hpp",
-            ("haylen.navigation3d",),
+            ("haylen.graphics3d",),
             (Module("haylen.terrain3d", "haylen::lua::modules::Terrain3DModule", "haylen/lua/modules/Terrain3DModule.hpp"),),
         ),
         Plugin("haylen.audio.miniaudio", "haylen::audio::MiniaudioPlugin", "haylen/audio/MiniaudioPlugin.hpp", (), ()),

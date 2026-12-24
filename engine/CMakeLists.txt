@@ -2195,7 +2195,7 @@ haylen_add_plugin(haylen.particles3d CLASS haylen::particles3d::Particles3DPlugi
     src/3d/particles/System3D.cpp
     src/3d/particles/Trail3D.cpp
     src/3d/particles/VectorField3D.cpp)
-haylen_add_plugin(haylen.navigation3d CLASS haylen::navigation3d::Navigation3DPlugin HEADER haylen/3d/navigation/Navigation3DPlugin.hpp NEEDS haylen.graphics3d haylen.physics3d SOURCES
+haylen_add_plugin(haylen.navigation3d CLASS haylen::navigation3d::Navigation3DPlugin HEADER haylen/3d/navigation/Navigation3DPlugin.hpp SOURCES
     src/3d/navigation/Agent3D.cpp
     src/3d/navigation/AgentComponent3D.cpp
     src/3d/navigation/Backend3D.cpp
@@ -2247,8 +2247,8 @@ haylen_add_plugin(haylen.navigation3d.recast CLASS haylen::navigation3d::recast:
     src/3d/navigation/recast/TileGrid.cpp
     src/3d/navigation/recast/TileIndex.cpp
 )
-# The terrains bake navigation meshes and colliders and draw through the 3D renderer.
-haylen_add_plugin(haylen.terrain3d CLASS haylen::terrain3d::Terrain3DPlugin HEADER haylen/3d/terrain/Terrain3DPlugin.hpp NEEDS haylen.navigation3d SOURCES
+# The terrains draw through the 3D renderer and give their ground to the physics and the navigation meshes of an app that keeps them.
+haylen_add_plugin(haylen.terrain3d CLASS haylen::terrain3d::Terrain3DPlugin HEADER haylen/3d/terrain/Terrain3DPlugin.hpp NEEDS haylen.graphics3d CALLS haylen.physics3d haylen.navigation3d SOURCES
     src/3d/terrain/Terrain3D.cpp
     src/3d/terrain/Terrain3DPlugin.cpp
     src/3d/terrain/TerrainChunks3D.cpp
