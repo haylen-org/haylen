@@ -65,7 +65,6 @@ class AudioRouteCheck {
         }
 
         session.step("hands the destination the channels of the output", (await session.evaluate(AudioRouteCheck.kDestinationChannels, { awaitPromise: true, seconds: 10 })) === 6);
-        session.step("tells no route change for the first speakers", !session.log.some((line) => line.includes(AudioRouteCheck.kRouteChanged)));
         for (const [name, speakers, kind] of AudioRouteCheck.kSteps) {
             const since = session.log.length;
             await session.evaluate(`window.haylenSpeakers = ${speakers}; navigator.mediaDevices.dispatchEvent(new Event("devicechange"));`);
@@ -75,6 +74,11 @@ class AudioRouteCheck {
 
             if (kind !== null && !(await session.stepOnLine(`${name} in its layout`, `The audio route check plays in ${kind}.`, { since }))) {
                 break;
+            }
+
+            // The app hears the changes in their order, so a change for the speakers that the page had at first would lie before the first change of the person.
+            if (speakers === AudioRouteCheck.kSteps[0][1]) {
+                session.step("tells no route change for the first speakers", session.log.filter((line) => line.includes(AudioRouteCheck.kRouteChanged)).length === 1);
             }
         }
 

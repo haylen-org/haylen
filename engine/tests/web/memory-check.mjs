@@ -46,15 +46,20 @@ class MemoryCheck {
         await session.send("Runtime.runIfWaitingForDebugger", {}, sessionId);
     }
 
-    // The memory of WebAssembly only grows, so its size four times a second gives its peak.
+    async measureWasm() {
+        const memory = await this.session.evaluate("typeof HEAPU8 === 'undefined' ? 0 : HEAPU8.length");
+        this.result.peakWasmBytes = Math.max(this.result.peakWasmBytes, memory ?? 0);
+    }
+
+    // The memory of WebAssembly only grows, so its size once the check ends is its peak, which the sizes before it give for a page that stops answering.
     async measure(seconds) {
         const session = this.session;
         const deadline = Date.now() + seconds * 1000;
         while (!this.result.finished && !session.failure && Date.now() < deadline) {
-            const memory = await session.evaluate("typeof HEAPU8 === 'undefined' ? 0 : HEAPU8.length");
-            this.result.peakWasmBytes = Math.max(this.result.peakWasmBytes, memory ?? 0);
+            await this.measureWasm();
             await DevtoolsSession.pause(250);
         }
+        await this.measureWasm();
 
         // The page may log that the download ended before the debugging protocol reports the end of its last requests, so the received bytes count once no request runs.
         const settled = Date.now() + 10000;

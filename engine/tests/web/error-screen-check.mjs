@@ -1,4 +1,4 @@
-// Opens the page of the error screen check in a headless browser over its debugging protocol, stops the app with an error, copies the report of the error screen and restarts the app from it, then prints what happened as JSON. The page address names the graphics API with `?graphicsApi=`, which the app must draw through, since a restart makes a new GPU device. With "granted" the browser lets the page write the clipboard, and the check expects the app drawn on, without a loss of its device, after the page draws into a canvas of its own, the report on the clipboard, and the app drawn again after the key R and after a click on the restart button. With "refused" the browser refuses every write, with "missing" it has no clipboard API and with "insecure" the page is no secure context, as a page served over plain http from another machine is, and the check expects a warning in the log of the page that says why, an untouched clipboard and the app drawn again after the key R. With "tapped" the browser starts a write only inside the handler of an input of the person, as Safari does, and the check expects the report on the clipboard once a finger lifts from the copy button and not before. With "unknownApi" the address names a graphics API that the engine does not know, and the check expects its reason in the log of the page and in the failure that the page shows, and no exception.
+// Opens the page of the error screen check in a headless browser over its debugging protocol, stops the app with an error, copies the report of the error screen and restarts the app from it, then prints what happened as JSON. The page address names the graphics API with `?graphicsApi=`, which the app must draw through, since a restart makes a new GPU device. With "granted" the browser lets the page write the clipboard, and the check expects the app drawn on, without a loss of its device, after the page draws into a canvas of its own, the report on the clipboard, and the app drawn again after the key R and after a click on the restart button. With "refused" the browser refuses every write, with "missing" it has no clipboard API and with "insecure" the page is no secure context, as a page served over plain http from another machine is, and the check expects a warning in the log of the page that says why, an untouched clipboard and the app drawn again after the key R. With "tapped" the browser starts a write only inside the handler of an input of the person, as Safari does, a link stops the app, and the check expects the report on the clipboard once a finger lifts from the copy button and not before. With "unknownApi" the address names a graphics API that the engine does not know, and the check expects its reason in the log of the page and in the failure that the page shows, and no exception.
 // Run it with Node: `node error-screen-check.mjs <debugging port> <page address> <granted|refused|missing|insecure|tapped|unknownApi>`.
 import { DevtoolsSession } from "./support/devtools-session.mjs";
 import { Screenshot } from "./support/screenshot.mjs";
@@ -38,8 +38,9 @@ class ErrorScreenCheck {
         missing: "because this browser offers pages no clipboard",
         insecure: "only to pages served over https or from localhost, and this page comes from",
     };
-    // Chrome keeps the input of the person active for 5 seconds, so the tap waits that long after the key that stopped the app, whose reservation of a write then no longer counts.
-    static kActivationMilliseconds = 5500;
+    // The link that stops the app without an input of the person, so the tap on the copy button is the first one that the browser counts.
+    static kStopLink = "haylen-error-screen:stop";
+    static kReadBack = "The error screen check read a texture back from the GPU.";
 
     constructor(session, mode, api) {
         this.session = session;
@@ -111,19 +112,27 @@ class ErrorScreenCheck {
             context.drawImage(image, 0, 0);
             return context.getImageData(0, 0, 1, 1).data.length;
         })()`, { awaitPromise: true });
-        // The device of the app is never lost, neither while the page starts nor once it drew into its canvas.
-        const lost = await session.waitForLine("stopped working", { seconds: 3, since: 0 });
-        return session.step(name, !lost && (await this.shows(ErrorScreenCheck.kMagenta)));
+        // The GPU answers in order, so a device that the canvas took from the app is lost before the read that the app asks for after it arrives. The device is never lost, neither while the page starts nor once it drew into its canvas.
+        const since = session.log.length;
+        await session.pressLetter("g");
+        const read = await session.waitForLine(ErrorScreenCheck.kReadBack, { since });
+        const lost = session.log.some((line) => line.includes("stopped working"));
+        return session.step(name, read && !lost && (await this.shows(ErrorScreenCheck.kMagenta)));
     }
 
     clipboard() {
         return this.session.evaluate("navigator.clipboard ? navigator.clipboard.readText() : ''", { awaitPromise: true });
     }
 
-    // The app stops once E is pressed, and the error screen replaces its magenta.
+    // The app stops once E is pressed or a link asks for it, and the error screen replaces its magenta.
     async stop(name) {
         const since = this.session.log.length;
-        await this.session.pressKey("e", "KeyE", 69);
+        if (this.mode === "tapped") {
+            await this.session.evaluate(`Module.haylen.openLink("${ErrorScreenCheck.kStopLink}")`);
+        } else {
+            await this.session.pressKey("e", "KeyE", 69);
+        }
+
         return this.session.step(name, (await this.session.waitForLine("The error screen check stops the app.", { since })) && (await this.shows(ErrorScreenCheck.kErrorBackground)));
     }
 
@@ -160,7 +169,6 @@ class ErrorScreenCheck {
     // A browser counts the lift of a finger as the input of the person, never its touch, so the copy waits for the finger to lift from its button.
     async followTapped() {
         const session = this.session;
-        await DevtoolsSession.pause(ErrorScreenCheck.kActivationMilliseconds);
         const button = await this.findButton(0);
         if (!session.step("found the copy button", button !== null)) {
             return;

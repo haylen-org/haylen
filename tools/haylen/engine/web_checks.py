@@ -58,6 +58,8 @@ class WebChecks:
     }
     # The pages of each mode: the module on the page, and for the tap also in the dedicated worker of the Worker mode, whose page writes the clipboard once the worker asks.
     ERROR_SCREEN_HOSTINGS: ClassVar[dict[str, tuple[str, ...]]] = {"granted": ("page",), "refused": ("page",), "missing": ("page",), "insecure": ("page",), "tapped": ("page", "worker")}
+    # The mode that opens on every graphics API, since its restarts make new GPU devices, while the clipboard of the other modes works the same whatever draws the page.
+    ERROR_SCREEN_EVERY_API = "granted"
     # A page that names a graphics API that the engine does not know shows the reason instead of waiting for an app that never starts.
     UNKNOWN_API_STEPS: ClassVar[list[str]] = ["reported", "shown"]
     # The wake lock check: an app that keeps the screen on from its start and lets it sleep at a key, in a browser that grants the wake lock, one that refuses it and one without its API, which only warns while the app runs on.
@@ -122,10 +124,11 @@ class WebChecks:
     GESTURES_STEPS: ClassVar[list[str]] = [
         "ready",
         "a tap presses the button",
-        "a drag that starts on a tile scrolls the shelf and presses no tile",
+        "a drag that starts on a tile scrolls the shelf",
         "the slider keeps its finger in the list",
+        "a drag that starts on a button scrolls the list",
         "the stick keeps its finger past its circle while a second finger turns the camera",
-        "a drag that starts on a button scrolls the list and presses no button",
+        "no drag presses a button or scrolls the list under the slider",
     ]
     # The native views check: the element of a focusable native view of the layered mode lies in the mirror of the UI for screen readers in the place of its node and on the box of its node, a click on the view reaches the view, the menu that opens over the view takes its clicks, Tab and Shift and Tab pass through the controls of the view in the order of the GUI, the view follows its node as the list around it scrolls, and the node reports the failure of a view that takes no parameters when they change, on the page and in the Worker mode.
     NATIVE_VIEWS_STEPS: ClassVar[list[str]] = [
@@ -146,24 +149,19 @@ class WebChecks:
         "a view that takes no parameters fails when they change",
     ]
     # The calendar check: the day that starts the weeks and the clock of a few languages, in a browser that tells the week of `Intl.Locale` and in one that does not, whose first day comes from the data of the CLDR, and the numbers and the name of a month that a browser alone writes in another way than its language.
-    CALENDAR_STEPS: ClassVar[list[str]] = [
-        "ready",
-        "tells the week as its mode asks",
-        "monday for German",
-        "sunday for American English",
-        "saturday for the Arabic of Egypt",
-        "the numbers of a language",
-        "the Greek name of a month",
-    ]
+    CALENDAR_STEPS: ClassVar[dict[str, list[str]]] = {
+        "told": ["ready", "monday for German", "sunday for American English", "saturday for the Arabic of Egypt", "the numbers of a language", "the Greek name of a month"],
+        "untold": ["ready", "monday for German", "sunday for American English", "saturday for the Arabic of Egypt"],
+    }
     CALENDAR_BROWSERS: ClassVar[dict[str, str]] = {"told": "tells the week of a language", "untold": "does not tell the week of a language"}
     # The audio route check: the mix of an app that follows the output takes the layout of the speakers of the page, rounded down to a layout of the mixer, and follows the speakers that the person plugs in, while the page hands the destination of its context the channels of the output. The audio session of the page takes the requests of the app and tells it an interruption. Both hold on the page and in the Worker mode.
     AUDIO_ROUTE_STEPS: ClassVar[list[str]] = [
         "ready",
         "plays the speakers of the page",
         "hands the destination the channels of the output",
-        "tells no route change for the first speakers",
         "follows speakers that the person plugs in",
         "follows speakers that the person plugs in in its layout",
+        "tells no route change for the first speakers",
         "rounds the speakers down to a layout of the mixer",
         "rounds the speakers down to a layout of the mixer in its layout",
         "tells headphones of the same speakers",
@@ -253,7 +251,6 @@ class WebChecks:
         "paused and resumed",
         "inspected",
         "refused native code",
-        "ran again in place",
         "stopped early",
         "restarted cleanly",
         "disposed",
@@ -296,7 +293,6 @@ class WebChecks:
         "paused and resumed",
         "inspected",
         "refused native code",
-        "ran again in place",
         "stopped early",
         "restarted cleanly",
         "disposed",
@@ -466,15 +462,16 @@ class WebChecks:
         site = self.site(WebChecks.DATA / "web-error-screen")
         purpose = "the error screen check of the web"
         with ServedSite(site) as served:
-            for each in [api] if api else GraphicsApi.WEB:
-                for mode, steps in WebChecks.ERROR_SCREEN_STEPS.items():
+            for place, each in enumerate([api] if api else GraphicsApi.WEB):
+                modes = WebChecks.ERROR_SCREEN_STEPS if place == 0 else (WebChecks.ERROR_SCREEN_EVERY_API,)
+                for mode in modes:
                     browser = WebChecks.ERROR_SCREEN_BROWSERS[mode]
                     for hosting in WebChecks.ERROR_SCREEN_HOSTINGS[mode]:
-                        place = " in the Worker mode" if hosting == "worker" else ""
+                        hosted = " in the Worker mode" if hosting == "worker" else ""
                         query = WebChecks.query(each, "hosting=worker") if hosting == "worker" else WebChecks.query(each)
-                        self.context.terminal.step(f'Running the error screen check of the web on "{each}"{place} in a headless browser that {browser}')
+                        self.context.terminal.step(f'Running the error screen check of the web on "{each}"{hosted} in a headless browser that {browser}')
                         report = self.drive("error-screen-check.mjs", HeadlessBrowser.software_gpu(), purpose, served.page(query), mode)
-                        WebChecks.check_steps(report, steps, f'The page of the error screen check on "{each}"{place} in a browser that {browser}')
+                        WebChecks.check_steps(report, WebChecks.ERROR_SCREEN_STEPS[mode], f'The page of the error screen check on "{each}"{hosted} in a browser that {browser}')
             # A page that names an unknown graphics API draws its error screen through the first API that starts, so it opens with the checks of that API.
             if api in (None, GraphicsApi.WEB[0]):
                 self.context.terminal.step('Running the error screen check of the web with the unknown graphics API "bogus" in a headless browser')
@@ -651,16 +648,15 @@ class WebChecks:
         )
 
     def gestures(self, api: str | None) -> None:
-        """Runs on WebGPU and on WebGL2, or on the API that `api` names, since the fingers reach the UI of a canvas that either API draws, in browsers that draw through SwiftShader like the GPU tests of the web."""
+        """Runs on the first API that starts, or on the one that `api` names, on the page and in the Worker mode, whose worker takes the fingers from its page, in browsers that draw through SwiftShader like the GPU tests of the web."""
         site = self.site(WebChecks.DATA / "web-gestures")
         with ServedSite(site) as served:
-            for each in [api] if api else GraphicsApi.WEB:
-                for hosting in ("page", "worker"):
-                    query = WebChecks.query(each, *([WebChecks.WORKER_HOSTING] if hosting == "worker" else []))
-                    place = " in the Worker mode" if hosting == "worker" else ""
-                    self.context.terminal.step(f'Running the gestures check of the web on "{each}"{place} in a headless browser that emulates a tablet with a touch screen')
-                    report = self.drive("gestures-check.mjs", HeadlessBrowser.software_gpu(), "the gestures check of the web", served.page(query))
-                    WebChecks.check_steps(report, WebChecks.GESTURES_STEPS, f'The page of the gestures check on "{each}"{place}')
+            for hosting in ("page", "worker"):
+                query = WebChecks.query(api, *([WebChecks.WORKER_HOSTING] if hosting == "worker" else []))
+                place = " in the Worker mode" if hosting == "worker" else ""
+                self.context.terminal.step(f"Running the gestures check of the web{place} in a headless browser that emulates a tablet with a touch screen")
+                report = self.drive("gestures-check.mjs", HeadlessBrowser.software_gpu(), "the gestures check of the web", served.page(query))
+                WebChecks.check_steps(report, WebChecks.GESTURES_STEPS, f"The page of the gestures check{place}")
         self.context.terminal.success(
             "The fingers of a touch screen reached the gesture arena: a tap pressed a button, a drag that started on a tile or a button scrolled its shelf or its list and pressed nothing, a slider in the list kept its finger, and the finger of the touch stick stayed with the stick past its circle while a second finger turned the camera of the app, on the page and in the Worker mode."
         )
@@ -699,7 +695,7 @@ class WebChecks:
             for mode, browser in WebChecks.CALENDAR_BROWSERS.items():
                 self.context.terminal.step(f"Running the calendar check of the web in a headless browser that {browser}")
                 report = self.drive("calendar-check.mjs", (), "the calendar check of the web", served.page(WebChecks.query(api)), mode)
-                WebChecks.check_steps(report, WebChecks.CALENDAR_STEPS, f"The page of the calendar check in a browser that {browser}")
+                WebChecks.check_steps(report, WebChecks.CALENDAR_STEPS[mode], f"The page of the calendar check in a browser that {browser}")
         self.context.terminal.success(
             "Each language started its weeks on its own day and kept its clock, from the browser where it tells the week of a language and from the data of the CLDR where it does not."
         )

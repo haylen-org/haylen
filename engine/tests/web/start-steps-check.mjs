@@ -15,6 +15,8 @@ class StartStepsCheck {
     static kEnded = "The start of the app no longer waits for ";
     static kEngine = "The runtime started the engine, which opens the graphics device of the app.";
     static kConfigurationFailure = "The app configuration could not be loaded.";
+    // How long the page of a download that never ends gets to name a later step, which it must not.
+    static kQuietMilliseconds = 1000;
     static kHeld = { heldRuntime: "*haylen.wasm*", failedConfiguration: "*config.json*" };
 
     constructor(session, mode) {
@@ -49,6 +51,7 @@ class StartStepsCheck {
         if (this.mode === "heldRuntime") {
             const download = loaderSteps[3];
             if (await session.stepOnLine("named the download", download, { since: 0, seconds: 30 })) {
+                await DevtoolsSession.pause(StartStepsCheck.kQuietMilliseconds);
                 session.step("stopped at the download", JSON.stringify(this.steps()) === JSON.stringify(loaderSteps.slice(0, 4)));
             }
             return;
