@@ -146,6 +146,11 @@ float Context::growWithText(Theme::Metric role, float value) const noexcept {
     return line ? value + getLineGrowth(*line) : value;
 }
 
+float Context::getWidthGrowth() const noexcept {
+    const float base = getBaseFontSize(Theme::Font::Body);
+    return getTextScale() == 1.0F || base <= 0.0F ? 1.0F : std::max(1.0F, getFontSize(Theme::Font::Body) / base);
+}
+
 float Context::getLineGrowth(Theme::Font role) const noexcept {
     return getTextScale() == 1.0F ? 0.0F : std::max(0.0F, getFontSize(role) - getBaseFontSize(role)) * kLineShare;
 }

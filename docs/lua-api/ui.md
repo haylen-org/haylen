@@ -1776,7 +1776,7 @@ ui.mount(ui.tree{
 
 #### ui.table(properties)
 
-A table shows rows of cells under a header. Columns with a `width` keep it, and the other columns share the rest. Pressing a row selects it and reports `select`, with the row id as `item`.
+A table shows rows of cells under a header. Columns with a `width` keep it, and the other columns share the rest, each one no narrower than its title. Columns that do not fit the table, such as at a large text scale, scroll sideways under a sideways wheel, the trackpad, a finger and the left and right keys on a row, and fade along the edges past which they continue. Pressing a row selects it and reports `select`, with the row id as `item`.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -1789,7 +1789,7 @@ A column is a table with these keys.
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `text` | text | none | The header text. |
-| `width` | number from 0 to 10000 | shared | A fixed width for the column. |
+| `width` | number from 0 to 10000 | shared | A fixed width for the column, which grows with the text scale as the body text does. |
 | `align` | string | `'start'` | The value `'start'`, `'center'` or `'end'` for the header and the cells. |
 
 A row is a table with a unique `id` string and a `cells` list of texts, at most one per column. A row with fewer cells leaves its last columns empty. The table checks its rows and columns, and keeps what it had when they are wrong:
@@ -1985,8 +1985,8 @@ A column is a table with these keys.
 | --- | --- | --- | --- |
 | `key` | string | required | The field of each item that the column shows, unique in the grid. Keys that start with `#` belong to the engine. |
 | `text` | text | none | The title. |
-| `width` | number from 0 to 10000 | shared | A fixed width for the column. |
-| `minWidth` | number from 0 to 10000 | `0` | The narrowest that sharing the rest makes the column. |
+| `width` | number from 0 to 10000 | shared | A fixed width for the column, which grows with the text scale as the body text does. |
+| `minWidth` | number from 0 to 10000 | `0` | The narrowest that sharing the rest makes the column, which grows with the text scale as the body text does. A column without a `width` is never narrower than its title with the arrow of the sort. |
 | `align` | string | `'start'`, or `'end'` for a number column | The value `'start'`, `'center'` or `'end'` for the title and the cells. |
 | `pin` | string | `'none'` | The value `'start'` keeps the column at the start of every row while the others scroll sideways. A pinned column needs a `width`. |
 | `resizable` | boolean | `true` | Lets a drag of the end of the title resize the column. |
@@ -2131,7 +2131,7 @@ The timeline takes the focus as a whole. Up and down pick the clips and keys of 
 | `time` | number | `0` | The time of the playhead, within the duration. The person moves it afterwards, and tweens animate it. |
 | `zoom` | number from 1 to 1000 | `1` | How many times longer than the timeline its lanes are. |
 | `snap` | number | `0` | The step in seconds that every move snaps to, or `0` for none. |
-| `labelWidth` | number from 0 to 2000 | `120` | The width of the labels of the tracks. |
+| `labelWidth` | number from 0 to 2000 | `120` | The width of the labels of the tracks, which grows with the text scale while the lanes keep half of the timeline. |
 | `text` | text | none | What the timeline shows, which screen readers read. |
 
 Its part `ruler` styles the band of the ruler. A track is a table with an `id` unique in the timeline, a `text` for its label and lists of `clips` and `keys`. A clip is a table with an `id`, a `start` and a `length` in seconds, and an optional `text` and `color`, and a key is a table with an `id`, a `time` in seconds and an optional `text`. The ids of the clips and keys are unique in the timeline.

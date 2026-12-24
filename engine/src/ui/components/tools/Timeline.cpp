@@ -276,9 +276,10 @@ math::Rect2D Timeline::getRuler(Context& context, const math::Rect2D& bounds) co
     return {lanes.x, bounds.y, lanes.width, getRowHeight(context) * 0.75F};
 }
 
-// The labels of the tracks take the side the UI starts on, and the lanes the rest below the ruler.
+// The labels of the tracks take the side the UI starts on, and the lanes the rest below the ruler. The labels grow with the text scale as long as the lanes keep half the width.
 math::Rect2D Timeline::getLanes(Context& context, const math::Rect2D& bounds) const {
-    const float labels = std::min(labelWidth, bounds.width);
+    const float grown = std::min(labelWidth * context.getWidthGrowth(), bounds.width * 0.5F);
+    const float labels = std::min(std::max(labelWidth, grown), bounds.width);
     const float top = getRowHeight(context) * 0.75F;
     const math::Rect2D lanes{bounds.x + labels, bounds.y + top, bounds.width - labels, std::max(0.0F, bounds.height - top)};
     return context.mirror(lanes, bounds);

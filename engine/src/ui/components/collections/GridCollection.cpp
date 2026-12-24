@@ -132,7 +132,12 @@ GestureInterest GridCollection::getGestureInterest(const PointerEvent& down) con
     return interest;
 }
 
+// The widths of the columns follow the text before the rows measure, so the cells and the titles take them in the same frame.
 math::Vec2 GridCollection::measureContent(LayoutContext& layoutPass, const Constraints& constraints) {
+    if (columns.followText(layoutPass.getContext())) {
+        setTypes(columns.buildTypes(indents));
+    }
+
     const math::Vec2 shown = Collection::measureContent(layoutPass, constraints);
     return {shown.x, shown.y + columns.getHeaderHeight(layoutPass.getContext())};
 }

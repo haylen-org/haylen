@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -56,6 +57,9 @@ class GridColumns final {
         Type type = Type::Text;
         bool editable = false;
         std::vector<std::string> options{};
+
+        // The width that the title and the arrow of a sorted column take, which a column without a width of the app is never narrower than.
+        float titleWidth = 0.0F;
     };
 
     // The field of an item of a tree table that holds the room before its first column, which no item of the app names, since the names that start with `#` belong to the engine.
@@ -75,6 +79,9 @@ class GridColumns final {
     void read(PropertyReader& reader, std::string_view name, Invalidation what);
     [[nodiscard]] core::Json write() const;
 
+    // Measures the titles and takes the growth of the text scale, which the widths in units grow by, and returns whether the columns changed their widths.
+    [[nodiscard]] bool followText(Context& context);
+
     // Returns the types of the collection: the one type `row`, an interactive row whose cells show the values of the columns, with the room of `kIndentField` before the first column when the rows are indented.
     [[nodiscard]] core::Json buildTypes(bool indented) const;
 
@@ -87,7 +94,7 @@ class GridColumns final {
     [[nodiscard]] std::optional<std::size_t> find(std::string_view key) const noexcept;
     [[nodiscard]] bool hasFilters() const noexcept;
 
-    // Gives a column the width that the person dragged it to, within its least width and the most a column takes.
+    // Gives a column the width that the person dragged it to on the screen, within its least width and the most a column takes, which it keeps in the units of the app, so the width is the same at every text scale.
     void resize(std::size_t column, float width);
     [[nodiscard]] float getLeastWidth(std::size_t column) const noexcept;
 
@@ -109,6 +116,9 @@ class GridColumns final {
 
     // Returns how far the body of rows as wide as the area scrolls sideways, which is 0 while its columns fit it.
     [[nodiscard]] float getScrollRange(float width) const noexcept;
+
+    // Returns the equal share of a room that each column that shares it takes, where a column whose minimum is above the share keeps the minimum and leaves less for the others.
+    [[nodiscard]] static float shareRoom(float room, std::span<const float> minimums) noexcept;
 
     [[nodiscard]] static float getTitleHeight(Context& context);
     [[nodiscard]] static float getFilterHeight(Context& context);
@@ -134,18 +144,28 @@ class GridColumns final {
     void arrange();
     [[nodiscard]] float getSharedExtra(float width) const noexcept;
     [[nodiscard]] float getWidth(const Column& column, float extra) const noexcept;
+    [[nodiscard]] std::optional<float> getFixedWidth(const Column& column) const noexcept;
+    [[nodiscard]] float getMinimumWidth(const Column& column) const noexcept;
+
+    // The width of the arrow of the sorted column and the gap between it and the title.
+    [[nodiscard]] static float getArrowWidth(Context& context);
+    [[nodiscard]] static float getArrowGap(Context& context);
     [[nodiscard]] core::Json buildCell(const Column& column, bool indented) const;
     [[nodiscard]] static Column readColumn(const PropertyReader& reader, std::string_view name, const core::Json& entry, bool editing);
 
+    // The half of the arrow of the sorted column along its line, as a share of the size of an icon.
+    static constexpr float kArrowShare = 0.3F;
+
     bool editing;
+    float growth = 1.0F;
     std::vector<Column> columns;
     std::vector<std::size_t> order;
     std::size_t pinnedCount = 0;
     float pinnedWidth = 0.0F;
 
-    // The least width of the columns of the body, their fixed widths and the minimum widths of the columns that share, and how many share.
+    // The least width of the columns of the body, their fixed widths and the minimum widths of the columns that share, and those minimum widths.
     float bodyMinimum = 0.0F;
-    std::size_t shared = 0;
+    std::vector<float> sharedMinimums;
 };
 
 } // namespace haylen::ui

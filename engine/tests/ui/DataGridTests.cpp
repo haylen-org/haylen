@@ -93,6 +93,60 @@ TEST_F(DataGridTest, LinesUpTheTitlesWithTheCellsOfTheirColumns) {
     EXPECT_NEAR(first->getRoot().getBounds().y, getBounds(*gui, "grid").y + getMetric(Theme::Metric::ListRowHeight) * 0.75F, 0.5F);
 }
 
+// A title ends where the cells of its column end, sorted or not, and sorting by a column that holds its title keeps the title whole beside the arrow.
+TEST_F(DataGridTest, KeepsATitleWholeAtTheEdgeOfItsCells) {
+    for (const text::Direction direction : {text::Direction::LeftToRight, text::Direction::RightToLeft}) {
+        getUi().setDirection(direction);
+        auto gui = mountGrid(R"({"kind": "dataGrid", "id": "grid", "width": 400, "height": 600, "columns": [{"key": "name", "text": "Name"}, {"key": "size", "text": "Days", "type": "number", "width": 90}]})");
+        auto source = std::make_shared<CollectionItems>();
+        source->assign({{.id = "a", .fields = {{"name", "File"}, {"size", 38}}}});
+        gui->getCollection("grid").setSource(source);
+        frames(3);
+
+        // clang-format off
+        const auto getEdge = [&](std::string_view content) {
+            const DrawListPlayer::DrawnText drawn = findDrawnText(getUi(), content);
+            return direction == text::Direction::RightToLeft ? drawn.origin.x : drawn.origin.x + drawn.family->layout(drawn.content, drawn.style)->size.x;
+        };
+        // clang-format on
+
+        const float cells = getEdge("38");
+        EXPECT_NEAR(getEdge("Days"), cells, 1.0F);
+        gui->set("grid", {{"sortColumn", "size"}});
+        frames(2);
+        EXPECT_NEAR(getEdge("Days"), cells, 1.0F);
+        getUi().unmount(*gui);
+    }
+}
+
+// The widths of the columns grow with the text, what no longer fits scrolls sideways, and a width that the person drags counts in the units of the app at every text scale.
+TEST_F(DataGridTest, GrowsTheWidthsOfItsColumnsWithTheText) {
+    auto gui = mountGrid();
+    Collection& grid = gui->getCollection("grid");
+    show(grid, 20);
+    wheel(getCell(*gui, grid, 2, 300.0F), 0.0F, -100.0F, true);
+    frames(10);
+    EXPECT_NEAR(findDrawnText(getUi(), "Kind").origin.x - findDrawnText(getUi(), "Name").origin.x, 250.0F, 0.5F);
+
+    getUi().setTextScale(2.0F);
+    frames(3);
+    const float kind = findDrawnText(getUi(), "Kind").origin.x;
+    EXPECT_GT(kind - findDrawnText(getUi(), "Name").origin.x, 280.0F);
+    EXPECT_NEAR(findDrawnText(getUi(), "Text").origin.x, kind, 0.5F);
+
+    const float edge = kind - getUi().getTheme().getLength(Theme::Length::SpaceMedium);
+    const float middle = getTitle(*gui, 0.0F).y;
+    drag({edge, middle}, {edge + 40.0F, middle});
+    frames(3);
+    EXPECT_NEAR(findLastEvent("resizeColumn").value.at("width").get<double>(), 120.0, 1.0);
+    EXPECT_NEAR(getProperty(*gui, "columns").at(1).at("width").get<double>(), 120.0, 1.0);
+
+    wheel(getCell(*gui, grid, 2, 100.0F), 0.0F, -500.0F, true);
+    frames(30);
+    EXPECT_LT(findDrawnText(getUi(), "Kind").origin.x, kind);
+    getUi().setTextScale(1.0F);
+}
+
 TEST_F(DataGridTest, KeepsTheTitlesOverTheirCellsBesideTheScrollBar) {
     auto gui = mountGrid(R"({"kind": "dataGrid", "id": "grid", "width": 400, "height": 600, "scrollbar": true, "columns": [{"key": "name", "text": "Name"}, {"key": "kind", "text": "Kind"}]})");
     show(gui->getCollection("grid"), 1000);

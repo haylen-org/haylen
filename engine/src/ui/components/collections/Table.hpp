@@ -15,11 +15,12 @@
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/editing/TextValue.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
+#include "ui/SidewaysScroll.hpp"
 #include "ui/components/collections/ShownRows.hpp"
 
 namespace haylen::ui {
 
-// Rows of cells under a header. Columns with a width keep it and the others share the rest.
+// Rows of cells under a header. Columns with a width keep it, which grows with the text scale, and the others share the rest, no narrower than their titles. Columns that do not fit the table scroll sideways.
 class Table final : public Component {
   public:
     // The row that the person chose.
@@ -36,6 +37,13 @@ class Table final : public Component {
     static void describe(KindBuilder<Table>& builder);
 
     [[nodiscard]] bool describeAccessibility(Context& context, platform::AccessibilityElement& element) const override;
+    [[nodiscard]] GestureInterest getGestureInterest(const PointerEvent& down) const override;
+
+    // Left and right scroll a table sideways while its columns are wider than it.
+    [[nodiscard]] bool usesFocusDirection(FocusDirection direction) const noexcept override {
+        const bool across = direction == FocusDirection::Left || direction == FocusDirection::Right;
+        return across && sideways.getMaximum() > 0.0;
+    }
 
   protected:
     void completeProperties(const PropertyReader& reader) override;
@@ -45,6 +53,9 @@ class Table final : public Component {
     void paintHighlight(PaintContext& paintContext, Painter& painter) override;
 
   private:
+    // What the sum of the widths of columns that fit may pass the table by, which rounding leaves.
+    static constexpr double kFitSlack = 0.5;
+
     struct Column {
         TextValue text;
         std::optional<float> width;
@@ -61,14 +72,22 @@ class Table final : public Component {
     void readRows(PropertyReader& reader, std::string_view name, Invalidation what);
     [[nodiscard]] core::Json writeRows(std::string_view name) const;
     [[nodiscard]] float measureWidth(Context& context) const;
-    // Returns the width each column without a width of its own gets, an even share of what the others leave.
-    [[nodiscard]] float getFlexibleWidth(float total) const;
+    [[nodiscard]] float measureTitle(Context& context, const Column& column) const;
+    // Gives every column its width in a table of a width and returns the sum of them, which is longer than the table while its columns do not fit.
+    float placeColumns(Context& context, float total);
+    void followSideways(Context& context, const math::Rect2D& bounds);
     void addPart(Context& context, ItemStack::Id row, const Row& entry, const math::Rect2D& area) const;
 
     std::vector<Column> columns;
     std::vector<Row> rows;
     std::string selected;
     ShownRows shown;
+
+    // The widths of the columns as the table drew last, the least widths of those that share the rest, and the scroll of columns that do not fit with the offset that the paint holds.
+    std::vector<float> widths;
+    std::vector<float> minimums;
+    SidewaysScroll sideways;
+    float paintedOffset = 0.0F;
 };
 
 } // namespace haylen::ui

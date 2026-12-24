@@ -743,6 +743,32 @@ TEST_F(LayoutTest, ShowsTheWholeValueOfTheControlOfASettingsRow) {
     getUi().setTextScale(1.0F);
 }
 
+// The columns of a table keep to the table while they fit, and scroll sideways once the text scale makes them wider than it.
+TEST_F(LayoutTest, ScrollsATableWhoseColumnsNoLongerFitSideways) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "children": [
+        {"kind": "table", "id": "table", "width": 300, "columns": [{"text": "Name"}, {"text": "Score", "width": 120}], "rows": [{"id": "ana", "cells": ["Ana", "120"]}]}
+    ]})");
+    // clang-format on
+    frames(2);
+    const math::Vec2 middle = getBounds(*gui, "table").getCenter();
+    const float still = findDrawnText(getUi(), "Score").origin.x;
+    EXPECT_NEAR(still - findDrawnText(getUi(), "Name").origin.x, 180.0F, 0.5F);
+    wheel(middle, 0.0F, -40.0F, true);
+    frames(10);
+    EXPECT_EQ(findDrawnText(getUi(), "Score").origin.x, still);
+
+    getUi().setTextScale(2.0F);
+    frames(3);
+    const float grown = findDrawnText(getUi(), "Score").origin.x;
+    EXPECT_EQ(findDrawnText(getUi(), "120").origin.x, grown);
+    wheel(getBounds(*gui, "table").getCenter(), 0.0F, -40.0F, true);
+    frames(10);
+    EXPECT_NEAR(findDrawnText(getUi(), "Score").origin.x, grown - 40.0F, 1.0F);
+    EXPECT_EQ(findDrawnText(getUi(), "120").origin.x, findDrawnText(getUi(), "Score").origin.x);
+    getUi().setTextScale(1.0F);
+}
+
 // An empty state with a message alone is as tall as its message, without the line of an empty title.
 TEST_F(LayoutTest, LeavesTheEmptyPartsOfAnEmptyStateOut) {
     auto gui = mount(R"({"kind": "column", "align": "start", "children": [{"kind": "emptyState", "id": "alone", "message": "Nothing here"}, {"kind": "label", "id": "same", "text": "Nothing here"}]})");

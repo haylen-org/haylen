@@ -290,6 +290,9 @@ class Context final {
     // How much taller the text scale makes a line of a font role, which a row that holds that line under another one grows by too.
     [[nodiscard]] float getLineGrowth(Theme::Font role) const noexcept;
 
+    // How many times larger the text scale makes the body text, at least 1, which the widths that hold text in units grow by, such as those of the columns of a grid.
+    [[nodiscard]] float getWidthGrowth() const noexcept;
+
     // The tokens of the theme around the node: a length such as `space.medium`, a color of the palette by its name without the prefix, which throws for a name the palette does not hold, a level of elevation, which takes a level between two levels from the line between them, and a step of the type scale.
     [[nodiscard]] float getLength(Theme::Length token) const noexcept;
     [[nodiscard]] math::Color getPaletteColor(std::string_view name) const;

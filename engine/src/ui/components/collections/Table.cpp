@@ -4,6 +4,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <set>
 #include <string>
 #include <utility>
@@ -21,6 +22,7 @@
 #include "haylen/ui/paint/Painter.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
+#include "ui/components/collections/GridColumns.hpp"
 #include "ui/components/collections/ListRow.hpp"
 
 namespace haylen::ui {
@@ -53,6 +55,7 @@ math::Vec2 Table::measureContent(LayoutContext& layout, const Constraints& const
 void Table::render(Context& context, const math::Rect2D& bounds) {
     const float height = context.getMetric(Theme::Metric::ListRowHeight);
     const float header = height * 0.75F;
+    followSideways(context, bounds);
     shown.begin();
     for (std::size_t index = 0; index < rows.size(); ++index) {
         const Row& entry = rows[index];
@@ -80,37 +83,55 @@ void Table::render(Context& context, const math::Rect2D& bounds) {
     }
 }
 
-// Columns run from the right in a right-to-left UI.
+// Columns run from the right in a right-to-left UI, and columns that do not fit fade along the edges past which they continue.
 void Table::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
     const math::Rect2D& bounds = paintContext.getContent();
     const float height = context.getMetric(Theme::Metric::ListRowHeight);
     const float header = height * 0.75F;
-    const float flexible = getFlexibleWidth(bounds.width);
     const float padding = context.getMetric(Theme::Metric::RowPadding);
-    float x = bounds.x;
-    for (const Column& column : columns) {
-        const float width = column.width.value_or(flexible);
-        const math::Rect2D cell = context.mirror({x + padding, bounds.y, width - padding * 2.0F, header}, bounds);
-        Typography::drawAligned(painter, context, Theme::Font::Caption, cell, context.getColor(Theme::Color::TextMuted), context.getText(column.text), column.align);
-        x += width;
-    }
+    static_cast<void>(placeColumns(context, bounds.width));
 
     // The line lies inside the header, so the highlight of a selected first row shows whole under it.
     const float border = context.getMetric(Theme::Metric::BorderWidth);
     Widgets::line(painter, {bounds.x, bounds.y + header - border}, {bounds.getRight(), bounds.y + header - border}, border, context.getColor(Theme::Color::Border));
 
+    const bool scrolls = sideways.getMaximum() > 0.0;
+    const std::optional<graphics2d::Renderer2D::Fade> fade = scrolls ? sideways.getFade(context, bounds) : std::nullopt;
+    if (scrolls) {
+        painter.pushClip(bounds);
+    }
+
+    if (fade) {
+        painter.pushFade(bounds, *fade);
+    }
+
+    const float start = bounds.x - paintedOffset;
+    float x = start;
+    for (std::size_t column = 0; column < columns.size(); ++column) {
+        const math::Rect2D cell = context.mirror({x + padding, bounds.y, widths[column] - padding * 2.0F, header}, bounds);
+        Typography::drawAligned(painter, context, Theme::Font::Caption, cell, context.getColor(Theme::Color::TextMuted), context.getText(columns[column].text), columns[column].align);
+        x += widths[column];
+    }
+
     for (const std::size_t index : shown.getRows()) {
         const Row& entry = rows[index];
         const math::Rect2D area{bounds.x, bounds.y + header + height * static_cast<float>(index), bounds.width, height};
         const std::size_t filled = std::min(columns.size(), entry.cells.size());
-        x = bounds.x;
+        x = start;
         for (std::size_t column = 0; column < filled; ++column) {
-            const float width = columns[column].width.value_or(flexible);
-            const math::Rect2D cell = context.mirror({x + padding, area.y, width - padding * 2.0F, height}, area);
+            const math::Rect2D cell = context.mirror({x + padding, area.y, widths[column] - padding * 2.0F, height}, area);
             Typography::drawAligned(painter, context, Theme::Font::Body, cell, context.getColor(Theme::Color::Text), context.getText(entry.cells[column]), columns[column].align);
-            x += width;
+            x += widths[column];
         }
+    }
+
+    if (fade) {
+        painter.popFade();
+    }
+
+    if (scrolls) {
+        painter.popClip();
     }
 }
 
@@ -239,12 +260,12 @@ float Table::measureWidth(Context& context) const {
     std::size_t shared = 0;
     for (std::size_t column = 0; column < columns.size(); ++column) {
         if (columns[column].width) {
-            fixed += *columns[column].width;
+            fixed += *columns[column].width * context.getWidthGrowth();
             continue;
         }
 
         ++shared;
-        widest = std::max(widest, Typography::measure(context, Theme::Font::Caption, context.getText(columns[column].text)).x + context.getMetric(Theme::Metric::RowPadding) * 2.0F);
+        widest = std::max(widest, measureTitle(context, columns[column]));
         for (const Row& row : rows) {
             if (column < row.cells.size()) {
                 widest = std::max(widest, Typography::measure(context, Theme::Font::Body, context.getText(row.cells[column])).x + context.getMetric(Theme::Metric::RowPadding) * 2.0F);
@@ -255,18 +276,65 @@ float Table::measureWidth(Context& context) const {
     return fixed + widest * static_cast<float>(shared);
 }
 
-float Table::getFlexibleWidth(float total) const {
+float Table::measureTitle(Context& context, const Column& column) const {
+    const std::string_view title = context.getText(column.text);
+    return title.empty() ? 0.0F : Typography::measure(context, Theme::Font::Caption, title).x + context.getMetric(Theme::Metric::RowPadding) * 2.0F;
+}
+
+float Table::placeColumns(Context& context, float total) {
+    const float growth = context.getWidthGrowth();
     float fixed = 0.0F;
-    std::size_t flexible = 0;
+    minimums.clear();
+    widths.clear();
     for (const Column& column : columns) {
-        if (column.width) {
-            fixed += *column.width;
-        } else {
-            ++flexible;
+        widths.push_back(column.width.value_or(0.0F) * growth);
+        fixed += widths.back();
+        if (!column.width) {
+            minimums.push_back(measureTitle(context, column));
         }
     }
 
-    return flexible > 0 ? std::max(0.0F, total - fixed) / static_cast<float>(flexible) : 0.0F;
+    const float share = GridColumns::shareRoom(total - fixed, minimums);
+    float sum = fixed;
+    std::size_t next = 0;
+    for (std::size_t column = 0; column < columns.size(); ++column) {
+        if (!columns[column].width) {
+            widths[column] = std::max(share, minimums[next]);
+            sum += widths[column];
+            ++next;
+        }
+    }
+
+    return sum;
+}
+
+// The columns move on the pixels of the screen. A table whose columns fit takes no part in the gestures sideways.
+void Table::followSideways(Context& context, const math::Rect2D& bounds) {
+    const std::optional<FocusDirection> direction = takeFocusDirection(context);
+    const double hidden = std::max(0.0, static_cast<double>(placeColumns(context, bounds.width)) - static_cast<double>(bounds.width));
+    sideways.setRange(hidden > kFitSlack ? hidden : 0.0, bounds.width);
+    if (sideways.getMaximum() > 0.0) {
+        sideways.follow(context, context.getId("##sideways"), bounds, std::nullopt);
+        if (direction) {
+            const double step = static_cast<double>(Widgets::getStep(context, *direction)) * context.getMetric(Theme::Metric::ScrollLine);
+            sideways.moveTo(context, sideways.getOffset() + step);
+        }
+    } else if (sideways.getOffset() != 0.0) {
+        sideways.jumpTo(0.0);
+    }
+
+    const float offset = LayoutContext(context).roundX(static_cast<float>(sideways.getOffset()));
+    if (offset != paintedOffset) {
+        paintedOffset = offset;
+        invalidatePaint();
+    }
+}
+
+GestureInterest Table::getGestureInterest(const PointerEvent& down) const {
+    GestureInterest interest = Component::getGestureInterest(down);
+    interest.scrollsHorizontally = sideways.getMaximum() > 0.0;
+    interest.gliding = sideways.isGliding();
+    return interest;
 }
 
 // While the accessibility tree is enabled, every row reads as an element of the table, its cells separated by commas, with whether it is selected.

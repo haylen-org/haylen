@@ -1,7 +1,11 @@
 #include "ui/components/collections/GridColumns.hpp"
 
 #include <algorithm>
+#include <cmath>
+#include <numeric>
+#include <optional>
 #include <set>
+#include <span>
 #include <string>
 #include <utility>
 
@@ -188,7 +192,7 @@ bool GridColumns::hasFilters() const noexcept {
 }
 
 void GridColumns::resize(std::size_t column, float width) {
-    columns[column].width = std::clamp(width, getLeastWidth(column), kMaxWidth);
+    columns[column].width = std::clamp(width / growth, getLeastWidth(column), kMaxWidth);
     arrange();
 }
 
@@ -223,11 +227,11 @@ void GridColumns::arrange() {
     pinnedCount = 0;
     pinnedWidth = 0.0F;
     bodyMinimum = 0.0F;
-    shared = 0;
+    sharedMinimums.clear();
     for (std::size_t column = 0; column < columns.size(); ++column) {
         if (columns[column].pinned) {
             order.push_back(column);
-            pinnedWidth += *columns[column].width;
+            pinnedWidth += *getFixedWidth(columns[column]);
             ++pinnedCount;
         }
     }
@@ -239,8 +243,10 @@ void GridColumns::arrange() {
         }
 
         order.push_back(column);
-        bodyMinimum += entry.width.value_or(entry.minWidth);
-        shared += entry.width ? 0U : 1U;
+        bodyMinimum += getFixedWidth(entry).value_or(getMinimumWidth(entry));
+        if (!entry.width) {
+            sharedMinimums.push_back(getMinimumWidth(entry));
+        }
     }
 }
 
@@ -277,12 +283,12 @@ core::Json GridColumns::buildCell(const Column& column, bool indented) const {
         cell = core::Json{{"kind", "row"}, {"gap", 0}, {"children", {std::move(indent), std::move(cell)}}};
     }
 
-    if (column.width) {
-        cell["width"] = *column.width;
+    if (const std::optional<float> width = getFixedWidth(column)) {
+        cell["width"] = *width;
     } else {
         cell["width"] = 0;
         cell["grow"] = 1;
-        cell["minWidth"] = column.minWidth;
+        cell["minWidth"] = getMinimumWidth(column);
     }
 
     return cell;
@@ -304,29 +310,22 @@ float GridColumns::getScrollRange(float width) const noexcept {
     return std::max(0.0F, bodyMinimum - std::max(0.0F, width - pinnedWidth));
 }
 
-// The shared columns split what the fixed columns leave of the part that scrolls as the layout of a row splits it: each takes an equal share, and a share below the minimum width of its column keeps that width and leaves the rest to the others. Returns the share of each column that its minimum does not hold.
+// The shared columns split what the fixed columns leave of the part that scrolls as the layout of a row splits it. Returns the share of each column that its minimum does not hold.
 float GridColumns::getSharedExtra(float width) const noexcept {
-    float free = std::max(width - pinnedWidth, bodyMinimum);
-    std::size_t growing = shared;
-    for (const Column& column : columns) {
-        if (!column.pinned && column.width) {
-            free -= *column.width;
-        }
-    }
+    const float fixed = bodyMinimum - std::accumulate(sharedMinimums.begin(), sharedMinimums.end(), 0.0F);
+    return shareRoom(std::max(width - pinnedWidth, bodyMinimum) - fixed, sharedMinimums);
+}
 
-    // Columns whose minimum is above the share keep it, which leaves less for the others, until every other share stands above its minimum.
-    float share = growing == 0 ? 0.0F : std::max(0.0F, free) / static_cast<float>(growing);
+// Columns whose minimum is above the share keep it, which leaves less for the others, until every other share stands above its minimum.
+float GridColumns::shareRoom(float room, std::span<const float> minimums) noexcept {
+    std::size_t growing = minimums.size();
+    float share = growing == 0 ? 0.0F : std::max(0.0F, room) / static_cast<float>(growing);
     for (bool bounded = true; bounded && growing > 0;) {
-        bounded = false;
-        float left = free;
+        float left = room;
         std::size_t open = 0;
-        for (const Column& column : columns) {
-            if (column.pinned || column.width) {
-                continue;
-            }
-
-            if (column.minWidth > share) {
-                left -= column.minWidth;
+        for (const float minimum : minimums) {
+            if (minimum > share) {
+                left -= minimum;
             } else {
                 ++open;
             }
@@ -342,11 +341,48 @@ float GridColumns::getSharedExtra(float width) const noexcept {
 }
 
 float GridColumns::getWidth(const Column& column, float share) const noexcept {
-    if (column.width) {
-        return *column.width;
+    const std::optional<float> width = getFixedWidth(column);
+    return width ? *width : std::max(getMinimumWidth(column), share);
+}
+
+// The grown widths are whole units, so the cells and the titles of a column share their edges.
+std::optional<float> GridColumns::getFixedWidth(const Column& column) const noexcept {
+    if (!column.width) {
+        return std::nullopt;
     }
 
-    return std::max(column.minWidth, share);
+    return growth == 1.0F ? *column.width : std::round(*column.width * growth);
+}
+
+float GridColumns::getMinimumWidth(const Column& column) const noexcept {
+    const float minimum = growth == 1.0F ? column.minWidth : std::round(column.minWidth * growth);
+    return std::max(minimum, column.titleWidth);
+}
+
+float GridColumns::getArrowWidth(Context& context) {
+    return context.getMetric(Theme::Metric::IconSize) * kArrowShare * 2.0F;
+}
+
+float GridColumns::getArrowGap(Context& context) {
+    return context.getLength(Theme::Length::SpaceSmall) * 0.5F;
+}
+
+bool GridColumns::followText(Context& context) {
+    const float padding = context.getLength(Theme::Length::SpaceMedium);
+    const float arrow = getArrowGap(context) + getArrowWidth(context);
+    const float grown = context.getWidthGrowth();
+    bool changed = std::exchange(growth, grown) != grown;
+    for (Column& column : columns) {
+        const float title = Typography::measure(context, Theme::Font::Caption, context.getText(column.text)).x;
+        const float least = title > 0.0F ? title + padding + std::max(padding, column.sortable ? arrow : 0.0F) : 0.0F;
+        changed = std::exchange(column.titleWidth, least) != least || changed;
+    }
+
+    if (changed) {
+        arrange();
+    }
+
+    return changed;
 }
 
 math::Rect2D GridColumns::getColumn(Context& context, std::size_t column, const math::Rect2D& area, float scroll) const {
@@ -385,10 +421,11 @@ std::optional<std::size_t> GridColumns::findAt(Context& context, const math::Rec
     return std::nullopt;
 }
 
-// The title leaves the room of the arrow at the end of its column, so a title and its arrow never cover each other. The titles of the body fade at the edges of the body that they continue past, and at its start only where no pinned column covers what scrolls under it, as the rows do.
+// A title shares the edge of the cells of its column. The arrow of the sorted column stands beside its title on the side away from that edge, in the free room of the column and its padding there, and only a column too narrow for both shortens the title. The titles of the body fade at the edges of the body that they continue past, and at its start only where no pinned column covers what scrolls under it, as the rows do.
 void GridColumns::paintTitles(Painter& painter, Context& context, const math::Rect2D& titles, const SidewaysScroll& scroll, std::optional<std::size_t> sorted, bool descending) const {
     const float padding = context.getLength(Theme::Length::SpaceMedium);
-    const float arrowSize = context.getMetric(Theme::Metric::IconSize);
+    const float arrowWidth = getArrowWidth(context);
+    const float arrowGap = getArrowGap(context);
     const math::Color muted = context.getColor(Theme::Color::TextMuted);
     const math::Rect2D body = getBody(context, titles);
     const auto offset = static_cast<float>(scroll.getOffset());
@@ -396,14 +433,26 @@ void GridColumns::paintTitles(Painter& painter, Context& context, const math::Re
     // clang-format off
     const auto paintTitle = [&](std::size_t column) {
         const math::Rect2D cell = getColumn(context, column, titles, offset);
-        const float arrowRoom = columns[column].sortable ? arrowSize : 0.0F;
-        const math::Rect2D text = context.mirror({cell.x + padding, cell.y, std::max(0.0F, cell.width - padding * 2.0F - arrowRoom), cell.height}, cell);
-        Typography::drawAligned(painter, context, Theme::Font::Caption, text, muted, context.getText(columns[column].text), columns[column].align);
-
-        if (sorted == column) {
-            const math::Rect2D arrow = context.mirror({cell.getRight() - padding - arrowSize, cell.y, arrowSize, cell.height}, cell);
-            Widgets::arrow(painter, context, arrow.getCenter(), arrowSize * 0.3F, descending ? FocusDirection::Down : FocusDirection::Up, context.getColor(Theme::Color::Text));
+        const std::string_view title = context.getText(columns[column].text);
+        const Alignment align = columns[column].align;
+        if (sorted != column) {
+            Typography::drawAligned(painter, context, Theme::Font::Caption, cell.inset({padding, 0.0F, padding, 0.0F}), muted, title, align);
+            return;
         }
+
+        // A centered title keeps the room of the arrow on both sides, so it stays in the middle.
+        const float beside = arrowWidth + arrowGap;
+        const float before = align == Alignment::Start ? padding : beside;
+        const float after = align == Alignment::End ? padding : beside;
+        const float room = std::max(0.0F, cell.width - before - after);
+        const float shown = std::min(Typography::measure(context, Theme::Font::Caption, title).x, room);
+        const math::Rect2D text = context.mirror({cell.x + before, cell.y, room, cell.height}, cell);
+        Typography::drawAligned(painter, context, Theme::Font::Caption, text, muted, title, align);
+
+        const float edge = align == Alignment::Center ? cell.x + before + (room + shown) * 0.5F : cell.x + before + shown;
+        const float left = align == Alignment::End ? cell.getRight() - padding - shown - beside : edge + arrowGap;
+        const math::Rect2D arrow = context.mirror({left, cell.y, arrowWidth, cell.height}, cell);
+        Widgets::arrow(painter, context, arrow.getCenter(), arrowWidth * 0.5F, descending ? FocusDirection::Down : FocusDirection::Up, context.getColor(Theme::Color::Text));
     };
     // clang-format on
 
