@@ -178,17 +178,16 @@ void Fracture3D::update(float deltaSeconds) {
     ageAndTrim(deltaSeconds);
 }
 
-// The pieces take the velocity of the body at their own middles, so a spinning body flies apart as it spun. A failure halfway, such as a world that holds no more bodies, leaves the body whole.
+// The pieces take the velocity of the body at their own centers of mass, so a spinning body flies apart as it spun. A failure halfway, such as a world that holds no more bodies, leaves the body whole and breakable.
 void Fracture3D::breakAt(std::size_t entry, math::Vec3 point, float energy) {
-    const Entry taken = std::move(entries[entry]);
-    entries.erase(entries.begin() + static_cast<std::ptrdiff_t>(entry));
-    Body body = taken.body;
+    Body body = entries[entry].body;
+    const Breakable breakable = entries[entry].breakable;
     const Body::Transform transform = body.getTransform();
     const std::shared_ptr<const CollisionShape3D> shape = body.getShape();
-    std::vector<Piece> parts = taken.breakable.pieces;
+    std::vector<Piece> parts = breakable.pieces;
     if (parts.empty()) {
         const math::Vec3 local = transform.rotation.getInverse().rotate(point - transform.position);
-        parts = cut(world.getBackend(), *shape, local, taken.breakable.cuts, random.nextU64(), options.minPieceSize);
+        parts = cut(world.getBackend(), *shape, local, breakable.cuts, random.nextU64(), options.minPieceSize);
     }
 
     Body::Options made{
@@ -215,10 +214,12 @@ void Fracture3D::breakAt(std::size_t entry, math::Vec3 point, float energy) {
             made.shape = part.shape;
             made.position = middle;
             made.rotation = transform.rotation * part.rotation;
-            made.linearVelocity = body.getVelocityAt(middle);
             made.angularVelocity = body.getAngularVelocity();
             made.mass = part.shape->getVolume() * density;
-            broken.pieces.push_back(world.addBody(made));
+            Body& piece = broken.pieces.emplace_back(world.addBody(made));
+            const math::Vec3 velocity = body.getVelocityAt(piece.getWorldCenter());
+            const float speed = velocity.getLength();
+            piece.setLinearVelocity(speed > made.maxLinearSpeed ? velocity * (kSpeedShare * made.maxLinearSpeed / speed) : velocity);
         }
     } catch (...) {
         for (Body& piece : broken.pieces) {
@@ -228,6 +229,7 @@ void Fracture3D::breakAt(std::size_t entry, math::Vec3 point, float energy) {
         throw;
     }
 
+    entries.erase(entries.begin() + static_cast<std::ptrdiff_t>(entry));
     body.destroy();
     for (const Body& piece : broken.pieces) {
         pieces.push_back({.body = piece});

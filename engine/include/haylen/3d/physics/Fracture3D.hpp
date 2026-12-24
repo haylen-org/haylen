@@ -109,6 +109,8 @@ class Fracture3D final {
   private:
     // A rotation of a piece may be off a length of one by this much.
     static constexpr float kRotationTolerance = 1.0e-3F;
+    // A piece that the spin of its body throws faster than its `maxLinearSpeed` leaves at this share of it, which rounding never lifts past the limit.
+    static constexpr float kSpeedShare = 0.999F;
 
     struct Entry {
         Body body{};

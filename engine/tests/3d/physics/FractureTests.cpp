@@ -146,6 +146,21 @@ TEST_F(PhysicsFracture3DTest, ShattersAtOnceWithThePiecesItWasGiven) {
     EXPECT_NEAR(pieces[1].getPosition().y, 3.0F, 1.0e-3F);
 }
 
+// The world has room for one of the two pieces alone, and a body that leaves gives the second one its place.
+TEST_F(PhysicsFracture3DTest, KeepsABodyBreakableThatFoundNoRoomToBreak) {
+    World world({.maxBodies = 3}, backend);
+    Fracture3D fracture(world, {});
+    const auto half = box({0.5F, 1.0F, 1.0F});
+    Body crate = world.addBody({.shape = box({1.0F, 1.0F, 1.0F})});
+    Body other = world.addBody({.shape = half, .position = {5.0F, 0.0F, 0.0F}});
+    fracture.add(crate, {.pieces = {{.shape = half, .position = {-0.25F, 0.0F, 0.0F}}, {.shape = half, .position = {0.25F, 0.0F, 0.0F}}}});
+    EXPECT_THROW(fracture.shatter(crate, {}), std::length_error);
+    EXPECT_TRUE(crate.isValid());
+
+    other.destroy();
+    EXPECT_EQ(fracture.shatter(crate, {}).size(), 2U);
+}
+
 // A hook of the app that ran before the fracture takes a ball away as it hits, which leaves the fracture a hit without its ball.
 TEST_F(PhysicsFracture3DTest, PassesOverAHitWhoseBodyLeftInTheSameStep) {
     World world({.gravity = {}}, backend);
