@@ -27,6 +27,7 @@
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::core {
+class FailureList;
 class JobSystem;
 } // namespace haylen::core
 
@@ -207,6 +208,9 @@ class FrameComposer final : public debug::StatsSource {
     // Whether the frame ended and waits for the composer it joins to render it, until which nothing that the frame draws may change.
     [[nodiscard]] bool isWaiting() const noexcept;
 
+    // Whether the last frame that began committed all that its sources recorded, which a frame that failed on the way did not. A source reads it in its `endFrame` before it counts what it planned for the frame as done.
+    [[nodiscard]] bool hasCommittedFrame() const noexcept;
+
     // Renders the frame that ended, whose images the GPU has. Throws what `endFrame` throws.
     void renderFrame();
 
@@ -226,7 +230,7 @@ class FrameComposer final : public debug::StatsSource {
     // How many frames of the GPU took the queued work, which tells what writes the values of each dispatch when it starts over.
     [[nodiscard]] std::uint64_t getSubmission() const noexcept;
 
-    // Renders the frame and presents it through the presenter, or leaves it to the composer that `joinFrames` names. A transparent window composes the alpha of the frame with the desktop, and every other frame keeps alpha 1 whatever it draws. A failure inside a pass ends it and the frame before it goes on, and every source drops what it recorded either way.
+    // Renders the frame and presents it through the presenter, or leaves it to the composer that `joinFrames` names. A transparent window composes the alpha of the frame with the desktop, and every other frame keeps alpha 1 whatever it draws. A failure inside a pass ends it and the frame before it goes on, and every source drops what it recorded either way, while the queued work of the frame still runs, each part of it once.
     void endFrame(bool transparent);
 
     // Hands the GPU capture of the frame to its tool, reads the screen back for the reads that the frame answers and runs the reads of the device that finished.
@@ -247,8 +251,10 @@ class FrameComposer final : public debug::StatsSource {
     void prepareFrame();
     void writeImages();
     void gatherWrites(std::vector<gpu::Device::ImageWrite>& writes);
+    void finishUploads();
     void renderWork();
     void runWork();
+    void finishFailedWork(core::FailureList& failures);
     void runImagePasses();
     void runDispatches();
     void buildGraph();
@@ -276,9 +282,14 @@ class FrameComposer final : public debug::StatsSource {
     [[nodiscard]] gpu::Device::Pipeline getCopyPipeline(const FramePass& pass, bool over);
     void pushPendingGroups();
     [[nodiscard]] PassInfo& recordPass(std::string_view label);
+    void closeFailedPasses();
+
+    // Ends the frame inside the handler of the exception that failed it, and throws that exception again.
     void closeFailedFrame();
     void finishWork() noexcept;
+    void dropJoined() noexcept;
     void finishFrame() noexcept;
+    void endSources() noexcept;
     [[nodiscard]] bool hasWork() const noexcept;
 
     std::unique_ptr<State> state;

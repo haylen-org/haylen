@@ -14,10 +14,14 @@
 #include "gpu/NullDevice.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Frames.hpp"
+#include "haylen/debug/Counters.hpp"
 #include "haylen/graphics/Buffer.hpp"
 #include "haylen/graphics/ComputeProgram.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
+#include "haylen/graphics/FrameSource.hpp"
+#include "haylen/graphics/FrameTarget.hpp"
+#include "haylen/graphics/RenderGraph.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/Viewport.hpp"
@@ -57,6 +61,52 @@ class ComputeProgramTest : public ::testing::Test {
         dispatch.resources[place(program, "painted")].texture = painted;
         dispatch.resources[place(program, "source_texture")].texture = graphics().getWhiteTexture();
         return dispatch;
+    }
+
+    // A renderer that draws nothing and fails in the step of the frame that a test picks: while it prepares, before the frame took anything, or while its entry draws, once the queued work ran.
+    class FailingSource final : public FrameSource {
+      public:
+        enum class Step : std::uint8_t {
+            None,
+            Prepare,
+            Draw,
+        };
+
+        void beginFrame(FrameComposer&) override {}
+        void closeEntry() override {}
+        void prepare(FrameComposer&) override {
+            fail(Step::Prepare);
+        }
+        void upload(FrameComposer&) override {}
+        [[nodiscard]] bool readsScreen() const override {
+            return false;
+        }
+        void addOffscreenPasses(FrameComposer&, std::size_t) override {}
+        void addCompositePasses(FrameComposer&, std::size_t, FrameTarget& target) override {
+            target.addPass("failing-composite", [this](const RenderGraph&) { fail(Step::Draw); });
+        }
+        void endFrame() noexcept override {}
+        void reportStats(debug::Counters&) const override {}
+
+        Step failing = Step::None;
+
+      private:
+        void fail(Step step) const {
+            if (failing == step) {
+                throw std::runtime_error("The renderer failed.");
+            }
+        }
+    };
+
+    // Plays a frame of the composer with the entry of the source.
+    void playFrame(FrameComposer& composer, FailingSource& source) {
+        composer.beginFrame(fixture.engine().getService<Viewport>(), math::Color::black());
+        static_cast<void>(composer.addEntry(source, 0, 0));
+        composer.endFrame(false);
+    }
+
+    [[nodiscard]] int countDispatches() {
+        return fixture.device().getGpu().getLastFrame().dispatches;
     }
 
     // Runs the dispatches in a frame of a composer of its own, which records the frame on the null device.
@@ -122,6 +172,89 @@ TEST_F(ComputeProgramTest, RunsTheDispatchesOfAFrameInOneComputePass) {
     const gpu::NullDevice::FrameRecord& frame = fixture.device().getGpu().getLastFrame();
     EXPECT_EQ(frame.computePasses, 1);
     EXPECT_EQ(frame.dispatches, 2);
+}
+
+// Nothing asks again for work that an app queued once, such as a step of a simulation, so a frame that fails runs it whichever step failed, and the next frame never runs it again.
+TEST_F(ComputeProgramTest, RunsTheDispatchesOfAFrameThatFailsOnce) {
+    const ComputeProgram program(graphics(), readShader(), "scatter");
+    const ComputeProgram::Dispatch dispatch = makeDispatch(program);
+    for (const FailingSource::Step step : {FailingSource::Step::Prepare, FailingSource::Step::Draw}) {
+        FrameComposer composer(graphics(), fixture.engine().getJobs());
+        FailingSource source;
+        composer.addSource(source);
+        source.failing = step;
+        composer.dispatch(program, dispatch);
+        EXPECT_THROW(playFrame(composer, source), std::runtime_error);
+        EXPECT_EQ(countDispatches(), 1);
+        EXPECT_FALSE(composer.hasCommittedFrame());
+
+        source.failing = FailingSource::Step::None;
+        playFrame(composer, source);
+        EXPECT_EQ(countDispatches(), 0);
+        EXPECT_TRUE(composer.hasCommittedFrame());
+    }
+}
+
+// A dispatch whose shader changed under it leaves the queue with its failure, and the ones after it still run.
+TEST_F(ComputeProgramTest, RunsTheDispatchesAfterOneThatFails) {
+    Shader changing = readShader();
+    const ComputeProgram broken(graphics(), changing, "scatter");
+    const ComputeProgram program(graphics(), readShader(), "scatter");
+    const ComputeProgram::Dispatch dispatch = makeDispatch(program);
+    FrameComposer composer(graphics(), fixture.engine().getJobs());
+    FailingSource source;
+    composer.addSource(source);
+    composer.dispatch(broken, makeDispatch(broken));
+    composer.dispatch(program, dispatch);
+    changing.replace(Shader::parse(test::MaterialShaders::tint(), "shaders/tint.shader"));
+    EXPECT_THROW(playFrame(composer, source), std::invalid_argument);
+    EXPECT_EQ(countDispatches(), 1);
+
+    playFrame(composer, source);
+    EXPECT_EQ(countDispatches(), 0);
+}
+
+// The queued work of an embedded app runs when the frame around it fails, when its own frame fails before it joined that one, and in the next frame when nothing rendered it.
+TEST_F(ComputeProgramTest, RunsTheDispatchesOfAFrameThatJoinsAnotherOne) {
+    const ComputeProgram program(graphics(), readShader(), "scatter");
+    const ComputeProgram::Dispatch dispatch = makeDispatch(program);
+    FrameComposer outer(graphics(), fixture.engine().getJobs());
+    FrameComposer inner(graphics(), fixture.engine().getJobs());
+    FailingSource around;
+    FailingSource embedded;
+    outer.addSource(around);
+    inner.addSource(embedded);
+    int ran = 0;
+    // clang-format off
+    inner.joinFrames(outer, [&] {
+        inner.renderFrame();
+        ran += countDispatches();
+    });
+    // clang-format on
+
+    around.failing = FailingSource::Step::Prepare;
+    inner.dispatch(program, dispatch);
+    playFrame(inner, embedded);
+    EXPECT_THROW(playFrame(outer, around), std::runtime_error);
+    EXPECT_EQ(ran, 1);
+    EXPECT_FALSE(inner.isWaiting());
+
+    around.failing = FailingSource::Step::None;
+    embedded.failing = FailingSource::Step::Prepare;
+    inner.dispatch(program, dispatch);
+    EXPECT_THROW(playFrame(inner, embedded), std::runtime_error);
+    playFrame(outer, around);
+    EXPECT_EQ(ran, 2);
+
+    embedded.failing = FailingSource::Step::None;
+    inner.dispatch(program, dispatch);
+    playFrame(inner, embedded);
+    inner.dropFrame();
+    playFrame(outer, around);
+    EXPECT_EQ(ran, 2);
+    inner.submitWork();
+    playFrame(outer, around);
+    EXPECT_EQ(ran, 3);
 }
 
 // A program that an app asks for compiles in the background and tells when it is ready, while a dispatch that does not wait for it compiles it on the spot and runs in its frame.

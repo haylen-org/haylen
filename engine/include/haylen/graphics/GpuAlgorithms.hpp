@@ -119,6 +119,9 @@ class GpuAlgorithms final {
     // Writes how many numbers fall into each bin of the range. A number on the border of two bins falls into the higher one, one at the end of the range into the last one and one beyond the range into none.
     void histogram(const Buffer& numbers, const Buffer& target, const HistogramOptions& options);
 
+    // Writes the blocks of the numbers of the queued dispatches, which the composer calls in the frame that runs them.
+    void upload();
+
     // Lets the next frame take the blocks of the numbers of its dispatches again, which the composer calls once a frame ended.
     void finishFrame() noexcept;
 
@@ -210,8 +213,9 @@ class GpuAlgorithms final {
     Buffer unusedValues;
     Buffer marks;
 
+    // The uniform blocks of the queued dispatches, each in its slot, and the buffers that hold them in the frame that runs the dispatches.
+    std::vector<std::byte> settings;
     std::vector<Buffer> chunks;
-    std::size_t usedBlocks = 0;
 };
 
 } // namespace haylen::graphics

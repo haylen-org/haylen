@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <bit>
 #include <cmath>
+#include <cstring>
 #include <format>
 #include <stdexcept>
 
@@ -169,8 +170,17 @@ void GpuAlgorithms::histogram(const Buffer& numbers, const Buffer& target, const
     run(getPrograms().histogram, {.source = numbers, .target = target}, block, divide(count, kBlock));
 }
 
+// A buffer of a stream holds only what its frame wrote, and the queued dispatches may wait for a later one.
+void GpuAlgorithms::upload() {
+    constexpr std::size_t kChunkBytes = kChunkBlocks * gpu::Device::kUniformBufferAlignment;
+    const std::span<const std::byte> queued = settings;
+    for (std::size_t begin = 0; begin < queued.size(); begin += kChunkBytes) {
+        composer.getDevice().writeBuffer(chunks[begin / kChunkBytes], 0, queued.subspan(begin, std::min(kChunkBytes, queued.size() - begin)));
+    }
+}
+
 void GpuAlgorithms::finishFrame() noexcept {
-    usedBlocks = 0;
+    settings.clear();
 }
 
 std::size_t GpuAlgorithms::divide(std::size_t value, std::size_t size) noexcept {
@@ -265,14 +275,16 @@ void GpuAlgorithms::run(const ComputeProgram& program, const Resources& resource
     }
 
     Device& device = composer.getDevice();
-    const std::size_t chunk = usedBlocks / kChunkBlocks;
+    const std::size_t slot = settings.size() / gpu::Device::kUniformBufferAlignment;
+    const std::size_t chunk = slot / kChunkBlocks;
     if (chunk == chunks.size()) {
         chunks.push_back(device.createBuffer(kChunkBlocks * gpu::Device::kUniformBufferAlignment, {.usage = {.uniform = true}, .update = Buffer::Update::Stream, .label = "haylen-algorithms-runs"}));
     }
 
-    const std::size_t offset = usedBlocks % kChunkBlocks * gpu::Device::kUniformBufferAlignment;
-    device.writeBuffer(chunks[chunk], offset, std::as_bytes(std::span(&block, 1)));
-    ++usedBlocks;
+    static_assert(sizeof(Run) <= gpu::Device::kUniformBufferAlignment, "The block of a dispatch fits its slot.");
+    const std::size_t offset = slot % kChunkBlocks * gpu::Device::kUniformBufferAlignment;
+    settings.resize(settings.size() + gpu::Device::kUniformBufferAlignment);
+    std::memcpy(settings.data() + slot * gpu::Device::kUniformBufferAlignment, &block, sizeof(block));
 
     ComputeProgram::Dispatch dispatch;
     dispatch.groups = {static_cast<int>(groups), 1, 1};
