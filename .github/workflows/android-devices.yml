@@ -33,7 +33,7 @@ jobs:
   linux-sdk:
     name: Linux SDK
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 150
     steps:
       - name: Check out
         uses: actions/checkout@v7

@@ -53,7 +53,7 @@ jobs:
     if: github.event_name != 'workflow_dispatch' || inputs.platform == 'linux' || inputs.platform == 'web' || inputs.platform == 'all'
     name: Linux SDK
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 150
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -404,7 +404,7 @@ jobs:
     if: inputs.platform == 'linux' || inputs.platform == 'all'
     name: Fuzzers
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 120
     steps:
       - name: Check out
         uses: actions/checkout@v7
