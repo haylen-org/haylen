@@ -978,6 +978,7 @@ A CMake project of its own builds it with `haylen_add_app` and the options `CPP`
 ```cmake
 haylen_add_app(my-app CPP WITH_LUA
   SOURCES src/App.cpp
+  PLUGINS
   CONTENT "${CMAKE_CURRENT_BINARY_DIR}/package"
 )
 ```

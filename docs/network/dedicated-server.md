@@ -285,5 +285,5 @@ The desktop SDK holds the server as the library `haylen-server`, which CMake imp
 ```cmake
 find_package(haylen REQUIRED)
 
-haylen_add_app(match-server CPP SERVER SOURCES src/App.cpp CONTENT "${CMAKE_CURRENT_SOURCE_DIR}/package")
+haylen_add_app(match-server CPP SERVER SOURCES src/App.cpp PLUGINS CONTENT "${CMAKE_CURRENT_SOURCE_DIR}/package")
 ```

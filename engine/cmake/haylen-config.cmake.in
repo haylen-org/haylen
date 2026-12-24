@@ -12,6 +12,8 @@ set(HAYLEN_PORT_APP_FUNCTION "@HAYLEN_PORT_APP_FUNCTION@")
 set(HAYLEN_SDK_DIR "${_haylen_prefix}")
 set(HAYLEN_ENGINE_DIR "${_haylen_prefix}/@HAYLEN_SDK_SHARE_DIR@")
 set(HAYLEN_CMAKE_DIR "${HAYLEN_ENGINE_DIR}/cmake")
+# The full shader packages of 3D, which a source build of the engine keeps in the folder of the same name, so a project finds them the same way in both.
+set(HAYLEN_SHADERS_DIR "${HAYLEN_ENGINE_DIR}/shaders/haylen-shaders")
 set(HAYLEN_VARN_DATAVIEW_SCRIPT "${HAYLEN_ENGINE_DIR}/platform/web/varn-dataview.js")
 
 include(CMakeFindDependencyMacro)
@@ -73,6 +75,7 @@ if(NOT TARGET haylen::engine)
     set_property(TARGET haylen::test APPEND PROPERTY INTERFACE_LINK_LIBRARIES "${_haylen_prefix}/@CMAKE_INSTALL_LIBDIR@/@HAYLEN_SDK_TEST_FILE@" @HAYLEN_SDK_TEST_EXTERNALS@)
   endif()
 
+  include("${HAYLEN_CMAKE_DIR}/haylen-plugin-table.cmake")
   include("${HAYLEN_CMAKE_DIR}/haylen-app.cmake")
   @HAYLEN_SDK_PORT_MODULE@
   # The runtime of a port links the libraries of its platform itself.

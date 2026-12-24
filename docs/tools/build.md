@@ -213,7 +213,7 @@ haylen_open_shader_files(haylen-tests haylen-shader-files haylen-test-shaders)
 | `haylen-gpu-tests`, `haylen-gltf-tests` and the benchmarks | `haylen-shader-files` |
 | `haylen-sdk` and `haylen-framework` | `haylen-shader-files` |
 
-The app of [`haylen_add_app`](embedding.md#haylen_add_app) opens no package of the build tree. It carries the packages of 3D in the folder `haylen-shaders` of its `CONTENT`, which the content tool writes, so its link waits for none.
+The app of [`haylen_add_app`](embedding.md#haylen_add_app) opens no package of the build tree. It carries the packages of 3D in the folder `haylen-shaders` of its `CONTENT`, which the content tool writes, so its link waits for none. A build that is no release and that names `haylen.graphics3d` in `PLUGINS` places the [full packages](embedding.md#the-shaders-of-3d) of the tree next to its content, and only that step waits for them.
 
 A new program of the engine that opens a package of 3D as it runs calls the function too. A change of a shader compiles its package again and links no program again.
 
@@ -621,7 +621,7 @@ haylen engine consumers --mode subdirectory --mode cpm
 haylen engine consumers --mode package --sdk build/sdk/desktop-release
 ```
 
-Builds `engine/tests/consumer`, a CMake project of its own with a small C++ app, which adds the engine the way another repository does, as [checking the three ways](embedding.md#checking-the-three-ways) explains.
+Builds `engine/tests/consumer`, a CMake project of its own with a small C++ app and a small Lua app, which adds the engine the way another repository does, as [checking the three ways](embedding.md#checking-the-three-ways) explains.
 
 ### engine clean
 

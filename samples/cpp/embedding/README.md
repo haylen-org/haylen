@@ -28,7 +28,7 @@ cmake --build build/embedding
 | `cpm` | Through `CPMAddPackage` with the same checkout as its source. |
 | `package` | Through `find_package(haylen)` of an installed SDK. |
 
-The project stages the package of the app in `package/` of its build tree, so `CMakeLists.txt`, `cmake/` and `src/` never ship. The [embedding guide](../../../docs/tools/embedding.md) explains each way and every argument of `haylen_add_app`.
+The project stages the package of the app in `package/` of its build tree, so `CMakeLists.txt` and `src/` never ship. The app draws in 2D alone, so its `PLUGINS` names no optional plugin of the engine. The [embedding guide](../../../docs/tools/embedding.md) explains each way and every argument of `haylen_add_app`.
 
 ## Files
 
@@ -38,5 +38,3 @@ The project stages the package of the app in `package/` of its build tree, so `C
 | `src/EmbeddingApp.cpp` | The application, with its scene nested inside it, and `Application::create()`. |
 | `content/symbol.svg` | The symbol of Haylen that the scene draws. |
 | `CMakeLists.txt` | The CMake project of its own. |
-| `cmake/AppNativeLibraries.cpp` | The empty list of the native libraries that the CMake project links into the app, which the tooling writes for its own builds from the native libraries of `haylen.json`. |
-| `cmake/AppPlugins.cpp` | The empty lists of the plugins of the contract and of the optional built-in plugins of the engine that the CMake project links into the app, which the tooling writes for its own builds from the plugins and the `engine` section of `haylen.json`. |

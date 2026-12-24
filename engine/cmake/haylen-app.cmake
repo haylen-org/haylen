@@ -3,6 +3,7 @@
 # Xcode builds the apps of every Apple platform from the projects of the tooling, so the function builds only plain macOS executables there, such as those of CMake projects that consume the engine.
 
 include("${CMAKE_CURRENT_LIST_DIR}/haylen-prefix-maps.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/haylen-plugin-lists.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/haylen-thin-lto.cmake")
 
 # The system frameworks that the engine needs on each Apple platform. The runtime links them, and the Apple SDK publishes them in haylen-apple.json, from which the Xcode projects of apps link them.
@@ -107,6 +108,40 @@ function(haylen_place_content target content destination release)
   )
 endfunction()
 
+# Stops a release configuration of an app that draws in 3D and whose package holds no shader packages, since only the other configurations carry the full ones of the engine.
+function(haylen_require_shaders target content shaders configuration)
+  if(IS_DIRECTORY "${content}/haylen-shaders" OR NOT configuration MATCHES "^(Release|MinSizeRel|RelWithDebInfo)$")
+    return()
+  endif()
+  get_filename_component(shader_root "${shaders}" DIRECTORY)
+  message(FATAL_ERROR "The app \"${target}\" draws in 3D, and its \"CONTENT\" \"${content}\" holds no shader packages in \"haylen-shaders\". Write the ones that its \"haylen.json\" needs with \"haylen-content shaders --app ${content} --sdk ${shader_root} --output ${content}\", the content tool of the desktop SDK.")
+endfunction()
+
+# Places the staged package of an app that draws in 3D next to its binary, with the full shader packages of the engine where the package holds none, as `haylen-carry-shaders.cmake` describes. Every build looks at the package, since the tooling or the project may write its own packages later.
+function(haylen_carry_shaders target content destination shaders)
+  add_custom_target(${target}-package
+    COMMAND "${CMAKE_COMMAND}" "-DTARGET=${target}" "-DSOURCE=${content}" "-DDESTINATION=${destination}" "-DSHADERS=${shaders}" "-DCONFIG=$<CONFIG>" -P "${HAYLEN_CMAKE_DIR}/haylen-carry-shaders.cmake"
+    COMMENT "Placing the package of \"${target}\""
+    VERBATIM
+  )
+  if(TARGET haylen-shader-files)
+    add_dependencies(${target}-package haylen-shader-files)
+  endif()
+  add_dependencies(${target} ${target}-package)
+endfunction()
+
+# Preloads the full shader packages of the engine into the page of an app that draws in 3D and whose package holds none, which only a build that is no release does.
+function(haylen_preload_shaders target content shaders)
+  if(IS_DIRECTORY "${content}/haylen-shaders")
+    return()
+  endif()
+  haylen_require_shaders(${target} "${content}" "${shaders}" "${CMAKE_BUILD_TYPE}")
+  target_link_options(${target} PRIVATE "--preload-file=${shaders}@/app/haylen-shaders")
+  if(TARGET haylen-shader-files)
+    add_dependencies(${target} haylen-shader-files)
+  endif()
+endfunction()
+
 # Windows apps embed the application manifest of the engine, which selects the Common Controls of version 6 for the controls that native libraries show and UTF-8 as the code page of the process. They run in the windows subsystem, or in the console subsystem with a console of their own, which starts at the same entry point of the runtime.
 function(haylen_setup_windows_app target console)
   if(NOT WIN32)
@@ -186,19 +221,26 @@ function(haylen_harden_release target)
 endfunction()
 
 # Builds the binary of an app:
-#   haylen_add_app(<target> LUA|CPP [WITH_LUA] [CONSOLE] [SERVER] [SOURCES <files>...] CONTENT <folder> [BOOTSTRAP <file>] [WEB_SHELL <file>])
+#   haylen_add_app(<target> LUA|CPP [WITH_LUA] [CONSOLE] [SERVER] [SOURCES <files>...] [PLUGINS <ids>...] CONTENT <folder> [BOOTSTRAP <file>] [WEB_SHELL <file>])
 # - `LUA` links the Lua player of `haylen::player`, which defines the app, and `CPP` compiles the `SOURCES`, which define `haylen::core::Application::create` and `configureProcess`.
 # - `WITH_LUA` links the Lua layer of `haylen::lua` into a C++ app whose application runs Lua, and a C++ app without it holds nothing of Lua.
 # - `CONSOLE` builds a Windows app in the console subsystem, which opens a console with the app, and the other systems ignore it.
 # - `SERVER` builds the app as a dedicated server of the desktops, a console program that links the server of `haylen::server` instead of the runtime and plays the app without a window, a GPU or an audio device.
+# - `PLUGINS` names the optional built-in plugins that the app links by their ids, such as `haylen.physics2d`, or none, and the function writes the lists that the engine asks of the program of an app from them. An app without the option defines `AppPlugins::getEntries`, `AppPlugins::getBuiltIns`, `AppNativeLibraries::add` and, when it runs Lua, `AppModules::getEntries` itself, as one with plugins or native libraries of its own does.
 # - `CONTENT` is the folder that the app ships, the staged package of a Debug build or the protected release of a Release build.
 # - `BOOTSTRAP` is the bootstrap source that the content tool writes for a protected release, which the binary compiles in and which makes the build a release build without symbols.
 # - `WEB_SHELL` is the page of a web app, by default the shell of the engine.
 # On desktops the app is an executable with its content in the folder `app` next to it, on Android the shared library that the activity loads while Gradle takes the content into the assets, and on the web a page that preloads its package or, for a release, streams it from the folder `app` next to it. A port builds the app with the function that `APP_FUNCTION` of its `haylen_port` names.
 function(haylen_add_app target)
-  cmake_parse_arguments(PARSE_ARGV 1 arg "LUA;CPP;WITH_LUA;CONSOLE;SERVER" "CONTENT;BOOTSTRAP;WEB_SHELL" "SOURCES")
+  cmake_parse_arguments(PARSE_ARGV 1 arg "LUA;CPP;WITH_LUA;CONSOLE;SERVER" "CONTENT;BOOTSTRAP;WEB_SHELL" "SOURCES;PLUGINS")
+  # The option without an id names no optional plugin.
+  set(writes_lists OFF)
+  if(DEFINED arg_PLUGINS OR "PLUGINS" IN_LIST arg_KEYWORDS_MISSING_VALUES)
+    set(writes_lists ON)
+    list(REMOVE_ITEM arg_KEYWORDS_MISSING_VALUES PLUGINS)
+  endif()
   if(arg_UNPARSED_ARGUMENTS)
-    message(FATAL_ERROR "The app \"${target}\" passes \"${arg_UNPARSED_ARGUMENTS}\" to \"haylen_add_app\", which takes \"LUA\" or \"CPP\", \"WITH_LUA\", \"CONSOLE\", \"SERVER\", \"SOURCES\", \"CONTENT\", \"BOOTSTRAP\" and \"WEB_SHELL\".")
+    message(FATAL_ERROR "The app \"${target}\" passes \"${arg_UNPARSED_ARGUMENTS}\" to \"haylen_add_app\", which takes \"LUA\" or \"CPP\", \"WITH_LUA\", \"CONSOLE\", \"SERVER\", \"SOURCES\", \"PLUGINS\", \"CONTENT\", \"BOOTSTRAP\" and \"WEB_SHELL\".")
   endif()
   if(arg_KEYWORDS_MISSING_VALUES)
     message(FATAL_ERROR "The app \"${target}\" passes \"${arg_KEYWORDS_MISSING_VALUES}\" to \"haylen_add_app\" without a value. Give it one, such as through a variable that is set, or leave it out.")
@@ -254,6 +296,15 @@ function(haylen_add_app target)
   if(release)
     list(APPEND sources "${bootstrap}")
   endif()
+  if(writes_lists)
+    set(runs_lua OFF)
+    if(arg_LUA OR arg_WITH_LUA)
+      set(runs_lua ON)
+    endif()
+    set(lists "${CMAKE_CURRENT_BINARY_DIR}/haylen-app/${target}/AppLists.cpp")
+    haylen_write_app_lists(${target} "${lists}" ${runs_lua} ${arg_PLUGINS})
+    list(APPEND sources "${lists}")
+  endif()
   set(libraries haylen::runtime)
   if(arg_SERVER)
     set(libraries haylen::server)
@@ -263,6 +314,13 @@ function(haylen_add_app target)
   elseif(arg_WITH_LUA)
     list(APPEND libraries haylen::lua)
   endif()
+  # A build of the engine keeps each optional plugin in a library of its own, while the engine library of an SDK holds them all.
+  foreach(id IN LISTS arg_PLUGINS)
+    haylen_plugin_names("${id}" plugin_target plugin_option)
+    if(TARGET ${plugin_target})
+      list(APPEND libraries ${plugin_target})
+    endif()
+  endforeach()
 
   if(HAYLEN_PORT_PLATFORM)
     if(NOT HAYLEN_PORT_APP_FUNCTION)
@@ -317,6 +375,10 @@ function(haylen_add_app target)
   if(EMSCRIPTEN)
     haylen_setup_web_page(${target} "${shell}")
   endif()
+  set(shaders "")
+  if("haylen.graphics3d" IN_LIST arg_PLUGINS AND NOT release)
+    set(shaders "${HAYLEN_SHADERS_DIR}")
+  endif()
   if(EMSCRIPTEN AND release)
     # The page of a release downloads its manifests and its app domain before the app starts and streams the rest from the folder `app` next to it.
     haylen_place_content(${target} "${content}" "$<TARGET_FILE_DIR:${target}>/app" ON)
@@ -325,8 +387,15 @@ function(haylen_add_app target)
     target_link_options(${target} PRIVATE "--preload-file=${content}@/app")
     file(GLOB_RECURSE package_files CONFIGURE_DEPENDS "${content}/*")
     set_property(TARGET ${target} APPEND PROPERTY LINK_DEPENDS ${package_files})
+    if(shaders)
+      haylen_preload_shaders(${target} "${content}" "${shaders}")
+    endif()
   elseif(NOT ANDROID)
-    haylen_place_content(${target} "${content}" "$<TARGET_FILE_DIR:${target}>/app" ${release})
+    if(shaders)
+      haylen_carry_shaders(${target} "${content}" "$<TARGET_FILE_DIR:${target}>/app" "${shaders}")
+    else()
+      haylen_place_content(${target} "${content}" "$<TARGET_FILE_DIR:${target}>/app" ${release})
+    endif()
     if(NOT arg_SERVER)
       haylen_setup_windows_app(${target} "${arg_CONSOLE}")
     elseif(WIN32)

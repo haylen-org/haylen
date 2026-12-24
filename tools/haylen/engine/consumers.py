@@ -20,7 +20,7 @@ from haylen.toolchains.shader_compiler import ShaderCompiler
 
 
 class Consumers:
-    """Builds the consumer project of the engine tests, which adds the engine the way another repository does and compiles a C++ app without Lua against its public headers: through `add_subdirectory` and CPM from the sources of the engine, and through `find_package` from an installed SDK of this machine. The build of the project fails when a program of the app holds a symbol of Lua, and a project that adds the engine from its sources also runs the app on the headless platform with the application of its own sources, until it quits once it drew its first frame. A project that takes the installed SDK also compiles the 2D physics and the 2D navigation of the engine from their own folders against the headers of the SDK alone, links them in place of those of the SDK and runs them in a dedicated server, which quits once a ball rests on its floor and fails on anything else. That server also loads a plugin of the project `library`, a shared library that takes nothing of the engine but its headers and that builds with other compiler options than the SDK: in the other configuration, whose runtime library is another one on Windows, and with GCC on Linux."""
+    """Builds the consumer project of the engine tests, which adds the engine the way another repository does and compiles a C++ app without Lua against its public headers: through `add_subdirectory` and CPM from the sources of the engine, and through `find_package` from an installed SDK of this machine. The build of the project fails when a program of the app holds a symbol of Lua, and a project that adds the engine from its sources also runs the app on the headless platform with the application of its own sources, until it quits once it drew its first frame. Every project also runs a Lua app as a dedicated server, whose script works with the optional plugins that `PLUGINS` of its `haylen_add_app` names and fails when the program holds another one. A project that takes the installed SDK also compiles the 2D physics and the 2D navigation of the engine from their own folders against the headers of the SDK alone, links them in place of those of the SDK and runs them in a dedicated server, which quits once a ball rests on its floor and fails on anything else. That server also loads a plugin of the project `library`, a shared library that takes nothing of the engine but its headers and that builds with other compiler options than the SDK: in the other configuration, whose runtime library is another one on Windows, and with GCC on Linux."""
 
     PROJECT = Repository.ENGINE / "tests" / "consumer"
     LIBRARY = PROJECT / "library"
@@ -28,6 +28,7 @@ class Consumers:
     LIBRARY_LIST = "haylen-plugins.json"
     MODES: ClassVar[dict[str, str]] = {"subdirectory": '"add_subdirectory"', "cpm": "CPM", "package": 'an installed SDK and "find_package"'}
     HEADLESS = "haylen-consumer-headless"
+    LUA_SERVER = "haylen-consumer-lua"
     SERVER = "haylen-consumer-server"
     # The app quits in its first frame, so the bound only stops a run that never quits.
     HEADLESS_FRAMES = 600
@@ -67,6 +68,8 @@ class Consumers:
                 self.context.terminal.step("Running the C++ app of the project on the headless platform")
                 program = tree.folder / "bin" / Host.executable(Consumers.HEADLESS)
                 self.context.process.run([program, tree.folder / "package", "--frames", str(Consumers.HEADLESS_FRAMES), "--", "--quit"])
+            self.context.terminal.step("Running the Lua app that names the plugins that it links")
+            self.context.process.run([tree.folder / "bin" / Consumers.LUA_SERVER / Host.executable(Consumers.LUA_SERVER)])
             self.context.terminal.success(f"A project adds the engine through {Consumers.MODES[mode]}.")
             built.append({"mode": mode, "tree": str(tree.folder)})
         return {"consumers": built, "sdk": str(sdk) if sdk else None}

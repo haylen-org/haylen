@@ -25,17 +25,27 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_
 
 haylen_add_app(haylen-consumer CPP
   SOURCES ConsumerApp.cpp
+  PLUGINS
   CONTENT "${package}"
 )
 
 # A project that adds the engine from its sources also builds the app as a program of the headless player, which `haylen engine consumers` runs on the headless platform, while the installed SDK has the dedicated server alone, which plays without a window too.
 set(programs haylen-consumer)
 if(TARGET haylen::headless-player)
-  add_executable(haylen-consumer-headless ConsumerApp.cpp)
+  add_executable(haylen-consumer-headless ConsumerApp.cpp HeadlessLists.cpp)
   target_link_libraries(haylen-consumer-headless PRIVATE haylen::headless-player)
   set_target_properties(haylen-consumer-headless PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
   list(APPEND programs haylen-consumer-headless)
 endif()
+
+# A Lua app names the optional plugins that its program links. It plays as a dedicated server, which `haylen engine consumers` runs in every way: its script finds a path with the plugins that it names and fails when the program holds another one.
+set(lua_package "${CMAKE_CURRENT_BINARY_DIR}/lua-package")
+file(COPY "${CMAKE_CURRENT_SOURCE_DIR}/haylen.json" "${CMAKE_CURRENT_SOURCE_DIR}/source" DESTINATION "${lua_package}")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/source/main.lua")
+haylen_add_app(haylen-consumer-lua LUA SERVER
+  PLUGINS haylen.navigation3d haylen.navigation3d.recast
+  CONTENT "${lua_package}"
+)
 
 # The installed SDK holds everything that a built-in plugin compiles against, so a plugin of any project can do what one of the engine does. The project compiles two of them on its own, each from a folder of its build that holds the sources of that plugin, with the headers that it shares with the plugin of the other dimension, and nothing else of `engine/src`, so a source that includes another private header of the engine stops the build. The app links every object of both, so one that the engine brought too would stop the link.
 function(consumer_add_plugin target folder)
