@@ -102,16 +102,11 @@ void Models3DService::beginDecode(HaylenHandle waiting, varn_dataview* encoded, 
         throw core::ContractError(HAYLEN_RESULT_INVALID, "A decode needs the bytes of a glTF file.");
     }
 
-    gltf::GltfPlugin* const reader = engine->findService<gltf::GltfPlugin>();
-    if (reader == nullptr) {
-        throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, "The app leaves out the plugin \"haylen.gltf\", which reads glTF files. Keep it in the \"engine\" section of \"haylen.json\".");
-    }
-
     graphics::Device& device = engine->getGraphics();
     const ModelData3D::Options settings{.contours = !device.leavesOut(Features3D::kContours), .keepData = options.keepData, .mergeStatic = options.mergeStatic, .soundDecoders = engine->findService<audio::Decoders>(), .jobs = &engine->getJobs()};
     const std::string name = options.name.empty() ? "model.glb" : std::string(options.name);
     // clang-format off
-    static_cast<void>(engine->getJobs().run([view = varn::dataview::DataView::share(encoded), name, settings, extensions = reader->getExtensions().getSet(), capabilities = device.getGpu().getCapabilities(), &images = engine->getService<graphics::ImageDecoders>()] {
+    static_cast<void>(engine->getJobs().run([view = varn::dataview::DataView::share(encoded), name, settings, extensions = engine->getService<gltf::GltfPlugin>().getExtensions().getSet(), capabilities = device.getGpu().getCapabilities(), &images = engine->getService<graphics::ImageDecoders>()] {
         const std::span<const std::uint8_t> bytes(reinterpret_cast<const std::uint8_t*>(view.data()), view.size());
         const gltf::Document document = gltf::Reader::read(bytes, name, {}, extensions);
         return std::shared_ptr<const ModelData3D>(std::make_shared<ModelData3D>(ModelData3D::fromGltf(document, capabilities, images, settings)));

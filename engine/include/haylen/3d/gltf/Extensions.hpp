@@ -20,8 +20,8 @@ class Extensions final {
     Extensions(const Extensions&) = delete;
     Extensions& operator=(const Extensions&) = delete;
 
-    // Throws `std::invalid_argument` for an empty name, a name that the reader knows, an extension whose data Haylen cannot read, such as the AVIF images of `EXT_texture_avif`, and a name that is already added.
-    core::Connection add(std::string name, core::Lifetime owner = {}, std::shared_ptr<const ExtensionReader> reader = {});
+    // Throws `std::invalid_argument` for an empty name, a name that the reader knows, an extension whose data Haylen cannot read, such as the AVIF images of `EXT_texture_avif`, and a name that is already added. The value `readsLater` is the one of `ExtensionSet::Entry`.
+    core::Connection add(std::string name, core::Lifetime owner = {}, std::shared_ptr<const ExtensionReader> reader = {}, bool readsLater = false);
 
     // The extensions that are added and not blocked, which every read of a file takes. The set stays the same until an extension comes or goes, so every read shares it, and the frame thread and the workers may ask for it.
     [[nodiscard]] std::shared_ptr<const ExtensionSet> getSet() const;
@@ -41,6 +41,7 @@ class Extensions final {
         std::string name;
         std::shared_ptr<const ExtensionReader> reader;
         core::Lifetime owner;
+        bool readsLater = false;
         bool blocked = false;
 
         void disconnect() override;

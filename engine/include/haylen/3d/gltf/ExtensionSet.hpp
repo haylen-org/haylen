@@ -19,6 +19,9 @@ class ExtensionSet final {
 
         // The reader of the data of the extension, or null for one whose data stays as the file holds it.
         std::shared_ptr<const ExtensionReader> reader;
+
+        // Whether the code that reads the file reads the data once `Reader::finish` returned with `Reader::Empty::Awaited`, as a reader of Lua does, so any other read of a file whose accessors wait for that code fails.
+        bool readsLater = false;
     };
 
     explicit ExtensionSet(std::vector<Entry> values) : entries(std::move(values)) {}

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <format>
 #include <limits>
 #include <stdexcept>
 #include <utility>
@@ -217,6 +218,7 @@ void Reader::loadResources(InPlace left) {
         return;
     }
 
+    noteAwaited();
     const bool inFiles = package != nullptr && memory.empty();
     if (left.images && file != nullptr) {
         placeImages();
@@ -272,6 +274,10 @@ Document Reader::finish(Empty empty) {
         ExtensionVisitor::visit(document, limits, *extensions, diagnostics);
     }
 
+    if (empty == Empty::Zeros) {
+        checkAwaited(diagnostics);
+    }
+
     DataValidator::validate(document, diagnostics, compressionSteps, usesAdded() ? empty : Empty::Zeros);
     return std::move(document);
 }
@@ -287,6 +293,61 @@ bool Reader::hasReaders() const noexcept {
         return entry != nullptr && entry->reader != nullptr;
     });
     // clang-format on
+}
+
+// The meshes that stay in their file take the views from their accessors, so the file tells before that which ones hold no bytes. SPZ brings those of its primitives, and Draco the indices and the attributes that its data holds.
+void Reader::noteAwaited() {
+    if (extensions == nullptr) {
+        return;
+    }
+
+    std::vector<bool> packed(document.accessors.size(), false);
+    for (const Mesh& mesh : document.meshes) {
+        for (const Mesh::Primitive& primitive : mesh.primitives) {
+            const bool splats = primitive.gaussianSplatting && primitive.gaussianSplatting->spzBufferView;
+            if (!primitive.draco && !splats) {
+                continue;
+            }
+
+            for (const Mesh::Attribute& attribute : primitive.attributes) {
+                if (splats || std::ranges::find(primitive.draco->attributes, attribute.name, &Mesh::Primitive::Draco::Attribute::name) != primitive.draco->attributes.end()) {
+                    packed[attribute.accessor] = true;
+                }
+            }
+
+            if (primitive.indices) {
+                packed[*primitive.indices] = true;
+            }
+        }
+    }
+
+    for (std::size_t index = 0; index < document.accessors.size(); ++index) {
+        const Accessor& accessor = document.accessors[index];
+        if (!packed[index] && !accessor.bufferView && !accessor.sparse) {
+            awaited.push_back(index);
+        }
+    }
+}
+
+// Without its extension the file has no other bytes for the accessor, whose zeros would show nothing or a damaged mesh.
+void Reader::checkAwaited(const Diagnostics& diagnostics) const {
+    // clang-format off
+    const bool waits = std::ranges::any_of(awaited, [this](std::size_t index) {
+        const Accessor& accessor = document.accessors[index];
+        return !accessor.bufferView && !accessor.sparse;
+    });
+    if (!waits) {
+        return;
+    }
+
+    const auto later = std::ranges::find_if(document.extensionsRequired, [this](const std::string& name) {
+        const ExtensionSet::Entry* entry = extensions->find(name);
+        return entry != nullptr && entry->readsLater;
+    });
+    // clang-format on
+    if (later != document.extensionsRequired.end()) {
+        diagnostics.refuse(Problem::UnsupportedExtension, std::format("holds data that only the \"read\" function of the extension \"{}\" unpacks, which runs for the functions of \"haylen.gltf\" alone", *later), "Read the file with \"gltf.read\", or add the extension with a reader in the engine part of a plugin, which runs for models too.");
+    }
 }
 
 void Reader::loadBuffer(std::size_t index) {

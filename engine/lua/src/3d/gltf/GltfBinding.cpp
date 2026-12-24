@@ -326,7 +326,7 @@ int GltfBinding::addExtension(lua_State* L) {
     std::string name = lua::Stack::read<std::string>(L, 1);
     const int owner = pushOwner(L, 2);
     const haylen::core::Lifetime lifetime = owner != 0 ? lua::Owners::getLifetime(L, owner) : haylen::core::Lifetime{};
-    haylen::core::Connection connection = getExtensions(lua::Runtime::getEngine(L)).add(name, lifetime);
+    haylen::core::Connection connection = getExtensions(lua::Runtime::getEngine(L)).add(name, lifetime, nullptr, hasReader(L, 2));
     setReader(L, name, 2, owner, connection);
     lua::Owners::pushConnection(L, owner, std::move(connection));
     return 1;
@@ -343,6 +343,16 @@ int GltfBinding::pushOwner(lua_State* L, int index) {
     }
 
     return lua::Owners::pushOwner(L, fields);
+}
+
+bool GltfBinding::hasReader(lua_State* L, int options) {
+    if (!lua_istable(L, options)) {
+        return false;
+    }
+
+    const bool reads = lua_getfield(L, options, "read") == LUA_TFUNCTION;
+    lua_pop(L, 1);
+    return reads;
 }
 
 // A reader stays with the name while the extension is blocked, the readers run only for the names that are added and not blocked, and an extension added again without a reader drops the reader that it had before.

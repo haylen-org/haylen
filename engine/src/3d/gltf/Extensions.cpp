@@ -31,7 +31,7 @@ void Extensions::Entry::setBlocked(bool value) {
     held->set.reset();
 }
 
-core::Connection Extensions::add(std::string name, core::Lifetime owner, std::shared_ptr<const ExtensionReader> reader) {
+core::Connection Extensions::add(std::string name, core::Lifetime owner, std::shared_ptr<const ExtensionReader> reader, bool readsLater) {
     if (name.empty()) {
         throw std::invalid_argument("A glTF extension needs a name, such as \"EXT_lights_area\".");
     }
@@ -49,6 +49,7 @@ core::Connection Extensions::add(std::string name, core::Lifetime owner, std::sh
     entry->name = std::move(name);
     entry->owner = std::move(owner);
     entry->reader = std::move(reader);
+    entry->readsLater = readsLater;
 
     const std::scoped_lock lock(state->mutex);
     removeEnded(*state);
@@ -73,7 +74,7 @@ std::shared_ptr<const ExtensionSet> Extensions::getSet() const {
     std::vector<ExtensionSet::Entry> added;
     for (const std::shared_ptr<Entry>& entry : state->entries) {
         if (!entry->blocked && (added.empty() || added.back().name != entry->name)) {
-            added.push_back({.name = entry->name, .reader = entry->reader});
+            added.push_back({.name = entry->name, .reader = entry->reader, .readsLater = entry->readsLater});
         }
     }
 

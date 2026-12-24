@@ -1,6 +1,9 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <format>
 #include <map>
 #include <memory>
 #include <string>
@@ -12,6 +15,7 @@
 #include "haylen/assets/Source.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Json.hpp"
 #include "support/FakeAssetSource.hpp"
 #include "support/GiveUpCheck.hpp"
 #include "support/GltfFiles.hpp"
@@ -350,6 +354,19 @@ TEST_F(GltfTest, ReadsTheDataOfAnExtensionWithItsReader) {
 TEST_F(GltfTest, TakesTheBytesThatAReaderUnpacks) {
     std::map<std::string, std::string> package = files();
     package["content/packed.glb"] = test::TestFiles::toText(test::GltfFiles::glb(test::GltfFiles::packedPoints()));
+
+    // The Draco data of the mesh holds no colors, so only the extension could bring them.
+    const std::string& compressed = package.at("content/mesh-draco.glb");
+    test::GltfFiles::File painted = test::GltfFiles::unpack(std::vector<std::uint8_t>(compressed.begin(), compressed.end()));
+    core::Json& primitive = painted.document["meshes"][0]["primitives"][0];
+    const std::size_t position = primitive["attributes"]["POSITION"];
+    painted.document["accessors"].push_back({{"componentType", 5126}, {"type", "VEC4"}, {"count", painted.document["accessors"][position]["count"]}});
+    primitive["attributes"]["COLOR_0"] = painted.document["accessors"].size() - 1;
+    primitive["extensions"]["TEST_packed_points"] = {{"bufferView", 0}, {"scale", 1}};
+    painted.document["extensionsUsed"].push_back("TEST_packed_points");
+    painted.document["extensionsRequired"].push_back("TEST_packed_points");
+    package["content/painted.glb"] = test::TestFiles::toText(test::GltfFiles::glb(painted));
+
     test::LuaFixture fixture(package);
     // clang-format off
     fixture.runLua(R"(
@@ -387,6 +404,26 @@ TEST_F(GltfTest, TakesTheBytesThatAReaderUnpacks) {
     // Points that are no numbers are damaged data, and a document that was read takes no more bytes.
     EXPECT_NE(fixture.lua("stretch = 0 / 0 gltf.read('packed.glb')").find("accessor 0"), std::string::npos);
     EXPECT_NE(fixture.lua("kept = nil stretch = 1 gltf.read('packed.glb') kept:addBufferView('more')").find("A document takes bytes only while"), std::string::npos);
+
+    // A model reads its file on a worker, where no reader of Lua runs, so the load names what is missing.
+    for (const std::string_view file : {"packed.glb", "painted.glb"}) {
+        EXPECT_NE(fixture.lua(std::format("require('haylen.assets').load('{}', 'model3d')", file)).find("holds data that only the \"read\" function of the extension \"TEST_packed_points\" unpacks"), std::string::npos) << file;
+    }
+}
+
+// The levels of a model that streams stay in their file, so an extension whose data a script reads never makes them look like bytes that are missing.
+TEST_F(GltfTest, StreamsAModelThatRequiresAnExtensionOfAScript) {
+    std::map<std::string, std::string> package = files();
+    const std::string& levels = package.at("content/lod.glb");
+    test::GltfFiles::File file = test::GltfFiles::unpack(std::vector<std::uint8_t>(levels.begin(), levels.end()));
+    file.document["extensionsUsed"].push_back("TEST_wind");
+    file.document["extensionsRequired"].push_back("TEST_wind");
+    file.document["nodes"][0]["extensions"]["TEST_wind"] = {{"strength", 3}};
+    package["content/windy.glb"] = test::TestFiles::toText(test::GltfFiles::glb(file));
+
+    test::LuaFixture fixture(package);
+    fixture.runLua("require('haylen.gltf').addExtension('TEST_wind', {read = function(data) return data end}) model = require('haylen.assets').load('windy.glb', 'model3d', {stream = true})");
+    EXPECT_EQ(fixture.lua("return model.meshes[4].streamed"), "true");
 }
 
 // A read and the decode of an image give their call up when the owner ends or the cancellation is cancelled first, so the read brings and opens nothing more, and the app goes on.

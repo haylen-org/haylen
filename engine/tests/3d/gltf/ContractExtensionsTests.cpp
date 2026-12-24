@@ -12,6 +12,10 @@
 #include "haylen/3d/gltf/Limits.hpp"
 #include "haylen/3d/gltf/ReadError.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
+#include "haylen/3d/graphics/Mesh3D.hpp"
+#include "haylen/3d/graphics/Model3D.hpp"
+#include "haylen/assets/Manager.hpp"
+#include "haylen/core/Json.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/GltfFiles.hpp"
 
@@ -57,6 +61,18 @@ TEST_F(ContractExtensionsTest, APluginUnpacksTheVerticesOfAnExtension) {
     const std::string missing = refusal(file, ReadError::Problem::ExtensionData);
     EXPECT_NE(missing.find("models/packed.glb"), std::string::npos) << missing;
     EXPECT_NE(missing.find("\"TEST_packed_points\" at \"/meshes/0/primitives/0\""), std::string::npos) << missing;
+}
+
+// The packed file loads as a model, whose mesh takes the size of the unpacked points, also in a load that streams its textures.
+TEST_F(ContractExtensionsTest, AFileThatAPluginUnpacksLoadsAsAModel) {
+    fixture.frames(1);
+    fixture.package().setFile("content/packed.glb", test::GltfFiles::glb(test::GltfFiles::packedPoints()));
+    for (const bool stream : {false, true}) {
+        const auto model = fixture.engine().getAssets().load<graphics3d::Model3D>("model3d", "packed.glb", core::Json{{"stream", stream}});
+        ASSERT_EQ(model.getMeshes().size(), 1U);
+        EXPECT_FLOAT_EQ(model.getMeshes()[0].getBox().max.x, 1.0F);
+        EXPECT_FLOAT_EQ(model.getMeshes()[0].getBox().max.y, 1.0F);
+    }
 }
 
 } // namespace haylen::gltf

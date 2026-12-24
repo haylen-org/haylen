@@ -69,6 +69,8 @@
 #include "3d/graphics/WorldPointers3D.hpp"
 #include "haylen/3d/animation/Animation3DPlugin.hpp"
 #include "haylen/3d/animation/Clip3D.hpp"
+#include "haylen/3d/gltf/Extensions.hpp"
+#include "haylen/3d/gltf/GltfPlugin.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
 #include "haylen/3d/graphics/Features3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
@@ -153,6 +155,7 @@ void Graphics3DPlugin::define(core::PluginDefinition& definition) {
     definition.require(graphics::Viewport::kService, viewportObject);
     definition.require(graphics::ImageDecoders::kService, imageDecodersObject);
     definition.require(input::Input::kService, inputObject);
+    definition.require(gltf::GltfPlugin::kService, gltfObject);
     definition.readSection(kSection);
     definition.require(nodes::NodesPlugin::kService, nodesObject, core::PluginDefinition::Need::Optional);
     definition.require(debug::DrawingsClient::kName, drawingsObject, core::PluginDefinition::Need::Optional);
@@ -402,11 +405,12 @@ void Graphics3DPlugin::addModelViews(core::Engine& engine) {
     modelPreviews = components.getFilePreviews().add("model3d", {.kind = kind, .property = "model"}, getLifetime());
 }
 
-// A model decodes its images and builds its meshes on a worker and makes its textures, materials and meshes on the frame thread one at a time within the upload budget of each frame, so a large model loads over the frames that follow without a long frame, and its load finishes once the last of them is made. It reads the extensions that Haylen knows, since the extensions that an app adds are for its own code, which reads them from a document of `gltf::Reader`. A file that hot reload reads again changes the model and the copies of it that the app placed in place, through `ModelCopies3D`.
+// A model decodes its images and builds its meshes on a worker and makes its textures, materials and meshes on the frame thread one at a time within the upload budget of each frame, so a large model loads over the frames that follow without a long frame, and its load finishes once the last of them is made. It reads the extensions that Haylen knows and the ones that the app and its plugins added to `gltf::Extensions`, whose readers run on the worker that reads the file. A file that hot reload reads again changes the model and the copies of it that the app placed in place, through `ModelCopies3D`.
 void Graphics3DPlugin::addModelType(core::Engine& engine) {
     graphics::Device& device = engine.getGraphics();
     const graphics::ImageDecoders& decoders = engine.getService<graphics::ImageDecoders>();
     const audio::Decoders* sounds = engine.findService<audio::Decoders>();
+    const gltf::Extensions& extensions = engine.getService<gltf::GltfPlugin>().getExtensions();
     core::JobSystem& jobs = engine.getJobs();
     // clang-format off
     engine.getAssets().addType<Model3D, ModelLoad, Model3D>({
@@ -423,8 +427,8 @@ void Graphics3DPlugin::addModelType(core::Engine& engine) {
 
             return normalized;
         },
-        .decode = [capabilities = device.getGpu().getCapabilities(), &decoders, sounds, &jobs, features = settings.features](assets::Manager::Request& request) {
-            const gltf::Document document = readDocument(request);
+        .decode = [capabilities = device.getGpu().getCapabilities(), &decoders, &extensions, sounds, &jobs, features = settings.features](assets::Manager::Request& request) {
+            const gltf::Document document = readDocument(request, extensions);
             auto data = std::make_shared<ModelData3D>(ModelData3D::fromGltf(document, capabilities, decoders, readModelOptions(request.options, features, sounds, &jobs)));
             Model3D::Upload upload(*data, capabilities, request.inMemory);
             return ModelLoad{.data = std::move(data), .upload = std::move(upload)};
@@ -435,8 +439,8 @@ void Graphics3DPlugin::addModelType(core::Engine& engine) {
         },
         .view = [](std::shared_ptr<Model3D> model) { return Model3D::share(std::move(model)); },
         .streams = [](const core::Json& options) { return readsInRanges(options); },
-        .reload = [this, &engine, &device, &decoders, sounds, &jobs](const std::shared_ptr<Model3D>& model, assets::Manager::Request& request) {
-            const gltf::Document document = readDocument(request);
+        .reload = [this, &engine, &device, &decoders, &extensions, sounds, &jobs](const std::shared_ptr<Model3D>& model, assets::Manager::Request& request) {
+            const gltf::Document document = readDocument(request, extensions);
             const ModelData3D data = ModelData3D::fromGltf(document, device.getGpu().getCapabilities(), decoders, readModelOptions(request.options, settings.features, sounds, &jobs));
             copies->reload(*model, createModel(device, data), engine.findService<nodes::NodesPlugin>());
             if (prefabs) {
@@ -560,9 +564,9 @@ bool Graphics3DPlugin::readsInRanges(const core::Json& options) {
 }
 
 // A model that streams its textures reads its file in ranges and leaves the images of KTX2 there.
-gltf::Document Graphics3DPlugin::readDocument(const assets::Manager::Request& request) {
+gltf::Document Graphics3DPlugin::readDocument(const assets::Manager::Request& request, const gltf::Extensions& extensions) {
     const bool streamed = request.reader != nullptr;
-    gltf::Reader reader = streamed ? gltf::Reader::open(*request.package, request.path, request.reader) : gltf::Reader::open(*request.package, request.path, request.bytes);
+    gltf::Reader reader = streamed ? gltf::Reader::open(*request.package, request.path, request.reader, {}, extensions.getSet()) : gltf::Reader::open(*request.package, request.path, request.bytes, {}, extensions.getSet());
     request.expect(reader.getExternalFiles());
     if (streamed) {
         reader.loadResources({.images = true, .meshes = !readModelOptions(request.options, Features3D{}).keepData});

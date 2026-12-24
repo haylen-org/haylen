@@ -21,6 +21,8 @@ class PackageReader;
 
 namespace haylen::gltf {
 
+class Diagnostics;
+
 // Reads a glTF 2.0 file, a GLB file or a `.gltf` text file, into a document of CPU-side data, treating every byte as hostile. A file in a package reads its buffers and images from the binary chunk of the GLB file, from files beside it inside the package or from `data:` URIs, and bytes in memory read only a GLB file or a `.gltf` file whose resources are `data:` URIs. Reading runs in three steps, so a caller can bring the files beside a document onto the device between them: `open` reads the document and checks its shape and links, `loadResources` reads its buffers and images, and `finish` decodes the compressed streams of meshoptimizer and the meshes of Draco, checks the data of its accessors and hands the document out. Every step throws `ReadError` for a file that breaks a rule of glTF 2.0 or a limit. Opening and loading read files and belong on the I/O pool, and finishing is one pass over the data that belongs on the task pool.
 class Reader final {
   public:
@@ -113,10 +115,15 @@ class Reader final {
     [[nodiscard]] bool usesAdded() const noexcept;
     [[nodiscard]] bool hasReaders() const noexcept;
 
+    // Notes the accessors that the file gives no bytes, and refuses a file that requires an extension whose data the caller reads later while one of them still waits.
+    void noteAwaited();
+    void checkAwaited(const Diagnostics& diagnostics) const;
+
     const io::Package* package;
     Limits limits;
     std::shared_ptr<const ExtensionSet> extensions;
     Document document;
+    std::vector<std::size_t> awaited;
 
     // Where the binary chunk of a GLB file lies in the file of a package or in the bytes in memory.
     std::shared_ptr<io::PackageReader> file;
