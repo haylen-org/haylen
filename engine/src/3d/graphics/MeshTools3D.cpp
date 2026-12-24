@@ -768,11 +768,14 @@ MeshTools3D::Meshlets MeshTools3D::buildMeshlets(const MeshData3D& mesh, std::si
         throw std::invalid_argument("The cone weight of meshlets must be from 0 to 1.");
     }
 
-    const std::vector<std::uint32_t> corners = getIndices(mesh);
-    const std::vector<MeshData3D::Submesh> submeshes = mesh.getSubmeshes();
-    const std::size_t first = submeshes.front().firstIndex;
-    const std::size_t last = submeshes.back().firstIndex + submeshes.back().indexCount;
-    const std::span<const std::uint32_t> level(corners.data() + first, last - first);
+    // The submeshes may lie in any order in the indices, with the levels of detail between them.
+    std::vector<std::uint32_t> level{};
+    for (const MeshData3D::Submesh& submesh : mesh.getSubmeshes()) {
+        for (std::uint32_t corner = 0; corner < submesh.indexCount; ++corner) {
+            level.push_back(mesh.getCorner(submesh.firstIndex + corner));
+        }
+    }
+
     const auto* positions = reinterpret_cast<const float*>(mesh.positions.data());
 
     const std::size_t bound = meshopt_buildMeshletsBound(level.size(), maxVertices, maxTriangles);

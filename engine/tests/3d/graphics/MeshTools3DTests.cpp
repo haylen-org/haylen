@@ -305,6 +305,16 @@ TEST_F(MeshTools3DTest, MeshletsHoldEveryTriangle) {
     EXPECT_EQ(triangles, test::MeshChecks3D::getTriangleCount(sphere));
 }
 
+// The submeshes of a file lie in any order in its indices, so the last one may come before the first.
+TEST_F(MeshTools3DTest, MeshletsReadSubmeshesInAnyOrder) {
+    MeshData3D box = cube();
+    const auto half = static_cast<std::uint32_t>(box.indices.size() / 2);
+    box.submeshes = {{half, half, 0}, {0, half, 1}};
+    const MeshTools3D::Meshlets meshlets = MeshTools3D::buildMeshlets(box);
+
+    EXPECT_EQ(meshlets.triangles.size(), box.indices.size());
+}
+
 // The app makes the image that the unwrap names, so its charts lie inside it with the texels that a meter was to take.
 TEST_F(MeshTools3DTest, UnwrapPlacesTheChartsInTheImageThatItNames) {
     const MeshData3D torus = Primitives3D::torus({.tangents = false});
