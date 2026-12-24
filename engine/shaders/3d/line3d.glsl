@@ -120,7 +120,7 @@ void haylen_vertex(inout HaylenVertex v) {
     // The side of the line and the way its middle faces in the world, by which a lit line shades as a tube does.
     vec3 sideways = normalize(step_x * across.x + step_y * across.y);
     vec3 facing = cross(sideways, stop - start);
-    vec3 toward = v.eye - v.world_position;
+    vec3 toward = haylen_toward_camera(v.world_position);
     float facing_size = length(facing);
     facing = facing_size > 1e-12 ? facing / facing_size : normalize(toward);
     v.world_tangent = vec4(sideways, 1.0);

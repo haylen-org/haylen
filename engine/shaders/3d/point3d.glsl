@@ -48,7 +48,7 @@ void haylen_vertex(inout HaylenVertex v) {
     vec2 right = vec2(cos(angle), sin(angle));
     vec2 place = corner * (max(half_size, 0.5) + 1.0);
     vec2 offset = right * place.x + vec2(-right.y, right.x) * place.y;
-    vec3 toward = v.eye - v.world_position;
+    vec3 toward = haylen_toward_camera(v.world_position);
     v.world_position += step_x * offset.x + step_y * offset.y;
 
     // The axes of the point in the world, by which a lit point shades as a ball does, with the side that a mirrored view turns them to.

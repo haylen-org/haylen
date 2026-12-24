@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <format>
 #include <memory>
 #include <optional>
 #include <string>
@@ -115,6 +116,12 @@ class GpuModelAtlas3DTest : public test::Renderer3DFixture {
         return values;
     }
 
+    // The four channels of a pixel of a picture as a text.
+    [[nodiscard]] static std::string describe(const std::vector<float>& values, std::size_t pixel) {
+        const std::size_t first = pixel * 4;
+        return std::format("({:.4f}, {:.4f}, {:.4f}, {:.4f})", values[first], values[first + 1], values[first + 2], values[first + 3]);
+    }
+
     // What a camera of its own sees of the model in the world of the atlas, over the area that its picture shows.
     [[nodiscard]] std::vector<float> drawAlone(const ModelAtlas3D& atlas, const AtlasModel3D& model) {
         const AtlasModel3D::Sprite sprite = model.getSprite();
@@ -146,11 +153,17 @@ TEST_P(GpuModelAtlas3DTest, DrawsEachModelInsideItsOwnCellAlone) {
     ASSERT_EQ(picture.size(), expected.size());
     EXPECT_GT(std::ranges::count_if(picture, [](float value) { return value == 1.0F; }), 800) << "The ball shows opaque in its cell.";
     float largest = 0.0F;
+    std::size_t place = 0;
     for (std::size_t index = 0; index < picture.size(); ++index) {
-        largest = std::max(largest, std::abs(picture[index] - expected[index]));
+        const float difference = std::abs(picture[index] - expected[index]);
+        if (difference > largest) {
+            largest = difference;
+            place = index / 4;
+        }
     }
 
-    EXPECT_LE(largest, 1.5F / 255.0F);
+    const auto width = static_cast<std::size_t>(kept.getSprite().source.width);
+    EXPECT_LE(largest, 1.5F / 255.0F) << "The largest difference lies at pixel " << place % width << ", " << place / width << " of the picture, which shows " << describe(picture, place) << " in the cell and " << describe(expected, place) << " alone.";
 
     const math::Vec3 apart = kept.getNode().getWorldPosition() - moved.getNode().getWorldPosition();
     moved.getNode().setPosition(apart);

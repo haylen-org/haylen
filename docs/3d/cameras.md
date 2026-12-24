@@ -25,7 +25,7 @@ The projection decides how the world flattens onto the view. Each one draws only
 | Projection | What it shows | Settings |
 | --- | --- | --- |
 | `perspective` | Things farther away look smaller, as the eye sees them. The default. | `fieldOfView`, the angle the view spans in radians, 60 degrees by default. |
-| `orthographic` | Things keep their size at every distance, as in technical drawings, strategy games and isometric views. | `orthographicSize`, the meters the view spans. |
+| `orthographic` | Things keep their size at every distance, as in technical drawings, strategy games and isometric views. The camera sees every point from one direction, so equal things also shine alike wherever they stand in the view. | `orthographicSize`, the meters the view spans. |
 | `frustum` | A perspective whose four edges are angles of their own, such as the view of one eye of a headset or a view shifted off its center. | `edges`, the angles `left`, `right`, `bottom` and `top` from the direction the camera looks along, negative to the left and below. |
 | `screen` | The view through a rectangle of the world, such as a physical screen or a wall of a projection room, from the position of the camera, so the picture on the screen looks right from where a person stands. | `screen`, three corners of the rectangle in meters, and the `position` of the eye. |
 

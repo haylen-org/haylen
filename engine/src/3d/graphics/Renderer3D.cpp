@@ -8133,7 +8133,8 @@ void Renderer3D::State::placeDepth(View& view) const {
     view.block.depthRow = {-matrix[2], -matrix[6], -matrix[10], -matrix[14]};
     view.block.previousViewProjection = (applyJitter(view.previousSteadyProjection, view.jitter, view.width, view.height) * view.previousViewMatrix).values;
     view.block.previousDepthRow = {-previous[2], -previous[6], -previous[10], -previous[14]};
-    view.block.pixels = {static_cast<float>(view.width), static_cast<float>(view.height), getViewPixelsPerPoint(view), 0.0F};
+    const bool parallel = view.camera.projection == Camera3D::Projection::Orthographic;
+    view.block.pixels = {static_cast<float>(view.width), static_cast<float>(view.height), getViewPixelsPerPoint(view), parallel ? 1.0F : 0.0F};
 
     // The camera and its axes, which the rows of the view matrix hold, keep the times of the world that the upload of the frame gives them.
     const math::Vec3 eye = view.camera.position;

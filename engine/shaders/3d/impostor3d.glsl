@@ -11,7 +11,7 @@ void haylen_vertex(inout HaylenVertex v) {
     vec3 root = v.model[3].xyz;
     float width = length(v.model[0].xyz);
     float height = length(v.model[1].xyz);
-    vec3 toward = v.eye - root;
+    vec3 toward = haylen_toward_camera(root);
     toward.y = 0.0;
     toward = dot(toward, toward) > 1e-8 ? normalize(toward) : vec3(0.0, 0.0, 1.0);
     vec3 across = vec3(toward.z, 0.0, -toward.x);

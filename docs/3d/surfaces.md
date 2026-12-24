@@ -81,6 +81,8 @@ The vertex hook takes a `HaylenVertex` and changes the fields it wants to change
 | `eye`, `right`, `up` | `vec3` | The position of the camera and its right and up axes in the world. |
 | `previous` | `bool` | Whether this is the vertex of the frame before. |
 
+A surface that turns toward the camera takes the line to it from `haylen_toward_camera(point)`, a `vec3` that is not of length 1. It runs from the point to the `eye`, or straight against the look of an `orthographic` camera, whose rays run parallel, so equal things turn alike wherever they stand in the view.
+
 A shadow map draws from the camera of the view it serves, so a surface that turns toward the camera, such as particles and impostors, casts the shadow of what the camera sees.
 
 ## The surface hook
@@ -98,7 +100,7 @@ The surface hook takes a `HaylenFragment`, which only reads, and fills a `Haylen
 | `custom0`, `custom1` | `vec4` | The two values that the vertex hook wrote. |
 | `barycentric` | `vec3` | The [barycentric coordinates](#edges-of-the-triangles) of the point in the variants of `barycentric`, and 1 in all three elsewhere. |
 | `tint` | `vec4` | The tint of the instance in linear light. |
-| `view_direction` | `vec3` | The direction from the point to the camera. |
+| `view_direction` | `vec3` | The direction from the point to the camera, which is one direction for every point of the view of an `orthographic` camera. |
 | `ray_direction` | `vec3` | The direction in which the pass sees the point, from the camera of a view or from the light of a shadow map, along which a shape that a ray marches through lies. |
 | `view_depth` | `float` | The distance of the point along the camera in meters. |
 | `object_position` | `vec3` | The point in the space of the mesh, in the variants of `mask` and `extensions`. |

@@ -474,7 +474,7 @@ struct HaylenLight {
 HaylenFragment haylen_fragment() {
     HaylenFragment f;
     f.world_position = haylen_world_place.xyz;
-    f.view_direction = normalize(haylen_draw_eye - f.world_position);
+    f.view_direction = haylen_draw_view_direction(f.world_position);
     f.ray_direction = haylen_draw_ray_direction(f.world_position);
 #ifdef HAYLEN_NORMAL
     // The back face of a surface drawn from both sides faces the other way.
@@ -783,7 +783,7 @@ void main() {
     vec4 surface_point = vec4(s.position, 1.0);
     float surface_w = dot(haylen_draw_clip_w, surface_point);
     f.world_position = s.position;
-    f.view_direction = normalize(haylen_draw_eye - s.position);
+    f.view_direction = haylen_draw_view_direction(s.position);
 #if defined(HAYLEN_LOG_DEPTH) && !defined(HAYLEN_CASTER)
     depth_written = haylen_log_depth(surface_w, haylen_log_depth_numbers);
 #else

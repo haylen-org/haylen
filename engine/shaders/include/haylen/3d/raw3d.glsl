@@ -255,7 +255,7 @@ void haylen_raw_write(vec4 color, vec3 world_position, vec3 object_position, vec
 // Draws the color of the fragment with the normal of the face of the triangle it lies on, turned toward the eye of the pass.
 void haylen_raw_write(vec4 color, vec3 world_position, vec3 object_position) {
     vec3 face = normalize(cross(dFdx(world_position), dFdy(world_position)));
-    if (dot(face, haylen_draw_eye - world_position) < 0.0) {
+    if (dot(face, haylen_draw_view_direction(world_position)) < 0.0) {
         face = -face;
     }
     haylen_raw_write(color, world_position, object_position, face);

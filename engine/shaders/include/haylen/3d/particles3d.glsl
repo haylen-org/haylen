@@ -5,7 +5,7 @@
 // Places a corner of the quad of a particle by its facing, turns its normal to its lit side and gives it the texture coordinates of its frame, which run down the quad.
 void haylen_particle_billboard(inout HaylenVertex v) {
     vec3 center = v.model[3].xyz;
-    vec3 toward = v.eye - center;
+    vec3 toward = haylen_toward_camera(center);
     vec2 size = vec2(length(v.model[0].xyz), length(v.model[1].xyz));
     vec3 first = v.model[0].xyz / max(size.x, 1e-12);
     vec2 corner = v.object_position.xy * size;

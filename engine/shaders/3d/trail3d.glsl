@@ -10,7 +10,7 @@ void haylen_vertex(inout HaylenVertex v) {
     }
 
     vec3 along = v.world_tangent.xyz;
-    vec3 toward = v.eye - v.world_position;
+    vec3 toward = haylen_toward_camera(v.world_position);
     vec3 across = cross(along, toward);
     float length_squared = dot(across, across);
     if (length_squared > 1e-12) {

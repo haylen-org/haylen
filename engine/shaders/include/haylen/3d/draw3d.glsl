@@ -30,7 +30,7 @@ layout(binding=0) uniform haylen_surface_view {
 // The eye that draws the vertex, 0 for the first and 1 for the second, by which the fragment stage reads the position of its eye and the layers of the images of the view.
 flat out int haylen_stereo_layer;
 #else
-// The block of the view: the matrix from the world to clip space, the row that gives the depth of a point along the camera, for logarithmic depth the two numbers that turn that depth into the depth of clip space, the matrix and the row of the frame before, the size of the view in pixels and its pixels in a point of the screen, the position of the camera, the time of the world in seconds, the right axis of the camera, the time of the world in the frame before and the up axis of the camera, whose fourth number is below 0 in a shadow flattened onto a plane that the camera stands behind and 0 in every other pass. A shadow map of a light takes the camera of the view it draws for, so a surface that faces the camera casts the shadow of what the camera sees.
+// The block of the view: the matrix from the world to clip space, the row that gives the depth of a point along the camera, for logarithmic depth the two numbers that turn that depth into the depth of clip space, the matrix and the row of the frame before, the size of the view in pixels, its pixels in a point of the screen and 1 for a camera of parallel rays or 0 for every other one, the position of the camera, the time of the world in seconds, the right axis of the camera, the time of the world in the frame before and the up axis of the camera, whose fourth number is below 0 in a shadow flattened onto a plane that the camera stands behind and 0 in every other pass. A shadow map of a light takes the camera of the view it draws for, so a surface that faces the camera casts the shadow of what the camera sees.
 layout(binding=0) uniform haylen_surface_view {
     mat4 haylen_view_projection;
     vec4 haylen_view_depth_row;
@@ -45,6 +45,16 @@ layout(binding=0) uniform haylen_surface_view {
     vec4 haylen_view_up;
 };
 #endif
+
+// The line from a point of the world toward the camera of the view, not of length 1, which every point shares where the rays of the camera run parallel. Things that turn toward the camera follow it.
+vec3 haylen_toward_camera(vec3 world_position) {
+#ifndef HAYLEN_STEREO
+    if (haylen_view_pixels.w > 0.5) {
+        return cross(haylen_view_right, haylen_view_up.xyz);
+    }
+#endif
+    return haylen_view_eye - world_position;
+}
 @end
 
 @block haylen_instance3d
@@ -215,6 +225,16 @@ vec3 haylen_draw_ray_direction(vec3 world_position) {
 #else
     return haylen_draw_ray.w > 0.5 ? normalize(world_position - haylen_draw_ray.xyz) : haylen_draw_ray.xyz;
 #endif
+}
+
+// The direction from a point of the world toward the camera of the view, the same for every point that a camera of parallel rays sees, so its surfaces shine alike wherever they stand in its image. A shadow map has the rays of its light, so it takes the camera of its view as a point.
+vec3 haylen_draw_view_direction(vec3 world_position) {
+#if !defined(HAYLEN_STEREO) && !defined(HAYLEN_CASTER)
+    if (haylen_draw_ray.w < 0.5) {
+        return -haylen_draw_ray.xyz;
+    }
+#endif
+    return normalize(haylen_draw_eye - world_position);
 }
 
 // The exponent that warps the depths of the exponential variance filter, the largest whose squares half floats hold, which the casters that write the moments, the caustics that read their first moment and the surfaces that read them share.

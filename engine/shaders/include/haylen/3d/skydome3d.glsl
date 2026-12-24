@@ -11,7 +11,7 @@ void haylen_skydome(inout HaylenVertex v) {
 @block haylen_skydome3d_fragment
 // The direction from the camera toward the point of the sky, of length 1.
 vec3 haylen_sky_direction(HaylenFragment f) {
-    return -f.view_direction;
+    return normalize(f.world_position - haylen_draw_eye);
 }
 @end
 

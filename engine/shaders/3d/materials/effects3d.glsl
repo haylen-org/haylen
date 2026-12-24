@@ -305,17 +305,19 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
     }
 
 #ifndef HAYLEN_CASTER
-    // The opening is a cone from the camera to its target, so it keeps one size on the screen, and only what stands in front of the target opens. A shadow map keeps the surface whole.
+    // The opening is a cone from the camera to its target, or a cylinder along the parallel rays of an orthographic camera, so it keeps one size on the screen, and only what stands in front of the target opens. A shadow map keeps the surface whole.
     if (see_through_target.w > 0.0) {
+        bool parallel = haylen_draw_ray.w < 0.5;
         vec3 toward = see_through_target.xyz - haylen_draw_eye;
         float reach = max(length(toward), 1e-4);
-        vec3 along = toward / reach;
-        vec3 offset = f.world_position - haylen_draw_eye;
-        float depth = dot(offset, along);
-        float away = length(offset - along * depth) * reach / max(depth, 1e-3);
+        vec3 along = parallel ? haylen_draw_ray.xyz : toward / reach;
+        vec3 offset = f.world_position - see_through_target.xyz;
+        float behind = dot(offset, along);
+        float spread = parallel ? 1.0 : reach / max(reach + behind, 1e-3);
+        float away = length(offset - along * behind) * spread;
         float radius = see_through_target.w;
         float closed = smoothstep(radius * (1.0 - clamp(see_through_feather, 0.0, 1.0)) - 1e-4, radius, away);
-        s.alpha *= max(closed, smoothstep(reach - radius, reach, depth));
+        s.alpha *= max(closed, smoothstep(-radius, 0.0, behind));
     }
 #endif
 

@@ -27,7 +27,7 @@ void haylen_billboard(inout HaylenVertex v, float facing, bool screen_size) {
     vec3 right = size.x != 0.0 ? v.model[0].xyz / size.x : vec3(1.0, 0.0, 0.0);
     vec3 up = size.y > 0.0 ? v.model[1].xyz / size.y : vec3(0.0, 1.0, 0.0);
     if (facing > 1.5) {
-        vec3 across = cross(up, v.eye - center);
+        vec3 across = cross(up, haylen_toward_camera(center));
         right = dot(across, across) > 1e-8 ? normalize(across) : right;
     } else if (facing > 0.5) {
         vec2 lean = haylen_billboard_lean(right, up);

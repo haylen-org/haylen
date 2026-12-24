@@ -10060,6 +10060,27 @@ TEST_P(GpuRenderer3DTest, FacesTheCameraWithSprites) {
     expectCorners(Mode::Spherical, lean, kWhole, {kGreen, kYellow, kRed, kBlue});
 }
 
+// Upright sprites far to both sides of an orthographic view show their whole width, since its rays run parallel and no sprite turns toward the place of the camera.
+TEST_P(GpuRenderer3DTest, ShowsUprightSpritesWholeAcrossAnOrthographicView) {
+    constexpr int kMeter = kSize / 16;
+    camera.projection = graphics3d::Camera3D::Projection::Orthographic;
+    camera.orthographicSize = 16.0F;
+    const graphics::Texture white = fixture->engine().getGraphics().createTexture(graphics::Image(2, 2, math::Color::white()), {.filter = graphics::Texture::Filter::Nearest});
+    for (const float x : {-6.0F, 6.0F}) {
+        world->addPart(fixture->engine().getService<graphics3d::Graphics3DPlugin>().createSprite({.texture = white, .size = {200.0F, 200.0F}, .billboard = {.mode = graphics3d::Billboard3D::Mode::Cylindrical}, .transform = math::Mat4::compose({x, 0.0F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+    }
+
+    const graphics::Image image = readScene();
+    std::array<int, 2> covered{};
+    for (int y = 0; y < kSize; ++y) {
+        for (int x = 0; x < kSize; ++x) {
+            covered[x < kSize / 2 ? 0 : 1] += readLight(image, x, y) > 0.5F ? 1 : 0;
+        }
+    }
+
+    EXPECT_EQ(covered, (std::array{4 * kMeter * kMeter, 4 * kMeter * kMeter}));
+}
+
 // A panel of the world shows its GUI upright with the colors of its theme, flat and bent around the viewer, and multiplies them by its own color.
 TEST_P(GpuRenderer3DTest, ShowsAGuiOnAPanel) {
     ui::Ui& ui = fixture->engine().getService<ui::Ui>();
