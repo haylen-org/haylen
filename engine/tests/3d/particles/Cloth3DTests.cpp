@@ -1,7 +1,9 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <cstring>
 #include <memory>
 #include <span>
@@ -16,6 +18,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
+#include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "support/EngineFixture.hpp"
 
@@ -50,6 +53,34 @@ class Cloth3DTest : public ::testing::Test {
         }
 
         return places;
+    }
+
+    // The area in square meters that the triangles between the places cover on a floor of six meters a side around the zero of the world, by the cells whose middle one of them covers.
+    [[nodiscard]] static float measureFloor(std::span<const math::Vec3> places, std::span<const std::uint32_t> indices) {
+        constexpr int kCells = 192;
+        constexpr float kCell = 6.0F / static_cast<float>(kCells);
+        constexpr float kHalf = 3.0F;
+        std::vector<bool> covered(static_cast<std::size_t>(kCells) * static_cast<std::size_t>(kCells));
+        const auto toFloor = [](const math::Vec3& place) { return math::Vec2{place.x + kHalf, place.z + kHalf} / kCell; };
+        for (std::size_t index = 0; index + 2 < indices.size(); index += 3) {
+            const std::array<math::Vec2, 3> corners{toFloor(places[indices[index]]), toFloor(places[indices[index + 1]]), toFloor(places[indices[index + 2]])};
+            const auto [left, right] = std::minmax({corners[0].x, corners[1].x, corners[2].x});
+            const auto [front, back] = std::minmax({corners[0].y, corners[1].y, corners[2].y});
+            const float area = math::Vec2::cross(corners[1] - corners[0], corners[2] - corners[0]);
+            for (int row = std::max(static_cast<int>(front), 0); row <= std::min(static_cast<int>(back), kCells - 1); ++row) {
+                for (int column = std::max(static_cast<int>(left), 0); column <= std::min(static_cast<int>(right), kCells - 1); ++column) {
+                    const math::Vec2 middle{static_cast<float>(column) + 0.5F, static_cast<float>(row) + 0.5F};
+                    const float first = math::Vec2::cross(corners[1] - corners[0], middle - corners[0]) * area;
+                    const float second = math::Vec2::cross(corners[2] - corners[1], middle - corners[1]) * area;
+                    const float third = math::Vec2::cross(corners[0] - corners[2], middle - corners[2]) * area;
+                    if (area != 0.0F && first >= 0.0F && second >= 0.0F && third >= 0.0F) {
+                        covered[static_cast<std::size_t>(row * kCells + column)] = true;
+                    }
+                }
+            }
+        }
+
+        return static_cast<float>(std::ranges::count(covered, true)) * kCell * kCell;
     }
 
     test::EngineFixture app;
@@ -120,6 +151,30 @@ TEST_F(Cloth3DTest, FallsOnceItsPinsLetGoAndStartsAgain) {
     for (std::size_t vertex = 0; vertex < places.size(); ++vertex) {
         ASSERT_LT(math::Vec3::distance(places[vertex], made[vertex]), 1.0e-5F);
     }
+}
+
+// A flag that lets go of its pole in a light wind falls into a heap whose layers stay apart, so it covers far more of the floor than one that passes through itself.
+TEST_F(Cloth3DTest, FallsIntoAHeapWhoseLayersStayApart) {
+    sheet = graphics3d::Primitives3D::plane({.size = {1.35F, 0.9F}, .widthSegments = 30, .depthSegments = 20});
+    std::array<float, 2> covered{};
+    for (const bool apart : {false, true}) {
+        const std::shared_ptr<Cloth3D> cloth = makeCloth({
+            .pinnedBox = math::Box3D{{-0.68F, -0.01F, -0.46F}, {-0.67F, 0.01F, 0.46F}},
+            .position = {-1.39F, 1.78F, 0.0F},
+            .rotation = math::Quat::fromAxisAngle(math::Vec3::right(), math::Math::kHalfPi),
+            .selfCollision = apart,
+            .wind = math::Vec3{1.0F, 0.0F, 0.2F}.getNormalized(),
+            .box = math::Box3D{{-3.0F, 0.0F, -2.0F}, {3.0F, 3.0F, 2.0F}},
+        });
+        run(*cloth, 180);
+        cloth->release();
+        run(*cloth, 180);
+        covered[apart ? 1 : 0] = measureFloor(readPlaces(*cloth), sheet.indices);
+    }
+
+    EXPECT_GT(covered[0], 0.03F);
+    EXPECT_LT(covered[0], 0.2F);
+    EXPECT_GT(covered[1], 0.35F);
 }
 
 } // namespace haylen::particles3d
