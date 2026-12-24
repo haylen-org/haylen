@@ -1041,7 +1041,7 @@ C++ apps and engine plugins open screens through `platform::Screens`, which `eng
 
 ```cpp
 engine.getScreens().open("paywall", "offer", {.json = {{"offering", "gold"}}}, {.state = {{"level", 12}}}, [](haylen::platform::Bridge::Result result) {
-    haylen::core::Log::info("The paywall ended with {}", result.ok ? result.value.json.dump() : result.error.message);
+    haylen::core::Log::info("The paywall ended with {}", result.isOk() ? result.getValue().json.dump() : result.getFailure().message);
 });
 ```
 
@@ -1154,9 +1154,10 @@ context.addHandler("pick") { (_: Empty) async throws -> Contact in
 ```
 
 ```objc
+HaylenRequirements* requirements = context.requirements;
 [context addHandler:@"pick" handler:^HaylenCancel(id params, HaylenReply reply) {
     NSError* error = nil;
-    if (![context.requirements require:@[ [HaylenRequirement usageDescription:@"NSContactsUsageDescription"] ] error:&error]) {
+    if (![requirements require:@[ [HaylenRequirement usageDescription:@"NSContactsUsageDescription"] ] error:&error]) {
         reply(NO, error.userInfo);
         return nil;
     }
@@ -1294,22 +1295,24 @@ The same plugin in Objective-C:
 #import "haylen/platform/apple/HaylenPlugin.h"
 
 @interface ShareSheetPlugin : NSObject <HaylenPlugin>
+@property(nonatomic, nullable) HaylenPluginContext* context;
 @end
 
 @implementation ShareSheetPlugin
 
 - (void)startWithContext:(HaylenPluginContext*)context {
+    self.context = context;
     [context addHandler:@"share" handler:^HaylenCancel(id params, HaylenReply reply) {
-        UIViewController* presenter = context.viewController;
+        UIViewController* presenter = self.context.viewController;
         if (presenter == nil) {
             reply(NO, @{@"message" : @"The app has no window yet.", @"code" : @"noWindow"});
             return nil;
         }
         UIActivityViewController* sheet = [[UIActivityViewController alloc] initWithActivityItems:@[ params[@"text"] ] applicationActivities:nil];
         sheet.popoverPresentationController.sourceView = presenter.view;
-        [context coverApp];
+        [self.context coverApp];
         sheet.completionWithItemsHandler = ^(UIActivityType type, BOOL completed, NSArray* items, NSError* error) {
-            [context uncoverApp];
+            [self.context uncoverApp];
             reply(YES, @{@"completed" : @(completed)});
         };
         [presenter presentViewController:sheet animated:YES completion:nil];

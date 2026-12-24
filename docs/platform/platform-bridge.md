@@ -567,6 +567,9 @@ Bytes travel next to the JSON, which refers to each buffer with `haylen::core::J
 
 ```cpp
 #include "haylen/core/JsonBytes.hpp"
+#include "haylen/core/Log.hpp"
+#include "haylen/io/Package.hpp"
+#include "haylen/platform/Bridge.hpp"
 
 const std::vector<std::uint8_t> png = engine.getPackage().readAsset("photos/beach.png");
 std::vector<std::byte> photo(reinterpret_cast<const std::byte*>(png.data()), reinterpret_cast<const std::byte*>(png.data()) + png.size());
