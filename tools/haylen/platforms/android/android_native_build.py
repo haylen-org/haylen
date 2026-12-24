@@ -75,7 +75,7 @@ class AndroidNativeBuild:
         return "\n".join(lines) + "\n"
 
     def prebuilt_files(self) -> dict[str, Path]:
-        """The prebuilt libraries in the `jniLibs` of the app module, from their folders of one subfolder per ABI, for the ABIs of the product."""
+        """The prebuilt libraries in the `jniLibs` of the app module, from their folders of one subfolder per ABI, for the ABIs of the product. The folders of two libraries may carry the same dependency, such as `libc++_shared.so`, and fail when they carry two different ones, since the app holds one file of each name."""
         files: dict[str, Path] = {}
         for library in self.prebuilt:
             folder = library.files[AndroidPlatform.PLATFORM]
@@ -86,5 +86,11 @@ class AndroidNativeBuild:
                         f'The native library "{library.name}" has no `{Repository.shown(built)}`. Its Android files are a folder with one subfolder of libraries per ABI, and the app builds for "{abi}".',
                         origin=self.product.app.origin,
                     )
-                files |= {f"app/src/main/jniLibs/{abi}/{path.name}": path for path in sorted((folder / abi).glob("*.so"))}
+                for path in sorted((folder / abi).glob("*.so")):
+                    placed = files.setdefault(f"app/src/main/jniLibs/{abi}/{path.name}", path)
+                    if placed != path and placed.read_bytes() != path.read_bytes():
+                        raise InvalidManifestError(
+                            f'The native libraries of the app bring two different files "{path.name}" for "{abi}", `{Repository.shown(placed)}` and `{Repository.shown(path)}`, and an Android app holds one library of each name. Ship the same file in both folders.',
+                            origin=self.product.app.origin,
+                        )
         return files

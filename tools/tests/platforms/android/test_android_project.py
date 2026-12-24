@@ -391,6 +391,22 @@ class AndroidProjectTest:
         with pytest.raises(InvalidContributionError, match=re.escape('places "app/build.gradle.kts" in the Android project, which the project generates itself')):
             fixture.prepare(fixture.resolve(app))
 
+    def test_two_prebuilt_libraries_share_a_dependency_only_as_the_same_file(self, tmp_path):
+        fixture = AndroidFixture(tmp_path)
+        app = fixture.app({"native": {name: {"files": {"android": f"native/{name}"}} for name in ("physics", "voice")}})
+        for name in ("physics", "voice"):
+            folder = app / "native" / name / "arm64-v8a"
+            folder.mkdir(parents=True)
+            (folder / f"lib{name}.so").write_bytes(name.encode())
+            (folder / "libc++_shared.so").write_bytes(b"runtime")
+
+        project = fixture.prepare(fixture.resolve(app, architectures=("arm64-v8a",))).project
+        assert (project / "app" / "src" / "main" / "jniLibs" / "arm64-v8a" / "libc++_shared.so").read_bytes() == b"runtime"
+
+        (app / "native" / "voice" / "arm64-v8a" / "libc++_shared.so").write_bytes(b"another runtime")
+        with pytest.raises(InvalidManifestError, match=re.escape('two different files "libc++_shared.so" for "arm64-v8a"')):
+            fixture.prepare(fixture.resolve(app, architectures=("arm64-v8a",)))
+
     def test_a_cpp_app_compiles_its_library_against_the_sdk_of_each_abi(self, tmp_path):
         fixture = AndroidFixture(tmp_path)
         app = fixture.app({"kind": "cpp", "cpp": {"sources": ["src"], "definitions": ["GAME=1"]}, "native": {"physics": {"cmake": "physics", "platforms": ["android"]}}})
