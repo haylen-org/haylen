@@ -64,14 +64,17 @@ static HaylenResult sparksStrike2D(void* self, uint64_t tree, uint64_t node, uin
     if (result == HAYLEN_RESULT_OK) {
         result = emitters->stop(played, tree, node, sparksText(""), error);
     }
-    if (result == HAYLEN_RESULT_OK) {
-        result = emitters->getFacts(played, tree, node, sparksText(""), &facts, error);
-    }
-    if (result == HAYLEN_RESULT_OK) {
-        *count = facts.count;
+    if (result != HAYLEN_RESULT_OK) {
+        return result;
     }
 
-    return result;
+    result = emitters->getFacts(played, tree, node, sparksText(""), &facts, error);
+    if (result != HAYLEN_RESULT_OK) {
+        return result;
+    }
+
+    *count = facts.count;
+    return HAYLEN_RESULT_OK;
 }
 
 static HaylenResult sparksStrike3D(void* self, uint64_t tree, uint64_t node, uint32_t* count, HaylenError* error) {
@@ -100,14 +103,17 @@ static HaylenResult sparksStrike3D(void* self, uint64_t tree, uint64_t node, uin
     if (result == HAYLEN_RESULT_OK) {
         result = emitters->stop(played, tree, node, sparksText(""), error);
     }
-    if (result == HAYLEN_RESULT_OK) {
-        result = emitters->getFacts(played, tree, node, sparksText(""), &facts, error);
-    }
-    if (result == HAYLEN_RESULT_OK) {
-        *count = facts.count;
+    if (result != HAYLEN_RESULT_OK) {
+        return result;
     }
 
-    return result;
+    result = emitters->getFacts(played, tree, node, sparksText(""), &facts, error);
+    if (result != HAYLEN_RESULT_OK) {
+        return result;
+    }
+
+    *count = facts.count;
+    return HAYLEN_RESULT_OK;
 }
 
 static void sparksRelease(void* self) {
