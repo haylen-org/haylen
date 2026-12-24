@@ -1,5 +1,5 @@
-// Opens the page of an app in a headless browser over its debugging protocol and follows the steps of the start that its console names, then prints what happened as JSON. With "started" the page starts the app, so its console names every step of the loader in order, each wait of the start of the runtime with its end and the start of the engine. With "heldRuntime" the browser never answers the download of the WebAssembly module, so the last step that the console names is that download. With "failedConfiguration" the browser fails the download of "config.json", so the console holds the failure that the splash shows. With "unreadableRuntime" the runtime script holds what the browser cannot read, as a script does in a browser that is too old for it, so the console holds the failure of the splash too.
-// Run it with Node: `node start-steps-check.mjs <debugging port> <page address> <started|heldRuntime|failedConfiguration|unreadableRuntime>`.
+// Opens the page of an app in a headless browser over its debugging protocol and follows the steps of the start that its console names, then prints what happened as JSON. With "started" the page starts the app, so its console names every step of the loader in order, each wait of the start of the runtime with its end and the start of the engine. With "heldRuntime" the browser never answers the download of the WebAssembly module, so the last step that the console names is that download. With "failedConfiguration" the browser fails the download of "config.json", so the console holds the failure that the splash shows. With "unreadableRuntime" the runtime script holds what the browser cannot read, as a script does in a browser that is too old for it, so the console holds the failure of the splash too. With "missingPackage" the address names a package that the server lacks, so the page tells once why its app did not load, and the runtime then runs the package that the server has as "app.zip" through the editor contract.
+// Run it with Node: `node start-steps-check.mjs <debugging port> <page address> <started|heldRuntime|failedConfiguration|unreadableRuntime|missingPackage>`.
 import { DevtoolsSession } from "./support/devtools-session.mjs";
 
 class StartStepsCheck {
@@ -20,6 +20,7 @@ class StartStepsCheck {
     static kHeld = { heldRuntime: "*haylen.wasm*", failedConfiguration: "*config.json*", unreadableRuntime: "*haylen.js*" };
     // The failures that the splash shows and logs in the modes that cause one.
     static kFailures = { failedConfiguration: StartStepsCheck.kConfigurationFailure, unreadableRuntime: "The app could not start.\n\nThe browser could not read the script \"haylen.js\"" };
+    static kMissingPackage = "The package at \"missing.zip\" did not download: The server answered 404";
     static kUnreadable = btoa("const = 1;");
 
     constructor(session, mode) {
@@ -46,8 +47,25 @@ class StartStepsCheck {
         await session.send("Fetch.enable", { patterns: [{ urlPattern: StartStepsCheck.kHeld[this.mode] }] });
     }
 
+    // The callback "onError" shows on the splash, whose failure reaches the console, so the lines of the splash count its calls.
+    async followMissingPackage() {
+        const session = this.session;
+        if (!(await session.stepOnLine("told why the app did not load", `The app could not start.\n\nThe app could not be loaded. ${StartStepsCheck.kMissingPackage}`, { since: 0, seconds: 60 }))) {
+            return;
+        }
+
+        const run = `(async () => { const bytes = await (await fetch("app.zip")).arrayBuffer(); const { app, error } = await Module.haylen.editor.request("loadZip", { bytes }); return error?.message ?? app.name; })().catch((error) => error.message)`;
+        session.step("ran another package", (await session.evaluate(run, { awaitPromise: true, seconds: 30 })) === "Haylen Web Loading");
+        session.step("told the failure once", session.entries.filter((entry) => entry.type === "error" && entry.text.startsWith("The app could not start.")).length === 1);
+    }
+
     async follow() {
         const session = this.session;
+        if (this.mode === "missingPackage") {
+            await this.followMissingPackage();
+            return;
+        }
+
         const failure = StartStepsCheck.kFailures[this.mode];
         if (failure !== undefined) {
             await session.stepOnLine("logged the failure", failure, { since: 0, seconds: 30 });
@@ -81,10 +99,10 @@ class StartStepsCheck {
 
     static async run([port, url, mode]) {
         const session = await DevtoolsSession.attach(port);
-        const failure = StartStepsCheck.kFailures[mode];
-        session.failsOn = (entry) => (entry.type === "error" && !(failure !== undefined && entry.text.startsWith(failure)) ? entry.text : null);
+        const failure = mode === "missingPackage" ? StartStepsCheck.kMissingPackage : StartStepsCheck.kFailures[mode];
+        session.failsOn = (entry) => (entry.type === "error" && !(failure !== undefined && entry.text.includes(failure)) ? entry.text : null);
         const check = new StartStepsCheck(session, mode);
-        if (mode !== "started") {
+        if (StartStepsCheck.kHeld[mode] !== undefined) {
             await check.hold();
         }
 

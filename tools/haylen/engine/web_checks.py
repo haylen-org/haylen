@@ -339,6 +339,7 @@ class WebChecks:
         "unreadableRuntime": "cannot read the runtime script",
     }
     SHELL_PAGE = "haylen.html"
+    MISSING_PACKAGE_STEPS: ClassVar[list[str]] = ["told why the app did not load", "ran another package", "told the failure once"]
     # The update check: two builds of one app at one address, whose files name the build that they come from, on a server that lets the browser keep every file but the page itself for a year.
     UPDATE_BUILDS = ("first", "second")
     UPDATE_FILES = ("source/main.lua", "plugins/badge/web/badge.js", "plugins/badge/web/build.js")
@@ -532,7 +533,7 @@ class WebChecks:
             WebChecks.check_steps(report, steps, f"The page of the start steps check in a browser that {browser}")
 
     def loading_shell(self, api: str) -> None:
-        """Serves the web player of the web SDK with the zipped package of the loading app next to it and opens its default shell with the address of the package."""
+        """Serves the web player of the web SDK with the zipped package of the loading app next to it and opens its default shell with the address of the package, and then with the address of a package that the server lacks."""
         page = f'The default shell of the web player in the loading check on "{api}"'
         with tempfile.TemporaryDirectory() as folder:
             site = Path(folder)
@@ -544,6 +545,10 @@ class WebChecks:
                 report = self.drive(
                     WebStartReport.DRIVER, HeadlessBrowser.software_gpu(), "the loading check of the web", address, str(WebStartReport.START_SECONDS), seconds=WebStartReport.START_SECONDS
                 )
+                self.context.terminal.step(f'Opening the default shell of the web player with a package that the server lacks on "{api}" in a headless browser')
+                address = served.page(f"{WebChecks.query(api)}&package=missing.zip", WebChecks.SHELL_PAGE)
+                missing = self.drive("start-steps-check.mjs", HeadlessBrowser.software_gpu(), "the start steps check of the web", address, "missingPackage")
+        WebChecks.check_steps(missing, WebChecks.MISSING_PACKAGE_STEPS, f"{page} with a package that the server lacks")
         WebStartReport.check(report, api, page)
         WebStartReport.check_loading(report, None, page)
         WebStartReport.check_splash(report, page)
