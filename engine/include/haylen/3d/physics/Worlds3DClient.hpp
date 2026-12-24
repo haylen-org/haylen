@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `e0bd8293868308b6a5799e808af481e47b2e3fd1b6b252421a8ffa0e9622e6f8`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `a0954c39cc43dfef4487d9ae15820404a49f5be31f2c52e2c424af3b5b223860`.
 #pragma once
 
 #include <array>
@@ -21,7 +21,7 @@
 
 namespace haylen::physics3d {
 
-// The client of the service `haylen.physics3d.Worlds3D`, which calls the table of its provider. The 3D physics worlds that the plugin made for the worlds of nodes, as handles, with their gravity, the rays and shapes that ask what they hold, the events of their steps and the step hooks that plugins add to them. A step hook and a listener of `listen` run inside a step, where they may call every function of this service, of `Bodies3D`, of `Joints3D` and of `Characters3D` on the world. While the backend itself advances the bodies, such as in a contact filter, those calls fail with `invalid`.
+// The client of the service `haylen.physics3d.Worlds3D`, which calls the table of its provider. The 3D physics worlds that the plugin made for the worlds of nodes, as handles, with their gravity, the rays and shapes that ask what they hold, the events of their steps and the step hooks that plugins add to them. A step hook and a listener of `listen` run inside a step, where they may call every function of this service, of `Bodies3D`, of `Joints3D`, of `Characters3D`, of `Vehicles3D` and of `Ragdolls3D` on the world. While the backend itself advances the bodies, such as in a contact filter, those calls fail with `invalid`.
 class Worlds3DClient final {
   public:
     // When a hook runs in a step.

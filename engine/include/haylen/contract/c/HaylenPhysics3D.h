@@ -1,7 +1,8 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `02226b86a3ed7493c87ffeda1c260836ec561d1970775f3cfa537a511b9f6063`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `8b383dcc94951f3ad254588eca863ec3c95bbba5f1cafa8192991101093704ab`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/contract/c/HaylenAnimation3D.h"
 #include "haylen/contract/c/HaylenContractVersion.h"
 #include "haylen/contract/c/HaylenCore.h"
 #include "haylen/contract/c/HaylenDebug.h"
@@ -1144,6 +1145,15 @@ typedef struct HaylenPhysics3DCharacters3DRigidSettings {
 // The id of the type of `HaylenPhysics3DCharacters3DRigidSettings`, the hash of `haylen.physics3d.Characters3D.RigidSettings`.
 static const uint64_t HAYLEN_PHYSICS3D_CHARACTERS3D_RIGID_SETTINGS_TYPE = 0xB57DED622DAAD169ULL;
 
+// A character of a world.
+typedef struct HaylenPhysics3DCharacters3DCharacterEntry {
+    HaylenStruct header;
+    HaylenHandle character;
+} HaylenPhysics3DCharacters3DCharacterEntry;
+
+// The id of the type of `HaylenPhysics3DCharacters3DCharacterEntry`, the hash of `haylen.physics3d.Characters3D.CharacterEntry`.
+static const uint64_t HAYLEN_PHYSICS3D_CHARACTERS3D_CHARACTER_ENTRY_TYPE = 0x08058D20869075DCULL;
+
 // A new joint, whose type reads the fields that it has, while the others may stay zero. The points and the axes are in world space as the bodies stand when the joint is made, and its angles and positions count from there.
 typedef struct HaylenPhysics3DJoints3DOptions {
     HaylenStruct header;
@@ -1209,6 +1219,167 @@ typedef struct HaylenPhysics3DJoints3DJointOfWorld {
 
 // The id of the type of `HaylenPhysics3DJoints3DJointOfWorld`, the hash of `haylen.physics3d.Joints3D.JointOfWorld`.
 static const uint64_t HAYLEN_PHYSICS3D_JOINTS3D_JOINT_OF_WORLD_TYPE = 0xA7DB415CB7E5B439ULL;
+
+// A part of a new ragdoll on a bone.
+typedef struct HaylenPhysics3DRagdolls3DPart {
+    HaylenStruct header;
+    HaylenString bone;
+    HaylenHandle shape;
+    HaylenVec3 position;
+    HaylenQuat rotation;
+    bool hasMass;
+    float mass;
+    HaylenVec3 axis;
+    float swingLimit;
+    float twistLower;
+    float twistUpper;
+} HaylenPhysics3DRagdolls3DPart;
+
+// The id of the type of `HaylenPhysics3DRagdolls3DPart`, the hash of `haylen.physics3d.Ragdolls3D.Part`.
+static const uint64_t HAYLEN_PHYSICS3D_RAGDOLLS3D_PART_TYPE = 0x493CAF1B3A5D4F14ULL;
+
+// A new ragdoll, whose every option counts as it is.
+typedef struct HaylenPhysics3DRagdolls3DOptions {
+    HaylenStruct header;
+    HaylenHandle skeleton;
+    const HaylenPhysics3DRagdolls3DPart* parts;
+    size_t partsCount;
+    HaylenPhysics3DBodyTransform3D placement;
+    float motorFrequency;
+    float motorDamping;
+    float maxMotorTorque;
+    float linearDamping;
+    float angularDamping;
+    HaylenPhysics3DSimulation3DFilter filter;
+} HaylenPhysics3DRagdolls3DOptions;
+
+// The id of the type of `HaylenPhysics3DRagdolls3DOptions`, the hash of `haylen.physics3d.Ragdolls3D.Options`.
+static const uint64_t HAYLEN_PHYSICS3D_RAGDOLLS3D_OPTIONS_TYPE = 0x9458081818E98585ULL;
+
+// A part of a ragdoll.
+typedef struct HaylenPhysics3DRagdolls3DPartState {
+    HaylenStruct header;
+    HaylenString bone;
+    HaylenHandle body;
+    HaylenHandle joint;
+} HaylenPhysics3DRagdolls3DPartState;
+
+// The id of the type of `HaylenPhysics3DRagdolls3DPartState`, the hash of `haylen.physics3d.Ragdolls3D.PartState`.
+static const uint64_t HAYLEN_PHYSICS3D_RAGDOLLS3D_PART_STATE_TYPE = 0xDAED6248C0A51DA9ULL;
+
+// A ragdoll of a world.
+typedef struct HaylenPhysics3DRagdolls3DRagdollEntry {
+    HaylenStruct header;
+    HaylenHandle ragdoll;
+} HaylenPhysics3DRagdolls3DRagdollEntry;
+
+// The id of the type of `HaylenPhysics3DRagdolls3DRagdollEntry`, the hash of `haylen.physics3d.Ragdolls3D.RagdollEntry`.
+static const uint64_t HAYLEN_PHYSICS3D_RAGDOLLS3D_RAGDOLL_ENTRY_TYPE = 0xF4EF4DDBDE2B4DECULL;
+
+// A ragdoll with its world.
+typedef struct HaylenPhysics3DRagdolls3DRagdollOfWorld {
+    HaylenStruct header;
+    HaylenHandle world;
+    HaylenHandle ragdoll;
+} HaylenPhysics3DRagdolls3DRagdollOfWorld;
+
+// The id of the type of `HaylenPhysics3DRagdolls3DRagdollOfWorld`, the hash of `haylen.physics3d.Ragdolls3D.RagdollOfWorld`.
+static const uint64_t HAYLEN_PHYSICS3D_RAGDOLLS3D_RAGDOLL_OF_WORLD_TYPE = 0x0390F9777CD2EEBFULL;
+
+// What a vehicle rides on.
+enum HaylenPhysics3DVehicles3DKind { HAYLEN_PHYSICS3D_VEHICLES3D_KIND_WHEELED = 0, HAYLEN_PHYSICS3D_VEHICLES3D_KIND_TRACKED = 1 };
+
+// A new vehicle on wheels, whose every option counts as it is.
+typedef struct HaylenPhysics3DVehicles3DWheeledOptions {
+    HaylenStruct header;
+    HaylenHandle shape;
+    HaylenVec3 position;
+    HaylenQuat rotation;
+    float mass;
+    bool hasCenterOfMass;
+    HaylenVec3 centerOfMass;
+    uint32_t category;
+    uint32_t mask;
+    HaylenVec3 up;
+    HaylenVec3 forward;
+    float maxPitchRollAngle;
+    const HaylenPhysics3DWheeledVehicleMotion3DWheel* wheels;
+    size_t wheelsCount;
+    HaylenPhysics3DWheeledVehicleMotion3DVehicleEngine engine;
+    HaylenPhysics3DWheeledVehicleMotion3DGearbox gearbox;
+    const HaylenPhysics3DWheeledVehicleMotion3DDifferential* differentials;
+    size_t differentialsCount;
+    float differentialLimitedSlipRatio;
+    const HaylenPhysics3DWheeledVehicleMotion3DAntiRollBar* antiRollBars;
+    size_t antiRollBarsCount;
+    bool hasLean;
+    HaylenPhysics3DWheeledVehicleMotion3DLean lean;
+    float steeringSpeed;
+    float highSpeedLock;
+    float highSpeed;
+} HaylenPhysics3DVehicles3DWheeledOptions;
+
+// The id of the type of `HaylenPhysics3DVehicles3DWheeledOptions`, the hash of `haylen.physics3d.Vehicles3D.WheeledOptions`.
+static const uint64_t HAYLEN_PHYSICS3D_VEHICLES3D_WHEELED_OPTIONS_TYPE = 0x3CBB3D93AE77E66AULL;
+
+// A new vehicle on tracks, whose every option counts as it is.
+typedef struct HaylenPhysics3DVehicles3DTrackedOptions {
+    HaylenStruct header;
+    HaylenHandle shape;
+    HaylenVec3 position;
+    HaylenQuat rotation;
+    float mass;
+    bool hasCenterOfMass;
+    HaylenVec3 centerOfMass;
+    uint32_t category;
+    uint32_t mask;
+    HaylenVec3 up;
+    HaylenVec3 forward;
+    float maxPitchRollAngle;
+    const HaylenPhysics3DTrackedVehicleMotion3DWheel* wheels;
+    size_t wheelsCount;
+    HaylenPhysics3DTrackedVehicleMotion3DTrack leftTrack;
+    HaylenPhysics3DTrackedVehicleMotion3DTrack rightTrack;
+    HaylenPhysics3DWheeledVehicleMotion3DVehicleEngine engine;
+    HaylenPhysics3DWheeledVehicleMotion3DGearbox gearbox;
+} HaylenPhysics3DVehicles3DTrackedOptions;
+
+// The id of the type of `HaylenPhysics3DVehicles3DTrackedOptions`, the hash of `haylen.physics3d.Vehicles3D.TrackedOptions`.
+static const uint64_t HAYLEN_PHYSICS3D_VEHICLES3D_TRACKED_OPTIONS_TYPE = 0xD1D0E55843A2FCFAULL;
+
+// What the driver does. Each kind of vehicle reads its own fields and leaves the others.
+typedef struct HaylenPhysics3DVehicles3DInput {
+    HaylenStruct header;
+    float forward;
+    float right;
+    float brake;
+    float handBrake;
+    float leftRatio;
+    float rightRatio;
+} HaylenPhysics3DVehicles3DInput;
+
+// The id of the type of `HaylenPhysics3DVehicles3DInput`, the hash of `haylen.physics3d.Vehicles3D.Input`.
+static const uint64_t HAYLEN_PHYSICS3D_VEHICLES3D_INPUT_TYPE = 0x785FE9819834F2D2ULL;
+
+// A vehicle of a world.
+typedef struct HaylenPhysics3DVehicles3DVehicleEntry {
+    HaylenStruct header;
+    HaylenHandle vehicle;
+    uint32_t kind;
+} HaylenPhysics3DVehicles3DVehicleEntry;
+
+// The id of the type of `HaylenPhysics3DVehicles3DVehicleEntry`, the hash of `haylen.physics3d.Vehicles3D.VehicleEntry`.
+static const uint64_t HAYLEN_PHYSICS3D_VEHICLES3D_VEHICLE_ENTRY_TYPE = 0x62C26D84BCF350DAULL;
+
+// A vehicle with its world.
+typedef struct HaylenPhysics3DVehicles3DVehicleOfWorld {
+    HaylenStruct header;
+    HaylenHandle world;
+    HaylenHandle vehicle;
+} HaylenPhysics3DVehicles3DVehicleOfWorld;
+
+// The id of the type of `HaylenPhysics3DVehicles3DVehicleOfWorld`, the hash of `haylen.physics3d.Vehicles3D.VehicleOfWorld`.
+static const uint64_t HAYLEN_PHYSICS3D_VEHICLES3D_VEHICLE_OF_WORLD_TYPE = 0x84276BDAF79791D9ULL;
 
 // When a hook runs in a step.
 enum HaylenPhysics3DWorlds3DStepPhase { HAYLEN_PHYSICS3D_WORLDS3D_STEP_PHASE_BEFORE = 0, HAYLEN_PHYSICS3D_WORLDS3D_STEP_PHASE_AFTER = 1 };
@@ -1645,7 +1816,7 @@ typedef struct HaylenPhysics3DBackend3DTable {
     HaylenResult (*createSoftBodyShape)(void* self, const HaylenPhysics3DBackend3DSoftBodyShapeSettings* options, HaylenObject* result, HaylenError* error);
 } HaylenPhysics3DBackend3DTable;
 
-// Runs at a phase of every step of a world, such as a plugin that pushes the bodies of a world before it advances. The hook may call every function of `Worlds3D`, `Bodies3D`, `Joints3D` and `Characters3D` on the world: it casts rays, moves and pushes bodies, drives joints and changes the gravity. Hooks run in the order in which they were added, so the same steps reach the same state on every device.
+// Runs at a phase of every step of a world, such as a plugin that pushes the bodies of a world before it advances. The hook may call every function of `Worlds3D`, `Bodies3D`, `Joints3D`, `Characters3D`, `Vehicles3D` and `Ragdolls3D` on the world: it casts rays, moves and pushes bodies, drives joints and vehicles and changes the gravity. Hooks run in the order in which they were added, so the same steps reach the same state on every device.
 typedef struct HaylenPhysics3DStepHook3DTable {
     // Runs at the phase of the step.
     HaylenResult (*run)(void* self, HaylenHandle world, float deltaSeconds, HaylenError* error);
@@ -1714,7 +1885,7 @@ typedef struct HaylenPhysics3DBodies3DTable {
 // The qualified name by which plugins provide and require the service whose table is `HaylenPhysics3DCharacters3DTable`.
 static const char HAYLEN_PHYSICS3D_CHARACTERS3D_SERVICE[] = "haylen.physics3d.Characters3D";
 
-// Characters that walk through the 3D worlds, of two kinds. A character walks by its own rules at the velocity that a plugin gives it: it climbs slopes and stairs, sticks to the floor, rides what it stands on and pushes bodies, and every step of its world moves it. A rigid character is a dynamic body that keeps upright, which the solver moves and pushes as any other body. A character goes when the plugin releases it, when its owner ends or when its world ends, and its handle then fails with `stale`. A function that the kind of a character lacks fails with `invalid`.
+// The characters that walk through the 3D worlds, of two kinds, which plugins make and move, whoever made them: a plugin, a script or C++. A character walks by its own rules at the velocity that a plugin gives it: it climbs slopes and stairs, sticks to the floor, rides what it stands on and pushes bodies, and every step of its world moves it. A rigid character is a dynamic body that keeps upright, which the solver moves and pushes as any other body. A character that a plugin made goes when the plugin releases it, when its owner ends or when its world ends, and the handle of a character that is gone fails with `stale`. A function that the kind of a character lacks fails with `invalid`.
 typedef struct HaylenPhysics3DCharacters3DTable {
     // Returns the options that a character of a script has by default, without a shape, which a plugin changes before `create`.
     void (*getDefaultOptions)(void* self, HaylenPhysics3DCharacters3DOptions* result);
@@ -1724,8 +1895,12 @@ typedef struct HaylenPhysics3DCharacters3DTable {
     HaylenResult (*create)(void* self, HaylenHandle world, HaylenOwner owner, const HaylenPhysics3DCharacters3DOptions* options, HaylenHandle* result, HaylenError* error);
     // Makes a rigid character in a world.
     HaylenResult (*createRigid)(void* self, HaylenHandle world, HaylenOwner owner, const HaylenPhysics3DCharacters3DRigidOptions* options, HaylenHandle* result, HaylenError* error);
-    // Takes a character and its body out of the world.
+    // Takes a character and its body out of the world, also one that a script made.
     HaylenResult (*release)(void* self, HaylenHandle character, HaylenError* error);
+    // Writes every character of a world into the sink, whoever made it: those that walk by their own rules first, and those of each kind in the order they were made. A character has one handle for as long as it lives.
+    HaylenResult (*listCharacters)(void* self, HaylenHandle world, HaylenSink characters, HaylenError* error);
+    // Returns the character that a body moves with, such as the body that a ray hit.
+    HaylenResult (*findOfBody)(void* self, HaylenHandle world, HaylenHandle body, HaylenHandle* result, HaylenError* error);
     // Tells whether a character is a rigid one.
     HaylenResult (*isRigid)(void* self, HaylenHandle character, bool* result, HaylenError* error);
     // Returns the velocity of a character, which the walls and the ground that it met took their part from.
@@ -1748,6 +1923,10 @@ typedef struct HaylenPhysics3DCharacters3DTable {
     HaylenResult (*configure)(void* self, HaylenHandle character, const HaylenPhysics3DCharacters3DOptions* options, HaylenError* error);
     // Changes the up direction and the steepest slope of a rigid character.
     HaylenResult (*configureRigid)(void* self, HaylenHandle character, const HaylenPhysics3DCharacters3DRigidSettings* options, HaylenError* error);
+    // Returns a character as an object of the registered type `Character3D` or `RigidCharacter3D`, whose every property `haylen.core.Types` reads and writes and which reaches a script as a [`Character3D`](../lua-api/physics3d.md#character3d) or a [`RigidCharacter3D`](../lua-api/physics3d.md#rigidcharacter3d). The object is valid while the character lives. A script receives the character once it holds its world, which `physics3d.world` returns, and `nil` before that.
+    HaylenResult (*getInstance)(void* self, HaylenHandle character, HaylenInstance* result, HaylenError* error);
+    // Returns the character that a script or another plugin hands over as an object of the registered type `Character3D` or `RigidCharacter3D`.
+    HaylenResult (*fromInstance)(void* self, HaylenInstance instance, HaylenHandle* result, HaylenError* error);
 } HaylenPhysics3DCharacters3DTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenPhysics3DJoints3DTable`.
@@ -1813,6 +1992,53 @@ typedef struct HaylenPhysics3DJoints3DTable {
     HaylenResult (*fromInstance)(void* self, HaylenInstance instance, HaylenPhysics3DJoints3DJointOfWorld* result, HaylenError* error);
 } HaylenPhysics3DJoints3DTable;
 
+// The qualified name by which plugins provide and require the service whose table is `HaylenPhysics3DRagdolls3DTable`.
+static const char HAYLEN_PHYSICS3D_RAGDOLLS3D_SERVICE[] = "haylen.physics3d.Ragdolls3D";
+
+// The ragdolls of the 3D worlds, a dynamic body for each bone of a skeleton that has a part, which plugins add, pose and drive, whoever made them: a plugin, a script or C++. A ragdoll is known by its world and the body of its root part, the one part without an ancestor. Its bodies and its joints are those of `Bodies3D` and `Joints3D`. One that was removed fails with `stale`.
+typedef struct HaylenPhysics3DRagdolls3DTable {
+    // Returns the options that a ragdoll of a script has by default, without a skeleton. The list of its parts holds one part with its defaults, without a bone and a shape, which a plugin copies for each one that it needs.
+    void (*getDefaultOptions)(void* self, HaylenPhysics3DRagdolls3DOptions* result);
+    // Adds a ragdoll to a world, limp and in the rest pose of its skeleton. The errors of its values are those of the ragdolls of scripts, such as a part on a bone that the skeleton lacks.
+    HaylenResult (*add)(void* self, HaylenHandle world, HaylenOwner owner, const HaylenPhysics3DRagdolls3DOptions* options, HaylenHandle* result, HaylenError* error);
+    // Takes the bodies and the joints of a ragdoll out of the world, also of one that a script added.
+    HaylenResult (*remove)(void* self, HaylenHandle world, HaylenHandle ragdoll, HaylenError* error);
+    // Writes every ragdoll of a world into the sink, whoever made it, in the order they were made.
+    HaylenResult (*listRagdolls)(void* self, HaylenHandle world, HaylenSink ragdolls, HaylenError* error);
+    // Returns the ragdoll that a body is a part of, such as the body of the arm that a ray hit.
+    HaylenResult (*findOfBody)(void* self, HaylenHandle world, HaylenHandle body, HaylenHandle* result, HaylenError* error);
+    // Returns how many parts a ragdoll has.
+    HaylenResult (*getPartCount)(void* self, HaylenHandle world, HaylenHandle ragdoll, uint64_t* result, HaylenError* error);
+    // Returns a part of a ragdoll.
+    HaylenResult (*getPart)(void* self, HaylenHandle world, HaylenHandle ragdoll, uint64_t index, HaylenPhysics3DRagdolls3DPartState* result, HaylenError* error);
+    // Writes the bones of the skeleton of a ragdoll into the sink in the order of their indices, which is the order of the floats of a pose.
+    HaylenResult (*getBones)(void* self, HaylenHandle world, HaylenHandle ragdoll, HaylenSink bones, HaylenError* error);
+    // Places every part of a ragdoll at a pose, at rest, such as when it starts from the pose of an animation.
+    HaylenResult (*setPose)(void* self, HaylenHandle world, HaylenHandle ragdoll, varn_dataview* values, const HaylenPhysics3DBodyTransform3D* placement, HaylenError* error);
+    // Moves every part of a kinematic ragdoll to a pose by the end of the seconds, so an animated character pushes what it touches and falls on from its motion once the ragdoll turns dynamic. A ragdoll that is not kinematic fails with `invalid`.
+    HaylenResult (*moveToPose)(void* self, HaylenHandle world, HaylenHandle ragdoll, varn_dataview* values, const HaylenPhysics3DBodyTransform3D* placement, float seconds, HaylenError* error);
+    // Gives the motors of a ragdoll the rotations of a pose, which they drive toward by its strength.
+    HaylenResult (*driveToPose)(void* self, HaylenHandle world, HaylenHandle ragdoll, varn_dataview* values, HaylenError* error);
+    // Writes the pose that the bodies of a ragdoll stand in into a pose, so an animation blends from the fallen ragdoll. The bones without a part keep the local transforms that the pose came with.
+    HaylenResult (*readPose)(void* self, HaylenHandle world, HaylenHandle ragdoll, varn_dataview* values, HaylenPhysics3DBodyTransform3D* result, HaylenError* error);
+    // Tells whether a ragdoll follows `moveToPose` as kinematic bodies.
+    HaylenResult (*isKinematic)(void* self, HaylenHandle world, HaylenHandle ragdoll, bool* result, HaylenError* error);
+    // Turns the bodies of a ragdoll kinematic, so it follows `moveToPose` or the animator that it joined.
+    HaylenResult (*makeKinematic)(void* self, HaylenHandle world, HaylenHandle ragdoll, HaylenError* error);
+    // Turns the bodies of a ragdoll dynamic, so it falls and follows its motors, as it does when it was made.
+    HaylenResult (*makeDynamic)(void* self, HaylenHandle world, HaylenHandle ragdoll, HaylenError* error);
+    // Returns how hard the motors of a ragdoll follow their pose.
+    HaylenResult (*getMotorStrength)(void* self, HaylenHandle world, HaylenHandle ragdoll, float* result, HaylenError* error);
+    // Changes how hard the motors of a ragdoll follow their pose, so raising it over time blends a limp ragdoll into an animated stance.
+    HaylenResult (*setMotorStrength)(void* self, HaylenHandle world, HaylenHandle ragdoll, float strength, HaylenError* error);
+    // Joins a ragdoll to the animator of a node with the same skeleton, as a skeleton modifier of the animator, which `haylen.animation3d.Animators3D` fades and removes by its name. A kinematic ragdoll then follows the animation, and a dynamic one takes the animation as the pose of its motors while the animator shows where its bodies are. A ragdoll of another skeleton and a name that a modifier holds already fail with `invalid`.
+    HaylenResult (*joinAnimator)(void* self, HaylenHandle world, HaylenHandle ragdoll, uint64_t tree, uint64_t node, HaylenString name, float weight, HaylenError* error);
+    // Returns a ragdoll as an object of the registered type `Ragdoll3D`, whose every property `haylen.core.Types` reads and writes and which reaches a script as a [`Ragdoll3D`](../lua-api/physics3d.md#ragdoll3d). The object is valid while the ragdoll lives. A script receives the ragdoll once it holds its world, which `physics3d.world` returns, and `nil` before that.
+    HaylenResult (*getInstance)(void* self, HaylenHandle world, HaylenHandle ragdoll, HaylenInstance* result, HaylenError* error);
+    // Returns the ragdoll that a script or another plugin hands over as an object of the registered type `Ragdoll3D`.
+    HaylenResult (*fromInstance)(void* self, HaylenInstance instance, HaylenPhysics3DRagdolls3DRagdollOfWorld* result, HaylenError* error);
+} HaylenPhysics3DRagdolls3DTable;
+
 // The qualified name by which plugins provide and require the service whose table is `HaylenPhysics3DShapes3DTable`.
 static const char HAYLEN_PHYSICS3D_SHAPES3D_SERVICE[] = "haylen.physics3d.Shapes3D";
 
@@ -1826,10 +2052,53 @@ typedef struct HaylenPhysics3DShapes3DTable {
     HaylenResult (*release)(void* self, HaylenHandle shape, HaylenError* error);
 } HaylenPhysics3DShapes3DTable;
 
+// The qualified name by which plugins provide and require the service whose table is `HaylenPhysics3DVehicles3DTable`.
+static const char HAYLEN_PHYSICS3D_VEHICLES3D_SERVICE[] = "haylen.physics3d.Vehicles3D";
+
+// The vehicles of the 3D worlds, cars and motorcycles on wheels and tanks on tracks, which plugins add and drive, whoever made them: a plugin, a script, C++ or the component `vehicle3d` of a node. A vehicle is known by its world and the body of its chassis, which `Bodies3D` moves and `findNode` of `Bodies3D` leads to the node of. One that was removed fails with `stale`. A function that the kind of a vehicle lacks fails with `invalid`.
+typedef struct HaylenPhysics3DVehicles3DTable {
+    // Returns the options that a vehicle on wheels of a script has by default, without a shape. Its lists hold one wheel, one differential and one anti-roll bar with their defaults, which a plugin copies for each one that it needs, and `lean` holds the defaults of a motorcycle.
+    void (*getDefaultWheeledOptions)(void* self, HaylenPhysics3DVehicles3DWheeledOptions* result);
+    // Returns the options that a vehicle on tracks of a script has by default, without a shape. The list of its wheels holds one wheel with its defaults, which a plugin copies for each one that it needs, and its tracks name no wheels.
+    void (*getDefaultTrackedOptions)(void* self, HaylenPhysics3DVehicles3DTrackedOptions* result);
+    // Adds a vehicle on wheels to a world. The errors of its values are those of the vehicles of scripts, such as differentials whose shares of the engine do not add up to 1.
+    HaylenResult (*addWheeled)(void* self, HaylenHandle world, HaylenOwner owner, const HaylenPhysics3DVehicles3DWheeledOptions* options, HaylenHandle* result, HaylenError* error);
+    // Adds a vehicle on tracks to a world. The errors of its values are those of the vehicles of scripts, such as a wheel without a track.
+    HaylenResult (*addTracked)(void* self, HaylenHandle world, HaylenOwner owner, const HaylenPhysics3DVehicles3DTrackedOptions* options, HaylenHandle* result, HaylenError* error);
+    // Takes a vehicle and its chassis out of the world, also one that a script added. The vehicle of a node fails with `invalid`, since it goes with its component, which `haylen.nodes.Trees` removes.
+    HaylenResult (*remove)(void* self, HaylenHandle world, HaylenHandle vehicle, HaylenError* error);
+    // Writes every vehicle of a world into the sink, whoever made it: those on wheels first, and those of each kind in the order they were made.
+    HaylenResult (*listVehicles)(void* self, HaylenHandle world, HaylenSink vehicles, HaylenError* error);
+    // Returns the vehicle that the component `vehicle3d` of a node built. The component builds it at the next frame after it was added, and builds another one, with another chassis, when a property of it or of a wheel changes.
+    HaylenResult (*findOfNode)(void* self, uint64_t tree, uint64_t node, HaylenPhysics3DVehicles3DVehicleOfWorld* result, HaylenError* error);
+    // Tells what a vehicle rides on.
+    HaylenResult (*getKind)(void* self, HaylenHandle world, HaylenHandle vehicle, uint32_t* result, HaylenError* error);
+    // Returns what the driver of a vehicle does, where the fields of the other kind of vehicle hold their defaults.
+    HaylenResult (*getInput)(void* self, HaylenHandle world, HaylenHandle vehicle, HaylenPhysics3DVehicles3DInput* result, HaylenError* error);
+    // Drives a vehicle until the next input. The vehicle of a node keeps the input when it builds again.
+    HaylenResult (*setInput)(void* self, HaylenHandle world, HaylenHandle vehicle, const HaylenPhysics3DVehicles3DInput* input, HaylenError* error);
+    // Returns the steering that the wheels of a vehicle follow now, which eases toward the steering of its input within the lock of its speed.
+    HaylenResult (*getSteering)(void* self, HaylenHandle world, HaylenHandle vehicle, float* result, HaylenError* error);
+    // Returns the turns of the engine of a vehicle each minute.
+    HaylenResult (*getEngineRPM)(void* self, HaylenHandle world, HaylenHandle vehicle, float* result, HaylenError* error);
+    // Returns the gear of a vehicle.
+    HaylenResult (*getGear)(void* self, HaylenHandle world, HaylenHandle vehicle, int32_t* result, HaylenError* error);
+    // Shifts a manual gearbox. A gear that the vehicle does not have fails with `invalid`.
+    HaylenResult (*setGear)(void* self, HaylenHandle world, HaylenHandle vehicle, int32_t gear, HaylenError* error);
+    // Returns how many wheels a vehicle has.
+    HaylenResult (*getWheelCount)(void* self, HaylenHandle world, HaylenHandle vehicle, uint64_t* result, HaylenError* error);
+    // Returns where a wheel of a vehicle stands and what it touches, such as for its smoke, its tracks in the snow or its model.
+    HaylenResult (*getWheel)(void* self, HaylenHandle world, HaylenHandle vehicle, uint64_t index, HaylenPhysics3DWheeledVehicleMotion3DWheelState* result, HaylenError* error);
+    // Returns a vehicle as an object of the registered type `WheeledVehicle3D` or `TrackedVehicle3D`, whose every property `haylen.core.Types` reads and writes and which reaches a script as a [`WheeledVehicle3D`](../lua-api/physics3d.md#wheeledvehicle3d) or a [`TrackedVehicle3D`](../lua-api/physics3d.md#trackedvehicle3d). The object is valid while the vehicle lives. A script receives the vehicle once it holds its world, which `physics3d.world` returns, and `nil` before that.
+    HaylenResult (*getInstance)(void* self, HaylenHandle world, HaylenHandle vehicle, HaylenInstance* result, HaylenError* error);
+    // Returns the vehicle that a script or another plugin hands over as an object of the registered type `WheeledVehicle3D` or `TrackedVehicle3D`.
+    HaylenResult (*fromInstance)(void* self, HaylenInstance instance, HaylenPhysics3DVehicles3DVehicleOfWorld* result, HaylenError* error);
+} HaylenPhysics3DVehicles3DTable;
+
 // The qualified name by which plugins provide and require the service whose table is `HaylenPhysics3DWorlds3DTable`.
 static const char HAYLEN_PHYSICS3D_WORLDS3D_SERVICE[] = "haylen.physics3d.Worlds3D";
 
-// The 3D physics worlds that the plugin made for the worlds of nodes, as handles, with their gravity, the rays and shapes that ask what they hold, the events of their steps and the step hooks that plugins add to them. A step hook and a listener of `listen` run inside a step, where they may call every function of this service, of `Bodies3D`, of `Joints3D` and of `Characters3D` on the world. While the backend itself advances the bodies, such as in a contact filter, those calls fail with `invalid`.
+// The 3D physics worlds that the plugin made for the worlds of nodes, as handles, with their gravity, the rays and shapes that ask what they hold, the events of their steps and the step hooks that plugins add to them. A step hook and a listener of `listen` run inside a step, where they may call every function of this service, of `Bodies3D`, of `Joints3D`, of `Characters3D`, of `Vehicles3D` and of `Ragdolls3D` on the world. While the backend itself advances the bodies, such as in a contact filter, those calls fail with `invalid`.
 typedef struct HaylenPhysics3DWorlds3DTable {
     // Writes the worlds that live into the sink.
     void (*listWorlds)(void* self, HaylenSink worlds);

@@ -50,6 +50,10 @@ class Articulation3D;
 class ArticulationIslands3D;
 class Character3D;
 class QueryJobs3D;
+class Ragdoll3D;
+class RigidCharacter3D;
+class TrackedVehicle3D;
+class WheeledVehicle3D;
 
 // A 3D physics world in meters, which the backend it was made with simulates. The world checks every value it receives, so each backend keeps the same contract, and reports once each limit that a step runs into.
 class World final {
@@ -321,10 +325,14 @@ class World final {
     friend class Body;
     friend class PortableState3D;
     friend class Character3D;
+    friend class Characters3DService;
     friend class GltfPhysics3D;
+    friend class Ragdoll3D;
+    friend class Ragdolls3DService;
     friend class RigidCharacter3D;
     friend class Senses3D;
     friend class TrackedVehicle3D;
+    friend class Vehicles3DService;
     friend class WheeledVehicle3D;
     friend class Joint;
     friend class Joints3DService;
@@ -474,6 +482,12 @@ class World final {
 
     // The characters of the world in the order they were made, whose velocities a saved state holds.
     std::vector<Character3D*> characters;
+
+    // The other helpers of the world that plugins reach, in the order they were made.
+    std::vector<RigidCharacter3D*> rigidCharacters;
+    std::vector<WheeledVehicle3D*> wheeledVehicles;
+    std::vector<TrackedVehicle3D*> trackedVehicles;
+    std::vector<Ragdoll3D*> ragdolls;
 
     // The articulations of the world in the order they were made, whose trees a saved state and the hash hold.
     std::vector<Articulation3D*> articulations;

@@ -9,6 +9,7 @@
 #include "3d/animation/SkeletonModifier3DBinding.hpp"
 #include "3d/physics/BodyBinding.hpp"
 #include "3d/physics/CollisionShape3DBinding.hpp"
+#include "3d/physics/HelperObjects3D.hpp"
 #include "3d/physics/JointBinding.hpp"
 #include "3d/physics/Physics3DBinding.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -28,11 +29,11 @@ Ragdoll3DBinding::Ragdoll& Ragdoll3DBinding::check(lua_State* L) {
         throw std::runtime_error("The 3D physics world of the ragdoll was destroyed.");
     }
 
-    if (!scripted.helper.isValid()) {
+    if (!scripted.helper->isValid()) {
         throw std::runtime_error("The 3D ragdoll was destroyed.");
     }
 
-    return scripted.helper;
+    return *scripted.helper;
 }
 
 Ragdoll3DBinding::Ragdoll::Part Ragdoll3DBinding::readPart(lua_State* L, int index) {
@@ -116,10 +117,10 @@ int Ragdoll3DBinding::addRagdoll(lua_State* L) {
 
     lua_pop(L, 1);
     fields.read("group", options.filter.group);
-    const ScriptedRagdoll& scripted = lua::Userdata::emplace<ScriptedRagdoll>(L, world, std::move(options));
+    const ScriptedRagdoll& scripted = lua::Userdata::emplace<ScriptedRagdoll>(L, world, std::make_shared<Ragdoll>(*world, std::move(options)));
     lua_pushvalue(L, 1);
     lua_setiuservalue(L, -2, 1);
-    lua::KeptObjects::keep(L, 1, -1, scripted.helper.getBody(0).getId());
+    lua::KeptObjects::keep(L, 1, -1, scripted.helper->getBody(0).getId());
     return 1;
 }
 
@@ -223,19 +224,20 @@ int Ragdoll3DBinding::setMotorStrength(lua_State* L) {
 
 int Ragdoll3DBinding::isValid(lua_State* L) {
     const ScriptedRagdoll& scripted = lua::Userdata::check<ScriptedRagdoll>(L, 1);
-    lua::Stack::push(L, !scripted.world->isDestroyed() && scripted.helper.isValid());
+    lua::Stack::push(L, !scripted.world->isDestroyed() && scripted.helper->isValid());
     return 1;
 }
 
 int Ragdoll3DBinding::destroy(lua_State* L) {
-    lua::Userdata::check<ScriptedRagdoll>(L, 1).helper.destroy();
+    lua::Userdata::check<ScriptedRagdoll>(L, 1).helper->destroy();
     lua_getiuservalue(L, 1, 1);
     lua::KeptObjects::release(L, -1, 1);
     return 0;
 }
 
 void Ragdoll3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<ScriptedRagdoll>(L).function("body", &lua::Binding::native<&getBody>).function("joint", &lua::Binding::native<&getJoint>).function("findPart", &lua::Binding::native<&findPart>).function("setPose", &lua::Binding::native<&setPose>).function("moveToPose", &lua::Binding::native<&moveToPose>).function("driveToPose", &lua::Binding::native<&driveToPose>).function("readPose", &lua::Binding::native<&readPose>).function("destroy", &lua::Binding::native<&destroy>).property("partCount", &lua::Binding::native<&getPartCount>).property("kinematic", &lua::Binding::native<&isKinematic>, &lua::Binding::native<&setKinematic>).property("motorStrength", &lua::Binding::native<&getMotorStrength>, &lua::Binding::native<&setMotorStrength>).property("modifier", &lua::Binding::native<&getModifier>).property("valid", &lua::Binding::native<&isValid>).install();
+    lua::ClassBuilder<ScriptedRagdoll>(L).function("body", &lua::Binding::native<&getBody>).function("joint", &lua::Binding::native<&getJoint>).function("findPart", &lua::Binding::native<&findPart>).function("setPose", &lua::Binding::native<&setPose>).function("moveToPose", &lua::Binding::native<&moveToPose>).function("driveToPose", &lua::Binding::native<&driveToPose>).function("readPose", &lua::Binding::native<&readPose>).function("destroy", &lua::Binding::native<&destroy>).property("partCount", &lua::Binding::native<&getPartCount>).property("kinematic", &lua::Binding::native<&isKinematic>, &lua::Binding::native<&setKinematic>).property("motorStrength", &lua::Binding::native<&getMotorStrength>, &lua::Binding::native<&setMotorStrength>).property("modifier", &lua::Binding::native<&getModifier>).property("valid", &lua::Binding::native<&isValid>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<ScriptedRagdoll>>).install();
+    HelperObjects3D<haylen::physics3d::Ragdoll3D>::add(L);
 }
 
 } // namespace haylen::lua::physics3d

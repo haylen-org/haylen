@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `5cde6dce59cef1733cfd98acc5fde884055af8719b3028d2cb14eaeb7eaceaf3`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `99570ac95d6f38581a30a1683f7e168a55339b2eaa387592aa50f9cdbaa7a0ba`.
 #pragma once
 
 #include <functional>
@@ -18,6 +18,8 @@ class FakePhysics3DCharacters3D final : public haylen::physics3d::Characters3DPr
         std::function<HaylenHandle(HaylenHandle world, HaylenOwner owner, const haylen::physics3d::Characters3DClient::Options& options)> create;
         std::function<HaylenHandle(HaylenHandle world, HaylenOwner owner, const haylen::physics3d::Characters3DClient::RigidOptions& options)> createRigid;
         std::function<void(HaylenHandle character)> release;
+        std::function<void(HaylenHandle world, HaylenSink characters)> listCharacters;
+        std::function<HaylenHandle(HaylenHandle world, HaylenHandle body)> findOfBody;
         std::function<bool(HaylenHandle character)> isRigid;
         std::function<haylen::math::Vec3(HaylenHandle character)> getVelocity;
         std::function<void(HaylenHandle character, haylen::math::Vec3 velocity)> setVelocity;
@@ -29,6 +31,8 @@ class FakePhysics3DCharacters3D final : public haylen::physics3d::Characters3DPr
         std::function<HaylenHandle(HaylenHandle character)> getBody;
         std::function<void(HaylenHandle character, const haylen::physics3d::Characters3DClient::Options& options)> configure;
         std::function<void(HaylenHandle character, const haylen::physics3d::Characters3DClient::RigidSettings& options)> configureRigid;
+        std::function<HaylenInstance(HaylenHandle character)> getInstance;
+        std::function<HaylenHandle(HaylenInstance instance)> fromInstance;
     };
 
     Answers answers;
@@ -71,6 +75,21 @@ class FakePhysics3DCharacters3D final : public haylen::physics3d::Characters3DPr
         if (answers.release) {
             answers.release(character);
         }
+    }
+
+    void listCharacters(HaylenHandle world, HaylenSink characters) override {
+        calls.emplace_back("listCharacters");
+        if (answers.listCharacters) {
+            answers.listCharacters(world, characters);
+        }
+    }
+
+    [[nodiscard]] HaylenHandle findOfBody(HaylenHandle world, HaylenHandle body) override {
+        calls.emplace_back("findOfBody");
+        if (answers.findOfBody) {
+            return answers.findOfBody(world, body);
+        }
+        return {};
     }
 
     [[nodiscard]] bool isRigid(HaylenHandle character) override {
@@ -154,6 +173,22 @@ class FakePhysics3DCharacters3D final : public haylen::physics3d::Characters3DPr
         if (answers.configureRigid) {
             answers.configureRigid(character, options);
         }
+    }
+
+    [[nodiscard]] HaylenInstance getInstance(HaylenHandle character) override {
+        calls.emplace_back("getInstance");
+        if (answers.getInstance) {
+            return answers.getInstance(character);
+        }
+        return {};
+    }
+
+    [[nodiscard]] HaylenHandle fromInstance(HaylenInstance instance) override {
+        calls.emplace_back("fromInstance");
+        if (answers.fromInstance) {
+            return answers.fromInstance(instance);
+        }
+        return {};
     }
 };
 

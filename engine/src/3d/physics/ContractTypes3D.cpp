@@ -630,7 +630,7 @@ std::int32_t ContractTypes3D::fromWheel(std::optional<std::size_t> value) noexce
 }
 
 // The curves of friction of every wheel go into one list that holds them all before any wheel points into it, so no wheel points into storage that moved.
-WheeledVehicleMotion3DClient::Options ContractTypes3D::toContract(const WheeledVehicle3D::Options& value, WheeledLists& lists) {
+template <typename Crossing> Crossing ContractTypes3D::toVehicle(const WheeledVehicle3D::Options& value, WheeledLists& lists) {
     std::size_t frictionPoints = 0;
     for (const WheeledVehicle3D::Wheel& wheel : value.wheels) {
         frictionPoints += wheel.longitudinalFriction.size() + wheel.lateralFriction.size();
@@ -692,7 +692,6 @@ WheeledVehicleMotion3DClient::Options ContractTypes3D::toContract(const WheeledV
 
     const WheeledVehicle3D::Lean lean = value.lean.value_or(WheeledVehicle3D::Lean{});
     return {
-        .shape = ContractShape3D::clientOf(value.shape),
         .position = value.position,
         .rotation = value.rotation,
         .mass = value.mass,
@@ -717,9 +716,8 @@ WheeledVehicleMotion3DClient::Options ContractTypes3D::toContract(const WheeledV
     };
 }
 
-WheeledVehicle3D::Options ContractTypes3D::fromContract(const WheeledVehicleMotion3DClient::Options& value) {
+template <typename Crossing> WheeledVehicle3D::Options ContractTypes3D::fromWheeled(const Crossing& value) {
     WheeledVehicle3D::Options options;
-    options.shape = LentShape3D::find(value.shape);
     options.position = value.position;
     options.rotation = value.rotation;
     options.mass = value.mass;
@@ -787,7 +785,7 @@ WheeledVehicle3D::Options ContractTypes3D::fromContract(const WheeledVehicleMoti
     return options;
 }
 
-TrackedVehicleMotion3DClient::Options ContractTypes3D::toContract(const TrackedVehicle3D::Options& value, TrackedLists& lists) {
+template <typename Crossing> Crossing ContractTypes3D::toVehicle(const TrackedVehicle3D::Options& value, TrackedLists& lists) {
     lists.wheels.clear();
     for (const TrackedVehicle3D::Wheel& wheel : value.wheels) {
         const TrackedVehicleMotion3DClient::Wheel crossing{
@@ -815,7 +813,6 @@ TrackedVehicleMotion3DClient::Options ContractTypes3D::toContract(const TrackedV
     const TrackedVehicle3D::Track& left = value.leftTrack;
     const TrackedVehicle3D::Track& right = value.rightTrack;
     return {
-        .shape = ContractShape3D::clientOf(value.shape),
         .position = value.position,
         .rotation = value.rotation,
         .mass = value.mass,
@@ -834,9 +831,8 @@ TrackedVehicleMotion3DClient::Options ContractTypes3D::toContract(const TrackedV
     };
 }
 
-TrackedVehicle3D::Options ContractTypes3D::fromContract(const TrackedVehicleMotion3DClient::Options& value) {
+template <typename Crossing> TrackedVehicle3D::Options ContractTypes3D::fromTracked(const Crossing& value) {
     TrackedVehicle3D::Options options;
-    options.shape = LentShape3D::find(value.shape);
     options.position = value.position;
     options.rotation = value.rotation;
     options.mass = value.mass;
@@ -871,6 +867,46 @@ TrackedVehicle3D::Options ContractTypes3D::fromContract(const TrackedVehicleMoti
     options.engine = fromContract(value.engine);
     options.gearbox = fromContract(value.gearbox);
     return options;
+}
+
+WheeledVehicleMotion3DClient::Options ContractTypes3D::toContract(const WheeledVehicle3D::Options& value, WheeledLists& lists) {
+    auto options = toVehicle<WheeledVehicleMotion3DClient::Options>(value, lists);
+    options.shape = ContractShape3D::clientOf(value.shape);
+    return options;
+}
+
+WheeledVehicle3D::Options ContractTypes3D::fromContract(const WheeledVehicleMotion3DClient::Options& value) {
+    WheeledVehicle3D::Options options = fromWheeled(value);
+    options.shape = LentShape3D::find(value.shape);
+    return options;
+}
+
+TrackedVehicleMotion3DClient::Options ContractTypes3D::toContract(const TrackedVehicle3D::Options& value, TrackedLists& lists) {
+    auto options = toVehicle<TrackedVehicleMotion3DClient::Options>(value, lists);
+    options.shape = ContractShape3D::clientOf(value.shape);
+    return options;
+}
+
+TrackedVehicle3D::Options ContractTypes3D::fromContract(const TrackedVehicleMotion3DClient::Options& value) {
+    TrackedVehicle3D::Options options = fromTracked(value);
+    options.shape = LentShape3D::find(value.shape);
+    return options;
+}
+
+Vehicles3DClient::WheeledOptions ContractTypes3D::toShapeless(const WheeledVehicle3D::Options& value, WheeledLists& lists) {
+    return toVehicle<Vehicles3DClient::WheeledOptions>(value, lists);
+}
+
+WheeledVehicle3D::Options ContractTypes3D::fromShapeless(const Vehicles3DClient::WheeledOptions& value) {
+    return fromWheeled(value);
+}
+
+Vehicles3DClient::TrackedOptions ContractTypes3D::toShapeless(const TrackedVehicle3D::Options& value, TrackedLists& lists) {
+    return toVehicle<Vehicles3DClient::TrackedOptions>(value, lists);
+}
+
+TrackedVehicle3D::Options ContractTypes3D::fromShapeless(const Vehicles3DClient::TrackedOptions& value) {
+    return fromTracked(value);
 }
 
 std::vector<math::Vec3> ContractTypes3D::fromContract(std::span<const HaylenVec3> points) {

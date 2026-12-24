@@ -15,6 +15,15 @@
 
 namespace haylen::physics3d {
 
+void Ragdoll3D::describe(core::TypeBuilder<Ragdoll3D>& type) {
+    const core::TypeDescriptor::Flags shown{.inspect = true};
+    type.name("Ragdoll3D");
+    type.validity<&Ragdoll3D::isValid>();
+    type.property<&Ragdoll3D::isKinematic, &Ragdoll3D::setKinematic>("kinematic", {.flags = {.serialize = true, .inspect = true}});
+    type.property<&Ragdoll3D::getMotorStrength, &Ragdoll3D::setMotorStrength>("motorStrength", {.flags = {.serialize = true, .animate = true, .inspect = true}});
+    type.property<&Ragdoll3D::getPartCount>("partCount", {.flags = shown});
+}
+
 Ragdoll3D::Ragdoll3D(World& owner, Options settings) : world(owner), options(std::move(settings)) {
     if (world.isDestroyed()) {
         throw std::logic_error("The 3D physics world was destroyed.");
@@ -23,6 +32,8 @@ Ragdoll3D::Ragdoll3D(World& owner, Options settings) : world(owner), options(std
     check();
     build();
     modifier = std::make_shared<RagdollModifier3D>(*this);
+    ending = world.addDestroyHook([this] { destroy(); });
+    world.ragdolls.push_back(this);
 }
 
 Ragdoll3D::~Ragdoll3D() {
@@ -166,6 +177,10 @@ void Ragdoll3D::destroy() noexcept {
     }
 
     destroyed = true;
+    // Ending the lifetime may let go of the last share of the ragdoll, which stays until the call ends.
+    const std::shared_ptr<Ragdoll3D> held = weak_from_this().lock();
+    std::erase(world.ragdolls, this);
+    ending.disconnect();
     if (modifier) {
         modifier->detach();
     }
@@ -175,6 +190,8 @@ void Ragdoll3D::destroy() noexcept {
             built.body.destroy();
         }
     }
+
+    lifetime.end();
 }
 
 bool Ragdoll3D::isValid() const noexcept {

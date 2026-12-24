@@ -1299,7 +1299,7 @@ static HaylenResult liftAround(LiftState* state, uint64_t tree, HaylenVec3 cente
 }
 ```
 
-A step hook and a listener run inside a step on the frame thread, and both may call every function of these services and of [`Joints3D` and `Characters3D`](#joints-and-characters-from-plugins): they cast rays, push and move bodies and change the gravity. Hooks and listeners run in the order in which they were added, and the events of a step come in the order that the same steps repeat, so a plugin that decides by them alone keeps a game with rollback in step on every device. While the backend itself moves the bodies, such as in a contact filter, the world is half way between two states, so every call on it fails with `invalid` and a sentence that says to use a step hook.
+A step hook and a listener run inside a step on the frame thread, and both may call every function of these services, of [`Joints3D` and `Characters3D`](#joints-and-characters-from-plugins) and of [`Vehicles3D` and `Ragdolls3D`](#vehicles-and-ragdolls-from-plugins): they cast rays, push and move bodies and change the gravity. Hooks and listeners run in the order in which they were added, and the events of a step come in the order that the same steps repeat, so a plugin that decides by them alone keeps a game with rollback in step on every device. While the backend itself moves the bodies, such as in a contact filter, the world is half way between two states, so every call on it fails with `invalid` and a sentence that says to use a step hook.
 
 A world that a script makes again with `physics3d.world(world, options)` ends the one before it, with the handles, the hooks and the listeners that a plugin had there. The plugin then asks `getOfTree` again.
 
@@ -1320,6 +1320,8 @@ The service `haylen.physics3d.Joints3D` joins the bodies of the app. The functio
 A joint that breaks reaches `Worlds3D.listen` as an event of the kind `jointBreak`, with its handle, its bodies and the load that it held. A number that the type of a joint lacks, such as the length of a hinge, fails with `invalid` and a sentence that names the types that have it.
 
 The service `haylen.physics3d.Characters3D` makes both kinds of [characters](#characters), the one that a plugin steers with `create` and the rigid one that the world throws around with `createRigid`. The steps of the world move them, so a plugin sets only the velocity. The function `getGround` tells where a character stands, `setShape` lets it crouch and stand up where it fits, and `getBody` gives its body, which a query around the character ignores. Every option of a character counts as it is, so a plugin takes the options from `getDefaultOptions` or `getDefaultRigidOptions` and changes what it needs. A character goes with `release`, with its owner or with its world.
+
+The characters that the scripts and the C++ code of the app made are the same to a plugin. The function `listCharacters` writes every character of a world, `findOfBody` finds the one whose body a ray hit, and `fromInstance` takes the one that a script hands over, as an object of the registered type `Character3D` or `RigidCharacter3D`, which `getInstance` returns for any character. A character has one handle for as long as it lives, however a plugin reached it.
 
 This plugin in C makes a guard who walks east and jumps whenever something stops him. It calls `guardWalk` before each step, such as from a step hook:
 
@@ -1368,6 +1370,90 @@ static HaylenResult guardWalk(GuardState* state, HaylenError* error) {
     return characters->setVelocity(state->characters.self, state->guard, velocity, error);
 }
 ```
+
+### Vehicles and ragdolls from plugins
+
+The service `haylen.physics3d.Vehicles3D` adds and drives [vehicles](#vehicles). A vehicle is known by its world and the body of its chassis, so everything that `Bodies3D` does to a body works on the car too. A plugin reaches every vehicle of a world the same way, whether a plugin, a script, C++ or the component `vehicle3d` of a node made it.
+
+| What a plugin wants | Functions of `Vehicles3D` |
+| --- | --- |
+| Add a car, a motorcycle or a tank | `getDefaultWheeledOptions` and `addWheeled`, or `getDefaultTrackedOptions` and `addTracked` |
+| Take a vehicle out | `remove`, the end of its owner or the end of its world |
+| Find the vehicles of the app | `listVehicles` for those of a world and `findOfNode` for the one of a node |
+| Drive | `setInput` and `getInput`, whose fields `forward` and `brake` drive both kinds, `right` and `handBrake` those on wheels, and `leftRatio` and `rightRatio` those on tracks |
+| Shift a manual gearbox | `setGear` and `getGear` |
+| Read what a vehicle does | `getKind`, `getEngineRPM`, `getSteering`, `getWheelCount` and `getWheel`, such as for the smoke of a wheel that slips |
+| Hand a vehicle to a script and take one from it | `getInstance` and `fromInstance`, with the registered types `WheeledVehicle3D` and `TrackedVehicle3D` |
+
+Every option of a vehicle counts as it is. So a plugin takes the default options, copies the one wheel, the one differential and the one anti-roll bar that their lists hold for each one that it needs, and changes what differs. The vehicle of a node belongs to its component, so `remove` refuses it with `invalid`, and the input that a plugin gives it stays when the component builds the vehicle again.
+
+This plugin in C gives every car of a world the throttle, whoever made it:
+
+```c
+typedef struct RaceState {
+    HaylenObject vehicles;
+    HaylenHandle world;
+    HaylenHandle cars[8];
+    uint32_t count;
+} RaceState;
+
+static void raceCollect(void* user, const void* item) {
+    RaceState* state = (RaceState*)user;
+    if (state->count < 8) {
+        state->cars[state->count] = ((const HaylenPhysics3DVehicles3DVehicleEntry*)item)->vehicle;
+        ++state->count;
+    }
+}
+
+static HaylenResult raceStart(RaceState* state, HaylenError* error) {
+    const HaylenPhysics3DVehicles3DTable* vehicles = (const HaylenPhysics3DVehicles3DTable*)state->vehicles.table;
+    const HaylenSink sink = {raceCollect, state};
+    HaylenPhysics3DVehicles3DInput input;
+    HaylenResult result = HAYLEN_RESULT_OK;
+    state->count = 0;
+    result = vehicles->listVehicles(state->vehicles.self, state->world, sink, error);
+    for (uint32_t index = 0; result == HAYLEN_RESULT_OK && index < state->count; ++index) {
+        result = vehicles->getInput(state->vehicles.self, state->world, state->cars[index], &input, error);
+        if (result == HAYLEN_RESULT_OK) {
+            input.forward = 1.0F;
+            result = vehicles->setInput(state->vehicles.self, state->world, state->cars[index], &input, error);
+        }
+    }
+
+    return result;
+}
+```
+
+The service `haylen.physics3d.Ragdolls3D` adds and drives [ragdolls](#ragdolls-and-physical-animation). A ragdoll is known by its world and the body of its root part, the one part without another part above it in the skeleton, such as the hips.
+
+| What a plugin wants | Functions of `Ragdolls3D` |
+| --- | --- |
+| Add a ragdoll | `getDefaultOptions` and `add`, with a skeleton of `haylen.animation3d.Skeletons3D` and a shape for each part |
+| Take a ragdoll out | `remove`, the end of its owner or the end of its world |
+| Find the ragdolls of the app | `listRagdolls` for those of a world and `findOfBody` for the one that a body belongs to |
+| Reach the parts | `getPartCount` and `getPart`, with the bone, the body and the joint of each part |
+| Follow an animation and fall from it | `makeKinematic` with `moveToPose`, then `makeDynamic` |
+| Hold a pose with motors | `driveToPose` and `setMotorStrength` |
+| Read the pose of the fallen body | `readPose`, and `setPose` to place it |
+| Let the animator of a node play it | `joinAnimator`, which adds it as a modifier with a name and a weight |
+| Hand a ragdoll to a script and take one from it | `getInstance` and `fromInstance`, with the registered type `Ragdoll3D` |
+
+A pose is a data view of 32-bit floats, ten for each bone of the skeleton: the position, the rotation and the scale in the space of its parent bone. The function `getBones` writes the bones in the order of their floats. So a plugin that knows only the body of the arm that its ray hit lets the whole figure fall:
+
+```c
+static HaylenResult knock(const HaylenObject* service, HaylenHandle world, HaylenHandle arm, HaylenError* error) {
+    const HaylenPhysics3DRagdolls3DTable* ragdolls = (const HaylenPhysics3DRagdolls3DTable*)service->table;
+    HaylenHandle figure = 0;
+    const HaylenResult result = ragdolls->findOfBody(service->self, world, arm, &figure, error);
+    if (result != HAYLEN_RESULT_OK || figure == 0) {
+        return result;
+    }
+
+    return ragdolls->makeDynamic(service->self, world, figure, error);
+}
+```
+
+A script receives a vehicle, a character or a ragdoll once it holds the world object of it, from `physics3d.world`, and `nil` before that. The C++ code of an app hands its own to scripts too when it made them with `std::make_shared`.
 
 ## x64 processors
 

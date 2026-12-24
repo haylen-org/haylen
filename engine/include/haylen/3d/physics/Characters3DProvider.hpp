@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `13da441db7f0582f5129c4b811a65813a4efa48b2b4646d515ffddab4a534e20`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `f424e97effbca91141f689e7ca83e0e17f43e48ad272b8b37d861a84c3900214`.
 #pragma once
 
 #include <cstdint>
@@ -48,6 +48,8 @@ class Characters3DProvider {
     [[nodiscard]] virtual HaylenHandle create(HaylenHandle world, HaylenOwner owner, const Characters3DClient::Options& options) = 0;
     [[nodiscard]] virtual HaylenHandle createRigid(HaylenHandle world, HaylenOwner owner, const Characters3DClient::RigidOptions& options) = 0;
     virtual void release(HaylenHandle character) = 0;
+    virtual void listCharacters(HaylenHandle world, HaylenSink characters) = 0;
+    [[nodiscard]] virtual HaylenHandle findOfBody(HaylenHandle world, HaylenHandle body) = 0;
     [[nodiscard]] virtual bool isRigid(HaylenHandle character) = 0;
     [[nodiscard]] virtual haylen::math::Vec3 getVelocity(HaylenHandle character) = 0;
     virtual void setVelocity(HaylenHandle character, haylen::math::Vec3 velocity) = 0;
@@ -59,6 +61,8 @@ class Characters3DProvider {
     [[nodiscard]] virtual HaylenHandle getBody(HaylenHandle character) = 0;
     virtual void configure(HaylenHandle character, const Characters3DClient::Options& options) = 0;
     virtual void configureRigid(HaylenHandle character, const Characters3DClient::RigidSettings& options) = 0;
+    [[nodiscard]] virtual HaylenInstance getInstance(HaylenHandle character) = 0;
+    [[nodiscard]] virtual HaylenHandle fromInstance(HaylenInstance instance) = 0;
 
   protected:
     Characters3DProvider() = default;
@@ -92,6 +96,14 @@ class Characters3DProvider {
 
     static HaylenResult releaseEntry(void* self, HaylenHandle character, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Characters3DClient::kName, "release", {}}, [&] { static_cast<Characters3DProvider*>(self)->release(character); });
+    }
+
+    static HaylenResult listCharactersEntry(void* self, HaylenHandle world, HaylenSink characters, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Characters3DClient::kName, "listCharacters", {}}, [&] { static_cast<Characters3DProvider*>(self)->listCharacters(world, characters); });
+    }
+
+    static HaylenResult findOfBodyEntry(void* self, HaylenHandle world, HaylenHandle body, HaylenHandle* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Characters3DClient::kName, "findOfBody", {}}, [&] { *result = static_cast<Characters3DProvider*>(self)->findOfBody(world, body); });
     }
 
     static HaylenResult isRigidEntry(void* self, HaylenHandle character, bool* result, HaylenError* error) noexcept {
@@ -153,8 +165,16 @@ class Characters3DProvider {
         // clang-format on
     }
 
+    static HaylenResult getInstanceEntry(void* self, HaylenHandle character, HaylenInstance* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Characters3DClient::kName, "getInstance", {}}, [&] { *result = static_cast<Characters3DProvider*>(self)->getInstance(character); });
+    }
+
+    static HaylenResult fromInstanceEntry(void* self, HaylenInstance instance, HaylenHandle* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Characters3DClient::kName, "fromInstance", {}}, [&] { *result = static_cast<Characters3DProvider*>(self)->fromInstance(instance); });
+    }
+
     [[nodiscard]] static const HaylenPhysics3DCharacters3DTable& getTable() noexcept {
-        static constexpr HaylenPhysics3DCharacters3DTable table{.getDefaultOptions = &Characters3DProvider::getDefaultOptionsEntry, .getDefaultRigidOptions = &Characters3DProvider::getDefaultRigidOptionsEntry, .create = &Characters3DProvider::createEntry, .createRigid = &Characters3DProvider::createRigidEntry, .release = &Characters3DProvider::releaseEntry, .isRigid = &Characters3DProvider::isRigidEntry, .getVelocity = &Characters3DProvider::getVelocityEntry, .setVelocity = &Characters3DProvider::setVelocityEntry, .update = &Characters3DProvider::updateEntry, .getTransform = &Characters3DProvider::getTransformEntry, .setTransform = &Characters3DProvider::setTransformEntry, .getGround = &Characters3DProvider::getGroundEntry, .setShape = &Characters3DProvider::setShapeEntry, .getBody = &Characters3DProvider::getBodyEntry, .configure = &Characters3DProvider::configureEntry, .configureRigid = &Characters3DProvider::configureRigidEntry};
+        static constexpr HaylenPhysics3DCharacters3DTable table{.getDefaultOptions = &Characters3DProvider::getDefaultOptionsEntry, .getDefaultRigidOptions = &Characters3DProvider::getDefaultRigidOptionsEntry, .create = &Characters3DProvider::createEntry, .createRigid = &Characters3DProvider::createRigidEntry, .release = &Characters3DProvider::releaseEntry, .listCharacters = &Characters3DProvider::listCharactersEntry, .findOfBody = &Characters3DProvider::findOfBodyEntry, .isRigid = &Characters3DProvider::isRigidEntry, .getVelocity = &Characters3DProvider::getVelocityEntry, .setVelocity = &Characters3DProvider::setVelocityEntry, .update = &Characters3DProvider::updateEntry, .getTransform = &Characters3DProvider::getTransformEntry, .setTransform = &Characters3DProvider::setTransformEntry, .getGround = &Characters3DProvider::getGroundEntry, .setShape = &Characters3DProvider::setShapeEntry, .getBody = &Characters3DProvider::getBodyEntry, .configure = &Characters3DProvider::configureEntry, .configureRigid = &Characters3DProvider::configureRigidEntry, .getInstance = &Characters3DProvider::getInstanceEntry, .fromInstance = &Characters3DProvider::fromInstanceEntry};
         return table;
     }
 };

@@ -98,7 +98,7 @@ void VehicleComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
         }
 
         gather(vehicle);
-        if (vehicle.changed || vehicle.world != world) {
+        if (vehicle.changed || vehicle.world != world || !isBuilt(vehicle)) {
             build(vehicle, world);
         }
 
@@ -108,20 +108,35 @@ void VehicleComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
 
 void VehicleComponent3D::Pool::applyInput(Vehicle& vehicle) {
     const Vehicle3D::Input& input = vehicle.input;
-    if (vehicle.wheeled) {
+    if (vehicle.wheeled && vehicle.wheeled->isValid()) {
         vehicle.wheeled->setInput({.forward = input.forward, .right = input.right, .brake = input.brake, .handBrake = input.handBrake});
     }
-    if (vehicle.tracked) {
+    if (vehicle.tracked && vehicle.tracked->isValid()) {
         vehicle.tracked->setInput({.forward = input.forward, .leftRatio = input.leftRatio, .rightRatio = input.rightRatio, .brake = input.brake});
     }
 }
 
 // The vehicles go before the world they hold, which they keep alive until then.
 void VehicleComponent3D::Pool::release(Vehicle& vehicle) noexcept {
-    vehicle.wheeled.reset();
-    vehicle.tracked.reset();
+    clear(vehicle);
     vehicle.world.reset();
     vehicle.changed = true;
+}
+
+void VehicleComponent3D::Pool::clear(Vehicle& vehicle) noexcept {
+    if (vehicle.wheeled) {
+        vehicle.wheeled->destroy();
+    }
+    if (vehicle.tracked) {
+        vehicle.tracked->destroy();
+    }
+
+    vehicle.wheeled.reset();
+    vehicle.tracked.reset();
+}
+
+bool VehicleComponent3D::Pool::isBuilt(const Vehicle& vehicle) noexcept {
+    return (vehicle.wheeled && vehicle.wheeled->isValid()) || (vehicle.tracked && vehicle.tracked->isValid());
 }
 
 // The wheels are gathered only when a wheel of any tree changed or the children of the vehicle or of a wheel changed in number, so a vehicle that rides allocates nothing.
@@ -153,19 +168,15 @@ void VehicleComponent3D::Pool::gather(Vehicle& vehicle) {
 
 void VehicleComponent3D::Pool::build(Vehicle& vehicle, const std::shared_ptr<World>& world) const {
     std::optional<Body> chassis;
-    if (vehicle.wheeled) {
-        chassis = vehicle.wheeled->getBody();
-    }
-    if (vehicle.tracked) {
-        chassis = vehicle.tracked->getBody();
+    if (isBuilt(vehicle)) {
+        chassis = vehicle.wheeled ? vehicle.wheeled->getBody() : vehicle.tracked->getBody();
     }
 
     const bool sameWorld = vehicle.world == world && chassis && chassis->isValid();
     const Body::Transform start = sameWorld ? chassis->getTransform() : Body::Transform{.position = vehicle.node.getWorldPosition(), .rotation = vehicle.node.getWorldRotation()};
     const math::Vec3 linear = sameWorld ? chassis->getLinearVelocity() : math::Vec3{};
     const math::Vec3 angular = sameWorld ? chassis->getAngularVelocity() : math::Vec3{};
-    vehicle.wheeled.reset();
-    vehicle.tracked.reset();
+    clear(vehicle);
     vehicle.world = world;
 
     try {
@@ -173,12 +184,12 @@ void VehicleComponent3D::Pool::build(Vehicle& vehicle, const std::shared_ptr<Wor
             WheeledVehicle3D::Options options = wheeledOptions(vehicle, *world);
             options.position = start.position;
             options.rotation = start.rotation;
-            vehicle.wheeled = std::make_unique<WheeledVehicle3D>(*world, std::move(options));
+            vehicle.wheeled = std::make_shared<WheeledVehicle3D>(*world, std::move(options));
         } else {
             TrackedVehicle3D::Options options = trackedOptions(vehicle, *world);
             options.position = start.position;
             options.rotation = start.rotation;
-            vehicle.tracked = std::make_unique<TrackedVehicle3D>(*world, std::move(options));
+            vehicle.tracked = std::make_shared<TrackedVehicle3D>(*world, std::move(options));
         }
     } catch (const std::invalid_argument& error) {
         vehicle.world.reset();
@@ -194,7 +205,7 @@ void VehicleComponent3D::Pool::build(Vehicle& vehicle, const std::shared_ptr<Wor
 
 nodes3d::Node3D VehicleComponent3D::Pool::findNode(const Body& body) const noexcept {
     for (const std::unique_ptr<Vehicle>& vehicle : vehicles) {
-        if ((vehicle->wheeled && vehicle->wheeled->getBody() == body) || (vehicle->tracked && vehicle->tracked->getBody() == body)) {
+        if (isBuilt(*vehicle) && (vehicle->wheeled ? vehicle->wheeled->getBody() : vehicle->tracked->getBody()) == body) {
             return vehicle->node;
         }
     }

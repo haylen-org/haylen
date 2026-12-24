@@ -2250,6 +2250,7 @@ haylen_add_plugin(haylen.physics3d CLASS haylen::physics3d::Physics3DPlugin HEAD
     src/3d/physics/QueryValidator3D.cpp
     src/3d/physics/Ragdoll3D.cpp
     src/3d/physics/RagdollModifier3D.cpp
+    src/3d/physics/Ragdolls3DService.cpp
     src/3d/physics/RayBatch3D.cpp
     src/3d/physics/Raycast3D.cpp
     src/3d/physics/RigidCharacter3D.cpp
@@ -2265,6 +2266,7 @@ haylen_add_plugin(haylen.physics3d CLASS haylen::physics3d::Physics3DPlugin HEAD
     src/3d/physics/Vehicle3D.cpp
     src/3d/physics/VehicleComponent3D.cpp
     src/3d/physics/VehicleHelper3D.cpp
+    src/3d/physics/Vehicles3DService.cpp
     src/3d/physics/VehicleWheelComponent3D.cpp
     src/3d/physics/WheeledVehicle3D.cpp
     src/3d/physics/World.cpp

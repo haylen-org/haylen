@@ -1,7 +1,16 @@
 #include <gtest/gtest.h>
 
+#include <array>
+#include <optional>
 #include <string>
 
+#include "haylen/3d/physics/Backend3DClient.hpp"
+#include "haylen/3d/physics/Shapes3DClient.hpp"
+#include "haylen/3d/physics/Vehicles3DClient.hpp"
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/contract/c/HaylenPhysics3D.h"
+#include "haylen/core/LifetimesClient.hpp"
+#include "haylen/lua/RegisteredObjects.hpp"
 #include "support/LuaFixture.hpp"
 
 namespace haylen::lua::physics3d {
@@ -132,6 +141,51 @@ TEST(PhysicsVehicle3DTest, SailsABoatOnWater) {
     EXPECT_EQ(fixture.lua("local ok, message = pcall(world.addBoat, world, {body = hull}) return message:match('A 3D boat.*')"), "A 3D boat needs the options \"body\", the dynamic body of its hull, and \"water\", a force field of the kind \"buoyancy\" that it floats on.");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(world.addBoat, world, {body = hull, water = lake, sails = 2}) return message:match('Unknown.*')"), "Unknown option \"sails\".");
     EXPECT_EQ(fixture.lua("boat:destroy() local ok, message = pcall(function() return boat.forward end) return string.format('%s %s', tostring(boat.valid), message:match('The 3D boat.*'))"), "false The 3D boat was destroyed.");
+}
+
+// A plugin drives the car that the script made, and the script drives the car that the plugin made and handed over, whose object is the same each time and hands out its chassis. The car leaves with the owner of the plugin, whatever the script still holds.
+TEST(PhysicsVehicle3DTest, SharesItsVehiclesWithPlugins) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        physics3d = require('haylen.physics3d')
+        nodes = require('haylen.nodes')
+        place = nodes.newWorld()
+        world = physics3d.world(place)
+        car = world:addWheeledVehicle({shape = physics3d.newBox({1.8, 0.6, 4}), position = {0, 1, 0}, wheels = {{position = {-0.9, -0.3, -1.4}}, {position = {0.9, -0.3, -1.4}}, {position = {-0.9, -0.3, 1.4}}, {position = {0.9, -0.3, 1.4}}}, differentials = {{leftWheel = 1, rightWheel = 2}}})
+    )");
+    // clang-format on
+
+    const auto vehicles = fixture.engine().getClient<haylen::physics3d::Vehicles3DClient>();
+    lua_State* state = fixture.lua();
+    lua_getglobal(state, "car");
+    const std::optional<HaylenInstance> given = RegisteredObjects::read(state, -1);
+    lua_pop(state, 1);
+    ASSERT_TRUE(given.has_value());
+    const haylen::physics3d::Vehicles3DClient::VehicleOfWorld known = vehicles.fromInstance(*given);
+    vehicles.setInput(known.world, known.vehicle, {.forward = 0.5F, .leftRatio = 1.0F, .rightRatio = 1.0F});
+    EXPECT_EQ(fixture.lua("return car.forward"), "0.5");
+
+    const auto lifetimes = fixture.engine().getClient<haylen::core::LifetimesClient>();
+    const HaylenOwner owner = lifetimes.create({});
+    const HaylenHandle chassis = fixture.engine().getClient<haylen::physics3d::Shapes3DClient>().create(owner, {.kind = haylen::physics3d::Backend3DClient::ShapeKind::Box, .density = 1000.0F, .size = {1.8F, 0.6F, 4.0F}});
+    haylen::physics3d::Vehicles3DClient::WheeledOptions options = vehicles.getDefaultWheeledOptions();
+    options.shape = chassis;
+    options.position = {10.0F, 1.0F, 0.0F};
+    std::array<HaylenPhysics3DWheeledVehicleMotion3DWheel, 2> wheels{options.wheels.front(), options.wheels.front()};
+    wheels[0].position = {-0.9F, -0.3F, 0.0F};
+    wheels[1].position = {0.9F, -0.3F, 0.0F};
+    options.wheels = wheels;
+    const HaylenHandle added = vehicles.addWheeled(known.world, owner, options);
+    for (const char* name : {"first", "second"}) {
+        RegisteredObjects::push(state, vehicles.getInstance(known.world, added));
+        lua_setglobal(state, name);
+    }
+
+    EXPECT_EQ(fixture.lua("first.forward = 1 return string.format('%s %s %d %.0f', tostring(first == second), tostring(first == car), first.wheelCount, first.body.position.x)"), "true false 2 10");
+    EXPECT_FLOAT_EQ(vehicles.getInput(known.world, added).forward, 1.0F);
+    lifetimes.end(owner);
+    EXPECT_EQ(fixture.lua("return string.format('%s %s %d', tostring(first.valid), tostring(car.valid), world.bodyCount)"), "false true 1");
 }
 
 // A vehicle and a character that outlive the end of their world turn invalid, and the collector frees them without reaching into the simulation that ended.

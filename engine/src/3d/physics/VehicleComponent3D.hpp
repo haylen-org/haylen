@@ -80,8 +80,8 @@ class VehicleComponent3D final : public nodes::ComponentType {
         Settings applied{};
         Vehicle3D::Input input{};
         std::shared_ptr<World> world{};
-        std::unique_ptr<WheeledVehicle3D> wheeled{};
-        std::unique_ptr<TrackedVehicle3D> tracked{};
+        std::shared_ptr<WheeledVehicle3D> wheeled{};
+        std::shared_ptr<TrackedVehicle3D> tracked{};
         std::vector<BuiltWheel> wheels{};
         std::optional<std::uint64_t> revision{};
         std::size_t childCount = 0;
@@ -123,6 +123,12 @@ class VehicleComponent3D final : public nodes::ComponentType {
 
       private:
         static void release(Vehicle& vehicle) noexcept;
+
+        // Destroys what the vehicle built, which scripts and plugins may hold too.
+        static void clear(Vehicle& vehicle) noexcept;
+
+        // Whether the vehicle that the component built lives, which a script or a plugin that reaches it may have destroyed.
+        [[nodiscard]] static bool isBuilt(const Vehicle& vehicle) noexcept;
 
         // Gathers the wheels of the vehicle when a wheel or the children of its node changed, and marks it changed when they differ from those it built.
         void gather(Vehicle& vehicle);

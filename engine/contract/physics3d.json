@@ -6242,7 +6242,7 @@
     },
     {
       "name": "StepHook3D",
-      "documentation": "Runs at a phase of every step of a world, such as a plugin that pushes the bodies of a world before it advances. The hook may call every function of `Worlds3D`, `Bodies3D`, `Joints3D` and `Characters3D` on the world: it casts rays, moves and pushes bodies, drives joints and changes the gravity. Hooks run in the order in which they were added, so the same steps reach the same state on every device.",
+      "documentation": "Runs at a phase of every step of a world, such as a plugin that pushes the bodies of a world before it advances. The hook may call every function of `Worlds3D`, `Bodies3D`, `Joints3D`, `Characters3D`, `Vehicles3D` and `Ragdolls3D` on the world: it casts rays, moves and pushes bodies, drives joints and vehicles and changes the gravity. Hooks run in the order in which they were added, so the same steps reach the same state on every device.",
       "lua": {
         "reason": "Scripts add the hooks of a world with `world:addStepHook` of `haylen.physics3d`, which takes a function."
       },
@@ -6955,9 +6955,9 @@
     {
       "name": "Characters3D",
       "kind": "singleton",
-      "documentation": "Characters that walk through the 3D worlds, of two kinds. A character walks by its own rules at the velocity that a plugin gives it: it climbs slopes and stairs, sticks to the floor, rides what it stands on and pushes bodies, and every step of its world moves it. A rigid character is a dynamic body that keeps upright, which the solver moves and pushes as any other body. A character goes when the plugin releases it, when its owner ends or when its world ends, and its handle then fails with `stale`. A function that the kind of a character lacks fails with `invalid`.",
+      "documentation": "The characters that walk through the 3D worlds, of two kinds, which plugins make and move, whoever made them: a plugin, a script or C++. A character walks by its own rules at the velocity that a plugin gives it: it climbs slopes and stairs, sticks to the floor, rides what it stands on and pushes bodies, and every step of its world moves it. A rigid character is a dynamic body that keeps upright, which the solver moves and pushes as any other body. A character that a plugin made goes when the plugin releases it, when its owner ends or when its world ends, and the handle of a character that is gone fails with `stale`. A function that the kind of a character lacks fails with `invalid`.",
       "lua": {
-        "reason": "Scripts make their characters with `world:addCharacter` and `world:addRigidCharacter`."
+        "reason": "Scripts make their characters with `world:addCharacter` and `world:addRigidCharacter` and reach them through the `Character3D` and `RigidCharacter3D` objects of `haylen.physics3d`."
       },
       "structs": [
         {
@@ -7127,6 +7127,17 @@
               "documentation": "The steepest slope that the character stands on, in radians."
             }
           ]
+        },
+        {
+          "name": "CharacterEntry",
+          "documentation": "A character of a world.",
+          "fields": [
+            {
+              "name": "character",
+              "type": "handle<Character>",
+              "documentation": "The character."
+            }
+          ]
         }
       ],
       "functions": [
@@ -7216,7 +7227,7 @@
         },
         {
           "name": "release",
-          "documentation": "Takes a character and its body out of the world.",
+          "documentation": "Takes a character and its body out of the world, also one that a script made.",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -7229,6 +7240,52 @@
               "documentation": "The character."
             }
           ]
+        },
+        {
+          "name": "listCharacters",
+          "documentation": "Writes every character of a world into the sink, whoever made it: those that walk by their own rules first, and those of each kind in the order they were made. A character has one handle for as long as it lives.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "characters",
+              "type": "sink<CharacterEntry>",
+              "documentation": "The sink of the characters."
+            }
+          ]
+        },
+        {
+          "name": "findOfBody",
+          "documentation": "Returns the character that a body moves with, such as the body that a ray hit.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "body",
+              "type": "handle<Simulation3D.Body>",
+              "documentation": "The body."
+            }
+          ],
+          "returns": {
+            "type": "handle<Character>",
+            "documentation": "The character, or 0 for a body of no character."
+          }
         },
         {
           "name": "isRigid",
@@ -7462,6 +7519,46 @@
               "documentation": "The settings."
             }
           ]
+        },
+        {
+          "name": "getInstance",
+          "documentation": "Returns a character as an object of the registered type `Character3D` or `RigidCharacter3D`, whose every property `haylen.core.Types` reads and writes and which reaches a script as a [`Character3D`](../lua-api/physics3d.md#character3d) or a [`RigidCharacter3D`](../lua-api/physics3d.md#rigidcharacter3d). The object is valid while the character lives. A script receives the character once it holds its world, which `physics3d.world` returns, and `nil` before that.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "character",
+              "type": "handle<Character>",
+              "documentation": "The character."
+            }
+          ],
+          "returns": {
+            "type": "instance",
+            "documentation": "The object."
+          }
+        },
+        {
+          "name": "fromInstance",
+          "documentation": "Returns the character that a script or another plugin hands over as an object of the registered type `Character3D` or `RigidCharacter3D`.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "instance",
+              "type": "instance",
+              "documentation": "The object, which is valid during the call that hands it over."
+            }
+          ],
+          "returns": {
+            "type": "handle<Character>",
+            "documentation": "The character."
+          }
         }
       ]
     },
@@ -8443,6 +8540,694 @@
       ]
     },
     {
+      "name": "Ragdolls3D",
+      "kind": "singleton",
+      "documentation": "The ragdolls of the 3D worlds, a dynamic body for each bone of a skeleton that has a part, which plugins add, pose and drive, whoever made them: a plugin, a script or C++. A ragdoll is known by its world and the body of its root part, the one part without an ancestor. Its bodies and its joints are those of `Bodies3D` and `Joints3D`. One that was removed fails with `stale`.",
+      "lua": {
+        "reason": "Scripts add ragdolls with `world:addRagdoll` and reach them through the `Ragdoll3D` objects of `haylen.physics3d`."
+      },
+      "structs": [
+        {
+          "name": "Part",
+          "documentation": "A part of a new ragdoll on a bone.",
+          "fields": [
+            {
+              "name": "bone",
+              "type": "string",
+              "documentation": "The name of the bone."
+            },
+            {
+              "name": "shape",
+              "type": "handle<Shapes3D.Shape>",
+              "documentation": "The shape, which needs a volume."
+            },
+            {
+              "name": "position",
+              "type": "vec3",
+              "documentation": "Where the shape stands in the space of the bone."
+            },
+            {
+              "name": "rotation",
+              "type": "quat",
+              "documentation": "How the shape is turned in the space of the bone."
+            },
+            {
+              "name": "hasMass",
+              "type": "bool",
+              "documentation": "Whether `mass` is set, or the part takes the mass of its shape."
+            },
+            {
+              "name": "mass",
+              "type": "f32",
+              "documentation": "The mass in kilograms."
+            },
+            {
+              "name": "axis",
+              "type": "vec3",
+              "documentation": "The twist axis in the space of the bone, which points along the limb."
+            },
+            {
+              "name": "swingLimit",
+              "type": "f32",
+              "documentation": "The half angle of the cone that the limb turns in, in radians."
+            },
+            {
+              "name": "twistLower",
+              "type": "f32",
+              "documentation": "The lower limit of the turn around the axis, in radians."
+            },
+            {
+              "name": "twistUpper",
+              "type": "f32",
+              "documentation": "The upper limit of the turn around the axis, in radians."
+            }
+          ]
+        },
+        {
+          "name": "Options",
+          "documentation": "A new ragdoll, whose every option counts as it is.",
+          "fields": [
+            {
+              "name": "skeleton",
+              "type": "handle<animation3d.Skeletons3D.Skeleton3D>",
+              "documentation": "The skeleton whose bones the parts follow."
+            },
+            {
+              "name": "parts",
+              "type": "list<struct<Part>>",
+              "documentation": "The parts, which form one tree, so exactly one of them has no ancestor bone with a part."
+            },
+            {
+              "name": "placement",
+              "type": "struct<BodyTransform3D>",
+              "documentation": "Where the skeleton stands in the world, whose rest pose the ragdoll starts in."
+            },
+            {
+              "name": "motorFrequency",
+              "type": "f32",
+              "documentation": "The frequency of the spring that drives the joints toward a pose, in hertz."
+            },
+            {
+              "name": "motorDamping",
+              "type": "f32",
+              "documentation": "The damping ratio of that spring."
+            },
+            {
+              "name": "maxMotorTorque",
+              "type": "f32",
+              "documentation": "The most torque of a motor at a strength of 1, in newton meters."
+            },
+            {
+              "name": "linearDamping",
+              "type": "f32",
+              "documentation": "The linear damping of the bodies."
+            },
+            {
+              "name": "angularDamping",
+              "type": "f32",
+              "documentation": "The angular damping of the bodies."
+            },
+            {
+              "name": "filter",
+              "type": "struct<Simulation3D.Filter>",
+              "documentation": "What the bodies collide with."
+            }
+          ]
+        },
+        {
+          "name": "PartState",
+          "documentation": "A part of a ragdoll.",
+          "fields": [
+            {
+              "name": "bone",
+              "type": "string",
+              "documentation": "The name of its bone."
+            },
+            {
+              "name": "body",
+              "type": "handle<Simulation3D.Body>",
+              "documentation": "Its body."
+            },
+            {
+              "name": "joint",
+              "type": "handle<Simulation3D.Joint>",
+              "documentation": "The joint to its parent part, or 0 for the root part."
+            }
+          ]
+        },
+        {
+          "name": "RagdollEntry",
+          "documentation": "A ragdoll of a world.",
+          "fields": [
+            {
+              "name": "ragdoll",
+              "type": "handle<Simulation3D.Body>",
+              "documentation": "The body of the root part of the ragdoll."
+            }
+          ]
+        },
+        {
+          "name": "RagdollOfWorld",
+          "documentation": "A ragdoll with its world.",
+          "fields": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "ragdoll",
+              "type": "handle<Simulation3D.Body>",
+              "documentation": "The body of the root part of the ragdoll."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "getDefaultOptions",
+          "documentation": "Returns the options that a ragdoll of a script has by default, without a skeleton. The list of its parts holds one part with its defaults, without a bone and a shape, which a plugin copies for each one that it needs.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {
+            "type": "struct<Options>",
+            "documentation": "The options."
+          }
+        },
+        {
+          "name": "add",
+          "documentation": "Adds a ragdoll to a world, limp and in the rest pose of its skeleton. The errors of its values are those of the ragdolls of scripts, such as a part on a bone that the skeleton lacks.",
+          "thread": "frame",
+          "errors": [
+            "notFound",
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end removes the ragdoll, or 0 for one that stays until `remove` or until its world ends."
+            },
+            {
+              "name": "options",
+              "type": "struct<Options>",
+              "documentation": "The ragdoll."
+            }
+          ],
+          "returns": {
+            "type": "handle<Simulation3D.Body>",
+            "documentation": "The body of the root part of the ragdoll."
+          }
+        },
+        {
+          "name": "remove",
+          "documentation": "Takes the bodies and the joints of a ragdoll out of the world, also of one that a script added.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "ragdoll",
+              "type": "handle<Simulation3D.Body>",
+              "documentation": "The body of the root part of the ragdoll."
+            }
+          ]
+        },
+        {
+          "name": "listRagdolls",
+          "documentation": "Writes every ragdoll of a world into the sink, whoever made it, in the order they were made.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "ragdolls",
+              "type": "sink<RagdollEntry>",
+              "documentation": "The sink of the ragdolls."
+            }
+          ]
+        },
+        {
+          "name": "findOfBody",
+          "documentation": "Returns the ragdoll that a body is a part of, such as the body of the arm that a ray hit.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "body",
+              "type": "handle<Simulation3D.Body>",
+              "documentation": "The body."
+            }
+          ],
+          "returns": {
+            "type": "handle<Simulation3D.Body>",
+            "documentation": "The body of the root part of the ragdoll, or 0 for a body of no ragdoll."
+          }
+        },
+        {
+          "name": "getPartCount",
+          "documentation": "Returns how many parts a ragdoll has.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "ragdoll",
+              "type": "handle<Simulation3D.Body>",
+              "documentation": "The body of the root part of the ragdoll."
+            }
+          ],
+          "returns": {
+            "type": "u64",
+            "documentation": "The number of parts."
+          }
+        },
+        {
+          "name": "getPart",
+          "documentation": "Returns a part of a ragdoll.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "ragdoll",
+              "type": "handle<Simulation3D.Body>",
+              "documentation": "The body of the root part of the ragdoll."
+            },
+            {
+              "name": "index",
+              "type": "u64",
+              "documentation": "The place of the part in the options of the ragdoll, from 0."
+            }
+          ],
+          "returns": {
+            "type": "struct<PartState>",
+            "documentation": "The part."
+          }
+        },
+        {
+          "name": "getBones",
+          "documentation": "Writes the bones of the skeleton of a ragdoll into the sink in the order of their indices, which is the order of the floats of a pose.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "ragdoll",
+              "type": "handle<Simulation3D.Body>",
+              "documentation": "The body of the root part of the ragdoll."
+            },
+            {
+              "name": "bones",
+              "type": "sink<animation3d.Skeleton3D.Bone>",
+              "documentation": "The sink of the bones."
+            }
+          ]
+        },
+        {
+          "name": "setPose",
+          "documentation": "Places every part of a ragdoll at a pose, at rest, such as when it starts from the pose of an animation.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "ragdoll",
+              "type": "handle<Simulation3D.Body>",
+              "documentation": "The body of the root part of the ragdoll."
+            },
+            {
+              "name": "values",
+              "type": "view",
+              "documentation": "The local transforms of the pose, ten floats for each bone in the order of `getBones`, as `readPose` of `haylen.animation3d.Animators3D` writes them in the local space."
+            },
+            {
+              "name": "placement",
+              "type": "struct<BodyTransform3D>",
+              "documentation": "Where the skeleton stands in the world."
+            }
+          ]
+        },
+        {
+          "name": "moveToPose",
+          "documentation": "Moves every part of a kinematic ragdoll to a pose by the end of the seconds, so an animated character pushes what it touches and falls on from its motion once the ragdoll turns dynamic. A ragdoll that is not kinematic fails with `invalid`.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "ragdoll",
+              "type": "handle<Simulation3D.Body>",
+              "documentation": "The body of the root part of the ragdoll."
+            },
+            {
+              "name": "values",
+              "type": "view",
+              "documentation": "The local transforms of the pose, ten floats for each bone in the order of `getBones`, as `readPose` of `haylen.animation3d.Animators3D` writes them in the local space."
+            },
+            {
+              "name": "placement",
+              "type": "struct<BodyTransform3D>",
+              "documentation": "Where the skeleton stands in the world."
+            },
+            {
+              "name": "seconds",
+              "type": "f32",
+              "documentation": "The time, normally one step."
+            }
+          ]
+        },
+        {
+          "name": "driveToPose",
+          "documentation": "Gives the motors of a ragdoll the rotations of a pose, which they drive toward by its strength.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "ragdoll",
+              "type": "handle<Simulation3D.Body>",
+              "documentation": "The body of the root part of the ragdoll."
+            },
+            {
+              "name": "values",
+              "type": "view",
+              "documentation": "The local transforms of the pose, ten floats for each bone in the order of `getBones`, as `readPose` of `haylen.animation3d.Animators3D` writes them in the local space."
+            }
+          ]
+        },
+        {
+          "name": "readPose",
+          "documentation": "Writes the pose that the bodies of a ragdoll stand in into a pose, so an animation blends from the fallen ragdoll. The bones without a part keep the local transforms that the pose came with.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "ragdoll",
+              "type": "handle<Simulation3D.Body>",
+              "documentation": "The body of the root part of the ragdoll."
+            },
+            {
+              "name": "values",
+              "type": "view",
+              "documentation": "The local transforms of a pose, ten floats for each bone in the order of `getBones`, as `readPose` of `haylen.animation3d.Animators3D` writes them in the local space, which the call reads and changes."
+            }
+          ],
+          "returns": {
+            "type": "struct<BodyTransform3D>",
+            "documentation": "Where the skeleton stands in the world, for the local transform of the root bone that the pose came with."
+          }
+        },
+        {
+          "name": "isKinematic",
+          "documentation": "Tells whether a ragdoll follows `moveToPose` as kinematic bodies.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "ragdoll",
+              "type": "handle<Simulation3D.Body>",
+              "documentation": "The body of the root part of the ragdoll."
+            }
+          ],
+          "returns": {
+            "type": "bool",
+            "documentation": "Whether it does."
+          }
+        },
+        {
+          "name": "makeKinematic",
+          "documentation": "Turns the bodies of a ragdoll kinematic, so it follows `moveToPose` or the animator that it joined.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "ragdoll",
+              "type": "handle<Simulation3D.Body>",
+              "documentation": "The body of the root part of the ragdoll."
+            }
+          ]
+        },
+        {
+          "name": "makeDynamic",
+          "documentation": "Turns the bodies of a ragdoll dynamic, so it falls and follows its motors, as it does when it was made.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "ragdoll",
+              "type": "handle<Simulation3D.Body>",
+              "documentation": "The body of the root part of the ragdoll."
+            }
+          ]
+        },
+        {
+          "name": "getMotorStrength",
+          "documentation": "Returns how hard the motors of a ragdoll follow their pose.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "ragdoll",
+              "type": "handle<Simulation3D.Body>",
+              "documentation": "The body of the root part of the ragdoll."
+            }
+          ],
+          "returns": {
+            "type": "f32",
+            "documentation": "The strength, from 0 to 1."
+          }
+        },
+        {
+          "name": "setMotorStrength",
+          "documentation": "Changes how hard the motors of a ragdoll follow their pose, so raising it over time blends a limp ragdoll into an animated stance.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "ragdoll",
+              "type": "handle<Simulation3D.Body>",
+              "documentation": "The body of the root part of the ragdoll."
+            },
+            {
+              "name": "strength",
+              "type": "f32",
+              "documentation": "The strength, from 0, limp, to 1, at the most torque of the motors."
+            }
+          ]
+        },
+        {
+          "name": "joinAnimator",
+          "documentation": "Joins a ragdoll to the animator of a node with the same skeleton, as a skeleton modifier of the animator, which `haylen.animation3d.Animators3D` fades and removes by its name. A kinematic ragdoll then follows the animation, and a dynamic one takes the animation as the pose of its motors while the animator shows where its bodies are. A ragdoll of another skeleton and a name that a modifier holds already fail with `invalid`.",
+          "thread": "frame",
+          "errors": [
+            "notFound",
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "ragdoll",
+              "type": "handle<Simulation3D.Body>",
+              "documentation": "The body of the root part of the ragdoll."
+            },
+            {
+              "name": "tree",
+              "type": "u64",
+              "documentation": "The key of the tree, as `haylen.nodes.Trees` names it."
+            },
+            {
+              "name": "node",
+              "type": "u64",
+              "documentation": "The key of the node of the animator."
+            },
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the modifier."
+            },
+            {
+              "name": "weight",
+              "type": "f32",
+              "documentation": "How much of the ragdoll shows over the animation, from 0 to 1."
+            }
+          ]
+        },
+        {
+          "name": "getInstance",
+          "documentation": "Returns a ragdoll as an object of the registered type `Ragdoll3D`, whose every property `haylen.core.Types` reads and writes and which reaches a script as a [`Ragdoll3D`](../lua-api/physics3d.md#ragdoll3d). The object is valid while the ragdoll lives. A script receives the ragdoll once it holds its world, which `physics3d.world` returns, and `nil` before that.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "ragdoll",
+              "type": "handle<Simulation3D.Body>",
+              "documentation": "The body of the root part of the ragdoll."
+            }
+          ],
+          "returns": {
+            "type": "instance",
+            "documentation": "The object."
+          }
+        },
+        {
+          "name": "fromInstance",
+          "documentation": "Returns the ragdoll that a script or another plugin hands over as an object of the registered type `Ragdoll3D`.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "instance",
+              "type": "instance",
+              "documentation": "The object, which is valid during the call that hands it over."
+            }
+          ],
+          "returns": {
+            "type": "struct<RagdollOfWorld>",
+            "documentation": "The ragdoll with its world."
+          }
+        }
+      ]
+    },
+    {
       "name": "Shapes3D",
       "kind": "singleton",
       "documentation": "The collision shapes that plugins make for the shape casts and overlaps of `Worlds3D`, as handles. The selected backend of `Backends3D` builds them, so they suit the worlds that the plugin makes. A shape never changes.",
@@ -8513,9 +9298,737 @@
       ]
     },
     {
+      "name": "Vehicles3D",
+      "kind": "singleton",
+      "documentation": "The vehicles of the 3D worlds, cars and motorcycles on wheels and tanks on tracks, which plugins add and drive, whoever made them: a plugin, a script, C++ or the component `vehicle3d` of a node. A vehicle is known by its world and the body of its chassis, which `Bodies3D` moves and `findNode` of `Bodies3D` leads to the node of. One that was removed fails with `stale`. A function that the kind of a vehicle lacks fails with `invalid`.",
+      "lua": {
+        "reason": "Scripts add vehicles with `world:addWheeledVehicle` and `world:addTrackedVehicle` and reach them through the `WheeledVehicle3D`, `TrackedVehicle3D` and `Vehicle3D` objects of `haylen.physics3d`."
+      },
+      "enums": [
+        {
+          "name": "Kind",
+          "documentation": "What a vehicle rides on.",
+          "values": [
+            {
+              "name": "wheeled",
+              "documentation": "Wheels, as a car or a motorcycle."
+            },
+            {
+              "name": "tracked",
+              "documentation": "Two tracks, as a tank."
+            }
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "WheeledOptions",
+          "documentation": "A new vehicle on wheels, whose every option counts as it is.",
+          "fields": [
+            {
+              "name": "shape",
+              "type": "handle<Shapes3D.Shape>",
+              "documentation": "The shape of the chassis, which needs a volume."
+            },
+            {
+              "name": "position",
+              "type": "vec3",
+              "documentation": "Where the vehicle stands."
+            },
+            {
+              "name": "rotation",
+              "type": "quat",
+              "documentation": "The rotation."
+            },
+            {
+              "name": "mass",
+              "type": "f32",
+              "documentation": "The mass in kilograms."
+            },
+            {
+              "name": "hasCenterOfMass",
+              "type": "bool",
+              "documentation": "Whether `centerOfMass` is set, or the chassis takes the one of its shape."
+            },
+            {
+              "name": "centerOfMass",
+              "type": "vec3",
+              "documentation": "The center of mass in the space of the chassis, which a car keeps low."
+            },
+            {
+              "name": "category",
+              "type": "u32",
+              "documentation": "The categories of the chassis."
+            },
+            {
+              "name": "mask",
+              "type": "u32",
+              "documentation": "The categories that the chassis and the wheels collide with."
+            },
+            {
+              "name": "up",
+              "type": "vec3",
+              "documentation": "The up direction of the chassis, of length 1."
+            },
+            {
+              "name": "forward",
+              "type": "vec3",
+              "documentation": "The forward direction of the chassis, of length 1."
+            },
+            {
+              "name": "maxPitchRollAngle",
+              "type": "f32",
+              "documentation": "How far the vehicle pitches or rolls, in radians, where a quarter turn and more is no limit."
+            },
+            {
+              "name": "wheels",
+              "type": "list<struct<WheeledVehicleMotion3D.Wheel>>",
+              "documentation": "The wheels, front wheel first for a motorcycle."
+            },
+            {
+              "name": "engine",
+              "type": "struct<WheeledVehicleMotion3D.VehicleEngine>",
+              "documentation": "The engine."
+            },
+            {
+              "name": "gearbox",
+              "type": "struct<WheeledVehicleMotion3D.Gearbox>",
+              "documentation": "The gearbox."
+            },
+            {
+              "name": "differentials",
+              "type": "list<struct<WheeledVehicleMotion3D.Differential>>",
+              "documentation": "The differentials, at least one, whose shares of the engine add up to 1."
+            },
+            {
+              "name": "differentialLimitedSlipRatio",
+              "type": "f32",
+              "documentation": "How much faster one differential may turn than another before they lock."
+            },
+            {
+              "name": "antiRollBars",
+              "type": "list<struct<WheeledVehicleMotion3D.AntiRollBar>>",
+              "documentation": "The anti-roll bars."
+            },
+            {
+              "name": "hasLean",
+              "type": "bool",
+              "documentation": "Whether the vehicle is a motorcycle, which leans into its turns as `lean` says."
+            },
+            {
+              "name": "lean",
+              "type": "struct<WheeledVehicleMotion3D.Lean>",
+              "documentation": "How it leans."
+            },
+            {
+              "name": "steeringSpeed",
+              "type": "f32",
+              "documentation": "How fast the wheels turn toward the steering of the driver, in radians per second."
+            },
+            {
+              "name": "highSpeedLock",
+              "type": "f32",
+              "documentation": "The share of the lock that is left at `highSpeed`."
+            },
+            {
+              "name": "highSpeed",
+              "type": "f32",
+              "documentation": "The speed at which the lock is that share, in meters per second."
+            }
+          ]
+        },
+        {
+          "name": "TrackedOptions",
+          "documentation": "A new vehicle on tracks, whose every option counts as it is.",
+          "fields": [
+            {
+              "name": "shape",
+              "type": "handle<Shapes3D.Shape>",
+              "documentation": "The shape of the chassis, which needs a volume."
+            },
+            {
+              "name": "position",
+              "type": "vec3",
+              "documentation": "Where the vehicle stands."
+            },
+            {
+              "name": "rotation",
+              "type": "quat",
+              "documentation": "The rotation."
+            },
+            {
+              "name": "mass",
+              "type": "f32",
+              "documentation": "The mass in kilograms."
+            },
+            {
+              "name": "hasCenterOfMass",
+              "type": "bool",
+              "documentation": "Whether `centerOfMass` is set, or the chassis takes the one of its shape."
+            },
+            {
+              "name": "centerOfMass",
+              "type": "vec3",
+              "documentation": "The center of mass in the space of the chassis, which a car keeps low."
+            },
+            {
+              "name": "category",
+              "type": "u32",
+              "documentation": "The categories of the chassis."
+            },
+            {
+              "name": "mask",
+              "type": "u32",
+              "documentation": "The categories that the chassis and the wheels collide with."
+            },
+            {
+              "name": "up",
+              "type": "vec3",
+              "documentation": "The up direction of the chassis, of length 1."
+            },
+            {
+              "name": "forward",
+              "type": "vec3",
+              "documentation": "The forward direction of the chassis, of length 1."
+            },
+            {
+              "name": "maxPitchRollAngle",
+              "type": "f32",
+              "documentation": "How far the vehicle pitches or rolls, in radians, where a quarter turn and more is no limit."
+            },
+            {
+              "name": "wheels",
+              "type": "list<struct<TrackedVehicleMotion3D.Wheel>>",
+              "documentation": "The wheels, each of which belongs to one track."
+            },
+            {
+              "name": "leftTrack",
+              "type": "struct<TrackedVehicleMotion3D.Track>",
+              "documentation": "The left track."
+            },
+            {
+              "name": "rightTrack",
+              "type": "struct<TrackedVehicleMotion3D.Track>",
+              "documentation": "The right track."
+            },
+            {
+              "name": "engine",
+              "type": "struct<WheeledVehicleMotion3D.VehicleEngine>",
+              "documentation": "The engine."
+            },
+            {
+              "name": "gearbox",
+              "type": "struct<WheeledVehicleMotion3D.Gearbox>",
+              "documentation": "The gearbox."
+            }
+          ]
+        },
+        {
+          "name": "Input",
+          "documentation": "What the driver does. Each kind of vehicle reads its own fields and leaves the others.",
+          "fields": [
+            {
+              "name": "forward",
+              "type": "f32",
+              "documentation": "The throttle from -1 to 1, which reverses an automatic gearbox below 0."
+            },
+            {
+              "name": "right",
+              "type": "f32",
+              "documentation": "The steering of a vehicle on wheels, from -1, left, to 1, right."
+            },
+            {
+              "name": "brake",
+              "type": "f32",
+              "documentation": "The brake from 0 to 1."
+            },
+            {
+              "name": "handBrake",
+              "type": "f32",
+              "documentation": "The hand brake of a vehicle on wheels, from 0 to 1."
+            },
+            {
+              "name": "leftRatio",
+              "type": "f32",
+              "documentation": "The share of its speed that the left track runs at, from -1 to 1 and not 0, where a share below 0 runs it backward."
+            },
+            {
+              "name": "rightRatio",
+              "type": "f32",
+              "documentation": "The share of its speed that the right track runs at, as `leftRatio`."
+            }
+          ]
+        },
+        {
+          "name": "VehicleEntry",
+          "documentation": "A vehicle of a world.",
+          "fields": [
+            {
+              "name": "vehicle",
+              "type": "handle<Simulation3D.Body>",
+              "documentation": "The chassis of the vehicle."
+            },
+            {
+              "name": "kind",
+              "type": "enum<Kind>",
+              "documentation": "What it rides on."
+            }
+          ]
+        },
+        {
+          "name": "VehicleOfWorld",
+          "documentation": "A vehicle with its world.",
+          "fields": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world, or 0."
+            },
+            {
+              "name": "vehicle",
+              "type": "handle<Simulation3D.Body>",
+              "documentation": "The chassis of the vehicle, or 0."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "getDefaultWheeledOptions",
+          "documentation": "Returns the options that a vehicle on wheels of a script has by default, without a shape. Its lists hold one wheel, one differential and one anti-roll bar with their defaults, which a plugin copies for each one that it needs, and `lean` holds the defaults of a motorcycle.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {
+            "type": "struct<WheeledOptions>",
+            "documentation": "The options."
+          }
+        },
+        {
+          "name": "getDefaultTrackedOptions",
+          "documentation": "Returns the options that a vehicle on tracks of a script has by default, without a shape. The list of its wheels holds one wheel with its defaults, which a plugin copies for each one that it needs, and its tracks name no wheels.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {
+            "type": "struct<TrackedOptions>",
+            "documentation": "The options."
+          }
+        },
+        {
+          "name": "addWheeled",
+          "documentation": "Adds a vehicle on wheels to a world. The errors of its values are those of the vehicles of scripts, such as differentials whose shares of the engine do not add up to 1.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end removes the vehicle, or 0 for one that stays until `remove` or until its world ends."
+            },
+            {
+              "name": "options",
+              "type": "struct<WheeledOptions>",
+              "documentation": "The vehicle."
+            }
+          ],
+          "returns": {
+            "type": "handle<Simulation3D.Body>",
+            "documentation": "The chassis of the vehicle."
+          }
+        },
+        {
+          "name": "addTracked",
+          "documentation": "Adds a vehicle on tracks to a world. The errors of its values are those of the vehicles of scripts, such as a wheel without a track.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end removes the vehicle, or 0 for one that stays until `remove` or until its world ends."
+            },
+            {
+              "name": "options",
+              "type": "struct<TrackedOptions>",
+              "documentation": "The vehicle."
+            }
+          ],
+          "returns": {
+            "type": "handle<Simulation3D.Body>",
+            "documentation": "The chassis of the vehicle."
+          }
+        },
+        {
+          "name": "remove",
+          "documentation": "Takes a vehicle and its chassis out of the world, also one that a script added. The vehicle of a node fails with `invalid`, since it goes with its component, which `haylen.nodes.Trees` removes.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "vehicle",
+              "type": "handle<Simulation3D.Body>",
+              "documentation": "The chassis of the vehicle."
+            }
+          ]
+        },
+        {
+          "name": "listVehicles",
+          "documentation": "Writes every vehicle of a world into the sink, whoever made it: those on wheels first, and those of each kind in the order they were made.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "vehicles",
+              "type": "sink<VehicleEntry>",
+              "documentation": "The sink of the vehicles."
+            }
+          ]
+        },
+        {
+          "name": "findOfNode",
+          "documentation": "Returns the vehicle that the component `vehicle3d` of a node built. The component builds it at the next frame after it was added, and builds another one, with another chassis, when a property of it or of a wheel changes.",
+          "thread": "frame",
+          "errors": [
+            "notFound",
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "tree",
+              "type": "u64",
+              "documentation": "The key of the tree, as `haylen.nodes.Trees` names it."
+            },
+            {
+              "name": "node",
+              "type": "u64",
+              "documentation": "The key of the node."
+            }
+          ],
+          "returns": {
+            "type": "struct<VehicleOfWorld>",
+            "documentation": "The vehicle with its world, both 0 while the component waits to build it."
+          }
+        },
+        {
+          "name": "getKind",
+          "documentation": "Tells what a vehicle rides on.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "vehicle",
+              "type": "handle<Simulation3D.Body>",
+              "documentation": "The chassis of the vehicle."
+            }
+          ],
+          "returns": {
+            "type": "enum<Kind>",
+            "documentation": "The kind."
+          }
+        },
+        {
+          "name": "getInput",
+          "documentation": "Returns what the driver of a vehicle does, where the fields of the other kind of vehicle hold their defaults.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "vehicle",
+              "type": "handle<Simulation3D.Body>",
+              "documentation": "The chassis of the vehicle."
+            }
+          ],
+          "returns": {
+            "type": "struct<Input>",
+            "documentation": "The input."
+          }
+        },
+        {
+          "name": "setInput",
+          "documentation": "Drives a vehicle until the next input. The vehicle of a node keeps the input when it builds again.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "vehicle",
+              "type": "handle<Simulation3D.Body>",
+              "documentation": "The chassis of the vehicle."
+            },
+            {
+              "name": "input",
+              "type": "struct<Input>",
+              "documentation": "The input."
+            }
+          ]
+        },
+        {
+          "name": "getSteering",
+          "documentation": "Returns the steering that the wheels of a vehicle follow now, which eases toward the steering of its input within the lock of its speed.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "vehicle",
+              "type": "handle<Simulation3D.Body>",
+              "documentation": "The chassis of the vehicle."
+            }
+          ],
+          "returns": {
+            "type": "f32",
+            "documentation": "The steering, from -1, the full lock to the left, to 1."
+          }
+        },
+        {
+          "name": "getEngineRPM",
+          "documentation": "Returns the turns of the engine of a vehicle each minute.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "vehicle",
+              "type": "handle<Simulation3D.Body>",
+              "documentation": "The chassis of the vehicle."
+            }
+          ],
+          "returns": {
+            "type": "f32",
+            "documentation": "The turns."
+          }
+        },
+        {
+          "name": "getGear",
+          "documentation": "Returns the gear of a vehicle.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "vehicle",
+              "type": "handle<Simulation3D.Body>",
+              "documentation": "The chassis of the vehicle."
+            }
+          ],
+          "returns": {
+            "type": "i32",
+            "documentation": "The gear, above 0 forward, below 0 backward and 0 for neutral."
+          }
+        },
+        {
+          "name": "setGear",
+          "documentation": "Shifts a manual gearbox. A gear that the vehicle does not have fails with `invalid`.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "vehicle",
+              "type": "handle<Simulation3D.Body>",
+              "documentation": "The chassis of the vehicle."
+            },
+            {
+              "name": "gear",
+              "type": "i32",
+              "documentation": "The gear, above 0 forward, below 0 backward and 0 for neutral."
+            }
+          ]
+        },
+        {
+          "name": "getWheelCount",
+          "documentation": "Returns how many wheels a vehicle has.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "vehicle",
+              "type": "handle<Simulation3D.Body>",
+              "documentation": "The chassis of the vehicle."
+            }
+          ],
+          "returns": {
+            "type": "u64",
+            "documentation": "The number of wheels."
+          }
+        },
+        {
+          "name": "getWheel",
+          "documentation": "Returns where a wheel of a vehicle stands and what it touches, such as for its smoke, its tracks in the snow or its model.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "vehicle",
+              "type": "handle<Simulation3D.Body>",
+              "documentation": "The chassis of the vehicle."
+            },
+            {
+              "name": "index",
+              "type": "u64",
+              "documentation": "The place of the wheel in the options of the vehicle, from 0, or among the wheels of the node."
+            }
+          ],
+          "returns": {
+            "type": "struct<WheeledVehicleMotion3D.WheelState>",
+            "documentation": "The state."
+          }
+        },
+        {
+          "name": "getInstance",
+          "documentation": "Returns a vehicle as an object of the registered type `WheeledVehicle3D` or `TrackedVehicle3D`, whose every property `haylen.core.Types` reads and writes and which reaches a script as a [`WheeledVehicle3D`](../lua-api/physics3d.md#wheeledvehicle3d) or a [`TrackedVehicle3D`](../lua-api/physics3d.md#trackedvehicle3d). The object is valid while the vehicle lives. A script receives the vehicle once it holds its world, which `physics3d.world` returns, and `nil` before that.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds3D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "vehicle",
+              "type": "handle<Simulation3D.Body>",
+              "documentation": "The chassis of the vehicle."
+            }
+          ],
+          "returns": {
+            "type": "instance",
+            "documentation": "The object."
+          }
+        },
+        {
+          "name": "fromInstance",
+          "documentation": "Returns the vehicle that a script or another plugin hands over as an object of the registered type `WheeledVehicle3D` or `TrackedVehicle3D`.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "instance",
+              "type": "instance",
+              "documentation": "The object, which is valid during the call that hands it over."
+            }
+          ],
+          "returns": {
+            "type": "struct<VehicleOfWorld>",
+            "documentation": "The vehicle with its world."
+          }
+        }
+      ]
+    },
+    {
       "name": "Worlds3D",
       "kind": "singleton",
-      "documentation": "The 3D physics worlds that the plugin made for the worlds of nodes, as handles, with their gravity, the rays and shapes that ask what they hold, the events of their steps and the step hooks that plugins add to them. A step hook and a listener of `listen` run inside a step, where they may call every function of this service, of `Bodies3D`, of `Joints3D` and of `Characters3D` on the world. While the backend itself advances the bodies, such as in a contact filter, those calls fail with `invalid`.",
+      "documentation": "The 3D physics worlds that the plugin made for the worlds of nodes, as handles, with their gravity, the rays and shapes that ask what they hold, the events of their steps and the step hooks that plugins add to them. A step hook and a listener of `listen` run inside a step, where they may call every function of this service, of `Bodies3D`, of `Joints3D`, of `Characters3D`, of `Vehicles3D` and of `Ragdolls3D` on the world. While the backend itself advances the bodies, such as in a contact filter, those calls fail with `invalid`.",
       "lua": {
         "reason": "Scripts reach the worlds through `physics3d.world` and add their hooks with `world:addStepHook`."
       },

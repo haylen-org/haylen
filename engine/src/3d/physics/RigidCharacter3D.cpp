@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <memory>
 #include <stdexcept>
 #include <utility>
 
@@ -12,6 +13,13 @@
 #include "haylen/3d/physics/World.hpp"
 
 namespace haylen::physics3d {
+
+void RigidCharacter3D::describe(core::TypeBuilder<RigidCharacter3D>& type) {
+    type.name("RigidCharacter3D");
+    type.validity<&RigidCharacter3D::isValid>();
+    type.property<&RigidCharacter3D::getVelocity, &RigidCharacter3D::setVelocity>("velocity", {.flags = {.serialize = true, .animate = true, .inspect = true}, .unit = "meters per second"});
+    type.property<&RigidCharacter3D::isOnGround>("onGround", {.flags = {.inspect = true}});
+}
 
 // The character finds its ground once as it is made and again after every step, where the solver moved its body.
 RigidCharacter3D::RigidCharacter3D(World& owner, Options settings) : world(owner), options(std::move(settings)) {
@@ -28,6 +36,7 @@ RigidCharacter3D::RigidCharacter3D(World& owner, Options settings) : world(owner
     motion->findGround();
     hook = world.addStepHook(World::StepPhase::After, [this](float) { motion->findGround(); });
     ending = world.addDestroyHook([this] { destroy(); });
+    world.rigidCharacters.push_back(this);
 }
 
 RigidCharacter3D::~RigidCharacter3D() {
@@ -40,10 +49,14 @@ void RigidCharacter3D::destroy() noexcept {
         return;
     }
 
+    // Ending the lifetime may let go of the last share of the character, which stays until the call ends.
+    const std::shared_ptr<RigidCharacter3D> held = weak_from_this().lock();
+    std::erase(world.rigidCharacters, this);
     hook.disconnect();
     ending.disconnect();
     world.forgetBody(body.getId());
     motion.reset();
+    lifetime.end();
 }
 
 void RigidCharacter3D::check(const Options& value) const {

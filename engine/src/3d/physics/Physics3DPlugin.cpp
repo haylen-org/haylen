@@ -12,10 +12,12 @@
 #include "3d/physics/Characters3DService.hpp"
 #include "3d/physics/Joints3DService.hpp"
 #include "3d/physics/PhysicsGround3D.hpp"
+#include "3d/physics/Ragdolls3DService.hpp"
 #include "3d/physics/Shapes3DService.hpp"
 #include "3d/physics/TreeWorlds3D.hpp"
 #include "3d/physics/VehicleComponent3D.hpp"
 #include "3d/physics/VehicleWheelComponent3D.hpp"
+#include "3d/physics/Vehicles3DService.hpp"
 #include "3d/physics/WorldPart3D.hpp"
 #include "3d/physics/Worlds3DService.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
@@ -26,8 +28,13 @@
 #include "haylen/3d/physics/Characters3DClient.hpp"
 #include "haylen/3d/physics/Joint.hpp"
 #include "haylen/3d/physics/Joints3DClient.hpp"
+#include "haylen/3d/physics/Ragdoll3D.hpp"
+#include "haylen/3d/physics/Ragdolls3DClient.hpp"
+#include "haylen/3d/physics/RigidCharacter3D.hpp"
 #include "haylen/3d/physics/Shapes3DClient.hpp"
 #include "haylen/3d/physics/SoftBody3D.hpp"
+#include "haylen/3d/physics/TrackedVehicle3D.hpp"
+#include "haylen/3d/physics/Vehicles3DClient.hpp"
 #include "haylen/3d/physics/WheeledVehicle3D.hpp"
 #include "haylen/3d/physics/Worlds3DClient.hpp"
 #include "haylen/core/AppConfig.hpp"
@@ -44,7 +51,7 @@
 
 namespace haylen::physics3d {
 
-Physics3DPlugin::Physics3DPlugin() : shapesService(std::make_unique<Shapes3DService>(*this)), worldsService(std::make_unique<Worlds3DService>(*this, *shapesService)), bodiesService(std::make_unique<Bodies3DService>(*this, *worldsService)), jointsService(std::make_unique<Joints3DService>(*worldsService, *bodiesService)), charactersService(std::make_unique<Characters3DService>(*worldsService, *shapesService)), backendsService(std::make_unique<Backends3DService>(backends, *worldsService)), treeWorlds(std::make_shared<TreeWorlds3D>()), ground(std::make_unique<PhysicsGround3D>(treeWorlds, categories)) {}
+Physics3DPlugin::Physics3DPlugin() : shapesService(std::make_unique<Shapes3DService>(*this)), worldsService(std::make_unique<Worlds3DService>(*this, *shapesService)), bodiesService(std::make_unique<Bodies3DService>(*this, *worldsService)), jointsService(std::make_unique<Joints3DService>(*worldsService, *bodiesService)), vehiclesService(std::make_unique<Vehicles3DService>(*this, *worldsService, *shapesService)), ragdollsService(std::make_unique<Ragdolls3DService>(*worldsService, *bodiesService, *shapesService)), charactersService(std::make_unique<Characters3DService>(*worldsService, *bodiesService, *shapesService)), backendsService(std::make_unique<Backends3DService>(backends, *worldsService)), treeWorlds(std::make_shared<TreeWorlds3D>()), ground(std::make_unique<PhysicsGround3D>(treeWorlds, categories)) {}
 
 Physics3DPlugin::~Physics3DPlugin() = default;
 
@@ -57,7 +64,9 @@ void Physics3DPlugin::define(core::PluginDefinition& definition) {
     definition.provide(Bodies3DClient::kName, bodiesService->getObject());
     definition.provide(Characters3DClient::kName, charactersService->getObject());
     definition.provide(Joints3DClient::kName, jointsService->getObject());
+    definition.provide(Ragdolls3DClient::kName, ragdollsService->getObject());
     definition.provide(Shapes3DClient::kName, shapesService->getObject());
+    definition.provide(Vehicles3DClient::kName, vehiclesService->getObject());
     definition.provide(Worlds3DClient::kName, worldsService->getObject());
     definition.require(nodes::NodesPlugin::kService, nodesObject);
     definition.require(debug::DrawingsClient::kName, drawingsObject, core::PluginDefinition::Need::Optional);
@@ -71,6 +80,8 @@ void Physics3DPlugin::start(core::Engine& engine) {
     worldsService->start(engine);
     bodiesService->start(engine);
     jointsService->start(engine);
+    vehiclesService->start(engine);
+    ragdollsService->start(engine);
     charactersService->start(engine);
     backendsService->start(engine.getKernel().getLifetimes(), engine.getJobs());
     const int workers = static_cast<int>(engine.getJobs().getWorkerCount());
@@ -89,7 +100,10 @@ void Physics3DPlugin::start(core::Engine& engine) {
     registry.add<Joint>();
     registry.add<SoftBody3D>();
     registry.add<Character3D>();
+    registry.add<RigidCharacter3D>();
     registry.add<WheeledVehicle3D>();
+    registry.add<TrackedVehicle3D>();
+    registry.add<Ragdoll3D>();
     vehicleWheel = std::make_shared<VehicleWheelComponent3D>(registry);
     vehicle = std::make_shared<VehicleComponent3D>(registry, treeWorlds, vehicleWheel);
     vehicle->setClock(&engine.getClock());
@@ -113,6 +127,8 @@ void Physics3DPlugin::stop(core::Engine&) {
 
     backendsService->stop();
     charactersService->stop();
+    ragdollsService->stop();
+    vehiclesService->stop();
     jointsService->stop();
     bodiesService->stop();
     worldsService->stop();

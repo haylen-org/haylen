@@ -1,5 +1,6 @@
 #include "haylen/3d/physics/Vehicle3D.hpp"
 
+#include <memory>
 #include <optional>
 #include <stdexcept>
 #include <utility>
@@ -35,20 +36,21 @@ void Vehicle3D::setInput(const Input& value) {
 }
 
 WheeledVehicle3D* Vehicle3D::getWheeled() const {
-    return VehicleComponent3D::find(component).vehicle.wheeled.get();
+    const std::shared_ptr<WheeledVehicle3D>& wheeled = VehicleComponent3D::find(component).vehicle.wheeled;
+    return wheeled != nullptr && wheeled->isValid() ? wheeled.get() : nullptr;
 }
 
 TrackedVehicle3D* Vehicle3D::getTracked() const {
-    return VehicleComponent3D::find(component).vehicle.tracked.get();
+    const std::shared_ptr<TrackedVehicle3D>& tracked = VehicleComponent3D::find(component).vehicle.tracked;
+    return tracked != nullptr && tracked->isValid() ? tracked.get() : nullptr;
 }
 
 std::optional<Body> Vehicle3D::getBody() const {
-    const VehicleComponent3D::Vehicle& vehicle = VehicleComponent3D::find(component).vehicle;
-    if (vehicle.wheeled) {
-        return vehicle.wheeled->getBody();
+    if (const WheeledVehicle3D* wheeled = getWheeled()) {
+        return wheeled->getBody();
     }
-    if (vehicle.tracked) {
-        return vehicle.tracked->getBody();
+    if (const TrackedVehicle3D* tracked = getTracked()) {
+        return tracked->getBody();
     }
 
     return std::nullopt;

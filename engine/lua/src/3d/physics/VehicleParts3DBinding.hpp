@@ -11,7 +11,7 @@
 #include "3d/physics/BodyBinding.hpp"
 #include "3d/physics/CollisionShape3DBinding.hpp"
 #include "3d/physics/Physics3DBinding.hpp"
-#include "3d/physics/ScriptedHelper3D.hpp"
+#include "3d/physics/SharedHelper3D.hpp"
 #include "haylen/3d/physics/VehicleEngine3D.hpp"
 #include "haylen/3d/physics/VehicleGearbox3D.hpp"
 #include "haylen/3d/physics/VehicleWheelState3D.hpp"
@@ -26,7 +26,7 @@
 
 namespace haylen::lua::physics3d {
 
-// The parts that the vehicles of `haylen.physics3d` share in Lua: the options of the chassis, of every wheel, of the engine and of the gearbox, lists of numbers, the tables of the states of wheels and the members that every vehicle has, for the scripted helper of each vehicle type.
+// The parts that the vehicles of `haylen.physics3d` share in Lua: the options of the chassis, of every wheel, of the engine and of the gearbox, lists of numbers, the tables of the states of wheels and the members that every vehicle has, for the object of each vehicle type.
 class VehicleParts3DBinding final {
   public:
     // The option keys of the chassis that every vehicle has.
@@ -97,18 +97,18 @@ class VehicleParts3DBinding final {
     // Pushes `{position, rotation, contact, ground, contactPoint, contactNormal, suspensionLength, angularVelocity, steerAngle, longitudinalSlip, lateralSlip}`, with the bodies of the world object at the index.
     static void pushWheel(lua_State* L, int worldIndex, const haylen::physics3d::VehicleWheelState3D& wheel);
 
-    // Returns the vehicle of the scripted helper at index 1, and raises an error once it or its world was destroyed.
+    // Returns the vehicle of the object at index 1, and raises an error once it or its world was destroyed.
     template <typename Vehicle> [[nodiscard]] static Vehicle& check(lua_State* L) {
-        ScriptedHelper3D<Vehicle>& scripted = lua::Userdata::check<ScriptedHelper3D<Vehicle>>(L, 1);
+        SharedHelper3D<Vehicle>& scripted = lua::Userdata::check<SharedHelper3D<Vehicle>>(L, 1);
         if (scripted.world->isDestroyed()) {
             throw std::runtime_error("The 3D physics world of the vehicle was destroyed.");
         }
 
-        if (!scripted.helper.isValid()) {
+        if (!scripted.helper->isValid()) {
             throw std::runtime_error("The 3D vehicle was destroyed.");
         }
 
-        return scripted.helper;
+        return *scripted.helper;
     }
 
     // Returns the state of the wheel at the place `wheel(index)`, counted from 1.
@@ -124,15 +124,15 @@ class VehicleParts3DBinding final {
     }
 
     template <typename Vehicle> static int destroy(lua_State* L) {
-        lua::Userdata::check<ScriptedHelper3D<Vehicle>>(L, 1).helper.destroy();
+        lua::Userdata::check<SharedHelper3D<Vehicle>>(L, 1).helper->destroy();
         lua_getiuservalue(L, 1, 1);
         lua::KeptObjects::release(L, -1, 1);
         return 0;
     }
 
     template <typename Vehicle> static int isValid(lua_State* L) {
-        const ScriptedHelper3D<Vehicle>& scripted = lua::Userdata::check<ScriptedHelper3D<Vehicle>>(L, 1);
-        lua::Stack::push(L, !scripted.world->isDestroyed() && scripted.helper.isValid());
+        const SharedHelper3D<Vehicle>& scripted = lua::Userdata::check<SharedHelper3D<Vehicle>>(L, 1);
+        lua::Stack::push(L, !scripted.world->isDestroyed() && scripted.helper->isValid());
         return 1;
     }
 

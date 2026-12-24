@@ -9,7 +9,9 @@
 #include "haylen/3d/physics/Backend3DClient.hpp"
 #include "haylen/3d/physics/Bodies3DClient.hpp"
 #include "haylen/3d/physics/Body.hpp"
+#include "haylen/3d/physics/Character3D.hpp"
 #include "haylen/3d/physics/Characters3DClient.hpp"
+#include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/3d/physics/Joint.hpp"
 #include "haylen/3d/physics/Joints3DClient.hpp"
 #include "haylen/3d/physics/Physics3DPlugin.hpp"
@@ -22,6 +24,7 @@
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/TypeRegistry.hpp"
+#include "haylen/math/Vec3.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
 #include "haylen/nodes/World.hpp"
@@ -152,6 +155,28 @@ TEST_F(ContractJoints3DTest, APluginReachesAndRemovesAJointOfTheApp) {
 
     joints.remove(asked, found.front());
     EXPECT_FALSE(made.isValid());
+}
+
+// The character that the C++ code of the app walks reaches a plugin through the list of its world and through its body, by the same handle, which turns stale once the plugin takes the character out.
+TEST_F(ContractJoints3DTest, APluginReachesTheCharacterOfTheApp) {
+    const auto hero = std::make_shared<Character3D>(*world, Character3D::Options{.shape = world->getBackend().createShape({.geometry = CollisionShape3D::Sphere{.radius = 0.5F}}), .position = {5.0F, 1.0F, 0.0F}});
+    const auto characters = app.engine().getClient<Characters3DClient>();
+    std::vector<HaylenHandle> found;
+    // clang-format off
+    const HaylenSink sink{.write = [](void* list, const void* item) { static_cast<std::vector<HaylenHandle>*>(list)->push_back(static_cast<const HaylenPhysics3DCharacters3DCharacterEntry*>(item)->character); }, .user = &found};
+    // clang-format on
+    characters.listCharacters(asked, sink);
+    ASSERT_EQ(found.size(), 1U);
+    EXPECT_EQ(characters.fromInstance({.type = app.engine().getTypes().get<Character3D>().getId(), .pointer = hero.get()}), found.front());
+    ASSERT_TRUE(hero->getBody());
+    EXPECT_EQ(characters.findOfBody(asked, hero->getBody()->getId()), found.front());
+    EXPECT_EQ(characters.findOfBody(asked, body), 0U);
+
+    characters.setVelocity(found.front(), {2.0F, 0.0F, 0.0F});
+    EXPECT_EQ(hero->getVelocity(), math::Vec3(2.0F, 0.0F, 0.0F));
+    characters.release(found.front());
+    EXPECT_FALSE(hero->isValid());
+    EXPECT_EQ(getFailure([&] { static_cast<void>(characters.getVelocity(found.front())); }), HAYLEN_RESULT_STALE);
 }
 
 // A character of the default options falls onto a floor and walks along it at the velocity that the plugin gives it, while a rigid one refuses what only the other kind has, and both go with their world.

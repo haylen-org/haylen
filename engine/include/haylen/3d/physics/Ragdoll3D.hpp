@@ -14,6 +14,10 @@
 #include "haylen/3d/physics/CollisionFilter.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/3d/physics/Joint.hpp"
+#include "haylen/core/Connection.hpp"
+#include "haylen/core/Lifetime.hpp"
+#include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Transform3D.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -30,7 +34,7 @@ class RagdollModifier3D;
 class World;
 
 // A ragdoll of a 3D world built from a skeleton: a dynamic body for each bone that has a part, joined to the body of its nearest ancestor with a part by a swing twist joint at the bone, whose cone and twist limits keep the limb within its natural reach. The bodies of a joint never collide with each other, while the other parts of a ragdoll do, so an arm rests on the chest. A ragdoll goes limp, follows an animated pose with the motors of its joints by a strength from 0 to 1, or moves as kinematic bodies along an animated pose, which it leaves with the velocities it had for a smooth fall, and it reads its pose back into the pose of the skeleton, so an animation blends from it, such as getting up. Its skeleton modifier joins it to an animator, which then drives the ragdoll by its animation and shows where its bodies are. It owns its bodies and joints and takes them out of the world when it is destroyed.
-class Ragdoll3D final {
+class Ragdoll3D final : public std::enable_shared_from_this<Ragdoll3D> {
   public:
     // A part of the ragdoll on the bone named `bone`: its shape placed in the space of the bone, its mass in kilograms or the mass of its shape, and the limits of its joint to its parent part. The twist axis in the space of the bone points along the limb, the swing limit is the half angle of the cone that the limb turns in, and the twist limits turn it around its own axis, all in radians.
     struct Part {
@@ -65,12 +69,29 @@ class Ragdoll3D final {
     Ragdoll3D(const Ragdoll3D&) = delete;
     Ragdoll3D& operator=(const Ragdoll3D&) = delete;
 
+    static void describe(core::TypeBuilder<Ragdoll3D>& type);
+
     // Takes the bodies and joints of the ragdoll out of the world at once. Destroying a destroyed ragdoll, or one whose world is gone, does nothing.
     void destroy() noexcept;
     [[nodiscard]] bool isValid() const noexcept;
 
+    // The lifetime of the ragdoll, which ends as it is destroyed, for what follows it without owning it.
+    [[nodiscard]] core::Lifetime getLifetime() const noexcept {
+        return lifetime.getLifetime();
+    }
+
+    // The world of the ragdoll, which an ended ragdoll may have outlived.
+    [[nodiscard]] World& getWorld() const noexcept {
+        return world;
+    }
+
     [[nodiscard]] std::size_t getPartCount() const noexcept {
         return parts.size();
+    }
+
+    // The root part, the one without an ancestor that has a part.
+    [[nodiscard]] std::size_t getRootPart() const noexcept {
+        return root;
     }
 
     // The part on the bone, or nothing for a bone without a part.
@@ -143,6 +164,8 @@ class Ragdoll3D final {
 
     World& world;
     Options options;
+    core::LifetimeSource lifetime;
+    core::Connection ending;
     std::vector<Built> parts;
     std::vector<std::optional<std::size_t>> partOfBone;
     std::size_t root = 0;

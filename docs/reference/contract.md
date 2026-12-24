@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 403 of the contract.
+The engine follows version 404 of the contract.
 
 ## The context ai
 
@@ -13665,7 +13665,7 @@ A template of soft bodies that the engine checked.
 
 ### `haylen.physics3d.StepHook3D`
 
-An interface. Runs at a phase of every step of a world, such as a plugin that pushes the bodies of a world before it advances. The hook may call every function of `Worlds3D`, `Bodies3D`, `Joints3D` and `Characters3D` on the world: it casts rays, moves and pushes bodies, drives joints and changes the gravity. Hooks run in the order in which they were added, so the same steps reach the same state on every device. The C++ layer calls it through `physics3d::StepHook3DClient` and implements it through `physics3d::StepHook3DProvider`.
+An interface. Runs at a phase of every step of a world, such as a plugin that pushes the bodies of a world before it advances. The hook may call every function of `Worlds3D`, `Bodies3D`, `Joints3D`, `Characters3D`, `Vehicles3D` and `Ragdolls3D` on the world: it casts rays, moves and pushes bodies, drives joints and vehicles and changes the gravity. Hooks run in the order in which they were added, so the same steps reach the same state on every device. The C++ layer calls it through `physics3d::StepHook3DClient` and implements it through `physics3d::StepHook3DProvider`.
 
 In Lua: Scripts add the hooks of a world with `world:addStepHook` of `haylen.physics3d`, which takes a function.
 
@@ -13754,9 +13754,9 @@ How a force or an impulse acts, whose zero value pushes the center of mass and w
 
 ### `haylen.physics3d.Characters3D`
 
-A singleton service. Characters that walk through the 3D worlds, of two kinds. A character walks by its own rules at the velocity that a plugin gives it: it climbs slopes and stairs, sticks to the floor, rides what it stands on and pushes bodies, and every step of its world moves it. A rigid character is a dynamic body that keeps upright, which the solver moves and pushes as any other body. A character goes when the plugin releases it, when its owner ends or when its world ends, and its handle then fails with `stale`. A function that the kind of a character lacks fails with `invalid`. The C++ layer calls it through `physics3d::Characters3DClient` and implements it through `physics3d::Characters3DProvider`.
+A singleton service. The characters that walk through the 3D worlds, of two kinds, which plugins make and move, whoever made them: a plugin, a script or C++. A character walks by its own rules at the velocity that a plugin gives it: it climbs slopes and stairs, sticks to the floor, rides what it stands on and pushes bodies, and every step of its world moves it. A rigid character is a dynamic body that keeps upright, which the solver moves and pushes as any other body. A character that a plugin made goes when the plugin releases it, when its owner ends or when its world ends, and the handle of a character that is gone fails with `stale`. A function that the kind of a character lacks fails with `invalid`. The C++ layer calls it through `physics3d::Characters3DClient` and implements it through `physics3d::Characters3DProvider`.
 
-In Lua: Scripts make their characters with `world:addCharacter` and `world:addRigidCharacter`.
+In Lua: Scripts make their characters with `world:addCharacter` and `world:addRigidCharacter` and reach them through the `Character3D` and `RigidCharacter3D` objects of `haylen.physics3d`.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -13764,7 +13764,9 @@ In Lua: Scripts make their characters with `world:addCharacter` and `world:addRi
 | `getDefaultRigidOptions()` | `struct<RigidOptions>` | `frame` | None | Returns the options that a rigid character of a script has by default, without a shape, which a plugin changes before `createRigid`. |
 | `create(world: handle<Worlds3D.World>, owner: owner, options: struct<Options>)` | `handle<Character>` | `frame` | `invalid`, `stale`, `unsupported` | Makes a character in a world. The errors of the values are those of the characters of scripts. |
 | `createRigid(world: handle<Worlds3D.World>, owner: owner, options: struct<RigidOptions>)` | `handle<Character>` | `frame` | `invalid`, `stale`, `unsupported` | Makes a rigid character in a world. |
-| `release(character: handle<Character>)` | Nothing | `frame` | `invalid`, `stale` | Takes a character and its body out of the world. |
+| `release(character: handle<Character>)` | Nothing | `frame` | `invalid`, `stale` | Takes a character and its body out of the world, also one that a script made. |
+| `listCharacters(world: handle<Worlds3D.World>, characters: sink<CharacterEntry>)` | Nothing | `frame` | `invalid`, `stale` | Writes every character of a world into the sink, whoever made it: those that walk by their own rules first, and those of each kind in the order they were made. A character has one handle for as long as it lives. |
+| `findOfBody(world: handle<Worlds3D.World>, body: handle<Simulation3D.Body>)` | `handle<Character>` | `frame` | `invalid`, `stale` | Returns the character that a body moves with, such as the body that a ray hit. |
 | `isRigid(character: handle<Character>)` | `bool` | `frame` | `invalid`, `stale` | Tells whether a character is a rigid one. |
 | `getVelocity(character: handle<Character>)` | `vec3` | `frame` | `invalid`, `stale` | Returns the velocity of a character, which the walls and the ground that it met took their part from. |
 | `setVelocity(character: handle<Character>, velocity: vec3)` | Nothing | `frame` | `invalid`, `stale` | Changes the velocity of a character, such as from the stick of a gamepad in each step or for a jump. |
@@ -13776,6 +13778,8 @@ In Lua: Scripts make their characters with `world:addCharacter` and `world:addRi
 | `getBody(character: handle<Character>)` | `handle<Simulation3D.Body>` | `frame` | `invalid`, `stale` | Returns the body of a character, which the queries that look around the character ignore. |
 | `configure(character: handle<Character>, options: struct<Options>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Changes every option of a character but its shapes, its place and its body, which keep what they have. |
 | `configureRigid(character: handle<Character>, options: struct<RigidSettings>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Changes the up direction and the steepest slope of a rigid character. |
+| `getInstance(character: handle<Character>)` | `instance` | `frame` | `invalid`, `stale` | Returns a character as an object of the registered type `Character3D` or `RigidCharacter3D`, whose every property `haylen.core.Types` reads and writes and which reaches a script as a [`Character3D`](../lua-api/physics3d.md#character3d) or a [`RigidCharacter3D`](../lua-api/physics3d.md#rigidcharacter3d). The object is valid while the character lives. A script receives the character once it holds its world, which `physics3d.world` returns, and `nil` before that. |
+| `fromInstance(instance: instance)` | `handle<Character>` | `frame` | `invalid`, `stale` | Returns the character that a script or another plugin hands over as an object of the registered type `Character3D` or `RigidCharacter3D`. |
 
 #### The struct `Characters3D.Options` of physics3d
 
@@ -13827,6 +13831,14 @@ The settings of a rigid character that change while it lives, while the others a
 | --- | --- | --- |
 | `up` | `vec3` | The up direction, of length 1. |
 | `maxSlopeAngle` | `f32` | The steepest slope that the character stands on, in radians. |
+
+#### The struct `Characters3D.CharacterEntry` of physics3d
+
+A character of a world.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `character` | `handle<Character>` | The character. |
 
 ### `haylen.physics3d.Joints3D`
 
@@ -13927,6 +13939,95 @@ A joint with its world.
 | `world` | `handle<Worlds3D.World>` | The world. |
 | `joint` | `handle<Simulation3D.Joint>` | The joint. |
 
+### `haylen.physics3d.Ragdolls3D`
+
+A singleton service. The ragdolls of the 3D worlds, a dynamic body for each bone of a skeleton that has a part, which plugins add, pose and drive, whoever made them: a plugin, a script or C++. A ragdoll is known by its world and the body of its root part, the one part without an ancestor. Its bodies and its joints are those of `Bodies3D` and `Joints3D`. One that was removed fails with `stale`. The C++ layer calls it through `physics3d::Ragdolls3DClient` and implements it through `physics3d::Ragdolls3DProvider`.
+
+In Lua: Scripts add ragdolls with `world:addRagdoll` and reach them through the `Ragdoll3D` objects of `haylen.physics3d`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getDefaultOptions()` | `struct<Options>` | `frame` | None | Returns the options that a ragdoll of a script has by default, without a skeleton. The list of its parts holds one part with its defaults, without a bone and a shape, which a plugin copies for each one that it needs. |
+| `add(world: handle<Worlds3D.World>, owner: owner, options: struct<Options>)` | `handle<Simulation3D.Body>` | `frame` | `notFound`, `invalid`, `stale`, `unsupported` | Adds a ragdoll to a world, limp and in the rest pose of its skeleton. The errors of its values are those of the ragdolls of scripts, such as a part on a bone that the skeleton lacks. |
+| `remove(world: handle<Worlds3D.World>, ragdoll: handle<Simulation3D.Body>)` | Nothing | `frame` | `invalid`, `stale` | Takes the bodies and the joints of a ragdoll out of the world, also of one that a script added. |
+| `listRagdolls(world: handle<Worlds3D.World>, ragdolls: sink<RagdollEntry>)` | Nothing | `frame` | `invalid`, `stale` | Writes every ragdoll of a world into the sink, whoever made it, in the order they were made. |
+| `findOfBody(world: handle<Worlds3D.World>, body: handle<Simulation3D.Body>)` | `handle<Simulation3D.Body>` | `frame` | `invalid`, `stale` | Returns the ragdoll that a body is a part of, such as the body of the arm that a ray hit. |
+| `getPartCount(world: handle<Worlds3D.World>, ragdoll: handle<Simulation3D.Body>)` | `u64` | `frame` | `invalid`, `stale` | Returns how many parts a ragdoll has. |
+| `getPart(world: handle<Worlds3D.World>, ragdoll: handle<Simulation3D.Body>, index: u64)` | `struct<PartState>` | `frame` | `invalid`, `stale` | Returns a part of a ragdoll. |
+| `getBones(world: handle<Worlds3D.World>, ragdoll: handle<Simulation3D.Body>, bones: sink<animation3d.Skeleton3D.Bone>)` | Nothing | `frame` | `invalid`, `stale` | Writes the bones of the skeleton of a ragdoll into the sink in the order of their indices, which is the order of the floats of a pose. |
+| `setPose(world: handle<Worlds3D.World>, ragdoll: handle<Simulation3D.Body>, values: view, placement: struct<BodyTransform3D>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Places every part of a ragdoll at a pose, at rest, such as when it starts from the pose of an animation. |
+| `moveToPose(world: handle<Worlds3D.World>, ragdoll: handle<Simulation3D.Body>, values: view, placement: struct<BodyTransform3D>, seconds: f32)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Moves every part of a kinematic ragdoll to a pose by the end of the seconds, so an animated character pushes what it touches and falls on from its motion once the ragdoll turns dynamic. A ragdoll that is not kinematic fails with `invalid`. |
+| `driveToPose(world: handle<Worlds3D.World>, ragdoll: handle<Simulation3D.Body>, values: view)` | Nothing | `frame` | `invalid`, `stale` | Gives the motors of a ragdoll the rotations of a pose, which they drive toward by its strength. |
+| `readPose(world: handle<Worlds3D.World>, ragdoll: handle<Simulation3D.Body>, values: view)` | `struct<BodyTransform3D>` | `frame` | `invalid`, `stale` | Writes the pose that the bodies of a ragdoll stand in into a pose, so an animation blends from the fallen ragdoll. The bones without a part keep the local transforms that the pose came with. |
+| `isKinematic(world: handle<Worlds3D.World>, ragdoll: handle<Simulation3D.Body>)` | `bool` | `frame` | `invalid`, `stale` | Tells whether a ragdoll follows `moveToPose` as kinematic bodies. |
+| `makeKinematic(world: handle<Worlds3D.World>, ragdoll: handle<Simulation3D.Body>)` | Nothing | `frame` | `invalid`, `stale` | Turns the bodies of a ragdoll kinematic, so it follows `moveToPose` or the animator that it joined. |
+| `makeDynamic(world: handle<Worlds3D.World>, ragdoll: handle<Simulation3D.Body>)` | Nothing | `frame` | `invalid`, `stale` | Turns the bodies of a ragdoll dynamic, so it falls and follows its motors, as it does when it was made. |
+| `getMotorStrength(world: handle<Worlds3D.World>, ragdoll: handle<Simulation3D.Body>)` | `f32` | `frame` | `invalid`, `stale` | Returns how hard the motors of a ragdoll follow their pose. |
+| `setMotorStrength(world: handle<Worlds3D.World>, ragdoll: handle<Simulation3D.Body>, strength: f32)` | Nothing | `frame` | `invalid`, `stale` | Changes how hard the motors of a ragdoll follow their pose, so raising it over time blends a limp ragdoll into an animated stance. |
+| `joinAnimator(world: handle<Worlds3D.World>, ragdoll: handle<Simulation3D.Body>, tree: u64, node: u64, name: string, weight: f32)` | Nothing | `frame` | `notFound`, `invalid`, `stale` | Joins a ragdoll to the animator of a node with the same skeleton, as a skeleton modifier of the animator, which `haylen.animation3d.Animators3D` fades and removes by its name. A kinematic ragdoll then follows the animation, and a dynamic one takes the animation as the pose of its motors while the animator shows where its bodies are. A ragdoll of another skeleton and a name that a modifier holds already fail with `invalid`. |
+| `getInstance(world: handle<Worlds3D.World>, ragdoll: handle<Simulation3D.Body>)` | `instance` | `frame` | `invalid`, `stale` | Returns a ragdoll as an object of the registered type `Ragdoll3D`, whose every property `haylen.core.Types` reads and writes and which reaches a script as a [`Ragdoll3D`](../lua-api/physics3d.md#ragdoll3d). The object is valid while the ragdoll lives. A script receives the ragdoll once it holds its world, which `physics3d.world` returns, and `nil` before that. |
+| `fromInstance(instance: instance)` | `struct<RagdollOfWorld>` | `frame` | `invalid`, `stale` | Returns the ragdoll that a script or another plugin hands over as an object of the registered type `Ragdoll3D`. |
+
+#### The struct `Ragdolls3D.Part` of physics3d
+
+A part of a new ragdoll on a bone.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `bone` | `string` | The name of the bone. |
+| `shape` | `handle<Shapes3D.Shape>` | The shape, which needs a volume. |
+| `position` | `vec3` | Where the shape stands in the space of the bone. |
+| `rotation` | `quat` | How the shape is turned in the space of the bone. |
+| `hasMass` | `bool` | Whether `mass` is set, or the part takes the mass of its shape. |
+| `mass` | `f32` | The mass in kilograms. |
+| `axis` | `vec3` | The twist axis in the space of the bone, which points along the limb. |
+| `swingLimit` | `f32` | The half angle of the cone that the limb turns in, in radians. |
+| `twistLower` | `f32` | The lower limit of the turn around the axis, in radians. |
+| `twistUpper` | `f32` | The upper limit of the turn around the axis, in radians. |
+
+#### The struct `Ragdolls3D.Options` of physics3d
+
+A new ragdoll, whose every option counts as it is.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `skeleton` | `handle<animation3d.Skeletons3D.Skeleton3D>` | The skeleton whose bones the parts follow. |
+| `parts` | `list<struct<Part>>` | The parts, which form one tree, so exactly one of them has no ancestor bone with a part. |
+| `placement` | `struct<BodyTransform3D>` | Where the skeleton stands in the world, whose rest pose the ragdoll starts in. |
+| `motorFrequency` | `f32` | The frequency of the spring that drives the joints toward a pose, in hertz. |
+| `motorDamping` | `f32` | The damping ratio of that spring. |
+| `maxMotorTorque` | `f32` | The most torque of a motor at a strength of 1, in newton meters. |
+| `linearDamping` | `f32` | The linear damping of the bodies. |
+| `angularDamping` | `f32` | The angular damping of the bodies. |
+| `filter` | `struct<Simulation3D.Filter>` | What the bodies collide with. |
+
+#### The struct `Ragdolls3D.PartState` of physics3d
+
+A part of a ragdoll.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `bone` | `string` | The name of its bone. |
+| `body` | `handle<Simulation3D.Body>` | Its body. |
+| `joint` | `handle<Simulation3D.Joint>` | The joint to its parent part, or 0 for the root part. |
+
+#### The struct `Ragdolls3D.RagdollEntry` of physics3d
+
+A ragdoll of a world.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `ragdoll` | `handle<Simulation3D.Body>` | The body of the root part of the ragdoll. |
+
+#### The struct `Ragdolls3D.RagdollOfWorld` of physics3d
+
+A ragdoll with its world.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `world` | `handle<Worlds3D.World>` | The world. |
+| `ragdoll` | `handle<Simulation3D.Body>` | The body of the root part of the ragdoll. |
+
 ### `haylen.physics3d.Shapes3D`
 
 A singleton service. The collision shapes that plugins make for the shape casts and overlaps of `Worlds3D`, as handles. The selected backend of `Backends3D` builds them, so they suit the worlds that the plugin makes. A shape never changes. The C++ layer calls it through `physics3d::Shapes3DClient` and implements it through `physics3d::Shapes3DProvider`.
@@ -13939,9 +14040,128 @@ In Lua: Scripts make shapes with the makers of `haylen.physics3d`, such as `phys
 | `lend(shape: handle<Shape>)` | `object<Shape3D>` | `frame` | `stale` | Lends a shape as the object that tells its bounds, its mass and its triangles and that the child of a compound takes. |
 | `release(shape: handle<Shape>)` | Nothing | `frame` | `stale` | Lets go of a shape, which the compounds that hold it keep. |
 
+### `haylen.physics3d.Vehicles3D`
+
+A singleton service. The vehicles of the 3D worlds, cars and motorcycles on wheels and tanks on tracks, which plugins add and drive, whoever made them: a plugin, a script, C++ or the component `vehicle3d` of a node. A vehicle is known by its world and the body of its chassis, which `Bodies3D` moves and `findNode` of `Bodies3D` leads to the node of. One that was removed fails with `stale`. A function that the kind of a vehicle lacks fails with `invalid`. The C++ layer calls it through `physics3d::Vehicles3DClient` and implements it through `physics3d::Vehicles3DProvider`.
+
+In Lua: Scripts add vehicles with `world:addWheeledVehicle` and `world:addTrackedVehicle` and reach them through the `WheeledVehicle3D`, `TrackedVehicle3D` and `Vehicle3D` objects of `haylen.physics3d`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getDefaultWheeledOptions()` | `struct<WheeledOptions>` | `frame` | None | Returns the options that a vehicle on wheels of a script has by default, without a shape. Its lists hold one wheel, one differential and one anti-roll bar with their defaults, which a plugin copies for each one that it needs, and `lean` holds the defaults of a motorcycle. |
+| `getDefaultTrackedOptions()` | `struct<TrackedOptions>` | `frame` | None | Returns the options that a vehicle on tracks of a script has by default, without a shape. The list of its wheels holds one wheel with its defaults, which a plugin copies for each one that it needs, and its tracks name no wheels. |
+| `addWheeled(world: handle<Worlds3D.World>, owner: owner, options: struct<WheeledOptions>)` | `handle<Simulation3D.Body>` | `frame` | `invalid`, `stale`, `unsupported` | Adds a vehicle on wheels to a world. The errors of its values are those of the vehicles of scripts, such as differentials whose shares of the engine do not add up to 1. |
+| `addTracked(world: handle<Worlds3D.World>, owner: owner, options: struct<TrackedOptions>)` | `handle<Simulation3D.Body>` | `frame` | `invalid`, `stale`, `unsupported` | Adds a vehicle on tracks to a world. The errors of its values are those of the vehicles of scripts, such as a wheel without a track. |
+| `remove(world: handle<Worlds3D.World>, vehicle: handle<Simulation3D.Body>)` | Nothing | `frame` | `invalid`, `stale` | Takes a vehicle and its chassis out of the world, also one that a script added. The vehicle of a node fails with `invalid`, since it goes with its component, which `haylen.nodes.Trees` removes. |
+| `listVehicles(world: handle<Worlds3D.World>, vehicles: sink<VehicleEntry>)` | Nothing | `frame` | `invalid`, `stale` | Writes every vehicle of a world into the sink, whoever made it: those on wheels first, and those of each kind in the order they were made. |
+| `findOfNode(tree: u64, node: u64)` | `struct<VehicleOfWorld>` | `frame` | `notFound`, `invalid`, `stale` | Returns the vehicle that the component `vehicle3d` of a node built. The component builds it at the next frame after it was added, and builds another one, with another chassis, when a property of it or of a wheel changes. |
+| `getKind(world: handle<Worlds3D.World>, vehicle: handle<Simulation3D.Body>)` | `enum<Kind>` | `frame` | `invalid`, `stale` | Tells what a vehicle rides on. |
+| `getInput(world: handle<Worlds3D.World>, vehicle: handle<Simulation3D.Body>)` | `struct<Input>` | `frame` | `invalid`, `stale` | Returns what the driver of a vehicle does, where the fields of the other kind of vehicle hold their defaults. |
+| `setInput(world: handle<Worlds3D.World>, vehicle: handle<Simulation3D.Body>, input: struct<Input>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Drives a vehicle until the next input. The vehicle of a node keeps the input when it builds again. |
+| `getSteering(world: handle<Worlds3D.World>, vehicle: handle<Simulation3D.Body>)` | `f32` | `frame` | `invalid`, `stale` | Returns the steering that the wheels of a vehicle follow now, which eases toward the steering of its input within the lock of its speed. |
+| `getEngineRPM(world: handle<Worlds3D.World>, vehicle: handle<Simulation3D.Body>)` | `f32` | `frame` | `invalid`, `stale` | Returns the turns of the engine of a vehicle each minute. |
+| `getGear(world: handle<Worlds3D.World>, vehicle: handle<Simulation3D.Body>)` | `i32` | `frame` | `invalid`, `stale` | Returns the gear of a vehicle. |
+| `setGear(world: handle<Worlds3D.World>, vehicle: handle<Simulation3D.Body>, gear: i32)` | Nothing | `frame` | `invalid`, `stale` | Shifts a manual gearbox. A gear that the vehicle does not have fails with `invalid`. |
+| `getWheelCount(world: handle<Worlds3D.World>, vehicle: handle<Simulation3D.Body>)` | `u64` | `frame` | `invalid`, `stale` | Returns how many wheels a vehicle has. |
+| `getWheel(world: handle<Worlds3D.World>, vehicle: handle<Simulation3D.Body>, index: u64)` | `struct<WheeledVehicleMotion3D.WheelState>` | `frame` | `invalid`, `stale` | Returns where a wheel of a vehicle stands and what it touches, such as for its smoke, its tracks in the snow or its model. |
+| `getInstance(world: handle<Worlds3D.World>, vehicle: handle<Simulation3D.Body>)` | `instance` | `frame` | `invalid`, `stale` | Returns a vehicle as an object of the registered type `WheeledVehicle3D` or `TrackedVehicle3D`, whose every property `haylen.core.Types` reads and writes and which reaches a script as a [`WheeledVehicle3D`](../lua-api/physics3d.md#wheeledvehicle3d) or a [`TrackedVehicle3D`](../lua-api/physics3d.md#trackedvehicle3d). The object is valid while the vehicle lives. A script receives the vehicle once it holds its world, which `physics3d.world` returns, and `nil` before that. |
+| `fromInstance(instance: instance)` | `struct<VehicleOfWorld>` | `frame` | `invalid`, `stale` | Returns the vehicle that a script or another plugin hands over as an object of the registered type `WheeledVehicle3D` or `TrackedVehicle3D`. |
+
+#### The enum `Vehicles3D.Kind` of physics3d
+
+What a vehicle rides on.
+
+| Value | Description |
+| --- | --- |
+| `wheeled` | Wheels, as a car or a motorcycle. |
+| `tracked` | Two tracks, as a tank. |
+
+#### The struct `Vehicles3D.WheeledOptions` of physics3d
+
+A new vehicle on wheels, whose every option counts as it is.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `shape` | `handle<Shapes3D.Shape>` | The shape of the chassis, which needs a volume. |
+| `position` | `vec3` | Where the vehicle stands. |
+| `rotation` | `quat` | The rotation. |
+| `mass` | `f32` | The mass in kilograms. |
+| `hasCenterOfMass` | `bool` | Whether `centerOfMass` is set, or the chassis takes the one of its shape. |
+| `centerOfMass` | `vec3` | The center of mass in the space of the chassis, which a car keeps low. |
+| `category` | `u32` | The categories of the chassis. |
+| `mask` | `u32` | The categories that the chassis and the wheels collide with. |
+| `up` | `vec3` | The up direction of the chassis, of length 1. |
+| `forward` | `vec3` | The forward direction of the chassis, of length 1. |
+| `maxPitchRollAngle` | `f32` | How far the vehicle pitches or rolls, in radians, where a quarter turn and more is no limit. |
+| `wheels` | `list<struct<WheeledVehicleMotion3D.Wheel>>` | The wheels, front wheel first for a motorcycle. |
+| `engine` | `struct<WheeledVehicleMotion3D.VehicleEngine>` | The engine. |
+| `gearbox` | `struct<WheeledVehicleMotion3D.Gearbox>` | The gearbox. |
+| `differentials` | `list<struct<WheeledVehicleMotion3D.Differential>>` | The differentials, at least one, whose shares of the engine add up to 1. |
+| `differentialLimitedSlipRatio` | `f32` | How much faster one differential may turn than another before they lock. |
+| `antiRollBars` | `list<struct<WheeledVehicleMotion3D.AntiRollBar>>` | The anti-roll bars. |
+| `hasLean` | `bool` | Whether the vehicle is a motorcycle, which leans into its turns as `lean` says. |
+| `lean` | `struct<WheeledVehicleMotion3D.Lean>` | How it leans. |
+| `steeringSpeed` | `f32` | How fast the wheels turn toward the steering of the driver, in radians per second. |
+| `highSpeedLock` | `f32` | The share of the lock that is left at `highSpeed`. |
+| `highSpeed` | `f32` | The speed at which the lock is that share, in meters per second. |
+
+#### The struct `Vehicles3D.TrackedOptions` of physics3d
+
+A new vehicle on tracks, whose every option counts as it is.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `shape` | `handle<Shapes3D.Shape>` | The shape of the chassis, which needs a volume. |
+| `position` | `vec3` | Where the vehicle stands. |
+| `rotation` | `quat` | The rotation. |
+| `mass` | `f32` | The mass in kilograms. |
+| `hasCenterOfMass` | `bool` | Whether `centerOfMass` is set, or the chassis takes the one of its shape. |
+| `centerOfMass` | `vec3` | The center of mass in the space of the chassis, which a car keeps low. |
+| `category` | `u32` | The categories of the chassis. |
+| `mask` | `u32` | The categories that the chassis and the wheels collide with. |
+| `up` | `vec3` | The up direction of the chassis, of length 1. |
+| `forward` | `vec3` | The forward direction of the chassis, of length 1. |
+| `maxPitchRollAngle` | `f32` | How far the vehicle pitches or rolls, in radians, where a quarter turn and more is no limit. |
+| `wheels` | `list<struct<TrackedVehicleMotion3D.Wheel>>` | The wheels, each of which belongs to one track. |
+| `leftTrack` | `struct<TrackedVehicleMotion3D.Track>` | The left track. |
+| `rightTrack` | `struct<TrackedVehicleMotion3D.Track>` | The right track. |
+| `engine` | `struct<WheeledVehicleMotion3D.VehicleEngine>` | The engine. |
+| `gearbox` | `struct<WheeledVehicleMotion3D.Gearbox>` | The gearbox. |
+
+#### The struct `Vehicles3D.Input` of physics3d
+
+What the driver does. Each kind of vehicle reads its own fields and leaves the others.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `forward` | `f32` | The throttle from -1 to 1, which reverses an automatic gearbox below 0. |
+| `right` | `f32` | The steering of a vehicle on wheels, from -1, left, to 1, right. |
+| `brake` | `f32` | The brake from 0 to 1. |
+| `handBrake` | `f32` | The hand brake of a vehicle on wheels, from 0 to 1. |
+| `leftRatio` | `f32` | The share of its speed that the left track runs at, from -1 to 1 and not 0, where a share below 0 runs it backward. |
+| `rightRatio` | `f32` | The share of its speed that the right track runs at, as `leftRatio`. |
+
+#### The struct `Vehicles3D.VehicleEntry` of physics3d
+
+A vehicle of a world.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `vehicle` | `handle<Simulation3D.Body>` | The chassis of the vehicle. |
+| `kind` | `enum<Kind>` | What it rides on. |
+
+#### The struct `Vehicles3D.VehicleOfWorld` of physics3d
+
+A vehicle with its world.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `world` | `handle<Worlds3D.World>` | The world, or 0. |
+| `vehicle` | `handle<Simulation3D.Body>` | The chassis of the vehicle, or 0. |
+
 ### `haylen.physics3d.Worlds3D`
 
-A singleton service. The 3D physics worlds that the plugin made for the worlds of nodes, as handles, with their gravity, the rays and shapes that ask what they hold, the events of their steps and the step hooks that plugins add to them. A step hook and a listener of `listen` run inside a step, where they may call every function of this service, of `Bodies3D`, of `Joints3D` and of `Characters3D` on the world. While the backend itself advances the bodies, such as in a contact filter, those calls fail with `invalid`. The C++ layer calls it through `physics3d::Worlds3DClient` and implements it through `physics3d::Worlds3DProvider`.
+A singleton service. The 3D physics worlds that the plugin made for the worlds of nodes, as handles, with their gravity, the rays and shapes that ask what they hold, the events of their steps and the step hooks that plugins add to them. A step hook and a listener of `listen` run inside a step, where they may call every function of this service, of `Bodies3D`, of `Joints3D`, of `Characters3D`, of `Vehicles3D` and of `Ragdolls3D` on the world. While the backend itself advances the bodies, such as in a contact filter, those calls fail with `invalid`. The C++ layer calls it through `physics3d::Worlds3DClient` and implements it through `physics3d::Worlds3DProvider`.
 
 In Lua: Scripts reach the worlds through `physics3d.world` and add their hooks with `world:addStepHook`.
 

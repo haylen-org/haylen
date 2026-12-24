@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <memory>
 #include <stdexcept>
 #include <utility>
 #include <vector>
@@ -38,6 +39,7 @@ WheeledVehicle3D::WheeledVehicle3D(World& owner, Options settings) : world(owner
     largestLock = std::ranges::max(options.wheels, {}, &Wheel::maxSteerAngle).maxSteerAngle;
     ending = world.addDestroyHook([this] { destroy(); });
     steering = world.addStepHook(World::StepPhase::Before, [this](float deltaSeconds) { steer(deltaSeconds); });
+    world.wheeledVehicles.push_back(this);
 }
 
 WheeledVehicle3D::~WheeledVehicle3D() {
@@ -50,11 +52,15 @@ void WheeledVehicle3D::destroy() noexcept {
         return;
     }
 
+    // Ending the lifetime may let go of the last share of the vehicle, which stays until the call ends.
+    const std::shared_ptr<WheeledVehicle3D> held = weak_from_this().lock();
+    std::erase(world.wheeledVehicles, this);
     ending.disconnect();
     steering.disconnect();
     motion.reset();
     world.changeSimulation().destroyBody(body.getId());
     world.forgetBody(body.getId());
+    lifetime.end();
 }
 
 void WheeledVehicle3D::check(const Options& value) const {

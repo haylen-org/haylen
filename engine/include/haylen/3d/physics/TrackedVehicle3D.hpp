@@ -12,6 +12,9 @@
 #include "haylen/3d/physics/VehicleGearbox3D.hpp"
 #include "haylen/3d/physics/VehicleWheelState3D.hpp"
 #include "haylen/core/Connection.hpp"
+#include "haylen/core/Lifetime.hpp"
+#include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -22,7 +25,7 @@ class World;
 class TrackedVehicleMotion3D;
 
 // A vehicle of a 3D world that runs on two tracks, such as a tank or a bulldozer: a dynamic body, its chassis, held up by the wheels of its tracks on springs that cast down to the ground in every step, and driven by an engine through a gearbox into the driven wheel of each track, which moves every wheel of its track. It steers by running its tracks at different speeds, and turns on the spot when they run opposite ways. The vehicle drives every step of its world until it or its world is destroyed, and the object of the world must outlive it.
-class TrackedVehicle3D final {
+class TrackedVehicle3D final : public std::enable_shared_from_this<TrackedVehicle3D> {
   public:
     // A wheel of a track, attached at `position` of the chassis, where its suspension starts, and travelling along `suspensionDirection` between the two lengths in meters, as a spring of the frequency in hertz and the damping ratio. The friction of the track on the ground under the wheel holds it along and across the direction of the vehicle. Directions are in the space of the chassis.
     struct Wheel {
@@ -84,10 +87,22 @@ class TrackedVehicle3D final {
     TrackedVehicle3D(const TrackedVehicle3D&) = delete;
     TrackedVehicle3D& operator=(const TrackedVehicle3D&) = delete;
 
+    static void describe(core::TypeBuilder<TrackedVehicle3D>& type);
+
     // Takes the vehicle and its chassis out of the world at once. Destroying a destroyed vehicle does nothing.
     void destroy() noexcept;
     [[nodiscard]] bool isValid() const noexcept {
         return motion != nullptr;
+    }
+
+    // The lifetime of the vehicle, which ends as it is destroyed, for what follows it without owning it.
+    [[nodiscard]] core::Lifetime getLifetime() const noexcept {
+        return lifetime.getLifetime();
+    }
+
+    // The world of the vehicle, which an ended vehicle may have outlived.
+    [[nodiscard]] World& getWorld() const noexcept {
+        return world;
     }
 
     // Throws `std::invalid_argument` for values out of their ranges, and `std::logic_error` once the vehicle is destroyed. An input that moves the vehicle wakes its chassis.
@@ -118,6 +133,7 @@ class TrackedVehicle3D final {
 
     World& world;
     Options options;
+    core::LifetimeSource lifetime;
     core::Connection ending;
     std::unique_ptr<TrackedVehicleMotion3D> motion;
     Body body;

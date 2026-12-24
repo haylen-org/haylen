@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <memory>
 #include <stdexcept>
 #include <utility>
 
@@ -11,6 +12,15 @@
 #include "haylen/3d/physics/World.hpp"
 
 namespace haylen::physics3d {
+
+void TrackedVehicle3D::describe(core::TypeBuilder<TrackedVehicle3D>& type) {
+    const core::TypeDescriptor::Flags shown{.inspect = true};
+    type.name("TrackedVehicle3D");
+    type.validity<&TrackedVehicle3D::isValid>();
+    type.property<&TrackedVehicle3D::getEngineRPM>("rpm", {.flags = shown, .unit = "revolutions per minute"});
+    type.property<&TrackedVehicle3D::getGear, &TrackedVehicle3D::setGear>("gear", {.flags = {.serialize = true, .inspect = true}});
+    type.property<&TrackedVehicle3D::getWheelCount>("wheelCount", {.flags = shown});
+}
 
 // The chassis is a body of the world that the vehicle owns, so the world counts it and the vehicle takes it out again.
 TrackedVehicle3D::TrackedVehicle3D(World& owner, Options settings) : world(owner), options(std::move(settings)) {
@@ -24,6 +34,7 @@ TrackedVehicle3D::TrackedVehicle3D(World& owner, Options settings) : world(owner
     body = world.addBody(chassis);
     motion = world.changeSimulation().createTrackedVehicle(body.getId(), options);
     ending = world.addDestroyHook([this] { destroy(); });
+    world.trackedVehicles.push_back(this);
 }
 
 TrackedVehicle3D::~TrackedVehicle3D() {
@@ -36,10 +47,14 @@ void TrackedVehicle3D::destroy() noexcept {
         return;
     }
 
+    // Ending the lifetime may let go of the last share of the vehicle, which stays until the call ends.
+    const std::shared_ptr<TrackedVehicle3D> held = weak_from_this().lock();
+    std::erase(world.trackedVehicles, this);
     ending.disconnect();
     motion.reset();
     world.changeSimulation().destroyBody(body.getId());
     world.forgetBody(body.getId());
+    lifetime.end();
 }
 
 // The engine turns the driven wheel of each track and the track turns its other wheels, so every wheel needs exactly one track to roll with.

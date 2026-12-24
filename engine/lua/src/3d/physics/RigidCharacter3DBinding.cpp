@@ -6,6 +6,7 @@
 #include "3d/physics/BodyBinding.hpp"
 #include "3d/physics/CharacterGround3DBinding.hpp"
 #include "3d/physics/CollisionShape3DBinding.hpp"
+#include "3d/physics/HelperObjects3D.hpp"
 #include "3d/physics/Physics3DBinding.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -25,11 +26,11 @@ RigidCharacter3D& RigidCharacter3DBinding::check(lua_State* L) {
         throw std::runtime_error("The 3D physics world of the rigid character was destroyed.");
     }
 
-    if (!scripted.helper.isValid()) {
+    if (!scripted.helper->isValid()) {
         throw std::runtime_error("The 3D rigid character was destroyed.");
     }
 
-    return scripted.helper;
+    return *scripted.helper;
 }
 
 // Makes a rigid character with `world:addRigidCharacter({shape, position, rotation, up, maxSlopeAngle, mass, friction, gravityScale, category, mask})`. Its user value is the world object.
@@ -61,7 +62,7 @@ int RigidCharacter3DBinding::addRigidCharacter(lua_State* L) {
     }
 
     lua_pop(L, 1);
-    lua::Userdata::emplace<ScriptedCharacter>(L, world, std::move(options));
+    lua::Userdata::emplace<ScriptedCharacter>(L, world, std::make_shared<haylen::physics3d::RigidCharacter3D>(*world, std::move(options)));
     lua_pushvalue(L, 1);
     lua_setiuservalue(L, -2, 1);
     lua::KeptObjects::keep(L, 1, -1);
@@ -83,7 +84,7 @@ int RigidCharacter3DBinding::ground(lua_State* L) {
 }
 
 int RigidCharacter3DBinding::destroy(lua_State* L) {
-    lua::Userdata::check<ScriptedCharacter>(L, 1).helper.destroy();
+    lua::Userdata::check<ScriptedCharacter>(L, 1).helper->destroy();
     lua_getiuservalue(L, 1, 1);
     lua::KeptObjects::release(L, -1, 1);
     return 0;
@@ -91,7 +92,7 @@ int RigidCharacter3DBinding::destroy(lua_State* L) {
 
 int RigidCharacter3DBinding::isValid(lua_State* L) {
     const ScriptedCharacter& scripted = lua::Userdata::check<ScriptedCharacter>(L, 1);
-    lua::Stack::push(L, !scripted.world->isDestroyed() && scripted.helper.isValid());
+    lua::Stack::push(L, !scripted.world->isDestroyed() && scripted.helper->isValid());
     return 1;
 }
 
@@ -160,7 +161,8 @@ template <auto Field, typename Value> int RigidCharacter3DBinding::setOption(lua
 
 void RigidCharacter3DBinding::install(lua_State* L) {
     using haylen::math::Vec3;
-    lua::ClassBuilder<ScriptedCharacter>(L).function("switchShape", &lua::Binding::native<&switchShape>).function("ground", &lua::Binding::native<&ground>).function("destroy", &lua::Binding::native<&destroy>).property("valid", &lua::Binding::native<&isValid>).property("velocity", &lua::Binding::native<&getVelocity>, &lua::Binding::native<&setVelocity>).property("position", &lua::Binding::native<&getPosition>, &lua::Binding::native<&setPosition>).property("rotation", &lua::Binding::native<&getRotation>, &lua::Binding::native<&setRotation>).property("onGround", &lua::Binding::native<&isOnGround>).property("shape", &lua::Binding::native<&getShape>).property("body", &lua::Binding::native<&getBody>).property("up", &lua::Binding::native<&getOption<&Options::up>>, &lua::Binding::native<&setOption<&Options::up, Vec3>>).property("maxSlopeAngle", &lua::Binding::native<&getOption<&Options::maxSlopeAngle>>, &lua::Binding::native<&setOption<&Options::maxSlopeAngle, float>>).install();
+    lua::ClassBuilder<ScriptedCharacter>(L).function("switchShape", &lua::Binding::native<&switchShape>).function("ground", &lua::Binding::native<&ground>).function("destroy", &lua::Binding::native<&destroy>).property("valid", &lua::Binding::native<&isValid>).property("velocity", &lua::Binding::native<&getVelocity>, &lua::Binding::native<&setVelocity>).property("position", &lua::Binding::native<&getPosition>, &lua::Binding::native<&setPosition>).property("rotation", &lua::Binding::native<&getRotation>, &lua::Binding::native<&setRotation>).property("onGround", &lua::Binding::native<&isOnGround>).property("shape", &lua::Binding::native<&getShape>).property("body", &lua::Binding::native<&getBody>).property("up", &lua::Binding::native<&getOption<&Options::up>>, &lua::Binding::native<&setOption<&Options::up, Vec3>>).property("maxSlopeAngle", &lua::Binding::native<&getOption<&Options::maxSlopeAngle>>, &lua::Binding::native<&setOption<&Options::maxSlopeAngle, float>>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<ScriptedCharacter>>).install();
+    HelperObjects3D<haylen::physics3d::RigidCharacter3D>::add(L);
 }
 
 } // namespace haylen::lua::physics3d

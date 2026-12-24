@@ -34,6 +34,7 @@
 #include "haylen/3d/physics/TrackedVehicle3D.hpp"
 #include "haylen/3d/physics/TrackedVehicleMotion3DClient.hpp"
 #include "haylen/3d/physics/VehicleWheelState3D.hpp"
+#include "haylen/3d/physics/Vehicles3DClient.hpp"
 #include "haylen/3d/physics/WheeledVehicle3D.hpp"
 #include "haylen/3d/physics/WheeledVehicleMotion3DClient.hpp"
 #include "haylen/3d/physics/WorldSettings.hpp"
@@ -175,6 +176,12 @@ class ContractTypes3D final {
     [[nodiscard]] static WheeledVehicle3D::Options fromContract(const WheeledVehicleMotion3DClient::Options& value);
     [[nodiscard]] static TrackedVehicleMotion3DClient::Options toContract(const TrackedVehicle3D::Options& value, TrackedLists& lists);
     [[nodiscard]] static TrackedVehicle3D::Options fromContract(const TrackedVehicleMotion3DClient::Options& value);
+
+    // The options of the vehicles that plugins add, without their shapes, whose handles belong to the provider of the shapes.
+    [[nodiscard]] static Vehicles3DClient::WheeledOptions toShapeless(const WheeledVehicle3D::Options& value, WheeledLists& lists);
+    [[nodiscard]] static WheeledVehicle3D::Options fromShapeless(const Vehicles3DClient::WheeledOptions& value);
+    [[nodiscard]] static Vehicles3DClient::TrackedOptions toShapeless(const TrackedVehicle3D::Options& value, TrackedLists& lists);
+    [[nodiscard]] static TrackedVehicle3D::Options fromShapeless(const Vehicles3DClient::TrackedOptions& value);
     [[nodiscard]] static Backend3DClient::ShapeSettings toContract(const CollisionShape3D::Settings& value, ShapeLists& lists);
     [[nodiscard]] static CollisionShape3D::Settings fromContract(const Backend3DClient::ShapeSettings& value);
     [[nodiscard]] static Backend3DClient::SoftBodyShapeSettings toContract(const SoftBodyShape3D::Settings& value, SoftBodyShapeLists& lists);
@@ -195,6 +202,12 @@ class ContractTypes3D final {
         });
         // clang-format on
     }
+
+    // Convert everything of the options of a vehicle besides its shape, which a backend takes as an object and a plugin gives as a handle.
+    template <typename Crossing> [[nodiscard]] static Crossing toVehicle(const WheeledVehicle3D::Options& value, WheeledLists& lists);
+    template <typename Crossing> [[nodiscard]] static Crossing toVehicle(const TrackedVehicle3D::Options& value, TrackedLists& lists);
+    template <typename Crossing> [[nodiscard]] static WheeledVehicle3D::Options fromWheeled(const Crossing& value);
+    template <typename Crossing> [[nodiscard]] static TrackedVehicle3D::Options fromTracked(const Crossing& value);
 
     static void appendBytes(void* user, const void* item) noexcept;
     [[nodiscard]] static WheeledVehicleMotion3DClient::VehicleEngine toContract(const VehicleEngine3D& value) noexcept;

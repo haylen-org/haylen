@@ -7,6 +7,9 @@
 #include "haylen/3d/physics/CharacterGround3D.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/core/Connection.hpp"
+#include "haylen/core/Lifetime.hpp"
+#include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -17,7 +20,7 @@ class World;
 class RigidCharacterMotion3D;
 
 // A character of a 3D world that is a dynamic body whose rotation stays locked, so the solver moves it: gravity pulls it, bodies push it and it pushes them by its mass, and it meets virtual characters through their bodies. After every step it finds the ground it stands on, as a virtual character does, and its velocity is the velocity of its body. It neither walks stairs nor sticks to the floor, which a `Character3D` does. The character lives until it or its world is destroyed, and the object of the world must outlive it.
-class RigidCharacter3D final {
+class RigidCharacter3D final : public std::enable_shared_from_this<RigidCharacter3D> {
   public:
     // The shape needs a volume, and the up direction is a unit vector. The slope is the steepest angle in radians it stands on. The mass in kilograms, the friction, the gravity scale and the category and mask are those of its body, which change through the body once it is made.
     struct Options {
@@ -40,10 +43,22 @@ class RigidCharacter3D final {
     RigidCharacter3D(const RigidCharacter3D&) = delete;
     RigidCharacter3D& operator=(const RigidCharacter3D&) = delete;
 
+    static void describe(core::TypeBuilder<RigidCharacter3D>& type);
+
     // Takes the body of the character out of the world at once. Destroying a destroyed character does nothing.
     void destroy() noexcept;
     [[nodiscard]] bool isValid() const noexcept {
         return motion != nullptr;
+    }
+
+    // The lifetime of the character, which ends as it is destroyed, for what follows it without owning it.
+    [[nodiscard]] core::Lifetime getLifetime() const noexcept {
+        return lifetime.getLifetime();
+    }
+
+    // The world of the character, which an ended character may have outlived.
+    [[nodiscard]] World& getWorld() const noexcept {
+        return world;
     }
 
     // The velocity of the body of the character, in meters per second, which the solver changes as gravity and contacts act on it. Throws `std::logic_error` once the character is destroyed, and `std::invalid_argument` for a velocity that is not finite.
@@ -77,6 +92,7 @@ class RigidCharacter3D final {
 
     World& world;
     Options options;
+    core::LifetimeSource lifetime;
     core::Connection hook;
     core::Connection ending;
     std::unique_ptr<RigidCharacterMotion3D> motion;

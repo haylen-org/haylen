@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <memory>
 #include <stdexcept>
 
 #include "3d/physics/CharacterChecks3D.hpp"
@@ -49,6 +50,12 @@ Character3D::~Character3D() {
 
 // The body leaves the count of the world before the motion takes it out of the simulation.
 void Character3D::destroy() noexcept {
+    if (motion == nullptr) {
+        return;
+    }
+
+    // Ending the lifetime may let go of the last share of the character, which stays until the call ends.
+    const std::shared_ptr<Character3D> held = weak_from_this().lock();
     std::erase(world.characters, this);
     hook.disconnect();
     ending.disconnect();
@@ -58,6 +65,7 @@ void Character3D::destroy() noexcept {
     }
 
     motion.reset();
+    lifetime.end();
 }
 
 void Character3D::check(const Options& value) const {

@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <optional>
 #include <string_view>
+#include <variant>
 
 #include "3d/physics/ContractTypes3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
@@ -23,6 +24,10 @@
 #include "haylen/3d/physics/SensorEvent3D.hpp"
 #include "haylen/3d/physics/Simulation3DClient.hpp"
 #include "haylen/3d/physics/StepHook3DClient.hpp"
+#include "haylen/3d/physics/TrackedVehicle3D.hpp"
+#include "haylen/3d/physics/Vehicles3DClient.hpp"
+#include "haylen/3d/physics/Vehicles3DProvider.hpp"
+#include "haylen/3d/physics/WheeledVehicle3D.hpp"
 #include "haylen/3d/physics/World.hpp"
 #include "haylen/3d/physics/Worlds3DClient.hpp"
 #include "haylen/3d/physics/Worlds3DProvider.hpp"
@@ -31,7 +36,7 @@
 
 namespace haylen::physics3d {
 
-// The types of 3D that the providers of the worlds, the bodies, the joints and the characters take, with the conversions that differ between the dimensions.
+// The types of 3D that the providers of the worlds, the bodies, the joints, the vehicles and the characters take, with the conversions that differ between the dimensions.
 struct ServiceTypes3D {
     using Provider = Worlds3DProvider;
     using Client = Worlds3DClient;
@@ -39,11 +44,14 @@ struct ServiceTypes3D {
     using BodiesClient = Bodies3DClient;
     using JointsProvider = Joints3DProvider;
     using JointsClient = Joints3DClient;
+    using VehiclesProvider = Vehicles3DProvider;
+    using VehiclesClient = Vehicles3DClient;
     using SimulationClient = Simulation3DClient;
     using Convert = ContractTypes3D;
     using World = physics3d::World;
     using Body = physics3d::Body;
     using Joint = physics3d::Joint;
+    using Vehicle = std::variant<WheeledVehicle3D*, TrackedVehicle3D*>;
     using Node = nodes3d::Node3D;
     using Shape = CollisionShape3D;
     using RayBatch = RayBatch3D;

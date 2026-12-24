@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `e01a804a9d5ea7225799a2faf778e9a50519f0f5d41e2282392db8b50eb2e623`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `4891c6903f28a4cb0daf123dfb017fc6075081534c1314be1b4199d39f8e2402`.
 #pragma once
 
 #include <cstdint>
@@ -15,7 +15,7 @@
 
 namespace haylen::physics3d {
 
-// The client of the service `haylen.physics3d.Characters3D`, which calls the table of its provider. Characters that walk through the 3D worlds, of two kinds. A character walks by its own rules at the velocity that a plugin gives it: it climbs slopes and stairs, sticks to the floor, rides what it stands on and pushes bodies, and every step of its world moves it. A rigid character is a dynamic body that keeps upright, which the solver moves and pushes as any other body. A character goes when the plugin releases it, when its owner ends or when its world ends, and its handle then fails with `stale`. A function that the kind of a character lacks fails with `invalid`.
+// The client of the service `haylen.physics3d.Characters3D`, which calls the table of its provider. The characters that walk through the 3D worlds, of two kinds, which plugins make and move, whoever made them: a plugin, a script or C++. A character walks by its own rules at the velocity that a plugin gives it: it climbs slopes and stairs, sticks to the floor, rides what it stands on and pushes bodies, and every step of its world moves it. A rigid character is a dynamic body that keeps upright, which the solver moves and pushes as any other body. A character that a plugin made goes when the plugin releases it, when its owner ends or when its world ends, and the handle of a character that is gone fails with `stale`. A function that the kind of a character lacks fails with `invalid`.
 class Characters3DClient final {
   public:
     // A new character, whose every option counts as it is.
@@ -159,6 +159,26 @@ class Characters3DClient final {
         }
     };
 
+    // A character of a world.
+    struct CharacterEntry {
+        HaylenHandle character{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenPhysics3DCharacters3DCharacterEntry toC(const CharacterEntry& value) noexcept {
+            HaylenPhysics3DCharacters3DCharacterEntry result{};
+            result.header.type = HAYLEN_PHYSICS3D_CHARACTERS3D_CHARACTER_ENTRY_TYPE;
+            result.header.next = value.next;
+            result.character = value.character;
+            return result;
+        }
+        [[nodiscard]] static CharacterEntry fromC(const HaylenPhysics3DCharacters3DCharacterEntry& value) noexcept {
+            CharacterEntry result;
+            result.character = value.character;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
     static constexpr std::string_view kName = "haylen.physics3d.Characters3D";
 
     Characters3DClient() = default;
@@ -205,6 +225,20 @@ class Characters3DClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->release(self, character, failure.getError());
         failure.check(code, kName, "release");
+    }
+
+    void listCharacters(HaylenHandle world, HaylenSink characters) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->listCharacters(self, world, characters, failure.getError());
+        failure.check(code, kName, "listCharacters");
+    }
+
+    [[nodiscard]] HaylenHandle findOfBody(HaylenHandle world, HaylenHandle body) const {
+        HaylenHandle result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->findOfBody(self, world, body, &result, failure.getError());
+        failure.check(code, kName, "findOfBody");
+        return result;
     }
 
     [[nodiscard]] bool isRigid(HaylenHandle character) const {
@@ -286,6 +320,22 @@ class Characters3DClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->configureRigid(self, character, &optionsValue, failure.getError());
         failure.check(code, kName, "configureRigid");
+    }
+
+    [[nodiscard]] HaylenInstance getInstance(HaylenHandle character) const {
+        HaylenInstance result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getInstance(self, character, &result, failure.getError());
+        failure.check(code, kName, "getInstance");
+        return result;
+    }
+
+    [[nodiscard]] HaylenHandle fromInstance(HaylenInstance instance) const {
+        HaylenHandle result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->fromInstance(self, instance, &result, failure.getError());
+        failure.check(code, kName, "fromInstance");
+        return result;
     }
 
   private:
