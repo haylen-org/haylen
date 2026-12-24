@@ -109,6 +109,9 @@ TEST_F(ConversationsServiceTest, WalksThroughAConversationWithItsLinesChoicesVar
     EXPECT_EQ(conversations.getLine(restored).text, "smith.thanks");
     EXPECT_EQ(conversations.getVariable(restored, "gold").getInteger(), 20);
 
+    EXPECT_EQ(conversations.getNodeName(walk), "buy");
+    EXPECT_EQ(conversations.getVisits(walk, "greeting"), 1);
+    EXPECT_EQ(conversations.getVisits(walk, "nowhere"), 0);
     conversations.advance(walk);
     EXPECT_TRUE(conversations.isFinished(walk));
     conversations.release(walk);

@@ -36,6 +36,8 @@ class ConversationsService final : public ConversationsProvider {
     [[nodiscard]] ConversationsClient::Line getLine(HaylenHandle walk) override;
     void getChoices(HaylenHandle walk, HaylenSink choices) override;
     [[nodiscard]] bool isFinished(HaylenHandle walk) override;
+    [[nodiscard]] std::string_view getNodeName(HaylenHandle walk) override;
+    [[nodiscard]] std::int64_t getVisits(HaylenHandle walk, std::string_view node) override;
     void advance(HaylenHandle walk) override;
     void choose(HaylenHandle walk, std::uint32_t place) override;
     [[nodiscard]] bool refreshChoices(HaylenHandle walk) override;

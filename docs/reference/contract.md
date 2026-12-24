@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 384 of the contract.
+The engine follows version 385 of the contract.
 
 ## The context ai
 
@@ -2265,6 +2265,8 @@ In Lua: the module `haylen.conversation` reaches it.
 | `getLine(walk: handle<Walk>)` | `struct<Line>` | `frame` | `stale` | Returns the line that a walk shows. The line stays valid until the next call of the service. |
 | `getChoices(walk: handle<Walk>, choices: sink<Choice>)` | Nothing | `frame` | `stale` | Writes the choices that a walk offers, which their conditions allow, in the order that `choose` takes, or none while the walk shows a line or finished. |
 | `isFinished(walk: handle<Walk>)` | `bool` | `frame` | `stale` | Tells whether a walk reached the end of its conversation. |
+| `getNodeName(walk: handle<Walk>)` | `string` | `frame` | `stale` | Returns the name of the node that a walk stands in, or of the last one for a walk that finished. The name stays valid until the walk is released. |
+| `getVisits(walk: handle<Walk>, node: string)` | `i64` | `frame` | `stale` | Counts how many times a walk came to a node, such as for a character that greets a person only once. |
 | `advance(walk: handle<Walk>)` | Nothing | `frame` | `invalid`, `stale` | Goes on from the line that a walk shows, to the next line, the next choices or the end. |
 | `choose(walk: handle<Walk>, place: u32)` | Nothing | `frame` | `invalid`, `stale` | Takes a choice of those that `getChoices` returned and goes on from it. |
 | `refreshChoices(walk: handle<Walk>)` | `bool` | `frame` | `invalid`, `stale` | Asks the conditions of the choices that a walk offers again, with the variables and the functions of now, such as after the bag of the player changed. The line, the place of the walk and the choices already used up stay as they are. A walk that offers no choices changes nothing. |

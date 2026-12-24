@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/conversation.json`, and the digest of the rest of the file is `0ca9a60f902ba38a2d7dc482ddb345b86ccc52ea551058c871a827394e249358`.
+// The command "haylen engine contract" generates this file from `engine/contract/conversation.json`, and the digest of the rest of the file is `0be020fa28a2a890798dfe0436ad9e86dca42c3d2b6e2e4d364aafe583cc89b2`.
 #pragma once
 
 #include <cstdint>
@@ -163,6 +163,22 @@ class ConversationsClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->isFinished(self, walk, &result, failure.getError());
         failure.check(code, kName, "isFinished");
+        return result;
+    }
+
+    [[nodiscard]] std::string_view getNodeName(HaylenHandle walk) const {
+        HaylenString result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getNodeName(self, walk, &result, failure.getError());
+        failure.check(code, kName, "getNodeName");
+        return haylen::core::ContractValues::fromC(result);
+    }
+
+    [[nodiscard]] std::int64_t getVisits(HaylenHandle walk, std::string_view node) const {
+        int64_t result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getVisits(self, walk, haylen::core::ContractValues::toC(node), &result, failure.getError());
+        failure.check(code, kName, "getVisits");
         return result;
     }
 

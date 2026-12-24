@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/conversation.json`, and the digest of the rest of the file is `7bb0249c7f1a2c10b436bb7aa6db347faffcbaf9b5b66d5c6a50a21118812d02`.
+// The command "haylen engine contract" generates this file from `engine/contract/conversation.json`, and the digest of the rest of the file is `43a71e3d22fd25dda4f89ab0bbabc29a79f0e98f48a33d47cff11f32d5ac8977`.
 #pragma once
 
 #include <cstdint>
@@ -48,6 +48,8 @@ class ConversationsProvider {
     [[nodiscard]] virtual ConversationsClient::Line getLine(HaylenHandle walk) = 0;
     virtual void getChoices(HaylenHandle walk, HaylenSink choices) = 0;
     [[nodiscard]] virtual bool isFinished(HaylenHandle walk) = 0;
+    [[nodiscard]] virtual std::string_view getNodeName(HaylenHandle walk) = 0;
+    [[nodiscard]] virtual std::int64_t getVisits(HaylenHandle walk, std::string_view node) = 0;
     virtual void advance(HaylenHandle walk) = 0;
     virtual void choose(HaylenHandle walk, std::uint32_t place) = 0;
     [[nodiscard]] virtual bool refreshChoices(HaylenHandle walk) = 0;
@@ -89,6 +91,14 @@ class ConversationsProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ConversationsClient::kName, "isFinished", {}}, [&] { *result = static_cast<ConversationsProvider*>(self)->isFinished(walk); });
     }
 
+    static HaylenResult getNodeNameEntry(void* self, HaylenHandle walk, HaylenString* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ConversationsClient::kName, "getNodeName", {}}, [&] { *result = haylen::core::ContractValues::toC(static_cast<ConversationsProvider*>(self)->getNodeName(walk)); });
+    }
+
+    static HaylenResult getVisitsEntry(void* self, HaylenHandle walk, HaylenString node, int64_t* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ConversationsClient::kName, "getVisits", {}}, [&] { *result = static_cast<ConversationsProvider*>(self)->getVisits(walk, haylen::core::ContractValues::fromC(node)); });
+    }
+
     static HaylenResult advanceEntry(void* self, HaylenHandle walk, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ConversationsClient::kName, "advance", {}}, [&] { static_cast<ConversationsProvider*>(self)->advance(walk); });
     }
@@ -118,7 +128,7 @@ class ConversationsProvider {
     }
 
     [[nodiscard]] static const HaylenConversationConversationsTable& getTable() noexcept {
-        static constexpr HaylenConversationConversationsTable table{.create = &ConversationsProvider::createEntry, .restore = &ConversationsProvider::restoreEntry, .release = &ConversationsProvider::releaseEntry, .getLine = &ConversationsProvider::getLineEntry, .getChoices = &ConversationsProvider::getChoicesEntry, .isFinished = &ConversationsProvider::isFinishedEntry, .advance = &ConversationsProvider::advanceEntry, .choose = &ConversationsProvider::chooseEntry, .refreshChoices = &ConversationsProvider::refreshChoicesEntry, .getVariable = &ConversationsProvider::getVariableEntry, .setVariable = &ConversationsProvider::setVariableEntry, .takeCommands = &ConversationsProvider::takeCommandsEntry, .save = &ConversationsProvider::saveEntry};
+        static constexpr HaylenConversationConversationsTable table{.create = &ConversationsProvider::createEntry, .restore = &ConversationsProvider::restoreEntry, .release = &ConversationsProvider::releaseEntry, .getLine = &ConversationsProvider::getLineEntry, .getChoices = &ConversationsProvider::getChoicesEntry, .isFinished = &ConversationsProvider::isFinishedEntry, .getNodeName = &ConversationsProvider::getNodeNameEntry, .getVisits = &ConversationsProvider::getVisitsEntry, .advance = &ConversationsProvider::advanceEntry, .choose = &ConversationsProvider::chooseEntry, .refreshChoices = &ConversationsProvider::refreshChoicesEntry, .getVariable = &ConversationsProvider::getVariableEntry, .setVariable = &ConversationsProvider::setVariableEntry, .takeCommands = &ConversationsProvider::takeCommandsEntry, .save = &ConversationsProvider::saveEntry};
         return table;
     }
 };

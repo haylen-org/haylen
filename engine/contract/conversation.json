@@ -278,6 +278,49 @@
           }
         },
         {
+          "name": "getNodeName",
+          "documentation": "Returns the name of the node that a walk stands in, or of the last one for a walk that finished. The name stays valid until the walk is released.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "walk",
+              "type": "handle<Walk>",
+              "documentation": "The walk."
+            }
+          ],
+          "returns": {
+            "type": "string",
+            "documentation": "The name of the node."
+          }
+        },
+        {
+          "name": "getVisits",
+          "documentation": "Counts how many times a walk came to a node, such as for a character that greets a person only once.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "walk",
+              "type": "handle<Walk>",
+              "documentation": "The walk."
+            },
+            {
+              "name": "node",
+              "type": "string",
+              "documentation": "The name of the node."
+            }
+          ],
+          "returns": {
+            "type": "i64",
+            "documentation": "The number of visits, which is 0 for a node that the conversation does not have."
+          }
+        },
+        {
           "name": "advance",
           "documentation": "Goes on from the line that a walk shows, to the next line, the next choices or the end.",
           "thread": "frame",

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/conversation.json`, and the digest of the rest of the file is `7e6846f698a6828da5aa1641ccacfde9eb99edd4319f8823894934cc42a273af`.
+// The command "haylen engine contract" generates this file from `engine/contract/conversation.json`, and the digest of the rest of the file is `0d59b133864dc0c5edfeb47871a3f87f90612cecae5ab8f2fe5c70c0aa7360fa`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -80,6 +80,10 @@ typedef struct HaylenConversationConversationsTable {
     HaylenResult (*getChoices)(void* self, HaylenHandle walk, HaylenSink choices, HaylenError* error);
     // Tells whether a walk reached the end of its conversation.
     HaylenResult (*isFinished)(void* self, HaylenHandle walk, bool* result, HaylenError* error);
+    // Returns the name of the node that a walk stands in, or of the last one for a walk that finished. The name stays valid until the walk is released.
+    HaylenResult (*getNodeName)(void* self, HaylenHandle walk, HaylenString* result, HaylenError* error);
+    // Counts how many times a walk came to a node, such as for a character that greets a person only once.
+    HaylenResult (*getVisits)(void* self, HaylenHandle walk, HaylenString node, int64_t* result, HaylenError* error);
     // Goes on from the line that a walk shows, to the next line, the next choices or the end.
     HaylenResult (*advance)(void* self, HaylenHandle walk, HaylenError* error);
     // Takes a choice of those that `getChoices` returned and goes on from it.

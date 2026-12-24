@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `1e3343d76e4160ed18cbc47e8bdd06492cb31745929b2d5a739fcfb29dd89707`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ab98b2a7c8be374dba5a34b97fa94864e0ec7a35ac21fc8ce398e8f84ef24f18`.
 #pragma once
 
 #include <array>
@@ -23,13 +23,15 @@ class ConversationsClientBinding final {
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 14> methods{{
+        static constexpr std::array<luaL_Reg, 16> methods{{
             {"create", &create},
             {"restore", &restore},
             {"release", &release},
             {"getLine", &getLine},
             {"getChoices", &getChoices},
             {"isFinished", &isFinished},
+            {"getNodeName", &getNodeName},
+            {"getVisits", &getVisits},
             {"advance", &advance},
             {"choose", &choose},
             {"refreshChoices", &refreshChoices},
@@ -116,6 +118,32 @@ class ConversationsClientBinding final {
             const haylen::conversation::ConversationsClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             const auto walk = haylen::lua::Stack::read<HaylenHandle>(L, 2);
             const auto result = client.isFinished(walk);
+            haylen::lua::Stack::push(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
+    static int getNodeName(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::conversation::ConversationsClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto walk = haylen::lua::Stack::read<HaylenHandle>(L, 2);
+            const auto result = client.getNodeName(walk);
+            haylen::lua::Stack::push(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
+    static int getVisits(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::conversation::ConversationsClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
+            const auto walk = haylen::lua::Stack::read<HaylenHandle>(L, 2);
+            const auto node = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 3));
+            const auto result = client.getVisits(walk, node);
             haylen::lua::Stack::push(L, result);
             return 1;
         });

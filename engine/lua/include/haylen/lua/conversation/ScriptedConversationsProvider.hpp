@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `34bf8d3d1b21ebb3a18620af5feb931074818f638950ad3c0763a3c7c83181ff`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `6b25f17de3bdb3dd14cf594a7122ee07902271164e083b5ae0c31f6110e2999e`.
 #pragma once
 
 #include <cstddef>
@@ -97,6 +97,32 @@ class ScriptedConversationsProvider final : public haylen::conversation::Convers
             haylen::lua::Stack::push(L, walk);
             callMethod(L, 1, 1);
             result = haylen::lua::Stack::read<bool>(L, -1);
+        });
+        // clang-format on
+        return result;
+    }
+
+    [[nodiscard]] std::string_view getNodeName(HaylenHandle walk) override {
+        results.clear();
+        std::string_view result{};
+        // clang-format off
+        runMethod("getNodeName", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, walk);
+            callMethod(L, 1, 1);
+            result = results.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
+        });
+        // clang-format on
+        return result;
+    }
+
+    [[nodiscard]] std::int64_t getVisits(HaylenHandle walk, std::string_view node) override {
+        std::int64_t result{};
+        // clang-format off
+        runMethod("getVisits", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, walk);
+            haylen::lua::Stack::push(L, node);
+            callMethod(L, 2, 1);
+            result = haylen::lua::Stack::read<std::int64_t>(L, -1);
         });
         // clang-format on
         return result;

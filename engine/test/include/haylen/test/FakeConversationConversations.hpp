@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/conversation.json`, and the digest of the rest of the file is `db6bf5b56b8f20139aafe259bfc05045a4cfbcef6bf723f924504a5df55c645a`.
+// The command "haylen engine contract" generates this file from `engine/contract/conversation.json`, and the digest of the rest of the file is `472e8ea6ff3187d8769989b1ebeca0c206e6c6c149eba22522c31eccbe398f9f`.
 #pragma once
 
 #include <functional>
@@ -19,6 +19,8 @@ class FakeConversationConversations final : public haylen::conversation::Convers
         std::function<haylen::conversation::ConversationsClient::Line(HaylenHandle walk)> getLine;
         std::function<void(HaylenHandle walk, HaylenSink choices)> getChoices;
         std::function<bool(HaylenHandle walk)> isFinished;
+        std::function<std::string_view(HaylenHandle walk)> getNodeName;
+        std::function<std::int64_t(HaylenHandle walk, std::string_view node)> getVisits;
         std::function<void(HaylenHandle walk)> advance;
         std::function<void(HaylenHandle walk, std::uint32_t place)> choose;
         std::function<bool(HaylenHandle walk)> refreshChoices;
@@ -73,6 +75,22 @@ class FakeConversationConversations final : public haylen::conversation::Convers
         calls.emplace_back("isFinished");
         if (answers.isFinished) {
             return answers.isFinished(walk);
+        }
+        return {};
+    }
+
+    [[nodiscard]] std::string_view getNodeName(HaylenHandle walk) override {
+        calls.emplace_back("getNodeName");
+        if (answers.getNodeName) {
+            return answers.getNodeName(walk);
+        }
+        return {};
+    }
+
+    [[nodiscard]] std::int64_t getVisits(HaylenHandle walk, std::string_view node) override {
+        calls.emplace_back("getVisits");
+        if (answers.getVisits) {
+            return answers.getVisits(walk, node);
         }
         return {};
     }

@@ -75,6 +75,14 @@ bool ConversationsService::isFinished(HaylenHandle walk) {
     return find(walk).state->isFinished();
 }
 
+std::string_view ConversationsService::getNodeName(HaylenHandle walk) {
+    return find(walk).state->getNodeName();
+}
+
+std::int64_t ConversationsService::getVisits(HaylenHandle walk, std::string_view node) {
+    return find(walk).state->getVisits(node);
+}
+
 // The functions and the steps of plugins that a walk runs may release the walk, so the call keeps its state until it returns.
 void ConversationsService::advance(HaylenHandle walk) {
     const std::shared_ptr<ConversationState> state = find(walk).state;
