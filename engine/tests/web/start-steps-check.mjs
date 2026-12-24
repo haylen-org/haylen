@@ -1,4 +1,4 @@
-// Opens the page of an app in a headless browser over its debugging protocol and follows the steps of the start that its console names, then prints what happened as JSON. With "started" the page starts the app, so its console names every step of the loader in order, each wait of the start of the runtime with its end and the start of the engine. With "heldRuntime" the browser never answers the download of the WebAssembly module, so the last step that the console names is that download. With "failedConfiguration" the browser fails the download of "config.json", so the console holds the failure that the splash shows. With "unreadableRuntime" the runtime script holds what the browser cannot read, as a script does in a browser that is too old for it, so the console holds the failure of the splash too. With "missingPackage" the address names a package that the server lacks, so the page tells once why its app did not load, and the runtime then runs the package that the server has as "app.zip" through the editor contract.
+// Opens the page of an app in a headless browser over its debugging protocol and follows the steps of the start that its console names, then prints what happened as JSON. With "started" the page starts the app, so its console names every step of the loader in order, each wait of the start of the runtime with its end and the start of the engine. With "heldRuntime" the browser never answers the download of the WebAssembly module, so the last step that the console names is that download. With "failedConfiguration" the browser fails the download of "config.json", so the console holds the failure that the splash shows. With "unreadableRuntime" the runtime script holds what the browser cannot read, as a script does in a browser that is too old for it, so the console holds the failure of the splash too. With "missingPackage" the address names a package that the server lacks, so the page tells once why its app did not load, a restart of the app from its error screen tells it again, and the runtime then runs the package that the server has as "app.zip" through the editor contract.
 // Run it with Node: `node start-steps-check.mjs <debugging port> <page address> <started|heldRuntime|failedConfiguration|unreadableRuntime|missingPackage>`.
 import { DevtoolsSession } from "./support/devtools-session.mjs";
 
@@ -54,9 +54,24 @@ class StartStepsCheck {
             return;
         }
 
+        session.step("told why again after a restart", await this.restartRefusedApp());
         const run = `(async () => { const bytes = await (await fetch("app.zip")).arrayBuffer(); const { app, error } = await Module.haylen.editor.request("loadZip", { bytes }); return error?.message ?? app.name; })().catch((error) => error.message)`;
         session.step("ran another package", (await session.evaluate(run, { awaitPromise: true, seconds: 30 })) === "Haylen Web Loading");
         session.step("told the failure once", session.entries.filter((entry) => entry.type === "error" && entry.text.startsWith("The app could not start.")).length === 1);
+    }
+
+    // The error screen hears the key once it shows, which takes a few frames after the failure.
+    async restartRefusedApp() {
+        const session = this.session;
+        for (let tries = 0; tries < 10; ++tries) {
+            const since = session.log.length;
+            await session.pressLetter("r");
+            if (await session.waitForLine(`The app could not be loaded: ${StartStepsCheck.kMissingPackage}`, { since, seconds: 2 })) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     async follow() {
