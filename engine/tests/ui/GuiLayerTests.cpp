@@ -18,12 +18,15 @@
 #include "haylen/ui/ComponentRegistry.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/KindBuilder.hpp"
+#include "haylen/ui/Navigation.hpp"
+#include "haylen/ui/NavigationStack.hpp"
 #include "haylen/ui/input/GestureArena.hpp"
 #include "haylen/ui/input/InputContext.hpp"
 #include "haylen/ui/input/PointerState.hpp"
 #include "haylen/ui/layers/GuiLayer.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
+#include "support/RecordingScreen.hpp"
 #include "support/UiFixture.hpp"
 
 namespace haylen::ui {
@@ -394,6 +397,27 @@ TEST_F(GuiLayerTest, ASliderKeepsTheDragOfTheMouseWhileAnotherButtonPresses) {
     gui->set("volume", {{"value", 25}});
     frames();
     EXPECT_EQ(gui->getProperties("volume")->at("value").get<double>(), 25.0);
+}
+
+// A screen in the area of a node inside a scroll shows and takes the pointer only where the scroll shows that area, so what lies past the scroll gets its own presses.
+TEST_F(GuiLayerTest, CutsAScreenToWhatAScrollShowsOfItsArea) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "gap": 0, "children": [
+        {"kind": "scroll", "id": "page", "height": 200, "children": [{"kind": "column", "gap": 0, "children": [{"kind": "stack", "id": "area", "height": 400}, {"kind": "spacer", "height": 400}]}]},
+        {"kind": "button", "id": "after", "text": "After", "height": 100, "align": "stretch"}
+    ]})");
+    // clang-format on
+    std::vector<std::string> log;
+    const auto screen = std::make_shared<test::RecordingScreen>(getUi(), "inside", log, R"({"kind": "button", "id": "inside", "text": "Inside", "height": 400, "align": "stretch"})");
+    const std::shared_ptr<NavigationStack> stack = getUi().getNavigation().createStack({.gui = gui, .node = "area"}, screen);
+    frames(3);
+
+    const math::Rect2D page = getBounds(*gui, "page");
+    click({page.getCenter().x, page.y + 20.0F});
+    EXPECT_EQ(findLastEvent("click").id, "inside");
+
+    click(getBounds(*gui, "after").getCenter());
+    EXPECT_EQ(findLastEvent("click").id, "after");
 }
 
 // The mouse tells the nodes it reaches that it entered them and the nodes it left that it left, from the node that holds both, which hears nothing.

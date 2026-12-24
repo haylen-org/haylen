@@ -170,6 +170,34 @@ std::optional<math::Rect2D> GuiHost::findArea(const Mounted& entry) const {
     return node->getUnliftedBounds();
 }
 
+// The clips of the GUI of the region come from what it drew, which the keyboard lift moved, while the area of a region leaves the lift out.
+std::optional<math::Rect2D> GuiHost::findAreaClip(const Mounted& entry) const {
+    const std::shared_ptr<Gui> host = entry.gui->getPlacement() == Placement::Region ? entry.host.lock() : nullptr;
+    const Component* node = host ? host->find(entry.hostNode) : nullptr;
+    const auto found = std::ranges::find(guis, host, [](const std::shared_ptr<Mounted>& mounted) { return mounted->gui; });
+    if (node == nullptr || found == guis.end()) {
+        return std::nullopt;
+    }
+
+    std::optional<math::Rect2D> clip = findAreaClip(**found);
+    const DisplayList& drawn = host->getDisplayList();
+    for (const DisplayList::Entry& listed : drawn.getEntries()) {
+        if (listed.node != node->getHandle() || listed.part != 0) {
+            continue;
+        }
+
+        const math::Rect2D shown = drawn.getShownRect(listed);
+        if (shown != listed.rect) {
+            const math::Rect2D resting = shown.translated(node->getUnliftedBounds().getMin() - listed.rect.getMin());
+            clip = clip ? clip->intersection(resting) : resting;
+        }
+
+        break;
+    }
+
+    return clip;
+}
+
 // Collections bind their cells and run their binders before anything draws, where Lua may run. A binder may unmount other GUIs, so the pass walks a copy and skips GUIs that are gone.
 void GuiHost::prepareGuis() {
     preparing.clear();
@@ -237,11 +265,16 @@ void GuiHost::drawGui(const Mounted& entry, bool inert) {
         return;
     }
 
-    // A screen moves across the width of its area and down by the room under the top of its area, and it draws cut to its area while it moves or scales.
+    // A screen moves across the width of its area and down by the room under the top of its area, and it draws cut to its area while it moves or scales, and to what the areas that scroll around its region show of it.
     const math::Rect2D display = backend.getDisplayRect();
     const Transform pose = look.pose(area->width, display.getBottom() - area->y, context.isRightToLeft());
     const bool moved = pose.offset != math::Vec2{} || pose.scale != math::Vec2{1.0F, 1.0F};
-    drawScreenGui(entry, look, *area, pose, moved ? std::optional(*area) : std::nullopt, backend.getKeyboardOffset(), inert);
+    std::optional<math::Rect2D> clip = findAreaClip(entry);
+    if (moved) {
+        clip = clip ? clip->intersection(*area) : *area;
+    }
+
+    drawScreenGui(entry, look, *area, pose, clip, backend.getKeyboardOffset(), inert);
 }
 
 // An anchored GUI draws at the size it measures where its anchor put it in this frame, scaled around its pivot, faded by its spot and cut to the area of its viewer, with the arrow toward its point while it slides along the edge of the safe area, and nothing, its leader and its arrow included, while it or its anchor hides.

@@ -164,6 +164,9 @@ class GuiHost final {
     void drawSafeArea();
     void drawSafeAreaLabel(Painter& painter, const math::Rect2D& display, const math::Rect2D& safe, math::Color color);
     [[nodiscard]] std::optional<math::Rect2D> findArea(const Mounted& entry) const;
+
+    // The part of the area of a GUI of a region that shows, when an area that scrolls around the node of its region, or around a region further out, cuts it, or nothing for an area that shows whole.
+    [[nodiscard]] std::optional<math::Rect2D> findAreaClip(const Mounted& entry) const;
     [[nodiscard]] math::Rect2D getMessageArea() const;
 
     Context& context;
