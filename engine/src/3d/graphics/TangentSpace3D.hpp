@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <vector>
 
 #include "haylen/math/Vec3.hpp"
@@ -17,6 +18,9 @@ class TangentSpace3D final {
     [[nodiscard]] static std::vector<math::Vec4> compute(const MeshData3D& mesh);
 
   private:
+    // The tangent that MikkTSpace starts every corner with, which stays where no triangle gives a direction.
+    static constexpr math::Vec4 kStart{1.0F, 0.0F, 0.0F, -1.0F};
+
     // What the callbacks of MikkTSpace read and write through its context.
     struct Work {
         const MeshData3D* mesh = nullptr;
@@ -29,6 +33,9 @@ class TangentSpace3D final {
     static void getPosition(const SMikkTSpaceContext* context, float* position, int face, int corner);
     static void getNormal(const SMikkTSpaceContext* context, float* normal, int face, int corner);
     static void getUv(const SMikkTSpaceContext* context, float* uv, int face, int corner);
+    // Whether a triangle covers an area of the texture, below which MikkTSpace takes no direction from it.
+    [[nodiscard]] static bool hasTextureArea(const MeshData3D& mesh, std::size_t face);
+    [[nodiscard]] static math::Vec3 turnAcross(math::Vec3 tangent, math::Vec3 normal) noexcept;
     [[nodiscard]] static math::Vec3 findAcross(math::Vec3 normal) noexcept;
     static void setTangent(const SMikkTSpaceContext* context, const float* tangent, float sign, int face, int corner);
 };

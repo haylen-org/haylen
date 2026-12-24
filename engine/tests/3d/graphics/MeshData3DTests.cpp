@@ -137,7 +137,7 @@ TEST_F(MeshData3DTest, ComputesTangentsInTheConventionOfNormalMaps) {
     EXPECT_THROW(bare.generateTangents(), std::invalid_argument);
 }
 
-// A part of a model that takes one texel for all its triangles has no direction in the texture, and a tangent of length 0 would turn its lighting into numbers that are not finite.
+// A part of a model that takes one texel for all its triangles has no direction in the texture, and a tangent of length 0 would turn its lighting into numbers that are not finite, while one that leans along the normal would skew it.
 TEST_F(MeshData3DTest, GivesTrianglesWithoutAnAreaInTheTextureTangentsAcrossTheirNormals) {
     for (const math::Vec3 normal : {math::Vec3{0.0F, 0.0F, 1.0F}, math::Vec3{1.0F, 0.0F, 0.0F}, math::Vec3{0.6F, 0.0F, -0.8F}}) {
         MeshData3D mesh = square();

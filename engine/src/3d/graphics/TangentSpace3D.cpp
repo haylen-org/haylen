@@ -3,9 +3,12 @@
 #include <mikktspace.h>
 
 #include <cmath>
+#include <cstddef>
+#include <limits>
 #include <new>
 
 #include "haylen/3d/graphics/MeshData3D.hpp"
+#include "haylen/math/Vec2.hpp"
 
 namespace haylen::graphics3d {
 
@@ -26,17 +29,36 @@ std::vector<math::Vec4> TangentSpace3D::compute(const MeshData3D& mesh) {
         throw std::bad_alloc();
     }
 
-    // A tangent of length 0 or along the normal spans no plane for a normal map.
+    // MikkTSpace leaves its start value, or a tangent of length 0, to a corner without a direction in the texture, while a normal map needs a tangent across the normal.
     for (std::size_t corner = 0; corner < tangents.size(); ++corner) {
         const math::Vec3 normal = mesh.normals[mesh.getCorner(corner)];
-        const math::Vec3 tangent{tangents[corner].x, tangents[corner].y, tangents[corner].z};
-        if (tangent.isZero() || math::Vec3::cross(tangent, normal).getLengthSquared() < 1e-6F * normal.getLengthSquared()) {
-            const math::Vec3 across = findAcross(normal);
-            tangents[corner] = {across.x, across.y, across.z, 1.0F};
-        }
+        math::Vec4& tangent = tangents[corner];
+        const math::Vec3 direction{tangent.x, tangent.y, tangent.z};
+        const math::Vec3 across = turnAcross(direction, normal);
+        const bool undirected = direction.isZero() || (tangent == kStart && !hasTextureArea(mesh, corner / 3));
+        tangent = {across.x, across.y, across.z, undirected ? 1.0F : tangent.w};
     }
 
     return tangents;
+}
+
+bool TangentSpace3D::hasTextureArea(const MeshData3D& mesh, std::size_t face) {
+    const math::Vec2 origin = mesh.uv0[mesh.getCorner(face * 3)];
+    const math::Vec2 first = mesh.uv0[mesh.getCorner(face * 3 + 1)] - origin;
+    const math::Vec2 second = mesh.uv0[mesh.getCorner(face * 3 + 2)] - origin;
+    return std::abs(first.x * second.y - first.y * second.x) > std::numeric_limits<float>::min();
+}
+
+// A tangent that lies across the normal stays as it is, and any other one turns into the plane across the normal by the shortest way.
+math::Vec3 TangentSpace3D::turnAcross(math::Vec3 tangent, math::Vec3 normal) noexcept {
+    const float size = normal.getLengthSquared();
+    const float along = math::Vec3::dot(tangent, normal);
+    if (!tangent.isZero() && along * along <= 1e-6F * size) {
+        return tangent;
+    }
+
+    const math::Vec3 turned = size > 0.0F ? tangent - normal * (along / size) : tangent;
+    return turned.getLengthSquared() < 1e-6F ? findAcross(normal) : turned.getNormalized();
 }
 
 // The axis of the world farthest from the normal gives the most exact vector across it.
