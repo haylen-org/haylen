@@ -127,7 +127,7 @@ class Animator2D final {
         return component;
     }
 
-    // The skeleton whose clips the animator plays, which many animators share. A new skeleton gives the animator a new pose at its rest and starts its clip and the clips of its layers again, and null takes the pose away. Throws `core::ContractError` with `HAYLEN_RESULT_NOT_FOUND` for a skeleton whose clips key a track that no plugin added, and `std::invalid_argument` for a skeleton that lacks a bone that the mask of a layer names.
+    // The skeleton whose clips the animator plays, which many animators share. A new skeleton gives the animator a new pose at its rest and starts its clip and the clips of its layers again, and null takes the pose away. Throws `core::ContractError` with `HAYLEN_RESULT_NOT_FOUND` for a skeleton whose clips key a track that no plugin added, and `std::invalid_argument` for a skeleton that lacks a bone that the mask of a layer names or whose clip ends before the time that the animator was given.
     [[nodiscard]] const std::shared_ptr<const Skeleton2D>& getSkeleton() const;
     void setSkeleton(std::shared_ptr<const Skeleton2D> value);
 

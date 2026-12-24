@@ -479,8 +479,13 @@ void AnimatorComponent2D::Entry::crossFade(std::string name, const animation::St
     playback.startFade(std::move(leaving), fade);
 }
 
-// The tracks with their rests and the masks of the layers are found and the modifiers bind before anything changes, so a skeleton that keys a track that no plugin added or lacks a bone that a mask or a modifier names leaves the animator as it was.
+// The time that the clip starts at, the tracks with their rests and the masks of the layers are checked and the modifiers bind before anything changes, so a skeleton whose clip ends before that time, that keys a track that no plugin added or that lacks a bone that a mask or a modifier names leaves the animator as it was.
 void AnimatorComponent2D::Entry::setSkeleton(std::shared_ptr<const Skeleton2D> value) {
+    const Clip2D* const named = value ? value->findClip(clip) : nullptr;
+    if (named != nullptr && options.time && *options.time > named->duration) {
+        throw std::invalid_argument(std::format("The time {} lies outside the clip \"{}\", which lasts {} seconds.", *options.time, clip, named->duration));
+    }
+
     std::vector<animation::AnimationPlugin::Track> found;
     if (value) {
         for (const Skeleton2D::Channel& channel : value->getChannels()) {

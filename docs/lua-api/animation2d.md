@@ -858,7 +858,7 @@ An `Animator2D` is the handle of the `animator2d` component of a 2D node, which 
 | `loop` | string | read and write | `'loop'`, `'once'` or `'pingPong'`. |
 | `finished` | boolean | read | Whether a clip of `'once'` reached the end it plays toward. |
 | `elapsed` | number | read | The seconds of the clip that played since it started, as `ClipPlayer2D` counts them, or 0 while no clip plays. |
-| `skeleton` | Skeleton2D or nil | read and write | The skeleton whose clips it plays, which many animators share. A new skeleton gives the animator a new pose at its rest and starts its clip and layers again, and nil takes the pose away. A skeleton whose clips key a track that no plugin added raises `No animation track is named "<name>". Add the plugin that provides it to the app.`. |
+| `skeleton` | Skeleton2D or nil | read and write | The skeleton whose clips it plays, which many animators share. A new skeleton gives the animator a new pose at its rest and starts its clip and layers again, and nil takes the pose away. A skeleton whose clip ends before the `time` that the animator was given raises the error of `time` and changes nothing. A skeleton whose clips key a track that no plugin added raises `No animation track is named "<name>". Add the plugin that provides it to the app.`. |
 | `pose` | Pose2D or nil | read | The pose it plays on, as of the last update, or nil without a skeleton. Its skin, attachments, colors and targets of inverse kinematics are the app's to set. |
 | `layers` | list of strings | read | The names of the [layers](#animatoraddlayername-options), from the lowest to the highest. |
 | `modifiers` | list of strings | read | The names of the [skeleton modifiers](#animatoraddmodifiername-description-options), in the order they run. |

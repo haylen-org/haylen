@@ -584,6 +584,14 @@ TEST_F(Animator2DTest, RefusesWhatItCannotPlay) {
     EXPECT_THROW(static_cast<void>(tree->add({}).addComponent(plugin().getAnimatorType(), {{"time", -1.0F}})), std::invalid_argument);
     animator.setClip("wave");
     EXPECT_THROW(animator.setTime(2.0F), std::invalid_argument);
+
+    // A saved time past the end of the clip leaves the animator without the skeleton, whole for another time.
+    Animator2D loaded = addAnimator(tree->add({.name = "Loaded"}), {{"clip", "wave"}, {"time", 5.0F}});
+    EXPECT_THROW(loaded.setSkeleton(hero()), std::invalid_argument);
+    EXPECT_EQ(loaded.getSkeleton(), nullptr);
+    loaded.setTime(0.5F);
+    loaded.setSkeleton(hero());
+    EXPECT_FLOAT_EQ(loaded.getTime(), 0.5F);
 }
 
 // A track of a plugin receives the value of its target that the clips and the layers of an animator mixed over its rest, once in every update, and a blend node of a plugin sets the weights of the layers it blends from the parameter of the animator, without allocating.
