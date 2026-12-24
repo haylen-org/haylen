@@ -84,6 +84,12 @@ class SiteServerTest:
         beyond, _ = SiteServerTest.get(site, {"Range": "bytes=5000-"})
         assert beyond.status == 416
 
+    @pytest.mark.parametrize(("host", "shown"), [("0.0.0.0", "127.0.0.1"), ("127.0.0.1", "127.0.0.1"), ("::1", "[::1]")])
+    def test_the_address_of_the_site_opens_in_a_browser_of_this_machine(self, tmp_path, host, shown):
+        server = SiteServer(tmp_path, host, 0)
+        assert server.url == f"http://{shown}:{server.port}/"
+        server.close()
+
     def test_a_page_that_reloads_while_it_downloads_prints_no_failure(self, tmp_path, monkeypatch, capfd):
         (tmp_path / "haylen.wasm").write_bytes(bytes(16 * 1024 * 1024))
         server = SiteServer(tmp_path, "127.0.0.1", 0)

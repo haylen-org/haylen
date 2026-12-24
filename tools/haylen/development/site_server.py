@@ -6,9 +6,11 @@ from collections.abc import Mapping
 from pathlib import Path
 
 from haylen.core.errors.development_error import DevelopmentError
+from haylen.development.development_address import DevelopmentAddress
 from haylen.development.development_server import DevelopmentServer
 from haylen.development.local_server import LocalServer
 from haylen.development.web_handler import WebHandler
+from haylen.model.launch_request import LaunchRequest
 from haylen.model.web_site_files import WebSiteFiles
 
 
@@ -64,7 +66,9 @@ class SiteServer:
 
     @property
     def url(self) -> str:
-        return f"http://{self.host}:{self.port}/"
+        """The address at which this machine opens the site. A server that listens on every address opens at the loopback address, which browsers trust, since a page at `0.0.0.0` gets no WebGPU and no sound."""
+        host = DevelopmentAddress.LOOPBACK if self.host == DevelopmentAddress.EVERY_ADDRESS else self.host
+        return f"http://{LaunchRequest.authority(host, self.port)}/"
 
     def serve(self) -> None:
         """Serves until Ctrl+C or a call of `shutdown` from another thread stops the server."""
