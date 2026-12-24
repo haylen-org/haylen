@@ -154,7 +154,7 @@ void haylen_lay_clouds(vec3 direction, inout vec3 light, inout float through) {
             continue;
         }
 
-        // Clouds smaller than a few pixels show as their mean: the share of the sky that they cover at their mean thickness.
+        // Clouds smaller than a few pixels show as their mean: the share of the sky that they cover at their mean thickness. What each cloud hides passes into that mean, so the open sky between them stays open on the way.
         float widest = max(length(across[layer]), length(down[layer])) * cloud_eye.z;
         float narrowest = min(length(across[layer]), length(down[layer])) * cloud_eye.z;
         float blurred = smoothstep(3.0, 6.0, log2(max(max(narrowest, widest * 0.125), 1e-3)));
@@ -162,11 +162,11 @@ void haylen_lay_clouds(vec3 direction, inout vec3 light, inout float through) {
 
         float shape = haylen_cloud_shape(place[layer], across[layer], down[layer], farther);
         float puffs = textureGrad(sampler2D(cloud_tile, cloud_tile_sampler), place[layer] * kCloudPuffs, across[layer] * kCloudPuffs, down[layer] * kCloudPuffs).g;
-        float thickness = mix(haylen_cloud_thickness(shape, puffs, cloud_shape[layer].x), cloud_shape[layer].z, blurred);
-        float covers = mix(1.0, cloud_shape[layer].x, blurred);
-
         float slant = max(abs(haylen_air_climb(air, eye, direction.y, meters[layer], height)), 0.1);
-        float hidden = covers * (1.0 - exp(-cloud_shape[layer].y * thickness / slant)) * clamp(abs(height - eye) / kCloudPassage, 0.0, 1.0);
+        float deep = cloud_shape[layer].y / slant;
+        float apart = 1.0 - exp(-deep * haylen_cloud_thickness(shape, puffs, cloud_shape[layer].x));
+        float even = cloud_shape[layer].x * (1.0 - exp(-deep * cloud_shape[layer].z));
+        float hidden = mix(apart, even, blurred) * clamp(abs(height - eye) / kCloudPassage, 0.0, 1.0);
         hidden *= mix(1.0, smoothstep(kCloudNear, kCloudFar, meters[layer]), cloud_color[layer].w);
         if (hidden <= 0.0) {
             continue;
