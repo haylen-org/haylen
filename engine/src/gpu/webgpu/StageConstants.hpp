@@ -20,7 +20,7 @@ class StageConstants final {
     StageConstants(const StageConstants&) = delete;
     StageConstants& operator=(const StageConstants&) = delete;
 
-    // The ids of the overrides that the WGSL text of a module declares, as bits, which the shader compiler writes as "@id(<id>) override".
+    // The ids of the overrides that the WGSL text of a module declares, as bits, which the shader compiler writes as `@id(<id>) override`.
     [[nodiscard]] static std::uint64_t findOverrides(std::string_view code) noexcept;
 
     void set(std::uint64_t constants) noexcept;

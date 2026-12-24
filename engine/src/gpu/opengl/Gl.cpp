@@ -7,7 +7,7 @@
 #include <emscripten/emscripten.h>
 #include <webgl/webgl2.h>
 
-// The browser offers the views of a framebuffer through the extension "OVR_multiview2" of WebGL2, which Emscripten neither lists nor binds, so the device turns it on and attaches through it itself.
+// The browser offers the views of a framebuffer through the extension `OVR_multiview2` of WebGL2, which Emscripten neither lists nor binds, so the device turns it on and attaches through it itself.
 // clang-format off
 EM_JS(int, haylen_js_enables_webgl_multiview, (), {
     const context = GL.currentContext.GLctx;
