@@ -122,8 +122,11 @@ class Octree final {
     // Returns the box of the items of a node and of the contents of its children.
     [[nodiscard]] math::Box3D measure(std::int32_t node) const noexcept;
 
-    // Measures the content of a node again, and of its ancestors while their contents change.
-    void refit(std::int32_t node);
+    // Fits the contents of a node and of its ancestors to an item whose bounds went from `left` to `entered`, where `kNothing` stands for an item that came or went.
+    void refit(std::int32_t node, const math::Box3D& left, const math::Box3D& entered);
+
+    // Tells whether an item that went from `left` to `entered` held a face of the content that it holds no longer, so only the other items tell where that face lies now.
+    [[nodiscard]] static bool losesFace(const math::Box3D& content, const math::Box3D& left, const math::Box3D& entered) noexcept;
 
     // Folds the children of a node back into it, and then its ancestors, while their subtrees hold few enough entries.
     void collapse(std::int32_t node);

@@ -48,7 +48,7 @@ void Octree::insert(std::uint64_t id, const math::Box3D& bounds) {
     }
 
     place(node, {.bounds = bounds, .id = id});
-    refit(node);
+    refit(node, kNothing, bounds);
 
     const Node& target = at(node);
     if (target.firstChild < 0 && target.items.size() > settings.maxEntries && target.depth < settings.maxDepth) {
@@ -86,16 +86,29 @@ math::Box3D Octree::measure(std::int32_t node) const noexcept {
     return box;
 }
 
-// A content that keeps its box leaves the boxes of the ancestors as they are.
-void Octree::refit(std::int32_t node) {
+// A node measures its items again only for a face that the item left behind, so items that move inside the content of a crowded node, such as the root, cost no walk through all of them. A content that keeps its box leaves the boxes of the ancestors as they are.
+void Octree::refit(std::int32_t node, const math::Box3D& left, const math::Box3D& entered) {
+    math::Box3D before = left;
+    math::Box3D after = entered;
     for (std::int32_t current = node; current >= 0; current = at(current).parent) {
-        const math::Box3D box = measure(current);
-        if (box == at(current).content) {
+        const math::Box3D content = at(current).content;
+        const math::Box3D box = losesFace(content, before, after) ? measure(current) : content.merged(after);
+        if (box == content) {
             return;
         }
 
         at(current).content = box;
+        before = content;
+        after = box;
     }
+}
+
+bool Octree::losesFace(const math::Box3D& content, const math::Box3D& left, const math::Box3D& entered) noexcept {
+    const auto losesLow = [](float edge, float from, float to) { return from == edge && to > edge; };
+    const auto losesHigh = [](float edge, float from, float to) { return from == edge && to < edge; };
+    const bool low = losesLow(content.min.x, left.min.x, entered.min.x) || losesLow(content.min.y, left.min.y, entered.min.y) || losesLow(content.min.z, left.min.z, entered.min.z);
+    const bool high = losesHigh(content.max.x, left.max.x, entered.max.x) || losesHigh(content.max.y, left.max.y, entered.max.y) || losesHigh(content.max.z, left.max.z, entered.max.z);
+    return low || high;
 }
 
 void Octree::split(std::int32_t node) {
@@ -213,8 +226,9 @@ void Octree::set(std::uint64_t id, const math::Box3D& bounds) {
         const Entry entry = existing->second;
         const bool fits = entry.node == 0 || at(entry.node).reach.contains(bounds);
         if (fits && childFor(entry.node, bounds) < 0) {
-            at(entry.node).items[entry.slot].bounds = bounds;
-            refit(entry.node);
+            math::Box3D& stored = at(entry.node).items[entry.slot].bounds;
+            const math::Box3D before = std::exchange(stored, bounds);
+            refit(entry.node, before, bounds);
             return;
         }
 
@@ -242,9 +256,10 @@ bool Octree::remove(std::uint64_t id) {
     }
 
     const std::int32_t node = entry->second.node;
+    const math::Box3D bounds = at(node).items[entry->second.slot].bounds;
     takeOut(node, entry->second.slot);
     entries.erase(id);
-    refit(node);
+    refit(node, bounds, kNothing);
     collapse(at(node).firstChild >= 0 ? node : at(node).parent);
     return true;
 }
