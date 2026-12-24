@@ -7,7 +7,9 @@
 
 #include "3d/gltf/Quantizer.hpp"
 #include "haylen/3d/animation/SkinWeights3D.hpp"
+#include "haylen/3d/gltf/AnimationPointer.hpp"
 #include "haylen/3d/gltf/Material.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
 
 namespace haylen::graphics3d {
@@ -110,14 +112,20 @@ void ModelMeshes3D::addAttribute(gltf::Mesh::Primitive& primitive, const Attribu
 void ModelMeshes3D::addCoordinates(gltf::Mesh::Primitive& primitive, std::size_t material) {
     std::size_t sets = data.has(MeshData3D::Semantic::Uv1) ? 2 : data.has(MeshData3D::Semantic::Uv0) ? 1 : 0;
     const gltf::Material& read = plan.document.materials[material];
-    for (const std::optional<gltf::Material::TextureInfo>* texture : {&read.baseColorTexture, &read.metallicRoughnessTexture, &read.normalTexture, &read.occlusionTexture, &read.emissiveTexture}) {
-        if (texture->has_value()) {
-            sets = std::max<std::size_t>(sets, (*texture)->texCoord + 1);
+    const auto count = [&sets](const gltf::Material::TextureInfo& texture) { sets = std::max<std::size_t>(sets, texture.texCoord + 1); };
+    for (const gltf::AnimationPointer::Texture slot : core::EnumNames<gltf::AnimationPointer::Texture>::values()) {
+        if (const gltf::Material::TextureInfo* texture = gltf::AnimationPointer::getTexture(read, slot)) {
+            count(*texture);
         }
     }
 
     if (read.lightMap) {
-        sets = std::max<std::size_t>(sets, read.lightMap->texture.texCoord + 1);
+        count(read.lightMap->texture);
+        for (const std::optional<gltf::Material::TextureInfo>* texture : {&read.lightMap->directionTexture, &read.lightMap->shadowMaskTexture}) {
+            if (texture->has_value()) {
+                count(**texture);
+            }
+        }
     }
 
     constexpr std::array<MeshData3D::Semantic, 2> kSets{MeshData3D::Semantic::Uv0, MeshData3D::Semantic::Uv1};

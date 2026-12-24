@@ -25,6 +25,7 @@
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/Copies3D.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
+#include "haylen/3d/graphics/MapTexture3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
@@ -41,6 +42,7 @@
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/ImageDecoders.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Mat4.hpp"
@@ -326,6 +328,27 @@ TEST_F(ModelExport3DTest, KeepsTheCopiesThatAreSquashedFlat) {
     graphics().setBatch(batch, copies);
     const Placed copy = writeAndPlace(source);
     expectSame(copy.root.getChildren().at(0), source.root);
+}
+
+// A mesh without texture coordinates shows the first texel of every map, and its file holds the coordinates that glTF asks for, so it opens again.
+TEST_F(ModelExport3DTest, OpensTheFileOfAMeshThatLacksTheCoordinatesOfItsMaps) {
+    graphics::Device& device = app.engine().getGraphics();
+    const Placed source = placeFile("instancing.glb");
+    const nodes3d::Node3D single = source.root.find("Single");
+    ASSERT_TRUE(single.isValid());
+
+    const graphics::Image coat(1, 1, std::vector<std::uint8_t>(4, 255));
+    const std::array<const graphics::Image*, 1> layers{&coat};
+    Material3D::Options options;
+    options.mapTexture = MapTexture3D::create(device, layers);
+    options.clearcoat = 1.0F;
+    options.clearcoatMap.layer = 0;
+    MeshData3D triangle;
+    triangle.positions = {{0.0F, 0.0F, 0.0F}, {1.0F, 0.0F, 0.0F}, {0.0F, 1.0F, 0.0F}};
+    graphics().setMesh(single.findComponent(graphics().getMeshType()), Mesh3D::create(device, triangle, {.keepData = true}), {Material3D::create(options)});
+
+    const gltf::Document document = write({.world = source.world, .root = single});
+    EXPECT_TRUE(document.meshes.at(0).primitives.at(0).findAttribute("TEXCOORD_0"));
 }
 
 // The mesh of a file keeps its triangles, its levels of detail and the options and images of its material, whatever files hold the images.
