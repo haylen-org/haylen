@@ -128,6 +128,15 @@ std::optional<XrSystemId> Instance::findSystem() const {
     return system;
 }
 
+std::vector<XrEnvironmentBlendMode> Instance::listBlendModes(XrSystemId system) const {
+    std::uint32_t count = 0;
+    gpu::openxr::Results::check(xrEnumerateEnvironmentBlendModes(instance.get(), system, kViews, 0, &count, nullptr), "list the blend modes of its headset");
+    std::vector<XrEnvironmentBlendMode> modes(count);
+    gpu::openxr::Results::check(xrEnumerateEnvironmentBlendModes(instance.get(), system, kViews, count, &count, modes.data()), "list the blend modes of its headset");
+    std::erase_if(modes, [](XrEnvironmentBlendMode mode) { return !Conversions::toBlendMode(mode).has_value(); });
+    return modes;
+}
+
 std::string Instance::toText(XrPath path) const {
     std::uint32_t length = 0;
     gpu::openxr::Results::check(xrPathToString(instance.get(), path, 0, &length, nullptr), "read a path");

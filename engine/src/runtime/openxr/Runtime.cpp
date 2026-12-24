@@ -1,5 +1,6 @@
 #include "runtime/openxr/Runtime.hpp"
 
+#include <algorithm>
 #include <exception>
 #include <vector>
 
@@ -121,6 +122,10 @@ std::optional<std::string> Runtime::findRefusal(haylen::xr::RuntimeClient::Mode 
         return "No headset is connected to the OpenXR runtime \"" + reached->getRuntimeName() + "\". Connect the headset and ask again.";
     }
 
+    if (mode == haylen::xr::RuntimeClient::Mode::ImmersiveAr && !mixesWorld(*reached, *found)) {
+        return "The headset of the OpenXR runtime \"" + reached->getRuntimeName() + "\" shows no world through its views, so it runs only the mode \"immersiveVr\".";
+    }
+
     if (startsAsPanel() && !Container::isOffered(*reached, *found)) {
         return "The OpenXR runtime \"" + reached->getRuntimeName() + "\" shows no immersive view beside the panel of the app, which needs its spatial containers. Set \"platforms.android.xrStart\" of \"haylen.json\" to \"immersive\" to start the app immersive on this headset.";
     }
@@ -158,6 +163,11 @@ haylen::xr::SessionClient Runtime::open(const haylen::xr::RuntimeClient::Request
     session = std::make_unique<Session>(*this, start, request, std::move(callback), tracking);
     listen();
     return session->getClient();
+}
+
+bool Runtime::mixesWorld(const Instance& reached, XrSystemId headset) {
+    const std::vector<XrEnvironmentBlendMode> modes = reached.listBlendModes(headset);
+    return std::ranges::any_of(modes, [](XrEnvironmentBlendMode mode) { return mode != XR_ENVIRONMENT_BLEND_MODE_OPAQUE; });
 }
 
 bool Runtime::startsAsPanel() const {

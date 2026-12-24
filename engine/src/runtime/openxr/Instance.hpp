@@ -40,6 +40,9 @@ class Instance final {
         XR_EXT_HAND_TRACKING_EXTENSION_NAME, XR_FB_DISPLAY_REFRESH_RATE_EXTENSION_NAME, XR_EXT_LOCAL_FLOOR_EXTENSION_NAME, XR_MSFT_UNBOUNDED_REFERENCE_SPACE_EXTENSION_NAME, XR_KHR_COMPOSITION_LAYER_CYLINDER_EXTENSION_NAME, XR_KHR_COMPOSITION_LAYER_EQUIRECT2_EXTENSION_NAME, XR_KHR_COMPOSITION_LAYER_CUBE_EXTENSION_NAME, XR_EXT_FUTURE_EXTENSION_NAME, XR_EXT_SPATIAL_ENTITY_EXTENSION_NAME, XR_EXT_SPATIAL_ANCHOR_EXTENSION_NAME, XR_MSFT_SPATIAL_ANCHOR_EXTENSION_NAME, XR_FB_FOVEATION_EXTENSION_NAME, XR_FB_FOVEATION_CONFIGURATION_EXTENSION_NAME, XR_FB_SWAPCHAIN_UPDATE_STATE_EXTENSION_NAME, XR_EXT_SPATIAL_CONTAINER_EXTENSION_NAME, XR_EXT_SPATIAL_CONTAINER_SELF_RENDERING_EXTENSION_NAME, XR_EXT_RENDER_MODEL_EXTENSION_NAME, XR_EXT_INTERACTION_RENDER_MODEL_EXTENSION_NAME, XR_FB_BODY_TRACKING_EXTENSION_NAME, XR_META_BODY_TRACKING_FULL_BODY_EXTENSION_NAME, XR_BD_BODY_TRACKING_EXTENSION_NAME, XR_HTC_BODY_TRACKING_EXTENSION_NAME, XR_ANDROID_FACE_TRACKING_EXTENSION_NAME, XR_FB_FACE_TRACKING2_EXTENSION_NAME, XR_BD_FACIAL_SIMULATION_EXTENSION_NAME, XR_HTC_FACIAL_TRACKING_EXTENSION_NAME,
     };
 
+    // The views of every session, one for each eye.
+    static constexpr XrViewConfigurationType kViews = XR_VIEW_CONFIGURATION_TYPE_PRIMARY_STEREO;
+
     // Makes the instance with the extensions of the graphics APIs that the runtime offers, and those that the bindings of the graphics APIs read where the runtime offers them, such as the foveation of the swapchains of one API. Throws `std::runtime_error` with a sentence for a machine without an active runtime, a runtime that offers none of the graphics extensions or a runtime that refuses the instance.
     Instance(const Platform& platform, const App& app, std::span<const char* const> graphics, std::span<const char* const> graphicsOptional);
 
@@ -60,6 +63,9 @@ class Instance final {
 
     // The system of the headset that the runtime shows, or nothing while no headset is connected. Throws `std::runtime_error` for any other failure of the runtime.
     [[nodiscard]] std::optional<XrSystemId> findSystem() const;
+
+    // The ways that the headset mixes the views with the world, in the order that the runtime prefers, without those that the engine does not know.
+    [[nodiscard]] std::vector<XrEnvironmentBlendMode> listBlendModes(XrSystemId system) const;
 
     // What the system says of one of its extensions, such as whether it tracks the hands of the person, through the struct that the extension chains to the properties of the system.
     template <typename T> [[nodiscard]] T readProperties(XrSystemId system, XrStructureType type) const {

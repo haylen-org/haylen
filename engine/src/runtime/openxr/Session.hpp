@@ -185,9 +185,6 @@ class Session final : public haylen::xr::SessionProvider {
         std::uint32_t layer = 0;
     };
 
-    // The view configuration of a headset, one view for each eye.
-    static constexpr XrViewConfigurationType kViews = XR_VIEW_CONFIGURATION_TYPE_PRIMARY_STEREO;
-
     // The formats that the views draw in, the first one that the runtime offers.
     static constexpr std::array<gpu::Device::PixelFormat, 2> kFormats{gpu::Device::PixelFormat::Rgba8Srgb, gpu::Device::PixelFormat::Rgba16Float};
 

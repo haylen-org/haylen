@@ -65,6 +65,7 @@ class Runtime final : public haylen::xr::RuntimeProvider {
   private:
     [[nodiscard]] Instance* reach();
     [[nodiscard]] std::optional<std::string> findRefusal(haylen::xr::RuntimeClient::Mode mode);
+    [[nodiscard]] static bool mixesWorld(const Instance& reached, XrSystemId headset);
     [[nodiscard]] bool startsAsPanel() const;
     [[nodiscard]] Session* findSession(XrSpatialContainerEXT container) const noexcept;
     void listen();

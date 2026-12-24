@@ -55,7 +55,7 @@ Session::Session(Runtime& owner, const Start& start, const haylen::xr::RuntimeCl
     }
 
     if (start.panel) {
-        container = std::make_unique<Container>(instance, session.get(), kViews);
+        container = std::make_unique<Container>(instance, session.get(), Instance::kViews);
     }
 }
 
@@ -151,11 +151,7 @@ void Session::dropPerson() noexcept {
 
 // A session of `immersiveAr` shows the world through the views, so it starts in a blend mode that mixes them with it, and a session of `immersiveVr` covers the world where the headset can.
 void Session::readBlendModes(haylen::xr::RuntimeClient::Mode value) {
-    std::uint32_t count = 0;
-    gpu::openxr::Results::check(xrEnumerateEnvironmentBlendModes(instance.get(), system, kViews, 0, &count, nullptr), "list the blend modes of its headset");
-    std::vector<XrEnvironmentBlendMode> offered(count);
-    gpu::openxr::Results::check(xrEnumerateEnvironmentBlendModes(instance.get(), system, kViews, count, &count, offered.data()), "list the blend modes of its headset");
-    std::ranges::copy_if(offered, std::back_inserter(blendModes), [](XrEnvironmentBlendMode offeredMode) { return Conversions::toBlendMode(offeredMode).has_value(); });
+    blendModes = instance.listBlendModes(system);
     if (blendModes.empty()) {
         throw std::runtime_error("The headset of the OpenXR runtime \"" + instance.getRuntimeName() + "\" offers no blend mode that the engine knows.");
     }
@@ -163,10 +159,6 @@ void Session::readBlendModes(haylen::xr::RuntimeClient::Mode value) {
     const bool world = value == haylen::xr::RuntimeClient::Mode::ImmersiveAr;
     const auto mixes = [world](XrEnvironmentBlendMode offeredMode) { return (offeredMode != XR_ENVIRONMENT_BLEND_MODE_OPAQUE) == world; };
     const auto chosen = std::ranges::find_if(blendModes, mixes);
-    if (world && chosen == blendModes.end()) {
-        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The headset of the OpenXR runtime \"" + instance.getRuntimeName() + "\" shows no world through its views, so it runs only the mode \"immersiveVr\".");
-    }
-
     blendMode = chosen == blendModes.end() ? blendModes.front() : *chosen;
 }
 
@@ -175,9 +167,9 @@ void Session::readBlendModes(haylen::xr::RuntimeClient::Mode value) {
 // The swapchains of a graphics API whose foveation comes as maps of density ask for those maps, which the images of the eyes then draw by.
 void Session::makeSwapchains(bool densityMaps, bool multiview) {
     std::uint32_t count = 0;
-    gpu::openxr::Results::check(xrEnumerateViewConfigurationViews(instance.get(), system, kViews, 0, &count, nullptr), "list the views of its headset");
+    gpu::openxr::Results::check(xrEnumerateViewConfigurationViews(instance.get(), system, Instance::kViews, 0, &count, nullptr), "list the views of its headset");
     std::vector<XrViewConfigurationView> configurations(count, XrViewConfigurationView{.type = XR_TYPE_VIEW_CONFIGURATION_VIEW, .next = nullptr, .recommendedImageRectWidth = 0, .maxImageRectWidth = 0, .recommendedImageRectHeight = 0, .maxImageRectHeight = 0, .recommendedSwapchainSampleCount = 0, .maxSwapchainSampleCount = 0});
-    gpu::openxr::Results::check(xrEnumerateViewConfigurationViews(instance.get(), system, kViews, count, &count, configurations.data()), "list the views of its headset");
+    gpu::openxr::Results::check(xrEnumerateViewConfigurationViews(instance.get(), system, Instance::kViews, count, &count, configurations.data()), "list the views of its headset");
 
     std::uint32_t formatCount = 0;
     gpu::openxr::Results::check(xrEnumerateSwapchainFormats(session.get(), 0, &formatCount, nullptr), "list the formats of its swapchains");
@@ -319,7 +311,7 @@ void Session::changeState(XrSessionState value) noexcept {
 }
 
 void Session::begin() {
-    const XrSessionBeginInfo info{.type = XR_TYPE_SESSION_BEGIN_INFO, .next = nullptr, .primaryViewConfigurationType = kViews};
+    const XrSessionBeginInfo info{.type = XR_TYPE_SESSION_BEGIN_INFO, .next = nullptr, .primaryViewConfigurationType = Instance::kViews};
     gpu::openxr::Results::check(xrBeginSession(session.get(), &info), "start the session");
     running = true;
     readBounds();
@@ -530,7 +522,7 @@ void Session::locateViews() {
         return;
     }
 
-    const XrViewLocateInfo info{.type = XR_TYPE_VIEW_LOCATE_INFO, .next = nullptr, .viewConfigurationType = kViews, .displayTime = frame.predictedDisplayTime, .space = findSpace(space)};
+    const XrViewLocateInfo info{.type = XR_TYPE_VIEW_LOCATE_INFO, .next = nullptr, .viewConfigurationType = Instance::kViews, .displayTime = frame.predictedDisplayTime, .space = findSpace(space)};
     XrViewState viewState{.type = XR_TYPE_VIEW_STATE, .next = nullptr, .viewStateFlags = 0};
     std::uint32_t count = 0;
     gpu::openxr::Results::check(xrLocateViews(session.get(), &info, &viewState, static_cast<std::uint32_t>(views.size()), &count, views.data()), "locate the eyes");
