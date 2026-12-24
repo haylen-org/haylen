@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `5f9027403db0ce67a8a87aab37f3eb464ba038593901217ff4070bdf7e1e0b75`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `04e3385fa506851924fc00e47c5f9a947c075b4221090243541b97b30f52e8d0`.
 #pragma once
 
 #include <array>
@@ -6,6 +6,7 @@
 #include <span>
 #include <string_view>
 
+#include "haylen/3d/graphics/EffectImages3DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenGraphics3D.h"
 #include "haylen/core/ContractGuard.hpp"
@@ -279,6 +280,7 @@ class ViewEffect3DClient final {
     // The view that the effect draws for. Images are the ids of `haylen.gpu.NativeInterop`, which `haylen.gpu.GraphicsDevice` takes as its images too, 0 where the view has none, and an image of a view of two eyes is an array of two layers, one for each eye. The lists stay valid until `render` returns.
     struct Frame {
         std::uint64_t view{};
+        EffectImages3DClient images{};
         std::uint64_t frame{};
         std::uint64_t stillFrames{};
         ViewEffect3DClient::Tier tier{};
@@ -307,6 +309,7 @@ class ViewEffect3DClient final {
             result.header.type = HAYLEN_GRAPHICS3D_VIEW_EFFECT3D_FRAME_TYPE;
             result.header.next = value.next;
             result.view = value.view;
+            result.images = value.images.getObject();
             result.frame = value.frame;
             result.stillFrames = value.stillFrames;
             result.tier = static_cast<std::uint32_t>(value.tier);
@@ -336,6 +339,7 @@ class ViewEffect3DClient final {
         [[nodiscard]] static Frame fromC(const HaylenGraphics3DViewEffect3DFrame& value) noexcept {
             Frame result;
             result.view = value.view;
+            result.images = EffectImages3DClient(value.images);
             result.frame = value.frame;
             result.stillFrames = value.stillFrames;
             result.tier = static_cast<ViewEffect3DClient::Tier>(value.tier);

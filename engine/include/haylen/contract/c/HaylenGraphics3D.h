@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `2adc41bfcea14be7cb9f29f9936a9d4a733841fecf1088708f501815fd1f8de1`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `9ad2d54dddef83dbefbd6b259a14ae0b28373943ad097ca6e8dfc7fb54f56976`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -27,6 +27,7 @@ static const uint64_t HAYLEN_GRAPHICS3D_ANTIALIASING3D_NEEDS_TYPE = 0x4BC06B8CFD
 typedef struct HaylenGraphics3DAntialiasing3DFrame {
     HaylenStruct header;
     uint64_t view;
+    HaylenObject images;
     uint64_t frame;
     uint32_t views;
     HaylenVec2 size;
@@ -169,6 +170,39 @@ typedef struct HaylenGraphics3DCameraControl3DInput {
 // The id of the type of `HaylenGraphics3DCameraControl3DInput`, the hash of `haylen.graphics3d.CameraControl3D.Input`.
 static const uint64_t HAYLEN_GRAPHICS3D_CAMERA_CONTROL3D_INPUT_TYPE = 0xFEFF6F6792BEBDAFULL;
 
+// What an image holds.
+typedef struct HaylenGraphics3DEffectImages3DShape {
+    HaylenStruct header;
+    uint32_t width;
+    uint32_t height;
+    uint32_t eyes;
+    uint32_t format;
+} HaylenGraphics3DEffectImages3DShape;
+
+// The id of the type of `HaylenGraphics3DEffectImages3DShape`, the hash of `haylen.graphics3d.EffectImages3D.Shape`.
+static const uint64_t HAYLEN_GRAPHICS3D_EFFECT_IMAGES3D_SHAPE_TYPE = 0x0EE56F9DAD9E83B9ULL;
+
+// An image to draw into.
+typedef struct HaylenGraphics3DEffectImages3DImage {
+    HaylenStruct header;
+    uint64_t image;
+    bool filled;
+} HaylenGraphics3DEffectImages3DImage;
+
+// The id of the type of `HaylenGraphics3DEffectImages3DImage`, the hash of `haylen.graphics3d.EffectImages3D.Image`.
+static const uint64_t HAYLEN_GRAPHICS3D_EFFECT_IMAGES3D_IMAGE_TYPE = 0xAB2ED7CC5CB2CDB1ULL;
+
+// Two images that take turns from frame to frame, as a history needs them.
+typedef struct HaylenGraphics3DEffectImages3DTurns {
+    HaylenStruct header;
+    uint64_t current;
+    uint64_t previous;
+    bool filled;
+} HaylenGraphics3DEffectImages3DTurns;
+
+// The id of the type of `HaylenGraphics3DEffectImages3DTurns`, the hash of `haylen.graphics3d.EffectImages3D.Turns`.
+static const uint64_t HAYLEN_GRAPHICS3D_EFFECT_IMAGES3D_TURNS_TYPE = 0x93632C18A2D51BD8ULL;
+
 // The level of the 3D renderer on a device.
 enum HaylenGraphics3DViewEffect3DTier { HAYLEN_GRAPHICS3D_VIEW_EFFECT3D_TIER_PORTABLE = 0, HAYLEN_GRAPHICS3D_VIEW_EFFECT3D_TIER_MODERN = 1 };
 
@@ -279,6 +313,7 @@ static const uint64_t HAYLEN_GRAPHICS3D_VIEW_EFFECT3D_TILE_TYPE = 0xC33985AE3811
 typedef struct HaylenGraphics3DViewEffect3DFrame {
     HaylenStruct header;
     uint64_t view;
+    HaylenObject images;
     uint64_t frame;
     uint64_t stillFrames;
     uint32_t tier;
@@ -1010,6 +1045,16 @@ typedef struct HaylenGraphics3DCameraControl3DTable {
     // The pointer may be null. A call then does nothing.
     void (*destroy)(void* self, uint64_t control);
 } HaylenGraphics3DCameraControl3DTable;
+
+// The images of its own that an effect or an antialiasing of a plugin draws into for the view of a frame, which the renderer keeps for the view from frame to frame, as it keeps those of the built-in effects. The effect asks for each one in every frame that uses it. An image that it stopped asking for, such as once the camera names the effect no more, leaves after 60 frames of the view, and all of them leave with the view, so an effect holds no image of a view itself. The object stays valid for the call that hands it over alone.
+typedef struct HaylenGraphics3DEffectImages3DTable {
+    // Returns the image of a name in this frame, the same one for every request of the frame. Fails with `invalid` for an empty name, for a size that the device cannot make, for a format that it does not draw into and for a name that the frame already asked for with another shape or through the other function.
+    HaylenResult (*get)(void* self, HaylenString name, const HaylenGraphics3DEffectImages3DShape* shape, HaylenGraphics3DEffectImages3DImage* result, HaylenError* error);
+    // Returns the two images of a name, which change places once in each frame that asks for them. Fails with `invalid` as `get` does.
+    HaylenResult (*getTurns)(void* self, HaylenString name, const HaylenGraphics3DEffectImages3DShape* shape, HaylenGraphics3DEffectImages3DTurns* result, HaylenError* error);
+    // Returns the image of a pair that the frame before of the view drew into, for an effect that shows it again without drawing, such as in a view that holds still. The pair keeps its places until a frame calls `getTurns`. Fails with `invalid` for a name or a shape that `get` refuses.
+    HaylenResult (*getLast)(void* self, HaylenString name, const HaylenGraphics3DEffectImages3DShape* shape, HaylenGraphics3DEffectImages3DImage* result, HaylenError* error);
+} HaylenGraphics3DEffectImages3DTable;
 
 // An effect of the screen that a plugin runs on the surfaces of the 3D views whose cameras name it, before those surfaces light themselves, as the built-in ambient occlusion, contact shadows, reflections and global illumination do. A view draws its opaque and masked surfaces into a depth image and an image of their normals and roughness, and then runs its effects, which write the light of the screen that the lit surfaces read: how much of the light of the sky reaches each pixel, the contact shadows, the reflections and the indirect light. The effect records its work between the passes of the view on the device that `getGraphicsDevice` of `haylen.gpu.Device` hands out, or through the native scopes of `haylen.gpu.NativeInterop`, and both take the images that the frame names by their ids. Every function runs on the frame thread, and a function that fails ends the frame as a draw that fails does.
 typedef struct HaylenGraphics3DViewEffect3DTable {
