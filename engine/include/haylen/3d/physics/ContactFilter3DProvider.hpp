@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `a0796bc16665e806a5b5a43256a52bfc38c3affc955dff9800a388438df652a7`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `e94b466fb6b7657f8dbdb27d56eaec81785d217a31a19598bb09f28abe536f66`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,7 @@
 
 #include "haylen/3d/physics/ContactFilter3DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"

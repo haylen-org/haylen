@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `271771b22a806be0c797a614044b47de5e22ebdecef5b506d1743efc5d3c7e8e`.
+// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `8ef3ffb57fc8f06e3a28f150682a5c008221191239d231317d9b4d42b16e89b4`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -49,7 +50,12 @@ class ConsoleCommandsProvider {
 
   private:
     static HaylenResult addEntry(void* self, HaylenString name, HaylenString help, const HaylenString* parameters, size_t parametersCount, HaylenObject command, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ConsoleCommandsClient::kName, "add", {}}, [&] { *result = static_cast<ConsoleCommandsProvider*>(self)->add(haylen::core::ContractValues::fromC(name), haylen::core::ContractValues::fromC(help), parametersCount == 0 ? std::span<const HaylenString>() : std::span<const HaylenString>(parameters, parametersCount), ConsoleCommandClient(command), owner); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ConsoleCommandsClient::kName, "add", {}}, [&] {
+            haylen::core::ContractArguments::require(command, ConsoleCommandsClient::kName, "add", "command");
+            *result = static_cast<ConsoleCommandsProvider*>(self)->add(haylen::core::ContractValues::fromC(name), haylen::core::ContractValues::fromC(help), parametersCount == 0 ? std::span<const HaylenString>() : std::span<const HaylenString>(parameters, parametersCount), ConsoleCommandClient(command), owner);
+        });
+        // clang-format on
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle command, HaylenError* error) noexcept {

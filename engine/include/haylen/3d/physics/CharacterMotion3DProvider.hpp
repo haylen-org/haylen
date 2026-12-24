@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `03209f0d36e9b7e63855b82109a04674f450754b5ab725b11348b0aff8e630e0`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `8cb42c4a8447cd80e87860ad37e6ae5cac4630fca236bd3607c2c367e69fbc07`.
 #pragma once
 
 #include <cstdint>
@@ -8,6 +8,7 @@
 #include "haylen/3d/physics/CharacterMotion3DClient.hpp"
 #include "haylen/3d/physics/Shape3DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -88,13 +89,19 @@ class CharacterMotion3DProvider {
     }
 
     static HaylenResult setShapeEntry(void* self, HaylenObject shape, bool* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, [&] { *result = static_cast<CharacterMotion3DProvider*>(self)->setShape(Shape3DClient(shape)); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, [&] {
+            haylen::core::ContractArguments::require(shape, CharacterMotion3DClient::kName, "setShape", "shape");
+            *result = static_cast<CharacterMotion3DProvider*>(self)->setShape(Shape3DClient(shape));
+        });
+        // clang-format on
     }
 
     static HaylenResult configureEntry(void* self, const HaylenPhysics3DCharacterMotion3DOptions* options, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Any, CharacterMotion3DClient::kName, "configure", {{options == nullptr ? nullptr : &options->header, HAYLEN_PHYSICS3D_CHARACTER_MOTION3D_OPTIONS_TYPE, "haylen.physics3d.CharacterMotion3D.Options"}}}, [&] {
             haylen::core::ContractChain::requireKnown(options->header.next, static_cast<CharacterMotion3DProvider*>(self)->getKnownChains(), CharacterMotion3DClient::kName, "configure");
+            haylen::core::ContractArguments::require(options->shape, CharacterMotion3DClient::kName, "configure", "options.shape");
             static_cast<CharacterMotion3DProvider*>(self)->configure(CharacterMotion3DClient::Options::fromC(*options));
         });
         // clang-format on

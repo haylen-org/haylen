@@ -383,6 +383,10 @@ TEST_F(TweensTest, EndsATweenWithItsObjectAndRefusesWhatItCannotPlay) {
     lamp.lit = false;
     EXPECT_EQ(resultOf([&] { static_cast<void>(tweens.animate(instanceOf(lamp), "brightness", record(), optionsTo(8.0))); }), HAYLEN_RESULT_STALE);
     EXPECT_EQ(releases, 7);
+
+    // A call without its object never reaches the service, and what it handed over is released all the same.
+    EXPECT_EQ(resultOf([&] { static_cast<void>(tweens.animateTrack(TweenTrackClient(), record(), optionsTo(8.0))); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(releases, 8);
 }
 
 // The service plays the tweens that the engine made whole, such as the tweens of scripts, makes one the only tween of its fields and acts on every tween of a tag, while it refuses a tween of another implementation.

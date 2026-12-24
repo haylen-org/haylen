@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `7e16065dc64159e5024c42785aa76a05f2a946e0d4168819d96c52463512e5f5`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `74828339988691c827e0f99404b2d04b408079664adc489cd1441fda4ca21c1d`.
 #pragma once
 
 #include <cstdint>
@@ -8,6 +8,7 @@
 #include "haylen/3d/graphics/Antialiasing3DClient.hpp"
 #include "haylen/3d/graphics/Antialiasings3DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -49,7 +50,12 @@ class Antialiasings3DProvider {
 
   private:
     static HaylenResult addEntry(void* self, HaylenString name, HaylenObject method, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Antialiasings3DClient::kName, "add", {}}, [&] { *result = static_cast<Antialiasings3DProvider*>(self)->add(haylen::core::ContractValues::fromC(name), Antialiasing3DClient(method), owner); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Antialiasings3DClient::kName, "add", {}}, [&] {
+            haylen::core::ContractArguments::require(method, Antialiasings3DClient::kName, "add", "method");
+            *result = static_cast<Antialiasings3DProvider*>(self)->add(haylen::core::ContractValues::fromC(name), Antialiasing3DClient(method), owner);
+        });
+        // clang-format on
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle method, HaylenError* error) noexcept {

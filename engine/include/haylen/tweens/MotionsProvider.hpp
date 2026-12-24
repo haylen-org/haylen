@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `64e7703142c4d4484e8f590b06b8d72f30e89961ebbd9c18eb1e3573a58ebca5`.
+// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `4148512d5abd79ad32b64a22d89d24fb2382d2e82dd5553d6f71e5efa6114cae`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -49,7 +50,12 @@ class MotionsProvider {
 
   private:
     static HaylenResult addEntry(void* self, HaylenString name, HaylenObject factory, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MotionsClient::kName, "add", {}}, [&] { *result = static_cast<MotionsProvider*>(self)->add(haylen::core::ContractValues::fromC(name), MotionFactoryClient(factory), owner); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MotionsClient::kName, "add", {}}, [&] {
+            haylen::core::ContractArguments::require(factory, MotionsClient::kName, "add", "factory");
+            *result = static_cast<MotionsProvider*>(self)->add(haylen::core::ContractValues::fromC(name), MotionFactoryClient(factory), owner);
+        });
+        // clang-format on
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle factory, HaylenError* error) noexcept {

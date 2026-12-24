@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 421 of the contract.
+The engine follows version 422 of the contract.
 
 ## The context ai
 
@@ -695,7 +695,7 @@ In Lua: A script adds a kind of its own with `animation2d.addModifierKind`, whos
 | --- | --- | --- | --- | --- |
 | `create(options: struct<Options>)` | `u64` | `frame` | `invalid`, `failed`, `unsupported` | Makes a modifier from its description. Fails with `invalid` and a sentence that names the key for a description that the kind does not take. |
 | `bind(modifier: u64, skeleton: object<Skeleton2D>)` | Nothing | `frame` | `invalid`, `failed` | Finds the bones that a modifier moves in the skeleton of its animator, before its first update and again whenever the animator takes another skeleton. Fails with `invalid` and a sentence that names the bone for a skeleton that lacks it. |
-| `apply(modifier: u64, pose: object<ModifierPose2D>)` | Nothing | `frame` | `failed` | Moves the bones of the pose for one update. |
+| `apply(modifier: u64, pose: object<ModifierPose2D>)` | Nothing | `frame` | `failed`, `invalid` | Moves the bones of the pose for one update. |
 | `isMoving(modifier: u64)` | `bool` | `frame` | None | Tells whether a modifier goes on moving the pose while neither the clips nor its target move, as a cape that swings on, so an app that draws only what changed draws its next frame. |
 | `reset(modifier: u64)` | Nothing | `frame` | `failed` | Forgets what a modifier kept from the updates before, so its next update starts from the pose as it is, as after a character jumps to another place. |
 | `save(modifier: u64, values: sink<Values>)` | Nothing | `frame` | `failed` | Writes the values that a modifier keeps between updates, which the saved states of the animator hold, such as those that a game with rollback goes back to. A modifier that keeps nothing writes none. |
@@ -1066,7 +1066,7 @@ In Lua: A script adds a kind of its own with `animation3d.addModifierKind`, whos
 | --- | --- | --- | --- | --- |
 | `create(options: struct<Options>)` | `u64` | `frame` | `invalid`, `failed`, `unsupported` | Makes a modifier from its description. Fails with `invalid` and a sentence that names the key for a description that the kind does not take. |
 | `bind(modifier: u64, skeleton: object<Skeleton3D>)` | Nothing | `frame` | `invalid`, `failed` | Finds the bones that a modifier moves in the skeleton of its animator, before its first update and again whenever the animator takes another skeleton. Fails with `invalid` and a sentence that names the bone for a skeleton that lacks it. |
-| `apply(modifier: u64, pose: object<ModifierPose3D>)` | Nothing | `frame` | `failed` | Moves the bones of the pose for one update. |
+| `apply(modifier: u64, pose: object<ModifierPose3D>)` | Nothing | `frame` | `failed`, `invalid` | Moves the bones of the pose for one update. |
 | `isMoving(modifier: u64)` | `bool` | `frame` | None | Tells whether a modifier goes on moving the pose while neither the clips nor its target move, as a spring that swings on, so an app that draws only what changed draws its next frame. |
 | `reset(modifier: u64)` | Nothing | `frame` | `failed` | Forgets what a modifier kept from the updates before, so its next update starts from the pose as it is, as after a character jumps to another place. |
 | `save(modifier: u64, values: sink<Values>)` | Nothing | `frame` | `failed` | Writes the values that a modifier keeps between updates, which the saved states of the animator hold, such as those that a game with rollback goes back to. A modifier that keeps nothing writes none. |
@@ -1518,7 +1518,7 @@ In Lua: The manager releases an asset on whatever thread its last holder lets go
 | --- | --- | --- | --- | --- |
 | `listDependencies(dependencies: sink<Dependency>)` | Nothing | `frame` | `failed` | Writes the assets that the asset needs into the sink, which load through the cache with their default options before `finalize` runs and stay loaded while it runs, so `finalize` takes them with `Assets.load`, which finds them loaded. |
 | `finalize()` | Nothing | `frame` | `failed` | Makes what only the frame thread makes, such as the objects of the device of the GPU, once before any load hands the asset out. |
-| `reload(file: taken object<io.PackageReader>, request: struct<Request>)` | Nothing | `frame` | `failed`, `unsupported` | Updates the asset in place from the changed file of a type that reloads, so every holder sees the new content, and keeps it as it was when the call fails. |
+| `reload(file: taken object<io.PackageReader>, request: struct<Request>)` | Nothing | `frame` | `failed`, `invalid`, `unsupported` | Updates the asset in place from the changed file of a type that reloads, so every holder sees the new content, and keeps it as it was when the call fails. |
 | `getValue()` | `instance` | `frame` | None | Returns the value of the asset, which stays usable while the asset lives: an object of a type that its plugin added to `haylen.core.Types`, which scripts and plugins read and call through the type registry, or the object of the engine that the `value` of its type names, such as the texture that `Textures.getInstance` returns. An object of the engine lives as long as a load holds it, and it keeps the asset until then. |
 | `release()` | Nothing | `any` | None | Lets the asset go once nothing holds it, on the frame thread for an asset of a type with a `value`, which releases the handle of its object here. |
 
@@ -1639,8 +1639,8 @@ In Lua: Decoders read files on the threads of the workers, where Lua never runs,
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `listExtensions(extensions: sink<Extension>)` | Nothing | `any` | None | Writes the extensions of the files of the format into the sink. |
-| `recognizes(file: object<io.PackageReader>)` | `bool` | `any` | `failed` | Tells from the first bytes of a file whether it belongs to the format, reading only what that needs. |
-| `open(file: taken object<io.PackageReader>)` | `object<SoundStream>` | `any` | `failed` | Opens a file that the decoder recognized and reads its header, failing with `failed` when its data does not decode. |
+| `recognizes(file: object<io.PackageReader>)` | `bool` | `any` | `failed`, `invalid` | Tells from the first bytes of a file whether it belongs to the format, reading only what that needs. |
+| `open(file: taken object<io.PackageReader>)` | `object<SoundStream>` | `any` | `failed`, `invalid` | Opens a file that the decoder recognized and reads its header, failing with `failed` when its data does not decode. |
 
 #### The struct `Decoder.Extension` of audio
 
@@ -1909,7 +1909,7 @@ In Lua: the module `haylen.audio` reaches it.
 | `setCursor(voice: handle<Voice>, seconds: f32)` | Nothing | `frame` | `invalid` | Moves the playback of a voice to a time, kept between 0 and the length of its sound, failing with `invalid` for a voice of a live stream. |
 | `getCursor(voice: handle<Voice>)` | `f32` | `frame` | None | Returns the time in seconds that a voice plays. |
 | `addEffect(voice: handle<Voice>, effect: object<Effect>)` | Nothing | `frame` | `invalid`, `unsupported` | Adds an effect at the end of the chain of a voice. |
-| `removeEffect(voice: handle<Voice>, effect: object<Effect>)` | Nothing | `frame` | `notFound` | Takes an effect out of the chain of a voice. |
+| `removeEffect(voice: handle<Voice>, effect: object<Effect>)` | Nothing | `frame` | `invalid`, `notFound` | Takes an effect out of the chain of a voice. |
 | `listEffects(voice: handle<Voice>, effects: sink<EffectEntry>)` | Nothing | `frame` | `failed` | Writes the effects of the chain of a voice into the sink in the order they process it, none for a voice that ended. |
 | `setOcclusion(voice: handle<Voice>, occlusion: struct<Occlusion>)` | Nothing | `frame` | `invalid`, `unsupported` | Sets what lies between a positional voice and the listener. |
 | `getOcclusion(voice: handle<Voice>)` | `struct<Occlusion>` | `frame` | None | Returns what lies between a voice and the listener, nothing for a voice that ended. |
@@ -1922,7 +1922,7 @@ In Lua: the module `haylen.audio` reaches it.
 | `getZone(zone: handle<Zone>)` | `struct<Zone>` | `frame` | `stale` | Returns a zone as the mixer holds it, without a bus that left the mixer. |
 | `removeZone(zone: handle<Zone>)` | Nothing | `frame` | `stale` | Removes a zone, whose voices go back to their own bus and sends. |
 | `setLimit(sound: object<Sound>, limit: struct<Limit>)` | Nothing | `frame` | `failed`, `invalid`, `unsupported` | Limits the voices and the plays of a sound. |
-| `getLimit(sound: object<Sound>)` | `struct<Limit>` | `frame` | `failed`, `notFound` | Returns the limit of a sound, failing with `notFound` for a sound without one. |
+| `getLimit(sound: object<Sound>)` | `struct<Limit>` | `frame` | `failed`, `invalid`, `notFound` | Returns the limit of a sound, failing with `notFound` for a sound without one. |
 | `seedVariation(seed: u64)` | Nothing | `frame` | None | Seeds the generator behind the variation of pitch, which makes it repeatable. |
 | `getVoiceCount()` | `u32` | `frame` | None | Counts the voices that play or are paused. |
 | `isPlaying()` | `bool` | `frame` | None | Returns whether any voice plays now, which a paused, stopped or finished voice does not. |
@@ -1949,7 +1949,7 @@ In Lua: the module `haylen.audio` reaches it.
 | `setBusPanningModel(bus: handle<Bus>, model: enum<PanningModel>)` | Nothing | `frame` | `stale` | Sets the panning model that the voices of a bus inherit. |
 | `getBusPanningModel(bus: handle<Bus>)` | `enum<PanningModel>` | `frame` | `stale` | Returns the panning model of a bus. |
 | `addBusEffect(bus: handle<Bus>, effect: object<Effect>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Adds an effect at the end of the chain of a bus. |
-| `removeBusEffect(bus: handle<Bus>, effect: object<Effect>)` | Nothing | `frame` | `notFound`, `stale` | Takes an effect out of the chain of a bus. |
+| `removeBusEffect(bus: handle<Bus>, effect: object<Effect>)` | Nothing | `frame` | `invalid`, `notFound`, `stale` | Takes an effect out of the chain of a bus. |
 | `listBusEffects(bus: handle<Bus>, effects: sink<EffectEntry>)` | Nothing | `frame` | `stale`, `failed` | Writes the effects of the chain of a bus into the sink in the order they process it. |
 | `setListener(listener: struct<Spatializer.Listener>)` | Nothing | `frame` | `invalid`, `unsupported` | Places the listener, which places every positional voice for it at once. |
 | `getListener()` | `struct<Spatializer.Listener>` | `frame` | None | Returns the listener. |
@@ -2164,7 +2164,7 @@ In Lua: Decoders read files on the threads of the workers, where Lua never runs,
 | --- | --- | --- | --- | --- |
 | `add(decoder: object<Decoder>, owner: owner)` | `handle<Decoder>` | `frame` | `invalid`, `stale` | Adds a decoder until its owner ends or it is removed. |
 | `remove(decoder: handle<Decoder>)` | Nothing | `frame` | `stale` | Removes a decoder, while the streams that it opened stay with whoever holds them. |
-| `open(file: taken object<io.PackageReader>)` | `object<SoundStream>` | `any` | `failed`, `unsupported` | Opens a file through the decoder that recognizes it, failing with `unsupported` when none does. |
+| `open(file: taken object<io.PackageReader>)` | `object<SoundStream>` | `any` | `failed`, `invalid`, `unsupported` | Opens a file through the decoder that recognizes it, failing with `unsupported` when none does. |
 
 ### `haylen.audio.Effects`
 
@@ -2175,7 +2175,7 @@ In Lua: A script makes the same effects with `audio.newEffect` of `haylen.audio`
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `create(owner: owner, options: struct<Options>)` | `handle<Effect>` | `frame` | `invalid`, `stale`, `unsupported` | Makes an effect of the engine by the name of its kind. It fails with `invalid` for a name that is no kind, an option that the kind does not take and a value out of the range of its option. |
-| `fromObject(effect: object<Effect>, owner: owner)` | `handle<Effect>` | `frame` | `stale`, `unsupported` | Returns a handle of an effect of the engine that another part of the app put into the mixer, such as the limiter of the bus `master` that `Mixer.listBusEffects` writes. It fails with `unsupported` for an effect that a plugin wrote. |
+| `fromObject(effect: object<Effect>, owner: owner)` | `handle<Effect>` | `frame` | `invalid`, `stale`, `unsupported` | Returns a handle of an effect of the engine that another part of the app put into the mixer, such as the limiter of the bus `master` that `Mixer.listBusEffects` writes. It fails with `unsupported` for an effect that a plugin wrote. |
 | `share(effect: handle<Effect>)` | `object<Effect>` | `frame` | `stale` | Returns the effect as the object that the calls of the mixer take, such as `addBusEffect`, which then releases the object, and `removeBusEffect`, whose caller releases it. Every object of one effect names the same effect. |
 | `getInstance(effect: handle<Effect>)` | `instance` | `frame` | `stale` | Returns the effect as an object of its registered type, whose properties are the options of its kind, what it measures, such as the `reduction` of a `Limiter`, and the `attached` and `tail` of every effect. The object is valid while the handle is. |
 | `readFrequencies(effect: handle<Effect>, levels: view)` | `u64` | `frame` | `invalid`, `stale`, `unsupported` | Writes the level of each frequency bin of the newest spectrum of an effect of the kind `analyzer` into the view, from the lowest frequency, as many as fit, and returns how many it wrote. A level runs from 0 at the `minDecibels` of the effect to 1 at its `maxDecibels`. It fails with `unsupported` for an effect of another kind and with `invalid` for a view that holds no whole number of floats. |
@@ -2199,9 +2199,9 @@ In Lua: A script loads the same sounds as assets of the type `sound` through `ha
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `open(file: taken object<io.PackageReader>, options: struct<Options>)` | `object<Sound>` | `any` | `failed`, `unsupported` | Makes a sound of a file through the decoder that recognizes it, such as a file that a plugin holds in memory. A worker calls it for a sound that decodes whole, since a long one takes a while. It fails with `failed` for a file that no decoder recognizes or that does not decode. |
+| `open(file: taken object<io.PackageReader>, options: struct<Options>)` | `object<Sound>` | `any` | `failed`, `invalid`, `unsupported` | Makes a sound of a file through the decoder that recognizes it, such as a file that a plugin holds in memory. A worker calls it for a sound that decodes whole, since a long one takes a while. It fails with `failed` for a file that no decoder recognizes or that does not decode. |
 | `fromInstance(instance: instance)` | `object<Sound>` | `frame` | `invalid` | Returns the sound of an object of the registered type `Sound`, such as the value that `Assets.getValue` answers for an asset of `sound`, as the object that the mixer takes. The sound stays after the asset goes. It fails with `invalid` for an object of another type. |
-| `getInstance(sound: object<Sound>)` | `instance` | `frame` | `unsupported` | Returns a sound of the engine as an object of the registered type `Sound`, which an asset type of a plugin hands out as the value of its assets, so the app loads them as sounds. The object is valid while the sound is. It fails with `unsupported` for a sound that a plugin wrote. |
+| `getInstance(sound: object<Sound>)` | `instance` | `frame` | `invalid`, `unsupported` | Returns a sound of the engine as an object of the registered type `Sound`, which an asset type of a plugin hands out as the value of its assets, so the app loads them as sounds. The object is valid while the sound is. It fails with `unsupported` for a sound that a plugin wrote. |
 
 #### The struct `Sounds.Options` of audio
 
@@ -2270,7 +2270,7 @@ In Lua: the module `haylen.audio` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `open(request: struct<Request>, mix: object<Mix>)` | `object<Playback>` | `any` | `failed`, `unsupported` | Opens a playback of the output that reads the mix until it is released. The mixer opens it on a thread of its own, or on the frame thread where the platform has no other thread, and goes on without sound while the system takes its time, so the call may block until the system answers. |
+| `open(request: struct<Request>, mix: object<Mix>)` | `object<Playback>` | `any` | `failed`, `invalid`, `unsupported` | Opens a playback of the output that reads the mix until it is released. The mixer opens it on a thread of its own, or on the frame thread where the platform has no other thread, and goes on without sound while the system takes its time, so the call may block until the system answers. |
 | `getRouteChannels()` | `u32` | `any` | None | Returns the channels that a playback opened now for a request of 0 channels would play, which follow the speakers of the route of the output, such as the speakers of the page that a browser reports. The mixer reads them before it opens a playback and once per frame on the frame thread, and opens the output again once the mix would play other channels on them than on those it opened with. |
 | `getRouteChanges()` | `u32` | `any` | None | Returns how many times the route of the output moved, such as to headphones that the person plugs in or to other speakers that the person picks, which the mixer reads once per frame on the frame thread and publishes as a route change of the output whenever the count grows, as the system outputs report theirs. The first speakers that the output learns, such as those that a page reads once its first output made its audio context, are no change, since the app heard no route before them. |
 
@@ -2304,7 +2304,7 @@ In Lua: the module `haylen.audio` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `open(request: struct<Request>, sink: object<Sink>)` | `object<Recording>` | `frame` | `denied`, `failed`, `unsupported` | Opens a recording of the input that writes into the sink once it starts, until it is released. A plugin fails with `denied` while the person has not granted the permission of the microphone, which the app asks for through the API of the plugin first. |
+| `open(request: struct<Request>, sink: object<Sink>)` | `object<Recording>` | `frame` | `denied`, `failed`, `invalid`, `unsupported` | Opens a recording of the input that writes into the sink once it starts, until it is released. A plugin fails with `denied` while the person has not granted the permission of the microphone, which the app asks for through the API of the plugin first. |
 
 #### The enum `Input.Processing` of audio
 
@@ -2509,7 +2509,7 @@ In Lua: The screen shows before the app starts, so no script of the app runs yet
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `add(screen: object<UpdateScreen>, owner: owner)` | `handle<UpdateScreen>` | `frame` | `stale` | Adds a screen under an owner, whose end removes it. It shows from the next frame that waits for content. |
+| `add(screen: object<UpdateScreen>, owner: owner)` | `handle<UpdateScreen>` | `frame` | `invalid`, `stale` | Adds a screen under an owner, whose end removes it. It shows from the next frame that waits for content. |
 | `remove(screen: handle<UpdateScreen>)` | Nothing | `frame` | `stale` | Removes a screen. A screen that shows hides first, and the screen added before it, or the screen of the engine, shows in its place. |
 | `perform(action: enum<Action>)` | Nothing | `frame` | `unsupported` | Does what the person asked on the screen that shows. Fails with `unsupported` while no download failed and for `quit` on a platform that keeps apps from closing themselves, such as iOS. |
 
@@ -3450,7 +3450,7 @@ In Lua: The screen shows once an error stopped the scripts of the app, so no scr
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `add(screen: object<ErrorScreen>, owner: owner)` | `handle<ErrorScreen>` | `frame` | `stale` | Adds a screen under an owner, whose end removes it. It shows the next error, and the error that shows while it comes keeps its screen. |
+| `add(screen: object<ErrorScreen>, owner: owner)` | `handle<ErrorScreen>` | `frame` | `invalid`, `stale` | Adds a screen under an owner, whose end removes it. It shows the next error, and the error that shows while it comes keeps its screen. |
 | `remove(screen: handle<ErrorScreen>)` | Nothing | `frame` | `stale` | Removes a screen. A screen that shows hides first, and the screen added before it, or the screen of the engine, shows in its place. |
 | `perform(action: enum<Action>)` | Nothing | `frame` | `unsupported` | Does what the person asked on the screen that shows. Fails with `unsupported` while no error shows, for `back` in an app that does not recover from its errors and for `close` in an app that no other app launched. |
 
@@ -3769,7 +3769,7 @@ In Lua: the module `haylen.plugins` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `draw(target: object<DebugDraw>)` | Nothing | `frame` | `failed` | Draws into the debug drawing of the canvas or view that is about to close. |
+| `draw(target: object<DebugDraw>)` | Nothing | `frame` | `failed`, `invalid` | Draws into the debug drawing of the canvas or view that is about to close. |
 
 ### `haylen.debug.Monitor`
 
@@ -3833,7 +3833,7 @@ In Lua: the module `haylen.debug` reaches it.
 | `disable(name: string)` | Nothing | `frame` | None | Turns a drawing off by its name. |
 | `isEnabled(name: string)` | `bool` | `frame` | None | Returns whether a drawing is on. |
 | `toggle()` | Nothing | `frame` | None | Turns every drawing off while any is on, and otherwise turns on every drawing that has a drawer, as the key of the drawings does. |
-| `draw(target: object<DebugDraw>)` | Nothing | `frame` | `failed` | Hands a debug drawing that a renderer opens, such as the one of a view of 3D, to every drawer of every drawing that is on, as the debug plugin does for each canvas of 2D, so a renderer of a plugin shows the drawings too. |
+| `draw(target: object<DebugDraw>)` | Nothing | `frame` | `failed`, `invalid` | Hands a debug drawing that a renderer opens, such as the one of a view of 3D, to every drawer of every drawing that is on, as the debug plugin does for each canvas of 2D, so a renderer of a plugin shows the drawings too. |
 | `drawLabel(position: vec2, text: string, size: f32, color: color)` | Nothing | `frame` | None | Draws a label of text over the screen in the frame, which a renderer posts for each label of the debug drawing of a view that it projected onto the screen, so the debug plugin draws the labels over every canvas in the stage `haylen.stage.overlay` with the font of its windows. |
 
 ### `haylen.debug.InspectorRoots`
@@ -3965,7 +3965,7 @@ In Lua: A reader runs on the threads of the workers that read a file, where Lua 
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `read(use: struct<Use>, document: object<ExtensionDocument>)` | Nothing | `any` | `failed`, `unsupported` | Reads one use of the extension. A reader that fails fails the read of the file, whose error names the file, the extension and the object and carries the sentence of the reader. |
+| `read(use: struct<Use>, document: object<ExtensionDocument>)` | Nothing | `any` | `failed`, `invalid`, `unsupported` | Reads one use of the extension. A reader that fails fails the read of the file, whose error names the file, the extension and the object and carries the sentence of the reader. |
 
 #### The struct `ExtensionReader.Use` of gltf
 
@@ -3985,7 +3985,7 @@ In Lua: the module `haylen.gltf` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `add(name: string, reader: object<ExtensionReader>, owner: owner)` | `handle<ExtensionReader>` | `frame` | `invalid`, `stale` | Adds an extension until its owner ends or it is removed. A file that was opened before keeps the extensions of that moment. |
+| `add(name: string, reader: object<ExtensionReader> or none, owner: owner)` | `handle<ExtensionReader>` | `frame` | `invalid`, `stale` | Adds an extension until its owner ends or it is removed. A file that was opened before keeps the extensions of that moment. |
 | `remove(extension: handle<ExtensionReader>)` | Nothing | `frame` | `stale` | Removes an extension, so a file that requires it fails again. |
 
 ## The context gpu
@@ -4718,7 +4718,7 @@ In Lua: A device starts before any script of the app runs and draws every frame,
 | `prepareProgram(program: struct<ProgramOptions>, queue: object<GraphicsQueue>)` | `object<GraphicsPreparation> or none` | `frame` | `failed`, `invalid`, `unsupported` | Starts compiling the stages of a program that `makeProgram` makes later, where the graphics API compiles them apart. The device copies what it needs from the options before the call returns. |
 | `getPipelineState(pipeline: handle<Pipeline>)` | `enum<PipelineState>` | `frame` | `failed`, `invalid`, `stale` | Returns how far the device came with a pipeline, which a pass applies only once it is `ready`. |
 | `getPipelineCounts()` | `struct<PipelineCounts>` | `frame` | None | Returns how many pipelines the device made since it started. |
-| `keepPipelines(queue: object<GraphicsQueue>)` | Nothing | `frame` | `failed` | Writes what the driver compiled since the last call into the files that the options of the device name, on the queue, from which the next run of the app takes it. |
+| `keepPipelines(queue: object<GraphicsQueue>)` | Nothing | `frame` | `failed`, `invalid` | Writes what the driver compiled since the last call into the files that the options of the device name, on the queue, from which the next run of the app takes it. |
 | `makeQuerySet(options: struct<QuerySetOptions>)` | `handle<QuerySet>` | `frame` | `failed`, `invalid`, `unsupported` | Makes a set of occlusion queries, on a device with `occlusionQueries`. |
 | `getOcclusion(queries: handle<QuerySet>, index: i32)` | `enum<Occlusion>` | `frame` | `failed`, `invalid`, `stale` | Returns whether any sample of the draws of a query passed the depth and stencil tests in the last frame that ran it and that the GPU finished, without waiting. |
 | `continueHandles(losses: u32, slots: u64)` | Nothing | `frame` | None | Starts the handles of a device that replaces a lost one past those of the devices lost before it, before it makes any object, so a handle that anything still keeps from them names nothing here, while an object made with the `kept` of its options takes that handle again. |
@@ -5524,8 +5524,8 @@ In Lua: A device starts before any script of the app runs and draws every frame,
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `prepare(options: struct<Options>)` | `bool` | `frame` | `failed`, `unsupported` | Starts what the device needs before `create`, such as an adapter that arrives in a later turn of the event loop. The platform calls it before it opens the window and in every frame until it answers `true`. |
-| `create(surface: struct<GraphicsDevice.Surface>, options: struct<Options>)` | `object<GraphicsDevice>` | `frame` | `failed`, `unsupported` | Makes a device. A failure makes the platform try the next graphics API of the order of the app and log the sentence. |
+| `prepare(options: struct<Options>)` | `bool` | `frame` | `failed`, `invalid`, `unsupported` | Starts what the device needs before `create`, such as an adapter that arrives in a later turn of the event loop. The platform calls it before it opens the window and in every frame until it answers `true`. |
+| `create(surface: struct<GraphicsDevice.Surface>, options: struct<Options>)` | `object<GraphicsDevice>` | `frame` | `failed`, `invalid`, `unsupported` | Makes a device. A failure makes the platform try the next graphics API of the order of the app and log the sentence. |
 | `release()` | Nothing | `frame` | None | Lets go of the factory, whose devices live on until each is released. |
 
 #### The struct `DeviceFactory.NamedRequester` of gpu
@@ -5652,8 +5652,8 @@ In Lua: A device starts before any script of the app runs and draws every frame,
 | `add(api: enum<Api>, factory: object<DeviceFactory>, owner: owner)` | `handle<DeviceFactory>` | `frame` | `invalid`, `stale` | Adds a factory of the devices of a graphics API over the factories that the API had, under an owner whose end removes it. The devices that start from then on come from it. |
 | `remove(factory: handle<DeviceFactory>)` | Nothing | `frame` | `stale` | Removes a factory, while the devices that it made live on until each is released. |
 | `listApis(apis: sink<ApiEntry>)` | Nothing | `frame` | `failed` | Writes the graphics APIs that have a device, in the order the platforms prefer. |
-| `prepareUnder(factory: handle<DeviceFactory>, options: struct<DeviceFactory.Options>)` | `bool` | `frame` | `failed`, `stale`, `unsupported` | Prepares the device of the factory under another one, which the `prepare` of a factory that wraps it calls. |
-| `createUnder(factory: handle<DeviceFactory>, surface: struct<GraphicsDevice.Surface>, options: struct<DeviceFactory.Options>)` | `object<GraphicsDevice>` | `frame` | `failed`, `stale`, `unsupported` | Makes the device of the factory under another one, which the `create` of a factory that wraps it calls. Fails with `failed` when no device lies under it or the device cannot start. |
+| `prepareUnder(factory: handle<DeviceFactory>, options: struct<DeviceFactory.Options>)` | `bool` | `frame` | `failed`, `invalid`, `stale`, `unsupported` | Prepares the device of the factory under another one, which the `prepare` of a factory that wraps it calls. |
+| `createUnder(factory: handle<DeviceFactory>, surface: struct<GraphicsDevice.Surface>, options: struct<DeviceFactory.Options>)` | `object<GraphicsDevice>` | `frame` | `failed`, `invalid`, `stale`, `unsupported` | Makes the device of the factory under another one, which the `create` of a factory that wraps it calls. Fails with `failed` when no device lies under it or the device cannot start. |
 
 #### The struct `Devices.ApiEntry` of gpu
 
@@ -5836,8 +5836,8 @@ In Lua: Decoders of video files open files and decode frames on the threads of t
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `listExtensions(extensions: sink<Extension>)` | Nothing | `any` | None | Writes the extensions of the files of the format into the sink. |
-| `recognizes(file: object<io.PackageReader>)` | `bool` | `any` | `failed` | Tells from the first bytes of a file whether it belongs to the format, reading only what that needs. |
-| `open(file: taken object<io.PackageReader>, path: string)` | `object<platform.VideoReader>` | `any` | `failed` | Opens a file that the decoder recognized and reads its header, on a worker of the I/O pool, failing with `failed` when its data does not decode. |
+| `recognizes(file: object<io.PackageReader>)` | `bool` | `any` | `failed`, `invalid` | Tells from the first bytes of a file whether it belongs to the format, reading only what that needs. |
+| `open(file: taken object<io.PackageReader>, path: string)` | `object<platform.VideoReader>` | `any` | `failed`, `invalid` | Opens a file that the decoder recognized and reads its header, on a worker of the I/O pool, failing with `failed` when its data does not decode. |
 
 #### The struct `VideoDecoder.Extension` of graphics
 
@@ -6397,7 +6397,7 @@ In Lua: Decoders of video files open files and decode frames on the threads of t
 | --- | --- | --- | --- | --- |
 | `add(decoder: object<VideoDecoder>, owner: owner)` | `handle<VideoDecoder>` | `frame` | `invalid`, `stale` | Adds a decoder until its owner ends or it is removed. |
 | `remove(decoder: handle<VideoDecoder>)` | Nothing | `frame` | `stale` | Removes a decoder. |
-| `open(file: taken object<io.PackageReader>, path: string)` | `object<platform.VideoReader>` | `any` | `failed`, `unsupported` | Opens a reader of a video file through the decoder that recognizes it, or through the decoders of the platform, on a worker of the I/O pool. A file that no decoder opens fails with `unsupported`, while a decoder that fails keeps its own result. |
+| `open(file: taken object<io.PackageReader>, path: string)` | `object<platform.VideoReader>` | `any` | `failed`, `invalid`, `unsupported` | Opens a reader of a video file through the decoder that recognizes it, or through the decoders of the platform, on a worker of the I/O pool. A file that no decoder opens fails with `unsupported`, while a decoder that fails keeps its own result. |
 
 ## The context graphics2d
 
@@ -7223,8 +7223,8 @@ In Lua: the module `haylen.graphics3d` reaches it.
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `create(sockets: sink<Socket>, options: struct<Options>)` | `struct<Node>` | `frame` | `invalid`, `failed`, `unsupported` | Declares the sockets of a node, in the order that the operation names them by when it runs. A node whose file declares other sockets for the operation does nothing. Fails with `invalid` for a configuration that breaks the rules of the operation, which stops the graph with the sentence, and with `unsupported` for one that the operation does not know, whose node does nothing. |
-| `evaluate(node: u64, call: object<BehaviorCall3D>)` | Nothing | `frame` | `failed` | Writes the outputs of a node without entries and without a trigger from its inputs, whenever the graph reads them after something changed. |
-| `activate(node: u64, call: object<BehaviorCall3D>, activation: struct<Activation>)` | Nothing | `frame` | `failed`, `unsupported` | Runs a node that a flow or its trigger activates. |
+| `evaluate(node: u64, call: object<BehaviorCall3D>)` | Nothing | `frame` | `failed`, `invalid` | Writes the outputs of a node without entries and without a trigger from its inputs, whenever the graph reads them after something changed. |
+| `activate(node: u64, call: object<BehaviorCall3D>, activation: struct<Activation>)` | Nothing | `frame` | `failed`, `invalid`, `unsupported` | Runs a node that a flow or its trigger activates. |
 | `destroy(node: u64)` | Nothing | `frame` | None | Lets go of a node once no graph runs it. |
 
 #### The enum `BehaviorOperation3D.SocketKind` of graphics3d
@@ -8759,7 +8759,7 @@ In Lua: the module `haylen.input` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `add(filter: object<Filter>, owner: owner)` | `handle<Filter>` | `frame` | `stale` | Adds a filter under an owner, whose end removes it, after the filters that are already there. |
+| `add(filter: object<Filter>, owner: owner)` | `handle<Filter>` | `frame` | `invalid`, `stale` | Adds a filter under an owner, whose end removes it, after the filters that are already there. |
 | `remove(filter: handle<Filter>)` | Nothing | `frame` | `stale` | Removes a filter. The presses it took stay away from the app until they are released. |
 
 ### `haylen.input.ActionMaps`
@@ -9102,7 +9102,7 @@ In Lua: the module `haylen.input` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `add(set: object<GlyphSet>, owner: owner)` | `handle<GlyphSet>` | `frame` | `stale` | Adds a set of glyphs under an owner, whose end removes it, before the sets that are already there. |
+| `add(set: object<GlyphSet>, owner: owner)` | `handle<GlyphSet>` | `frame` | `invalid`, `stale` | Adds a set of glyphs under an owner, whose end removes it, before the sets that are already there. |
 | `remove(set: handle<GlyphSet>)` | Nothing | `frame` | `stale` | Removes a set of glyphs. |
 | `findGlyph(binding: string, gamepad: u32)` | `string` | `frame` | `invalid`, `failed` | Returns the picture of a control for a prompt that the plugin draws itself, from the sets of the app and of every plugin, with the labels and the name of the gamepad that the prompt names. |
 
@@ -9675,7 +9675,7 @@ In Lua: Scripts load the modules that the searchers find with `require`, so no m
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `add(searcher: object<Searcher>, owner: owner)` | `handle<Searcher>` | `frame` | `stale` | Adds a searcher after the searchers added before it, under an owner whose end removes it. |
+| `add(searcher: object<Searcher>, owner: owner)` | `handle<Searcher>` | `frame` | `invalid`, `stale` | Adds a searcher after the searchers added before it, under an owner whose end removes it. |
 | `remove(searcher: handle<Searcher>)` | Nothing | `frame` | `stale` | Removes a searcher, so `require` no longer asks it. |
 
 ### `haylen.lua.Autoloads`
@@ -10115,8 +10115,8 @@ In Lua: Scripts hold the `NavMesh2D` and the `Crowd2D` themselves, which `haylen
 | --- | --- | --- | --- | --- |
 | `fromInstance(instance: instance)` | `object<NavMesh2D>` | `frame` | `invalid` | Shares a mesh that somebody hands over as an object of the registered type `NavMesh2D`, such as the value of an asset that `haylen.assets.Assets.getValue` returns or an argument that a script passes. The mesh stays until its holder releases it, whatever the app does with its own reference. |
 | `crowdFromInstance(instance: instance)` | `object<Crowd2D>` | `frame` | `invalid` | Shares a crowd that somebody hands over as an object of the registered type `Crowd2D`, such as an argument that a script passes. The crowd stays until its holder releases it. |
-| `getInstance(mesh: object<NavMesh2D>)` | `instance` | `frame` | `unsupported` | Returns a mesh of the engine as an object of the registered type `NavMesh2D`, which an event, a result of a method or a value of a module hands to scripts, where it is the `NavMesh2D` of `haylen.navigation2d`. It is a mesh that this service, `haylen.assets.Assets` or a backend of the engine gave, such as one that the plugin baked, and the engine rebuilds its tiles from then on. The object is valid while the holder shares the mesh, and scripts keep the mesh itself. A mesh that a backend of a plugin made fails with `unsupported`, since `fromBackend` makes one of the engine of it first. |
-| `getCrowdInstance(crowd: object<Crowd2D>)` | `instance` | `frame` | `unsupported` | Returns a crowd of a mesh of the engine as an object of the registered type `Crowd2D`, which reaches scripts as the `Crowd2D` of `haylen.navigation2d`. The object is valid while the holder shares the crowd, and scripts keep the crowd itself. A crowd that a mesh of a backend of a plugin made fails with `unsupported`, since the crowds that `createCrowd` of the mesh of `fromBackend` makes are crowds of the engine. |
+| `getInstance(mesh: object<NavMesh2D>)` | `instance` | `frame` | `invalid`, `unsupported` | Returns a mesh of the engine as an object of the registered type `NavMesh2D`, which an event, a result of a method or a value of a module hands to scripts, where it is the `NavMesh2D` of `haylen.navigation2d`. It is a mesh that this service, `haylen.assets.Assets` or a backend of the engine gave, such as one that the plugin baked, and the engine rebuilds its tiles from then on. The object is valid while the holder shares the mesh, and scripts keep the mesh itself. A mesh that a backend of a plugin made fails with `unsupported`, since `fromBackend` makes one of the engine of it first. |
+| `getCrowdInstance(crowd: object<Crowd2D>)` | `instance` | `frame` | `invalid`, `unsupported` | Returns a crowd of a mesh of the engine as an object of the registered type `Crowd2D`, which reaches scripts as the `Crowd2D` of `haylen.navigation2d`. The object is valid while the holder shares the crowd, and scripts keep the crowd itself. A crowd that a mesh of a backend of a plugin made fails with `unsupported`, since the crowds that `createCrowd` of the mesh of `fromBackend` makes are crowds of the engine. |
 | `fromBackend(mesh: object<NavMesh2D>)` | `object<NavMesh2D>` | `frame` | `invalid` | Makes a mesh of the engine of one that a backend of a plugin made itself, as the engine does with every mesh of the backend that the app chose, so the app, its scripts and the other plugins use it like any mesh. A mesh of the engine comes back as it is. It fails with `invalid` without a mesh. |
 
 ## The context navigation3d
@@ -10588,10 +10588,10 @@ In Lua: Scripts hold the `NavMesh3D` and the `Crowd3D` themselves, which `haylen
 | `getOrigin(tree: u64, name: string)` | `dvec3` | `frame` | `notFound` | Returns the place in the world that the zero of a mesh stands for. A point of the mesh or of its crowd lies there plus the point. |
 | `fromInstance(instance: instance)` | `object<NavMesh3D>` | `frame` | `invalid` | Shares a mesh that somebody hands over as an object of the registered type `NavMesh3D`, such as the value of an asset that `haylen.assets.Assets.getValue` returns or an argument that a script passes. The mesh stays until its holder releases it, whatever the app does with its own reference. |
 | `crowdFromInstance(instance: instance)` | `object<Crowd3D>` | `frame` | `invalid` | Shares a crowd that somebody hands over as an object of the registered type `Crowd3D`, such as an argument that a script passes. The crowd stays until its holder releases it. |
-| `getInstance(mesh: object<NavMesh3D>)` | `instance` | `frame` | `unsupported` | Returns a mesh of the engine as an object of the registered type `NavMesh3D`, which an event, a result of a method or a value of a module hands to scripts, where it is the `NavMesh3D` of `haylen.navigation3d`. It is a mesh that this service, `haylen.assets.Assets` or a backend of the engine gave, such as one that the plugin baked, and the engine rebuilds its tiles from then on. The object is valid while the holder shares the mesh, and scripts keep the mesh itself. A mesh that a backend of a plugin made fails with `unsupported`, since `fromBackend` makes one of the engine of it first. |
-| `getCrowdInstance(crowd: object<Crowd3D>)` | `instance` | `frame` | `unsupported` | Returns a crowd of a mesh of the engine as an object of the registered type `Crowd3D`, which reaches scripts as the `Crowd3D` of `haylen.navigation3d`. The object is valid while the holder shares the crowd, and scripts keep the crowd itself. A crowd that a mesh of a backend of a plugin made fails with `unsupported`, since the crowds that `createCrowd` of the mesh of `fromBackend` makes are crowds of the engine. |
+| `getInstance(mesh: object<NavMesh3D>)` | `instance` | `frame` | `invalid`, `unsupported` | Returns a mesh of the engine as an object of the registered type `NavMesh3D`, which an event, a result of a method or a value of a module hands to scripts, where it is the `NavMesh3D` of `haylen.navigation3d`. It is a mesh that this service, `haylen.assets.Assets` or a backend of the engine gave, such as one that the plugin baked, and the engine rebuilds its tiles from then on. The object is valid while the holder shares the mesh, and scripts keep the mesh itself. A mesh that a backend of a plugin made fails with `unsupported`, since `fromBackend` makes one of the engine of it first. |
+| `getCrowdInstance(crowd: object<Crowd3D>)` | `instance` | `frame` | `invalid`, `unsupported` | Returns a crowd of a mesh of the engine as an object of the registered type `Crowd3D`, which reaches scripts as the `Crowd3D` of `haylen.navigation3d`. The object is valid while the holder shares the crowd, and scripts keep the crowd itself. A crowd that a mesh of a backend of a plugin made fails with `unsupported`, since the crowds that `createCrowd` of the mesh of `fromBackend` makes are crowds of the engine. |
 | `fromBackend(mesh: object<NavMesh3D>)` | `object<NavMesh3D>` | `frame` | `invalid` | Makes a mesh of the engine of one that a backend of a plugin made itself, as the engine does with every mesh of the backend that the app chose, so the app, its scripts and the other plugins use it like any mesh. A mesh of the engine comes back as it is. It fails with `invalid` without a mesh. |
-| `setMesh(tree: u64, name: string, mesh: object<NavMesh3D>, options: struct<Crowd3D.Options>, origin: dvec3)` | Nothing | `frame` | `notFound`, `invalid`, `unsupported` | Gives the world of a tree a mesh that its agents walk and its obstacles carve, with a new crowd for the agents, in place of the mesh that the name had. The world shares the mesh, so the holder still releases its own object, and `findCrowd` returns the crowd. It fails with `invalid` for options out of their range and with `unsupported` for a mesh that a backend of a plugin made, which `fromBackend` takes first. |
+| `setMesh(tree: u64, name: string, mesh: object<NavMesh3D> or none, options: struct<Crowd3D.Options>, origin: dvec3)` | Nothing | `frame` | `notFound`, `invalid`, `unsupported` | Gives the world of a tree a mesh that its agents walk and its obstacles carve, with a new crowd for the agents, in place of the mesh that the name had. The world shares the mesh, so the holder still releases its own object, and `findCrowd` returns the crowd. It fails with `invalid` for options out of their range and with `unsupported` for a mesh that a backend of a plugin made, which `fromBackend` takes first. |
 
 ### `haylen.navigation3d.Agents3D`
 
@@ -13508,7 +13508,7 @@ In Lua: Scripts reach the worlds through `physics2d.world`, add their hooks with
 | `listen(world: handle<World>, heard: callback<StepEvents>, owner: owner)` | Nothing | `frame` | `invalid`, `stale` | Calls a function at the end of every step of a world that had events, with all of them in one list, until the owner ends or the world does. The bodies report the events that their switches ask for, such as `contactEvents` of `body2d`. |
 | `addStepHook(world: handle<World>, phase: enum<StepPhase>, hook: object<StepHook2D>, owner: owner)` | `handle<StepHook>` | `frame` | `invalid`, `stale` | Adds a hook that runs at a phase of every step of a world until it is removed, its owner ends or the world ends. |
 | `removeStepHook(hook: handle<StepHook>)` | Nothing | `frame` | `stale` | Removes a hook. |
-| `addHelper(world: handle<World>, helper: object<WorldHelper2D>, owner: owner)` | `handle<Helper>` | `frame` | `stale` | Adds a helper whose state joins the saved states, the layout and the state hash of a world until it is removed, its owner ends or the world ends. |
+| `addHelper(world: handle<World>, helper: object<WorldHelper2D>, owner: owner)` | `handle<Helper>` | `frame` | `invalid`, `stale` | Adds a helper whose state joins the saved states, the layout and the state hash of a world until it is removed, its owner ends or the world ends. |
 | `removeHelper(helper: handle<Helper>)` | Nothing | `frame` | `stale` | Removes a helper. |
 | `makeSnapshotPart(world: handle<World>, owner: owner)` | `object<core.SnapshotPart>` | `frame` | `invalid`, `stale` | Makes the part that saves the state of a world, every body with its contacts, joints and helpers, exact to the bit, for `haylen.core.Snapshots` or a store of `haylen.core.SnapshotStores`. The part stays until its owner ends, so add it to the snapshots under the same owner. |
 
@@ -13731,7 +13731,7 @@ In Lua: The world moves characters and vehicles on the thread that steps it, and
 | `setTransform(value: struct<BodyTransform3D>)` | Nothing | `any` | `unsupported` | Moves the character at once. |
 | `getGround()` | `struct<Ground>` | `any` | None | Returns the ground under the character. |
 | `setShape(shape: object<Shape3D>)` | `bool` | `any` | `invalid` | Gives the character another shape of its backend when it fits where the character stands, and tells whether it fit. |
-| `configure(options: struct<Options>)` | Nothing | `any` | `unsupported` | Takes options that the character checked, keeping its shape and its place. |
+| `configure(options: struct<Options>)` | Nothing | `any` | `invalid`, `unsupported` | Takes options that the character checked, keeping its shape and its place. |
 | `getBodyId()` | `handle<Body>` | `any` | None | Returns the body that the character carries, or 0 without one. |
 | `release()` | Nothing | `any` | None | Ends the motion, which the character calls once. |
 
@@ -13808,7 +13808,7 @@ In Lua: The world moves characters and vehicles on the thread that steps it, and
 | `setTransform(value: struct<BodyTransform3D>)` | Nothing | `any` | `unsupported` | Moves the character at once. |
 | `getGround()` | `struct<CharacterMotion3D.Ground>` | `any` | None | Returns the ground under the character. |
 | `setShape(shape: object<Shape3D>)` | `bool` | `any` | `invalid` | Gives the character another shape of its backend when it fits, and tells whether it fit. |
-| `configure(options: struct<Options>)` | Nothing | `any` | `unsupported` | Takes options that the character checked. |
+| `configure(options: struct<Options>)` | Nothing | `any` | `invalid`, `unsupported` | Takes options that the character checked. |
 | `getBodyId()` | `handle<Body>` | `any` | None | Returns the body that the character carries, or 0 without one. |
 | `release()` | Nothing | `any` | None | Ends the motion, which the character calls once. |
 
@@ -17229,7 +17229,7 @@ In Lua: the module `haylen.video` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `open(file: taken object<io.PackageReader>, path: string)` | `object<VideoReader>` | `any` | `failed`, `unsupported` | Opens a reader of the video file that a package reader reads, on a worker of the I/O pool, so several may open at once. The reader of the video takes the package reader and releases it with itself, and a call that fails releases the package reader at once. |
+| `open(file: taken object<io.PackageReader>, path: string)` | `object<VideoReader>` | `any` | `failed`, `invalid`, `unsupported` | Opens a reader of the video file that a package reader reads, on a worker of the I/O pool, so several may open at once. The reader of the video takes the package reader and releases it with itself, and a call that fails releases the package reader at once. |
 
 ### `haylen.platform.AudioRoute`
 
@@ -20830,7 +20830,7 @@ In Lua: the module `haylen.text` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `add(segmenter: object<LanguageSegmenter>, owner: owner)` | `handle<LanguageSegmenter>` | `frame` | `stale` | Adds a segmenter until its owner ends or it is removed. |
+| `add(segmenter: object<LanguageSegmenter>, owner: owner)` | `handle<LanguageSegmenter>` | `frame` | `invalid`, `stale` | Adds a segmenter until its owner ends or it is removed. |
 | `remove(segmenter: handle<LanguageSegmenter>)` | Nothing | `frame` | `stale` | Removes a segmenter. |
 
 ### `haylen.text.Shapers`
@@ -20841,7 +20841,7 @@ In Lua: A shaper reads the tables of a font file for every run of text, which is
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `add(shaper: object<Shaper>, owner: owner)` | `handle<Shaper>` | `frame` | `stale` | Adds a shaper until its owner ends or it is removed. |
+| `add(shaper: object<Shaper>, owner: owner)` | `handle<Shaper>` | `frame` | `invalid`, `stale` | Adds a shaper until its owner ends or it is removed. |
 | `remove(shaper: handle<Shaper>)` | Nothing | `frame` | `stale` | Removes a shaper. |
 
 ## The context tiled
@@ -21240,9 +21240,9 @@ In Lua: the module `haylen.ui` reaches it.
 | --- | --- | --- | --- | --- |
 | `create(options: struct<Node>)` | `instance` | `frame` | `failed`, `unsupported` | Makes the object of a new node. |
 | `destroy(node: instance)` | Nothing | `frame` | None | Destroys the object of a node that left its GUI. |
-| `measure(node: instance, available: vec2, children: object<ComponentChildren>)` | `vec2` | `frame` | `failed` | Returns the size that the content of the node takes within the room that the layout offers, measuring the children that it lays out through `children`. |
-| `arrange(node: instance, bounds: rect, children: object<ComponentChildren>)` | Nothing | `frame` | `failed` | Hears where the content of the node lies once the layout placed it, and places each of its children inside it through `children`. A child that the kind does not place lies over the whole content. |
-| `paint(node: instance, painter: object<Painter>, bounds: rect)` | Nothing | `frame` | `failed` | Paints the content of the node under its children, which the UI records again only after a property of the node changed, its states changed or its layout moved it. |
+| `measure(node: instance, available: vec2, children: object<ComponentChildren>)` | `vec2` | `frame` | `failed`, `invalid` | Returns the size that the content of the node takes within the room that the layout offers, measuring the children that it lays out through `children`. |
+| `arrange(node: instance, bounds: rect, children: object<ComponentChildren>)` | Nothing | `frame` | `failed`, `invalid` | Hears where the content of the node lies once the layout placed it, and places each of its children inside it through `children`. A child that the kind does not place lies over the whole content. |
+| `paint(node: instance, painter: object<Painter>, bounds: rect)` | Nothing | `frame` | `failed`, `invalid` | Paints the content of the node under its children, which the UI records again only after a property of the node changed, its states changed or its layout moved it. |
 
 #### The struct `ComponentKind.Node` of ui
 
@@ -21536,7 +21536,7 @@ In Lua: the module `haylen.plugins` reaches it.
 | `handlePointer(event: struct<Pointer>)` | `bool` | `frame` | `failed`, `unsupported` | Hears an event of a pointer and returns whether the layer takes it. A layer that lets a press pass sends it on to the layers below. |
 | `handleKey(event: struct<Key>)` | `bool` | `frame` | `failed`, `unsupported` | Hears a key and returns whether the layer takes it. |
 | `handleAction(event: struct<Action>)` | `bool` | `frame` | `failed`, `unsupported` | Hears an action of the navigation and returns whether the layer takes it. |
-| `draw(painter: object<Painter>)` | Nothing | `frame` | `failed` | Draws the layer in its turn, after the layers under it. |
+| `draw(painter: object<Painter>)` | Nothing | `frame` | `failed`, `invalid` | Draws the layer in its turn, after the layers under it. |
 | `isAnimating()` | `bool` | `frame` | None | Returns whether what the layer shows still moves, so an app that redraws on change keeps drawing frames. |
 
 #### The enum `Layer.PointerPhase` of ui
@@ -21645,7 +21645,7 @@ In Lua: the module `haylen.plugins` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `describe(elements: object<AccessibilityElements>)` | Nothing | `frame` | `failed` | Adds the elements of this frame, which the UI asks for only while the platform or the app wants the tree and compares with those of the last frame, so the platform hears only what changed. |
+| `describe(elements: object<AccessibilityElements>)` | Nothing | `frame` | `failed`, `invalid` | Adds the elements of this frame, which the UI asks for only while the platform or the app wants the tree and compares with those of the last frame, so the platform hears only what changed. |
 | `perform(element: u64, action: enum<platform.Accessibility.Action>)` | `bool` | `frame` | `failed` | Performs an action that a screen reader asked of an element of the provider, and returns whether it did. |
 
 ### `haylen.ui.PropertyEditor`
@@ -22237,7 +22237,7 @@ In Lua: the module `haylen.ui` reaches it.
 | `open(router: handle<Router>, link: string, transition: struct<Navigation.Transition>)` | Nothing | `frame` | `invalid`, `stale`, `failed`, `unsupported` | Builds the state that a link or a location opens: dismisses the modal presentations, selects the tab of its route, sets the stack to its root with the screens of the route and its parents, and shows the detail or presents the screen of a route that does. Fails with `invalid` for a link that no route matches. |
 | `push(router: handle<Router>, location: string, transition: struct<Navigation.Transition>)` | Nothing | `frame` | `invalid`, `stale`, `failed`, `unsupported` | Shows the screen of a location in the flow that shows now: pushes it on the stack of the selected tab, shows it as a detail or presents it. Fails with `invalid` for a location that no route matches. |
 | `match(router: handle<Router>, link: string)` | `struct<Match>` | `frame` | `invalid`, `stale` | Returns the route that a link or a location matches, without opening it. Fails with `invalid` for a parameter of the query whose text does not read as its type. |
-| `getLocation(router: handle<Router>, screen: object<Screen>)` | `string` | `frame` | `stale` | Returns the location that the router showed a screen for, such as for a link that the person shares, or an empty text for a screen that it did not show. The text stays valid until the next call. |
+| `getLocation(router: handle<Router>, screen: object<Screen>)` | `string` | `frame` | `invalid`, `stale` | Returns the location that the router showed a screen for, such as for a link that the person shares, or an empty text for a screen that it did not show. The text stays valid until the next call. |
 | `save(router: handle<Router>)` | `variant` | `frame` | `stale` | Returns the state of the navigation, the selected tab with the locations of the screens of every stack, of the details and of the presentations, which stays valid until the next call. |
 | `restore(router: handle<Router>, state: variant)` | Nothing | `frame` | `invalid`, `stale`, `failed` | Builds a state of `save` again and leaves out the locations that no route matches anymore. |
 | `release(router: handle<Router>)` | Nothing | `frame` | `stale` | Closes a router, which opens no more links and keeps no more state. The screens that it showed stay. |
@@ -23113,8 +23113,8 @@ In Lua: the module `haylen.xr` reaches it.
 | --- | --- | --- | --- | --- |
 | `getName()` | `string` | `frame` | None | Returns the name of the extension, which the messages of the engine show. |
 | `listFeatures(runtime: string, mode: enum<Runtime.Mode>, features: sink<Feature>)` | Nothing | `frame` | None | Writes the features that the extension needs of a runtime for a session of a mode, none where the extension does nothing on that runtime. |
-| `start(session: object<Session>, tracking: object<Tracking>)` | Nothing | `frame` | `failed` | Tells that a session opened with the features that the extension asked for, which `Session.getFeature` lists where the runtime enabled them. |
-| `update(session: object<Session>, frame: struct<Session.Frame>)` | Nothing | `frame` | `failed`, `unsupported` | Tells that the session began a frame, which the extension reads what it tracks for and publishes before the app updates. |
+| `start(session: object<Session>, tracking: object<Tracking>)` | Nothing | `frame` | `failed`, `invalid` | Tells that a session opened with the features that the extension asked for, which `Session.getFeature` lists where the runtime enabled them. |
+| `update(session: object<Session>, frame: struct<Session.Frame>)` | Nothing | `frame` | `failed`, `invalid`, `unsupported` | Tells that the session began a frame, which the extension reads what it tracks for and publishes before the app updates. |
 | `stop(session: object<Session>)` | Nothing | `frame` | None | Tells that the session ended, so the extension lets go of what it holds of it. |
 
 #### The struct `Extension.Feature` of xr

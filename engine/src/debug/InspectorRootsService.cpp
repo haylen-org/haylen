@@ -15,10 +15,6 @@
 namespace haylen::debug {
 
 HaylenHandle InspectorRootsService::add(std::string_view name, InspectorRootClient root, HaylenOwner owner) {
-    if (!root.isPresent()) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The root \"{}\" of the inspector needs the object that lists its values.", name));
-    }
-
     try {
         auto adapter = std::make_shared<ContractInspectorRoot>(std::string(name), root);
         return handles.add(plugin.getInspector().addRoot(std::string(name), std::move(adapter), engine->getKernel().getLifetimes().toLifetime(owner)));

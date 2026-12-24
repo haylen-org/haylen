@@ -2,7 +2,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <stdexcept>
 #include <utility>
 
 #include "haylen/core/ContractValues.hpp"
@@ -10,11 +9,7 @@
 
 namespace haylen::text {
 
-ContractEffect::ContractEffect(EffectClient effect) : client(effect) {
-    if (!client.isPresent()) {
-        throw std::invalid_argument("A text effect was added without the object that changes its glyphs.");
-    }
-}
+ContractEffect::ContractEffect(EffectClient effect) : client(effect) {}
 
 // The call takes the storage with it, so another text that the plugin lays out meanwhile with the same effect never changes the glyphs of this one.
 void ContractEffect::apply(const Effect::Run& run, const Effect::Parameters& parameters) {

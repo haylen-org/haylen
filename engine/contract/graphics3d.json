@@ -4870,7 +4870,8 @@
           "documentation": "Writes the outputs of a node without entries and without a trigger from its inputs, whenever the graph reads them after something changed.",
           "thread": "frame",
           "errors": [
-            "failed"
+            "failed",
+            "invalid"
           ],
           "parameters": [
             {
@@ -4891,6 +4892,7 @@
           "thread": "frame",
           "errors": [
             "failed",
+            "invalid",
             "unsupported"
           ],
           "parameters": [

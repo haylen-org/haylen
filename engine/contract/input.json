@@ -798,6 +798,7 @@
           "documentation": "Adds a filter under an owner, whose end removes it, after the filters that are already there.",
           "thread": "frame",
           "errors": [
+            "invalid",
             "stale"
           ],
           "parameters": [
@@ -2660,6 +2661,7 @@
           "documentation": "Adds a set of glyphs under an owner, whose end removes it, before the sets that are already there.",
           "thread": "frame",
           "errors": [
+            "invalid",
             "stale"
           ],
           "parameters": [

@@ -20,10 +20,6 @@
 namespace haylen::nodes {
 
 HaylenHandle ComponentTypesService::add(std::string_view name, const ComponentTypesClient::Description& description, ComponentTypeClient component, HaylenOwner owner) {
-    if (!component.isPresent()) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The component type \"{}\" needs the object that makes and runs its components.", name));
-    }
-
     const core::TypeRegistry& types = engine->getTypes();
     if (description.type >= types.size()) {
         throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("The component type \"{}\" names the type {}, which the type registry does not hold. Register the type of its values with \"haylen.core.Types\" first.", name, description.type));

@@ -63,8 +63,8 @@
       ],
       "functions": [
         {"name": "listExtensions", "documentation": "Writes the extensions of the files of the format into the sink.", "thread": "any", "errors": [], "parameters": [{"name": "extensions", "type": "sink<Extension>", "documentation": "The sink of the extensions."}]},
-        {"name": "recognizes", "documentation": "Tells from the first bytes of a file whether it belongs to the format, reading only what that needs.", "thread": "any", "errors": ["failed"], "parameters": [{"name": "file", "type": "object<io.PackageReader>", "documentation": "The file, which the decoder reads during the call alone."}], "returns": {"type": "bool", "documentation": "Whether the file belongs to the format."}},
-        {"name": "open", "documentation": "Opens a file that the decoder recognized and reads its header, failing with `failed` when its data does not decode.", "thread": "any", "errors": ["failed"], "parameters": [{"name": "file", "type": "object<io.PackageReader>", "taken": true, "documentation": "The file, which the stream reads in ranges and releases once it closes."}], "returns": {"type": "object<SoundStream>", "documentation": "The stream of the file, which the caller releases."}}
+        {"name": "recognizes", "documentation": "Tells from the first bytes of a file whether it belongs to the format, reading only what that needs.", "thread": "any", "errors": ["failed", "invalid"], "parameters": [{"name": "file", "type": "object<io.PackageReader>", "documentation": "The file, which the decoder reads during the call alone."}], "returns": {"type": "bool", "documentation": "Whether the file belongs to the format."}},
+        {"name": "open", "documentation": "Opens a file that the decoder recognized and reads its header, failing with `failed` when its data does not decode.", "thread": "any", "errors": ["failed", "invalid"], "parameters": [{"name": "file", "type": "object<io.PackageReader>", "taken": true, "documentation": "The file, which the stream reads in ranges and releases once it closes."}], "returns": {"type": "object<SoundStream>", "documentation": "The stream of the file, which the caller releases."}}
       ]
     },
     {
@@ -540,7 +540,7 @@
         {"name": "setCursor", "documentation": "Moves the playback of a voice to a time, kept between 0 and the length of its sound, failing with `invalid` for a voice of a live stream.", "thread": "frame", "errors": ["invalid"], "parameters": [{"name": "voice", "type": "handle<Voice>", "documentation": "The voice."}, {"name": "seconds", "type": "f32", "documentation": "The time in seconds."}]},
         {"name": "getCursor", "documentation": "Returns the time in seconds that a voice plays.", "thread": "frame", "errors": [], "parameters": [{"name": "voice", "type": "handle<Voice>", "documentation": "The voice."}], "returns": {"type": "f32", "documentation": "The time."}},
         {"name": "addEffect", "documentation": "Adds an effect at the end of the chain of a voice.", "thread": "frame", "errors": ["invalid", "unsupported"], "parameters": [{"name": "voice", "type": "handle<Voice>", "documentation": "The voice."}, {"name": "effect", "type": "object<Effect>", "documentation": "The effect, which processes no other voice or bus and which the mixer releases once nothing processes it."}]},
-        {"name": "removeEffect", "documentation": "Takes an effect out of the chain of a voice.", "thread": "frame", "errors": ["notFound"], "parameters": [{"name": "voice", "type": "handle<Voice>", "documentation": "The voice."}, {"name": "effect", "type": "object<Effect>", "documentation": "The effect."}]},
+        {"name": "removeEffect", "documentation": "Takes an effect out of the chain of a voice.", "thread": "frame", "errors": ["invalid", "notFound"], "parameters": [{"name": "voice", "type": "handle<Voice>", "documentation": "The voice."}, {"name": "effect", "type": "object<Effect>", "documentation": "The effect."}]},
         {"name": "listEffects", "documentation": "Writes the effects of the chain of a voice into the sink in the order they process it, none for a voice that ended.", "thread": "frame", "errors": ["failed"], "parameters": [{"name": "voice", "type": "handle<Voice>", "documentation": "The voice."}, {"name": "effects", "type": "sink<EffectEntry>", "documentation": "The sink of the effects."}]},
         {"name": "setOcclusion", "documentation": "Sets what lies between a positional voice and the listener.", "thread": "frame", "errors": ["invalid", "unsupported"], "parameters": [{"name": "voice", "type": "handle<Voice>", "documentation": "The voice, which must be positional."}, {"name": "occlusion", "type": "struct<Occlusion>", "documentation": "The shares, each from 0 to 1."}]},
         {"name": "getOcclusion", "documentation": "Returns what lies between a voice and the listener, nothing for a voice that ended.", "thread": "frame", "errors": [], "parameters": [{"name": "voice", "type": "handle<Voice>", "documentation": "The voice."}], "returns": {"type": "struct<Occlusion>", "documentation": "The shares."}},
@@ -553,7 +553,7 @@
         {"name": "getZone", "documentation": "Returns a zone as the mixer holds it, without a bus that left the mixer.", "thread": "frame", "errors": ["stale"], "parameters": [{"name": "zone", "type": "handle<Zone>", "documentation": "The zone."}], "returns": {"type": "struct<Zone>", "documentation": "The zone."}},
         {"name": "removeZone", "documentation": "Removes a zone, whose voices go back to their own bus and sends.", "thread": "frame", "errors": ["stale"], "parameters": [{"name": "zone", "type": "handle<Zone>", "documentation": "The zone."}]},
         {"name": "setLimit", "documentation": "Limits the voices and the plays of a sound.", "thread": "frame", "errors": ["failed", "invalid", "unsupported"], "parameters": [{"name": "sound", "type": "object<Sound>", "documentation": "The sound."}, {"name": "limit", "type": "struct<Limit>", "documentation": "The limit."}]},
-        {"name": "getLimit", "documentation": "Returns the limit of a sound, failing with `notFound` for a sound without one.", "thread": "frame", "errors": ["failed", "notFound"], "parameters": [{"name": "sound", "type": "object<Sound>", "documentation": "The sound."}], "returns": {"type": "struct<Limit>", "documentation": "The limit."}},
+        {"name": "getLimit", "documentation": "Returns the limit of a sound, failing with `notFound` for a sound without one.", "thread": "frame", "errors": ["failed", "invalid", "notFound"], "parameters": [{"name": "sound", "type": "object<Sound>", "documentation": "The sound."}], "returns": {"type": "struct<Limit>", "documentation": "The limit."}},
         {"name": "seedVariation", "documentation": "Seeds the generator behind the variation of pitch, which makes it repeatable.", "thread": "frame", "errors": [], "parameters": [{"name": "seed", "type": "u64", "documentation": "The seed."}]},
         {"name": "getVoiceCount", "documentation": "Counts the voices that play or are paused.", "thread": "frame", "errors": [], "parameters": [], "returns": {"type": "u32", "documentation": "The number of voices."}},
         {"name": "isPlaying", "documentation": "Returns whether any voice plays now, which a paused, stopped or finished voice does not.", "thread": "frame", "errors": [], "parameters": [], "returns": {"type": "bool", "documentation": "Whether a voice plays."}},
@@ -580,7 +580,7 @@
         {"name": "setBusPanningModel", "documentation": "Sets the panning model that the voices of a bus inherit.", "thread": "frame", "errors": ["stale"], "parameters": [{"name": "bus", "type": "handle<Bus>", "documentation": "The bus."}, {"name": "model", "type": "enum<PanningModel>", "documentation": "The model."}]},
         {"name": "getBusPanningModel", "documentation": "Returns the panning model of a bus.", "thread": "frame", "errors": ["stale"], "parameters": [{"name": "bus", "type": "handle<Bus>", "documentation": "The bus."}], "returns": {"type": "enum<PanningModel>", "documentation": "The model."}},
         {"name": "addBusEffect", "documentation": "Adds an effect at the end of the chain of a bus.", "thread": "frame", "errors": ["invalid", "stale", "unsupported"], "parameters": [{"name": "bus", "type": "handle<Bus>", "documentation": "The bus."}, {"name": "effect", "type": "object<Effect>", "documentation": "The effect, which processes no other voice or bus and which the mixer releases once nothing processes it."}]},
-        {"name": "removeBusEffect", "documentation": "Takes an effect out of the chain of a bus.", "thread": "frame", "errors": ["notFound", "stale"], "parameters": [{"name": "bus", "type": "handle<Bus>", "documentation": "The bus."}, {"name": "effect", "type": "object<Effect>", "documentation": "The effect."}]},
+        {"name": "removeBusEffect", "documentation": "Takes an effect out of the chain of a bus.", "thread": "frame", "errors": ["invalid", "notFound", "stale"], "parameters": [{"name": "bus", "type": "handle<Bus>", "documentation": "The bus."}, {"name": "effect", "type": "object<Effect>", "documentation": "The effect."}]},
         {"name": "listBusEffects", "documentation": "Writes the effects of the chain of a bus into the sink in the order they process it.", "thread": "frame", "errors": ["stale", "failed"], "parameters": [{"name": "bus", "type": "handle<Bus>", "documentation": "The bus."}, {"name": "effects", "type": "sink<EffectEntry>", "documentation": "The sink of the effects."}]},
         {"name": "setListener", "documentation": "Places the listener, which places every positional voice for it at once.", "thread": "frame", "errors": ["invalid", "unsupported"], "parameters": [{"name": "listener", "type": "struct<Spatializer.Listener>", "documentation": "The listener."}]},
         {"name": "getListener", "documentation": "Returns the listener.", "thread": "frame", "errors": [], "parameters": [], "returns": {"type": "struct<Spatializer.Listener>", "documentation": "The listener."}},
@@ -612,7 +612,7 @@
       "functions": [
         {"name": "add", "documentation": "Adds a decoder until its owner ends or it is removed.", "thread": "frame", "errors": ["invalid", "stale"], "parameters": [{"name": "decoder", "type": "object<Decoder>", "documentation": "The decoder, which stays valid while it is added and which lists at least one extension, each with its dot."}, {"name": "owner", "type": "owner", "documentation": "The owner of the decoder, or 0 for a decoder that stays until it is removed."}], "returns": {"type": "handle<Decoder>", "documentation": "The handle of the decoder, which `remove` takes."}},
         {"name": "remove", "documentation": "Removes a decoder, while the streams that it opened stay with whoever holds them.", "thread": "frame", "errors": ["stale"], "parameters": [{"name": "decoder", "type": "handle<Decoder>", "documentation": "The handle of the decoder."}]},
-        {"name": "open", "documentation": "Opens a file through the decoder that recognizes it, failing with `unsupported` when none does.", "thread": "any", "errors": ["failed", "unsupported"], "parameters": [{"name": "file", "type": "object<io.PackageReader>", "taken": true, "documentation": "The file, which the stream reads in ranges and releases once it closes."}], "returns": {"type": "object<SoundStream>", "documentation": "The stream of the file, which the caller releases."}}
+        {"name": "open", "documentation": "Opens a file through the decoder that recognizes it, failing with `unsupported` when none does.", "thread": "any", "errors": ["failed", "invalid", "unsupported"], "parameters": [{"name": "file", "type": "object<io.PackageReader>", "taken": true, "documentation": "The file, which the stream reads in ranges and releases once it closes."}], "returns": {"type": "object<SoundStream>", "documentation": "The stream of the file, which the caller releases."}}
       ]
     },
     {
@@ -646,7 +646,7 @@
           "name": "fromObject",
           "documentation": "Returns a handle of an effect of the engine that another part of the app put into the mixer, such as the limiter of the bus `master` that `Mixer.listBusEffects` writes. It fails with `unsupported` for an effect that a plugin wrote.",
           "thread": "frame",
-          "errors": ["stale", "unsupported"],
+          "errors": ["invalid", "stale", "unsupported"],
           "parameters": [
             {"name": "effect", "type": "object<Effect>", "documentation": "The effect, which the call only reads."},
             {"name": "owner", "type": "owner", "documentation": "The owner whose end releases the handle, or 0 for one that stays until `release`."}
@@ -726,7 +726,7 @@
           "name": "open",
           "documentation": "Makes a sound of a file through the decoder that recognizes it, such as a file that a plugin holds in memory. A worker calls it for a sound that decodes whole, since a long one takes a while. It fails with `failed` for a file that no decoder recognizes or that does not decode.",
           "thread": "any",
-          "errors": ["failed", "unsupported"],
+          "errors": ["failed", "invalid", "unsupported"],
           "parameters": [
             {"name": "file", "type": "object<io.PackageReader>", "taken": true, "documentation": "The file, which a streamed sound reads in ranges for as long as it lives."},
             {"name": "options", "type": "struct<Options>", "documentation": "How the sound opens."}
@@ -747,7 +747,7 @@
           "name": "getInstance",
           "documentation": "Returns a sound of the engine as an object of the registered type `Sound`, which an asset type of a plugin hands out as the value of its assets, so the app loads them as sounds. The object is valid while the sound is. It fails with `unsupported` for a sound that a plugin wrote.",
           "thread": "frame",
-          "errors": ["unsupported"],
+          "errors": ["invalid", "unsupported"],
           "parameters": [
             {"name": "sound", "type": "object<Sound>", "documentation": "The sound, which the call only reads."}
           ],
@@ -838,7 +838,7 @@
           "name": "open",
           "documentation": "Opens a playback of the output that reads the mix until it is released. The mixer opens it on a thread of its own, or on the frame thread where the platform has no other thread, and goes on without sound while the system takes its time, so the call may block until the system answers.",
           "thread": "any",
-          "errors": ["failed", "unsupported"],
+          "errors": ["failed", "invalid", "unsupported"],
           "parameters": [
             {"name": "request", "type": "struct<Request>", "documentation": "The output that the mixer asks for."},
             {"name": "mix", "type": "object<Mix>", "documentation": "The mix that the playback reads."}
@@ -895,7 +895,7 @@
           "name": "open",
           "documentation": "Opens a recording of the input that writes into the sink once it starts, until it is released. A plugin fails with `denied` while the person has not granted the permission of the microphone, which the app asks for through the API of the plugin first.",
           "thread": "frame",
-          "errors": ["denied", "failed", "unsupported"],
+          "errors": ["denied", "failed", "invalid", "unsupported"],
           "parameters": [
             {"name": "request", "type": "struct<Request>", "documentation": "The recording that the app asks for."},
             {"name": "sink", "type": "object<Sink>", "documentation": "Where the recording writes."}

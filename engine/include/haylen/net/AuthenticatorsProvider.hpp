@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `8b1cb1e09f851b5b408b6a634a97e8b0cb22bee260e8c149c225dc407e8f301e`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `79b8e574d2fc5fefed55b49e0d441cdb075b1cc4561957ad68b2f6ff2a8321f5`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -50,7 +51,12 @@ class AuthenticatorsProvider {
 
   private:
     static HaylenResult addEntry(void* self, HaylenString name, HaylenObject authenticator, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, AuthenticatorsClient::kName, "add", {}}, [&] { *result = static_cast<AuthenticatorsProvider*>(self)->add(haylen::core::ContractValues::fromC(name), AuthenticatorClient(authenticator), owner); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, AuthenticatorsClient::kName, "add", {}}, [&] {
+            haylen::core::ContractArguments::require(authenticator, AuthenticatorsClient::kName, "add", "authenticator");
+            *result = static_cast<AuthenticatorsProvider*>(self)->add(haylen::core::ContractValues::fromC(name), AuthenticatorClient(authenticator), owner);
+        });
+        // clang-format on
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle authenticator, HaylenError* error) noexcept {

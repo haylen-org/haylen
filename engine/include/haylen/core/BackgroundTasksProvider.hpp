@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `615cf41dc56234bed524b3b0bb7d09643fd7103a86ab537ff5c0c6924aadb2dd`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `bc74b8f412e4500041d99599aa0a567395790ab903d84afb07ed0ead046e6d38`.
 #pragma once
 
 #include <cstdint>
@@ -7,6 +7,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/BackgroundTaskClient.hpp"
 #include "haylen/core/BackgroundTasksClient.hpp"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -51,6 +52,7 @@ class BackgroundTasksProvider {
         // clang-format off
         return core::ContractGuard::run(error, {core::ContractChecks::Thread::Any, BackgroundTasksClient::kName, "add", {{description == nullptr ? nullptr : &description->header, HAYLEN_CORE_BACKGROUND_TASKS_DESCRIPTION_TYPE, "haylen.core.BackgroundTasks.Description"}}}, [&] {
             core::ContractChain::requireKnown(description->header.next, static_cast<BackgroundTasksProvider*>(self)->getKnownChains(), BackgroundTasksClient::kName, "add");
+            core::ContractArguments::require(task, BackgroundTasksClient::kName, "add", "task");
             *result = static_cast<BackgroundTasksProvider*>(self)->add(BackgroundTaskClient(task), BackgroundTasksClient::Description::fromC(*description), owner);
         });
         // clang-format on

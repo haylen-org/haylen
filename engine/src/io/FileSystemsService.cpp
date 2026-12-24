@@ -21,10 +21,6 @@ HaylenHandle FileSystemsService::add(std::string_view scheme, std::string_view n
         throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The file system of the scheme \"{}\" needs a name, such as the id of the plugin that mounts it, which another one that asks for the scheme reads.", scheme));
     }
 
-    if (!files.isPresent()) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The file system of the scheme \"{}\" needs the object that reads its files.", scheme));
-    }
-
     try {
         package.checkScheme(scheme);
     } catch (const std::invalid_argument& failure) {

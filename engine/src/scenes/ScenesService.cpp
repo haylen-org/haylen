@@ -13,6 +13,7 @@
 
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/AppError.hpp"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractError.hpp"
@@ -87,8 +88,7 @@ bool ScenesService::isTransitioning() noexcept {
 void ScenesService::pushScene(SceneClient scene, const ScenesClient::Change& options) {
     std::shared_ptr<core::Scene> taken = takeScene(scene);
     Lent lent = take(options);
-    lent.missing = !scene.isPresent();
-    lent.foreign = !taken && !lent.missing;
+    lent.foreign = !taken;
     core::SceneManager::Options change = toOptions(options, std::move(lent));
     stack.push(std::move(taken), std::move(change));
 }
@@ -96,8 +96,7 @@ void ScenesService::pushScene(SceneClient scene, const ScenesClient::Change& opt
 void ScenesService::replaceScene(SceneClient scene, const ScenesClient::Change& options) {
     std::shared_ptr<core::Scene> taken = takeScene(scene);
     Lent lent = take(options);
-    lent.missing = !scene.isPresent();
-    lent.foreign = !taken && !lent.missing;
+    lent.foreign = !taken;
     core::SceneManager::Options change = toOptions(options, std::move(lent));
     stack.replace(std::move(taken), std::move(change));
 }
@@ -128,8 +127,7 @@ void ScenesService::popTo(std::uint32_t level, const ScenesClient::Change& optio
 void ScenesService::preload(SceneClient scene, const ScenesClient::Change& options) {
     std::shared_ptr<core::Scene> taken = takeScene(scene);
     Lent lent = take(options);
-    lent.missing = !scene.isPresent();
-    lent.foreign = !taken && !lent.missing;
+    lent.foreign = !taken;
     core::SceneManager::Options change = toOptions(options, std::move(lent));
     stack.preload(std::move(taken), std::move(change.parameters), std::move(change.completion), std::move(change.owner));
 }
@@ -200,11 +198,14 @@ std::shared_ptr<PluginScene> ScenesService::makePluginScene(std::string_view typ
     return scene;
 }
 
-std::shared_ptr<core::Scene> ScenesService::takeScene(SceneClient scene) noexcept {
-    if (!scene.isPresent()) {
-        return nullptr;
+void ScenesService::releaseChain(const HaylenStruct* next) noexcept {
+    const auto* loading = core::ContractChain::find<HaylenScenesScenesLoading>(next, HAYLEN_SCENES_SCENES_LOADING_TYPE);
+    if (loading != nullptr) {
+        core::ContractArguments::release<LoadingViewClient>(loading->view);
     }
+}
 
+std::shared_ptr<core::Scene> ScenesService::takeScene(SceneClient scene) noexcept {
     const SceneObject* lent = SceneObject::find(scene);
     std::shared_ptr<core::Scene> taken = lent == nullptr ? nullptr : lent->getScene();
     scene.release();
@@ -239,10 +240,6 @@ ScenesService::Lent ScenesService::take(const ScenesClient::Change& options) con
 }
 
 std::shared_ptr<core::Scene> ScenesService::requireScene(SceneClient scene) {
-    if (!scene.isPresent()) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, "The call needs the scene.");
-    }
-
     const SceneObject* lent = SceneObject::find(scene);
     if (lent == nullptr) {
         throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kForeignScene));
@@ -329,10 +326,6 @@ core::SceneManager::Completion ScenesService::toCompletion(const ScenesClient::C
 // The callback is held first, so a change that the service refuses, for a scene of another implementation or a value that does not fit, releases it too.
 core::SceneManager::Options ScenesService::toOptions(const ScenesClient::Change& options, Lent lent) const {
     core::SceneManager::Completion completion = toCompletion(options);
-    if (lent.missing) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, "A change that brings a scene needs the scene.");
-    }
-
     if (lent.foreign) {
         throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kForeignScene));
     }

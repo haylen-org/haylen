@@ -416,7 +416,8 @@
           "documentation": "Returns the size that the content of the node takes within the room that the layout offers, measuring the children that it lays out through `children`.",
           "thread": "frame",
           "errors": [
-            "failed"
+            "failed",
+            "invalid"
           ],
           "parameters": [
             {
@@ -445,7 +446,8 @@
           "documentation": "Hears where the content of the node lies once the layout placed it, and places each of its children inside it through `children`. A child that the kind does not place lies over the whole content.",
           "thread": "frame",
           "errors": [
-            "failed"
+            "failed",
+            "invalid"
           ],
           "parameters": [
             {
@@ -470,7 +472,8 @@
           "documentation": "Paints the content of the node under its children, which the UI records again only after a property of the node changed, its states changed or its layout moved it.",
           "thread": "frame",
           "errors": [
-            "failed"
+            "failed",
+            "invalid"
           ],
           "parameters": [
             {
@@ -1771,7 +1774,8 @@
           "documentation": "Draws the layer in its turn, after the layers under it.",
           "thread": "frame",
           "errors": [
-            "failed"
+            "failed",
+            "invalid"
           ],
           "parameters": [
             {
@@ -1831,7 +1835,8 @@
           "documentation": "Adds the elements of this frame, which the UI asks for only while the platform or the app wants the tree and compares with those of the last frame, so the platform hears only what changed.",
           "thread": "frame",
           "errors": [
-            "failed"
+            "failed",
+            "invalid"
           ],
           "parameters": [
             {
@@ -4767,6 +4772,7 @@
           "documentation": "Returns the location that the router showed a screen for, such as for a link that the person shares, or an empty text for a screen that it did not show. The text stays valid until the next call.",
           "thread": "frame",
           "errors": [
+            "invalid",
             "stale"
           ],
           "parameters": [

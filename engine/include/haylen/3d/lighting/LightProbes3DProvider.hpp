@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/lighting3d.json`, and the digest of the rest of the file is `ac0b401ef00de8b1a7ba0a02896823de8e7d4b119c3d8840390ca81ae6733217`.
+// The command "haylen engine contract" generates this file from `engine/contract/lighting3d.json`, and the digest of the rest of the file is `80dde9f2306afcd85f5fbb829cd4f5ca73ee4b64e7029ca1bf83388b452980b1`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,7 @@
 
 #include "haylen/3d/lighting/LightProbes3DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"

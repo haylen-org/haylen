@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `8faa0a09eba6fff2433d3e06d20a5f2d1be1955ade694f5664c431ee00f06948`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `5a6181a6b506d1de291a1e11e12bd97176c5b53580b37219c81372c18906da4f`.
 #pragma once
 
 #include <cstdint>
@@ -7,6 +7,7 @@
 #include "haylen/2d/physics/Joints2DClient.hpp"
 #include "haylen/2d/physics/Simulation2DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"

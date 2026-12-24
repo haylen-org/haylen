@@ -1,10 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `a1060bfd8fb129587116d06327be4349aded057ed486e95571a10bcea9c13cdb`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `f50d6dd51d38c3270237c4d839221f4cc97e5222d4df150c0c7aa3647594cae3`.
 #pragma once
 
 #include <cstdint>
 #include <span>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/input/FilterClient.hpp"
@@ -47,7 +48,12 @@ class FiltersProvider {
 
   private:
     static HaylenResult addEntry(void* self, HaylenObject filter, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, FiltersClient::kName, "add", {}}, [&] { *result = static_cast<FiltersProvider*>(self)->add(FilterClient(filter), owner); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, FiltersClient::kName, "add", {}}, [&] {
+            haylen::core::ContractArguments::require(filter, FiltersClient::kName, "add", "filter");
+            *result = static_cast<FiltersProvider*>(self)->add(FilterClient(filter), owner);
+        });
+        // clang-format on
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle filter, HaylenError* error) noexcept {

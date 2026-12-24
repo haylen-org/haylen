@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `f46d835bd2d87ee748c681a410a5ab95c197535de0c1fc543b5e2e23caafc4de`.
+// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `44d66454a44d1a973431153fb2ab1de71140e45c499b2aae33deb391cf229872`.
 #pragma once
 
 #include <cstdint>
@@ -7,6 +7,7 @@
 #include "haylen/assets/AssetClient.hpp"
 #include "haylen/assets/TypeClient.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -41,6 +42,9 @@ class TypeProvider {
         return {};
     }
 
+    // Releases the callbacks and the objects that the structs of a chain hand over, for a call that is refused before the provider runs, which a provider that reads such structs overrides.
+    virtual void releaseChain(const HaylenStruct* /*next*/) noexcept {}
+
     [[nodiscard]] virtual TypeClient::Description describe() noexcept = 0;
     virtual void listExtensions(HaylenSink extensions) noexcept = 0;
     virtual void listOptions(HaylenSink options) noexcept = 0;
@@ -65,7 +69,13 @@ class TypeProvider {
     static HaylenResult decodeEntry(void* self, HaylenObject file, const HaylenAssetsAssetRequest* request, HaylenObject* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Worker, TypeClient::kName, "decode", {{request == nullptr ? nullptr : &request->header, HAYLEN_ASSETS_ASSET_REQUEST_TYPE, "haylen.assets.Asset.Request"}}}, [&] {
-            haylen::core::ContractChain::requireKnown(request->header.next, static_cast<TypeProvider*>(self)->getKnownChains(), TypeClient::kName, "decode");
+            haylen::core::ContractArguments::check([&] {
+                haylen::core::ContractChain::requireKnown(request->header.next, static_cast<TypeProvider*>(self)->getKnownChains(), TypeClient::kName, "decode");
+                haylen::core::ContractArguments::require(file, TypeClient::kName, "decode", "file");
+            }, [&]() noexcept {
+                haylen::core::ContractArguments::release<haylen::io::PackageReaderClient>(file);
+                static_cast<TypeProvider*>(self)->releaseChain(request->header.next);
+            });
             *result = static_cast<TypeProvider*>(self)->decode(haylen::io::PackageReaderClient(file), AssetClient::Request::fromC(*request)).getObject();
         });
         // clang-format on

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `6ebfac5d286d3affcedfa427b1bfb45af62b197a954c77a153df23114da106d5`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `955aed44b33f6e65aa8d9b1aab7887de978df7ae8a3c836fc15e1b7c195cccbd`.
 #pragma once
 
 #include <cstddef>
@@ -6,6 +6,7 @@
 #include <span>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -51,7 +52,12 @@ class ImageDecodersProvider {
 
   private:
     static HaylenResult addEntry(void* self, HaylenObject decoder, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ImageDecodersClient::kName, "add", {}}, [&] { *result = static_cast<ImageDecodersProvider*>(self)->add(ImageDecoderClient(decoder), owner); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ImageDecodersClient::kName, "add", {}}, [&] {
+            haylen::core::ContractArguments::require(decoder, ImageDecodersClient::kName, "add", "decoder");
+            *result = static_cast<ImageDecodersProvider*>(self)->add(ImageDecoderClient(decoder), owner);
+        });
+        // clang-format on
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle decoder, HaylenError* error) noexcept {

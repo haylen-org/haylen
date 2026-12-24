@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/conversation.json`, and the digest of the rest of the file is `71ae981b2138ed352ca2c73ad4923a2a27021759f7fbf8e2f6c328173560cdb0`.
+// The command "haylen engine contract" generates this file from `engine/contract/conversation.json`, and the digest of the rest of the file is `1032b0cc2fb13fb5fd6de7b113fac68bfdebad4d4dfbf91068058eeb87bec92a`.
 #pragma once
 
 #include <cstdint>
@@ -8,6 +8,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/conversation/StepTypeClient.hpp"
 #include "haylen/conversation/StepTypesClient.hpp"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -49,7 +50,12 @@ class StepTypesProvider {
 
   private:
     static HaylenResult addEntry(void* self, HaylenString key, HaylenObject type, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, StepTypesClient::kName, "add", {}}, [&] { *result = static_cast<StepTypesProvider*>(self)->add(haylen::core::ContractValues::fromC(key), StepTypeClient(type), owner); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, StepTypesClient::kName, "add", {}}, [&] {
+            haylen::core::ContractArguments::require(type, StepTypesClient::kName, "add", "type");
+            *result = static_cast<StepTypesProvider*>(self)->add(haylen::core::ContractValues::fromC(key), StepTypeClient(type), owner);
+        });
+        // clang-format on
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle type, HaylenError* error) noexcept {

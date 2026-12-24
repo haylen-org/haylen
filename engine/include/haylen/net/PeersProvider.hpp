@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `d5eb1efbcb7a3d8d4c62194fb24eda6e0fac1735ab3f312009030ec05aa59807`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `b2e47cae0df0a2b4d20db3bb8d386cc420b5997df10be7110e7982742e977c48`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -50,7 +51,12 @@ class PeersProvider {
 
   private:
     static HaylenResult addEntry(void* self, HaylenString name, HaylenObject peer, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PeersClient::kName, "add", {}}, [&] { *result = static_cast<PeersProvider*>(self)->add(haylen::core::ContractValues::fromC(name), PeerClient(peer), owner); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PeersClient::kName, "add", {}}, [&] {
+            haylen::core::ContractArguments::require(peer, PeersClient::kName, "add", "peer");
+            *result = static_cast<PeersProvider*>(self)->add(haylen::core::ContractValues::fromC(name), PeerClient(peer), owner);
+        });
+        // clang-format on
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle peer, HaylenError* error) noexcept {

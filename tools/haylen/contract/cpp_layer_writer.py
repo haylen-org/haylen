@@ -1,6 +1,7 @@
 from typing import Any, ClassVar
 
 from haylen.contract.c_header_writer import CHeaderWriter
+from haylen.contract.contract_argument import ContractArgument
 from haylen.contract.contract_description import ContractDescription
 from haylen.contract.contract_names import ContractNames
 from haylen.contract.contract_type import ContractType
@@ -185,6 +186,9 @@ class CppLayerWriter:
                 uses.add('"haylen/core/ContractChecks.hpp"')
             if self.chained(context, name, function):
                 uses.add('"haylen/core/ContractChain.hpp"')
+            if self.argument_checks(context, name, provider, function) or self.object_checks(context, name, function):
+                uses.add('"haylen/core/ContractArguments.hpp"')
+                uses |= {f'"{argument.interface.cpp_header()}"' for argument in self.arguments(context, name, function) if argument.interface is not None and argument.value.get("taken")}
         lines = [
             "#pragma once",
             "",
@@ -219,6 +223,12 @@ class CppLayerWriter:
             "        return {};",
             "    }",
         ]
+        if any(self.releases_chain(context, name, function) for function in holder.get("functions", [])):
+            lines += [
+                "",
+                "    // Releases the callbacks and the objects that the structs of a chain hand over, for a call that is refused before the provider runs, which a provider that reads such structs overrides.",
+                "    virtual void releaseChain(const HaylenStruct* /*next*/) noexcept {}",
+            ]
         functions = holder.get("functions", [])
         if functions:
             lines.append("")
@@ -549,11 +559,11 @@ class CppLayerWriter:
             body = f"*result = {self.to_c(context, owner, returned, call)};" if out and returned is not None else f"{call};"
             checked = "" if checks is None else f"{{{checks}}}, "
             head = f"    static HaylenResult {function['name']}Entry({', '.join(parameters)}) noexcept {{"
-            chain_checks = self.chain_checks(context, owner, provider, function)
-            if not chain_checks:
+            argument_checks = self.argument_checks(context, owner, provider, function)
+            if not argument_checks:
                 return [head, f"        return {core}ContractGuard::run(error, {checked}[&] {{ {body} }});", "    }"]
-            # The lambda of an entry that checks chains holds several statements, which the markers keep as the generator lays them out.
-            lambda_lines = [f"            {statement}" for statement in [*chain_checks, body]]
+            # The lambda of an entry that checks its arguments holds several statements, which the markers keep as the generator lays them out.
+            lambda_lines = [f"            {statement}" for statement in [*argument_checks, body]]
             return [head, "        // clang-format off", f"        return {core}ContractGuard::run(error, {checked}[&] {{", *lambda_lines, "        });", "        // clang-format on", "    }"]
         c_result = "void" if returned is None or out else self.c_type(context, owner, returned)
         if out and returned is not None:
@@ -564,6 +574,19 @@ class CppLayerWriter:
             body = f"{call};"
         checked = "" if checks is None else f"{{{checks}}}, "
         returning = "return " if c_result != "void" else ""
+        object_checks = self.object_checks(context, owner, function)
+        if object_checks:
+            lambda_lines = [f"            {statement}" for statement in [*object_checks, body]]
+            head = f"    static {c_result} {function['name']}Entry({', '.join(parameters)}) noexcept {{"
+            return [
+                head,
+                "        // clang-format off",
+                f"        {returning}{core}ContractGuard::call({checked}[&]() noexcept -> {c_result} {{",
+                *lambda_lines,
+                "        });",
+                "        // clang-format on",
+                "    }",
+            ]
         return [f"    static {c_result} {function['name']}Entry({', '.join(parameters)}) noexcept {{", f"        {returning}{core}ContractGuard::call({checked}[&]() noexcept {{ {body} }});", "    }"]
 
     def chained(self, context: str, owner: str, function: dict[str, Any]) -> bool:
@@ -580,6 +603,71 @@ class CppLayerWriter:
                 name = parameter["name"]
                 checks.append(f'{core}ContractChain::requireKnown({name}->header.next, static_cast<{provider}*>(self)->getKnownChains(), {ContractNames.client(owner)}::kName, "{function["name"]}");')
         return checks
+
+    def argument_checks(self, context: str, owner: str, provider: str, function: dict[str, Any]) -> list[str]:
+        """The statements that refuse a call before the provider runs, for a chained struct that the provider does not know and for a missing object, which release what the call hands over once they refuse it."""
+        core = ContractNames.scope(context, "core")
+        checks = [*self.chain_checks(context, owner, provider, function), *self.object_checks(context, owner, function)]
+        releases = []
+        for argument in self.arguments(context, owner, function):
+            if argument.parsed.kind == "callback":
+                releases += argument.looped(f"{core}ContractArguments::release({argument.expression});")
+            elif argument.interface is not None and argument.value.get("taken"):
+                releases += argument.looped(f"{core}ContractArguments::release<{argument.interface.cpp_type(context)}>({argument.expression});")
+        if releases and self.chained(context, owner, function):
+            releases += [
+                f"static_cast<{provider}*>(self)->releaseChain({parameter['name']}->header.next);" for parameter in function["parameters"] if ContractType.parse(parameter["type"]).kind == "struct"
+            ]
+        if not checks or not releases:
+            return checks
+        return [f"{core}ContractArguments::check([&] {{", *(f"    {line}" for line in checks), "}, [&]() noexcept {", *(f"    {line}" for line in releases), "});"]
+
+    def releases_chain(self, context: str, owner: str, function: dict[str, Any]) -> bool:
+        """Whether a refused call of the function releases what it hands over with the structs that it chains, which a function that takes a struct and a callback or an object to release does."""
+        return self.chained(context, owner, function) and any(argument.parsed.kind == "callback" or argument.value.get("taken") for argument in self.arguments(context, owner, function))
+
+    def object_checks(self, context: str, owner: str, function: dict[str, Any]) -> list[str]:
+        """The statements that refuse a call without an object that the description does not mark as one that may be missing, in an argument, in a field of a struct or in an item of a list. A function without errors leaves the call out instead."""
+        core = ContractNames.scope(context, "core")
+        checks = []
+        for argument in self.arguments(context, owner, function):
+            if argument.interface is None or argument.value.get("optional"):
+                continue
+            named = f'{argument.expression}, {ContractNames.client(owner)}::kName, "{function["name"]}", "{argument.path}"'
+            if function.get("errors"):
+                checks += argument.looped(f"{core}ContractArguments::require({named});")
+            else:
+                checks += argument.looped(f"if (!{core}ContractArguments::admit({named})) {{", f"    return{' {}' if 'returns' in function else ''};", "}")
+        return checks
+
+    def arguments(self, context: str, owner: str, function: dict[str, Any]) -> list[ContractArgument]:
+        """The objects and the callbacks that a call of the function hands over in its C form, as arguments, in the fields of its structs and in the items of its lists."""
+        return [
+            argument
+            for parameter in function["parameters"]
+            for argument in self.visit(context, owner, parameter, ContractArgument(parameter, ContractType.parse(parameter["type"]), parameter["name"], parameter["name"]), "->")
+        ]
+
+    def visit(self, context: str, owner: str | None, value: dict[str, Any], argument: ContractArgument, access: str) -> list[ContractArgument]:
+        parsed = argument.parsed
+        if parsed.kind == "callback":
+            return [argument]
+        if parsed.kind == "list" and parsed.item is not None:
+            item = f"item{len(argument.loops)}" if argument.loops else "item"
+            loop = f"for (const {self.c_type(context, owner, parsed.item)}& {item} : std::span({argument.expression}, {argument.expression}Count)) {{"
+            return self.visit(context, owner, value, ContractArgument(value, parsed.item, item, argument.path, (*argument.loops, loop)), ".")
+        if parsed.kind not in ("object", "struct") or parsed.argument is None:
+            return []
+        entry = self.description.resolve(context, owner, parsed.argument)
+        if entry is None:
+            return []
+        if parsed.kind == "object":
+            return [ContractArgument(value, parsed, argument.expression, argument.path, argument.loops, entry)]
+        found = []
+        for field in entry.data["fields"]:
+            held = ContractArgument(field, ContractType.parse(field["type"]), f"{argument.expression}{access}{field['name']}", f"{argument.path}.{field['name']}", argument.loops)
+            found += self.visit(entry.context, entry.owner, field, held, ".")
+        return found
 
     def checked(self, context: str, owner: str, function: dict[str, Any]) -> bool:
         """Whether the provider checks a call of the function in development: one that runs on the frame thread or that passes a struct."""

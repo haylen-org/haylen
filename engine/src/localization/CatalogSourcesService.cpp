@@ -21,10 +21,6 @@ HaylenHandle CatalogSourcesService::add(std::string_view name, CatalogSourceClie
         throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The catalog source \"{}\" needs a name that starts with the id of its plugin and a dot, such as \"remote-texts.Server\".", name));
     }
 
-    if (!source.isPresent()) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The catalog source \"{}\" needs the object that implements it.", name));
-    }
-
     const HaylenHandle id = next++;
     added.emplace(id, Entry{.name = std::string(name), .source = source, .asked = {}});
 

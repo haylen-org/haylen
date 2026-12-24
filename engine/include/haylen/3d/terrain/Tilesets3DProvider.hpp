@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/terrain3d.json`, and the digest of the rest of the file is `060dac3308bd96b57596712128f2fa2154a845c5f1d792393c8976d15b22aabf`.
+// The command "haylen engine contract" generates this file from `engine/contract/terrain3d.json`, and the digest of the rest of the file is `9956ac8a62093bb9c31842f28d91cce6c28bb00e046013e821318999cd194aa1`.
 #pragma once
 
 #include <cstdint>
@@ -7,6 +7,7 @@
 
 #include "haylen/3d/terrain/Tilesets3DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `d00ab4454ac40dfd864d31d3285549413092af534ecfacfda069aa9260ba0e72`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `cd38868a4aeb9c82570b9c311a902fe71344891227c1b2fc560c2d23245ec6c4`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -41,6 +42,9 @@ class JobsProvider {
         return {};
     }
 
+    // Releases the callbacks and the objects that the structs of a chain hand over, for a call that is refused before the provider runs, which a provider that reads such structs overrides.
+    virtual void releaseChain(const HaylenStruct* /*next*/) noexcept {}
+
     [[nodiscard]] virtual HaylenHandle schedule(HaylenCallback work, const JobsClient::Options& options) = 0;
     virtual void fail(std::string_view message) = 0;
     virtual void cancel(HaylenHandle job) = 0;
@@ -54,7 +58,13 @@ class JobsProvider {
     static HaylenResult scheduleEntry(void* self, HaylenCallback work, const HaylenCoreJobsOptions* options, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, JobsClient::kName, "schedule", {{options == nullptr ? nullptr : &options->header, HAYLEN_CORE_JOBS_OPTIONS_TYPE, "haylen.core.Jobs.Options"}}}, [&] {
-            core::ContractChain::requireKnown(options->header.next, static_cast<JobsProvider*>(self)->getKnownChains(), JobsClient::kName, "schedule");
+            core::ContractArguments::check([&] {
+                core::ContractChain::requireKnown(options->header.next, static_cast<JobsProvider*>(self)->getKnownChains(), JobsClient::kName, "schedule");
+            }, [&]() noexcept {
+                core::ContractArguments::release(work);
+                core::ContractArguments::release(options->completion);
+                static_cast<JobsProvider*>(self)->releaseChain(options->header.next);
+            });
             *result = static_cast<JobsProvider*>(self)->schedule(work, JobsClient::Options::fromC(*options));
         });
         // clang-format on

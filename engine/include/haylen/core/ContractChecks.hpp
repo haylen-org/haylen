@@ -6,6 +6,7 @@
 #include <initializer_list>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
@@ -84,8 +85,8 @@ class ContractChecks final {
                 return true;
             }
 
-            if (const Reporter report = reporter.load(); report != nullptr) {
-                report(message);
+            if (const Reporter receive = reporter.load(); receive != nullptr) {
+                receive(message);
             }
         } catch (...) {
             // A check that cannot write its sentence for lack of memory still refuses the call.
@@ -93,6 +94,21 @@ class ContractChecks final {
         }
 
         return false;
+    }
+
+    // Writes the sentence that the function makes to the reporter while the checks are on, for a call of a function without errors that a provider does not run.
+    template <typename Describe> static void report(Describe&& describe) noexcept {
+        const Reporter receive = enabled.load() ? reporter.load() : nullptr;
+        if (receive == nullptr) {
+            return;
+        }
+
+        try {
+            receive(std::forward<Describe>(describe)());
+        } catch (...) {
+            // A sentence that does not fit in memory still leaves the reporter told of the refusal.
+            receive("A call of the plugin contract received no object for one of its arguments.");
+        }
     }
 
   private:

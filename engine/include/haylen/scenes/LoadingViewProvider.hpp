@@ -1,10 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `9ccc7f37df90dcfd6cc0fceaed244eec9e9a2c712e79ef717c0be4e9c6b57d31`.
+// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `044c1a967dfdec734897c66d8b8715f33d5048ad0b8889c45679a091b8b2c5c2`.
 #pragma once
 
 #include <cstdint>
 #include <span>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"

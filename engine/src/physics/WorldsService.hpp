@@ -228,10 +228,6 @@ template <typename Types> class WorldsService : public Types::Provider {
 
     // The hook runs on the thread that steps the world, and a failure of the plugin fails the step, as a hook of the engine does.
     [[nodiscard]] HaylenHandle addStepHook(HaylenHandle world, typename Client::StepPhase phase, typename Types::StepHook hook, HaylenOwner owner) override {
-        if (!hook.isPresent()) {
-            throw core::ContractError(HAYLEN_RESULT_INVALID, "A step hook of a physics world needs the object that implements it.");
-        }
-
         const auto when = core::ContractEnums::convert<typename World::StepPhase>(phase, "phase of a step hook");
         const std::shared_ptr<World> found = require(world);
         const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);

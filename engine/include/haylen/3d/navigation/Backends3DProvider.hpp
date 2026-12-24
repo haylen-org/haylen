@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `ab552a4a04daebac6b86aed670192e6b996cf4e9cf5e91efcb5f14d7c4e9dc24`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `c8ef59c4cf05d27f502620657d9e1cf227eb68557be509b0be57470ce9436135`.
 #pragma once
 
 #include <cstdint>
@@ -8,6 +8,7 @@
 #include "haylen/3d/navigation/Backend3DClient.hpp"
 #include "haylen/3d/navigation/Backends3DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -50,7 +51,12 @@ class Backends3DProvider {
 
   private:
     static HaylenResult addEntry(void* self, HaylenObject backend, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Backends3DClient::kName, "add", {}}, [&] { *result = static_cast<Backends3DProvider*>(self)->add(Backend3DClient(backend), owner); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Backends3DClient::kName, "add", {}}, [&] {
+            haylen::core::ContractArguments::require(backend, Backends3DClient::kName, "add", "backend");
+            *result = static_cast<Backends3DProvider*>(self)->add(Backend3DClient(backend), owner);
+        });
+        // clang-format on
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle backend, HaylenError* error) noexcept {

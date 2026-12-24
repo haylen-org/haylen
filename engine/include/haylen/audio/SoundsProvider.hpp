@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `24d044f6b5af7ef40377317e816b2f2f646168583469eaf04510014706f9a57b`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `482255569d113ce03bb2455906b7b30b203bef5af467456815eb6eecb0b86329`.
 #pragma once
 
 #include <cstdint>
@@ -7,6 +7,7 @@
 #include "haylen/audio/SoundClient.hpp"
 #include "haylen/audio/SoundsClient.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -41,6 +42,9 @@ class SoundsProvider {
         return {};
     }
 
+    // Releases the callbacks and the objects that the structs of a chain hand over, for a call that is refused before the provider runs, which a provider that reads such structs overrides.
+    virtual void releaseChain(const HaylenStruct* /*next*/) noexcept {}
+
     [[nodiscard]] virtual SoundClient open(haylen::io::PackageReaderClient file, const SoundsClient::Options& options) = 0;
     [[nodiscard]] virtual SoundClient fromInstance(HaylenInstance instance) = 0;
     [[nodiscard]] virtual HaylenInstance getInstance(SoundClient sound) = 0;
@@ -52,7 +56,13 @@ class SoundsProvider {
     static HaylenResult openEntry(void* self, HaylenObject file, const HaylenAudioSoundsOptions* options, HaylenObject* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Any, SoundsClient::kName, "open", {{options == nullptr ? nullptr : &options->header, HAYLEN_AUDIO_SOUNDS_OPTIONS_TYPE, "haylen.audio.Sounds.Options"}}}, [&] {
-            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<SoundsProvider*>(self)->getKnownChains(), SoundsClient::kName, "open");
+            haylen::core::ContractArguments::check([&] {
+                haylen::core::ContractChain::requireKnown(options->header.next, static_cast<SoundsProvider*>(self)->getKnownChains(), SoundsClient::kName, "open");
+                haylen::core::ContractArguments::require(file, SoundsClient::kName, "open", "file");
+            }, [&]() noexcept {
+                haylen::core::ContractArguments::release<haylen::io::PackageReaderClient>(file);
+                static_cast<SoundsProvider*>(self)->releaseChain(options->header.next);
+            });
             *result = static_cast<SoundsProvider*>(self)->open(haylen::io::PackageReaderClient(file), SoundsClient::Options::fromC(*options)).getObject();
         });
         // clang-format on
@@ -63,7 +73,12 @@ class SoundsProvider {
     }
 
     static HaylenResult getInstanceEntry(void* self, HaylenObject sound, HaylenInstance* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SoundsClient::kName, "getInstance", {}}, [&] { *result = static_cast<SoundsProvider*>(self)->getInstance(SoundClient(sound)); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SoundsClient::kName, "getInstance", {}}, [&] {
+            haylen::core::ContractArguments::require(sound, SoundsClient::kName, "getInstance", "sound");
+            *result = static_cast<SoundsProvider*>(self)->getInstance(SoundClient(sound));
+        });
+        // clang-format on
     }
 
     [[nodiscard]] static const HaylenAudioSoundsTable& getTable() noexcept {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3232c4aa69315975a8e94d86572e4ce4e8cbfb6b0a40bcea0802eae246064148`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3b3ac57c33574be4670e441a8f52d51ad3f19982657f2aa244f653a71536086a`.
 #pragma once
 
 #include <array>
@@ -34,7 +34,7 @@ class ExtensionsClientBinding final {
             const haylen::gltf::ExtensionsClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             haylen::lua::ContractValues::Storage storage;
             const auto name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
-            const auto reader = readGltfExtensionReaderObject(L, 3);
+            const auto reader = lua_isnoneornil(L, 3) ? haylen::gltf::ExtensionReaderClient() : readGltfExtensionReaderObject(L, 3);
             const auto owner = haylen::lua::ContractValues::readOwner(L, 4);
             storage.keepUntilEnd(L, owner);
             const auto result = client.add(name, reader, owner);

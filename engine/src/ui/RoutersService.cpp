@@ -19,10 +19,6 @@
 namespace haylen::ui {
 
 HaylenHandle RoutersService::create(HaylenOwner owner, RouteScreensClient screens, const RoutersClient::Options& options) {
-    if (!screens.isPresent()) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, "A router needs the object that makes the screens of its routes.");
-    }
-
     const core::Lifetime lifetime = lifetimes->toLifetime(owner);
     Router::Options made{.routes = {}, .links = options.links, .restores = options.restores};
     if (options.tabs != 0) {

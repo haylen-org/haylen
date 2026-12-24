@@ -52,10 +52,6 @@ void DevicesService::update() {
 }
 
 HaylenHandle DevicesService::add(input::DeviceClient device, const input::DevicesClient::Description& description, HaylenOwner owner) {
-    if (!device.isPresent()) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The service \"{}\" adds no device without the object that implements it.", input::DevicesClient::kName));
-    }
-
     const HaylenHandle id = next;
     input::DeviceState state = describe(id, description);
     const core::Lifetime lifetime = lifetimes->toLifetime(owner);

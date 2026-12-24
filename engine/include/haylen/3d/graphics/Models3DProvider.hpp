@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `e1744339bc7e66b736be482b79d194b60e33082a133e068e5ec19da9d53038e4`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `5d2f300cdbeda94602fc8f5dd29f719d9a9f733f2495d36f47cd3198716c8226`.
 #pragma once
 
 #include <cstdint>
@@ -7,6 +7,7 @@
 
 #include "haylen/3d/graphics/Models3DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -41,6 +42,9 @@ class Models3DProvider {
         return {};
     }
 
+    // Releases the callbacks and the objects that the structs of a chain hand over, for a call that is refused before the provider runs, which a provider that reads such structs overrides.
+    virtual void releaseChain(const HaylenStruct* /*next*/) noexcept {}
+
     [[nodiscard]] virtual HaylenHandle create(HaylenOwner owner, const Models3DClient::Options& options) = 0;
     virtual void decode(varn_dataview* encoded, const Models3DClient::DecodeOptions& options, HaylenOwner owner, HaylenCallback decoded) = 0;
     [[nodiscard]] virtual Models3DClient::Description describe(HaylenHandle model) = 0;
@@ -68,7 +72,12 @@ class Models3DProvider {
     static HaylenResult decodeEntry(void* self, varn_dataview* encoded, const HaylenGraphics3DModels3DDecodeOptions* options, HaylenOwner owner, HaylenCallback decoded, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Models3DClient::kName, "decode", {{options == nullptr ? nullptr : &options->header, HAYLEN_GRAPHICS3D_MODELS3D_DECODE_OPTIONS_TYPE, "haylen.graphics3d.Models3D.DecodeOptions"}}}, [&] {
-            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<Models3DProvider*>(self)->getKnownChains(), Models3DClient::kName, "decode");
+            haylen::core::ContractArguments::check([&] {
+                haylen::core::ContractChain::requireKnown(options->header.next, static_cast<Models3DProvider*>(self)->getKnownChains(), Models3DClient::kName, "decode");
+            }, [&]() noexcept {
+                haylen::core::ContractArguments::release(decoded);
+                static_cast<Models3DProvider*>(self)->releaseChain(options->header.next);
+            });
             static_cast<Models3DProvider*>(self)->decode(encoded, Models3DClient::DecodeOptions::fromC(*options), owner, decoded);
         });
         // clang-format on

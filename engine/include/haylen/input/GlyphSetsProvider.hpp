@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `c34d132848ed84e65785d5bfe76841777cb540952ac124de8d599451aba9f9e6`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `c30ae798db4bb836512093648f40911a6c46dec04eea4be4c210bc9f7e8d0ac7`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -50,7 +51,12 @@ class GlyphSetsProvider {
 
   private:
     static HaylenResult addEntry(void* self, HaylenObject set, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, GlyphSetsClient::kName, "add", {}}, [&] { *result = static_cast<GlyphSetsProvider*>(self)->add(GlyphSetClient(set), owner); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, GlyphSetsClient::kName, "add", {}}, [&] {
+            haylen::core::ContractArguments::require(set, GlyphSetsClient::kName, "add", "set");
+            *result = static_cast<GlyphSetsProvider*>(self)->add(GlyphSetClient(set), owner);
+        });
+        // clang-format on
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle set, HaylenError* error) noexcept {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `23d8e1cc102b7190c1455a74ef347f5ba85b2e4749a3b9039a7d09a8c9c1062d`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `8a094361a2565e332aa7f87b7885c8101dd2930738cf3ae81bfc929af2bfffdc`.
 #pragma once
 
 #include <cstdint>
@@ -8,6 +8,7 @@
 #include "haylen/audio/DecodersClient.hpp"
 #include "haylen/audio/SoundStreamClient.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/io/PackageReaderClient.hpp"
@@ -50,7 +51,12 @@ class DecodersProvider {
 
   private:
     static HaylenResult addEntry(void* self, HaylenObject decoder, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, DecodersClient::kName, "add", {}}, [&] { *result = static_cast<DecodersProvider*>(self)->add(DecoderClient(decoder), owner); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, DecodersClient::kName, "add", {}}, [&] {
+            haylen::core::ContractArguments::require(decoder, DecodersClient::kName, "add", "decoder");
+            *result = static_cast<DecodersProvider*>(self)->add(DecoderClient(decoder), owner);
+        });
+        // clang-format on
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle decoder, HaylenError* error) noexcept {
@@ -58,7 +64,16 @@ class DecodersProvider {
     }
 
     static HaylenResult openEntry(void* self, HaylenObject file, HaylenObject* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, [&] { *result = static_cast<DecodersProvider*>(self)->open(haylen::io::PackageReaderClient(file)).getObject(); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, [&] {
+            haylen::core::ContractArguments::check([&] {
+                haylen::core::ContractArguments::require(file, DecodersClient::kName, "open", "file");
+            }, [&]() noexcept {
+                haylen::core::ContractArguments::release<haylen::io::PackageReaderClient>(file);
+            });
+            *result = static_cast<DecodersProvider*>(self)->open(haylen::io::PackageReaderClient(file)).getObject();
+        });
+        // clang-format on
     }
 
     [[nodiscard]] static const HaylenAudioDecodersTable& getTable() noexcept {

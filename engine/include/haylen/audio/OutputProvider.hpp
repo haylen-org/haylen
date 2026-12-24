@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `6cb0e8b49b8146e729b5fc6aee73ae18f887fdffeb999620bb52e735e9a1a0bc`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `8a48294d15f650c500be379c734cb92dc9630b1a6e9564b5f20a150f0c0b0036`.
 #pragma once
 
 #include <cstdint>
@@ -8,6 +8,7 @@
 #include "haylen/audio/OutputClient.hpp"
 #include "haylen/audio/PlaybackClient.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -53,6 +54,7 @@ class OutputProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Any, OutputClient::kName, "open", {{request == nullptr ? nullptr : &request->header, HAYLEN_AUDIO_OUTPUT_REQUEST_TYPE, "haylen.audio.Output.Request"}}}, [&] {
             haylen::core::ContractChain::requireKnown(request->header.next, static_cast<OutputProvider*>(self)->getKnownChains(), OutputClient::kName, "open");
+            haylen::core::ContractArguments::require(mix, OutputClient::kName, "open", "mix");
             *result = static_cast<OutputProvider*>(self)->open(OutputClient::Request::fromC(*request), MixClient(mix)).getObject();
         });
         // clang-format on

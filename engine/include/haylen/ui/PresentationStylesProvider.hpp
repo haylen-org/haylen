@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `39c053c5a1ef0566171d768366023cfbdd012c8921de202abbece5e33479718b`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `005e31773a24f6225a21b2e5397e37b5a21f11eaf28021788dbe84968e34066c`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -49,7 +50,12 @@ class PresentationStylesProvider {
 
   private:
     static HaylenResult addEntry(void* self, HaylenString name, HaylenObject style, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PresentationStylesClient::kName, "add", {}}, [&] { *result = static_cast<PresentationStylesProvider*>(self)->add(haylen::core::ContractValues::fromC(name), PresentationStyleClient(style), owner); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PresentationStylesClient::kName, "add", {}}, [&] {
+            haylen::core::ContractArguments::require(style, PresentationStylesClient::kName, "add", "style");
+            *result = static_cast<PresentationStylesProvider*>(self)->add(haylen::core::ContractValues::fromC(name), PresentationStyleClient(style), owner);
+        });
+        // clang-format on
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle style, HaylenError* error) noexcept {

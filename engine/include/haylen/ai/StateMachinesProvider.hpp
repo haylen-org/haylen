@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `3e65703bc9b227b295759ecf8ca5bcf6bc311743f928d826d4cf64d68aea53d3`.
+// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `e7388e2cbc8f8e25c9ffa8fde376efe9d14ede8cff721b0060e1691b9d9e6d9d`.
 #pragma once
 
 #include <cstdint>
@@ -8,6 +8,7 @@
 #include "haylen/ai/MachineStateClient.hpp"
 #include "haylen/ai/StateMachinesClient.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -69,7 +70,12 @@ class StateMachinesProvider {
     }
 
     static HaylenResult addStateEntry(void* self, HaylenHandle machine, HaylenString name, HaylenObject state, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, StateMachinesClient::kName, "addState", {}}, [&] { static_cast<StateMachinesProvider*>(self)->addState(machine, haylen::core::ContractValues::fromC(name), MachineStateClient(state)); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, StateMachinesClient::kName, "addState", {}}, [&] {
+            haylen::core::ContractArguments::require(state, StateMachinesClient::kName, "addState", "state");
+            static_cast<StateMachinesProvider*>(self)->addState(machine, haylen::core::ContractValues::fromC(name), MachineStateClient(state));
+        });
+        // clang-format on
     }
 
     static HaylenResult changeEntry(void* self, HaylenHandle machine, HaylenString name, HaylenError* error) noexcept {

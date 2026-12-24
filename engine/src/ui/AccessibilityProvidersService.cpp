@@ -16,10 +16,6 @@
 namespace haylen::ui {
 
 HaylenHandle AccessibilityProvidersService::add(std::string_view label, AccessibilityProviderClient provider, HaylenOwner owner) {
-    if (!provider.isPresent()) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The accessibility provider \"{}\" needs the object that describes its elements.", label));
-    }
-
     try {
         core::Connection connection = ui.getAccessibilityProviders().add(std::string(label), std::make_shared<ContractAccessibility>(provider), engine->getKernel().getLifetimes().toLifetime(owner));
         return handles.add(std::move(connection));

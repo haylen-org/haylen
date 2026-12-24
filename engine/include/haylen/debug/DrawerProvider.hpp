@@ -1,10 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `de58611d99d932329bb6a36f65dd97b85442bc2828027197304e71a65bd8a3bc`.
+// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `c16f63337ed1a04035e360e1f7b7ed6a765c7da399cbeb0ae7281b137dbd5d9a`.
 #pragma once
 
 #include <cstdint>
 #include <span>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/debug/DebugDrawClient.hpp"
@@ -46,7 +47,12 @@ class DrawerProvider {
 
   private:
     static HaylenResult drawEntry(void* self, HaylenObject target, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, DrawerClient::kName, "draw", {}}, [&] { static_cast<DrawerProvider*>(self)->draw(DebugDrawClient(target)); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, DrawerClient::kName, "draw", {}}, [&] {
+            haylen::core::ContractArguments::require(target, DrawerClient::kName, "draw", "target");
+            static_cast<DrawerProvider*>(self)->draw(DebugDrawClient(target));
+        });
+        // clang-format on
     }
 
     [[nodiscard]] static const HaylenDebugDrawerTable& getTable() noexcept {

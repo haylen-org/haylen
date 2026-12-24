@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `0b95e67fd1fb4773edd2d4bbf3442fa9241245504e0eda74166affcc47457e18`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `4377a159705fb111a41550fe269428b6033a994db8784bac1ba8cf4672a0b004`.
 #pragma once
 
 #include <cstdint>
@@ -6,10 +6,12 @@
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
+#include "haylen/io/PackageClient.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/platform/EmbeddedAppsClient.hpp"
 #include "haylen/platform/EventQueueClient.hpp"
@@ -43,6 +45,9 @@ class EmbeddedAppsProvider {
         return {};
     }
 
+    // Releases the callbacks and the objects that the structs of a chain hand over, for a call that is refused before the provider runs, which a provider that reads such structs overrides.
+    virtual void releaseChain(const HaylenStruct* /*next*/) noexcept {}
+
     [[nodiscard]] virtual HaylenHandle open(const EmbeddedAppsClient::Options& options, HaylenCallback listener, HaylenOwner owner) = 0;
     virtual void start(HaylenHandle app) = 0;
     virtual void stop(HaylenHandle app) = 0;
@@ -66,7 +71,13 @@ class EmbeddedAppsProvider {
     static HaylenResult openEntry(void* self, const HaylenPlatformEmbeddedAppsOptions* options, HaylenCallback listener, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, EmbeddedAppsClient::kName, "open", {{options == nullptr ? nullptr : &options->header, HAYLEN_PLATFORM_EMBEDDED_APPS_OPTIONS_TYPE, "haylen.platform.EmbeddedApps.Options"}}}, [&] {
-            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<EmbeddedAppsProvider*>(self)->getKnownChains(), EmbeddedAppsClient::kName, "open");
+            haylen::core::ContractArguments::check([&] {
+                haylen::core::ContractChain::requireKnown(options->header.next, static_cast<EmbeddedAppsProvider*>(self)->getKnownChains(), EmbeddedAppsClient::kName, "open");
+            }, [&]() noexcept {
+                haylen::core::ContractArguments::release<haylen::io::PackageClient>(options->package);
+                haylen::core::ContractArguments::release(listener);
+                static_cast<EmbeddedAppsProvider*>(self)->releaseChain(options->header.next);
+            });
             *result = static_cast<EmbeddedAppsProvider*>(self)->open(EmbeddedAppsClient::Options::fromC(*options), listener, owner);
         });
         // clang-format on

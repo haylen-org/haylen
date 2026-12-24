@@ -1,10 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `5510a5ee69acb65bb3a8b7d99cc4bf0bb931bd002c577d514582e680c2643470`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `8a1cdc40033fdf97187ba728435b0acb128590b6c976511fecadc3a72353efe7`.
 #pragma once
 
 #include <cstdint>
 #include <span>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/graphics/VectorFormatClient.hpp"
@@ -47,7 +48,12 @@ class VectorFormatsProvider {
 
   private:
     static HaylenResult addEntry(void* self, HaylenObject format, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, VectorFormatsClient::kName, "add", {}}, [&] { *result = static_cast<VectorFormatsProvider*>(self)->add(VectorFormatClient(format), owner); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, VectorFormatsClient::kName, "add", {}}, [&] {
+            haylen::core::ContractArguments::require(format, VectorFormatsClient::kName, "add", "format");
+            *result = static_cast<VectorFormatsProvider*>(self)->add(VectorFormatClient(format), owner);
+        });
+        // clang-format on
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle format, HaylenError* error) noexcept {

@@ -13,10 +13,6 @@ namespace haylen::core {
 
 // The task tells the system how the app finished it through the object of its plugin, whose failure reaches the code that finished it.
 HaylenHandle BackgroundTasksService::add(BackgroundTaskClient task, const BackgroundTasksClient::Description& description, HaylenOwner owner) {
-    if (!task.isPresent()) {
-        throw ContractError(HAYLEN_RESULT_INVALID, std::format("The service \"{}\" starts no task without the object that implements it.", BackgroundTasksClient::kName));
-    }
-
     if (owner == 0) {
         throw ContractError(HAYLEN_RESULT_INVALID, std::format("The background task \"{}\" needs an owner, whose end ends the task. Make one with \"Lifetimes.create\".", description.name));
     }

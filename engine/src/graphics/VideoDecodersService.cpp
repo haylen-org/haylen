@@ -22,10 +22,6 @@ void VideoDecodersService::stop() noexcept {
 }
 
 HaylenHandle VideoDecodersService::add(VideoDecoderClient decoder, HaylenOwner owner) {
-    if (!decoder.isPresent()) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, "The service \"haylen.graphics.VideoDecoders\" adds no decoder without the object that implements it.");
-    }
-
     const core::Lifetime lifetime = lifetimes->toLifetime(owner);
     checkExtensions(decoder);
 

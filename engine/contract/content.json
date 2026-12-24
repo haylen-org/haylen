@@ -758,6 +758,7 @@
           "documentation": "Adds a screen under an owner, whose end removes it. It shows from the next frame that waits for content.",
           "thread": "frame",
           "errors": [
+            "invalid",
             "stale"
           ],
           "parameters": [

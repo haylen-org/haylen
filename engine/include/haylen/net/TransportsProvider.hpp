@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `7e0c3af5a8f970511683ec41780225d5a80b41ea2cfce83cb19a21a47c0ea5c9`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `cfd6d7a2b78ae076ae1e78610f81168f9964091fce6eb540c2ba31463e3b69d0`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -50,7 +51,12 @@ class TransportsProvider {
 
   private:
     static HaylenResult addEntry(void* self, HaylenString name, HaylenObject transport, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TransportsClient::kName, "add", {}}, [&] { *result = static_cast<TransportsProvider*>(self)->add(haylen::core::ContractValues::fromC(name), TransportClient(transport), owner); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TransportsClient::kName, "add", {}}, [&] {
+            haylen::core::ContractArguments::require(transport, TransportsClient::kName, "add", "transport");
+            *result = static_cast<TransportsProvider*>(self)->add(haylen::core::ContractValues::fromC(name), TransportClient(transport), owner);
+        });
+        // clang-format on
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle transport, HaylenError* error) noexcept {

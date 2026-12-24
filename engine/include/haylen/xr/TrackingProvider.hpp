@@ -1,10 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `be001efb4c37ad7f97b54f16d9b9d055ac1d9a31a074a1a7914b46a5ea3cbaa5`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `1d5b9104be518c4b211b2fff06eb0b9a809847f5265888a3e664a63ede3a2d8f`.
 #pragma once
 
 #include <cstdint>
 #include <span>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -43,6 +44,9 @@ class TrackingProvider {
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
     }
+
+    // Releases the callbacks and the objects that the structs of a chain hand over, for a call that is refused before the provider runs, which a provider that reads such structs overrides.
+    virtual void releaseChain(const HaylenStruct* /*next*/) noexcept {}
 
     virtual void setHand(const TrackingClient::Hand& hand, std::span<const HaylenXrTrackingJoint> joints) = 0;
     virtual void removeHand(SessionClient::Handedness handedness) noexcept = 0;
@@ -128,8 +132,14 @@ class TrackingProvider {
     static HaylenResult setCameraEntry(void* self, const HaylenXrTrackingCameraImage* image, const HaylenGpuPlatformFrame* frame, double timestamp, HaylenCallback released, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TrackingClient::kName, "setCamera", {{image == nullptr ? nullptr : &image->header, HAYLEN_XR_TRACKING_CAMERA_IMAGE_TYPE, "haylen.xr.Tracking.CameraImage"}, {frame == nullptr ? nullptr : &frame->header, HAYLEN_GPU_PLATFORM_FRAME_TYPE, "haylen.gpu.PlatformFrame"}}}, [&] {
-            haylen::core::ContractChain::requireKnown(image->header.next, static_cast<TrackingProvider*>(self)->getKnownChains(), TrackingClient::kName, "setCamera");
-            haylen::core::ContractChain::requireKnown(frame->header.next, static_cast<TrackingProvider*>(self)->getKnownChains(), TrackingClient::kName, "setCamera");
+            haylen::core::ContractArguments::check([&] {
+                haylen::core::ContractChain::requireKnown(image->header.next, static_cast<TrackingProvider*>(self)->getKnownChains(), TrackingClient::kName, "setCamera");
+                haylen::core::ContractChain::requireKnown(frame->header.next, static_cast<TrackingProvider*>(self)->getKnownChains(), TrackingClient::kName, "setCamera");
+            }, [&]() noexcept {
+                haylen::core::ContractArguments::release(released);
+                static_cast<TrackingProvider*>(self)->releaseChain(image->header.next);
+                static_cast<TrackingProvider*>(self)->releaseChain(frame->header.next);
+            });
             static_cast<TrackingProvider*>(self)->setCamera(TrackingClient::CameraImage::fromC(*image), haylen::gpu::PlatformFrame::fromC(*frame), timestamp, released);
         });
         // clang-format on

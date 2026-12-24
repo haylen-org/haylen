@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `9140c5485ba919461bf5e7e30bcd92cf0b3dee25b113891e628a1e7c53a89cd5`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `20f1bf1181be6d09ad1a6bec1246c2796ac21276a2a347b1087d744668955502`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -41,6 +42,9 @@ class VideosProvider {
         return {};
     }
 
+    // Releases the callbacks and the objects that the structs of a chain hand over, for a call that is refused before the provider runs, which a provider that reads such structs overrides.
+    virtual void releaseChain(const HaylenStruct* /*next*/) noexcept {}
+
     [[nodiscard]] virtual HaylenHandle open(std::string_view path, const VideosClient::Options& options, HaylenCallback listener, HaylenOwner owner) = 0;
     virtual void play(HaylenHandle video) = 0;
     virtual void pause(HaylenHandle video) = 0;
@@ -58,7 +62,12 @@ class VideosProvider {
     static HaylenResult openEntry(void* self, HaylenString path, const HaylenGraphicsVideosOptions* options, HaylenCallback listener, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, VideosClient::kName, "open", {{options == nullptr ? nullptr : &options->header, HAYLEN_GRAPHICS_VIDEOS_OPTIONS_TYPE, "haylen.graphics.Videos.Options"}}}, [&] {
-            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<VideosProvider*>(self)->getKnownChains(), VideosClient::kName, "open");
+            haylen::core::ContractArguments::check([&] {
+                haylen::core::ContractChain::requireKnown(options->header.next, static_cast<VideosProvider*>(self)->getKnownChains(), VideosClient::kName, "open");
+            }, [&]() noexcept {
+                haylen::core::ContractArguments::release(listener);
+                static_cast<VideosProvider*>(self)->releaseChain(options->header.next);
+            });
             *result = static_cast<VideosProvider*>(self)->open(haylen::core::ContractValues::fromC(path), VideosClient::Options::fromC(*options), listener, owner);
         });
         // clang-format on

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `f64a2a8979543dabf6f3aa9b26f7f899d9f42e4d782025d7b4239b25c4ed918d`.
+// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `addbe17f3e106cbad5f4be3364b0285ff16fe827ff34eed749eab4058a86e311`.
 #pragma once
 
 #include <cstdint>
@@ -7,6 +7,7 @@
 #include "haylen/assets/AssetClient.hpp"
 #include "haylen/assets/ConverterClient.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -41,6 +42,9 @@ class ConverterProvider {
         return {};
     }
 
+    // Releases the callbacks and the objects that the structs of a chain hand over, for a call that is refused before the provider runs, which a provider that reads such structs overrides.
+    virtual void releaseChain(const HaylenStruct* /*next*/) noexcept {}
+
     virtual void convert(haylen::io::PackageReaderClient file, const AssetClient::Request& request, HaylenSink chunks) = 0;
 
   protected:
@@ -50,7 +54,13 @@ class ConverterProvider {
     static HaylenResult convertEntry(void* self, HaylenObject file, const HaylenAssetsAssetRequest* request, HaylenSink chunks, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Worker, ConverterClient::kName, "convert", {{request == nullptr ? nullptr : &request->header, HAYLEN_ASSETS_ASSET_REQUEST_TYPE, "haylen.assets.Asset.Request"}}}, [&] {
-            haylen::core::ContractChain::requireKnown(request->header.next, static_cast<ConverterProvider*>(self)->getKnownChains(), ConverterClient::kName, "convert");
+            haylen::core::ContractArguments::check([&] {
+                haylen::core::ContractChain::requireKnown(request->header.next, static_cast<ConverterProvider*>(self)->getKnownChains(), ConverterClient::kName, "convert");
+                haylen::core::ContractArguments::require(file, ConverterClient::kName, "convert", "file");
+            }, [&]() noexcept {
+                haylen::core::ContractArguments::release<haylen::io::PackageReaderClient>(file);
+                static_cast<ConverterProvider*>(self)->releaseChain(request->header.next);
+            });
             static_cast<ConverterProvider*>(self)->convert(haylen::io::PackageReaderClient(file), AssetClient::Request::fromC(*request), chunks);
         });
         // clang-format on

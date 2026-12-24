@@ -23,10 +23,6 @@
 namespace haylen::ui {
 
 HaylenHandle ComponentKindsService::add(std::string_view kind, const ComponentKindsClient::Description& description, ComponentKindClient component, HaylenOwner owner) {
-    if (!component.isPresent()) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The component kind \"{}\" needs the object that makes and paints its nodes.", kind));
-    }
-
     const core::TypeRegistry& types = engine->getTypes();
     const std::uint32_t type = description.type;
     if (type >= types.size()) {

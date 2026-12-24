@@ -1,10 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `6da577b96f789ca58aedcdcc6e2ef3195c9a265e9267af549ca2c1d184e04221`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `f8d15c33853550899a8e040198d43dbdb89b52a2ef86a73cd10f0a1ea74ae13e`.
 #pragma once
 
 #include <cstdint>
 #include <span>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -68,15 +69,30 @@ class ComponentKindProvider {
     }
 
     static HaylenResult measureEntry(void* self, HaylenInstance node, HaylenVec2 available, HaylenObject children, HaylenVec2* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ComponentKindClient::kName, "measure", {}}, [&] { *result = haylen::core::ContractValues::toC(static_cast<ComponentKindProvider*>(self)->measure(node, haylen::core::ContractValues::fromC(available), ComponentChildrenClient(children))); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ComponentKindClient::kName, "measure", {}}, [&] {
+            haylen::core::ContractArguments::require(children, ComponentKindClient::kName, "measure", "children");
+            *result = haylen::core::ContractValues::toC(static_cast<ComponentKindProvider*>(self)->measure(node, haylen::core::ContractValues::fromC(available), ComponentChildrenClient(children)));
+        });
+        // clang-format on
     }
 
     static HaylenResult arrangeEntry(void* self, HaylenInstance node, HaylenRect bounds, HaylenObject children, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ComponentKindClient::kName, "arrange", {}}, [&] { static_cast<ComponentKindProvider*>(self)->arrange(node, haylen::core::ContractValues::fromC(bounds), ComponentChildrenClient(children)); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ComponentKindClient::kName, "arrange", {}}, [&] {
+            haylen::core::ContractArguments::require(children, ComponentKindClient::kName, "arrange", "children");
+            static_cast<ComponentKindProvider*>(self)->arrange(node, haylen::core::ContractValues::fromC(bounds), ComponentChildrenClient(children));
+        });
+        // clang-format on
     }
 
     static HaylenResult paintEntry(void* self, HaylenInstance node, HaylenObject painter, HaylenRect bounds, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ComponentKindClient::kName, "paint", {}}, [&] { static_cast<ComponentKindProvider*>(self)->paint(node, PainterClient(painter), haylen::core::ContractValues::fromC(bounds)); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ComponentKindClient::kName, "paint", {}}, [&] {
+            haylen::core::ContractArguments::require(painter, ComponentKindClient::kName, "paint", "painter");
+            static_cast<ComponentKindProvider*>(self)->paint(node, PainterClient(painter), haylen::core::ContractValues::fromC(bounds));
+        });
+        // clang-format on
     }
 
     [[nodiscard]] static const HaylenUiComponentKindTable& getTable() noexcept {

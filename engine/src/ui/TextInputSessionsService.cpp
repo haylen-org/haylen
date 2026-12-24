@@ -53,10 +53,6 @@ void TextInputSessionsService::update() {
 }
 
 HaylenHandle TextInputSessionsService::add(const platform::TextInputClient::Field& field, TextInputSessionClient session, HaylenOwner owner) {
-    if (!session.isPresent()) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, "A text input session needs the object that hears the editing of its field.");
-    }
-
     if (field.id == platform::TextInput::kKeyboardField) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, "The field of a text input session needs an id that is not 0.");
     }

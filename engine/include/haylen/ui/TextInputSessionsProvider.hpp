@@ -1,10 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `54ece02b1ab661cf04f2da87d940eb6c1cb31f50cc3743f754e798158fd19d91`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `268eac4d5e55bd850f50bb2f5d25d67adc1a223c5617f1d0a0cba9492e83136e`.
 #pragma once
 
 #include <cstdint>
 #include <span>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -53,6 +54,7 @@ class TextInputSessionsProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TextInputSessionsClient::kName, "add", {{field == nullptr ? nullptr : &field->header, HAYLEN_PLATFORM_TEXT_INPUT_FIELD_TYPE, "haylen.platform.TextInput.Field"}}}, [&] {
             haylen::core::ContractChain::requireKnown(field->header.next, static_cast<TextInputSessionsProvider*>(self)->getKnownChains(), TextInputSessionsClient::kName, "add");
+            haylen::core::ContractArguments::require(session, TextInputSessionsClient::kName, "add", "session");
             *result = static_cast<TextInputSessionsProvider*>(self)->add(haylen::platform::TextInputClient::Field::fromC(*field), TextInputSessionClient(session), owner);
         });
         // clang-format on

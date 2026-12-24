@@ -362,10 +362,6 @@ Region NavigationService::toRegion(HaylenHandle gui, std::string_view node) cons
 }
 
 std::shared_ptr<Screen> NavigationService::toScreen(ScreenClient screen) const {
-    if (!screen.isPresent()) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, "The navigation needs the object of a screen.");
-    }
-
     return std::make_shared<ContractScreen>(ui, screen);
 }
 

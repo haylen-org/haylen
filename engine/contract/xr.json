@@ -1111,7 +1111,7 @@
           "name": "start",
           "documentation": "Tells that a session opened with the features that the extension asked for, which `Session.getFeature` lists where the runtime enabled them.",
           "thread": "frame",
-          "errors": ["failed"],
+          "errors": ["failed", "invalid"],
           "parameters": [
             {"name": "session", "type": "object<Session>", "documentation": "The session, which the extension only reads from and never closes nor releases."},
             {"name": "tracking", "type": "object<Tracking>", "documentation": "Where the extension publishes what it tracks of the session, which stays valid until `stop`."}
@@ -1121,7 +1121,7 @@
           "name": "update",
           "documentation": "Tells that the session began a frame, which the extension reads what it tracks for and publishes before the app updates.",
           "thread": "frame",
-          "errors": ["failed", "unsupported"],
+          "errors": ["failed", "invalid", "unsupported"],
           "parameters": [
             {"name": "session", "type": "object<Session>", "documentation": "The session."},
             {"name": "frame", "type": "struct<Session.Frame>", "documentation": "The frame that the session began."}

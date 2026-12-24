@@ -1,10 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `025cc1ebd89035a7a9750ac0a6ce1bfb0f387028255adf17e89bad18f93942d3`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `cdaea1bc197092d00ffd215b01f953c167a9a501bb0b0343a732fb862f1dca0a`.
 #pragma once
 
 #include <cstdint>
 #include <span>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/platform/WindowsMessageHookClient.hpp"
@@ -47,7 +48,12 @@ class WindowsMessagesProvider {
 
   private:
     static HaylenResult addEntry(void* self, HaylenObject hook, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, WindowsMessagesClient::kName, "add", {}}, [&] { *result = static_cast<WindowsMessagesProvider*>(self)->add(WindowsMessageHookClient(hook), owner); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, WindowsMessagesClient::kName, "add", {}}, [&] {
+            haylen::core::ContractArguments::require(hook, WindowsMessagesClient::kName, "add", "hook");
+            *result = static_cast<WindowsMessagesProvider*>(self)->add(WindowsMessageHookClient(hook), owner);
+        });
+        // clang-format on
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle hook, HaylenError* error) noexcept {

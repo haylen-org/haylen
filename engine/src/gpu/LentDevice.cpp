@@ -156,12 +156,8 @@ void LentDevice::letGo(const core::ContractCallback& released, std::uint64_t han
 }
 
 GraphicsPreparationClient LentDevice::prepareProgram(const GraphicsDeviceClient::ProgramOptions& program, GraphicsQueueClient queue) {
-    core::SerialQueue* const preparations = LentQueue::find(queue);
-    if (preparations == nullptr) {
-        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The preparation of a program needs the queue that runs it. Pass the queue that the engine handed the device.");
-    }
-
-    return LentPreparation::lend(LentCalls::run([&]() { return getDevice().prepareProgram(reader.read(program), *preparations); }));
+    core::SerialQueue& preparations = *LentQueue::find(queue);
+    return LentPreparation::lend(LentCalls::run([&]() { return getDevice().prepareProgram(reader.read(program), preparations); }));
 }
 
 PipelineState LentDevice::getPipelineState(HaylenHandle pipeline) {
@@ -174,12 +170,8 @@ GraphicsDeviceClient::PipelineCounts LentDevice::getPipelineCounts() noexcept {
 }
 
 void LentDevice::keepPipelines(GraphicsQueueClient queue) {
-    core::SerialQueue* const writes = LentQueue::find(queue);
-    if (writes == nullptr) {
-        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "Keeping the pipelines needs the queue that writes them. Pass the queue that the engine handed the device.");
-    }
-
-    LentCalls::run([&]() { getDevice().keepPipelines(*writes); });
+    core::SerialQueue& writes = *LentQueue::find(queue);
+    LentCalls::run([&]() { getDevice().keepPipelines(writes); });
 }
 
 HaylenHandle LentDevice::makeQuerySet(const GraphicsDeviceClient::QuerySetOptions& options) {

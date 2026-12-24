@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `879bdc96769fb784a0b95bb30d137cc070658ddf15b7128579e69be902dd7fe1`.
+// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `f65ae93200c876fa20a723585ba963a0a285784a35cc7350dd3be8b31b3e96e8`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -49,7 +50,12 @@ class InterpolatorsProvider {
 
   private:
     static HaylenResult addEntry(void* self, HaylenString name, HaylenObject interpolator, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, InterpolatorsClient::kName, "add", {}}, [&] { *result = static_cast<InterpolatorsProvider*>(self)->add(haylen::core::ContractValues::fromC(name), InterpolatorClient(interpolator), owner); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, InterpolatorsClient::kName, "add", {}}, [&] {
+            haylen::core::ContractArguments::require(interpolator, InterpolatorsClient::kName, "add", "interpolator");
+            *result = static_cast<InterpolatorsProvider*>(self)->add(haylen::core::ContractValues::fromC(name), InterpolatorClient(interpolator), owner);
+        });
+        // clang-format on
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle interpolator, HaylenError* error) noexcept {

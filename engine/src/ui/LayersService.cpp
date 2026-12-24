@@ -3,7 +3,6 @@
 #include <format>
 #include <memory>
 #include <optional>
-#include <stdexcept>
 #include <utility>
 
 #include "core/kernel/LifetimesService.hpp"
@@ -16,10 +15,6 @@
 namespace haylen::ui {
 
 HaylenHandle LayersService::add(LayerClient layer, std::int32_t order, HaylenOwner owner) {
-    if (!layer.isPresent()) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, "A layer of the UI needs the object that draws it and hears its input.");
-    }
-
     // The handles of layers whose owners ended leave with the next layer that comes.
     added.removeIf([](const std::weak_ptr<ContractLayer>& entry) { return entry.expired(); });
 

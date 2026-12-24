@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `4342a5527c5ea0490a1ea4ffa209635f24babd85c0f66123627833867aff4fe4`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `f645f167938bf192256e7bbcff6cd42b782155d5caaf40157abfe456b0157ff9`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -50,7 +51,12 @@ class HttpInterceptorsProvider {
 
   private:
     static HaylenResult addEntry(void* self, HaylenString name, HaylenObject interceptor, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, HttpInterceptorsClient::kName, "add", {}}, [&] { *result = static_cast<HttpInterceptorsProvider*>(self)->add(haylen::core::ContractValues::fromC(name), HttpInterceptorClient(interceptor), owner); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, HttpInterceptorsClient::kName, "add", {}}, [&] {
+            haylen::core::ContractArguments::require(interceptor, HttpInterceptorsClient::kName, "add", "interceptor");
+            *result = static_cast<HttpInterceptorsProvider*>(self)->add(haylen::core::ContractValues::fromC(name), HttpInterceptorClient(interceptor), owner);
+        });
+        // clang-format on
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle interceptor, HaylenError* error) noexcept {

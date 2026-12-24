@@ -1,10 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `3a5ee9b53a933f1e7453a64bea39683b77f0c73aa45010adee7d2d772ee40d0d`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `b3f82d39528a08c02b8d90a70c69037a5ea89d61e562615fdf575f05bc79df08`.
 #pragma once
 
 #include <cstdint>
 #include <span>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -39,6 +40,9 @@ class ReadbacksProvider {
         return {};
     }
 
+    // Releases the callbacks and the objects that the structs of a chain hand over, for a call that is refused before the provider runs, which a provider that reads such structs overrides.
+    virtual void releaseChain(const HaylenStruct* /*next*/) noexcept {}
+
     virtual void readTexture(HaylenHandle texture, const ReadbacksClient::Layer& layer, HaylenOwner owner, HaylenCallback read) = 0;
     virtual void readTarget(HaylenHandle target, ReadbacksClient::Values values, HaylenOwner owner, HaylenCallback read) = 0;
 
@@ -49,7 +53,12 @@ class ReadbacksProvider {
     static HaylenResult readTextureEntry(void* self, HaylenHandle texture, const HaylenGraphicsReadbacksLayer* layer, HaylenOwner owner, HaylenCallback read, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ReadbacksClient::kName, "readTexture", {{layer == nullptr ? nullptr : &layer->header, HAYLEN_GRAPHICS_READBACKS_LAYER_TYPE, "haylen.graphics.Readbacks.Layer"}}}, [&] {
-            haylen::core::ContractChain::requireKnown(layer->header.next, static_cast<ReadbacksProvider*>(self)->getKnownChains(), ReadbacksClient::kName, "readTexture");
+            haylen::core::ContractArguments::check([&] {
+                haylen::core::ContractChain::requireKnown(layer->header.next, static_cast<ReadbacksProvider*>(self)->getKnownChains(), ReadbacksClient::kName, "readTexture");
+            }, [&]() noexcept {
+                haylen::core::ContractArguments::release(read);
+                static_cast<ReadbacksProvider*>(self)->releaseChain(layer->header.next);
+            });
             static_cast<ReadbacksProvider*>(self)->readTexture(texture, ReadbacksClient::Layer::fromC(*layer), owner, read);
         });
         // clang-format on

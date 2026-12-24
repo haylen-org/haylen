@@ -153,6 +153,7 @@
           "documentation": "Adds a searcher after the searchers added before it, under an owner whose end removes it.",
           "thread": "frame",
           "errors": [
+            "invalid",
             "stale"
           ],
           "parameters": [

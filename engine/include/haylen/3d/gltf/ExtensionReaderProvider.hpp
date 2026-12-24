@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gltf.json`, and the digest of the rest of the file is `716a544b9f1b679017394b3d26245f65024caad9a15b6c7c79582866f20aa830`.
+// The command "haylen engine contract" generates this file from `engine/contract/gltf.json`, and the digest of the rest of the file is `7434ef314e7dd53529d3dbca5913042c0e2c0b49a0bc2633718139aa290120f7`.
 #pragma once
 
 #include <cstdint>
@@ -7,6 +7,7 @@
 #include "haylen/3d/gltf/ExtensionDocumentClient.hpp"
 #include "haylen/3d/gltf/ExtensionReaderClient.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -50,6 +51,7 @@ class ExtensionReaderProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Any, ExtensionReaderClient::kName, "read", {{use == nullptr ? nullptr : &use->header, HAYLEN_GLTF_EXTENSION_READER_USE_TYPE, "haylen.gltf.ExtensionReader.Use"}}}, [&] {
             haylen::core::ContractChain::requireKnown(use->header.next, static_cast<ExtensionReaderProvider*>(self)->getKnownChains(), ExtensionReaderClient::kName, "read");
+            haylen::core::ContractArguments::require(document, ExtensionReaderClient::kName, "read", "document");
             static_cast<ExtensionReaderProvider*>(self)->read(ExtensionReaderClient::Use::fromC(*use), ExtensionDocumentClient(document));
         });
         // clang-format on

@@ -2534,7 +2534,7 @@
           "name": "open",
           "documentation": "Opens a reader of the video file that a package reader reads, on a worker of the I/O pool, so several may open at once. The reader of the video takes the package reader and releases it with itself, and a call that fails releases the package reader at once.",
           "thread": "any",
-          "errors": ["failed", "unsupported"],
+          "errors": ["failed", "invalid", "unsupported"],
           "parameters": [
             {"name": "file", "type": "object<io.PackageReader>", "taken": true, "documentation": "The reader of the file, which the reader of the video releases with itself."},
             {"name": "path", "type": "string", "documentation": "The path of the file in the package, relative to its `content` folder, which names the file in the messages of the decoder."}

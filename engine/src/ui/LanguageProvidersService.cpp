@@ -17,10 +17,6 @@
 namespace haylen::ui {
 
 HaylenHandle LanguageProvidersService::add(std::string_view language, LanguageProviderClient provider, const LanguageProviderClient::Capabilities& capabilities, HaylenOwner owner) {
-    if (!provider.isPresent()) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The language provider of \"{}\" needs the object that answers its requests.", language));
-    }
-
     if (capabilities.services.empty()) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The language provider of \"{}\" offers no service. Name at least one in its capabilities.", language));
     }

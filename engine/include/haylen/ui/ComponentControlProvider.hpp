@@ -1,10 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `7de292d1c5194b00a88727af73a0d16b0ad514f9074df63c49e6bac1ee1a8602`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `00992db5cabf84e9f368a9421f593e5849bd6a2649cc61023c60064d413ec963`.
 #pragma once
 
 #include <cstdint>
 #include <span>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -83,7 +84,12 @@ class ComponentControlProvider {
     }
 
     static HaylenResult describeEntry(void* self, HaylenInstance node, HaylenObject elements, bool* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ComponentControlClient::kName, "describe", {}}, [&] { *result = static_cast<ComponentControlProvider*>(self)->describe(node, AccessibilityElementsClient(elements)); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ComponentControlClient::kName, "describe", {}}, [&] {
+            haylen::core::ContractArguments::require(elements, ComponentControlClient::kName, "describe", "elements");
+            *result = static_cast<ComponentControlProvider*>(self)->describe(node, AccessibilityElementsClient(elements));
+        });
+        // clang-format on
     }
 
     [[nodiscard]] static const HaylenUiComponentControlTable& getTable() noexcept {

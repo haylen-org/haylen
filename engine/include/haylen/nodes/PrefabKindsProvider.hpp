@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `455aae563076d698987047e1516fae806299efa9ecdc7c9b443d6c53696e7ded`.
+// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `655a243f27b5dc25ccf69955a783da61443fa6209e3ac809ecbf6df8639bd346`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -49,7 +50,12 @@ class PrefabKindsProvider {
 
   private:
     static HaylenResult addEntry(void* self, HaylenString assetType, HaylenObject kind, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PrefabKindsClient::kName, "add", {}}, [&] { *result = static_cast<PrefabKindsProvider*>(self)->add(haylen::core::ContractValues::fromC(assetType), PrefabKindClient(kind), owner); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PrefabKindsClient::kName, "add", {}}, [&] {
+            haylen::core::ContractArguments::require(kind, PrefabKindsClient::kName, "add", "kind");
+            *result = static_cast<PrefabKindsProvider*>(self)->add(haylen::core::ContractValues::fromC(assetType), PrefabKindClient(kind), owner);
+        });
+        // clang-format on
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle kind, HaylenError* error) noexcept {

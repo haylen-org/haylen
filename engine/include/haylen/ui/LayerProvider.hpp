@@ -1,10 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `5855b0ac1972db4c5f92cde04cbe357e7d4c06ad7e8b8de91a317885ccb8da57`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `366fd7bf4117d1a32c01d5563e41a1e16a0f86411ed6bbd2de57efec2f9eebc8`.
 #pragma once
 
 #include <cstdint>
 #include <span>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -85,7 +86,12 @@ class LayerProvider {
     }
 
     static HaylenResult drawEntry(void* self, HaylenObject painter, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, LayerClient::kName, "draw", {}}, [&] { static_cast<LayerProvider*>(self)->draw(PainterClient(painter)); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, LayerClient::kName, "draw", {}}, [&] {
+            haylen::core::ContractArguments::require(painter, LayerClient::kName, "draw", "painter");
+            static_cast<LayerProvider*>(self)->draw(PainterClient(painter));
+        });
+        // clang-format on
     }
 
     static bool isAnimatingEntry(void* self) noexcept {

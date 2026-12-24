@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `2d62c848cdcaf5b0188b7fa5e5a10c39bf065500bde5173097b26df32c2d2b33`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `6ede7997e6c9e700da3c7a3c99f2c6bb5b650525d2e3123e20ac721da044b355`.
 #pragma once
 
 #include <cstdint>
@@ -8,6 +8,7 @@
 #include "haylen/2d/navigation/NavMesh2DClient.hpp"
 #include "haylen/2d/navigation/NavMeshes2DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 
@@ -59,15 +60,30 @@ class NavMeshes2DProvider {
     }
 
     static HaylenResult getInstanceEntry(void* self, HaylenObject mesh, HaylenInstance* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NavMeshes2DClient::kName, "getInstance", {}}, [&] { *result = static_cast<NavMeshes2DProvider*>(self)->getInstance(NavMesh2DClient(mesh)); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NavMeshes2DClient::kName, "getInstance", {}}, [&] {
+            haylen::core::ContractArguments::require(mesh, NavMeshes2DClient::kName, "getInstance", "mesh");
+            *result = static_cast<NavMeshes2DProvider*>(self)->getInstance(NavMesh2DClient(mesh));
+        });
+        // clang-format on
     }
 
     static HaylenResult getCrowdInstanceEntry(void* self, HaylenObject crowd, HaylenInstance* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NavMeshes2DClient::kName, "getCrowdInstance", {}}, [&] { *result = static_cast<NavMeshes2DProvider*>(self)->getCrowdInstance(Crowd2DClient(crowd)); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NavMeshes2DClient::kName, "getCrowdInstance", {}}, [&] {
+            haylen::core::ContractArguments::require(crowd, NavMeshes2DClient::kName, "getCrowdInstance", "crowd");
+            *result = static_cast<NavMeshes2DProvider*>(self)->getCrowdInstance(Crowd2DClient(crowd));
+        });
+        // clang-format on
     }
 
     static HaylenResult fromBackendEntry(void* self, HaylenObject mesh, HaylenObject* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NavMeshes2DClient::kName, "fromBackend", {}}, [&] { *result = static_cast<NavMeshes2DProvider*>(self)->fromBackend(NavMesh2DClient(mesh)).getObject(); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NavMeshes2DClient::kName, "fromBackend", {}}, [&] {
+            haylen::core::ContractArguments::require(mesh, NavMeshes2DClient::kName, "fromBackend", "mesh");
+            *result = static_cast<NavMeshes2DProvider*>(self)->fromBackend(NavMesh2DClient(mesh)).getObject();
+        });
+        // clang-format on
     }
 
     [[nodiscard]] static const HaylenNavigation2DNavMeshes2DTable& getTable() noexcept {

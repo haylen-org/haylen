@@ -17,10 +17,6 @@
 namespace haylen::ui {
 
 HaylenHandle NavigationEffectsService::add(std::string_view name, NavigationEffectClient effect, HaylenOwner owner) {
-    if (!effect.isPresent()) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The navigation effect \"{}\" needs the object that poses its screens.", name));
-    }
-
     try {
         auto adapter = std::make_shared<ContractNavigationEffect>(effect);
         core::Connection connection = ui.getNavigation().getEffects().add(std::string(name), std::move(adapter), engine->getKernel().getLifetimes().toLifetime(owner));

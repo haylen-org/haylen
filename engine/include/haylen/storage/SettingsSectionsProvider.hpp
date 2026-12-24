@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `67c61fbddffa382893bd2cbeb7eed3b58418822291e191175b2a55e7293ed01b`.
+// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `f2cdf1c17268d1e381ff213e59318c6ab5e9cc55bc6e617ea523ecd03dbac510`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -51,7 +52,12 @@ class SettingsSectionsProvider {
 
   private:
     static HaylenResult addEntry(void* self, HaylenString key, HaylenObject section, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SettingsSectionsClient::kName, "add", {}}, [&] { *result = static_cast<SettingsSectionsProvider*>(self)->add(haylen::core::ContractValues::fromC(key), SettingsSectionClient(section), owner); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SettingsSectionsClient::kName, "add", {}}, [&] {
+            haylen::core::ContractArguments::require(section, SettingsSectionsClient::kName, "add", "section");
+            *result = static_cast<SettingsSectionsProvider*>(self)->add(haylen::core::ContractValues::fromC(key), SettingsSectionClient(section), owner);
+        });
+        // clang-format on
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle section, HaylenError* error) noexcept {

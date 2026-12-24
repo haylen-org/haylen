@@ -138,6 +138,7 @@ TEST_F(GuisServiceTest, AnAnchorOfAPluginPlacesTheGui) {
 
     guis.clearAnchor(tag);
     EXPECT_EQ(released, 1);
+    EXPECT_THROW(guis.setAnchor(tag, GuiAnchorClient()), core::ContractError);
     guis.unmount(tag);
     EXPECT_THROW(guis.setAnchor(tag, anchor.getClient()), core::ContractError);
     EXPECT_EQ(released, 2);

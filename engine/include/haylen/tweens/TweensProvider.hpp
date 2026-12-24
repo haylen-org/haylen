@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `462ba1fa597125ad7afeb6a835f056d23a4e6539ced2d60c9a0fda3637ea4dbd`.
+// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `490002c4100f0fb2d16538e2733350df400d2191dd43d788c82b2d3a422a0db8`.
 #pragma once
 
 #include <cstdint>
@@ -6,10 +6,12 @@
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
+#include "haylen/core/ProcessModeSourceClient.hpp"
 #include "haylen/tweens/TweenClient.hpp"
 #include "haylen/tweens/TweenTrackClient.hpp"
 #include "haylen/tweens/TweensClient.hpp"
@@ -43,6 +45,9 @@ class TweensProvider {
         return {};
     }
 
+    // Releases the callbacks and the objects that the structs of a chain hand over, for a call that is refused before the provider runs, which a provider that reads such structs overrides.
+    virtual void releaseChain(const HaylenStruct* /*next*/) noexcept {}
+
     [[nodiscard]] virtual HaylenHandle animate(HaylenInstance object, std::string_view property, HaylenCallback finished, const TweensClient::Options& options) = 0;
     [[nodiscard]] virtual HaylenHandle animateTrack(TweenTrackClient track, HaylenCallback finished, const TweensClient::Options& options) = 0;
     virtual void cancel(HaylenHandle tween) = 0;
@@ -73,7 +78,13 @@ class TweensProvider {
     static HaylenResult animateEntry(void* self, HaylenInstance object, HaylenString property, HaylenCallback finished, const HaylenTweensTweensOptions* options, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TweensClient::kName, "animate", {{options == nullptr ? nullptr : &options->header, HAYLEN_TWEENS_TWEENS_OPTIONS_TYPE, "haylen.tweens.Tweens.Options"}}}, [&] {
-            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<TweensProvider*>(self)->getKnownChains(), TweensClient::kName, "animate");
+            haylen::core::ContractArguments::check([&] {
+                haylen::core::ContractChain::requireKnown(options->header.next, static_cast<TweensProvider*>(self)->getKnownChains(), TweensClient::kName, "animate");
+            }, [&]() noexcept {
+                haylen::core::ContractArguments::release(finished);
+                haylen::core::ContractArguments::release<haylen::core::ProcessModeSourceClient>(options->parent);
+                static_cast<TweensProvider*>(self)->releaseChain(options->header.next);
+            });
             *result = static_cast<TweensProvider*>(self)->animate(object, haylen::core::ContractValues::fromC(property), finished, TweensClient::Options::fromC(*options));
         });
         // clang-format on
@@ -82,7 +93,15 @@ class TweensProvider {
     static HaylenResult animateTrackEntry(void* self, HaylenObject track, HaylenCallback finished, const HaylenTweensTweensOptions* options, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TweensClient::kName, "animateTrack", {{options == nullptr ? nullptr : &options->header, HAYLEN_TWEENS_TWEENS_OPTIONS_TYPE, "haylen.tweens.Tweens.Options"}}}, [&] {
-            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<TweensProvider*>(self)->getKnownChains(), TweensClient::kName, "animateTrack");
+            haylen::core::ContractArguments::check([&] {
+                haylen::core::ContractChain::requireKnown(options->header.next, static_cast<TweensProvider*>(self)->getKnownChains(), TweensClient::kName, "animateTrack");
+                haylen::core::ContractArguments::require(track, TweensClient::kName, "animateTrack", "track");
+            }, [&]() noexcept {
+                haylen::core::ContractArguments::release<TweenTrackClient>(track);
+                haylen::core::ContractArguments::release(finished);
+                haylen::core::ContractArguments::release<haylen::core::ProcessModeSourceClient>(options->parent);
+                static_cast<TweensProvider*>(self)->releaseChain(options->header.next);
+            });
             *result = static_cast<TweensProvider*>(self)->animateTrack(TweenTrackClient(track), finished, TweensClient::Options::fromC(*options));
         });
         // clang-format on
@@ -133,7 +152,16 @@ class TweensProvider {
     }
 
     static HaylenResult playEntry(void* self, HaylenObject tween, HaylenHandle* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TweensClient::kName, "play", {}}, [&] { *result = static_cast<TweensProvider*>(self)->play(TweenClient(tween)); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TweensClient::kName, "play", {}}, [&] {
+            haylen::core::ContractArguments::check([&] {
+                haylen::core::ContractArguments::require(tween, TweensClient::kName, "play", "tween");
+            }, [&]() noexcept {
+                haylen::core::ContractArguments::release<TweenClient>(tween);
+            });
+            *result = static_cast<TweensProvider*>(self)->play(TweenClient(tween));
+        });
+        // clang-format on
     }
 
     static HaylenResult overwriteEntry(void* self, HaylenHandle tween, HaylenError* error) noexcept {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `d8efd4b848b3e3fdb64002efd64e52637bf6096c0d94ff6a839f7f5ca2a265a6`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `b79bf51598a7cd90d2ed5ae449e5eeb9063ff63fe8c57dd2073d956d501f989c`.
 #pragma once
 
 #include <cstdint>
@@ -7,6 +7,7 @@
 #include "haylen/2d/animation/ModifierPose2DClient.hpp"
 #include "haylen/2d/animation/Skeleton2DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"

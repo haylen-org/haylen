@@ -1,10 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `8699cb39a3625d68d7c8a70dea348656950a28ad6bc1aeafc79b2cfe2d8925fb`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `9087f51e89705e122ad51ca16f44df216bbc470c819cd5ba2d4ad59e0b20393e`.
 #pragma once
 
 #include <cstdint>
 #include <span>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/graphics/FrameSourceClient.hpp"
@@ -49,7 +50,12 @@ class FrameSourcesProvider {
 
   private:
     static HaylenResult addEntry(void* self, HaylenObject source, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, FrameSourcesClient::kName, "add", {}}, [&] { *result = static_cast<FrameSourcesProvider*>(self)->add(FrameSourceClient(source), owner); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, FrameSourcesClient::kName, "add", {}}, [&] {
+            haylen::core::ContractArguments::require(source, FrameSourcesClient::kName, "add", "source");
+            *result = static_cast<FrameSourcesProvider*>(self)->add(FrameSourceClient(source), owner);
+        });
+        // clang-format on
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle source, HaylenError* error) noexcept {

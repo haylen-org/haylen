@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `1c9c0f5c971e77f5321e1ee4b0913267eef6dbaa4221ac38cabd7e1ec66b94ee`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `48042ff917abb9d8d28e617380cbe3c0416e9927ba607c0bff79aaab02009342`.
 #pragma once
 
 #include <cstdint>
@@ -8,6 +8,7 @@
 #include "haylen/3d/graphics/PickSource3DClient.hpp"
 #include "haylen/3d/graphics/PickSources3DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -49,7 +50,12 @@ class PickSources3DProvider {
 
   private:
     static HaylenResult addEntry(void* self, HaylenString name, HaylenObject source, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PickSources3DClient::kName, "add", {}}, [&] { *result = static_cast<PickSources3DProvider*>(self)->add(haylen::core::ContractValues::fromC(name), PickSource3DClient(source), owner); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PickSources3DClient::kName, "add", {}}, [&] {
+            haylen::core::ContractArguments::require(source, PickSources3DClient::kName, "add", "source");
+            *result = static_cast<PickSources3DProvider*>(self)->add(haylen::core::ContractValues::fromC(name), PickSource3DClient(source), owner);
+        });
+        // clang-format on
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle source, HaylenError* error) noexcept {

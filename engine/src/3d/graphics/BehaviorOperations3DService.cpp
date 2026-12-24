@@ -15,10 +15,6 @@
 namespace haylen::graphics3d {
 
 HaylenHandle BehaviorOperations3DService::add(std::string_view extension, std::string_view name, BehaviorOperation3DClient operation, HaylenOwner owner) {
-    if (!operation.isPresent()) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The behavior operation \"{}\" needs the object that runs its nodes.", name));
-    }
-
     const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
     Entry entry{.presence = std::make_shared<core::LifetimeSource>()};
     // clang-format off

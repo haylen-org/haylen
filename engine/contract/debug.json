@@ -139,7 +139,7 @@
           "name": "draw",
           "documentation": "Draws into the debug drawing of the canvas or view that is about to close.",
           "thread": "frame",
-          "errors": ["failed"],
+          "errors": ["failed", "invalid"],
           "parameters": [
             {"name": "target", "type": "object<DebugDraw>", "documentation": "Where the drawing draws, valid during the call."}
           ]
@@ -346,7 +346,7 @@
           "name": "draw",
           "documentation": "Hands a debug drawing that a renderer opens, such as the one of a view of 3D, to every drawer of every drawing that is on, as the debug plugin does for each canvas of 2D, so a renderer of a plugin shows the drawings too.",
           "thread": "frame",
-          "errors": ["failed"],
+          "errors": ["failed", "invalid"],
           "parameters": [
             {"name": "target", "type": "object<DebugDraw>", "documentation": "Where the drawings draw, which the renderer keeps valid during the call."}
           ]

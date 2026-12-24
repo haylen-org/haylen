@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `867cde540c5245b99f60357a7a7a789a30864019835902374ea26ab259da88a3`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `18d0f87526c5f01b57dcd87a1fd3dbd72e621c7aa30dfcf2d7d73597c6772b92`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -43,6 +44,9 @@ class MatchmakerProvider {
         return {};
     }
 
+    // Releases the callbacks and the objects that the structs of a chain hand over, for a call that is refused before the provider runs, which a provider that reads such structs overrides.
+    virtual void releaseChain(const HaylenStruct* /*next*/) noexcept {}
+
     [[nodiscard]] virtual LobbyClient hostLobby(HaylenCallback events, const MatchmakerClient::LobbyOptions& options) = 0;
     [[nodiscard]] virtual LobbyClient joinLobby(std::string_view lobby, HaylenCallback events) = 0;
     virtual void findLobbies(const haylen::core::Variant& filter, HaylenCallback done) = 0;
@@ -54,7 +58,12 @@ class MatchmakerProvider {
     static HaylenResult hostLobbyEntry(void* self, HaylenCallback events, const HaylenNetMatchmakerLobbyOptions* options, HaylenObject* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MatchmakerClient::kName, "hostLobby", {{options == nullptr ? nullptr : &options->header, HAYLEN_NET_MATCHMAKER_LOBBY_OPTIONS_TYPE, "haylen.net.Matchmaker.LobbyOptions"}}}, [&] {
-            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<MatchmakerProvider*>(self)->getKnownChains(), MatchmakerClient::kName, "hostLobby");
+            haylen::core::ContractArguments::check([&] {
+                haylen::core::ContractChain::requireKnown(options->header.next, static_cast<MatchmakerProvider*>(self)->getKnownChains(), MatchmakerClient::kName, "hostLobby");
+            }, [&]() noexcept {
+                haylen::core::ContractArguments::release(events);
+                static_cast<MatchmakerProvider*>(self)->releaseChain(options->header.next);
+            });
             *result = static_cast<MatchmakerProvider*>(self)->hostLobby(events, MatchmakerClient::LobbyOptions::fromC(*options)).getObject();
         });
         // clang-format on

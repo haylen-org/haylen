@@ -1,11 +1,9 @@
 #include "ui/ContractRouter.hpp"
 
 #include <cstddef>
-#include <format>
 #include <utility>
 
 #include "core/VariantJson.hpp"
-#include "haylen/core/ContractError.hpp"
 #include "haylen/ui/Navigation.hpp"
 #include "haylen/ui/Ui.hpp"
 
@@ -47,9 +45,6 @@ const core::Variant& ContractRouter::keep(const core::Json& value) {
 
 std::shared_ptr<Screen> ContractRouter::make(std::string_view route, const core::Json& parameters) {
     const ScreenClient made = screens.makeScreen(route, core::VariantJson::fromJson(parameters));
-    if (!made.isPresent()) {
-        throw core::ContractError(HAYLEN_RESULT_FAILED, std::format("The plugin made no screen for the route \"{}\". Return the object of a screen, or mark a route that only selects its tab with \"selectsTab\".", route));
-    }
 
     std::erase_if(shown, [](const std::weak_ptr<ContractScreen>& entry) { return entry.expired(); });
     auto screen = std::make_shared<ContractScreen>(ui, made);

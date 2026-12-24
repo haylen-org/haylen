@@ -6,7 +6,7 @@ from haylen.contract.contract_type import ContractType
 
 
 class ContractRules:
-    """The rules that every entry of the description follows so the contract seldom changes, each broken one as a sentence that names the file and the entry: a creation or configuration function takes an options struct, a function that takes a struct fails with `unsupported` for a required struct that it does not know, a stage has one name, a service that answers without a provider lists `unsupported` in the errors of every function that can fail, a boolean is only the one switch of a function, a kernel is only a parameter of an entry that stays out of Lua, only an object is marked as one that may be missing, only an object that its receiver releases is marked as taken, a function that returns any other object can fail, scripts call every object that they receive and have to release, an enum names its values, every function declares its thread and its errors, and every type names a kind of the contract and an entry that exists."""
+    """The rules that every entry of the description follows so the contract seldom changes, each broken one as a sentence that names the file and the entry: a creation or configuration function takes an options struct, a function that takes a struct fails with `unsupported` for a required struct that it does not know, a function that takes an object fails with `invalid` without it, a stage has one name, a service that answers without a provider lists `unsupported` in the errors of every function that can fail, a boolean is only the one switch of a function, a kernel is only a parameter of an entry that stays out of Lua, only an object is marked as one that may be missing, only an object that its receiver releases is marked as taken, a function that returns any other object can fail, scripts call every object that they receive and have to release, an enum names its values, every function declares its thread and its errors, and every type names a kind of the contract and an entry that exists."""
 
     # The categories that each kind with an argument names.
     TARGETS: ClassVar[dict[str, tuple[str, ...]]] = {
@@ -50,6 +50,7 @@ class ContractRules:
                 for function in holder.get("functions", []):
                     found += ContractRules.function_problems(file, holder["name"], function)
                     found += self.result_problems(file, document["context"], holder["name"], function)
+                    found += self.argument_problems(file, document["context"], holder["name"], function)
         return found
 
     def type_problems(self, file: str, document: dict[str, Any]) -> list[str]:
@@ -334,6 +335,16 @@ class ContractRules:
                 f'The file `{file}` describes {place} without errors, but it returns an object, and its client fails with "failed" for a call that succeeds without one. Add "failed" to its errors, or mark the object as "optional" when it may be missing.'
             )
         return found
+
+    def argument_problems(self, file: str, context: str, holder: str, function: dict[str, Any]) -> list[str]:
+        """A provider refuses a call without an object that the description does not mark as one that may be missing with "invalid", unless the function cannot fail."""
+        if not function.get("errors") or "invalid" in function["errors"]:
+            return []
+        if not any(self.description.required_objects(context, holder, parameter, lists=True) for parameter in function["parameters"]):
+            return []
+        return [
+            f'The file `{file}` describes the function "{holder}.{function["name"]}", which takes an object, without the error "invalid". A call without the object fails with it, so add "invalid" to its errors, or mark the object as "optional" when it may be missing.'
+        ]
 
     @staticmethod
     def function_problems(file: str, holder: str, function: dict[str, Any]) -> list[str]:

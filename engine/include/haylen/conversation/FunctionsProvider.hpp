@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/conversation.json`, and the digest of the rest of the file is `0502634c611310252cf38c5a46db080062318843be301fe30038dde19bb20e3c`.
+// The command "haylen engine contract" generates this file from `engine/contract/conversation.json`, and the digest of the rest of the file is `676b774cc663a528b18aafea7843f9fb1ff381d0e4409a4d27b5eac384363261`.
 #pragma once
 
 #include <cstdint>
@@ -8,6 +8,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/conversation/FunctionClient.hpp"
 #include "haylen/conversation/FunctionsClient.hpp"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -49,7 +50,12 @@ class FunctionsProvider {
 
   private:
     static HaylenResult addEntry(void* self, HaylenString name, HaylenObject function, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, FunctionsClient::kName, "add", {}}, [&] { *result = static_cast<FunctionsProvider*>(self)->add(haylen::core::ContractValues::fromC(name), FunctionClient(function), owner); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, FunctionsClient::kName, "add", {}}, [&] {
+            haylen::core::ContractArguments::require(function, FunctionsClient::kName, "add", "function");
+            *result = static_cast<FunctionsProvider*>(self)->add(haylen::core::ContractValues::fromC(name), FunctionClient(function), owner);
+        });
+        // clang-format on
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle function, HaylenError* error) noexcept {

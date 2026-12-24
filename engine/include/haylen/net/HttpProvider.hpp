@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `4d7c0800857cf3b8f2a85c33a61d8e68a6b6300554734c8d40feda6e82813adf`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `35c908ced1bb78a8fceeda5a9c28e43d286cbe9d1ce607a025bb9a527553ed29`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -41,6 +42,9 @@ class HttpProvider {
         return {};
     }
 
+    // Releases the callbacks and the objects that the structs of a chain hand over, for a call that is refused before the provider runs, which a provider that reads such structs overrides.
+    virtual void releaseChain(const HaylenStruct* /*next*/) noexcept {}
+
     [[nodiscard]] virtual std::uint64_t send(const HttpClient::Request& info, HaylenCallback done) = 0;
     virtual void cancel(std::uint64_t request) noexcept = 0;
     virtual void setHeader(std::uint64_t request, std::string_view name, std::string_view value) = 0;
@@ -55,7 +59,12 @@ class HttpProvider {
     static HaylenResult sendEntry(void* self, const HaylenNetHttpRequest* info, HaylenCallback done, uint64_t* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, HttpClient::kName, "send", {{info == nullptr ? nullptr : &info->header, HAYLEN_NET_HTTP_REQUEST_TYPE, "haylen.net.Http.Request"}}}, [&] {
-            haylen::core::ContractChain::requireKnown(info->header.next, static_cast<HttpProvider*>(self)->getKnownChains(), HttpClient::kName, "send");
+            haylen::core::ContractArguments::check([&] {
+                haylen::core::ContractChain::requireKnown(info->header.next, static_cast<HttpProvider*>(self)->getKnownChains(), HttpClient::kName, "send");
+            }, [&]() noexcept {
+                haylen::core::ContractArguments::release(done);
+                static_cast<HttpProvider*>(self)->releaseChain(info->header.next);
+            });
             *result = static_cast<HttpProvider*>(self)->send(HttpClient::Request::fromC(*info), done);
         });
         // clang-format on

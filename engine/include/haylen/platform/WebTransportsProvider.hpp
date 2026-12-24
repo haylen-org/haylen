@@ -1,10 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `99fb32063b433cf5f61137d364c59ba17016c7cf8412bbd38c1e6b38b09b749b`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `3185a3ca8bdf59a4684eaec5246c3286ef463ff11f2c379d3120d6df3bd58d15`.
 #pragma once
 
 #include <cstdint>
 #include <span>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -40,6 +41,9 @@ class WebTransportsProvider {
         return {};
     }
 
+    // Releases the callbacks and the objects that the structs of a chain hand over, for a call that is refused before the provider runs, which a provider that reads such structs overrides.
+    virtual void releaseChain(const HaylenStruct* /*next*/) noexcept {}
+
     [[nodiscard]] virtual WebTransportConnectionClient open(const WebTransportsClient::Request& request, HaylenCallback events) = 0;
 
   protected:
@@ -49,7 +53,12 @@ class WebTransportsProvider {
     static HaylenResult openEntry(void* self, const HaylenPlatformWebTransportsRequest* request, HaylenCallback events, HaylenObject* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, WebTransportsClient::kName, "open", {{request == nullptr ? nullptr : &request->header, HAYLEN_PLATFORM_WEB_TRANSPORTS_REQUEST_TYPE, "haylen.platform.WebTransports.Request"}}}, [&] {
-            haylen::core::ContractChain::requireKnown(request->header.next, static_cast<WebTransportsProvider*>(self)->getKnownChains(), WebTransportsClient::kName, "open");
+            haylen::core::ContractArguments::check([&] {
+                haylen::core::ContractChain::requireKnown(request->header.next, static_cast<WebTransportsProvider*>(self)->getKnownChains(), WebTransportsClient::kName, "open");
+            }, [&]() noexcept {
+                haylen::core::ContractArguments::release(events);
+                static_cast<WebTransportsProvider*>(self)->releaseChain(request->header.next);
+            });
             *result = static_cast<WebTransportsProvider*>(self)->open(WebTransportsClient::Request::fromC(*request), events).getObject();
         });
         // clang-format on

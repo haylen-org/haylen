@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `4e313d39ab7c43343279fa9f334a4f617155e4709f98ff3c265cc21ae56450b5`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `f3f5e13c258287cd37c38add9e8b9a71b0d8d14e4ae682e9175525835886d34a`.
 #pragma once
 
 #include <cstddef>
@@ -7,6 +7,7 @@
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -44,6 +45,9 @@ class SessionsProvider {
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
     }
+
+    // Releases the callbacks and the objects that the structs of a chain hand over, for a call that is refused before the provider runs, which a provider that reads such structs overrides.
+    virtual void releaseChain(const HaylenStruct* /*next*/) noexcept {}
 
     virtual void getSupport(RuntimeClient::Mode mode, HaylenOwner owner, HaylenCallback answered) = 0;
     virtual void open(const SessionsClient::Options& options, HaylenOwner owner, HaylenCallback opened) = 0;
@@ -89,7 +93,12 @@ class SessionsProvider {
     static HaylenResult openEntry(void* self, const HaylenXrSessionsOptions* options, HaylenOwner owner, HaylenCallback opened, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SessionsClient::kName, "open", {{options == nullptr ? nullptr : &options->header, HAYLEN_XR_SESSIONS_OPTIONS_TYPE, "haylen.xr.Sessions.Options"}}}, [&] {
-            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<SessionsProvider*>(self)->getKnownChains(), SessionsClient::kName, "open");
+            haylen::core::ContractArguments::check([&] {
+                haylen::core::ContractChain::requireKnown(options->header.next, static_cast<SessionsProvider*>(self)->getKnownChains(), SessionsClient::kName, "open");
+            }, [&]() noexcept {
+                haylen::core::ContractArguments::release(opened);
+                static_cast<SessionsProvider*>(self)->releaseChain(options->header.next);
+            });
             static_cast<SessionsProvider*>(self)->open(SessionsClient::Options::fromC(*options), owner, opened);
         });
         // clang-format on

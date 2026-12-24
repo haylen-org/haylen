@@ -13,10 +13,6 @@
 namespace haylen::input {
 
 HaylenHandle VirtualGamepadsService::add(input::VirtualGamepadClient gamepad, const input::VirtualGamepadsClient::Description& description, HaylenOwner owner) {
-    if (!gamepad.isPresent()) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The service \"{}\" adds no gamepad without the object that implements it.", input::VirtualGamepadsClient::kName));
-    }
-
     if (!isKnown(description.labels)) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The virtual gamepad \"{}\" has labels that the input does not know.", description.name));
     }

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `5a18e6f84845e963d917af9a485bdad5be7ebc5b1af48a3fedd929a2be497f87`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `2479981c84972e903aa8efd6df0d16dd90bf417440e4402314cc533cc8dcbb51`.
 #pragma once
 
 #include <cstdint>
@@ -8,6 +8,7 @@
 #include "haylen/audio/RecordingClient.hpp"
 #include "haylen/audio/SinkClient.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -51,6 +52,7 @@ class InputProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, InputClient::kName, "open", {{request == nullptr ? nullptr : &request->header, HAYLEN_AUDIO_INPUT_REQUEST_TYPE, "haylen.audio.Input.Request"}}}, [&] {
             haylen::core::ContractChain::requireKnown(request->header.next, static_cast<InputProvider*>(self)->getKnownChains(), InputClient::kName, "open");
+            haylen::core::ContractArguments::require(sink, InputClient::kName, "open", "sink");
             *result = static_cast<InputProvider*>(self)->open(InputClient::Request::fromC(*request), SinkClient(sink)).getObject();
         });
         // clang-format on

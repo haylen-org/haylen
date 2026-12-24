@@ -11,10 +11,6 @@
 namespace haylen::localization {
 
 HaylenHandle PluralRulesService::add(std::string_view language, PluralRuleClient rule, HaylenOwner owner) {
-    if (!rule.isPresent()) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The plural rules of \"{}\" need the object that implements them.", language));
-    }
-
     Catalog::PluralRule rules{.select = [rule](double count) { return rule.select(count); }, .selectOrdinal = [rule](double count) { return rule.selectOrdinal(count); }};
     core::Connection connection;
     try {

@@ -1,13 +1,15 @@
-// The command "haylen engine contract" generates this file from `engine/contract/timers.json`, and the digest of the rest of the file is `de62b91d7cb8893462827f41ce5cc690461d70df0393d639d12e7e5f839292bc`.
+// The command "haylen engine contract" generates this file from `engine/contract/timers.json`, and the digest of the rest of the file is `4b4d7f2854c37bd52e381b95814ec11e756a906cdc5d649e1855cef8d0670ebf`.
 #pragma once
 
 #include <cstdint>
 #include <span>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
+#include "haylen/core/ProcessModeSourceClient.hpp"
 #include "haylen/timers/TimersClient.hpp"
 
 namespace haylen::timers {
@@ -39,6 +41,9 @@ class TimersProvider {
         return {};
     }
 
+    // Releases the callbacks and the objects that the structs of a chain hand over, for a call that is refused before the provider runs, which a provider that reads such structs overrides.
+    virtual void releaseChain(const HaylenStruct* /*next*/) noexcept {}
+
     [[nodiscard]] virtual HaylenHandle after(float seconds, HaylenCallback fired, const TimersClient::Options& options) = 0;
     [[nodiscard]] virtual HaylenHandle every(float seconds, HaylenCallback fired, const TimersClient::Options& options) = 0;
     virtual void cancel(HaylenHandle timer) = 0;
@@ -55,7 +60,13 @@ class TimersProvider {
     static HaylenResult afterEntry(void* self, float seconds, HaylenCallback fired, const HaylenTimersTimersOptions* options, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TimersClient::kName, "after", {{options == nullptr ? nullptr : &options->header, HAYLEN_TIMERS_TIMERS_OPTIONS_TYPE, "haylen.timers.Timers.Options"}}}, [&] {
-            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<TimersProvider*>(self)->getKnownChains(), TimersClient::kName, "after");
+            haylen::core::ContractArguments::check([&] {
+                haylen::core::ContractChain::requireKnown(options->header.next, static_cast<TimersProvider*>(self)->getKnownChains(), TimersClient::kName, "after");
+            }, [&]() noexcept {
+                haylen::core::ContractArguments::release(fired);
+                haylen::core::ContractArguments::release<haylen::core::ProcessModeSourceClient>(options->parent);
+                static_cast<TimersProvider*>(self)->releaseChain(options->header.next);
+            });
             *result = static_cast<TimersProvider*>(self)->after(seconds, fired, TimersClient::Options::fromC(*options));
         });
         // clang-format on
@@ -64,7 +75,13 @@ class TimersProvider {
     static HaylenResult everyEntry(void* self, float seconds, HaylenCallback fired, const HaylenTimersTimersOptions* options, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TimersClient::kName, "every", {{options == nullptr ? nullptr : &options->header, HAYLEN_TIMERS_TIMERS_OPTIONS_TYPE, "haylen.timers.Timers.Options"}}}, [&] {
-            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<TimersProvider*>(self)->getKnownChains(), TimersClient::kName, "every");
+            haylen::core::ContractArguments::check([&] {
+                haylen::core::ContractChain::requireKnown(options->header.next, static_cast<TimersProvider*>(self)->getKnownChains(), TimersClient::kName, "every");
+            }, [&]() noexcept {
+                haylen::core::ContractArguments::release(fired);
+                haylen::core::ContractArguments::release<haylen::core::ProcessModeSourceClient>(options->parent);
+                static_cast<TimersProvider*>(self)->releaseChain(options->header.next);
+            });
             *result = static_cast<TimersProvider*>(self)->every(seconds, fired, TimersClient::Options::fromC(*options));
         });
         // clang-format on

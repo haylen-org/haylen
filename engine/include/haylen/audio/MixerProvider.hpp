@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `9bc55a2c3d6c4dad00dbd941b5a5aeb66013e1c9eacf0f01471b1db05294a84e`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `b34b23ea1e48464692654abfd895020b75197de4f6d40b594ab6de7b435ba1ed`.
 #pragma once
 
 #include <cstddef>
@@ -13,6 +13,7 @@
 #include "haylen/audio/SpatializerClient.hpp"
 #include "haylen/audio/TapClient.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -49,6 +50,9 @@ class MixerProvider {
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
     }
+
+    // Releases the callbacks and the objects that the structs of a chain hand over, for a call that is refused before the provider runs, which a provider that reads such structs overrides.
+    virtual void releaseChain(const HaylenStruct* /*next*/) noexcept {}
 
     [[nodiscard]] virtual HaylenHandle play(SoundClient sound, const MixerClient::PlayOptions& options) = 0;
     [[nodiscard]] virtual HaylenHandle playMusic(SoundClient sound, const MixerClient::MusicOptions& options) = 0;
@@ -149,6 +153,10 @@ class MixerProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MixerClient::kName, "play", {{options == nullptr ? nullptr : &options->header, HAYLEN_AUDIO_MIXER_PLAY_OPTIONS_TYPE, "haylen.audio.Mixer.PlayOptions"}}}, [&] {
             haylen::core::ContractChain::requireKnown(options->header.next, static_cast<MixerProvider*>(self)->getKnownChains(), MixerClient::kName, "play");
+            haylen::core::ContractArguments::require(sound, MixerClient::kName, "play", "sound");
+            for (const HaylenObject& item : std::span(options->effects, options->effectsCount)) {
+                haylen::core::ContractArguments::require(item, MixerClient::kName, "play", "options.effects");
+            }
             *result = static_cast<MixerProvider*>(self)->play(SoundClient(sound), MixerClient::PlayOptions::fromC(*options));
         });
         // clang-format on
@@ -158,6 +166,7 @@ class MixerProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MixerClient::kName, "playMusic", {{options == nullptr ? nullptr : &options->header, HAYLEN_AUDIO_MIXER_MUSIC_OPTIONS_TYPE, "haylen.audio.Mixer.MusicOptions"}}}, [&] {
             haylen::core::ContractChain::requireKnown(options->header.next, static_cast<MixerProvider*>(self)->getKnownChains(), MixerClient::kName, "playMusic");
+            haylen::core::ContractArguments::require(sound, MixerClient::kName, "playMusic", "sound");
             *result = static_cast<MixerProvider*>(self)->playMusic(SoundClient(sound), MixerClient::MusicOptions::fromC(*options));
         });
         // clang-format on
@@ -170,7 +179,16 @@ class MixerProvider {
     static HaylenResult playStreamEntry(void* self, HaylenObject stream, const HaylenAudioMixerPlayOptions* options, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MixerClient::kName, "playStream", {{options == nullptr ? nullptr : &options->header, HAYLEN_AUDIO_MIXER_PLAY_OPTIONS_TYPE, "haylen.audio.Mixer.PlayOptions"}}}, [&] {
-            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<MixerProvider*>(self)->getKnownChains(), MixerClient::kName, "playStream");
+            haylen::core::ContractArguments::check([&] {
+                haylen::core::ContractChain::requireKnown(options->header.next, static_cast<MixerProvider*>(self)->getKnownChains(), MixerClient::kName, "playStream");
+                haylen::core::ContractArguments::require(stream, MixerClient::kName, "playStream", "stream");
+                for (const HaylenObject& item : std::span(options->effects, options->effectsCount)) {
+                    haylen::core::ContractArguments::require(item, MixerClient::kName, "playStream", "options.effects");
+                }
+            }, [&]() noexcept {
+                haylen::core::ContractArguments::release<SoundStreamClient>(stream);
+                static_cast<MixerProvider*>(self)->releaseChain(options->header.next);
+            });
             *result = static_cast<MixerProvider*>(self)->playStream(SoundStreamClient(stream), MixerClient::PlayOptions::fromC(*options));
         });
         // clang-format on
@@ -274,11 +292,21 @@ class MixerProvider {
     }
 
     static HaylenResult addEffectEntry(void* self, HaylenHandle voice, HaylenObject effect, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MixerClient::kName, "addEffect", {}}, [&] { static_cast<MixerProvider*>(self)->addEffect(voice, EffectClient(effect)); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MixerClient::kName, "addEffect", {}}, [&] {
+            haylen::core::ContractArguments::require(effect, MixerClient::kName, "addEffect", "effect");
+            static_cast<MixerProvider*>(self)->addEffect(voice, EffectClient(effect));
+        });
+        // clang-format on
     }
 
     static HaylenResult removeEffectEntry(void* self, HaylenHandle voice, HaylenObject effect, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MixerClient::kName, "removeEffect", {}}, [&] { static_cast<MixerProvider*>(self)->removeEffect(voice, EffectClient(effect)); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MixerClient::kName, "removeEffect", {}}, [&] {
+            haylen::core::ContractArguments::require(effect, MixerClient::kName, "removeEffect", "effect");
+            static_cast<MixerProvider*>(self)->removeEffect(voice, EffectClient(effect));
+        });
+        // clang-format on
     }
 
     static HaylenResult listEffectsEntry(void* self, HaylenHandle voice, HaylenSink effects, HaylenError* error) noexcept {
@@ -344,13 +372,19 @@ class MixerProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MixerClient::kName, "setLimit", {{limit == nullptr ? nullptr : &limit->header, HAYLEN_AUDIO_MIXER_LIMIT_TYPE, "haylen.audio.Mixer.Limit"}}}, [&] {
             haylen::core::ContractChain::requireKnown(limit->header.next, static_cast<MixerProvider*>(self)->getKnownChains(), MixerClient::kName, "setLimit");
+            haylen::core::ContractArguments::require(sound, MixerClient::kName, "setLimit", "sound");
             static_cast<MixerProvider*>(self)->setLimit(SoundClient(sound), MixerClient::Limit::fromC(*limit));
         });
         // clang-format on
     }
 
     static HaylenResult getLimitEntry(void* self, HaylenObject sound, HaylenAudioMixerLimit* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MixerClient::kName, "getLimit", {}}, [&] { *result = MixerClient::Limit::toC(static_cast<MixerProvider*>(self)->getLimit(SoundClient(sound))); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MixerClient::kName, "getLimit", {}}, [&] {
+            haylen::core::ContractArguments::require(sound, MixerClient::kName, "getLimit", "sound");
+            *result = MixerClient::Limit::toC(static_cast<MixerProvider*>(self)->getLimit(SoundClient(sound)));
+        });
+        // clang-format on
     }
 
     static void seedVariationEntry(void* self, uint64_t seed) noexcept {
@@ -459,11 +493,21 @@ class MixerProvider {
     }
 
     static HaylenResult addBusEffectEntry(void* self, HaylenHandle bus, HaylenObject effect, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MixerClient::kName, "addBusEffect", {}}, [&] { static_cast<MixerProvider*>(self)->addBusEffect(bus, EffectClient(effect)); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MixerClient::kName, "addBusEffect", {}}, [&] {
+            haylen::core::ContractArguments::require(effect, MixerClient::kName, "addBusEffect", "effect");
+            static_cast<MixerProvider*>(self)->addBusEffect(bus, EffectClient(effect));
+        });
+        // clang-format on
     }
 
     static HaylenResult removeBusEffectEntry(void* self, HaylenHandle bus, HaylenObject effect, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MixerClient::kName, "removeBusEffect", {}}, [&] { static_cast<MixerProvider*>(self)->removeBusEffect(bus, EffectClient(effect)); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MixerClient::kName, "removeBusEffect", {}}, [&] {
+            haylen::core::ContractArguments::require(effect, MixerClient::kName, "removeBusEffect", "effect");
+            static_cast<MixerProvider*>(self)->removeBusEffect(bus, EffectClient(effect));
+        });
+        // clang-format on
     }
 
     static HaylenResult listBusEffectsEntry(void* self, HaylenHandle bus, HaylenSink effects, HaylenError* error) noexcept {
@@ -501,7 +545,12 @@ class MixerProvider {
     }
 
     static HaylenResult setSpatializerEntry(void* self, HaylenObject spatializer, HaylenOwner owner, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MixerClient::kName, "setSpatializer", {}}, [&] { static_cast<MixerProvider*>(self)->setSpatializer(SpatializerClient(spatializer), owner); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MixerClient::kName, "setSpatializer", {}}, [&] {
+            haylen::core::ContractArguments::require(spatializer, MixerClient::kName, "setSpatializer", "spatializer");
+            static_cast<MixerProvider*>(self)->setSpatializer(SpatializerClient(spatializer), owner);
+        });
+        // clang-format on
     }
 
     static HaylenResult setHrtfSetEntry(void* self, HaylenBytes data, HaylenError* error) noexcept {

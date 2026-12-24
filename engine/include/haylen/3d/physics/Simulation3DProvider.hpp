@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `7e5cadaa30f8f684f000d356e18da01b6ea19ed5641664cea056ae1ac06adbd0`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `17724bd67a219bb74eceba3458c511d9ed3f00a9728e2e9d69d7cffa9dfb145e`.
 #pragma once
 
 #include <cstddef>
@@ -15,6 +15,7 @@
 #include "haylen/3d/physics/TrackedVehicleMotion3DClient.hpp"
 #include "haylen/3d/physics/WheeledVehicleMotion3DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -207,7 +208,14 @@ class Simulation3DProvider {
     }
 
     static void drawDebugEntry(void* self, HaylenObject target) noexcept {
-        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, Simulation3DClient::kName, "drawDebug", {}}, [&]() noexcept { static_cast<Simulation3DProvider*>(self)->drawDebug(haylen::debug::DebugDrawClient(target)); });
+        // clang-format off
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, Simulation3DClient::kName, "drawDebug", {}}, [&]() noexcept -> void {
+            if (!haylen::core::ContractArguments::admit(target, Simulation3DClient::kName, "drawDebug", "target")) {
+                return;
+            }
+            static_cast<Simulation3DProvider*>(self)->drawDebug(haylen::debug::DebugDrawClient(target));
+        });
+        // clang-format on
     }
 
     static void shiftOriginEntry(void* self, HaylenVec3 offset) noexcept {
@@ -234,6 +242,7 @@ class Simulation3DProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Any, Simulation3DClient::kName, "addBody", {{options == nullptr ? nullptr : &options->header, HAYLEN_PHYSICS3D_SIMULATION3D_BODY_OPTIONS_TYPE, "haylen.physics3d.Simulation3D.BodyOptions"}}}, [&] {
             haylen::core::ContractChain::requireKnown(options->header.next, static_cast<Simulation3DProvider*>(self)->getKnownChains(), Simulation3DClient::kName, "addBody");
+            haylen::core::ContractArguments::require(options->shape, Simulation3DClient::kName, "addBody", "options.shape");
             *result = static_cast<Simulation3DProvider*>(self)->addBody(Simulation3DClient::BodyOptions::fromC(*options));
         });
         // clang-format on
@@ -447,6 +456,7 @@ class Simulation3DProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Any, Simulation3DClient::kName, "setBodyShape", {{change == nullptr ? nullptr : &change->header, HAYLEN_PHYSICS3D_SIMULATION3D_SHAPE_CHANGE_TYPE, "haylen.physics3d.Simulation3D.ShapeChange"}}}, [&] {
             haylen::core::ContractChain::requireKnown(change->header.next, static_cast<Simulation3DProvider*>(self)->getKnownChains(), Simulation3DClient::kName, "setBodyShape");
+            haylen::core::ContractArguments::require(shape, Simulation3DClient::kName, "setBodyShape", "shape");
             static_cast<Simulation3DProvider*>(self)->setBodyShape(body, Shape3DClient(shape), Simulation3DClient::ShapeChange::fromC(*change));
         });
         // clang-format on
@@ -460,6 +470,7 @@ class Simulation3DProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Any, Simulation3DClient::kName, "addChild", {{child == nullptr ? nullptr : &child->header, HAYLEN_PHYSICS3D_SHAPE_CHILD3D_TYPE, "haylen.physics3d.ShapeChild3D"}}}, [&] {
             haylen::core::ContractChain::requireKnown(child->header.next, static_cast<Simulation3DProvider*>(self)->getKnownChains(), Simulation3DClient::kName, "addChild");
+            haylen::core::ContractArguments::require(child->shape, Simulation3DClient::kName, "addChild", "child.shape");
             *result = static_cast<Simulation3DProvider*>(self)->addChild(body, ShapeChild3D::fromC(*child));
         });
         // clang-format on
@@ -598,6 +609,7 @@ class Simulation3DProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Any, Simulation3DClient::kName, "createCharacter", {{options == nullptr ? nullptr : &options->header, HAYLEN_PHYSICS3D_CHARACTER_MOTION3D_OPTIONS_TYPE, "haylen.physics3d.CharacterMotion3D.Options"}}}, [&] {
             haylen::core::ContractChain::requireKnown(options->header.next, static_cast<Simulation3DProvider*>(self)->getKnownChains(), Simulation3DClient::kName, "createCharacter");
+            haylen::core::ContractArguments::require(options->shape, Simulation3DClient::kName, "createCharacter", "options.shape");
             *result = static_cast<Simulation3DProvider*>(self)->createCharacter(CharacterMotion3DClient::Options::fromC(*options)).getObject();
         });
         // clang-format on
@@ -607,6 +619,7 @@ class Simulation3DProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Any, Simulation3DClient::kName, "createRigidCharacter", {{options == nullptr ? nullptr : &options->header, HAYLEN_PHYSICS3D_RIGID_CHARACTER_MOTION3D_OPTIONS_TYPE, "haylen.physics3d.RigidCharacterMotion3D.Options"}}}, [&] {
             haylen::core::ContractChain::requireKnown(options->header.next, static_cast<Simulation3DProvider*>(self)->getKnownChains(), Simulation3DClient::kName, "createRigidCharacter");
+            haylen::core::ContractArguments::require(options->shape, Simulation3DClient::kName, "createRigidCharacter", "options.shape");
             *result = static_cast<Simulation3DProvider*>(self)->createRigidCharacter(RigidCharacterMotion3DClient::Options::fromC(*options)).getObject();
         });
         // clang-format on
@@ -616,6 +629,7 @@ class Simulation3DProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Any, Simulation3DClient::kName, "createWheeledVehicle", {{options == nullptr ? nullptr : &options->header, HAYLEN_PHYSICS3D_WHEELED_VEHICLE_MOTION3D_OPTIONS_TYPE, "haylen.physics3d.WheeledVehicleMotion3D.Options"}}}, [&] {
             haylen::core::ContractChain::requireKnown(options->header.next, static_cast<Simulation3DProvider*>(self)->getKnownChains(), Simulation3DClient::kName, "createWheeledVehicle");
+            haylen::core::ContractArguments::require(options->shape, Simulation3DClient::kName, "createWheeledVehicle", "options.shape");
             *result = static_cast<Simulation3DProvider*>(self)->createWheeledVehicle(chassis, WheeledVehicleMotion3DClient::Options::fromC(*options)).getObject();
         });
         // clang-format on
@@ -625,6 +639,7 @@ class Simulation3DProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Any, Simulation3DClient::kName, "createTrackedVehicle", {{options == nullptr ? nullptr : &options->header, HAYLEN_PHYSICS3D_TRACKED_VEHICLE_MOTION3D_OPTIONS_TYPE, "haylen.physics3d.TrackedVehicleMotion3D.Options"}}}, [&] {
             haylen::core::ContractChain::requireKnown(options->header.next, static_cast<Simulation3DProvider*>(self)->getKnownChains(), Simulation3DClient::kName, "createTrackedVehicle");
+            haylen::core::ContractArguments::require(options->shape, Simulation3DClient::kName, "createTrackedVehicle", "options.shape");
             *result = static_cast<Simulation3DProvider*>(self)->createTrackedVehicle(chassis, TrackedVehicleMotion3DClient::Options::fromC(*options)).getObject();
         });
         // clang-format on
@@ -634,6 +649,7 @@ class Simulation3DProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Any, Simulation3DClient::kName, "addSoftBody", {{options == nullptr ? nullptr : &options->header, HAYLEN_PHYSICS3D_SIMULATION3D_SOFT_BODY_OPTIONS_TYPE, "haylen.physics3d.Simulation3D.SoftBodyOptions"}}}, [&] {
             haylen::core::ContractChain::requireKnown(options->header.next, static_cast<Simulation3DProvider*>(self)->getKnownChains(), Simulation3DClient::kName, "addSoftBody");
+            haylen::core::ContractArguments::require(options->shape, Simulation3DClient::kName, "addSoftBody", "options.shape");
             *result = static_cast<Simulation3DProvider*>(self)->addSoftBody(Simulation3DClient::SoftBodyOptions::fromC(*options));
         });
         // clang-format on
@@ -779,6 +795,7 @@ class Simulation3DProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Any, Simulation3DClient::kName, "castShape", {{cast == nullptr ? nullptr : &cast->header, HAYLEN_PHYSICS3D_SIMULATION3D_SHAPE_CAST_TYPE, "haylen.physics3d.Simulation3D.ShapeCast"}, {filter == nullptr ? nullptr : &filter->header, HAYLEN_PHYSICS3D_SIMULATION3D_QUERY_FILTER_TYPE, "haylen.physics3d.Simulation3D.QueryFilter"}}}, [&] {
             haylen::core::ContractChain::requireKnown(cast->header.next, static_cast<Simulation3DProvider*>(self)->getKnownChains(), Simulation3DClient::kName, "castShape");
             haylen::core::ContractChain::requireKnown(filter->header.next, static_cast<Simulation3DProvider*>(self)->getKnownChains(), Simulation3DClient::kName, "castShape");
+            haylen::core::ContractArguments::require(cast->shape, Simulation3DClient::kName, "castShape", "cast.shape");
             *result = Simulation3DClient::Hit::toC(static_cast<Simulation3DProvider*>(self)->castShape(Simulation3DClient::ShapeCast::fromC(*cast), static_cast<Simulation3DClient::Collect>(collect), Simulation3DClient::QueryFilter::fromC(*filter)));
         });
         // clang-format on
@@ -789,6 +806,7 @@ class Simulation3DProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Any, Simulation3DClient::kName, "castShapeAll", {{cast == nullptr ? nullptr : &cast->header, HAYLEN_PHYSICS3D_SIMULATION3D_SHAPE_CAST_TYPE, "haylen.physics3d.Simulation3D.ShapeCast"}, {filter == nullptr ? nullptr : &filter->header, HAYLEN_PHYSICS3D_SIMULATION3D_QUERY_FILTER_TYPE, "haylen.physics3d.Simulation3D.QueryFilter"}}}, [&] {
             haylen::core::ContractChain::requireKnown(cast->header.next, static_cast<Simulation3DProvider*>(self)->getKnownChains(), Simulation3DClient::kName, "castShapeAll");
             haylen::core::ContractChain::requireKnown(filter->header.next, static_cast<Simulation3DProvider*>(self)->getKnownChains(), Simulation3DClient::kName, "castShapeAll");
+            haylen::core::ContractArguments::require(cast->shape, Simulation3DClient::kName, "castShapeAll", "cast.shape");
             static_cast<Simulation3DProvider*>(self)->castShapeAll(Simulation3DClient::ShapeCast::fromC(*cast), Simulation3DClient::QueryFilter::fromC(*filter), hits);
         });
         // clang-format on
@@ -799,6 +817,7 @@ class Simulation3DProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Any, Simulation3DClient::kName, "collideShape", {{placed == nullptr ? nullptr : &placed->header, HAYLEN_PHYSICS3D_SIMULATION3D_PLACED_SHAPE_TYPE, "haylen.physics3d.Simulation3D.PlacedShape"}, {filter == nullptr ? nullptr : &filter->header, HAYLEN_PHYSICS3D_SIMULATION3D_QUERY_FILTER_TYPE, "haylen.physics3d.Simulation3D.QueryFilter"}}}, [&] {
             haylen::core::ContractChain::requireKnown(placed->header.next, static_cast<Simulation3DProvider*>(self)->getKnownChains(), Simulation3DClient::kName, "collideShape");
             haylen::core::ContractChain::requireKnown(filter->header.next, static_cast<Simulation3DProvider*>(self)->getKnownChains(), Simulation3DClient::kName, "collideShape");
+            haylen::core::ContractArguments::require(placed->shape, Simulation3DClient::kName, "collideShape", "placed.shape");
             static_cast<Simulation3DProvider*>(self)->collideShape(Simulation3DClient::PlacedShape::fromC(*placed), Simulation3DClient::QueryFilter::fromC(*filter), hits);
         });
         // clang-format on
@@ -809,6 +828,7 @@ class Simulation3DProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Any, Simulation3DClient::kName, "collideContacts", {{placed == nullptr ? nullptr : &placed->header, HAYLEN_PHYSICS3D_SIMULATION3D_PLACED_SHAPE_TYPE, "haylen.physics3d.Simulation3D.PlacedShape"}, {filter == nullptr ? nullptr : &filter->header, HAYLEN_PHYSICS3D_SIMULATION3D_QUERY_FILTER_TYPE, "haylen.physics3d.Simulation3D.QueryFilter"}}}, [&] {
             haylen::core::ContractChain::requireKnown(placed->header.next, static_cast<Simulation3DProvider*>(self)->getKnownChains(), Simulation3DClient::kName, "collideContacts");
             haylen::core::ContractChain::requireKnown(filter->header.next, static_cast<Simulation3DProvider*>(self)->getKnownChains(), Simulation3DClient::kName, "collideContacts");
+            haylen::core::ContractArguments::require(placed->shape, Simulation3DClient::kName, "collideContacts", "placed.shape");
             static_cast<Simulation3DProvider*>(self)->collideContacts(Simulation3DClient::PlacedShape::fromC(*placed), Simulation3DClient::QueryFilter::fromC(*filter), hits);
         });
         // clang-format on

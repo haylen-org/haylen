@@ -17,10 +17,6 @@
 namespace haylen::ui {
 
 HaylenHandle MessageStylesService::add(std::string_view name, MessageStyleClient style, HaylenOwner owner) {
-    if (!style.isPresent()) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The message style \"{}\" was added without the object that answers for it.", name));
-    }
-
     try {
         const MessageStyle described = toStyle(name, style.describe());
         core::Connection connection = ui.getNavigation().getMessageStyles().add(std::string(name), described, engine->getKernel().getLifetimes().toLifetime(owner));

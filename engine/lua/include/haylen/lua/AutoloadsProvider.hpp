@@ -1,10 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract/lua.json`, and the digest of the rest of the file is `e90f4ca2ba22545bd4d176acf46354939e7c7f97763188570691f0702513ca3c`.
+// The command "haylen engine contract" generates this file from `engine/contract/lua.json`, and the digest of the rest of the file is `a117ecb8fa57a4e04bea543d2a6c6990631d87ccc4d10b405eddc6d384ea88a1`.
 #pragma once
 
 #include <cstdint>
 #include <span>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/lua/AutoloadClient.hpp"
@@ -47,7 +48,12 @@ class AutoloadsProvider {
 
   private:
     static HaylenResult addEntry(void* self, HaylenObject autoload, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, AutoloadsClient::kName, "add", {}}, [&] { *result = static_cast<AutoloadsProvider*>(self)->add(AutoloadClient(autoload), owner); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, AutoloadsClient::kName, "add", {}}, [&] {
+            haylen::core::ContractArguments::require(autoload, AutoloadsClient::kName, "add", "autoload");
+            *result = static_cast<AutoloadsProvider*>(self)->add(AutoloadClient(autoload), owner);
+        });
+        // clang-format on
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle autoload, HaylenError* error) noexcept {

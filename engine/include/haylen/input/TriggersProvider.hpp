@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `72e23ca561df5ebf37d35d20f9f49c04efb8b95cf22b56a4762f62a50f948f56`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `98eaadaea4c7c0c51bfc3c64748158af55f5cc9768c7cdb21480775f5a9fa50a`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -49,7 +50,12 @@ class TriggersProvider {
 
   private:
     static HaylenResult addEntry(void* self, HaylenString name, HaylenObject trigger, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TriggersClient::kName, "add", {}}, [&] { *result = static_cast<TriggersProvider*>(self)->add(haylen::core::ContractValues::fromC(name), TriggerClient(trigger), owner); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TriggersClient::kName, "add", {}}, [&] {
+            haylen::core::ContractArguments::require(trigger, TriggersClient::kName, "add", "trigger");
+            *result = static_cast<TriggersProvider*>(self)->add(haylen::core::ContractValues::fromC(name), TriggerClient(trigger), owner);
+        });
+        // clang-format on
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle trigger, HaylenError* error) noexcept {

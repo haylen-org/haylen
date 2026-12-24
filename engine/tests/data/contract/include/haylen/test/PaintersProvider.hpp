@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/tests/data/contract/description/test.json`, and the digest of the rest of the file is `9bc2bad6d25b7a69b6dab53915d0de31785fcd53785ef596643a408ec3d20c99`.
+// The command "haylen engine contract" generates this file from `engine/tests/data/contract/description/test.json`, and the digest of the rest of the file is `5bb52fb5d5a4cb28c64619fc08039ef59b9d634a30c2d3aba722470f18b38e06`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -55,7 +56,12 @@ class PaintersProvider {
     }
 
     static HaylenResult addEntry(void* self, HaylenObject painter, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PaintersClient::kName, "add", {}}, [&] { *result = static_cast<PaintersProvider*>(self)->add(PainterClient(painter), owner); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PaintersClient::kName, "add", {}}, [&] {
+            haylen::core::ContractArguments::require(painter, PaintersClient::kName, "add", "painter");
+            *result = static_cast<PaintersProvider*>(self)->add(PainterClient(painter), owner);
+        });
+        // clang-format on
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle painter, HaylenError* error) noexcept {

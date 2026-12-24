@@ -1,10 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `940a1ffe840e97528c4165d266eb42ffefb337654de47e243c0788c77a1b3c15`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `c47a6959f71b51143e1b01f4ee8f06799adb6639891ce8efcc95c000449a80e0`.
 #pragma once
 
 #include <cstdint>
 #include <span>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/text/ShaperClient.hpp"
@@ -47,7 +48,12 @@ class ShapersProvider {
 
   private:
     static HaylenResult addEntry(void* self, HaylenObject shaper, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ShapersClient::kName, "add", {}}, [&] { *result = static_cast<ShapersProvider*>(self)->add(ShaperClient(shaper), owner); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ShapersClient::kName, "add", {}}, [&] {
+            haylen::core::ContractArguments::require(shaper, ShapersClient::kName, "add", "shaper");
+            *result = static_cast<ShapersProvider*>(self)->add(ShaperClient(shaper), owner);
+        });
+        // clang-format on
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle shaper, HaylenError* error) noexcept {

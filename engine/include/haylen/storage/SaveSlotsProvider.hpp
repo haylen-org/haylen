@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `788976104c6248da651204acba19e3bd836e8b7e4eb0fa9562050ed45def0a27`.
+// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `8598bf04601b03a21970e33a20faa03127244ec037ab27645ae609ae08c10322`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -41,6 +42,9 @@ class SaveSlotsProvider {
         return {};
     }
 
+    // Releases the callbacks and the objects that the structs of a chain hand over, for a call that is refused before the provider runs, which a provider that reads such structs overrides.
+    virtual void releaseChain(const HaylenStruct* /*next*/) noexcept {}
+
     virtual void write(const SaveSlotsClient::Save& save, HaylenCallback answer) = 0;
     virtual void read(std::string_view slot, HaylenOwner owner, HaylenCallback answer) = 0;
     virtual void remove(std::string_view slot, HaylenOwner owner, HaylenCallback answer) = 0;
@@ -53,7 +57,12 @@ class SaveSlotsProvider {
     static HaylenResult writeEntry(void* self, const HaylenStorageSaveSlotsSave* save, HaylenCallback answer, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SaveSlotsClient::kName, "write", {{save == nullptr ? nullptr : &save->header, HAYLEN_STORAGE_SAVE_SLOTS_SAVE_TYPE, "haylen.storage.SaveSlots.Save"}}}, [&] {
-            haylen::core::ContractChain::requireKnown(save->header.next, static_cast<SaveSlotsProvider*>(self)->getKnownChains(), SaveSlotsClient::kName, "write");
+            haylen::core::ContractArguments::check([&] {
+                haylen::core::ContractChain::requireKnown(save->header.next, static_cast<SaveSlotsProvider*>(self)->getKnownChains(), SaveSlotsClient::kName, "write");
+            }, [&]() noexcept {
+                haylen::core::ContractArguments::release(answer);
+                static_cast<SaveSlotsProvider*>(self)->releaseChain(save->header.next);
+            });
             static_cast<SaveSlotsProvider*>(self)->write(SaveSlotsClient::Save::fromC(*save), answer);
         });
         // clang-format on

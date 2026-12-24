@@ -7525,6 +7525,7 @@
           "documentation": "Adds a helper whose state joins the saved states, the layout and the state hash of a world until it is removed, its owner ends or the world ends.",
           "thread": "frame",
           "errors": [
+            "invalid",
             "stale"
           ],
           "parameters": [

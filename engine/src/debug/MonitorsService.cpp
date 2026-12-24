@@ -18,10 +18,6 @@ HaylenHandle MonitorsService::add(std::string_view name, MonitorClient monitor, 
         throw core::ContractError(HAYLEN_RESULT_INVALID, "A monitor of the debug statistics needs a name, such as \"enemies\".");
     }
 
-    if (!monitor.isPresent()) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The monitor \"{}\" of the debug statistics needs the object that samples it.", name));
-    }
-
     // clang-format off
     core::Connection connection = plugin.addMonitor(std::string(name), [monitor]() -> std::optional<double> {
         return monitor.sample();

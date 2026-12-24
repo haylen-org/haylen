@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `fc59d6d8d03ac8e8701e51a1ccd5e93be4e9aea2a869b71a318d5a0adaae774c`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `f48acb97443510e6fe30742e91892326f5fbc158bc68168864a023ecea6a874d`.
 #pragma once
 
 #include <cstdint>
@@ -9,6 +9,7 @@
 #include "haylen/2d/physics/WorldHelper2DClient.hpp"
 #include "haylen/2d/physics/Worlds2DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -214,7 +215,12 @@ class Worlds2DProvider {
     }
 
     static HaylenResult addStepHookEntry(void* self, HaylenHandle world, uint32_t phase, HaylenObject hook, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Worlds2DClient::kName, "addStepHook", {}}, [&] { *result = static_cast<Worlds2DProvider*>(self)->addStepHook(world, static_cast<Worlds2DClient::StepPhase>(phase), StepHook2DClient(hook), owner); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Worlds2DClient::kName, "addStepHook", {}}, [&] {
+            haylen::core::ContractArguments::require(hook, Worlds2DClient::kName, "addStepHook", "hook");
+            *result = static_cast<Worlds2DProvider*>(self)->addStepHook(world, static_cast<Worlds2DClient::StepPhase>(phase), StepHook2DClient(hook), owner);
+        });
+        // clang-format on
     }
 
     static HaylenResult removeStepHookEntry(void* self, HaylenHandle hook, HaylenError* error) noexcept {
@@ -222,7 +228,12 @@ class Worlds2DProvider {
     }
 
     static HaylenResult addHelperEntry(void* self, HaylenHandle world, HaylenObject helper, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Worlds2DClient::kName, "addHelper", {}}, [&] { *result = static_cast<Worlds2DProvider*>(self)->addHelper(world, WorldHelper2DClient(helper), owner); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Worlds2DClient::kName, "addHelper", {}}, [&] {
+            haylen::core::ContractArguments::require(helper, Worlds2DClient::kName, "addHelper", "helper");
+            *result = static_cast<Worlds2DProvider*>(self)->addHelper(world, WorldHelper2DClient(helper), owner);
+        });
+        // clang-format on
     }
 
     static HaylenResult removeHelperEntry(void* self, HaylenHandle helper, HaylenError* error) noexcept {

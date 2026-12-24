@@ -311,7 +311,7 @@
           "name": "recognizes",
           "documentation": "Tells from the first bytes of a file whether it belongs to the format, reading only what that needs.",
           "thread": "any",
-          "errors": ["failed"],
+          "errors": ["failed", "invalid"],
           "parameters": [
             {"name": "file", "type": "object<io.PackageReader>", "documentation": "The file, which the decoder reads during the call alone."}
           ],
@@ -321,7 +321,7 @@
           "name": "open",
           "documentation": "Opens a file that the decoder recognized and reads its header, on a worker of the I/O pool, failing with `failed` when its data does not decode.",
           "thread": "any",
-          "errors": ["failed"],
+          "errors": ["failed", "invalid"],
           "parameters": [
             {"name": "file", "type": "object<io.PackageReader>", "taken": true, "documentation": "The file, which the reader of the video reads in ranges and releases with itself."},
             {"name": "path", "type": "string", "documentation": "The path of the file in the package, relative to its `content` folder, which names the file in the messages of the decoder."}
@@ -1380,7 +1380,7 @@
           "name": "open",
           "documentation": "Opens a reader of a video file through the decoder that recognizes it, or through the decoders of the platform, on a worker of the I/O pool. A file that no decoder opens fails with `unsupported`, while a decoder that fails keeps its own result.",
           "thread": "any",
-          "errors": ["failed", "unsupported"],
+          "errors": ["failed", "invalid", "unsupported"],
           "parameters": [
             {"name": "file", "type": "object<io.PackageReader>", "taken": true, "documentation": "The file, which the reader of the video reads in ranges and releases with itself."},
             {"name": "path", "type": "string", "documentation": "The path of the file in the package, relative to its `content` folder, which names the file in the messages of the decoders."}

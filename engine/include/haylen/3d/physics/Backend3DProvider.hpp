@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `95f7c47150496f23011e8abf6a1ad3cde161fa4c97dc36a8ec529f71fb7348c6`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `1b91eb44df0372047046adff169060af6849c5d4091182b51cbd82c185aef026`.
 #pragma once
 
 #include <cstdint>
@@ -10,6 +10,7 @@
 #include "haylen/3d/physics/Simulation3DClient.hpp"
 #include "haylen/3d/physics/SoftBodyShape3DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -70,6 +71,9 @@ class Backend3DProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Any, Backend3DClient::kName, "createShape", {{options == nullptr ? nullptr : &options->header, HAYLEN_PHYSICS3D_BACKEND3D_SHAPE_SETTINGS_TYPE, "haylen.physics3d.Backend3D.ShapeSettings"}}}, [&] {
             haylen::core::ContractChain::requireKnown(options->header.next, static_cast<Backend3DProvider*>(self)->getKnownChains(), Backend3DClient::kName, "createShape");
+            for (const HaylenPhysics3DShapeChild3D& item : std::span(options->children, options->childrenCount)) {
+                haylen::core::ContractArguments::require(item.shape, Backend3DClient::kName, "createShape", "options.children.shape");
+            }
             *result = static_cast<Backend3DProvider*>(self)->createShape(Backend3DClient::ShapeSettings::fromC(*options)).getObject();
         });
         // clang-format on

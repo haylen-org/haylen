@@ -1,10 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `024ab1df3f815c08beadf6128e0890e2d27d12ea8332656ff07b3a16a6ebbc0f`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `14ee09d9747e32d973f2d677916bc90dd0a9d87b368dd32a8a205fb41cf7877e`.
 #pragma once
 
 #include <cstdint>
 #include <span>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -53,6 +54,7 @@ class DevicesProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, DevicesClient::kName, "add", {{description == nullptr ? nullptr : &description->header, HAYLEN_INPUT_DEVICES_DESCRIPTION_TYPE, "haylen.input.Devices.Description"}}}, [&] {
             haylen::core::ContractChain::requireKnown(description->header.next, static_cast<DevicesProvider*>(self)->getKnownChains(), DevicesClient::kName, "add");
+            haylen::core::ContractArguments::require(device, DevicesClient::kName, "add", "device");
             *result = static_cast<DevicesProvider*>(self)->add(DeviceClient(device), DevicesClient::Description::fromC(*description), owner);
         });
         // clang-format on

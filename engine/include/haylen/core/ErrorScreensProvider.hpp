@@ -1,10 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `11b11f8dc76e5df757058aff2f0244eedb90c131ce354e231347c05f83faea81`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `6fdf7ff32bdc9636ab676a4a13ea7bc959c71449b6a2cadb7cbd8b8f97be2ca4`.
 #pragma once
 
 #include <cstdint>
 #include <span>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ErrorScreenClient.hpp"
@@ -48,7 +49,12 @@ class ErrorScreensProvider {
 
   private:
     static HaylenResult addEntry(void* self, HaylenObject screen, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, ErrorScreensClient::kName, "add", {}}, [&] { *result = static_cast<ErrorScreensProvider*>(self)->add(ErrorScreenClient(screen), owner); });
+        // clang-format off
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, ErrorScreensClient::kName, "add", {}}, [&] {
+            core::ContractArguments::require(screen, ErrorScreensClient::kName, "add", "screen");
+            *result = static_cast<ErrorScreensProvider*>(self)->add(ErrorScreenClient(screen), owner);
+        });
+        // clang-format on
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle screen, HaylenError* error) noexcept {

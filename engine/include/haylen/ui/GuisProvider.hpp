@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `42d623b0098a0f7c9489382905f12d9a915370fb928be745f516199e007423a2`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `8a147ff8e707427bcf9163512021e344ce5ab814aea0c2078c52303c46f44a28`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -106,7 +107,16 @@ class GuisProvider {
     }
 
     static HaylenResult setAnchorEntry(void* self, HaylenHandle gui, HaylenObject anchor, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, GuisClient::kName, "setAnchor", {}}, [&] { static_cast<GuisProvider*>(self)->setAnchor(gui, GuiAnchorClient(anchor)); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, GuisClient::kName, "setAnchor", {}}, [&] {
+            haylen::core::ContractArguments::check([&] {
+                haylen::core::ContractArguments::require(anchor, GuisClient::kName, "setAnchor", "anchor");
+            }, [&]() noexcept {
+                haylen::core::ContractArguments::release<GuiAnchorClient>(anchor);
+            });
+            static_cast<GuisProvider*>(self)->setAnchor(gui, GuiAnchorClient(anchor));
+        });
+        // clang-format on
     }
 
     static HaylenResult clearAnchorEntry(void* self, HaylenHandle gui, HaylenError* error) noexcept {

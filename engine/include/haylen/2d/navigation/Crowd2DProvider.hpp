@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `58bb89f71f26755c2756908844ddae5ebb49b78f7735368b21b206b30920ae1f`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `ca41748bdad479ad00820a1e1ed9c73baef5a50f578d20d2b1ac76ba9f7b066a`.
 #pragma once
 
 #include <cstdint>
@@ -7,6 +7,7 @@
 #include "haylen/2d/navigation/AreaCosts2D.hpp"
 #include "haylen/2d/navigation/Crowd2DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -146,7 +147,14 @@ class Crowd2DProvider {
     }
 
     static void drawDebugEntry(void* self, HaylenObject target) noexcept {
-        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, Crowd2DClient::kName, "drawDebug", {}}, [&]() noexcept { static_cast<Crowd2DProvider*>(self)->drawDebug(haylen::debug::DebugDrawClient(target)); });
+        // clang-format off
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, Crowd2DClient::kName, "drawDebug", {}}, [&]() noexcept -> void {
+            if (!haylen::core::ContractArguments::admit(target, Crowd2DClient::kName, "drawDebug", "target")) {
+                return;
+            }
+            static_cast<Crowd2DProvider*>(self)->drawDebug(haylen::debug::DebugDrawClient(target));
+        });
+        // clang-format on
     }
 
     static void releaseEntry(void* self) noexcept {

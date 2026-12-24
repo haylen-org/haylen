@@ -38,10 +38,6 @@ HaylenHandle TypesService::addExtensions(std::string_view type, std::span<const 
 }
 
 HaylenHandle TypesService::addConverter(std::string_view type, std::span<const HaylenString> extensions, ConverterClient converter, HaylenOwner owner) {
-    if (!converter.isPresent()) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, "The function \"Types.addConverter\" needs the object that converts the files.");
-    }
-
     const core::Lifetime lifetime = lifetimes.toLifetime(owner);
     const ContractConverter contracted(converter);
     core::Connection added;
@@ -65,10 +61,6 @@ std::vector<std::string> TypesService::readExtensions(std::span<const HaylenStri
 }
 
 HaylenHandle TypesService::enter(TypeClient type, HaylenOwner owner, bool replacing) {
-    if (!type.isPresent()) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, "An asset type needs the object that loads its assets.");
-    }
-
     const core::Lifetime lifetime = lifetimes.toLifetime(owner);
     core::Connection added;
     std::shared_ptr<core::PluginCalls> calls;

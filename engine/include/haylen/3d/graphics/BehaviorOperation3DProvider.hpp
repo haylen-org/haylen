@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `44cb2c5429b9ae5f6f2190cfef1ebc7136371078956db52d95adf4c46e6fa3c5`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `6d9af152c60e14e5f97750fd0a307a1f5255021484431352621b9c9d4bcd4c4a`.
 #pragma once
 
 #include <cstdint>
@@ -7,6 +7,7 @@
 #include "haylen/3d/graphics/BehaviorCall3DClient.hpp"
 #include "haylen/3d/graphics/BehaviorOperation3DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -59,13 +60,19 @@ class BehaviorOperation3DProvider {
     }
 
     static HaylenResult evaluateEntry(void* self, uint64_t node, HaylenObject call, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, BehaviorOperation3DClient::kName, "evaluate", {}}, [&] { static_cast<BehaviorOperation3DProvider*>(self)->evaluate(node, BehaviorCall3DClient(call)); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, BehaviorOperation3DClient::kName, "evaluate", {}}, [&] {
+            haylen::core::ContractArguments::require(call, BehaviorOperation3DClient::kName, "evaluate", "call");
+            static_cast<BehaviorOperation3DProvider*>(self)->evaluate(node, BehaviorCall3DClient(call));
+        });
+        // clang-format on
     }
 
     static HaylenResult activateEntry(void* self, uint64_t node, HaylenObject call, const HaylenGraphics3DBehaviorOperation3DActivation* activation, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, BehaviorOperation3DClient::kName, "activate", {{activation == nullptr ? nullptr : &activation->header, HAYLEN_GRAPHICS3D_BEHAVIOR_OPERATION3D_ACTIVATION_TYPE, "haylen.graphics3d.BehaviorOperation3D.Activation"}}}, [&] {
             haylen::core::ContractChain::requireKnown(activation->header.next, static_cast<BehaviorOperation3DProvider*>(self)->getKnownChains(), BehaviorOperation3DClient::kName, "activate");
+            haylen::core::ContractArguments::require(call, BehaviorOperation3DClient::kName, "activate", "call");
             static_cast<BehaviorOperation3DProvider*>(self)->activate(node, BehaviorCall3DClient(call), BehaviorOperation3DClient::Activation::fromC(*activation));
         });
         // clang-format on

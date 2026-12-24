@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `272f4c883a8437559e4c3bcb760044bc766cee132ff78dd2ae6ac589a642f89b`.
+// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `cd1c8c8450a90c640d71e83b1e8185efe89124c5dec91672514f52c3d8408708`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -49,7 +50,12 @@ class EasingsProvider {
 
   private:
     static HaylenResult addEntry(void* self, HaylenString name, HaylenObject easing, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, EasingsClient::kName, "add", {}}, [&] { *result = static_cast<EasingsProvider*>(self)->add(haylen::core::ContractValues::fromC(name), EasingClient(easing), owner); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, EasingsClient::kName, "add", {}}, [&] {
+            haylen::core::ContractArguments::require(easing, EasingsClient::kName, "add", "easing");
+            *result = static_cast<EasingsProvider*>(self)->add(haylen::core::ContractValues::fromC(name), EasingClient(easing), owner);
+        });
+        // clang-format on
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle easing, HaylenError* error) noexcept {

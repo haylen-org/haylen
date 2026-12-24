@@ -20,10 +20,6 @@
 namespace haylen::ui {
 
 HaylenHandle PropertyEditorsService::add(const PropertyEditorsClient::Match& match, const core::Variant& cell, PropertyEditorClient editor, HaylenOwner owner) {
-    if (!editor.isPresent()) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, "A property editor was added without the object that shows and reads its values.");
-    }
-
     const ContractPropertyEditor shared(editor);
     try {
         // clang-format off

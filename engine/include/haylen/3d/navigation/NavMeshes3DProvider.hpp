@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `9961b8ed79da45f2310b71f91a8b2fd0a7a38fa097e1f16fd0f46b0485a60336`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `dafc8ee54fd5018f50d5bb6d04d74d08fb4e45f553c48fe39614f4d9226163ce`.
 #pragma once
 
 #include <cstdint>
@@ -9,6 +9,7 @@
 #include "haylen/3d/navigation/NavMesh3DClient.hpp"
 #include "haylen/3d/navigation/NavMeshes3DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -79,15 +80,30 @@ class NavMeshes3DProvider {
     }
 
     static HaylenResult getInstanceEntry(void* self, HaylenObject mesh, HaylenInstance* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NavMeshes3DClient::kName, "getInstance", {}}, [&] { *result = static_cast<NavMeshes3DProvider*>(self)->getInstance(NavMesh3DClient(mesh)); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NavMeshes3DClient::kName, "getInstance", {}}, [&] {
+            haylen::core::ContractArguments::require(mesh, NavMeshes3DClient::kName, "getInstance", "mesh");
+            *result = static_cast<NavMeshes3DProvider*>(self)->getInstance(NavMesh3DClient(mesh));
+        });
+        // clang-format on
     }
 
     static HaylenResult getCrowdInstanceEntry(void* self, HaylenObject crowd, HaylenInstance* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NavMeshes3DClient::kName, "getCrowdInstance", {}}, [&] { *result = static_cast<NavMeshes3DProvider*>(self)->getCrowdInstance(Crowd3DClient(crowd)); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NavMeshes3DClient::kName, "getCrowdInstance", {}}, [&] {
+            haylen::core::ContractArguments::require(crowd, NavMeshes3DClient::kName, "getCrowdInstance", "crowd");
+            *result = static_cast<NavMeshes3DProvider*>(self)->getCrowdInstance(Crowd3DClient(crowd));
+        });
+        // clang-format on
     }
 
     static HaylenResult fromBackendEntry(void* self, HaylenObject mesh, HaylenObject* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NavMeshes3DClient::kName, "fromBackend", {}}, [&] { *result = static_cast<NavMeshes3DProvider*>(self)->fromBackend(NavMesh3DClient(mesh)).getObject(); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NavMeshes3DClient::kName, "fromBackend", {}}, [&] {
+            haylen::core::ContractArguments::require(mesh, NavMeshes3DClient::kName, "fromBackend", "mesh");
+            *result = static_cast<NavMeshes3DProvider*>(self)->fromBackend(NavMesh3DClient(mesh)).getObject();
+        });
+        // clang-format on
     }
 
     static HaylenResult setMeshEntry(void* self, uint64_t tree, HaylenString name, HaylenObject mesh, const HaylenNavigation3DCrowd3DOptions* options, HaylenDVec3 origin, HaylenError* error) noexcept {

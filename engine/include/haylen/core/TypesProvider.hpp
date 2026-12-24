@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `fcb2ab9e6ffa6d7fb62d47d79ff1bb8aeed3fd50c2d376103deed6544b368335`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `19a4d2cb78f0006f91ac9f6e1157b69c1c676a445e438c8551b445a9adde2866`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -60,6 +61,7 @@ class TypesProvider {
         // clang-format off
         return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, TypesClient::kName, "add", {{definition == nullptr ? nullptr : &definition->header, HAYLEN_CORE_TYPES_DEFINITION_TYPE, "haylen.core.Types.Definition"}}}, [&] {
             core::ContractChain::requireKnown(definition->header.next, static_cast<TypesProvider*>(self)->getKnownChains(), TypesClient::kName, "add");
+            core::ContractArguments::require(accessors, TypesClient::kName, "add", "accessors");
             *result = static_cast<TypesProvider*>(self)->add(TypesClient::Definition::fromC(*definition), TypeAccessorsClient(accessors));
         });
         // clang-format on

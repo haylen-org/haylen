@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `0ee45b17038b6ffe335b8fe968842ba1187323b87621f71a08da305bb97d3ca4`.
+// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `7651e633ca6e2ed658007e7f1e9b0b3b83e904f7c484b7a59bf2a8782b8ff4c5`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -49,7 +50,12 @@ class SceneTypesProvider {
 
   private:
     static HaylenResult addEntry(void* self, HaylenString name, HaylenObject type, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SceneTypesClient::kName, "add", {}}, [&] { *result = static_cast<SceneTypesProvider*>(self)->add(haylen::core::ContractValues::fromC(name), SceneTypeClient(type), owner); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SceneTypesClient::kName, "add", {}}, [&] {
+            haylen::core::ContractArguments::require(type, SceneTypesClient::kName, "add", "type");
+            *result = static_cast<SceneTypesProvider*>(self)->add(haylen::core::ContractValues::fromC(name), SceneTypeClient(type), owner);
+        });
+        // clang-format on
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle type, HaylenError* error) noexcept {

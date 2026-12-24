@@ -1,10 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `0f1aa5e675e6d09ad83c94ed018ae66c794b9f1bb46c7c6f05c7baef8b732fb8`.
+// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `3710c71ef1a4f2c2f71800c72a85bf15cbe4a7eba5185260899c155266df231a`.
 #pragma once
 
 #include <cstdint>
 #include <span>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -39,6 +40,9 @@ class PrefabsProvider {
         return {};
     }
 
+    // Releases the callbacks and the objects that the structs of a chain hand over, for a call that is refused before the provider runs, which a provider that reads such structs overrides.
+    virtual void releaseChain(const HaylenStruct* /*next*/) noexcept {}
+
     [[nodiscard]] virtual std::uint64_t instantiate(std::uint64_t tree, const PrefabsClient::Instance& instance) = 0;
     [[nodiscard]] virtual HaylenHandle instantiateAsync(std::uint64_t tree, const PrefabsClient::Instance& instance, HaylenOwner owner, HaylenCallback built) = 0;
     virtual void cancel(HaylenHandle build) = 0;
@@ -50,7 +54,12 @@ class PrefabsProvider {
     static HaylenResult instantiateEntry(void* self, uint64_t tree, const HaylenNodesPrefabsInstance* instance, uint64_t* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PrefabsClient::kName, "instantiate", {{instance == nullptr ? nullptr : &instance->header, HAYLEN_NODES_PREFABS_INSTANCE_TYPE, "haylen.nodes.Prefabs.Instance"}}}, [&] {
-            haylen::core::ContractChain::requireKnown(instance->header.next, static_cast<PrefabsProvider*>(self)->getKnownChains(), PrefabsClient::kName, "instantiate");
+            haylen::core::ContractArguments::check([&] {
+                haylen::core::ContractChain::requireKnown(instance->header.next, static_cast<PrefabsProvider*>(self)->getKnownChains(), PrefabsClient::kName, "instantiate");
+            }, [&]() noexcept {
+                haylen::core::ContractArguments::release(instance->missing);
+                static_cast<PrefabsProvider*>(self)->releaseChain(instance->header.next);
+            });
             *result = static_cast<PrefabsProvider*>(self)->instantiate(tree, PrefabsClient::Instance::fromC(*instance));
         });
         // clang-format on
@@ -59,7 +68,13 @@ class PrefabsProvider {
     static HaylenResult instantiateAsyncEntry(void* self, uint64_t tree, const HaylenNodesPrefabsInstance* instance, HaylenOwner owner, HaylenCallback built, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PrefabsClient::kName, "instantiateAsync", {{instance == nullptr ? nullptr : &instance->header, HAYLEN_NODES_PREFABS_INSTANCE_TYPE, "haylen.nodes.Prefabs.Instance"}}}, [&] {
-            haylen::core::ContractChain::requireKnown(instance->header.next, static_cast<PrefabsProvider*>(self)->getKnownChains(), PrefabsClient::kName, "instantiateAsync");
+            haylen::core::ContractArguments::check([&] {
+                haylen::core::ContractChain::requireKnown(instance->header.next, static_cast<PrefabsProvider*>(self)->getKnownChains(), PrefabsClient::kName, "instantiateAsync");
+            }, [&]() noexcept {
+                haylen::core::ContractArguments::release(instance->missing);
+                haylen::core::ContractArguments::release(built);
+                static_cast<PrefabsProvider*>(self)->releaseChain(instance->header.next);
+            });
             *result = static_cast<PrefabsProvider*>(self)->instantiateAsync(tree, PrefabsClient::Instance::fromC(*instance), owner, built);
         });
         // clang-format on

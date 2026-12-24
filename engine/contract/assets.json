@@ -241,6 +241,7 @@
           "thread": "frame",
           "errors": [
             "failed",
+            "invalid",
             "unsupported"
           ],
           "parameters": [

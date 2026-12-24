@@ -1,10 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `b1a34d70303ad9208620791f75a8a57666d98050cb6ab0d14e7d847f73be23fc`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `8b915210b6406bda6a138b39f5379e640a9cefe59595674efaed0c69c04fd73a`.
 #pragma once
 
 #include <cstdint>
 #include <span>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/text/LanguageSegmenterClient.hpp"
@@ -47,7 +48,12 @@ class LanguageSegmentersProvider {
 
   private:
     static HaylenResult addEntry(void* self, HaylenObject segmenter, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, LanguageSegmentersClient::kName, "add", {}}, [&] { *result = static_cast<LanguageSegmentersProvider*>(self)->add(LanguageSegmenterClient(segmenter), owner); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, LanguageSegmentersClient::kName, "add", {}}, [&] {
+            haylen::core::ContractArguments::require(segmenter, LanguageSegmentersClient::kName, "add", "segmenter");
+            *result = static_cast<LanguageSegmentersProvider*>(self)->add(LanguageSegmenterClient(segmenter), owner);
+        });
+        // clang-format on
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle segmenter, HaylenError* error) noexcept {

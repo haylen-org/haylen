@@ -1,10 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `4884d96ab3ee5dcf0a17e0d09f2ea08a25d2f59f360083f49df2dbc191dc9085`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `c4c8e675e6a68cced8e1be0647d3ba410b1a92d5b318a793bfc982ce2b8fcce4`.
 #pragma once
 
 #include <cstdint>
 #include <span>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -39,6 +40,9 @@ class WindowRequestsProvider {
         return {};
     }
 
+    // Releases the callbacks and the objects that the structs of a chain hand over, for a call that is refused before the provider runs, which a provider that reads such structs overrides.
+    virtual void releaseChain(const HaylenStruct* /*next*/) noexcept {}
+
     [[nodiscard]] virtual HaylenHandle addFullscreen(const WindowRequestsClient::FullscreenRequest& request, HaylenCallback answer) = 0;
     [[nodiscard]] virtual HaylenHandle addMouseMode(const WindowRequestsClient::MouseModeRequest& request, HaylenCallback answer) = 0;
     [[nodiscard]] virtual HaylenHandle addCursor(const WindowRequestsClient::CursorRequest& request) = 0;
@@ -55,7 +59,12 @@ class WindowRequestsProvider {
     static HaylenResult addFullscreenEntry(void* self, const HaylenPlatformWindowRequestsFullscreenRequest* request, HaylenCallback answer, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, WindowRequestsClient::kName, "addFullscreen", {{request == nullptr ? nullptr : &request->header, HAYLEN_PLATFORM_WINDOW_REQUESTS_FULLSCREEN_REQUEST_TYPE, "haylen.platform.WindowRequests.FullscreenRequest"}}}, [&] {
-            haylen::core::ContractChain::requireKnown(request->header.next, static_cast<WindowRequestsProvider*>(self)->getKnownChains(), WindowRequestsClient::kName, "addFullscreen");
+            haylen::core::ContractArguments::check([&] {
+                haylen::core::ContractChain::requireKnown(request->header.next, static_cast<WindowRequestsProvider*>(self)->getKnownChains(), WindowRequestsClient::kName, "addFullscreen");
+            }, [&]() noexcept {
+                haylen::core::ContractArguments::release(answer);
+                static_cast<WindowRequestsProvider*>(self)->releaseChain(request->header.next);
+            });
             *result = static_cast<WindowRequestsProvider*>(self)->addFullscreen(WindowRequestsClient::FullscreenRequest::fromC(*request), answer);
         });
         // clang-format on
@@ -64,7 +73,12 @@ class WindowRequestsProvider {
     static HaylenResult addMouseModeEntry(void* self, const HaylenPlatformWindowRequestsMouseModeRequest* request, HaylenCallback answer, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, WindowRequestsClient::kName, "addMouseMode", {{request == nullptr ? nullptr : &request->header, HAYLEN_PLATFORM_WINDOW_REQUESTS_MOUSE_MODE_REQUEST_TYPE, "haylen.platform.WindowRequests.MouseModeRequest"}}}, [&] {
-            haylen::core::ContractChain::requireKnown(request->header.next, static_cast<WindowRequestsProvider*>(self)->getKnownChains(), WindowRequestsClient::kName, "addMouseMode");
+            haylen::core::ContractArguments::check([&] {
+                haylen::core::ContractChain::requireKnown(request->header.next, static_cast<WindowRequestsProvider*>(self)->getKnownChains(), WindowRequestsClient::kName, "addMouseMode");
+            }, [&]() noexcept {
+                haylen::core::ContractArguments::release(answer);
+                static_cast<WindowRequestsProvider*>(self)->releaseChain(request->header.next);
+            });
             *result = static_cast<WindowRequestsProvider*>(self)->addMouseMode(WindowRequestsClient::MouseModeRequest::fromC(*request), answer);
         });
         // clang-format on
@@ -82,7 +96,12 @@ class WindowRequestsProvider {
     static HaylenResult addOrientationLockEntry(void* self, const HaylenPlatformWindowRequestsOrientationLockRequest* request, HaylenCallback answer, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, WindowRequestsClient::kName, "addOrientationLock", {{request == nullptr ? nullptr : &request->header, HAYLEN_PLATFORM_WINDOW_REQUESTS_ORIENTATION_LOCK_REQUEST_TYPE, "haylen.platform.WindowRequests.OrientationLockRequest"}}}, [&] {
-            haylen::core::ContractChain::requireKnown(request->header.next, static_cast<WindowRequestsProvider*>(self)->getKnownChains(), WindowRequestsClient::kName, "addOrientationLock");
+            haylen::core::ContractArguments::check([&] {
+                haylen::core::ContractChain::requireKnown(request->header.next, static_cast<WindowRequestsProvider*>(self)->getKnownChains(), WindowRequestsClient::kName, "addOrientationLock");
+            }, [&]() noexcept {
+                haylen::core::ContractArguments::release(answer);
+                static_cast<WindowRequestsProvider*>(self)->releaseChain(request->header.next);
+            });
             *result = static_cast<WindowRequestsProvider*>(self)->addOrientationLock(WindowRequestsClient::OrientationLockRequest::fromC(*request), answer);
         });
         // clang-format on
@@ -100,7 +119,12 @@ class WindowRequestsProvider {
     static HaylenResult addKeepScreenOnEntry(void* self, const HaylenPlatformWindowRequestsKeepScreenOnRequest* request, HaylenCallback answer, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, WindowRequestsClient::kName, "addKeepScreenOn", {{request == nullptr ? nullptr : &request->header, HAYLEN_PLATFORM_WINDOW_REQUESTS_KEEP_SCREEN_ON_REQUEST_TYPE, "haylen.platform.WindowRequests.KeepScreenOnRequest"}}}, [&] {
-            haylen::core::ContractChain::requireKnown(request->header.next, static_cast<WindowRequestsProvider*>(self)->getKnownChains(), WindowRequestsClient::kName, "addKeepScreenOn");
+            haylen::core::ContractArguments::check([&] {
+                haylen::core::ContractChain::requireKnown(request->header.next, static_cast<WindowRequestsProvider*>(self)->getKnownChains(), WindowRequestsClient::kName, "addKeepScreenOn");
+            }, [&]() noexcept {
+                haylen::core::ContractArguments::release(answer);
+                static_cast<WindowRequestsProvider*>(self)->releaseChain(request->header.next);
+            });
             *result = static_cast<WindowRequestsProvider*>(self)->addKeepScreenOn(WindowRequestsClient::KeepScreenOnRequest::fromC(*request), answer);
         });
         // clang-format on

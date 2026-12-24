@@ -1,10 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `f7cede9bcb90dd471aaddca1a357b67fed9454a410b4d083a0ed2ad1a9fabed4`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `de39b011a84e2439d8663867a8153f9e4e6b83906220379ed50eaf50cea013b8`.
 #pragma once
 
 #include <cstdint>
 #include <span>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -40,6 +41,9 @@ class NativeViewMakerProvider {
         return {};
     }
 
+    // Releases the callbacks and the objects that the structs of a chain hand over, for a call that is refused before the provider runs, which a provider that reads such structs overrides.
+    virtual void releaseChain(const HaylenStruct* /*next*/) noexcept {}
+
     [[nodiscard]] virtual NativeViewContentClient make(const NativeViewMakerClient::Request& request, HaylenCallback events) = 0;
 
   protected:
@@ -49,7 +53,12 @@ class NativeViewMakerProvider {
     static HaylenResult makeEntry(void* self, const HaylenPlatformNativeViewMakerRequest* request, HaylenCallback events, HaylenObject* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NativeViewMakerClient::kName, "make", {{request == nullptr ? nullptr : &request->header, HAYLEN_PLATFORM_NATIVE_VIEW_MAKER_REQUEST_TYPE, "haylen.platform.NativeViewMaker.Request"}}}, [&] {
-            haylen::core::ContractChain::requireKnown(request->header.next, static_cast<NativeViewMakerProvider*>(self)->getKnownChains(), NativeViewMakerClient::kName, "make");
+            haylen::core::ContractArguments::check([&] {
+                haylen::core::ContractChain::requireKnown(request->header.next, static_cast<NativeViewMakerProvider*>(self)->getKnownChains(), NativeViewMakerClient::kName, "make");
+            }, [&]() noexcept {
+                haylen::core::ContractArguments::release(events);
+                static_cast<NativeViewMakerProvider*>(self)->releaseChain(request->header.next);
+            });
             *result = static_cast<NativeViewMakerProvider*>(self)->make(NativeViewMakerClient::Request::fromC(*request), events).getObject();
         });
         // clang-format on

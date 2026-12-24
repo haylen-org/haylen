@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `228f2c5984d473c30e568f2df4f692428b81147240ae436ed6b0a9c3d3227985`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `bc40db63fcbe425c16044a856d7bf635133a5497b418360611ef734f8e4a5b4f`.
 #pragma once
 
 #include <cstdint>
@@ -7,6 +7,7 @@
 #include "haylen/audio/DecoderClient.hpp"
 #include "haylen/audio/SoundStreamClient.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/io/PackageReaderClient.hpp"
 
@@ -52,11 +53,25 @@ class DecoderProvider {
     }
 
     static HaylenResult recognizesEntry(void* self, HaylenObject file, bool* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, [&] { *result = static_cast<DecoderProvider*>(self)->recognizes(haylen::io::PackageReaderClient(file)); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, [&] {
+            haylen::core::ContractArguments::require(file, DecoderClient::kName, "recognizes", "file");
+            *result = static_cast<DecoderProvider*>(self)->recognizes(haylen::io::PackageReaderClient(file));
+        });
+        // clang-format on
     }
 
     static HaylenResult openEntry(void* self, HaylenObject file, HaylenObject* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, [&] { *result = static_cast<DecoderProvider*>(self)->open(haylen::io::PackageReaderClient(file)).getObject(); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, [&] {
+            haylen::core::ContractArguments::check([&] {
+                haylen::core::ContractArguments::require(file, DecoderClient::kName, "open", "file");
+            }, [&]() noexcept {
+                haylen::core::ContractArguments::release<haylen::io::PackageReaderClient>(file);
+            });
+            *result = static_cast<DecoderProvider*>(self)->open(haylen::io::PackageReaderClient(file)).getObject();
+        });
+        // clang-format on
     }
 
     [[nodiscard]] static const HaylenAudioDecoderTable& getTable() noexcept {

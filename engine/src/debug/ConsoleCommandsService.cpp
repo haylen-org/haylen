@@ -19,10 +19,6 @@
 namespace haylen::debug {
 
 HaylenHandle ConsoleCommandsService::add(std::string_view name, std::string_view help, std::span<const HaylenString> parameters, ConsoleCommandClient command, HaylenOwner owner) {
-    if (!command.isPresent()) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The console command \"{}\" needs the object that runs it.", name));
-    }
-
     // Each kind is a name of the console, with a question mark after it for an argument that the line may leave out.
     std::vector<Console::Parameter> kinds;
     kinds.reserve(parameters.size());

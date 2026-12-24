@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `54d14154ea56a4662f633484a11a9537740aaa9185142d7026febdc9a6f6ec5d`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `d1f08749c73c48f1597d8e6f23bc56ce26236555764ddd088dfacd85ae601d8a`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -49,7 +50,12 @@ class ReloadHandlersProvider {
 
   private:
     static HaylenResult addEntry(void* self, HaylenString folder, HaylenString extension, HaylenObject handler, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ReloadHandlersClient::kName, "add", {}}, [&] { *result = static_cast<ReloadHandlersProvider*>(self)->add(haylen::core::ContractValues::fromC(folder), haylen::core::ContractValues::fromC(extension), ReloadHandlerClient(handler), owner); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ReloadHandlersClient::kName, "add", {}}, [&] {
+            haylen::core::ContractArguments::require(handler, ReloadHandlersClient::kName, "add", "handler");
+            *result = static_cast<ReloadHandlersProvider*>(self)->add(haylen::core::ContractValues::fromC(folder), haylen::core::ContractValues::fromC(extension), ReloadHandlerClient(handler), owner);
+        });
+        // clang-format on
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle handler, HaylenError* error) noexcept {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `38f67330a0b999bc2493d686fd0222a9f11a1daaca2b5e07138bfc11208474e1`.
+// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `634940f865118349b87affae57695e76825a4ac358c5f2a0d3bdb8c7c70ccc3f`.
 #pragma once
 
 #include <cstdint>
@@ -8,6 +8,7 @@
 #include "haylen/ai/BehaviorNodeClient.hpp"
 #include "haylen/ai/BehaviorNodesClient.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -50,7 +51,12 @@ class BehaviorNodesProvider {
 
   private:
     static HaylenResult addEntry(void* self, HaylenString name, HaylenObject entry, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, BehaviorNodesClient::kName, "add", {}}, [&] { *result = static_cast<BehaviorNodesProvider*>(self)->add(haylen::core::ContractValues::fromC(name), BehaviorNodeClient(entry), owner); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, BehaviorNodesClient::kName, "add", {}}, [&] {
+            haylen::core::ContractArguments::require(entry, BehaviorNodesClient::kName, "add", "entry");
+            *result = static_cast<BehaviorNodesProvider*>(self)->add(haylen::core::ContractValues::fromC(name), BehaviorNodeClient(entry), owner);
+        });
+        // clang-format on
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle entry, HaylenError* error) noexcept {

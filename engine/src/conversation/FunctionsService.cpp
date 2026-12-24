@@ -17,10 +17,6 @@ namespace haylen::conversation {
 
 // The function of a plugin receives the arguments of a call as a list and answers a value of the contract.
 HaylenHandle FunctionsService::add(std::string_view name, FunctionClient function, HaylenOwner owner) {
-    if (!function.isPresent()) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The function \"{}\" of conversations needs the object that implements it.", name));
-    }
-
     // clang-format off
     Extensions::Function answer = [function](std::span<const core::Json> arguments) {
         core::Json list = core::Json::array();

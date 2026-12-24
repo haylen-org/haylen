@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `997398edca9df0a2bab25384e9d9548563f63a6a4ffc17fff128228872b1cf79`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `686d9f76bf8b2a5ac39a833fa13569f13be26a6bf3850f2e696657a7b47465b8`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -41,6 +42,9 @@ class BridgeProvider {
         return {};
     }
 
+    // Releases the callbacks and the objects that the structs of a chain hand over, for a call that is refused before the provider runs, which a provider that reads such structs overrides.
+    virtual void releaseChain(const HaylenStruct* /*next*/) noexcept {}
+
     [[nodiscard]] virtual HaylenHandle call(const BridgeClient::Call& call, HaylenCallback answer) = 0;
     [[nodiscard]] virtual HaylenHandle openScreen(const BridgeClient::Screen& screen, HaylenCallback answer) = 0;
     virtual void cancel(HaylenHandle call) = 0;
@@ -54,7 +58,12 @@ class BridgeProvider {
     static HaylenResult callEntry(void* self, const HaylenPlatformBridgeCall* call, HaylenCallback answer, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, BridgeClient::kName, "call", {{call == nullptr ? nullptr : &call->header, HAYLEN_PLATFORM_BRIDGE_CALL_TYPE, "haylen.platform.Bridge.Call"}}}, [&] {
-            haylen::core::ContractChain::requireKnown(call->header.next, static_cast<BridgeProvider*>(self)->getKnownChains(), BridgeClient::kName, "call");
+            haylen::core::ContractArguments::check([&] {
+                haylen::core::ContractChain::requireKnown(call->header.next, static_cast<BridgeProvider*>(self)->getKnownChains(), BridgeClient::kName, "call");
+            }, [&]() noexcept {
+                haylen::core::ContractArguments::release(answer);
+                static_cast<BridgeProvider*>(self)->releaseChain(call->header.next);
+            });
             *result = static_cast<BridgeProvider*>(self)->call(BridgeClient::Call::fromC(*call), answer);
         });
         // clang-format on
@@ -63,7 +72,12 @@ class BridgeProvider {
     static HaylenResult openScreenEntry(void* self, const HaylenPlatformBridgeScreen* screen, HaylenCallback answer, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, BridgeClient::kName, "openScreen", {{screen == nullptr ? nullptr : &screen->header, HAYLEN_PLATFORM_BRIDGE_SCREEN_TYPE, "haylen.platform.Bridge.Screen"}}}, [&] {
-            haylen::core::ContractChain::requireKnown(screen->header.next, static_cast<BridgeProvider*>(self)->getKnownChains(), BridgeClient::kName, "openScreen");
+            haylen::core::ContractArguments::check([&] {
+                haylen::core::ContractChain::requireKnown(screen->header.next, static_cast<BridgeProvider*>(self)->getKnownChains(), BridgeClient::kName, "openScreen");
+            }, [&]() noexcept {
+                haylen::core::ContractArguments::release(answer);
+                static_cast<BridgeProvider*>(self)->releaseChain(screen->header.next);
+            });
             *result = static_cast<BridgeProvider*>(self)->openScreen(BridgeClient::Screen::fromC(*screen), answer);
         });
         // clang-format on

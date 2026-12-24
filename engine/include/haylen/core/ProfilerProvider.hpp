@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `8bba7235d681162edb44bd351ac1525003b8ef7a8f58f2dc85c0460517b9c42e`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `a387146ffa6bb19f4f0d4e22184d4767efec3d156c9d552d0182ea3a0eb4dc8d`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -41,6 +42,9 @@ class ProfilerProvider {
         return {};
     }
 
+    // Releases the callbacks and the objects that the structs of a chain hand over, for a call that is refused before the provider runs, which a provider that reads such structs overrides.
+    virtual void releaseChain(const HaylenStruct* /*next*/) noexcept {}
+
     virtual void beginZone(std::string_view name) = 0;
     virtual void endZone() = 0;
     virtual void addSink(HaylenCallback sink, const ProfilerClient::SinkOptions& options) = 0;
@@ -60,7 +64,12 @@ class ProfilerProvider {
     static HaylenResult addSinkEntry(void* self, HaylenCallback sink, const HaylenCoreProfilerSinkOptions* options, HaylenError* error) noexcept {
         // clang-format off
         return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, ProfilerClient::kName, "addSink", {{options == nullptr ? nullptr : &options->header, HAYLEN_CORE_PROFILER_SINK_OPTIONS_TYPE, "haylen.core.Profiler.SinkOptions"}}}, [&] {
-            core::ContractChain::requireKnown(options->header.next, static_cast<ProfilerProvider*>(self)->getKnownChains(), ProfilerClient::kName, "addSink");
+            core::ContractArguments::check([&] {
+                core::ContractChain::requireKnown(options->header.next, static_cast<ProfilerProvider*>(self)->getKnownChains(), ProfilerClient::kName, "addSink");
+            }, [&]() noexcept {
+                core::ContractArguments::release(sink);
+                static_cast<ProfilerProvider*>(self)->releaseChain(options->header.next);
+            });
             static_cast<ProfilerProvider*>(self)->addSink(sink, ProfilerClient::SinkOptions::fromC(*options));
         });
         // clang-format on

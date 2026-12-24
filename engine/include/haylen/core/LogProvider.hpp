@@ -1,10 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `81c58bfeebb6e2e0a690f87a14fb097c9d6b2923ccd0364a0066a9a5082c64c3`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `a8640c864c0ec4fbf8a72466bc1c284481135bc378f61af9b6213fcce1e589c4`.
 #pragma once
 
 #include <cstdint>
 #include <span>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -39,6 +40,9 @@ class LogProvider {
         return {};
     }
 
+    // Releases the callbacks and the objects that the structs of a chain hand over, for a call that is refused before the provider runs, which a provider that reads such structs overrides.
+    virtual void releaseChain(const HaylenStruct* /*next*/) noexcept {}
+
     virtual void write(const LogClient::Record& record) = 0;
     virtual void addSink(HaylenCallback sink, const LogClient::SinkOptions& options) = 0;
 
@@ -58,7 +62,12 @@ class LogProvider {
     static HaylenResult addSinkEntry(void* self, HaylenCallback sink, const HaylenCoreLogSinkOptions* options, HaylenError* error) noexcept {
         // clang-format off
         return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, LogClient::kName, "addSink", {{options == nullptr ? nullptr : &options->header, HAYLEN_CORE_LOG_SINK_OPTIONS_TYPE, "haylen.core.Log.SinkOptions"}}}, [&] {
-            core::ContractChain::requireKnown(options->header.next, static_cast<LogProvider*>(self)->getKnownChains(), LogClient::kName, "addSink");
+            core::ContractArguments::check([&] {
+                core::ContractChain::requireKnown(options->header.next, static_cast<LogProvider*>(self)->getKnownChains(), LogClient::kName, "addSink");
+            }, [&]() noexcept {
+                core::ContractArguments::release(sink);
+                static_cast<LogProvider*>(self)->releaseChain(options->header.next);
+            });
             static_cast<LogProvider*>(self)->addSink(sink, LogClient::SinkOptions::fromC(*options));
         });
         // clang-format on

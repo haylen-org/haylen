@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `783fb1093f4cbb20e25e686766ba318ac651b370f573d1c44484f1fa6788c4d4`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `0d38589a48ca71f2491cd18316563a8497edc827fa3ec89705390a0674cffd41`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -52,7 +53,12 @@ class VideoDecodersProvider {
 
   private:
     static HaylenResult addEntry(void* self, HaylenObject decoder, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, VideoDecodersClient::kName, "add", {}}, [&] { *result = static_cast<VideoDecodersProvider*>(self)->add(VideoDecoderClient(decoder), owner); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, VideoDecodersClient::kName, "add", {}}, [&] {
+            haylen::core::ContractArguments::require(decoder, VideoDecodersClient::kName, "add", "decoder");
+            *result = static_cast<VideoDecodersProvider*>(self)->add(VideoDecoderClient(decoder), owner);
+        });
+        // clang-format on
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle decoder, HaylenError* error) noexcept {
@@ -60,7 +66,16 @@ class VideoDecodersProvider {
     }
 
     static HaylenResult openEntry(void* self, HaylenObject file, HaylenString path, HaylenObject* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, [&] { *result = static_cast<VideoDecodersProvider*>(self)->open(haylen::io::PackageReaderClient(file), haylen::core::ContractValues::fromC(path)).getObject(); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, [&] {
+            haylen::core::ContractArguments::check([&] {
+                haylen::core::ContractArguments::require(file, VideoDecodersClient::kName, "open", "file");
+            }, [&]() noexcept {
+                haylen::core::ContractArguments::release<haylen::io::PackageReaderClient>(file);
+            });
+            *result = static_cast<VideoDecodersProvider*>(self)->open(haylen::io::PackageReaderClient(file), haylen::core::ContractValues::fromC(path)).getObject();
+        });
+        // clang-format on
     }
 
     [[nodiscard]] static const HaylenGraphicsVideoDecodersTable& getTable() noexcept {

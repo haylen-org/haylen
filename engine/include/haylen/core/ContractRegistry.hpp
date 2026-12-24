@@ -32,12 +32,8 @@ template <typename Client> class ContractRegistry final {
     ContractRegistry(const ContractRegistry&) = delete;
     ContractRegistry& operator=(const ContractRegistry&) = delete;
 
-    // Adds the entry under the owner, which removes it when it ends, or under the owner 0 for an entry that stays until `remove`. Throws `ContractError` with `HAYLEN_RESULT_INVALID` for an entry without its object and with `HAYLEN_RESULT_STALE` for an owner that ended.
+    // Adds the entry under the owner, which removes it when it ends, or under the owner 0 for an entry that stays until `remove`. The generated provider refuses an entry without its object before it calls the registry. Throws `ContractError` with `HAYLEN_RESULT_STALE` for an owner that ended.
     [[nodiscard]] HaylenHandle add(Client entry, HaylenOwner owner) {
-        if (entry.getObject().table == nullptr) {
-            throw ContractError(HAYLEN_RESULT_INVALID, std::format("The service \"{}\" adds no entry without the object that the entry implements.", name));
-        }
-
         const HaylenHandle handle = slots.add({.entry = entry});
         if (owner == 0) {
             return handle;

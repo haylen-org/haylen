@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `1f75c44bf60e14108f3112bf0a31ccc5f7133e7577cc1443be864413f5e309c0`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `2a12377df0886759daf5a257e6d16f1cdfa62498a3c1ba8a728461e6e78ec3f7`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -62,6 +63,7 @@ class RoutersProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, RoutersClient::kName, "create", {{options == nullptr ? nullptr : &options->header, HAYLEN_UI_ROUTERS_OPTIONS_TYPE, "haylen.ui.Routers.Options"}}}, [&] {
             haylen::core::ContractChain::requireKnown(options->header.next, static_cast<RoutersProvider*>(self)->getKnownChains(), RoutersClient::kName, "create");
+            haylen::core::ContractArguments::require(screens, RoutersClient::kName, "create", "screens");
             *result = static_cast<RoutersProvider*>(self)->create(owner, RouteScreensClient(screens), RoutersClient::Options::fromC(*options));
         });
         // clang-format on
@@ -90,7 +92,12 @@ class RoutersProvider {
     }
 
     static HaylenResult getLocationEntry(void* self, HaylenHandle router, HaylenObject screen, HaylenString* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, RoutersClient::kName, "getLocation", {}}, [&] { *result = haylen::core::ContractValues::toC(static_cast<RoutersProvider*>(self)->getLocation(router, ScreenClient(screen))); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, RoutersClient::kName, "getLocation", {}}, [&] {
+            haylen::core::ContractArguments::require(screen, RoutersClient::kName, "getLocation", "screen");
+            *result = haylen::core::ContractValues::toC(static_cast<RoutersProvider*>(self)->getLocation(router, ScreenClient(screen)));
+        });
+        // clang-format on
     }
 
     static HaylenResult saveEntry(void* self, HaylenHandle router, HaylenVariant* result, HaylenError* error) noexcept {

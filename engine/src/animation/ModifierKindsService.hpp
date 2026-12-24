@@ -34,10 +34,6 @@ template <typename Types> class ModifierKindsService : public Types::Provider {
     }
 
     [[nodiscard]] HaylenHandle add(std::string_view name, typename Types::Client modifier, HaylenOwner owner) override {
-        if (!modifier.isPresent()) {
-            throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The kind of skeleton modifier \"{}\" needs the object that makes its modifiers.", name));
-        }
-
         const core::Lifetime lifetime = lifetimes->toLifetime(owner);
         Entry entry{.presence = std::make_shared<core::LifetimeSource>()};
         // clang-format off

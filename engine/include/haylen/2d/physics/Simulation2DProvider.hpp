@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `312a4b6b06a309dff0000ed424ef777e7aeea7f357f940be6cb64f4de0c2bac4`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `9fba808e61dfdc1059b80c718b8589d86cd8bf09784b299080115b171730db1a`.
 #pragma once
 
 #include <cstddef>
@@ -9,6 +9,7 @@
 #include "haylen/2d/physics/ContactFilter2DClient.hpp"
 #include "haylen/2d/physics/Simulation2DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -187,7 +188,14 @@ class Simulation2DProvider {
     }
 
     static void drawDebugEntry(void* self, HaylenObject target) noexcept {
-        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, Simulation2DClient::kName, "drawDebug", {}}, [&]() noexcept { static_cast<Simulation2DProvider*>(self)->drawDebug(haylen::debug::DebugDrawClient(target)); });
+        // clang-format off
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, Simulation2DClient::kName, "drawDebug", {}}, [&]() noexcept -> void {
+            if (!haylen::core::ContractArguments::admit(target, Simulation2DClient::kName, "drawDebug", "target")) {
+                return;
+            }
+            static_cast<Simulation2DProvider*>(self)->drawDebug(haylen::debug::DebugDrawClient(target));
+        });
+        // clang-format on
     }
 
     static uint64_t computeStateHashEntry(void* self) noexcept {

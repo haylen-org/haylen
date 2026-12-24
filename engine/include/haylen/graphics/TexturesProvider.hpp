@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `d5d0eefc10949955b21f7fbe79a7ade8e8bf8de641b22ddd8221bec9090ad225`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `66852a5f28157ad61f96d92b26a630b778310688a593dbb97b6efafca0e0e5d0`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -42,6 +43,9 @@ class TexturesProvider {
         return {};
     }
 
+    // Releases the callbacks and the objects that the structs of a chain hand over, for a call that is refused before the provider runs, which a provider that reads such structs overrides.
+    virtual void releaseChain(const HaylenStruct* /*next*/) noexcept {}
+
     [[nodiscard]] virtual HaylenHandle create(HaylenOwner owner, const TexturesClient::Options& options) = 0;
     virtual void decode(varn_dataview* encoded, const TexturesClient::DecodeOptions& options, HaylenOwner owner, HaylenCallback decoded) = 0;
     [[nodiscard]] virtual HaylenHandle createView(HaylenOwner owner, HaylenHandle texture, const TexturesClient::ViewOptions& options) = 0;
@@ -71,7 +75,12 @@ class TexturesProvider {
     static HaylenResult decodeEntry(void* self, varn_dataview* encoded, const HaylenGraphicsTexturesDecodeOptions* options, HaylenOwner owner, HaylenCallback decoded, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TexturesClient::kName, "decode", {{options == nullptr ? nullptr : &options->header, HAYLEN_GRAPHICS_TEXTURES_DECODE_OPTIONS_TYPE, "haylen.graphics.Textures.DecodeOptions"}}}, [&] {
-            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<TexturesProvider*>(self)->getKnownChains(), TexturesClient::kName, "decode");
+            haylen::core::ContractArguments::check([&] {
+                haylen::core::ContractChain::requireKnown(options->header.next, static_cast<TexturesProvider*>(self)->getKnownChains(), TexturesClient::kName, "decode");
+            }, [&]() noexcept {
+                haylen::core::ContractArguments::release(decoded);
+                static_cast<TexturesProvider*>(self)->releaseChain(options->header.next);
+            });
             static_cast<TexturesProvider*>(self)->decode(encoded, TexturesClient::DecodeOptions::fromC(*options), owner, decoded);
         });
         // clang-format on
@@ -107,7 +116,12 @@ class TexturesProvider {
     static HaylenResult importImageEntry(void* self, HaylenHandle texture, const HaylenGpuPlatformFrame* frame, HaylenCallback released, uint32_t* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TexturesClient::kName, "importImage", {{frame == nullptr ? nullptr : &frame->header, HAYLEN_GPU_PLATFORM_FRAME_TYPE, "haylen.gpu.PlatformFrame"}}}, [&] {
-            haylen::core::ContractChain::requireKnown(frame->header.next, static_cast<TexturesProvider*>(self)->getKnownChains(), TexturesClient::kName, "importImage");
+            haylen::core::ContractArguments::check([&] {
+                haylen::core::ContractChain::requireKnown(frame->header.next, static_cast<TexturesProvider*>(self)->getKnownChains(), TexturesClient::kName, "importImage");
+            }, [&]() noexcept {
+                haylen::core::ContractArguments::release(released);
+                static_cast<TexturesProvider*>(self)->releaseChain(frame->header.next);
+            });
             *result = static_cast<std::uint32_t>(static_cast<TexturesProvider*>(self)->importImage(texture, haylen::gpu::PlatformFrame::fromC(*frame), released));
         });
         // clang-format on

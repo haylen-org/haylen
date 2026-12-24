@@ -124,9 +124,11 @@ class ContractDescription:
         """Every event of the description, each nested in the service that publishes it."""
         return [entry for entry in self.entries.values() if entry.category == "event"]
 
-    def required_objects(self, context: str, owner: str | None, value: dict[str, Any]) -> list[str]:
-        """The objects that a value, such as the return of a function, holds and that the description does not mark as ones that may be missing, each by the path of its field through the structs of the value, which is empty for the value itself."""
+    def required_objects(self, context: str, owner: str | None, value: dict[str, Any], lists: bool = False) -> list[str]:
+        """The objects that a value, such as the return of a function, holds and that the description does not mark as ones that may be missing, each by the path of its field through the structs of the value, which is empty for the value itself, and with `lists` through the items of its lists too."""
         parsed = ContractType.parse(value["type"])
+        while lists and parsed is not None and parsed.kind == "list":
+            parsed = parsed.item
         if parsed is None or parsed.kind not in ("object", "struct"):
             return []
         if parsed.kind == "object":
@@ -134,7 +136,7 @@ class ContractDescription:
         entry = self.resolve(context, owner, parsed.argument or "")
         if entry is None:
             return []
-        return [f"{field['name']}.{path}" if path else field["name"] for field in entry.data["fields"] for path in self.required_objects(entry.context, entry.owner, field)]
+        return [f"{field['name']}.{path}" if path else field["name"] for field in entry.data["fields"] for path in self.required_objects(entry.context, entry.owner, field, lists)]
 
     def holds_variant(self, context: str, owner: str | None, parsed: ContractType | None) -> bool:
         """Whether a value of a type holds a variant, directly or in a field of a struct, whose conversion to C++ may fail."""

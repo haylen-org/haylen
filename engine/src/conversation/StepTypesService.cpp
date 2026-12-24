@@ -14,10 +14,6 @@
 namespace haylen::conversation {
 
 HaylenHandle StepTypesService::add(std::string_view key, StepTypeClient type, HaylenOwner owner) {
-    if (!type.isPresent()) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The kind of step \"{}\" of conversations needs the object that implements it.", key));
-    }
-
     // clang-format off
     Extensions::StepType runner = [type](const core::Json& arguments, const core::Json& variables) {
         return core::VariantJson::toJson(type.run(core::VariantJson::fromJson(arguments), core::VariantJson::fromJson(variables)));

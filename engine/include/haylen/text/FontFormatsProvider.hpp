@@ -1,10 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `f0211f4c67a3174d5e3964a5453101bdf9231dd3cdb48b19e8b37631d77af3ed`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `f3bec84773d72660dde66913322c051c26af2164af70032d60b0de210b1b8750`.
 #pragma once
 
 #include <cstdint>
 #include <span>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/text/FontFormatClient.hpp"
@@ -47,7 +48,12 @@ class FontFormatsProvider {
 
   private:
     static HaylenResult addEntry(void* self, HaylenObject format, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, FontFormatsClient::kName, "add", {}}, [&] { *result = static_cast<FontFormatsProvider*>(self)->add(FontFormatClient(format), owner); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, FontFormatsClient::kName, "add", {}}, [&] {
+            haylen::core::ContractArguments::require(format, FontFormatsClient::kName, "add", "format");
+            *result = static_cast<FontFormatsProvider*>(self)->add(FontFormatClient(format), owner);
+        });
+        // clang-format on
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle format, HaylenError* error) noexcept {

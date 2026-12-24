@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `0896140e710f0a4304477b8e3e307a6b32e7f981dc4433f8783e53d15677ee20`.
+// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `ba66c21a0ff68a6af0d8a09fde2cfc3e08dc5994724576b9833468a6a2ff3b94`.
 #pragma once
 
 #include <cstdint>
@@ -7,6 +7,7 @@
 #include "haylen/ai/BehaviorNodeClient.hpp"
 #include "haylen/ai/BehaviorStatus.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"

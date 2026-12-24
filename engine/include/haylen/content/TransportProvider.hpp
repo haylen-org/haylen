@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `92a7061bd5d27853bc3f8763c71b8f117eab82dbc2bf8b69f03887075c3f4c08`.
+// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `821d9eb2864a941beb3e176bf3747bb3e78fa5d502690c15685bbfd08fce5f6c`.
 #pragma once
 
 #include <cstdint>
@@ -7,6 +7,7 @@
 #include "haylen/content/TransferClient.hpp"
 #include "haylen/content/TransportClient.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -40,6 +41,9 @@ class TransportProvider {
         return {};
     }
 
+    // Releases the callbacks and the objects that the structs of a chain hand over, for a call that is refused before the provider runs, which a provider that reads such structs overrides.
+    virtual void releaseChain(const HaylenStruct* /*next*/) noexcept {}
+
     [[nodiscard]] virtual TransferClient fetch(const TransportClient::Request& request, HaylenCallback events) = 0;
 
   protected:
@@ -49,7 +53,12 @@ class TransportProvider {
     static HaylenResult fetchEntry(void* self, const HaylenContentTransportRequest* request, HaylenCallback events, HaylenObject* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TransportClient::kName, "fetch", {{request == nullptr ? nullptr : &request->header, HAYLEN_CONTENT_TRANSPORT_REQUEST_TYPE, "haylen.content.Transport.Request"}}}, [&] {
-            haylen::core::ContractChain::requireKnown(request->header.next, static_cast<TransportProvider*>(self)->getKnownChains(), TransportClient::kName, "fetch");
+            haylen::core::ContractArguments::check([&] {
+                haylen::core::ContractChain::requireKnown(request->header.next, static_cast<TransportProvider*>(self)->getKnownChains(), TransportClient::kName, "fetch");
+            }, [&]() noexcept {
+                haylen::core::ContractArguments::release(events);
+                static_cast<TransportProvider*>(self)->releaseChain(request->header.next);
+            });
             *result = static_cast<TransportProvider*>(self)->fetch(TransportClient::Request::fromC(*request), events).getObject();
         });
         // clang-format on

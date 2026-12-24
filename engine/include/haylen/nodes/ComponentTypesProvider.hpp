@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `15e3c3df398bdbef4da719146cf3174de4fd0761b4d359eda5e5ee8a95a8ca38`.
+// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `567949baf24c8af0fa3490d1a9f5cf319cb4890e40c4842dc83a848a71b8cf42`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -56,6 +57,7 @@ class ComponentTypesProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ComponentTypesClient::kName, "add", {{description == nullptr ? nullptr : &description->header, HAYLEN_NODES_COMPONENT_TYPES_DESCRIPTION_TYPE, "haylen.nodes.ComponentTypes.Description"}}}, [&] {
             haylen::core::ContractChain::requireKnown(description->header.next, static_cast<ComponentTypesProvider*>(self)->getKnownChains(), ComponentTypesClient::kName, "add");
+            haylen::core::ContractArguments::require(component, ComponentTypesClient::kName, "add", "component");
             *result = static_cast<ComponentTypesProvider*>(self)->add(haylen::core::ContractValues::fromC(name), ComponentTypesClient::Description::fromC(*description), ComponentTypeClient(component), owner);
         });
         // clang-format on

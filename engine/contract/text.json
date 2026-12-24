@@ -309,7 +309,7 @@
       "documentation": "The language segmenters, which change what the Unicode rules of the engine find in every text that the engine lays out, in the order they were added, after the one of the engine for Thai. Text that is laid out already is laid out again once a segmenter is added or leaves.",
       "lua": {"module": "haylen.text"},
       "functions": [
-        {"name": "add", "documentation": "Adds a segmenter until its owner ends or it is removed.", "thread": "frame", "errors": ["stale"], "parameters": [{"name": "segmenter", "type": "object<LanguageSegmenter>", "documentation": "The segmenter, which stays valid while it is added."}, {"name": "owner", "type": "owner", "documentation": "The owner of the segmenter, or 0 for a segmenter that stays until it is removed."}], "returns": {"type": "handle<LanguageSegmenter>", "documentation": "The handle of the segmenter, which `remove` takes."}},
+        {"name": "add", "documentation": "Adds a segmenter until its owner ends or it is removed.", "thread": "frame", "errors": ["invalid", "stale"], "parameters": [{"name": "segmenter", "type": "object<LanguageSegmenter>", "documentation": "The segmenter, which stays valid while it is added."}, {"name": "owner", "type": "owner", "documentation": "The owner of the segmenter, or 0 for a segmenter that stays until it is removed."}], "returns": {"type": "handle<LanguageSegmenter>", "documentation": "The handle of the segmenter, which `remove` takes."}},
         {"name": "remove", "documentation": "Removes a segmenter.", "thread": "frame", "errors": ["stale"], "parameters": [{"name": "segmenter", "type": "handle<LanguageSegmenter>", "documentation": "The handle of the segmenter."}]}
       ]
     },
@@ -319,7 +319,7 @@
       "documentation": "The shapers of text, which each run of text asks from the one added last, and which leave to the engine the runs that none of them shapes. Bitmap fonts set one glyph for each letter and ask no shaper. Text that is laid out already is laid out again once a shaper is added or leaves.",
       "lua": {"reason": "A shaper reads the tables of a font file for every run of text, which is the work of native code, and scripts change how text splits through `text.addLanguageSegmenter`."},
       "functions": [
-        {"name": "add", "documentation": "Adds a shaper until its owner ends or it is removed.", "thread": "frame", "errors": ["stale"], "parameters": [{"name": "shaper", "type": "object<Shaper>", "documentation": "The shaper, which stays valid while it is added."}, {"name": "owner", "type": "owner", "documentation": "The owner of the shaper, or 0 for a shaper that stays until it is removed."}], "returns": {"type": "handle<Shaper>", "documentation": "The handle of the shaper, which `remove` takes."}},
+        {"name": "add", "documentation": "Adds a shaper until its owner ends or it is removed.", "thread": "frame", "errors": ["invalid", "stale"], "parameters": [{"name": "shaper", "type": "object<Shaper>", "documentation": "The shaper, which stays valid while it is added."}, {"name": "owner", "type": "owner", "documentation": "The owner of the shaper, or 0 for a shaper that stays until it is removed."}], "returns": {"type": "handle<Shaper>", "documentation": "The handle of the shaper, which `remove` takes."}},
         {"name": "remove", "documentation": "Removes a shaper.", "thread": "frame", "errors": ["stale"], "parameters": [{"name": "shaper", "type": "handle<Shaper>", "documentation": "The handle of the shaper."}]}
       ]
     }

@@ -18,10 +18,6 @@ namespace haylen::core {
 ApplicationsService::ApplicationsService(Applications& target, const LifetimesService& owners) : applications(target), lifetimes(owners), entries([](Connection added) { added.disconnect(); }) {}
 
 HaylenHandle ApplicationsService::add(const ApplicationsClient::Description& description, ApplicationClient application, HaylenOwner owner) {
-    if (!application.isPresent()) {
-        throw ContractError(HAYLEN_RESULT_INVALID, std::format("The kind \"{}\" of apps needs the object of its application.", description.kind));
-    }
-
     const Lifetime lifetime = lifetimes.toLifetime(owner);
     try {
         std::string entry = io::Path::normalize(description.entry);

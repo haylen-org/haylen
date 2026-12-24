@@ -15,10 +15,6 @@
 namespace haylen::platform {
 
 HaylenHandle ReloadHandlersService::add(std::string_view folder, std::string_view extension, ReloadHandlerClient handler, HaylenOwner owner) {
-    if (!handler.isPresent()) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, "A handler of hot reload needs the object that reloads its files.");
-    }
-
     try {
         io::PackageWatcher::Rule rule{.folder = std::string(folder), .extension = std::string(extension)};
         auto adapter = std::make_shared<ContractHandler>(handler);

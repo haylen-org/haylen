@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `12d22ca6ba9232cc562d3a0d1c49ea3e984d4e88414031c1bf82fd45ab50d942`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `0d16e76ba18d5123ce6e1633fcd5f8976b26a8906bbb01594b3aea2fe9c90722`.
 #pragma once
 
 #include <cstdint>
@@ -7,6 +7,7 @@
 #include "haylen/3d/physics/Vehicles3DClient.hpp"
 #include "haylen/3d/physics/WheeledVehicleMotion3DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"

@@ -1,10 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `decdc2245c2e797eabfd875f04a3eb1eae7f91c05fac0b70811be165a00cea90`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `c9fd0bcfe3a169adbf16bc3b98f9b5f52d966d4cf8bf71f106170596574b56ea`.
 #pragma once
 
 #include <cstdint>
 #include <span>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -38,6 +39,9 @@ class EmbeddingProvider {
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
     }
+
+    // Releases the callbacks and the objects that the structs of a chain hand over, for a call that is refused before the provider runs, which a provider that reads such structs overrides.
+    virtual void releaseChain(const HaylenStruct* /*next*/) noexcept {}
 
     [[nodiscard]] virtual bool launch(EmbeddingClient::Phase phase) noexcept = 0;
     virtual void create(const EmbeddingClient::Options& options) = 0;
@@ -94,7 +98,12 @@ class EmbeddingProvider {
     static HaylenResult listenEntry(void* self, HaylenCallback listener, const HaylenCoreEmbeddingListenOptions* options, HaylenError* error) noexcept {
         // clang-format off
         return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, EmbeddingClient::kName, "listen", {{options == nullptr ? nullptr : &options->header, HAYLEN_CORE_EMBEDDING_LISTEN_OPTIONS_TYPE, "haylen.core.Embedding.ListenOptions"}}}, [&] {
-            core::ContractChain::requireKnown(options->header.next, static_cast<EmbeddingProvider*>(self)->getKnownChains(), EmbeddingClient::kName, "listen");
+            core::ContractArguments::check([&] {
+                core::ContractChain::requireKnown(options->header.next, static_cast<EmbeddingProvider*>(self)->getKnownChains(), EmbeddingClient::kName, "listen");
+            }, [&]() noexcept {
+                core::ContractArguments::release(listener);
+                static_cast<EmbeddingProvider*>(self)->releaseChain(options->header.next);
+            });
             static_cast<EmbeddingProvider*>(self)->listen(listener, EmbeddingClient::ListenOptions::fromC(*options));
         });
         // clang-format on

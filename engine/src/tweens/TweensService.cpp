@@ -32,9 +32,6 @@ HaylenHandle TweensService::animate(HaylenInstance object, std::string_view prop
 HaylenHandle TweensService::animateTrack(TweenTrackClient track, HaylenCallback finished, const TweensClient::Options& options) {
     auto callback = std::make_shared<core::ContractCallback>(finished);
     std::function<core::ProcessMode()> parentMode = core::ParentMode::follow(options.parent);
-    if (!track.isPresent()) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, "A tween of a track needs the track that writes its values.");
-    }
 
     auto written = std::make_unique<ContractTrack>(track);
     if (options.target == 0) {

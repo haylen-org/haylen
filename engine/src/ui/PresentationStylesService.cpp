@@ -17,10 +17,6 @@
 namespace haylen::ui {
 
 HaylenHandle PresentationStylesService::add(std::string_view name, PresentationStyleClient style, HaylenOwner owner) {
-    if (!style.isPresent()) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The presentation style \"{}\" was added without the object that answers for it.", name));
-    }
-
     try {
         auto adapter = std::make_shared<ContractPresentationStyle>(style, ContractPresentationStyle::toTraits(style.describe()));
         core::Connection connection = ui.getNavigation().getPresentationStyles().add(std::string(name), std::move(adapter), engine->getKernel().getLifetimes().toLifetime(owner));

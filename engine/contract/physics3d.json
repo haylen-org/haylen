@@ -599,6 +599,7 @@
           "documentation": "Takes options that the character checked, keeping its shape and its place.",
           "thread": "any",
           "errors": [
+            "invalid",
             "unsupported"
           ],
           "parameters": [
@@ -786,6 +787,7 @@
           "documentation": "Takes options that the character checked.",
           "thread": "any",
           "errors": [
+            "invalid",
             "unsupported"
           ],
           "parameters": [

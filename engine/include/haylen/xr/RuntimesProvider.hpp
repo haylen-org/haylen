@@ -1,10 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `84b73f2d30a6065f36f90dd4afc122cd62fc64c8cc47b964a70a0983ddc61f22`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `4707e00b0d157ea64fae10b9b9e0902360c63649d78b85761cb49cfed788fe4d`.
 #pragma once
 
 #include <cstdint>
 #include <span>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/xr/RuntimeClient.hpp"
@@ -47,7 +48,12 @@ class RuntimesProvider {
 
   private:
     static HaylenResult addEntry(void* self, HaylenObject runtime, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, RuntimesClient::kName, "add", {}}, [&] { *result = static_cast<RuntimesProvider*>(self)->add(RuntimeClient(runtime), owner); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, RuntimesClient::kName, "add", {}}, [&] {
+            haylen::core::ContractArguments::require(runtime, RuntimesClient::kName, "add", "runtime");
+            *result = static_cast<RuntimesProvider*>(self)->add(RuntimeClient(runtime), owner);
+        });
+        // clang-format on
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle runtime, HaylenError* error) noexcept {

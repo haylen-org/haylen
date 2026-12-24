@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `abcd4fa1710af141d9337cc0c905714a6250aa343cbeaa5251e058af0fb63fa5`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `beb6d6214756a207feae4a3ae31b5267d4336332f20b965ff9f2d6872db6e621`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -43,6 +44,9 @@ class RuntimeProvider {
         return {};
     }
 
+    // Releases the callbacks and the objects that the structs of a chain hand over, for a call that is refused before the provider runs, which a provider that reads such structs overrides.
+    virtual void releaseChain(const HaylenStruct* /*next*/) noexcept {}
+
     [[nodiscard]] virtual std::string_view getName() noexcept = 0;
     virtual void getSupport(RuntimeClient::Mode mode, HaylenCallback done) = 0;
     [[nodiscard]] virtual SessionClient open(const RuntimeClient::Request& request, HaylenCallback events, TrackingClient tracking) = 0;
@@ -62,7 +66,13 @@ class RuntimeProvider {
     static HaylenResult openEntry(void* self, const HaylenXrRuntimeRequest* request, HaylenCallback events, HaylenObject tracking, HaylenObject* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, RuntimeClient::kName, "open", {{request == nullptr ? nullptr : &request->header, HAYLEN_XR_RUNTIME_REQUEST_TYPE, "haylen.xr.Runtime.Request"}}}, [&] {
-            haylen::core::ContractChain::requireKnown(request->header.next, static_cast<RuntimeProvider*>(self)->getKnownChains(), RuntimeClient::kName, "open");
+            haylen::core::ContractArguments::check([&] {
+                haylen::core::ContractChain::requireKnown(request->header.next, static_cast<RuntimeProvider*>(self)->getKnownChains(), RuntimeClient::kName, "open");
+                haylen::core::ContractArguments::require(tracking, RuntimeClient::kName, "open", "tracking");
+            }, [&]() noexcept {
+                haylen::core::ContractArguments::release(events);
+                static_cast<RuntimeProvider*>(self)->releaseChain(request->header.next);
+            });
             *result = static_cast<RuntimeProvider*>(self)->open(RuntimeClient::Request::fromC(*request), events, TrackingClient(tracking)).getObject();
         });
         // clang-format on

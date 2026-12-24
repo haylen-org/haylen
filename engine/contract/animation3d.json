@@ -271,7 +271,7 @@
           "name": "apply",
           "documentation": "Moves the bones of the pose for one update.",
           "thread": "frame",
-          "errors": ["failed"],
+          "errors": ["failed", "invalid"],
           "parameters": [
             {"name": "modifier", "type": "u64", "documentation": "The modifier."},
             {"name": "pose", "type": "object<ModifierPose3D>", "documentation": "The pose, which is valid during the call."}

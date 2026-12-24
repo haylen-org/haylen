@@ -1,10 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `000ccc7a3ac16c68ee64c65251abe0dad61fde5c35c058d034bb169f5b970512`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `3aede8f63e3000be985b0707ae33c937fa668829c92cf9501f886395e7c8069d`.
 #pragma once
 
 #include <cstdint>
 #include <span>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/graphics/OutputTapClient.hpp"
@@ -47,7 +48,12 @@ class OutputTapsProvider {
 
   private:
     static HaylenResult addEntry(void* self, HaylenObject tap, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, OutputTapsClient::kName, "add", {}}, [&] { *result = static_cast<OutputTapsProvider*>(self)->add(OutputTapClient(tap), owner); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, OutputTapsClient::kName, "add", {}}, [&] {
+            haylen::core::ContractArguments::require(tap, OutputTapsClient::kName, "add", "tap");
+            *result = static_cast<OutputTapsProvider*>(self)->add(OutputTapClient(tap), owner);
+        });
+        // clang-format on
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle tap, HaylenError* error) noexcept {

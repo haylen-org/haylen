@@ -18,10 +18,6 @@ namespace haylen::gpu {
 DevicesService::DevicesService(const core::LifetimesService& owners) : lifetimes(owners), entries([](const Entry& entry) { Devices::remove(*entry.provider); }) {}
 
 HaylenHandle DevicesService::add(Api api, DeviceFactoryClient factory, HaylenOwner owner) {
-    if (!factory.isPresent()) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, "The devices of a graphics API need the factory that makes them.");
-    }
-
     if (api == Api::None || !core::EnumNames<Api>::indexOf(api)) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, "A factory makes the devices of one graphics API that the engine has. Name it, such as \"vulkan\", or \"port\" for an API of your own.");
     }

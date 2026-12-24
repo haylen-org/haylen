@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `466805b3b1b34264a03ff5ad93d763b4c120e79c503050454ea7522a114b724a`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `6eafb5908efd7c974b4ff81e290cee33ec94ebad431f4a5a1614d8b744fbf82b`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -63,20 +64,34 @@ class ExtensionProvider {
     }
 
     static HaylenResult startEntry(void* self, HaylenObject session, HaylenObject tracking, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ExtensionClient::kName, "start", {}}, [&] { static_cast<ExtensionProvider*>(self)->start(SessionClient(session), TrackingClient(tracking)); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ExtensionClient::kName, "start", {}}, [&] {
+            haylen::core::ContractArguments::require(session, ExtensionClient::kName, "start", "session");
+            haylen::core::ContractArguments::require(tracking, ExtensionClient::kName, "start", "tracking");
+            static_cast<ExtensionProvider*>(self)->start(SessionClient(session), TrackingClient(tracking));
+        });
+        // clang-format on
     }
 
     static HaylenResult updateEntry(void* self, HaylenObject session, const HaylenXrSessionFrame* frame, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ExtensionClient::kName, "update", {{frame == nullptr ? nullptr : &frame->header, HAYLEN_XR_SESSION_FRAME_TYPE, "haylen.xr.Session.Frame"}}}, [&] {
             haylen::core::ContractChain::requireKnown(frame->header.next, static_cast<ExtensionProvider*>(self)->getKnownChains(), ExtensionClient::kName, "update");
+            haylen::core::ContractArguments::require(session, ExtensionClient::kName, "update", "session");
             static_cast<ExtensionProvider*>(self)->update(SessionClient(session), SessionClient::Frame::fromC(*frame));
         });
         // clang-format on
     }
 
     static void stopEntry(void* self, HaylenObject session) noexcept {
-        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, ExtensionClient::kName, "stop", {}}, [&]() noexcept { static_cast<ExtensionProvider*>(self)->stop(SessionClient(session)); });
+        // clang-format off
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, ExtensionClient::kName, "stop", {}}, [&]() noexcept -> void {
+            if (!haylen::core::ContractArguments::admit(session, ExtensionClient::kName, "stop", "session")) {
+                return;
+            }
+            static_cast<ExtensionProvider*>(self)->stop(SessionClient(session));
+        });
+        // clang-format on
     }
 
     [[nodiscard]] static const HaylenXrExtensionTable& getTable() noexcept {

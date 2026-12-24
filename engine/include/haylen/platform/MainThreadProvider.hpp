@@ -1,10 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `f61774c8e7479ea22935814f7715068c7da3ebfedc803432aba3f3729aa8ff42`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `f828e81046341539ba1b02ab00c3a23494bb500ee6fe7bfd19c69fed62982816`.
 #pragma once
 
 #include <cstdint>
 #include <span>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -39,6 +40,9 @@ class MainThreadProvider {
         return {};
     }
 
+    // Releases the callbacks and the objects that the structs of a chain hand over, for a call that is refused before the provider runs, which a provider that reads such structs overrides.
+    virtual void releaseChain(const HaylenStruct* /*next*/) noexcept {}
+
     virtual void run(HaylenCallback work, const MainThreadClient::Options& options) = 0;
 
   protected:
@@ -48,7 +52,12 @@ class MainThreadProvider {
     static HaylenResult runEntry(void* self, HaylenCallback work, const HaylenPlatformMainThreadOptions* options, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MainThreadClient::kName, "run", {{options == nullptr ? nullptr : &options->header, HAYLEN_PLATFORM_MAIN_THREAD_OPTIONS_TYPE, "haylen.platform.MainThread.Options"}}}, [&] {
-            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<MainThreadProvider*>(self)->getKnownChains(), MainThreadClient::kName, "run");
+            haylen::core::ContractArguments::check([&] {
+                haylen::core::ContractChain::requireKnown(options->header.next, static_cast<MainThreadProvider*>(self)->getKnownChains(), MainThreadClient::kName, "run");
+            }, [&]() noexcept {
+                haylen::core::ContractArguments::release(work);
+                static_cast<MainThreadProvider*>(self)->releaseChain(options->header.next);
+            });
             static_cast<MainThreadProvider*>(self)->run(work, MainThreadClient::Options::fromC(*options));
         });
         // clang-format on

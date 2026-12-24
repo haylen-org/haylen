@@ -1677,7 +1677,7 @@
           "name": "keepPipelines",
           "documentation": "Writes what the driver compiled since the last call into the files that the options of the device name, on the queue, from which the next run of the app takes it.",
           "thread": "frame",
-          "errors": ["failed"],
+          "errors": ["failed", "invalid"],
           "parameters": [
             {"name": "queue", "type": "object<GraphicsQueue>", "documentation": "The queue that writes the files."}
           ]
@@ -2550,7 +2550,7 @@
           "name": "prepare",
           "documentation": "Starts what the device needs before `create`, such as an adapter that arrives in a later turn of the event loop. The platform calls it before it opens the window and in every frame until it answers `true`.",
           "thread": "frame",
-          "errors": ["failed", "unsupported"],
+          "errors": ["failed", "invalid", "unsupported"],
           "parameters": [
             {"name": "options", "type": "struct<Options>", "documentation": "How the device starts."}
           ],
@@ -2560,7 +2560,7 @@
           "name": "create",
           "documentation": "Makes a device. A failure makes the platform try the next graphics API of the order of the app and log the sentence.",
           "thread": "frame",
-          "errors": ["failed", "unsupported"],
+          "errors": ["failed", "invalid", "unsupported"],
           "parameters": [
             {"name": "surface", "type": "struct<GraphicsDevice.Surface>", "documentation": "The window that it draws into."},
             {"name": "options", "type": "struct<Options>", "documentation": "How it starts."}
@@ -2829,7 +2829,7 @@
           "name": "prepareUnder",
           "documentation": "Prepares the device of the factory under another one, which the `prepare` of a factory that wraps it calls.",
           "thread": "frame",
-          "errors": ["failed", "stale", "unsupported"],
+          "errors": ["failed", "invalid", "stale", "unsupported"],
           "parameters": [
             {"name": "factory", "type": "handle<DeviceFactory>", "documentation": "The handle of the factory above."},
             {"name": "options", "type": "struct<DeviceFactory.Options>", "documentation": "How the device starts."}
@@ -2840,7 +2840,7 @@
           "name": "createUnder",
           "documentation": "Makes the device of the factory under another one, which the `create` of a factory that wraps it calls. Fails with `failed` when no device lies under it or the device cannot start.",
           "thread": "frame",
-          "errors": ["failed", "stale", "unsupported"],
+          "errors": ["failed", "invalid", "stale", "unsupported"],
           "parameters": [
             {"name": "factory", "type": "handle<DeviceFactory>", "documentation": "The handle of the factory above."},
             {"name": "surface", "type": "struct<GraphicsDevice.Surface>", "documentation": "The window that the device draws into."},

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `702fe5d06fea4443935b0b5078b039c9bf7dbd1037425b65c1f1b7b19dceafc4`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `c4bf55746100d5a359e7927f2eb58cfc7ccd9e8c5b04f3dd65432325a7f1a755`.
 #pragma once
 
 #include <cstdint>
@@ -8,6 +8,7 @@
 #include "haylen/3d/animation/SkeletonModifier3DClient.hpp"
 #include "haylen/3d/animation/SkeletonModifiers3DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -49,7 +50,12 @@ class SkeletonModifiers3DProvider {
 
   private:
     static HaylenResult addEntry(void* self, HaylenString name, HaylenObject modifier, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SkeletonModifiers3DClient::kName, "add", {}}, [&] { *result = static_cast<SkeletonModifiers3DProvider*>(self)->add(haylen::core::ContractValues::fromC(name), SkeletonModifier3DClient(modifier), owner); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SkeletonModifiers3DClient::kName, "add", {}}, [&] {
+            haylen::core::ContractArguments::require(modifier, SkeletonModifiers3DClient::kName, "add", "modifier");
+            *result = static_cast<SkeletonModifiers3DProvider*>(self)->add(haylen::core::ContractValues::fromC(name), SkeletonModifier3DClient(modifier), owner);
+        });
+        // clang-format on
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle modifier, HaylenError* error) noexcept {

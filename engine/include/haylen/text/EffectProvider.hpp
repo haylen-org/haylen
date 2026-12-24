@@ -1,10 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `f1a0ee73905ddda573b697bae3c0e4b5db009a1d8dc3cd9ecc4b33ee701ca027`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `ed84bf1be87765cedf2804c8a34b9d8488a915f90b14d4f558ee301240de4fc3`.
 #pragma once
 
 #include <cstdint>
 #include <span>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -50,6 +51,7 @@ class EffectProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, EffectClient::kName, "apply", {{run == nullptr ? nullptr : &run->header, HAYLEN_TEXT_EFFECT_RUN_TYPE, "haylen.text.Effect.Run"}}}, [&] {
             haylen::core::ContractChain::requireKnown(run->header.next, static_cast<EffectProvider*>(self)->getKnownChains(), EffectClient::kName, "apply");
+            haylen::core::ContractArguments::require(parameters, EffectClient::kName, "apply", "parameters");
             static_cast<EffectProvider*>(self)->apply(EffectClient::Run::fromC(*run), EffectParametersClient(parameters));
         });
         // clang-format on

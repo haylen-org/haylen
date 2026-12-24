@@ -1,10 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `be13bb3956fbc48c087d9b441b74d334f0baa5d8d77edfe7820136a0adc767d2`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `fae958f12dea1f3d3a9f9b35a99f3e269cef2c7551c135803fd9707f191eec32`.
 #pragma once
 
 #include <cstdint>
 #include <span>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/net/LobbyServerClient.hpp"
@@ -48,7 +49,16 @@ class LobbyServerProvider {
 
   private:
     static HaylenResult addPeerEntry(void* self, HaylenObject peer, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, LobbyServerClient::kName, "addPeer", {}}, [&] { static_cast<LobbyServerProvider*>(self)->addPeer(PeerClient(peer)); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, LobbyServerClient::kName, "addPeer", {}}, [&] {
+            haylen::core::ContractArguments::check([&] {
+                haylen::core::ContractArguments::require(peer, LobbyServerClient::kName, "addPeer", "peer");
+            }, [&]() noexcept {
+                haylen::core::ContractArguments::release<PeerClient>(peer);
+            });
+            static_cast<LobbyServerProvider*>(self)->addPeer(PeerClient(peer));
+        });
+        // clang-format on
     }
 
     static void getStatsEntry(void* self, HaylenNetLobbyServerStats* result) noexcept {

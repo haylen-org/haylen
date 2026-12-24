@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/terrain3d.json`, and the digest of the rest of the file is `883ac063576d84ab490b240a53da4818aa88f8234883f00e60c2077f7cb6ee6a`.
+// The command "haylen engine contract" generates this file from `engine/contract/terrain3d.json`, and the digest of the rest of the file is `72ef757e906e1143c4a3f81cd5a313d35782097275832293388d8768ba13545d`.
 #pragma once
 
 #include <cstdint>
@@ -8,6 +8,7 @@
 #include "haylen/3d/terrain/TileSource3DClient.hpp"
 #include "haylen/3d/terrain/TileSources3DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -49,7 +50,12 @@ class TileSources3DProvider {
 
   private:
     static HaylenResult addEntry(void* self, HaylenString name, HaylenObject source, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TileSources3DClient::kName, "add", {}}, [&] { *result = static_cast<TileSources3DProvider*>(self)->add(haylen::core::ContractValues::fromC(name), TileSource3DClient(source), owner); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TileSources3DClient::kName, "add", {}}, [&] {
+            haylen::core::ContractArguments::require(source, TileSources3DClient::kName, "add", "source");
+            *result = static_cast<TileSources3DProvider*>(self)->add(haylen::core::ContractValues::fromC(name), TileSource3DClient(source), owner);
+        });
+        // clang-format on
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle source, HaylenError* error) noexcept {

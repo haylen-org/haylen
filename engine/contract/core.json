@@ -1735,6 +1735,7 @@
           "documentation": "Adds a screen under an owner, whose end removes it. It shows the next error, and the error that shows while it comes keeps its screen.",
           "thread": "frame",
           "errors": [
+            "invalid",
             "stale"
           ],
           "parameters": [

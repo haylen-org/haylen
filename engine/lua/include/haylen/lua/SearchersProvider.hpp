@@ -1,10 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract/lua.json`, and the digest of the rest of the file is `9e3c3b1d2e7e2f8fbed8fea9b62bb8cad265899bfdb5241c98409391d52d0e6e`.
+// The command "haylen engine contract" generates this file from `engine/contract/lua.json`, and the digest of the rest of the file is `7c1627af5779c414cb07bc1f5ba370b09e920cf7281f8a207ee12c133e4af925`.
 #pragma once
 
 #include <cstdint>
 #include <span>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/lua/SearcherClient.hpp"
@@ -47,7 +48,12 @@ class SearchersProvider {
 
   private:
     static HaylenResult addEntry(void* self, HaylenObject searcher, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SearchersClient::kName, "add", {}}, [&] { *result = static_cast<SearchersProvider*>(self)->add(SearcherClient(searcher), owner); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SearchersClient::kName, "add", {}}, [&] {
+            haylen::core::ContractArguments::require(searcher, SearchersClient::kName, "add", "searcher");
+            *result = static_cast<SearchersProvider*>(self)->add(SearcherClient(searcher), owner);
+        });
+        // clang-format on
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle searcher, HaylenError* error) noexcept {

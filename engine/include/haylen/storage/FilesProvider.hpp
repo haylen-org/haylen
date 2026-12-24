@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `66a4be8b8c5618c399703d0732e15929421f876e6839eca5b9d7065b539c49b6`.
+// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `64cbe6886efd5f018e9ac36b2dd9dfa2bc66c8baddeb9f2996756e6350f81e4c`.
 #pragma once
 
 #include <cstddef>
@@ -7,6 +7,7 @@
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -42,6 +43,9 @@ class FilesProvider {
         return {};
     }
 
+    // Releases the callbacks and the objects that the structs of a chain hand over, for a call that is refused before the provider runs, which a provider that reads such structs overrides.
+    virtual void releaseChain(const HaylenStruct* /*next*/) noexcept {}
+
     virtual void read(std::string_view path, HaylenOwner owner, HaylenCallback answer) = 0;
     virtual void write(std::string_view path, std::span<const std::byte> bytes, const FilesClient::WriteOptions& options, HaylenCallback answer) = 0;
     virtual void remove(std::string_view path, HaylenOwner owner, HaylenCallback answer) = 0;
@@ -58,7 +62,12 @@ class FilesProvider {
     static HaylenResult writeEntry(void* self, HaylenString path, HaylenBytes bytes, const HaylenStorageFilesWriteOptions* options, HaylenCallback answer, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, FilesClient::kName, "write", {{options == nullptr ? nullptr : &options->header, HAYLEN_STORAGE_FILES_WRITE_OPTIONS_TYPE, "haylen.storage.Files.WriteOptions"}}}, [&] {
-            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<FilesProvider*>(self)->getKnownChains(), FilesClient::kName, "write");
+            haylen::core::ContractArguments::check([&] {
+                haylen::core::ContractChain::requireKnown(options->header.next, static_cast<FilesProvider*>(self)->getKnownChains(), FilesClient::kName, "write");
+            }, [&]() noexcept {
+                haylen::core::ContractArguments::release(answer);
+                static_cast<FilesProvider*>(self)->releaseChain(options->header.next);
+            });
             static_cast<FilesProvider*>(self)->write(haylen::core::ContractValues::fromC(path), haylen::core::ContractValues::fromC(bytes), FilesClient::WriteOptions::fromC(*options), answer);
         });
         // clang-format on

@@ -69,6 +69,7 @@ class ScenesService final : public ScenesProvider {
     [[nodiscard]] std::span<const std::uint64_t> getKnownChains() const noexcept override {
         return kChains;
     }
+    void releaseChain(const HaylenStruct* next) noexcept override;
 
     // Forgets the scenes that left, so their handles go stale.
     void forgetEnded();
@@ -84,14 +85,13 @@ class ScenesService final : public ScenesProvider {
         math::EasingCurve curve;
         std::shared_ptr<core::LoadingView> view;
         bool custom = false;
-        bool missing = false;
         bool foreign = false;
     };
 
     static constexpr std::string_view kForeignScene = "The scenes of the engine run only scenes that the engine made. Add a type of scene with \"SceneTypes.add\" and make the scene with \"push\" or \"makeScene\".";
     static constexpr std::array<std::uint64_t, 1> kChains{HAYLEN_SCENES_SCENES_LOADING_TYPE};
 
-    // Takes the scene back, or returns null for a missing scene or a scene of another implementation, and releases the object of a scene that is there.
+    // Takes the scene back, or returns null for a scene of another implementation, and releases the object.
     [[nodiscard]] static std::shared_ptr<core::Scene> takeScene(SceneClient scene) noexcept;
 
     // Returns the scene of the engine behind an object, which stays with the caller.

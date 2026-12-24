@@ -12,10 +12,6 @@
 namespace haylen::graphics {
 
 ContractVectorFormat::ContractVectorFormat(VectorFormatClient format) : client(format) {
-    if (!client.isPresent()) {
-        throw std::invalid_argument("A format of vector images was added without the object that reads its files.");
-    }
-
     client.listExtensions(HaylenSink{.write = &ContractVectorFormat::collect, .user = &extensions});
     views.assign(extensions.begin(), extensions.end());
 }

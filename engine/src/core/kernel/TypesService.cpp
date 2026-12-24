@@ -17,9 +17,6 @@ namespace haylen::core {
 
 std::uint32_t TypesService::add(const TypesClient::Definition& definition, TypeAccessorsClient accessorsOfType) {
     const HaylenObject table = accessorsOfType.getObject();
-    if (table.table == nullptr) {
-        throw ContractError(HAYLEN_RESULT_INVALID, std::format("The type \"{}\" needs the accessors that read its objects.", definition.name));
-    }
 
     const TypeDescriptor::Category category = definition.category == TypesClient::Category::Event ? TypeDescriptor::Category::Event : TypeDescriptor::Category::Object;
     // The contexts of the type learn its id once the registry gave it one, so the accessors receive their objects with it.

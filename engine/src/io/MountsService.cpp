@@ -22,10 +22,6 @@ HaylenHandle MountsService::add(std::string_view name, PackageClient files, Hayl
         throw core::ContractError(HAYLEN_RESULT_INVALID, "A mounted package needs a name, which messages about its files name, such as \"castle-mod\".");
     }
 
-    if (!files.isPresent()) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The mounted package \"{}\" needs the object that holds its files.", name));
-    }
-
     const core::Lifetime lifetime = lifetimes.toLifetime(owner);
     auto layer = std::make_shared<const ContractPackage>(files, std::string(name));
     package.mount(layer);

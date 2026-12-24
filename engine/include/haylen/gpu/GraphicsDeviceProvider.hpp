@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `e53a0ebf71ed167111ff2968a829175eba2b46bffd20d61dac3858fd70f3ceb0`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `be19e0dbf0ca2998218b2e8f345290d57238d619af864d956b0f0f3a11a759eb`.
 #pragma once
 
 #include <cstddef>
@@ -7,6 +7,7 @@
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -55,6 +56,9 @@ class GraphicsDeviceProvider {
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
     }
+
+    // Releases the callbacks and the objects that the structs of a chain hand over, for a call that is refused before the provider runs, which a provider that reads such structs overrides.
+    virtual void releaseChain(const HaylenStruct* /*next*/) noexcept {}
 
     [[nodiscard]] virtual Api getApi() noexcept = 0;
     [[nodiscard]] virtual Language getLanguage() noexcept = 0;
@@ -295,7 +299,12 @@ class GraphicsDeviceProvider {
     static HaylenResult importFrameEntry(void* self, const HaylenGpuGraphicsDeviceExternalFrame* frame, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, GraphicsDeviceClient::kName, "importFrame", {{frame == nullptr ? nullptr : &frame->header, HAYLEN_GPU_GRAPHICS_DEVICE_EXTERNAL_FRAME_TYPE, "haylen.gpu.GraphicsDevice.ExternalFrame"}}}, [&] {
-            haylen::core::ContractChain::requireKnown(frame->header.next, static_cast<GraphicsDeviceProvider*>(self)->getKnownChains(), GraphicsDeviceClient::kName, "importFrame");
+            haylen::core::ContractArguments::check([&] {
+                haylen::core::ContractChain::requireKnown(frame->header.next, static_cast<GraphicsDeviceProvider*>(self)->getKnownChains(), GraphicsDeviceClient::kName, "importFrame");
+            }, [&]() noexcept {
+                haylen::core::ContractArguments::release(frame->released);
+                static_cast<GraphicsDeviceProvider*>(self)->releaseChain(frame->header.next);
+            });
             *result = static_cast<GraphicsDeviceProvider*>(self)->importFrame(GraphicsDeviceClient::ExternalFrame::fromC(*frame));
         });
         // clang-format on
@@ -305,6 +314,7 @@ class GraphicsDeviceProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, GraphicsDeviceClient::kName, "prepareProgram", {{program == nullptr ? nullptr : &program->header, HAYLEN_GPU_GRAPHICS_DEVICE_PROGRAM_OPTIONS_TYPE, "haylen.gpu.GraphicsDevice.ProgramOptions"}}}, [&] {
             haylen::core::ContractChain::requireKnown(program->header.next, static_cast<GraphicsDeviceProvider*>(self)->getKnownChains(), GraphicsDeviceClient::kName, "prepareProgram");
+            haylen::core::ContractArguments::require(queue, GraphicsDeviceClient::kName, "prepareProgram", "queue");
             *result = static_cast<GraphicsDeviceProvider*>(self)->prepareProgram(GraphicsDeviceClient::ProgramOptions::fromC(*program), GraphicsQueueClient(queue)).getObject();
         });
         // clang-format on
@@ -319,7 +329,12 @@ class GraphicsDeviceProvider {
     }
 
     static HaylenResult keepPipelinesEntry(void* self, HaylenObject queue, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, GraphicsDeviceClient::kName, "keepPipelines", {}}, [&] { static_cast<GraphicsDeviceProvider*>(self)->keepPipelines(GraphicsQueueClient(queue)); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, GraphicsDeviceClient::kName, "keepPipelines", {}}, [&] {
+            haylen::core::ContractArguments::require(queue, GraphicsDeviceClient::kName, "keepPipelines", "queue");
+            static_cast<GraphicsDeviceProvider*>(self)->keepPipelines(GraphicsQueueClient(queue));
+        });
+        // clang-format on
     }
 
     static HaylenResult makeQuerySetEntry(void* self, const HaylenGpuGraphicsDeviceQuerySetOptions* options, HaylenHandle* result, HaylenError* error) noexcept {

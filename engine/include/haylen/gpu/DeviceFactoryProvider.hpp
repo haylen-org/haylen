@@ -1,10 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `8bfef6d3186adc4fb910a6ecc6c2b21f73f7621f9d1c38555d5e8cc31f1f89b9`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `5276ce8cd160fc5535eabeafb57f756e9cf7cb063cc05078765d79a9a3604b76`.
 #pragma once
 
 #include <cstdint>
 #include <span>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -52,6 +53,9 @@ class DeviceFactoryProvider {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, DeviceFactoryClient::kName, "prepare", {{options == nullptr ? nullptr : &options->header, HAYLEN_GPU_DEVICE_FACTORY_OPTIONS_TYPE, "haylen.gpu.DeviceFactory.Options"}}}, [&] {
             haylen::core::ContractChain::requireKnown(options->header.next, static_cast<DeviceFactoryProvider*>(self)->getKnownChains(), DeviceFactoryClient::kName, "prepare");
+            for (const HaylenGpuDeviceFactoryNamedRequester& item : std::span(options->requesters, options->requestersCount)) {
+                haylen::core::ContractArguments::require(item.requester, DeviceFactoryClient::kName, "prepare", "options.requesters.requester");
+            }
             *result = static_cast<DeviceFactoryProvider*>(self)->prepare(DeviceFactoryClient::Options::fromC(*options));
         });
         // clang-format on
@@ -62,6 +66,9 @@ class DeviceFactoryProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, DeviceFactoryClient::kName, "create", {{surface == nullptr ? nullptr : &surface->header, HAYLEN_GPU_GRAPHICS_DEVICE_SURFACE_TYPE, "haylen.gpu.GraphicsDevice.Surface"}, {options == nullptr ? nullptr : &options->header, HAYLEN_GPU_DEVICE_FACTORY_OPTIONS_TYPE, "haylen.gpu.DeviceFactory.Options"}}}, [&] {
             haylen::core::ContractChain::requireKnown(surface->header.next, static_cast<DeviceFactoryProvider*>(self)->getKnownChains(), DeviceFactoryClient::kName, "create");
             haylen::core::ContractChain::requireKnown(options->header.next, static_cast<DeviceFactoryProvider*>(self)->getKnownChains(), DeviceFactoryClient::kName, "create");
+            for (const HaylenGpuDeviceFactoryNamedRequester& item : std::span(options->requesters, options->requestersCount)) {
+                haylen::core::ContractArguments::require(item.requester, DeviceFactoryClient::kName, "create", "options.requesters.requester");
+            }
             *result = static_cast<DeviceFactoryProvider*>(self)->create(GraphicsDeviceClient::Surface::fromC(*surface), DeviceFactoryClient::Options::fromC(*options)).getObject();
         });
         // clang-format on

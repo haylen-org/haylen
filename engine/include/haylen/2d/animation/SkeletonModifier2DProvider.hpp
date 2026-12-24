@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `4609f888586401d89b924000435a4ae677c29fd3d2da0323de03fa41dce17cfa`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `1f01d2283ee9461adf5a339822138aa43e2ed8eb887790a2f3919bb25d1063e8`.
 #pragma once
 
 #include <cstdint>
@@ -8,6 +8,7 @@
 #include "haylen/2d/animation/Skeleton2DClient.hpp"
 #include "haylen/2d/animation/SkeletonModifier2DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -64,11 +65,21 @@ class SkeletonModifier2DProvider {
     }
 
     static HaylenResult bindEntry(void* self, uint64_t modifier, HaylenObject skeleton, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SkeletonModifier2DClient::kName, "bind", {}}, [&] { static_cast<SkeletonModifier2DProvider*>(self)->bind(modifier, Skeleton2DClient(skeleton)); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SkeletonModifier2DClient::kName, "bind", {}}, [&] {
+            haylen::core::ContractArguments::require(skeleton, SkeletonModifier2DClient::kName, "bind", "skeleton");
+            static_cast<SkeletonModifier2DProvider*>(self)->bind(modifier, Skeleton2DClient(skeleton));
+        });
+        // clang-format on
     }
 
     static HaylenResult applyEntry(void* self, uint64_t modifier, HaylenObject pose, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SkeletonModifier2DClient::kName, "apply", {}}, [&] { static_cast<SkeletonModifier2DProvider*>(self)->apply(modifier, ModifierPose2DClient(pose)); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SkeletonModifier2DClient::kName, "apply", {}}, [&] {
+            haylen::core::ContractArguments::require(pose, SkeletonModifier2DClient::kName, "apply", "pose");
+            static_cast<SkeletonModifier2DProvider*>(self)->apply(modifier, ModifierPose2DClient(pose));
+        });
+        // clang-format on
     }
 
     static bool isMovingEntry(void* self, uint64_t modifier) noexcept {

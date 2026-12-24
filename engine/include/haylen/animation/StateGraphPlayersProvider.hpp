@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `d3226df98e300bf442ad2603510a04877928e99c86b8eb8daefe75bb64f0eb8d`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `c4c4040bb8ce721df8492e4741ee3589cbe6c97444cf186f2af517e9b8e0fe46`.
 #pragma once
 
 #include <cstdint>
@@ -8,6 +8,7 @@
 #include "haylen/animation/StateGraphPlayersClient.hpp"
 #include "haylen/animation/StateGraphTargetClient.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -60,7 +61,12 @@ class StateGraphPlayersProvider {
 
   private:
     static HaylenResult makePlayerEntry(void* self, HaylenHandle graph, HaylenObject target, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, StateGraphPlayersClient::kName, "makePlayer", {}}, [&] { *result = static_cast<StateGraphPlayersProvider*>(self)->makePlayer(graph, StateGraphTargetClient(target), owner); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, StateGraphPlayersClient::kName, "makePlayer", {}}, [&] {
+            haylen::core::ContractArguments::require(target, StateGraphPlayersClient::kName, "makePlayer", "target");
+            *result = static_cast<StateGraphPlayersProvider*>(self)->makePlayer(graph, StateGraphTargetClient(target), owner);
+        });
+        // clang-format on
     }
 
     static HaylenResult setParameterEntry(void* self, HaylenHandle player, HaylenString name, HaylenVariant value, HaylenError* error) noexcept {

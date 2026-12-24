@@ -56,9 +56,6 @@ template <typename Types> class NavMeshesService : public Types::Provider {
     }
 
     [[nodiscard]] NavMeshClient fromBackend(NavMeshClient mesh) override {
-        if (!mesh.isPresent()) {
-            throw core::ContractError(HAYLEN_RESULT_INVALID, "The backend made no navigation mesh. Pass the mesh that its bake returned.");
-        }
         if (const std::shared_ptr<NavMesh> known = Types::LentNavMesh::find(mesh)) {
             plugin.track(known);
             return mesh;

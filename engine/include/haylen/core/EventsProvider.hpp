@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `fea43fc75ce3bf7d72bb66980ea9f538722f93f1f225e3380b7522af35d88e21`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `8618ce192a2f25aa7a7c112b8ad361e7150eff2e8857f4ac4ca4aa04d9cfcfde`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -41,6 +42,9 @@ class EventsProvider {
         return {};
     }
 
+    // Releases the callbacks and the objects that the structs of a chain hand over, for a call that is refused before the provider runs, which a provider that reads such structs overrides.
+    virtual void releaseChain(const HaylenStruct* /*next*/) noexcept {}
+
     virtual void listen(std::uint32_t type, HaylenCallback listener, const EventsClient::ListenOptions& options) = 0;
     [[nodiscard]] virtual bool emit(HaylenInstance event, std::string_view channel) = 0;
     virtual void consume() = 0;
@@ -52,7 +56,12 @@ class EventsProvider {
     static HaylenResult listenEntry(void* self, uint32_t type, HaylenCallback listener, const HaylenCoreEventsListenOptions* options, HaylenError* error) noexcept {
         // clang-format off
         return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, EventsClient::kName, "listen", {{options == nullptr ? nullptr : &options->header, HAYLEN_CORE_EVENTS_LISTEN_OPTIONS_TYPE, "haylen.core.Events.ListenOptions"}}}, [&] {
-            core::ContractChain::requireKnown(options->header.next, static_cast<EventsProvider*>(self)->getKnownChains(), EventsClient::kName, "listen");
+            core::ContractArguments::check([&] {
+                core::ContractChain::requireKnown(options->header.next, static_cast<EventsProvider*>(self)->getKnownChains(), EventsClient::kName, "listen");
+            }, [&]() noexcept {
+                core::ContractArguments::release(listener);
+                static_cast<EventsProvider*>(self)->releaseChain(options->header.next);
+            });
             static_cast<EventsProvider*>(self)->listen(type, listener, EventsClient::ListenOptions::fromC(*options));
         });
         // clang-format on
