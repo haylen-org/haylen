@@ -567,6 +567,7 @@ void main() {
     vec4 fog = cloud_fog(direction, away / gathered.a, gl_FragCoord.xy, haylen_eye);
     light = light * fog.a + fog.rgb;
 #endif
+    light = min(light, vec3(kHaylenBrightestLight));
     if (lay_settings.w > 0.5) {
         light = haylen_fit_gamut(light, vec3(0.2126, 0.7152, 0.0722));
     }
@@ -632,6 +633,7 @@ void main() {
     vec4 fog = cloud_fog(direction, haylen_cloud_meters(air, cloud_place[0].w, direction.y), gl_FragCoord.xy, haylen_eye);
     color = color * fog.a + fog.rgb;
 #endif
+    color = min(color, vec3(kHaylenBrightestLight));
     if (veil_settings.w > 0.5) {
         color = haylen_fit_gamut(color, vec3(0.2126, 0.7152, 0.0722));
     }
