@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "haylen/3d/navigation/NavMesh3D.hpp"
+#include "haylen/3d/navigation/NavQueryFilter3D.hpp"
 #include "haylen/core/FunctionRef.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Ray3D.hpp"
@@ -47,8 +48,8 @@ class TeleportArc3D final {
     // Throws what `Options::check` throws.
     void setOptions(const Options& value);
 
-    // Throws the arc along the aim, casts its segments until one meets the world and tells whether the arc found a valid landing. A navigation mesh, when the app names one, moves the landing to its nearest point within `meshDistance` and refuses a landing without one.
-    bool trace(const math::Ray3D& aim, Cast cast, const NavMesh3D* mesh = nullptr, const NavMesh3D::QueryOptions& query = NavMesh3D::kDefaultQuery);
+    // Throws the arc along the aim, casts its segments until one meets the world and tells whether the arc found a valid landing. A navigation mesh, when the app names one, moves the landing to its nearest point within `meshDistance` whose area the filter passes, every area without a filter, and refuses a landing without one.
+    bool trace(const math::Ray3D& aim, Cast cast, const NavMesh3D* mesh = nullptr, const NavQueryFilter3D* filter = nullptr);
 
     // The points of the arc of the last trace, from the start of the aim to where it met the world or ended its flight.
     [[nodiscard]] std::span<const math::Vec3> getPoints() const noexcept {
@@ -66,7 +67,7 @@ class TeleportArc3D final {
     }
 
   private:
-    [[nodiscard]] std::optional<math::Vec3> findLanding(const math::RayHit3D& met, const NavMesh3D* mesh, const NavMesh3D::QueryOptions& query) const;
+    [[nodiscard]] std::optional<math::Vec3> findLanding(const math::RayHit3D& met, const NavMesh3D* mesh, const NavQueryFilter3D* filter) const;
 
     Options options;
     std::vector<math::Vec3> points;

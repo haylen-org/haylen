@@ -72,7 +72,7 @@ int TeleportArcBinding::setSegments(lua_State* L) {
     return 0;
 }
 
-// Traces the arc with `trace(aim, world[, options])`, where the world is a `PhysicsWorld3D` or a `RenderWorld3D`, and returns whether it found a landing. The options name a `navMesh` with its `filter` and `searchExtents` and the filter of the world: `mask`, `sensors` and `ignore` of physics, or `layers` and `hidden` of a render world.
+// Traces the arc with `trace(aim, world[, options])`, where the world is a `PhysicsWorld3D` or a `RenderWorld3D`, and returns whether it found a landing. The options name a `navMesh` with its `filter` and the filter of the world: `mask`, `sensors` and `ignore` of physics, or `layers` and `hidden` of a render world.
 int TeleportArcBinding::trace(lua_State* L) {
     TeleportArc3D& arc = lua::Userdata::check<TeleportArc3D>(L, 1);
     const auto aim = lua::Stack::read<haylen::math::Ray3D>(L, 2);
@@ -93,7 +93,7 @@ int TeleportArcBinding::trace(lua_State* L) {
 
     const std::span<const std::string_view> worldFields = physics != nullptr ? std::span<const std::string_view>(physics3d::World3DQueryBinding::kFilterFields) : std::span<const std::string_view>(kRenderFields);
     const NavMesh3D* mesh = nullptr;
-    NavMesh3D::QueryOptions query;
+    const haylen::navigation3d::NavQueryFilter3D* areas = nullptr;
     physics3d::World3DQueryBinding::Filter filter;
     haylen::graphics3d::RenderWorld3D::RaycastOptions raycast;
     if (hasOptions) {
@@ -104,11 +104,10 @@ int TeleportArcBinding::trace(lua_State* L) {
         lua_pop(L, 1);
 
         if (lua_getfield(L, 4, "filter") != LUA_TNIL) {
-            query.filter = &lua::Userdata::check<ScriptedQueryFilter3D>(L, -1).filter;
+            areas = &lua::Userdata::check<ScriptedQueryFilter3D>(L, -1).filter;
         }
         lua_pop(L, 1);
 
-        fields.read("searchExtents", query.searchExtents);
         if (physics != nullptr) {
             physics3d::World3DQueryBinding::readFilterFields(L, 4, fields, filter);
         } else {
@@ -136,7 +135,7 @@ int TeleportArcBinding::trace(lua_State* L) {
     };
     // clang-format on
 
-    const bool landed = physics != nullptr ? arc.trace(aim, castPhysics, mesh, query) : arc.trace(aim, castRender, mesh, query);
+    const bool landed = physics != nullptr ? arc.trace(aim, castPhysics, mesh, areas) : arc.trace(aim, castRender, mesh, areas);
     lua::Stack::push(L, landed);
     return 1;
 }

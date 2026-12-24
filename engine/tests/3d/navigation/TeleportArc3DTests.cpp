@@ -96,6 +96,11 @@ TEST_F(TeleportArc3DTest, LandsOnlyWhereTheNavigationMeshHoldsTheLanding) {
     EXPECT_FALSE(longThrow.trace(aim, ground, &mesh));
     EXPECT_TRUE(longThrow.getHit().has_value());
     EXPECT_FALSE(longThrow.getLanding().has_value());
+
+    // The distance of the options reaches the mesh however far it is.
+    longThrow.setOptions({.meshDistance = 8.0F});
+    ASSERT_TRUE(longThrow.trace(aim, ground, &mesh));
+    EXPECT_GT(longThrow.getLanding()->z, longThrow.getHit()->point.z + 2.0F);
 }
 
 TEST_F(TeleportArc3DTest, RefusesOptionsThatThrowNoArc) {

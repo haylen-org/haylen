@@ -44,7 +44,7 @@ void TeleportArc3D::setOptions(const Options& value) {
 }
 
 // The point flies along the aim and falls under gravity, and each segment between two moments of its flight is cast until one meets the world, whose hit ends the arc.
-bool TeleportArc3D::trace(const math::Ray3D& aim, Cast cast, const NavMesh3D* mesh, const NavMesh3D::QueryOptions& query) {
+bool TeleportArc3D::trace(const math::Ray3D& aim, Cast cast, const NavMesh3D* mesh, const NavQueryFilter3D* filter) {
     points.clear();
     points.reserve(static_cast<std::size_t>(options.segments) + 1);
     hit.reset();
@@ -60,7 +60,7 @@ bool TeleportArc3D::trace(const math::Ray3D& aim, Cast cast, const NavMesh3D* me
         if (met) {
             points.push_back(met->point);
             hit = met;
-            landing = findLanding(*met, mesh, query);
+            landing = findLanding(*met, mesh, filter);
             return landing.has_value();
         }
 
@@ -71,7 +71,7 @@ bool TeleportArc3D::trace(const math::Ray3D& aim, Cast cast, const NavMesh3D* me
 }
 
 // A surface steeper than the slope holds no one, and a navigation mesh takes the landing to its nearest point, which lies close enough only where an agent could stand there.
-std::optional<math::Vec3> TeleportArc3D::findLanding(const math::RayHit3D& met, const NavMesh3D* mesh, const NavMesh3D::QueryOptions& query) const {
+std::optional<math::Vec3> TeleportArc3D::findLanding(const math::RayHit3D& met, const NavMesh3D* mesh, const NavQueryFilter3D* filter) const {
     if (math::Vec3::dot(met.normal, math::Vec3::up()) < math::Math::cos(options.maxSlope)) {
         return std::nullopt;
     }
@@ -80,7 +80,7 @@ std::optional<math::Vec3> TeleportArc3D::findLanding(const math::RayHit3D& met, 
         return met.point;
     }
 
-    const std::optional<NavMesh3D::Location> nearest = mesh->findNearest(met.point, query);
+    const std::optional<NavMesh3D::Location> nearest = mesh->findNearest(met.point, {.filter = filter, .searchExtents = {options.meshDistance, options.meshDistance, options.meshDistance}});
     if (!nearest || math::Vec3::distance(nearest->position, met.point) > options.meshDistance) {
         return std::nullopt;
     }

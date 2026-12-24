@@ -29,7 +29,7 @@ class TeleportArcBinding final {
 
   private:
     static constexpr std::array<std::string_view, 6> kFields{"speed", "gravity", "maxSeconds", "segments", "maxSlope", "meshDistance"};
-    static constexpr std::array<std::string_view, 3> kTraceFields{"navMesh", "filter", "searchExtents"};
+    static constexpr std::array<std::string_view, 2> kTraceFields{"navMesh", "filter"};
     static constexpr std::array<std::string_view, 2> kRenderFields{"layers", "hidden"};
 
     template <float haylen::navigation3d::TeleportArc3D::Options::* Field> static int getOption(lua_State* L);
