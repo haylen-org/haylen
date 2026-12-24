@@ -559,7 +559,7 @@ TEST_P(GpuRenderer2DTest, DrawsTilesWithoutLinesBetweenThem) {
     }
 }
 
-// A texture with the filter `PixelArt` gives every pixel of the destination the share that each texel covers of it, at a scale that is no whole number, for a sprite and for a sprite of a batch with several textures, so no texel looks wider than the others and none blurs.
+// A texture with the filter `PixelArt` gives every pixel of the destination the share that each texel covers of it, at a scale that is no whole number, for a sprite, for a sprite of a batch with several textures and for a part mask with twice the texels of its sprite, so no texel looks wider than the others and none blurs.
 TEST_P(GpuRenderer2DTest, DrawsPixelArtEvenAtAnyScale) {
     constexpr int kTexels = 48;
     constexpr float kScale = 2.4F;
@@ -571,6 +571,15 @@ TEST_P(GpuRenderer2DTest, DrawsPixelArtEvenAtAnyScale) {
 
     const graphics::Texture::Options options{.filter = graphics::Texture::Filter::PixelArt};
     const std::array<graphics::Texture, 2> textures{fixture->engine().getGraphics().createTexture(stripes, options), fixture->engine().getGraphics().createTexture(graphics::Image(2, 2, math::Color::white()), options)};
+
+    // The part of the mask turns the texels black that the stripes hold black.
+    graphics::Image parts(kTexels, 1, math::Color{1.0F, 0.0F, 0.0F, 1.0F});
+    for (int texel = 1; texel < kTexels; texel += 2) {
+        parts.fill({texel, 0, 1, 1}, math::Color::black());
+    }
+
+    const graphics::Texture mask = fixture->engine().getGraphics().createTexture(std::move(parts), options);
+    const graphics::Texture coarse = fixture->engine().getGraphics().createTexture(graphics::Image(kTexels / 2, 1, math::Color::white()), options);
     const math::Vec2 size{static_cast<float>(kTexels) * kScale, 40.0F};
     std::optional<graphics::Image> image;
     // clang-format off
@@ -580,6 +589,7 @@ TEST_P(GpuRenderer2DTest, DrawsPixelArtEvenAtAnyScale) {
         renderer.beginTarget(into, topLeft(), {.clear = math::Color::black()});
         renderer.draw({.texture = textures[0], .position = {kLeft, 8.0F}, .size = size, .pivot = {}});
         renderer.drawBatch(textures, sprites, data);
+        renderer.draw({.texture = coarse, .position = {kLeft, 108.0F}, .size = {size.x, 16.0F}, .pivot = {}, .partColors = {.red = math::Color::black()}, .order = {.partMask = mask}});
     }, image);
     // clang-format on
     ASSERT_TRUE(image.has_value());
@@ -595,6 +605,7 @@ TEST_P(GpuRenderer2DTest, DrawsPixelArtEvenAtAnyScale) {
 
         EXPECT_NEAR(image->getPixel(x, 28).r, white, 0.03F) << "The sprite at the column " << x << ".";
         EXPECT_NEAR(image->getPixel(x, 84).r, white, 0.03F) << "The sprite of the batch at the column " << x << ".";
+        EXPECT_NEAR(image->getPixel(x, 116).r, white, 0.03F) << "The part mask at the column " << x << ".";
     }
 }
 

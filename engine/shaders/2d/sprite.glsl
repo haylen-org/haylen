@@ -15,7 +15,8 @@ void main() {
 #ifdef HAYLEN_LIT
     // A normal-mapped draw has a shininess, and the alpha of its normal map scales its specular strength.
     if (haylen_info.z > 0.0) {
-        vec4 mapped = texture(sampler2D(normal_texture, sprite_sampler), haylen_draw_point());
+        vec2 texels = vec2(textureSize(sampler2D(normal_texture, sprite_sampler), 0));
+        vec4 mapped = texture(sampler2D(normal_texture, sprite_sampler), haylen_draw_point(texels));
         haylen_output_surface(base, haylen_world_normal(mapped.xyz * 2.0 - 1.0), haylen_surface.x * mapped.a, haylen_info.z);
         return;
     }

@@ -395,9 +395,8 @@ vec2 haylen_texture_size() {
     return vec2(textureSize(sampler2D(sprite_texture, sprite_sampler), 0));
 }
 
-// Moves a point of a texture with the filter `pixelArt` to the middle of its texel, where the linear sampler reads one color, and keeps it between two texels only within half a pixel of the screen from their border, where the colors blend. The slopes of the point tell how many texels a pixel covers along each side of the texture, at any turn and scale of the draw. A pixel that covers a whole texel or more keeps the point, so a texture drawn small reads its mip levels like one with the filter `linear`.
-vec2 haylen_texel_point(vec2 point, vec2 slopeX, vec2 slopeY) {
-    vec2 size = haylen_texture_size();
+// Moves a point of a texture of a size in texels with the filter `pixelArt` to the middle of its texel, where the linear sampler reads one color, and keeps it between two texels only within half a pixel of the screen from their border, where the colors blend. The slopes of the point tell how many texels a pixel covers along each side of the texture, at any turn and scale of the draw. A pixel that covers a whole texel or more keeps the point, so a texture drawn small reads its mip levels like one with the filter `linear`.
+vec2 haylen_texel_point(vec2 point, vec2 slopeX, vec2 slopeY, vec2 size) {
     vec2 texels = point * size;
     vec2 border = floor(texels + 0.5);
     vec2 covered = vec2(length(vec2(slopeX.x, slopeY.x)), length(vec2(slopeX.y, slopeY.y))) * size;
@@ -406,7 +405,7 @@ vec2 haylen_texel_point(vec2 point, vec2 slopeX, vec2 slopeY) {
 
 // The texture of the draw at a point, with the slopes of the point across one pixel to the right and one pixel down, which pick its mip level. A loop that samples takes the slopes once before it starts and passes them to every step, so compilers keep the loop instead of unrolling it to take the slopes at each step. A sprite of a batch with several textures picks its own texture by its index.
 vec4 haylen_texture_grad(vec2 place, vec2 slopeX, vec2 slopeY) {
-    vec2 point = haylen_texture_form < 0.5 ? haylen_texel_point(place, slopeX, slopeY) : place;
+    vec2 point = haylen_texture_form < 0.5 ? haylen_texel_point(place, slopeX, slopeY, haylen_texture_size()) : place;
 #ifdef HAYLEN_BATCH
     int index = int(haylen_texture_index + 0.5);
     if (index == 1) {
@@ -443,11 +442,11 @@ vec4 haylen_texture_grad(vec2 place, vec2 slopeX, vec2 slopeY) {
 #endif
 }
 
-// The texture of the draw at a point, read at the mip level of the footprint of a pixel. A point that jumps between neighboring pixels, such as one clamped into the source, snapped to a cell or turned by a different angle in each pixel, has slopes far larger than the pixel covers, which would pick a tiny mip level and smear the texture. So the lookup takes the smaller of the slopes of the point and those of the texture coordinate of the draw, which hold the footprint of the pixel for a point shifted from it. A texture of a single level, such as the atlas of text, has no level to pick, so its lookups take no slopes. The index of the texture of a sprite of a batch is the same across the quad of the sprite, but compilers cannot tell, so the lookup takes the slopes before it picks the texture.
-vec4 haylen_texture(vec2 point) {
+// The texture of the draw at a place that a point moved to, such as one kept inside the source, at the mip level of the point before it moved. A place that stops at a side of the source has no slopes there, or half of them, which would tell the filter `pixelArt` that the pixel covers less of the texture than it does.
+vec4 haylen_texture_from(vec2 place, vec2 point) {
 #ifndef HAYLEN_BATCH
     if (haylen_texture_form > 1.5) {
-        return textureLod(sampler2D(sprite_texture, sprite_sampler), point, 0.0);
+        return textureLod(sampler2D(sprite_texture, sprite_sampler), place, 0.0);
     }
 #endif
     vec2 pointX = dFdx(point);
@@ -455,33 +454,42 @@ vec4 haylen_texture(vec2 point) {
     vec2 drawX = dFdx(uv);
     vec2 drawY = dFdy(uv);
     bool steady = dot(pointX, pointX) + dot(pointY, pointY) <= dot(drawX, drawX) + dot(drawY, drawY);
-    return haylen_texture_grad(point, steady ? pointX : drawX, steady ? pointY : drawY);
+    return haylen_texture_grad(place, steady ? pointX : drawX, steady ? pointY : drawY);
 }
 
-// The texels of the source rectangle of the draw, half a texel in from its sides, as the smallest corner in `xy` and the largest in `zw`.
-vec4 haylen_source_texels() {
-    vec2 margin = 0.5 / haylen_texture_size();
+// The texture of the draw at a point, read at the mip level of the footprint of a pixel. A point that jumps between neighboring pixels, such as one snapped to a cell or turned by a different angle in each pixel, has slopes far larger than the pixel covers, which would pick a tiny mip level and smear the texture. So the lookup takes the smaller of the slopes of the point and those of the texture coordinate of the draw, which hold the footprint of the pixel for a point shifted from it. A texture of a single level, such as the atlas of text, has no level to pick, so its lookups take no slopes. The index of the texture of a sprite of a batch is the same across the quad of the sprite, but compilers cannot tell, so the lookup takes the slopes before it picks the texture.
+vec4 haylen_texture(vec2 point) {
+    return haylen_texture_from(point, point);
+}
+
+// The texels of the source rectangle of the draw in a texture of a size, half a texel in from its sides, as the smallest corner in `xy` and the largest in `zw`.
+vec4 haylen_source_texels(vec2 size) {
+    vec2 margin = 0.5 / size;
     vec2 middle = (haylen_source.xy + haylen_source.zw) * 0.5;
     return vec4(min(haylen_source.xy + margin, middle), max(haylen_source.zw - margin, middle));
 }
 
-// Moves a point inside the texels of the source rectangle of the draw, so filtering never reads the texels around it, such as the neighbours of a region of an atlas or the borders of a stretched nine-slice center. Meshes keep their texture coordinates, and shapes keep theirs inside the texture, so the fade past their edge never wraps around a repeating texture.
-vec2 haylen_inside(vec2 point) {
+// Moves a point inside the texels of the source rectangle of the draw in a texture of a size, so filtering never reads the texels around it, such as the neighbours of a region of an atlas or the borders of a stretched nine-slice center. Meshes keep their texture coordinates, and shapes keep theirs inside the texture, so the fade past their edge never wraps around a repeating texture.
+vec2 haylen_inside_of(vec2 point, vec2 size) {
 #if defined(HAYLEN_MESH)
     return point;
 #elif defined(HAYLEN_SHAPE)
     return clamp(point, 0.0, 1.0);
 #else
-    vec4 texels = haylen_source_texels();
+    vec4 texels = haylen_source_texels(size);
     return clamp(point, texels.xy, texels.zw);
 #endif
 }
 
-// The point that a draw reads its texture at: its texture coordinate inside the source, which the filter `pixelArt` moves within its texel.
-vec2 haylen_draw_point() {
-    vec2 point = haylen_inside(uv);
+vec2 haylen_inside(vec2 point) {
+    return haylen_inside_of(point, haylen_texture_size());
+}
+
+// The point that a draw reads a texture of a size at, its own or a map with the layout of its own, such as a normal map with more texels: its texture coordinate inside the source, which the filter `pixelArt` moves within the texel of that texture.
+vec2 haylen_draw_point(vec2 size) {
+    vec2 point = haylen_inside_of(uv, size);
     if (haylen_texture_form < 0.5) {
-        point = haylen_texel_point(point, dFdx(uv), dFdy(uv));
+        point = haylen_texel_point(point, dFdx(uv), dFdy(uv), size);
     }
     return point;
 }
@@ -501,19 +509,19 @@ vec4 haylen_tint(vec4 texel) {
 vec4 haylen_sprite(vec2 point) {
     vec4 texel = vec4(1.0);
     if (haylen_texture_form < 2.5) {
-        texel = haylen_texture(haylen_inside(point));
+        texel = haylen_texture_from(haylen_inside(point), point);
     }
     return haylen_tint(texel);
 }
 
-// The sprite at the texture coordinate of the draw, which is how sprites, meshes and shapes draw. The coordinate moves linearly across the draw and the move inside the source only stops it, so the texture takes the mip level from the coordinate itself, the level that `haylen_texture` picks for it, without the slopes and the lookup by gradients that a point which jumps needs. A draw of the white texture skips the lookup, and the several textures of a batch keep the lookup of `haylen_texture`, which picks one of them.
+// The sprite at the texture coordinate of the draw, which is how sprites, meshes and shapes draw. The coordinate moves linearly across the draw and the move inside the source only stops it, so the texture takes the mip level from the coordinate itself, the level that `haylen_texture` picks for it, without the lookup by gradients. A draw of the white texture skips the lookup, and the lookup of a batch, which picks one of its textures, takes the slopes of the coordinate.
 vec4 haylen_draw_sprite() {
     vec4 texel = vec4(1.0);
     if (haylen_texture_form < 2.5) {
 #ifdef HAYLEN_BATCH
-        texel = haylen_texture(haylen_inside(uv));
+        texel = haylen_texture_grad(haylen_inside(uv), dFdx(uv), dFdy(uv));
 #else
-        texel = texture(sampler2D(sprite_texture, sprite_sampler), haylen_draw_point());
+        texel = texture(sampler2D(sprite_texture, sprite_sampler), haylen_draw_point(haylen_texture_size()));
 #endif
     }
     return haylen_tint(texel);
@@ -545,7 +553,7 @@ float haylen_text_field(vec2 point, vec4 texels) {
     float bottom_right = texelFetch(sampler2D(sprite_texture, sprite_sampler), second, 0).r;
     return mix(mix(top_left, top_right, share.x), mix(bottom_left, bottom_right, share.x), share.y);
 #else
-    return haylen_texture(haylen_inside(point)).r;
+    return haylen_texture_from(haylen_inside(point), point).r;
 #endif
 }
 
