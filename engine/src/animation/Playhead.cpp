@@ -8,7 +8,7 @@ namespace haylen::animation {
 
 void Playhead::start(float clipDuration) noexcept {
     duration = clipDuration;
-    phase = speed < 0.0F ? duration : 0.0F;
+    phase = getStart(duration, speed);
     elapsed = 0.0;
     wraps = 0.0;
     finished = false;

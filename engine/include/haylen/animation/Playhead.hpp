@@ -31,6 +31,11 @@ class Playhead final {
         void mix(core::Fnv1a<std::uint64_t>& hash) const noexcept;
     };
 
+    // The time that a clip of the duration starts at: its start, or its end while the speed is negative.
+    [[nodiscard]] static float getStart(float clipDuration, float clipSpeed) noexcept {
+        return clipSpeed < 0.0F ? clipDuration : 0.0F;
+    }
+
     // Starts a clip of the duration from its start, or from its end while the speed is negative.
     void start(float clipDuration) noexcept;
 

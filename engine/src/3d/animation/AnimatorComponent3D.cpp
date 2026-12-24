@@ -21,6 +21,7 @@
 #include "haylen/3d/animation/Track3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/3d/nodes/OriginShift3D.hpp"
+#include "haylen/animation/Playhead.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Quat.hpp"
@@ -1237,7 +1238,7 @@ void AnimatorComponent3D::Animator::blendLeaves(std::span<const animation::Blend
         if (given.seek) {
             played.setTime(*given.seek);
         } else if (!leaf.showed) {
-            played.setTime(given.speed < 0.0F ? played.getClip().getDuration() : 0.0F);
+            played.setTime(animation::Playhead::getStart(played.getClip().getDuration(), given.speed));
         }
     }
 

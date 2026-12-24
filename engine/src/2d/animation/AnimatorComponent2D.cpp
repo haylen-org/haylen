@@ -13,6 +13,7 @@
 #include <utility>
 
 #include "core/VariantJson.hpp"
+#include "haylen/animation/Playhead.hpp"
 #include "haylen/core/FailureList.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/nodes/ComponentStore.hpp"
@@ -772,7 +773,7 @@ void AnimatorComponent2D::Entry::blendLeaves(std::span<const animation::BlendTre
         if (given.seek) {
             played.setTime(*given.seek);
         } else if (!leaf.showed) {
-            played.setTime(given.speed < 0.0F ? played.getClip().duration : 0.0F);
+            played.setTime(animation::Playhead::getStart(played.getClip().duration, given.speed));
         }
     }
 

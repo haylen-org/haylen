@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <cstddef>
+#include <format>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -8,6 +9,7 @@
 #include <vector>
 
 #include "haylen/animation/BlendTree.hpp"
+#include "haylen/animation/Playhead.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/JsonReader.hpp"
 
@@ -202,6 +204,45 @@ TEST_F(BlendTreeTest, TakesInNamedTreesAndRefusesATreeInsideItself) {
     EXPECT_EQ(error(R"({"root": {"node": "tree", "tree": "a"}, "trees": {"a": {"node": "tree", "tree": "b"}, "b": {"node": "tree", "tree": "a"}}})"), "The key \"trees.b.tree\" of \"tree.json\" takes in the tree \"a\" inside itself, which would never end.");
     EXPECT_EQ(error(R"({"root": {"node": "tree", "tree": "c"}, "trees": {}})"), "The key \"root.tree\" of \"tree.json\" names no tree of \"trees\".");
     EXPECT_EQ(error(R"({"root": {"node": "blendSpace", "by": "move", "points": [{"input": "a", "at": [0, 0]}, {"input": "b", "at": [1, 0]}, {"input": "c", "at": [2, 0]}]}})"), "The key \"root.points\" of \"tree.json\" lies on one line, while a blend space of two dimensions needs three points or more that span an area.");
+}
+
+// A clip that plays backward starts at its end, also where a scale of the time turns it around, while a seek that the app asks for goes where it says.
+TEST_F(BlendTreeTest, StartsAClipThatPlaysBackwardFromItsEnd) {
+    static constexpr std::string_view kReversed = R"({"node": "clip", "clip": "wave", "speed": -1, "loop": "once"})";
+    static constexpr std::string_view kTurned = R"({"node": "timeScale", "scale": -1, "input": {"node": "clip", "clip": "wave", "loop": "once"}})";
+    for (const std::string_view clip : {kReversed, kTurned}) {
+        const std::string shot = std::format(R"({{"root": {{"node": "oneShot", "base": "idle", "shot": {}, "fire": "wave", "fadeIn": 0, "fadeOut": 0}}}})", clip);
+        const std::string select = std::format(R"({{"root": {{"node": "select", "inputs": ["idle", {}], "by": "speed", "fade": 0}}}})", clip);
+        for (const std::string& text : {shot, select}) {
+            const BlendTree tree = parse(text);
+            BlendTree::Playback playback = tree.makePlayback();
+            values[kSpeed] = 0.0F;
+            values[kWave] = 0.0F;
+            evaluate(tree, playback, 0.25F);
+            values[kSpeed] = 1.0F;
+            values[kWave] = 1.0F;
+            evaluate(tree, playback, 0.25F);
+            ASSERT_EQ(leaves.size(), 1U) << text;
+            ASSERT_TRUE(leaves.front().seek.has_value()) << text;
+
+            Playhead playhead;
+            playhead.setLoop(leaves.front().loop);
+            playhead.setSpeed(leaves.front().speed);
+            playhead.start(1.0F);
+            playhead.setTime(*leaves.front().seek);
+            for (const float time : {0.75F, 0.5F, 0.25F, 0.0F}) {
+                EXPECT_EQ(playhead.move(playhead.getSpeed() * 0.25F, {}), time == 0.0F) << text;
+                EXPECT_FLOAT_EQ(playhead.getTime(), time) << text;
+            }
+        }
+
+        const BlendTree sought = parse(std::format(R"({{"root": {{"node": "seek", "by": "speed", "input": {}}}}})", clip));
+        BlendTree::Playback playback = sought.makePlayback();
+        values[kSpeed] = 0.0F;
+        evaluate(sought, playback, 0.25F);
+        ASSERT_EQ(leaves.size(), 1U);
+        EXPECT_EQ(leaves.front().seek, 0.0F);
+    }
 }
 
 // A seek past the end of a clip wraps around a clip that loops and stops at the end of one that plays once, so one number seeks clips of any length.

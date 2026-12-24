@@ -9,6 +9,7 @@
 #include <string>
 #include <utility>
 
+#include "haylen/animation/Playhead.hpp"
 #include "haylen/math/Delaunay2D.hpp"
 #include "haylen/math/Math.hpp"
 
@@ -381,13 +382,17 @@ void BlendTree::visit(std::size_t index, const Reach& reach, Pass& pass) const {
     }
 
     switch (node.kind) {
-    case Kind::Clip:
-        if (inner.seek) {
+    case Kind::Clip: {
+        const float speed = reach.speed * node.value;
+        if (inner.restart) {
+            inner.seek = Playhead::getStart(pass.duration(node.clip), speed);
+        } else if (inner.seek) {
             inner.seek = placeSeek(node, *inner.seek, pass.duration(node.clip));
         }
 
-        pass.leaves.push_back({.node = index, .clip = node.clip, .weight = reach.weight, .speed = reach.speed * node.value, .loop = node.loop, .additive = reach.additive, .mask = node.mask == 0 ? nullptr : &masks[node.mask], .seek = inner.seek, .group = reach.group});
+        pass.leaves.push_back({.node = index, .clip = node.clip, .weight = reach.weight, .speed = speed, .loop = node.loop, .additive = reach.additive, .mask = node.mask == 0 ? nullptr : &masks[node.mask], .seek = inner.seek, .group = reach.group});
         return;
+    }
     case Kind::Blend2: {
         const float share = math::Math::saturate(readValue(node, pass.values));
         visitShare(node.inputs[0], 1.0F - share, inner, pass);
@@ -419,6 +424,7 @@ void BlendTree::visit(std::size_t index, const Reach& reach, Pass& pass) const {
         const float request = pass.values[*node.by];
         if (request >= 0.0F) {
             inner.seek = request;
+            inner.restart = false;
             pass.answers.push_back({.slot = *node.by, .value = -1.0F});
         }
 
@@ -471,7 +477,7 @@ void BlendTree::visitOneShot(std::size_t index, const Reach& reach, Pass& pass) 
     // The shot keeps its time while its fade in still shows nothing, at the speed of its first clip once that clip shows.
     Reach shot = reach;
     if (fired) {
-        shot.seek = 0.0F;
+        shot.restart = true;
     }
 
     const std::size_t first = pass.leaves.size();
@@ -515,7 +521,7 @@ void BlendTree::visitSelect(std::size_t index, const Reach& reach, Pass& pass) c
 
     Reach picked = reach;
     if (entry.restart) {
-        picked.seek = 0.0F;
+        picked.restart = true;
         entry.restart = false;
     }
 

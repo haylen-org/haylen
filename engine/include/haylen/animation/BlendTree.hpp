@@ -145,7 +145,10 @@ class BlendTree final {
         float weight = 1.0F;
         float speed = 1.0F;
         bool additive = false;
+
+        // The time that the app asks the clips to jump to, or else whether they start again, each from the end that its speed leaves.
         std::optional<float> seek{};
+        bool restart = false;
         std::optional<std::size_t> group{};
     };
 
