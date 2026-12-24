@@ -1454,7 +1454,7 @@ return player
 
 - One action can mean different things for each class. The warrior guards while `special` is held, so the game reads `input.down('special')`. The other classes fire their special once per press with `input.pressed('special')`.
 - The game reads `interact` with `input.down`, which doubles the reach for feeding the fire while it is held.
-- The gameplay and pause scenes read `input.pressed('pause')`, so Escape and Start open and close the pause menu during a run.
+- The gameplay scene reads `input.pressed('pause')`, so Escape and Start open the pause menu during a run. In the menu a button has the focus, so Escape belongs to the UI and closes the menu through the `onCancel` handler of its GUI root, while Start still reaches `input.pressed('pause')`.
 - The settings and class selection screens go back with the `onCancel` handler of their GUI root. The `uiCancel` action of the UI fires it with Escape and the east button, as [going back](#going-back) describes.
 - The HUD in `samples/games/tiny-island/source/ui/hud.lua` drives the virtual inputs with a floating `touchStick` for `move`, and `touchButton` controls for `attack`, `special` and `interact`, all with `touchOnly = true`. The pause button of the HUD is a plain icon button that opens the pause menu directly.
 - When the pause menu covers the run, the gameplay scene hides the HUD and calls `input.clearVirtual()`, so nothing stays pressed while the game is paused.

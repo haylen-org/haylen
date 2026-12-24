@@ -19,6 +19,10 @@ function pause:enter()
     self.gui = ui.mount(ui.column{
         justify = 'center',
         padding = 64,
+        onCancel = function()
+            sound.play('back')
+            self:close()
+        end,
         ui.panel{
             width = 640,
             align = 'center',
@@ -59,6 +63,7 @@ function pause:resume()
     self.gui.visible = true
 end
 
+-- The GUI takes Escape and the east button for `onCancel`, so the pause action hears the Start button here.
 function pause:update(dt)
     if input.pressed('pause') then
         sound.play('back')
