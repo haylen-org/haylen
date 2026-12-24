@@ -116,9 +116,7 @@ std::filesystem::path ImpostorBaker::placeOutput(const Request& request) {
         throw std::invalid_argument(std::format("The output \"{}\" is no GLB file. Name a \".glb\" file.", request.output));
     }
 
-    const std::filesystem::path path = request.app / "content" / name;
-    std::filesystem::create_directories(path.parent_path());
-    return path;
+    return request.app / "content" / name;
 }
 
 } // namespace haylen::tools::model
