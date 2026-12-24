@@ -313,11 +313,13 @@ void Session::collectHitTests() noexcept {
 }
 
 void Session::attach(HaylenHandle handle, const ExtensionClient& extension) {
-    Attachment& attachment = attachments.emplace_back(Attachment{.handle = handle, .client = extension, .tracking = std::make_unique<TrackingSource>(*this, nextSource++)});
+    const std::uint32_t source = nextSource++;
+    const Attachment& attachment = attachments.emplace_back(Attachment{.handle = handle, .client = extension, .tracking = std::make_unique<TrackingSource>(*this, source)});
     try {
         extension.start(client, attachment.tracking->getClient());
     } catch (...) {
-        attachments.pop_back();
+        std::erase_if(attachments, [handle](const Attachment& entry) { return entry.handle == handle; });
+        dropSource(source);
         throw;
     }
 }
@@ -334,19 +336,23 @@ void Session::detach(HaylenHandle handle) noexcept {
     dropSource(attachment.tracking->getSource());
 }
 
-// An extension that fails a frame leaves the session with what it published, and its failure reaches the app as an error of the engine, while the other extensions go on.
+// An extension that fails a frame leaves the session with what it published, and its failure reaches the app as an error of the engine, while the other extensions go on. An extension may also leave the registry while it updates, which takes it out of the list that this walks.
 void Session::updateExtensions(const SessionClient::Frame& frame) {
     for (std::size_t index = 0; index < attachments.size();) {
-        const Attachment& attachment = attachments[index];
+        const HaylenHandle handle = attachments[index].handle;
+        const ExtensionClient extension = attachments[index].client;
         try {
-            attachment.client.update(client, frame);
-            ++index;
+            extension.update(client, frame);
         } catch (const core::ContractError& error) {
-            const std::string message = std::format("The extension \"{}\" of XR failed a frame and left the session. {}", attachment.client.getName(), error.what());
-            detach(attachment.handle);
+            const std::string message = std::format("The extension \"{}\" of XR failed a frame and left the session. {}", extension.getName(), error.what());
+            detach(handle);
             if (reporter) {
                 reporter(message);
             }
+        }
+
+        if (index < attachments.size() && attachments[index].handle == handle) {
+            ++index;
         }
     }
 }
