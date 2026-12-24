@@ -127,7 +127,9 @@ TEST_F(GuisServiceTest, FocusesANodeAndHidesTheGui) {
     static_cast<void>(guis.listen(form, "save", "focus", record(), 0));
     frames(2);
     guis.command(form, "save", "focus", {});
-    frames(2);
+
+    // The first frame gives the node the focus, the second one reports it as the node draws and the third one hands the event to the listeners before it draws.
+    frames(3);
     EXPECT_EQ(heard->size(), 1U);
 
     guis.hide(form);
