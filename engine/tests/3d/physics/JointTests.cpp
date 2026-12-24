@@ -271,6 +271,18 @@ TEST_F(Joint3DTest, MovesABodyAlongItsPathAndGearsTwoHingesTogether) {
     EXPECT_FLOAT_EQ(gear.getRatio(), 2.0F);
 }
 
+// The limits of a sluice gate that never closes and of a valve that never shuts leave out the place where the joint was made, and the joint takes its body into them.
+TEST_F(Joint3DTest, TakesABodyIntoLimitsThatLeaveOutWhereItWasMade) {
+    World world({.gravity = {}}, backend);
+    const Body gate = world.addBody({.shape = crate});
+    const Joint rail = world.addJoint(Joint::Type::Slider, gate, std::nullopt, {.axis = {0.0F, 1.0F, 0.0F}, .normal = {1.0F, 0.0F, 0.0F}, .lower = 0.5F, .upper = 1.0F});
+    const Body valve = world.addBody({.shape = crate, .position = {5.0F, 0.0F, 0.0F}});
+    const Joint hinge = world.addJoint(Joint::Type::Hinge, valve, std::nullopt, {.point = {5.0F, 0.0F, 0.0F}, .lower = -1.0F, .upper = -0.5F});
+    run(world, 120);
+    EXPECT_NEAR(rail.getPosition(), 0.5F, kLimitSlack);
+    EXPECT_NEAR(hinge.getAngle(), -0.5F, kLimitSlack);
+}
+
 TEST_F(Joint3DTest, LetsTheBodiesOfAJointCollideOnlyWhenItSaysSo) {
     World world({.gravity = {}}, backend);
     Body first = world.addBody({.shape = crate});

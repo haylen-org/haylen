@@ -998,6 +998,10 @@ A pulley of Jolt runs over two fixed points in world space, which it keeps in fi
 
 A wheel of a Jolt vehicle keeps the point of the world where it met the ground in the last step, which the app reads and Jolt gives no way to change. The patch adds its setter, so `world:shiftOrigin` moves that point with the rest of the world, and tire marks and dust that follow it stay where the wheel is.
 
+#### jolt-joint-limits.patch
+
+A hinge and a slider of Jolt hold limits anywhere in their range, and yet a debug build of Jolt stops at limits that leave out 0, the place where the joint was made, such as those of a sluice gate that never closes all the way. The patch keeps the checks that the limits stand in order and that those of a hinge lie within half a turn, and drops the one that they hold 0, so a debug build runs the joints that a release build runs.
+
 #### clipper2-iterator.patch
 
 The core header of Clipper2 uses `std::back_inserter` without including the header `iterator`, which the standard library of Emscripten does not bring in through another header. The patch includes it.

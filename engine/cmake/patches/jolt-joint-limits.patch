@@ -1,0 +1,24 @@
+--- a/Jolt/Physics/Constraints/HingeConstraint.cpp
++++ b/Jolt/Physics/Constraints/HingeConstraint.cpp
+@@ -155,8 +155,7 @@
+ 
+ void HingeConstraint::SetLimits(float inLimitsMin, float inLimitsMax)
+ {
+-	JPH_ASSERT(inLimitsMin <= 0.0f && inLimitsMin >= -JPH_PI);
+-	JPH_ASSERT(inLimitsMax >= 0.0f && inLimitsMax <= JPH_PI);
++	JPH_ASSERT(inLimitsMin >= -JPH_PI && inLimitsMin <= inLimitsMax && inLimitsMax <= JPH_PI);
+ 	mLimitsMin = inLimitsMin;
+ 	mLimitsMax = inLimitsMax;
+ 	mHasLimits = mLimitsMin > -JPH_PI || mLimitsMax < JPH_PI;
+--- a/Jolt/Physics/Constraints/SliderConstraint.cpp
++++ b/Jolt/Physics/Constraints/SliderConstraint.cpp
+@@ -182,8 +182,7 @@
+ 
+ void SliderConstraint::SetLimits(float inLimitsMin, float inLimitsMax)
+ {
+-	JPH_ASSERT(inLimitsMin <= 0.0f);
+-	JPH_ASSERT(inLimitsMax >= 0.0f);
++	JPH_ASSERT(inLimitsMin <= inLimitsMax);
+ 	mLimitsMin = inLimitsMin;
+ 	mLimitsMax = inLimitsMax;
+ 	mHasLimits = mLimitsMin != -FLT_MAX || mLimitsMax != FLT_MAX;
