@@ -39,6 +39,11 @@ class NoiseHelper final {
         const float wrapped = std::fmod(floored, 256.0F);
         return std::isfinite(wrapped) ? static_cast<int>(wrapped) : 0;
     }
+
+    // The same place of 3D simplex noise for a sample that the time moved along one axis, near the origin. A way of three periods along an axis skews into whole periods of all three, so noise that moves for months keeps the precision of its first minutes.
+    [[nodiscard]] static double wrapSimplex3D(double way) noexcept {
+        return std::remainder(way, 768.0);
+    }
 };
 
 } // namespace haylen::math

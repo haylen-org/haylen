@@ -4,6 +4,7 @@
 #include <cmath>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -408,6 +409,56 @@ TEST_F(Emitter3DTest, KeepsItsParticlesInPlaceAsTheOriginMoves) {
     for (const math::Sphere3D& bounds : shown.bounds) {
         EXPECT_LT(math::Vec3::distance(bounds.center, offset.rebase(place)), 30.0F);
     }
+}
+
+// The noise that pushes the particles and the flame of the light move as far in ten seconds after a month as on the first day, and no frame jumps.
+TEST_F(Emitter3DTest, KeepsThePaceOfItsNoiseAfterAMonth) {
+    constexpr float kFrame = 1.0F / 60.0F;
+    constexpr float kMonth = 2600000.0F;
+    struct Pace {
+        float turbulence = 0.0F;
+        float flame = 0.0F;
+        float largestPush = 0.0F;
+        float largestFlame = 0.0F;
+    };
+
+    // clang-format off
+    const auto measure = [this](float age) {
+        const auto world = std::make_shared<graphics3d::RenderWorld3D>();
+        const std::shared_ptr<ParticleEmitter3D> emitter = fixture.engine().getService<Particles3DPlugin>().makeEmitter({.rate = 0.0F, .lifetime = {10.0F, 10.0F}, .speed = {0.0F, 0.0F}, .turbulence = {.strength = 1000.0F, .speed = 2.0F}, .light = EmitterConfig3D::Light{.flicker = {.speed = 8.0F, .amount = 0.5F}}});
+        world->addPart(emitter);
+        emitter->update(age);
+        Pace pace;
+        std::optional<math::Vec3> push;
+        std::optional<float> flame;
+        for (int frame = 0; frame < 600; ++frame) {
+            emitter->clear();
+            emitter->burst(1);
+            emitter->update(kFrame);
+            world->prepareParts();
+            const math::Vec3 pushed = emitter->getParticle(0).velocity;
+            const float lit = world->getLights().front().intensity;
+            const float moved = math::Vec3::distance(pushed, push.value_or(pushed));
+            const float wavered = std::fabs(lit - flame.value_or(lit));
+            push = pushed;
+            flame = lit;
+            pace.turbulence += moved;
+            pace.flame += wavered;
+            pace.largestPush = std::max(pace.largestPush, moved);
+            pace.largestFlame = std::max(pace.largestFlame, wavered);
+        }
+
+        return pace;
+    };
+    // clang-format on
+    const Pace first = measure(0.0F);
+    const Pace later = measure(kMonth);
+    ASSERT_GT(first.turbulence, 0.0F);
+    ASSERT_GT(first.flame, 0.0F);
+    EXPECT_NEAR(later.turbulence / first.turbulence, 1.0F, 0.3F);
+    EXPECT_NEAR(later.flame / first.flame, 1.0F, 0.3F);
+    EXPECT_LT(later.largestPush, first.largestPush * 1.5F);
+    EXPECT_LT(later.largestFlame, first.largestFlame * 1.5F);
 }
 
 // The arrays of an emitter hold room for its most particles, so its updates, the sort for the camera, its copies and its trails allocate nothing once the world drew it.

@@ -9,6 +9,7 @@
 #include "haylen/3d/particles/HeightField3D.hpp"
 #include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/math/Ray3D.hpp"
+#include "math/NoiseHelper.hpp"
 
 namespace haylen::particles3d {
 
@@ -48,11 +49,11 @@ bool ParticleMotion3D::castsRays() const noexcept {
     return config.collision.type == EmitterConfig3D::Collision::Type::World;
 }
 
-void ParticleMotion3D::prepare(const Forces& forces, float clock) {
+void ParticleMotion3D::prepare(const Forces& forces, double clock) {
     current = forces;
     current.gravity = place.fromWorldDirection(forces.gravity) * place.scale;
     axis = place.fromEmitterDirection(math::Vec3::up());
-    flow = clock * forces.turbulence.speed;
+    flow = static_cast<float>(math::NoiseHelper::wrapSimplex3D(clock * forces.turbulence.speed));
     pulls.clear();
     for (const EmitterConfig3D::Attractor& attractor : config.attractors) {
         const bool inWorld = attractor.space == EmitterConfig3D::Attractor::Space::World;

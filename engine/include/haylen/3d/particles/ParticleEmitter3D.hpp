@@ -84,7 +84,7 @@ class ParticleEmitter3D final : public graphics3d::RenderWorld3D::Part {
 
     // An emitter is alive while it emits, while it waits for its delay, or while it or its sub-emitters have particles.
     [[nodiscard]] bool isAlive() const noexcept;
-    [[nodiscard]] float getCycleTime() const noexcept;
+    [[nodiscard]] double getCycleTime() const noexcept;
     [[nodiscard]] const EmitterConfig3D& getConfig() const noexcept;
 
     // Takes another configuration and keeps the live particles, up to the new `maxParticles`. An emitter that goes to the GPU or back starts without particles, as one on the GPU does whose particles, particle lights or sub-emitters need other room. Throws as the constructor does and keeps the old one then.

@@ -15,6 +15,7 @@
 #include "haylen/audio/MixerValues.hpp"
 #include "haylen/audio/SoundObject.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "math/NoiseHelper.hpp"
 
 namespace haylen::particles3d {
 
@@ -334,7 +335,7 @@ void EmitterSimulation3D::restart() {
     clock.restart(config);
     resetForces();
     heldByEmitter = 0;
-    seconds = 0.0F;
+    seconds = 0.0;
     trailClock = 0.0F;
     spawned = 0;
     peakCount = 0;
@@ -353,7 +354,8 @@ float EmitterSimulation3D::getLightStrength() const {
     if (light.flicker.amount > 0.0F) {
         // Layered noise wavers like a flame, and the seed gives each emitter a flame of its own.
         static constexpr math::Noise3D::FractalOptions kFlame{.octaves = 3};
-        const float wave = noise.fractal(math::Vec3{seconds * light.flicker.speed, 0.0F, 0.0F}, kFlame);
+        const auto way = static_cast<float>(math::NoiseHelper::wrapSimplex3D(seconds * light.flicker.speed));
+        const float wave = noise.fractal(math::Vec3{way, 0.0F, 0.0F}, kFlame);
         strength = 1.0F - light.flicker.amount * std::clamp(0.5F + 0.5F * wave, 0.0F, 1.0F);
     }
 
@@ -849,10 +851,10 @@ void EmitterSimulation3D::observeEmitter(Sink* sink) {
 
         const std::uint32_t bit = 1U << watching;
         const bool held = (heldByEmitter & bit) != 0;
-        const bool holds = isPast(observer, observer.condition == Condition::Count ? static_cast<float>(getCount()) : clock.getTime());
+        const bool holds = isPast(observer, observer.condition == Condition::Count ? static_cast<float>(getCount()) : static_cast<float>(clock.getTime()));
         heldByEmitter = holds ? heldByEmitter | bit : heldByEmitter & ~bit;
         if (holds && !held) {
-            act(watching, {.position = place.position, .velocity = velocity, .age = clock.getTime(), .color = math::Color::white()}, sink);
+            act(watching, {.position = place.position, .velocity = velocity, .age = static_cast<float>(clock.getTime()), .color = math::Color::white()}, sink);
         }
     }
 }

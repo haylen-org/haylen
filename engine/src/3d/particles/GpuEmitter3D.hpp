@@ -57,7 +57,7 @@ class GpuEmitter3D final {
     struct Moment {
         EmitterPlace3D place{};
         ParticleMotion3D::Forces forces{};
-        float clock = 0.0F;
+        double clock = 0.0;
         float cycle = 0.0F;
         std::uint32_t seed = 0;
     };

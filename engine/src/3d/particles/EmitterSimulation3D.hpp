@@ -286,7 +286,8 @@ class EmitterSimulation3D final {
     // The emitter of a sub-emitter that inherits the color of its parent tints every particle it spawns.
     bool inheritsColor = false;
     bool prewarmed = false;
-    float seconds = 0.0F;
+    // The time of the turbulence and the flicker, which an endless emitter counts for months.
+    double seconds = 0.0;
     float trailClock = 0.0F;
     std::size_t spawned = 0;
     std::size_t peakCount = 0;

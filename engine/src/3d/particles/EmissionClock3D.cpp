@@ -19,12 +19,12 @@ void EmissionClock3D::configure(const EmitterConfig3D& config) {
     std::ranges::sort(firings, [](const Firing& lhs, const Firing& rhs) { return std::tie(lhs.time, lhs.burst) < std::tie(rhs.time, rhs.burst); });
 
     // The firings up to the time of the clock are over, while a clock that has not run yet still has those of its first moment to come.
-    const auto coming = time > 0.0F ? std::ranges::upper_bound(firings, time, {}, &Firing::time) : firings.begin();
+    const auto coming = time > 0.0 ? std::ranges::upper_bound(firings, time, {}, &Firing::time) : firings.begin();
     next = static_cast<std::size_t>(coming - firings.begin());
 }
 
 void EmissionClock3D::restart(const EmitterConfig3D& config) noexcept {
-    time = 0.0F;
+    time = 0.0;
     delayLeft = config.delay;
     next = 0;
     clearDebts();
@@ -36,7 +36,7 @@ void EmissionClock3D::clearDebts() noexcept {
 }
 
 float EmissionClock3D::getProgress(const EmitterConfig3D& config) const noexcept {
-    return config.cycle != EmitterConfig3D::Cycle::Endless ? time / config.duration : time - std::floor(time);
+    return static_cast<float>(config.cycle != EmitterConfig3D::Cycle::Endless ? time / config.duration : time - std::floor(time));
 }
 
 std::size_t EmissionClock3D::pick(EmitterConfig3D::CountRange range, math::Random& random) noexcept {
@@ -61,7 +61,7 @@ double EmissionClock3D::takeBursts(const EmitterConfig3D& config, math::Random& 
 
 // Every whole loop fires all the bursts, and the last partial loop fires the bursts it reaches.
 double EmissionClock3D::finishCycle(const EmitterConfig3D& config, float deltaSeconds, float& emitted, bool& emitting, math::Random& random) {
-    const float left = config.duration - time;
+    const auto left = static_cast<float>(config.duration - time);
     time = config.duration;
     double due = takeBursts(config, random);
     if (config.cycle == EmitterConfig3D::Cycle::Once) {
@@ -110,7 +110,7 @@ EmissionClock3D::Emission EmissionClock3D::plan(const EmitterConfig3D& config, f
 
     const bool endless = config.cycle == EmitterConfig3D::Cycle::Endless;
     if (!endless && time >= config.duration) {
-        time = 0.0F;
+        time = 0.0;
         next = 0;
     }
 

@@ -107,7 +107,7 @@ bool ParticleEmitter3D::isAlive() const noexcept {
     return simulation->isAlive();
 }
 
-float ParticleEmitter3D::getCycleTime() const noexcept {
+double ParticleEmitter3D::getCycleTime() const noexcept {
     return simulation->getClock().getTime();
 }
 

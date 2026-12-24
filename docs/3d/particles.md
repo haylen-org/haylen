@@ -70,7 +70,7 @@ end
 
 ## Cycles and bursts
 
-The `cycle` of an emitter says how long it emits after its `delay`. An `'endless'` emitter emits until the app stops it and fires each burst once, a `'once'` emitter emits for one cycle of `duration` seconds, and a `'loop'` emitter starts its cycle again at its end. While it emits, `rate` particles leave each second, `rateOverDistance` particles leave for each meter the emitter moved, and its `bursts` fire at their times. The method `emitter:burst(count)` spawns particles at once. The property `alive` tells when an effect ended, so the app takes it out of the world or starts it again with `restart`.
+The `cycle` of an emitter says how long it emits after its `delay`. An `'endless'` emitter emits until the app stops it and fires each burst once, a `'once'` emitter emits for one cycle of `duration` seconds, and a `'loop'` emitter starts its cycle again at its end. An endless emitter may run for months, such as the torch of a sign: its turbulence and the flicker of its light keep their pace. While it emits, `rate` particles leave each second, `rateOverDistance` particles leave for each meter the emitter moved, and its `bursts` fire at their times. The method `emitter:burst(count)` spawns particles at once. The property `alive` tells when an effect ended, so the app takes it out of the world or starts it again with `restart`.
 
 The same `seed`, options and updates always give the same particles, on one thread or on many, and on every machine that runs the app.
 

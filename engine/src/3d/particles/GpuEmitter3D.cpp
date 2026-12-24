@@ -421,7 +421,11 @@ std::array<float, 4> GpuEmitter3D::pack(const math::Quat& value) noexcept {
 
 GpuEmitter3D::Block GpuEmitter3D::makeBlock(const Moment& moment) const {
     Block block;
-    block.update = {0.0F, moment.clock, 0.0F, 0.0F};
+
+    // The clock starts over where the noise of the turbulence repeats, since the shader counts it in the digits of a float.
+    const float speed = moment.forces.turbulence.speed;
+    const double clock = speed != 0.0F ? math::NoiseHelper::wrapSimplex3D(moment.clock * speed) / speed : 0.0;
+    block.update = {0.0F, static_cast<float>(clock), 0.0F, 0.0F};
     block.place = pack(moment.place.position, moment.place.scale);
     block.turn = pack(moment.place.getRotation());
     block.beforePlace = block.place;

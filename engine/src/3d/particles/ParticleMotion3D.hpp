@@ -47,7 +47,7 @@ class ParticleMotion3D final {
     void requireSurfaces() const;
 
     // Brings the forces to the place of the emitter at a moment of its clock, before the particles of a step move.
-    void prepare(const Forces& forces, float clock);
+    void prepare(const Forces& forces, double clock);
 
     // Moves the particles from `begin` up to `end`. It touches those particles alone, so parts of the store move on several threads at once.
     void move(float deltaSeconds, std::size_t begin, std::size_t end) noexcept;
