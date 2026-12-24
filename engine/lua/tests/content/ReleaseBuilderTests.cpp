@@ -257,6 +257,20 @@ TEST_F(ReleaseBuilderTest, KeepsUnchangedShardsByteForByte) {
     EXPECT_LT(update.content.shards.back().fileSize, 4096U) << "The new shard holds only the changed chunk.";
     EXPECT_EQ(after.size(), before.size() + 1);
     EXPECT_EQ(open("update")->readAssetText("data/config.json"), R"({"level": 4})");
+
+    // A changed module of Lua adds a shard with its bytecode to the domain of the app and leaves the content as it is.
+    files = makeFiles();
+    files["source/main.lua"] = test::TestFiles::bytes("loaded = 'again'");
+    const haylen::content::ReleaseBuilder::Result code = build(haylen::io::MemoryPackage("source", files), "code", "base");
+    const auto changed = test::ReleaseFiles::read(directory.getPath() / "code");
+    EXPECT_EQ(code.app.statistics.newChunks, 1U);
+    EXPECT_EQ(code.content.statistics.newChunks, 0U);
+    ASSERT_EQ(code.app.shards.size(), base.app.shards.size() + 1);
+    for (const haylen::content::ShardReference& shard : base.app.shards) {
+        EXPECT_EQ(changed.at(shard.getFileName()), before.at(shard.getFileName())) << "Unrelated shards stay byte for byte.";
+    }
+
+    EXPECT_TRUE(open("code")->isModuleBytecode("source/main.lua"));
 }
 
 TEST_F(ReleaseBuilderTest, RepacksShardsThatLostMostOfTheirBytes) {

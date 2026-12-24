@@ -4,7 +4,6 @@
 #include <cstdint>
 #include <filesystem>
 #include <map>
-#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -22,7 +21,7 @@
 
 namespace haylen::lua::content {
 
-// The release scenarios that a shipped app goes through: a small offline game, a game of many shards and an update of code and content between two builds of a store.
+// The release scenarios that a shipped app goes through: a small offline game and a game of many shards that changes one file.
 class ReleaseAcceptanceTest : public ::testing::Test {
   protected:
     using Files = std::map<std::string, std::vector<std::uint8_t>>;
@@ -81,59 +80,24 @@ TEST_F(ReleaseAcceptanceTest, ShipsASmallGameWithoutAnyReadableFile) {
 TEST_F(ReleaseAcceptanceTest, SplitsALargeGameIntoShardsAndPatchesOnlyWhatChanged) {
     // A small shard target stands for the target of a game of many gigabytes, so the content spans many shards.
     Files game = makeGame();
-    for (int index = 0; index < 12; ++index) {
-        game.emplace("content/world/region" + std::to_string(index) + ".bin", test::TestFiles::randomBytes(2 * kMegabyte, static_cast<std::uint64_t>(index + 1)));
+    for (int index = 0; index < 18; ++index) {
+        game.emplace("content/world/region" + std::to_string(index) + ".bin", test::TestFiles::randomBytes(kMegabyte / 4, static_cast<std::uint64_t>(index + 1)));
     }
 
-    const std::uint64_t target = 4 * kMegabyte;
+    const std::uint64_t target = kMegabyte;
     release.build(haylen::io::MemoryPackage("source", game), target);
     const tools::content::ReleaseInspector::Report base = makeInspector().inspect(release.getFolder());
     ASSERT_GE(base.content.envelope.shards.size(), 6U);
-    const auto before = test::ReleaseFiles::read(release.getFolder());
 
-    game["content/world/region5.bin"][kMegabyte] ^= 1;
+    game["content/world/region5.bin"][kMegabyte / 8] ^= 1;
     release.build(haylen::io::MemoryPackage("source", game), target);
     const tools::content::ReleaseInspector::Report update = makeInspector().inspect(release.getFolder());
     const tools::content::ReleaseInspector::Difference difference = tools::content::ReleaseInspector::compare(base.content, update.content);
-    EXPECT_EQ(difference.newShards.size(), 1U);
-    EXPECT_LE(difference.downloadBytes, 4 * kMegabyte) << "An update downloads the chunks around the change, never the game.";
+    ASSERT_EQ(difference.newShards.size(), 1U);
+    EXPECT_LT(difference.newShards.front().fileSize, kMegabyte / 2) << "The new shard holds the changed region alone, and the earlier shards stay.";
+    EXPECT_LT(difference.downloadBytes, kMegabyte / 2) << "An update downloads the chunks around the change, never the game.";
     EXPECT_EQ(difference.changedFiles, std::vector<std::string>{"content/world/region5.bin"});
-
-    // Every shard of the base stays byte for byte in the update.
-    const auto after = test::ReleaseFiles::read(release.getFolder());
-    for (const haylen::content::ShardReference& shard : base.content.envelope.shards) {
-        ASSERT_TRUE(after.contains(shard.getFileName()));
-        EXPECT_EQ(after.at(shard.getFileName()), before.at(shard.getFileName()));
-    }
-
     EXPECT_EQ(release.open()->readAsset("world/region5.bin"), game.at("content/world/region5.bin"));
-}
-
-TEST_F(ReleaseAcceptanceTest, UpdatesCodeAndContentWithNewShardsOnly) {
-    Files game = makeGame();
-    release.build(haylen::io::MemoryPackage("source", game));
-    const auto before = test::ReleaseFiles::read(release.getFolder());
-
-    // The next build of the store changes one Lua module and one asset, so it adds one shard to each domain and two new manifests, and every earlier file stays as it was.
-    game["source/scenes/island.lua"] = test::TestFiles::bytes("return {title = 'The changed island of the release test'}");
-    game["content/data/enemies.json"] = test::TestFiles::bytes(R"({"enemies": ["the ghost of the release test"]})");
-    release.build(haylen::io::MemoryPackage("source", game));
-    const auto after = test::ReleaseFiles::read(release.getFolder());
-
-    std::set<std::string> added;
-    for (const auto& [name, bytes] : after) {
-        const auto found = before.find(name);
-        if (found == before.end()) {
-            added.insert(name);
-        } else if (!name.ends_with(".hmanifest")) {
-            EXPECT_EQ(bytes, found->second) << name;
-        }
-    }
-
-    EXPECT_EQ(added.size(), 2U) << "Each domain adds one shard.";
-    EXPECT_EQ(release.getStatistics(haylen::content::Manifest::Domain::App).newChunks, 1U);
-    EXPECT_EQ(release.getStatistics(haylen::content::Manifest::Domain::Content).newChunks, 1U);
-    EXPECT_TRUE(release.open()->isModuleBytecode("source/scenes/island.lua"));
 }
 
 } // namespace haylen::lua::content
