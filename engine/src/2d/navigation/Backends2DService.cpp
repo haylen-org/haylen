@@ -6,8 +6,8 @@
 
 #include "2d/navigation/ContractBackend2D.hpp"
 #include "2d/navigation/LentBackend2D.hpp"
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/2d/navigation/BackendRegistry2D.hpp"
+#include "haylen/2d/navigation/Backends2DClient.hpp"
 #include "haylen/core/ContractError.hpp"
 
 namespace haylen::navigation2d {
@@ -16,18 +16,23 @@ Backends2DService::Backends2DService(BackendRegistry2D& registry) noexcept : bac
 
 Backends2DService::~Backends2DService() = default;
 
+void Backends2DService::start(core::LifetimesClient lifetimes, core::JobSystem& jobSystem) {
+    jobs = &jobSystem;
+    registry = std::make_unique<core::ContractRegistry<Backend2DClient>>(Backends2DClient::kName, lifetimes);
+    registry->setLeaving([this](HaylenHandle backend) { leave(backend); });
+}
+
 void Backends2DService::stop() noexcept {
+    registry.reset();
     while (!added.empty()) {
         leave(added.begin()->first);
     }
 
     lent.clear();
-    lifetimes = nullptr;
     jobs = nullptr;
 }
 
 HaylenHandle Backends2DService::add(Backend2DClient backend, HaylenOwner owner) {
-    const core::Lifetime lifetime = lifetimes->toLifetime(owner);
     std::shared_ptr<ContractBackend2D> contracted;
     try {
         contracted = std::make_shared<ContractBackend2D>(backend);
@@ -35,24 +40,19 @@ HaylenHandle Backends2DService::add(Backend2DClient backend, HaylenOwner owner) 
         throw core::ContractError(HAYLEN_RESULT_INVALID, failure.what());
     }
 
-    const std::string name(contracted->getName());
+    std::string name(contracted->getName());
     if (backends.contains(name)) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("A 2D navigation backend named \"{}\" is registered already.", name));
     }
 
-    const std::shared_ptr<core::PluginCalls> calls = contracted->getCalls();
+    const HaylenHandle handle = registry->add(backend, owner);
+    added.emplace(handle, Added{.name = std::move(name), .calls = contracted->getCalls()});
     backends.add(std::move(contracted));
-    const HaylenHandle handle = next++;
-    added.emplace(handle, Added{.name = name, .calls = calls, .ending = lifetime.onEnd([this, handle] { leave(handle); })});
     return handle;
 }
 
 void Backends2DService::remove(HaylenHandle backend) {
-    if (!added.contains(backend)) {
-        throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The 2D navigation backend {} was removed or never added.", backend));
-    }
-
-    leave(backend);
+    registry->remove(backend);
 }
 
 // A backend that a plugin added answers its own object, and a backend of the engine is lent once and stays lent while it is registered.
@@ -80,9 +80,8 @@ void Backends2DService::leave(HaylenHandle backend) noexcept {
         return;
     }
 
-    Added leaving = std::move(found->second);
+    const Added leaving = std::move(found->second);
     added.erase(found);
-    leaving.ending.disconnect();
     if (backends.contains(leaving.name)) {
         backends.remove(leaving.name);
     }

@@ -11,7 +11,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/JsonReader.hpp"
-#include "haylen/core/Kernel.hpp"
+#include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/io/Path.hpp"
 
@@ -27,6 +27,7 @@ void Navigation2DPlugin::define(core::PluginDefinition& definition) {
     definition.provide(*this);
     definition.provide(Backends2DClient::kName, backendsService->getObject());
     definition.readSection(kSection);
+    definition.require(core::LifetimesClient::kName, lifetimesObject);
     definition.require(debug::DrawingsClient::kName, drawingsObject, core::PluginDefinition::Need::Optional);
     definition.hook<&Navigation2DPlugin::requestFrames>(core::Stages::kPlatform);
     definition.hook<&Navigation2DPlugin::beginFrame>(core::Stages::kPreUpdate);
@@ -34,7 +35,7 @@ void Navigation2DPlugin::define(core::PluginDefinition& definition) {
 
 void Navigation2DPlugin::start(core::Engine& engine) {
     readSection(engine.getConfig());
-    backendsService->start(engine.getKernel().getLifetimes(), engine.getJobs());
+    backendsService->start(core::LifetimesClient(lifetimesObject), engine.getJobs());
 
     // clang-format off
     engine.getAssets().addType<std::shared_ptr<NavMesh2D>, std::shared_ptr<NavMesh2D>, NavMesh2D>({

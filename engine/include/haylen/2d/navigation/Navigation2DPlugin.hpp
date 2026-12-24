@@ -64,6 +64,7 @@ class Navigation2DPlugin final : public core::Plugin, public debug::DrawerProvid
     std::unique_ptr<Backends2DService> backendsService;
     core::LiveObjects<NavMesh2D> meshes;
     core::LiveObjects<Crowd2D> crowds;
+    HaylenObject lifetimesObject{};
     HaylenObject drawingsObject{};
     debug::DrawingsClient drawings;
     HaylenHandle drawer = 0;
