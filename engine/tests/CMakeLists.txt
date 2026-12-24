@@ -448,6 +448,7 @@ set(HAYLEN_TEST_SOURCES
   graphics/TextureCompressionTests.cpp
   graphics/TextureImageTests.cpp
   graphics/TextureSimulationTests.cpp
+  graphics/StreamingTests.cpp
   graphics/TextureStreamingTests.cpp
   graphics/TextureWriterTests.cpp
   graphics/GraphicsTests.cpp

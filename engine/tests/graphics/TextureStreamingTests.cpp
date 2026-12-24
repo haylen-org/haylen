@@ -36,13 +36,17 @@ class TextureStreamingTest : public ::testing::Test {
         Device& device = app.engine().getGraphics();
         // clang-format off
         return app.frameUntil([&] {
+            const Device::StreamingStats stats = device.getStreaming();
+            EXPECT_LE(stats.bytes, stats.budget);
+            if (condition()) {
+                return true;
+            }
+
             for (const Texture& texture : shown) {
                 device.requestLevels(texture);
             }
 
-            const Device::StreamingStats stats = device.getStreaming();
-            EXPECT_LE(stats.bytes, stats.budget);
-            return condition();
+            return false;
         });
         // clang-format on
     }

@@ -134,10 +134,16 @@ void Streaming::startLoads(Device& device) {
     }
 }
 
-// Lets go of the loads of levels that nothing needs anymore, and shows the smallest start, which is in memory, in the resources that must shrink while there is no room for the levels that would replace theirs.
+// Lets go of the loads of levels that nothing needs anymore, larger ones than the target and smaller ones once the levels that a resource holds may stay, and shows the smallest start, which is in memory, in the resources that must shrink while there is no room for the levels that would replace theirs.
 void Streaming::dropLevels(Device& device, std::size_t limit) {
     for (const std::shared_ptr<Entry>& entry : entries) {
-        if (entry->coming && *entry->coming < entry->target) {
+        if (!entry->coming) {
+            continue;
+        }
+
+        const bool tooLarge = *entry->coming < entry->target;
+        const bool shrinksForNothing = *entry->coming > entry->held && entry->target <= entry->held;
+        if (tooLarge || shrinksForNothing) {
             dropLoad(*entry);
         }
     }
