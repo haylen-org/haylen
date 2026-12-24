@@ -78,6 +78,7 @@
 #include "3d/graphics/SurfaceVariants3D.hpp"
 #include "3d/graphics/TargetDepth3D.hpp"
 #include "3d/graphics/TransparencyDrawer3D.hpp"
+#include "3d/graphics/ViewCaptures3D.hpp"
 #include "3d/graphics/ViewCulling3D.hpp"
 #include "3d/graphics/ViewFog3D.hpp"
 #include "3d/graphics/ViewImages3D.hpp"
@@ -134,7 +135,6 @@
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Log.hpp"
-#include "haylen/core/Result.hpp"
 #include "haylen/debug/Counters.hpp"
 #include "haylen/debug/DrawerProvider.hpp"
 #include "haylen/debug/ObjectCounter.hpp"
@@ -147,7 +147,6 @@
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/TextureResource.hpp"
 #include "haylen/graphics/Viewport.hpp"
-#include "haylen/math/DVec3.hpp"
 #include "haylen/math/Frustum3D.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Rect2D.hpp"
@@ -165,59 +164,6 @@ struct Renderer3D::State {
         View,
         Light,
         Added,
-    };
-
-    // The core of a tile of a capture in the pixels of its image, and the part of the image with its guard band that draws it.
-    struct CaptureTile {
-        math::Rect2D core{};
-        math::Rect2D part{};
-    };
-
-    enum class CaptureStep : std::uint8_t {
-        Measure,
-        Drawing,
-        Read,
-        Reading,
-    };
-
-    // A sky that waits or draws: the world it draws, the camera of its faces, the environment that takes them, the side of a face, the callback and its owner, with the images of its faces and how many of them the last frame drew whole.
-    struct SkyJob {
-        std::shared_ptr<RenderWorld3D> world{};
-        Camera3D camera{};
-        math::DVec3 origin{};
-        lighting3d::Environment3D environment;
-        int resolution = 1;
-        SkyCallback done{};
-        core::Lifetime owner{};
-        std::array<graphics::RenderTarget, 6> targets{};
-        std::size_t drawn = 0;
-    };
-
-    // A capture that waits or draws: what it draws, the size of its image, the resolution scale and the reach of its tiles, the tiles of the image in pixels, the core of each tile and the part with its guard band, the tile it draws, the step it takes, whether its camera adapts its exposure, its number, the number of the tile that draws and its frames so far, the target of the tile or of the view of the whole image, the exposure that the tiles read, the image it fills, what it changed, the callback that takes the image and its owner.
-    struct CaptureJob {
-        std::shared_ptr<RenderWorld3D> world{};
-        Camera3D camera{};
-        math::DVec3 origin{};
-        int width = 1;
-        int height = 1;
-        float scale = 1.0F;
-        int reach = 0;
-        std::vector<CaptureTile> tiles{};
-        std::size_t tile = 0;
-        CaptureStep step = CaptureStep::Drawing;
-        bool adapts = false;
-        std::uint64_t id = 0;
-        std::uint64_t number = 0;
-        std::uint64_t frames = 0;
-
-        // The frames of the tile in which its path traced image began over.
-        std::uint64_t restarts = 0;
-        graphics::RenderTarget target{};
-        graphics::RenderTarget exposure{};
-        graphics::Image image{};
-        std::vector<std::string> changes{};
-        CaptureCallback done{};
-        core::Lifetime owner{};
     };
 
     // A drawer of a debug drawing of the views and the link of its connection, which joins the drawings of the debug plugin under the name of its drawing and draws only into the drawing of a view of its renderer, the one that `filling` names while the drawings fill it. It leaves the drawings once it disconnects or its owner ends, and a drawer that disconnects while it draws lives until its call returns.
@@ -311,9 +257,6 @@ struct Renderer3D::State {
 
     [[nodiscard]] bool waitsForShaders();
     void loadShaders();
-    void forgetCaptures();
-    void dropEndedCaptures();
-    void finishSkyFace();
     void uploadDebugLines();
     void fillDrawings(const DebugDrawer& mark, const DebugDraw3D& drawn);
     [[nodiscard]] std::size_t addTransition(const Transition& transition);
@@ -321,20 +264,11 @@ struct Renderer3D::State {
 
     // The frames that a slot keeps its images while no view takes it, about a second, so a view that comes back soon goes on with them.
     static constexpr std::uint64_t kKeptSlotFrames = 60;
-    [[nodiscard]] std::vector<std::string> describeCapture(const CaptureJob& job, const Camera3D& camera) const;
-    static void planCapture(CaptureJob& job, int tileSize);
-    void drawCapture(CaptureJob& job, graphics::FrameSource& source);
-    void readCapture(CaptureJob& job);
-    void finishCaptureFrame(ViewState3D& view);
     void prepareQuality();
     void finishQualityChange();
     void startAdaptation();
     void takeAdaptation();
     void noteUses() noexcept;
-    void drawSkyFaces(SkyJob& job, graphics::FrameSource& source);
-    static void giveSky(const SkyJob& job);
-    void drawNextSky(graphics::FrameSource& source);
-    void drawNextCapture(graphics::FrameSource& source);
     void renderView(ViewState3D& view);
     void renderPreparation(ViewState3D& view);
     void forgetImages();
@@ -434,6 +368,7 @@ struct Renderer3D::State {
     ViewPlanner3D viewPlanner;
     SurfacePicks3D surfacePicks;
     ViewPreparations3D viewPreparations;
+    ViewCaptures3D viewCaptures;
     std::optional<graphics::Shader> transitionShader;
     std::vector<TransitionDraw> transitions;
 
@@ -471,16 +406,11 @@ struct Renderer3D::State {
     // The images of cells that asked for a drawing while the shader packages of 3D still read.
     std::vector<std::shared_ptr<ViewCells3D>> waitingCells;
     bool waitedForShaders = false;
-
-    // The captures and the skies, each in the order they were asked for.
-    std::vector<CaptureJob> captures;
-    std::vector<SkyJob> skies;
     core::LifetimeSource reading;
-    core::LifetimeSource captureReads;
     graphics::RenderTarget impostorTarget;
 };
 
-Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : shared(graphics, workers, frames, packages, settings), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, shared.deviceSupport.drawsMoments(), shared.deviceSupport.drawsTransmittance()), shadowCache(planner), environments(graphics, frames, packages, shared.deviceSupport.getTier(), std::min(settings.decalTextureSize, CloudLayers3D::kMaxShadowSide)), cloudVolumes(graphics, frames, packages), skyShaders(graphics), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getLayerWidth(), planner.getLayerHeight()), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles), radianceVolumes(graphics, frames, packages), impostors(graphics, frames, packages), lightmapBakes(graphics, frames, workers, packages), anchors(graphics, shared.deviceSupport, shared.degradations), sceneDepths(graphics), worldRecords(shared), extensions(shared), variants(shared), binder(shared, worldRecords), pipelines(shared, variants, binder), viewFog({.shared = shared, .shadowImages = shadowImages, .decalAtlas = decalAtlas, .lightLayers = lightLayers}), detailLevels(shared), viewOutput(shared), copyCulling(shared, worldRecords), viewImages(shared, variants), splatLayer(shared, binder), skyDrawer({.shared = shared, .environments = environments, .skyShaders = skyShaders, .binder = binder}), skyLights({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .skyShaders = skyShaders, .skyDrawer = skyDrawer}), cloudDrawer({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .binder = binder, .skyLights = skyLights}), maskDrawer({.shared = shared, .variants = variants, .binder = binder, .pipelines = pipelines, .splatLayer = splatLayer}), casterDrawer({.shared = shared, .shadowImages = shadowImages, .planner = planner, .variants = variants, .binder = binder, .pipelines = pipelines, .copyCulling = copyCulling}), stillness({.shared = shared, .variants = variants, .pipelines = pipelines, .skyLights = skyLights}), viewLights({.shared = shared, .decalAtlas = decalAtlas, .reflectionProbes = reflectionProbes, .lightProbeGrids = lightProbeGrids, .viewFog = viewFog}), worldLight({.shared = shared, .environments = environments, .lightLayers = lightLayers, .lightProbeGrids = lightProbeGrids, .radianceVolumes = radianceVolumes, .lightmapBakes = lightmapBakes}), targetDepth(shared, casterDrawer), postChain({.shared = shared, .lightLayers = lightLayers, .extensions = extensions, .viewOutput = viewOutput, .viewImages = viewImages, .maskDrawer = maskDrawer}), capDrawer({.shared = shared, .worldRecords = worldRecords, .detailLevels = detailLevels, .stillness = stillness}), screenShadowDrawer(shared, planner, casterDrawer), surfaceDrawer({.shared = shared, .shadowImages = shadowImages, .decalAtlas = decalAtlas, .lightLayers = lightLayers, .variants = variants, .binder = binder, .pipelines = pipelines, .viewImages = viewImages, .skyDrawer = skyDrawer, .stillness = stillness, .viewLights = viewLights}), viewCulling({.shared = shared, .extensions = extensions, .variants = variants, .pipelines = pipelines, .detailLevels = detailLevels, .copyCulling = copyCulling, .stillness = stillness, .capDrawer = capDrawer}), viewPaths({.shared = shared, .binder = binder, .viewLights = viewLights, .surfaceDrawer = surfaceDrawer}), debugViewDrawer({.shared = shared, .variants = variants, .binder = binder, .maskDrawer = maskDrawer, .surfaceDrawer = surfaceDrawer}), shadowMaps({.shared = shared, .shadowImages = shadowImages, .planner = planner, .shadowCache = shadowCache, .lightLayers = lightLayers, .casterDrawer = casterDrawer, .viewCulling = viewCulling}), transparencyDrawer({.shared = shared, .shadowImages = shadowImages, .variants = variants, .binder = binder, .pipelines = pipelines, .viewImages = viewImages, .splatLayer = splatLayer, .surfaceDrawer = surfaceDrawer, .shadowMaps = shadowMaps}), cameraChecks({.shared = shared, .viewImages = viewImages, .postChain = postChain, .debugViewDrawer = debugViewDrawer}), readiness({.shared = shared, .planner = planner, .worldRecords = worldRecords, .variants = variants, .pipelines = pipelines, .shadowMaps = shadowMaps, .cameraChecks = cameraChecks}), viewPlanner({.shared = shared, .anchors = anchors, .extensions = extensions, .viewImages = viewImages, .skyLights = skyLights, .postChain = postChain, .viewPaths = viewPaths, .debugViewDrawer = debugViewDrawer, .cameraChecks = cameraChecks, .readiness = readiness}), surfacePicks({.shared = shared, .worldRecords = worldRecords, .maskDrawer = maskDrawer, .cameraChecks = cameraChecks, .viewPlanner = viewPlanner}), viewPreparations({.shared = shared, .worldRecords = worldRecords, .viewImages = viewImages, .cameraChecks = cameraChecks, .readiness = readiness, .viewPlanner = viewPlanner}) {
+Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : shared(graphics, workers, frames, packages, settings), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, shared.deviceSupport.drawsMoments(), shared.deviceSupport.drawsTransmittance()), shadowCache(planner), environments(graphics, frames, packages, shared.deviceSupport.getTier(), std::min(settings.decalTextureSize, CloudLayers3D::kMaxShadowSide)), cloudVolumes(graphics, frames, packages), skyShaders(graphics), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getLayerWidth(), planner.getLayerHeight()), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles), radianceVolumes(graphics, frames, packages), impostors(graphics, frames, packages), lightmapBakes(graphics, frames, workers, packages), anchors(graphics, shared.deviceSupport, shared.degradations), sceneDepths(graphics), worldRecords(shared), extensions(shared), variants(shared), binder(shared, worldRecords), pipelines(shared, variants, binder), viewFog({.shared = shared, .shadowImages = shadowImages, .decalAtlas = decalAtlas, .lightLayers = lightLayers}), detailLevels(shared), viewOutput(shared), copyCulling(shared, worldRecords), viewImages(shared, variants), splatLayer(shared, binder), skyDrawer({.shared = shared, .environments = environments, .skyShaders = skyShaders, .binder = binder}), skyLights({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .skyShaders = skyShaders, .skyDrawer = skyDrawer}), cloudDrawer({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .binder = binder, .skyLights = skyLights}), maskDrawer({.shared = shared, .variants = variants, .binder = binder, .pipelines = pipelines, .splatLayer = splatLayer}), casterDrawer({.shared = shared, .shadowImages = shadowImages, .planner = planner, .variants = variants, .binder = binder, .pipelines = pipelines, .copyCulling = copyCulling}), stillness({.shared = shared, .variants = variants, .pipelines = pipelines, .skyLights = skyLights}), viewLights({.shared = shared, .decalAtlas = decalAtlas, .reflectionProbes = reflectionProbes, .lightProbeGrids = lightProbeGrids, .viewFog = viewFog}), worldLight({.shared = shared, .environments = environments, .lightLayers = lightLayers, .lightProbeGrids = lightProbeGrids, .radianceVolumes = radianceVolumes, .lightmapBakes = lightmapBakes}), targetDepth(shared, casterDrawer), postChain({.shared = shared, .lightLayers = lightLayers, .extensions = extensions, .viewOutput = viewOutput, .viewImages = viewImages, .maskDrawer = maskDrawer}), capDrawer({.shared = shared, .worldRecords = worldRecords, .detailLevels = detailLevels, .stillness = stillness}), screenShadowDrawer(shared, planner, casterDrawer), surfaceDrawer({.shared = shared, .shadowImages = shadowImages, .decalAtlas = decalAtlas, .lightLayers = lightLayers, .variants = variants, .binder = binder, .pipelines = pipelines, .viewImages = viewImages, .skyDrawer = skyDrawer, .stillness = stillness, .viewLights = viewLights}), viewCulling({.shared = shared, .extensions = extensions, .variants = variants, .pipelines = pipelines, .detailLevels = detailLevels, .copyCulling = copyCulling, .stillness = stillness, .capDrawer = capDrawer}), viewPaths({.shared = shared, .binder = binder, .viewLights = viewLights, .surfaceDrawer = surfaceDrawer}), debugViewDrawer({.shared = shared, .variants = variants, .binder = binder, .maskDrawer = maskDrawer, .surfaceDrawer = surfaceDrawer}), shadowMaps({.shared = shared, .shadowImages = shadowImages, .planner = planner, .shadowCache = shadowCache, .lightLayers = lightLayers, .casterDrawer = casterDrawer, .viewCulling = viewCulling}), transparencyDrawer({.shared = shared, .shadowImages = shadowImages, .variants = variants, .binder = binder, .pipelines = pipelines, .viewImages = viewImages, .splatLayer = splatLayer, .surfaceDrawer = surfaceDrawer, .shadowMaps = shadowMaps}), cameraChecks({.shared = shared, .viewImages = viewImages, .postChain = postChain, .debugViewDrawer = debugViewDrawer}), readiness({.shared = shared, .planner = planner, .worldRecords = worldRecords, .variants = variants, .pipelines = pipelines, .shadowMaps = shadowMaps, .cameraChecks = cameraChecks}), viewPlanner({.shared = shared, .anchors = anchors, .extensions = extensions, .viewImages = viewImages, .skyLights = skyLights, .postChain = postChain, .viewPaths = viewPaths, .debugViewDrawer = debugViewDrawer, .cameraChecks = cameraChecks, .readiness = readiness}), surfacePicks({.shared = shared, .worldRecords = worldRecords, .maskDrawer = maskDrawer, .cameraChecks = cameraChecks, .viewPlanner = viewPlanner}), viewPreparations({.shared = shared, .worldRecords = worldRecords, .viewImages = viewImages, .cameraChecks = cameraChecks, .readiness = readiness, .viewPlanner = viewPlanner}), viewCaptures({.shared = shared, .extensions = extensions, .postChain = postChain, .cameraChecks = cameraChecks, .viewPlanner = viewPlanner}) {
     // clang-format off
     const auto refill = [this] {
         environments.refill();
@@ -521,35 +451,9 @@ void Renderer3D::State::forgetImages() {
     radianceVolumes.forget();
     impostors.forget();
     sessions.forget();
-    forgetCaptures();
+    viewCaptures.forgetCaptures();
     surfacePicks.forgetPicks();
     viewPreparations.forgetPreparations();
-}
-
-void Renderer3D::State::forgetCaptures() {
-    if (!captures.empty()) {
-        CaptureJob& job = captures.front();
-        job.step = CaptureStep::Measure;
-        job.number = ++shared.captureNumber;
-        job.frames = 0;
-        job.restarts = 0;
-        job.exposure = {};
-    }
-
-    if (!skies.empty()) {
-        skies.front().drawn = 0;
-    }
-}
-
-void Renderer3D::State::dropEndedCaptures() {
-    std::erase_if(captures, [](const CaptureJob& job) { return job.owner.isEnded(); });
-    std::erase_if(skies, [](const SkyJob& job) { return job.owner.isEnded(); });
-}
-
-void Renderer3D::State::finishSkyFace() {
-    if (!skies.empty()) {
-        ++skies.front().drawn;
-    }
 }
 
 void Renderer3D::State::uploadDebugLines() {
@@ -1376,180 +1280,6 @@ void Renderer3D::requireRunning() const {
     }
 }
 
-// The tiles cover the image in rows from its top-left corner, each core at most a tile on a side, and each part reaches the guard band past its core within the image, since the whole image shows nothing past its edges.
-void Renderer3D::State::planCapture(CaptureJob& job, int tileSize) {
-    const auto band = static_cast<float>(kGuardBand);
-    const auto width = static_cast<float>(job.width);
-    const auto height = static_cast<float>(job.height);
-    for (int top = 0; top < job.height; top += tileSize) {
-        for (int left = 0; left < job.width; left += tileSize) {
-            const math::Rect2D core{static_cast<float>(left), static_cast<float>(top), static_cast<float>(std::min(tileSize, job.width - left)), static_cast<float>(std::min(tileSize, job.height - top))};
-            const float partLeft = std::max(0.0F, core.x - band);
-            const float partTop = std::max(0.0F, core.y - band);
-            const float partRight = std::min(width, core.x + core.width + band);
-            const float partBottom = std::min(height, core.y + core.height + band);
-            job.tiles.push_back({.core = core, .part = {partLeft, partTop, partRight - partLeft, partBottom - partTop}});
-        }
-    }
-}
-
-// The sentences of what the capture changes: the exposure that holds, the resolution scale that meets on whole pixels, the viewport and the scissor it leaves out, and what each effect, antialiasing and effect of the lens of the camera changes within the reach of a tile.
-std::vector<std::string> Renderer3D::State::describeCapture(const CaptureJob& job, const Camera3D& camera) const {
-    std::vector<std::string> changes;
-    if (job.adapts) {
-        changes.emplace_back("The automatic exposure measures the whole view once and holds in every tile.");
-    }
-
-    if (const float asked = ViewImages3D::findScale(camera, job.height); job.scale != asked) {
-        changes.push_back(std::format("The capture draws at the resolution scale {} instead of {}, so its tiles meet on whole pixels.", job.scale, asked));
-    }
-
-    if (camera.viewport != math::Rect2D{0.0F, 0.0F, 1.0F, 1.0F} || camera.scissor) {
-        changes.emplace_back("The capture draws the whole view of the camera, without its viewport and its scissor.");
-    }
-
-    for (const std::string& name : camera.effects) {
-        std::ranges::move(extensions.getEffects().find(name)->second->value->getTileChanges(job.reach), std::back_inserter(changes));
-    }
-
-    if (!camera.antialiasing.empty()) {
-        std::ranges::move(extensions.getAntialiasings().find(camera.antialiasing)->second->value->getTileChanges(job.reach), std::back_inserter(changes));
-    }
-
-    for (const Camera3D::PostEffect& effect : camera.post.effects) {
-        std::ranges::move(extensions.getPostEffects().find(effect.name)->second->value->getTileChanges(job.reach, effect.settings), std::back_inserter(changes));
-    }
-
-    return changes;
-}
-
-// The capture that runs adds the view of its step to the frame: the whole view at a size within `kExposureSide`, which measures the exposure and what the effects of every tile share, or its tile with the guard band, through the projection of that part of the whole image, into a target of the size of the part.
-void Renderer3D::State::drawCapture(CaptureJob& job, graphics::FrameSource& source) {
-    // A tile hears only after its frame that levels of its meshes and textures or chunks of its terrain are on their way, so it draws on until they arrived, as far as its frames go.
-    if (job.step == CaptureStep::Read && job.frames < kMaxTileFrames && (shared.device.isStreaming() || job.world->isLoading())) {
-        job.step = CaptureStep::Drawing;
-    }
-
-    if (job.step == CaptureStep::Read) {
-        readCapture(job);
-        return;
-    }
-
-    if (job.step == CaptureStep::Reading) {
-        return;
-    }
-
-    if (shared.capturedSky.id != job.id) {
-        shared.capturedSky = {.id = job.id};
-    }
-
-    shared.capturedSky.tile = job.number;
-    static_cast<void>(ViewState3D::followCamera(*job.world, job.origin, job.camera));
-    const bool measures = job.step == CaptureStep::Measure;
-    const CaptureTile whole{.core = {0.0F, 0.0F, static_cast<float>(job.width), static_cast<float>(job.height)}, .part = {0.0F, 0.0F, static_cast<float>(job.width), static_cast<float>(job.height)}};
-    const CaptureTile& tile = measures ? whole : job.tiles[job.tile];
-    const float shrink = measures ? std::min(1.0F, static_cast<float>(kExposureSide) / static_cast<float>(std::max(job.width, job.height))) : 1.0F;
-    const int width = std::max(1, static_cast<int>(std::lround(tile.part.width * shrink)));
-    const int height = std::max(1, static_cast<int>(std::lround(tile.part.height * shrink)));
-    const math::Vec2 kept = job.target.isValid() ? job.target.getSize() : math::Vec2{};
-    if (static_cast<int>(kept.x) != width || static_cast<int>(kept.y) != height) {
-        job.target = shared.device.createRenderTarget(width, height, {}, {.announcesLoss = false});
-    }
-
-    const auto [format, samples] = cameraChecks.checkCamera(job.camera);
-    const math::Vec2 size{static_cast<float>(width), static_cast<float>(height)};
-    const math::Mat4 wholeProjection = job.camera.getProjectionMatrix({static_cast<float>(job.width), static_cast<float>(job.height)}, shared.depth.depthRange, shared.depth.reversedDepth);
-    const ViewSight3D sight{
-        .camera = &job.camera,
-        .position = job.camera.position,
-        .width = width,
-        .height = height,
-        .viewMatrix = job.camera.getViewMatrix(),
-        .projection = measures ? job.camera.getProjectionMatrix(size, shared.depth.depthRange, shared.depth.reversedDepth) : ViewState3D::cropProjection(wholeProjection, tile.part, job.width, job.height),
-        .area = {0.0F, 0.0F, size.x, size.y},
-        .tile = {.x = static_cast<int>(tile.part.x), .y = static_cast<int>(tile.part.y), .width = measures ? width : job.width, .height = measures ? height : job.height, .reach = measures ? 0 : kGuardBand, .capture = job.id},
-        .wholeProjection = measures ? std::nullopt : std::optional(wholeProjection),
-        .capture = job.number,
-        .tileFrame = job.frames,
-        .lockedExposure = job.exposure,
-        .measuresWhole = measures,
-    };
-    shared.captureInto(job.target, math::Color::transparent(), [&] { shared.composer.addEntry(source, viewPlanner.addView(job.world, sight, {0.0F, 0.0F, size.x, size.y}, samples, format), 0); });
-}
-
-// The read of a tile lands on the frame thread, where the core of the tile goes into its place in the image, and the next tile or the end of the capture follows. A read of a capture that left, since its owner ended, lands on nothing.
-void Renderer3D::State::readCapture(CaptureJob& job) {
-    job.step = CaptureStep::Reading;
-    // clang-format off
-    shared.device.readTarget(job.target, [this, number = job.number](const core::Result<graphics::Image>& read) {
-        if (captures.empty() || captures.front().number != number) {
-            return;
-        }
-
-        CaptureJob& running = captures.front();
-        if (!read.isOk()) {
-            const CaptureCallback done = std::move(running.done);
-            captures.erase(captures.begin());
-            done(read.getFailure());
-            return;
-        }
-
-        const CaptureTile& tile = running.tiles[running.tile];
-        const graphics::Image::Area core{.x = static_cast<int>(tile.core.x - tile.part.x), .y = static_cast<int>(tile.core.y - tile.part.y), .width = static_cast<int>(tile.core.width), .height = static_cast<int>(tile.core.height)};
-        running.image.blit(read.getValue(), core, static_cast<int>(tile.core.x), static_cast<int>(tile.core.y));
-        ++running.tile;
-        if (running.tile < running.tiles.size()) {
-            running.step = CaptureStep::Drawing;
-            running.number = ++shared.captureNumber;
-            running.frames = 0;
-            running.restarts = 0;
-            return;
-        }
-
-        Capture capture{.image = std::move(running.image), .tiles = static_cast<int>(running.tiles.size()), .changes = std::move(running.changes)};
-        const CaptureCallback done = std::move(running.done);
-        captures.erase(captures.begin());
-        done(std::move(capture));
-    }, captureReads.getLifetime());
-    // clang-format on
-}
-
-// After a frame, the view of the whole image of a capture hands its exposure to the tiles, and a tile whose effects and antialiasing hold still, or that drew `kMaxTileFrames` frames, waits for its read, which `drawCapture` starts once nothing of it loads.
-void Renderer3D::State::finishCaptureFrame(ViewState3D& view) {
-    CaptureJob& job = captures.front();
-    if (view.measuresWhole) {
-        job.exposure = view.adapts ? view.adapted[view.adaptedIndex] : graphics::RenderTarget{};
-        view.adapted = {};
-        job.step = CaptureStep::Drawing;
-        job.number = ++shared.captureNumber;
-        job.frames = 0;
-        job.restarts = 0;
-        return;
-    }
-
-    // A tile waits for every sample of its paths, unless the world goes on changing under it.
-    if (view.tracer && view.tracer->isGathering()) {
-        job.restarts += view.tracer->startedOver() ? 1U : 0U;
-        if (job.restarts < kMaxTileFrames) {
-            return;
-        }
-    }
-
-    // The light of the sky arrives some frames after a tile first asked for it, and the tile then starts over, so every tile gathers the same noise from its first frame on.
-    const bool lights = view.awaitsSky || (view.sight.captured && view.environment && view.environment->follows);
-    if (lights && job.restarts < kMaxTileFrames) {
-        ++job.restarts;
-        job.number = ++shared.captureNumber;
-        job.frames = 0;
-        return;
-    }
-
-    ++job.frames;
-    if (!view.settling || job.frames >= kMaxTileFrames) {
-        job.step = CaptureStep::Read;
-    }
-}
-
 // Another filter of the shadows takes other variants of the surfaces and the casters, so each view that the app draws with shadows while the change waits prepares once for every set of programs, and a view of the app that comes later joins them. The captures, the picks, the faces of the probes and the cells wait for their pipelines on their own.
 void Renderer3D::State::prepareQuality() {
     if (!shared.qualityChange || shared.qualityChange->value.shadows.filter == shared.quality.shadows.filter) {
@@ -1661,38 +1391,6 @@ void Renderer3D::State::noteUses() noexcept {
     }
 }
 
-// The faces of a sky draw in one frame, each a view of a right angle into an image of half floats, and they draw again in every frame until one drew all of them whole.
-void Renderer3D::State::drawSkyFaces(SkyJob& job, graphics::FrameSource& source) {
-    static_cast<void>(ViewState3D::followCamera(*job.world, job.origin, job.camera));
-    const int side = job.resolution;
-    const math::Vec2 size{static_cast<float>(side), static_cast<float>(side)};
-    const auto [format, samples] = cameraChecks.checkCamera(ViewState3D::makeSkyCamera(job.camera, 0));
-    job.drawn = 0;
-    for (std::size_t face = 0; face < ViewState3D::kSkyFaces.size(); ++face) {
-        const Camera3D camera = ViewState3D::makeSkyCamera(job.camera, face);
-        graphics::RenderTarget& target = job.targets[face];
-        if (!target.isValid()) {
-            target = shared.device.createRenderTarget(side, side, {.filter = graphics::Texture::Filter::Linear}, {.colors = {gpu::Device::PixelFormat::Rgba16Float}});
-        }
-
-        const ViewSight3D sight{.camera = &camera, .position = camera.position, .width = side, .height = side, .viewMatrix = camera.getViewMatrix(), .projection = camera.getProjectionMatrix(size, shared.depth.depthRange, shared.depth.reversedDepth), .area = {0.0F, 0.0F, size.x, size.y}, .feedsWorld = true, .skyFace = true};
-        shared.captureInto(target, math::Color::transparent(), [&] { shared.composer.addEntry(source, viewPlanner.addView(job.world, sight, sight.area, samples, format), 0); });
-    }
-}
-
-// The faces hold the clouds that the views drew, and no sky but an atmosphere takes layers of them.
-void Renderer3D::State::giveSky(const SkyJob& job) {
-    lighting3d::Environment3D environment = job.environment;
-    lighting3d::Environment3D::Options options = environment.getOptions();
-    for (std::size_t face = 0; face < ViewState3D::kSkyFaces.size(); ++face) {
-        options.faces[face] = job.targets[face].getTexture();
-    }
-
-    options.sky = lighting3d::Environment3D::Sky::Faces;
-    options.clouds = {};
-    environment.setOptions(options);
-}
-
 // A probe or a grid that cannot draw ends with the sentence that says why, and the others go on.
 void Renderer3D::State::drawProbes(graphics::FrameSource& source, bool whole) {
     // clang-format off
@@ -1798,54 +1496,7 @@ void Renderer3D::State::drawImpostors(graphics::FrameSource& source) {
 
 void Renderer3D::capture(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera, const CaptureOptions& options, CaptureCallback done, core::Lifetime owner) {
     requireRunning();
-    State& current = *state;
-    if (!world) {
-        throw std::invalid_argument("A capture of a 3D view needs a render world to draw.");
-    }
-
-    if (camera.stereo) {
-        throw std::invalid_argument("A capture draws one view, so it takes a camera without stereo.");
-    }
-
-    if (options.width < 1 || options.height < 1 || options.width > graphics::Image::kMaxSide || options.height > graphics::Image::kMaxSide) {
-        throw std::invalid_argument(std::format("A capture of a 3D view must be from 1 to {} pixels on a side.", graphics::Image::kMaxSide));
-    }
-
-    // The resolution scale rounds to a 64th, so the tiles, which start at multiples of 64 pixels, start on whole pixels of the views that draw them.
-    camera.checkScale();
-    const float asked = ViewImages3D::findScale(camera, options.height);
-    const float scale = std::max(1.0F, std::round(asked * static_cast<float>(kTileAlignment))) / static_cast<float>(kTileAlignment);
-    const int largest = current.shared.device.getGpu().getCapabilities().maxImageSize;
-    const int fitting = static_cast<int>(std::floor((static_cast<float>(largest) / std::max(scale, 1.0F) - 2.0F * kGuardBand) / kTileAlignment)) * kTileAlignment;
-    if (fitting < kTileAlignment) {
-        throw std::invalid_argument(std::format("This device holds images of {} pixels on a side, too few for a tile of a capture with its guard band at the resolution scale {}. Lower the resolution scale of the camera.", largest, scale));
-    }
-
-    const int tileSize = options.tileSize == 0 ? std::min(kTileSize, fitting) : options.tileSize;
-    if (tileSize < kTileAlignment || tileSize > fitting || tileSize % kTileAlignment != 0) {
-        throw std::invalid_argument(std::format("The tile size of a capture must be a multiple of {} from {} to {}, the largest tile that this device draws with its guard band at the resolution scale {}.", kTileAlignment, kTileAlignment, fitting, scale));
-    }
-
-    Camera3D drawn = camera;
-    drawn.viewport = {0.0F, 0.0F, 1.0F, 1.0F};
-    drawn.scissor.reset();
-    drawn.resolutionScale = scale;
-    drawn.renderHeight.reset();
-    static_cast<void>(current.cameraChecks.checkCamera(drawn));
-
-    const math::DVec3 origin = world->getOrigin();
-    State::CaptureJob job{.world = std::move(world), .camera = drawn, .origin = origin, .width = options.width, .height = options.height, .scale = scale, .reach = static_cast<int>(std::lround(static_cast<float>(kGuardBand) * scale))};
-    job.step = State::CaptureStep::Measure;
-    job.adapts = current.postChain.canAdapt(drawn);
-    job.id = ++current.shared.captureNumber;
-    job.number = job.id;
-    job.image = graphics::Image(options.width, options.height);
-    job.changes = current.describeCapture(job, camera);
-    job.done = owner.guard(std::move(done));
-    job.owner = owner;
-    State::planCapture(job, tileSize);
-    current.captures.push_back(std::move(job));
-    current.shared.shaders.preload();
+    state->viewCaptures.capture(std::move(world), camera, options, std::move(done), owner);
 }
 
 void Renderer3D::capturePanorama(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera, const PanoramaOptions& options, CaptureCallback done, core::Lifetime owner) {
@@ -1855,27 +1506,7 @@ void Renderer3D::capturePanorama(std::shared_ptr<RenderWorld3D> world, const Cam
 
 void Renderer3D::captureSky(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera, lighting3d::Environment3D environment, const SkyOptions& options, SkyCallback done, core::Lifetime owner) {
     requireRunning();
-    State& current = *state;
-    if (!world) {
-        throw std::invalid_argument("A capture of a sky needs a render world to draw.");
-    }
-
-    if (options.resolution < 1 || options.resolution > lighting3d::Environment3D::kMaxResolution) {
-        throw std::invalid_argument(std::format("The resolution of a captured sky must be from 1 to {} pixels.", lighting3d::Environment3D::kMaxResolution));
-    }
-
-    if (camera.obliquePlane) {
-        throw std::invalid_argument("A sky looks in every direction, so the camera that captures it takes no oblique plane.");
-    }
-
-    if (camera.clear == Camera3D::Clear::Image) {
-        throw std::invalid_argument("A sky looks in every direction, so the camera that captures it clears to a color instead of a background image, which fits one view.");
-    }
-
-    static_cast<void>(current.cameraChecks.checkCamera(ViewState3D::makeSkyCamera(camera, 0)));
-    const math::DVec3 origin = world->getOrigin();
-    current.skies.push_back({.world = std::move(world), .camera = camera, .origin = origin, .environment = std::move(environment), .resolution = options.resolution, .done = owner.guard(std::move(done)), .owner = owner});
-    current.shared.shaders.preload();
+    state->viewCaptures.captureSky(std::move(world), camera, std::move(environment), options, std::move(done), owner);
 }
 
 void Renderer3D::bakeImpostor(const Mesh3D& mesh, std::vector<Material3D> materials, const Impostor3D::Options& options, ImpostorCallback done, core::Lifetime owner) {
@@ -1933,7 +1564,7 @@ void Renderer3D::drawCaptures(bool appShown) {
     }
 
     current.worldLight.showApp(appShown);
-    current.dropEndedCaptures();
+    current.viewCaptures.dropEndedCaptures();
     current.viewPreparations.dropEndedPreparations();
     current.surfacePicks.dropEndedPicks();
     current.lightmapBakes.collect();
@@ -1943,8 +1574,8 @@ void Renderer3D::drawCaptures(bool appShown) {
         return;
     }
 
-    current.drawNextSky(*this);
-    current.drawNextCapture(*this);
+    current.viewCaptures.drawNextSky(*this);
+    current.viewCaptures.drawNextCapture(*this);
     current.viewPreparations.drawPreparations(*this);
     current.surfacePicks.drawPicks(*this);
 
@@ -1953,44 +1584,8 @@ void Renderer3D::drawCaptures(bool appShown) {
     current.drawImpostors(*this);
 }
 
-// The environment takes the faces in the frame after the one that drew all of them whole, so no sky lacks what still compiled or the light that was still on its way.
-void Renderer3D::State::drawNextSky(graphics::FrameSource& source) {
-    if (!skies.empty() && skies.front().drawn == ViewState3D::kSkyFaces.size()) {
-        const SkyJob sky = std::move(skies.front());
-        skies.erase(skies.begin());
-        giveSky(sky);
-        sky.done({});
-    }
-
-    if (skies.empty()) {
-        return;
-    }
-
-    try {
-        drawSkyFaces(skies.front(), source);
-    } catch (const std::invalid_argument& error) {
-        const SkyCallback done = std::move(skies.front().done);
-        skies.erase(skies.begin());
-        done(core::Failure::from(error));
-    }
-}
-
-void Renderer3D::State::drawNextCapture(graphics::FrameSource& source) {
-    if (captures.empty()) {
-        return;
-    }
-
-    try {
-        drawCapture(captures.front(), source);
-    } catch (const std::invalid_argument& error) {
-        const CaptureCallback done = std::move(captures.front().done);
-        captures.erase(captures.begin());
-        done(core::Failure::from(error));
-    }
-}
-
 bool Renderer3D::isCapturing() const noexcept {
-    return !state->captures.empty() || !state->skies.empty() || !state->viewPreparations.getPreparations().empty() || !state->surfacePicks.getPicks().empty();
+    return !state->viewCaptures.getCaptures().empty() || !state->viewCaptures.getSkies().empty() || !state->viewPreparations.getPreparations().empty() || !state->surfacePicks.getPicks().empty();
 }
 
 bool Renderer3D::isReadingShaders() const noexcept {
@@ -3690,11 +3285,11 @@ void Renderer3D::endFrame() noexcept {
                 current.lightProbeGrids.finishFace(view.probeFace->index, waited);
             }
         } else if (committed && view.skyFace && !view.waiting) {
-            current.finishSkyFace();
+            current.viewCaptures.finishSkyFace();
         } else if (committed && view.prepares) {
             current.viewPreparations.finishPreparedFrame(view);
-        } else if (committed && view.capture != 0 && !view.picks && !current.captures.empty() && !view.waiting) {
-            current.finishCaptureFrame(view);
+        } else if (committed && view.capture != 0 && !view.picks && !current.viewCaptures.getCaptures().empty() && !view.waiting) {
+            current.viewCaptures.finishCaptureFrame(view);
         }
 
         const bool flows = view.readsTime && view.world && view.world->getTimeScale() > 0.0F;
