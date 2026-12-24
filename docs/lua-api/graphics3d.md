@@ -2796,7 +2796,7 @@ fly:update(dt, {rotate = m.vec2(4, 0), move = m.vec3(0, 0, -1), fast = true})
 Takes the camera as it is as the start of the control, such as after the app placed the camera in code, so the next update goes on from there.
 
 ```lua
-camera.position = m.vec3(0, 10, 0)
+camera.position = m.vec3(0, 10, 10)
 camera:lookAt(m.vec3(0, 0, 0))
 orbit:attach()
 ```
