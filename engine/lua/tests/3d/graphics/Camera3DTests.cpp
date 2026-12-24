@@ -187,6 +187,7 @@ TEST_F(Camera3DTest, ShowsAPanoramaBackgroundForTheEyeItSeesFor) {
     fixture.runLua("image = require('haylen.graphics').newTexture(4, 4) camera = graphics3d.newCamera({clear = 'image', background = {image = image, projection = 'equirect360', layout = 'topAndBottom', rotation = 1.5}})");
     EXPECT_EQ(lua("local b = camera.background return b.projection .. ' ' .. b.layout .. ' ' .. b.rotation .. ' ' .. camera.stereoEye"), "equirect360 topAndBottom 1.5 left");
     EXPECT_EQ(lua("camera.stereoEye = 'right' camera.background = {image = image} local b = camera.background return b.projection .. ' ' .. b.layout .. ' ' .. b.rotation .. ' ' .. camera.stereoEye"), "flat mono 0.0 right");
+    EXPECT_EQ(lua("return graphics3d.newCamera({stereoEye = 'right'}).stereoEye"), "right");
     EXPECT_NE(lua("camera.background = {image = image, projection = 'equirect180', depth = image}").find("A panorama in the background of a camera takes no depth, which only a flat image of the view takes. Take the depth away, or make the background flat."), std::string::npos);
     EXPECT_NE(lua("camera.background = {rotation = 0 / 0}").find("The rotation of the background of a camera must be a finite number of radians."), std::string::npos);
     EXPECT_NE(lua("camera.background = {layout = 'overUnder'}").find("unknown value 'overUnder'"), std::string::npos);
