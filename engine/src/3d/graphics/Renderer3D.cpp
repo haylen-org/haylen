@@ -19,7 +19,6 @@
 #include <string>
 #include <string_view>
 #include <tuple>
-#include <unordered_map>
 #include <unordered_set>
 #include <utility>
 #include <vector>
@@ -87,6 +86,7 @@
 #include "3d/graphics/Substitutes3D.hpp"
 #include "3d/graphics/SurfaceBits3D.hpp"
 #include "3d/graphics/SurfaceMask3D.hpp"
+#include "3d/graphics/SurfacePipelines3D.hpp"
 #include "3d/graphics/SurfaceSlots3D.hpp"
 #include "3d/graphics/SurfaceTraits3D.hpp"
 #include "3d/graphics/SurfaceVariants3D.hpp"
@@ -182,18 +182,6 @@ struct Renderer3D::State {
         View,
         Light,
         Added,
-    };
-
-    // A pipeline of a render state that differs from the default: the key it would take with the default and the state, by which the renderer finds the key that it hands it in its place.
-    struct StateKey {
-        std::uint64_t key = 0;
-        RenderState3D state{};
-
-        friend bool operator==(const StateKey&, const StateKey&) = default;
-    };
-
-    struct StateKeyHash {
-        [[nodiscard]] std::size_t operator()(const StateKey& entry) const noexcept;
     };
 
     // The core of a tile of a capture in the pixels of its image, and the part of the image with its guard band that draws it.
@@ -879,10 +867,7 @@ struct Renderer3D::State {
     static constexpr float kEntersClouds = 1.0F;
     static constexpr float kLeavesClouds = 0.5F;
 
-    // The pipelines of the G-buffer, of the depth prepass, of the shadow maps and of the revealage live with the surface shader under keys past those of the pipelines of the views.
-    static constexpr std::uint64_t kSurfaceKey = 1ULL << 40U;
-    static constexpr std::uint64_t kPrepassKey = 1ULL << 41U;
-    static constexpr std::uint64_t kCasterKey = 1ULL << 50U;
+    // The pipelines of the revealage and of the outlines live with the surface shader under keys past those of the pipelines of the views.
     static constexpr std::uint64_t kRevealKey = 1ULL << 51U;
     static constexpr std::uint64_t kOutlineKey = 1ULL << 52U;
 
@@ -898,18 +883,8 @@ struct Renderer3D::State {
     // The pipelines of the reactive mask take the key of the revealage with a bit in the place of the state of the surfaces of a view, which no pipeline of the revealage takes, since they draw the same variants with a blend of their own.
     static constexpr std::uint64_t kReactiveKey = kRevealKey | (1ULL << 42U);
 
-    // The pipelines of the views and of the depth prepass that draw in the pass of the blended surfaces of a view that keeps the light they add, into its light and that light, take a bit of their own past those keys.
-    static constexpr std::uint64_t kAddsKey = 1ULL << 53U;
-
-    // The pipelines of a render state that differs from the default take keys of their own, which `getStateKey` hands out, with this bit and a count below it.
-    static constexpr std::uint64_t kStateKey = 1ULL << 63U;
-
     // The highest bit of `DrawItem3D::clips` of the draws of caps, which no number of `ClipOwners3D` reaches.
     static constexpr std::uint32_t kCapClips = 1U << 31U;
-
-    // The places of the count of samples and of the depth format in the key of a caster pipeline, past its caster bits, so a caster draws into the atlas and into the depth of a render target through pipelines of their own.
-    static constexpr std::uint32_t kCasterSamplesShift = 24U;
-    static constexpr std::uint32_t kCasterFormatShift = 32U;
 
     // The formats of the images of weighted transparency: half floats for the sums of the light and the alpha that each surface adds, and bytes for the revealage, the product of 1 minus the alpha of every surface.
     static constexpr gpu::Device::PixelFormat kSumsFormat = DeviceSupport3D::kSumsFormat;
@@ -917,25 +892,6 @@ struct Renderer3D::State {
 
     // The step of the turn of the noise of hashed alpha from one frame to the next, in steps of 1 over `ViewEffect3D::kNoiseFrames`, an odd number near that count times the fraction of the golden ratio. The frames of a turn thus take each of that many evenly spaced turns once, so every pixel of a view whose antialiasing gathers those frames meets every threshold of its noise once and averages into its alpha, the first frames already spread over 0 to 1, and the frames of each offset of the jitter spread too.
     static constexpr std::uint64_t kAlphaNoiseStride = 39;
-
-    // The vertex inputs of the surface program, by the attributes of meshes they read, and its inputs of the records of the instances, one row of four floats each and then the one float of the directory of a deformed instance.
-    static constexpr std::array<std::pair<MeshData3D::Semantic, std::string_view>, 6> kInputs{{{MeshData3D::Semantic::Position, "position"}, {MeshData3D::Semantic::Normal, "normal"}, {MeshData3D::Semantic::Tangent, "tangent"}, {MeshData3D::Semantic::Uv0, "uv0"}, {MeshData3D::Semantic::Uv1, "uv1"}, {MeshData3D::Semantic::Color, "color"}}};
-    static constexpr std::array<std::string_view, 8> kInstanceInputs{"haylen_instance_row0", "haylen_instance_row1", "haylen_instance_row2", "haylen_instance_tint", "haylen_previous_row0", "haylen_previous_row1", "haylen_previous_row2", "haylen_instance_custom_data"};
-    static constexpr std::string_view kLinksInput = "haylen_instance_links";
-
-    // The input of the shell of a record on the portable tier.
-    static constexpr std::string_view kShellInput = "haylen_instance_shell";
-
-    // On the modern tier the records of the instances lie in a storage buffer, and the vertex stream of the instances holds the index of the record of each, in 32 bits.
-    static constexpr std::string_view kInstanceIndexInput = "haylen_instance_index";
-
-    // The vertex buffers and attributes of a pipeline of a mesh: those of the mesh, and the stream of the records of the instances after them.
-    struct VertexInputs {
-        std::array<gpu::Device::VertexBufferLayout, gpu::Device::kMaxVertexBuffers> layouts{};
-        std::array<gpu::Device::VertexAttribute, kInputs.size() + kInstanceInputs.size() + 3> attributes{};
-        std::size_t bufferCount = 0;
-        std::size_t attributeCount = 0;
-    };
 
     // The texture slots of the textures of a lit material after its base color texture: metallic and roughness, normal, occlusion and emissive.
     static constexpr int kSurfaceTextures = 4;
@@ -1429,14 +1385,6 @@ struct Renderer3D::State {
     void prepareStereoImages(ViewState3D& view);
     static void writeStereoBlock(ViewState3D& view, const ViewState3D& second);
     void applyViewBlock(const ViewState3D& view);
-    [[nodiscard]] VertexInputs getVertexInputs(const graphics::Shader& shader, std::string_view program, const Mesh3D& mesh, bool contourNormals = false) const;
-    [[nodiscard]] gpu::Device::Pipeline getMeshPipeline(const graphics::Shader& shader, const MeshState3D& meshState, std::uint64_t bits, const Mesh3D& mesh, const ViewState3D& view);
-    [[nodiscard]] gpu::Device::Pipeline getSurfacePipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, const ViewState3D& view, bool prepass, bool adds, const RenderState3D& render);
-    [[nodiscard]] std::uint64_t getStateKey(std::uint64_t key, const RenderState3D& render);
-    [[nodiscard]] static std::uint64_t foldStencilFace(const gpu::Device::StencilFace& face) noexcept;
-    [[nodiscard]] gpu::Device::DepthStencil getDepthState(const RenderState3D& render) const noexcept;
-    [[nodiscard]] static gpu::Device::Blend getBlend(const RenderState3D& render) noexcept;
-    [[nodiscard]] static gpu::Device::ColorMask getWriteMask(Material3D::ColorWrite write) noexcept;
     [[nodiscard]] gpu::Device::Pipeline getSkyPipeline(const ViewState3D& view, SkyProgram program);
     [[nodiscard]] gpu::Device::Pipeline getBackgroundDepthPipeline(const ViewState3D& view, bool showsImage);
 
@@ -1459,7 +1407,6 @@ struct Renderer3D::State {
     void drawExposurePass(const graphics::RenderTarget& target, std::string_view program, bool layers, const gpu::Device::Bindings& bindings, std::span<const std::byte> block);
     [[nodiscard]] gpu::Device::Pipeline getExposurePipeline(std::string_view program, bool layers);
     [[nodiscard]] gpu::Device::Pipeline getResolvePipeline(gpu::Device::PixelFormat format);
-    [[nodiscard]] gpu::Device::Pipeline getCasterPipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, gpu::Device::PixelFormat format, int samples, std::string_view label);
     void drawTargetDepth(const ViewState3D& view);
     void recordTargetDepth(const ViewState3D& view, const graphics::RenderTarget& target, bool first, float nearest, float farthest);
     [[nodiscard]] TransitionImageRows getTransitionRows(const graphics::RenderTarget& image);
@@ -1483,6 +1430,7 @@ struct Renderer3D::State {
     RendererExtensions3D extensions;
     SurfaceVariants3D variants;
     DrawBinder3D binder;
+    SurfacePipelines3D pipelines;
 
     // Whether compute programs list the lights of the clusters of the views on the GPU, which the modern tier does on a device with compute, through the programs of `clusters3d`.
     bool computesClusters = false;
@@ -1609,9 +1557,6 @@ struct Renderer3D::State {
     std::vector<std::shared_ptr<ViewCells3D>> waitingCells;
     std::vector<std::uint32_t> copiesOfRecords;
 
-    // The keys handed to the pipelines of render states that differ from the default.
-    std::unordered_map<StateKey, std::uint64_t, StateKeyHash> stateKeys;
-
     // The pairs of eyes of the frame, the first eye before the second, and the shaders of surfaces that the views of two eyes met, whether each draws them.
     std::vector<std::pair<std::size_t, std::size_t>> eyePairs;
     std::vector<StereoShader> stereoShaders;
@@ -1668,7 +1613,7 @@ struct Renderer3D::State {
     bool bakeSkyWaits = false;
 };
 
-Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : shared(graphics, workers, frames, packages, settings), worldRecords(shared), extensions(shared), variants(shared), binder(shared, worldRecords), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, shared.deviceSupport.drawsMoments(), shared.deviceSupport.drawsTransmittance()), shadowCache(planner), anchors(graphics, shared.deviceSupport, shared.degradations), sceneDepths(graphics), environments(graphics, frames, packages, shared.deviceSupport.getTier(), std::min(settings.decalTextureSize, CloudLayers3D::kMaxShadowSide)), cloudVolumes(graphics, frames, packages), skyShaders(graphics), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getLayerWidth(), planner.getLayerHeight()), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles), radianceVolumes(graphics, frames, packages), impostors(graphics, frames, packages), lightmapBakes(graphics, frames, workers, packages) {
+Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : shared(graphics, workers, frames, packages, settings), worldRecords(shared), extensions(shared), variants(shared), binder(shared, worldRecords), pipelines(shared, variants, binder), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, shared.deviceSupport.drawsMoments(), shared.deviceSupport.drawsTransmittance()), shadowCache(planner), anchors(graphics, shared.deviceSupport, shared.degradations), sceneDepths(graphics), environments(graphics, frames, packages, shared.deviceSupport.getTier(), std::min(settings.decalTextureSize, CloudLayers3D::kMaxShadowSide)), cloudVolumes(graphics, frames, packages), skyShaders(graphics), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getLayerWidth(), planner.getLayerHeight()), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles), radianceVolumes(graphics, frames, packages), impostors(graphics, frames, packages), lightmapBakes(graphics, frames, workers, packages) {
     // clang-format off
     const auto refill = [this] {
         environments.refill();
@@ -3780,13 +3725,13 @@ void Renderer3D::State::answerLevels(ViewState3D& view) {
                 continue;
             }
 
-            level.waits = gpu.getPipelineState(getMeshPipeline(shader, meshState, color | mask, mesh, view)) == gpu::Device::PipelineState::Compiling || level.waits;
+            level.waits = gpu.getPipelineState(pipelines.getMeshPipeline(shader, meshState, color | mask, mesh, view)) == gpu::Device::PipelineState::Compiling || level.waits;
             if (drawsSurface) {
-                level.waits = gpu.getPipelineState(getSurfacePipeline(shader, surface | mask | surfaceBits, mesh, view, false, false, render)) == gpu::Device::PipelineState::Compiling || level.waits;
+                level.waits = gpu.getPipelineState(pipelines.getSurfacePipeline(shader, surface | mask | surfaceBits, mesh, view, false, false, render)) == gpu::Device::PipelineState::Compiling || level.waits;
             }
 
             if (drawsDepth) {
-                level.waits = gpu.getPipelineState(getSurfacePipeline(shader, surface | mask | ViewState3D::getViewBits(view), mesh, view, true, false, render)) == gpu::Device::PipelineState::Compiling || level.waits;
+                level.waits = gpu.getPipelineState(pipelines.getSurfacePipeline(shader, surface | mask | ViewState3D::getViewBits(view), mesh, view, true, false, render)) == gpu::Device::PipelineState::Compiling || level.waits;
             }
         }
 
@@ -6598,7 +6543,7 @@ void Renderer3D::State::prepareCaster(const CasterPass& pass, const DrawItem3D& 
         }
 
         const std::uint32_t bits = getCasterBits(pass, mesh, material, clips);
-        static_cast<void>(waitsForCaster(getCasterPipeline(variants.getSurfaceShader(material), bits | DrawItem3D::getDrawBits(caster, mesh), mesh, pass.format, pass.samples, pass.label), bits));
+        static_cast<void>(waitsForCaster(pipelines.getCasterPipeline(variants.getSurfaceShader(material), bits | DrawItem3D::getDrawBits(caster, mesh), mesh, pass.format, pass.samples, pass.label), bits));
     }
 }
 
@@ -6692,7 +6637,7 @@ void Renderer3D::State::drawCaster(CasterPass& pass, const DrawItem3D& caster) {
         return;
     }
 
-    const gpu::Device::Pipeline pipeline = getCasterPipeline(variants.getSurfaceShader(material), bits | DrawItem3D::getDrawBits(caster, mesh), mesh, pass.format, pass.samples, pass.label);
+    const gpu::Device::Pipeline pipeline = pipelines.getCasterPipeline(variants.getSurfaceShader(material), bits | DrawItem3D::getDrawBits(caster, mesh), mesh, pass.format, pass.samples, pass.label);
     if (pipeline != pass.applied.pipeline) {
         if (waitsForCaster(pipeline, bits)) {
             return;
@@ -7064,7 +7009,7 @@ void Renderer3D::State::drawDepthSurface(const ViewState3D& view, const DrawItem
         return;
     }
 
-    const gpu::Device::Pipeline pipeline = getSurfacePipeline(variants.getSurfaceShader(material), bits, mesh, view, prepass, adds, DrawItem3D::getDrawState(draw, material));
+    const gpu::Device::Pipeline pipeline = pipelines.getSurfacePipeline(variants.getSurfaceShader(material), bits, mesh, view, prepass, adds, DrawItem3D::getDrawState(draw, material));
     if (pipeline != applied.pipeline) {
         if (shared.waitsForPipeline(pipeline)) {
             return;
@@ -7132,7 +7077,7 @@ std::uint64_t Renderer3D::State::followMotion(const ViewState3D& view, const Dra
         return 0;
     }
 
-    const gpu::Device::Pipeline pipeline = getSurfacePipeline(shader, moving, mesh, view, false, false, RenderState3D::of(material.getOptions()));
+    const gpu::Device::Pipeline pipeline = pipelines.getSurfacePipeline(shader, moving, mesh, view, false, false, RenderState3D::of(material.getOptions()));
     return shared.device.getGpu().getPipelineState(pipeline) == gpu::Device::PipelineState::Compiling ? 0U : std::uint64_t{SurfaceBits3D::kMorphBit};
 }
 
@@ -7371,17 +7316,17 @@ void Renderer3D::State::drawMaskSurface(const ViewState3D& view, const MaskView&
 
 // The pipelines of the masks live with the surface shader, one for each set of surface bits, count of samples and use of the layers, and write the share that the surface covers, the share in sight and its style. The nearest surface wins by the depth of the mask, while a sum and the edges take every surface, the edges with the highest of what the lines over a pixel write, so a line in sight covers a hidden one.
 gpu::Device::Pipeline Renderer3D::State::getOutlinePipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, int samples, MaskInk3D::Layers layers, const RenderState3D& render) {
-    const std::uint64_t key = getStateKey(kOutlineKey | bits | (static_cast<std::uint64_t>(samples) << 23U) | (static_cast<std::uint64_t>(layers) << kMaskLayersShift), render);
+    const std::uint64_t key = pipelines.getStateKey(kOutlineKey | bits | (static_cast<std::uint64_t>(samples) << 23U) | (static_cast<std::uint64_t>(layers) << kMaskLayersShift), render);
     if (const gpu::Device::Pipeline found = shader.findPipeline(key); shared.pipelineWaits.serves(found)) {
         return found;
     }
 
     const std::string name = variants.getVariant(shader, bits & ~SurfaceBits3D::kLayoutBits, SurfaceVariants3D::Pass::Outline);
     const graphics::Shader::Program& program = shader.getProgram(shared.device, name, (bits & SurfaceBits3D::kStereoBit) != 0 ? gpu::Device::kMultiviewViews : 1);
-    const VertexInputs inputs = getVertexInputs(shader, name, mesh);
+    const SurfacePipelines3D::VertexInputs inputs = pipelines.getVertexInputs(shader, name, mesh);
     gpu::Device::ColorTarget color{.format = SurfaceMask3D::kFormat};
     color.writeMask = render.marks ? gpu::Device::ColorMask::None : gpu::Device::ColorMask::All;
-    gpu::Device::DepthStencil depthStencil = getDepthState(render);
+    gpu::Device::DepthStencil depthStencil = pipelines.getDepthState(render);
     depthStencil.depthWrite = !render.marks;
     const bool lines = layers == MaskInk3D::Layers::Edges;
     if (layers != MaskInk3D::Layers::Nearest) {
@@ -8872,14 +8817,14 @@ void Renderer3D::State::drawRevealage(const ViewState3D& view, const DrawItem3D&
 gpu::Device::Pipeline Renderer3D::State::getRevealPipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, const ViewState3D& view, Revealed revealed) {
     const bool reactive = revealed == Revealed::Reactive;
     const int samples = reactive ? 1 : view.samples;
-    const std::uint64_t key = getStateKey((reactive ? kReactiveKey : kRevealKey) | bits | (static_cast<std::uint64_t>(samples) << 21U), DrawItem3D::getViewState(view, {}));
+    const std::uint64_t key = pipelines.getStateKey((reactive ? kReactiveKey : kRevealKey) | bits | (static_cast<std::uint64_t>(samples) << 21U), DrawItem3D::getViewState(view, {}));
     if (const gpu::Device::Pipeline found = shader.findPipeline(key); shared.pipelineWaits.serves(found)) {
         return found;
     }
 
     const std::string name = variants.getVariant(shader, bits, SurfaceVariants3D::Pass::Reveal);
     const graphics::Shader::Program& program = shader.getProgram(shared.device, name, ViewState3D::getViews(view));
-    const VertexInputs inputs = getVertexInputs(shader, name, mesh);
+    const SurfacePipelines3D::VertexInputs inputs = pipelines.getVertexInputs(shader, name, mesh);
     using Factor = gpu::Device::BlendFactor;
     const Factor source = reactive ? Factor::One : Factor::Zero;
     const gpu::Device::ColorTarget color{.format = kRevealageFormat, .blend = {.enabled = true, .sourceColor = source, .destinationColor = Factor::OneMinusSourceColor, .sourceAlpha = source, .destinationAlpha = Factor::OneMinusSourceAlpha}};
@@ -9001,7 +8946,7 @@ void Renderer3D::State::drawSurface(const ViewState3D& view, const DrawItem3D& d
     const std::uint64_t bits = variants.getColorBits(view, draw, mesh, material, meshState.adds);
 
     // The blocks of the view and the material and the bindings go again with every pipeline, since a device may lose them with the pipeline before.
-    const gpu::Device::Pipeline pipeline = getMeshPipeline(variants.getSurfaceShader(material), meshState, bits, mesh, view);
+    const gpu::Device::Pipeline pipeline = pipelines.getMeshPipeline(variants.getSurfaceShader(material), meshState, bits, mesh, view);
     if (pipeline != applied.pipeline) {
         if (shared.waitsForPipeline(pipeline)) {
             return;
@@ -9134,361 +9079,6 @@ void Renderer3D::State::drawSurface(const ViewState3D& view, const DrawItem3D& d
     }
 
     binder.drawRange(shared.getStream(view), draw, *range, copies, joins);
-}
-
-// The vertex buffers of a mesh and the attributes of a program that read them, and after them the stream of the records of the instances, which steps once for each instance, as the pipeline of a draw of the mesh takes them.
-Renderer3D::State::VertexInputs Renderer3D::State::getVertexInputs(const graphics::Shader& shader, std::string_view program, const Mesh3D& mesh, bool contourNormals) const {
-    VertexInputs inputs;
-    const std::span<const int> strides = mesh.getStrides();
-    for (std::size_t buffer = 0; buffer < strides.size(); ++buffer) {
-        inputs.layouts[buffer] = {.stride = strides[buffer]};
-    }
-
-    // The normals of a contour take the place of those of its mesh, in the buffer after its own.
-    std::size_t records = strides.size();
-    if (contourNormals) {
-        inputs.layouts[records] = {.stride = Mesh3D::kContourNormalStride};
-        inputs.attributes[inputs.attributeCount++] = {.location = shader.findAttribute(shared.device, program, "normal").value(), .buffer = static_cast<int>(records), .offset = 0, .format = Mesh3D::kContourNormalFormat};
-        ++records;
-    }
-
-    // A shader that takes the feature reads the barycentric coordinates from the buffer of their own, which `bindMesh` binds for every draw of its materials, so a program that reads them takes the feature.
-    const std::vector<std::string_view> features = shader.getFeatures();
-    const std::optional<int> barycentric = shader.findAttribute(shared.device, program, Material3D::kBarycentricFeature);
-    if (std::ranges::find(features, Material3D::kBarycentricFeature) != features.end()) {
-        inputs.layouts[records] = {.stride = Mesh3D::kBarycentricStride};
-        if (barycentric) {
-            inputs.attributes[inputs.attributeCount++] = {.location = *barycentric, .buffer = static_cast<int>(records), .offset = 0, .format = Mesh3D::kBarycentricFormat};
-        }
-
-        ++records;
-    } else if (barycentric) {
-        throw std::invalid_argument(std::format("The shader \"{}\" reads the attribute \"barycentric\" without the feature that binds it. Write \"(barycentric)\" in each of its \"@variants\" lines.", shader.getName()));
-    }
-
-    // A raw shader reads the attributes it declares, which the mesh has to give, while a surface reads the second texture coordinates of a mesh without them from its first ones.
-    const bool sharesCoordinates = !mesh.has(MeshData3D::Semantic::Uv1) && SurfaceVariants3D::getProgram(shader) == Material3D::kSurfaceProgram;
-    for (const auto& [semantic, name] : kInputs) {
-        const bool borrowed = semantic == MeshData3D::Semantic::Uv1 && sharesCoordinates;
-        const bool replaced = semantic == MeshData3D::Semantic::Normal && contourNormals;
-        if (!mesh.has(semantic) && !borrowed && !replaced && shader.findAttribute(shared.device, program, name).has_value()) {
-            throw std::invalid_argument(std::format("The shader \"{}\" reads the attribute \"{}\", which the mesh lacks. Read only the attributes that the mesh has, or give the mesh that attribute.", shader.getName(), name));
-        }
-    }
-
-    for (const Mesh3D::Attribute& attribute : mesh.getAttributes()) {
-        const auto input = std::ranges::find(kInputs, attribute.semantic, &std::pair<MeshData3D::Semantic, std::string_view>::first);
-        if (input == kInputs.end() || (attribute.semantic == MeshData3D::Semantic::Normal && contourNormals)) {
-            continue;
-        }
-
-        if (const std::optional<int> location = shader.findAttribute(shared.device, program, input->second)) {
-            inputs.attributes[inputs.attributeCount++] = {.location = *location, .buffer = attribute.buffer, .offset = attribute.offset, .format = attribute.format};
-        }
-
-        const std::optional<int> second = attribute.semantic == MeshData3D::Semantic::Uv0 && sharesCoordinates ? shader.findAttribute(shared.device, program, "uv1") : std::nullopt;
-        if (second) {
-            inputs.attributes[inputs.attributeCount++] = {.location = *second, .buffer = attribute.buffer, .offset = attribute.offset, .format = attribute.format};
-        }
-    }
-
-    const auto recordsBuffer = static_cast<int>(records);
-    inputs.bufferCount = records + 1;
-    if (shared.deviceSupport.getTier() == Tier3D::Modern) {
-        inputs.layouts[records] = {.stride = static_cast<int>(RecordStream3D::kInstanceIndexSize), .perInstance = true};
-        if (const std::optional<int> location = shader.findAttribute(shared.device, program, kInstanceIndexInput)) {
-            inputs.attributes[inputs.attributeCount++] = {.location = *location, .buffer = recordsBuffer, .offset = 0, .format = gpu::Device::VertexFormat::UInt};
-        }
-
-        return inputs;
-    }
-
-    const bool shells = std::ranges::find(features, Material3D::kShellsFeature) != features.end();
-    inputs.layouts[records] = {.stride = static_cast<int>(shells ? sizeof(RecordStream3D::ShellRecord) : kInstanceRecordSize), .perInstance = true};
-    for (std::size_t row = 0; row < kInstanceInputs.size(); ++row) {
-        if (const std::optional<int> location = shader.findAttribute(shared.device, program, kInstanceInputs[row])) {
-            inputs.attributes[inputs.attributeCount++] = {.location = *location, .buffer = recordsBuffer, .offset = static_cast<int>(row * 16), .format = gpu::Device::VertexFormat::Float4};
-        }
-    }
-
-    if (const std::optional<int> location = shader.findAttribute(shared.device, program, kLinksInput)) {
-        inputs.attributes[inputs.attributeCount++] = {.location = *location, .buffer = recordsBuffer, .offset = static_cast<int>(kInstanceInputs.size() * 16), .format = gpu::Device::VertexFormat::Float4};
-    }
-
-    if (const std::optional<int> location = shader.findAttribute(shared.device, program, kShellInput)) {
-        inputs.attributes[inputs.attributeCount++] = {.location = *location, .buffer = recordsBuffer, .offset = static_cast<int>(kInstanceRecordSize), .format = gpu::Device::VertexFormat::Float};
-    }
-
-    return inputs;
-}
-
-// The pipelines of the views live with the surface shader, one for each state, set of pipeline bits, count of samples and format, since the bits name the layout of the vertices that the attributes of a mesh give.
-gpu::Device::Pipeline Renderer3D::State::getMeshPipeline(const graphics::Shader& shader, const MeshState3D& meshState, std::uint64_t bits, const Mesh3D& mesh, const ViewState3D& view) {
-    const int samples = view.samples;
-    const gpu::Device::PixelFormat format = meshState.alpha == MeshState3D::AlphaDraw::Weighted ? kSumsFormat : view.format;
-    const std::uint64_t stateBits = static_cast<std::uint64_t>(meshState.faces) | (meshState.writesDepth ? 1ULL << 2U : 0U) | (static_cast<std::uint64_t>(meshState.depthTest) << 3U) | (static_cast<std::uint64_t>(meshState.alpha) << 5U);
-    RenderState3D render = DrawItem3D::getViewState(view, meshState.render);
-    render.coarse = ViewState3D::shadesCoarsely(view, meshState, bits);
-    const std::uint64_t key = getStateKey(bits | (static_cast<std::uint64_t>(samples) << 21U) | (static_cast<std::uint64_t>(format) << 32U) | (stateBits << 42U) | (meshState.adds ? kAddsKey : 0U), render);
-    if (const gpu::Device::Pipeline found = shader.findPipeline(key); shared.pipelineWaits.serves(found)) {
-        return found;
-    }
-
-    const std::string name = variants.getVariant(shader, bits & SurfaceBits3D::kMeshVariantBits, meshState.adds ? SurfaceVariants3D::Pass::Additive : SurfaceVariants3D::Pass::View);
-    const graphics::Shader::Program& program = shader.getProgram(shared.device, name, (bits & SurfaceBits3D::kStereoBit) != 0 ? gpu::Device::kMultiviewViews : 1);
-    const VertexInputs inputs = getVertexInputs(shader, name, mesh, (bits & SurfaceBits3D::kContourNormalsBit) != 0);
-
-    // A blended surface draws premultiplied over what lies behind it, or adds its weighted light and alpha to the sums of weighted transparency. A masked surface with several samples writes its color to the samples that its alpha covers, which the device picks by the alpha, and the alpha of those samples takes it over what they held. The light that a blended surface adds takes the same blending in the second color of a pass that keeps it, so a device without blending of its own for each color draws it too.
-    using Factor = gpu::Device::BlendFactor;
-    std::array<gpu::Device::ColorTarget, 2> colors{};
-    gpu::Device::ColorTarget& color = colors[0];
-    color.format = format;
-    if (meshState.alpha == MeshState3D::AlphaDraw::Blend) {
-        color.blend = getBlend(render);
-    } else if (meshState.alpha == MeshState3D::AlphaDraw::Coverage) {
-        color.blend = {.enabled = true, .sourceColor = Factor::One, .destinationColor = Factor::Zero, .sourceAlpha = Factor::One, .destinationAlpha = Factor::OneMinusSourceAlpha};
-    } else if (meshState.alpha == MeshState3D::AlphaDraw::Weighted) {
-        color.blend = {.enabled = true, .sourceColor = Factor::One, .destinationColor = Factor::One, .sourceAlpha = Factor::One, .destinationAlpha = Factor::One};
-    }
-
-    if (meshState.alpha != MeshState3D::AlphaDraw::Weighted) {
-        color.writeMask = render.marks ? gpu::Device::ColorMask::None : getWriteMask(render.colorWrite);
-    }
-
-    colors[1] = color;
-    using Compare = gpu::Device::CompareFunction;
-    gpu::Device::DepthStencil depthStencil = getDepthState(render);
-    depthStencil.depthWrite = meshState.writesDepth;
-    if (meshState.depthTest == MeshState3D::DepthTest::Always) {
-        depthStencil.depthCompare = Compare::Always;
-    } else if (meshState.depthTest == MeshState3D::DepthTest::Equal) {
-        depthStencil.depthCompare = shared.depth.reversedDepth ? Compare::GreaterEqual : Compare::LessEqual;
-    } else if (meshState.depthTest == MeshState3D::DepthTest::Exact) {
-        depthStencil.depthCompare = Compare::Equal;
-    }
-
-    constexpr std::array<gpu::Device::CullMode, 3> kCullModes{gpu::Device::CullMode::None, gpu::Device::CullMode::Back, gpu::Device::CullMode::Front};
-    graphics::GpuObject<gpu::Device::Pipeline> made = shared.device.makePipeline({
-        .program = program.program.get(),
-        .buffers = std::span(inputs.layouts.data(), inputs.bufferCount),
-        .attributes = std::span(inputs.attributes.data(), inputs.attributeCount),
-        .indexType = mesh.getIndexType(),
-        .colors = std::span(colors.data(), meshState.adds ? 2 : 1),
-        .depthStencil = depthStencil,
-        .cullMode = kCullModes[static_cast<std::size_t>(meshState.faces)],
-        .frontFace = DrawItem3D::getFrontFace(bits),
-        .sampleCount = samples,
-        .alphaToCoverage = meshState.alpha == MeshState3D::AlphaDraw::Coverage,
-        .coarseShading = render.coarse,
-        .compileQueue = shared.pipelineWaits.getQueue(),
-        .label = "haylen-mesh3d",
-    });
-    return binder.keepPipeline(shader, key, program, std::move(made));
-}
-
-// A pipeline of a render state that differs from the default takes a key that the renderer hands out once for each key and state, past every other key of the pipelines of a shader, so the shaders keep their pipelines under keys of one number.
-std::uint64_t Renderer3D::State::getStateKey(std::uint64_t key, const RenderState3D& render) {
-    if (render.isDefault()) {
-        return key;
-    }
-
-    const auto [found, made] = stateKeys.try_emplace(StateKey{.key = key, .state = render}, kStateKey | stateKeys.size());
-    return found->second;
-}
-
-std::size_t Renderer3D::State::StateKeyHash::operator()(const StateKey& entry) const noexcept {
-    const RenderState3D& render = entry.state;
-    const Material3D::BlendEquation& equation = render.equation;
-    std::uint64_t digest = ViewState3D::fold(entry.key, static_cast<std::uint64_t>(render.blend) | (static_cast<std::uint64_t>(render.depthTest) << 8U) | (static_cast<std::uint64_t>(getWriteMask(render.colorWrite)) << 16U) | (render.stencilDepth ? 1ULL << 24U : 0U) | (render.coarse ? 1ULL << 25U : 0U) | (render.marks ? 1ULL << 26U : 0U));
-    digest = ViewState3D::fold(digest, static_cast<std::uint64_t>(equation.colorOperation) | (static_cast<std::uint64_t>(equation.sourceColor) << 8U) | (static_cast<std::uint64_t>(equation.destinationColor) << 16U) | (static_cast<std::uint64_t>(equation.alphaOperation) << 24U) | (static_cast<std::uint64_t>(equation.sourceAlpha) << 32U) | (static_cast<std::uint64_t>(equation.destinationAlpha) << 40U));
-    digest = ViewState3D::fold(ViewState3D::fold(digest, std::bit_cast<std::uint32_t>(render.depthBias)), std::bit_cast<std::uint32_t>(render.depthBiasSlope));
-    if (render.stencil) {
-        const Material3D::Stencil& stencil = *render.stencil;
-        digest = ViewState3D::fold(digest, foldStencilFace(stencil.front) | (static_cast<std::uint64_t>(stencil.readMask) << 16U) | (static_cast<std::uint64_t>(stencil.writeMask) << 24U) | (1ULL << 32U));
-        digest = stencil.back ? ViewState3D::fold(digest, foldStencilFace(*stencil.back)) : digest;
-    }
-
-    return static_cast<std::size_t>(digest);
-}
-
-// The test and the operations of a face as one number, of three bits each.
-std::uint64_t Renderer3D::State::foldStencilFace(const gpu::Device::StencilFace& face) noexcept {
-    return static_cast<std::uint64_t>(face.compare) | (static_cast<std::uint64_t>(face.fail) << 3U) | (static_cast<std::uint64_t>(face.depthFail) << 6U) | (static_cast<std::uint64_t>(face.pass) << 9U);
-}
-
-// The test of depth of a material compares the nearness that it names, which the reversed depth of a device turns around, and its bias moves the surface toward the camera, which raises a reversed depth and lowers a plain one. Its stencil goes as the material gives it, with the back faces as the front ones unless they have their own.
-gpu::Device::DepthStencil Renderer3D::State::getDepthState(const RenderState3D& render) const noexcept {
-    using Compare = gpu::Device::CompareFunction;
-    using Test = Material3D::DepthTest;
-    const bool reversed = shared.depth.reversedDepth;
-    Compare compare = Compare::Always;
-    switch (render.depthTest) {
-    case Test::Nearer:
-        compare = reversed ? Compare::Greater : Compare::Less;
-        break;
-    case Test::NearerOrEqual:
-        compare = reversed ? Compare::GreaterEqual : Compare::LessEqual;
-        break;
-    case Test::Equal:
-        compare = Compare::Equal;
-        break;
-    case Test::Farther:
-        compare = reversed ? Compare::Less : Compare::Greater;
-        break;
-    case Test::FartherOrEqual:
-        compare = reversed ? Compare::LessEqual : Compare::GreaterEqual;
-        break;
-    case Test::NotEqual:
-        compare = Compare::NotEqual;
-        break;
-    case Test::Always:
-        compare = Compare::Always;
-        break;
-    case Test::Never:
-        compare = Compare::Never;
-        break;
-    }
-
-    const float toward = reversed ? 1.0F : -1.0F;
-    gpu::Device::DepthStencil depthStencil{.format = render.stencilDepth ? shared.deviceSupport.getStencilDepthFormat() : shared.deviceSupport.getDepthFormat(), .depthCompare = compare, .depthBias = render.depthBias * toward, .depthBiasSlope = render.depthBiasSlope * toward};
-    if (render.stencil) {
-        const Material3D::Stencil& stencil = *render.stencil;
-        depthStencil.stencilEnabled = true;
-        depthStencil.stencilFront = stencil.front;
-        depthStencil.stencilBack = stencil.back.value_or(stencil.front);
-        depthStencil.stencilReadMask = stencil.readMask;
-        depthStencil.stencilWriteMask = stencil.writeMask;
-    }
-
-    return depthStencil;
-}
-
-// A blended surface hands the blend its light multiplied by its alpha. Over it keeps what its alpha leaves of what lies behind, added and taken away it leaves the alpha behind as it is, multiplied it scales what lies behind by its color where its alpha covers it, and premultiplied it blends as over, since its light already carries its alpha.
-gpu::Device::Blend Renderer3D::State::getBlend(const RenderState3D& render) noexcept {
-    using Factor = gpu::Device::BlendFactor;
-    using Operation = gpu::Device::BlendOperation;
-    switch (render.blend) {
-    case Material3D::Blend::Normal:
-    case Material3D::Blend::Premultiplied:
-        break;
-    case Material3D::Blend::Additive:
-        return {.enabled = true, .sourceColor = Factor::One, .destinationColor = Factor::One, .sourceAlpha = Factor::Zero, .destinationAlpha = Factor::One};
-    case Material3D::Blend::Subtractive:
-        return {.enabled = true, .sourceColor = Factor::One, .destinationColor = Factor::One, .colorOperation = Operation::ReverseSubtract, .sourceAlpha = Factor::Zero, .destinationAlpha = Factor::One};
-    case Material3D::Blend::Multiply:
-        return {.enabled = true, .sourceColor = Factor::DestinationColor, .destinationColor = Factor::OneMinusSourceAlpha, .sourceAlpha = Factor::Zero, .destinationAlpha = Factor::One};
-    case Material3D::Blend::Custom: {
-        const Material3D::BlendEquation& equation = render.equation;
-        return {.enabled = true, .sourceColor = equation.sourceColor, .destinationColor = equation.destinationColor, .colorOperation = equation.colorOperation, .sourceAlpha = equation.sourceAlpha, .destinationAlpha = equation.destinationAlpha, .alphaOperation = equation.alphaOperation};
-    }
-    }
-
-    return {.enabled = true, .sourceColor = Factor::One, .destinationColor = Factor::OneMinusSourceAlpha, .sourceAlpha = Factor::One, .destinationAlpha = Factor::OneMinusSourceAlpha};
-}
-
-gpu::Device::ColorMask Renderer3D::State::getWriteMask(Material3D::ColorWrite write) noexcept {
-    using Mask = gpu::Device::ColorMask;
-    const unsigned bits = (write.red ? static_cast<unsigned>(Mask::Red) : 0U) | (write.green ? static_cast<unsigned>(Mask::Green) : 0U) | (write.blue ? static_cast<unsigned>(Mask::Blue) : 0U) | (write.alpha ? static_cast<unsigned>(Mask::Alpha) : 0U);
-    return static_cast<Mask>(bits);
-}
-
-// The pipelines of the G-buffer live with the surface shader, one for each set of surface bits, and draw the folded normal and the roughness with depth, one sample each, and the motion into a second image where the bits ask for it. Those of the depth prepass of a view draw depth alone into the samples and the format of the view, one for each set of surface bits, samples and format.
-gpu::Device::Pipeline Renderer3D::State::getSurfacePipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, const ViewState3D& view, bool prepass, bool adds, const RenderState3D& render) {
-    // The depth passes take the test and the bias of the depth of the material and its stencil, so the depth they write is the one that its color pass tests, and none of its blending or channels. The stencil of the view changes only where the color of the surface draws, so the depth that comes first leaves it.
-    RenderState3D depthState = DrawItem3D::getViewState(view, {.depthTest = render.depthTest, .depthBias = render.depthBias, .depthBiasSlope = render.depthBiasSlope, .stencil = render.stencil, .marks = render.marks});
-    if (prepass && depthState.stencil) {
-        depthState.stencil->writeMask = 0;
-    }
-
-    const std::uint64_t plain = prepass ? kPrepassKey | bits | (static_cast<std::uint64_t>(view.samples) << 23U) | (static_cast<std::uint64_t>(view.format) << 32U) | (adds ? kAddsKey : 0U) : kSurfaceKey | bits;
-    const std::uint64_t key = getStateKey(plain, depthState);
-    if (const gpu::Device::Pipeline found = shader.findPipeline(key); shared.pipelineWaits.serves(found)) {
-        return found;
-    }
-
-    const std::string name = variants.getVariant(shader, bits & ~(SurfaceBits3D::kLayoutBits | SurfaceBits3D::kContourNormalsBit), SurfaceVariants3D::Pass::Surfaces);
-    const graphics::Shader::Program& program = shader.getProgram(shared.device, name, (bits & SurfaceBits3D::kStereoBit) != 0 ? gpu::Device::kMultiviewViews : 1);
-    const VertexInputs inputs = getVertexInputs(shader, name, mesh, (bits & SurfaceBits3D::kContourNormalsBit) != 0);
-    std::array<gpu::Device::ColorTarget, 2> colors{{{.format = ViewEffect3D::kNormalsFormat}, {.format = ViewEffect3D::kMotionFormat}}};
-    std::size_t count = (bits & SurfaceBits3D::kMotionBit) != 0 ? 2 : 1;
-    if (prepass) {
-        colors[0] = {.format = view.format, .writeMask = gpu::Device::ColorMask::None};
-        colors[1] = colors[0];
-        count = adds ? 2 : 1;
-    } else if (render.marks) {
-        colors[0].writeMask = gpu::Device::ColorMask::None;
-        colors[1].writeMask = gpu::Device::ColorMask::None;
-    }
-
-    const bool doubleSided = render.marks || ((bits >> 8U) & 1U) != 0;
-    gpu::Device::DepthStencil depthStencil = getDepthState(depthState);
-    depthStencil.depthWrite = !render.marks;
-    graphics::GpuObject<gpu::Device::Pipeline> made = shared.device.makePipeline({
-        .program = program.program.get(),
-        .buffers = std::span(inputs.layouts.data(), inputs.bufferCount),
-        .attributes = std::span(inputs.attributes.data(), inputs.attributeCount),
-        .indexType = mesh.getIndexType(),
-        .colors = std::span(colors.data(), count),
-        .depthStencil = depthStencil,
-        .cullMode = doubleSided ? gpu::Device::CullMode::None : gpu::Device::CullMode::Back,
-        .frontFace = DrawItem3D::getFrontFace(bits),
-        .sampleCount = prepass ? view.samples : 1,
-        .compileQueue = shared.pipelineWaits.getQueue(),
-        .label = prepass ? "haylen-prepass3d" : "haylen-gbuffer3d",
-    });
-    return binder.keepPipeline(shader, key, program, std::move(made));
-}
-
-// The pipelines of the casters live with the surface shader, one for each set of caster bits, format and count of samples, and draw depth, into the atlas of the shadows or the depth of a render target, with the half floats of the moments for a caster of a variance filter, or the light that a transparent caster lets through into the transmittance map, which multiplies the colors there and keeps the nearest depth in the alpha, without a depth of its own.
-gpu::Device::Pipeline Renderer3D::State::getCasterPipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, gpu::Device::PixelFormat format, int samples, std::string_view label) {
-    const std::uint64_t key = kCasterKey | bits | (static_cast<std::uint64_t>(samples) << kCasterSamplesShift) | (static_cast<std::uint64_t>(format) << kCasterFormatShift);
-    if (const gpu::Device::Pipeline found = shader.findPipeline(key); shared.pipelineWaits.serves(found)) {
-        return found;
-    }
-
-    // A surface shader whose caster variants take no bent positions bends its skinned and morphed casters itself, under the same key.
-    auto variantBits = static_cast<std::uint32_t>(bits & ~SurfaceBits3D::kMirroredBit);
-    const std::vector<std::string_view> declared = shader.getFeatures();
-    if (std::ranges::find(declared, SurfaceVariants3D::kPreskinnedFeature) == declared.end()) {
-        variantBits &= ~ShadowPlanner3D::kPreskinnedBit;
-    }
-
-    const std::string name = variants.getVariant(shader, SurfaceVariants3D::getCasterVariant(variantBits), SurfaceVariants3D::Pass::Caster);
-    const graphics::Shader::Program& program = shader.getProgram(shared.device, name, (bits & ShadowPlanner3D::kStereoBit) != 0 ? gpu::Device::kMultiviewViews : 1);
-    const VertexInputs inputs = getVertexInputs(shader, name, mesh);
-    const bool doubleSided = (bits & ShadowPlanner3D::kDoubleSidedBit) != 0;
-    const bool backFaces = (bits & ShadowPlanner3D::kBackFacesBit) != 0;
-    const bool moments = (bits & ShadowPlanner3D::kMomentsBit) != 0;
-    const bool transmittance = (bits & ShadowPlanner3D::kTransmittanceBit) != 0;
-    const bool planar = (bits & ShadowPlanner3D::kPlanarBit) != 0;
-    gpu::Device::DepthStencil depthStencil{.format = format, .depthCompare = shared.depth.reversedDepth ? gpu::Device::CompareFunction::Greater : gpu::Device::CompareFunction::Less, .depthWrite = true};
-    gpu::Device::ColorTarget color{.format = kMomentsFormat};
-    if (transmittance) {
-        const gpu::Device::BlendOperation nearest = shared.depth.reversedDepth ? gpu::Device::BlendOperation::Maximum : gpu::Device::BlendOperation::Minimum;
-        depthStencil = {};
-        color = {.format = kTransmittanceFormat, .blend = {.enabled = true, .sourceColor = gpu::Device::BlendFactor::DestinationColor, .destinationColor = gpu::Device::BlendFactor::Zero, .sourceAlpha = gpu::Device::BlendFactor::One, .destinationAlpha = gpu::Device::BlendFactor::One, .alphaOperation = nearest}};
-    }
-
-    // A caster flattened onto a plane marks the stencil of the view wherever it lands, whatever lies in front of it, and a flattened face may turn either way.
-    if (planar) {
-        const gpu::Device::StencilFace marks{.pass = gpu::Device::StencilOperation::IncrementClamp};
-        depthStencil = {.format = format, .depthCompare = gpu::Device::CompareFunction::Always, .stencilEnabled = true, .stencilFront = marks, .stencilBack = marks};
-    }
-
-    graphics::GpuObject<gpu::Device::Pipeline> made = shared.device.makePipeline({
-        .program = program.program.get(),
-        .buffers = std::span(inputs.layouts.data(), inputs.bufferCount),
-        .attributes = std::span(inputs.attributes.data(), inputs.attributeCount),
-        .indexType = mesh.getIndexType(),
-        .colors = moments || transmittance ? std::span(&color, 1) : std::span<const gpu::Device::ColorTarget>{},
-        .depthStencil = depthStencil,
-        .cullMode = doubleSided || planar ? gpu::Device::CullMode::None : (backFaces ? gpu::Device::CullMode::Front : gpu::Device::CullMode::Back),
-        .frontFace = DrawItem3D::getFrontFace(bits),
-        .sampleCount = samples,
-        .compileQueue = shared.pipelineWaits.getQueue(),
-        .label = label,
-    });
-    return binder.keepPipeline(shader, key, program, std::move(made));
 }
 
 void Renderer3D::State::loadSkyShader() {
@@ -11749,7 +11339,7 @@ std::uint64_t Renderer3D::State::followSignature(const RenderWorld3D::Instances&
 std::uint64_t Renderer3D::State::getSignature(const Mesh3D& mesh, const Material3D& material) {
     const Material3D::Options& options = material.getOptions();
     const graphics::Shader& shader = variants.getSurfaceShader(material);
-    core::Fnv1a<std::uint64_t> signature(getStateKey(SurfaceVariants3D::getPipelineBits(mesh, material, true, Material3D::isTransmissive(options)), RenderState3D::of(options)));
+    core::Fnv1a<std::uint64_t> signature(pipelines.getStateKey(SurfaceVariants3D::getPipelineBits(mesh, material, true, Material3D::isTransmissive(options)), RenderState3D::of(options)));
     signature.mix(shader.getName());
     for (const std::uint64_t part : {static_cast<std::uint64_t>(shader.getVersion()), static_cast<std::uint64_t>(options.alphaMode), static_cast<std::uint64_t>(options.model), static_cast<std::uint64_t>(planner.getCast(material)), std::uint64_t{ShadowPlanner3D::getCasterBits(mesh, material, true, false)}, std::uint64_t{ShadowPlanner3D::getCasterBits(mesh, material, true, true)}}) {
         signature.mix(part);

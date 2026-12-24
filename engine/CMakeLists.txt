@@ -2147,6 +2147,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/SurfaceMask3D.cpp
     src/3d/graphics/SunShift3D.cpp
     src/3d/graphics/SurfaceNeeds3D.cpp
+    src/3d/graphics/SurfacePipelines3D.cpp
     src/3d/graphics/SurfaceVariants3D.cpp
     src/3d/graphics/SvgExport3D.cpp
     src/3d/graphics/SvgExporter3D.cpp
