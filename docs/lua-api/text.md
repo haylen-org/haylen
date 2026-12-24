@@ -311,7 +311,7 @@ Marks the current step as saved, which `saved` reports.
 
 ### buffer:beginGroup()
 
-Joins every edit until the matching `buffer:endGroup` into one step of undo, such as the edits of one command that changes several places. Groups nest, and the inner ones join the outermost one.
+Joins every edit until the matching `buffer:endGroup` into one step of undo, such as the edits of one command that changes several places. Groups nest, and the inner ones join the outermost one. An undo or a redo inside a group ends its step, and the edits after it make another.
 
 ### buffer:endGroup()
 

@@ -62,6 +62,27 @@ TEST_F(BufferTest, EndsStepsAtMovesKindsAndGroups) {
     EXPECT_THROW(buffer.getHistory().endGroup(), std::logic_error);
 }
 
+// An undo inside a group takes back what the group did so far, so the edits after it make a step of their own and never join the step before the group. A text that is replaced inside a group leaves the group open for its end.
+TEST_F(BufferTest, KeepsTheStepBeforeAGroupThatUndoes) {
+    buffer.replace(5, 5, "!");
+    buffer.getHistory().beginGroup();
+    buffer.replace(0, 0, "a");
+    ASSERT_TRUE(buffer.undo());
+    buffer.replace(0, 0, "b");
+    buffer.replace(0, 0, "c");
+    buffer.getHistory().endGroup();
+    ASSERT_TRUE(buffer.undo());
+    EXPECT_EQ(buffer.getDocument().getText(), "hello!");
+
+    buffer.getHistory().beginGroup();
+    buffer.reset(Document("new"));
+    buffer.replace(0, 0, "a");
+    buffer.replace(0, 0, "b");
+    EXPECT_NO_THROW(buffer.getHistory().endGroup());
+    ASSERT_TRUE(buffer.undo());
+    EXPECT_EQ(buffer.getDocument().getText(), "new");
+}
+
 // The history keeps the last groups up to its limit, and the saved revision comes back through undo and redo.
 TEST_F(BufferTest, KeepsTheLimitAndTheSavedRevision) {
     for (int step = 0; step < 5; ++step) {

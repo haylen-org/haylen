@@ -31,7 +31,7 @@ class History final {
     [[nodiscard]] std::optional<Transaction> undo(const Document& current);
     [[nodiscard]] std::optional<Transaction> redo(const Document& current);
 
-    // Joins every edit until the matching end into one group, and lets nested groups join the outermost one.
+    // Joins every edit until the matching end into one group, and lets nested groups join the outermost one. An undo or a redo inside the group ends the step, and the edits after it make another.
     void beginGroup();
     void endGroup();
 
@@ -51,6 +51,7 @@ class History final {
     [[nodiscard]] std::uint64_t getRevision() const noexcept;
     [[nodiscard]] bool hasRevision(std::uint64_t revision) const noexcept;
 
+    // Forgets every step. A group that is open stays open until its end, whose edits from here on make a step of their own.
     void clear() noexcept;
 
   private:
@@ -64,6 +65,7 @@ class History final {
         std::uint64_t revision = 0;
     };
 
+    void startOver() noexcept;
     [[nodiscard]] bool joinsLast(const Transaction& transaction) const noexcept;
 
     Options options;

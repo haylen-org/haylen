@@ -51,7 +51,7 @@ std::optional<Transaction> History::undo(const Document& current) {
     Transaction taken{.changes = entry.changes, .selectionBefore = entry.selectionAfter, .selectionAfter = entry.selectionBefore, .kind = Transaction::Kind::Command, .time = entry.time};
     entry.changes = entry.changes.invert(current);
     redone.push_back(std::move(entry));
-    breakGroup();
+    startOver();
     return taken;
 }
 
@@ -65,7 +65,7 @@ std::optional<Transaction> History::redo(const Document& current) {
     Transaction taken{.changes = entry.changes, .selectionBefore = entry.selectionBefore, .selectionAfter = entry.selectionAfter, .kind = Transaction::Kind::Command, .time = entry.time};
     entry.changes = entry.changes.invert(current);
     undone.push_back(std::move(entry));
-    breakGroup();
+    startOver();
     return taken;
 }
 
@@ -93,6 +93,12 @@ void History::breakGroup() noexcept {
     if (groupDepth == 0) {
         groupStarted = false;
     }
+}
+
+// The step that an open group made is not the last one anymore, so the next edit of the group makes another.
+void History::startOver() noexcept {
+    broken = true;
+    groupStarted = false;
 }
 
 bool History::canUndo() const noexcept {
@@ -124,9 +130,7 @@ void History::clear() noexcept {
     redone.clear();
     baseRevision = nextRevision++;
     savedRevision = baseRevision;
-    groupDepth = 0;
-    groupStarted = false;
-    broken = true;
+    startOver();
 }
 
 bool History::joinsLast(const Transaction& transaction) const noexcept {
