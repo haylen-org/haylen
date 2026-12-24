@@ -111,7 +111,7 @@ function DragDrop:enter()
                 ui.card{id = 'bin', width = layout.grown(200), minHeight = layout.grown(96), accepts = {'item'}, accessibilityLabel = 'Bin', style = {dropTarget = {background = 'dangerBackground'}}, onDrop = function(event)
                     self:remove(event)
                 end, ui.label{text = 'Bin', font = 'button'}, ui.label{text = 'Takes every item.', color = 'textMuted'}},
-                ui.card{id = 'stone', width = layout.grown(120), height = layout.grown(72), draggable = true, dragType = 'rock', accessibilityLabel = 'Stone', ui.label{text = 'Stone', font = 'button'}},
+                ui.card{id = 'stone', width = layout.grown(150), minHeight = layout.grown(72), draggable = true, dragType = 'rock', accessibilityLabel = 'Stone', ui.label{text = 'Stone', font = 'button'}},
                 ui.card{id = 'quarry', width = layout.grown(200), minHeight = layout.grown(96), accepts = {'rock'}, accessibilityLabel = 'Quarry', style = {dropTarget = {background = 'successBackground'}},
                     onDragEnter = function() self:status('The quarry is ready for the stone.') end,
                     onDragLeave = function() self:status('The stone left the quarry.') end,
