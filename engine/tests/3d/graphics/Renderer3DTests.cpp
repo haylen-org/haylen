@@ -5140,6 +5140,25 @@ TEST_F(Renderer3DTest, CullsTheCopiesOfALargeBatchOnTheGpu) {
     EXPECT_EQ(getRenderer().getStats().testedCopies, 0U);
 }
 
+// The views of one frame cull side by side, and each one leaves the copies of its batches to the GPU.
+TEST_F(Renderer3DTest, CullsTheCopiesOfEveryViewOfAFrameOnTheGpu) {
+    const MeshInstance3D batched = addAt({0.0F, 0.0F, -4.0F}, Material3D::create());
+    world->setBatch(batched, std::vector<math::Mat4>(1000, math::Mat4::identity()));
+    static_cast<void>(addAt({0.0F, 0.0F, 2.0F}, Material3D::create()));
+    // clang-format off
+    drawEachFrame([&](core::Engine&) {
+        for (int column = 0; column < 6; ++column) {
+            Camera3D each = camera;
+            each.viewport = {static_cast<float>(column) / 6.0F, 0.0F, 1.0F / 6.0F, 1.0F};
+            getRenderer().render(world, each);
+        }
+    });
+    // clang-format on
+    fixture.frames(2);
+    EXPECT_EQ(getRenderer().getStats().views, 6U);
+    EXPECT_EQ(getRenderer().getStats().testedCopies, 6000U);
+}
+
 // A run of many instances goes to the GPU only where a surface may hide them, since the CPU culled it by the frustum, and a frame of equal state allocates nothing.
 TEST_F(Renderer3DTest, CullsALargeRunOnTheGpuOnlyBehindOccluders) {
     const Material3D material = Material3D::create();

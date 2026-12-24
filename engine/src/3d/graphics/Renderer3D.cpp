@@ -1250,6 +1250,10 @@ struct Renderer3D::State {
         std::vector<std::pair<float, std::uint32_t>> occluderShares;
         std::vector<Draw> occluderDraws;
         DepthPyramid3D pyramid;
+
+        // Whether the GPU culls copies of the draws of the view in this frame, and whether occluders may hide them.
+        bool culls = false;
+        bool hides = false;
         std::size_t lightsCut = 0;
         std::size_t shadowLights = 0;
         std::size_t shadowsCut = 0;
@@ -2486,7 +2490,9 @@ struct Renderer3D::State {
     [[nodiscard]] static bool cullsCopies(const gpu::Device::Capabilities& capabilities) noexcept;
     [[nodiscard]] bool hidesCopies(const View& view) const noexcept;
     void collectOccluders(View& view, const RenderWorld3D::Instances& instances) const;
-    void listCulling(View& view, const RenderWorld3D::Instances& instances) const;
+    void askCulling(View& view, const RenderWorld3D::Instances& instances) const;
+    void prepareCulling();
+    void listCulling(View& view) const;
     [[nodiscard]] static std::uint32_t getCullingCopies(const Draw& draw, const RenderWorld3D::Instances& instances);
     static void cullDraw(Draw& draw, Stream& stream, const RenderWorld3D::Instances& instances, std::span<const math::Plane3D> planes, InstanceCulling3D::Test test, bool casts);
     void writeCulling(View& view);
@@ -6051,7 +6057,7 @@ void Renderer3D::State::cull(View& view) const {
         joinRuns(transparent, view.stream, instances, true);
     }
 
-    listCulling(view, instances);
+    askCulling(view, instances);
 }
 
 // A view keeps its levels while it draws one world from frame to frame. Its levels change at once in the first frame of a view, after a cut of its camera, in a capture, for a camera without a duration, and in an app that leaves out the alpha mask, whose programs leave points out.
@@ -6797,9 +6803,11 @@ void Renderer3D::State::collectOccluders(View& view, const RenderWorld3D::Instan
     }
 }
 
-// The copies of the batches that a view sees, and those of its cascades of shadows, leave their culling to the GPU, while the CPU culled every instance of a run by the frustum already, so a run goes to the GPU only where occluders may hide its instances. A cascade tests the four planes of its sides, since a caster in front of its near plane still casts into it. The programs decide only which copies the view cannot see, so while they compile the view draws every copy and shows the same image.
-void Renderer3D::State::listCulling(View& view, const RenderWorld3D::Instances& instances) const {
+// A view asks for the programs that cull copies only once a surface or a caster of it draws many.
+void Renderer3D::State::askCulling(View& view, const RenderWorld3D::Instances& instances) const {
     view.occluderDraws.clear();
+    view.culls = false;
+    view.hides = false;
     if (cullingPrograms.empty()) {
         return;
     }
@@ -6811,11 +6819,29 @@ void Renderer3D::State::listCulling(View& view, const RenderWorld3D::Instances& 
         shadows = std::ranges::any_of(view.casters[tile], many) || std::ranges::any_of(view.transparentCasters[tile], many);
     }
 
-    if ((!surfaces && !shadows) || !isCullingReady(InstanceCulling3D::Test::Planes)) {
-        return;
-    }
+    view.culls = surfaces || shadows;
+    view.hides = surfaces && hidesCopies(view);
+}
 
-    if (surfaces && hidesCopies(view) && isCullingReady(InstanceCulling3D::Test::Occluders)) {
+// A program is made on the frame thread, so the views that culled side by side wait for it to ask. The programs decide only which copies a view cannot see, so while they compile the view draws every copy and shows the same image.
+void Renderer3D::State::prepareCulling() {
+    for (std::size_t index = 0; index < viewCount; ++index) {
+        View& view = views[index];
+        if (view.leader != index) {
+            view.culls = false;
+            view.hides = false;
+            continue;
+        }
+
+        view.culls = view.culls && isCullingReady(InstanceCulling3D::Test::Planes);
+        view.hides = view.culls && view.hides && isCullingReady(InstanceCulling3D::Test::Occluders);
+    }
+}
+
+// The copies of the batches that a view sees, and those of its cascades of shadows, leave their culling to the GPU, while the CPU culled every instance of a run by the frustum already, so a run goes to the GPU only where occluders may hide its instances. A cascade tests the four planes of its sides, since a caster in front of its near plane still casts into it.
+void Renderer3D::State::listCulling(View& view) const {
+    const RenderWorld3D::Instances instances = view.world->getInstances();
+    if (view.hides) {
         collectOccluders(view, instances);
     }
 
@@ -16046,6 +16072,14 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
         for (std::size_t index = begin; index < end; ++index) {
             if (current.views[index].leader == index) {
                 current.cull(current.views[index]);
+            }
+        }
+    });
+    current.prepareCulling();
+    current.jobs.parallelFor(0, current.viewCount, 1, [&current](std::size_t begin, std::size_t end) {
+        for (std::size_t index = begin; index < end; ++index) {
+            if (current.views[index].culls) {
+                current.listCulling(current.views[index]);
             }
         }
     });
