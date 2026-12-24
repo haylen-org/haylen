@@ -73,12 +73,18 @@ class XrRoomServiceTest : public ::testing::Test {
         *static_cast<HaylenHandle*>(user) = static_cast<const HaylenXrSessionsInfo*>(item)->session;
     }
 
+    static void takeAnchorAway(void* user, const void* item) {
+        auto* test = static_cast<XrRoomServiceTest*>(user);
+        test->app.engine().getClient<SessionsClient>().removeAnchor(test->handle, static_cast<const HaylenXrSessionsAnchor*>(item)->anchor.id);
+    }
+
     test::TestXrRuntime runtime;
     std::shared_ptr<Session> session;
     test::EngineFixture app{{}, nullptr, {.appPlugins = {{.id = "c-ruler", .entry = &haylen_plugin_c_ruler}}}};
     HaylenObject ruler = app.engine().findObject(core::Names::intern(TEST_RULER_SERVICE));
     std::string message;
     HaylenError failure{.user = &message, .write = &keepText};
+    HaylenHandle handle = 0;
 };
 
 TEST_F(XrRoomServiceTest, APluginMeasuresTheFloorAndAnchorsWhatItMet) {
@@ -104,9 +110,19 @@ TEST_F(XrRoomServiceTest, APluginMeasuresTheFloorAndAnchorsWhatItMet) {
     EXPECT_EQ(getRuler().measure(ruler.self, &failure), HAYLEN_RESULT_STALE);
 }
 
+TEST_F(XrRoomServiceTest, APluginTakesEachAnchorAwayAsItHearsOfIt) {
+    const SessionsClient sessions = app.engine().getClient<SessionsClient>();
+    sessions.list({.write = &keepHandle, .user = &handle});
+    for (int index = 0; index < 3; ++index) {
+        static_cast<void>(session->addAnchor({.position = math::Vec3{static_cast<float>(index), 0.0F, 0.0F}, .orientation = math::Quat::identity()}, {}));
+    }
+
+    sessions.listAnchors(handle, {.write = &takeAnchorAway, .user = this});
+    EXPECT_TRUE(session->getAnchors().empty());
+}
+
 TEST_F(XrRoomServiceTest, ReadsEveryDistanceOfTheDepthInOneCall) {
     const SessionsClient sessions = app.engine().getClient<SessionsClient>();
-    HaylenHandle handle = 0;
     sessions.list({.write = &keepHandle, .user = &handle});
     const core::FloatBuffer meters(4, 0.0F);
     sessions.readDepth(handle, 0, meters.getView().handle());

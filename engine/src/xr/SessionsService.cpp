@@ -231,13 +231,23 @@ void SessionsService::readSceneMesh(HaylenHandle session, std::uint64_t mesh, va
     }
 }
 
+// The plugin may add and remove anchors while it receives them, so the list is read from a copy.
 void SessionsService::listAnchors(HaylenHandle session, HaylenSink anchors) {
     const std::shared_ptr<Session> found = get(session);
-    for (const std::shared_ptr<Anchor>& anchor : found->getAnchors()) {
+    std::vector<std::shared_ptr<Anchor>> known = std::exchange(listedAnchors, {});
+    known.assign(found->getAnchors().begin(), found->getAnchors().end());
+    for (const std::shared_ptr<Anchor>& anchor : known) {
+        if (anchor->isRemoved()) {
+            continue;
+        }
+
         const TrackingClient::Anchor facts{.id = anchor->getId(), .location = anchor->getLocation(), .persistentId = anchor->getPersistentId(), .label = anchor->getLabel()};
         const HaylenXrSessionsAnchor written = SessionsClient::Anchor::toC({.anchor = facts, .addedByApp = anchor->isAddedByApp()});
         anchors.write(anchors.user, &written);
     }
+
+    known.clear();
+    listedAnchors = std::move(known);
 }
 
 template <typename Call> decltype(auto) SessionsService::answer(const Call& call) {
@@ -278,8 +288,11 @@ HaylenHandle SessionsService::addHitTest(HaylenHandle session, const SessionClie
     return hitTests.add(answer([&] { return found->addHitTest(test, lifetime); }), lifetime);
 }
 
+// The plugin may remove the hit test while it receives its hits, which empties them.
 void SessionsService::readHits(HaylenHandle test, HaylenSink hits) {
-    for (const HitTest::Hit& hit : getHitTest(test).getHits()) {
+    const std::shared_ptr<const HitTest> found = getHitTest(test);
+    for (std::size_t index = 0; index < found->getHits().size(); ++index) {
+        const HitTest::Hit hit = found->getHits()[index];
         const HaylenXrTrackingHit written = TrackingClient::Hit::toC({.pose = hit.pose, .distance = hit.distance, .kind = hit.kind, .plane = hit.plane});
         hits.write(hits.user, &written);
     }
@@ -395,13 +408,13 @@ std::span<const std::byte> SessionsService::getModelData(HaylenHandle session, s
     return std::as_bytes(std::span(modelData));
 }
 
-const HitTest& SessionsService::getHitTest(HaylenHandle test) const {
+std::shared_ptr<const HitTest> SessionsService::getHitTest(HaylenHandle test) const {
     const std::shared_ptr<HitTest>* found = hitTests.find(test);
     if (found == nullptr || (*found)->isRemoved()) {
         throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The hit test {} of XR was removed, or its owner or its session ended.", test));
     }
 
-    return **found;
+    return *found;
 }
 
 const Session::Depth& SessionsService::findDepth(const Session& session, std::uint32_t view) {

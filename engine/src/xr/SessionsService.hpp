@@ -92,7 +92,7 @@ class SessionsService final : public SessionsProvider {
     template <typename Call> static decltype(auto) answer(const Call& call);
 
     // Returns the hit test of a handle, and throws `core::ContractError` with `stale` for one that was removed or whose session ended.
-    [[nodiscard]] const HitTest& getHitTest(HaylenHandle test) const;
+    [[nodiscard]] std::shared_ptr<const HitTest> getHitTest(HaylenHandle test) const;
 
     // Returns the depth of a view, and throws `core::ContractError` with `notFound` for a view without one.
     [[nodiscard]] static const Session::Depth& findDepth(const Session& session, std::uint32_t view);
@@ -112,6 +112,9 @@ class SessionsService final : public SessionsProvider {
 
     // The outline of the plane that a sink receives, whose storage stays between the calls.
     std::vector<HaylenVec2> outline;
+
+    // The anchors that a list hands a sink, whose storage stays between the calls.
+    std::vector<std::shared_ptr<Anchor>> listedAnchors;
 
     // The hit tests that plugins added, the harmonics of the light and the file of the model that the last call returned.
     core::OwnedEntries<std::shared_ptr<HitTest>> hitTests{[](const std::shared_ptr<HitTest>& test) { test->remove(); }};
