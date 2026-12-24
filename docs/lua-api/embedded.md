@@ -244,7 +244,7 @@ end, {owner = self})
 
 ### runtime:playAsync(recording, options)
 
-Plays a recording in the next frames of the app, one recorded frame in each. A frame advances the app by the seconds that it recorded and hands it the input that it heard then, while the input of the player and the gamepads of the app around it reach the app no more. A paused app holds the recording. The function returns a promise that resolves once the last frame played, and rejects with the code `cancelled` when `runtime:stopPlaying()`, a resize or the end of the app stopped it before. An app that is destroyed before the image of `capture` was read rejects it the same way. The table `options` is optional:
+Plays a recording in the next frames of the app, one recorded frame in each. A frame advances the app by the seconds that it recorded and hands it the input that it heard then, while the input of the player and the gamepads of the app around it reach the app no more. A paused app holds the recording. The function returns a promise that resolves once the last frame played, and rejects with the code `cancelled` when `runtime:stopPlaying()`, a resize or the end of the app stopped it before. An app that quits in the last frame still hands over the image of `capture`, while an app that a listener of its log, its errors or its messages destroys in that frame rejects it the same way. The table `options` is optional:
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |

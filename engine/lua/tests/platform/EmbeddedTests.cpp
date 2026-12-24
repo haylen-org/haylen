@@ -192,14 +192,14 @@ TEST_F(EmbeddedTest, RejectsAPlaybackThatStops) {
     EXPECT_EQ(fixture.lua("return code"), "cancelled");
 }
 
-TEST_F(EmbeddedTest, RejectsTheImageOfAPlaybackWhoseAppIsDestroyedAsItQuits) {
-    runApp("local frames = 0 require('haylen.stages').add('haylen.stage.update', function() frames = frames + 1 if frames == 3 then require('haylen').quit() end end)");
+TEST_F(EmbeddedTest, HandsOverTheImageOfAPlaybackWhoseAppIsDestroyedAsItQuits) {
+    runApp("local frames = 0 require('haylen.stages').add('haylen.stage.update', function() frames = frames + 1 if frames == 3 then require('haylen').quit() end end)", "{width = 64, height = 32}");
     fixture.runLua("runtime:startRecording()");
     ASSERT_TRUE(heardSomething());
     fixture.runLua("recording = runtime:stopRecording() runtime:restart() runtime:on('quit', function() runtime:destroy() end) "
-                   "require('async').spawn(function() local ok, message, failure = runtime:playAsync(recording, {capture = true}):await() code = failure.code end)");
-    ASSERT_TRUE(fixture.frameUntil([this] { return fixture.lua("return tostring(code)") != "nil"; }));
-    EXPECT_EQ(fixture.lua("return code .. ' ' .. tostring(runtime.destroyed)"), "cancelled true");
+                   "require('async').spawn(function() image = runtime:playAsync(recording, {capture = true}):await() end)");
+    ASSERT_TRUE(fixture.frameUntil([this] { return fixture.lua("return tostring(image ~= nil and runtime.destroyed)") == "true"; }));
+    EXPECT_EQ(fixture.lua("return image.width .. 'x' .. image.height"), "64x32");
 }
 
 TEST_F(EmbeddedTest, RunsALineOnTheConsoleOfTheApp) {

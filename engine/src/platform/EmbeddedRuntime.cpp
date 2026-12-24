@@ -530,7 +530,9 @@ void EmbeddedRuntime::frame(double seconds) {
         finishPlaying(true);
     }
 
+    // A playback that ended reads its image from the frame that just drew, before the app quits or restarts, as it does when the frame waits for the app around it.
     if (!current.engine->isFrameWaiting()) {
+        settle();
         followRequests();
     }
 
@@ -552,10 +554,14 @@ void EmbeddedRuntime::completeFrame() {
     report();
 }
 
-// The app quits, restarts or launches another one once its frame ended.
+// The app quits, restarts or launches another one once its frame ended, unless who heard of that frame stopped it.
 void EmbeddedRuntime::followRequests() {
     State& current = *state;
     current.drawn = {};
+    if (current.engine == nullptr) {
+        return;
+    }
+
     if (!current.engine->isRunning()) {
         end();
     } else if (current.engine->isRestartRequested()) {
