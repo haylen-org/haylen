@@ -254,7 +254,6 @@ void WorldBinding::dispatchJointBreaks(lua_State* L, int worldIndex) {
         return;
     }
 
-    lua_pop(L, 1);
     const std::vector<World::JointBreak> breaks = world.getJointBreaks();
     for (const World::JointBreak& broken : breaks) {
         JointBinding::push(L, worldIndex, broken.joint);
