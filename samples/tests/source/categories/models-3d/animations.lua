@@ -87,7 +87,7 @@ end
 -- Plays the picked animation again from its start, or from its end while it plays backward.
 function Animations:restart()
     local animator = self.picked.animator
-    animator.clip = self.picked.clip.name
+    animator.time = animator.speed < 0 and self.picked.clip.duration or 0
 end
 
 -- The card follows the picked animation.
