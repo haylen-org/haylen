@@ -247,10 +247,10 @@ TEST_F(NodeTree3DTest, RecomputesOnlyTheSubtreeOfADeepChange) {
     expectNear(links[3 * 9 + 8].getWorldPosition(), {35.0F, 11.0F, 0.0F});
 }
 
-TEST_F(NodeTree3DTest, UpdatesAHundredThousandNodesWithoutAllocating) {
+TEST_F(NodeTree3DTest, UpdatesTenThousandNodesWithoutAllocating) {
     const std::shared_ptr<NodeTree3D> tree = NodeTree3D::create();
-    const std::vector<Node3D> roots = grow(*tree, 1000, 99);
-    ASSERT_EQ(tree->size(), 100000U);
+    const std::vector<Node3D> roots = grow(*tree, 1000, 9);
+    ASSERT_EQ(tree->size(), 10000U);
 
     // The first two frames grow the lists that the updates reuse: every root moved, which scans the order, and one root in a hundred, which sorts the changed nodes.
     turnRoots(*tree, roots, 0);

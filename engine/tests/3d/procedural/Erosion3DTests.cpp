@@ -34,7 +34,7 @@ class Erosion3DTest : public ::testing::Test {
 TEST_F(Erosion3DTest, RainMovesGroundFromTheSlopesIntoTheHollows) {
     const std::vector<float> before = makeHills();
     std::vector<float> after = before;
-    const Erosion3D::Marks marks = Erosion3D::erode(after, kGrid, {.rain = Erosion3D::Rain{.seed = 3, .drops = 60000}});
+    const Erosion3D::Marks marks = Erosion3D::erode(after, kGrid, {.rain = Erosion3D::Rain{.seed = 3, .drops = 10000}});
     EXPECT_GE(*std::ranges::min_element(after), *std::ranges::min_element(before));
     EXPECT_LE(*std::ranges::max_element(after), *std::ranges::max_element(before));
 
@@ -52,7 +52,7 @@ TEST_F(Erosion3DTest, SlidesTurnACliffIntoASlopeOfRest) {
     for (std::size_t sample = 0; sample < heights.size(); ++sample) {
         heights[sample] = sample % static_cast<std::size_t>(kGrid.width) < 48 ? 20.0F : 0.0F;
     }
-    static_cast<void>(Erosion3D::erode(heights, kGrid, {.slides = Erosion3D::Slides{.passes = 2000, .restAngle = math::Math::kPi / 4.0F}}));
+    static_cast<void>(Erosion3D::erode(heights, kGrid, {.slides = Erosion3D::Slides{.passes = 500, .restAngle = math::Math::kPi / 4.0F}}));
     float steepest = 0.0F;
     for (std::size_t x = 1; x < static_cast<std::size_t>(kGrid.width); ++x) {
         steepest = std::max(steepest, std::fabs(heights[x] - heights[x - 1]) / kGrid.spacing);

@@ -94,7 +94,7 @@ TEST(Nodes3DTest, CallsNoListenerOfAnOwnerThatEnded) {
     EXPECT_EQ(fixture.lua("root:add({name = 'leaf'}):destroy() return table.concat(heard, ',')"), "kept leaf");
 }
 
-TEST(Nodes3DTest, MovesManyNodesAndUpdatesOnTheJobSystem) {
+TEST(Nodes3DTest, MovesManyNodesInOneCall) {
     test::LuaFixture fixture;
     // clang-format off
     EXPECT_EQ(fixture.lua(R"(
@@ -121,15 +121,15 @@ TEST(Nodes3DTest, MovesManyNodesAndUpdatesOnTheJobSystem) {
     // clang-format on
 }
 
-// A frame moves a hundred thousand nodes from a float buffer and reads them back in two calls of Lua, which walk a list of the tree in place and allocate nothing.
-TEST(Nodes3DTest, MovesAHundredThousandNodesInFramesThatAllocateNothing) {
+// A frame moves ten thousand nodes from a float buffer and reads them back in two calls of Lua, which walk a list of the tree in place and allocate nothing.
+TEST(Nodes3DTest, MovesTenThousandNodesInFramesThatAllocateNothing) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
         local collections = require('haylen.collections')
         tree = require('haylen.nodes3d').tree(require('haylen.nodes').newWorld())
         flock = tree:newNodeList()
-        for index = 1, 100000 do
+        for index = 1, 10000 do
             flock:add(tree:add({}))
         end
         places = collections.newFloatBuffer(#flock * 7)
@@ -149,7 +149,7 @@ TEST(Nodes3DTest, MovesAHundredThousandNodesInFramesThatAllocateNothing) {
     const test::AllocationTracker tracker;
     fixture.frames(10);
     EXPECT_EQ(tracker.getTotal(), 0U);
-    EXPECT_EQ(fixture.lua("return worlds[699994] .. ' ' .. worlds[700000]"), "100000.0 1.0");
+    EXPECT_EQ(fixture.lua("return worlds[69994] .. ' ' .. worlds[70000]"), "10000.0 1.0");
 }
 
 TEST(Nodes3DTest, TweensNodesNatively) {

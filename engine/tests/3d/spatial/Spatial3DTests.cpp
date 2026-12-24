@@ -376,7 +376,7 @@ TEST(Octree3DTest, SplitsByItsSettingsAndFoldsBackTogether) {
     EXPECT_EQ(tree.getBounds(), (math::Box3D{{0.0F, 0.0F, 0.0F}, {64.0F, 64.0F, 64.0F}}));
 }
 
-TEST(AabbTree3DTest, StaysShallowAndSkipsMovesInsideItsMargin) {
+TEST(AabbTree3DTest, StaysShallowAndGivesTheExactBoundsOfAMoveInsideItsMargin) {
     AabbTree3D tree(0.5F);
     EXPECT_THROW(AabbTree3D(-1.0F), std::invalid_argument);
     for (std::uint64_t id = 0; id < 1024; ++id) {

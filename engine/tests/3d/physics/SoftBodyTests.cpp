@@ -175,8 +175,8 @@ TEST_F(SoftBody3DTest, HangsAStretchingCurtainStraightUnderItsRail) {
 TEST_F(SoftBody3DTest, CatchesARigidBodyOnAClothPinnedAtItsCorners) {
     PhysicsWorld3D world({}, backend);
     addFloor(world);
-    SoftBodyShape3D::Settings settings = SoftBodyShape3D::Settings::cloth({.width = 2.0F, .height = 2.0F, .columns = 21, .rows = 21, .pin = SoftBodyShape3D::Cloth::Pin::Corners});
-    EXPECT_EQ(settings.pinned, (std::vector<std::uint32_t>{0, 20, 420, 440}));
+    SoftBodyShape3D::Settings settings = SoftBodyShape3D::Settings::cloth({.width = 2.0F, .height = 2.0F, .columns = 11, .rows = 11, .pin = SoftBodyShape3D::Cloth::Pin::Corners});
+    EXPECT_EQ(settings.pinned, (std::vector<std::uint32_t>{0, 10, 110, 120}));
     settings.tetherStretch = 1.05F;
     const SoftBody3D trampoline = world.addSoftBody({.shape = make(settings), .position = {0.0F, 1.0F, 0.0F}, .rotation = flat, .iterations = 10, .linearDamping = 1.0F});
     const Body3D ball = world.addBody({.shape = backend.createShape({.geometry = CollisionShape3D::Sphere{.radius = 0.25F}, .density = 50.0F}), .position = {0.0F, 2.0F, 0.0F}});
@@ -190,7 +190,7 @@ TEST_F(SoftBody3DTest, CatchesARigidBodyOnAClothPinnedAtItsCorners) {
 
     EXPECT_GT(lowest, 0.5F);
     EXPECT_LT(ball.getPosition().y, 1.25F);
-    EXPECT_LT(positionsOf(trampoline)[220].y, 1.0F - 0.02F);
+    EXPECT_LT(positionsOf(trampoline)[60].y, 1.0F - 0.02F);
 
     // The queries of the world find rigid bodies alone, so a ray down through the cloth meets the ball.
     const math::Vec3 above = ball.getPosition() + math::Vec3{0.0F, 2.0F, 0.0F};

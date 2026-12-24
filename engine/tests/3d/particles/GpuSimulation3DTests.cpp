@@ -236,10 +236,13 @@ TEST_F(GpuSimulation3DTest, RunsTheComputeProgramsOfTheModulesOfPlugins) {
 
     // The emitter holds its time until the program of the module compiled, and its first step then takes one dispatch more than a step without modules.
     int dispatches = 0;
-    for (int frame = 0; frame < 100 && dispatches == 0; ++frame) {
+    // clang-format off
+    EXPECT_TRUE(fixture->frameUntil([&] {
         emitter->update(kStep);
         dispatches = show(*world);
-    }
+        return dispatches > 0;
+    }));
+    // clang-format on
 
     EXPECT_EQ(dispatches, 8);
     EXPECT_EQ(drift.updates, 0);
@@ -343,7 +346,8 @@ TEST_F(GpuSimulation3DTest, HoldsEveryPlaceThatAParticleMayReachInItsBox) {
         }
 
         EmitterSimulation3D::Sink silent;
-        for (int step = 0; step < 64; ++step) {
+        // A life takes at most 32 steps, so the steps after it draw particles that took the places of the ones that ended.
+        for (int step = 0; step < 40; ++step) {
             const float along = static_cast<float>(step) * kStep;
             const math::Vec3 at{along * 4.0F, 0.0F, 0.0F};
             const math::Quat turn = math::Quat::fromAxisAngle({0.0F, 0.0F, 1.0F}, along);

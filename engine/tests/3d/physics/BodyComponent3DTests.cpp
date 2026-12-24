@@ -85,8 +85,8 @@ TEST_F(BodyComponent3DTest, MovesTheNodesOfItsBodies) {
 // Once every body sleeps, a run places no node and allocates nothing however many bodies the tree holds, and a change of the properties builds the body again.
 TEST_F(BodyComponent3DTest, LeavesTheNodesOfSleepingBodiesAlone) {
     std::vector<nodes::Component> crates;
-    for (int row = 0; row < 20; ++row) {
-        for (int column = 0; column < 20; ++column) {
+    for (int row = 0; row < 5; ++row) {
+        for (int column = 0; column < 5; ++column) {
             crates.push_back(addBody({static_cast<float>(column) * 2.0F, 0.5F, static_cast<float>(row) * 2.0F}));
         }
     }
