@@ -6,12 +6,12 @@
 | --- | --- | --- | --- | --- | --- |
 | ⚪ | 🔶 AWS EC2 | None, and nothing runs on AWS until January | About US$296 with US$36 of tax (Cost Explorer of 2026-12-23) | US$310 | 🟡 |
 | ⚪ | 🔷 Azure | None, the VM is deallocated | US$0.20 (the disk, estimate) | US$10 | 🟢 |
-| 🟢 | 🏠 Own Machines | The Mac, with the builds of the streams one at a time behind the lock | No cost | No cost | 🟢 |
+| 🟢 | 🏠 Own Machines | The Mac, with the small checks of the streams, and the Windows laptop, which builds main and runs its engine tests | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | About US$10.52 | Inside the AWS share, under the US$15 cap of the KB-425 round | 🟢 |
-| 🟢 | 🟣 Scaleway | The M4 Mac haylen-batch-mac3 alone, which builds main, runs the engine and GPU tests and the captures, and compiles the shaders of the lines, after it stood idle on 2026-12-23 from 05:55 to about 11:50 | €90.30 before tax: €26.10 for haylen-mac-1, €40.40 for haylen-batch-mac3 and €23.80 for haylen-batch-mac2 and haylen-batch-mac4 together, by the consumption of Scaleway of 2026-12-23 | The runners to the end of January that the owner approved on 2026-12-17 and 2026-12-18 | 🟡 |
-| ⚪ | ⚙️ CI | Nothing runs |  Not measured | Public repository | 🟢 |
+| 🟢 | 🟣 Scaleway | The M4 Mac haylen-batch-mac3 alone, at work since 2026-12-23 11:50 with the builds of main and of the branches, the engine and GPU tests, the captures and the shaders of the lines | €97.20 before tax: €26.10 for haylen-mac-1, €47.30 for haylen-batch-mac3 and €23.80 for haylen-batch-mac2 and haylen-batch-mac4 together, by the consumption of Scaleway of 2026-12-24 | The runners to the end of January that the owner approved on 2026-12-17 and 2026-12-18 | 🟡 |
+| 🟢 | ⚙️ CI | The engine on Linux, Windows and the web and the Android devices, started by hand | Not measured | Public repository | 🟢 |
 
-Last updated: 2026-12-24 05:35, when the cache bucket was measured
+Last updated: 2026-12-24 09:05, with the consumption of Scaleway and the runs of the day
 
 ## 🏃 Running Now
 
@@ -25,7 +25,7 @@ Last updated: 2026-12-24 05:35, when the cache bucket was measured
 
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟢 | haylen-batch-mac3 | 🍎 macOS | M4-S Mac mini with 16 GB | Hourly, with a lease of at least 24 hours | fr-par-1 | 2026-12-15 13:35 | The end of January 2027 at the latest, on hourly billing with the go of the owner on 2026-12-17. The coordinator looks at its load every day, and a day without work is reported to the owner the same day | The builds and the engine tests of main, the whole shader compiles of the lines through a queue of two at once, the pending checks of the cards on Apple platforms, and two GitHub Actions runners with the label haylen-mac, which the repository variable HAYLEN_MAC_RUNNER sends the macOS jobs of the runs started by hand | About €0.22 | €40.40 |
+| 🟢 | haylen-batch-mac3 | 🍎 macOS | M4-S Mac mini with 16 GB | Hourly, with a lease of at least 24 hours | fr-par-1 | 2026-12-15 13:35 | The end of January 2027 at the latest, on hourly billing with the go of the owner on 2026-12-17. The coordinator looks at its load every day, and a day without work is reported to the owner the same day | The builds and the engine tests of main, the whole shader compiles of the lines through a queue of two at once, the pending checks of the cards on Apple platforms, and two GitHub Actions runners with the label haylen-mac, which the repository variable HAYLEN_MAC_RUNNER sends the macOS jobs of the runs started by hand | About €0.22 | €47.30 |
 
 ### 🔷 Azure
 
@@ -37,8 +37,8 @@ Last updated: 2026-12-24 05:35, when the cache bucket was measured
 
 | Status | Machine (by role) | Platform | Lock held | Started | What it runs | Free disk |
 | --- | --- | --- | --- | --- | --- | --- |
-| 🟢 | The Mac | 🍎 macOS | Yes, one build at a time | 2026-11-30 | The builds and checks of the streams before they land on main | 66 GB |
-| 🟢 | Windows laptop | 🪟 Windows | Yes, one job at a time behind its own lock | 2026-12-22 | The build of main with MSVC and then of Linux in a container, with their engine tests | 145 GB |
+| 🟢 | The Mac | 🍎 macOS | Yes, one build at a time | 2026-11-30 | The small checks of the streams before they land on main, with no new full build | 53 GB |
+| 🟢 | Windows laptop | 🪟 Windows | Yes, one job at a time behind its own lock | 2026-12-22 | The build of main with MSVC, then its engine tests and its GPU tests on Direct3D 11, Direct3D 12, Vulkan and OpenGL | 51 GB |
 
 ### 📱 AWS Device Farm
 
@@ -50,7 +50,10 @@ Last updated: 2026-12-24 05:35, when the cache bucket was measured
 
 | Status | Run | Workflow | Ref | Started by | Started | Runners | Minutes | Result |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| ⚪ | None | | | | | | | |
+| 🟢 | 51573077164 | CI on linux | main `019fdccc55` | The coordinator | 2026-12-24 | GitHub | Not measured | Running |
+| 🟢 | 51573082145 | CI on windows | main `019fdccc55` | The coordinator | 2026-12-24 | GitHub | Not measured | Running |
+| 🟢 | 51573086980 | CI on web | main `019fdccc55` | The coordinator | 2026-12-24 | GitHub | Not measured | Running |
+| 🟢 | 51573092127 | Android Devices | main `019fdccc55` | The coordinator | 2026-12-24 | GitHub | Not measured | Running |
 
 ## 🧹 Open Cleanup Items
 
@@ -60,7 +63,7 @@ Last updated: 2026-12-24 05:35, when the cache bucket was measured
 
 ## 💰 Budget
 
-Monthly limit: US$220 from 2026-11-30, and US$310 for 2026-12, which the owner set as the last word on 2026-12-21. Month: 2026-12. Days left in the month: 9.
+Monthly limit: US$220 from 2026-11-30, and US$310 for 2026-12, which the owner set as the last word on 2026-12-21. Month: 2026-12. Days left in the month: 7.
 
 | Cost status | Service | Share | Spent this month | Figure from | Left | Daily allowance | Projected month end |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -69,8 +72,8 @@ Monthly limit: US$220 from 2026-11-30, and US$310 for 2026-12, which the owner s
 | 🟢 | 📱 AWS Device Farm | US$0, any run needs a go | US$0 | | | | US$0 |
 | 🟢 | ⚙️ CI | Public repository | Not measured | | | | |
 | 🟡 | Cache bucket | None set, the owner decides | About US$36 (estimate): US$10 for the 693 GB of today and US$26 for 5.8 million written objects | The size and the count of the bucket on 2026-12-24 at the list prices of Cloudflare R2 | | Runs of CI alone add to it | About US$36, and less in January, since the objects expire after 30 days |
-| 🟡 | 🟣 Scaleway | The runners that the owner approved to the end of January | €90.30 before tax | The consumption of Scaleway of 2026-12-23 | | €5.30 | About €137 with haylen-batch-mac3 to the end of the month |
-| 🟡 | **Total** | US$310 on AWS, with the Mac of Scaleway beside it | About US$296 on AWS and €90.30 on Scaleway | | About US$14 on AWS | | About US$298 on AWS and €137 on Scaleway |
+| 🟡 | 🟣 Scaleway | The runners that the owner approved to the end of January | €97.20 before tax | The consumption of Scaleway of 2026-12-24 | | €5.30 | About €137 with haylen-batch-mac3 to the end of the month |
+| 🟡 | **Total** | US$310 on AWS, with the Mac of Scaleway beside it | About US$296 on AWS and €97.20 on Scaleway | | About US$14 on AWS | | About US$298 on AWS and €137 on Scaleway |
 
 ## 🗓️ Planned
 
