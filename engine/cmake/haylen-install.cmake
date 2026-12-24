@@ -289,7 +289,7 @@ string(REGEX REPLACE "^\\$<BUILD_INTERFACE:(.*)>$" "\\1" lua_include "${lua_incl
 
 install(FILES ${sdk_library_files} DESTINATION "${CMAKE_INSTALL_LIBDIR}" COMPONENT haylen-sdk)
 install(FILES "$<TARGET_OBJECTS:haylen-player>" DESTINATION "${CMAKE_INSTALL_LIBDIR}" RENAME "${HAYLEN_SDK_PLAYER_FILE}" COMPONENT haylen-sdk)
-install(FILES "${sdk}/haylen-config.cmake" "${sdk}/haylen-config-version.cmake" "${HAYLEN_CMAKE_DIR}/haylen-sdk-contract.cmake" DESTINATION "${HAYLEN_SDK_CONFIG_DIR}" COMPONENT haylen-sdk)
+install(FILES "${sdk}/haylen-config.cmake" "${sdk}/haylen-config-version.cmake" DESTINATION "${HAYLEN_SDK_CONFIG_DIR}" COMPONENT haylen-sdk)
 install(DIRECTORY "${HAYLEN_ENGINE_DIR}/include/" "${HAYLEN_ENGINE_DIR}/lua/include/" "${HAYLEN_ENGINE_DIR}/test/include/" "${HAYLEN_GENERATED_INCLUDE_DIR}/" "${nlohmann_json_SOURCE_DIR}/include/" DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}" COMPONENT haylen-sdk)
 install(FILES "${lua_include}/lua.h" "${lua_include}/luaconf.h" "${lua_include}/lualib.h" "${lua_include}/lauxlib.h" "${varn_SOURCE_DIR}/include/lua.hpp"
   DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}" COMPONENT haylen-sdk)
@@ -300,6 +300,12 @@ install(FILES "${HAYLEN_VARN_DATAVIEW_SCRIPT}" DESTINATION "${HAYLEN_SDK_SHARE_D
 if(APPLE)
   install(FILES "${varn_SOURCE_DIR}/modules/dataview/platform/apple/VarnDataView.h" DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}" COMPONENT haylen-sdk)
 endif()
+# Every header is in its place by now, so the digest covers them all.
+install(CODE "
+  set(HAYLEN_SDK_INCLUDE \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_INCLUDEDIR}\")
+  set(HAYLEN_SDK_HEADERS_FILE \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${HAYLEN_SDK_CONFIG_DIR}/haylen-sdk-headers.cmake\")
+  include(\"${HAYLEN_CMAKE_DIR}/haylen-hash-headers.cmake\")
+" COMPONENT haylen-sdk)
 # The shader packages of 3D, of which every app carries the variants it declares.
 if(HAYLEN_SDK_SHADERS)
   get_target_property(haylen_installed_shaders haylen-engine HAYLEN_SHADER_FILES)

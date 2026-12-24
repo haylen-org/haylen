@@ -6,8 +6,8 @@ if(NOT TARGET haylen::native)
   add_library(haylen::native INTERFACE IMPORTED)
   set_target_properties(haylen::native PROPERTIES INTERFACE_INCLUDE_DIRECTORIES "${_haylen_prefix}/include")
 
-  include("${CMAKE_CURRENT_LIST_DIR}/haylen-sdk-contract.cmake")
-  haylen_follow_contract("${_haylen_prefix}/include" haylen::native)
+  include("${CMAKE_CURRENT_LIST_DIR}/haylen-sdk-headers.cmake")
+  set_property(TARGET haylen::native APPEND PROPERTY INTERFACE_COMPILE_DEFINITIONS "HAYLEN_SDK_HEADERS=${HAYLEN_SDK_HEADERS}")
 endif()
 
 unset(_haylen_prefix)

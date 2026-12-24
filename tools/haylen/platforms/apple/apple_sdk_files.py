@@ -22,6 +22,8 @@ class AppleSdkFiles:
     SETTINGS_NAME = "haylen-apple.json"
     PRIVACY_NAME = "PrivacyInfo.xcprivacy"
     SWIFT_HELPERS_NAME = "swift"
+    # The file of the CMake package with the digest of the headers, which the install of the headers writes.
+    HEADERS_DIGEST_NAME = "haylen-sdk-headers.cmake"
     # The library of a slice in each framework.
     LIBRARY_NAME = "libhaylen.a"
     LUA_LIBRARY_NAME = "libhaylen-lua.a"

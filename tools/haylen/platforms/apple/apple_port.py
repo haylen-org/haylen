@@ -280,6 +280,7 @@ class ApplePort(EnginePort):
         shutil.copytree(installed / "include", folder / "include")
         Folders.remove(folder / "lib" / "cmake")
         shutil.copytree(component / "lib" / "cmake", folder / "lib" / "cmake")
+        shutil.copy2(EngineSdkTree.package_folder(installed) / AppleSdkFiles.HEADERS_DIGEST_NAME, folder / "lib" / "cmake" / "haylen" / AppleSdkFiles.HEADERS_DIGEST_NAME)
         shutil.copy2(component / "share" / "haylen" / AppleSdkFiles.SETTINGS_NAME, folder / AppleSdkFiles.SETTINGS_NAME)
         shutil.copy2(Repository.ENGINE / "platform" / "apple" / AppleSdkFiles.PRIVACY_NAME, folder / AppleSdkFiles.PRIVACY_NAME)
         Folders.remove(folder / AppleSdkFiles.SWIFT_HELPERS_NAME)
