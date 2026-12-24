@@ -155,4 +155,52 @@ TEST_F(Vehicle2DTest, TopDownCarsSteerGripAndDrift) {
     EXPECT_THROW(TopDownVehicle2D(flat, {.frontAxle = -40.0F}), std::invalid_argument);
 }
 
+// A game keeps many parked cars, and sets the controls of every car in every frame.
+TEST_F(Vehicle2DTest, RestsWhileItIsParked) {
+    static_cast<void>(world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Box{{20000.0F, 20.0F}}), .position = {0.0F, 200.0F}}));
+    Vehicle2D car(world, {.position = {0.0F, 140.0F}});
+    int awake = 0;
+    for (int step = 0; step < 600; ++step) {
+        car.setForward(0.0F);
+        car.setBrake(0.0F);
+        world.step(1.0F / 60.0F);
+        awake += step >= 480 && car.getBody().isAwake() ? 1 : 0;
+    }
+
+    EXPECT_EQ(awake, 0);
+    const float parked = car.getBody().getPosition().x;
+    car.setForward(1.0F);
+    simulate(1.0F);
+    EXPECT_GT(car.getBody().getPosition().x, parked + 100.0F);
+}
+
+// The front tires of a parked car seen from above still turn while it sleeps, and a car that its throttle holds against its brake starts once the brake lets go.
+TEST_F(Vehicle2DTest, RestsATopDownCarOnlyWithoutAThrottle) {
+    World2D flat({.gravity = {}}, backend);
+    TopDownVehicle2D car(flat, {});
+    // clang-format off
+    const auto simulateFlat = [&flat](int steps) {
+        for (int step = 0; step < steps; ++step) {
+            flat.step(1.0F / 60.0F);
+        }
+    };
+    // clang-format on
+
+    simulateFlat(60);
+    EXPECT_FALSE(car.getBody().isAwake());
+    car.setRight(1.0F);
+    simulateFlat(60);
+    EXPECT_FALSE(car.getBody().isAwake());
+    EXPECT_NEAR(car.getSteeringAngle(), car.getOptions().maxSteerAngle, 1e-3F);
+
+    car.setRight(0.0F);
+    simulateFlat(60);
+    car.setBrake(1.0F);
+    car.setForward(1.0F);
+    simulateFlat(120);
+    car.setBrake(0.0F);
+    simulateFlat(60);
+    EXPECT_GT(car.getSpeed(), 100.0F);
+}
+
 } // namespace haylen::physics2d

@@ -85,13 +85,24 @@ bool Vehicle2D::isDriven(std::size_t wheel) const noexcept {
     return options.drive == Drive::All || (options.drive == Drive::Rear) == (wheel == 0);
 }
 
+// A change of the motors wakes the car, so the same control again, which an app sets in every frame, leaves a parked car asleep.
 void Vehicle2D::setForward(float value) {
-    forward = ValueValidator2D::clampControl(value, -1.0F);
+    const float throttle = ValueValidator2D::clampControl(value, -1.0F);
+    if (throttle == forward) {
+        return;
+    }
+
+    forward = throttle;
     applyControls();
 }
 
 void Vehicle2D::setBrake(float value) {
-    brake = ValueValidator2D::clampControl(value, 0.0F);
+    const float share = ValueValidator2D::clampControl(value, 0.0F);
+    if (share == brake) {
+        return;
+    }
+
+    brake = share;
     applyControls();
 }
 
@@ -128,10 +139,13 @@ float Vehicle2D::getCompression(std::size_t wheel) const {
     return -math::Vec2::dot(wheels[wheel].getPosition() - anchor, axis);
 }
 
+// A parked car sleeps, and the forces of its springs would only wake it, while a throttle keeps a car that something holds awake.
 void Vehicle2D::update(float) {
-    if (!isValid()) {
+    if (!isValid() || (forward == 0.0F && !body.isAwake())) {
         return;
     }
+
+    body.setAwake(true);
 
     if (!isOnGround()) {
         if (forward != 0.0F) {

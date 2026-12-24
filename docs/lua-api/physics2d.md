@@ -3394,7 +3394,7 @@ print(vehicle.valid) -- false
 | `drive` | string | read | The driven wheels. |
 | `valid` | boolean | read | The value is `false` once a part was destroyed. |
 
-A `forward`, `right` or `brake` that is not finite raises `The controls of a vehicle must be finite numbers.`. Every member except `valid` and `destroy` raises `The vehicle was destroyed.` once a part is gone.
+A parked car [sleeps](../2d/physics.md#sleeping) like any body. A `forward` or a `brake` that changes wakes it, and it stays awake while `forward` is not 0. A `forward`, `right` or `brake` that is not finite raises `The controls of a vehicle must be finite numbers.`. Every member except `valid` and `destroy` raises `The vehicle was destroyed.` once a part is gone.
 
 ```lua
 local nodes = require('haylen.nodes')
@@ -3497,7 +3497,7 @@ print(car.valid) -- false
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
-| `forward` | number | read and write | The throttle, from -1, full reverse, to 1, full ahead. Values outside are clamped, and a throttle wakes the car. |
+| `forward` | number | read and write | The throttle, from -1, full reverse, to 1, full ahead. Values outside are clamped. |
 | `right` | number | read and write | The steering, from -1, full left as seen from the driver, to 1, full right. Values outside are clamped. |
 | `brake` | number | read and write | From 0 to 1, the share of the full brake. Values outside are clamped. |
 | `handBrake` | boolean | read and write | Whether the hand brake loosens the rear tires. |
@@ -3508,7 +3508,7 @@ print(car.valid) -- false
 | `body` | Body2D | read | The body of the car. |
 | `valid` | boolean | read | The value is `false` once the body was destroyed. |
 
-A `forward`, `right` or `brake` that is not finite raises `The controls of a vehicle must be finite numbers.`. Every member except `valid` and `destroy` raises `The vehicle was destroyed.` once the body is gone.
+A parked car [sleeps](../2d/physics.md#sleeping) like any body, while its front tires still turn with `right`. A `forward` other than 0 wakes it and keeps it awake. A `forward`, `right` or `brake` that is not finite raises `The controls of a vehicle must be finite numbers.`. Every member except `valid` and `destroy` raises `The vehicle was destroyed.` once the body is gone.
 
 ```lua
 local nodes = require('haylen.nodes')

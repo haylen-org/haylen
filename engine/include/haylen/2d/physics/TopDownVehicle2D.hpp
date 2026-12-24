@@ -60,7 +60,7 @@ class TopDownVehicle2D final : public WorldHelper2D, public std::enable_shared_f
     TopDownVehicle2D(const TopDownVehicle2D&) = delete;
     TopDownVehicle2D& operator=(const TopDownVehicle2D&) = delete;
 
-    // The input `forward` is the throttle from -1, full reverse, to 1, full ahead, and the input `right` the steering from -1, full left as seen from the driver, to 1, full right. The brake runs from 0 to 1. Values outside are clamped, and a value that is not finite throws `std::invalid_argument`.
+    // The input `forward` is the throttle from -1, full reverse, to 1, full ahead, and the input `right` the steering from -1, full left as seen from the driver, to 1, full right. The brake runs from 0 to 1. Values outside are clamped, and a value that is not finite throws `std::invalid_argument`. A parked car falls asleep, and a throttle wakes it and keeps it awake.
     void setForward(float value);
     [[nodiscard]] float getForward() const noexcept {
         return forward;

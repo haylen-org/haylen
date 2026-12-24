@@ -113,6 +113,12 @@ void TopDownVehicle2D::update(float deltaSeconds) {
     const float turn = options.steeringSpeed * deltaSeconds;
     steeringAngle += std::clamp(target - steeringAngle, -turn, turn);
 
+    // The front tires of a parked car still turn while it sleeps, and the impulses of its axles would only wake it.
+    if (forward == 0.0F && !body.isAwake()) {
+        drifting = false;
+        return;
+    }
+
     const bool frontDriven = options.drive != Vehicle2D::Drive::Rear;
     const bool rearDriven = options.drive != Vehicle2D::Drive::Front;
     const bool frontSlid = updateAxle(options.frontAxle, steeringAngle, options.grip, frontDriven, deltaSeconds);

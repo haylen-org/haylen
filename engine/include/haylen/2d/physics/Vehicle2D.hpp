@@ -67,7 +67,7 @@ class Vehicle2D final : public WorldHelper2D, public std::enable_shared_from_thi
     Vehicle2D(const Vehicle2D&) = delete;
     Vehicle2D& operator=(const Vehicle2D&) = delete;
 
-    // The input `forward` is the throttle from -1, full reverse, to 1, full ahead, and 0 lets the car roll. The brake runs from 0 to 1 and holds the wheels with that share of the brake. Values outside are clamped, and a value that is not finite throws `std::invalid_argument`.
+    // The input `forward` is the throttle from -1, full reverse, to 1, full ahead, and 0 lets the car roll. The brake runs from 0 to 1 and holds the wheels with that share of the brake. Values outside are clamped, and a value that is not finite throws `std::invalid_argument`. A parked car falls asleep, a control that changes wakes it and a throttle keeps it awake.
     void setForward(float value);
     [[nodiscard]] float getForward() const noexcept {
         return forward;
