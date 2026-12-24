@@ -231,6 +231,7 @@ end
 -- Picks the vehicle that the person drives, and the others put their brakes on.
 function Vehicles:pick(name)
     self.picked = name
+    self.clock = 0
     self.heading = 1
     self.turns = 0
     self.strayed = 0
@@ -331,7 +332,9 @@ end
 -- The throttle, the steering and the brake: the input, or without input a drive at a calm speed toward the far end, the end of the deck for the vehicles on land and the far wall for the boat, that slows down to stand still short of it and then drives back to the near wall the same way. The boat, which has no brake, slows with its propeller turned back.
 function Vehicles:driving()
     local x, y = input.vector('drive')
-    if x ~= 0 or y ~= 0 or not self.autopilot then
+    local steered = x ~= 0 or y ~= 0
+    self.touched = self.touched or steered
+    if steered or not self.autopilot then
         return -y, x, input.down('brake') and 1 or 0
     end
     local body = self:chassis(self.picked)
