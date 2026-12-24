@@ -142,7 +142,7 @@ function Product:details()
         ui.row(sizes),
         ui.label{id = 'sizeHint', text = 'Pick a size first.', color = 'dangerText', visible = false},
         ui.row{gap = space.s, margin = {space.xs, 0, 0, 0},
-            ui.stepper{id = 'quantity', value = 1, min = 1, max = 10, width = 200, accessibilityLabel = 'Quantity', onChange = function(event)
+            ui.stepper{id = 'quantity', value = self.quantity, min = 1, max = Bag.maxQuantity, width = 200, accessibilityLabel = 'Quantity', onChange = function(event)
                 self.quantity = event.value
             end},
             ui.button{id = 'add', text = 'Add to bag', variant = 'primary', grow = 1, onClick = function()

@@ -39,7 +39,7 @@ function BagPage:body(wide)
                 ui.label{part = 'options', bind = {text = 'options'}, font = 'caption', color = 'textMuted'},
                 ui.label{part = 'total', bind = {text = 'total'}, margin = {space.xxs, 0, space.xs, 0}},
                 ui.row{gap = space.s,
-                    ui.stepper{part = 'quantity', bind = {value = 'quantity'}, value = 1, min = 0, max = 10, width = 180, accessibilityLabel = 'Quantity'},
+                    ui.stepper{part = 'quantity', bind = {value = 'quantity'}, value = 1, min = 0, max = Bag.maxQuantity, width = 180, accessibilityLabel = 'Quantity'},
                     ui.button{part = 'remove', text = 'Remove', variant = 'link'},
                 },
             },
@@ -63,7 +63,7 @@ function BagPage:body(wide)
     }
     local summary = ui.column{id = 'summary', gap = space.s,
         ui.row{gap = space.xs,
-            ui.textField{id = 'code', placeholder = 'Promo code', grow = 1, autocapitalize = 'characters', returnKey = 'done', onChange = function(event)
+            ui.textField{id = 'code', value = self.code or '', placeholder = 'Promo code', grow = 1, autocapitalize = 'characters', returnKey = 'done', onChange = function(event)
                 self.code = event.value
             end, onSubmit = function()
                 self:applyCode()

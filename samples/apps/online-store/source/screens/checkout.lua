@@ -1,4 +1,5 @@
 -- The checkout: the shipping address in a form that marks every empty field, the delivery, the payment and the total on the button that places the order, with the costs in a card beside the form on wide windows.
+local events = require('haylen.events')
 local haylen = require('haylen')
 local ui = require('haylen.ui')
 
@@ -21,7 +22,15 @@ function Checkout:tree()
     local address = Store.me.address
     self.fields = {name = address.name, street = address.street, city = address.city, zip = address.zip}
     self.express = false
+    self.payment = 'card'
     return ui.scroll{grow = 1, ui.column{id = 'body', gap = 0}}
+end
+
+-- The total follows the bag, which the snackbar of a product that left it may still bring back, until the order is placed.
+function Checkout:start()
+    self.bagListener = events.on('bagChanged', function()
+        self:showTotal()
+    end, {owner = self})
 end
 
 function Checkout:layoutChanged(wide)
@@ -36,7 +45,9 @@ function Checkout:layoutChanged(wide)
             self.express = event.value == 'express'
             self:showTotal()
         end}),
-        self:section('Payment', ui.radioGroup{id = 'payment', items = Checkout.payments, selected = 'card'}),
+        self:section('Payment', ui.radioGroup{id = 'payment', items = Checkout.payments, selected = self.payment, onChange = function(event)
+            self.payment = event.value
+        end}),
     }
     local summary = ui.card{gap = space.s, padding = space.l, style = {colors = {raised = Style.color.sand, border = Style.color.sand}},
         ui.label{text = 'Summary', font = 'heading'},
@@ -91,6 +102,7 @@ function Checkout:place()
         Shell.notify('Fill in the address to place the order.', 'warning')
         return
     end
+    self.bagListener:disconnect()
     local order = Orders.place(Bag.lines, Bag.totals(self.express), self.express)
     Bag.clear()
     self.stack:replaceAll({require('screens.confirmation')({order = order.id})})

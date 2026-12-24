@@ -9,11 +9,12 @@ Bag.lines = {}
 Bag.next = 0
 Bag.codes = {WELCOME10 = 0.1, SPRING20 = 0.2}
 Bag.freeShippingFrom = 75
+Bag.maxQuantity = 10
 
 function Bag.add(product, colorId, size, quantity)
     for _, line in ipairs(Bag.lines) do
         if line.product == product.id and line.color == colorId and line.size == size then
-            line.quantity = line.quantity + quantity
+            line.quantity = math.min(line.quantity + quantity, Bag.maxQuantity)
             Bag.changed()
             return
         end
