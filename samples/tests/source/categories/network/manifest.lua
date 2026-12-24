@@ -2,7 +2,7 @@
 return {
     prefix = 'NET',
     title = 'Network',
-    description = 'HTTP requests with Varn "http" and WebSockets with "haylen.net" against public echo services, with downloads, errors, reconnection and connection events, and WebSockets, HTTP and sockets against servers inside the app at their limits, a match over UDP and one over WebRTC, and the state of a match that a server shares with a player.',
+    description = 'HTTP requests with Varn "http" and WebSockets with "haylen.net" against public echo services, with downloads, errors, reconnection and connection events, and WebSockets, HTTP and sockets against servers inside the app at their limits, a match over UDP and one over WebRTC, the state of a match that a server shares with a player, and the models of rollback and prediction.',
     tests = {
         {code = 'NET-001', dimension = '2d', title = 'HTTP requests', description = 'GET and POST over HTTPS with JSON, showing the status, the headers and the body.', module = 'http'},
         {code = 'NET-002', dimension = '2d', title = 'Download progress', description = 'A response streamed in chunks with a progress bar, then saved to the user folder.', module = 'download'},
@@ -32,5 +32,7 @@ return {
         {code = 'NET-014', dimension = '2d', title = 'Replicated state', description = 'A server shares its buoys with a player over a network inside the app with latency and loss, as differences to what the player confirmed, near the player alone and within its bytes, and the player joins in the middle.', module = 'replicated-state'},
         {code = 'NET-015', dimension = '2d', title = 'WebRTC match', description = 'Two players of the app find each other over WebRTC, send each other messages in order, a message that may be lost and a large one, and one hears the other leave.', module = 'web-rtc-match'},
         {code = 'NET-016', dimension = '2d', title = 'Tools of a match', description = 'Two players inside the app over a simulated network with latency, jitter and loss, how late each message arrives, the figures of the connection and a recording of the player that plays again.', module = 'match-tools'},
+        {code = 'NET-017', dimension = '2d', title = 'Rollback', description = 'Two players of one match side by side, whose messages take as long as a slider says. Each side guesses the command of the other player, plays the steps again once the real one arrives, and both end with the same field, by the hash that the page shows.', module = 'rollback'},
+        {code = 'NET-018', dimension = '2d', title = 'Prediction', description = 'A server and a player side by side, with a switch for the prediction. With it the disc of the player answers its command at once, ahead of the ring that the server confirmed, and glides to its place once the server pushed it.', module = 'prediction'},
     },
 }
