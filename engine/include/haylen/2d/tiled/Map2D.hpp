@@ -139,8 +139,12 @@ class Map2D final : public assets::SharedAsset<Map2D> {
 
     // Finds the tileset that holds a global tile id, ignoring its flip flags, or returns null when no tileset holds it.
     [[nodiscard]] const TilesetReference* findTileset(std::uint32_t gid) const noexcept;
+
+    // Finds the first layer of a name, groups depth first, or the first one of a kind, since layers of different kinds may share a name. Returns null when the map has none.
     [[nodiscard]] const Layer* findLayer(std::string_view name) const noexcept;
     [[nodiscard]] Layer* findLayer(std::string_view name) noexcept;
+    [[nodiscard]] const Layer* findLayer(std::string_view name, Layer::Kind kind) const noexcept;
+    [[nodiscard]] Layer* findLayer(std::string_view name, Layer::Kind kind) noexcept;
     [[nodiscard]] const Layer* findLayerById(std::uint32_t id) const noexcept;
 
     // Reads and writes the global tile id of a cell of a tile layer, where 0 is an empty cell. Throws `std::invalid_argument` for a layer that is no tile layer of the map and for a tile that no tileset of the map holds.
@@ -232,8 +236,8 @@ class Map2D final : public assets::SharedAsset<Map2D> {
     static void attachLayer(Layer& layer, const TextureLoader& load);
     static void applyToLayer(Layer& layer, const PropertyTypes& types);
 
-    // Searches groups depth first and keeps the constness of the layers it walks.
-    template <typename Layers> [[nodiscard]] static auto findIn(Layers& candidates, std::string_view name) noexcept -> decltype(&candidates.front());
+    // Searches groups depth first, for a layer of any kind without `kind`, and keeps the constness of the layers it walks.
+    template <typename Layers> [[nodiscard]] static auto findIn(Layers& candidates, std::string_view name, std::optional<Layer::Kind> kind) noexcept -> decltype(&candidates.front());
 
     std::vector<Change> changes;
     std::uint64_t revision = 0;

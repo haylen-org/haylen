@@ -77,8 +77,8 @@ class MapQuery final {
     // Returns the cells a tile layer holds as a rectangle in cell coordinates, which spans every chunk of an infinite map.
     [[nodiscard]] static math::Rect2D getCellBounds(const Layer& layer) noexcept;
 
-    // Finds a layer by name depth first, together with the sum of its own offset and those of its groups.
-    [[nodiscard]] std::optional<std::pair<const Layer*, math::Vec2>> findLayer(std::string_view name) const;
+    // Finds a layer of a kind by name depth first, together with the sum of its own offset and those of its groups.
+    [[nodiscard]] std::optional<std::pair<const Layer*, math::Vec2>> findLayer(std::string_view name, Layer::Kind kind) const;
 
     // Calls `visit(object, offset)` for the objects of the object layer that the name finds, or of every object layer when the name is empty, in map order.
     void forEachObject(std::string_view layer, const ObjectVisitor& visit) const;

@@ -54,8 +54,7 @@ std::uint32_t Maps2DService::getTile(HaylenHandle map, std::string_view layer, s
 
 void Maps2DService::setTile(HaylenHandle map, std::string_view layer, std::int32_t column, std::int32_t row, std::uint32_t gid) {
     Map2D& found = find(map);
-    const Layer* tiles = found.findLayer(layer);
-    if (tiles == nullptr || tiles->kind != Layer::Kind::Tile) {
+    if (found.findLayer(layer, Layer::Kind::Tile) == nullptr) {
         throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("The map has no tile layer named \"{}\".", layer));
     }
 
@@ -68,11 +67,8 @@ void Maps2DService::setTile(HaylenHandle map, std::string_view layer, std::int32
 
 void Maps2DService::getObjects(HaylenHandle map, std::string_view layer, HaylenSink objects) {
     const Map2D& found = find(map);
-    if (!layer.empty()) {
-        const Layer* holder = found.findLayer(layer);
-        if (holder == nullptr || holder->kind != Layer::Kind::Object) {
-            throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("The map has no object layer named \"{}\".", layer));
-        }
+    if (!layer.empty() && found.findLayer(layer, Layer::Kind::Object) == nullptr) {
+        throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("The map has no object layer named \"{}\".", layer));
     }
 
     // clang-format off

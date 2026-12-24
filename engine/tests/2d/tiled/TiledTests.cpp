@@ -13,6 +13,7 @@
 
 #include "haylen/2d/spatial/CellGrid.hpp"
 #include "haylen/2d/tiled/Map2D.hpp"
+#include "haylen/2d/tiled/MapQuery.hpp"
 #include "haylen/2d/tiled/MapWriter.hpp"
 #include "haylen/2d/tiled/ObjectFactories.hpp"
 #include "haylen/2d/tiled/PropertyTypes.hpp"
@@ -498,6 +499,25 @@ TEST(MapTest, RecordsItsEditsAsChanges) {
     EXPECT_THROW(map.setTile("ground", 0, 0, 5000), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(map.getTile("missing", 0, 0)), std::invalid_argument);
     EXPECT_THROW(map.setLayerVisible("missing", true), std::invalid_argument);
+}
+
+// Maps of the editor often name a tile layer and an object layer alike, so a call for tiles finds the tiles and a call for objects the objects.
+TEST(MapTest, FindsALayerByItsNameAndItsKind) {
+    Map2D map;
+    map.width = 2;
+    map.height = 2;
+    map.tileSize = {16.0F, 16.0F};
+    map.addTileset(std::make_shared<Tileset>(Tileset{.image = "trees.png", .tileSize = {16.0F, 16.0F}, .columns = 2, .tileCount = 2}));
+    map.layers = {{.id = 1, .name = "trees", .kind = Layer::Kind::Object, .objects = {{.id = 4, .position = {8.0F, 8.0F}}}}, {.id = 2, .name = "trees", .width = 2, .height = 2, .gids = {0, 0, 0, 0}}};
+
+    map.setTile("trees", 1, 0, 2);
+    EXPECT_EQ(map.getTile("trees", 1, 0), 2U);
+    int visited = 0;
+    map.forEachObject("trees", [&visited](const Object& object, haylen::math::Vec2) { visited += object.id == 4 ? 1 : 0; });
+    EXPECT_EQ(visited, 1);
+    const std::optional<MapQuery::TileHit> hit = MapQuery(map).castTiles("trees", haylen::math::Ray2D::between({0.0F, 8.0F}, {32.0F, 8.0F}));
+    ASSERT_TRUE(hit.has_value());
+    EXPECT_EQ(hit->column, 1);
 }
 
 // The flags of a hexagonal map turn a tile by 60 and by 120 degrees, and its collision shapes turn with the image.

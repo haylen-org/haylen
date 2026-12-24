@@ -388,8 +388,8 @@ int TiledBinding::mapObjects(lua_State* L) {
     }
 
     const std::string_view name = lua::Stack::read<std::string_view>(L, 2);
-    const haylen::tiled::Layer* layer = data.findLayer(name);
-    if (layer == nullptr || layer->kind != haylen::tiled::Layer::Kind::Object) {
+    const haylen::tiled::Layer* layer = data.findLayer(name, haylen::tiled::Layer::Kind::Object);
+    if (layer == nullptr) {
         throw std::runtime_error(std::format("The map has no object layer named \"{}\".", name));
     }
 

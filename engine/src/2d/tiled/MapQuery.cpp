@@ -74,7 +74,7 @@ math::Rect2D MapQuery::getCellBounds(const Layer& layer) noexcept {
     return bounds;
 }
 
-std::optional<std::pair<const Layer*, math::Vec2>> MapQuery::findLayer(std::string_view name) const {
+std::optional<std::pair<const Layer*, math::Vec2>> MapQuery::findLayer(std::string_view name, Layer::Kind kind) const {
     std::optional<std::pair<const Layer*, math::Vec2>> found;
     // clang-format off
     const auto search = [&](const auto& self, const std::vector<Layer>& layers, math::Vec2 offset) -> void {
@@ -83,7 +83,7 @@ std::optional<std::pair<const Layer*, math::Vec2>> MapQuery::findLayer(std::stri
                 return;
             }
 
-            if (layer.name == name) {
+            if (layer.name == name && layer.kind == kind) {
                 found = std::pair{&layer, offset + layer.offset};
                 return;
             }
@@ -98,8 +98,8 @@ std::optional<std::pair<const Layer*, math::Vec2>> MapQuery::findLayer(std::stri
 
 void MapQuery::forEachObject(std::string_view layer, const ObjectVisitor& visit) const {
     if (!layer.empty()) {
-        const std::optional<std::pair<const Layer*, math::Vec2>> found = findLayer(layer);
-        if (!found || found->first->kind != Layer::Kind::Object) {
+        const std::optional<std::pair<const Layer*, math::Vec2>> found = findLayer(layer, Layer::Kind::Object);
+        if (!found) {
             throw std::invalid_argument("The map has no object layer named \"" + std::string(layer) + "\".");
         }
 
@@ -263,8 +263,8 @@ std::optional<MapQuery::TileHit> MapQuery::castTiles(std::string_view layer, con
         throw std::invalid_argument("Tile ray casts need an orthogonal, isometric or oblique map.");
     }
 
-    const std::optional<std::pair<const Layer*, math::Vec2>> found = findLayer(layer);
-    if (!found || found->first->kind != Layer::Kind::Tile) {
+    const std::optional<std::pair<const Layer*, math::Vec2>> found = findLayer(layer, Layer::Kind::Tile);
+    if (!found) {
         throw std::invalid_argument("The map has no tile layer named \"" + std::string(layer) + "\".");
     }
 

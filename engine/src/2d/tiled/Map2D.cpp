@@ -48,13 +48,13 @@ void Map2D::attachLayer(Layer& layer, const TextureLoader& load) {
     }
 }
 
-template <typename Layers> auto Map2D::findIn(Layers& candidates, std::string_view name) noexcept -> decltype(&candidates.front()) {
+template <typename Layers> auto Map2D::findIn(Layers& candidates, std::string_view name, std::optional<Layer::Kind> kind) noexcept -> decltype(&candidates.front()) {
     for (auto& layer : candidates) {
-        if (layer.name == name) {
+        if (layer.name == name && (!kind || layer.kind == *kind)) {
             return &layer;
         }
 
-        if (auto* found = findIn(layer.layers, name)) {
+        if (auto* found = findIn(layer.layers, name, kind)) {
             return found;
         }
     }
@@ -130,7 +130,11 @@ const Map2D::TilesetReference* Map2D::findTileset(std::uint32_t gid) const noexc
 }
 
 const Layer* Map2D::findLayer(std::string_view name) const noexcept {
-    return findIn(layers, name);
+    return findIn(layers, name, std::nullopt);
+}
+
+const Layer* Map2D::findLayer(std::string_view name, Layer::Kind kind) const noexcept {
+    return findIn(layers, name, kind);
 }
 
 const Layer* Map2D::findLayerById(std::uint32_t id) const noexcept {
@@ -152,7 +156,11 @@ const Layer* Map2D::findLayerIn(const std::vector<Layer>& candidates, std::uint3
 }
 
 Layer* Map2D::findLayer(std::string_view name) noexcept {
-    return findIn(layers, name);
+    return findIn(layers, name, std::nullopt);
+}
+
+Layer* Map2D::findLayer(std::string_view name, Layer::Kind kind) noexcept {
+    return findIn(layers, name, kind);
 }
 
 math::Vec2 Map2D::cellToWorld(int column, int row) const noexcept {
@@ -338,8 +346,8 @@ void Map2D::recordRemoved(const Layer& layer) {
 }
 
 Layer& Map2D::requireTileLayer(std::string_view name) {
-    Layer* found = findLayer(name);
-    if (found == nullptr || found->kind != Layer::Kind::Tile) {
+    Layer* found = findLayer(name, Layer::Kind::Tile);
+    if (found == nullptr) {
         throw std::invalid_argument("The map has no tile layer named \"" + std::string(name) + "\".");
     }
 
@@ -356,8 +364,8 @@ std::uint32_t Map2D::requireTile(std::int32_t value, std::uint32_t firstGid) con
 }
 
 std::uint32_t Map2D::getTile(std::string_view layer, int column, int row) const {
-    const Layer* found = findLayer(layer);
-    if (found == nullptr || found->kind != Layer::Kind::Tile) {
+    const Layer* found = findLayer(layer, Layer::Kind::Tile);
+    if (found == nullptr) {
         throw std::invalid_argument("The map has no tile layer named \"" + std::string(layer) + "\".");
     }
 

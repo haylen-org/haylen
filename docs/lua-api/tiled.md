@@ -361,7 +361,7 @@ end
 
 #### map:layer(name)
 
-Returns a table that describes the layer `name`, searching group layers depth first. The table is a copy, so changing it does not change the map. An unknown name raises `The map has no layer named "<name>".`. The table has the fields of [`map:layers`](#maplayers).
+Returns a table that describes the layer `name`, searching group layers depth first. The table is a copy, so changing it does not change the map. The first layer of the name answers, of any kind, while a method that needs a tile layer or an object layer finds the first one of that kind, since a map may name one of each alike. An unknown name raises `The map has no layer named "<name>".`. The table has the fields of [`map:layers`](#maplayers).
 
 ```lua
 local assets = require('haylen.assets')
