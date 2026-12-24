@@ -600,7 +600,7 @@ Adds a tileset after the tilesets of the map, and returns its first global tile 
 | --- | --- | --- | --- |
 | `name` | string | `''` | The name of the tileset. |
 | `image` | string | none | The package path of the image, loaded through the asset cache like `assets.texture`, with `filter`, `wrap` and `mipmaps`. |
-| `texture` | Texture | none | A texture to use instead of `image`. It keeps the path it was loaded from when the map is saved. |
+| `texture` | Texture | none | A texture to use instead of `image`, loaded or made in code. A saved map keeps the path it was loaded from, so a map with a texture made in code cannot be saved. |
 | `filter`, `wrap`, `mipmaps` | string, string, boolean | `'nearest'`, `'clamp'`, `false` | The texture options of `image`. |
 | `tileWidth`, `tileHeight` | number | `0` | The size of a tile in pixels, which must be positive. |
 | `margin`, `spacing` | integer | `0` | The pixels around the tiles and between them. |
@@ -746,7 +746,7 @@ map:paintTerrain('ground', 'rock', 10, 20, 1)
 
 #### map:toJson(path)
 
-Returns the map as a table of Tiled JSON, for a file at the package path `path`, which defaults to the path the map was loaded from. Tilesets are embedded, templates are resolved into their objects, and every image and file property is written relative to the folder of `path`. The module `json` of Varn turns the table into text, which [`haylen.storage`](storage.md) saves. A layer whose blend has no mode in Tiled, such as `'premultiplied'` or `'opaque'`, raises `A Tiled layer blends with "normal", "add", "multiply", "screen", "overlay", "darken", "lighten", "color-dodge", "color-burn", "hard-light", "soft-light", "difference" or "exclusion", not "<blend>".`.
+Returns the map as a table of Tiled JSON, for a file at the package path `path`, which defaults to the path the map was loaded from. Tilesets are embedded, templates are resolved into their objects, and every image and file property is written relative to the folder of `path`. The module `json` of Varn turns the table into text, which [`haylen.storage`](storage.md) saves. A tileset with a texture made in code raises `The tileset "<name>" draws with a texture made in code, which a saved map cannot name. Add the tileset with the package path of its "image" to save the map.`. A layer whose blend has no mode in Tiled, such as `'premultiplied'` or `'opaque'`, raises `A Tiled layer blends with "normal", "add", "multiply", "screen", "overlay", "darken", "lighten", "color-dodge", "color-burn", "hard-light", "soft-light", "difference" or "exclusion", not "<blend>".`.
 
 ```lua
 local json = require('json')
@@ -962,6 +962,7 @@ The functions and methods raise these errors:
 | `No tileset of the map has the Wang set "<name>".` | The method `map:paintTerrain` got an unknown Wang set. |
 | `The Wang set "<name>" has the colors 1 to <count>, and 0 erases.` | The method `map:paintTerrain` got a color outside the set. |
 | `A Tiled layer blends with "normal", "add", "multiply", "screen", "overlay", "darken", "lighten", "color-dodge", "color-burn", "hard-light", "soft-light", "difference" or "exclusion", not "<blend>".` | The method `map:toJson` met a layer whose blend has no mode in Tiled. |
+| `The tileset "<name>" draws with a texture made in code, which a saved map cannot name. Add the tileset with the package path of its "image" to save the map.` | The method `map:toJson` met a tileset whose `texture` came from no file. |
 | `The rule map "<path>" needs an input layer and an output layer.` | A rule map lacks input or output layers. |
 | `The rule map "<path>" has "regions" layers, which rule maps do not take. Remove them, so its rules follow the tiles of their input and output layers.` | A rule map has `regions` layers. |
 | `The automapping tile type "<name>" is unknown. It is "Empty", "Ignore", "NonEmpty", "Other" or "Negate".` | A tile of a rule map has an unknown `MatchType`. |

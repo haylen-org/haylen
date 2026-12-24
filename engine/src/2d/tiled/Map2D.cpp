@@ -125,7 +125,7 @@ const Map2D::TilesetReference* Map2D::findTileset(std::uint32_t gid) const noexc
     // Image collections keep the ids of the tiles removed from them unused, so their ids can reach past the tile count.
     const Tileset& tileset = *found->tileset;
     const std::uint32_t local = id - found->firstGid;
-    const bool holds = tileset.image.empty() ? tileset.findTile(local) != nullptr : local < static_cast<std::uint32_t>(tileset.tileCount);
+    const bool holds = tileset.isCollection() ? tileset.findTile(local) != nullptr : local < static_cast<std::uint32_t>(tileset.tileCount);
     return holds ? found : nullptr;
 }
 

@@ -187,6 +187,18 @@ TEST(TiledTest, BuildsMapsAtRunTime) {
     // A tileset painted larger than the grid draws its tiles at the size of the grid, as Tiled calls it.
     EXPECT_EQ(fixture.lua("map:addTileset({name = 'painted', image = 'maps/images/terrain.png', tileWidth = 32, tileHeight = 32, renderGridSize = true, preserveAspect = true}) local t, j = map:tilesets()[2], map:toJson('maps/built.tmj') return tostring(t.renderGridSize) .. ' ' .. tostring(t.preserveAspect) .. ' ' .. j.tilesets[2].tilerendersize .. ' ' .. j.tilesets[2].fillmode"), "true true grid preserve-aspect-fit");
 
+    // A texture made in code cuts into tiles like an image, and only a saved map cannot name it.
+    // clang-format off
+    EXPECT_EQ(fixture.lua(R"(
+        local drawn = tiled.newMap({width = 2, height = 1, tileWidth = 16, tileHeight = 16})
+        local gid = drawn:addTileset({name = 'drawn', texture = require('haylen.graphics').newTexture(32, 16, {fill = '#FFFF0000'}), tileWidth = 16, tileHeight = 16})
+        drawn:addLayer({name = 'ground'})
+        drawn:setTile('ground', 1, 0, gid + 1)
+        local ok, message = pcall(drawn.toJson, drawn, 'maps/drawn.tmj')
+        return drawn:tile('ground', 1, 0) .. ' ' .. drawn:tileInfo(gid + 1).source.x .. ' ' .. message:match('The tileset.*')
+    )"), "2 16.0 The tileset \"drawn\" draws with a texture made in code, which a saved map cannot name. Add the tileset with the package path of its \"image\" to save the map.");
+    // clang-format on
+
     // An infinite map takes and drops chunks of cells.
     // clang-format off
     EXPECT_EQ(fixture.lua(R"(

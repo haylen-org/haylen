@@ -54,6 +54,9 @@ struct Tileset {
     std::vector<WangSet> wangSets{};
     graphics::Texture texture{};
 
+    // Tells whether each tile has an image of its own, instead of being cut from the one image or texture of the tileset.
+    [[nodiscard]] bool isCollection() const noexcept;
+
     // Returns the source rectangle of a tile inside its texture.
     [[nodiscard]] math::Rect2D getSource(std::uint32_t tileId) const;
     [[nodiscard]] const graphics::Texture& getTexture(std::uint32_t tileId) const;

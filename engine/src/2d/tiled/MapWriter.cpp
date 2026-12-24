@@ -138,6 +138,10 @@ core::Json MapWriter::writeTileset(const Tileset& tileset, std::uint32_t firstGi
         {"firstgid", firstGid}, {"name", tileset.name}, {"class", tileset.type}, {"tilewidth", tileset.tileSize.x}, {"tileheight", tileset.tileSize.y}, {"tilecount", tileset.tileCount}, {"columns", tileset.columns}, {"margin", tileset.margin}, {"spacing", tileset.spacing}, {"objectalignment", tileset.objectAlignment}, {"tilerendersize", tileset.renderGridSize ? "grid" : "tile"}, {"fillmode", tileset.preserveAspect ? "preserve-aspect-fit" : "stretch"},
     };
 
+    if (tileset.image.empty() && tileset.texture.isValid()) {
+        throw std::invalid_argument("The tileset \"" + tileset.name + "\" draws with a texture made in code, which a saved map cannot name. Add the tileset with the package path of its \"image\" to save the map.");
+    }
+
     if (!tileset.image.empty()) {
         entry["image"] = relative(directory, tileset.image);
         entry["imagewidth"] = tileset.imageSize.x;

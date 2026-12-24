@@ -4,6 +4,10 @@
 
 namespace haylen::tiled {
 
+bool Tileset::isCollection() const noexcept {
+    return image.empty() && !texture.isValid();
+}
+
 math::Rect2D Tileset::getSource(std::uint32_t tileId) const {
     if (const Tile* found = findTile(tileId); found != nullptr && !found->image.empty()) {
         return found->source;
