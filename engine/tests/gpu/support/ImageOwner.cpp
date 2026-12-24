@@ -65,7 +65,8 @@ std::unique_ptr<ImageOwner> ImageOwner::make(const gpu::Device& device, Offscree
 
 gpu::Device::ExternalImage ImageOwner::describe() const {
     const gpu::Device::PixelFormat format = layout.depth ? gpu::Device::PixelFormat::Depth32Float : gpu::Device::PixelFormat::Rgba8;
-    return {.handle = getHandle(), .width = layout.width, .height = layout.height, .layers = layout.layers, .format = format, .label = "haylen-test-owned"};
+    const gpu::Device::ExternalImage::Kind kind = layout.cube ? gpu::Device::ExternalImage::Kind::Cube : gpu::Device::ExternalImage::Kind::Texture;
+    return {.kind = kind, .handle = getHandle(), .width = layout.width, .height = layout.height, .layers = layout.layers, .format = format, .label = "haylen-test-owned"};
 }
 
 #if defined(HAYLEN_GPU_OPENGL) || defined(HAYLEN_GPU_OPENGLES) || defined(HAYLEN_GPU_WEBGL2)

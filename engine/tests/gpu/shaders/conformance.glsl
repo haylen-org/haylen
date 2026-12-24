@@ -362,6 +362,20 @@ void main() {
 }
 @end
 
+// Reads the base level of a cube in the direction of x, y and z.
+@fs cube_direction_fs
+@include_block sample_params
+layout(binding=0) uniform textureCube direction_texture;
+layout(binding=0) uniform sampler direction_sampler;
+
+in vec2 uv;
+out vec4 frag_color;
+
+void main() {
+    frag_color = textureLod(samplerCube(direction_texture, direction_sampler), lookup.xyz, 0.0);
+}
+@end
+
 // Reads the middle of a face of a cube of a cube array, with the face in the order of the cube program and the cube in z.
 @fs cube_array_fs
 @include_block sample_params
@@ -562,6 +576,7 @@ void main() {
 @program array fullscreen_vs array_fs
 @program volume fullscreen_vs volume_fs
 @program cube fullscreen_vs cube_fs
+@program cube_direction fullscreen_vs cube_direction_fs
 @program cube_array fullscreen_vs cube_array_fs
 @program unfilterable fullscreen_vs unfilterable_fs
 @program samples fullscreen_vs samples_fs

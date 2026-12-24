@@ -8,10 +8,11 @@ namespace haylen::test {
 OpenGlImageOwner::OpenGlImageOwner(gpu::GlContext& context, gpu::Api flavour, const Layout& value) : ImageOwner(value) {
     using gpu::opengl::Gl;
     gl.load(context, flavour);
-    const bool arrayed = layout.layers > 1;
-    const Gl::Enum target = arrayed ? Gl::kTexture2dArray : Gl::kTexture2d;
+    const Gl::Enum target = getTarget();
     const Gl::Enum format = layout.depth ? Gl::kDepthComponent32f : Gl::kRgba8;
-    const Gl::Uint bound = getBinding(arrayed ? Gl::kTextureBinding2dArray : Gl::kTextureBinding2d);
+    const bool arrayed = target == Gl::kTexture2dArray;
+    const Gl::Enum flatBinding = layout.cube ? Gl::kTextureBindingCubeMap : Gl::kTextureBinding2d;
+    const Gl::Uint bound = getBinding(arrayed ? Gl::kTextureBinding2dArray : flatBinding);
     gl.genTextures(1, &texture);
     gl.bindTexture(target, texture);
     if (arrayed) {
@@ -45,10 +46,11 @@ std::vector<std::uint8_t> OpenGlImageOwner::read(int layer) {
     Gl::Uint framebuffer = 0;
     gl.genFramebuffers(1, &framebuffer);
     gl.bindFramebuffer(Gl::kReadFramebuffer, framebuffer);
-    if (layout.layers > 1) {
+    if (getTarget() == Gl::kTexture2dArray) {
         gl.framebufferTextureLayer(Gl::kReadFramebuffer, Gl::kColorAttachment0, texture, 0, layer);
     } else {
-        gl.framebufferTexture2D(Gl::kReadFramebuffer, Gl::kColorAttachment0, Gl::kTexture2d, texture, 0);
+        const Gl::Enum image = layout.cube ? Gl::kTextureCubeMapPositiveX + static_cast<Gl::Enum>(layer) : Gl::kTexture2d;
+        gl.framebufferTexture2D(Gl::kReadFramebuffer, Gl::kColorAttachment0, image, texture, 0);
     }
 
     const bool complete = gl.checkFramebufferStatus(Gl::kReadFramebuffer) == Gl::kFramebufferComplete;
@@ -77,6 +79,15 @@ std::vector<std::uint8_t> OpenGlImageOwner::read(int layer) {
     }
 
     return ::testing::AssertionSuccess();
+}
+
+gpu::opengl::Gl::Enum OpenGlImageOwner::getTarget() const noexcept {
+    using gpu::opengl::Gl;
+    if (layout.cube) {
+        return Gl::kTextureCubeMap;
+    }
+
+    return layout.layers > 1 ? Gl::kTexture2dArray : Gl::kTexture2d;
 }
 
 gpu::opengl::Gl::Uint OpenGlImageOwner::getBinding(gpu::opengl::Gl::Enum name) const {

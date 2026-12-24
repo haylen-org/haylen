@@ -1516,22 +1516,22 @@ const ImageRules::Description* Device::findImage(Image image) const noexcept {
     return record == nullptr ? nullptr : &record->description;
 }
 
-// A multisampled image of the device takes the rows of the image it resolves into, since a resolve turns none.
-bool Device::isExternal(const ColorAttachment& color) const noexcept {
-    const ImageRules::Description* shown = findImage(color.resolve.isValid() ? color.resolve : color.image);
-    return shown != nullptr && shown->external;
+// Whoever shows a flat image of its own reads its bottom row first, as OpenGL counts rows, while the faces of a cube keep their top row first on every graphics API, since a direction picks the texel and not the owner. A multisampled image of the device takes the rows of the image it resolves into, since a resolve turns none.
+bool Device::isShownByItsOwner(const ColorAttachment& color) const noexcept {
+    const ImageRecord* record = images.find((color.resolve.isValid() ? color.resolve : color.image).id);
+    return record != nullptr && record->description.external && record->target != Gl::kTextureCubeMap;
 }
 
 // Each pass starts with the viewport on all of its attachments, no scissor, no stencil reference and a transparent blend color, as the passes of every device do.
 void Device::recordPass(const PassDesc& desc, const PassRules::Extent& extent) {
     const bool swapchain = desc.colors.empty() && !desc.depthStencil;
-    const bool shown = !desc.colors.empty() && isExternal(desc.colors.front());
+    const bool shown = !desc.colors.empty() && isShownByItsOwner(desc.colors.front());
     beginFrame();
     pass = {};
     pass.upright = swapchain || shown;
     applied = nullptr;
 
-    // Render targets keep their first row at the top, as the images that the device uploads do, while the swapchain keeps the bottom row of the window first, as the window system shows it, and so do the images that an owner outside the device shows, such as the eyes of an XR runtime.
+    // Render targets keep their first row at the top, as the images that the device uploads do, while the swapchain keeps the bottom row of the window first, as the window system shows it, and so do the flat images that an owner outside the device shows, such as the eyes of an XR runtime.
     state.setRowsFlipped(!pass.upright);
 
     if (swapchain) {

@@ -160,6 +160,7 @@ class Gl final {
     static constexpr Enum kTextureExternal = 0x8D65;
     static constexpr Enum kTextureBinding2d = 0x8069;
     static constexpr Enum kTextureBinding2dArray = 0x8C1D;
+    static constexpr Enum kTextureBindingCubeMap = 0x8514;
     static constexpr Enum kTexture3d = 0x806F;
     static constexpr Enum kTexture2dArray = 0x8C1A;
     static constexpr Enum kTexture2dMultisample = 0x9100;

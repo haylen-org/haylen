@@ -21,7 +21,9 @@ MetalImageOwner::MetalImageOwner(const gpu::NativeHandles& handles, const Layout
     @autoreleasepool {
         const MTLPixelFormat format = layout.depth ? MTLPixelFormatDepth32Float : MTLPixelFormatRGBA8Unorm;
         MTLTextureDescriptor* description = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:format width:static_cast<NSUInteger>(layout.width) height:static_cast<NSUInteger>(layout.height) mipmapped:NO];
-        if (layout.layers > 1) {
+        if (layout.cube) {
+            description.textureType = MTLTextureTypeCube;
+        } else if (layout.layers > 1) {
             description.textureType = MTLTextureType2DArray;
             description.arrayLength = static_cast<NSUInteger>(layout.layers);
         }

@@ -22,6 +22,7 @@ class OpenGlImageOwner final : public ImageOwner {
     [[nodiscard]] std::uint64_t getHandle() const override;
 
   private:
+    [[nodiscard]] gpu::opengl::Gl::Enum getTarget() const noexcept;
     [[nodiscard]] gpu::opengl::Gl::Uint getBinding(gpu::opengl::Gl::Enum name) const;
     void destroy() noexcept;
 

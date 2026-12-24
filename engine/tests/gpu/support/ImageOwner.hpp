@@ -11,7 +11,7 @@
 
 namespace haylen::test {
 
-// An image of the graphics API of a device that the test owns, as an XR runtime owns the images of the eyes: a color image in RGBA8 or a depth image of 32 bit floats, of one layer or an array of several, that the test makes with the API on the GPU of the device, in the state that the device draws into, hands the device through `importImage` and releases, and whose colors it reads back with the API. Each device brings the owner of its API to the GPU tests.
+// An image of the graphics API of a device that the test owns, as an XR runtime owns the images of the eyes: a color image in RGBA8 or a depth image of 32 bit floats, of one layer, an array of several or the six faces of a cube, that the test makes with the API on the GPU of the device, in the state that the device draws into, hands the device through `importImage` and releases, and whose colors it reads back with the API. Each device brings the owner of its API to the GPU tests.
 class ImageOwner {
   public:
     struct Layout {
@@ -19,6 +19,7 @@ class ImageOwner {
         int height = 0;
         int layers = 1;
         bool depth = false;
+        bool cube = false;
     };
 
     // Makes the image of the layout for the device, which draws into the surface. Throws `std::runtime_error` when the tests make no image of the API of the device.
