@@ -176,8 +176,13 @@ vec4 path_light(int index, int row) {
     return path_number(uint(path_lights.x + index * 5 + row));
 }
 
+// Whether a light lights what stands in some layers.
+bool path_light_shares(int index, uint layers) {
+    return (floatBitsToUint(path_light(index, 4).y) & layers) != 0u;
+}
+
 bool path_light_reaches(int index, uint instance) {
-    return (floatBitsToUint(path_light(index, 4).y) & path_instance(instance).w) != 0u;
+    return path_light_shares(index, path_instance(instance).w);
 }
 
 // The unshadowed light of a lamp at a point: the direction toward it, its distance, and the light that reaches the point from there, with the size of its source as half of the angle that the point sees.

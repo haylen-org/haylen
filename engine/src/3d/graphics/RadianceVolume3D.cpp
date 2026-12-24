@@ -21,6 +21,7 @@ RadianceVolume3D::RadianceVolume3D(graphics::Device& graphics, float voxelSize, 
     for (Images& level : images) {
         level.surfaces = make(VoxelBlocks3D::kSide, Format::Rgba8, "haylen-voxels3d-surfaces");
         level.normals = make(VoxelBlocks3D::kSide, Format::Rgba8, "haylen-voxels3d-normals");
+        level.layers = make(VoxelBlocks3D::kSide, Format::Rgba8, "haylen-voxels3d-layers");
         level.light = make(VoxelBlocks3D::kSide, Format::Rgba16Float, "haylen-voxels3d-light");
         level.half = make(VoxelBlocks3D::kSide / 2, Format::Rgba16Float, "haylen-voxels3d-half");
     }

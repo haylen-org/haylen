@@ -16,12 +16,13 @@ class Device;
 
 namespace haylen::graphics3d {
 
-// The images of a volume of voxels with the blocks that change in them. Each level holds the surface closest to each voxel, its normal with its own light, the light that it sends out, and a copy of that light at half its size, which the lamps of the next round read.
+// The images of a volume of voxels with the blocks that change in them. Each level holds the surface closest to each voxel, its normal with its own light, the layers of its instance, the light that it sends out, and a copy of that light at half its size, which the lamps of the next round read.
 class RadianceVolume3D final {
   public:
     struct Images {
         graphics::GpuObject<gpu::Device::Image> surfaces;
         graphics::GpuObject<gpu::Device::Image> normals;
+        graphics::GpuObject<gpu::Device::Image> layers;
         graphics::GpuObject<gpu::Device::Image> light;
         graphics::GpuObject<gpu::Device::Image> half;
     };

@@ -666,7 +666,7 @@ print(detailed:support().state)
 
 The volume has four levels around the camera. The voxels of the first level are `voxelSize` meters wide, 0.25 by default, and those of each next level are twice as wide. Two values of the [quality](rendering.md#quality) set its price:
 
-- `voxels.resolution` is the count of voxels along the width of each level, whose height has half as many. With 96 voxels of 0.25 meters, the first level is 24 meters wide and 12 meters high, and the last one 192 and 96 meters. The volume takes about 9 MiB of memory with 64 voxels, 29 MiB with 96 and 68 MiB with 128. Views of one world whose cameras stand close together share one volume.
+- `voxels.resolution` is the count of voxels along the width of each level, whose height has half as many. With 96 voxels of 0.25 meters, the first level is 24 meters wide and 12 meters high, and the last one 192 and 96 meters. The volume takes about 11 MiB of memory with 64 voxels, 35 MiB with 96 and 84 MiB with 128. Views of one world whose cameras stand close together share one volume.
 - `voxels.blocksPerFrame` is the most blocks of 8 by 8 by 8 voxels whose surfaces change in one frame. Only the blocks around something that moved change, and those that enter while the camera moves. Four times as many blocks take their light anew in a frame.
 
 These rules hold for the volume:
@@ -690,7 +690,7 @@ Know these limits before you use it:
 
 - **A little light shows behind a wall that is much thinner than a voxel.** The rays stop at such a wall, but a voxel that both of its sides share holds the light of one side alone, so a faint part of a bright room may show in a dark room next to it. Build the wall about as thick as `voxelSize`, or make `voxelSize` smaller, which makes every level smaller too. The levels farther away have larger voxels, so the same wall may show it at a distance. A [live grid of light probes](light-probes.md#grids-that-follow-their-world) in the room does not leak through thin walls.
 - Skinned characters, meshes with morph targets, particles, sprites, texts and the materials that [no path sees](path-tracing.md#what-the-usual-drawing-keeps) take the light and throw none back.
-- The volume holds the instances of every layer, also those that the camera leaves out, and each lamp of the view lights all of them, whatever its own `layers` name.
+- The volume holds the instances of every layer, also those that the camera leaves out. Each light still reaches only the instances that share a [layer](lighting.md#lights-of-some-layers) with it.
 
 A live grid with several levels reads the same volume, as the [guide of the light probes](light-probes.md#a-grid-around-the-player) explains.
 

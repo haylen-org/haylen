@@ -394,6 +394,23 @@ TEST_P(GpuLightProbeGrid3DTest, KeepsTheRoomBehindAThinWallDarkInTheVoxels) {
     EXPECT_LT(dark, bright * 0.02F);
 }
 
+// A lamp of one layer gives a room of another layer no light through the volume of voxels, and fills it with light once the room joins its layer.
+TEST_P(GpuLightProbeGrid3DTest, LightsInTheVoxelsOnlyTheLayersOfALamp) {
+    const Mesh3D walls = Mesh3D::create(fixture->engine().getGraphics(), Primitives3D::box({.size = {4.0F, 4.0F, 4.0F}, .inward = true}));
+    const MeshInstance3D room = world->add({.mesh = walls, .materials = {makeMatte({0.7F, 0.7F, 0.7F, 1.0F})}, .layers = 1});
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Point, .intensity = 5.0F, .layers = 2, .position = {0.0F, 1.0F, 0.0F}}));
+    camera.effects = {"voxelGlobalIllumination"};
+    views = {{.world = world, .camera = camera, .target = target}};
+    rest();
+    fixture->frames(128);
+    EXPECT_NEAR(getMean(readTargetLight()).x, 0.0F, 1e-3F);
+
+    world->setLayers(room, 3);
+    rest();
+    fixture->frames(128);
+    EXPECT_GT(getMean(readTargetLight()).x, 0.05F);
+}
+
 INSTANTIATE_TEST_SUITE_P(Devices, GpuLightProbeGrid3DTest, ::testing::ValuesIn(test::GpuFixture::getTestedApis()), test::GpuFixture::nameApi);
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(GpuLightProbeGrid3DTest);
 

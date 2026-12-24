@@ -216,6 +216,7 @@ void RadianceVolumes3D::render() {
         bindings.uniformBuffers[0] = getSettings(run);
         bindings.storageImages[0] = {.image = images.surfaces.get()};
         bindings.storageImages[1] = {.image = images.normals.get()};
+        bindings.storageImages[2] = {.image = images.layers.get()};
         gpu.applyComputeBindings(bindings);
         gpu.dispatch(run.blocks * kGroupsOfBlock, 1, 1);
     }
@@ -235,6 +236,7 @@ void RadianceVolumes3D::render() {
         bindings.uniformBuffers[ViewEffect3D::Voxels::kBlockSlot] = {.buffer = params.getGpuBuffer(), .offset = run.slot * kSlotBytes + kVolumeOffset};
         bindings.textures[0] = run.sky.isValid() ? run.sky : white;
         bindings.samplers[0] = linear;
+        bindings.textures[2] = images.layers.get();
         bindings.storageImages[0] = {.image = images.light.get()};
         gpu.applyComputeBindings(bindings);
         gpu.dispatch(run.blocks * kGroupsOfBlock, 1, 1);

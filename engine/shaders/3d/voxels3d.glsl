@@ -79,9 +79,10 @@ layout(local_size_x=4, local_size_y=4, local_size_z=4) in;
 @include_block haylen_path_matter3d
 @include_block haylen_voxel_reach3d
 
-// The square root of the color with the distance to the surface over `kHaylenVoxelReach` voxels in 7 bits, whose highest bit marks a voxel behind it, and the folded normal with the light that the surface sends out itself, 4 bits for each color and 4 for the power of 2 that they share.
+// The square root of the color with the distance to the surface over `kHaylenVoxelReach` voxels in 7 bits, whose highest bit marks a voxel behind it, and the folded normal with the light that the surface sends out itself, 4 bits for each color and 4 for the power of 2 that they share. Then the 32 layers of the instance, 8 in each number.
 layout(binding=0, rgba8) uniform writeonly image3D voxel_surfaces;
 layout(binding=1, rgba8) uniform writeonly image3D voxel_normals;
+layout(binding=2, rgba8) uniform writeonly image3D voxel_layers;
 
 // A bounce sends at most this share of the light on, so the light of a closed white room settles at ten times the light of its lamps.
 const float kVoxelMostReflected = 0.9;
@@ -317,6 +318,7 @@ void main() {
     HaylenTraceHit hit;
     vec4 surface = vec4(0.0, 0.0, 0.0, 127.0 / 255.0);
     vec4 facing = vec4(0.0);
+    vec4 layers = vec4(0.0);
     if (voxel_find(center, kHaylenVoxelReach * size, hit)) {
         // The way from the voxel to the surface tells the side of the surface that the voxel lies on.
         vec3 corner;
@@ -333,12 +335,14 @@ void main() {
             voxel_shade(hit, point, color, light);
             surface.rgb = sqrt(color);
             facing = vec4(haylen_fold_normal(behind ? -point.normal : point.normal), voxel_pack_light(light));
+            layers = unpackUnorm4x8(path_instance(hit.instance).w);
         }
     }
 
     ivec3 texel = voxel_texel(voxel);
     imageStore(voxel_surfaces, texel, surface);
     imageStore(voxel_normals, texel, facing);
+    imageStore(voxel_layers, texel, layers);
 }
 @end
 
@@ -355,6 +359,9 @@ uint path_seen_layers() {
     return 0xFFFFFFFFu;
 }
 
+// The layers of the instance in each voxel of the level, as the fill writes them.
+layout(binding=2) uniform texture3D voxel_layers;
+
 layout(binding=0, rgba16f) uniform writeonly image3D voxel_light;
 
 // The places of an area of light that a voxel looks for, whose shares of the light add up.
@@ -363,10 +370,14 @@ const int kVoxelAims = 4;
 // The farthest reach of the rays that gather the light around a voxel, in voxels of its level.
 const float kVoxelFarthest = 256.0;
 
-// The light that a surface takes from the lamps and the areas of light, each through the shadows of the scene.
-vec3 voxel_add_lamps(vec3 position, vec3 normal) {
+// The light that a surface takes from the lamps and the areas of light that share a layer with it, each through the shadows of the scene.
+vec3 voxel_add_lamps(vec3 position, vec3 normal, uint layers) {
     vec3 sum = vec3(0.0);
     for (int index = path_lights.w; index < path_lights.y; ++index) {
+        if (!path_light_shares(index, layers)) {
+            continue;
+        }
+
         float shadows = path_light(index, 4).x;
         if (path_is_area(index)) {
             for (int place = 0; place < kVoxelAims; ++place) {
@@ -390,12 +401,14 @@ vec3 voxel_add_lamps(vec3 position, vec3 normal) {
     return sum;
 }
 
-// The radiance of the sky and of the ambient and hemisphere lights along a direction.
-vec3 voxel_sky(vec3 direction) {
+// The radiance of the sky and of the ambient and hemisphere lights that share a layer with a surface, along a direction.
+vec3 voxel_sky(vec3 direction, uint layers) {
     vec3 sky = path_environment(direction, path_sky.z) * path_sky.x;
     for (int index = 0; index < path_lights.w; ++index) {
-        float facing = 0.5 - 0.5 * dot(direction, path_light(index, 1).xyz);
-        sky += mix(path_light(index, 3).rgb, path_light(index, 2).rgb, facing) / kPathPi;
+        if (path_light_shares(index, layers)) {
+            float facing = 0.5 - 0.5 * dot(direction, path_light(index, 1).xyz);
+            sky += mix(path_light(index, 3).rgb, path_light(index, 2).rgb, facing) / kPathPi;
+        }
     }
     return sky;
 }
@@ -408,7 +421,7 @@ float voxel_turn(ivec3 texel) {
 }
 
 // The light that comes back from everything around a surface: six rays stand for the parts of its hemisphere, and the sky shines along each one that meets no surface.
-vec3 voxel_gather(vec3 position, vec3 normal, float turn) {
+vec3 voxel_gather(vec3 position, vec3 normal, float turn, uint layers) {
     float size = voxel_corner.w;
     mat3 axes = path_axes(normal);
     vec3 sum = vec3(0.0);
@@ -417,7 +430,7 @@ vec3 voxel_gather(vec3 position, vec3 normal, float turn) {
         vec3 direction = ray == 0 ? normal : axes * vec3(cos(angle) * 0.866025, sin(angle) * 0.866025, 0.5);
         float travelled;
         vec4 found = haylen_voxel_trace(position + normal * size, direction, size * kVoxelFarthest, travelled);
-        sum += (found.a > 0.0 ? found.rgb : voxel_sky(direction)) * (ray == 0 ? 0.25 : 0.15);
+        sum += (found.a > 0.0 ? found.rgb : voxel_sky(direction, layers)) * (ray == 0 ? 0.25 : 0.15);
     }
     return sum * kPathPi;
 }
@@ -440,7 +453,8 @@ void main() {
         vec4 facing = haylen_voxel_read_normal(voxel_start.w, texel);
         vec3 normal = haylen_unfold_normal(facing.rg);
         vec3 position = voxel_center(voxel) + normal * (voxel_corner.w * (0.1 - height));
-        vec3 taken = voxel_add_lamps(position, normal) + voxel_gather(position, normal, voxel_turn(texel));
+        uint layers = packUnorm4x8(texelFetch(sampler3D(voxel_layers, haylen_voxel_sampler), texel, 0));
+        vec3 taken = voxel_add_lamps(position, normal, layers) + voxel_gather(position, normal, voxel_turn(texel), layers);
         vec3 sent = voxel_unpack_light(facing.ba) + surface.rgb * surface.rgb * taken / kPathPi;
 
         // A number past the range of floats would go around in the light of the volume for good.
