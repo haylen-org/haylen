@@ -417,14 +417,21 @@ void MeshData3D::generateNormals(float smoothingAngle) {
             ++groupEnd;
         }
 
+        // Every face around the position together, which a corner without a face of its own takes, as every corner does at an angle that smooths every edge.
+        math::Vec3 whole{};
+        for (std::size_t member = groupBegin; member < groupEnd; ++member) {
+            whole = whole + units[order[member] / 3] * angles[order[member]];
+        }
+
         for (std::size_t member = groupBegin; member < groupEnd; ++member) {
             const std::uint32_t corner = order[member];
             const math::Vec3 own = units[corner / 3];
-            math::Vec3 sum{};
-            for (std::size_t other = groupBegin; other < groupEnd; ++other) {
-                const std::size_t face = order[other] / 3;
-                if (!units[face].isZero() && (own.isZero() || math::Vec3::dot(own, units[face]) >= threshold)) {
-                    sum = sum + units[face] * angles[order[other]];
+            const bool takesEvery = own.isZero() || threshold <= -1.0F;
+            math::Vec3 sum = takesEvery ? whole : math::Vec3{};
+            for (std::size_t other = groupBegin; !takesEvery && other < groupEnd; ++other) {
+                const math::Vec3 face = units[order[other] / 3];
+                if (!face.isZero() && math::Vec3::dot(own, face) >= threshold) {
+                    sum = sum + face * angles[order[other]];
                 }
             }
 
