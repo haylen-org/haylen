@@ -516,6 +516,7 @@ TEST_F(WebTransportSessionTest, HandsThePlatformTheAddressAndTheHashesOfTheCerti
     EXPECT_EQ(transports.getServerCertificateHashes(), std::vector<std::string>{hash});
 
     EXPECT_THROW(static_cast<void>(WebTransportSession::create(transports.getClient(), {.url = "wss://server.example.com"})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(WebTransportSession::create(transports.getClient(), {.url = "https://server.example.com/match?name=a b"})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(WebTransportSession::create(transports.getClient(), {.url = "https://server.example.com", .serverCertificateHashes = {"ab"}})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(WebTransportSession::create(transports.getClient(), {.url = "https://server.example.com", .serverCertificateHashes = {std::string(64, 'g')}})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(WebTransportSession::create(transports.getClient(), {.url = "https://server.example.com", .serverPlayer = 0})), std::invalid_argument);

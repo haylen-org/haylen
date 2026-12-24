@@ -35,6 +35,10 @@ void WebTransport::checkAddress(std::string_view address, std::span<const std::s
         throw std::invalid_argument(std::format("The WebTransport address \"{}\" must start with \"https://\".", address));
     }
 
+    if (std::ranges::any_of(address, [](unsigned char character) { return character <= ' ' || character == 0x7F; })) {
+        throw std::invalid_argument("The WebTransport address holds a space, a line break or another control character. Write it percent-encoded, such as \"%20\" for a space.");
+    }
+
     for (const std::string& hash : serverCertificateHashes) {
         const bool hexadecimal = std::ranges::all_of(hash, [](char value) { return std::isxdigit(static_cast<unsigned char>(value)) != 0; });
         if (hash.size() != 64 || !hexadecimal) {

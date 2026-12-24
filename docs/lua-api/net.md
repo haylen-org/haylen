@@ -2558,6 +2558,7 @@ These messages are raised by the functions and methods. Each one has the code `i
 | `The encoder of the MessagePack extension of type <type> returned no string of bytes.` | The `encode` function of an extension returned another value. |
 | `This platform has no WebTransport client, so the WebTransport connections of the engine cannot connect.` | The function `net.connectWebTransport`, or `net.newWebTransportSession` without `fallbackUrl`, ran in a browser without WebTransport or on a platform without QUIC. |
 | `The WebTransport address "<url>" must start with "https://".` | The address of `net.connectWebTransport` or the option `url` of `net.newWebTransportSession` has another scheme or is missing. |
+| `The WebTransport address holds a space, a line break or another control character. Write it percent-encoded, such as "%20" for a space.` | The address of `net.connectWebTransport` or the option `url` of `net.newWebTransportSession` holds text that was not encoded. |
 | `The page of a browser sends no headers with a WebTransport session. Carry their values in the address or in the first bytes of a stream.` | The option `headers` of `net.connectWebTransport` holds a header in the browser build. |
 | `The headers of a WebTransport session are a table with a string for the name and the value of each one.` | The option `headers` holds a list or a value that is no string. |
 | `The name "<name>" of a WebTransport header holds characters that no header takes. Use letters, digits and dashes.` | A name of `headers` is empty or holds a space or a separator. |
