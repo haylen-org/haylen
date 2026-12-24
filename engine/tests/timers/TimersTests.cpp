@@ -171,7 +171,8 @@ TEST_F(TimersTest, AsksAnAppThatRedrawsOnChangeForTheFrameThatFiresATimer) {
     const TimersClient timers = findTimers(fixture.engine());
     static_cast<void>(timers.every(0.5, record(), {.processMode = core::ProcessMode::Inherit, .parent = {}, .unscaled = false, .count = -1, .owner = 0, .next = nullptr}));
 
-    fixture.frames(16, 0.125);
+    // No frame of a sixteenth of a second fills the fixed steps that a frame may run, so each one hands on its whole time to the bit.
+    fixture.frames(32, 0.0625);
     EXPECT_EQ(firings.size(), 4U);
 }
 

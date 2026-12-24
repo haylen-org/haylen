@@ -93,7 +93,8 @@ TEST(TweenTest, TweensFieldsAlongPathsOfTablesAndValues) {
 }
 
 TEST(TweenTest, RunsCallbacksAndControlsHandles) {
-    test::LuaFixture fixture;
+    // The frames of this app never fill the fixed steps that they may run, so each one hands on its whole time to the bit.
+    test::LuaFixture fixture({{"haylen.json", R"({"name": "Tweens", "identifier": "com.haylen.app.tweens", "maxFixedSteps": 16})"}});
     // clang-format off
     fixture.runLua(R"(
         tween = require('haylen.tween')

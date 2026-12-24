@@ -316,10 +316,11 @@ TEST_F(TweensTest, MovesTurnsAndSlowsATweenByItsHandle) {
 
     tweens.restart(tween);
     tweens.setTweenTimeScale(tween, 2.0F);
-    fixture.frames(2, 0.125);
+    // No frame of a sixteenth of a second fills the fixed steps that a frame may run, so each one hands on its whole time to the bit.
+    fixture.frames(4, 0.0625);
     EXPECT_DOUBLE_EQ(lamp.brightness, 4.0);
     tweens.reverse(tween);
-    fixture.frames(1, 0.125);
+    fixture.frames(2, 0.0625);
     EXPECT_DOUBLE_EQ(lamp.brightness, 2.0);
     const TweensClient::State state = tweens.getState(tween);
     EXPECT_TRUE(state.reversed);
@@ -327,7 +328,7 @@ TEST_F(TweensTest, MovesTurnsAndSlowsATweenByItsHandle) {
     EXPECT_FLOAT_EQ(state.duration, 1.0F);
     EXPECT_FLOAT_EQ(state.timeScale, 2.0F);
 
-    fixture.frames(1, 0.125);
+    fixture.frames(2, 0.0625);
     EXPECT_DOUBLE_EQ(lamp.brightness, 0.0);
     EXPECT_EQ(endings, std::vector<bool>{true});
     EXPECT_EQ(resultOf([&] { tweens.restart(tween); }), HAYLEN_RESULT_STALE);
