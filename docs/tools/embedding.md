@@ -98,7 +98,7 @@ haylen_add_app(my-app CPP
 cmake -S . -B build -G Ninja -DCMAKE_PREFIX_PATH="$HOME/haylen/build/sdk/desktop-release/macos-arm64"
 ```
 
-The package config imports `haylen::engine`, `haylen::runtime`, `haylen::lua`, `haylen::player` and `haylen::native` and defines `haylen_add_app`. It sets these variables to the values that the SDK was built with:
+The package config imports `haylen::engine`, `haylen::runtime`, `haylen::lua`, `haylen::player`, `haylen::native` and `haylen::test`, and `haylen::server` on the desktops, and defines `haylen_add_app`. It sets these variables to the values that the SDK was built with:
 
 | Variable | Value |
 | --- | --- |
