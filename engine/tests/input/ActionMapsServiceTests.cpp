@@ -106,7 +106,7 @@ TEST_F(ActionMapsServiceTest, APluginReachesTheMapsOfTheAppAndOfItsUsers) {
     ActionMaps& maps = engine->getService<ActionMaps>();
     const std::shared_ptr<ActionMap> seat = maps.create({.keyboard = false, .mouse = false, .gamepads = ActionMap::Devices::Gamepads::None});
     core::LifetimeSource player;
-    const std::uint32_t user = maps.getUsers().add(seat, engine->getService<Input>(), player.getLifetime()).id;
+    const std::uint32_t user = maps.getUsers().add(seat, {}, engine->getService<Input>(), player.getLifetime()).id;
     const HaylenHandle handle = actions.fromUser(user, owner);
     const core::Variant jump = core::Variant::fromMap({{"name", core::Variant::fromString("jump")}, {"type", core::Variant::fromString("button")}, {"bindings", core::Variant::fromList({core::Variant::fromString("key:space")})}});
     actions.define(0, jump);
