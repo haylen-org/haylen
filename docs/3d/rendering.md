@@ -949,6 +949,27 @@ graphics3d.addDebugDrawer('sensors', function(draw)
 end, {owner = self})
 ```
 
+A plugin of any language adds a drawer through the service `haylen.debug.Drawings` of the plugin contract, which serves the canvases of 2D and the views of 3D alike. The drawer asks where it draws with `getDestination`, which answers `view` for a view of 3D. There every position is in meters, `setDepthTest` picks whether the surfaces hide the lines, a filled circle draws its edge, and circles and arcs face the camera. This drawer of a plugin in C++ outlines the goal of a level on the ground:
+
+```cpp
+class GoalDrawer final : public haylen::debug::DrawerProvider {
+  public:
+    void draw(haylen::debug::DebugDrawClient target) override {
+        if (target.getDestination() != haylen::debug::DrawingDestination::View) {
+            return;
+        }
+
+        const std::array<HaylenVec3, 4> corners{{{-1.0F, 0.0F, -1.0F}, {1.0F, 0.0F, -1.0F}, {1.0F, 0.0F, 1.0F}, {-1.0F, 0.0F, 1.0F}}};
+        target.setDepthTest(false);
+        target.drawOutline(corners, 2.0F * target.getUnitSize(), haylen::math::Color::white());
+        target.drawText({0.0F, 0.0F, 0.0F}, "Goal", 14.0F, haylen::math::Color::white());
+    }
+};
+
+// The plugin keeps the drawer, and the end of the owner removes it.
+drawings.add("goals", drawer.getClient(), owner);
+```
+
 Code that knows what to show only at one moment, such as a ray that hit or a jump that failed, draws into [`graphics3d.debugDraw`](../lua-api/graphics3d.md#graphics3ddebugdraw), or `Renderer3D::getDebugDraw` in C++, from any update or callback and without a drawing to turn on. Its lines show in every view of the next frame, or for the seconds of the option `duration`.
 
 ```lua

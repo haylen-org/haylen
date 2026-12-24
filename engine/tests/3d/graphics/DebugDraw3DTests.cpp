@@ -11,6 +11,7 @@
 #include <string_view>
 #include <vector>
 
+#include "MarkersPlugin.h"
 #include "gpu/NullDevice.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/DebugDraw3D.hpp"
@@ -91,7 +92,7 @@ class DebugDraw3DTest : public ::testing::Test {
         EXPECT_TRUE(math::Vec3::approximately(box.max, high, 0.001F)) << box.max.x << ' ' << box.max.y << ' ' << box.max.z;
     }
 
-    test::EngineFixture fixture;
+    test::EngineFixture fixture{{}, nullptr, {.appPlugins = {{.id = "c-markers", .entry = &haylen_plugin_c_markers}}}};
     Camera3D camera;
     std::shared_ptr<RenderWorld3D> world = std::make_shared<RenderWorld3D>();
 };
@@ -161,6 +162,21 @@ TEST_F(DebugDraw3DTest, DrawsTheLinesOfItsDrawersWhileTheirDrawingIsOn) {
     owner.end();
     fixture.frames(1);
     EXPECT_FALSE(drawer.isConnected());
+    EXPECT_EQ(countInstances(), plain);
+    ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+}
+
+// A plugin of any language draws into the views through `haylen.debug.Drawings`, such as the square that a plugin of C outlines while its drawing is on.
+TEST_F(DebugDraw3DTest, DrawsTheOutlineOfAPluginWhileItsDrawingIsOn) {
+    fixture.frames(1);
+    const int plain = countInstances();
+
+    fixture.engine().getService<debug::DebugPlugin>().setDrawing("goals", true);
+    fixture.frames(1);
+    EXPECT_EQ(countInstances(), plain + 4);
+
+    fixture.engine().getService<debug::DebugPlugin>().setDrawing("goals", false);
+    fixture.frames(1);
     EXPECT_EQ(countInstances(), plain);
     ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
 }
