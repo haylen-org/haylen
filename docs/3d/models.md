@@ -675,7 +675,7 @@ local graphics3d = require('haylen.graphics3d')
 local Showroom = {}
 
 function Showroom.save(scene, tree)
-    local chair = assets.load('models/chair.glb', {keepData = true})
+    local chair = assets.load('models/chair.glb', nil, {keepData = true})
     local placed = chair:instantiate(tree)
     graphics3d.setMaterialVariant(placed, 'Walnut')
     async.spawn(function()
