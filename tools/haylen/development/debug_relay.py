@@ -42,6 +42,9 @@ class DebugRelay:
         threading.Thread(target=self.accept, daemon=True).start()
 
     def close(self) -> None:
+        # Linux keeps the port of a listener that a thread waits on until that wait ends, which the shutdown does, while macOS and Windows end the wait with the close and refuse the shutdown of a listener.
+        with contextlib.suppress(OSError):
+            self.listener.shutdown(socket.SHUT_RDWR)
         self.listener.close()
         with self.lock:
             editor, self.editor = self.editor, None

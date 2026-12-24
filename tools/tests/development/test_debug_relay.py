@@ -93,6 +93,19 @@ class DebugRelayTest:
             editor.close()
             relay.close()
 
+    def test_the_next_build_of_a_run_listens_on_the_port_of_the_debugger_again(self, tmp_path, monkeypatch):
+        fixture = DevelopmentFixture(tmp_path, monkeypatch)
+        relay = DebugRelay(fixture.layout, 0, fixture.context.terminal)
+        relay.start()
+        # The listener waits for an editor once it turned one away or took one.
+        socket.create_connection(("127.0.0.1", relay.port), timeout=5).close()
+        DevelopmentFixture.wait(lambda: "The editor left the debugger." in fixture.output.getvalue())
+        relay.close()
+
+        again = DebugRelay(fixture.layout, relay.port, fixture.context.terminal)
+        assert again.port == relay.port
+        again.close()
+
     def test_an_app_that_stops_before_it_answers_never_keeps_a_later_editor_waiting(self, tmp_path, monkeypatch):
         fixture = DevelopmentFixture(tmp_path, monkeypatch)
         relay = DebugRelay(PackageLayout.of(fixture.folder, {}, True), 0, fixture.context.terminal)
