@@ -303,6 +303,7 @@ TEST(StorageTest, MigratesSlotsAndMovesThemBetweenDevices) {
 
     EXPECT_EQ(fixture.lua("local bytes = storage.exportSlot('slot-1') return tostring(storage.importSlot('copy', bytes)) .. ' ' .. tostring(storage.importSlot('copy', bytes)) .. ' ' .. tostring(storage.importSlot('copy', bytes, {policy = 'replace'})) .. ' ' .. storage.readSlot('copy').stamina"), "true false true 7");
     EXPECT_EQ(fixture.lua("return storage.exportSlot('none')"), "nil");
+    EXPECT_EQ(fixture.lua("storage.writeText('saves/broken.json', '{') local slots = storage.listSlots() local last = table.remove(slots) return #slots .. ' ' .. last.slot .. ' ' .. tostring(last.damaged) .. ' ' .. tostring(last.savedAt) .. ' ' .. tostring(slots[1].damaged)"), "2 broken true nil nil");
     EXPECT_NE(fixture.lua("storage.importSlot('copy', 'nonsense')").find("The imported save slot \"copy\" is damaged."), std::string::npos);
     EXPECT_NE(fixture.lua("storage.importSlot('copy', storage.exportSlot('slot-1'), {policy = 'newest'})").find("The policy of an imported save slot must be \"replace\" or \"keepNewer\"."), std::string::npos);
     EXPECT_NE(fixture.lua("storage.importSlot('copy', storage.exportSlot('slot-1'), {mode = 1})").find("Unknown option \"mode\"."), std::string::npos);

@@ -351,7 +351,7 @@ Each slot is the file `saves/<slot>.json` among the other files of the app, so `
 - A slot whose file and backup are both damaged raises `The save slot "<slot>" is damaged.`.
 - Every write and every remove reaches the disk at once, including the browser storage of web builds.
 
-Keep your other files out of the `saves` folder. The function `storage.listSlots` reads every file `saves/<name>.json` whose name is a valid slot name. It raises for such a file that is not a slot.
+Keep your other files out of the `saves` folder. The function `storage.listSlots` reads every file `saves/<name>.json` whose name is a valid slot name. It lists such a file that is not a slot as a damaged one.
 
 #### storage.writeSlot(slot, data, summary)
 
@@ -428,7 +428,7 @@ end
 
 #### storage.listSlots()
 
-Returns a list with a [`storage.slotInfo`](#storageslotinfoslot) table for every slot, newest first. Slots saved in the same second come in the order of their names. Backups, files in subfolders of `saves`, files that do not end in `.json` and files whose names are not slot names are skipped. A slot without a sound file or backup raises `The save slot "<slot>" is damaged.`.
+Returns a list with a [`storage.slotInfo`](#storageslotinfoslot) table for every slot, newest first. Slots saved in the same second come in the order of their names. Backups, files in subfolders of `saves`, files that do not end in `.json` and files whose names are not slot names are skipped. A slot without a sound file or backup comes after the others as a table that holds only its name in `slot` and `damaged = true`, so a load menu still shows the other saves and lets the player delete it.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -442,7 +442,8 @@ scene.push({
     ui = function(self)
         graphics2d.beginScreen()
         for index, info in ipairs(self.slots) do
-            graphics2d.drawText(nil, info.slot .. ', day ' .. tostring(info.summary.day), 80, 60 + index * 40)
+            local text = info.damaged and 'Damaged' or 'Day ' .. info.summary.day
+            graphics2d.drawText(nil, info.slot .. ', ' .. text, 80, 60 + index * 40)
         end
     end,
 })
@@ -536,7 +537,7 @@ A cloud save moves slots between the devices of a player. A plugin adds a save b
 
 #### storage.exportSlot(slot)
 
-Returns the file of the slot as a string of bytes, as it is stored, or `nil` when the slot does not exist.
+Returns the file of the slot as a string of bytes, as it is stored, or `nil` when the slot does not exist. When the file is damaged, it returns the backup, so a damaged save never replaces a good one in the cloud. A slot without a sound file or backup raises `The save slot "<slot>" is damaged.`.
 
 ```lua
 local async = require('async')
@@ -589,7 +590,7 @@ A plugin adds a save backend to the service `haylen.storage.SaveBackends` of the
 
 #### storage.pushSlotAsync(backend, slot, options)
 
-Uploads the slot of the device, as `storage.exportSlot` returns it, and resolves with `true` once the backend stored it. A slot that the device lacks rejects with `The device holds no save slot "<slot>" to push.`. The table `options` takes the keys of [calls on the I/O pool](#calls-on-the-io-pool).
+Uploads the slot of the device, as `storage.exportSlot` returns it, and resolves with `true` once the backend stored it. A slot that the device lacks rejects with `The device holds no save slot "<slot>" to push.`, and one without a sound file or backup with `The save slot "<slot>" is damaged.`. The table `options` takes the keys of [calls on the I/O pool](#calls-on-the-io-pool).
 
 ```lua
 local async = require('async')
@@ -713,7 +714,7 @@ end)
 
 #### storage.listSlotsAsync(options)
 
-Returns a promise of what `storage.listSlots` returns. A slot without a sound file or backup rejects it with `The save slot "<slot>" is damaged.`. The table `options` takes the keys of [calls on the I/O pool](#calls-on-the-io-pool).
+Returns a promise of what `storage.listSlots` returns. The table `options` takes the keys of [calls on the I/O pool](#calls-on-the-io-pool).
 
 ```lua
 local async = require('async')
@@ -721,8 +722,7 @@ local storage = require('haylen.storage')
 
 async.spawn(function()
     for _, info in ipairs(storage.listSlotsAsync():await()) do
-        local game = storage.readSlotAsync(info.slot):await()
-        print(info.slot, info.savedAt, game and game.day)
+        print(info.slot, info.damaged and 'Damaged' or info.summary.day)
     end
 end)
 ```

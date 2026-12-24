@@ -114,7 +114,7 @@ std::optional<std::string> SaveSlots::readFile(const std::string& path) const {
     }
 }
 
-std::optional<SaveSlots::Sound> SaveSlots::readSound(std::string_view slot) const {
+std::optional<SaveSlots::Sound> SaveSlots::findSound(std::string_view slot) const {
     std::optional<std::string> text = readFile(pathOf(slot));
     if (!text) {
         return std::nullopt;
@@ -126,22 +126,28 @@ std::optional<SaveSlots::Sound> SaveSlots::readSound(std::string_view slot) cons
 
     std::optional<std::string> backup = readFile(backupOf(slot));
     std::optional<core::Json> previous = backup ? parse(*backup) : std::nullopt;
-    return previous ? std::optional(Sound{.text = std::move(*backup), .saved = std::move(*previous), .recovered = true}) : std::nullopt;
+    if (!previous) {
+        return std::nullopt;
+    }
+
+    core::Log::warning("The save slot \"{}\" is damaged, and its backup of revision {} takes its place.", slot, previous->at("revision").get<std::uint64_t>());
+    return Sound{.text = std::move(*backup), .saved = std::move(*previous), .recovered = true};
 }
 
 // A damaged slot falls back to its backup, the file of the write before, and only a slot without a sound copy fails.
-std::optional<SaveSlots::Stored> SaveSlots::load(std::string_view slot) const {
-    std::optional<Sound> sound = readSound(slot);
-    if (!sound) {
-        if (!exists(slot)) {
-            return std::nullopt;
-        }
-
+std::optional<SaveSlots::Sound> SaveSlots::readSound(std::string_view slot) const {
+    std::optional<Sound> sound = findSound(slot);
+    if (!sound && exists(slot)) {
         throw std::runtime_error("The save slot \"" + std::string(slot) + "\" is damaged.");
     }
 
-    if (sound->recovered) {
-        core::Log::warning("The save slot \"{}\" is damaged, and its backup of revision {} takes its place.", slot, sound->saved.at("revision").get<std::uint64_t>());
+    return sound;
+}
+
+std::optional<SaveSlots::Stored> SaveSlots::load(std::string_view slot) const {
+    std::optional<Sound> sound = readSound(slot);
+    if (!sound) {
+        return std::nullopt;
     }
 
     Info info = infoOf(slot, sound->saved, sound->recovered);
@@ -174,7 +180,7 @@ SaveSlots::Info SaveSlots::store(std::string_view slot, const core::Json& data, 
     const std::scoped_lock lock(writing);
 
     // The revision goes on from the copy that a read of the slot takes, so a slot that a write repaired never counts as older than its copy in the cloud.
-    const std::optional<Sound> sound = readSound(slot);
+    const std::optional<Sound> sound = findSound(slot);
     const std::uint64_t revision = sound ? sound->saved.at("revision").get<std::uint64_t>() : 0;
     keepBackup(slot, sound);
 
@@ -252,14 +258,19 @@ std::vector<SaveSlots::Info> SaveSlots::list() const {
         }
 
         // A slot removed after the folder was listed is left out.
-        std::optional<Info> info = getInfo(slot);
-        if (info) {
-            saves.push_back(std::move(*info));
+        if (const std::optional<Sound> sound = findSound(slot)) {
+            saves.push_back(infoOf(slot, sound->saved, sound->recovered));
+        } else if (exists(slot)) {
+            saves.push_back({.slot = std::string(slot), .damaged = true});
         }
     }
 
     // clang-format off
     std::ranges::sort(saves, [](const Info& lhs, const Info& rhs) {
+        if (lhs.damaged != rhs.damaged) {
+            return rhs.damaged;
+        }
+
         return lhs.savedAt != rhs.savedAt ? lhs.savedAt > rhs.savedAt : lhs.slot < rhs.slot;
     });
     // clang-format on
@@ -267,7 +278,8 @@ std::vector<SaveSlots::Info> SaveSlots::list() const {
 }
 
 std::optional<std::string> SaveSlots::exportSlot(std::string_view slot) const {
-    return readFile(pathOf(slot));
+    std::optional<Sound> sound = readSound(slot);
+    return sound ? std::optional(std::move(sound->text)) : std::nullopt;
 }
 
 bool SaveSlots::importSlot(std::string_view slot, std::string_view bytes, ImportPolicy policy) {
@@ -278,7 +290,7 @@ bool SaveSlots::importSlot(std::string_view slot, std::string_view bytes, Import
 
     const std::string path = pathOf(slot);
     const std::scoped_lock lock(writing);
-    const std::optional<Sound> sound = readSound(slot);
+    const std::optional<Sound> sound = findSound(slot);
     if (policy == ImportPolicy::KeepNewer && sound) {
         const auto key = [](const core::Json& value) { return std::pair(value.at("revision").get<std::uint64_t>(), value.at("savedAt").get<std::int64_t>()); };
         if (key(*imported) <= key(sound->saved)) {

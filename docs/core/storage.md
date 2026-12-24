@@ -76,15 +76,19 @@ local game = {day = 12, place = 'Lighthouse', inventory = {'lamp', 'rope'}}
 storage.writeSlot('slot-2', game, {day = game.day, place = game.place})
 
 for _, info in ipairs(storage.listSlots()) do
-    local date = os.date('%Y-%m-%d %H:%M', info.savedAt)
-    print(string.format('%s: day %d at the %s, saved %s.', info.slot, info.summary.day, info.summary.place, date))
+    if info.damaged then
+        print(info.slot .. ': this save is damaged.')
+    else
+        local date = os.date('%Y-%m-%d %H:%M', info.savedAt)
+        print(string.format('%s: day %d at the %s, saved %s.', info.slot, info.summary.day, info.summary.place, date))
+    end
 end
 
 local loaded = storage.readSlot('slot-2')
 print(loaded and loaded.inventory[1]) -- lamp
 ```
 
-A slot is safer than a plain file in three ways. Each write reaches the disk before and after the new file replaces the old one, so a crash, a forced quit or a dead battery leaves the old save or the new one. Each write keeps the file before it as a backup, so when a damaged disk spoils a slot, a read takes the backup and [`storage.slotInfo`](../lua-api/storage.md#storageslotinfoslot) reports `recovered`. And each slot carries a checksum, so damage is found instead of read as data. The section [how a slot is kept](../lua-api/storage.md#how-a-slot-is-kept) tells the details.
+A slot is safer than a plain file in three ways. Each write reaches the disk before and after the new file replaces the old one, so a crash, a forced quit or a dead battery leaves the old save or the new one. Each write keeps the file before it as a backup, so when a damaged disk spoils a slot, a read takes the backup and [`storage.slotInfo`](../lua-api/storage.md#storageslotinfoslot) reports `recovered`. And each slot carries a checksum, so damage is found instead of read as data. A slot whose backup is damaged too stays in the list with its name and `damaged`, and only reading it raises an error. The section [how a slot is kept](../lua-api/storage.md#how-a-slot-is-kept) tells the details.
 
 An autosave usually writes on the I/O pool at intervals and at the moments that matter, such as the end of a level or the event `appBackground`. Give its timer an `owner`, so it stops with the scene that runs the game.
 

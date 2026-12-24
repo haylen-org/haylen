@@ -9,7 +9,7 @@ local SaveSlots = haylen.class('SaveSlots', Test)
 
 SaveSlots.code = [[
 storage.writeSlot('slot-1', game, {day = 4, wood = 12, place = 'Beach'})
-for _, info in ipairs(storage.listSlots()) do print(info.slot, info.summary.day) end  -- Newest first.
+for _, info in ipairs(storage.listSlots()) do print(info.slot, info.damaged or info.summary.day) end  -- Newest first.
 local loaded = storage.readSlot('slot-1')
 storage.removeSlot('slot-1')]]
 
@@ -81,8 +81,7 @@ end
 
 -- The first visit, with no slot saved yet, saves the example games.
 function SaveSlots:saveExamples()
-    local ok, slots = pcall(storage.listSlots)
-    if not ok or #slots > 0 then
+    if #storage.listSlots() > 0 then
         return
     end
     for _, example in ipairs(SaveSlots.examples) do
@@ -137,16 +136,12 @@ function SaveSlots:refresh()
     self:set('slots', {rows = rows, selected = self.selected})
     self:set('problem', {visible = problem ~= nil, message = problem or ''})
 
-    local ok, slots = pcall(storage.listSlots)
-    if not ok then
-        self:set('newest', {text = 'The call "storage.listSlots()" raised: ' .. slots})
-        return
-    end
+    local slots = storage.listSlots()
     local names = {}
     for index, info in ipairs(slots) do
-        names[index] = info.slot
+        names[index] = info.damaged and '"' .. info.slot .. '" (damaged)' or '"' .. info.slot .. '"'
     end
-    local listed = #names > 0 and ', newest first: "' .. table.concat(names, '", "') .. '".' or '.'
+    local listed = #names > 0 and ', newest first: ' .. table.concat(names, ', ') .. '.' or '.'
     self:set('newest', {text = string.format('The call "storage.listSlots()" returns %d slots%s', #slots, listed)})
 end
 

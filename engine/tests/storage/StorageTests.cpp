@@ -252,6 +252,14 @@ TEST(SaveSlotsTest, RejectsBadNamesAndDamagedFiles) {
     const std::optional<SaveSlots::Info> real = saves.getInfo("real");
     ASSERT_TRUE(real.has_value());
     EXPECT_GT(real->savedAt, 1'700'000'000);
+
+    // The load menu still shows the sound saves, and the damaged ones after them, so the player can delete them.
+    std::vector<std::string> listed;
+    for (const SaveSlots::Info& info : saves.list()) {
+        listed.push_back(info.damaged ? info.slot + " damaged" : info.slot);
+    }
+
+    EXPECT_EQ(listed, (std::vector<std::string>{"real", "broken damaged", "dated damaged", "partial damaged", "summed damaged"}));
 }
 
 TEST(SaveSlotsTest, MigratesOldSavesOnRead) {
@@ -344,8 +352,12 @@ TEST(SaveSlotsTest, FallsBackToTheBackupWhenDamaged) {
     EXPECT_EQ(rewritten->revision, 2U);
     storage.writeText("saves/slot-1.json", "{");
     EXPECT_EQ(saves.read("slot-1"), (haylen::core::Json{{"day", 1}}));
+
+    // What goes to the cloud is the sound copy, never the damaged bytes over the good save that the cloud holds.
+    EXPECT_EQ(saves.exportSlot("slot-1"), storage.readText("saves/slot-1.backup.json"));
     storage.writeText("saves/slot-1.backup.json", "{");
     EXPECT_THROW(static_cast<void>(saves.read("slot-1")), std::runtime_error);
+    EXPECT_THROW(static_cast<void>(saves.exportSlot("slot-1")), std::runtime_error);
     EXPECT_TRUE(saves.remove("slot-1"));
     EXPECT_FALSE(storage.exists("saves/slot-1.backup.json"));
 }

@@ -76,15 +76,21 @@ haylen::core::Json StorageBinding::readStorable(lua_State* L, int index) {
 }
 
 void StorageBinding::pushInfo(lua_State* L, const haylen::storage::SaveSlots::Info& info) {
-    lua_createtable(L, 0, 6);
+    lua_createtable(L, 0, info.damaged ? 2 : 6);
+    lua::Stack::push(L, info.slot);
+    lua_setfield(L, -2, "slot");
+    if (info.damaged) {
+        lua_pushboolean(L, 1);
+        lua_setfield(L, -2, "damaged");
+        return;
+    }
+
     lua_pushinteger(L, info.version);
     lua_setfield(L, -2, "version");
     lua_pushinteger(L, static_cast<lua_Integer>(info.revision));
     lua_setfield(L, -2, "revision");
     lua::Stack::push(L, info.recovered);
     lua_setfield(L, -2, "recovered");
-    lua::Stack::push(L, info.slot);
-    lua_setfield(L, -2, "slot");
     lua::Stack::push(L, info.savedAt);
     lua_setfield(L, -2, "savedAt");
     lua::JsonConverter::push(L, info.summary);

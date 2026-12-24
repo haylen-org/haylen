@@ -25,10 +25,13 @@ class SaveSlots final {
     struct Info {
         std::string slot;
         std::int64_t savedAt = 0;
-        core::Json summary;
+        core::Json summary = nullptr;
         int version = 1;
         std::uint64_t revision = 0;
         bool recovered = false;
+
+        // Whether the file and the backup of the slot are damaged, which only a slot of `list` tells, with its name alone.
+        bool damaged = false;
     };
 
     // A slot as it is stored, before any migration.
@@ -73,10 +76,10 @@ class SaveSlots final {
     // Removes the slot and its backup.
     bool remove(std::string_view slot);
 
-    // Lists every slot, newest first.
+    // Lists every slot, newest first, and then the damaged ones, which a load menu shows without their data.
     [[nodiscard]] std::vector<Info> list() const;
 
-    // Returns the file of a slot as it is stored, for cloud saves to move it to another device.
+    // Returns the file of a slot as it is stored, or its backup when the file is damaged, for cloud saves to move it to another device. Throws `std::runtime_error` for a slot whose file and backup are damaged.
     [[nodiscard]] std::optional<std::string> exportSlot(std::string_view slot) const;
 
     // Takes a file that `exportSlot` returned and returns whether it replaced the slot. Throws `std::invalid_argument` for bytes that are not a whole slot.
@@ -120,7 +123,10 @@ class SaveSlots final {
     [[nodiscard]] std::string backupOf(std::string_view slot) const;
     [[nodiscard]] std::optional<std::string> readFile(const std::string& path) const;
 
-    // Returns nothing for a slot that the device lacks and for one whose file and backup are damaged.
+    // Returns nothing for a slot that the device lacks and for one whose file and backup are damaged, and logs that the backup takes the place of the file.
+    [[nodiscard]] std::optional<Sound> findSound(std::string_view slot) const;
+
+    // Returns nothing for a slot that the device lacks, and throws for one whose file and backup are damaged.
     [[nodiscard]] std::optional<Sound> readSound(std::string_view slot) const;
     [[nodiscard]] std::optional<Stored> load(std::string_view slot) const;
     void keepBackup(std::string_view slot, const std::optional<Sound>& sound);
