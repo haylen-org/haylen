@@ -1390,11 +1390,10 @@ local standing = physics3d.newCompound({{shape = physics3d.newCapsule(1.8, 0.3),
 local hero = world:addCharacter({shape = standing, position = {0, 0, 0}, mask = {'ground', 'props'}})
 
 function Scene:fixedUpdate(seconds)
-    local move = input.vector('move') * 4
-    local velocity = hero.velocity
-    hero.velocity = {move.x, velocity.y, move.y}
+    local x, y = input.vector('move')
+    hero.velocity = {x * 4, hero.velocity.y, y * 4}
     if hero.onGround and input.pressed('jump') then
-        hero.velocity = {move.x, 5, move.y}
+        hero.velocity = {x * 4, 5, y * 4}
     end
     self.world:step(seconds)
 end
@@ -1474,8 +1473,8 @@ Makes a rigid character of the world. The table `options` needs `shape`, and an 
 local crate = world:addRigidCharacter({shape = standing, position = {0, 1, 0}, mass = 80})
 
 function Scene:fixedUpdate(seconds)
-    local move = input.vector('move') * 4
-    crate.velocity = {move.x, crate.velocity.y, move.y}
+    local x, y = input.vector('move')
+    crate.velocity = {x * 4, crate.velocity.y, y * 4}
     self.world:step(seconds)
 end
 ```

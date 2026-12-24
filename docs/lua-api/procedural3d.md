@@ -1109,7 +1109,7 @@ local graphics3d = require('haylen.graphics3d')
 local procedural3d = require('haylen.procedural3d')
 
 async.spawn(function()
-    local blob = procedural3d.metaballsAsync({{radius = 1}, {position = {1.4, 0, 0}}}, {spacing = 0.03}):await()
+    local blob = procedural3d.metaballsAsync({{radius = 1}, {position = {1.4, 0, 0}}}, {spacing = 0.04}):await()
     local mesh = graphics3d.newMesh(blob)
 end)
 ```
