@@ -43,6 +43,21 @@ function Tour.activate(label, action)
     accessibility.perform(Tour.element(label, action).id, action)
 end
 
+-- Picks a segment of the control that `group` labels. The segments are radio buttons under it, so a button with the same text elsewhere is left alone.
+function Tour.pick(group, label)
+    local segment = Tour.waitFor(function()
+        local control
+        for _, item in ipairs(accessibility.elements()) do
+            if item.role == 'radioGroup' and item.label == group then
+                control = item.id
+            elseif control and item.parent == control and item.label == label then
+                return item
+            end
+        end
+    end, 'The control "' .. group .. '" did not show "' .. label .. '".')
+    accessibility.perform(segment.id, 'activate')
+end
+
 function Tour.open(panel, id, label)
     Tour.activate(label)
     Tour.waitFor(function()
@@ -100,9 +115,9 @@ function Tour.checkRoomsAndClimate(panel, home)
     Tour.waitFor(function() return home.climate.target == target + 0.5 end, 'The thermostat did not raise the target.')
     Tour.activate('Lower target temperature')
     Tour.waitFor(function() return home.climate.target == target end, 'The thermostat did not lower the target.')
-    Tour.activate('Climate mode', 'decrement')
+    Tour.pick('Climate mode', 'Auto')
     Tour.waitFor(function() return home.climate.mode == 'auto' end, 'The thermostat did not switch to automatic.')
-    Tour.activate('Climate mode', 'decrement')
+    Tour.pick('Climate mode', 'Cool')
     Tour.waitFor(function() return home.climate.mode == 'cool' end, 'The thermostat did not switch to cooling.')
 end
 
@@ -110,9 +125,9 @@ function Tour.checkSecurityAndEnergy(panel, home)
     Tour.open(panel, 'security', 'Security')
     Tour.activate('Front door locked')
     Tour.waitFor(function() return not home.locks[1].locked end, 'The front door did not unlock.')
-    Tour.activate('Alarm mode', 'increment')
+    Tour.pick('Alarm mode', 'Home')
     Tour.waitFor(function() return home.alarm == 'home' end, 'The alarm did not arm in home mode.')
-    Tour.activate('Alarm mode', 'increment')
+    Tour.pick('Alarm mode', 'Away')
     Tour.waitFor(function() return home.alarm == 'away' end, 'The alarm did not arm.')
     home:recordEntry(Home.events[1])
     Tour.element('Doorbell rang')

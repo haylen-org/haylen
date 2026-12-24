@@ -15,8 +15,7 @@ class ControlsTests: HaylenUiTestCase {
         waitFor(element("21.5"))
         tap("Raise target temperature")
         waitFor(element("22.0"))
-        let mode = waitFor(element("Climate mode"))
-        mode.coordinate(withNormalizedOffset: CGVector(dx: 0.375, dy: 0.5)).tap()
+        tap("Cool")
         waitFor(element("Cooling"))
         try saveScreenshot("climate")
 
