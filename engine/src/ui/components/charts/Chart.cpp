@@ -414,7 +414,50 @@ Chart::Areas Chart::getAreas(Context& context, const math::Rect2D& bounds) {
     areas.frame = context.mirror({bounds.x + side, top, std::max(0.0F, bounds.width - side), bottom - top}, bounds);
     areas.labels = {areas.frame.x, bottom + gap, areas.frame.width, axes ? line : 0.0F};
     areas.plot = areas.frame.inset(padding);
+    if (axes && areas.plot.width > 0.0F && (isPointsOnly() ? getPointCount() : getSlotCount()) > 0) {
+        areas.plot = makeLabelRoom(context, areas);
+    }
+
     return areas;
+}
+
+// The ends are those of the whole range, so the plot keeps its place while a zoom moves the labels along it.
+math::Rect2D Chart::makeLabelRoom(Context& context, const Areas& areas) const {
+    const math::Rect2D& plot = areas.plot;
+    std::string& first = context.getFrameText();
+    std::string& last = context.getFrameText();
+    double from = 0.0;
+    double to = 0.0;
+    if (isPointsOnly() || hasType(SeriesType::Histogram)) {
+        const Ticks ticks = getTicks(domain, plot.width, kSlotSpacing);
+        from = ticks.first;
+        to = ticks.first + ticks.step * std::max(0, getTickCount(ticks, domain) - 1);
+        appendTick(first, from, ticks.decimals);
+        appendTick(last, to, ticks.decimals);
+    } else {
+        const std::size_t end = getSlotCount() - 1;
+        from = getSlotCenter(0);
+        to = getSlotCenter(end);
+        appendSlotLabel(context, first, 0);
+        appendSlotLabel(context, last, end);
+    }
+
+    // The start lies on the right of a right-to-left chart, and the padding of the plot is room for a label too.
+    const bool rightToLeft = context.isRightToLeft();
+    const double perUnit = static_cast<double>(plot.width) / (domain.high - domain.low);
+    const float left = plot.x - areas.frame.x;
+    const float right = areas.frame.getRight() - plot.getRight();
+    const float most = plot.width * kLabelShare;
+    // clang-format off
+    const auto getRoom = [&](std::string_view label, float padded, double along) {
+        const float half = Typography::measure(context, Theme::Font::Caption, label).x * 0.5F;
+        return std::clamp(half - padded - static_cast<float>(along * perUnit), 0.0F, most);
+    };
+    // clang-format on
+
+    const float start = getRoom(first, rightToLeft ? right : left, from - domain.low);
+    const float end = getRoom(last, rightToLeft ? left : right, domain.high - to);
+    return plot.inset(rightToLeft ? math::Insets{end, 0.0F, start, 0.0F} : math::Insets{start, 0.0F, end, 0.0F});
 }
 
 // The labels of the values are measured again only when the height of the plot, the range or the size of the captions changes.

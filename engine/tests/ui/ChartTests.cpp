@@ -67,6 +67,25 @@ class ChartTest : public ::testing::Test, public test::UiFixture {
     }
 };
 
+// The labels at both ends of the axis show whole inside the chart, in both directions, while the line keeps running through the middle of each label.
+TEST_F(ChartTest, KeepsTheLabelsAtTheEndsOfItsAxisInside) {
+    for (const std::string direction : {"leftToRight", "rightToLeft"}) {
+        auto gui = mountChart(R"("axes": true, "labels": ["January", "February", "December"], "series": [{"id": "visits", "values": [0, 5, 10]}])", direction);
+        const math::Rect2D chart = getBounds(*gui, "chart");
+        const std::vector<graphics2d::DrawList2D::Polyline> lines = inspect(getUi()).polylines;
+        ASSERT_EQ(lines.size(), 1U);
+        for (const auto& [name, place] : {std::pair{"January", 0}, std::pair{"December", 2}}) {
+            const DrawListPlayer::DrawnText label = findDrawnText(getUi(), name);
+            const float width = label.family->layout(label.content, label.style)->size.x;
+            EXPECT_GE(label.origin.x, chart.x) << direction << ' ' << name;
+            EXPECT_LE(label.origin.x + width, chart.getRight()) << direction << ' ' << name;
+            EXPECT_NEAR(label.origin.x + width * 0.5F, lines.front().points[static_cast<std::size_t>(place)].x, 1.0F) << direction << ' ' << name;
+        }
+
+        getUi().unmount(*gui);
+    }
+}
+
 TEST_F(ChartTest, DrawsEachLineAsOneStrokeAcrossThePlot) {
     auto gui = mountChart(R"("lineWidth": 3, "series": [{"id": "visits", "values": [0, 5, 10]}])");
     const std::vector<graphics2d::DrawList2D::Polyline> lines = inspect(getUi()).polylines;

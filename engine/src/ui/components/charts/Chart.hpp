@@ -119,6 +119,9 @@ class Chart final : public Component {
     static constexpr float kPointScale = 1.5F;
     static constexpr float kPickRadius = 24.0F;
     static constexpr float kSlotSpacing = 64.0F;
+
+    // The most of the plot that the labels at its ends take, on each side.
+    static constexpr float kLabelShare = 0.25F;
     static constexpr float kValueSpacing = 32.0F;
     static constexpr int kMaxTicks = 1000;
 
@@ -146,6 +149,9 @@ class Chart final : public Component {
     [[nodiscard]] static std::string_view getName(Context& context, const Series& entry);
 
     [[nodiscard]] Areas getAreas(Context& context, const math::Rect2D& bounds);
+
+    // Returns the plot moved in from the ends that the first and the last label along it would pass, so both show whole.
+    [[nodiscard]] math::Rect2D makeLabelRoom(Context& context, const Areas& areas) const;
     [[nodiscard]] float getValueLabelWidth(Context& context, float height);
     [[nodiscard]] static Ticks getTicks(const Range& shown, float length, float spacing) noexcept;
     [[nodiscard]] static int getTickCount(const Ticks& ticks, const Range& shown) noexcept;
