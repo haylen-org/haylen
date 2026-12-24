@@ -140,12 +140,11 @@ end
 
 -- Rebuilds the collision of the changed chunks and keeps the outlines that draw the ground and the grass along its top.
 function Terrain:rebuild()
-    local rebuilt = self.terrain:update()
-    self.rebuilt = self.rebuilt + rebuilt
+    self.lastRebuilt = self.terrain:update()
+    self.rebuilt = self.rebuilt + self.lastRebuilt
     self.ground = self.terrain:outlines()
     self:growGrass()
     self:traceRims()
-    return rebuilt
 end
 
 -- Returns whether the edge from `a` to `b` of a solid outline is a top face of the ground: it faces up, open air lies above it and it is no deeper than the surface the hills grew with, so craters and caves show bare dirt.
@@ -279,10 +278,10 @@ function Terrain:update(dt)
         self:apply(self.tool, pointer.worldX, pointer.worldY)
     end
     if self.terrain.dirtyChunkCount > 0 then
-        self.lastRebuilt = self:rebuild()
+        self:rebuild()
     end
     self.blast:update(dt)
-    self:status(string.format('The ground lies in %d chunks. The last change rebuilt %d of them, and %d in all.', self.terrain.chunkCount, self.lastRebuilt or 0, self.rebuilt))
+    self:status(string.format('The ground lies in %d chunks. The last change rebuilt %d of them, and %d in all.', self.terrain.chunkCount, self.lastRebuilt, self.rebuilt))
 end
 
 function Terrain:fixedUpdate(step)
