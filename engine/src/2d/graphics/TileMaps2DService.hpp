@@ -2,11 +2,11 @@
 
 #include <memory>
 
-#include "core/OwnedEntries.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/TileMapRenderer2D.hpp"
 #include "haylen/2d/graphics/TileMaps2DProvider.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/OwnedEntries.hpp"
 
 namespace haylen::core {
 class Engine;

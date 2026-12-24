@@ -9,7 +9,6 @@
 #include "3d/nodes/NodeKeys3D.hpp"
 #include "3d/physics/Shapes3DService.hpp"
 #include "3d/physics/Worlds3DService.hpp"
-#include "core/ContractEnums.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/3d/physics/Body3D.hpp"
@@ -18,9 +17,10 @@
 #include "haylen/3d/physics/TrackedVehicle3D.hpp"
 #include "haylen/3d/physics/Vehicle3D.hpp"
 #include "haylen/3d/physics/WheeledVehicle3D.hpp"
+#include "haylen/core/ContractEnums.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/nodes/Component.hpp"
-#include "nodes/NodeKeys.hpp"
+#include "haylen/nodes/NodeKeys.hpp"
 
 namespace haylen::physics3d {
 

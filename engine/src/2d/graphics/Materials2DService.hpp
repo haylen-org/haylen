@@ -3,10 +3,10 @@
 #include <span>
 #include <string_view>
 
-#include "core/OwnedEntries.hpp"
 #include "haylen/2d/graphics/Material2D.hpp"
 #include "haylen/2d/graphics/Materials2DProvider.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/OwnedEntries.hpp"
 
 namespace haylen::core {
 class Engine;

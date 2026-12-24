@@ -5,18 +5,18 @@
 #include <span>
 #include <utility>
 
-#include "core/ContractViews.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/lighting/LightHarmonics3D.hpp"
 #include "haylen/3d/lighting/LightProbeGrid3D.hpp"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/ContractViews.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/graphics/DeviceCalls.hpp"
 #include "haylen/nodes/Component.hpp"
-#include "nodes/NodeKeys.hpp"
+#include "haylen/nodes/NodeKeys.hpp"
 
 namespace haylen::graphics3d {
 

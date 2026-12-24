@@ -829,6 +829,87 @@ const HaylenHandle added = curves.add("tactics.stairs", stairs.getClient(), owne
 local health = {input = function(bot) return bot.health end, maximum = 100, curve = {shape = 'tactics.stairs', exponent = 4}}
 ```
 
+### A service of a C++ plugin
+
+A C++ app or library that links the engine replaces a whole service with a plugin of its own. It writes the service with the tools that the services of the engine use, which the [contract guide](../tools/contract.md#a-service-of-c) lists. This plugin takes the monitors that other plugins add to the statistics and writes their values to the log once a second, such as for a machine without a screen:
+
+```cpp
+#include <format>
+#include <optional>
+#include <string>
+#include <string_view>
+
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/Kernel.hpp"
+#include "haylen/core/Log.hpp"
+#include "haylen/core/OwnedEntries.hpp"
+#include "haylen/core/Owners.hpp"
+#include "haylen/core/Plugin.hpp"
+#include "haylen/core/PluginDefinition.hpp"
+#include "haylen/core/Stages.hpp"
+#include "haylen/debug/MonitorClient.hpp"
+#include "haylen/debug/MonitorsClient.hpp"
+#include "haylen/debug/MonitorsProvider.hpp"
+
+class MonitorLogPlugin final : public haylen::core::Plugin, public haylen::debug::MonitorsProvider {
+  public:
+    void define(haylen::core::PluginDefinition& definition) override {
+        definition.setId("monitor-log");
+        definition.setName("Monitor log");
+        definition.provide(haylen::debug::MonitorsClient::kName, getObject());
+        definition.hook<&MonitorLogPlugin::update>(haylen::core::Stages::kUpdate);
+    }
+
+    void start(haylen::core::Engine& engine) override {
+        owners.emplace(engine.getKernel());
+    }
+
+    // Every monitor that stays leaves with the plugin.
+    void stop(haylen::core::Engine&) override {
+        monitors.clear();
+    }
+
+    void update(haylen::core::Engine&, const StageContext& context) {
+        elapsed += context.delta;
+        if (elapsed < 1.0F) {
+            return;
+        }
+
+        elapsed = 0.0F;
+        monitors.forEach([](HaylenHandle, const Entry& entry) { haylen::core::Log::info("{}: {}", entry.name, entry.monitor.sample()); });
+    }
+
+    // An owner that ended throws here, before anything changed, and the end of a living one takes the monitor out.
+    HaylenHandle add(std::string_view name, haylen::debug::MonitorClient monitor, HaylenOwner owner) override {
+        const haylen::core::Lifetime lifetime = owners->toLifetime(owner);
+        return monitors.add({.name = std::string(name), .monitor = monitor}, lifetime);
+    }
+
+    void remove(HaylenHandle monitor) override {
+        monitors.remove(monitor, std::format("The monitor {} of the log", monitor));
+    }
+
+  private:
+    struct Entry {
+        std::string name;
+        haylen::debug::MonitorClient monitor;
+    };
+
+    std::optional<haylen::core::Owners> owners;
+    haylen::core::OwnedEntries<Entry> monitors{[](const Entry&) {}};
+    float elapsed = 0.0F;
+};
+```
+
+The app adds the plugin and chooses it for the service in its `configurePlugins`, as [replacing a built-in](plugins.md#replacing-a-built-in) shows:
+
+```cpp
+void configurePlugins(haylen::core::PluginSet& plugins) override {
+    plugins.add(std::make_unique<MonitorLogPlugin>());
+    plugins.choose(haylen::debug::MonitorsClient::kName, "monitor-log");
+}
+```
+
 ### A backend of save slots
 
 The app pushes its slots to the backend and pulls them from it by the name of the backend, as [`storage.pushSlotAsync`](../lua-api/storage.md#save-backends) shows. Each call answers its callback once, at any later time on the frame thread. The class `CloudAccount` stands for the client of the service.

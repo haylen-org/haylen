@@ -37,7 +37,7 @@
 #include "haylen/graphics/ImageDecoders.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
-#include "nodes/NodeKeys.hpp"
+#include "haylen/nodes/NodeKeys.hpp"
 
 namespace haylen::graphics3d {
 

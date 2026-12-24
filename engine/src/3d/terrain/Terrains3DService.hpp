@@ -6,11 +6,11 @@
 #include <span>
 #include <string_view>
 
-#include "core/OwnedEntries.hpp"
 #include "haylen/3d/graphics/Materials3DClient.hpp"
 #include "haylen/3d/terrain/Terrain3D.hpp"
 #include "haylen/3d/terrain/Terrains3DProvider.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/OwnedEntries.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
 

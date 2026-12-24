@@ -6,8 +6,8 @@
 #include <span>
 #include <vector>
 
-#include "core/OwnedEntries.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/OwnedEntries.hpp"
 #include "haylen/input/Recording.hpp"
 #include "haylen/input/RecordingsClient.hpp"
 #include "haylen/input/RecordingsProvider.hpp"

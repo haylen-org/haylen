@@ -12,21 +12,21 @@
 #include <utility>
 #include <vector>
 
-#include "core/ContractEnums.hpp"
-#include "core/ContractViews.hpp"
-#include "core/HeldCallback.hpp"
-#include "core/OwnedEntries.hpp"
-#include "core/StateParts.hpp"
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/ContractCallback.hpp"
+#include "haylen/core/ContractEnums.hpp"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/ContractViews.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/HeldCallback.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/OwnedEntries.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/SlotMap.hpp"
 #include "haylen/core/SnapshotPartClient.hpp"
+#include "haylen/core/StateParts.hpp"
 #include "physics/StepLog.hpp"
 #include "physics/WorldCalls.hpp"
 
@@ -209,7 +209,7 @@ template <typename Types> class WorldsService : public Types::Provider {
         }
 
         const std::shared_ptr<World> found = require(world);
-        const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
+        const core::Lifetime lifetime = core::Owners(engine->getKernel()).toLifetime(owner);
         const auto held = std::make_shared<core::HeldCallback>(lifetime, std::move(callback));
         auto told = std::make_shared<StepLog<Types>>();
         // clang-format off
@@ -230,7 +230,7 @@ template <typename Types> class WorldsService : public Types::Provider {
     HaylenHandle addStepHook(HaylenHandle world, typename Client::StepPhase phase, typename Types::StepHook hook, HaylenOwner owner) override {
         const auto when = core::ContractEnums::convert<typename World::StepPhase>(phase, "phase of a step hook");
         const std::shared_ptr<World> found = require(world);
-        const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
+        const core::Lifetime lifetime = core::Owners(engine->getKernel()).toLifetime(owner);
         return hooks.add(found->addStepHook(when, [hook, world](float deltaSeconds) { hook.run(world, deltaSeconds); }), lifetime);
     }
 
@@ -239,7 +239,7 @@ template <typename Types> class WorldsService : public Types::Provider {
     }
 
     [[nodiscard]] core::SnapshotPartClient makeSnapshotPart(HaylenHandle world, HaylenOwner owner) override {
-        return parts.watch(require(world), engine->getKernel().getLifetimes().toLifetime(owner));
+        return parts.watch(require(world), core::Owners(engine->getKernel()).toLifetime(owner));
     }
 
   protected:

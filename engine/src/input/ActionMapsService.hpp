@@ -5,8 +5,8 @@
 #include <span>
 #include <string_view>
 
-#include "core/OwnedEntries.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/OwnedEntries.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/input/ActionEvent.hpp"
 #include "haylen/input/ActionMap.hpp"

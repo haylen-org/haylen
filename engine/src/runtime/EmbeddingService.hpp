@@ -4,8 +4,8 @@
 #include <string_view>
 #include <vector>
 
-#include "core/HeldCallback.hpp"
 #include "haylen/core/EmbeddingProvider.hpp"
+#include "haylen/core/HeldCallback.hpp"
 #include "haylen/core/Lifetime.hpp"
 
 namespace haylen::platform {

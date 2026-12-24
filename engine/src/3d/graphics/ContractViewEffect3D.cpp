@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <format>
 
-#include "core/ContractEnums.hpp"
+#include "haylen/core/ContractEnums.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/math/Color.hpp"

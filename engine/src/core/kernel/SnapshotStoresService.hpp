@@ -4,8 +4,8 @@
 #include <memory>
 #include <string_view>
 
-#include "core/OwnedEntries.hpp"
 #include "core/kernel/SnapshotsService.hpp"
+#include "haylen/core/OwnedEntries.hpp"
 #include "haylen/core/SnapshotStoresProvider.hpp"
 #include "haylen/core/Snapshots.hpp"
 

@@ -8,8 +8,8 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/nodes/ComponentType.hpp"
+#include "haylen/nodes/NodeKeys.hpp"
 #include "haylen/ui/Surface.hpp"
-#include "nodes/NodeKeys.hpp"
 
 namespace haylen::graphics3d {
 

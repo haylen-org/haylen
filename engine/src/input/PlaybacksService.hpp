@@ -3,8 +3,8 @@
 #include <cstdint>
 #include <memory>
 
-#include "core/OwnedEntries.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/OwnedEntries.hpp"
 #include "haylen/input/Playback.hpp"
 #include "haylen/input/PlaybacksClient.hpp"
 #include "haylen/input/PlaybacksProvider.hpp"

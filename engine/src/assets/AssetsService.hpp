@@ -8,7 +8,6 @@
 #include <string_view>
 #include <unordered_map>
 
-#include "core/OwnedEntries.hpp"
 #include "core/PendingCallbacks.hpp"
 #include "haylen/assets/AssetsProvider.hpp"
 #include "haylen/assets/ContractAsset.hpp"
@@ -20,6 +19,7 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/OwnedEntries.hpp"
 #include "haylen/core/Variant.hpp"
 
 namespace haylen::core {

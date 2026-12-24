@@ -10,7 +10,7 @@
 #include "haylen/core/ContractError.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/Node.hpp"
-#include "nodes/NodeKeys.hpp"
+#include "haylen/nodes/NodeKeys.hpp"
 
 namespace haylen::physics3d {
 

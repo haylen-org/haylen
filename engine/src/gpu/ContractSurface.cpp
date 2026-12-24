@@ -2,10 +2,10 @@
 
 #include <cstdint>
 
-#include "core/ContractEnums.hpp"
 #include "gpu/DescriptionReader.hpp"
 #include "gpu/LentGlContext.hpp"
 #include "gpu/LentWindowTransactions.hpp"
+#include "haylen/core/ContractEnums.hpp"
 
 namespace haylen::gpu {
 

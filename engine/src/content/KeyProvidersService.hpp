@@ -2,11 +2,11 @@
 
 #include <memory>
 
-#include "core/OwnedEntries.hpp"
 #include "haylen/content/KeyProvider.hpp"
 #include "haylen/content/KeyProviderClient.hpp"
 #include "haylen/content/KeyProvidersProvider.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/OwnedEntries.hpp"
 
 namespace haylen::core {
 class LifetimesService;

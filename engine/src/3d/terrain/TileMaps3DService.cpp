@@ -9,20 +9,20 @@
 #include <utility>
 
 #include "3d/terrain/Tilesets3DService.hpp"
-#include "core/ContractViews.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/3d/spatial/Cell3D.hpp"
 #include "haylen/3d/terrain/Terrain3DPlugin.hpp"
 #include "haylen/3d/terrain/TileOrientation3D.hpp"
 #include "haylen/3d/terrain/Tileset3D.hpp"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/ContractViews.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/graphics/DeviceCalls.hpp"
 #include "haylen/math/Ray3D.hpp"
 #include "haylen/nodes/Component.hpp"
-#include "nodes/NodeKeys.hpp"
+#include "haylen/nodes/NodeKeys.hpp"
 
 namespace haylen::terrain3d {
 

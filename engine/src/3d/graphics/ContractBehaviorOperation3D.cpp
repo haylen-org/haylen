@@ -5,10 +5,10 @@
 #include <vector>
 
 #include "3d/graphics/ContractBehaviorCall3D.hpp"
-#include "core/ContractEnums.hpp"
 #include "haylen/3d/nodes/BehaviorGraph3D.hpp"
 #include "haylen/3d/nodes/BehaviorGraphData3D.hpp"
 #include "haylen/3d/nodes/BehaviorValue3D.hpp"
+#include "haylen/core/ContractEnums.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/platform/BoundaryGuard.hpp"

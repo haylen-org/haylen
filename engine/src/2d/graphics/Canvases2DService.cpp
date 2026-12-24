@@ -6,7 +6,7 @@
 
 #include "2d/graphics/ContractLights2D.hpp"
 #include "2d/graphics/DrawLists2DService.hpp"
-#include "core/ContractEnums.hpp"
+#include "haylen/core/ContractEnums.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/graphics/ContractTextures.hpp"
 #include "haylen/math/Color.hpp"

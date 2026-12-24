@@ -2,9 +2,9 @@
 
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/nodes/Dimension.hpp"
+#include "haylen/nodes/NodeKeys.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
 #include "haylen/nodes/Origins3DClient.hpp"
-#include "nodes/NodeKeys.hpp"
 
 namespace haylen::nodes3d {
 

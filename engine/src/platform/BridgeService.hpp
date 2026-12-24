@@ -7,12 +7,12 @@
 #include <string>
 #include <string_view>
 
-#include "core/OwnedEntries.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/Failure.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/OwnedEntries.hpp"
 #include "haylen/platform/Bridge.hpp"
 #include "haylen/platform/BridgeProvider.hpp"
 

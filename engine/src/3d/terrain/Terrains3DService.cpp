@@ -6,12 +6,12 @@
 #include <optional>
 #include <utility>
 
-#include "core/ContractEnums.hpp"
-#include "core/ContractViews.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/terrain/Terrain3DPlugin.hpp"
+#include "haylen/core/ContractEnums.hpp"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/ContractViews.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/TypeRegistry.hpp"
@@ -19,7 +19,7 @@
 #include "haylen/math/Ray3D.hpp"
 #include "haylen/math/RayHit3D.hpp"
 #include "haylen/nodes/Component.hpp"
-#include "nodes/NodeKeys.hpp"
+#include "haylen/nodes/NodeKeys.hpp"
 
 namespace haylen::terrain3d {
 

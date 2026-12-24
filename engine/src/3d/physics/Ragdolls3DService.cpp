@@ -11,7 +11,6 @@
 #include "3d/physics/ContractTypes3D.hpp"
 #include "3d/physics/Shapes3DService.hpp"
 #include "3d/physics/Worlds3DService.hpp"
-#include "core/ContractViews.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/3d/animation/Animation3DPlugin.hpp"
 #include "haylen/3d/animation/Animator3D.hpp"
@@ -22,11 +21,12 @@
 #include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/3d/physics/Ragdoll3D.hpp"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/ContractViews.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/TypeRegistry.hpp"
-#include "nodes/NodeKeys.hpp"
+#include "haylen/nodes/NodeKeys.hpp"
 #include "physics/WorldCalls.hpp"
 
 namespace haylen::physics3d {

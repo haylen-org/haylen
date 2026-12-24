@@ -1,7 +1,7 @@
 #pragma once
 
-#include "core/OwnedEntries.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/OwnedEntries.hpp"
 #include "haylen/gpu/Api.hpp"
 #include "haylen/gpu/DeviceFactoryClient.hpp"
 #include "haylen/gpu/Devices.hpp"

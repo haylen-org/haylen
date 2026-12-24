@@ -8,8 +8,7 @@
 #include <variant>
 
 #include "2d/physics/ContractTypes2D.hpp"
-#include "core/ContractEnums.hpp"
-#include "core/kernel/LifetimesService.hpp"
+#include "haylen/core/ContractEnums.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Lifetime.hpp"
@@ -38,7 +37,7 @@ void Shapes2DService::stop() noexcept {
     });
     // clang-format on
     std::ranges::for_each(made, [this](HaylenHandle handle) { endLoanLocked(handle); });
-    lifetimes = nullptr;
+    owners.reset();
 }
 
 HaylenHandle Shapes2DService::lend(std::shared_ptr<const CollisionShape2D> shape) {
@@ -65,7 +64,7 @@ std::shared_ptr<const CollisionShape2D> Shapes2DService::find(HaylenHandle handl
 }
 
 HaylenHandle Shapes2DService::create(HaylenOwner owner, const Shapes2DClient::Options& options) {
-    const core::Lifetime lifetime = lifetimes->toLifetime(owner);
+    const core::Lifetime lifetime = owners->toLifetime(owner);
     std::shared_ptr<const CollisionShape2D> shape = core::ContractError::asInvalidResult([&] { return CollisionShape2D::make(toGeometry(options)); });
     HaylenHandle handle = 0;
     {

@@ -8,8 +8,8 @@
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/nodes/Dimension.hpp"
+#include "haylen/nodes/NodeKeys.hpp"
 #include "haylen/nodes/World.hpp"
-#include "nodes/NodeKeys.hpp"
 
 namespace haylen::navigation3d {
 

@@ -4,9 +4,9 @@
 #include <format>
 #include <utility>
 
-#include "core/ContractEnums.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "graphics/TexturesService.hpp"
+#include "haylen/core/ContractEnums.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"

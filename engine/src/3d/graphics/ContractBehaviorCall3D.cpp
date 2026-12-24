@@ -8,9 +8,9 @@
 #include <optional>
 #include <span>
 
-#include "core/ContractEnums.hpp"
 #include "haylen/3d/nodes/BehaviorPlayer3D.hpp"
 #include "haylen/3d/nodes/BehaviorReference3D.hpp"
+#include "haylen/core/ContractEnums.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/EnumNames.hpp"
 

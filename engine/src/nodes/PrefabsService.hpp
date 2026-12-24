@@ -4,10 +4,10 @@
 #include <memory>
 #include <string>
 
-#include "core/OwnedEntries.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/OwnedEntries.hpp"
 #include "haylen/nodes/BuildOutcome.hpp"
 #include "haylen/nodes/MissingNode.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"

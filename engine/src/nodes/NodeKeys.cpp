@@ -1,4 +1,4 @@
-#include "nodes/NodeKeys.hpp"
+#include "haylen/nodes/NodeKeys.hpp"
 
 #include <format>
 

@@ -3,11 +3,11 @@
 #include <memory>
 #include <string_view>
 
-#include "core/OwnedEntries.hpp"
 #include "haylen/3d/graphics/ViewEffect3DClient.hpp"
 #include "haylen/3d/graphics/ViewEffects3DProvider.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Connection.hpp"
+#include "haylen/core/OwnedEntries.hpp"
 
 namespace haylen::core {
 class Engine;

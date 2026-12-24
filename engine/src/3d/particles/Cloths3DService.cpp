@@ -2,10 +2,10 @@
 
 #include <cstdint>
 
-#include "core/ContractEnums.hpp"
 #include "haylen/3d/particles/EmitterConfig3D.hpp"
 #include "haylen/3d/particles/Particles3DPlugin.hpp"
 #include "haylen/3d/particles/SimulationMode3D.hpp"
+#include "haylen/core/ContractEnums.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/graphics/DeviceCalls.hpp"
 

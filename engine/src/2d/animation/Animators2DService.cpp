@@ -8,11 +8,11 @@
 
 #include "2d/animation/ContractSkeleton2D.hpp"
 #include "animation/ContractStateGraphs.hpp"
-#include "core/ContractEnums.hpp"
 #include "haylen/2d/animation/Animation2DPlugin.hpp"
 #include "haylen/2d/animation/Pose2D.hpp"
 #include "haylen/2d/nodes/Node2D.hpp"
 #include "haylen/2d/nodes/NodePlacement2D.hpp"
+#include "haylen/core/ContractEnums.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/FloatBuffer.hpp"
 #include "haylen/nodes/Component.hpp"

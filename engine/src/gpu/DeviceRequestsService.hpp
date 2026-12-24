@@ -3,8 +3,8 @@
 #include <memory>
 #include <string_view>
 
-#include "core/OwnedEntries.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/OwnedEntries.hpp"
 #include "haylen/gpu/DeviceRequesterClient.hpp"
 #include "haylen/gpu/DeviceRequests.hpp"
 #include "haylen/gpu/DeviceRequestsProvider.hpp"

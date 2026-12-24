@@ -6,21 +6,21 @@
 #include <utility>
 #include <vector>
 
-#include "core/ContractEnums.hpp"
-#include "core/HeldCallback.hpp"
 #include "core/VariantJson.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractCallback.hpp"
+#include "haylen/core/ContractEnums.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FloatBuffer.hpp"
+#include "haylen/core/HeldCallback.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/nodes/Component.hpp"
+#include "haylen/nodes/NodeKeys.hpp"
 #include "haylen/nodes/NodeSerializer.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
-#include "nodes/NodeKeys.hpp"
 #include "varn/dataview/DataView.h"
 
 namespace haylen::nodes {

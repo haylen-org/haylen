@@ -8,9 +8,9 @@
 #include <string>
 #include <utility>
 
-#include "core/ContractFailure.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractCallback.hpp"
+#include "haylen/core/ContractFailure.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/JsonReader.hpp"

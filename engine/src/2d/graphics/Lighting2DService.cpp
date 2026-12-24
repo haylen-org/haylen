@@ -3,8 +3,8 @@
 #include <memory>
 
 #include "2d/graphics/ContractLights2D.hpp"
-#include "2d/nodes/NodeKeys2D.hpp"
 #include "haylen/2d/graphics/Graphics2DPlugin.hpp"
+#include "haylen/2d/nodes/NodeKeys2D.hpp"
 #include "haylen/2d/nodes/NodeTree2D.hpp"
 
 namespace haylen::graphics2d {

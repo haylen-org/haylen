@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <utility>
 
-#include "core/ContractEnums.hpp"
+#include "haylen/core/ContractEnums.hpp"
 
 namespace haylen::gpu {
 

@@ -8,14 +8,13 @@
 #include <string_view>
 #include <utility>
 
-#include "core/ContractEnums.hpp"
-#include "core/StateParts.hpp"
 #include "core/VariantJson.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/animation/AnimatorLayer.hpp"
 #include "haylen/animation/LayerMode.hpp"
 #include "haylen/animation/Loop.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractEnums.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Engine.hpp"
@@ -23,11 +22,12 @@
 #include "haylen/core/JsonReader.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/SnapshotPartClient.hpp"
+#include "haylen/core/StateParts.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/nodes/ComponentType.hpp"
 #include "haylen/nodes/Node.hpp"
-#include "nodes/NodeKeys.hpp"
+#include "haylen/nodes/NodeKeys.hpp"
 
 namespace haylen::animation {
 

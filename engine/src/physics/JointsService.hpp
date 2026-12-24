@@ -4,13 +4,13 @@
 #include <memory>
 #include <optional>
 
-#include "core/ContractEnums.hpp"
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractEnums.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "physics/BodiesService.hpp"
 #include "physics/OwnedHandles.hpp"
@@ -43,7 +43,7 @@ template <typename Types> class JointsService : public Types::JointsProvider {
 
     HaylenHandle add(HaylenHandle world, HaylenOwner owner, const typename Client::Options& options) override {
         const std::shared_ptr<World> holder = worlds.require(world);
-        const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
+        const core::Lifetime lifetime = core::Owners(engine->getKernel()).toLifetime(owner);
         const auto type = core::ContractEnums::convert<typename Joint::Type>(options.type, "type of a joint");
         const Body first = bodies.require(world, options.first);
         const std::optional<Body> second = options.second != 0 ? std::optional<Body>(bodies.require(world, options.second)) : std::nullopt;

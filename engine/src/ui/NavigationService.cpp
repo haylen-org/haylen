@@ -8,13 +8,13 @@
 #include <utility>
 #include <vector>
 
-#include "core/HeldCallback.hpp"
 #include "core/VariantJson.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EnumNames.hpp"
+#include "haylen/core/HeldCallback.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/ui/Message.hpp"
 #include "haylen/ui/Navigation.hpp"

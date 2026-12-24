@@ -10,11 +10,11 @@
 #include <varn/dataview/DataView.h>
 #include <vector>
 
-#include "core/ContractEnums.hpp"
-#include "core/ContractFailure.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "gpu/PlatformFrames.hpp"
+#include "haylen/core/ContractEnums.hpp"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/ContractFailure.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"

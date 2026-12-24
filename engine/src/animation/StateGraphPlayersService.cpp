@@ -6,12 +6,12 @@
 
 #include "animation/ContractStateGraphTarget.hpp"
 #include "animation/ContractStateGraphs.hpp"
-#include "core/ContractEnums.hpp"
-#include "core/HeldCallback.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractCallback.hpp"
+#include "haylen/core/ContractEnums.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/HeldCallback.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/Lifetime.hpp"
 

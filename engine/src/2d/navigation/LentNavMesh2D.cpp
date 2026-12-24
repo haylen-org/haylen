@@ -10,10 +10,10 @@
 
 #include "2d/navigation/ContractTypes2D.hpp"
 #include "2d/navigation/LentCrowd2D.hpp"
-#include "core/ContractFailure.hpp"
 #include "haylen/2d/navigation/Crowd2D.hpp"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/ContractFailure.hpp"
 #include "haylen/math/Random.hpp"
 #include "haylen/platform/BoundaryGuard.hpp"
 

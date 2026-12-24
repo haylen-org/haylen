@@ -1,11 +1,11 @@
 #pragma once
 
-#include "core/OwnedEntries.hpp"
 #include "haylen/content/PackSourceClient.hpp"
 #include "haylen/content/PackSourcesProvider.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/OwnedEntries.hpp"
 
 namespace haylen::core {
 class JobSystem;

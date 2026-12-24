@@ -4,9 +4,9 @@
 #include <memory>
 #include <utility>
 
-#include "core/OwnedEntries.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/OwnedEntries.hpp"
 
 namespace haylen::physics {
 

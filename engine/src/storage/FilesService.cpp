@@ -6,8 +6,8 @@
 #include <optional>
 #include <vector>
 
-#include "core/ContractFailure.hpp"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/ContractFailure.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Result.hpp"
 #include "haylen/io/Path.hpp"

@@ -3,8 +3,8 @@
 #include <format>
 #include <limits>
 
-#include "core/ContractEnums.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractEnums.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/graphics/ContractTextures.hpp"

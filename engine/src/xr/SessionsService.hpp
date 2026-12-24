@@ -8,9 +8,9 @@
 #include <string_view>
 #include <vector>
 
-#include "core/OwnedEntries.hpp"
 #include "core/PendingCallbacks.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/OwnedEntries.hpp"
 #include "haylen/core/SlotMap.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/xr/HitTest.hpp"

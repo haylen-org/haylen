@@ -13,7 +13,7 @@
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/ComponentType.hpp"
-#include "nodes/NodeKeys.hpp"
+#include "haylen/nodes/NodeKeys.hpp"
 
 namespace haylen::particles {
 

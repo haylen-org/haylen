@@ -3,14 +3,14 @@
 #include <format>
 #include <memory>
 
-#include "2d/nodes/NodeKeys2D.hpp"
 #include "2d/physics/Worlds2DService.hpp"
+#include "haylen/2d/nodes/NodeKeys2D.hpp"
 #include "haylen/2d/nodes/NodeTree2D.hpp"
 #include "haylen/2d/physics/Physics2DPlugin.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/Node.hpp"
-#include "nodes/NodeKeys.hpp"
+#include "haylen/nodes/NodeKeys.hpp"
 
 namespace haylen::physics2d {
 

@@ -4,8 +4,8 @@
 #include <memory>
 #include <utility>
 
-#include "core/HeldCallback.hpp"
 #include "haylen/core/ContractCallback.hpp"
+#include "haylen/core/HeldCallback.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/LifetimesClient.hpp"

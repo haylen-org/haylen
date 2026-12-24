@@ -356,6 +356,32 @@ if (relay.lifetime.isEnded()) {
 }
 ```
 
+## A service of C++
+
+A plugin of C++ that links the engine writes a service with the same tools as the plugins of the engine. It derives the provider that the generator wrote for the service. These classes do the work that every service repeats:
+
+| Class | What it does for a service |
+| --- | --- |
+| `core::Owners` | Turns the owner that a call names into the `core::Lifetime` that registrations of C++ take, and makes an owner that ends with a lifetime. |
+| `core::OwnedEntries` | Keeps entries under handles. An entry leaves when its owner ends or when `remove` takes it out, and it leaves through one action. |
+| `core::HeldCallback` | Keeps a callback of a plugin and releases it once, when its owner ends or when its holder goes. |
+| `core::StateParts` | Makes the parts of the snapshots for objects that save their state through `core::StatePart`. |
+| `core::ContractEnums` | Checks the enums of a call, which a plugin of C may fill with any number, and turns them into the enums of the engine by their names. |
+| `core::ContractFailure` | Turns a `core::Result` into the code and the sentence of an answer, and an answer into a `core::Failure`. |
+| `core::ContractViews` | Reads the memory of a data view as floats, whole numbers or bytes. |
+| `nodes::NodeKeys` and `nodes2d::NodeKeys2D` | Find the nodes and the trees that a call names by their keys. |
+
+A service reads the owner of a call first. An owner that ended throws there, before the call changed anything:
+
+```cpp
+HaylenHandle add(std::string_view name, haylen::debug::MonitorClient monitor, HaylenOwner owner) override {
+    const haylen::core::Lifetime lifetime = owners->toLifetime(owner);
+    return monitors.add({.name = std::string(name), .monitor = monitor}, lifetime);
+}
+```
+
+The guide [a service of a C++ plugin](../core/extending.md#a-service-of-a-c-plugin) shows the whole plugin. A plugin that ships as a library links no engine, so it keeps its entries in a `core::ContractRegistry`, which is complete in its header and speaks to `haylen.core.Lifetimes` through the contract alone.
+
 ## Parameters of plugins
 
 A plugin reads the values of its parameters through the contract, never through the package, since the kernel starts the plugins of the process before any package opens. The tooling writes the values of each engine part into its entry of `core::AppPlugins`, the JSON object `parameters` of the `HaylenAppPlugins.cpp` that every backend generates, or of the list that `--plugins` names for the desktop player and `haylen-headless`, with the defaults of `plugin.json` applied and the secret parameters whose `engine` is `true` taken from the environment of the build. The kernel answers them through `get` of `haylen.core.PluginParameters` on any thread, as a map that stays valid while the process runs, and a C++ test reads them through the fake `test::FakeCorePluginParameters`, as [the parameters of an engine part](../platform/plugins.md#the-parameters-of-an-engine-part) show with an example.

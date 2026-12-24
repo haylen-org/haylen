@@ -8,7 +8,6 @@
 #include <string>
 #include <vector>
 
-#include "core/OwnedEntries.hpp"
 #include "core/PendingCallbacks.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
@@ -18,6 +17,7 @@
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/OwnedEntries.hpp"
 #include "haylen/core/Result.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Vec3.hpp"

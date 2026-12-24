@@ -4,7 +4,6 @@
 #include <memory>
 #include <string_view>
 
-#include "core/OwnedEntries.hpp"
 #include "core/PendingCallbacks.hpp"
 #include "haylen/3d/gltf/GltfLimits3D.hpp"
 #include "haylen/3d/graphics/Model3D.hpp"
@@ -14,6 +13,7 @@
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/OwnedEntries.hpp"
 #include "haylen/core/Result.hpp"
 
 namespace haylen::core {

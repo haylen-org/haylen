@@ -8,10 +8,10 @@
 #include <string_view>
 #include <vector>
 
-#include "core/OwnedEntries.hpp"
 #include "haylen/3d/terrain/TileMap3D.hpp"
 #include "haylen/3d/terrain/TileMaps3DProvider.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/OwnedEntries.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::core {

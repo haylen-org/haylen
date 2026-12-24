@@ -9,11 +9,11 @@
 
 #include "3d/animation/ContractSkeleton3D.hpp"
 #include "animation/ContractStateGraphs.hpp"
-#include "core/ContractEnums.hpp"
 #include "haylen/3d/animation/Animation3DPlugin.hpp"
 #include "haylen/3d/animation/Clip3D.hpp"
 #include "haylen/3d/animation/Clips3DClient.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
+#include "haylen/core/ContractEnums.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EnumNames.hpp"
@@ -21,7 +21,7 @@
 #include "haylen/math/Easing.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/Node.hpp"
-#include "nodes/NodeKeys.hpp"
+#include "haylen/nodes/NodeKeys.hpp"
 #include "varn/dataview/DataView.h"
 
 namespace haylen::animation3d {

@@ -9,8 +9,6 @@
 #include <utility>
 
 #include "animation/ContractStateGraphs.hpp"
-#include "core/ContractEnums.hpp"
-#include "core/HeldCallback.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/2d/animation/Animation2DPlugin.hpp"
 #include "haylen/2d/animation/SpriteAtlas2D.hpp"
@@ -19,12 +17,14 @@
 #include "haylen/2d/graphics/AtlasRegion2D.hpp"
 #include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/core/ContractCallback.hpp"
+#include "haylen/core/ContractEnums.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/HeldCallback.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/graphics/ContractTextures.hpp"
-#include "nodes/NodeKeys.hpp"
+#include "haylen/nodes/NodeKeys.hpp"
 
 namespace haylen::graphics2d {
 

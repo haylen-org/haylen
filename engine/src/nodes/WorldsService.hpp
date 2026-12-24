@@ -3,8 +3,8 @@
 #include <cstdint>
 #include <memory>
 
-#include "core/OwnedEntries.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/OwnedEntries.hpp"
 #include "haylen/nodes/World.hpp"
 #include "haylen/nodes/WorldsClient.hpp"
 #include "haylen/nodes/WorldsProvider.hpp"

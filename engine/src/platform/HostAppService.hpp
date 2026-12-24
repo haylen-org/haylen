@@ -3,10 +3,10 @@
 #include <memory>
 #include <string_view>
 
-#include "core/OwnedEntries.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/ContractCallback.hpp"
+#include "haylen/core/OwnedEntries.hpp"
 #include "haylen/platform/HostAppProvider.hpp"
 
 namespace haylen::core {

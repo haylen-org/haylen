@@ -7,9 +7,9 @@
 #include <string_view>
 #include <utility>
 
-#include "core/ContractEnums.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
+#include "haylen/core/ContractEnums.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Engine.hpp"

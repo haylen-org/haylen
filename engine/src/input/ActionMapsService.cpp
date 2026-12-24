@@ -7,15 +7,15 @@
 #include <string>
 #include <utility>
 
-#include "core/ContractEnums.hpp"
-#include "core/HeldCallback.hpp"
 #include "core/VariantJson.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/ContractCallback.hpp"
+#include "haylen/core/ContractEnums.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/HeldCallback.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/TypeRegistry.hpp"

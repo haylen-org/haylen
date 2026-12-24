@@ -5,7 +5,6 @@
 #include <utility>
 #include <vector>
 
-#include "core/ContractEnums.hpp"
 #include "gpu/ContractPacer.hpp"
 #include "gpu/DescriptionWriter.hpp"
 #include "gpu/LentCalls.hpp"
@@ -13,6 +12,7 @@
 #include "gpu/LentQueue.hpp"
 #include "gpu/LentReadback.hpp"
 #include "gpu/PlatformFrames.hpp"
+#include "haylen/core/ContractEnums.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/platform/BoundaryGuard.hpp"
 

@@ -7,8 +7,8 @@
 #include <string_view>
 #include <utility>
 
-#include "core/OwnedEntries.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/OwnedEntries.hpp"
 #include "haylen/core/SnapshotPartClient.hpp"
 #include "haylen/core/StatePart.hpp"
 

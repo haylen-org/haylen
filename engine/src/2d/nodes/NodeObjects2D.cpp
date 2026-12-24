@@ -1,7 +1,7 @@
 #include "2d/nodes/NodeObjects2D.hpp"
 
 #include "haylen/2d/nodes/NodeTree2D.hpp"
-#include "nodes/NodeKeys.hpp"
+#include "haylen/nodes/NodeKeys.hpp"
 
 namespace haylen::nodes2d {
 

@@ -6,9 +6,9 @@
 #include <stdexcept>
 #include <vector>
 
-#include "core/ContractEnums.hpp"
 #include "haylen/content/ContentManager.hpp"
 #include "haylen/content/Error.hpp"
+#include "haylen/core/ContractEnums.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Result.hpp"

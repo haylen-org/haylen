@@ -6,11 +6,11 @@
 #include <memory>
 #include <utility>
 
-#include "core/HeldCallback.hpp"
 #include "core/ParentMode.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/HeldCallback.hpp"
 #include "haylen/core/TimerScheduler.hpp"
 
 namespace haylen::timers {

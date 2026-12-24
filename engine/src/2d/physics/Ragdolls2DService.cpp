@@ -8,15 +8,15 @@
 #include "2d/physics/Bodies2DService.hpp"
 #include "2d/physics/ContractTypes2D.hpp"
 #include "2d/physics/Worlds2DService.hpp"
-#include "core/ContractEnums.hpp"
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/2d/physics/Body2D.hpp"
 #include "haylen/2d/physics/Joint2D.hpp"
 #include "haylen/2d/physics/PhysicsWorld2D.hpp"
+#include "haylen/core/ContractEnums.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "physics/WorldCalls.hpp"
 
@@ -53,7 +53,7 @@ Ragdolls2DClient::Options Ragdolls2DService::getDefaultOptions() noexcept {
 
 HaylenHandle Ragdolls2DService::add(HaylenHandle world, HaylenOwner owner, const Ragdolls2DClient::Options& options) {
     const std::shared_ptr<PhysicsWorld2D> holder = worlds.require(world);
-    const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
+    const core::Lifetime lifetime = core::Owners(engine->getKernel()).toLifetime(owner);
     const Ragdoll2D::Options settings{
         .position = options.position,
         .height = options.height,

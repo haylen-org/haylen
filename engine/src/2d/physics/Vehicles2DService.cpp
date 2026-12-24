@@ -7,9 +7,9 @@
 
 #include "2d/physics/ContractTypes2D.hpp"
 #include "2d/physics/Worlds2DService.hpp"
-#include "core/ContractEnums.hpp"
 #include "haylen/2d/physics/Joint2D.hpp"
 #include "haylen/2d/physics/PhysicsWorld2D.hpp"
+#include "haylen/core/ContractEnums.hpp"
 #include "haylen/core/ContractError.hpp"
 
 namespace haylen::physics2d {

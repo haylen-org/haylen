@@ -3,8 +3,8 @@
 #include <string>
 #include <utility>
 
-#include "core/ContractFailure.hpp"
 #include "haylen/core/ContractCallback.hpp"
+#include "haylen/core/ContractFailure.hpp"
 #include "haylen/core/Result.hpp"
 
 namespace haylen::platform {

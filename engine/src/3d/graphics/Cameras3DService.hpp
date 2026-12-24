@@ -3,10 +3,10 @@
 #include <memory>
 #include <vector>
 
-#include "core/OwnedEntries.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/Cameras3DProvider.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/OwnedEntries.hpp"
 
 namespace haylen::core {
 class Engine;

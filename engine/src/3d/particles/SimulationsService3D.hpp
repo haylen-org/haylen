@@ -8,8 +8,6 @@
 #include <vector>
 
 #include "3d/procedural/MeshInputs3D.hpp"
-#include "core/ContractViews.hpp"
-#include "core/OwnedEntries.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/Meshes3DClient.hpp"
@@ -17,8 +15,10 @@
 #include "haylen/3d/procedural/Generators3DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/ContractViews.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/OwnedEntries.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/graphics/DeviceCalls.hpp"
 #include "haylen/math/Vec3.hpp"

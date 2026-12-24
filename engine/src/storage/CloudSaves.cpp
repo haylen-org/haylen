@@ -9,7 +9,7 @@
 #include <utility>
 
 #include "core/ContractAnswer.hpp"
-#include "core/ContractFailure.hpp"
+#include "haylen/core/ContractFailure.hpp"
 #include "haylen/core/Failure.hpp"
 #include "haylen/core/NamedRegistry.hpp"
 #include "haylen/core/Result.hpp"

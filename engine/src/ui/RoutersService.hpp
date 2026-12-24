@@ -3,8 +3,8 @@
 #include <memory>
 #include <string_view>
 
-#include "core/OwnedEntries.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/OwnedEntries.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/ui/NavigationClient.hpp"
 #include "haylen/ui/RouteScreensClient.hpp"

@@ -3,10 +3,10 @@
 #include <memory>
 
 #include "content/ProcessStores.hpp"
-#include "core/OwnedEntries.hpp"
 #include "haylen/content/StoreClient.hpp"
 #include "haylen/content/StoresProvider.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/OwnedEntries.hpp"
 
 namespace haylen::core {
 class LifetimesService;

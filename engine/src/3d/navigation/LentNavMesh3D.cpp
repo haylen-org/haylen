@@ -10,10 +10,10 @@
 
 #include "3d/navigation/ContractTypes3D.hpp"
 #include "3d/navigation/LentCrowd3D.hpp"
-#include "core/ContractFailure.hpp"
 #include "haylen/3d/navigation/Crowd3D.hpp"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/ContractFailure.hpp"
 #include "haylen/math/Random.hpp"
 #include "haylen/platform/BoundaryGuard.hpp"
 

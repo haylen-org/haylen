@@ -2,7 +2,6 @@
 
 #include <utility>
 
-#include "core/ContractEnums.hpp"
 #include "gpu/ContractReadback.hpp"
 #include "gpu/DescriptionReader.hpp"
 #include "gpu/LentPacer.hpp"
@@ -10,6 +9,7 @@
 #include "gpu/PixelConverter.hpp"
 #include "gpu/PlatformFrames.hpp"
 #include "haylen/core/ContractCallback.hpp"
+#include "haylen/core/ContractEnums.hpp"
 #include "haylen/platform/BoundaryGuard.hpp"
 
 namespace haylen::gpu {

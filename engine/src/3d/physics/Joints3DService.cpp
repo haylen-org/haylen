@@ -6,10 +6,10 @@
 #include "3d/physics/Bodies3DService.hpp"
 #include "3d/physics/ContractTypes3D.hpp"
 #include "3d/physics/Worlds3DService.hpp"
-#include "core/ContractEnums.hpp"
 #include "haylen/3d/physics/Body3D.hpp"
 #include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/3d/physics/Simulation3D.hpp"
+#include "haylen/core/ContractEnums.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/EnumNames.hpp"
 

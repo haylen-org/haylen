@@ -13,9 +13,9 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/TypeRegistry.hpp"
+#include "haylen/nodes/NodeKeys.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
 #include "nodes/ContractComponentType.hpp"
-#include "nodes/NodeKeys.hpp"
 
 namespace haylen::nodes {
 

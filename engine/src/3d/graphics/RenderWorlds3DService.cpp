@@ -13,8 +13,6 @@
 #include "3d/graphics/Models3DService.hpp"
 #include "3d/graphics/RestingModel3D.hpp"
 #include "3d/nodes/NodeKeys3D.hpp"
-#include "core/ContractEnums.hpp"
-#include "core/ContractViews.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/3d/animation/Pose3D.hpp"
 #include "haylen/3d/animation/Skin3D.hpp"
@@ -23,16 +21,18 @@
 #include "haylen/3d/graphics/ModelData3D.hpp"
 #include "haylen/3d/graphics/Splats3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
+#include "haylen/core/ContractEnums.hpp"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/ContractViews.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/graphics/ContractTextures.hpp"
 #include "haylen/graphics/DeviceCalls.hpp"
 #include "haylen/math/Plane3D.hpp"
+#include "haylen/nodes/NodeKeys.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
 #include "haylen/nodes/World.hpp"
-#include "nodes/NodeKeys.hpp"
 
 namespace haylen::graphics3d {
 

@@ -3,10 +3,10 @@
 #include <cstdint>
 #include <memory>
 
-#include "core/OwnedEntries.hpp"
 #include "haylen/3d/lighting/LightProbes3D.hpp"
 #include "haylen/3d/lighting/LightProbes3DProvider.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/OwnedEntries.hpp"
 
 namespace haylen::core {
 class Engine;

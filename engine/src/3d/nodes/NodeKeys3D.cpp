@@ -3,8 +3,8 @@
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/nodes/Dimension.hpp"
+#include "haylen/nodes/NodeKeys.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
-#include "nodes/NodeKeys.hpp"
 
 namespace haylen::nodes3d {
 

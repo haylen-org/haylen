@@ -4,10 +4,10 @@
 #include <cstddef>
 #include <memory>
 
-#include "core/OwnedEntries.hpp"
 #include "haylen/2d/graphics/Path2D.hpp"
 #include "haylen/2d/graphics/Paths2DProvider.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/OwnedEntries.hpp"
 #include "haylen/math/Rect2D.hpp"
 
 namespace haylen::core {

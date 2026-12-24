@@ -1,10 +1,10 @@
 #pragma once
 
-#include "core/OwnedEntries.hpp"
 #include "haylen/core/ApplicationClient.hpp"
 #include "haylen/core/ApplicationsClient.hpp"
 #include "haylen/core/ApplicationsProvider.hpp"
 #include "haylen/core/Connection.hpp"
+#include "haylen/core/OwnedEntries.hpp"
 
 namespace haylen::core {
 

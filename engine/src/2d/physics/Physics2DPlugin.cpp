@@ -18,7 +18,6 @@
 #include "2d/physics/Vehicles2DService.hpp"
 #include "2d/physics/WorldPart2D.hpp"
 #include "2d/physics/Worlds2DService.hpp"
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/2d/nodes/NodeTree2D.hpp"
 #include "haylen/2d/physics/Backends2DClient.hpp"
 #include "haylen/2d/physics/Bodies2DClient.hpp"
@@ -44,6 +43,7 @@
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/debug/DebugDrawClient.hpp"
@@ -81,7 +81,7 @@ void Physics2DPlugin::define(core::PluginDefinition& definition) {
 void Physics2DPlugin::start(core::Engine& engine) {
     jobs = &engine.getJobs();
     const core::LifetimesClient lifetimes(lifetimesObject);
-    shapes->start(engine.getKernel().getLifetimes());
+    shapes->start(core::Owners(engine.getKernel()));
     worldsService->start(engine, lifetimes);
     bodiesService->start(engine);
     jointsService->start(engine);

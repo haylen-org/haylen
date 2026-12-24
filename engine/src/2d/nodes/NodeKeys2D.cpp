@@ -1,10 +1,10 @@
-#include "2d/nodes/NodeKeys2D.hpp"
+#include "haylen/2d/nodes/NodeKeys2D.hpp"
 
 #include "haylen/2d/nodes/NodeTree2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/nodes/Dimension.hpp"
+#include "haylen/nodes/NodeKeys.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
-#include "nodes/NodeKeys.hpp"
 
 namespace haylen::nodes2d {
 

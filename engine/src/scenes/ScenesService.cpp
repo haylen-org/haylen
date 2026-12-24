@@ -11,7 +11,6 @@
 #include <string>
 #include <utility>
 
-#include "core/HeldCallback.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/ContractArguments.hpp"
@@ -19,11 +18,12 @@
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/HeldCallback.hpp"
+#include "haylen/nodes/NodeKeys.hpp"
 #include "haylen/scenes/LoadingViewClient.hpp"
 #include "haylen/scenes/LoadingViewObject.hpp"
 #include "haylen/scenes/SceneObject.hpp"
 #include "haylen/scenes/TransitionObject.hpp"
-#include "nodes/NodeKeys.hpp"
 #include "scenes/ContractLoadingView.hpp"
 
 namespace haylen::scenes {

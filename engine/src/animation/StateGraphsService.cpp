@@ -3,7 +3,7 @@
 #include <memory>
 #include <utility>
 
-#include "core/ContractEnums.hpp"
+#include "haylen/core/ContractEnums.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/JsonReader.hpp"

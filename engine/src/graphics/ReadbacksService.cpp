@@ -2,11 +2,11 @@
 
 #include <span>
 
-#include "core/ContractEnums.hpp"
-#include "core/ContractFailure.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "graphics/RenderTargetsService.hpp"
 #include "graphics/TexturesService.hpp"
+#include "haylen/core/ContractEnums.hpp"
+#include "haylen/core/ContractFailure.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/Result.hpp"

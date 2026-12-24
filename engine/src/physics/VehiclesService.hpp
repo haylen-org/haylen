@@ -7,12 +7,12 @@
 #include <variant>
 #include <vector>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "physics/HelperVariants.hpp"
 #include "physics/OwnedHelpers.hpp"
@@ -91,7 +91,7 @@ template <typename Types> class VehiclesService : public Types::VehiclesProvider
     // Makes a vehicle of the kind in the world, keeps it under the owner and returns the body of its chassis.
     template <typename Kind> [[nodiscard]] HaylenHandle make(HaylenHandle world, HaylenOwner owner, typename Kind::Options options) {
         const std::shared_ptr<World> holder = worlds.require(world);
-        const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
+        const core::Lifetime lifetime = core::Owners(engine->getKernel()).toLifetime(owner);
         const auto made = WorldCalls::run([&] { return std::make_shared<Kind>(*holder, std::move(options)); });
         const HaylenHandle chassis = made->getBody().getId();
         owned.keep(made, lifetime);

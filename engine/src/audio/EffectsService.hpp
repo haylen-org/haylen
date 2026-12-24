@@ -5,7 +5,6 @@
 #include <span>
 #include <string_view>
 
-#include "core/OwnedEntries.hpp"
 #include "haylen/audio/Analyzer.hpp"
 #include "haylen/audio/Distortion.hpp"
 #include "haylen/audio/Effect.hpp"
@@ -14,6 +13,7 @@
 #include "haylen/audio/EffectsProvider.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/JsonReader.hpp"
+#include "haylen/core/OwnedEntries.hpp"
 
 namespace haylen::core {
 class LifetimesService;

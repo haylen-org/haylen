@@ -5,12 +5,12 @@
 #include <string_view>
 #include <utility>
 
-#include "core/OwnedEntries.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/OwnedEntries.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 
 namespace haylen::core {

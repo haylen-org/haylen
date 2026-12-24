@@ -1,7 +1,7 @@
 #include "3d/nodes/NodeObjects3D.hpp"
 
 #include "haylen/3d/nodes/NodeTree3D.hpp"
-#include "nodes/NodeKeys.hpp"
+#include "haylen/nodes/NodeKeys.hpp"
 
 namespace haylen::nodes3d {
 

@@ -534,6 +534,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/core/MessagePackWriter.cpp
   src/core/MotionRegistry.cpp
   src/core/Names.cpp
+  src/core/Owners.cpp
   src/core/ParentMode.cpp
   src/core/Plugin.cpp
   src/core/PluginCalls.cpp

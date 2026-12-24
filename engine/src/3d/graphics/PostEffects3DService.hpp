@@ -4,11 +4,11 @@
 #include <span>
 #include <string_view>
 
-#include "core/OwnedEntries.hpp"
 #include "haylen/3d/graphics/PostEffects3DProvider.hpp"
 #include "haylen/3d/graphics/PostMaterial3D.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Connection.hpp"
+#include "haylen/core/OwnedEntries.hpp"
 
 namespace haylen::core {
 class Engine;

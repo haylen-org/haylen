@@ -2,12 +2,12 @@
 
 #include <memory>
 
-#include "core/OwnedEntries.hpp"
 #include "haylen/3d/physics/Backend3DClient.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/3d/physics/Shape3DClient.hpp"
 #include "haylen/3d/physics/Shapes3DProvider.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/OwnedEntries.hpp"
 
 namespace haylen::core {
 class LifetimesService;

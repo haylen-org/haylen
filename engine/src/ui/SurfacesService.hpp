@@ -5,8 +5,8 @@
 #include <span>
 #include <string_view>
 
-#include "core/OwnedEntries.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/OwnedEntries.hpp"
 #include "haylen/graphics/RenderTargetsClient.hpp"
 #include "haylen/ui/LayerClient.hpp"
 #include "haylen/ui/Surface.hpp"

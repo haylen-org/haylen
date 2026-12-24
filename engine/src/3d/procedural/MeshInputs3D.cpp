@@ -7,7 +7,7 @@
 #include <string>
 
 #include "3d/procedural/GeneratorInputs3D.hpp"
-#include "core/ContractEnums.hpp"
+#include "haylen/core/ContractEnums.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/math/Random.hpp"

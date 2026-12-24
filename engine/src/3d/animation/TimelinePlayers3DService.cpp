@@ -6,8 +6,6 @@
 #include <utility>
 
 #include "3d/nodes/NodeKeys3D.hpp"
-#include "core/ContractEnums.hpp"
-#include "core/HeldCallback.hpp"
 #include "core/VariantJson.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/3d/animation/Animation3DPlugin.hpp"
@@ -16,12 +14,14 @@
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/animation/Event.hpp"
 #include "haylen/core/ContractCallback.hpp"
+#include "haylen/core/ContractEnums.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/HeldCallback.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/nodes/NodeKeys.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
-#include "nodes/NodeKeys.hpp"
 
 namespace haylen::animation3d {
 

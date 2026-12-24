@@ -9,8 +9,8 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/Result.hpp"
+#include "haylen/nodes/NodeKeys.hpp"
 #include "haylen/nodes/Prefab.hpp"
-#include "nodes/NodeKeys.hpp"
 
 namespace haylen::nodes {
 

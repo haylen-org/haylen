@@ -7,11 +7,11 @@
 #include <string_view>
 #include <vector>
 
-#include "core/OwnedEntries.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/OwnedEntries.hpp"
 #include "haylen/core/ScopedConnection.hpp"
 #include "haylen/core/SlotMap.hpp"
 #include "haylen/core/Variant.hpp"

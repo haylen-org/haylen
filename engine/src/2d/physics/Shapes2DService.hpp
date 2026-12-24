@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <vector>
 
 #include "haylen/2d/physics/CollisionShape2D.hpp"
@@ -10,11 +11,8 @@
 #include "haylen/2d/physics/Shapes2DProvider.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Connection.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/SlotMap.hpp"
-
-namespace haylen::core {
-class LifetimesService;
-}
 
 namespace haylen::physics2d {
 
@@ -46,8 +44,8 @@ class Shapes2DService final : public Shapes2DProvider {
     Shapes2DService& operator=(const Shapes2DService&) = delete;
 
     // Takes the owners of the kernel, which turn the owners of shapes into their lifetimes, once the engine starts the plugin.
-    void start(core::LifetimesService& owners) noexcept {
-        lifetimes = &owners;
+    void start(const core::Owners& value) noexcept {
+        owners = value;
     }
 
     // Lets go of the shapes that plugins made once the plugin stops.
@@ -88,7 +86,7 @@ class Shapes2DService final : public Shapes2DProvider {
     void endLoanLocked(HaylenHandle handle) noexcept;
     static void writePoints(HaylenSink sink, const std::vector<math::Vec2>& points);
 
-    core::LifetimesService* lifetimes = nullptr;
+    std::optional<core::Owners> owners;
     mutable std::mutex mutex;
     core::SlotMap<Entry> entries;
 };

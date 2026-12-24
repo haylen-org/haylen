@@ -4,7 +4,7 @@
 #include <stdexcept>
 #include <utility>
 
-#include "core/ContractEnums.hpp"
+#include "haylen/core/ContractEnums.hpp"
 #include "haylen/core/TransitionEffect.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/ContractTextures.hpp"

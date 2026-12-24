@@ -6,10 +6,10 @@
 #include <string_view>
 #include <vector>
 
-#include "core/StateParts.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ProcessMode.hpp"
 #include "haylen/core/SnapshotPartClient.hpp"
+#include "haylen/core/StateParts.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/nodes/ComponentType.hpp"
 #include "haylen/nodes/Node.hpp"

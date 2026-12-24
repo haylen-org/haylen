@@ -7,10 +7,10 @@
 #include <string_view>
 #include <vector>
 
-#include "core/OwnedEntries.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Materials3DProvider.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/OwnedEntries.hpp"
 #include "haylen/graphics/Texture.hpp"
 
 namespace haylen::core {

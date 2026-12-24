@@ -7,7 +7,6 @@
 #include <span>
 #include <vector>
 
-#include "core/ContractEnums.hpp"
 #include "gpu/NullDevice.hpp"
 #include "haylen/2d/graphics/Box2D.hpp"
 #include "haylen/2d/graphics/Canvases2DClient.hpp"
@@ -24,6 +23,7 @@
 #include "haylen/2d/graphics/Shape2D.hpp"
 #include "haylen/2d/graphics/Stroke2D.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractEnums.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EnumTable.hpp"

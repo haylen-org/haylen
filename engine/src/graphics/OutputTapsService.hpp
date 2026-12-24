@@ -1,8 +1,8 @@
 #pragma once
 
-#include "core/OwnedEntries.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Connection.hpp"
+#include "haylen/core/OwnedEntries.hpp"
 #include "haylen/graphics/OutputTapClient.hpp"
 #include "haylen/graphics/OutputTapsProvider.hpp"
 

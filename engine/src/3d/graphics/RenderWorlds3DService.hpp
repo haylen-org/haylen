@@ -7,7 +7,6 @@
 #include <span>
 #include <vector>
 
-#include "core/OwnedEntries.hpp"
 #include "haylen/3d/graphics/LightInstance3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/MeshInstance3D.hpp"
@@ -16,6 +15,7 @@
 #include "haylen/3d/graphics/RenderWorlds3DProvider.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/OwnedEntries.hpp"
 #include "haylen/math/Mat4.hpp"
 
 namespace haylen::core {

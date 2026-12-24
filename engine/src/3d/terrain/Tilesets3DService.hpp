@@ -4,7 +4,6 @@
 #include <memory>
 #include <string_view>
 
-#include "core/OwnedEntries.hpp"
 #include "haylen/3d/graphics/Materials3DClient.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/graphics/Meshes3DClient.hpp"
@@ -12,6 +11,7 @@
 #include "haylen/3d/terrain/Tileset3D.hpp"
 #include "haylen/3d/terrain/Tilesets3DProvider.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/OwnedEntries.hpp"
 
 namespace haylen::core {
 class Engine;

@@ -6,9 +6,9 @@
 #include <string>
 #include <utility>
 
-#include "core/ContractEnums.hpp"
 #include "gpu/ContractDeviceRequester.hpp"
 #include "gpu/LentDeviceRequester.hpp"
+#include "haylen/core/ContractEnums.hpp"
 
 namespace haylen::gpu {
 

@@ -5,8 +5,8 @@
 #include <utility>
 #include <vector>
 
-#include "core/ContractEnums.hpp"
-#include "core/ContractFailure.hpp"
+#include "haylen/core/ContractEnums.hpp"
+#include "haylen/core/ContractFailure.hpp"
 #include "haylen/core/Result.hpp"
 #include "haylen/storage/StoredJson.hpp"
 #include "storage/ContractRefusal.hpp"

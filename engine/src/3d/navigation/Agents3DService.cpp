@@ -6,7 +6,7 @@
 #include "haylen/3d/navigation/Crowd3D.hpp"
 #include "haylen/3d/navigation/Navigation3DPlugin.hpp"
 #include "haylen/core/ContractError.hpp"
-#include "nodes/NodeKeys.hpp"
+#include "haylen/nodes/NodeKeys.hpp"
 
 namespace haylen::navigation3d {
 

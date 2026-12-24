@@ -8,9 +8,9 @@
 #include <utility>
 #include <vector>
 
-#include "core/ContractFailure.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractCallback.hpp"
+#include "haylen/core/ContractFailure.hpp"
 #include "haylen/core/Failure.hpp"
 #include "haylen/core/FailureList.hpp"
 #include "haylen/core/Lifetime.hpp"
