@@ -4667,7 +4667,6 @@ void Renderer3D::State::prepareSurfaces(View& view) {
         return;
     }
 
-    gpu::Device& gpu = device.getGpu();
     const int layers = getViews(view);
     const bool resized = view.surfaceWidth != view.width || view.surfaceHeight != view.height || view.surfaceViews != layers || view.surfaceDepthFormat != view.depthFormat;
     if (resized) {
@@ -4696,7 +4695,7 @@ void Renderer3D::State::prepareSurfaces(View& view) {
     };
     // clang-format on
 
-    const bool motion = (view.needs.motion || view.antialiasingNeeds.motion || view.postNeeds.motion || view.debugView == DebugView3D::Velocity) && gpu.getCapabilities().getFormat(ViewEffect3D::kMotionFormat).render;
+    const bool motion = (view.needs.motion || view.antialiasingNeeds.motion || view.postNeeds.motion || view.debugView == DebugView3D::Velocity) && deviceSupport.drawsMotion();
     constexpr auto kTarget = gpu::Device::ImageKind::RenderTarget;
     keep(view.surfaceDepths[0], true, view.depthFormat, gpu::Device::ImageKind::DepthStencil, "haylen-gbuffer3d-depth");
     keep(view.surfaceDepths[1], motion, view.depthFormat, gpu::Device::ImageKind::DepthStencil, "haylen-gbuffer3d-depth");
@@ -4982,6 +4981,10 @@ PostEffect3D::Support Renderer3D::State::measurePostEffect(const PostEffect3D& e
         return {.state = PostEffect3D::Support::State::Unsupported, .reason = "It reads the G-buffer of the view, whose surfaces need their depth, and this device samples no depth image of the format of 3D views."};
     }
 
+    if (support.state != PostEffect3D::Support::State::Unsupported && needs.motion && !deviceSupport.drawsMotion()) {
+        return {.state = PostEffect3D::Support::State::Unsupported, .reason = "It reads the motion of the view, and this device draws no image of the format of motion."};
+    }
+
     return support;
 }
 
@@ -4995,6 +4998,10 @@ Antialiasing3D::Support Renderer3D::State::measureAntialiasing(const Antialiasin
     const Antialiasing3D::Needs needs = antialiasing.getNeeds(deviceSupport.getTier(), capabilities);
     if (needs.motion && !deviceSupport.samplesDepth()) {
         return {.state = Antialiasing3D::Support::State::Unsupported, .reason = "It follows the motion of the surfaces of the view, which needs their depth, and this device samples no depth image of the format of 3D views."};
+    }
+
+    if (needs.motion && !deviceSupport.drawsMotion()) {
+        return {.state = Antialiasing3D::Support::State::Unsupported, .reason = "It follows the motion of the surfaces of the view, and this device draws no image of the format of motion."};
     }
 
     const gpu::Device::FormatSupport& mask = capabilities.getFormat(kRevealageFormat);
@@ -5220,7 +5227,7 @@ void Renderer3D::State::preparePostEffects(View& view) {
     keepStepImages(view, view.cleared, {.count = startsAdded ? 1U : 0U, .width = view.width, .height = view.height, .format = view.format}, "haylen-added3d");
     keepStepImages(view, view.post, {.count = shared, .adds = view.keepsAdded, .width = view.width, .height = view.height, .format = view.format}, "haylen-post3d", "haylen-post3d-added");
     keepStepImages(view, view.lens, {.count = enlarged, .adds = view.keepsAdded, .width = view.lightWidth, .height = view.lightHeight, .format = view.format}, "haylen-post3d", "haylen-post3d-added");
-    keepStepImages(view, view.display, {.count = shown, .adds = view.keepsAdded, .width = view.areaWidth, .height = view.areaHeight, .format = gpu::Device::PixelFormat::Rgba16Float}, "haylen-display3d", "haylen-display3d-added");
+    keepStepImages(view, view.display, {.count = shown, .adds = view.keepsAdded, .width = view.areaWidth, .height = view.areaHeight, .format = deviceSupport.getColorFormat()}, "haylen-display3d", "haylen-display3d-added");
 }
 
 // The images of a step stay while they are what the step asks for, which it returns, and a step that asks for none keeps none.
@@ -5270,7 +5277,7 @@ void Renderer3D::State::keepColors(const View& view) {
     constexpr std::array<std::string_view, 1> kAdditive{"additive"};
     const std::span<const std::string_view> features = adds ? std::span<const std::string_view>(kAdditive) : std::span<const std::string_view>();
     const int passViews = getViews(view);
-    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *presentShader, adds ? 1 : 0, "present3d", features, gpu::Device::PixelFormat::Rgba16Float, gpu::Device::ColorMask::All, passViews);
+    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *presentShader, adds ? 1 : 0, "present3d", features, deviceSupport.getColorFormat(), gpu::Device::ColorMask::All, passViews);
     const PresentBlock block{.settings = {0.0F, 0.0F, encodes ? 1.0F : 0.0F, 0.0F}, .area = {0.0F, 0.0F, static_cast<float>(view.areaWidth), static_cast<float>(view.areaHeight)}, .display = {view.peak, view.wideGamut ? 1.0F : 0.0F, 0.0F, 0.0F}};
     const gpu::Device::ColorAttachment colors{.image = view.colors.get(), .load = gpu::Device::Load::DontCare};
     ScreenPass3D::draw(device, composer, colors, view.areaWidth, view.areaHeight, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-colors3d-pass", passViews);
@@ -5288,7 +5295,7 @@ void Renderer3D::State::drawDisplay(View& view) {
     OutputBlock block = makeOutputBlock(view);
     block.settings = {0.0F, 0.0F, block.settings[2], 1.0F};
     block.area = {0.0F, 0.0F, static_cast<float>(view.areaWidth), static_cast<float>(view.areaHeight)};
-    const gpu::Device::ColorTarget target{.format = gpu::Device::PixelFormat::Rgba16Float, .writeMask = gpu::Device::ColorMask::All};
+    const gpu::Device::ColorTarget target{.format = deviceSupport.getColorFormat(), .writeMask = gpu::Device::ColorMask::All};
     const gpu::Device::Pipeline tone = getOutputPipeline(target, 1, false, view.tone->value, getOutputVariant(view));
     const bool adds = view.additive.isValid();
     for (int layer = 0; layer < passViews; ++layer) {
@@ -5327,7 +5334,7 @@ void Renderer3D::State::drawDisplay(View& view) {
     constexpr std::array<std::string_view, 1> kAdditive{"additive"};
     const std::span<const std::string_view> features = adds ? std::span<const std::string_view>(kAdditive) : std::span<const std::string_view>();
     const gpu::Device::Image other = view.light == view.display.light[0].get() ? view.display.light[1].get() : view.display.light[0].get();
-    const gpu::Device::Pipeline encoding = ScreenPass3D::getPipeline(device, *presentShader, adds ? 1 : 0, "present3d", features, gpu::Device::PixelFormat::Rgba16Float, gpu::Device::ColorMask::All, passViews);
+    const gpu::Device::Pipeline encoding = ScreenPass3D::getPipeline(device, *presentShader, adds ? 1 : 0, "present3d", features, deviceSupport.getColorFormat(), gpu::Device::ColorMask::All, passViews);
     const gpu::Device::ColorAttachment encoded{.image = other, .load = gpu::Device::Load::DontCare};
     ScreenPass3D::draw(device, composer, encoded, view.areaWidth, view.areaHeight, encoding, colors, std::as_bytes(std::span(&present, 1)), "haylen-encode3d-pass", passViews);
     view.light = other;
@@ -5335,7 +5342,7 @@ void Renderer3D::State::drawDisplay(View& view) {
         present.settings[3] = 1.0F;
         colors.textures[0] = view.additive;
         const gpu::Device::Image otherAdded = view.additive == view.display.added[0].get() ? view.display.added[1].get() : view.display.added[0].get();
-        const gpu::Device::Pipeline plain = ScreenPass3D::getPipeline(device, *presentShader, 0, "present3d", {}, gpu::Device::PixelFormat::Rgba16Float, gpu::Device::ColorMask::All, passViews);
+        const gpu::Device::Pipeline plain = ScreenPass3D::getPipeline(device, *presentShader, 0, "present3d", {}, deviceSupport.getColorFormat(), gpu::Device::ColorMask::All, passViews);
         const gpu::Device::ColorAttachment encodedAdded{.image = otherAdded, .load = gpu::Device::Load::DontCare};
         ScreenPass3D::draw(device, composer, encodedAdded, view.areaWidth, view.areaHeight, plain, colors, std::as_bytes(std::span(&present, 1)), "haylen-encode3d-added-pass", passViews);
         view.additive = otherAdded;
@@ -5549,7 +5556,7 @@ void Renderer3D::State::prepareFrameData(View& view) {
     } else if (!view.colors.isValid() || view.colorsWidth != view.areaWidth || view.colorsHeight != view.areaHeight) {
         view.colorsWidth = view.areaWidth;
         view.colorsHeight = view.areaHeight;
-        view.colors = makeStepImage(view, view.areaWidth, view.areaHeight, gpu::Device::PixelFormat::Rgba16Float, "haylen-colors3d");
+        view.colors = makeStepImage(view, view.areaWidth, view.areaHeight, deviceSupport.getColorFormat(), "haylen-colors3d");
     }
 }
 

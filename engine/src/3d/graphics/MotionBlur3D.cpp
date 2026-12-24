@@ -62,7 +62,11 @@ void MotionBlur3D::setOptions(const Options& value) {
     state->options = value;
 }
 
-PostEffect3D::Support MotionBlur3D::getSupport(Tier3D, const gpu::Device::Capabilities&) const {
+PostEffect3D::Support MotionBlur3D::getSupport(Tier3D, const gpu::Device::Capabilities& capabilities) const {
+    if (!capabilities.getFormat(ViewEffect3D::kMotionFormat).render) {
+        return {.state = Support::State::Unsupported, .reason = "This device draws into no images of half floats, which hold the motion that a motion blur follows, so views show what moves sharp."};
+    }
+
     return {};
 }
 

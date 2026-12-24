@@ -36,6 +36,10 @@ bool DeviceSupport3D::samplesDepth() const noexcept {
     return capabilities.getFormat(depthFormat).sample;
 }
 
+bool DeviceSupport3D::drawsMotion() const noexcept {
+    return capabilities.getFormat(ViewEffect3D::kMotionFormat).render;
+}
+
 // The output of a view reads its image between the pixels, so the format filters too.
 bool DeviceSupport3D::drawsLight(gpu::Device::PixelFormat format) const noexcept {
     const gpu::Device::FormatSupport& support = capabilities.getFormat(format);
@@ -266,7 +270,7 @@ bool DeviceSupport3D::runs(Kind kind) const noexcept {
     case Kind::Caustics:
         return tier == Tier3D::Modern;
     case Kind::VariableRateShading:
-        return ShadingRates3D::runs(capabilities) && samplesDepth() && capabilities.getFormat(ViewEffect3D::kMotionFormat).render;
+        return ShadingRates3D::runs(capabilities) && samplesDepth() && drawsMotion();
     case Kind::LightProbeGridRays:
         return LightProbeGrids3D::canFollow(capabilities);
     case Kind::VolumetricFog:

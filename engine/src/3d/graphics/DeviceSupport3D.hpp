@@ -55,6 +55,9 @@ class DeviceSupport3D final {
     // Whether programs sample the depth of the views.
     [[nodiscard]] bool samplesDepth() const noexcept;
 
+    // Whether a view draws the motion of its pixels, which effects and antialiasings read.
+    [[nodiscard]] bool drawsMotion() const noexcept;
+
     // Whether a view draws its depth as the distances that compute programs read.
     [[nodiscard]] bool drawsSceneDepth() const noexcept;
 

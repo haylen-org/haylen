@@ -6908,6 +6908,8 @@ A value that a check refuses raises its sentence:
 - `The most length of a motion blur must be a share from 0 to 0.25 of the height of the image.`
 - `The samples of a motion blur must be from 4 to 32.`
 
+On a device that draws into no images of half floats, `support()` answers `'unsupported'` and views show what moves sharp.
+
 ### graphics3d.newMotionBlur(options)
 
 Returns a new `MotionBlur3D`, whose options are its properties. An unknown option raises `Unknown option "<key>".`
@@ -7352,7 +7354,7 @@ camera.antialiasing = 'gather'
 
 An offset out of its range raises `Each offset of the jitter of an antialiasing material is a share of a pixel and must be from -0.5 to 0.5 along each axis.`, and more offsets than fit raise `The jitter of an antialiasing material holds <count> offsets, and the most that it takes is 64.` The shader and the passes raise the sentences of `graphics3d.newPostMaterial` with `an antialiasing material` in place of `a post material`, the library `haylen/3d/antialiasing3d.glsl` in place of `haylen/3d/post3d.glsl`, the uniform blocks of the material from binding 3 and its textures from binding 6.
 
-The method `material:support()` answers `'unsupported'` with the reason for a shader that reads the normals of the view, which a view gives its post materials alone, for a `jitter` whose shader reads no history to gather its samples in, and for a shader that reads the motion on a device that draws no image of its format.
+The method `material:support()` answers `'unsupported'` with the reason for a shader that reads the normals of the view, which a view gives its post materials alone, for a `jitter` whose shader reads no history to gather its samples in, and for a shader that reads the motion, or the depth that comes with it, on a device that draws no image of the format of motion.
 
 ### antialiasingMaterial:set(name, value)
 

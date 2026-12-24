@@ -169,7 +169,7 @@ const graphics::ShaderValues& AntialiasingMaterial3D::getValues() const noexcept
 }
 
 // A view gives its antialiasing no normals, a jitter needs a history that gathers it, and a shader that reads the motion runs only on a device that draws the image of motion.
-Antialiasing3D::Support AntialiasingMaterial3D::getSupport(Tier3D, const gpu::Device::Capabilities& capabilities) const {
+Antialiasing3D::Support AntialiasingMaterial3D::getSupport(Tier3D tier, const gpu::Device::Capabilities& capabilities) const {
     if (state->passes.declares(MaterialPasses3D::kNormalsSlot)) {
         return {.state = Support::State::Unsupported, .reason = std::format("The shader \"{}\" reads the normals of the view, which a view gives its post materials and not its antialiasing.", state->options.shader.getName())};
     }
@@ -178,8 +178,8 @@ Antialiasing3D::Support AntialiasingMaterial3D::getSupport(Tier3D, const gpu::De
         return {.state = Support::State::Unsupported, .reason = std::format("It moves the samples of the view in every frame, and its shader \"{}\" reads no history to gather them in, so the image of a still view would tremble.", state->options.shader.getName())};
     }
 
-    if (state->passes.declares(MaterialPasses3D::kMotionSlot) && !capabilities.getFormat(ViewEffect3D::kMotionFormat).render) {
-        return {.state = Support::State::Unsupported, .reason = "It reads the motion of the view, and this device draws no image of the format of motion."};
+    if (getNeeds(tier, capabilities).motion && !capabilities.getFormat(ViewEffect3D::kMotionFormat).render) {
+        return {.state = Support::State::Unsupported, .reason = "It reads the motion of the view or the depth that comes with it, and this device draws no image of the format of motion."};
     }
 
     return {};
