@@ -207,6 +207,19 @@ class Gui final {
         return model;
     }
 
+    // Lives while a node of the GUI hears an input. A node may replace itself or the nodes around it as it hears one, such as a button of a wizard that shows the next page, so the nodes that leave meanwhile live until the last scope ends.
+    class InputScope final {
+      public:
+        explicit InputScope(Gui& owner) noexcept;
+        ~InputScope();
+
+        InputScope(const InputScope&) = delete;
+        InputScope& operator=(const InputScope&) = delete;
+
+      private:
+        Gui& gui;
+    };
+
     // GUIs that share the focus form one navigation space, so directions and Tab move the focus between them, such as from the pages of an app to the bars around them.
     [[nodiscard]] bool hasSharedFocus() const {
         checkLiving();
@@ -315,6 +328,10 @@ class Gui final {
     std::vector<Ancestor> ancestors;
     std::optional<Surroundings> laidOut;
     std::vector<Component*> preparations;
+
+    // The inputs that nodes hear right now, and the nodes that left since the first of them.
+    std::size_t hearing = 0;
+    std::vector<std::unique_ptr<Component>> departed;
     std::shared_ptr<Model> model;
     std::vector<Bound> bound;
     bool walked = false;

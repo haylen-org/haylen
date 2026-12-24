@@ -172,7 +172,9 @@ class UiServicesTest : public ::testing::Test, public test::UiFixture {
             shelves.emplace_back();
             return {.type = type, .pointer = &shelves.back()};
         }
-        void destroy(HaylenInstance) noexcept override {}
+        void destroy(HaylenInstance) noexcept override {
+            ++destroyed;
+        }
         [[nodiscard]] math::Vec2 measure(HaylenInstance, math::Vec2 available, ComponentChildrenClient children) override {
             math::Vec2 size{};
             for (std::uint32_t index = 0; index < children.getCount(); ++index) {
@@ -194,6 +196,7 @@ class UiServicesTest : public ::testing::Test, public test::UiFixture {
 
         std::uint32_t type = 0;
         std::deque<Shelf> shelves;
+        int destroyed = 0;
     };
 
     // The control of the shelf kind: a switch that the accept action turns on, which reads as one to screen readers and checks the node for its styles.
@@ -213,6 +216,9 @@ class UiServicesTest : public ::testing::Test, public test::UiFixture {
             if (event.down) {
                 auto& shelf = *static_cast<Shelf*>(node.pointer);
                 shelf.on = !shelf.on;
+                if (accepted) {
+                    accepted();
+                }
             }
 
             return true;
@@ -226,6 +232,8 @@ class UiServicesTest : public ::testing::Test, public test::UiFixture {
             elements.add({.role = platform::AccessibilityClient::Role::Switch, .label = "Shelf", .states = checked, .actions = platform::AccessibilityElement::Activate});
             return true;
         }
+
+        std::function<void()> accepted;
     };
 
     // A screen of a plugin that shows a label of its name and records each step of its life.
@@ -849,6 +857,31 @@ TEST_F(UiServicesTest, AddsAContainerKindThatIsAControl) {
     const platform::AccessibilityElement& element = getElement("Shelf");
     EXPECT_EQ(element.role, platform::AccessibilityElement::Role::Switch);
     EXPECT_TRUE(element.has(platform::AccessibilityElement::Checked));
+    kinds.remove(handle);
+}
+
+// A control of a plugin that shows the next page of a wizard replaces the node that still hears the key, which leaves only once it heard it.
+TEST_F(UiServicesTest, AControlReplacesItsOwnNodeWhileItHearsAnInput) {
+    const auto kinds = getEngine().getClient<ComponentKindsClient>();
+    ShelfKind& kind = shelfKind.emplace(addShelfType());
+    const HaylenHandle handle = kinds.add("shelf", {.type = kind.type, .childLimit = 2, .focusable = true, .control = shelfControl.getClient()}, kind.getClient(), 0);
+    const HaylenHandle wizard = guis.mount(toVariant(R"({"kind": "column", "id": "page", "children": [{"kind": "shelf", "id": "next", "width": 80, "height": 30}]})"), {.placement = Placement::Screen, .layer = 0, .owner = 0});
+    int destroyedInside = -1;
+    // clang-format off
+    shelfControl.accepted = [&] {
+        guis.replaceChildren(wizard, "page", toVariant(R"([{"kind": "spacer", "id": "last", "width": 40, "height": 30}])"));
+        destroyedInside = kind.destroyed;
+    };
+    // clang-format on
+    frames(2);
+    click(guis.getBounds(wizard, "next").getCenter());
+    frames(1);
+    key(input::Key::Enter);
+    frames(2);
+    EXPECT_EQ(destroyedInside, 0);
+    EXPECT_EQ(kind.destroyed, 1);
+    EXPECT_EQ(guis.getBounds(wizard, "last").height, 30.0F);
+    guis.unmount(wizard);
     kinds.remove(handle);
 }
 

@@ -192,6 +192,7 @@ class GuiLayer final : public Layer {
 
     // The node with the focus, or no node while a control edits.
     [[nodiscard]] Focused findListening() const;
+    [[nodiscard]] static bool hearText(const Focused& focused, const TextEvent& event);
 
     // Hands a key or an action to the node that holds it, or a press of one to the node with the focus and out from it until a node takes it, which then holds it, and returns whether a node had it.
     bool route(Target& holder, bool press, bool release, core::FunctionRef<bool(Component&, InputContext&)> take);

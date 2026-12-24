@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <iterator>
+#include <memory>
 #include <optional>
 #include <ranges>
 #include <span>
@@ -102,9 +104,22 @@ Gui::Gui(const ComponentRegistry& componentRegistry, const core::Json& tree, Pla
 
 Gui::~Gui() = default;
 
+Gui::InputScope::InputScope(Gui& owner) noexcept : gui(owner) {
+    ++gui.hearing;
+}
+
+// A node that goes may run the code of a plugin, so the list is empty before the first one goes.
+Gui::InputScope::~InputScope() {
+    --gui.hearing;
+    if (gui.hearing == 0) {
+        std::exchange(gui.departed, {}).clear();
+    }
+}
+
 // The nodes leave while the table of handles and the motions still exist, since each node gives back its slot of both as it goes.
 void Gui::end() {
     root.reset();
+    departed.clear();
     ids.clear();
     nodeCount = 0;
     displayList.clear();
@@ -642,6 +657,10 @@ void Gui::replaceChildren(Component& component, const core::Json& trees) {
     }
 
     handOver(component, leaving);
+    if (hearing > 0) {
+        std::ranges::move(leaving, std::back_inserter(departed));
+    }
+
     if (!delivery) {
         return;
     }
@@ -915,7 +934,10 @@ void Gui::setAnchor(std::shared_ptr<GuiAnchor> value) {
 
 void Gui::locate(const GuiAnchor::Frame& frame) {
     checkLiving();
-    spot = anchor ? anchor->locate(frame) : GuiAnchor::Spot{};
+
+    // An anchor whose target is gone may take itself off the GUI while it answers.
+    const std::shared_ptr<GuiAnchor> asked = anchor;
+    spot = asked ? asked->locate(frame) : GuiAnchor::Spot{};
 }
 
 void Gui::skip(Context& context) {

@@ -235,11 +235,8 @@ bool GuiLayer::handleKey(const KeyEvent& event) {
 // Text goes to the first node from the focus out that takes it and is held by no node, since every character stands alone.
 bool GuiLayer::handleText(const TextEvent& event) {
     const Focused focused = findListening();
-    for (Component* node = focused.node; node != nullptr; node = focused.alone ? nullptr : node->getAround()) {
-        InputContext input(*focused.gui);
-        if (node->getCommon().enabled && node->handleText(input, event)) {
-            return true;
-        }
+    if (focused.node != nullptr && hearText(focused, event)) {
+        return true;
     }
 
     if (backend.handleText(event)) {
@@ -247,6 +244,18 @@ bool GuiLayer::handleText(const TextEvent& event) {
     }
 
     return backend.isEditingText();
+}
+
+bool GuiLayer::hearText(const Focused& focused, const TextEvent& event) {
+    const Gui::InputScope hearing(*focused.gui);
+    for (Component* node = focused.node; node != nullptr; node = focused.alone ? nullptr : node->getAround()) {
+        InputContext input(*focused.gui);
+        if (node->getCommon().enabled && node->handleText(input, event)) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 bool GuiLayer::handleAction(const ActionEvent& event) {
@@ -269,6 +278,7 @@ bool GuiLayer::route(Target& holder, bool press, bool release, core::FunctionRef
             return false;
         }
 
+        const Gui::InputScope hearing(*gui);
         InputContext input(*gui);
         static_cast<void>(take(*node, input));
         return true;
@@ -276,6 +286,11 @@ bool GuiLayer::route(Target& holder, bool press, bool release, core::FunctionRef
 
     holder = {};
     const Focused focused = findListening();
+    if (focused.node == nullptr) {
+        return false;
+    }
+
+    const Gui::InputScope hearing(*focused.gui);
     for (Component* node = focused.node; node != nullptr; node = focused.alone ? nullptr : node->getAround()) {
         InputContext input(*focused.gui);
         const NodeHandle handle = node->getHandle();
@@ -745,6 +760,7 @@ bool GuiLayer::deliver(const Target& target, const PointerEvent& event, std::uin
     }
 
     node->getPointerState().apply(event, part);
+    const Gui::InputScope hearing(*gui);
     InputContext input(*gui);
     node->handlePointer(input, event);
     return !input.isReleased();
