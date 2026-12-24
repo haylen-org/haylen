@@ -504,8 +504,8 @@ local push = m.vec3(m.sin(heading), 0, m.cos(heading)) * 40
 print(m.exp(0)) -- 1.0
 print(m.pow(2, 10)) -- 1024.0
 print(m.log(1)) -- 0.0
-print(m.asin(1)) -- 1.5707963705063
-print(m.atan2(1, 0)) -- 1.5707963705063
+print(m.asin(1)) -- 1.5707963705062866
+print(m.atan2(1, 0)) -- 1.5707963705062866
 ```
 
 #### m.radians(degrees)
@@ -3051,7 +3051,7 @@ A `Box3D` is a box whose faces line up with the axes, from the corner `min` to t
 ```lua
 local m = require('haylen.math')
 
-print(m.box3d({0, 0, 0}, {1, 1, 1})) -- a Box
+print(m.box3d({0, 0, 0}, {1, 1, 1})) -- a Box3D
 ```
 
 ### m.box3d(min, max)
@@ -3206,7 +3206,7 @@ A `Sphere3D` is the ball of the points within `radius` of `center`.
 ```lua
 local m = require('haylen.math')
 
-print(m.sphere3d({0, 0, 0}, 1)) -- a Sphere
+print(m.sphere3d({0, 0, 0}, 1)) -- a Sphere3D
 ```
 
 ### m.sphere3d(center, radius)
@@ -3257,7 +3257,7 @@ An `Obb3D` is an oriented box, a box that turns with its object.
 ```lua
 local m = require('haylen.math')
 
-print(m.obb3d({0, 0, 0}, nil, {1, 1, 1})) -- a Obb
+print(m.obb3d({0, 0, 0}, nil, {1, 1, 1})) -- an Obb3D
 ```
 
 ### m.obb3d(center, rotation, halfExtents)
@@ -3341,7 +3341,7 @@ A `Capsule3D` is the room within a radius of a segment.
 ```lua
 local m = require('haylen.math')
 
-print(m.capsule3d({0, 0, 0}, {0, 2, 0}, 0.5)) -- a Capsule
+print(m.capsule3d({0, 0, 0}, {0, 2, 0}, 0.5)) -- a Capsule3D
 ```
 
 ### m.capsule3d(start, end, radius)
@@ -3392,7 +3392,7 @@ A `Triangle3D` is a triangle of three corners, the piece that meshes are made of
 ```lua
 local m = require('haylen.math')
 
-print(m.triangle3d({0, 0, 0}, {1, 0, 0}, {0, 0, -1})) -- a Triangle
+print(m.triangle3d({0, 0, 0}, {1, 0, 0}, {0, 0, -1})) -- a Triangle3D
 ```
 
 ### m.triangle3d(a, b, c)
@@ -3453,7 +3453,7 @@ A `Frustum3D` is the space that a camera sees, bounded by the planes of its view
 ```lua
 local m = require('haylen.math')
 
-print(m.frustum3d(m.perspective({farPlane = 100}))) -- a Frustum
+print(m.frustum3d(m.perspective({farPlane = 100}))) -- a Frustum3D
 ```
 
 ### m.frustum3d(viewProjection, depthRange)

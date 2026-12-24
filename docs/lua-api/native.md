@@ -184,7 +184,7 @@ local native = require('haylen.native')
 local done = native.callback('void (int status)', function(status)
     print('Finished with', status)
 end)
-print(done.pointer, done.released) -- false
+print(done.pointer, done.released) -- The address of the function and false.
 done:release()
 print(done.released) -- true
 ```

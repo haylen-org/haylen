@@ -1580,9 +1580,11 @@ for index = 1, count do
 end
 print(loudest)
 
--- Plays the samples that arrive later again as a sound.
+-- Plays the samples that arrived since as a sound of their own.
 local samples = tap:read()
-local replay = audio.newSound(samples, {format = 'float32', sampleRate = tap.sampleRate, channels = tap.channels})
+if #samples > 0 then
+    audio.play(audio.newSound(samples, {format = 'float32', sampleRate = tap.sampleRate, channels = tap.channels}))
+end
 ```
 
 ### tap:close()

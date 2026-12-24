@@ -823,7 +823,7 @@ const HaylenHandle added = curves.add("tactics.stairs", stairs.getClient(), owne
 ```
 
 ```lua
-{input = function(bot) return bot.health end, maximum = 100, curve = {shape = 'tactics.stairs', exponent = 4}}
+local health = {input = function(bot) return bot.health end, maximum = 100, curve = {shape = 'tactics.stairs', exponent = 4}}
 ```
 
 ### A backend of save slots

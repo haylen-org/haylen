@@ -78,14 +78,17 @@ A condition compares parameters and numbers, such as `-0.5`, with `==`, `~=` (or
 
 ```json
 {
-    "parameters": {"moving": false, "facing": [0, 1]},
+    "parameters": {"moving": false, "facing": [0, 1], "wave": "trigger"},
     "states": {
         "idle": {"clip": "idle"},
+        "wave": {"clip": "wave"},
         "walk": {"by": "facing", "points": [{"clip": "walkDown", "at": [0, 1]}, {"clip": "walkUp", "at": [0, -1]}, {"clip": "walkLeft", "at": [-1, 0]}, {"clip": "walkRight", "at": [1, 0]}]}
     },
     "transitions": [
         {"from": "idle", "to": "walk", "when": "moving"},
-        {"from": "walk", "to": "idle", "when": "not moving", "exitTime": 0.5}
+        {"from": "walk", "to": "idle", "when": "not moving", "exitTime": 0.5},
+        {"from": "idle", "to": "wave", "when": "wave"},
+        {"from": "wave", "to": "idle", "atEnd": true}
     ]
 }
 ```
@@ -248,7 +251,11 @@ local scene = require('haylen.scene')
 
 local graph = animation.newStateGraph('animation/villager.animgraph')
 local atlas = assets.load('units/villager.json', 'spriteAtlas2d')
-local crowd = animation2d.newAnimatedBatch(atlas.texture, {idle = atlas:animation('idle'), walk = atlas:animation('walk')})
+local animations = {}
+for _, name in ipairs(atlas:animationNames()) do
+    animations[name] = atlas:animation(name)
+end
+local crowd = animation2d.newAnimatedBatch(atlas.texture, animations)
 crowd:add({x = 100, y = 100})
 local villager = graph:newPlayer(crowd, {sprite = 1})
 

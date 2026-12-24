@@ -41,6 +41,8 @@ A capability enters as new names, never as a new meaning of an existing name. Th
 ```lua
 local graphics2d = require('haylen.graphics2d')
 
+graphics2d.beginScreen()
+
 -- The radius is essential, so it is positional, and the draw order keys share the last table.
 graphics2d.drawCircle(320, 180, 24, '#FFE0A040', {layer = 2, blend = 'additive'})
 ```

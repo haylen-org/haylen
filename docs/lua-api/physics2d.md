@@ -3574,7 +3574,7 @@ local nodesWorld = nodes.newWorld()
 local world = physics2d.world(nodesWorld)
 local terrain = world:addTerrain({columns = 3, rows = 2})
 terrain.samples = {0, 0.5, 1, 1, 1, 1}
-print(terrain:sample(1, 0)) -- 0.50196081399918
+print(terrain:sample(1, 0)) -- 0.501960813999176
 ```
 
 ### terrain:fill(circle)
@@ -4395,10 +4395,12 @@ end)
 Draws the cone as the eye stands now, its edges and the arc of its range, and a line from the eye to each body in view on the current canvas. The lines keep the same width on the screen at any zoom. The optional table `order` takes the `layer`, `depth` and `blend` fields of [`haylen.graphics2d`](graphics2d.md).
 
 ```lua
+local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 
 scene.push({
     render = function(self)
+        graphics2d.beginScreen()
         eyes:debugDraw({layer = 20})
     end,
 })

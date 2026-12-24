@@ -770,7 +770,7 @@ The group checks every entry before it starts to load. So an error leaves the gr
 The group holds its assets until `assets.unloadGroup()`. So they stay cached even when nothing else refers to them, and later `assets.load()` calls return them at once.
 
 ```lua
-local async = require('async')
+local haylen = require('haylen')
 local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local log = require('haylen.log')
@@ -780,7 +780,7 @@ local loading = {
     enter = function(self)
         self.fraction = 0
         assets.defineGroups('preload.json')
-        async.spawn(function()
+        haylen.spawn(function()
             local failures = assets.preloadAsync('island', function(fraction)
                 self.fraction = fraction
             end, {owner = self}):await()
@@ -788,7 +788,7 @@ local loading = {
                 log.warning(failure)
             end
             scene.replace(require('scenes.island'), {duration = 0.5})
-        end)
+        end, {owner = self})
     end,
     render = function(self)
         graphics2d.beginScreen()

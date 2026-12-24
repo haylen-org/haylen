@@ -114,14 +114,14 @@ print(#bytes, 'bytes in one file')
 Encodes the same as `gltf.encode` on the task pool and returns a promise of the bytes. The options take the `owner` and the `cancel` of [`gltf.readAsync`](#gltfreadasyncpath-options).
 
 ```lua
-local async = require('async')
+local haylen = require('haylen')
 local gltf = require('haylen.gltf')
 
-async.spawn(function()
+haylen.spawn(function()
     local document = gltf.readAsync('models/ship.gltf'):await()
     local bytes = gltf.encodeAsync(document, {owner = self}):await()
     self.upload:send(bytes)
-end)
+end, {owner = self})
 ```
 
 ### gltf.write(document, path)

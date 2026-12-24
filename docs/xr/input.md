@@ -113,11 +113,11 @@ The turn of a joint counts from one pose for every device: the person stands upr
 An avatar takes both through its animator, as the [guide of 3D animation](../3d/animation.md#skeleton-modifiers) describes: the skeleton modifier `trackedBody` moves its bones, `trackedFace` the bones of its face, and the weights of the expressions drive the [morph targets](../3d/animation.md#face-expressions) of the same names.
 
 ```lua
-local async = require('async')
+local haylen = require('haylen')
 local xr = require('haylen.xr')
 
 function Scene:startVr()
-    async.spawn(function()
+    haylen.spawn(function()
         self.session = xr.requestSessionAsync({
             mode = 'immersiveVr',
             optional = {'bodyTracking', 'faceTracking'},
@@ -128,7 +128,7 @@ function Scene:startVr()
             bones = {hips = 'Hips', chest = 'Spine2', head = 'Head', leftUpperArm = 'LeftArm', leftLowerArm = 'LeftForeArm', leftHand = 'LeftHand'},
             minConfidence = 0.2,
         }, {target = self.origin})
-    end)
+    end, {owner = self})
 end
 
 function Scene:update(dt)

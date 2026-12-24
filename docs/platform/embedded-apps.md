@@ -163,12 +163,12 @@ An app plays the same frames again when it starts from the same place, so start 
 A test compares the last frame of the replay with a picture that it keeps. The option `capture` resolves the promise with exactly that frame, and `image:compare` tells whether it matches within a tolerance and where it does not:
 
 ```lua
-local async = require('async')
+local haylen = require('haylen')
 local assets = require('haylen.assets')
 local embedded = require('haylen.embedded')
 local graphics = require('haylen.graphics')
 
-async.spawn(function()
+haylen.spawn(function()
     local app = embedded.newRuntime('/projects/racer', {width = 480, height = 320, density = 2, owner = self})
     app:start()
     local recording = embedded.loadRecording(assets.bytes('recordings/first-level.json'))
@@ -178,7 +178,7 @@ async.spawn(function()
     if not result.matches then
         print(result.differing .. ' pixels differ.')
     end
-end)
+end, {owner = self})
 ```
 
 ## Looking inside it

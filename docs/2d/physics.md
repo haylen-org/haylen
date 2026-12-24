@@ -146,6 +146,7 @@ The body of a node that is off leaves the simulation, so it neither moves nor is
 Only the nodes of the bodies that the last step moved are placed, once more when a body falls asleep, so a level of resting crates costs nothing to keep in place and allocates nothing. In a world that interpolates, the node of a dynamic body takes the blended place between the last two steps. A change of a property builds the body again where its node stands, and [`physics2d.body(component)`](../lua-api/physics2d.md#physics2dbodycomponent) returns the body that a component built, or `nil` while it waits:
 
 ```lua
+local graphics2d = require('haylen.graphics2d')
 local input = require('haylen.input')
 local nodes2d = require('haylen.nodes2d')
 local physics2d = require('haylen.physics2d')
@@ -153,6 +154,7 @@ local scene = require('haylen.scene')
 
 scene.push({
     enter = function(self)
+        self.camera = graphics2d.newCamera()
         self.world = physics2d.world(scene.world(self), {interpolate = true})
         self.world:addBody({type = 'static', shape = physics2d.newBox({1600, 40}), position = {0, 320}})
         self.tree = nodes2d.tree(scene.world(self))
@@ -169,6 +171,7 @@ scene.push({
         end
     end,
     render = function(self)
+        graphics2d.beginWorld(self.camera)
         self.tree:draw()
     end,
 })

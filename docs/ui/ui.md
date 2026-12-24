@@ -748,15 +748,15 @@ The binding works both ways. Before a GUI draws, every bound node takes the fiel
 local preferences = require('haylen.preferences')
 local ui = require('haylen.ui')
 
-local audio = ui.model(preferences.get('audio', {music = true, volume = 0.7}))
+local sound = ui.model(preferences.get('sound', {music = true, volume = 0.7}))
 ui.mount(ui.column{gap = 16,
     ui.checkbox{text = 'Music', bind = {checked = 'music'}},
     ui.slider{min = 0, max = 1, bind = {value = 'volume', enabled = 'music'}},
     ui.label{bind = {text = 'volume'}},
-}, {model = audio})
+}, {model = sound})
 
-audio:on('change', function()
-    preferences.set('audio', {music = audio.music, volume = audio.volume})
+sound:on('change', function()
+    preferences.set('sound', {music = sound.music, volume = sound.volume})
 end)
 ```
 

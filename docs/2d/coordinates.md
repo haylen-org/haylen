@@ -56,7 +56,7 @@ local physics2d = require('haylen.physics2d')
 
 local nodesWorld = nodes.newWorld()
 local world = physics2d.world(nodesWorld, {pixelsPerMeter = 32})
-print(world.pixelsPerMeter) -- 32
+print(world.pixelsPerMeter) -- 32.0
 ```
 
 Time is in seconds everywhere, and masses are in kilograms.

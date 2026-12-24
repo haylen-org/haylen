@@ -112,17 +112,20 @@ An `EmbeddedRuntime` is an app that runs inside the app, which [`embedded.newRun
 ```lua
 local embedded = require('haylen.embedded')
 local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
 
 local preview = embedded.newRuntime('/projects/racer', {width = 320, height = 180, density = 2})
 preview:start()
 
-function render()
-    graphics2d.beginScreen()
-    if preview.texture then
-        graphics2d.draw(preview.texture, 20, 20, {width = preview.width, height = preview.height, pivotX = 0, pivotY = 0})
-    end
-    graphics2d.drawText(nil, preview.title .. ' is ' .. preview.status, 20, 210)
-end
+scene.push({
+    render = function(self)
+        graphics2d.beginScreen()
+        if preview.texture then
+            graphics2d.draw(preview.texture, 20, 20, {width = preview.width, height = preview.height, pivotX = 0, pivotY = 0})
+        end
+        graphics2d.drawText(nil, preview.title .. ' is ' .. preview.status, 20, 210)
+    end,
+})
 ```
 
 ### runtime:start()
@@ -204,14 +207,14 @@ runtime:send('openLevel', {level = 2})
 Returns a promise that resolves with an `Image` of the last frame of the app, read back from the GPU. The options take an `owner` and a `cancel`, and the promise rejects with the code `cancelled` when either ends first.
 
 ```lua
-local async = require('async')
+local haylen = require('haylen')
 local storage = require('haylen.storage')
 
-async.spawn(function()
+haylen.spawn(function()
     local image = runtime:captureAsync({owner = self}):await()
     local png = image:encodePngAsync():await()
     storage.writeTextAsync('previews/racer.png', png):await()
-end)
+end, {owner = self})
 ```
 
 ### runtime:startRecording()
@@ -228,15 +231,15 @@ runtime:startRecording()
 Ends the recording and returns it as an [`EmbeddedRecording`](#embeddedrecording). The positions of a recording count in the pixels of the surface, so an app whose surface took another size since the recording started ends the recording with an error. A capture that starts in the same frame shows the last recorded frame.
 
 ```lua
-local async = require('async')
+local haylen = require('haylen')
 local storage = require('haylen.storage')
 
 local recording = runtime:stopRecording()
-async.spawn(function()
+haylen.spawn(function()
     storage.writeTextAsync('recordings/first-level.json', recording:bytes()):await()
     local reference = runtime:captureAsync({owner = self}):await()
     storage.writeTextAsync('recordings/first-level.png', reference:encodePng()):await()
-end)
+end, {owner = self})
 ```
 
 ### runtime:playAsync(recording, options)
@@ -252,15 +255,15 @@ Plays a recording in the next frames of the app, one recorded frame in each. A f
 Raises an error while the app does not run, records or plays already, and for a recording of a surface of another size.
 
 ```lua
-local async = require('async')
+local haylen = require('haylen')
 local graphics = require('haylen.graphics')
 
-async.spawn(function()
+haylen.spawn(function()
     runtime:restart()
     local image = runtime:playAsync(recording, {capture = true, owner = self}):await()
     local result = image:compare(reference, {tolerance = 4, share = 0.001})
     print(result.matches and 'The app draws the same picture.' or result.differing .. ' pixels differ.')
-end)
+end, {owner = self})
 ```
 
 ### runtime:stopPlaying()
@@ -276,12 +279,12 @@ runtime:stopPlaying()
 Runs a line on the [developer console](debug.md#console) of the app at the start of its next frame, such as `guiTree`, which lists the nodes of its GUIs. Returns a promise that resolves with a table `{ok, output}`, whether the line worked and what it printed. A line that the app stops before it ran resolves with `ok` as `false`. The options take an `owner` and a `cancel`. Raises an error while the app does not run.
 
 ```lua
-local async = require('async')
+local haylen = require('haylen')
 
-async.spawn(function()
+haylen.spawn(function()
     local answer = runtime:runCommandAsync('guiTree', {owner = self}):await()
     print(answer.output)
-end)
+end, {owner = self})
 ```
 
 ### runtime:on(event, fn, options)

@@ -1643,15 +1643,15 @@ end
 Compares the images on the task pool and returns a promise that resolves with the table of [`image:compare`](#imagecomparereference-options), so large images hold no frame up. The options also take an `owner` and a `cancel`, and the promise rejects with the code `cancelled` when either ends first. Neither image may change until the promise settles.
 
 ```lua
-local async = require('async')
+local haylen = require('haylen')
 local assets = require('haylen.assets')
 local graphics = require('haylen.graphics')
 
-async.spawn(function()
+haylen.spawn(function()
     local reference = graphics.decodeImageAsync(assets.bytes('references/menu.png')):await()
     local screen = graphics.captureScreenAsync():await()
     print(screen:compareAsync(reference, {tolerance = 4, owner = self}):await().matches)
-end)
+end, {owner = self})
 ```
 
 ### image:difference(reference)
