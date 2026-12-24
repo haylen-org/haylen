@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/tests/data/contract/description/test.json`, and the digest of the rest of the file is `7ebd852c3a6ca81c6153825332290c220d199c3a8cf817e1799394c3570ccd44`.
+// The command "haylen engine contract" generates this file from `engine/tests/data/contract/description/test.json`, and the digest of the rest of the file is `8d846a5a37821cbb3bda44b0b6ae8fe2db65b5fbb9f90dc63bafec8c55aa40c1`.
 #pragma once
 
 #include <array>
@@ -57,7 +57,7 @@ class PaintersClient final {
         double ratio{};
         bool complete{};
         haylen::math::Vec2 position{};
-        haylen::math::Color tint{};
+        haylen::math::Color tint{0.0F, 0.0F, 0.0F, 0.0F};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenTestPaintersPainted toC(const Painted& value) noexcept {

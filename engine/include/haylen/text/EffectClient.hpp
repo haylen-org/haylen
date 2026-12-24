@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `27397280b915178069eea744f90fd89df3de3a48ac400c37fa6b674e1528d6bd`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `ddca93d7e8d3716ca6a8dd70ee26db048e2b72da33cefc956c2523c65cb84709`.
 #pragma once
 
 #include <cstdint>
@@ -25,7 +25,7 @@ class EffectClient final {
         char32_t codePoint{};
         haylen::math::Vec2 position{};
         haylen::math::Vec2 offset{};
-        haylen::math::Color color{};
+        haylen::math::Color color{0.0F, 0.0F, 0.0F, 0.0F};
         bool visible{};
         const HaylenStruct* next = nullptr;
 

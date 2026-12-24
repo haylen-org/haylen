@@ -400,8 +400,11 @@ class CppLayerWriter:
         return "" if any(self.description.holds_variant(context, owner, parsed) for parsed in converted) else " noexcept"
 
     def initializer(self, parsed: ContractType) -> str:
+        """The value of a field that nobody filled, which means the same as the zeros of a struct of C, so a color starts transparent instead of white."""
         if parsed.kind in ("view", "kernel"):
             return " = nullptr"
+        if parsed.kind == "color":
+            return "{0.0F, 0.0F, 0.0F, 0.0F}"
         return "{}"
 
     def field_to_c(self, context: str, owner: str | None, parsed: ContractType, name: str) -> list[str]:

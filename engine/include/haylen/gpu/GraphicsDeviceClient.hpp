@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `b05dc508a7ac47d6194a6292d87a29f26a03d9555bc3c8ebf59c6c5ab6b46a9e`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `90cc7b3496a78f53f33eb0eec49908b564d6afca5cf46fe7bd8f253fd355cd9f`.
 #pragma once
 
 #include <array>
@@ -1193,7 +1193,7 @@ class GraphicsDeviceClient final {
         std::int32_t layer{};
         Load load{};
         Store store{};
-        haylen::math::Color clear{};
+        haylen::math::Color clear{0.0F, 0.0F, 0.0F, 0.0F};
         HaylenHandle resolve{};
         std::int32_t resolveMipLevel{};
         std::int32_t resolveLayer{};
@@ -1291,7 +1291,7 @@ class GraphicsDeviceClient final {
         std::span<const HaylenGpuGraphicsDeviceColorAttachment> colors{};
         GraphicsDeviceClient::DepthStencilAttachment depthStencil{};
         Load load{};
-        haylen::math::Color clear{};
+        haylen::math::Color clear{0.0F, 0.0F, 0.0F, 0.0F};
         float clearDepth{};
         std::uint32_t clearStencil{};
         std::string_view label{};

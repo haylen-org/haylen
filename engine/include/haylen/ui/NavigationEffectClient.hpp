@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `349286efe8223a2ee3ee1fb098a4a80b9f248752ae795b9de0b01be6d4f1f01f`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `7b48b1cc0a908709e47c36479798ed74c9a1537cdf5be4967f95fe819f3e7ca2`.
 #pragma once
 
 #include <cstdint>
@@ -53,7 +53,7 @@ class NavigationEffectClient final {
         haylen::math::Vec2 offset{};
         haylen::math::Vec2 scale{};
         float opacity{};
-        haylen::math::Color tint{};
+        haylen::math::Color tint{0.0F, 0.0F, 0.0F, 0.0F};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenUiNavigationEffectPose toC(const Pose& value) noexcept {

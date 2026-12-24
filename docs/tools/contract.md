@@ -136,6 +136,8 @@ An object that the receiver of a call takes over carries the key `taken` with `t
 
 Every struct starts with a `HaylenStruct` header with its type, its flags and `next`, a chain of extension structs, so a struct gains fields in a later version without breaking a plugin built against an earlier one. The type of a struct is the FNV-1a hash of its qualified name, such as `haylen.core.Memory.Usage`, in the constant `HAYLEN_CORE_MEMORY_USAGE_TYPE`.
 
+A struct that nobody filled means the same in C and in C++. The structs of the clients start with the zeros that a struct of C starts with, so a color is transparent, even though `math::Color{}` is white, and a plugin of C++ sets the color of what it draws as one of C does. A quaternion of only zeros is no rotation, so it stands for no turn.
+
 A provider reads the structs it knows in a chain with `core::ContractChain::find` and lists their types in `getKnownChains`. The generated provider skips a chained struct that it does not know, unless the struct is marked `HAYLEN_STRUCT_REQUIRED`, and then the call fails with `unsupported` and names the struct, so a plugin built for a later version learns that a feature it needs is missing.
 
 ```cpp

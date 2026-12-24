@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `9bc44efc0841f12123e9f774997ca5acae4c0f2e157ead0212877ee2f797a4da`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `a5f667be90fdc2785972150a74faeb49ba353e1dc2f58a726a28ccba55e7b025`.
 #pragma once
 
 #include <array>
@@ -59,9 +59,9 @@ class Canvases2DClient final {
     struct Canvas {
         std::int32_t order{};
         Canvases2DClient::Sort sort{};
-        haylen::math::Color clear{};
+        haylen::math::Color clear{0.0F, 0.0F, 0.0F, 0.0F};
         bool lit{};
-        haylen::math::Color ambientLight{};
+        haylen::math::Color ambientLight{0.0F, 0.0F, 0.0F, 0.0F};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGraphics2DCanvases2DCanvas toC(const Canvas& value) noexcept {
@@ -120,7 +120,7 @@ class Canvases2DClient final {
         float radius{};
         float rotation{};
         haylen::math::Vec2 scale{};
-        haylen::math::Color color{};
+        haylen::math::Color color{0.0F, 0.0F, 0.0F, 0.0F};
         float intensity{};
         float innerConeAngle{};
         float outerConeAngle{};
@@ -133,7 +133,7 @@ class Canvases2DClient final {
         bool castsShadows{};
         Canvases2DClient::ShadowFilter shadowFilter{};
         float shadowSmoothness{};
-        haylen::math::Color shadowColor{};
+        haylen::math::Color shadowColor{0.0F, 0.0F, 0.0F, 0.0F};
         std::uint32_t shadowMask{};
         const HaylenStruct* next = nullptr;
 

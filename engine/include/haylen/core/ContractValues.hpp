@@ -74,7 +74,12 @@ class ContractValues final {
     [[nodiscard]] static HaylenQuat toC(math::Quat value) noexcept {
         return {value.x, value.y, value.z, value.w};
     }
+    // A quaternion of only zeros is no rotation, so it stands for the one that turns nothing, and a struct of C that nobody filled means the same as one of C++.
     [[nodiscard]] static math::Quat fromC(HaylenQuat value) noexcept {
+        if (value.x == 0.0F && value.y == 0.0F && value.z == 0.0F && value.w == 0.0F) {
+            return {};
+        }
+
         math::Quat result;
         result.x = value.x;
         result.y = value.y;

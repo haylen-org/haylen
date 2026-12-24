@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `602c5b823b0e073fde9a68c42e87ee1eb5e9fb42e196395da3cbdb9c08e53a5f`.
+// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `7532b830618b9b7ad678abfd6c08e7c9de127f805e5b99fa95e3550db2457a9b`.
 #pragma once
 
 #include <cstdint>
@@ -124,7 +124,7 @@ class ScenesClient final {
     // How an effect of a transition draws.
     struct EffectOptions {
         Direction direction{};
-        haylen::math::Color color{};
+        haylen::math::Color color{0.0F, 0.0F, 0.0F, 0.0F};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenScenesScenesEffectOptions toC(const EffectOptions& value) noexcept {

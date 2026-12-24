@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `22ce4dc4a36ae4bb8b448653d21b86a9592564247db4fae917eade2ed62ad5cb`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `e9fa4c87be5b56981d163ce8528f4e14cdef7da553bf403a0ab936e572e60974`.
 #pragma once
 
 #include <array>
@@ -146,9 +146,9 @@ class DrawLists2DClient final {
         float rotation{};
         float startAngle{};
         float sweep{};
-        haylen::math::Color color{};
+        haylen::math::Color color{0.0F, 0.0F, 0.0F, 0.0F};
         float borderWidth{};
-        haylen::math::Color borderColor{};
+        haylen::math::Color borderColor{0.0F, 0.0F, 0.0F, 0.0F};
         float softness{};
         DrawLists2DClient::Blend blend{};
         HaylenHandle polygon{};
@@ -268,7 +268,7 @@ class DrawLists2DClient final {
         float saturation{};
         float brightness{};
         std::span<const float> colors{};
-        haylen::math::Color tint{};
+        haylen::math::Color tint{0.0F, 0.0F, 0.0F, 0.0F};
         float rim{};
         float rimWidth{};
         float refraction{};
@@ -312,7 +312,7 @@ class DrawLists2DClient final {
         haylen::math::Vec2 offset{};
         float blur{};
         float spread{};
-        haylen::math::Color color{};
+        haylen::math::Color color{0.0F, 0.0F, 0.0F, 0.0F};
         bool inset{};
         const HaylenStruct* next = nullptr;
 
@@ -341,18 +341,18 @@ class DrawLists2DClient final {
 
     // The look of a box of an interface, such as a card, a button or a panel, whose edges fade over one pixel at any size and zoom.
     struct Box {
-        haylen::math::Color color{};
+        haylen::math::Color color{0.0F, 0.0F, 0.0F, 0.0F};
         haylen::math::Vec4 radii{};
         DrawLists2DClient::CornerShape corner{};
         float exponent{};
         haylen::math::Vec4 borderWidths{};
-        haylen::math::Color borderColor{};
+        haylen::math::Color borderColor{0.0F, 0.0F, 0.0F, 0.0F};
         DrawLists2DClient::BorderStyle borderStyle{};
         DrawLists2DClient::BorderAlign borderAlign{};
         float dash{};
         float gap{};
         float outlineWidth{};
-        haylen::math::Color outlineColor{};
+        haylen::math::Color outlineColor{0.0F, 0.0F, 0.0F, 0.0F};
         float outlineOffset{};
         std::span<const HaylenGraphics2DDrawLists2DShadow> shadows{};
         HaylenHandle polygon{};
@@ -405,7 +405,7 @@ class DrawLists2DClient final {
     // How a line through points draws, whose edges fade over one pixel.
     struct Line {
         float width{};
-        haylen::math::Color color{};
+        haylen::math::Color color{0.0F, 0.0F, 0.0F, 0.0F};
         DrawLists2DClient::Join join{};
         DrawLists2DClient::Cap cap{};
         bool closed{};
@@ -436,7 +436,7 @@ class DrawLists2DClient final {
 
     // How the inside of a path draws, whose outlines all close.
     struct PathFill {
-        haylen::math::Color color{};
+        haylen::math::Color color{0.0F, 0.0F, 0.0F, 0.0F};
         DrawLists2DClient::FillRule fillRule{};
         HaylenHandle texture{};
         haylen::math::Vec2 position{};
@@ -478,7 +478,7 @@ class DrawLists2DClient final {
     // How the outlines of a path draw as lines, each closed where the path closes it.
     struct PathStroke {
         float width{};
-        haylen::math::Color color{};
+        haylen::math::Color color{0.0F, 0.0F, 0.0F, 0.0F};
         DrawLists2DClient::Join join{};
         DrawLists2DClient::Cap cap{};
         float miterLimit{};
@@ -542,7 +542,7 @@ class DrawLists2DClient final {
     struct Text {
         std::string_view family{};
         float size{};
-        haylen::math::Color color{};
+        haylen::math::Color color{0.0F, 0.0F, 0.0F, 0.0F};
         haylen::math::Vec2 position{};
         float maxWidth{};
         bool bold{};
@@ -550,10 +550,10 @@ class DrawLists2DClient final {
         DrawLists2DClient::TextAlignment align{};
         float lineSpacing{};
         float outlineWidth{};
-        haylen::math::Color outlineColor{};
+        haylen::math::Color outlineColor{0.0F, 0.0F, 0.0F, 0.0F};
         bool shadow{};
         haylen::math::Vec2 shadowOffset{};
-        haylen::math::Color shadowColor{};
+        haylen::math::Color shadowColor{0.0F, 0.0F, 0.0F, 0.0F};
         float shadowBlur{};
         bool underline{};
         bool strike{};
@@ -619,7 +619,7 @@ class DrawLists2DClient final {
     struct Image {
         haylen::math::Rect2D area{};
         haylen::math::Rect2D source{};
-        haylen::math::Color tint{};
+        haylen::math::Color tint{0.0F, 0.0F, 0.0F, 0.0F};
         HaylenHandle material{};
         const HaylenStruct* next = nullptr;
 
@@ -650,7 +650,7 @@ class DrawLists2DClient final {
         std::span<const HaylenVec2> coordinates{};
         std::span<const HaylenColor> colors{};
         std::span<const uint32_t> indices{};
-        haylen::math::Color tint{};
+        haylen::math::Color tint{0.0F, 0.0F, 0.0F, 0.0F};
         DrawLists2DClient::Blend blend{};
         bool hardEdges{};
         HaylenHandle material{};
@@ -695,7 +695,7 @@ class DrawLists2DClient final {
         std::string_view name{};
         haylen::math::Rect2D area{};
         haylen::math::Rect2D source{};
-        haylen::math::Color tint{};
+        haylen::math::Color tint{0.0F, 0.0F, 0.0F, 0.0F};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGraphics2DDrawLists2DStream toC(const Stream& value) noexcept {

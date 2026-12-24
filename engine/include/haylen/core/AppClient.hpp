@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `3c352c999a877656eb98b7ce8fbe1d6c518b9598fe5f0add7e77d7a9846d3362`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `b22609cba59e7a7b2f3b2c2780c75bc40b54c66399f076a5be0e56489425b7da`.
 #pragma once
 
 #include <cstdint>
@@ -18,11 +18,11 @@ class AppClient final {
     // The colors of the panel that shows while the person holds the gesture that leaves a launched app.
     struct ReturnOverlay {
         bool restyled{};
-        math::Color panel{};
-        math::Color border{};
-        math::Color text{};
-        math::Color track{};
-        math::Color progress{};
+        math::Color panel{0.0F, 0.0F, 0.0F, 0.0F};
+        math::Color border{0.0F, 0.0F, 0.0F, 0.0F};
+        math::Color text{0.0F, 0.0F, 0.0F, 0.0F};
+        math::Color track{0.0F, 0.0F, 0.0F, 0.0F};
+        math::Color progress{0.0F, 0.0F, 0.0F, 0.0F};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenCoreAppReturnOverlay toC(const ReturnOverlay& value) noexcept {

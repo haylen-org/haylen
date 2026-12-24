@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `7c84677b91d64c280816126e0fd44acb1784cca8909d312bafc438593a56fb7d`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `b2645b8a56d523e86e8080e325e61b37a9fb64f9a1a9e7c9cdc3636add0f6646`.
 #pragma once
 
 #include <cstdint>
@@ -19,7 +19,7 @@ class VectorPictureClient final {
   public:
     // One outline or hole of what a color shows. The outlines of one color form one area.
     struct Outline {
-        haylen::math::Color color{};
+        haylen::math::Color color{0.0F, 0.0F, 0.0F, 0.0F};
         std::span<const HaylenVec2> points{};
         const HaylenStruct* next = nullptr;
 

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `c3d9cf28f02b6b1c145ae1adb09bbf269b6c328525b4d9a487c428228d77ca9c`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `82168796cddba75990776c9f51379921764956fffe6d4dde6b61d8435d79f7dc`.
 #pragma once
 
 #include <array>
@@ -149,9 +149,9 @@ class TrackingClient final {
     // The light around the person that a runtime of augmented reality estimates from the images of its camera, which the engine lights the world of the session with, in the units of the lights of 3D.
     struct Light {
         float ambientIntensity{};
-        haylen::math::Color ambientColor{};
+        haylen::math::Color ambientColor{0.0F, 0.0F, 0.0F, 0.0F};
         float mainIntensity{};
-        haylen::math::Color mainColor{};
+        haylen::math::Color mainColor{0.0F, 0.0F, 0.0F, 0.0F};
         haylen::math::Vec3 mainDirection{};
         const HaylenStruct* next = nullptr;
 

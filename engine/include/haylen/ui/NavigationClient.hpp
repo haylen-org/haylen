@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `b6f5873cba3e4f90470c91f4363b8079e24fb7a56a0149b14bdb0ed410cfa165`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `8553b81fdb91e9f8e034779117ac1af66011d6ee6d63f3e4fa9881a062ca3ce2`.
 #pragma once
 
 #include <array>
@@ -226,7 +226,7 @@ class NavigationClient final {
         NavigationClient::Transition transition{};
         bool dismissible{};
         bool modal{};
-        haylen::math::Color color{};
+        haylen::math::Color color{0.0F, 0.0F, 0.0F, 0.0F};
         float blur{};
         float opacity{};
         float maxWidth{};

@@ -8,10 +8,12 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/ContractValues.hpp"
 #include "haylen/core/LogClient.hpp"
 #include "haylen/core/LogProvider.hpp"
 #include "haylen/core/MemoryClient.hpp"
 #include "haylen/core/MemoryProvider.hpp"
+#include "haylen/math/Quat.hpp"
 #include "support/AllocationTracker.hpp"
 
 namespace haylen::core {
@@ -133,6 +135,12 @@ TEST_F(ContractLayerTest, AFailureWithoutAReasonNamesTheCallAndItsResult) {
         EXPECT_EQ(error.getResult(), HAYLEN_RESULT_DENIED);
         EXPECT_STREQ(error.what(), "The call \"getUsage\" of the service \"haylen.core.Memory\" failed with \"denied\" and gave no reason.");
     }
+}
+
+// The zeros of a struct that a plugin of C left unfilled are no rotation, so the body of such a struct stands without a turn.
+TEST_F(ContractLayerTest, ARotationOfOnlyZerosTurnsNothing) {
+    EXPECT_EQ(ContractValues::fromC(HaylenQuat{}), math::Quat{});
+    EXPECT_EQ(ContractValues::fromC(HaylenQuat{0.0F, 1.0F, 0.0F, 0.0F}).y, 1.0F);
 }
 
 } // namespace haylen::core

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `bb58a0dcf7ec337464d9498c622d30898271dfa236be24fa87c8189570de21ef`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `9b5e380052c603a45bb507b0c6e45c84ac37b089fbabccc06bec7d97e97610c2`.
 #pragma once
 
 #include <array>
@@ -149,7 +149,7 @@ class TexturesClient final {
         std::uint32_t depth{};
         haylen::gpu::PixelFormat format{};
         std::span<const HaylenBytes> levels{};
-        haylen::math::Color fill{};
+        haylen::math::Color fill{0.0F, 0.0F, 0.0F, 0.0F};
         TexturesClient::Usage usage{};
         TexturesClient::Settings settings{};
         std::string_view label{};

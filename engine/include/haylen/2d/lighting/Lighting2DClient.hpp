@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/lighting2d.json`, and the digest of the rest of the file is `664950afe52700ad17b68d6fe9ace5ebca48ab389c9e779992cc76010621184f`.
+// The command "haylen engine contract" generates this file from `engine/contract/lighting2d.json`, and the digest of the rest of the file is `cbfd6dcdd54566270b92b3f5b3cce80a0cbeaa7ebc55e13ebf58fbffb98a09e7`.
 #pragma once
 
 #include <cstdint>
@@ -18,7 +18,7 @@ class Lighting2DClient final {
   public:
     // What asks for the light at a point.
     struct Query {
-        haylen::math::Color ambient{};
+        haylen::math::Color ambient{0.0F, 0.0F, 0.0F, 0.0F};
         std::uint32_t lightMask{};
         std::int32_t layer{};
         bool shadows{};

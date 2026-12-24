@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `874e0e36b315a9902e18414b4b56697178a67d9156b7d7b2a92766721bd54f1b`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `22db2703f6505dce8329aa662d0e37cb069dd2e290067db1704d0d04c27c08ef`.
 #pragma once
 
 #include <array>
@@ -254,10 +254,10 @@ class Materials3DClient final {
     struct Options {
         std::span<const std::byte> shader{};
         Materials3DClient::Model model{};
-        haylen::math::Color baseColor{};
+        haylen::math::Color baseColor{0.0F, 0.0F, 0.0F, 0.0F};
         float metallic{};
         float roughness{};
-        haylen::math::Color emissiveColor{};
+        haylen::math::Color emissiveColor{0.0F, 0.0F, 0.0F, 0.0F};
         float emissiveStrength{};
         Materials3DClient::AlphaMode alphaMode{};
         float alphaCutoff{};
@@ -278,9 +278,9 @@ class Materials3DClient final {
         bool reactive{};
         float contourWidth{};
         Materials3DClient::ContourUnit contourUnit{};
-        haylen::math::Color contourColor{};
+        haylen::math::Color contourColor{0.0F, 0.0F, 0.0F, 0.0F};
         float wireframeWidth{};
-        haylen::math::Color wireframeColor{};
+        haylen::math::Color wireframeColor{0.0F, 0.0F, 0.0F, 0.0F};
         bool wireframeOnly{};
         const HaylenStruct* next = nullptr;
 

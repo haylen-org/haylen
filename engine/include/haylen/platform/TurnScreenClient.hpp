@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `b3b574b135436bc943cc678871922fcda3c14c4c7ed0926878a53e140ebe1c6c`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `4d7e0bb3c15a8af153b95245c30bfc417183b6e112e01ac0a51e88c2b65ebd59`.
 #pragma once
 
 #include <array>
@@ -28,8 +28,8 @@ class TurnScreenClient final {
     // What the screen shows.
     struct Request {
         TurnScreenClient::Orientation orientation{};
-        haylen::math::Color background{};
-        haylen::math::Color darkBackground{};
+        haylen::math::Color background{0.0F, 0.0F, 0.0F, 0.0F};
+        haylen::math::Color darkBackground{0.0F, 0.0F, 0.0F, 0.0F};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPlatformTurnScreenRequest toC(const Request& value) noexcept {

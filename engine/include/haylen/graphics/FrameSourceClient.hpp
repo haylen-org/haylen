@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `a98fe74ee761b2b7a8b8aaa327efda411cd347d6339c40251e07a1a6696ba6d5`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `186b55354ecffbc0a5161ad01c56266d72c42e2169f9a5bf956cc88431b97bb3`.
 #pragma once
 
 #include <array>
@@ -29,7 +29,7 @@ class FrameSourceClient final {
     struct Frame {
         haylen::math::Vec2 framebuffer{};
         haylen::math::Rect2D area{};
-        haylen::math::Color clearColor{};
+        haylen::math::Color clearColor{0.0F, 0.0F, 0.0F, 0.0F};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGraphicsFrameSourceFrame toC(const Frame& value) noexcept {

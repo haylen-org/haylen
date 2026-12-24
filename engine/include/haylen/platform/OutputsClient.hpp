@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `887a365acedd258e74d6fc8b4d4a1109490a563336565efd6f78d09e49bacfa5`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `5aa8e8bc3eb3725336cfaa00f11a619258b0b1d66bb60c8e29f45fc176910e0f`.
 #pragma once
 
 #include <array>
@@ -34,7 +34,7 @@ class OutputsClient final {
         bool fullscreen{};
         haylen::math::Vec2 size{};
         std::string_view title{};
-        haylen::math::Color clearColor{};
+        haylen::math::Color clearColor{0.0F, 0.0F, 0.0F, 0.0F};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPlatformOutputsOptions toC(const Options& value) noexcept {

@@ -83,7 +83,7 @@ typedef struct HaylenVec4 {
     float w;
 } HaylenVec4;
 
-// A rotation as a normalized quaternion.
+// A rotation as a normalized quaternion, where only zeros stand for no turn.
 typedef struct HaylenQuat {
     float x;
     float y;
@@ -108,7 +108,7 @@ typedef struct HaylenRect {
     float height;
 } HaylenRect;
 
-// A color in linear space.
+// A color in linear space, where only zeros are transparent.
 typedef struct HaylenColor {
     float r;
     float g;
