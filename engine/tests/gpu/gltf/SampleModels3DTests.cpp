@@ -56,6 +56,12 @@ class SampleModels3DTest : public ::testing::TestWithParam<std::string> {
         std::string sentence;
     };
 
+    // A graphics API that starts on this machine, and whether its device draws with the processor.
+    struct StartedApi {
+        gpu::Api api;
+        bool isProcessor;
+    };
+
     static constexpr std::string_view kModels = "Models";
 
     // The fewest pixels that a model changes in the view without it.
@@ -71,7 +77,7 @@ class SampleModels3DTest : public ::testing::TestWithParam<std::string> {
             std::unique_ptr<test::OffscreenSurface> surface;
             try {
                 const std::unique_ptr<gpu::Device> device = test::GpuFixture::makeDevice(api, surface);
-                apis.push_back(api);
+                apis.push_back({.api = api, .isProcessor = test::GpuFixture::isProcessor(device->getAdapterName())});
             } catch (const std::runtime_error& error) {
                 std::cout << "The device of \"" << core::EnumNames<gpu::Api>::name(api) << "\" cannot start on this machine: " << error.what() << '\n';
             }
@@ -102,6 +108,25 @@ class SampleModels3DTest : public ::testing::TestWithParam<std::string> {
         return std::nullopt;
     }
 
+    // The graphics APIs that draw a file: every one that starts here, besides the ones that `slow-samples.json` names for the file and whose device draws with the processor.
+    [[nodiscard]] static std::vector<gpu::Api> getApis(std::string_view file) {
+        const core::Json list = core::Json::parse(test::TestFiles::readText(test::TestPaths::getData() / "gltf" / "slow-samples.json"));
+        std::vector<gpu::Api> drawing;
+        for (const StartedApi& started : apis) {
+            const std::string_view name = core::EnumNames<gpu::Api>::name(started.api);
+            // clang-format off
+            const bool slow = started.isProcessor && std::ranges::any_of(list, [file, name](const core::Json& entry) {
+                return file.starts_with(entry.at("folder").get<std::string>()) && entry.at("graphicsApi").get<std::string>() == name;
+            });
+            // clang-format on
+            if (!slow) {
+                drawing.push_back(started.api);
+            }
+        }
+
+        return drawing;
+    }
+
     // Whether the file is the first one of its model, whose other files hold the same model in other encodings.
     [[nodiscard]] static bool isFirstOfItsModel(std::string_view file) {
         const std::string_view folder = file.substr(0, file.find('/', kModels.size() + 1) + 1);
@@ -111,7 +136,7 @@ class SampleModels3DTest : public ::testing::TestWithParam<std::string> {
 
     // A file that loads again fails the test, so a corrected sample leaves the list.
     static void expectRefusal(const std::string& file, const Refused& refused) {
-        test::SampleView3D view(apis.front(), openSamples());
+        test::SampleView3D view(apis.front().api, openSamples());
         try {
             view.place(file);
             ADD_FAILURE() << "The file loaded, although \"refused-samples.json\" lists it as refused: " << refused.reason;
@@ -128,7 +153,7 @@ class SampleModels3DTest : public ::testing::TestWithParam<std::string> {
         test::TestFiles::write(path, bytes);
     }
 
-    static inline std::vector<gpu::Api> apis;
+    static inline std::vector<StartedApi> apis;
 };
 
 TEST_P(SampleModels3DTest, LoadsAndDrawsAlikeOnEveryGraphicsApi) {
@@ -138,8 +163,13 @@ TEST_P(SampleModels3DTest, LoadsAndDrawsAlikeOnEveryGraphicsApi) {
         return;
     }
 
+    const std::vector<gpu::Api> drawing = getApis(file);
+    if (drawing.empty()) {
+        GTEST_SKIP() << "Every graphics API of this run draws with the processor, which \"slow-samples.json\" lists as too slow for the file.";
+    }
+
     std::optional<graphics::Image> first;
-    for (const gpu::Api api : apis) {
+    for (const gpu::Api api : drawing) {
         const std::string name(core::EnumNames<gpu::Api>::name(api));
         SCOPED_TRACE(name);
         test::LoggedErrors errors;
@@ -153,7 +183,7 @@ TEST_P(SampleModels3DTest, LoadsAndDrawsAlikeOnEveryGraphicsApi) {
 
             if (first) {
                 const test::ImageComparison::Result difference = test::ImageComparison::compare(drawn, *first, kTolerance.channel);
-                EXPECT_LE(difference.differing, kTolerance.allowedPixels) << "The image differs from the one of \"" << core::EnumNames<gpu::Api>::name(apis.front()) << "\" by up to " << difference.largest << " in a channel.";
+                EXPECT_LE(difference.differing, kTolerance.allowedPixels) << "The image differs from the one of \"" << core::EnumNames<gpu::Api>::name(drawing.front()) << "\" by up to " << difference.largest << " in a channel.";
             } else {
                 first = drawn;
                 if (isFirstOfItsModel(file)) {

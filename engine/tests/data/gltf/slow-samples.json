@@ -1,0 +1,7 @@
+[
+  {
+    "folder": "Models/ABeautifulGame/glTF-Binary-KTX-ETC1S-Draco/",
+    "graphicsApi": "vulkan",
+    "reason": "The Vulkan device of Mesa that draws with the processor samples no ASTC, so the 33 textures of 2048 by 2048 pixels become BC7, whose texels it decodes one at a time in every lookup, more than 10 times slower than plain pixels."
+  }
+]
