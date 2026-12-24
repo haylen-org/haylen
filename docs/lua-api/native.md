@@ -33,7 +33,7 @@ Loads a library and returns the namespace of Varn's `ffi` whose fields are the f
 
 The function looks for a name in this order, and the first file that loads wins:
 
-1. The folders that the `--native` option of the player adds. The command `haylen app run` passes the folder where the target `player` builds the native libraries of the app and its plugins.
+1. The folders that the `--native` option of the player adds. The command `haylen app run` passes the folder where the target `player` builds the native libraries of the app and its plugins, and the folder with every [`productLibrary`](../reference/plugin-json.md#product-contributions) of the plugins.
 2. The folders of the platform. That is `Contents/Frameworks` of the app bundle and then the folder of the executable on macOS and Mac Catalyst, and `Frameworks` of the app bundle on iOS, tvOS and visionOS. On Windows it is the folder of the executable, and on Linux the folder of the executable and its `lib` folder. On Android it is the libraries of the APK, which the dynamic linker finds by name.
 3. The libraries linked into the app, which the app adds with their symbols as its process starts, as the apps of iOS, Mac Catalyst, tvOS and visionOS do with static libraries. For them `native.load` returns `ffi.C`, because their symbols are part of the app. The namespace `ffi.C` finds the added symbols by name without the app exporting them.
 

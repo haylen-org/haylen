@@ -256,6 +256,7 @@ The core names the types that put prebuilt binaries and files of a plugin into t
 | --- | --- | --- |
 | Apple platforms | `productLibrary`, `productFile` and `license` on every Apple platform, and `helperExecutable` on macOS | As the [distribution guide](../tools/distribution.md#files-of-plugins-on-apple-platforms) describes. |
 | Windows and Linux | Every type, and every type but `launcher` in a dedicated server | As the [distribution guide](../tools/distribution.md#files-of-plugins-on-windows-and-linux) and the [guide of the dedicated server](../network/dedicated-server.md#the-files-of-plugins) describe. |
+| The player | Every type but `launcher` | In the folder of the engine parts, as the [distribution guide](../tools/distribution.md#files-of-plugins-in-the-player) describes. |
 | Android | `productLibrary`, `productFile` and `license` | Each library in `jniLibs/<abi>/` of the APK, where the linker of Android finds it, and the files and the licenses among the assets of the APK, the licenses in `licenses/`. The folders `app` and `licenses` of the assets belong to the app. |
 | Web | `productLibrary`, `productFile` and `license` | Each library, a static archive of WebAssembly objects, linked into the runtime of the page, and the files and the licenses in the site, the licenses in `licenses/`. A file never takes a path that the site holds, such as `index.html`. |
 

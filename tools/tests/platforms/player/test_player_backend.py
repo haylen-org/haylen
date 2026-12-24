@@ -16,6 +16,7 @@ from haylen.native.host_native_libraries import HostNativeLibraries
 from haylen.platforms.player import player_backend
 from haylen.platforms.player.player_backend import PlayerBackend
 from tests.platforms.desktop.desktop_fixture import DesktopFixture
+from tests.support.native_binaries import NativeBinaries
 
 
 class PlayerBackendTest:
@@ -105,6 +106,37 @@ class PlayerBackendTest:
         command = PlayerBackendTest.RecordedRun.commands[0][0]
         assert command[3:7] == ["--plugins", str(listed), "--licenses", str(prepared.folders.project / "licenses")]
         assert command[-3:] == ["--", "--test", "PLG-030"]
+
+    def test_the_binaries_and_files_of_a_plugin_lie_beside_the_engine_parts_that_the_player_loads(self, fixture: DesktopFixture, monkeypatch: pytest.MonkeyPatch):
+        monkeypatch.setattr(player_backend, "RunningApp", PlayerBackendTest.RecordedRun)
+        PlayerBackendTest.RecordedRun.commands = []
+        system = Host.system()
+        machine = Host.architecture() == "arm64"
+        binary = {
+            "macos": NativeBinaries.macho([0x0100000C if machine else 0x01000007]),
+            "windows": NativeBinaries.pe(0xAA64 if machine else 0x8664),
+            "linux": NativeBinaries.loaded(183 if machine else 62, 4096),
+        }[system]
+        app = fixture.app({"plugins": {"vendor": {}}}, "vendor-app")
+        contributions = [
+            {"type": "productLibrary", "platforms": [system], "name": "vendor.lib", "file": "vendor/library"},
+            {"type": "helperExecutable", "platforms": [system], "name": "vendor-helper", "file": "vendor/library"},
+            {"type": "productFile", "platforms": [system], "file": "vendor/servers.json", "destination": "vendor/servers.json"},
+            {"type": "license", "platforms": [system], "name": "vendor-sdk", "license": "LicenseRef-Vendor", "file": "vendor/LICENSE"},
+        ]
+        plugin = fixture.plugin(app, "vendor", [system], contributions, {"vendor/servers.json": "{}", "vendor/LICENSE": "License."})
+        (plugin / "vendor" / "library").write_bytes(binary)
+        backend = PlayerBackend(fixture.context)
+        product = fixture.resolve(app, "player")
+        prepared = backend.prepare(product, DesktopFixture.folders(product))
+
+        folder = HostEngineParts.folder(prepared.folders)
+        assert (folder / "vendor.lib").read_bytes() == binary
+        assert (folder / "vendor-helper").is_file()
+        assert (folder / "vendor" / "servers.json").read_text(encoding="utf-8") == "{}"
+        assert (prepared.project / "licenses" / "vendor-sdk.txt").read_text(encoding="utf-8") == "License."
+        backend.run(backend.build(prepared), LaunchRequest(None, False, "127.0.0.1", 8000, 4711, {}))
+        assert PlayerBackendTest.RecordedRun.commands[0][0][1:3] == ["--native", str(folder)]
 
     def test_the_player_has_no_release(self, fixture: DesktopFixture):
         product = fixture.resolve(self.app(fixture), "player", Configuration.RELEASE)

@@ -37,12 +37,14 @@ from haylen.native.prefix_maps import PrefixMaps
 from haylen.pipeline.generated_tree import GeneratedTree
 from haylen.pipeline.preparation import Preparation
 from haylen.platforms.player.player_prebuild import PlayerPrebuild
+from haylen.platforms.player.player_product_files import PlayerProductFiles
 from haylen.resolution.language_runtimes import LanguageRuntimes
+from haylen.resolution.product_contributions import ProductContributions
 from haylen.resolution.product_licenses import ProductLicenses
 
 
 class PlayerBackend(PlatformBackend):
-    """The backend of the target `player`, which runs a Lua app or the app of a language runtime in the desktop player of the SDK of this machine in development, with hot reload of the app and its plugins, and compiles nothing of the engine or of the app. Its preparation stages the package with every plugin at `plugins/<id>/` places the native libraries of the app and its plugins for this machine in the folder that the player searches first, and builds the engine parts of the plugins as libraries that the player loads from the list that `--plugins` names. It is the default target of Lua apps on macOS, Windows and Linux, and it ships no release, which the targets of each platform build."""
+    """The backend of the target `player`, which runs a Lua app or the app of a language runtime in the desktop player of the SDK of this machine in development, with hot reload of the app and its plugins, and compiles nothing of the engine or of the app. Its preparation stages the package with every plugin at `plugins/<id>/`, places the native libraries of the app and its plugins for this machine in the folder that the player searches first, and builds the engine parts of the plugins as libraries that the player loads from the list that `--plugins` names, beside the binaries and files that the plugins put into the product. It is the default target of Lua apps on macOS, Windows and Linux, and it ships no release, which the targets of each platform build."""
 
     NAME = "player"
     VERSION = Repository.engine_version()
@@ -74,7 +76,7 @@ class PlayerBackend(PlatformBackend):
             targets=(target,),
             operations=operations,
             tools=("cmake",),
-            contribution_types=MappingProxyType({}),
+            contribution_types=PlayerProductFiles.types(system.name),
             plugin_parts=MappingProxyType({PluginPart.ENGINE: frozenset({system.name})}),
             override_sections=MappingProxyType({}),
             development_environment=frozenset({system.name}),
@@ -103,6 +105,7 @@ class PlayerBackend(PlatformBackend):
         maps = PrefixMaps.of(product, folders)
         HostNativeLibraries(self.context).place(project, package, folders.build / "libraries", HostNativeLibraries.folder(folders), maps)
         HostEngineParts(self.context).place(project, package, folders.build / "engine-parts", HostEngineParts.folder(folders), maps)
+        PlayerProductFiles.place(project, HostNativeLibraries.folder(folders), HostEngineParts.folder(folders))
         tree = GeneratedTree(folders.project)
         for relative, content in ProductLicenses.files(product).items():
             tree.write_bytes(relative, content)
@@ -144,12 +147,16 @@ class PlayerBackend(PlatformBackend):
         return PlayerPrebuild(self.context).build(request)
 
     def run(self, product: BuildProduct, launch: LaunchRequest) -> None:
-        """Runs the staged package in the player in development, which connects to the development server of the run through the loopback address of this machine, with the folder of the native libraries, the list of the engine parts of the plugins and the folder of the notices of the app."""
-        player = product.prepared.product.primary.sdk.file("player")
-        package = product.prepared.folders.package
-        native = HostNativeLibraries.folder(product.prepared.folders)
+        """Runs the staged package in the player in development, which connects to the development server of the run through the loopback address of this machine, with the folders of the native libraries and of the libraries that plugins put into the product, the list of the engine parts of the plugins and the folder of the notices of the app."""
+        project = product.prepared.product.primary
+        folders = product.prepared.folders
+        player = project.sdk.file("player")
+        package = folders.package
+        native = HostNativeLibraries.folder(folders)
         options: list[object] = ["--native", native] if any(native.iterdir()) else []
-        options += ["--plugins", HostEngineParts.file(product.prepared.folders), "--licenses", product.prepared.folders.project / ProductLicenses.FOLDER]
+        if ProductContributions.libraries(project):
+            options += ["--native", HostEngineParts.folder(folders)]
+        options += ["--plugins", HostEngineParts.file(folders), "--licenses", folders.project / ProductLicenses.FOLDER]
         with RunningApp(self.context, product, launch, DevelopmentReach.LOOPBACK, package) as run:
             capture = PlayerBackend.METAL_CAPTURE if run.developing and Host.system() == "macos" else {}
             environment = {**run.environment, **capture}
