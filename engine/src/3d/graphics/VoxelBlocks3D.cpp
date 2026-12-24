@@ -151,6 +151,7 @@ void VoxelBlocks3D::findWanted(const World& world) {
 void VoxelBlocks3D::plan(const World& world, int most) {
     ++turn;
     rest();
+    beforePlan = getProgress();
     const bool listChanged = listKey != world.listKey;
     const bool changed = listChanged || textureKey != world.textureKey || lightKey != world.lightKey;
     const bool rescans = listChanged || textureKey != world.textureKey || moved;
@@ -230,6 +231,34 @@ void VoxelBlocks3D::light(int most) {
             --*awaited;
         }
     }
+}
+
+VoxelBlocks3D::Progress VoxelBlocks3D::getProgress() const noexcept {
+    Progress progress{.listKey = listKey, .textureKey = textureKey, .lightKey = lightKey, .fillTurn = fillTurn, .lightTurn = lightTurn, .remaining = remaining, .awaited = awaited};
+    std::ranges::transform(levels, progress.held.begin(), &Level::held);
+    return progress;
+}
+
+// The voxels of a block that the plan filled may hold anything by now, so it waits for its surfaces again, which the next plan counts as it does after the levels moved.
+void VoxelBlocks3D::takeBack() noexcept {
+    for (std::size_t index = 0; index < levels.size(); ++index) {
+        Level& level = levels[index];
+        for (const std::int32_t packed : level.filled) {
+            at(level, {level.corner[0] + (packed & 0xFF), level.corner[1] + ((packed >> 8) & 0xFF), level.corner[2] + (packed >> 16)}).held = kUnknown;
+        }
+
+        level.held = beforePlan.held[index];
+    }
+
+    listKey = beforePlan.listKey;
+    textureKey = beforePlan.textureKey;
+    lightKey = beforePlan.lightKey;
+    fillTurn = beforePlan.fillTurn;
+    lightTurn = beforePlan.lightTurn;
+    remaining = beforePlan.remaining;
+    awaited = beforePlan.awaited;
+    moved = true;
+    rest();
 }
 
 void VoxelBlocks3D::rest() noexcept {

@@ -28,6 +28,12 @@ RadianceVolumes3D::RadianceVolumes3D(graphics::Device& graphics, graphics::Frame
 
 void RadianceVolumes3D::beginFrame(std::uint64_t value) {
     frame = value;
+
+    // The runs of a frame that failed before it drew them are still there, and their blocks are planned again.
+    for (const Run& run : lights) {
+        run.entry->volume->getBlocks().takeBack();
+    }
+
     fills.clear();
     lights.clear();
     std::erase_if(entries, [this](const Entry& entry) { return entry.usedFrame + kKeptFrames < frame; });
