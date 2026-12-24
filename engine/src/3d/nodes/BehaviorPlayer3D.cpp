@@ -71,6 +71,11 @@ std::span<const BehaviorValue3D> BehaviorPlayer3D::getEventValues(std::size_t ev
 
 void BehaviorPlayer3D::emit(std::size_t event, std::span<const BehaviorValue3D> sent) {
     checkEvent(event, sent);
+    const bool full = waiting.size() >= kMaxWaiting || waitingValues.size() + sent.size() >= BehaviorGraph3D::kMaxValues;
+    if (problem.empty() && full) {
+        throw std::logic_error(std::format("The behavior graph cannot take the event \"{}\", since {} events wait for its next update already. A graph takes no update while its behavior is paused or its node is off, so send it events only while it runs.", graph->getData().events[event].id, waiting.size()));
+    }
+
     queue(event, sent);
 }
 

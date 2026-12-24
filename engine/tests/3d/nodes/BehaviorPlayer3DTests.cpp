@@ -772,6 +772,26 @@ TEST_F(BehaviorPlayer3DTest, StopsAGraphThatNeverEnds) {
     EXPECT_THROW(static_cast<void>(play({.maxOperations = 0})), std::invalid_argument);
 }
 
+// An app that goes on sending to a graph that takes no update hears of it, and the graph runs on with the events that wait.
+TEST_F(BehaviorPlayer3DTest, RefusesTheEventsPastItsQueueAndRunsOn) {
+    builder.flow(addReceiver("go"), "out", builder.addMark());
+    BehaviorPlayer3D player = play();
+    for (std::size_t sent = 0; sent < BehaviorPlayer3D::kMaxWaiting; ++sent) {
+        emit(player, "go");
+    }
+
+    EXPECT_THROW(emit(player, "go"), std::logic_error);
+    player.update(0.0);
+    EXPECT_EQ(player.getProblem(), "");
+    EXPECT_EQ(target.takeEvents().size(), BehaviorPlayer3D::kMaxWaiting);
+
+    // The graph hears the events that it sent itself in the update after.
+    player.update(0.1);
+    emit(player, "go");
+    player.update(0.1);
+    EXPECT_EQ(target.takeEvents().size(), 1U);
+}
+
 // A graph that waits for the app moves nothing by itself, so an app that draws only what changes rests while it waits.
 TEST_F(BehaviorPlayer3DTest, RestsWhileItWaitsForTheApp) {
     const std::size_t receiver = addReceiver("go");

@@ -3958,7 +3958,7 @@ Tells the graphs which node lies under a pointer, with the options and the resul
 
 ### behavior:emit(id, values)
 
-Sends the event `id` to the graph for its next update. The optional table `values` gives the values of the event by the ids of its sockets, and a value that it leaves out takes the one of the file. An unknown event raises `The behavior graph has no event "<id>". Pick the "id" of one of the "events" of the behavior.`, and an unknown value raises `The event "<id>" has no value "<value>". Name its values by the "id" of its "sockets".`.
+Sends the event `id` to the graph for its next update. The optional table `values` gives the values of the event by the ids of its sockets, and a value that it leaves out takes the one of the file. An unknown event raises `The behavior graph has no event "<id>". Pick the "id" of one of the "events" of the behavior.`, and an unknown value raises `The event "<id>" has no value "<value>". Name its values by the "id" of its "sockets".`. The events of a graph that rests, paused or on a node that is off, wait for its next update, and past 16384 of them the call raises `The behavior graph cannot take the event "<id>", since <count> events wait for its next update already. A graph takes no update while its behavior is paused or its node is off, so send it events only while it runs.`.
 
 ### behavior:on(id, listener, options)
 
@@ -7965,6 +7965,7 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `The behavior graph "<name>" of "<file>" stopped. <Reason>` | The `problem` of a [Behavior3D](#behavior3d) whose graph ran without an end, which the log also reports. |
 | `The behavior graph has no event "<id>". Pick the "id" of one of the "events" of the behavior.` | Raised by `behavior:emit` and `behavior:on`, as its section explains. |
 | `The event "<id>" has no value "<value>". Name its values by the "id" of its "sockets".` | Raised by `behavior:emit`, as its section explains. |
+| `The behavior graph cannot take the event "<id>", since <count> events wait for its next update already. A graph takes no update while its behavior is paused or its node is off, so send it events only while it runs.` | Raised by `behavior:emit`, as its section explains. |
 | `<Value> needs <what its type takes>.` | Raised by the setters of [Behavior3D](#behavior3d) and [BehaviorCall3D](#behaviorcall3d), as its section explains. |
 | `The property "<pointer>" of the model "<file>" only reads.` | Raised by `behavior:setProperty`, as its section explains. |
 | `The behavior operation "<name>" needs a function in "run", which runs its nodes.` | Raised by `graphics3d.addBehaviorOperation`, as its section explains. |

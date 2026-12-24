@@ -24,6 +24,9 @@ namespace haylen::nodes3d {
 // Runs one behavior graph on one target, such as a placed copy of a model, with the variables, the delays, the interpolations and the animations of that copy alone. An update runs the start of the graph once, the events that arrived since the last update, the tick, the interpolations, the delays that are due and the animations, in this order, and an event that the graph sends itself while its events run waits for the next update, so a graph that answers itself runs once in a frame. Values travel without allocating once the lists of the player reached their size.
 class BehaviorPlayer3D final {
   public:
+    // The events that wait for the next update at most before the player takes no more of the app.
+    static constexpr std::size_t kMaxWaiting = 16384;
+
     struct Options {
         // The operations that one update runs before it stops the graph with a problem, which bounds a loop of the graph that never ends.
         std::size_t maxOperations = 262144;
@@ -85,7 +88,7 @@ class BehaviorPlayer3D final {
     // The values of the sockets of an event before anything sets them, in the order of the graph.
     [[nodiscard]] std::span<const BehaviorValue3D> getEventValues(std::size_t event) const;
 
-    // Queues an event of the app for the next update, with a value for every socket of the event. Throws `std::invalid_argument` for an event that the graph lacks and for a value of another type.
+    // Queues an event of the app for the next update, with a value for every socket of the event. Throws `std::invalid_argument` for an event that the graph lacks and for a value of another type, and `std::logic_error` once `kMaxWaiting` events wait, as those of an app that goes on sending to a graph that rests.
     void emit(std::size_t event, std::span<const BehaviorValue3D> values);
 
     // Queues a press on a node, which the node and then each node that holds it hear.

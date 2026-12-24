@@ -73,7 +73,7 @@ class Behavior3D final {
     // The event of the graph with the id. Throws `std::invalid_argument` for an id that no event of the graph has and `std::logic_error` with the reason for a graph that does not run.
     [[nodiscard]] const nodes3d::BehaviorGraphData3D::Event& getEvent(std::string_view id) const;
 
-    // Sends an event to the graph for its next update, where a socket without an argument takes its value of the file. Throws `std::invalid_argument` for an event or a socket that the graph lacks, and for a value of another type.
+    // Sends an event to the graph for its next update, where a socket without an argument takes its value of the file. Throws `std::invalid_argument` for an event or a socket that the graph lacks, and for a value of another type, and `std::logic_error` once `BehaviorPlayer3D::kMaxWaiting` events wait for a graph that rests.
     void emit(std::string_view event, std::span<const Argument> arguments = {}) const;
 
     // Calls the slot with every event that the graph sends, after the update that sent it.

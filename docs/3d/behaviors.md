@@ -51,7 +51,7 @@ end, {owner = self})
 behavior:emit('door:open', {height = 2.5})
 ```
 
-The graph hears an event in its next update. A value that the app leaves out takes the value that the file gives it. The list `behavior.events` tells every event of the graph with its values and their types, so a tool shows them without knowing the file.
+The graph hears an event in its next update, so the events that arrive while it is paused or its node is off wait until it runs again. An app that goes on sending to a graph that rests gets an error once thousands of events wait. A value that the app leaves out takes the value that the file gives it. The list `behavior.events` tells every event of the graph with its values and their types, so a tool shows them without knowing the file.
 
 ## Variables
 
