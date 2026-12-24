@@ -343,12 +343,13 @@ TEST_P(GpuLightProbeGrid3DTest, LightsWorldsOfTheirOwnWhereverTheirOriginsAndGri
 
 // A panel glows in one room, and a wall of the next room that no straight line joins to it takes its light around the corner through the volume of voxels: in one view through the rays of the effect, and in another one that names no effect through the wide level of a grid, whose rays go through the same volume. Both views show about the same light, and none of it stays once the panel left.
 TEST_P(GpuLightProbeGrid3DTest, BringsTheLightOfAPanelAroundACornerThroughTheVoxels) {
-    constexpr int kSettledFrames = 128;
+    // The effect gathers its light in the frames in which the grid comes to rest too.
+    constexpr int kSettledFrames = 32;
     addBox(*world, {8.0F, 4.0F, 4.0F}, {}, makeMatte({0.7F, 0.7F, 0.7F, 1.0F}), true);
     addBox(*world, {0.6F, 4.0F, 2.6F}, {0.0F, 0.0F, -0.7F}, makeMatte({0.7F, 0.7F, 0.7F, 1.0F}));
     const Mesh3D shape = Mesh3D::create(fixture->engine().getGraphics(), Primitives3D::box({.size = {0.1F, 3.0F, 3.0F}}));
     const MeshInstance3D panel = world->add({.mesh = shape, .materials = {makeMatte({0.5F, 0.5F, 0.5F, 1.0F}, {8.0F, 8.0F, 8.0F, 1.0F})}, .transform = placedAt({-3.85F, 0.0F, 0.0F})});
-    static_cast<void>(world->addLightProbeGrid({.position = {2.0F, 0.0F, 0.0F}, .size = {3.6F, 3.6F, 3.6F}, .counts = {6, 4, 4}, .levels = 2, .update = lighting3d::LightProbeGrid3D::Update::Live, .raysPerProbe = 32}));
+    static_cast<void>(world->addLightProbeGrid({.position = {2.0F, 0.0F, 0.0F}, .size = {3.6F, 3.6F, 3.6F}, .counts = {4, 4, 4}, .levels = 2, .update = lighting3d::LightProbeGrid3D::Update::Live, .raysPerProbe = 32}));
 
     camera.position = {2.4F, 0.0F, 0.5F};
     const graphics::RenderTarget first = target;

@@ -5,6 +5,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstddef>
+#include <format>
 #include <memory>
 #include <optional>
 #include <string>
@@ -123,13 +124,18 @@ class GpuPathTracer3DTest : public test::Renderer3DFixture {
             drawing.getFrameComposer().endCapture();
         }));
         std::string reason;
-        const auto isDone = [this, &engine, &reason] {
+        std::string reached = "no view";
+        const auto isDone = [this, &engine, &reason, &reached] {
             const std::optional<PathTracing3D::Progress> progress = engine.getService<Renderer3D>().findPathTracing(world, camera);
             reason = progress ? progress->reason : "";
+            if (progress) {
+                reached = std::format("{}, {} of {} samples", core::EnumNames<PathTracing3D::State>::name(progress->state), progress->samples, progress->total);
+            }
+
             return progress && (progress->state == PathTracing3D::State::Done || progress->state == PathTracing3D::State::Unsupported);
         };
         // clang-format on
-        EXPECT_TRUE(fixture->frameUntil(isDone, wait)) << "The image of the paths was never done.";
+        EXPECT_TRUE(fixture->frameUntil(isDone, wait)) << "The image of the paths was never done: " << reached << ".";
         EXPECT_EQ(reason, "");
         return readTargetLight();
     }
