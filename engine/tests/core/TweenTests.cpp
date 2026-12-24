@@ -1140,6 +1140,25 @@ TEST(TimelineTest, GrowsWithTheItemsInsideIt) {
     EXPECT_DOUBLE_EQ(box.x, 30.0);
 }
 
+// A restart or a seek that finds the playhead at the start leaves the calls at time zero for the play that follows.
+TEST(TimelineTest, PlaysTheCallsAtTimeZeroAfterARestartAtTheStart) {
+    TweenRig rig;
+    int calls = 0;
+    auto timeline = std::make_shared<Timeline>();
+    timeline->appendCall([&] { ++calls; }).appendInterval(1.0F);
+    rig.tweens.add(timeline);
+    timeline->restart();
+    rig.step(0.1);
+    EXPECT_EQ(calls, 1);
+
+    timeline->seek(0.0F);
+    timeline->seek(0.0F);
+    rig.step(0.1);
+    EXPECT_EQ(calls, 2);
+    rig.step(0.1);
+    EXPECT_EQ(calls, 2);
+}
+
 TEST(TimelineTest, JoinsIntoTheFirstStepAndPlaysCallsAtOnce) {
     TweenRig rig;
     TweenRig::Box first;

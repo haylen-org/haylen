@@ -216,7 +216,7 @@ void Tween::render(double totalTime, bool silent) {
         return;
     }
 
-    atStart = !forward && target <= 0.0;
+    atStart = target <= 0.0 && (silent || !forward);
 
     if (!silent && events && events->update) {
         events->update(getRenderedProgress());
