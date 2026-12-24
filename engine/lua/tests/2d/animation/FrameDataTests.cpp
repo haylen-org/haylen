@@ -173,7 +173,7 @@ TEST_F(FrameData2DTest, StepsTickAnimationsExactly) {
 
     EXPECT_EQ(starts, (std::vector<std::size_t>{0, 1, 3, 6}));
     EXPECT_EQ(animator.getFrame(), 0U);
-    EXPECT_FLOAT_EQ(animator.getTime(), 10000.0F);
+    EXPECT_DOUBLE_EQ(animator.getTime(), 10000.0);
 
     try {
         animator.update(0.1F);

@@ -122,7 +122,7 @@ TEST_F(StateGraphPlayerTest, PicksThePointOfABlendSpaceByDirectionWithHysteresis
     player.setVector("move", {0.2F, 1.0F});
     player.update(0.1F);
     EXPECT_EQ(player.getClip(), "up");
-    EXPECT_FLOAT_EQ(target->plays.back().share, 0.25F);
+    EXPECT_NEAR(target->plays.back().share, 0.25, 1e-7);
 
     // No direction keeps the point that faces where the character last faced.
     player.setVector("move", {0.0F, 0.0F});
@@ -172,7 +172,7 @@ TEST_F(StateGraphPlayerTest, HandsTheTargetTheCurveOfAFadeAndEntersAtTheShareOfA
     player.setNumber("speed", 3.0F);
     player.update(0.4F);
     EXPECT_EQ(target->plays.back().clip, "run");
-    EXPECT_FLOAT_EQ(target->plays.back().share, 0.4F);
+    EXPECT_NEAR(target->plays.back().share, 0.4, 1e-7);
     EXPECT_EQ(target->plays.back().fade.curve, math::Easing::Type::SineInOut);
     EXPECT_TRUE(target->plays.back().fade.sync);
 
@@ -180,7 +180,7 @@ TEST_F(StateGraphPlayerTest, HandsTheTargetTheCurveOfAFadeAndEntersAtTheShareOfA
     target->advance(0.3F);
     player.setNumber("speed", 1.0F);
     player.update(0.3F);
-    EXPECT_FLOAT_EQ(target->plays.back().share, 0.0F);
+    EXPECT_EQ(target->plays.back().share, 0.0);
     EXPECT_EQ(target->plays.back().fade.curve, math::Easing::Type::Linear);
     EXPECT_FALSE(target->plays.back().fade.sync);
 }
@@ -196,7 +196,7 @@ TEST_F(StateGraphPlayerTest, AFadeThatSyncsHandsOverTheShareOfOnePass) {
     player.setBoolean("run", true);
     player.update(3.25F);
     EXPECT_EQ(target->plays.back().clip, "run");
-    EXPECT_FLOAT_EQ(target->plays.back().share, 0.25F);
+    EXPECT_NEAR(target->plays.back().share, 0.25, 1e-7);
 }
 
 // The tree of an idle character plays for months in an app that stays open, and a fade that syncs still takes over where its clip stands.
@@ -443,7 +443,7 @@ TEST_F(StateGraphPlayerTest, FollowsAReplacedGraphFromTheStateItPlays) {
     // A state that plays another clip now starts it at the share of the pass the clip before reached.
     graph->replace(describe(R"({"parameters": {"speed": 0}, "initial": "idle", "states": {"idle": {"clip": "idle"}, "walk": {"clip": "stride"}}})"));
     EXPECT_EQ(player.getClip(), "stride");
-    EXPECT_FLOAT_EQ(target->plays.back().share, 0.5F);
+    EXPECT_NEAR(target->plays.back().share, 0.5, 1e-7);
 
     // A graph without the state enters its initial state and tells it.
     graph->replace(describe(R"({"initial": "stand", "states": {"stand": {"clip": "stand"}}})"));

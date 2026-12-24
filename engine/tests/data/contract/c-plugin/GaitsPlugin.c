@@ -35,7 +35,7 @@ typedef struct GaitsState {
     uint64_t spriteNode;
     HaylenHandle scene;
     TestGaitsPuppet puppet;
-    float puppetTime;
+    double puppetTime;
     uint32_t changes;
     uint32_t steps;
     uint64_t camera;
@@ -319,7 +319,7 @@ static HaylenResult gaitsUpdate(void* self, const HaylenStageContext* context, H
         result = players->update(state->players.self, state->characters[index], (float)context->delta, error);
     }
 
-    state->puppetTime += (float)context->delta;
+    state->puppetTime += context->delta;
     if (result == HAYLEN_RESULT_OK && state->scene != 0) {
         result = scenes->update(state->timelinePlayers.self, state->scene, (float)context->delta, error);
     }

@@ -194,7 +194,7 @@ TEST_F(Particles2DTest, RunsEmissionCyclesWithBurstsAndLoops) {
     ParticleEmitter2D looping({.texture = texture(), .rate = 0.0F, .bursts = {{.time = 0.0F, .count = {2, 2}}}, .cycle = EmitterConfig2D::Cycle::Loop, .duration = 1.0F, .lifetime = {10.0F, 10.0F}});
     looping.update(2.5F);
     EXPECT_EQ(looping.getCount(), 6U);
-    EXPECT_FLOAT_EQ(looping.getCycleTime(), 0.5F);
+    EXPECT_DOUBLE_EQ(looping.getCycleTime(), 0.5);
     EXPECT_TRUE(looping.emitting);
 
     ParticleEmitter2D timed({.texture = texture(), .rate = 10.0F, .cycle = EmitterConfig2D::Cycle::Once, .duration = 0.5F, .lifetime = {10.0F, 10.0F}});
