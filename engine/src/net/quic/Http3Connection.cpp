@@ -571,6 +571,7 @@ void Http3Connection::fail(std::uint64_t code, std::string_view reason) {
 }
 
 // A session that ends before it opened never was one, so it failed.
+// The end of its stream and the close of its connection answer the side that ended it, which keeps the session until it hears them.
 void Http3Connection::end(std::uint32_t code, std::string_view reason) {
     if (phase != Phase::Open) {
         lose(reason);
@@ -578,6 +579,8 @@ void Http3Connection::end(std::uint32_t code, std::string_view reason) {
     }
 
     phase = Phase::Ended;
+    quic->writeStream(session, {}, true);
+    quic->close(Http3Wire::kNoError, "");
     listener.sessionClosed(code, reason);
 }
 

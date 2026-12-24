@@ -339,4 +339,18 @@ TEST_F(Http3ConnectionTest, ClosesWithTheCodeAndTheReasonOfTheSideThatEndsIt) {
     EXPECT_TRUE(server.events.empty());
 }
 
+// The side that ends the session waits for the other one to end it too, such as a server that holds the seat of a player until then, and it may keep its connection open meanwhile.
+TEST_F(Http3ConnectionTest, EndsItsConnectionOnceTheOtherSideEndedTheSession) {
+    ASSERT_NO_FATAL_FAILURE(open());
+    server.http->close(9, "The match ended.");
+    flush(server);
+    ASSERT_GE(server.packets.size(), 2U);
+    server.packets.pop_back();
+    carryToClient(std::exchange(server.packets, {}));
+    ASSERT_EQ(client.events, std::vector<std::string>{"closed 9 The match ended."});
+    flush(client);
+    EXPECT_FALSE(client.packets.empty());
+    EXPECT_TRUE(client.http->getQuic().isClosed());
+}
+
 } // namespace haylen::net
