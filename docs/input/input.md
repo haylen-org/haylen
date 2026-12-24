@@ -1226,7 +1226,7 @@ A run replays exactly when the app follows three rules:
 2. It restores its generators with `random:restore(playback.data)`.
 3. It steps its simulation in `fixedUpdate`.
 
-The optional hash of each step finds the first step where a replay goes another way. Automated playtests run a recording on the headless player, which fails on any error. Physics stays deterministic across thread counts. The math functions of the C library, such as sine, may differ between platforms, which matters only for replays that cross platforms.
+The optional hash of each step finds the first step where a replay goes another way. Automated playtests run a recording on the headless player, which fails on any error. Physics steps to the same state on every platform and on any number of threads. The math functions of the C library, such as `math.sin`, may differ in their last bit between platforms, so a replay that crosses platforms takes its sines and powers from `haylen.math`, as [the same result on every platform](../core/math.md#the-same-result-on-every-platform) explains.
 
 ```lua
 local input = require('haylen.input')
