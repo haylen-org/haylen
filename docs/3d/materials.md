@@ -39,7 +39,7 @@ A lit material reads more textures at the first texture coordinates of its mesh,
 | Texture | Channels | What it does |
 | --- | --- | --- |
 | `metallicRoughnessTexture` | Roughness in green, metallic share in blue. | Multiplies `roughness` and `metallic`, so one material holds rusty and polished patches. |
-| `normalTexture` | A normal in the space of the tangents of the surface. | Tilts the surface by `normalScale` to show bumps, grooves and scratches that the mesh does not hold. |
+| `normalTexture` | A normal in the space of the tangents of the surface, with [green toward the top of the image](coordinates.md#normal-textures). | Tilts the surface by `normalScale` to show bumps, grooves and scratches that the mesh does not hold. |
 | `occlusionTexture` | Occlusion in red. | Darkens the light that comes from every side, the ambient and hemisphere lights, in creases and corners, by `occlusionStrength`. |
 | `emissiveTexture` | An sRGB color. | Multiplies `emissiveColor`. |
 

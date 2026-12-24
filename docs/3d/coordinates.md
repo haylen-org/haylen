@@ -148,6 +148,14 @@ Each graphics API has its own range of depth in clip space. Metal, Direct3D, Vul
 
 Textures and render targets have the same origin on every graphics API, the top-left corner with the top row first, so a texture coordinate and a pixel of a render target point at the same place whatever draws. The top of clip space lands on the first row of a render target, and `gl_FragCoord` counts its rows from the top in every pass into a render target. OpenGL, OpenGL ES and WebGL2 reach the same origin through clip control or through vertex stages that turn clip space over, as the [OpenGL guide](../graphics/opengl.md) explains, and no renderer turns an image on its own. A texture that a material [projects along the world](materials.md#textures-along-the-world) keeps that top row on top. An image on a wall stands with its top up, seen from outside and never mirrored, and on a floor its top points toward negative `z` and its right toward positive `x`, seen from above.
 
+## Normal textures
+
+A normal texture holds the direction that the surface faces at each texel. Red runs toward the right of the image, green toward its top and blue out of the surface, each from 0 for -1 to 255 for 1. It is the convention of glTF, and every normal texture of Haylen follows it: those of materials, their clear coat, their details and their decals, a texture that a material [projects along the world](materials.md#textures-along-the-world), the layers of a [terrain](terrain.md) and the normal maps of [2D lighting](../2d/lighting.md). So one image works in all of them.
+
+Some tools write the green toward the bottom of the image instead. They often call that direction DirectX or `Y-`, and the one of Haylen OpenGL or `Y+`. A texture of the other direction shows its bumps as dents along one axis, most clearly under a light from above. The engine has no option that turns it, so turn the image before it enters `content/`: pick the other direction in the export of the tool, or invert the green channel in an image editor, which makes each value 255 minus itself.
+
+A texture in [the space of the mesh](materials.md#normals-in-the-space-of-the-mesh) is the exception, since its three channels run along the axes of the mesh.
+
 ## Color
 
 Light adds up in linear space, where twice the number is twice the light. The textures and colors that people pick, the base color and the emissive color of a material, are in sRGB, the encoding of the screen, and the engine decodes them to linear values before light uses them. The data textures of a material, its normals and its occlusion, roughness and metalness (ORM), are linear and never decoded. Tone mapping, which fits the light of a scene to what the screen shows, runs once, at the end of the frame. The [color guide](../graphics/color.md) explains linear light, HDR colors, the color spaces of screens and the physical units of light.

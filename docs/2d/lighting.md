@@ -106,7 +106,7 @@ scene.push({
 
 Draws take light through the draw options of [`haylen.graphics2d`](../lua-api/graphics2d.md#draw-order). Unlit canvases ignore these options.
 
-- The option `normalMap` gives a sprite a second texture with the same layout as its texture. Its red and green hold the x and y of the surface normal, the direction the surface faces, with y pointing up the image. The values go from 0 for -1 to 255 for 1, the convention of most normal map tools. A normal-mapped sprite takes light by the angle the light reaches it at, so bricks and armor show their bumps.
+- The option `normalMap` gives a sprite a second texture with the same layout as its texture. Its red and green hold the x and y of the surface normal, the direction the surface faces, with y pointing up the image. The values go from 0 for -1 to 255 for 1, and a map whose green points down [has to be turned first](../3d/coordinates.md#normal-textures). A normal-mapped sprite takes light by the angle the light reaches it at, so bricks and armor show their bumps.
 - The `height` of a light lifts it above the canvas, which changes that angle.
 - The option `specular` sets how shiny a surface is, scaled by the alpha of the normal map, and `shininess` how tight its highlights are.
 - The option `unshaded` keeps the colors of a draw whatever the light.
