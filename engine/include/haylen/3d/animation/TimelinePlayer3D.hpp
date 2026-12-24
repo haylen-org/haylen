@@ -208,7 +208,6 @@ class TimelinePlayer3D final : public std::enable_shared_from_this<TimelinePlaye
     void playSounds(float moved, bool wrapped);
     static void startSound(const Timeline3D::SoundSegment& segment, SoundBinding& binding, float inside);
     static void stopSound(SoundBinding& binding);
-    [[nodiscard]] static std::uint64_t countStops(const nodes::Component& component);
     void stopSounds();
 
     void report(bool completes);

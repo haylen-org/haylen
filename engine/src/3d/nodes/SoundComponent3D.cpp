@@ -12,6 +12,9 @@
 #include "haylen/audio/SoundObject.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "haylen/nodes/Component.hpp"
+#include "haylen/nodes/ComponentStore.hpp"
+#include "haylen/nodes/NodeTree.hpp"
 
 namespace haylen::nodes3d {
 
@@ -37,6 +40,13 @@ void SoundComponent3D::Settings::describe(core::TypeBuilder<Settings>& type) {
 
 std::unique_ptr<nodes::ComponentPool> SoundComponent3D::createPool(nodes::NodeTree&) const {
     return std::make_unique<Pool>(*this, mixer, assets);
+}
+
+std::optional<SoundComponent3D::Place> SoundComponent3D::find(const nodes::Component& component) {
+    const nodes::Node& node = component.getNode();
+    const nodes::ComponentStore::Place place = node.getTree().getComponents().locate(node, *component.getType());
+    auto* pool = dynamic_cast<Pool*>(&place.pool);
+    return pool != nullptr ? std::optional(Place{.pool = *pool, .index = place.index}) : std::nullopt;
 }
 
 SoundComponent3D::Pool::Pool(const SoundComponent3D& soundType, audio::MixerClient sound, assets::Manager& manager) : ComponentPool(soundType), mixer(sound), assets(manager) {}
@@ -78,6 +88,11 @@ void SoundComponent3D::Pool::apply(std::size_t index) {
     entry.loop = settings.loop;
     if (!settings.playing) {
         ++entry.stops;
+        if (entry.lent && settings.startAt == entry.lent->start) {
+            entry.settings.startAt = entry.lent->held;
+        }
+
+        entry.lent.reset();
     }
 
     if (changed || !settings.playing) {

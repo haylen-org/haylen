@@ -387,33 +387,38 @@ void TimelinePlayer3D::startSound(const Timeline3D::SoundSegment& segment, Sound
     }
 
     const double pitch = component.get("pitch").getNumber();
-    binding.heldStart = static_cast<float>(component.get("startAt").getNumber());
     component.set("playing", core::Variant::fromBool(false));
+    binding.heldStart = static_cast<float>(component.get("startAt").getNumber());
     component.set("startAt", core::Variant::fromNumber(segment.offset + (inside * pitch)));
     component.set("playing", core::Variant::fromBool(true));
-    binding.stops = countStops(component);
     binding.playing = true;
+    if (const auto sound = nodes3d::SoundComponent3D::find(component)) {
+        sound->pool.lendStart(sound->index, binding.heldStart);
+        binding.stops = sound->pool.getStops(sound->index);
+    }
 }
 
-// A sound that another player or the app began again since is theirs, so it plays on.
+// A sound of the engine takes its own start back as it stops, and one that another player or the app began again since is theirs and plays on. A type of a plugin that takes the place of the sounds of the engine tells nothing of this, so its sounds always stop and get their start back here.
 void TimelinePlayer3D::stopSound(SoundBinding& binding) {
     if (!binding.playing) {
         return;
     }
 
     binding.playing = false;
-    if (binding.component.isValid() && countStops(binding.component) == binding.stops) {
+    if (!binding.component.isValid()) {
+        return;
+    }
+
+    const auto sound = nodes3d::SoundComponent3D::find(binding.component);
+    if (!sound) {
         binding.component.set("playing", core::Variant::fromBool(false));
         binding.component.set("startAt", core::Variant::fromNumber(binding.heldStart));
+        return;
     }
-}
 
-// A type of a plugin that takes the place of the sounds of the engine counts none, so its sounds always stop.
-std::uint64_t TimelinePlayer3D::countStops(const nodes::Component& component) {
-    const nodes::Node& node = component.getNode();
-    const nodes::ComponentStore::Place place = node.getTree().getComponents().locate(node, *component.getType());
-    const auto* sounds = dynamic_cast<const nodes3d::SoundComponent3D::Pool*>(&place.pool);
-    return sounds != nullptr ? sounds->getStops(place.index) : 0;
+    if (sound->pool.getStops(sound->index) == binding.stops) {
+        binding.component.set("playing", core::Variant::fromBool(false));
+    }
 }
 
 void TimelinePlayer3D::stopSounds() {

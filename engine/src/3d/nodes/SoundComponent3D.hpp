@@ -48,7 +48,12 @@ class SoundComponent3D final : public nodes::ComponentType {
         static void describe(core::TypeBuilder<Settings>& type);
     };
 
-    // One sound: its settings, its node, the sound, bus and loop that the settings gave it when they last applied, the voice that plays it and whether it began, so a sound that does not loop stays finished until it begins again, and how many times `playing` went off.
+    struct LentStart {
+        float start = 0.0F;
+        float held = 0.0F;
+    };
+
+    // One sound: its settings, its node, the sound, bus and loop that the settings gave it when they last applied, the voice that plays it and whether it began, so a sound that does not loop stays finished until it begins again, how many times `playing` went off, and the start that a part of the engine lent it with the one of the app, which it takes back once `playing` goes off.
     struct Entry {
         Settings settings{};
         Node3D node{};
@@ -59,6 +64,7 @@ class SoundComponent3D final : public nodes::ComponentType {
         std::optional<HaylenHandle> voice{};
         bool begun = false;
         std::uint64_t stops = 0;
+        std::optional<LentStart> lent{};
     };
 
     class Pool final : public nodes::ComponentPool {
@@ -90,6 +96,11 @@ class SoundComponent3D final : public nodes::ComponentType {
             return entries[index].stops;
         }
 
+        // Tells that a part which turned the sound on lent it the start it has now. The sound takes the held one back once anything turns it off, unless the app gave it another one since.
+        void lendStart(std::size_t index, float held) {
+            entries[index].lent = LentStart{.start = entries[index].settings.startAt, .held = held};
+        }
+
         // Starts and stops the voices as their nodes and settings ask, and moves each voice to its node.
         void run(nodes::Phase phase, const Batch& batch) override;
 
@@ -104,6 +115,15 @@ class SoundComponent3D final : public nodes::ComponentType {
         assets::Manager& assets;
         std::vector<Entry> entries;
     };
+
+    // The pool that keeps a sound and its index there.
+    struct Place {
+        Pool& pool;
+        std::size_t index = 0;
+    };
+
+    // Finds where the engine keeps a component that is there, or nothing for one of a type of a plugin that takes the place of this one.
+    [[nodiscard]] static std::optional<Place> find(const nodes::Component& component);
 
     // Registers the values of a sound in the types of the engine, plays through the mixer of the app and loads sounds through the assets of the engine.
     SoundComponent3D(core::TypeRegistry& types, audio::MixerClient sound, assets::Manager& manager);
