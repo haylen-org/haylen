@@ -691,7 +691,7 @@ Os recursos de baixo nível que jogos e apps 2D de alto desempenho usam e os pro
 - **Priority:** low
 - **Complexity:** 8
 - **Parent:** [KB-004 · Recursos e problemas comuns de jogos 2D](#kb-004)
-- **Progress:** Em trabalho: o filtro para pixel art que gira, a sincronia vertical em execução, o ajuste do tempo do quadro ao intervalo da tela, as consultas de física que reaproveitam a tabela de quem chama, a visão de overdraw no 2D, o tempo de leitura, decodificação e envio de cada asset, as pontas sólidas de uma corrente aberta e a conferência dos quadros que esperam na apresentação. Saem, com o motivo no guia: fontes em bitmap por tamanho, a tabela de mapeamento de controles, os avisos de troca de textura e a simulação de outra taxa de quadros. A lista entra no repositório numa página de `docs/2d`.
+- **Progress:** Em trabalho: a sincronia vertical em execução, o ajuste do tempo do quadro ao intervalo da tela, a visão de overdraw no 2D e, depois do ramo grande do 3D, o filtro para pixel art que gira. A conferência pelo comportamento mostrou que quatro itens já estão na `main`: as consultas de física que reaproveitam a tabela de quem chama, as pontas sólidas de uma corrente aberta, a fila curta de quadros na apresentação e o tempo de cada asset no trace. Saem, com o motivo no guia: fontes em bitmap por tamanho, a tabela de mapeamento de controles, os avisos de troca de textura e a simulação de outra taxa de quadros. A lista entra no repositório numa página de `docs/2d`.
 
 #### Description
 
@@ -13254,7 +13254,7 @@ No simulador do Apple Vision Pro, o projeto de testes passou em 475 de 479 teste
 - **Priority:** medium
 - **Complexity:** 3
 - **Parent:** [KB-021 · Estabilização do tooling, da CI e das ferramentas de desenvolvimento](#kb-021)
-- **Progress:** A causa está provada, e a correção não existe ainda: o comando abre o app com a mesma chamada que a causa. Em trabalho: fechar o app, esperar o sinal do sistema de que ele saiu e só então abrir o novo.
+- **Progress:** A causa está reproduzida com um app mínimo na Apple TV: 4 de 10 reaberturas ficaram escondidas. A correção traz a tela inicial para a frente antes de fechar o app, e 24 de 24 reaberturas ficaram na frente. Falta conferir iPhone, iPad e Vision Pro e levar a mudança para a `main`.
 
 #### Description
 
@@ -14872,7 +14872,7 @@ Testes de Lua e referência de cada um.
 - **Priority:** medium
 - **Complexity:** 8
 - **Dependencies:** [KB-363](#kb-363) (registro de tipos), [KB-525](#kb-525) (a camada Lua no contrato), [KB-379](#kb-379) (rede em C++) e [KB-402](#kb-402) (prova da exportação).
-- **Progress:** A camada Lua está no contrato e os runtimes de linguagens são plugins, então o cartão voltou. Já na `main`: a busca de grade com buffers reaproveitados, as buscas assíncronas no núcleo e o guia `docs/core/bindings.md`. O desenho do que falta está pronto, e o trabalho segue nesta ordem: os nomes neutros dos módulos compilados, os ganchos que recusam um segundo dono ou aceitam vários, o dono em toda conclusão assíncrona, a recarga sem nomes de Lua no núcleo, a descrição de um tipo pelo contrato, as APIs em C++ de zip, criptografia, datas e XML e, depois do ramo grande do 3D e da troca de nomes, o resultado com erro tipado.
+- **Progress:** A camada Lua está no contrato e os runtimes de linguagens são plugins, então o cartão voltou. Já na `main`: a busca de grade com buffers reaproveitados, as buscas assíncronas no núcleo e o guia `docs/core/bindings.md`. O desenho do que falta está pronto. Os nomes neutros dos módulos compilados e os ganchos que recusam um segundo dono ou aceitam vários também estão na `main`. O trabalho segue nesta ordem: o dono em toda conclusão assíncrona, a recarga sem nomes de Lua no núcleo, a descrição de um tipo pelo contrato, as APIs em C++ de zip, criptografia, datas e XML e, depois do ramo grande do 3D e da troca de nomes, o resultado com erro tipado.
 
 #### Description
 
@@ -24556,7 +24556,7 @@ O contrato ganha os serviços que criam, atualizam e soltam esses objetos por al
 - **Priority:** high
 - **Complexity:** 6
 - **Parent:** [KB-280 · Plugins sem limite em toda a engine](#kb-280)
-- **Progress:** A lista dos serviços e das suas funções sai primeiro, para a decisão do coordenador, na mesma forma das alças com dono do KB-788.
+- **Progress:** Já na `main`: os serviços `haylen.nodes.Trees` e `haylen.nodes.Worlds` e a árvore de uma cena em `haylen.scenes.Scenes`, com um plugin em C que monta, move e destrói nós em 2D e em 3D. Os testes ainda não rodaram. Em trabalho: os prefabs com os seus tipos e os mapas de ações.
 
 #### Description
 
