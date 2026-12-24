@@ -2,7 +2,7 @@
 
 #include "MemoryMatchmaker.hpp"
 
-namespace native_demo {
+namespace native_demo_plugin {
 
 void MemoryLobby::report(const haylen::net::LobbyClient::Event& event) const {
     callback.invoke(haylen::net::LobbyClient::Event::toC(event).header);
@@ -16,4 +16,4 @@ void MemoryLobby::release() noexcept {
     matchmaker.leave(*this);
 }
 
-} // namespace native_demo
+} // namespace native_demo_plugin

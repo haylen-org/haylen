@@ -9,7 +9,7 @@
 
 #include "LoopbackPeer.hpp"
 
-namespace native_demo {
+namespace native_demo_plugin {
 
 // The transport "native-demo.Loopback", which opens a server and its clients inside the app, as a plugin opens the peers of the network of a store or of a cloud service. Its players have the IDs 1, 2 and so on in the order they opened, and every client reaches the server that opened before it.
 class LoopbackTransport final {
@@ -40,4 +40,4 @@ class LoopbackTransport final {
     std::uint32_t nextPlayer = 1;
 };
 
-} // namespace native_demo
+} // namespace native_demo_plugin

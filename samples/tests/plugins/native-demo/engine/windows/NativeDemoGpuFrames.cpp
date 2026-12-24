@@ -6,7 +6,7 @@
 
 #include <stdexcept>
 
-namespace native_demo {
+namespace native_demo_plugin {
 
 // Shared textures of Direct3D 11 in BGRA8 that a device of Direct3D 11 of the part fills, with one shared fence whose value grows with every frame, as a video decoder of Windows hands its textures over.
 struct NativeDemoGpuFrames::Native {
@@ -109,4 +109,4 @@ void NativeDemoGpuFrames::fill(Native& native, std::size_t index, std::span<cons
     frame.fenceValue = native.fenceValue;
 }
 
-} // namespace native_demo
+} // namespace native_demo_plugin

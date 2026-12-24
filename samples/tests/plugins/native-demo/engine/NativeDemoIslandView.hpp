@@ -18,7 +18,7 @@
 #include "NativeDemoIslandWindow.hpp"
 #include "NativeDemoServices.hpp"
 
-namespace native_demo {
+namespace native_demo_plugin {
 
 // The view `video` of the demo on a desktop, the moving island. In the `layered` mode it is the child window of `NativeDemoIslandWindow`, and in the `stream` mode a thread of the part pushes its frames into the video stream `view-<id>` while the view shows, as on the other platforms. A click on either sends the event `tapped` with the mode. The platform calls it on the frame thread from the call that made it until it releases it.
 class NativeDemoIslandView final {
@@ -70,4 +70,4 @@ class NativeDemoIslandView final {
     std::jthread player;
 };
 
-} // namespace native_demo
+} // namespace native_demo_plugin

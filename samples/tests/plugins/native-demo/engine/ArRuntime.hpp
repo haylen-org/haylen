@@ -9,7 +9,7 @@
 
 #include "ArSession.hpp"
 
-namespace native_demo {
+namespace native_demo_plugin {
 
 // The runtime of XR "nativeDemo", which runs sessions of augmented reality in a room that it makes up, so the test project shows the camera of a phone, its hit tests, its light and its depth on every platform without a camera, as a plugin over the augmented reality of a phone brings them. It runs no other mode, so the runtimes of the engine and of the platform keep theirs.
 class ArRuntime final {
@@ -48,4 +48,4 @@ class ArRuntime final {
     std::vector<std::unique_ptr<ArSession>> sessions;
 };
 
-} // namespace native_demo
+} // namespace native_demo_plugin

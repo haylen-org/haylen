@@ -11,7 +11,7 @@
 // The entry of the process part of the plugin, which the generated project of the app lists next to the entry of the engine part and the players find in the same library by its C name.
 extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_native_demo_process(const HaylenKernel* kernel, HaylenPluginDefinition* definition);
 
-namespace native_demo {
+namespace native_demo_plugin {
 
 // The process part of Native Demo, a plugin of the process scope from the library of the engine part, which starts once with the process before its first app and outlives every engine. It provides the service "native-demo.Engines", which counts the engines that start in the process, so the engine part of each app tells which engine of the process it is and an app that restarts sees the count of the process grow, and which hands that part what the plugin keeps from one app to the next.
 class NativeDemoProcess final {
@@ -41,4 +41,4 @@ class NativeDemoProcess final {
     NativeDemoMemory memory;
 };
 
-} // namespace native_demo
+} // namespace native_demo_plugin

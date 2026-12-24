@@ -275,7 +275,7 @@ A module receives the arrays of the particles of the emitter as data views, so i
 #include "haylen/core/Engine.hpp"
 #include "varn/dataview/DataView.h"
 
-namespace weather {
+namespace weather_plugin {
 
 class Wind final : public haylen::particles2d::ModuleProvider {
   public:
@@ -290,7 +290,7 @@ class Wind final : public haylen::particles2d::ModuleProvider {
     float strength = 80.0F;
 };
 
-} // namespace weather
+} // namespace weather_plugin
 ```
 
 The plugin adds the module with the owner of its lifetime, so the module leaves when the plugin stops, and an emitter that still names it fails at its next update with a sentence that names the module.
@@ -346,7 +346,7 @@ The tooling compiles the source in `content/shaders/` of the plugin with the oth
 #include "haylen/core/Engine.hpp"
 #include "haylen/io/Package.hpp"
 
-namespace weather {
+namespace weather_plugin {
 
 class GpuWind final : public haylen::particles2d::ModuleProvider {
   public:
@@ -366,7 +366,7 @@ class GpuWind final : public haylen::particles2d::ModuleProvider {
     std::vector<std::uint8_t> kernel;
 };
 
-} // namespace weather
+} // namespace weather_plugin
 ```
 
 ## Trails

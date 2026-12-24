@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <utility>
 
-namespace native_demo {
+namespace native_demo_plugin {
 
 void NativeDemoServices::require(std::span<HaylenServiceRequirement, kRequirementCount> requirements) {
     const std::array<std::pair<const char*, HaylenObject*>, kRequirementCount> services{{
@@ -285,4 +285,4 @@ std::string NativeDemoServices::readText(HaylenInstance event, std::uint32_t pro
     return {value.value.string.data, value.value.string.size};
 }
 
-} // namespace native_demo
+} // namespace native_demo_plugin

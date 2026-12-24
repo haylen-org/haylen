@@ -16,7 +16,7 @@
 #include "NativeDemoProcess.hpp"
 #include "NativeDemoServices.hpp"
 
-namespace native_demo {
+namespace native_demo_plugin {
 
 // The engine part of Native Demo. As it starts, it registers the object type "native-demo.Engine", so the test project sees through "haylen.types" that the app linked it in or the player loaded it and that the engine started it, adds the transport "native-demo.Loopback" and the matchmaker "native-demo.Lobbies" to the network, as a plugin of a store or of a cloud service adds its own, counts its start with the service "native-demo.Engines" of the process part of the plugin, answers the methods "native-demo.engineInfo", with the number of its engine in the process, "native-demo.windowHandles", with the window that the system gave the app, "native-demo.addArRuntime" and "native-demo.removeArRuntime" itself on every platform, so the app reaches the part through the bridge whichever native parts the platform runs, adds the runtime of XR "nativeDemo" of `ArRuntime` while the app asks for it, and starts its desktop half, which answers the methods and screens of the plugin where no native part in the language of the platform does. Each engine runs a part of its own, whose threads end as the engine stops it, while the process part keeps what the next app finds again.
 class NativeDemoEngine final {
@@ -67,4 +67,4 @@ class NativeDemoEngine final {
     NativeDemoDesktop desktop{services};
 };
 
-} // namespace native_demo
+} // namespace native_demo_plugin

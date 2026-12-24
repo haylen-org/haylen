@@ -1,6 +1,6 @@
 #include "Contract.hpp"
 
-namespace native_demo {
+namespace native_demo_plugin {
 
 HaylenResult Contract::fail(HaylenError* error, HaylenResult result, std::string_view message) noexcept {
     if (error != nullptr && error->write != nullptr) {
@@ -10,4 +10,4 @@ HaylenResult Contract::fail(HaylenError* error, HaylenResult result, std::string
     return result;
 }
 
-} // namespace native_demo
+} // namespace native_demo_plugin

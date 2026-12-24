@@ -13,7 +13,7 @@
 #include <haylen/contract/c/HaylenGpu.h>
 #include <haylen/contract/c/HaylenPlatform.h>
 
-namespace native_demo {
+namespace native_demo_plugin {
 
 // The services of the contract that the engine part of Native Demo reaches besides the network: the type registry and the events, the answers, events and ends of screens of `haylen.platform.NativeReplies`, the handlers, openers and makers of native views that it adds, its video and audio streams, its data views and the window of the app. The answers, events and ends of screens belong to the process, so a copy of the services outlives the engine that found them, as the screen that an app opened does, until the process part of the plugin stops.
 class NativeDemoServices final {
@@ -117,4 +117,4 @@ class NativeDemoServices final {
     std::array<std::uint32_t, 3> errorProperties{};
 };
 
-} // namespace native_demo
+} // namespace native_demo_plugin

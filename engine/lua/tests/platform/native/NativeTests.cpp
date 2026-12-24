@@ -42,11 +42,11 @@ class NativeTest : public ::testing::Test {
 
     // The engine part of the engine that was made last, which the entry of the plugin made.
     static HaylenResult definePart(const HaylenKernel* kernel, HaylenPluginDefinition* definition) {
-        const HaylenResult result = native_test::NativeTestPlugin::define(kernel, definition);
-        part = static_cast<native_test::NativeTestPlugin*>(definition->self);
+        const HaylenResult result = native_test_plugin::NativeTestPlugin::define(kernel, definition);
+        part = static_cast<native_test_plugin::NativeTestPlugin*>(definition->self);
         return result;
     }
-    static inline native_test::NativeTestPlugin* part = nullptr;
+    static inline native_test_plugin::NativeTestPlugin* part = nullptr;
 
     // The window of the system that the fixture stands for.
     static constexpr std::uint64_t kWindow = 0x5EED;

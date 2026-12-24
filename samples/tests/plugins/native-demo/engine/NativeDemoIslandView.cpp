@@ -10,7 +10,7 @@
 #include "Contract.hpp"
 #include "NativeDemoPicture.hpp"
 
-namespace native_demo {
+namespace native_demo_plugin {
 
 const HaylenPlatformNativeViewContentTable NativeDemoIslandView::kTable{&NativeDemoIslandView::getWindow, &NativeDemoIslandView::getAccessible, &NativeDemoIslandView::setParams, &NativeDemoIslandView::setVisible, &NativeDemoIslandView::pointer, &NativeDemoIslandView::key, &NativeDemoIslandView::text, &NativeDemoIslandView::focus, &NativeDemoIslandView::release};
 
@@ -138,4 +138,4 @@ void NativeDemoIslandView::play(const std::stop_token& stop, HaylenObject stream
     }
 }
 
-} // namespace native_demo
+} // namespace native_demo_plugin

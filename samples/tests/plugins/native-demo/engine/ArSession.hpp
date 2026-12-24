@@ -12,7 +12,7 @@
 #include "ArPose.hpp"
 #include "ArRoom.hpp"
 
-namespace native_demo {
+namespace native_demo_plugin {
 
 class ArRuntime;
 
@@ -140,4 +140,4 @@ class ArSession final {
     std::vector<float> depth;
 };
 
-} // namespace native_demo
+} // namespace native_demo_plugin

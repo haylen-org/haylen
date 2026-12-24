@@ -4,7 +4,7 @@
 
 #include <haylen/core/Variant.hpp>
 
-namespace native_demo {
+namespace native_demo_plugin {
 
 // The data of a lobby of the demo matchmaker, a map of texts, numbers and booleans, which searches filter by.
 class LobbyData final {
@@ -21,4 +21,4 @@ class LobbyData final {
     [[nodiscard]] static bool same(const haylen::core::Variant& left, const haylen::core::Variant& right);
 };
 
-} // namespace native_demo
+} // namespace native_demo_plugin

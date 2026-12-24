@@ -4,7 +4,7 @@
 #include <functional>
 #include <memory>
 
-namespace native_demo {
+namespace native_demo_plugin {
 
 // The child window of the island view on Windows, a child of the window of the app that the platform places, clips, fades and stacks, which draws the island at the frames per second of the video while it runs at the size the platform gives it, and tells a click on it and a Tab that leaves it. Its messages arrive on the frame thread, which owns the window of the app. The other desktops take the file of the folder `unavailable`, which refuses to open it.
 class NativeDemoIslandWindow final {
@@ -32,4 +32,4 @@ class NativeDemoIslandWindow final {
     std::unique_ptr<Native> native;
 };
 
-} // namespace native_demo
+} // namespace native_demo_plugin

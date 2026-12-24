@@ -100,7 +100,7 @@ A node may have parts that press on their own, such as the arrows of a stepper, 
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/input/PointerState.hpp"
 
-namespace maps {
+namespace maps_plugin {
 
 class Marker final : public haylen::ui::Component {
   public:
@@ -135,7 +135,7 @@ class Marker final : public haylen::ui::Component {
     int taps = 0;
 };
 
-} // namespace maps
+} // namespace maps_plugin
 ```
 
 The keyboard, gamepads and TV remotes press the control that has the focus through the focus navigator, so a control clicks the same way whatever device pressed it.
@@ -155,7 +155,7 @@ A kind of a plugin takes part in hit tests and arenas through three methods of `
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/input/InputContext.hpp"
 
-namespace maps {
+namespace maps_plugin {
 
 class Joystick final : public haylen::ui::Component {
   public:
@@ -188,7 +188,7 @@ class Joystick final : public haylen::ui::Component {
     haylen::math::Vec2 knob;
 };
 
-} // namespace maps
+} // namespace maps_plugin
 ```
 
 The class `ui::GestureArena` holds the rules of the arena on its own, so a layer of a plugin that hit tests a surface of its own runs the same rules. It keeps its pointers and their members in fixed storage and never allocates.

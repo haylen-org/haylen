@@ -16,7 +16,7 @@
 #include <haylen/contract/c/HaylenPlatform.h>
 #include <nlohmann/json.hpp>
 
-namespace native_test {
+namespace native_test_plugin {
 
 // The engine part of the plugin `native-test`, which works through the services of the contract alone: bridge handlers that answer from threads of their own, byte buffers, batched and retained events, video and audio streams, a screen, the window of the app, covers and the errors that stop apps. The engine tests add it to the engines they play, and the test project links it into its apps and loads it into the players. Every engine runs a part of its own. Its handlers, its screen and its listener run on the frame thread, and its threads, which end before the engine stopped the part, only answer calls, send events, end the screen and push frames and samples.
 class NativeTestPlugin final {
@@ -114,4 +114,4 @@ class NativeTestPlugin final {
     std::vector<std::jthread> threads;
 };
 
-} // namespace native_test
+} // namespace native_test_plugin

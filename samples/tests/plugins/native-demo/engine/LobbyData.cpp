@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cstddef>
 
-namespace native_demo {
+namespace native_demo_plugin {
 
 using haylen::core::Variant;
 
@@ -47,4 +47,4 @@ bool LobbyData::same(const Variant& left, const Variant& right) {
     return left == right;
 }
 
-} // namespace native_demo
+} // namespace native_demo_plugin

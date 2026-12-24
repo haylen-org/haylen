@@ -9,7 +9,7 @@
 
 #include "Contract.hpp"
 
-namespace native_demo {
+namespace native_demo_plugin {
 
 const HaylenXrRuntimeTable ArRuntime::kTable{&ArRuntime::getName, &ArRuntime::getSupport, &ArRuntime::open};
 
@@ -98,4 +98,4 @@ bool ArRuntime::enable(std::vector<std::string_view>& enabled, HaylenString name
     return true;
 }
 
-} // namespace native_demo
+} // namespace native_demo_plugin

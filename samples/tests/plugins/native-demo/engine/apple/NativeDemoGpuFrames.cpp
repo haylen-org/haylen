@@ -6,7 +6,7 @@
 #include <memory>
 #include <stdexcept>
 
-namespace native_demo {
+namespace native_demo_plugin {
 
 // Pixel buffers in BGRA8 over IOSurfaces that Metal samples, which the processor fills, as the Swift part of the plugin hands its frames over in the apps of Apple platforms. The system shares IOSurfaces with every GPU of the Mac, so the buffers need no adapter.
 struct NativeDemoGpuFrames::Native {
@@ -71,4 +71,4 @@ void NativeDemoGpuFrames::fill(Native& native, std::size_t index, std::span<cons
     frame.height = native.height;
 }
 
-} // namespace native_demo
+} // namespace native_demo_plugin

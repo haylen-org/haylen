@@ -11,7 +11,7 @@
 #include <stdexcept>
 #include <string>
 
-namespace native_demo {
+namespace native_demo_plugin {
 
 // Linear DMA-BUFs in BGRA8 that GBM, the buffer manager of Mesa, makes on the render node of the GPU of the app and the processor fills, as a video decoder of Linux hands its frames over. The part loads GBM when the video starts, since a system without Mesa lacks it, and names its few functions and values by the stable interface of `gbm.h`.
 struct NativeDemoGpuFrames::Native {
@@ -183,4 +183,4 @@ void NativeDemoGpuFrames::fill(Native& native, std::size_t index, std::span<cons
     frame.modifier = buffer.modifier;
 }
 
-} // namespace native_demo
+} // namespace native_demo_plugin

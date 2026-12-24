@@ -16,10 +16,10 @@
 
 // The entry of the plugin, which the generated project of the app lists and the players find in the library by its C name.
 extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_native_demo(const HaylenKernel*, HaylenPluginDefinition* definition) {
-    return native_demo::NativeDemoEngine::define(definition);
+    return native_demo_plugin::NativeDemoEngine::define(definition);
 }
 
-namespace native_demo {
+namespace native_demo_plugin {
 
 const HaylenCoreTypeAccessorsTable NativeDemoEngine::kAccessors{nullptr, nullptr, nullptr, &NativeDemoEngine::isValid};
 const HaylenPlatformBridgeHandlerTable NativeDemoEngine::kHandlerTable{&NativeDemoEngine::handleCall, &NativeDemoEngine::cancelCall};
@@ -223,4 +223,4 @@ void NativeDemoEngine::removeArRuntime(std::uint64_t call) {
     services.resolve(call, true, "null");
 }
 
-} // namespace native_demo
+} // namespace native_demo_plugin

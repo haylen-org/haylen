@@ -4,7 +4,7 @@
 
 #include "haylen/contract/HaylenContract.h"
 
-namespace {{SYMBOL}} {
+namespace {{SYMBOL}}_plugin {
 
 // What the engine part and the process part of the {{TITLE}} plugin share to speak the plugin contract: the id of the plugin, the text of the contract, the failures that a call answers and the lines that they write to the log of the engine.
 class {{NAME}}Contract final {
@@ -16,4 +16,4 @@ class {{NAME}}Contract final {
     static HaylenResult write(const HaylenObject& log, std::string_view message, HaylenError* error);
 };
 
-} // namespace {{SYMBOL}}
+} // namespace {{SYMBOL}}_plugin

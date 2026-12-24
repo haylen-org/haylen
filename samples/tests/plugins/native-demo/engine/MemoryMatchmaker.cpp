@@ -9,7 +9,7 @@
 
 #include "LobbyData.hpp"
 
-namespace native_demo {
+namespace native_demo_plugin {
 
 using haylen::core::ContractCallback;
 using haylen::core::ContractError;
@@ -146,4 +146,4 @@ std::string MemoryMatchmaker::nameOf(std::string_view member) {
     return std::format("Player {}", member.substr(member.find('-') + 1));
 }
 
-} // namespace native_demo
+} // namespace native_demo_plugin

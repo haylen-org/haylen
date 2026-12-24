@@ -1,6 +1,6 @@
 #include "NativeDemoGpuFrames.hpp"
 
-namespace native_demo {
+namespace native_demo_plugin {
 
 NativeDemoGpuFrames::NativeDemoGpuFrames(std::uint64_t adapter, std::uint32_t width, std::uint32_t height) : pool(std::make_shared<Pool>()) {
     pool->native = open(adapter, width, height);
@@ -45,4 +45,4 @@ void NativeDemoGpuFrames::forget(void* user) {
     delete static_cast<Hold*>(user);
 }
 
-} // namespace native_demo
+} // namespace native_demo_plugin

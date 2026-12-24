@@ -3,7 +3,7 @@
 #include <haylen/contract/HaylenContract.h>
 #include <haylen/contract/c/HaylenXr.h>
 
-namespace native_demo {
+namespace native_demo_plugin {
 
 // A place and a turn in meters, which the runtime of augmented reality of the demo moves its spaces, its camera and the surfaces of its room with.
 class ArPose final {
@@ -45,4 +45,4 @@ class ArPose final {
     HaylenQuat orientation{0.0F, 0.0F, 0.0F, 1.0F};
 };
 
-} // namespace native_demo
+} // namespace native_demo_plugin

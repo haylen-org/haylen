@@ -9,7 +9,7 @@
 
 #include "ArPose.hpp"
 
-namespace native_demo {
+namespace native_demo_plugin {
 
 // The room that the runtime of augmented reality of the demo makes up in place of the world that the camera of a phone sees: a floor of oak planks, walls with a picture and a low sideboard, in meters on the floor of the room with `y` up, which the runtime casts the rays of its camera, its depth and its hit tests into.
 class ArRoom final {
@@ -61,4 +61,4 @@ class ArRoom final {
     [[nodiscard]] static float tint(std::int32_t index) noexcept;
 };
 
-} // namespace native_demo
+} // namespace native_demo_plugin

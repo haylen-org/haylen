@@ -10,30 +10,30 @@
 // The sheet of the screen that shows, which ends the screen once through the engine and then lets go of its place in the record of the screen that shows.
 @interface NativeDemoSheet : NSObject
 
-@property(nonatomic) native_demo::NativeDemoScreen::Showing* showing;
+@property(nonatomic) native_demo_plugin::NativeDemoScreen::Showing* showing;
 @property(nonatomic) uint64_t screen;
 @property(nonatomic, strong) NSWindow* parent;
 @property(nonatomic, strong) NSWindow* sheet;
 
-- (instancetype)initWithContent:(native_demo::NativeDemoScreen::Content)content services:(const native_demo::NativeDemoServices&)services;
+- (instancetype)initWithContent:(native_demo_plugin::NativeDemoScreen::Content)content services:(const native_demo_plugin::NativeDemoServices&)services;
 - (void)endWithResult:(const std::string&)json ok:(int)ok;
 
 @end
 
-namespace native_demo {
+namespace native_demo_plugin {
 
 struct NativeDemoScreen::Showing {
     NativeDemoSheet* sheet = nil;
 };
 
-} // namespace native_demo
+} // namespace native_demo_plugin
 
 @implementation NativeDemoSheet {
-    native_demo::NativeDemoScreen::Content content;
-    native_demo::NativeDemoServices services;
+    native_demo_plugin::NativeDemoScreen::Content content;
+    native_demo_plugin::NativeDemoServices services;
 }
 
-- (instancetype)initWithContent:(native_demo::NativeDemoScreen::Content)given services:(const native_demo::NativeDemoServices&)found {
+- (instancetype)initWithContent:(native_demo_plugin::NativeDemoScreen::Content)given services:(const native_demo_plugin::NativeDemoServices&)found {
     self = [super init];
     if (self != nil) {
         content = std::move(given);
@@ -73,7 +73,7 @@ struct NativeDemoScreen::Showing {
 
 @end
 
-namespace native_demo {
+namespace native_demo_plugin {
 
 NativeDemoScreen::NativeDemoScreen() : showing(std::make_unique<Showing>()) {}
 
@@ -128,4 +128,4 @@ void NativeDemoScreen::close() {
     [showing->sheet endWithResult:R"({"message":"The app gave the screen up.","code":"cancelled"})" ok:0];
 }
 
-} // namespace native_demo
+} // namespace native_demo_plugin

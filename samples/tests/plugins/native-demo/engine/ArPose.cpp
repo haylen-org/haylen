@@ -2,7 +2,7 @@
 
 #include <cmath>
 
-namespace native_demo {
+namespace native_demo_plugin {
 
 ArPose ArPose::fromYawPitch(HaylenVec3 place, float yaw, float pitch) noexcept {
     const HaylenQuat around{0.0F, std::sin(yaw * 0.5F), 0.0F, std::cos(yaw * 0.5F)};
@@ -82,4 +82,4 @@ HaylenQuat ArPose::conjugate(HaylenQuat value) noexcept {
     return {-value.x, -value.y, -value.z, value.w};
 }
 
-} // namespace native_demo
+} // namespace native_demo_plugin

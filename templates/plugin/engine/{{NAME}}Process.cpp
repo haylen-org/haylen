@@ -7,10 +7,10 @@
 #include <memory>
 
 extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_{{SYMBOL}}_process(const HaylenKernel*, HaylenPluginDefinition* definition) {
-    return {{SYMBOL}}::{{NAME}}Process::define(definition);
+    return {{SYMBOL}}_plugin::{{NAME}}Process::define(definition);
 }
 
-namespace {{SYMBOL}} {
+namespace {{SYMBOL}}_plugin {
 
 // The log of the engine belongs to the kernel of the process, so the process part reaches it before any engine exists.
 HaylenResult {{NAME}}Process::define(HaylenPluginDefinition* definition) {
@@ -40,4 +40,4 @@ void {{NAME}}Process::release(void* self) {
     const std::unique_ptr<{{NAME}}Process> plugin(static_cast<{{NAME}}Process*>(self));
 }
 
-} // namespace {{SYMBOL}}
+} // namespace {{SYMBOL}}_plugin

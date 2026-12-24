@@ -2,7 +2,7 @@
 
 #include "haylen/contract/c/HaylenCore.h"
 
-namespace {{SYMBOL}} {
+namespace {{SYMBOL}}_plugin {
 
 HaylenString {{NAME}}Contract::text(std::string_view value) {
     return {value.data(), value.size()};
@@ -30,4 +30,4 @@ HaylenResult {{NAME}}Contract::write(const HaylenObject& log, std::string_view m
     return table->write(log.self, &record, error);
 }
 
-} // namespace {{SYMBOL}}
+} // namespace {{SYMBOL}}_plugin

@@ -7,10 +7,10 @@
 
 // The entry of the plugin, which the generated project of an app lists and the players find in the library by its C name.
 extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_native_test(const HaylenKernel* kernel, HaylenPluginDefinition* definition) {
-    return native_test::NativeTestPlugin::define(kernel, definition);
+    return native_test_plugin::NativeTestPlugin::define(kernel, definition);
 }
 
-namespace native_test {
+namespace native_test_plugin {
 
 const std::array<std::pair<std::string_view, NativeTestPlugin::Handler>, 5> NativeTestPlugin::kHandlers{{
     {"native-test.echo", &NativeTestPlugin::echo},
@@ -454,4 +454,4 @@ void NativeTestPlugin::pushTone(std::int32_t count, std::int32_t value) const {
     static_cast<const HaylenPlatformAudioStreamTable*>(stream.table)->push(stream.self, {.data = samples.data(), .size = samples.size() * sizeof(std::int16_t)}, &frames, nullptr);
 }
 
-} // namespace native_test
+} // namespace native_test_plugin

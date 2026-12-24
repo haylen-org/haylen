@@ -9,7 +9,7 @@
 
 #include "../engine/{{NAME}}Process.hpp"
 
-namespace {{SYMBOL}} {
+namespace {{SYMBOL}}_plugin {
 
 // Runs the process part of the plugin through its entry with the fake of the log that the kernel of the process provides.
 class {{NAME}}ProcessTest : public testing::Test {
@@ -32,4 +32,4 @@ TEST_F({{NAME}}ProcessTest, WritesToTheLogAsTheProcessStartsIt) {
     EXPECT_EQ(lines, (std::vector<std::string>{"The process part of {{TITLE}} started once for the process."}));
 }
 
-} // namespace {{SYMBOL}}
+} // namespace {{SYMBOL}}_plugin

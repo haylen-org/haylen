@@ -29,7 +29,7 @@
 #include <crt_externs.h>
 #endif
 
-namespace native_demo {
+namespace native_demo_plugin {
 
 const std::array<std::pair<std::string_view, NativeDemoDesktop::Handler>, 20> NativeDemoDesktop::kHandlers{{
     {"echo", &NativeDemoDesktop::echo}, {"echoBytes", &NativeDemoDesktop::echoBytes}, {"generatedImage", &NativeDemoDesktop::generatedImage}, {"captureFrame", &NativeDemoDesktop::captureFrame}, {"checksumView", &NativeDemoDesktop::checksumView}, {"startVideo", &NativeDemoDesktop::startVideo}, {"stopVideo", &NativeDemoDesktop::stopVideo}, {"startTone", &NativeDemoDesktop::startTone}, {"stopTone", &NativeDemoDesktop::stopTone}, {"burst", &NativeDemoDesktop::burst}, {"compute", &NativeDemoDesktop::compute}, {"fail", &NativeDemoDesktop::failOnPurpose}, {"wait", &NativeDemoDesktop::wait}, {"ticks", &NativeDemoDesktop::ticks}, {"start", &NativeDemoDesktop::startApp}, {"products", &NativeDemoDesktop::products}, {"restorePurchases", &NativeDemoDesktop::restorePurchases}, {"currentUser", &NativeDemoDesktop::currentUser}, {"signOut", &NativeDemoDesktop::signOut}, {"openApp", &NativeDemoDesktop::openApp},
@@ -754,4 +754,4 @@ NativeDemoDesktop::Json NativeDemoDesktop::describeAccount(std::string_view toke
     return {{"userId", "demo-ana"}, {"name", "Ana Souza"}, {"email", "ana@example.com"}, {"token", token}, {"language", kLanguage}};
 }
 
-} // namespace native_demo
+} // namespace native_demo_plugin

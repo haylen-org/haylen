@@ -133,5 +133,5 @@ class EnginePartSymbols:
 
     @staticmethod
     def namespace(identifier: str) -> str:
-        """The C++ namespace of a plugin, its id with underscores, such as `camera_scanner` for `camera-scanner`, which `haylen plugin new` gives its C++."""
-        return identifier.replace("-", "_")
+        """The C++ namespace of a plugin, its id with underscores and the ending `_plugin`, such as `camera_scanner_plugin` for `camera-scanner`, which `haylen plugin new` gives its C++, so no id gives a keyword of C++ or a name of the C library."""
+        return f"{identifier.replace('-', '_')}_plugin"

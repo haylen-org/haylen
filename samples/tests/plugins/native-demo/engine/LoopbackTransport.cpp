@@ -4,7 +4,7 @@
 
 #include "Contract.hpp"
 
-namespace native_demo {
+namespace native_demo_plugin {
 
 const HaylenNetTransportTable LoopbackTransport::kTable{&LoopbackTransport::open};
 
@@ -68,4 +68,4 @@ LoopbackPeer* LoopbackTransport::findServer() const noexcept {
     return found != peers.end() ? found->get() : nullptr;
 }
 
-} // namespace native_demo
+} // namespace native_demo_plugin

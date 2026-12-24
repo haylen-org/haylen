@@ -11,15 +11,15 @@
 #define NATIVE_TEST_EXPORT __attribute__((visibility("default")))
 #endif
 
-namespace native_test {
+namespace native_test_plugin {
 
 HaylenCallback FailingListener::make() {
     using Delivery = haylen::core::EventsClient::Delivery;
     return haylen::core::ContractCallback::make<Delivery>([](const Delivery&) { throw std::runtime_error("The listener of the library failed."); });
 }
 
-} // namespace native_test
+} // namespace native_test_plugin
 
 extern "C" NATIVE_TEST_EXPORT void native_test_failing_listener(HaylenCallback* listener) {
-    *listener = native_test::FailingListener::make();
+    *listener = native_test_plugin::FailingListener::make();
 }

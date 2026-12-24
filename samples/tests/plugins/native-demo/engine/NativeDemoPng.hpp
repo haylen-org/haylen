@@ -6,7 +6,7 @@
 #include <string_view>
 #include <vector>
 
-namespace native_demo {
+namespace native_demo_plugin {
 
 // Encodes RGBA pixels as a PNG file with stored deflate blocks, which needs no compressor.
 class NativeDemoPng final {
@@ -24,4 +24,4 @@ class NativeDemoPng final {
     static void appendChunk(std::vector<std::uint8_t>& file, std::string_view type, std::span<const std::uint8_t> data);
 };
 
-} // namespace native_demo
+} // namespace native_demo_plugin

@@ -7,7 +7,7 @@
 #include <string_view>
 #include <vector>
 
-namespace native_demo {
+namespace native_demo_plugin {
 
 // The fake store and the fake account of the demo, which keep for the life of the process the transaction of each product that stays bought and the token of the account that signed in, and what the screen that shows confirms. Every method may run on any thread.
 class NativeDemoStore final {
@@ -67,4 +67,4 @@ class NativeDemoStore final {
     unsigned serial = 0;
 };
 
-} // namespace native_demo
+} // namespace native_demo_plugin

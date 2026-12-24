@@ -23,7 +23,7 @@
 #include "NativeDemoServices.hpp"
 #include "NativeDemoViews.hpp"
 
-namespace native_demo {
+namespace native_demo_plugin {
 
 // The desktop half of the engine part of Native Demo, built on the standard library and the threads of each system, which answers the methods and opens the screens of the plugin on macOS, Windows and Linux wherever no native part of the plugin in the language of the platform answers them, such as in the desktop player and in the Windows and Linux apps. It adds its handlers and openers through the contract, sends its events, pushes its video and audio streams, opens its screens over the window of the app and hears the errors that stop the app. Its handlers, their cancels, its openers and its listener run on the frame thread, and its threads, which end as the engine stops the part, only send events, answer calls and push frames and samples.
 // The desktops show the views of engine parts only inside the `nativeView` nodes of the GUIs, which `NativeDemoViews` makes on Windows and Linux, so the banner, the covering native screen and the map, which a plugin places over the app, fail with the code `unsupported`, and so do the file picker and the share sheet, which the desktop systems offer through no shared API, the camera, the microphone and the location, whose desktop APIs differ on each system, and `parameters`, which the Lua API of the plugin answers. The confirm screen, the fake store, the fake ads and the fake sign-in are windows of their own, which `NativeDemoScreen` opens over the window of the app, and the other apps open through the shell of each system.
@@ -172,4 +172,4 @@ class NativeDemoDesktop final {
     std::array<std::jthread, 4> works;
 };
 
-} // namespace native_demo
+} // namespace native_demo_plugin

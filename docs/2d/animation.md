@@ -352,7 +352,7 @@ A script names tracks and blend nodes and never runs one, since a call across th
 #include "haylen/core/Engine.hpp"
 #include "varn/dataview/DataView.h"
 
-namespace effects {
+namespace effects_plugin {
 
 class Glow final : public haylen::animation::TrackProvider {
   public:
@@ -369,9 +369,9 @@ class Glow final : public haylen::animation::TrackProvider {
     haylen::math::Vec4 aura{};
 };
 
-} // namespace effects
+} // namespace effects_plugin
 
-namespace locomotion {
+namespace locomotion_plugin {
 
 class Walk final : public haylen::animation::BlendNodeProvider {
   public:
@@ -384,7 +384,7 @@ class Walk final : public haylen::animation::BlendNodeProvider {
     }
 };
 
-} // namespace locomotion
+} // namespace locomotion_plugin
 ```
 
 ```cpp

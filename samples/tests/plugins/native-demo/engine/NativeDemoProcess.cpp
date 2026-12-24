@@ -8,10 +8,10 @@
 #include "Contract.hpp"
 
 extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_native_demo_process(const HaylenKernel*, HaylenPluginDefinition* definition) {
-    return native_demo::NativeDemoProcess::define(definition);
+    return native_demo_plugin::NativeDemoProcess::define(definition);
 }
 
-namespace native_demo {
+namespace native_demo_plugin {
 
 const NativeDemoProcess::EnginesTable NativeDemoProcess::kEnginesTable{&NativeDemoProcess::countStart, &NativeDemoProcess::getMemory};
 
@@ -55,4 +55,4 @@ NativeDemoMemory* NativeDemoProcess::getMemory(void* self) {
     return &static_cast<NativeDemoProcess*>(self)->memory;
 }
 
-} // namespace native_demo
+} // namespace native_demo_plugin

@@ -7,7 +7,7 @@
 
 #include "../engine/NativeDemoProcess.hpp"
 
-namespace native_demo {
+namespace native_demo_plugin {
 
 // Runs the process part of the plugin through its entry, as the kernel of a process starts it before its first app.
 class NativeDemoProcessTest : public testing::Test {
@@ -48,4 +48,4 @@ TEST_F(NativeDemoProcessTest, CountsFromTheFirstEngineOfEachProcess) {
     EXPECT_EQ(countStart(second), 1U);
 }
 
-} // namespace native_demo
+} // namespace native_demo_plugin

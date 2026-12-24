@@ -13,7 +13,7 @@
 
 #include "NativeDemoPicture.hpp"
 
-namespace native_demo {
+namespace native_demo_plugin {
 
 struct NativeDemoIslandWindow::Native {
     static constexpr UINT_PTR kTimer = 1;
@@ -129,4 +129,4 @@ void NativeDemoIslandWindow::focus() {
     SetFocus(native->window);
 }
 
-} // namespace native_demo
+} // namespace native_demo_plugin

@@ -8,7 +8,7 @@
 #include <haylen/net/LobbyClient.hpp>
 #include <haylen/net/LobbyProvider.hpp>
 
-namespace native_demo {
+namespace native_demo_plugin {
 
 class MemoryMatchmaker;
 
@@ -39,4 +39,4 @@ class MemoryLobby final : public haylen::net::LobbyProvider {
     haylen::core::ContractCallback callback;
 };
 
-} // namespace native_demo
+} // namespace native_demo_plugin

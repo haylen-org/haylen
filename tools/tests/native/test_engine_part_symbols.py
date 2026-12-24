@@ -53,12 +53,12 @@ class EnginePartSymbolsTest:
         assert '"lua_pushnumber"' in problems[2]
 
     def test_on_the_web_takes_the_global_symbols_of_the_namespace_of_the_plugin(self):
-        symbols = EnginePartSymbols.parse("haylen_plugin_camera_scanner T\n_ZN14camera_scanner6Reader4readEv T\n_ZN4zstd8compressEv T\n")
+        symbols = EnginePartSymbols.parse("haylen_plugin_camera_scanner T\n_ZN21camera_scanner_plugin6Reader4readEv T\n_ZN4zstd8compressEv T\n")
 
         problems = EnginePartSymbols.problems(symbols, ("haylen_plugin_camera_scanner",), namespace=EnginePartSymbols.namespace("camera-scanner"))
 
         assert len(problems) == 1
-        assert '"_ZN4zstd8compressEv" outside the C++ namespace "camera_scanner"' in problems[0]
+        assert '"_ZN4zstd8compressEv" outside the C++ namespace "camera_scanner_plugin"' in problems[0]
 
     def test_a_binary_without_the_entry_fails(self, tmp_path: Path):
         with pytest.raises(BuildError, match='does not define the entry "haylen_plugin_maps"'):

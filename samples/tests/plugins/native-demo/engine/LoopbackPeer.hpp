@@ -8,7 +8,7 @@
 #include <haylen/contract/HaylenContract.h>
 #include <haylen/contract/c/HaylenNet.h>
 
-namespace native_demo {
+namespace native_demo_plugin {
 
 class LoopbackTransport;
 
@@ -79,4 +79,4 @@ class LoopbackPeer final {
     std::vector<Arrival> reading;
 };
 
-} // namespace native_demo
+} // namespace native_demo_plugin

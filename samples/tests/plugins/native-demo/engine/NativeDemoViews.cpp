@@ -7,7 +7,7 @@
 #include "Contract.hpp"
 #include "NativeDemoIslandView.hpp"
 
-namespace native_demo {
+namespace native_demo_plugin {
 
 const HaylenPlatformNativeViewMakerTable NativeDemoViews::kIslandTable{&NativeDemoViews::makeIsland};
 const HaylenPlatformNativeViewMakerTable NativeDemoViews::kPageTable{&NativeDemoViews::makePage};
@@ -33,4 +33,4 @@ HaylenResult NativeDemoViews::makePage(void*, const HaylenPlatformNativeViewMake
     return Contract::fail(error, HAYLEN_RESULT_UNSUPPORTED, "The systems of the desktops hold no web view that a plugin places in the window of an app without a library of its own, so the page of Native Demo shows only on Apple platforms, Android and the web.");
 }
 
-} // namespace native_demo
+} // namespace native_demo_plugin

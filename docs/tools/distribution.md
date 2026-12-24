@@ -1045,7 +1045,7 @@ Every binary joins an app whose other libraries the plugin never sees, so the co
 | --- | --- |
 | Apple platforms | `ld -r` joins the objects of each architecture into one object that exports the entry alone, and `lipo` joins the architectures of the slice into one static library. |
 | Android and Linux | `ld.lld -r` of the toolchain joins the objects into one, and `llvm-objcopy` makes every symbol but the entry local. |
-| The web | A static library whose global symbols besides the entry all lie in the C++ namespace of the plugin, its id with underscores, such as `camera_scanner`, since no tool makes a symbol of a WebAssembly object local. Next to it, a side module of the same sources compiled as position-independent code, `libhaylen-plugin-<id>.so`, which exports the entry alone and imports only the functions of the C and C++ libraries that the dynamic runtime of the web SDK exports, which the command checks against the list of the SDK. |
+| The web | A static library whose global symbols besides the entry all lie in the C++ namespace of the plugin, its id with underscores and the ending `_plugin`, such as `camera_scanner_plugin`, since no tool makes a symbol of a WebAssembly object local. Next to it, a side module of the same sources compiled as position-independent code, `libhaylen-plugin-<id>.so`, which exports the entry alone and imports only the functions of the C and C++ libraries that the dynamic runtime of the web SDK exports, which the command checks against the list of the SDK. |
 | Windows and the player | A shared library that exports the entry alone, with the import library of a DLL, since the objects of Windows keep no local form of a global symbol. |
 
 ## The notices of an app

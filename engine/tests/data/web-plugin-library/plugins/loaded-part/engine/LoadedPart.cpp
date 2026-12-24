@@ -8,10 +8,10 @@
 #include <nlohmann/json.hpp>
 
 extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_loaded_part(const HaylenKernel*, HaylenPluginDefinition* definition) {
-    return loaded_part::LoadedPart::define(definition);
+    return loaded_part_plugin::LoadedPart::define(definition);
 }
 
-namespace loaded_part {
+namespace loaded_part_plugin {
 
 const HaylenPlatformBridgeHandlerTable LoadedPart::kHandlerTable{&LoadedPart::call, &LoadedPart::cancel};
 
@@ -103,4 +103,4 @@ HaylenResult LoadedPart::call(void* self, const HaylenPlatformNativeCallsCall* c
 // The call is answered before a cancel of the app reaches it.
 void LoadedPart::cancel(void*, std::uint64_t) {}
 
-} // namespace loaded_part
+} // namespace loaded_part_plugin

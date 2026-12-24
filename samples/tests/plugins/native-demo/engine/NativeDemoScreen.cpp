@@ -22,7 +22,7 @@
 #include <thread>
 #endif
 
-namespace native_demo {
+namespace native_demo_plugin {
 
 #if defined(_WIN32)
 
@@ -278,4 +278,4 @@ NativeDemoScreen::NativeDemoScreen() : showing(std::make_unique<Showing>()) {}
 
 NativeDemoScreen::~NativeDemoScreen() = default;
 
-} // namespace native_demo
+} // namespace native_demo_plugin

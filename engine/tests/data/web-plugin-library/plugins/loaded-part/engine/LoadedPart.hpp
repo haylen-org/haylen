@@ -11,7 +11,7 @@
 // The entry of the plugin, which the player finds in the side module by its C name.
 extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_loaded_part(const HaylenKernel* kernel, HaylenPluginDefinition* definition);
 
-namespace loaded_part {
+namespace loaded_part_plugin {
 
 // Counts the updates of its engine and answers `loaded-part.double` with twice the number that it receives and the count.
 class LoadedPart final {
@@ -40,4 +40,4 @@ class LoadedPart final {
     std::uint64_t frames = 0;
 };
 
-} // namespace loaded_part
+} // namespace loaded_part_plugin

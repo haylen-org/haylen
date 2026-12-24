@@ -10,10 +10,10 @@
 #include <utility>
 
 extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_{{SYMBOL}}(const HaylenKernel*, HaylenPluginDefinition* definition) {
-    return {{SYMBOL}}::{{NAME}}Engine::define(definition);
+    return {{SYMBOL}}_plugin::{{NAME}}Engine::define(definition);
 }
 
-namespace {{SYMBOL}} {
+namespace {{SYMBOL}}_plugin {
 
 const HaylenPlatformBridgeHandlerTable {{NAME}}Engine::kHandlerTable{&{{NAME}}Engine::call, &{{NAME}}Engine::cancel};
 
@@ -164,4 +164,4 @@ HaylenResult {{NAME}}Engine::resolve(std::uint64_t call, bool ok, std::string_vi
     return static_cast<const HaylenPlatformNativeRepliesTable*>(replies.table)->resolve(replies.self, &reply, error);
 }
 
-} // namespace {{SYMBOL}}
+} // namespace {{SYMBOL}}_plugin

@@ -242,7 +242,7 @@ A plugin of any language adds its interceptor by name to the registry `haylen.ne
 #include "haylen/net/HttpInterceptorProvider.hpp"
 #include "haylen/net/HttpInterceptorsClient.hpp"
 
-namespace game_services {
+namespace game_services_plugin {
 
 class SignIn final : public haylen::net::HttpInterceptorProvider {
   public:
@@ -265,7 +265,7 @@ class SignIn final : public haylen::net::HttpInterceptorProvider {
     haylen::net::HttpClient http;
 };
 
-} // namespace game_services
+} // namespace game_services_plugin
 ```
 
 The engine part adds it once it starts, with an owner whose end takes it out:

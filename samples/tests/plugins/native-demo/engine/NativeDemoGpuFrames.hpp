@@ -10,7 +10,7 @@
 #include <haylen/contract/HaylenContract.h>
 #include <haylen/contract/c/HaylenPlatform.h>
 
-namespace native_demo {
+namespace native_demo_plugin {
 
 // The buffers of the platform that the video of the desktops fills with the pixels of the picture and pushes without a copy where the graphics API of the app samples them: shared textures of Direct3D 11 with a shared fence on Windows, linear DMA-BUFs of GBM on Linux and pixel buffers over IOSurfaces on macOS, made on the GPU that the native handles of the app name. A buffer takes a new frame only once the engine let go of it, and the buffers live until the engine let go of the last one.
 class NativeDemoGpuFrames final {
@@ -52,4 +52,4 @@ class NativeDemoGpuFrames final {
     std::shared_ptr<Pool> pool;
 };
 
-} // namespace native_demo
+} // namespace native_demo_plugin

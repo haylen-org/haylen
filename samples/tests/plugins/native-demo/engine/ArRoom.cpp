@@ -4,7 +4,7 @@
 #include <cmath>
 #include <limits>
 
-namespace native_demo {
+namespace native_demo_plugin {
 
 // The walls hold every ray from the inside, along the axis that the ray leaves the room through first, while the sideboard stands in front of them.
 ArRoom::Hit ArRoom::cast(HaylenVec3 origin, HaylenVec3 direction) noexcept {
@@ -160,4 +160,4 @@ float ArRoom::tint(std::int32_t index) noexcept {
     return 0.86F + 0.22F * static_cast<float>(bits & 0xFFFFU) / 65535.0F;
 }
 
-} // namespace native_demo
+} // namespace native_demo_plugin

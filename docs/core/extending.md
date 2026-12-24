@@ -205,7 +205,7 @@ The engine part fills a definition with the services it needs and the stages it 
 
 extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_wind(const HaylenKernel* kernel, HaylenPluginDefinition* definition);
 
-namespace wind {
+namespace wind_plugin {
 
 // The engine part of the wind plugin, which blows gusts over the scenes of both dimensions.
 class WindEngine final {
@@ -238,7 +238,7 @@ class WindEngine final {
     float level = 0.0F;
 };
 
-} // namespace wind
+} // namespace wind_plugin
 ```
 
 ```cpp
@@ -261,10 +261,10 @@ class WindEngine final {
 #include "haylen/platform/NativeRepliesClient.hpp"
 
 extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_wind(const HaylenKernel*, HaylenPluginDefinition* definition) {
-    return wind::WindEngine::define(definition);
+    return wind_plugin::WindEngine::define(definition);
 }
 
-namespace wind {
+namespace wind_plugin {
 
 using haylen::core::ContractGuard;
 using haylen::core::ContractValues;
@@ -373,7 +373,7 @@ void WindEngine::drawGauge() {
     screen.draw(gauge);
 }
 
-} // namespace wind
+} // namespace wind_plugin
 ```
 
 Five things in it hold for every engine part:

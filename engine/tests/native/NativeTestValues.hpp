@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <span>
 
-namespace native_test {
+namespace native_test_plugin {
 
 // The functions of the test library that take and return plain values, structs, buffers, text and callbacks, which Lua calls through `ffi` with the C types that the tests declare.
 class NativeTestValues final {
@@ -48,4 +48,4 @@ class NativeTestValues final {
     static void report(Reporter reporter, std::int32_t value);
 };
 
-} // namespace native_test
+} // namespace native_test_plugin

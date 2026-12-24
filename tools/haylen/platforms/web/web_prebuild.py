@@ -18,7 +18,7 @@ from haylen.toolchains.emscripten import Emscripten
 
 
 class WebPrebuild:
-    """Builds the engine part of a plugin for the web twice. The static archive of WebAssembly objects is what the runtime of a built app links in. No tool makes a symbol of a WebAssembly object local, so every global symbol that the archive defines besides the entry lies in the C++ namespace of the plugin, its id with underscores, which the build checks with the `llvm-nm` of Emscripten. The side module, which the dynamic runtime of the web SDK loads in a web editor, compiles the same sources as position-independent code and exports the entry alone, and it imports only what the dynamic runtime of the SDK exports, so its build needs the slice of the dynamic runtime in the SDK and stops without it."""
+    """Builds the engine part of a plugin for the web twice. The static archive of WebAssembly objects is what the runtime of a built app links in. No tool makes a symbol of a WebAssembly object local, so every global symbol that the archive defines besides the entry lies in the C++ namespace of the plugin, its id with underscores and the ending `_plugin`, which the build checks with the `llvm-nm` of Emscripten. The side module, which the dynamic runtime of the web SDK loads in a web editor, compiles the same sources as position-independent code and exports the entry alone, and it imports only what the dynamic runtime of the SDK exports, so its build needs the slice of the dynamic runtime in the SDK and stops without it."""
 
     # The settings of the link of a side module, which match the exceptions, the `longjmp` and the optimization of the runtime that loads it.
     SIDE_MODULE = ("-sSIDE_MODULE=2", "-O2", "-fwasm-exceptions", "-sSUPPORT_LONGJMP=wasm")

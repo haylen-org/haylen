@@ -14,7 +14,7 @@
 
 #include "../engine/{{NAME}}Engine.hpp"
 
-namespace {{SYMBOL}} {
+namespace {{SYMBOL}}_plugin {
 
 // Runs the engine part of the plugin through its entry with the fakes of the services that it requires, as an engine without a native part of the plugin in the language of its platform runs it, such as the desktop player.
 class {{NAME}}EngineTest : public testing::Test {
@@ -75,4 +75,4 @@ TEST_F({{NAME}}EngineTest, WritesToTheLogInTheFirstFrame) {
     EXPECT_EQ(lines, (std::vector<std::string>{"The engine part of {{TITLE}} updated the first frame of the engine."}));
 }
 
-} // namespace {{SYMBOL}}
+} // namespace {{SYMBOL}}_plugin

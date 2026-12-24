@@ -14,7 +14,7 @@
 
 #include "MemoryLobby.hpp"
 
-namespace native_demo {
+namespace native_demo_plugin {
 
 // The matchmaker "native-demo.Lobbies", whose lobbies live in the memory of the app, as a plugin brings the lobbies of a store or of a cloud service. Each lobby has the ID "lobby-<n>" and the invite code "DEMO<n>", and its members are "member-<n>" with the name "Player <n>" in the order they arrived. It reports everything at once, inside the call that causes it.
 class MemoryMatchmaker final : public haylen::net::MatchmakerProvider {
@@ -51,4 +51,4 @@ class MemoryMatchmaker final : public haylen::net::MatchmakerProvider {
     std::uint32_t nextMember = 1;
 };
 
-} // namespace native_demo
+} // namespace native_demo_plugin

@@ -13,7 +13,7 @@
 // The entry of the plugin, which the generated project of the app lists, the players find in the library by its C name and the tests of the plugin run.
 extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_{{SYMBOL}}(const HaylenKernel* kernel, HaylenPluginDefinition* definition);
 
-namespace {{SYMBOL}} {
+namespace {{SYMBOL}}_plugin {
 
 // The engine part of the {{TITLE}} plugin, one object for each engine that runs it, which joins the engine through the plugin contract alone, so it ships as source or as the prebuilt binaries of "haylen plugin package". It answers `{{ID}}.echo` wherever no native part of the plugin in the language of the platform answers it, such as in the desktop player and in the Windows and Linux apps, hooks the update stage of the frame and writes to the log of the engine once the first frame of each engine updated.
 class {{NAME}}Engine final {
@@ -49,4 +49,4 @@ class {{NAME}}Engine final {
     std::uint64_t frames = 0;
 };
 
-} // namespace {{SYMBOL}}
+} // namespace {{SYMBOL}}_plugin

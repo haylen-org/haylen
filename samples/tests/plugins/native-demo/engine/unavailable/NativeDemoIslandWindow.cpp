@@ -2,7 +2,7 @@
 
 #include <stdexcept>
 
-namespace native_demo {
+namespace native_demo_plugin {
 
 // The platform of these systems shows the views of engine parts only in the stream mode, so it never asks for the window.
 struct NativeDemoIslandWindow::Native {};
@@ -21,4 +21,4 @@ void NativeDemoIslandWindow::setRunning(bool) {}
 
 void NativeDemoIslandWindow::focus() {}
 
-} // namespace native_demo
+} // namespace native_demo_plugin

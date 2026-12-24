@@ -1,6 +1,6 @@
 #include "NativeDemoDesktop.hpp"
 
-namespace native_demo {
+namespace native_demo_plugin {
 
 NativeDemoDesktop::NativeDemoDesktop(NativeDemoServices& contract) : services(contract) {}
 
@@ -11,4 +11,4 @@ HaylenResult NativeDemoDesktop::start(NativeDemoMemory&, HaylenError*) {
 
 void NativeDemoDesktop::stop() {}
 
-} // namespace native_demo
+} // namespace native_demo_plugin

@@ -7,7 +7,7 @@
 #include "Contract.hpp"
 #include "LoopbackTransport.hpp"
 
-namespace native_demo {
+namespace native_demo_plugin {
 
 const HaylenNetPeerTable LoopbackPeer::kTable{&LoopbackPeer::getLocalPlayer, &LoopbackPeer::getPeerRole, &LoopbackPeer::getMaxMessageSize, &LoopbackPeer::send, &LoopbackPeer::receive, &LoopbackPeer::getStats, &LoopbackPeer::disconnect, &LoopbackPeer::release};
 
@@ -118,4 +118,4 @@ HaylenResult LoopbackPeer::disconnectFrom(std::uint32_t other, HaylenError* erro
     return HAYLEN_RESULT_OK;
 }
 
-} // namespace native_demo
+} // namespace native_demo_plugin
