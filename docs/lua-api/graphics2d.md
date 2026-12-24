@@ -4661,6 +4661,7 @@ scene.push({
 | `lineSpacing` | number | `1.2` | The distance between lines as a multiple of their height. |
 | `lineHeight` | string | `'natural'` | How tall the lines are, `'natural'` or `'uniform'`, like the text style option. |
 | `direction` | string | `'auto'` | The direction of paragraphs without a `[p dir]` of their own: `'auto'` takes the direction of the first strong letter of each paragraph, and `'leftToRight'` and `'rightToLeft'` force it. |
+| `tableDirection` | string | `'auto'` | The direction that tables lay their columns in where neither a `[p dir]` around them nor `direction` names one: `'auto'` takes the direction of the first paragraph of the table, and `'leftToRight'` and `'rightToLeft'` force it. |
 | `language` | string | `''` | The BCP 47 language tag that the text is shaped for, such as `'ar'` or `'hi'`. |
 | `scale` | number | `1` | Multiplies every size of the markup and the options. |
 | `revealSpeed` | number | `0` | The characters per second that the typewriter reveal shows as `text:update` advances. 0 shows everything at once. |
@@ -4789,6 +4790,7 @@ print(table.concat(graphics2d.textEffectNames(), ', '))
 | `color` | Color | read and write | The color of text without a `[color]` tag. |
 | `align` | string | read and write | The alignment of paragraphs without their own, like the `align` option. |
 | `direction` | string | read and write | The direction of paragraphs without a `[p dir]` of their own, like the `direction` option. |
+| `tableDirection` | string | read and write | The direction that tables lay their columns in, like the `tableDirection` option. |
 | `language` | string | read and write | The BCP 47 language tag the text is shaped for. |
 | `lineSpacing` | number | read and write | The distance between lines as a multiple of their height. |
 | `lineHeight` | string | read and write | How tall the lines are, like the `lineHeight` option. |

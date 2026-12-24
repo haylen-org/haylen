@@ -552,6 +552,23 @@ TEST_F(RichTextLayoutTest, IndentsTablesWithTheirBlock) {
     EXPECT_GT(glyphOf(indented.getLayout(), U'x').position.x, glyphOf(plain.getLayout(), U'x').position.x);
 }
 
+// A marker stands right before the start of the text of its item on whichever side the text aligns, and the table of an interface that reads from right to left starts at the right whatever its words.
+TEST_F(RichTextLayoutTest, KeepsMarkersAndColumnsWithTheSideTheTextAlignsTo) {
+    const std::string list = "[ul]one\nmore words[/ul]";
+    RichText left = make(list, {.size = 20.0F, .maxWidth = 400.0F});
+    const float gap = glyphOf(left.getLayout(), U'o').position.x - glyphOf(left.getLayout(), U'•').position.x;
+    for (const Alignment align : {Alignment::Center, Alignment::Right}) {
+        RichText moved = make(list, {.size = 20.0F, .maxWidth = 400.0F, .align = align});
+        const Layout& laid = moved.getLayout();
+        EXPECT_GT(glyphOf(laid, U'•').position.x, 100.0F);
+        EXPECT_NEAR(glyphOf(laid, U'o').position.x - glyphOf(laid, U'•').position.x, gap, 0.5F);
+    }
+
+    RichText table = make("[table=2][cell]a[/cell][cell]b[/cell][/table]", {.size = 20.0F, .maxWidth = 400.0F, .tableDirection = Direction::RightToLeft});
+    EXPECT_GT(glyphOf(table.getLayout(), U'a').position.x, glyphOf(table.getLayout(), U'b').position.x);
+    EXPECT_GT(glyphOf(table.getLayout(), U'b').position.x, 300.0F);
+}
+
 TEST_F(RichTextLayoutTest, RevealsLikeATypewriter) {
     RichText typed = make("ab[pause=1]cd [speed=2]ef[/speed]", {.revealSpeed = 10.0F});
     EXPECT_EQ(typed.getVisibleCharacters(), 0U);

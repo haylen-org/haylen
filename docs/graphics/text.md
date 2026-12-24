@@ -391,7 +391,7 @@ Alignment names the sides of a paragraph by its direction:
 - The alignments `'left'`, `'center'` and `'right'` name fixed sides.
 - The alignment `'fill'` stretches every wrapped line to both edges and leaves the last line at its start.
 
-In rich text, `[p dir=rightToLeft]` sets the direction of a block and `[p align=end]` its alignment. The indent, the list markers and the drop cap stand on the side where the paragraph starts. A table reads in the direction of its first paragraph, so its first column stands at the right of a right-to-left table. Backgrounds, underlines, strikes and link areas cover the shaped text after it is ordered. They split where the direction changes and grow with the reveal from the side where their text starts.
+In rich text, `[p dir=rightToLeft]` sets the direction of a block and `[p align=end]` its alignment. The indent and the drop cap stand on the side where the paragraph starts, and a list marker stands right before the start of its text, wherever the text aligns. A table reads in the direction of its first paragraph, so its first column stands at the right of a right-to-left table, unless the option `tableDirection` names another one, as the `richText` of the UI does with the direction of its node. Backgrounds, underlines, strikes and link areas cover the shaped text after it is ordered. They split where the direction changes and grow with the reveal from the side where their text starts.
 
 ```lua
 local assets = require('haylen.assets')

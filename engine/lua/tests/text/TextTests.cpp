@@ -340,8 +340,8 @@ TEST_F(TextTest, ChangesRichTextOptionsAsProperties) {
     // The markup and the options that the text has already change nothing, so an app that writes them in every frame never holds the reveal at its start.
     EXPECT_EQ(lua("story.markup = 'ab' story.color = story.color story.bold = story.bold story.family = story.family story.revealSpeed = 10 return story.visibleCharacters"), "1");
 
-    fixture.runLua("story.color = '#FFFF0000' story.bold = true story.italic = true story.align = 'center' story.direction = 'rightToLeft' story.language = 'he' story.lineSpacing = 2 story.underlineLinks = false");
-    EXPECT_EQ(lua("return story.color:toHex() .. ' ' .. tostring(story.bold) .. ' ' .. tostring(story.italic) .. ' ' .. story.align .. ' ' .. story.direction .. ' ' .. story.language .. ' ' .. story.lineSpacing .. ' ' .. tostring(story.underlineLinks) .. ' ' .. story.revealSpeed"), "#FFFF0000 true true center rightToLeft he 2.0 false 10.0");
+    fixture.runLua("story.color = '#FFFF0000' story.bold = true story.italic = true story.align = 'center' story.direction = 'rightToLeft' story.tableDirection = 'leftToRight' story.language = 'he' story.lineSpacing = 2 story.underlineLinks = false");
+    EXPECT_EQ(lua("return story.color:toHex() .. ' ' .. tostring(story.bold) .. ' ' .. tostring(story.italic) .. ' ' .. story.align .. ' ' .. story.direction .. ' ' .. story.tableDirection .. ' ' .. story.language .. ' ' .. story.lineSpacing .. ' ' .. tostring(story.underlineLinks) .. ' ' .. story.revealSpeed"), "#FFFF0000 true true center rightToLeft leftToRight he 2.0 false 10.0");
 
     // Changing an option lays the text out again and leaves its reveal where it stands.
     EXPECT_EQ(lua("local glyph = story:frame().glyphs[1] return story.visibleCharacters .. ' ' .. tostring(glyph.syntheticBold) .. ' ' .. glyph.color:toHex()"), "1 true #FFFF0000");

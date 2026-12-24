@@ -994,7 +994,7 @@ void LayoutBuilder::measureRule(const RichTextDocument::Paragraph& paragraph, Bl
     block.height = paragraph.ruleThickness * options.scale + margin * 2.0F;
 }
 
-// Columns take the width their content wants. When the table would be wider than the text, each column gives up room in proportion to how far it can shrink before its widest word no longer fits. A table reads in the direction of its first paragraph unless it has its own, so its first column stands at the right of a right-to-left table.
+// Columns take the width their content wants. When the table would be wider than the text, each column gives up room in proportion to how far it can shrink before its widest word no longer fits. A table reads in its own direction, or else in the one that the options give tables, or else in that of its first paragraph, so its first column stands at the right of a right-to-left table.
 void LayoutBuilder::measureTable(const RichTextDocument::Paragraph& paragraph, float width, Block& block) {
     const RichTextDocument::Table& table = document.tables[paragraph.table];
     const std::size_t columns = table.columns;
@@ -1020,7 +1020,8 @@ void LayoutBuilder::measureTable(const RichTextDocument::Paragraph& paragraph, f
     const float available = width > 0.0F ? width - indent : 0.0F;
     const float naturalSum = std::accumulate(natural.begin(), natural.end(), 0.0F);
     const float minimumSum = std::accumulate(minimum.begin(), minimum.end(), 0.0F);
-    const Direction direction = getDirection(paragraph);
+    const Direction own = getDirection(paragraph);
+    const Direction direction = own == Direction::Auto ? options.tableDirection : own;
     TableBlock laid{.columns = natural, .rows = std::vector<float>((table.cells.size() + columns - 1) / columns, 0.0F), .rightToLeft = direction == Direction::Auto ? firstRightToLeft.value_or(false) : direction == Direction::RightToLeft};
     if (available > 0.0F && naturalSum > available) {
         const float share = minimumSum < available ? (available - minimumSum) / (naturalSum - minimumSum) : 0.0F;
@@ -1205,7 +1206,7 @@ void LayoutBuilder::emitParagraph(const Block& block, math::Vec2 origin, float w
         const float contentLeft = left + (rightToLeft ? 0.0F : line.shift) + alignOffset(resolved, lineRoom, line.width);
         float x = rightToLeft ? contentLeft - trailing : contentLeft;
 
-        // A list marker stands a small gap before the start of the first line, and shows with the first character of its item.
+        // A list marker stands a small gap before the start of the text of the first line, wherever the line aligns, and shows with the first character of its item.
         if (lineIndex == 0 && !flow.marker.empty()) {
             float markerWidth = 0.0F;
             for (const Piece& piece : flow.marker) {
@@ -1213,7 +1214,8 @@ void LayoutBuilder::emitParagraph(const Block& block, math::Vec2 origin, float w
             }
 
             const float gap = options.size * options.scale * kMarkerGapEms;
-            float markerX = rightToLeft ? left + room + gap : left - markerWidth - gap;
+            const float shown = resolved == Alignment::Fill ? lineRoom : line.width;
+            float markerX = rightToLeft ? contentLeft + shown + line.shift + gap : contentLeft - line.shift - markerWidth - gap;
             for (const std::size_t index : flow.markerOrder) {
                 emitPiece(flow, paragraph.marker, flow.marker[index], {markerX, baseline}, lineTop, lineHeight, firstCharacter);
                 markerX += flow.marker[index].advance;
