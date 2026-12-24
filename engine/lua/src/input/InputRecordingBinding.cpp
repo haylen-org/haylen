@@ -4,7 +4,6 @@
 #include <lua.hpp>
 #include <optional>
 
-#include <cmath>
 #include <cstdint>
 #include <format>
 #include <limits>
@@ -48,21 +47,12 @@ int InputRecordingBinding::newRecorder(lua_State* L) {
     return 1;
 }
 
-// Reads the bytes of `recording:bytes()`, which must come from this app at its fixed rate, since a replay at another rate takes other steps.
+// Reads the bytes of `recording:bytes()`, which must come from this app at its fixed rate.
 int InputRecordingBinding::loadRecording(lua_State* L) {
     const std::string_view text = lua::Stack::read<std::string_view>(L, 1);
     auto recording = std::make_shared<haylen::input::Recording>(haylen::input::Recording::fromBytes(std::as_bytes(std::span(text.data(), text.size()))));
     const haylen::core::AppConfig& config = lua::Runtime::getEngine(L).getConfig();
-    const haylen::input::Recording::Header& header = recording->getHeader();
-    if (header.identifier != config.identifier) {
-        throw std::runtime_error("The recording belongs to another app.");
-    }
-
-    if (std::fabs(header.fixedRate - config.fixedRate) > 1e-9) {
-        const std::string message = std::format("The recording was made at {} fixed steps a second, and the app runs at {}.", header.fixedRate, config.fixedRate);
-        throw std::runtime_error(message);
-    }
-
+    recording->checkApp(config.identifier, config.fixedRate);
     lua::Userdata::emplace<haylen::input::Recording>(L, std::move(recording));
     return 1;
 }

@@ -1309,6 +1309,35 @@ scene.push({
 })
 ```
 
+### Recordings of plugins
+
+The engine part of a plugin records and replays the same way, such as a plugin that uploads the replay of a match. The service `haylen.input.Recordings` makes a recording, takes the buttons of each player on each step and turns it into bytes and back. The service `haylen.input.Playbacks` plays a recording step by step, and `play` of `haylen.input.ActionMaps` plays one of its players into an [action map](#action-maps-from-plugins). Players count from 1, and the bytes are the same that scripts read and write, so a script replays what a plugin recorded.
+
+This function of C records one fixed step. The plugin calls it in its hook of the stage `haylen.stage.fixedUpdate`.
+
+```c
+#include <string.h>
+
+#include "haylen/contract/c/HaylenInput.h"
+
+// Records the actions "left", "right" and "jump" of the default map, in the order of the buttons of the recording.
+static HaylenResult recordStep(HaylenObject actions, HaylenObject recordings, HaylenHandle recording, HaylenError* error) {
+    static const HaylenString names[3] = {{"left", 4}, {"right", 5}, {"jump", 4}};
+    const HaylenInputActionMapsTable* maps = (const HaylenInputActionMapsTable*)actions.table;
+    const HaylenInputRecordingsTable* recorder = (const HaylenInputRecordingsTable*)recordings.table;
+    HaylenInputRecordingsStep step;
+    uint32_t buttons = 0;
+    memset(&step, 0, sizeof step);
+    step.header.type = HAYLEN_INPUT_RECORDINGS_STEP_TYPE;
+    HaylenResult result = maps->readStepButtons(actions.self, 0, names, 3, &buttons, error);
+    if (result == HAYLEN_RESULT_OK) {
+        result = recorder->write(recordings.self, recording, 1, buttons, error);
+    }
+
+    return result == HAYLEN_RESULT_OK ? recorder->advance(recordings.self, recording, &step, error) : result;
+}
+```
+
 ## The Haylen Island actions
 
 The sample Haylen Island defines five actions in `samples/games/tiny-island/content/input/actions.json`, and loads them in `source/main.lua` before the first scene.
@@ -1376,7 +1405,7 @@ C++ code reaches the same input through these classes. The plugin `haylen.input`
 - The class `haylen::input::Input` of `haylen/input/Input.hpp`, which `engine.getService<haylen::input::Input>()` returns, holds the state of the devices. Its `getTouches()` holds the fingers of the app and `getControlTouches()` the fingers that landed on a touch control. The UI plugin hands it the areas of the touch controls of every frame it draws with `setControlAreas`, and a component of a plugin that draws a touch control of its own marks its area with `Context::addTouchControl`, as the built-in ones do.
 - The class `haylen::input::ActionMap` of `haylen/input/ActionMap.hpp`, whose default map `getDefault()` of `ActionMaps` returns, loads the same JSON documents. It also defines and removes actions one by one in code, with `ActionMap::Action`, `ActionMap::Binding` and `ActionMap::Trigger`, and its contexts with `setContext` and `removeContext`, which take an `ActionMap::Context`. Its `on(event, listener, owner)` calls the listener with an `ActionMap::Edge` for each action that goes down or up, until the `core::Lifetime` ends.
 - The class `haylen::input::ActionMaps` of `haylen/input/ActionMaps.hpp`, which `engine.getService<haylen::input::ActionMaps>()` returns, holds every map. The UI plugin hands the keys and buttons it captures to every map through it. Its method `create(devices)` makes the map of a player with its `ActionMap::Devices`.
-- The sequences of an `ActionMap` read its `setDirections`, `setFacing` and `setFrozen`, and its `play(playback, player)` plays a player of an `input::Playback` of `haylen/input/Playback.hpp` into the map.
+- The sequences of an `ActionMap` read its `setDirections`, `setFacing` and `setFrozen`, and its `play(playback, player)` plays a player of an `input::Playback` of `haylen/input/Playback.hpp` into the map. The method `checkApp` of `input::Recording` refuses a recording of another app or of another fixed rate.
 - The service `haylen::input::VirtualInput` holds what touch controls write, and the service `haylen::input::GestureRecognizer` recognizes the gestures.
 - The class `haylen::input::Users` of `haylen/input/Users.hpp`, which `getUsers()` of `ActionMaps` returns, pairs the users with their devices. Its `add` takes an action map that `ActionMaps::create` made, whose devices are the pairing of the user, with the owner of the user. A plugin reaches the map of a user with `fromUser` of `haylen.input.ActionMaps`. Plugins of every language reach the users through `haylen.input.Users` of the contract, whose events `UserDeviceLost` and `UserDeviceRegained` reach the bus.
 - The class `haylen::input::Gamepads` of `haylen/input/Gamepads.hpp`, which `engine.getService<haylen::input::Gamepads>()` returns, places the gamepads of the platform and the virtual gamepads at the indices of the app and runs their rumbles with `rumble(index, low, high, seconds)`. The service `haylen.input.VirtualGamepads` of the contract, whose client is `haylen::input::VirtualGamepadsClient` of `haylen/input/VirtualGamepadsClient.hpp`, adds virtual gamepads through it.

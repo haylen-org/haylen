@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <bit>
 #include <cmath>
+#include <format>
 #include <limits>
 #include <stdexcept>
 #include <string>
@@ -35,6 +36,16 @@ void Recording::validate(const Header& header) {
 
     if (!std::isfinite(header.fixedRate) || header.fixedRate <= 0.0) {
         throw std::invalid_argument("The fixed rate of an input recording must be positive.");
+    }
+}
+
+void Recording::checkApp(std::string_view identifier, double fixedRate) const {
+    if (header.identifier != identifier) {
+        throw std::invalid_argument("The recording belongs to another app.");
+    }
+
+    if (std::fabs(header.fixedRate - fixedRate) > 1e-9) {
+        throw std::invalid_argument(std::format("The recording was made at {} fixed steps a second, and the app runs at {}.", header.fixedRate, fixedRate));
     }
 }
 

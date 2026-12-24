@@ -1,6 +1,6 @@
 {
   "context": "input",
-  "documentation": "The input of the player, which the built-in plugin `haylen.input` provides: the devices that plugins add, such as a wheel, a pedal, a pen or a controller of a port, each with the controls that the paths of the input name, such as `<wheel>/steer`, and the filters that take input before the UI and the app read it, the recognizers of gestures, the sets of the glyphs of the controls, and the users of a local multiplayer app with the devices that each one holds.",
+  "documentation": "The input of the player, which the built-in plugin `haylen.input` provides: the devices that plugins add, such as a wheel, a pedal, a pen or a controller of a port, each with the controls that the paths of the input name, such as `<wheel>/steer`, and the filters that take input before the UI and the app read it, the recognizers of gestures, the sets of the glyphs of the controls, the action maps with the recordings of their steps, and the users of a local multiplayer app with the devices that each one holds.",
   "luaModules": [
     "haylen.input"
   ],
@@ -1650,6 +1650,47 @@
           }
         },
         {
+          "name": "play",
+          "documentation": "Plays the masks of a player of a playback of `haylen.input.Playbacks` into a map in place of the bindings of the actions that the recording names, which press in the fixed steps alone. It fails with `invalid` for a player that the recording does not have and with `stale` for a playback that was released.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "map",
+              "type": "handle<ActionMap>",
+              "documentation": "The map, or 0 for the default map of the app."
+            },
+            {
+              "name": "playback",
+              "type": "handle<InputPlayback>",
+              "documentation": "The playback."
+            },
+            {
+              "name": "player",
+              "type": "u32",
+              "documentation": "The player, from 1."
+            }
+          ]
+        },
+        {
+          "name": "stop",
+          "documentation": "Stops the playback of a map, whose bindings read the devices again. A map that plays nothing changes nothing.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "map",
+              "type": "handle<ActionMap>",
+              "documentation": "The map, or 0 for the default map of the app."
+            }
+          ]
+        },
+        {
           "name": "listen",
           "documentation": "Calls a listener for every action of a map that goes down or up, until the map is gone or the owner ends. The listeners run in the stage `haylen.stage.input` once every map updated, so a listener may change this map and any other. An action whose context turns off, or that is let go as the app loses the focus, tells its release in the next update.",
           "thread": "frame",
@@ -1678,6 +1719,440 @@
               "name": "owner",
               "type": "owner",
               "documentation": "The owner of the listener, or 0 for the life of the map."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Recordings",
+      "kind": "singleton",
+      "documentation": "The input of a run on every fixed step, which plugins record and bring back, such as the replays of a match: one number for each player on each step, whose bit `n` is the button `n` of the recording, with data of the app and an optional hash of its state on each step that tells where a replay goes another way. The function `readStepButtons` of `haylen.input.ActionMaps` reads such a number from a map, and `haylen.input.Playbacks` hands the steps back.",
+      "lua": {"module": "haylen.input"},
+      "structs": [
+        {
+          "name": "Options",
+          "documentation": "What a new recording keeps.",
+          "fields": [
+            {
+              "name": "buttons",
+              "type": "list<string>",
+              "documentation": "The names of the buttons, up to 32, whose order gives each one its bit."
+            },
+            {
+              "name": "players",
+              "type": "u32",
+              "documentation": "How many players it records, from 1 to 16."
+            },
+            {
+              "name": "data",
+              "type": "string",
+              "documentation": "Any bytes of the app, such as the states of its random generators, or an empty text."
+            }
+          ]
+        },
+        {
+          "name": "Step",
+          "documentation": "What closes a step.",
+          "fields": [
+            {
+              "name": "hashed",
+              "type": "bool",
+              "documentation": "Whether the step keeps a hash."
+            },
+            {
+              "name": "hash",
+              "type": "u32",
+              "documentation": "The hash of the state of the app after the step, and 0 without one."
+            }
+          ]
+        },
+        {
+          "name": "Description",
+          "documentation": "What a recording holds.",
+          "fields": [
+            {
+              "name": "players",
+              "type": "u32",
+              "documentation": "How many players it records."
+            },
+            {
+              "name": "buttons",
+              "type": "u32",
+              "documentation": "How many buttons each player has."
+            },
+            {
+              "name": "steps",
+              "type": "u32",
+              "documentation": "How many steps it closed."
+            },
+            {
+              "name": "data",
+              "type": "string",
+              "documentation": "The data of the app."
+            }
+          ]
+        },
+        {
+          "name": "Button",
+          "documentation": "One button of a recording.",
+          "fields": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the button."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "create",
+          "documentation": "Makes an empty recording for the app at its fixed rate, which lives until it is released or its owner ends.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the handle, or 0 to keep it until it is released."
+            },
+            {
+              "name": "options",
+              "type": "struct<Options>",
+              "documentation": "What the recording keeps."
+            }
+          ],
+          "returns": {
+            "type": "handle<InputRecording>",
+            "documentation": "The recording."
+          }
+        },
+        {
+          "name": "load",
+          "documentation": "Reads a recording from the bytes that `save` returned. It fails with `invalid` for bytes that are no recording and for a recording of another app or of another fixed rate, whose steps would go another way.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "bytes",
+              "type": "bytes",
+              "documentation": "The bytes."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the handle, or 0 to keep it until it is released."
+            }
+          ],
+          "returns": {
+            "type": "handle<InputRecording>",
+            "documentation": "The recording."
+          }
+        },
+        {
+          "name": "release",
+          "documentation": "Lets go of a recording. A playback of it goes on.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "recording",
+              "type": "handle<InputRecording>",
+              "documentation": "The recording."
+            }
+          ]
+        },
+        {
+          "name": "describe",
+          "documentation": "Returns what a recording holds.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "recording",
+              "type": "handle<InputRecording>",
+              "documentation": "The recording."
+            }
+          ],
+          "returns": {
+            "type": "struct<Description>",
+            "documentation": "What the recording holds."
+          }
+        },
+        {
+          "name": "getButtons",
+          "documentation": "Writes the buttons of a recording into the sink, in the order of their bits.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "recording",
+              "type": "handle<InputRecording>",
+              "documentation": "The recording."
+            },
+            {
+              "name": "buttons",
+              "type": "sink<Button>",
+              "documentation": "Receives each button."
+            }
+          ]
+        },
+        {
+          "name": "write",
+          "documentation": "Sets the buttons of a player for the step that `advance` closes, which are up until they are set. It fails with `invalid` for a player or a bit that the recording does not have.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "recording",
+              "type": "handle<InputRecording>",
+              "documentation": "The recording."
+            },
+            {
+              "name": "player",
+              "type": "u32",
+              "documentation": "The player, from 1."
+            },
+            {
+              "name": "buttons",
+              "type": "u32",
+              "documentation": "The number of the buttons that are down."
+            }
+          ]
+        },
+        {
+          "name": "advance",
+          "documentation": "Closes the step with the buttons that were written for it.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "recording",
+              "type": "handle<InputRecording>",
+              "documentation": "The recording."
+            },
+            {
+              "name": "step",
+              "type": "struct<Step>",
+              "documentation": "The hash of the step."
+            }
+          ]
+        },
+        {
+          "name": "save",
+          "documentation": "Returns a recording as bytes for a file or a server, which `load` takes back. The bytes last until the next call of the service.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "recording",
+              "type": "handle<InputRecording>",
+              "documentation": "The recording."
+            }
+          ],
+          "returns": {
+            "type": "bytes",
+            "documentation": "The bytes."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Playbacks",
+      "kind": "singleton",
+      "documentation": "The playbacks of the recordings of `haylen.input.Recordings`, which hand the steps of a run back one at a time in place of the devices, for replays and automated playtests. The function `play` of `haylen.input.ActionMaps` plays one into an action map, so its actions press again as they did.",
+      "lua": {"module": "haylen.input"},
+      "structs": [
+        {
+          "name": "Options",
+          "documentation": "How a playback starts.",
+          "fields": [
+            {
+              "name": "step",
+              "type": "u32",
+              "documentation": "The step that it stands before, 0 for the first one."
+            }
+          ]
+        },
+        {
+          "name": "State",
+          "documentation": "Where a playback stands.",
+          "fields": [
+            {
+              "name": "step",
+              "type": "u32",
+              "documentation": "How many steps it played."
+            },
+            {
+              "name": "steps",
+              "type": "u32",
+              "documentation": "How many steps its recording has."
+            },
+            {
+              "name": "finished",
+              "type": "bool",
+              "documentation": "Whether it played every step."
+            },
+            {
+              "name": "hashed",
+              "type": "bool",
+              "documentation": "Whether the current step keeps a hash."
+            },
+            {
+              "name": "hash",
+              "type": "u32",
+              "documentation": "The hash of the current step, and 0 without one."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "create",
+          "documentation": "Makes a playback of a recording, which lives until it is released or its owner ends. Several playbacks play one recording, each at its own step.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "recording",
+              "type": "handle<InputRecording>",
+              "documentation": "The recording."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the handle, or 0 to keep it until it is released."
+            },
+            {
+              "name": "options",
+              "type": "struct<Options>",
+              "documentation": "How the playback starts."
+            }
+          ],
+          "returns": {
+            "type": "handle<InputPlayback>",
+            "documentation": "The playback."
+          }
+        },
+        {
+          "name": "release",
+          "documentation": "Lets go of a playback. An action map that plays it goes on until `stop` of `haylen.input.ActionMaps`.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "playback",
+              "type": "handle<InputPlayback>",
+              "documentation": "The playback."
+            }
+          ]
+        },
+        {
+          "name": "getState",
+          "documentation": "Returns where a playback stands.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "playback",
+              "type": "handle<InputPlayback>",
+              "documentation": "The playback."
+            }
+          ],
+          "returns": {
+            "type": "struct<State>",
+            "documentation": "Where the playback stands."
+          }
+        },
+        {
+          "name": "getMask",
+          "documentation": "Returns the buttons of a player that are down on the current step, 0 once the playback finished. It fails with `invalid` for a player that the recording does not have.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "playback",
+              "type": "handle<InputPlayback>",
+              "documentation": "The playback."
+            },
+            {
+              "name": "player",
+              "type": "u32",
+              "documentation": "The player, from 1."
+            }
+          ],
+          "returns": {
+            "type": "u32",
+            "documentation": "The number, whose bit `n` is the button `n` of the recording."
+          }
+        },
+        {
+          "name": "advance",
+          "documentation": "Moves a playback to the next step, which the app does at the end of each fixed step. A finished playback stays at its end.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "playback",
+              "type": "handle<InputPlayback>",
+              "documentation": "The playback."
+            }
+          ]
+        },
+        {
+          "name": "seek",
+          "documentation": "Moves a playback to a step, from 0 to the count of its steps. It fails with `invalid` for any other step.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "playback",
+              "type": "handle<InputPlayback>",
+              "documentation": "The playback."
+            },
+            {
+              "name": "step",
+              "type": "u32",
+              "documentation": "The step."
             }
           ]
         }

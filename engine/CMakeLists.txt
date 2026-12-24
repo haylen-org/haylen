@@ -677,7 +677,9 @@ set(HAYLEN_ENGINE_SOURCES
   src/input/Gamepads.cpp
   src/input/Input.cpp
   src/input/Playback.cpp
+  src/input/PlaybacksService.cpp
   src/input/Recording.cpp
+  src/input/RecordingsService.cpp
   src/input/DevicesService.cpp
   src/input/VirtualGamepadsService.cpp
   src/input/FiltersService.cpp

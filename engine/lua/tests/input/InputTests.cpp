@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
 
+#include <lua.hpp>
+
 #include <array>
 #include <string>
 #include <vector>
@@ -7,12 +9,16 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Names.hpp"
 #include "haylen/input/ActionMaps.hpp"
+#include "haylen/input/ActionMapsClient.hpp"
 #include "haylen/input/AppTextField.hpp"
 #include "haylen/input/ControlKind.hpp"
 #include "haylen/input/DeviceProvider.hpp"
 #include "haylen/input/DevicesClient.hpp"
 #include "haylen/input/GamepadLabels.hpp"
 #include "haylen/input/Input.hpp"
+#include "haylen/lua/Binding.hpp"
+#include "haylen/lua/ContractValues.hpp"
+#include "haylen/lua/Runtime.hpp"
 #include "haylen/platform/Event.hpp"
 #include "support/LuaFixture.hpp"
 
@@ -42,6 +48,20 @@ class InputTest : public ::testing::Test {
         haylen::platform::Event event{.type = type, .touchCount = 1};
         event.touches[0] = {.id = 7, .position = position, .changed = true};
         return event;
+    }
+
+    // A method of a plugin that keeps the action map of a script by a handle of its own.
+    static int keepMap(lua_State* L) {
+        const auto maps = Runtime::getEngine(L).getClient<haylen::input::ActionMapsClient>();
+        lua_pushinteger(L, static_cast<lua_Integer>(maps.fromInstance(ContractValues::readInstance(L, 1), 0)));
+        return 1;
+    }
+
+    // A method of a plugin that hands out the action map of its handle.
+    static int giveMap(lua_State* L) {
+        const auto maps = Runtime::getEngine(L).getClient<haylen::input::ActionMapsClient>();
+        ContractValues::pushInstance(L, maps.getInstance(static_cast<HaylenHandle>(luaL_checkinteger(L, 1))));
+        return 1;
     }
 
     void SetUp() override {
@@ -768,6 +788,16 @@ TEST_F(InputTest, AMapTellsThePressesAndTheReleasesOfItsActions) {
     fixture.frames(1);
     EXPECT_EQ(lua("return table.concat(heard, ', ')"), "released steer 0 0 0");
     EXPECT_NE(lua("input.actions():on('held', print)").find("The action map has no event \"held\". Its events are \"pressed\" and \"released\"."), std::string::npos);
+}
+
+// A map that only the plugin keeps comes back as the map itself, and an object of another registered type is refused.
+TEST_F(InputTest, AMapOfAScriptComesBackFromThePluginThatKeptIt) {
+    lua_register(fixture.lua(), "keepMap", &Binding::native<&keepMap>);
+    lua_register(fixture.lua(), "giveMap", &Binding::native<&giveMap>);
+    fixture.runLua("handle = keepMap(input.newActionMap()) collectgarbage() map = giveMap(handle) map:define({name = 'jump', type = 'button', bindings = {'key:space'}})");
+    EXPECT_EQ(lua("return giveMap(handle):names()[1]"), "jump");
+    EXPECT_EQ(lua("return giveMap(0) == input.actions()"), "true");
+    EXPECT_NE(lua("return keepMap(require('haylen.graphics').newTexture(4, 4))").find("The object is no action map."), std::string::npos);
 }
 
 // The mapping added last that names a gamepad by the USB ids of its maker and product gives it its labels, before the labels that its system reports, until the mapping is removed.

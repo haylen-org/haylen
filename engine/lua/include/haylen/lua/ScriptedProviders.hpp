@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `61f33c5bb5de30a120a79e7630046e3f974ad4cbdabb6e38499c7fe1c44d95bd`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `fe7ae318dfc29633b0eeeee6071f62cd3d479d0a1c4175e4c2b45dabd7b42e86`.
 #pragma once
 
 #include <array>
@@ -49,7 +49,9 @@
 #include "haylen/lua/input/ScriptedFiltersProvider.hpp"
 #include "haylen/lua/input/ScriptedGamepadMappingsProvider.hpp"
 #include "haylen/lua/input/ScriptedGlyphSetsProvider.hpp"
+#include "haylen/lua/input/ScriptedPlaybacksProvider.hpp"
 #include "haylen/lua/input/ScriptedRecognizersProvider.hpp"
+#include "haylen/lua/input/ScriptedRecordingsProvider.hpp"
 #include "haylen/lua/input/ScriptedUsersProvider.hpp"
 #include "haylen/lua/localization/ScriptedCatalogSourcesProvider.hpp"
 #include "haylen/lua/localization/ScriptedCatalogsProvider.hpp"
@@ -224,6 +226,12 @@ class ScriptedProviders final {
         }
         if (service == "haylen.input.ActionMaps") {
             return std::make_unique<haylen::lua::input::ScriptedActionMapsProvider>();
+        }
+        if (service == "haylen.input.Recordings") {
+            return std::make_unique<haylen::lua::input::ScriptedRecordingsProvider>();
+        }
+        if (service == "haylen.input.Playbacks") {
+            return std::make_unique<haylen::lua::input::ScriptedPlaybacksProvider>();
         }
         if (service == "haylen.input.Users") {
             return std::make_unique<haylen::lua::input::ScriptedUsersProvider>();

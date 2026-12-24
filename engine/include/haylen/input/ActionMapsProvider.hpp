@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `4ba9e37844522dbff455f321e5fec5aff5bb10f9a1c8a4c149202503fc4b2805`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `3a6e6e2d90e753caa0a54749339b9f6c15b3cc63f1670cb8816432dfeaea8573`.
 #pragma once
 
 #include <cstdint>
@@ -74,6 +74,8 @@ class ActionMapsProvider {
     virtual void readActions(HaylenHandle map, HaylenSink states) = 0;
     [[nodiscard]] virtual std::uint32_t readStepButtons(HaylenHandle map, std::span<const HaylenString> actions) = 0;
     [[nodiscard]] virtual bool consumePress(HaylenHandle map, std::string_view action) = 0;
+    virtual void play(HaylenHandle map, HaylenHandle playback, std::uint32_t player) = 0;
+    virtual void stop(HaylenHandle map) = 0;
     virtual void listen(HaylenHandle map, ActionEvent event, HaylenCallback heard, HaylenOwner owner) = 0;
 
   protected:
@@ -224,12 +226,20 @@ class ActionMapsProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ActionMapsClient::kName, "consumePress", {}}, [&] { *result = static_cast<ActionMapsProvider*>(self)->consumePress(map, haylen::core::ContractValues::fromC(action)); });
     }
 
+    static HaylenResult playEntry(void* self, HaylenHandle map, HaylenHandle playback, uint32_t player, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ActionMapsClient::kName, "play", {}}, [&] { static_cast<ActionMapsProvider*>(self)->play(map, playback, player); });
+    }
+
+    static HaylenResult stopEntry(void* self, HaylenHandle map, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ActionMapsClient::kName, "stop", {}}, [&] { static_cast<ActionMapsProvider*>(self)->stop(map); });
+    }
+
     static HaylenResult listenEntry(void* self, HaylenHandle map, uint32_t event, HaylenCallback heard, HaylenOwner owner, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ActionMapsClient::kName, "listen", {}}, [&] { static_cast<ActionMapsProvider*>(self)->listen(map, static_cast<ActionEvent>(event), heard, owner); });
     }
 
     [[nodiscard]] static const HaylenInputActionMapsTable& getTable() noexcept {
-        static constexpr HaylenInputActionMapsTable table{.create = &ActionMapsProvider::createEntry, .fromUser = &ActionMapsProvider::fromUserEntry, .fromInstance = &ActionMapsProvider::fromInstanceEntry, .getInstance = &ActionMapsProvider::getInstanceEntry, .release = &ActionMapsProvider::releaseEntry, .setDevices = &ActionMapsProvider::setDevicesEntry, .getDevices = &ActionMapsProvider::getDevicesEntry, .load = &ActionMapsProvider::loadEntry, .loadFile = &ActionMapsProvider::loadFileEntry, .save = &ActionMapsProvider::saveEntry, .define = &ActionMapsProvider::defineEntry, .getDefinition = &ActionMapsProvider::getDefinitionEntry, .remove = &ActionMapsProvider::removeEntry, .clear = &ActionMapsProvider::clearEntry, .getNames = &ActionMapsProvider::getNamesEntry, .setContext = &ActionMapsProvider::setContextEntry, .removeContext = &ActionMapsProvider::removeContextEntry, .getContexts = &ActionMapsProvider::getContextsEntry, .setDirections = &ActionMapsProvider::setDirectionsEntry, .getDirections = &ActionMapsProvider::getDirectionsEntry, .setFacing = &ActionMapsProvider::setFacingEntry, .getFacing = &ActionMapsProvider::getFacingEntry, .freeze = &ActionMapsProvider::freezeEntry, .thaw = &ActionMapsProvider::thawEntry, .isFrozen = &ActionMapsProvider::isFrozenEntry, .setPressThreshold = &ActionMapsProvider::setPressThresholdEntry, .getPressThreshold = &ActionMapsProvider::getPressThresholdEntry, .getAction = &ActionMapsProvider::getActionEntry, .readActions = &ActionMapsProvider::readActionsEntry, .readStepButtons = &ActionMapsProvider::readStepButtonsEntry, .consumePress = &ActionMapsProvider::consumePressEntry, .listen = &ActionMapsProvider::listenEntry};
+        static constexpr HaylenInputActionMapsTable table{.create = &ActionMapsProvider::createEntry, .fromUser = &ActionMapsProvider::fromUserEntry, .fromInstance = &ActionMapsProvider::fromInstanceEntry, .getInstance = &ActionMapsProvider::getInstanceEntry, .release = &ActionMapsProvider::releaseEntry, .setDevices = &ActionMapsProvider::setDevicesEntry, .getDevices = &ActionMapsProvider::getDevicesEntry, .load = &ActionMapsProvider::loadEntry, .loadFile = &ActionMapsProvider::loadFileEntry, .save = &ActionMapsProvider::saveEntry, .define = &ActionMapsProvider::defineEntry, .getDefinition = &ActionMapsProvider::getDefinitionEntry, .remove = &ActionMapsProvider::removeEntry, .clear = &ActionMapsProvider::clearEntry, .getNames = &ActionMapsProvider::getNamesEntry, .setContext = &ActionMapsProvider::setContextEntry, .removeContext = &ActionMapsProvider::removeContextEntry, .getContexts = &ActionMapsProvider::getContextsEntry, .setDirections = &ActionMapsProvider::setDirectionsEntry, .getDirections = &ActionMapsProvider::getDirectionsEntry, .setFacing = &ActionMapsProvider::setFacingEntry, .getFacing = &ActionMapsProvider::getFacingEntry, .freeze = &ActionMapsProvider::freezeEntry, .thaw = &ActionMapsProvider::thawEntry, .isFrozen = &ActionMapsProvider::isFrozenEntry, .setPressThreshold = &ActionMapsProvider::setPressThresholdEntry, .getPressThreshold = &ActionMapsProvider::getPressThresholdEntry, .getAction = &ActionMapsProvider::getActionEntry, .readActions = &ActionMapsProvider::readActionsEntry, .readStepButtons = &ActionMapsProvider::readStepButtonsEntry, .consumePress = &ActionMapsProvider::consumePressEntry, .play = &ActionMapsProvider::playEntry, .stop = &ActionMapsProvider::stopEntry, .listen = &ActionMapsProvider::listenEntry};
         return table;
     }
 };

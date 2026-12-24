@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 338 of the contract.
+The engine follows version 339 of the contract.
 
 ## The context ai
 
@@ -5310,7 +5310,7 @@ In Lua: Scripts make materials and post materials with `graphics3d.newMaterial` 
 
 ## The context input
 
-The input of the player, which the built-in plugin `haylen.input` provides: the devices that plugins add, such as a wheel, a pedal, a pen or a controller of a port, each with the controls that the paths of the input name, such as `<wheel>/steer`, and the filters that take input before the UI and the app read it, the recognizers of gestures, the sets of the glyphs of the controls, and the users of a local multiplayer app with the devices that each one holds.
+The input of the player, which the built-in plugin `haylen.input` provides: the devices that plugins add, such as a wheel, a pedal, a pen or a controller of a port, each with the controls that the paths of the input name, such as `<wheel>/steer`, and the filters that take input before the UI and the app read it, the recognizers of gestures, the sets of the glyphs of the controls, the action maps with the recordings of their steps, and the users of a local multiplayer app with the devices that each one holds.
 
 The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.input`.
 
@@ -5628,6 +5628,8 @@ In Lua: the module `haylen.input` reaches it.
 | `readActions(map: handle<ActionMap>, states: sink<State>)` | Nothing | `frame` | `stale` | Writes the state of every action of a map into the sink in one call that allocates nothing, in the order they were defined. |
 | `readStepButtons(map: handle<ActionMap>, actions: list<string>)` | `u32` | `frame` | `invalid`, `stale` | Returns the actions of a list that are down in this fixed step as one number, for plugins that record the input of a step or send it to other players. It fails with `invalid` for more than 32 actions. |
 | `consumePress(map: handle<ActionMap>, action: string)` | `bool` | `frame` | `stale` | Takes the press of an action, which answers once for each press, from the frame of the press until the end of the first fixed step after it and for the `buffer` of the action beyond that step. |
+| `play(map: handle<ActionMap>, playback: handle<InputPlayback>, player: u32)` | Nothing | `frame` | `invalid`, `stale` | Plays the masks of a player of a playback of `haylen.input.Playbacks` into a map in place of the bindings of the actions that the recording names, which press in the fixed steps alone. It fails with `invalid` for a player that the recording does not have and with `stale` for a playback that was released. |
+| `stop(map: handle<ActionMap>)` | Nothing | `frame` | `stale` | Stops the playback of a map, whose bindings read the devices again. A map that plays nothing changes nothing. |
 | `listen(map: handle<ActionMap>, event: enum<ActionEvent>, heard: callback<Edge>, owner: owner)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Calls a listener for every action of a map that goes down or up, until the map is gone or the owner ends. The listeners run in the stage `haylen.stage.input` once every map updated, so a listener may change this map and any other. An action whose context turns off, or that is let go as the app loses the focus, tells its release in the next update. |
 
 #### The enum `ActionMaps.Gamepads` of input
@@ -5707,6 +5709,96 @@ What a listener of a map hears.
 | `action` | `string` | The name of the action. |
 | `value` | `f32` | The value of the action in that frame. |
 | `vector` | `vec2` | The vector of the action in that frame. |
+
+### `haylen.input.Recordings`
+
+A singleton service. The input of a run on every fixed step, which plugins record and bring back, such as the replays of a match: one number for each player on each step, whose bit `n` is the button `n` of the recording, with data of the app and an optional hash of its state on each step that tells where a replay goes another way. The function `readStepButtons` of `haylen.input.ActionMaps` reads such a number from a map, and `haylen.input.Playbacks` hands the steps back. The C++ layer calls it through `input::RecordingsClient` and implements it through `input::RecordingsProvider`.
+
+In Lua: the module `haylen.input` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `create(owner: owner, options: struct<Options>)` | `handle<InputRecording>` | `frame` | `invalid`, `stale`, `unsupported` | Makes an empty recording for the app at its fixed rate, which lives until it is released or its owner ends. |
+| `load(bytes: bytes, owner: owner)` | `handle<InputRecording>` | `frame` | `invalid`, `stale` | Reads a recording from the bytes that `save` returned. It fails with `invalid` for bytes that are no recording and for a recording of another app or of another fixed rate, whose steps would go another way. |
+| `release(recording: handle<InputRecording>)` | Nothing | `frame` | `stale` | Lets go of a recording. A playback of it goes on. |
+| `describe(recording: handle<InputRecording>)` | `struct<Description>` | `frame` | `stale` | Returns what a recording holds. |
+| `getButtons(recording: handle<InputRecording>, buttons: sink<Button>)` | Nothing | `frame` | `stale` | Writes the buttons of a recording into the sink, in the order of their bits. |
+| `write(recording: handle<InputRecording>, player: u32, buttons: u32)` | Nothing | `frame` | `invalid`, `stale` | Sets the buttons of a player for the step that `advance` closes, which are up until they are set. It fails with `invalid` for a player or a bit that the recording does not have. |
+| `advance(recording: handle<InputRecording>, step: struct<Step>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Closes the step with the buttons that were written for it. |
+| `save(recording: handle<InputRecording>)` | `bytes` | `frame` | `stale` | Returns a recording as bytes for a file or a server, which `load` takes back. The bytes last until the next call of the service. |
+
+#### The struct `Recordings.Options` of input
+
+What a new recording keeps.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `buttons` | `list<string>` | The names of the buttons, up to 32, whose order gives each one its bit. |
+| `players` | `u32` | How many players it records, from 1 to 16. |
+| `data` | `string` | Any bytes of the app, such as the states of its random generators, or an empty text. |
+
+#### The struct `Recordings.Step` of input
+
+What closes a step.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `hashed` | `bool` | Whether the step keeps a hash. |
+| `hash` | `u32` | The hash of the state of the app after the step, and 0 without one. |
+
+#### The struct `Recordings.Description` of input
+
+What a recording holds.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `players` | `u32` | How many players it records. |
+| `buttons` | `u32` | How many buttons each player has. |
+| `steps` | `u32` | How many steps it closed. |
+| `data` | `string` | The data of the app. |
+
+#### The struct `Recordings.Button` of input
+
+One button of a recording.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The name of the button. |
+
+### `haylen.input.Playbacks`
+
+A singleton service. The playbacks of the recordings of `haylen.input.Recordings`, which hand the steps of a run back one at a time in place of the devices, for replays and automated playtests. The function `play` of `haylen.input.ActionMaps` plays one into an action map, so its actions press again as they did. The C++ layer calls it through `input::PlaybacksClient` and implements it through `input::PlaybacksProvider`.
+
+In Lua: the module `haylen.input` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `create(recording: handle<InputRecording>, owner: owner, options: struct<Options>)` | `handle<InputPlayback>` | `frame` | `invalid`, `stale`, `unsupported` | Makes a playback of a recording, which lives until it is released or its owner ends. Several playbacks play one recording, each at its own step. |
+| `release(playback: handle<InputPlayback>)` | Nothing | `frame` | `stale` | Lets go of a playback. An action map that plays it goes on until `stop` of `haylen.input.ActionMaps`. |
+| `getState(playback: handle<InputPlayback>)` | `struct<State>` | `frame` | `stale` | Returns where a playback stands. |
+| `getMask(playback: handle<InputPlayback>, player: u32)` | `u32` | `frame` | `invalid`, `stale` | Returns the buttons of a player that are down on the current step, 0 once the playback finished. It fails with `invalid` for a player that the recording does not have. |
+| `advance(playback: handle<InputPlayback>)` | Nothing | `frame` | `stale` | Moves a playback to the next step, which the app does at the end of each fixed step. A finished playback stays at its end. |
+| `seek(playback: handle<InputPlayback>, step: u32)` | Nothing | `frame` | `invalid`, `stale` | Moves a playback to a step, from 0 to the count of its steps. It fails with `invalid` for any other step. |
+
+#### The struct `Playbacks.Options` of input
+
+How a playback starts.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `step` | `u32` | The step that it stands before, 0 for the first one. |
+
+#### The struct `Playbacks.State` of input
+
+Where a playback stands.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `step` | `u32` | How many steps it played. |
+| `steps` | `u32` | How many steps its recording has. |
+| `finished` | `bool` | Whether it played every step. |
+| `hashed` | `bool` | Whether the current step keeps a hash. |
+| `hash` | `u32` | The hash of the current step, and 0 without one. |
 
 ### `haylen.input.Users`
 

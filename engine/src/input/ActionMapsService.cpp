@@ -18,6 +18,9 @@
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/input/ActionMaps.hpp"
+#include "haylen/input/Playback.hpp"
+#include "input/PlaybacksService.hpp"
+#include "input/RecordingsService.hpp"
 
 namespace haylen::input {
 
@@ -222,6 +225,16 @@ std::uint32_t ActionMapsService::readStepButtons(HaylenHandle map, std::span<con
 
 bool ActionMapsService::consumePress(HaylenHandle map, std::string_view action) {
     return require(map).consumePress(action);
+}
+
+void ActionMapsService::play(HaylenHandle map, HaylenHandle playback, std::uint32_t player) {
+    ActionMap& played = require(map);
+    const std::shared_ptr<Playback>& found = playbacks.require(playback);
+    played.play(found, RecordingsService::toPlayer(found->getRecording(), player));
+}
+
+void ActionMapsService::stop(HaylenHandle map) {
+    require(map).stop();
 }
 
 // The service holds the callback before anything can fail, so a refused listener is released too.

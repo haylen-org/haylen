@@ -5,6 +5,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace haylen::input {
@@ -34,6 +35,9 @@ class Recording final {
 
     // Closes the step with the masks written for it, and with the hash of the state of the app when one is given. Throws `std::length_error` past `kMaxSteps`.
     void advance(std::optional<std::uint32_t> hash = std::nullopt);
+
+    // Checks that the recording comes from the app and from its fixed rate, since a replay at another rate takes other steps. Throws `std::invalid_argument` with the sentence that says what differs.
+    void checkApp(std::string_view identifier, double fixedRate) const;
 
     [[nodiscard]] const Header& getHeader() const noexcept {
         return header;

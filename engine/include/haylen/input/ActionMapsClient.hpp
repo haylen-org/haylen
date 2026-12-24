@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `dc07df604501aa4c15663328d991529f59ce127d7fa62b3ff3e1907f66339ec7`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `4981ba7dc0fad1d32dab73bad78c0f97d248b2c37a8606ba841625f1d6da78e8`.
 #pragma once
 
 #include <array>
@@ -435,6 +435,18 @@ class ActionMapsClient final {
         const HaylenResult code = table->consumePress(self, map, haylen::core::ContractValues::toC(action), &result, failure.getError());
         failure.check(code, kName, "consumePress");
         return result;
+    }
+
+    void play(HaylenHandle map, HaylenHandle playback, std::uint32_t player) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->play(self, map, playback, player, failure.getError());
+        failure.check(code, kName, "play");
+    }
+
+    void stop(HaylenHandle map) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->stop(self, map, failure.getError());
+        failure.check(code, kName, "stop");
     }
 
     void listen(HaylenHandle map, ActionEvent event, HaylenCallback heard, HaylenOwner owner) const {

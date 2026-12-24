@@ -6,14 +6,18 @@
 #include "haylen/contract/c/HaylenCore.h"
 #include "haylen/contract/c/HaylenInput.h"
 
-// What the plugin keeps for one engine: the service that it provides, the services that it requires, the owner of its map and what it heard.
+// What the plugin keeps for one engine: the service that it provides, the services that it requires, the owner of what it makes, its map, its recording and its playback, and what it heard.
 typedef struct PilotState {
     HaylenServiceProvision provisions[1];
-    HaylenServiceRequirement requirements[2];
+    HaylenServiceRequirement requirements[4];
     HaylenObject lifetimes;
     HaylenObject actions;
+    HaylenObject recordings;
+    HaylenObject playbacks;
     HaylenOwner owner;
     HaylenHandle map;
+    HaylenHandle recording;
+    HaylenHandle playback;
     uint32_t presses;
     uint32_t releases;
 } PilotState;
@@ -41,13 +45,83 @@ static uint32_t pilotGetReleases(void* self) {
     return state->releases;
 }
 
-static HaylenResult pilotIsFiring(void* self, bool* firing, HaylenError* error) {
-    const PilotState* state = (const PilotState*)self;
+static HaylenResult pilotReadFire(const PilotState* state, HaylenInputActionMapsState* fire, HaylenError* error) {
     const HaylenInputActionMapsTable* actions = (const HaylenInputActionMapsTable*)state->actions.table;
+    return actions->getAction(state->actions.self, state->map, pilotText("fire"), fire, error);
+}
+
+static HaylenResult pilotIsFiring(void* self, bool* firing, HaylenError* error) {
     HaylenInputActionMapsState fire;
-    const HaylenResult result = actions->getAction(state->actions.self, state->map, pilotText("fire"), &fire, error);
+    const HaylenResult result = pilotReadFire((const PilotState*)self, &fire, error);
     if (result == HAYLEN_RESULT_OK) {
         *firing = fire.down;
+    }
+
+    return result;
+}
+
+static HaylenResult pilotIsFiringInStep(void* self, bool* firing, HaylenError* error) {
+    HaylenInputActionMapsState fire;
+    const HaylenResult result = pilotReadFire((const PilotState*)self, &fire, error);
+    if (result == HAYLEN_RESULT_OK) {
+        *firing = fire.stepDown;
+    }
+
+    return result;
+}
+
+// Records the buttons of the current step, without a hash of the state.
+static HaylenResult pilotRecord(void* self, HaylenError* error) {
+    const PilotState* state = (const PilotState*)self;
+    const HaylenInputActionMapsTable* actions = (const HaylenInputActionMapsTable*)state->actions.table;
+    const HaylenInputRecordingsTable* recordings = (const HaylenInputRecordingsTable*)state->recordings.table;
+    const HaylenString fire = pilotText("fire");
+    HaylenInputRecordingsStep step;
+    uint32_t buttons = 0;
+    HaylenResult result = actions->readStepButtons(state->actions.self, state->map, &fire, 1, &buttons, error);
+    if (result == HAYLEN_RESULT_OK) {
+        result = recordings->write(state->recordings.self, state->recording, 1, buttons, error);
+    }
+
+    memset(&step, 0, sizeof step);
+    step.header.type = HAYLEN_INPUT_RECORDINGS_STEP_TYPE;
+    return result == HAYLEN_RESULT_OK ? recordings->advance(state->recordings.self, state->recording, &step, error) : result;
+}
+
+// Brings the recording back from its bytes, as a replay from a file does, and plays its one player into the map.
+static HaylenResult pilotReplay(void* self, HaylenError* error) {
+    PilotState* state = (PilotState*)self;
+    const HaylenInputActionMapsTable* actions = (const HaylenInputActionMapsTable*)state->actions.table;
+    const HaylenInputRecordingsTable* recordings = (const HaylenInputRecordingsTable*)state->recordings.table;
+    const HaylenInputPlaybacksTable* playbacks = (const HaylenInputPlaybacksTable*)state->playbacks.table;
+    HaylenInputPlaybacksOptions options;
+    HaylenBytes bytes = {0};
+    HaylenHandle loaded = 0;
+    HaylenResult result = recordings->save(state->recordings.self, state->recording, &bytes, error);
+    if (result == HAYLEN_RESULT_OK) {
+        result = recordings->load(state->recordings.self, bytes, state->owner, &loaded, error);
+    }
+
+    memset(&options, 0, sizeof options);
+    options.header.type = HAYLEN_INPUT_PLAYBACKS_OPTIONS_TYPE;
+    if (result == HAYLEN_RESULT_OK) {
+        result = playbacks->create(state->playbacks.self, loaded, state->owner, &options, &state->playback, error);
+    }
+
+    return result == HAYLEN_RESULT_OK ? actions->play(state->actions.self, state->map, state->playback, 1, error) : result;
+}
+
+static HaylenResult pilotAdvance(void* self, bool* finished, HaylenError* error) {
+    const PilotState* state = (const PilotState*)self;
+    const HaylenInputPlaybacksTable* playbacks = (const HaylenInputPlaybacksTable*)state->playbacks.table;
+    HaylenInputPlaybacksState reached;
+    HaylenResult result = playbacks->advance(state->playbacks.self, state->playback, error);
+    if (result == HAYLEN_RESULT_OK) {
+        result = playbacks->getState(state->playbacks.self, state->playback, &reached, error);
+    }
+
+    if (result == HAYLEN_RESULT_OK) {
+        *finished = reached.finished;
     }
 
     return result;
@@ -94,6 +168,20 @@ static HaylenResult pilotDefine(const PilotState* state, HaylenError* error) {
     return actions->define(state->actions.self, state->map, fire, error);
 }
 
+// Makes the recording of the one player with the button "fire".
+static HaylenResult pilotPrepareRecording(PilotState* state, HaylenError* error) {
+    const HaylenInputRecordingsTable* recordings = (const HaylenInputRecordingsTable*)state->recordings.table;
+    const HaylenString fire = pilotText("fire");
+    HaylenInputRecordingsOptions options;
+    memset(&options, 0, sizeof options);
+    options.header.type = HAYLEN_INPUT_RECORDINGS_OPTIONS_TYPE;
+    options.buttons = &fire;
+    options.buttonsCount = 1;
+    options.players = 1;
+    options.data = pilotText("");
+    return recordings->create(state->recordings.self, state->owner, &options, &state->recording, error);
+}
+
 static HaylenResult pilotStart(void* self, const HaylenKernel* kernel, HaylenError* error) {
     PilotState* state = (PilotState*)self;
     const HaylenCoreLifetimesTable* lifetimes = (const HaylenCoreLifetimesTable*)state->lifetimes.table;
@@ -120,6 +208,10 @@ static HaylenResult pilotStart(void* self, const HaylenKernel* kernel, HaylenErr
         result = pilotDefine(state, error);
     }
 
+    if (result == HAYLEN_RESULT_OK) {
+        result = pilotPrepareRecording(state, error);
+    }
+
     heard.invoke = pilotHear;
     heard.user = state;
     heard.release = NULL;
@@ -130,7 +222,7 @@ static HaylenResult pilotStart(void* self, const HaylenKernel* kernel, HaylenErr
     return result == HAYLEN_RESULT_OK ? actions->listen(state->actions.self, state->map, HAYLEN_INPUT_ACTION_EVENT_RELEASED, heard, state->owner, error) : result;
 }
 
-// Ends the owner, which lets go of the map and of its listeners. An owner that ended already changes nothing.
+// Ends the owner, which lets go of the map with its listeners, the recording and the playback. An owner that ended already changes nothing.
 static void pilotStop(void* self) {
     PilotState* state = (PilotState*)self;
     const HaylenCoreLifetimesTable* lifetimes = (const HaylenCoreLifetimesTable*)state->lifetimes.table;
@@ -148,7 +240,7 @@ static void pilotRelease(void* self) {
 
 // The state of each definition holds everything that the definition points to, which `pilotRelease` frees.
 HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_pilot(const HaylenKernel* kernel, HaylenPluginDefinition* definition) {
-    static const TestPilotTable table = {pilotGetPresses, pilotGetReleases, pilotIsFiring, pilotLand};
+    static const TestPilotTable table = {pilotGetPresses, pilotGetReleases, pilotIsFiring, pilotIsFiringInStep, pilotRecord, pilotReplay, pilotAdvance, pilotLand};
     PilotState* state = (PilotState*)calloc(1, sizeof *state);
     (void)kernel;
     if (state == NULL) {
@@ -162,6 +254,10 @@ HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_pilot(const HaylenKernel* kern
     state->requirements[0].resolved = &state->lifetimes;
     state->requirements[1].service = pilotText(HAYLEN_INPUT_ACTION_MAPS_SERVICE);
     state->requirements[1].resolved = &state->actions;
+    state->requirements[2].service = pilotText(HAYLEN_INPUT_RECORDINGS_SERVICE);
+    state->requirements[2].resolved = &state->recordings;
+    state->requirements[3].service = pilotText(HAYLEN_INPUT_PLAYBACKS_SERVICE);
+    state->requirements[3].resolved = &state->playbacks;
 
     memset(definition, 0, sizeof *definition);
     definition->contractVersion = HAYLEN_CONTRACT_VERSION;
@@ -172,7 +268,7 @@ HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_pilot(const HaylenKernel* kern
     definition->provisions = state->provisions;
     definition->provisionCount = 1;
     definition->requirements = state->requirements;
-    definition->requirementCount = 2;
+    definition->requirementCount = 4;
     definition->self = state;
     definition->start = pilotStart;
     definition->stop = pilotStop;

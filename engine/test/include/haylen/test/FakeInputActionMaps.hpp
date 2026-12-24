@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `6e3498229e85b6c25a80e027675aa35ac6331f03afcd359d36e730c60cd14f25`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `820389693ea634a7ab447cfb5096fb5aaccd9d27301f925691310de2b903623a`.
 #pragma once
 
 #include <functional>
@@ -45,6 +45,8 @@ class FakeInputActionMaps final : public haylen::input::ActionMapsProvider {
         std::function<void(HaylenHandle map, HaylenSink states)> readActions;
         std::function<std::uint32_t(HaylenHandle map, std::span<const HaylenString> actions)> readStepButtons;
         std::function<bool(HaylenHandle map, std::string_view action)> consumePress;
+        std::function<void(HaylenHandle map, HaylenHandle playback, std::uint32_t player)> play;
+        std::function<void(HaylenHandle map)> stop;
         std::function<void(HaylenHandle map, haylen::input::ActionEvent event, HaylenCallback heard, HaylenOwner owner)> listen;
     };
 
@@ -276,6 +278,20 @@ class FakeInputActionMaps final : public haylen::input::ActionMapsProvider {
             return answers.consumePress(map, action);
         }
         return {};
+    }
+
+    void play(HaylenHandle map, HaylenHandle playback, std::uint32_t player) override {
+        calls.emplace_back("play");
+        if (answers.play) {
+            answers.play(map, playback, player);
+        }
+    }
+
+    void stop(HaylenHandle map) override {
+        calls.emplace_back("stop");
+        if (answers.stop) {
+            answers.stop(map);
+        }
     }
 
     void listen(HaylenHandle map, haylen::input::ActionEvent event, HaylenCallback heard, HaylenOwner owner) override {

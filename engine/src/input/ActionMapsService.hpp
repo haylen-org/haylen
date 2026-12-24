@@ -20,11 +20,12 @@ class Engine;
 namespace haylen::input {
 
 class ActionMaps;
+class PlaybacksService;
 
 // The provider of `haylen.input.ActionMaps`, which gives plugins the default map of the app under the handle 0 and keeps the maps that they make or share by their handles, until they are released or their owners end.
 class ActionMapsService final : public ActionMapsProvider {
   public:
-    explicit ActionMapsService(ActionMaps& container) noexcept : maps(container) {}
+    ActionMapsService(ActionMaps& container, const PlaybacksService& source) noexcept : maps(container), playbacks(source) {}
 
     // Takes the engine, whose kernel turns the owners of the contract into lifetimes, and registers the type of the maps, once it starts the plugin.
     void start(core::Engine& owner);
@@ -65,6 +66,8 @@ class ActionMapsService final : public ActionMapsProvider {
     void readActions(HaylenHandle map, HaylenSink states) override;
     [[nodiscard]] std::uint32_t readStepButtons(HaylenHandle map, std::span<const HaylenString> actions) override;
     [[nodiscard]] bool consumePress(HaylenHandle map, std::string_view action) override;
+    void play(HaylenHandle map, HaylenHandle playback, std::uint32_t player) override;
+    void stop(HaylenHandle map) override;
     void listen(HaylenHandle map, ActionEvent event, HaylenCallback heard, HaylenOwner owner) override;
 
   private:
@@ -78,6 +81,7 @@ class ActionMapsService final : public ActionMapsProvider {
     [[nodiscard]] static ActionMapsClient::State toState(const ActionMap::Reading& reading) noexcept;
 
     ActionMaps& maps;
+    const PlaybacksService& playbacks;
     core::Engine* engine = nullptr;
     std::uint32_t type = 0;
 

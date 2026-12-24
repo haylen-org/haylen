@@ -25,7 +25,9 @@
 #include "haylen/input/FiltersClient.hpp"
 #include "haylen/input/GamepadMappingsClient.hpp"
 #include "haylen/input/GlyphSetsClient.hpp"
+#include "haylen/input/PlaybacksClient.hpp"
 #include "haylen/input/RecognizersClient.hpp"
+#include "haylen/input/RecordingsClient.hpp"
 #include "haylen/input/TriggersClient.hpp"
 #include "haylen/input/UsersClient.hpp"
 #include "haylen/input/VirtualGamepadsClient.hpp"
@@ -54,6 +56,8 @@ void InputPlugin::define(core::PluginDefinition& definition) {
     definition.provide(input::ActionSourcesClient::kName, actionSources.getObject());
     definition.provide(input::UsersClient::kName, users.getObject());
     definition.provide(input::ActionMapsClient::kName, actionMaps.getObject());
+    definition.provide(input::RecordingsClient::kName, recordings.getObject());
+    definition.provide(input::PlaybacksClient::kName, playbacks.getObject());
     definition.provide(input::VirtualGamepadsClient::kName, virtualGamepads.getObject());
     definition.require(graphics::Viewport::kService, viewportObject);
     definition.require(platform::GamepadsClient::kName, gamepadsObject, core::PluginDefinition::Need::Optional);
@@ -75,6 +79,8 @@ void InputPlugin::start(core::Engine& owner) {
     actionSources.start(owner);
     users.start(owner);
     actionMaps.start(owner);
+    recordings.start(owner);
+    playbacks.start(owner);
     const core::TypesClient types(owner.findObject(core::Names::intern(core::TypesClient::kName)));
     actions.getUsers().start(types, core::EventsClient(owner.findObject(core::Names::intern(core::EventsClient::kName))));
     const core::AppConfig::Input& config = owner.getConfig().input;
@@ -120,6 +126,8 @@ void InputPlugin::stop(core::Engine&) {
     input.removeAll();
     actions.removeListeners();
     actionMaps.stop();
+    playbacks.stop();
+    recordings.stop();
     gamepadMotion.clear();
     if (settings) {
         settings->remove();

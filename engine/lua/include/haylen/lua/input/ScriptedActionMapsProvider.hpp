@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `25389dd77dba6713a80a8b58ad7b0286909539543476c18017b1ecc4897498bc`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `78ddea8321c9c86db57f8d7ac2d92b523bf8f231da468f102184da6a6703afb5`.
 #pragma once
 
 #include <cstddef>
@@ -373,6 +373,26 @@ class ScriptedActionMapsProvider final : public haylen::input::ActionMapsProvide
         });
         // clang-format on
         return result;
+    }
+
+    void play(HaylenHandle map, HaylenHandle playback, std::uint32_t player) override {
+        // clang-format off
+        runMethod("play", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, map);
+            haylen::lua::Stack::push(L, playback);
+            haylen::lua::Stack::push(L, player);
+            callMethod(L, 3, 0);
+        });
+        // clang-format on
+    }
+
+    void stop(HaylenHandle map) override {
+        // clang-format off
+        runMethod("stop", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, map);
+            callMethod(L, 1, 0);
+        });
+        // clang-format on
     }
 
     void listen(HaylenHandle map, haylen::input::ActionEvent event, HaylenCallback heard, HaylenOwner owner) override {

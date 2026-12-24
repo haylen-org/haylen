@@ -77,6 +77,30 @@ TEST_F(ActionMapsServiceTest, APluginOfCHearsAndReadsTheActionsOfItsOwnMap) {
     EXPECT_EQ(getPilot().isFiring(pilot.self, &firing, nullptr), HAYLEN_RESULT_STALE);
 }
 
+// The recording holds one step with the action down, so the map reads it as down while the keyboard rests, until the playback moves past that step.
+TEST_F(ActionMapsServiceTest, APluginOfCRecordsAndReplaysTheStepsOfItsMap) {
+    bool firing = false;
+    bool finished = false;
+    turn(platform::Event::Type::KeyDown, Key::F);
+    fixture.frames(2);
+    ASSERT_EQ(getPilot().record(pilot.self, nullptr), HAYLEN_RESULT_OK);
+    turn(platform::Event::Type::KeyUp, Key::F);
+    fixture.frames(2);
+    ASSERT_EQ(getPilot().isFiringInStep(pilot.self, &firing, nullptr), HAYLEN_RESULT_OK);
+    ASSERT_FALSE(firing);
+
+    ASSERT_EQ(getPilot().replay(pilot.self, nullptr), HAYLEN_RESULT_OK);
+    fixture.frames(2);
+    ASSERT_EQ(getPilot().isFiringInStep(pilot.self, &firing, nullptr), HAYLEN_RESULT_OK);
+    EXPECT_TRUE(firing);
+
+    ASSERT_EQ(getPilot().advance(pilot.self, &finished, nullptr), HAYLEN_RESULT_OK);
+    EXPECT_TRUE(finished);
+    fixture.frames(2);
+    ASSERT_EQ(getPilot().isFiringInStep(pilot.self, &firing, nullptr), HAYLEN_RESULT_OK);
+    EXPECT_FALSE(firing);
+}
+
 // The handle 0 is the default map of the app, and the handle of a user reaches the map that the user holds, each with its own devices.
 TEST_F(ActionMapsServiceTest, APluginReachesTheMapsOfTheAppAndOfItsUsers) {
     ActionMaps& maps = engine->getService<ActionMaps>();

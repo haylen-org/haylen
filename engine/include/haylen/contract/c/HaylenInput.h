@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `d4a5e08bfe793a174e465d1324f90d4daf4049accb9e4552f8ef7e195c13c3f2`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `af5aa9eb565db3780a067085700959b1f6b18a43364e102e1e2061e3ce176760`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -9,7 +9,7 @@
 extern "C" {
 #endif
 
-// The input of the player, which the built-in plugin `haylen.input` provides: the devices that plugins add, such as a wheel, a pedal, a pen or a controller of a port, each with the controls that the paths of the input name, such as `<wheel>/steer`, and the filters that take input before the UI and the app read it, the recognizers of gestures, the sets of the glyphs of the controls, and the users of a local multiplayer app with the devices that each one holds.
+// The input of the player, which the built-in plugin `haylen.input` provides: the devices that plugins add, such as a wheel, a pedal, a pen or a controller of a port, each with the controls that the paths of the input name, such as `<wheel>/steer`, and the filters that take input before the UI and the app read it, the recognizers of gestures, the sets of the glyphs of the controls, the action maps with the recordings of their steps, and the users of a local multiplayer app with the devices that each one holds.
 
 // What a control of a device reports, which says how many numbers of its value it uses.
 enum HaylenInputControlKind { HAYLEN_INPUT_CONTROL_KIND_BUTTON = 0, HAYLEN_INPUT_CONTROL_KIND_AXIS = 1, HAYLEN_INPUT_CONTROL_KIND_VECTOR2 = 2, HAYLEN_INPUT_CONTROL_KIND_VECTOR3 = 3 };
@@ -230,6 +230,71 @@ typedef struct HaylenInputActionMapsEdge {
 
 // The id of the type of `HaylenInputActionMapsEdge`, the hash of `haylen.input.ActionMaps.Edge`.
 static const uint64_t HAYLEN_INPUT_ACTION_MAPS_EDGE_TYPE = 0xF584A7081279C700ULL;
+
+// What a new recording keeps.
+typedef struct HaylenInputRecordingsOptions {
+    HaylenStruct header;
+    const HaylenString* buttons;
+    size_t buttonsCount;
+    uint32_t players;
+    HaylenString data;
+} HaylenInputRecordingsOptions;
+
+// The id of the type of `HaylenInputRecordingsOptions`, the hash of `haylen.input.Recordings.Options`.
+static const uint64_t HAYLEN_INPUT_RECORDINGS_OPTIONS_TYPE = 0x11F9D87D818E0934ULL;
+
+// What closes a step.
+typedef struct HaylenInputRecordingsStep {
+    HaylenStruct header;
+    bool hashed;
+    uint32_t hash;
+} HaylenInputRecordingsStep;
+
+// The id of the type of `HaylenInputRecordingsStep`, the hash of `haylen.input.Recordings.Step`.
+static const uint64_t HAYLEN_INPUT_RECORDINGS_STEP_TYPE = 0x66D77F3B7D195B18ULL;
+
+// What a recording holds.
+typedef struct HaylenInputRecordingsDescription {
+    HaylenStruct header;
+    uint32_t players;
+    uint32_t buttons;
+    uint32_t steps;
+    HaylenString data;
+} HaylenInputRecordingsDescription;
+
+// The id of the type of `HaylenInputRecordingsDescription`, the hash of `haylen.input.Recordings.Description`.
+static const uint64_t HAYLEN_INPUT_RECORDINGS_DESCRIPTION_TYPE = 0x77AE52D11863BB1CULL;
+
+// One button of a recording.
+typedef struct HaylenInputRecordingsButton {
+    HaylenStruct header;
+    HaylenString name;
+} HaylenInputRecordingsButton;
+
+// The id of the type of `HaylenInputRecordingsButton`, the hash of `haylen.input.Recordings.Button`.
+static const uint64_t HAYLEN_INPUT_RECORDINGS_BUTTON_TYPE = 0xB57CE747C0A0D142ULL;
+
+// How a playback starts.
+typedef struct HaylenInputPlaybacksOptions {
+    HaylenStruct header;
+    uint32_t step;
+} HaylenInputPlaybacksOptions;
+
+// The id of the type of `HaylenInputPlaybacksOptions`, the hash of `haylen.input.Playbacks.Options`.
+static const uint64_t HAYLEN_INPUT_PLAYBACKS_OPTIONS_TYPE = 0x9A45AC79867B9CAEULL;
+
+// Where a playback stands.
+typedef struct HaylenInputPlaybacksState {
+    HaylenStruct header;
+    uint32_t step;
+    uint32_t steps;
+    bool finished;
+    bool hashed;
+    uint32_t hash;
+} HaylenInputPlaybacksState;
+
+// The id of the type of `HaylenInputPlaybacksState`, the hash of `haylen.input.Playbacks.State`.
+static const uint64_t HAYLEN_INPUT_PLAYBACKS_STATE_TYPE = 0x21208B46F831E625ULL;
 
 // The devices of a user.
 typedef struct HaylenInputUsersPairing {
@@ -464,9 +529,55 @@ typedef struct HaylenInputActionMapsTable {
     HaylenResult (*readStepButtons)(void* self, HaylenHandle map, const HaylenString* actions, size_t actionsCount, uint32_t* result, HaylenError* error);
     // Takes the press of an action, which answers once for each press, from the frame of the press until the end of the first fixed step after it and for the `buffer` of the action beyond that step.
     HaylenResult (*consumePress)(void* self, HaylenHandle map, HaylenString action, bool* result, HaylenError* error);
+    // Plays the masks of a player of a playback of `haylen.input.Playbacks` into a map in place of the bindings of the actions that the recording names, which press in the fixed steps alone. It fails with `invalid` for a player that the recording does not have and with `stale` for a playback that was released.
+    HaylenResult (*play)(void* self, HaylenHandle map, HaylenHandle playback, uint32_t player, HaylenError* error);
+    // Stops the playback of a map, whose bindings read the devices again. A map that plays nothing changes nothing.
+    HaylenResult (*stop)(void* self, HaylenHandle map, HaylenError* error);
     // Calls a listener for every action of a map that goes down or up, until the map is gone or the owner ends. The listeners run in the stage `haylen.stage.input` once every map updated, so a listener may change this map and any other. An action whose context turns off, or that is let go as the app loses the focus, tells its release in the next update.
     HaylenResult (*listen)(void* self, HaylenHandle map, uint32_t event, HaylenCallback heard, HaylenOwner owner, HaylenError* error);
 } HaylenInputActionMapsTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenInputRecordingsTable`.
+static const char HAYLEN_INPUT_RECORDINGS_SERVICE[] = "haylen.input.Recordings";
+
+// The input of a run on every fixed step, which plugins record and bring back, such as the replays of a match: one number for each player on each step, whose bit `n` is the button `n` of the recording, with data of the app and an optional hash of its state on each step that tells where a replay goes another way. The function `readStepButtons` of `haylen.input.ActionMaps` reads such a number from a map, and `haylen.input.Playbacks` hands the steps back.
+typedef struct HaylenInputRecordingsTable {
+    // Makes an empty recording for the app at its fixed rate, which lives until it is released or its owner ends.
+    HaylenResult (*create)(void* self, HaylenOwner owner, const HaylenInputRecordingsOptions* options, HaylenHandle* result, HaylenError* error);
+    // Reads a recording from the bytes that `save` returned. It fails with `invalid` for bytes that are no recording and for a recording of another app or of another fixed rate, whose steps would go another way.
+    HaylenResult (*load)(void* self, HaylenBytes bytes, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Lets go of a recording. A playback of it goes on.
+    HaylenResult (*release)(void* self, HaylenHandle recording, HaylenError* error);
+    // Returns what a recording holds.
+    HaylenResult (*describe)(void* self, HaylenHandle recording, HaylenInputRecordingsDescription* result, HaylenError* error);
+    // Writes the buttons of a recording into the sink, in the order of their bits.
+    HaylenResult (*getButtons)(void* self, HaylenHandle recording, HaylenSink buttons, HaylenError* error);
+    // Sets the buttons of a player for the step that `advance` closes, which are up until they are set. It fails with `invalid` for a player or a bit that the recording does not have.
+    HaylenResult (*write)(void* self, HaylenHandle recording, uint32_t player, uint32_t buttons, HaylenError* error);
+    // Closes the step with the buttons that were written for it.
+    HaylenResult (*advance)(void* self, HaylenHandle recording, const HaylenInputRecordingsStep* step, HaylenError* error);
+    // Returns a recording as bytes for a file or a server, which `load` takes back. The bytes last until the next call of the service.
+    HaylenResult (*save)(void* self, HaylenHandle recording, HaylenBytes* result, HaylenError* error);
+} HaylenInputRecordingsTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenInputPlaybacksTable`.
+static const char HAYLEN_INPUT_PLAYBACKS_SERVICE[] = "haylen.input.Playbacks";
+
+// The playbacks of the recordings of `haylen.input.Recordings`, which hand the steps of a run back one at a time in place of the devices, for replays and automated playtests. The function `play` of `haylen.input.ActionMaps` plays one into an action map, so its actions press again as they did.
+typedef struct HaylenInputPlaybacksTable {
+    // Makes a playback of a recording, which lives until it is released or its owner ends. Several playbacks play one recording, each at its own step.
+    HaylenResult (*create)(void* self, HaylenHandle recording, HaylenOwner owner, const HaylenInputPlaybacksOptions* options, HaylenHandle* result, HaylenError* error);
+    // Lets go of a playback. An action map that plays it goes on until `stop` of `haylen.input.ActionMaps`.
+    HaylenResult (*release)(void* self, HaylenHandle playback, HaylenError* error);
+    // Returns where a playback stands.
+    HaylenResult (*getState)(void* self, HaylenHandle playback, HaylenInputPlaybacksState* result, HaylenError* error);
+    // Returns the buttons of a player that are down on the current step, 0 once the playback finished. It fails with `invalid` for a player that the recording does not have.
+    HaylenResult (*getMask)(void* self, HaylenHandle playback, uint32_t player, uint32_t* result, HaylenError* error);
+    // Moves a playback to the next step, which the app does at the end of each fixed step. A finished playback stays at its end.
+    HaylenResult (*advance)(void* self, HaylenHandle playback, HaylenError* error);
+    // Moves a playback to a step, from 0 to the count of its steps. It fails with `invalid` for any other step.
+    HaylenResult (*seek)(void* self, HaylenHandle playback, uint32_t step, HaylenError* error);
+} HaylenInputPlaybacksTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenInputUsersTable`.
 static const char HAYLEN_INPUT_USERS_SERVICE[] = "haylen.input.Users";

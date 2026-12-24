@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d5a018ff8877ad20084c8818027ef5bd1da61950ef2d9681da24acadc44878b2`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `01f200bbf5c691f4627a319dba5bcebd4abfb26bc2632feb750bebcfd14491f2`.
 #pragma once
 
 #include <array>
@@ -25,8 +25,8 @@ class ActionMapsClientBinding final {
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 33> methods{{
-            {"create", &create}, {"fromUser", &fromUser}, {"fromInstance", &fromInstance}, {"getInstance", &getInstance}, {"release", &release}, {"setDevices", &setDevices}, {"getDevices", &getDevices}, {"load", &load}, {"loadFile", &loadFile}, {"save", &save}, {"define", &define}, {"getDefinition", &getDefinition}, {"remove", &remove}, {"clear", &clear}, {"getNames", &getNames}, {"setContext", &setContext}, {"removeContext", &removeContext}, {"getContexts", &getContexts}, {"setDirections", &setDirections}, {"getDirections", &getDirections}, {"setFacing", &setFacing}, {"getFacing", &getFacing}, {"freeze", &freeze}, {"thaw", &thaw}, {"isFrozen", &isFrozen}, {"setPressThreshold", &setPressThreshold}, {"getPressThreshold", &getPressThreshold}, {"getAction", &getAction}, {"readActions", &readActions}, {"readStepButtons", &readStepButtons}, {"consumePress", &consumePress}, {"listen", &listen}, {nullptr, nullptr},
+        static constexpr std::array<luaL_Reg, 35> methods{{
+            {"create", &create}, {"fromUser", &fromUser}, {"fromInstance", &fromInstance}, {"getInstance", &getInstance}, {"release", &release}, {"setDevices", &setDevices}, {"getDevices", &getDevices}, {"load", &load}, {"loadFile", &loadFile}, {"save", &save}, {"define", &define}, {"getDefinition", &getDefinition}, {"remove", &remove}, {"clear", &clear}, {"getNames", &getNames}, {"setContext", &setContext}, {"removeContext", &removeContext}, {"getContexts", &getContexts}, {"setDirections", &setDirections}, {"getDirections", &getDirections}, {"setFacing", &setFacing}, {"getFacing", &getFacing}, {"freeze", &freeze}, {"thaw", &thaw}, {"isFrozen", &isFrozen}, {"setPressThreshold", &setPressThreshold}, {"getPressThreshold", &getPressThreshold}, {"getAction", &getAction}, {"readActions", &readActions}, {"readStepButtons", &readStepButtons}, {"consumePress", &consumePress}, {"play", &play}, {"stop", &stop}, {"listen", &listen}, {nullptr, nullptr},
         }};
         return methods.data();
     }
@@ -417,6 +417,30 @@ class ActionMapsClientBinding final {
             const auto result = client.consumePress(map, action);
             haylen::lua::Stack::push(L, result);
             return 1;
+        });
+        // clang-format on
+    }
+
+    static int play(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::input::ActionMapsClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto map = haylen::lua::Stack::read<HaylenHandle>(L, 2);
+            const auto playback = haylen::lua::Stack::read<HaylenHandle>(L, 3);
+            const auto player = haylen::lua::Stack::read<std::uint32_t>(L, 4);
+            client.play(map, playback, player);
+            return 0;
+        });
+        // clang-format on
+    }
+
+    static int stop(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::input::ActionMapsClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto map = haylen::lua::Stack::read<HaylenHandle>(L, 2);
+            client.stop(map);
+            return 0;
         });
         // clang-format on
     }
