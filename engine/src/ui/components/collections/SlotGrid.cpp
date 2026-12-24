@@ -250,16 +250,25 @@ void SlotGrid::drawSlot(Context& context, std::size_t index, const math::Rect2D&
     }
 }
 
-// The count sits on a dark pill in the end corner at the bottom of the slot, which keeps it readable over any picture, in the colors of tooltips, dark in every theme.
+// The count sits on a dark pill in the end corner at the bottom of the slot, which keeps it readable over any picture, in the colors of tooltips, dark in every theme. A larger text scale grows the pill up to a share of the slot, so the picture still shows, and a count too long for the slot draws smaller.
 void SlotGrid::paintCount(Painter& painter, Context& context, std::string_view count, const math::Rect2D& area) {
     const float inset = context.getMetric(Theme::Metric::BorderWidth) * 2.0F;
     const float paddingX = context.getMetric(Theme::Metric::BadgePaddingX) * 0.5F;
-    const math::Vec2 text = Typography::measure(context, Theme::Font::Caption, count);
-    const float height = text.y + context.getMetric(Theme::Metric::BadgePaddingY) * 2.0F;
+    const float paddingY = context.getMetric(Theme::Metric::BadgePaddingY);
+    const math::Vec2 natural = Typography::measure(context, Theme::Font::Caption, count);
+    const float unscaled = natural.y * context.getBaseFontSize(Theme::Font::Caption) / context.getFontSize(Theme::Font::Caption);
+    const float tallest = std::max(area.height * kCountShare - paddingY * 2.0F, std::min(unscaled, natural.y));
+    const float longest = std::max(1.0F, area.width - (inset + paddingX) * 2.0F);
+    const float scale = std::min({1.0F, tallest / natural.y, longest / natural.x});
+    text::Style style = Typography::getStyle(context, Theme::Font::Caption);
+    style.size *= scale;
+    style.color = context.getColor(Theme::Color::OnTooltip);
+    const math::Vec2 text = Typography::layout(context, Theme::Font::Caption, count, style)->size;
+    const float height = text.y + paddingY * 2.0F;
     const float width = std::max(height, text.x + paddingX * 2.0F);
     const math::Rect2D pill = context.mirror({area.getRight() - inset - width, area.getBottom() - inset - height, width, height}, area);
     Surfaces::fill(painter, pill, context.getColor(Theme::Color::Tooltip), height * 0.5F);
-    Typography::drawAligned(painter, context, Theme::Font::Caption, pill, context.getColor(Theme::Color::OnTooltip), count, Alignment::Center);
+    Typography::drawLayout(painter, context, Theme::Font::Caption, count, style, pill.getCenter() - text * 0.5F);
 }
 
 void SlotGrid::addPart(Context& context, ItemStack::Id item, const Slot& slot, const math::Rect2D& area) const {

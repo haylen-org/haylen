@@ -98,6 +98,10 @@ class SlotGrid final : public Component {
     void drawSlot(Context& context, std::size_t index, const math::Rect2D& area, bool focusTarget);
     // While the accessibility tree is enabled, every slot reads as an element of the grid, its label and its count separated by a comma, with whether it is selected.
     void addPart(Context& context, ItemStack::Id item, const Slot& slot, const math::Rect2D& area) const;
+
+    // The share of the height of a slot that its count grows to with the text scale, unless the count takes more at the size that the theme gives it.
+    static constexpr float kCountShare = 0.4F;
+
     static void paintCount(Painter& painter, Context& context, std::string_view count, const math::Rect2D& area);
 
     std::vector<Slot> slots;

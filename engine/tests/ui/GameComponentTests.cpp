@@ -57,6 +57,27 @@ class GameComponentTest : public ::testing::Test, public test::UiFixture {
     }
 };
 
+// The count of a slot grows with the text scale only as far as it leaves the picture of the slot in view, and a count too long for the slot draws smaller.
+TEST_F(GameComponentTest, KeepsTheCountOfASlotInsideItsCorner) {
+    auto gui = mount(R"({"kind": "column", "children": [{"kind": "slotGrid", "id": "bag", "align": "start", "columns": 2, "slots": [{"id": "a", "count": 40}, {"id": "b", "count": 123456789}]}]})");
+    // clang-format off
+    const auto getSize = [&](std::string_view content) {
+        const DrawListPlayer::DrawnText drawn = findDrawnText(getUi(), content);
+        return drawn.family->layout(drawn.content, drawn.style)->size;
+    };
+    // clang-format on
+    frames(2);
+    const float slot = getMetric(Theme::Metric::SlotSize);
+    const float still = getSize("40").y;
+    EXPECT_LE(getSize("123456789").x, slot);
+
+    getUi().setTextScale(3.0F);
+    frames(3);
+    EXPECT_GT(getSize("40").y, still);
+    EXPECT_LE(getSize("40").y, slot * 0.4F);
+    getUi().setTextScale(1.0F);
+}
+
 TEST_F(GameComponentTest, DrawsRingsAndCooldowns) {
     // clang-format off
     auto gui = mount(R"({"kind": "row", "children": [
