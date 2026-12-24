@@ -5,7 +5,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
-// Adds handlers of a plugin written as suspending functions. Each call runs in a coroutine on the main thread, and its result answers the call. A thrown `HaylenFailure` fails it with its code and data, any other exception fails it with the code `exception`, and the coroutine is cancelled when the app cancels the call or its timeout passes.
+// Adds handlers of a plugin written as suspending functions. Each call runs in a coroutine on the main thread, and its result answers the call, with `null` for a function that returns nothing. A thrown `HaylenFailure` fails it with its code and data, any other exception fails it with the code `exception`, and the coroutine is cancelled when the app cancels the call or its timeout passes.
 object HaylenCoroutines {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -17,7 +17,8 @@ object HaylenCoroutines {
     private fun suspending(function: suspend (params: Any?) -> Any?) = HaylenHandler { params, reply ->
         val job = scope.launch {
             try {
-                reply.success(function(params))
+                val result = function(params)
+                reply.success(if (result == Unit) null else result)
             } catch (error: Exception) {
                 reply.failure(error)
             }

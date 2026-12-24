@@ -28,7 +28,7 @@ final class HaylenPayload {
         this.buffers = buffers;
     }
 
-    // Accepts `null`, strings, numbers, booleans, `JSONObject`, `JSONArray`, maps, collections, arrays, `byte[]`, `ByteBuffer` and `VarnDataView`. A `ByteBuffer` crosses with its remaining bytes, and a view stays alive for as long as the caller holds it, which covers the call that sends the payload.
+    // Accepts `null`, strings, numbers, booleans, `JSONObject`, `JSONArray`, maps, collections, arrays, `byte[]`, `ByteBuffer` and `VarnDataView`. A `ByteBuffer` crosses with its remaining bytes, and a view stays alive for as long as the caller holds it, which covers the call that sends the payload. Any other object of an app or a library is no JSON and throws.
     static HaylenPayload encode(Object value) throws JSONException {
         List<Object> buffers = new ArrayList<>();
         Object prepared = prepare(value, buffers);
@@ -135,7 +135,11 @@ final class HaylenPayload {
         }
 
         Object wrapped = JSONObject.wrap(value);
-        return wrapped == null ? JSONObject.NULL : wrapped;
+        if (wrapped == null) {
+            throw new JSONException("It holds an object of the class \"" + value.getClass().getName() + "\". Put its fields into a \"JSONObject\" or a map first.");
+        }
+
+        return wrapped;
     }
 
     private static JSONObject reference(Object buffer, List<Object> buffers) throws JSONException {

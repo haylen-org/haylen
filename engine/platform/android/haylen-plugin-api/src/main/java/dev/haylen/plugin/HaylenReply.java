@@ -2,7 +2,7 @@ package dev.haylen.plugin;
 
 // The answer of one call of the app, which counts once: later answers, and answers after the app gave the call up, are dropped. The data views of the parameters belong to the call until it answers, so a handler keeps one longer with `retain`.
 public interface HaylenReply {
-    // Answers with `null`, a string, a number, a boolean, a `JSONObject`, a `JSONArray`, a map, a collection or an array, with `byte[]` and `ByteBuffer` values anywhere inside, which cross as bytes.
+    // Answers with `null`, a string, a number, a boolean, a `JSONObject`, a `JSONArray`, a map, a collection or an array, with `byte[]` and `ByteBuffer` values anywhere inside, which cross as bytes. Any other object, such as one of a class of the plugin, fails the call with the name of its class.
     void success(Object value);
 
     void failure(String message);
