@@ -2122,6 +2122,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/ScreenGlobalIllumination3D.cpp
     src/3d/graphics/ScreenPass3D.cpp
     src/3d/graphics/ScreenReflections3D.cpp
+    src/3d/graphics/ScreenShadowDrawer3D.cpp
     src/3d/graphics/ScreenShadows3D.cpp
     src/3d/graphics/ScreenTrace3D.cpp
     src/3d/graphics/SessionViews3D.cpp
