@@ -96,12 +96,13 @@ Every refusal names the file, the object in words and the rule, and says what to
 
 ## Limits
 
-The reader treats every byte as hostile. It checks every offset, size and count in 64 bits before it uses them, walks node trees without recursion, and refuses a file that asks for more than its limits. The limits, `gltf::Limits` in C++, are:
+The reader treats every byte as hostile. It checks every offset, size and count in 64 bits before it uses them, and refuses a file that asks for more than its limits. The limits, `gltf::Limits` in C++, are:
 
 | Limit | Default | What it bounds |
 | --- | --- | --- |
 | `maxJsonBytes` | 64 MiB | The JSON of the file. |
 | `maxJsonDepth` | 128 | How deep objects and arrays of the JSON nest, so nothing that walks it recurses without bound. |
+| `maxNodeDepth` | 256 | How deep the nodes nest, with the root and the deepest node counted, so nothing that walks a tree of nodes recurses without bound. |
 | `maxBufferBytes` | 1 GiB | The bytes of every buffer together, and the values that one accessor gives when it is read. |
 | `maxDataUriBytes` | 32 MiB | The bytes of one `data:` URI, checked before it decodes. |
 | `maxImageBytes` | 256 MiB | The encoded bytes of one image in a file beside the document. |
@@ -286,7 +287,7 @@ const haylen::gltf::Document document = haylen::gltf::Reader::read(engine.getPac
 
 ## Writing files
 
-A document writes back as one GLB file, which holds everything that the document names. The buffers and images of a `.gltf` file that lie beside it, or in its `data:` URIs, move into the binary chunk, so the result needs no other file besides those of its videos. Use it to join a model of several files into one, to send a model over the network or to export what a tool of your app changed:
+A document writes back as one GLB file, which holds the data that the document loaded. The buffers, images and light profiles of a `.gltf` file that lie beside it, or in its `data:` URIs, move into the binary chunk, so the result needs no other file besides those of its videos and its sounds. Use it to join a model of several files into one, to send a model over the network or to export what a tool of your app changed:
 
 ```lua
 local async = require('async')
@@ -306,10 +307,10 @@ The file reads as the same document, and other tools read it as any GLB file:
 - **Behavior graphs** keep every node, and a graph that an app changed or built in C++ is written as the app left it. A graph with a problem stays as the file had it.
 - **Images** keep their bytes. A texture whose image is WebP or KTX2 names it through `EXT_texture_webp` or `KHR_texture_basisu`, so an image that the build of the app encoded into KTX2 takes the second one. The file requires the extension for a texture without a PNG or JPEG fallback, and a texture shows the same image as before.
 - **Videos** keep their bytes, and a video in a file beside the document stays in that file, which the written file names by the same URI. The file requires `KHR_texture_video` for a texture that has a video and no image.
-- **Sounds** keep their bytes, and the audio graphs every node and link. A graph with a problem stays as the file had it.
+- **Sounds** keep their bytes, and a sound in a file beside the document stays in that file as a video does. The audio graphs keep every node and link. A graph with a problem stays as the file had it.
 - **The lists of extensions** name what the file uses, so an extension that no object carries any more leaves them.
 
-Three things differ from the file that was read. An animation without channels is left out, since glTF has no such animation. Several buffers become one, whose name and `extras` are those of the first. A value that a reader of `gltf.addExtension` made exists only in the tables of Lua, so the file keeps the JSON of the extension, while the value of a reader of C++ or of the contract takes the place of that JSON in the file. The bytes that a reader added are written like those of any buffer.
+Four things differ from the file that was read. An animation without channels is left out, since glTF has no such animation. Several buffers become one, whose name and `extras` are those of the first. The shader that a build made for a material through `HAYLEN_material_shader` stays out, since it is a file of that build, while the [procedural graphs](models.md#procedural-graphs) that it came from stay. A value that a reader of `gltf.addExtension` made exists only in the tables of Lua, so the file keeps the JSON of the extension, while the value of a reader of C++ or of the contract takes the place of that JSON in the file. The bytes that a reader added are written like those of any buffer.
 
 In C++, an app changes the document or builds one of its own before `gltf::Writer` writes it. The writer trusts the document, so read the result once in a tool to check it against the rules of glTF:
 

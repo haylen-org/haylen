@@ -100,7 +100,7 @@ end)
 
 ### gltf.encode(document)
 
-Returns the bytes of a [document](#document) as one GLB file, in a string. The file holds everything that the document names, the buffers and images of files beside it among them, so it needs no other file. The [glTF guide](../3d/gltf.md#writing-files) explains what the file keeps. It runs on the frame thread, so it suits small files and tools.
+Returns the bytes of a [document](#document) as one GLB file, in a string. The file holds the buffers, the images and the light profiles of the document, also those that came from files beside it, while a video or a sound that lies in a file of its own stays there, and the file names it. The [glTF guide](../3d/gltf.md#writing-files) explains what the file keeps. It runs on the frame thread, so it suits small files and tools.
 
 ```lua
 local gltf = require('haylen.gltf')
@@ -168,6 +168,7 @@ Every read takes the most that one file may ask the reader to hold, so a hostile
 | --- | --- | --- | --- |
 | `maxJsonBytes` | integer | 67108864 | The bytes of the JSON of the document. |
 | `maxJsonDepth` | integer | 128 | How deep the objects and arrays of the JSON nest. |
+| `maxNodeDepth` | integer | 256 | How deep the nodes nest, with the root and the deepest node counted. |
 | `maxBufferBytes` | integer | 1073741824 | The bytes of every buffer of the file together. |
 | `maxDataUriBytes` | integer | 33554432 | The bytes of one `data:` URI. |
 | `maxImageBytes` | integer | 268435456 | The bytes of one image. |

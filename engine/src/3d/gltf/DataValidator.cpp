@@ -347,13 +347,13 @@ void DataValidator::validateManifold(std::size_t mesh) const {
     for (std::size_t edge = 0; edge < edges.size(); ++edge) {
         const std::uint64_t from = edges[edge] >> 32U;
         const std::uint64_t to = edges[edge] & 0xFFFFFFFFU;
-        const std::string named = "the edge from vertex " + std::to_string(from) + " to vertex " + std::to_string(to);
+        const auto named = [from, to] { return "the edge from vertex " + std::to_string(from) + " to vertex " + std::to_string(to); };
         if (edge > 0 && edges[edge] == edges[edge - 1]) {
-            diagnostics.invalid(Problem::NotManifold, owner + " runs " + named + " in two triangles");
+            diagnostics.invalid(Problem::NotManifold, owner + " runs " + named() + " in two triangles");
         }
 
         if (!std::ranges::binary_search(edges, to << 32U | from)) {
-            diagnostics.invalid(Problem::NotManifold, owner + " has " + named + ", which no triangle runs the other way");
+            diagnostics.invalid(Problem::NotManifold, owner + " has " + named() + ", which no triangle runs the other way");
         }
     }
 

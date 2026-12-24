@@ -168,7 +168,7 @@ void Reader::parseDocument(std::string_view text, bool glb, bool filesAllowed) {
     };
     const Diagnostics named(std::move(document.file));
     document = DocumentParser::parse(root, source, limits, named);
-    LinkValidator::validate(document, Diagnostics(document.file));
+    LinkValidator::validate(document, limits, Diagnostics(document.file));
 }
 
 std::vector<std::string> Reader::getExternalFiles() const {

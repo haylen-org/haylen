@@ -261,6 +261,7 @@ haylen::gltf::Limits GltfBinding::readLimits(lua_State* L, int index, Table::Fie
 
     fields->read("maxJsonBytes", limits.maxJsonBytes);
     fields->read("maxJsonDepth", limits.maxJsonDepth);
+    fields->read("maxNodeDepth", limits.maxNodeDepth);
     fields->read("maxBufferBytes", limits.maxBufferBytes);
     fields->read("maxDataUriBytes", limits.maxDataUriBytes);
     fields->read("maxImageBytes", limits.maxImageBytes);

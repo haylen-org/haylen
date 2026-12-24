@@ -207,12 +207,17 @@ TEST_F(ReaderRulesTest, RefusesValuesOfTheWrongTypeOrRange) {
     EXPECT_EQ(problemOf([](test::GltfFiles::File& file) { file.document["scenes"][0]["nodes"] = {0, 0}; }), Problem::DuplicateElement);
 }
 
-// Every object of the file counts against the limit of objects, and the buffers against the limit of bytes.
+// Every object of the file counts against the limit of objects, the buffers against the limit of bytes and the tree of nodes against that of its depth, which keeps the code that walks a model within its stack.
 TEST_F(ReaderRulesTest, RefusesFilesBeyondItsLimits) {
     const std::vector<std::uint8_t> bytes = test::GltfFiles::glb(test::GltfFiles::triangle());
     EXPECT_EQ(failure(bytes, "models/triangle.glb", {.maxObjects = 8})->problem, Problem::LimitExceeded);
     EXPECT_EQ(failure(bytes, "models/triangle.glb", {.maxBufferBytes = 16})->problem, Problem::LimitExceeded);
     EXPECT_EQ(failure(bytes, "models/triangle.glb", {.maxJsonBytes = 64})->problem, Problem::LimitExceeded);
+
+    test::GltfFiles::File nested = test::GltfFiles::triangle();
+    nested.document["nodes"] = {{{"children", {1}}}, {{"children", {2}}}, {{"mesh", 0}}};
+    EXPECT_FALSE(failure(test::GltfFiles::glb(nested), "models/nested.glb", {.maxNodeDepth = 3}));
+    EXPECT_EQ(failure(test::GltfFiles::glb(nested), "models/nested.glb", {.maxNodeDepth = 2})->problem, Problem::LimitExceeded);
 
     // An accessor without a buffer view holds zeros, which still count against the bytes of a buffer when it is read.
     EXPECT_EQ(problemOf([](test::GltfFiles::File& file) { file.document["accessors"].push_back({{"componentType", 5126}, {"count", 4000000000ULL}, {"type", "MAT4"}}); }), Problem::LimitExceeded);

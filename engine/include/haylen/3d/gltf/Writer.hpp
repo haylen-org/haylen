@@ -9,7 +9,7 @@
 
 namespace haylen::gltf {
 
-// Writes glTF 2.0 files in their binary form. A `Document` that the reader made, or that an app changed or built by the same rules, becomes one GLB file that holds everything the document names: its buffers, images and light profiles lie in the binary chunk, wherever they came from, and the meshes and streams that the file compresses stay compressed, so reading the file gives the same document again.
+// Writes glTF 2.0 files in their binary form. A `Document` that the reader made, or that an app changed or built by the same rules, becomes one GLB file: its buffers, images and light profiles lie in the binary chunk, wherever they came from, its videos and sounds that lie in files of their own stay there under their URIs, the shaders that a build made for its materials stay out, and the meshes and streams that the file compresses stay compressed, so reading the file beside those files gives the same document again.
 class Writer final {
   public:
     Writer() = delete;

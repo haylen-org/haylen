@@ -15,13 +15,14 @@
 #include "3d/gltf/Diagnostics.hpp"
 #include "haylen/3d/gltf/AnimationPointer.hpp"
 #include "haylen/3d/gltf/Document.hpp"
+#include "haylen/3d/gltf/Limits.hpp"
 
 namespace haylen::gltf {
 
 // Checks the rules of glTF 2.0 between the objects of a document: the formats that each use of an accessor takes, the buffer views that hold one kind of data, the attributes and morph targets of primitives, the hierarchy of nodes and scenes, skins and their joints, and the channels and samplers of animations. It fills the parent of every node.
 class LinkValidator final {
   public:
-    static void validate(Document& document, const Diagnostics& diagnostics);
+    static void validate(Document& document, const Limits& limits, const Diagnostics& diagnostics);
 
   private:
     // The one kind of data that a buffer view used by vertices, indices or inverse bind matrices holds, or the image, the video, the sound, the light profile or the compressed splats that take a buffer view as a whole.
@@ -62,13 +63,16 @@ class LinkValidator final {
     static constexpr std::array<Format, 6> kQuantizedTexcoords{{{Accessor::Type::Vec2, Accessor::ComponentType::Byte, false}, {Accessor::Type::Vec2, Accessor::ComponentType::Byte, true}, {Accessor::Type::Vec2, Accessor::ComponentType::UnsignedByte, false}, {Accessor::Type::Vec2, Accessor::ComponentType::Short, false}, {Accessor::Type::Vec2, Accessor::ComponentType::Short, true}, {Accessor::Type::Vec2, Accessor::ComponentType::UnsignedShort, false}}};
     static constexpr std::array<Format, 2> kQuantizedMorphTexcoords{{{Accessor::Type::Vec2, Accessor::ComponentType::Byte, false}, {Accessor::Type::Vec2, Accessor::ComponentType::Short, false}}};
 
-    LinkValidator(Document& target, const Diagnostics& documentDiagnostics);
+    LinkValidator(Document& target, const Limits& readerLimits, const Diagnostics& documentDiagnostics);
 
     void validateMeshes();
     void validatePrimitive(const Mesh::Primitive& primitive, const std::string& owner);
     void validateManifold(const Mesh& mesh, const std::string& owner);
     void validateAttributes(const std::vector<Mesh::Attribute>& attributes, const std::string& owner, bool morph);
     void validateNodes();
+
+    // Finds the root of every node and refuses a tree deeper than the limits allow.
+    void findRoots();
     void validateInstances(const Node& node, std::size_t index);
     void validateProbes(const Node& node, std::size_t index);
 
@@ -100,11 +104,12 @@ class LinkValidator final {
     [[nodiscard]] static bool isSplatCoefficient(std::string_view name);
     // Tells whether a mode joins a count of vertices into whole points, lines or triangles.
     [[nodiscard]] static bool joins(Mesh::Primitive::Mode mode, std::uint64_t count) noexcept;
-    [[nodiscard]] std::size_t findRoot(std::size_t node) const noexcept;
     [[nodiscard]] bool isAncestor(std::size_t ancestor, std::size_t node) const noexcept;
 
     Document& document;
+    const Limits& limits;
     const Diagnostics& diagnostics;
+    std::vector<std::size_t> roots;
     std::vector<ViewUse> viewUses;
     std::vector<std::optional<std::size_t>> attributeViewAccessors;
     // Whether the file uses `KHR_mesh_quantization`, whose formats its attributes may take.

@@ -19,10 +19,10 @@ using Problem = ReadError::Problem;
 using Component = Accessor::ComponentType;
 using Type = Accessor::Type;
 
-LinkValidator::LinkValidator(Document& target, const Diagnostics& documentDiagnostics) : document(target), diagnostics(documentDiagnostics), viewUses(target.bufferViews.size(), ViewUse::None), attributeViewAccessors(target.bufferViews.size()), quantized(std::ranges::find(target.extensionsUsed, "KHR_mesh_quantization") != target.extensionsUsed.end()), doubles(std::ranges::find(target.extensionsRequired, "KHR_accessor_float64") != target.extensionsRequired.end()) {}
+LinkValidator::LinkValidator(Document& target, const Limits& readerLimits, const Diagnostics& documentDiagnostics) : document(target), limits(readerLimits), diagnostics(documentDiagnostics), viewUses(target.bufferViews.size(), ViewUse::None), attributeViewAccessors(target.bufferViews.size()), quantized(std::ranges::find(target.extensionsUsed, "KHR_mesh_quantization") != target.extensionsUsed.end()), doubles(std::ranges::find(target.extensionsRequired, "KHR_accessor_float64") != target.extensionsRequired.end()) {}
 
-void LinkValidator::validate(Document& document, const Diagnostics& diagnostics) {
-    LinkValidator validator(document, diagnostics);
+void LinkValidator::validate(Document& document, const Limits& limits, const Diagnostics& diagnostics) {
+    LinkValidator validator(document, limits, diagnostics);
     validator.validateMeshes();
     validator.validateNodes();
     validator.validateSkins();
@@ -407,6 +407,7 @@ void LinkValidator::validateNodes() {
         }
     }
 
+    findRoots();
     for (std::size_t sceneIndex = 0; sceneIndex < document.scenes.size(); ++sceneIndex) {
         for (const std::size_t node : document.scenes[sceneIndex].nodes) {
             if (nodes[node].parent) {
@@ -507,12 +508,32 @@ void LinkValidator::validateFaces(const std::array<std::size_t, 6>& faces, const
     }
 }
 
-std::size_t LinkValidator::findRoot(std::size_t node) const noexcept {
-    while (document.nodes[node].parent) {
-        node = *document.nodes[node].parent;
+void LinkValidator::findRoots() {
+    const std::vector<Node>& nodes = document.nodes;
+    roots.resize(nodes.size());
+    std::vector<std::size_t> level;
+    for (std::size_t node = 0; node < nodes.size(); ++node) {
+        if (!nodes[node].parent) {
+            roots[node] = node;
+            level.push_back(node);
+        }
     }
 
-    return node;
+    for (std::size_t depth = 1; !level.empty(); ++depth) {
+        if (depth > limits.maxNodeDepth) {
+            diagnostics.refuse(Problem::LimitExceeded, "holds node " + std::to_string(level.front()) + " deeper in its tree of nodes than the " + std::to_string(limits.maxNodeDepth) + " levels the reader takes", "Export the model with fewer nodes one under another.");
+        }
+
+        std::vector<std::size_t> below;
+        for (const std::size_t node : level) {
+            for (const std::size_t child : nodes[node].children) {
+                roots[child] = roots[node];
+                below.push_back(child);
+            }
+        }
+
+        level = std::move(below);
+    }
 }
 
 bool LinkValidator::isAncestor(std::size_t ancestor, std::size_t node) const noexcept {
@@ -540,9 +561,9 @@ void LinkValidator::validateSkins() {
             useAccessorView(*skin.inverseBindMatrices, ViewUse::InverseBindMatrices, matricesOwner);
         }
 
-        const std::size_t root = findRoot(skin.joints.front());
+        const std::size_t root = roots[skin.joints.front()];
         for (const std::size_t joint : skin.joints) {
-            if (findRoot(joint) != root) {
+            if (roots[joint] != root) {
                 diagnostics.invalid(Problem::SkinHierarchy, "the joints of " + owner + " lie in different hierarchies of nodes");
             }
 
@@ -559,11 +580,11 @@ void LinkValidator::validateSkins() {
             continue;
         }
 
-        const std::size_t nodeRoot = findRoot(index);
-        const std::size_t jointRoot = findRoot(document.skins[*node.skin].joints.front());
+        const std::size_t nodeRoot = roots[index];
+        const std::size_t jointRoot = roots[document.skins[*node.skin].joints.front()];
         for (std::size_t sceneIndex = 0; sceneIndex < document.scenes.size(); ++sceneIndex) {
-            const std::vector<std::size_t>& roots = document.scenes[sceneIndex].nodes;
-            if (std::ranges::find(roots, nodeRoot) != roots.end() && std::ranges::find(roots, jointRoot) == roots.end()) {
+            const std::vector<std::size_t>& listed = document.scenes[sceneIndex].nodes;
+            if (std::ranges::find(listed, nodeRoot) != listed.end() && std::ranges::find(listed, jointRoot) == listed.end()) {
                 diagnostics.invalid(Problem::SkinHierarchy, "node " + std::to_string(index) + " of scene " + std::to_string(sceneIndex) + " bends with joints that the scene does not hold");
             }
         }
