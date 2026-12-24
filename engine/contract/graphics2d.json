@@ -931,7 +931,7 @@
         },
         {
           "name": "trace",
-          "documentation": "Adds the outline of a shape of `PolygonShapes2D` that fills an area to a path, as one closed outline of curves. A morph gives the outline of its progress now, and an area without a size adds nothing. Fails with `invalid` for an area whose place is not finite.",
+          "documentation": "Adds the outline of a shape of `PolygonShapes2D` that fills an area to a path, as one closed outline of curves. A morph gives the outline of its progress now, and an area without a size, or one so thin for its length that the shape draws nothing in it, adds nothing. Fails with `invalid` for an area that is not finite.",
           "thread": "frame",
           "errors": [
             "stale",

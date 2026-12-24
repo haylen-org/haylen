@@ -102,8 +102,17 @@ void PolygonShape2D::trace(const math::Rect2D& area, Path2D& path) const {
         return;
     }
 
+    if (!area.getMin().isFinite() || !area.getSize().isFinite()) {
+        throw std::invalid_argument("A polygon traces its outline into an area of finite numbers.");
+    }
+
+    // An area far thinner than it is long, or one at the ends of the range of the numbers, leaves the shape no outline.
     const math::Vec2 corner = area.getMin();
     const std::span<const math::Morph2D::Pair> pairs = tessellation->getPairs(*this, area.getSize());
+    if (pairs.empty()) {
+        return;
+    }
+
     path.moveTo(corner + pairs.front().at(progress).start);
     for (const math::Morph2D::Pair& pair : pairs) {
         const math::RoundedPolygon2D::Curve curve = pair.at(progress);

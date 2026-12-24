@@ -50,7 +50,7 @@ class PolygonShape2D final {
     // Replaces the outlines with those of both ends in an area of the size, where a shape that does not morph leaves the outline of its finish as it is.
     void traceEnds(math::Vec2 size, math::RoundedPolygon2D::Outline& startOutline, math::RoundedPolygon2D::Outline& finishOutline) const;
 
-    // Adds the outline of the shape that fills the area to a path, as one closed outline of curves.
+    // Adds the outline of the shape that fills the area to a path, as one closed outline of curves. An area without a size, or one so thin for its length that the shape draws nothing in it, adds nothing. Throws `std::invalid_argument` for an area that is not finite.
     void trace(const math::Rect2D& area, Path2D& path) const;
 
     // The triangles that the renderer keeps for the shape between draws.

@@ -4458,7 +4458,7 @@ Returns whether the point lies inside the shape that fills `rect`, such as for a
 
 ### polygon:trace(rect, path)
 
-Adds the outline of the shape that fills `rect` to the [`Path2D`](#path2d) `path` as one closed outline of curves, and returns the path, which fills, strokes and carries text like any path.
+Adds the outline of the shape that fills `rect` to the [`Path2D`](#path2d) `path` as one closed outline of curves, and returns the path, which fills, strokes and carries text like any path. A `rect` without a size, or one so thin for its length that the shape draws nothing in it, adds nothing. A `rect` with a number that is not finite raises `A polygon traces its outline into an area of finite numbers.`, and the path keeps what it held.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -5332,6 +5332,7 @@ These messages come from the functions and methods of the module, besides the er
 | `A draw needs a specular strength and an emission of zero or more.` | The `specular` or `emission` of a draw is negative. |
 | `A draw shininess must be from 1 to 255.` | The `shininess` of a draw is out of range. |
 | `Image blends, metaballs and distance fields do not take a material.` | An image blend, metaballs or a distance field got a `material`. |
+| `A polygon traces its outline into an area of finite numbers.` | The `rect` of `polygon:trace` holds a number that is not finite. |
 | `A distance field needs an area with a width and a height.` | The `area` of `graphics2d.newDistanceField` has no size. |
 | `A distance field has from 2 to 2048 columns and rows, while it was given <columns> by <rows>.` | The `columns` or `rows` of `graphics2d.newDistanceField` are out of range. |
 | `A circle of a distance field needs a center of finite numbers and a positive radius.` | A circle of `field:build` has no radius, or its center is not a number. |

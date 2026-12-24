@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `598d27c1eac7ec95763c5c96b1b497ebbe55ef511ae6d14b1556b8ad2f3223d8`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `fbb89acd824f536df199e190b09ab71bce3df0564aa7aa535834bd6b28b3a6d1`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -657,7 +657,7 @@ typedef struct HaylenGraphics2DPaths2DTable {
     HaylenResult (*release)(void* self, HaylenHandle path, HaylenError* error);
     // Replaces the outlines of a path, which every draw that holds it follows. The path keeps its storage, and it keeps its triangles too when the commands are the ones it has. Fails as `create` does and leaves the path as it was then.
     HaylenResult (*setCommands)(void* self, HaylenHandle path, const HaylenGraphics2DPaths2DCommands* commands, HaylenError* error);
-    // Adds the outline of a shape of `PolygonShapes2D` that fills an area to a path, as one closed outline of curves. A morph gives the outline of its progress now, and an area without a size adds nothing. Fails with `invalid` for an area whose place is not finite.
+    // Adds the outline of a shape of `PolygonShapes2D` that fills an area to a path, as one closed outline of curves. A morph gives the outline of its progress now, and an area without a size, or one so thin for its length that the shape draws nothing in it, adds nothing. Fails with `invalid` for an area that is not finite.
     HaylenResult (*trace)(void* self, HaylenHandle path, HaylenHandle shape, HaylenRect area, HaylenError* error);
     // Returns the smallest rectangle that holds every line, curve and arc of a path, without the width of a stroke.
     HaylenResult (*getBounds)(void* self, HaylenHandle path, HaylenRect* result, HaylenError* error);

@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 462 of the contract.
+The engine follows version 463 of the contract.
 
 ## The context ai
 
@@ -6695,7 +6695,7 @@ In Lua: Scripts make paths with `newPath` of `haylen.graphics2d`, which fill and
 | `create(owner: owner, options: struct<Commands>)` | `handle<Path>` | `frame` | `invalid`, `unsupported`, `stale` | Makes a path, kept until it is released or the owner ends. Fails with `invalid` for a line or a curve without a point to go on from, a close without an open outline, a value that is not finite, and points or arcs of another count than the commands take. |
 | `release(path: handle<Path>)` | Nothing | `frame` | `stale` | Lets go of a path, which the draws that hold it keep until their list clears. |
 | `setCommands(path: handle<Path>, commands: struct<Commands>)` | Nothing | `frame` | `stale`, `invalid`, `unsupported` | Replaces the outlines of a path, which every draw that holds it follows. The path keeps its storage, and it keeps its triangles too when the commands are the ones it has. Fails as `create` does and leaves the path as it was then. |
-| `trace(path: handle<Path>, shape: handle<PolygonShape2D>, area: rect)` | Nothing | `frame` | `stale`, `invalid` | Adds the outline of a shape of `PolygonShapes2D` that fills an area to a path, as one closed outline of curves. A morph gives the outline of its progress now, and an area without a size adds nothing. Fails with `invalid` for an area whose place is not finite. |
+| `trace(path: handle<Path>, shape: handle<PolygonShape2D>, area: rect)` | Nothing | `frame` | `stale`, `invalid` | Adds the outline of a shape of `PolygonShapes2D` that fills an area to a path, as one closed outline of curves. A morph gives the outline of its progress now, and an area without a size, or one so thin for its length that the shape draws nothing in it, adds nothing. Fails with `invalid` for an area that is not finite. |
 | `getBounds(path: handle<Path>)` | `rect` | `frame` | `stale` | Returns the smallest rectangle that holds every line, curve and arc of a path, without the width of a stroke. |
 | `readOutlines(path: handle<Path>, tolerance: f32, outlines: sink<Outline>)` | Nothing | `frame` | `stale`, `invalid` | Writes the outlines of a path as lines into the sink, such as for the bodies of a physics world. Points that repeat the point before them are left out, and so is an outline without a line. Fails with `invalid` for a tolerance that is not above 0. |
 

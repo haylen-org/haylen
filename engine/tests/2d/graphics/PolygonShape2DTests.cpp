@@ -202,4 +202,18 @@ TEST_F(PolygonShape2DTest, AddsItsOutlineToAPath) {
     EXPECT_NEAR(bottom.y, 60.0F, 0.01F);
 }
 
+// A bar that grows from nothing passes through areas too thin for an outline, which leave the path as it was, as an area that is not finite does with its error.
+TEST_F(PolygonShape2DTest, AddsNoOutlineOfAnAreaTooThinForOne) {
+    constexpr float kInfinity = std::numeric_limits<float>::infinity();
+    const PolygonShape2D pointed(star(5, 0.5F, 0.0F));
+    const PolygonShape2D morph(math::RoundedPolygon2D({.kind = Kind::Pill}), star(5, 0.5F, 0.2F));
+    Path2D path;
+    pointed.trace({10.0F, 20.0F, 1e-3F, 40.0F}, path);
+    pointed.trace({10.0F, 20.0F, 1e30F, 40.0F}, path);
+    morph.trace({10.0F, 20.0F, 1e-30F, 1e-30F}, path);
+    EXPECT_THROW(pointed.trace({10.0F, 20.0F, kInfinity, 40.0F}, path), std::invalid_argument);
+    EXPECT_THROW(pointed.trace({kInfinity, 20.0F, 40.0F, 40.0F}, path), std::invalid_argument);
+    EXPECT_TRUE(path.empty());
+}
+
 } // namespace haylen::graphics2d
