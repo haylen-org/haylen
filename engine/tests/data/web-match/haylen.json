@@ -1,6 +1,6 @@
 {
-    "name": "Haylen Web RTC",
-    "identifier": "com.haylen.app.webrtc",
+    "name": "Haylen Web Match",
+    "identifier": "com.haylen.app.webmatch",
     "version": "1.0.0",
     "category": "developer"
 }

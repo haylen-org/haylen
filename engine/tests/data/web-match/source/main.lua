@@ -1,7 +1,6 @@
--- The app of the WebRTC check of the web, which plays both sides of one match, in the headless player as the host and on a page of a browser as the guest, while `haylen engine test --target web` follows the log of each. The host opens a WebSocket server that carries the signals alone, and the match runs over the data channels between the two.
+-- The app of the match check of the web, which plays both sides of one match, in the headless player as the host and on a page of a browser as the guest, while `haylen engine test --target web` follows the log of each. The link that the launch arguments name connects the two, and the match is the same over every link.
 local haylen = require('haylen')
 local log = require('haylen.log')
-local net = require('haylen.net')
 local scene = require('haylen.scene')
 
 -- The messages that each side sends on a channel of its own as soon as the other one joins.
@@ -10,60 +9,41 @@ local kMessages = 100
 local Check = {}
 
 function Check:enter()
-    local place, side, port = table.unpack(haylen.launchArguments())
+    local place, link, side, port, hash = table.unpack(haylen.launchArguments())
     self.hosts = place == 'host'
-    self.connects = side == 'connects'
     self.ordered = 0
+    self.unordered = 0
     self.unreliable = 0
-    if not self.hosts then
-        self.signals = net.connectWebSocket('ws://127.0.0.1:' .. port):addPeer()
-        return
-    end
-
-    local server = net.newWebSocketServer({host = '127.0.0.1'})
-    self.signals = server:addPeer()
-    log.info(string.format('The WebRTC check waits on port %d.', server.port))
+    self.link = require('links.' .. link).new(self.hosts, side == 'connects', port, hash)
 end
 
 function Check:update()
-    self:carrySignals()
-    if self.session then
+    if self.left then
+        return
+    end
+
+    self.link:update()
+    if self.hosts and self.link.address and not self.waits then
+        self.waits = true
+        log.info('The match check waits at ' .. self.link.address)
+    end
+
+    self.peer = self.link.peer
+    if self.peer then
         self:play()
         self:finish()
-    end
-end
-
-function Check:carrySignals()
-    for _, event in ipairs(self.signals:receive()) do
-        if event.kind == 'joined' then
-            self.other = event.player
-            self.session = net.newWebRtcSession({localAddresses = true})
-            self.peer = self.session:addPeer(self.hosts and 'server' or 'client', self.signals.localPlayer)
-            if self.connects then
-                self.session:connect(self.other)
-            end
-        elseif event.kind == 'received' then
-            self.session:signal(event.player, event.data)
-        end
-    end
-
-    for _, item in ipairs(self.session and self.session:receive() or {}) do
-        if item.kind == 'failed' then
-            error(item.text)
-        end
-
-        self.signals:send(item.player, item.text)
     end
 end
 
 function Check:play()
     for _, event in ipairs(self.peer:receive()) do
         if event.kind == 'joined' then
+            self.other = event.player
             self:sendAll()
         elseif event.kind == 'received' then
             self:take(event)
         elseif self.hosts then
-            log.info('The WebRTC check heard the page leave.')
+            log.info('The match check heard the page leave.')
             haylen.quit()
         end
     end
@@ -72,6 +52,7 @@ end
 function Check:sendAll()
     for number = 1, kMessages do
         self.peer:send(self.other, tostring(number))
+        self.peer:send(self.other, tostring(number), {channel = 'reliableUnordered'})
         self.peer:send(self.other, tostring(number), {channel = 'unreliable'})
     end
 
@@ -86,6 +67,8 @@ end
 function Check:take(event)
     if event.channel == 'unreliable' then
         self.unreliable = self.unreliable + 1
+    elseif event.channel == 'reliableUnordered' then
+        self.unordered = self.unordered + 1
     elseif event.data == 'took everything' then
         self.otherFinished = true
     elseif self.ordered < kMessages then
@@ -97,22 +80,26 @@ function Check:take(event)
     end
 end
 
--- Tells the other side once everything arrived, and the page leaves once both sides have everything.
-function Check:finish()
-    if self.left then
-        return
+function Check:tookEverything()
+    if not self.tookLargest or self.unordered < kMessages or self.unreliable == 0 then
+        return false
     end
 
-    if not self.finished and self.tookLargest and self.unreliable > 0 and self.peer:stats(self.other).roundTrip > 0 then
+    return not self.link.measures or self.peer:stats(self.other).roundTrip > 0
+end
+
+-- Tells the other side once everything arrived, and the page leaves once both sides have everything.
+function Check:finish()
+    if not self.finished and self:tookEverything() then
         self.finished = true
         self.peer:send(self.other, 'took everything')
-        log.info('The WebRTC check took everything.')
+        log.info('The match check took everything.')
     end
 
     if not self.hosts and self.finished and self.otherFinished then
         self.left = true
         self.peer:close()
-        log.info('The WebRTC check left the match.')
+        log.info('The match check left the match.')
     end
 end
 
