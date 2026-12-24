@@ -4,11 +4,14 @@
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <memory>
 #include <span>
 #include <stdexcept>
 #include <utility>
 
 #include "haylen/core/ContractCallback.hpp"
+#include "haylen/core/ContractError.hpp"
+#include "haylen/core/Log.hpp"
 #include "haylen/platform/BoundaryGuard.hpp"
 #include "varn/dataview/DataView.h"
 
@@ -30,12 +33,25 @@ bool ContractKeyProvider::getKey(const KeyId& id, Key& target) const {
     return client.getKey(std::as_bytes(std::span(id)), view.handle());
 }
 
+ContractKeyProvider::Request::~Request() {
+    platform::BoundaryGuard::run(__func__, [this] { answer(false); });
+}
+
+void ContractKeyProvider::Request::answer(bool given) {
+    if (done) {
+        std::exchange(done, nullptr)(given);
+    }
+}
+
+// A provider that fails the request gives no key, so the release asks the next one.
 void ContractKeyProvider::requestKey(const KeyId& id, std::function<void(bool)> done) const {
-    // clang-format off
-    client.requestKey(std::as_bytes(std::span(id)), core::ContractCallback::make<KeyProviderClient::Answer>([done = std::move(done)](const KeyProviderClient::Answer& answer) {
-        done(answer.given);
-    }));
-    // clang-format on
+    const auto request = std::make_shared<Request>(std::move(done));
+    try {
+        client.requestKey(std::as_bytes(std::span(id)), core::ContractCallback::make<KeyProviderClient::Answer>([request](const KeyProviderClient::Answer& answer) { request->answer(answer.given); }));
+    } catch (const core::ContractError& refusal) {
+        core::Log::warning("A provider of content keys could not ask for the key of the content: {}", refusal.what());
+        request->answer(false);
+    }
 }
 
 void ContractKeyProvider::collect(void* user, const void* item) {

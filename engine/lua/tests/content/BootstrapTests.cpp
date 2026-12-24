@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <functional>
@@ -28,10 +29,12 @@
 #include "haylen/content/KeyProvidersClient.hpp"
 #include "haylen/content/StoreFiles.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/lua/Application.hpp"
+#include "haylen/test/FakeContentKeyProvider.hpp"
 #include "support/PluginKeyProvider.hpp"
 #include "support/ReleaseFixture.hpp"
 #include "support/ServiceKeyProvider.hpp"
@@ -306,6 +309,35 @@ TEST_F(BootstrapTest, OpensAReleaseWithTheKeysOfAPluginOfTheProcess) {
     providers.remove(heldProvider);
     EXPECT_EQ(held.getReleases(), 1);
     EXPECT_THROW(providers.remove(heldProvider), haylen::core::ContractError);
+}
+
+// A provider whose service is out of reach may fail a request or let go of its callback, and what waits for the key hears that it did not come instead of waiting for good.
+TEST_F(BootstrapTest, AnswersTheRequestThatAPluginFailsOrLetsGoOf) {
+    test::FakeContentKeyProvider silent;
+    haylen::core::Kernel kernel;
+    const std::optional<HaylenObject> found = kernel.getServices().find(haylen::content::KeyProvidersClient::kName);
+    ASSERT_TRUE(found.has_value());
+    const haylen::content::KeyProvidersClient providers(*found);
+    const HaylenHandle added = providers.add(silent.getClient(), 0);
+    {
+        const std::unique_ptr<haylen::content::ReleasePackage> package = haylen::content::ReleasePackage::open(release.getFiles(), makeBootstrap());
+        const haylen::content::Digest later(test::ServiceKeyProvider::identify(test::ReleaseFixture::makeKey(2)));
+        std::vector<bool> answers;
+        // clang-format off
+        silent.answers.requestKey = [](std::span<const std::byte>, HaylenCallback done) {
+            const haylen::core::ContractCallback refused(done);
+            throw haylen::core::ContractError(HAYLEN_RESULT_FAILED, "The service of the game is out of reach.");
+        };
+        // clang-format on
+        package->acquireKey(later, [&answers](bool given) { answers.push_back(given); });
+        EXPECT_EQ(answers, std::vector<bool>{false});
+
+        silent.answers.requestKey = [](std::span<const std::byte>, HaylenCallback done) { haylen::core::ContractCallback(done).release(); };
+        package->acquireKey(later, [&answers](bool given) { answers.push_back(given); });
+        EXPECT_EQ(answers, (std::vector<bool>{false, false}));
+    }
+
+    providers.remove(added);
 }
 
 // An answer may read the keys of the release, which a lock that the release held while it answered would keep from it for good.

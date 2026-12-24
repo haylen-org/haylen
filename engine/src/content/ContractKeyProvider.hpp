@@ -1,6 +1,7 @@
 #pragma once
 
 #include <functional>
+#include <utility>
 #include <vector>
 
 #include "haylen/content/KeyProvider.hpp"
@@ -22,6 +23,21 @@ class ContractKeyProvider final : public KeyProvider {
     void requestKey(const KeyId& id, std::function<void(bool)> done) const override;
 
   private:
+    // A request that waits for the answer of the provider, which gives no key once the provider let go of its callback without one.
+    class Request final {
+      public:
+        explicit Request(std::function<void(bool)> callback) noexcept : done(std::move(callback)) {}
+        ~Request();
+
+        Request(const Request&) = delete;
+        Request& operator=(const Request&) = delete;
+
+        void answer(bool given);
+
+      private:
+        std::function<void(bool)> done;
+    };
+
     // Takes each ID that the provider writes into the sink of a listing.
     static void collect(void* user, const void* item);
 

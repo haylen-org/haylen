@@ -1,6 +1,7 @@
 #include "content/ReleasePackage.hpp"
 
 #include <algorithm>
+#include <exception>
 #include <memory>
 #include <stdexcept>
 #include <utility>
@@ -11,6 +12,7 @@
 #include "haylen/content/CompositeKeyProvider.hpp"
 #include "haylen/content/Error.hpp"
 #include "haylen/content/SecureMemory.hpp"
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/io/Path.hpp"
 
@@ -113,8 +115,15 @@ void ReleasePackage::acquireKey(const Digest& id, std::function<void(bool)> done
 }
 
 void ReleasePackage::receiveKey(Keys& state, const KeyProvider& provider, const KeyProvider::KeyId& wanted, const Digest& id, bool given) {
+    // A provider that fails to write the key gives none, so nothing that waits for the key waits for good.
     KeyProvider::Key key{};
-    const bool provided = given && provider.getKey(wanted, key);
+    bool provided = false;
+    try {
+        provided = given && provider.getKey(wanted, key);
+    } catch (const std::exception& error) {
+        core::Log::warning("A provider of content keys could not give the key \"{}\": {}", id.toHex(), core::ExceptionText::describe(error));
+    }
+
     bool held = false;
     std::vector<std::function<void(bool)>> waiting;
     {
