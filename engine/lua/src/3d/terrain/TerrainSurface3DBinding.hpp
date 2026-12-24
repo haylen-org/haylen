@@ -41,8 +41,7 @@ class TerrainSurface3DBinding final {
 
     // Sets the options with `surface:setOptions(options)`, which take the fields of `newSurface`.
     static int setOptions(lua_State* L);
-    static int lowWeights(lua_State* L);
-    static int highWeights(lua_State* L);
+    static int getWeights(lua_State* L);
 };
 
 } // namespace haylen::lua::terrain3d

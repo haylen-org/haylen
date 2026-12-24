@@ -91,19 +91,8 @@ int TerrainSurface3DBinding::setOptions(lua_State* L) {
     return 0;
 }
 
-int TerrainSurface3DBinding::lowWeights(lua_State* L) {
-    const graphics::Texture& texture = lua::Userdata::check<TerrainSurface3D>(L, 1).getLowWeights();
-    if (!texture.isValid()) {
-        lua_pushnil(L);
-        return 1;
-    }
-
-    lua::Stack::push(L, texture);
-    return 1;
-}
-
-int TerrainSurface3DBinding::highWeights(lua_State* L) {
-    const graphics::Texture& texture = lua::Userdata::check<TerrainSurface3D>(L, 1).getHighWeights();
+int TerrainSurface3DBinding::getWeights(lua_State* L) {
+    const graphics::Texture& texture = lua::Userdata::check<TerrainSurface3D>(L, 1).getWeights();
     if (!texture.isValid()) {
         lua_pushnil(L);
         return 1;
@@ -122,7 +111,7 @@ void TerrainSurface3DBinding::addFunctions(lua_State* L) {
 }
 
 void TerrainSurface3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<TerrainSurface3D>(L).function("update", &lua::Binding::native<&update>).function("setOptions", &lua::Binding::native<&setOptions>).property("lowWeights", &lua::Binding::native<&lowWeights>).property("highWeights", &lua::Binding::native<&highWeights>).install();
+    lua::ClassBuilder<TerrainSurface3D>(L).function("update", &lua::Binding::native<&update>).function("setOptions", &lua::Binding::native<&setOptions>).property("weights", &lua::Binding::native<&getWeights>).install();
 }
 
 } // namespace haylen::lua::terrain3d

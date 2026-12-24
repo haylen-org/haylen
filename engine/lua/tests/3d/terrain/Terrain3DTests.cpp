@@ -174,20 +174,20 @@ TEST_F(Terrain3DTest, StreamsTilesAroundAViewer) {
     EXPECT_EQ(lua("local tiles = terrain3d.newTiles({tile = {resolution = 17, size = 16, chunkCells = 4}, loadRadius = 10, unloadRadius = 20}) local ok, message = pcall(tiles.place, tiles, 3, 3, tiles:newTile(3, 3)) return message"), "The terrain tiles do not wait for the tile at column 3 and row 3, which is placed or was let go while it loaded.");
 }
 
-// A surface paints the terrain with the terrain surface shader: it makes the images of the weights on its first update and gives the material its layers.
+// A surface paints the terrain with the terrain surface shader: it makes the array of the weights on its first update and gives the material its layers.
 TEST_F(Terrain3DTest, PaintsTheTerrainThroughItsSurface) {
     // clang-format off
     EXPECT_EQ(lua(R"(
         local graphics3d = require('haylen.graphics3d')
         local material = graphics3d.newMaterial({shader = graphics3d.surfaceShader('terrain')})
         local surface = terrain3d.newSurface({layers = {{tile = 2}, {tile = 6, roughness = 0.4}}, stochasticCell = 4})
-        local before = tostring(surface.lowWeights == nil)
+        local before = tostring(surface.weights == nil)
         surface:update(terrain, material)
         local layers = material:get('terrain_layers')
         surface:setOptions({stochasticCell = 8})
         surface:update(terrain, material)
         local kept = material:get('terrain_layers')[5]
-        return before .. ' ' .. tostring(surface.lowWeights ~= nil) .. ' ' .. layers[1] .. ' ' .. layers[5] .. ' ' .. kept
+        return before .. ' ' .. tostring(surface.weights ~= nil) .. ' ' .. layers[1] .. ' ' .. layers[5] .. ' ' .. kept
     )"), "true true 2.0 6.0 6.0");
     // clang-format on
     EXPECT_NE(lua("local ok, message = pcall(terrain3d.newSurface, {layers = {{size = 2}}}) return message").find("size"), std::string::npos);

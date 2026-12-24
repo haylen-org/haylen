@@ -1,4 +1,4 @@
-// The surface of a terrain on the surface contract of `haylen/3d/surface3d.glsl`: up to 8 paint layers, whose weights two images over the whole terrain hold, four layers each, and whose colors with their heights and normals two texture arrays hold, one layer of the arrays for each paint layer. Layers blend by their heights where they meet, so stones show through sand before the sand covers them, steep slopes take their textures along the three axes of the world, so cliffs show no stretched texels, far ground takes larger tiles, so the repeats fade with the distance, and stochastic tiling hides the repeats of every tile.
+// The surface of a terrain on the surface contract of `haylen/3d/surface3d.glsl`: up to 16 paint layers, whose weights a texture array over the whole terrain holds, four layers in the channels of each of its layers, and whose colors with their heights and normals two texture arrays hold, one layer of the arrays for each paint layer. Layers blend by their heights where they meet, so stones show through sand before the sand covers them, steep slopes take their textures along the three axes of the world, so cliffs show no stretched texels, far ground takes larger tiles, so the repeats fade with the distance, and stochastic tiling hides the repeats of every tile.
 @include haylen/3d/surface3d.glsl
 
 @block surface_vertex
@@ -47,25 +47,27 @@ void haylen_vertex(inout HaylenVertex v) {
 @end
 
 @block surface_fragment
-// The material of the terrain: the area that the weight images cover, the corner of the smallest x and z with 1 over the size on each axis, the place of the first sample of the terrain, the settings: the count of the layers, the depth in meters over which heights blend, and the cosines of the slopes where the projections along the axes start and finish, the distance: where the far tiles start and finish in meters along the camera, how many times larger the far tiles are, and the cell of the stochastic tiling in meters, 0 without it, the textures, whose first number is 1 when the colors of the layers hold sRGB values that the sampler does not decode, and for each layer the size of its tile in meters, its roughness, its metallic share and the strength of its normal texture.
+// The material of the terrain: the area that the weights cover, the corner of the smallest x and z with 1 over the size on each axis, the place of the first sample of the terrain, the settings: the count of the paint layers of the terrain, the depth in meters over which heights blend, and the cosines of the slopes where the projections along the axes start and finish, the distance: where the far tiles start and finish in meters along the camera, how many times larger the far tiles are, and the cell of the stochastic tiling in meters, 0 without it, the textures, whose first number is 1 when the colors of the layers hold sRGB values that the sampler does not decode, and for each layer the size of its tile in meters, its roughness, its metallic share and the strength of its normal texture.
 layout(binding=6) uniform terrain3d_material {
     vec4 terrain_area;
     vec4 terrain_place;
     vec4 terrain_settings;
     vec4 terrain_distance;
     vec4 terrain_textures;
-    vec4 terrain_layers[8];
+    vec4 terrain_layers[16];
 };
 
-// The weights of the layers 1 to 4 and 5 to 8 in the channels of two images, the color of each layer with its height in the alpha channel, and the normal of each layer in the space of its tangents.
-layout(binding=0) uniform texture2D terrain_weights_low;
-layout(binding=0) uniform sampler terrain_weights_low_sampler;
-layout(binding=1) uniform texture2D terrain_weights_high;
-layout(binding=1) uniform sampler terrain_weights_high_sampler;
-layout(binding=2) uniform texture2DArray terrain_colors;
-layout(binding=2) uniform sampler terrain_colors_sampler;
-layout(binding=3) uniform texture2DArray terrain_normals;
-layout(binding=3) uniform sampler terrain_normals_sampler;
+// The weights of the paint layers, four in the channels of each layer of the array, the color of each layer with its height in the alpha channel, and the normal of each layer in the space of its tangents.
+layout(binding=0) uniform texture2DArray terrain_weights;
+layout(binding=0) uniform sampler terrain_weights_sampler;
+layout(binding=1) uniform texture2DArray terrain_colors;
+layout(binding=1) uniform sampler terrain_colors_sampler;
+layout(binding=2) uniform texture2DArray terrain_normals;
+layout(binding=2) uniform sampler terrain_normals_sampler;
+
+// The least weight of a layer that shows, just above one step of a byte, and the most layers that one point blends.
+const float kTerrainLeastWeight = 0.004;
+const int kTerrainBlended = 8;
 
 // A sample of a layer: its color with its height, and its normal in the world.
 struct TerrainSample {
@@ -161,12 +163,29 @@ TerrainSample terrain_layer(TerrainLookup lookup, int layer, float scale, vec3 s
     return result;
 }
 
+// Whether a layer is one of the strongest that a point blends, where the first of two equal weights counts as the stronger one.
+bool terrain_leads(vec4 weights[4], int count, int layer) {
+    float weight = weights[layer >> 2][layer & 3];
+    int stronger = 0;
+    for (int other = 0; other < count; ++other) {
+        float rival = weights[other >> 2][other & 3];
+        stronger += rival > weight || (rival == weight && other < layer) ? 1 : 0;
+    }
+    return stronger < kTerrainBlended;
+}
+
 void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
     vec2 area = (f.world_position.xz - terrain_area.xy) * terrain_area.zw;
-    vec4 low = texture(sampler2D(terrain_weights_low, terrain_weights_low_sampler), area);
-    vec4 high = texture(sampler2D(terrain_weights_high, terrain_weights_high_sampler), area);
-    float weights[8] = float[8](low.r, low.g, low.b, low.a, high.r, high.g, high.b, high.a);
-    int count = clamp(int(terrain_settings.x + 0.5), 1, 8);
+    int count = clamp(int(terrain_settings.x + 0.5), 1, 16);
+    vec4 weights[4];
+    int present = 0;
+    for (int group = 0; group < 4; ++group) {
+        weights[group] = vec4(0.0);
+        if (group * 4 < count) {
+            weights[group] = textureLod(sampler2DArray(terrain_weights, terrain_weights_sampler), vec3(area, float(group)), 0.0);
+            present += int(dot(step(vec4(kTerrainLeastWeight), weights[group]), vec4(1.0)));
+        }
+    }
 
     // The layers tile over the ground, in the meters that the meshes of the chunks hold and above the base of the terrain, so they keep their place on it when the terrain moves, such as with the origin of a large world.
     vec3 ground = vec3(f.uv.x, f.world_position.y - terrain_place.y, f.uv.y);
@@ -188,13 +207,15 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
     lookup.steep = 1.0 - smoothstep(terrain_settings.w, terrain_settings.z, abs(f.face_normal.y));
     float far = smoothstep(terrain_distance.x, terrain_distance.y, f.view_depth);
 
-    // Each layer that shows takes its weight raised by its height, and the layers that reach within the blend depth of the highest one share the point, so the higher material shows through where layers meet.
-    TerrainSample samples[8];
-    float raised[8];
+    // Each layer that shows takes its weight raised by its height, and the layers that reach within the blend depth of the highest one share the point, so the higher material shows through where layers meet. The samples hold only the layers that show, so a surface of many layers costs a point what the layers there cost.
+    TerrainSample samples[kTerrainBlended];
+    vec2 surfaces[kTerrainBlended];
+    float raised[kTerrainBlended];
     float highest = -1.0;
+    int shown = 0;
     for (int layer = 0; layer < count; ++layer) {
-        raised[layer] = -1.0;
-        if (weights[layer] >= 0.004) {
+        float weight = weights[layer >> 2][layer & 3];
+        if (weight >= kTerrainLeastWeight && (present <= kTerrainBlended || terrain_leads(weights, count, layer))) {
             float scale = 1.0 / max(terrain_layers[layer].x, 1e-3);
             TerrainSample near_sample;
             TerrainSample far_sample;
@@ -205,16 +226,18 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
                 far_sample = terrain_layer(lookup, layer, scale / max(terrain_distance.z, 1.0), f.face_normal);
             }
             if (far <= 0.0) {
-                samples[layer] = near_sample;
+                samples[shown] = near_sample;
             } else if (far >= 1.0) {
-                samples[layer] = far_sample;
+                samples[shown] = far_sample;
             } else {
-                samples[layer].color = mix(near_sample.color, far_sample.color, far);
-                samples[layer].normal = normalize(mix(near_sample.normal, far_sample.normal, far));
+                samples[shown].color = mix(near_sample.color, far_sample.color, far);
+                samples[shown].normal = normalize(mix(near_sample.normal, far_sample.normal, far));
             }
 
-            raised[layer] = weights[layer] + samples[layer].color.a * terrain_settings.y;
-            highest = max(highest, raised[layer]);
+            surfaces[shown] = terrain_layers[layer].yz;
+            raised[shown] = weight + samples[shown].color.a * terrain_settings.y;
+            highest = max(highest, raised[shown]);
+            ++shown;
         }
     }
 
@@ -222,14 +245,12 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
     vec3 normal = vec3(0.0);
     vec2 surface = vec2(0.0);
     float total = 0.0;
-    for (int layer = 0; layer < count; ++layer) {
-        float share = max(raised[layer] - highest + max(terrain_settings.y, 1e-3), 0.0);
-        if (raised[layer] >= 0.0 && share > 0.0) {
-            color += samples[layer].color.rgb * share;
-            normal += samples[layer].normal * share;
-            surface += terrain_layers[layer].yz * share;
-            total += share;
-        }
+    for (int index = 0; index < shown; ++index) {
+        float share = max(raised[index] - highest + max(terrain_settings.y, 1e-3), 0.0);
+        color += samples[index].color.rgb * share;
+        normal += samples[index].normal * share;
+        surface += surfaces[index] * share;
+        total += share;
     }
 
     if (total <= 0.0) {
