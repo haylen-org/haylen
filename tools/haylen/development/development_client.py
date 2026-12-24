@@ -1,9 +1,12 @@
 import collections
 import contextlib
+import ctypes
 import json
+import os
 import socket
 import threading
 from collections.abc import Mapping, Sequence
+from ctypes import wintypes
 from typing import BinaryIO
 
 from haylen.core.clock import Clock
@@ -65,6 +68,14 @@ class DevelopmentClient:
         # An app that left at the same moment ended the connection already.
         with contextlib.suppress(OSError):
             self.connection.shutdown(socket.SHUT_RDWR)
+            if os.name == "nt":
+                self.cancel()
+
+    def cancel(self) -> None:
+        """Ends the reads and writes that threads wait in, which the shutdown of a connection leaves waiting on Windows. A connection that no thread waits in answers with an error, which means nothing here, so the answer goes unread."""
+        cancel = ctypes.WinDLL("kernel32").CancelIoEx
+        cancel.argtypes = [wintypes.HANDLE, ctypes.c_void_p]
+        cancel(self.connection.fileno(), None)
 
     def close(self) -> None:
         """Takes no more frames and waits a moment for the ones before it."""

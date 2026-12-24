@@ -1,4 +1,5 @@
 import http.server
+import os
 import socket
 import sys
 from collections.abc import Callable
@@ -9,6 +10,8 @@ class LocalServer(http.server.ThreadingHTTPServer):
 
     request_queue_size = 128
     daemon_threads = True
+    # Windows gives an address that a server listens on to a second server that asks to reuse it, while the other systems only skip the wait after a server ended.
+    allow_reuse_address = os.name != "nt"
 
     def __init__(self, address: tuple[str, int], handler: Callable[..., http.server.BaseHTTPRequestHandler]) -> None:
         self.address_family = socket.AF_INET6 if ":" in address[0] else socket.AF_INET

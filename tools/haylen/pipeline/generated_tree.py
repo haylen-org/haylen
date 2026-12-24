@@ -1,4 +1,5 @@
 import hashlib
+import os
 from pathlib import Path
 
 
@@ -13,7 +14,7 @@ class GeneratedTree:
     def write_bytes(self, relative: str, content: bytes, mode: int | None = None) -> Path:
         path = self.root / relative
         self.written.add(Path(relative).as_posix())
-        if path.is_file() and path.read_bytes() == content and (mode is None or path.stat().st_mode & 0o777 == mode):
+        if path.is_file() and path.read_bytes() == content and (mode is None or GeneratedTree.has_mode(path, mode)):
             return path
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(content)
@@ -21,6 +22,12 @@ class GeneratedTree:
             path.chmod(mode)
         self.changed.append(Path(relative).as_posix())
         return path
+
+    @staticmethod
+    def has_mode(path: Path, mode: int) -> bool:
+        """Tells whether a file has the permissions `mode`, of which Windows keeps only whether the file can be written."""
+        kept = 0o200 if os.name == "nt" else 0o777
+        return path.stat().st_mode & kept == mode & kept
 
     def copy(self, relative: str, source: Path) -> Path:
         return self.write_bytes(relative, source.read_bytes(), source.stat().st_mode & 0o777)

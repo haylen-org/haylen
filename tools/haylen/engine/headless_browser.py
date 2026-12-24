@@ -149,10 +149,9 @@ class HeadlessBrowser:
                 self.output = None
 
     def end_process_tree(self, process: Child) -> None:
-        """Asks the browser to end, and returns once none of the processes it started is left. On Windows the processes are the tree of the browser, which "taskkill" ends as a whole. A browser or a helper that is still running `EXIT_SECONDS` after the request to end is killed with every process of the browser, and fails with the last lines of its output."""
+        """Asks the browser to end, and returns once none of the processes it started is left. On Windows the processes are the tree of the browser, which ends as a whole. A browser or a helper that is still running `EXIT_SECONDS` after the request to end is killed with every process of the browser, and fails with the last lines of its output."""
         if Host.system() == "windows":
-            if process.poll() is None:
-                self.context.process.run(["taskkill", "/PID", str(process.pid), "/T", "/F"])
+            process.kill()
             if process.wait(HeadlessBrowser.EXIT_SECONDS) is None:
                 raise self.lingered()
             return

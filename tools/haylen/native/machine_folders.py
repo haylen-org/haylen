@@ -69,13 +69,14 @@ class MachineFolders:
 
     @staticmethod
     def names(folders: Iterable[MachineFolders.Folder]) -> list[tuple[bytes, MachineFolders.Folder]]:
-        """Each folder as the bytes of its path as written and as resolved, without a separator at its end, the longest first, so a folder inside another one is named for itself."""
+        """Each folder as the bytes of its path as written and as resolved, without a separator at its end, the longest first, so a folder inside another one is named for itself. The compilers of Windows write its paths with either separator, and a JSON file, such as a source map, writes a backslash as two."""
         found: dict[bytes, MachineFolders.Folder] = {}
         for folder in folders:
             for path in (folder.path, folder.path.resolve()):
-                text = os.fsencode(path.as_posix().rstrip("/"))
-                if text:
-                    found[text] = folder
+                written = str(path).rstrip("/\\")
+                for text in (written, written.replace("\\", "/"), written.replace("\\", "\\\\")) if os.name == "nt" else (written,):
+                    if text:
+                        found[os.fsencode(text)] = folder
         return sorted(found.items(), key=lambda item: len(item[0]), reverse=True)
 
     @staticmethod
@@ -102,7 +103,7 @@ class MachineFolders:
             named = next(((name, folder) for name, folder in names if name in data), None)
             if named is not None:
                 name, folder = named
-                detail = f"The file {item.name} names the folder `{os.fsdecode(name)}` of this machine, which a crash report or anyone who unpacks the app reads. {MachineFolders.advice(folder)}"
+                detail = f"The file {item.name} names the folder `{Path(os.fsdecode(name)).as_posix()}` of this machine, which a crash report or anyone who unpacks the app reads. {MachineFolders.advice(folder)}"
                 return VerificationCheck.failed(MachineFolders.CHECK, detail, source)
             count += 1
         files = "file" if count == 1 else "files"

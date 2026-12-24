@@ -1,11 +1,11 @@
 import json
-import shlex
 from collections.abc import Sequence
 from pathlib import Path
 
 from haylen.cmake.engine_tree import EngineTree
 from haylen.core.errors.invalid_option_error import InvalidOptionError
 from haylen.core.repository import Repository
+from haylen.core.terminal import Terminal
 from haylen.core.tooling_context import ToolingContext
 from haylen.toolchains.build_tools import BuildTools
 from haylen.toolchains.llvm import Llvm
@@ -54,7 +54,7 @@ class Tidy:
     def ninja_file(folder: Path, clang_tidy: Path, sources: Sequence[Path]) -> str:
         """The Ninja file that checks each source once the build made the files that the sources of its targets need. The outputs of its steps never exist, so every run checks every source."""
         prepared = [line.removeprefix("build ").split(":")[0] for line in (folder / "build.ninja").read_text(encoding="utf-8").splitlines() if line.startswith(Tidy.PREPARED)]
-        command = f"{shlex.quote(str(clang_tidy))} --quiet -p {shlex.quote(str(folder))}".replace("$", "$$")
+        command = Terminal.command_line([str(clang_tidy), "--quiet", "-p", str(folder)]).replace("$", "$$")
         lines = [
             "# Written by the tooling for the check of the sources with clang-tidy.",
             "include build.ninja",
@@ -64,6 +64,6 @@ class Tidy:
             f"build haylen-tidy-prepared: phony {' '.join(sorted(prepared))}",
         ]
         for index, source in enumerate(sources):
-            lines += [f"build haylen-tidy-{index}: haylen_tidy || haylen-tidy-prepared", f"  source = {shlex.quote(str(source)).replace('$', '$$')}"]
+            lines += [f"build haylen-tidy-{index}: haylen_tidy || haylen-tidy-prepared", f"  source = {Terminal.command_line([str(source)]).replace('$', '$$')}"]
         lines += [f"build {Tidy.TARGET}: phony {' '.join(f'haylen-tidy-{index}' for index in range(len(sources)))}", ""]
         return "\n".join(lines)

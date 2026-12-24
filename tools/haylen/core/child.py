@@ -57,8 +57,12 @@ class Child:
             self.process.send_signal(signal.SIGINT)
 
     def kill(self) -> None:
-        """Ends the child at once, with every process of its session when it runs in a session of its own, which may outlive the child."""
-        if not (self.session and os.name != "nt"):
+        """Ends the child at once, with every process of its session when it runs in a session of its own, which may outlive the child. Windows has no sessions, so what a child that still runs started ends with it there, such as the Python that a launcher starts."""
+        if os.name == "nt":
+            if self.process.poll() is None:
+                subprocess.run(["taskkill", "/PID", str(self.process.pid), "/T", "/F"], capture_output=True, check=False)
+            return
+        if not self.session:
             if self.process.poll() is None:
                 self.process.kill()
             return

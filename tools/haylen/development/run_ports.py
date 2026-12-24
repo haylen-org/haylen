@@ -78,7 +78,10 @@ class RunPorts:
         """Tells whether a server on this machine listens on a port."""
         with socket.socket() as probe:
             probe.settimeout(RunPorts.ANSWER_SECONDS)
-            return port != 0 and probe.connect_ex((DevelopmentAddress.LOOPBACK, port)) == 0
+            if port == 0 or probe.connect_ex((DevelopmentAddress.LOOPBACK, port)) != 0:
+                return False
+            # The system may give the probe the very port that it asks for, and then it connects to itself where nobody listens.
+            return probe.getsockname() != probe.getpeername()
 
     def release(self) -> None:
         """Lets go of the ports for the servers that listen on them next."""
