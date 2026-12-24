@@ -7352,6 +7352,26 @@ TEST_P(GpuRenderer3DTest, DarkensTheFloorBesideTheSphereThatAShaderMarchesTo) {
     }
 }
 
+// An orthographic view sees the top of a floor that lies higher than its camera, since its rays run side by side, and an open floor keeps all of its light under the ambient occlusion of every method.
+TEST_P(GpuRenderer3DTest, KeepsTheLightOfAnOpenFloorAboveAnOrthographicCamera) {
+    camera.projection = graphics3d::Camera3D::Projection::Orthographic;
+    camera.orthographicSize = 8.0F;
+    camera.position = {};
+    camera.lookAt({0.0F, -1.0F, -1.0F});
+    camera.samples = 1;
+    addMethods();
+    addLit(makeWall(true), math::Mat4::compose({0.0F, 0.5F, 0.0F}, math::Quat::fromAxisAngle(math::Vec3::right(), -math::Math::kPi / 2.0F), {1.0F, 1.0F, 1.0F}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Ambient, .intensity = math::Math::kPi}));
+
+    const math::Vec3 seen = camera.project({0.0F, 0.5F, -3.5F}, {0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)});
+    const float open = readLight(readScene(), static_cast<int>(seen.x), static_cast<int>(seen.y));
+    ASSERT_GT(open, 0.1F) << "The view does not show the floor.";
+    for (const std::string_view method : {"hemisphere", "horizons"}) {
+        camera.effects = {std::string(method)};
+        EXPECT_GT(readLight(readScene({}, kSettleFrames), static_cast<int>(seen.x), static_cast<int>(seen.y)), open * 0.95F) << "by " << method;
+    }
+}
+
 // A blade of the foliage surface of the engine leans in the wind of the scene and away from a bender by its height, so its top leaves its place and its root stays.
 TEST_P(GpuRenderer3DTest, LeansTheTopOfABladeOfFoliageInTheWindAndAwayFromABender) {
     graphics3d::MeshData3D bladeData;
