@@ -274,7 +274,8 @@ The `identifier` of `haylen.json` is the reverse domain identifier of the app, s
 | --- | --- |
 | A folder or a zip file that the player runs directly, such as with `haylen --dev <folder>` | The resolved path of the folder or the file, so a folder has one identifier in the player and in the tooling. |
 | A package that [`haylen.launch`](../lua-api/haylen.md#haylenlaunchpath-options) plays with an `address` | The address that the launcher downloaded it from, such as `https://example.com/apps/sky-garden.zip`, whose last part, without its query and fragment, names it. Without an `address`, the resolved path of the file. |
-| A project of a [web editor](build.md#the-editor-contract) | The origin of the page and the `storageNamespace` of the project, such as `https://editor.example.com/project-42`, so the identifier and the database of its user data belong to the same project. |
+| A package that a web page downloads from its [`packageUrl`](build.md#page-setup) | The address of the package. On a page with a `storageNamespace`, the location of a project of a web editor. |
+| A package whose bytes a web page hands over, or a project of a [web editor](build.md#the-editor-contract) | The origin of the page and the `storageNamespace` of the project, such as `https://editor.example.com/project-42`, so the identifier and the database of its user data belong to the same project. |
 | Any other package in memory | The location that its creator names. |
 
 The bundle of a built app always carries the identifier that the tooling writes, so a bundle without one is damaged and stops the app with a sentence that says to build it again with `haylen app build`. The screen of an app that did not load belongs to no app, so it has no identifier and keeps no files. The tooling and the engine tests check both sides against the same cases of `engine/tests/data/app-identifiers.json`.
