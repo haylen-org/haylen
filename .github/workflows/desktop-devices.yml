@@ -1,6 +1,6 @@
 name: Desktop Devices
 
-# The tests of the apps on the desktops, which show whether a change broke a case of one system rather than prove a feature of the engine: the test project on the headless player and on Metal, the starter apps of Linux, Windows and macOS with their installers and protected releases, the engine part of the demo plugin from its binaries, and the UI tests of the Mac, of Linux and of Windows. The workflow runs only by hand, when a change touches what it covers.
+# The tests of the apps on the desktops, which show whether a change broke a case of one system rather than prove a feature of the engine: the test project on the headless player, on Metal and in the windows of Linux and Windows, the starter apps of Linux, Windows and macOS with their installers and protected releases, the engine part of the demo plugin from its binaries, and the UI tests of the Mac, of Linux and of Windows. The workflow runs only by hand, when a change touches what it covers.
 on:
   workflow_dispatch:
 
@@ -176,12 +176,12 @@ jobs:
       - name: Save the caches
         uses: ./.github/actions/caches
 
-  # The UI tests of the test project as a Linux app, on an X server and a session bus that the run starts for them, where the drivers of Mesa draw in software.
+  # The UI tests of the test project as a Linux app, on an X server and a session bus that the run starts for them, where the drivers of Mesa draw in software, and then its pages of the system in the desktop player on a display of the same kind.
   linux-ui:
     name: Linux UI Tests
     needs: linux-sdk
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -204,6 +204,11 @@ jobs:
           path: build/apps/*/ui-tests/linux
           retention-days: 3
           if-no-files-found: ignore
+      - name: Play the test project in a window
+        uses: ./.github/actions/test-project-window
+        with:
+          display: xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24" dbus-run-session --
+          name: linux-pages
       - name: Report the compiler cache
         uses: ./.github/actions/compiler-cache
         if: always()
@@ -246,7 +251,7 @@ jobs:
       - name: Save the caches
         uses: ./.github/actions/caches
 
-  # The UI tests of the test project as a Windows app, which click and type on the desktop that the runner signs its user in to, where WARP draws the app.
+  # The UI tests of the test project as a Windows app, which click and type on the desktop that the runner signs its user in to, where WARP draws the app, and then its pages of the system in the desktop player.
   windows-ui:
     name: Windows UI Tests
     needs: windows-sdk
@@ -283,6 +288,10 @@ jobs:
           path: build/apps/*/ui-tests/windows
           retention-days: 3
           if-no-files-found: ignore
+      - name: Play the test project in a window
+        uses: ./.github/actions/test-project-window
+        with:
+          name: windows-pages
       - name: Report the compiler cache
         uses: ./.github/actions/compiler-cache
         if: always()

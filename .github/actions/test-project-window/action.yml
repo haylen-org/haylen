@@ -1,0 +1,41 @@
+name: Test project in a window
+description: Plays the pages of the section System and the videos of the test project in a window of the desktop player of the SDK of the run, with the engine parts and the native libraries of its plugins, which no job without a window loads through the player that a person runs, and keeps a picture of each page, which the software rasterizer of the runner draws.
+
+inputs:
+  display:
+    description: The command that gives the player a display, on a runner that has none, such as "xvfb-run".
+    default: ""
+  name:
+    description: The name of the artifact with the pictures.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Build the test project for the player
+      shell: bash
+      run: uv run --locked haylen --json --jobs ${{ env.JOBS }} app build samples/tests --target player > build/test-project.json
+
+    # Both runs play, so a page that fails in the first one hides no failure of the videos.
+    - name: Play the test project
+      shell: bash
+      run: |
+        product=$(uv run --locked python -c 'import json, sys; product = json.load(sys.stdin)["result"]["product"]; print(*product["auxiliary"], product["path"])' < build/test-project.json)
+        read -r player native plugins package <<< "$product"
+        status=0
+        for tests in "--section system" "--test VID-001" "--test VID-002"; do
+          ${{ inputs.display }} "$player" --native "$native" --plugins "$plugins" "$package" -- --run-all --pictures $tests || status=1
+        done
+        exit $status
+
+    # The storage folder of the app is the one of the user on each system.
+    - name: Keep the pictures of the pages
+      if: always()
+      uses: actions/upload-artifact@v7
+      with:
+        name: ${{ inputs.name }}
+        path: |
+          ~/.local/share/com.haylen.app.tests/pictures
+          ~/AppData/Roaming/com.haylen.app.tests/pictures
+        retention-days: 1
+        if-no-files-found: ignore
