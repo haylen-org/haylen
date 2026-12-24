@@ -268,6 +268,9 @@ class LayoutBuilder final {
     void addBox(Layout::Box::Kind kind, const math::Rect2D& rect, math::Color color, std::size_t firstCharacter, std::size_t lastCharacter, bool rightToLeft = false);
     [[nodiscard]] std::size_t addCharacter(const Piece& piece, std::size_t offset, bool rightToLeft);
 
+    // Gives every rectangle of a link or a hint the first character of the whole of it, where a drop cap reads before the rest of its paragraph.
+    void findStarts(std::vector<Layout::Area>& areas, std::optional<std::size_t> RichTextDocument::Style::* subject, std::size_t count) const;
+
     const RichTextDocument& document;
     const RichTextOptions& options;
     const RichTextRegistry* registry;

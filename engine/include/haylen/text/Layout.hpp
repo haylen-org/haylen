@@ -84,10 +84,12 @@ struct Layout {
         bool visible = true;
     };
 
-    // One rectangle a link or a hint covers, several when it wraps or its text changes direction, with the index of its link or hint in the document.
+    // One rectangle a link or a hint covers, several when it wraps or its text changes direction, with the index of its link or hint in the document and the first character of the whole link or hint, which shows all of its rectangles once the reveal reaches it.
     struct Area {
         math::Rect2D rect{};
         std::size_t index = 0;
+        std::size_t firstCharacter = 0;
+        bool visible = true;
     };
 
     // Where each character sits and which code points of the text it draws, counted in the text without markup where paragraphs end with a line break, the style of its text, whether it reads right to left, and how the reveal reaches it: the pause before it and the speed of its style.

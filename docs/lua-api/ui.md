@@ -585,7 +585,7 @@ The tags `[font=name]` name the families of the font library, which `graphics.ad
 
 | Event | Values | When |
 | --- | --- | --- |
-| `link` | `link` | The player clicked, tapped or activated a link with the focus. The value `link` is the payload of `[url=payload]`, or the text of `[url]text[/url]`. |
+| `link` | `link` | The player clicked, tapped or activated a link with the focus, which every link takes once its first character shows. The value `link` is the payload of `[url=payload]`, or the text of `[url]text[/url]`. |
 | `linkHover` | `link`, `hovered` | The pointer entered a link, with `hovered` set to `true`, or left it, with `hovered` set to `false`. |
 
 ```lua

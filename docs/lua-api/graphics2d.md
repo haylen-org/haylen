@@ -4882,7 +4882,7 @@ print(width, height, narrowWidth, narrowHeight)
 
 ### text:linkAt(x, y)
 
-Returns the payload of the `[url]` link under a point of the text block, relative to its top-left corner, or `nil`. A link without a payload, such as `[url]https://haylen.dev[/url]`, uses its text.
+Returns the payload of the `[url]` link under a point of the text block, relative to its top-left corner, or `nil`. A link without a payload, such as `[url]https://haylen.dev[/url]`, uses its text. A link that the reveal has not reached is not there yet: all of it answers once its first character shows.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -4907,7 +4907,7 @@ scene.push({
 
 ### text:hintAt(x, y)
 
-Returns the text of the `[hint]` under a point of the text block, relative to its top-left corner, or `nil`.
+Returns the text of the `[hint]` under a point of the text block, relative to its top-left corner, or `nil`. Like a link, a hint answers once its first character shows.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -4938,8 +4938,8 @@ Returns the text as it draws at this moment, with its effects applied and the ch
 | `glyphs` | `char` (the first code point of its character), `index` (the glyph index in its font), `character` (counted from 1), `rect` (the quad), `baseline`, `color`, `visible`, `size` (the text size), `syntheticBold` and `syntheticItalic`, and for a color glyph `image`, the `VectorImage` of its colors, in the order the lines show them. |
 | `boxes` | `kind` (`'background'`, `'underline'`, `'strike'`, `'rule'`, `'cellBackground'` or `'cellBorder'`), `rect`, `color` and `visible`. |
 | `images` | `rect`, `texture` and `visible` of every image and icon. |
-| `links` | `rect` and `link` of every piece of a link, several when it wraps. |
-| `hints` | `rect` and `hint` of every piece of a hint. |
+| `links` | `rect`, `link` and `visible` of every piece of a link, several when it wraps. All of them are visible once the first character of the link shows. |
+| `hints` | `rect`, `hint` and `visible` of every piece of a hint, visible like the pieces of a link. |
 | `characters` | `rect`, `first` and `last`, the code points of the text without markup that it draws, counted from 1, where paragraphs end with a line break, and `rightToLeft` of every character in reading order. |
 | `lines` | `rect`, `baseline` and `rightToLeft` of every line. |
 

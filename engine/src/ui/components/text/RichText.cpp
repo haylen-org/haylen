@@ -1,5 +1,6 @@
 #include "ui/components/text/RichText.hpp"
 
+#include <algorithm>
 #include <optional>
 #include <string>
 #include <utility>
@@ -151,16 +152,22 @@ void RichText::paint(PaintContext&, Painter& painter) {
     painter.drawRichText(richText, paintOrigin);
 }
 
-// Every piece of a wrapped link reacts to the pointer, and only its first piece takes the focus, so the focus stops once per link.
+// Every piece of a wrapped link reacts to the pointer, and only its first piece takes the focus, so the focus stops once per link. A link that the reveal has not reached is no target yet, and a request for the focus waits for the first link in reading order to show.
 void RichText::interactWithLinks(Context& context, math::Vec2 origin) {
     const text::Layout& layout = richText->getLayout();
     const std::vector<std::string>& links = richText->getDocument().links;
-    const bool takesFocus = takeFocusRequest();
+    const std::size_t visible = richText->getVisibleCharacters();
+    const auto leading = std::ranges::min_element(layout.links, {}, &text::Layout::Area::firstCharacter);
+    const bool takesFocus = leading != layout.links.end() && leading->firstCharacter < visible && takeFocusRequest();
     reachedLinks.assign(links.size(), false);
     std::optional<std::size_t> pointed;
 
     for (std::size_t index = 0; index < layout.links.size(); ++index) {
         const text::Layout::Area& area = layout.links[index];
+        if (area.firstCharacter >= visible) {
+            continue;
+        }
+
         const bool first = !reachedLinks[area.index];
         reachedLinks[area.index] = true;
 
@@ -172,7 +179,7 @@ void RichText::interactWithLinks(Context& context, math::Vec2 origin) {
             context.getAccessibility().addPart(context, state.id, state.bounds, platform::AccessibilityElement::Role::Link, labels.links[area.index].text, 0);
         }
 
-        if (first && takesFocus && area.index == 0) {
+        if (first && takesFocus && area.index == leading->index) {
             Widgets::focusItem(context, state.id, state.bounds);
         }
 
@@ -274,9 +281,10 @@ void RichText::showHint(Context& context, math::Vec2 origin) {
         return;
     }
 
+    const std::size_t visible = richText->getVisibleCharacters();
     for (const text::Layout::Area& area : richText->getLayout().hints) {
         const math::Rect2D rect = area.rect.translated(origin);
-        if (context.getBackend().isPointerIn(rect)) {
+        if (area.firstCharacter < visible && context.getBackend().isPointerIn(rect)) {
             showTooltip(context, richText->getDocument().hints[area.index]);
             return;
         }

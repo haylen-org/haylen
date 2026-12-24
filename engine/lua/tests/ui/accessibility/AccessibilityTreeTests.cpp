@@ -457,6 +457,18 @@ TEST_F(AccessibilityTreeTest, ReadsRichTextTheWayItLooks) {
     EXPECT_EQ(get("Home again\nWood 12").role, Element::Role::Text);
 }
 
+// A text that reveals reads whole from its start, and its links join the elements as they show.
+TEST_F(AccessibilityTreeTest, AddsTheLinksOfARevealAsTheyShow) {
+    fixture.runLua("gui = ui.mount(ui.column{ui.richText{id = 'line', text = 'Ask the [url=keeper]keeper[/url].', revealSpeed = 0.1}}, {placement = 'screen'})");
+    fixture.frames(3);
+    EXPECT_EQ(get("Ask the keeper.").role, Element::Role::Text);
+    EXPECT_EQ(find("keeper"), nullptr);
+
+    fixture.runLua("gui:set('line', {visibleCharacters = -1})");
+    fixture.frames(3);
+    EXPECT_EQ(get("keeper").role, Element::Role::Link);
+}
+
 // A scroll that brings a row of a list into view brings it into view in the page around the list too, which hides the end of the list, with and without motion.
 TEST_F(AccessibilityTreeTest, BringsANodeIntoViewInEveryScrollThatHoldsIt) {
     mountListInPage();

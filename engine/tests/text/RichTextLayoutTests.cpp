@@ -308,6 +308,33 @@ TEST_F(RichTextLayoutTest, HitTestsLinksAndHints) {
     EXPECT_TRUE(plain.getLayout().boxes.empty());
 }
 
+// Every piece of a wrapped link answers once its first character shows, which is its drop cap where it has one, and none before that.
+TEST_F(RichTextLayoutTest, AnswersLinksAndHintsOnceTheirFirstCharacterShows) {
+    RichText typed = make("go [url=home]to the home page[/url] or [hint=A tip]here[/hint]", {.size = 20.0F, .maxWidth = 120.0F, .revealSpeed = 1.0F});
+    const Layout laid = typed.getLayout();
+    ASSERT_GE(laid.links.size(), 2U);
+    typed.setVisibleCharacters(3);
+    EXPECT_FALSE(typed.getLinkAt(laid.links[0].rect.getCenter()));
+    EXPECT_FALSE(typed.getFrame().links[0].visible);
+
+    typed.setVisibleCharacters(4);
+    for (const Layout::Area& area : laid.links) {
+        EXPECT_EQ(typed.getLinkAt(area.rect.getCenter()), "home");
+    }
+
+    EXPECT_TRUE(typed.getFrame().links[1].visible);
+    EXPECT_FALSE(typed.getHintAt(laid.hints[0].rect.getCenter()));
+    EXPECT_FALSE(typed.getFrame().hints[0].visible);
+    typed.setVisibleCharacters(typed.getCharacterCount());
+    EXPECT_EQ(typed.getHintAt(laid.hints[0].rect.getCenter()), "A tip");
+
+    RichText capped = make("[url=tale][dropcap]O[/dropcap]nce upon a time[/url]", {.revealSpeed = 1.0F});
+    const math::Vec2 rest = capped.getLayout().links[0].rect.getCenter();
+    EXPECT_FALSE(capped.getLinkAt(rest));
+    capped.setVisibleCharacters(1);
+    EXPECT_EQ(capped.getLinkAt(rest), "tale");
+}
+
 TEST_F(RichTextLayoutTest, RunsEffectsDeterministically) {
     RichText first = make("[wave amp=50 freq=2]wave[/wave] still");
     RichText second = make("[wave amp=50 freq=2]wave[/wave] still");

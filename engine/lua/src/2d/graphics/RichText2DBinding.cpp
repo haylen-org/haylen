@@ -503,11 +503,13 @@ void RichText2DBinding::pushImages(lua_State* L, const haylen::text::Layout& fra
 void RichText2DBinding::pushAreas(lua_State* L, const std::vector<haylen::text::Layout::Area>& areas, const std::vector<std::string>& values, const char* key) {
     lua_createtable(L, static_cast<int>(areas.size()), 0);
     for (std::size_t index = 0; index < areas.size(); ++index) {
-        lua_createtable(L, 0, 2);
+        lua_createtable(L, 0, 3);
         lua::Stack::push(L, areas[index].rect);
         lua_setfield(L, -2, "rect");
         lua::Stack::push(L, values[areas[index].index]);
         lua_setfield(L, -2, key);
+        lua::Stack::push(L, areas[index].visible);
+        lua_setfield(L, -2, "visible");
         lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
     }
 }

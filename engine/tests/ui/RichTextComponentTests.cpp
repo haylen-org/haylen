@@ -113,6 +113,22 @@ TEST_F(RichTextComponentTest, FocusesEachLinkOnceAndActivatesIt) {
     EXPECT_EQ(findLastEvent("link").value, (core::Json{{"link", "two"}}));
 }
 
+// A link that the reveal has not reached takes neither the pointer nor the focus, and a request for the focus waits for it.
+TEST_F(RichTextComponentTest, AnswersALinkOnceItShows) {
+    auto gui = mount(R"({"kind": "column", "padding": 40, "children": [{"kind": "richText", "id": "story", "autofocus": true, "text": "A [url=go]Go on now[/url]", "revealSpeed": 0.1}]})");
+    pointer(platform::Event::Type::MouseMove, getBounds(*gui, "story").getCenter());
+    frames(2);
+    EXPECT_FALSE(isFocused(*gui, "story"));
+    EXPECT_TRUE(getEventNames().empty());
+
+    gui->set("story", core::Json{{"visibleCharacters", -1}});
+    frames(2);
+    EXPECT_TRUE(isFocused(*gui, "story"));
+    EXPECT_EQ(findLastEvent("linkHover").value, (core::Json{{"link", "go"}, {"hovered", true}}));
+    click(*gui, "story");
+    EXPECT_EQ(findLastEvent("link").value, (core::Json{{"link", "go"}}));
+}
+
 TEST_F(RichTextComponentTest, TakesTheFocusBeforeItFirstDraws) {
     std::shared_ptr<Gui> gui = getUi().createGui(core::Json::parse(R"({"kind": "column", "padding": 40, "children": [{"kind": "richText", "id": "story", "text": "[url=go]Go on now[/url]"}]})"), Placement::Screen);
     getUi().mount(gui);

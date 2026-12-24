@@ -1089,6 +1089,8 @@ void LayoutBuilder::build() {
     layout.characters.reserve(characters);
 
     layout.size = {width, emitBlocks(blocks, {}, width)};
+    findStarts(layout.links, &RichTextDocument::Style::link, document.links.size());
+    findStarts(layout.hints, &RichTextDocument::Style::hint, document.hints.size());
 }
 
 float LayoutBuilder::emitBlocks(const Blocks& blocks, math::Vec2 origin, float width) {
@@ -1114,6 +1116,25 @@ float LayoutBuilder::emitBlocks(const Blocks& blocks, math::Vec2 origin, float w
 std::size_t LayoutBuilder::addCharacter(const Piece& piece, std::size_t offset, bool rightToLeft) {
     layout.characters.push_back({.begin = offset + piece.begin, .end = offset + piece.end, .style = piece.style, .rightToLeft = rightToLeft, .pause = std::exchange(pendingPause, 0.0F), .speed = document.styles[piece.style].revealSpeed});
     return layout.characters.size() - 1;
+}
+
+void LayoutBuilder::findStarts(std::vector<Layout::Area>& areas, std::optional<std::size_t> RichTextDocument::Style::* subject, std::size_t count) const {
+    if (areas.empty()) {
+        return;
+    }
+
+    // The characters run from the last to the first, so the first one of each subject stays.
+    std::vector<std::size_t> starts(count, 0);
+    for (std::size_t character = layout.characters.size(); character-- > 0;) {
+        const std::optional<std::size_t>& covering = document.styles[layout.characters[character].style].*subject;
+        if (covering) {
+            starts[*covering] = character;
+        }
+    }
+
+    for (Layout::Area& area : areas) {
+        area.firstCharacter = starts[area.index];
+    }
 }
 
 // Characters count in reading order while every line draws its pieces from left to right. The indent, the drop cap and the list marker stand on the side the paragraph starts, the left of left-to-right text and the right of right-to-left text.

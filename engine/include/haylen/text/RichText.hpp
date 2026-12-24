@@ -63,7 +63,7 @@ class RichText final {
         return frameRevision;
     }
 
-    // Return the payload of the link or the text of the hint under a point of the text block.
+    // Return the payload of the link or the text of the hint under a point of the text block, once the reveal has reached its first character.
     [[nodiscard]] std::optional<std::string> getLinkAt(math::Vec2 point);
     [[nodiscard]] std::optional<std::string> getHintAt(math::Vec2 point);
 

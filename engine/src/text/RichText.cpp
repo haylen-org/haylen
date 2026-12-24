@@ -294,8 +294,9 @@ bool RichText::isAnimating() {
 }
 
 std::optional<std::string> RichText::getLinkAt(math::Vec2 point) {
+    const std::size_t visible = getVisibleCharacters();
     for (const Layout::Area& area : getLayout().links) {
-        if (area.rect.contains(point)) {
+        if (area.firstCharacter < visible && area.rect.contains(point)) {
             return document.links[area.index];
         }
     }
@@ -304,8 +305,9 @@ std::optional<std::string> RichText::getLinkAt(math::Vec2 point) {
 }
 
 std::optional<std::string> RichText::getHintAt(math::Vec2 point) {
+    const std::size_t visible = getVisibleCharacters();
     for (const Layout::Area& area : getLayout().hints) {
-        if (area.rect.contains(point)) {
+        if (area.firstCharacter < visible && area.rect.contains(point)) {
             return document.hints[area.index];
         }
     }
@@ -409,6 +411,14 @@ void RichText::applyReveal(Layout& revealed, std::size_t visible) {
 
     for (Layout::Image& image : revealed.images) {
         image.visible = image.character < visible;
+    }
+
+    for (Layout::Area& link : revealed.links) {
+        link.visible = link.firstCharacter < visible;
+    }
+
+    for (Layout::Area& hint : revealed.hints) {
+        hint.visible = hint.firstCharacter < visible;
     }
 
     for (Layout::Box& box : revealed.boxes) {
