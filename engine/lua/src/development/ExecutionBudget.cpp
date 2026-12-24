@@ -264,7 +264,7 @@ void ExecutionBudget::guardMessageHandlers(lua_State* L) {
 
 // Calls the original `xpcall`, held as the upvalue, with the handler of the app wrapped, and lets the function it calls yield, as the original does.
 int ExecutionBudget::callGuarded(lua_State* L) {
-    luaL_checkany(L, 2);
+    luaL_checktype(L, 2, LUA_TFUNCTION);
     lua_pushvalue(L, lua_upvalueindex(1));
     lua_insert(L, 1);
     lua_pushvalue(L, 3);

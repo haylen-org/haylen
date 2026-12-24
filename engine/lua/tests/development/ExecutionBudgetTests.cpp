@@ -350,6 +350,7 @@ TEST_F(ExecutionBudgetTest, KeepsTheHandlersAndYieldsOfXpcall) {
     start("");
     EXPECT_EQ(fixture->lua("local run = coroutine.wrap(function() return xpcall(function() return coroutine.yield('paused') .. '!' end, debug.traceback) end) local first = run() local ok, value = run('resumed') return first .. ' ' .. tostring(ok) .. ' ' .. value"), "paused true resumed!");
     EXPECT_EQ(fixture->lua("local ok, message = xpcall(error, function(failure) return 'handled ' .. failure end, 'failure', 0) return message"), "handled failure");
+    EXPECT_NE(fixture->lua("xpcall(print)").find("function expected"), std::string::npos);
 }
 
 TEST_F(ExecutionBudgetTest, KeepsTheHooksOfLuaFromTheApp) {
