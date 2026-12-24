@@ -5,13 +5,13 @@
 | Status | Service | Running now | This month | Share | Cost status |
 | --- | --- | --- | --- | --- | --- |
 | ⚪ | 🔶 AWS EC2 | None, and nothing runs on AWS until January | About US$296 with US$36 of tax (Cost Explorer of 2026-12-23) | US$310 | 🟡 |
-| ⚪ | 🔷 Azure | None, the VM is deallocated | US$0.20 (the disk, estimate) | US$10 | 🟢 |
-| 🟢 | 🏠 Own Machines | The Mac, with the small checks of the streams, and the Windows laptop, which builds main and runs its engine tests | No cost | No cost | 🟢 |
+| 🟢 | 🔷 Azure | The prepared Windows machine haylen-batch-windows, with main under MSVC and its tests | US$0.20 before the batch of today (the disk, estimate) | US$10 | 🟢 |
+| 🟢 | 🏠 Own Machines | The Mac, with the small checks of the streams | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | About US$10.52 | Inside the AWS share, under the US$15 cap of the KB-425 round | 🟢 |
 | 🟢 | 🟣 Scaleway | The M4 Mac haylen-batch-mac3 alone, at work since 2026-12-23 11:50 with the builds of main and of the branches, the engine and GPU tests, the captures and the shaders of the lines | €97.20 before tax: €26.10 for haylen-mac-1, €47.30 for haylen-batch-mac3 and €23.80 for haylen-batch-mac2 and haylen-batch-mac4 together, by the consumption of Scaleway of 2026-12-24 | The runners to the end of January that the owner approved on 2026-12-17 and 2026-12-18 | 🟡 |
 | 🟢 | ⚙️ CI | The engine on Linux, macOS, Windows and the web and the Android devices, started by hand | Not measured | Public repository | 🟢 |
 
-Last updated: 2026-12-24 13:45, with the runs of the day and the disk of each machine
+Last updated: 2026-12-24 19:50, with the Windows batch on Azure and the runs of CI
 
 ## 🏃 Running Now
 
@@ -31,14 +31,13 @@ Last updated: 2026-12-24 13:45, with the runs of the day and the disk of each ma
 
 | Status | Session | Platform | Machine type | Market | Region | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| ⚪ | None | | | | | | | | | |
+| 🟢 | haylen-batch-windows | 🪟 Windows, 🎮 GPU | Standard_NG8ads_V620_v1 | On demand, the prepared VM | eastus2 | 2026-12-24 19:41 | 2026-12-25 01:43, by its own timer, and at most 12 hours in all with extensions | main `adff4e3d57` under MSVC with warnings as errors, both test programs, the GPU tests on Direct3D 12, Direct3D 11, Vulkan and OpenGL, the tests of the tooling, then the window and UI tests, the installers of KB-537 and the benchmarks | US$0.64 | US$0.10 (estimate) |
 
 ### 🏠 Own Machines
 
 | Status | Machine (by role) | Platform | Lock held | Started | What it runs | Free disk |
 | --- | --- | --- | --- | --- | --- | --- |
-| 🟢 | The Mac | 🍎 macOS | Yes, one build at a time | 2026-11-30 | The small checks of the streams before they land on main, with no new full build | 44 GB |
-| 🟢 | Windows laptop | 🪟 Windows | Yes, one job at a time behind its own lock | 2026-12-22 | The build of main with MSVC, then its engine tests and its GPU tests on Direct3D 11, Direct3D 12, Vulkan and OpenGL, without a window | 51 GB at 09:05 |
+| 🟢 | The Mac | 🍎 macOS | Yes, one build at a time | 2026-11-30 | The small checks of the streams before they land on main, with no new full build | 33 GB |
 
 ### 📱 AWS Device Farm
 
@@ -50,17 +49,14 @@ Last updated: 2026-12-24 13:45, with the runs of the day and the disk of each ma
 
 | Status | Run | Workflow | Ref | Started by | Started | Runners | Minutes | Result |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🔴 | 51573077164 | CI on linux | main `019fdccc55` | The coordinator | 2026-12-24 11:13 UTC | GitHub | Not measured | ❌ stopped by compile errors of main that are fixed since |
-| 🔴 | 51573086980 | CI on web | main `019fdccc55` | The coordinator | 2026-12-24 11:13 UTC | GitHub | Not measured | ❌ stopped by compile errors of main that are fixed since |
-| 🔴 | 51573092127 | Android Devices | main `019fdccc55` | The coordinator | 2026-12-24 11:13 UTC | GitHub | Not measured | ❌ stopped by compile errors of main that are fixed since |
-| ⚪ | 51573082145 | CI on windows | main `019fdccc55` | The coordinator | 2026-12-24 11:13 UTC | GitHub | Not measured | Cancelled by GitHub after five hours in its queue |
-| 🔴 | 51582915049 | Android Devices | main `c36aeed8ea` | The coordinator | 2026-12-24 12:15 UTC | GitHub | Not measured | ❌ a compile error of the Android SDK that is fixed since |
-| 🟢 | 51582897321 | CI by hand | main `c36aeed8ea` | The coordinator | 2026-12-24 12:15 UTC | GitHub | Not measured | Running, with the fuzzers failed for a cause that is fixed since |
 | 🟢 | 51582902932 | CI by hand | main `c36aeed8ea` | The coordinator | 2026-12-24 12:15 UTC | GitHub | Not measured | Running |
-| 🟢 | 51582909426 | CI by hand | main `c36aeed8ea` | The coordinator | 2026-12-24 12:15 UTC | GitHub | Not measured | Running |
-| 🟢 | 51620409300 | CI on linux | main `ca176321fa` | The coordinator | 2026-12-24 16:01 UTC | GitHub | Not measured | Running |
-| 🟢 | 51620414373 | CI on web | main `ca176321fa` | The coordinator | 2026-12-24 16:01 UTC | GitHub | Not measured | Waiting for a runner |
-| 🟢 | 51620419802 | Android Devices | main `ca176321fa` | The coordinator | 2026-12-24 16:01 UTC | GitHub | Not measured | Running |
+| 🟢 | 51620409300 | CI on linux | main `ca176321fa` | The coordinator | 2026-12-24 16:01 UTC | GitHub | Not measured | Running, ❌ GCC with four warnings and the port over its time, both handled on main |
+| 🟢 | 51620414373 | CI on web | main `ca176321fa` | The coordinator | 2026-12-24 16:01 UTC | GitHub | Not measured | Running |
+| 🟢 | 51620419802 | Android Devices | main `ca176321fa` | The coordinator | 2026-12-24 16:01 UTC | GitHub | Not measured | Running, ❌ the emulator went away in a lit 3D view |
+| 🟢 | 51652948198 | CI, five jobs | branch `measure-thin-lto` | The coordinator | 2026-12-24 19:28 UTC | GitHub | Not measured | Waiting for a runner, the time of the links of the Linux SDK |
+| 🟢 | 51653568543 | CI on linux | main `12f016eed8` | The coordinator | 2026-12-24 19:32 UTC | GitHub | Not measured | Waiting for a runner |
+| 🟢 | 51653574282 | CI on windows | main `12f016eed8` | The coordinator | 2026-12-24 19:32 UTC | GitHub | Not measured | Waiting for a runner |
+| 🟢 | 51653579340 | Android Devices | main `12f016eed8` | The coordinator | 2026-12-24 19:32 UTC | GitHub | Not measured | Waiting for a runner |
 
 ## 🧹 Open Cleanup Items
 
@@ -75,7 +71,7 @@ Monthly limit: US$220 from 2026-11-30, and US$310 for 2026-12, which the owner s
 | Cost status | Service | Share | Spent this month | Figure from | Left | Daily allowance | Projected month end |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 🟡 | 🔶 AWS EC2 | US$310 (Linux batches US$275, the cloud Mac US$30, the image US$5) | About US$296 with US$36 of tax | Cost Explorer of 2026-12-23 | About US$14 | No batch until January | About US$298 with the disks that stay |
-| 🟢 | 🔷 Azure | US$10 | US$0.20 (estimate) | The disk of the deallocated VM | US$9.80 | US$0.33 | US$5.90 |
+| 🟢 | 🔷 Azure | US$10 | US$0.20 (estimate), without the batch of today | The disk of the deallocated VM | US$9.80 | A cap of 12 hours of the Windows machine, about US$7.70 | About US$9 with the disk |
 | 🟢 | 📱 AWS Device Farm | US$0, any run needs a go | US$0 | | | | US$0 |
 | 🟢 | ⚙️ CI | Public repository | Not measured | | | | |
 | 🟡 | Cache bucket | None set, the owner decides | About US$36 (estimate): US$10 for the 693 GB of today and US$26 for 5.8 million written objects | The size and the count of the bucket on 2026-12-24 at the list prices of Cloudflare R2 | | Runs of CI alone add to it | About US$36, and less in January, since the objects expire after 30 days |
@@ -112,6 +108,8 @@ Next cloud Mac day: not planned. Card KB-346 prepares it.
 
 | Status | Date (UTC) | Session | Service | Platforms | Machine or devices | Duration | Cost | Jobs and results | Cache hit rate | Deleted and proven |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 🟠 | 2026-12-22 | windows-laptop-main | 🏠 Own Machines | 🪟 Windows, 🎮 GPU | The Windows laptop, NVIDIA MX110 | About two days | US$0 | ✅ the GPU tests of 2D of `d2e2a2d52f` on four APIs, ❌ the last build of main stopped at 315 of 1960 without an error, since the processor held about a fifth of its speed | Local cache | not needed |
+| 🟠 | 2026-12-24 12:15 | ci-by-hand-c36 | ⚙️ CI | 🐧 Linux, 🤖 Android | GitHub | Not measured | Public repository | ✅ Clang-Tidy Rules, ✅ glTF Models, ❌ failures of other jobs of the runs 51582897321, 51582909426 and 51582915049, whose causes are fixed on main | Compiler cache of the bucket | not needed |
 | 🟠 | 2026-12-18 09:03 | haylen-batch-mac4 | 🟣 Scaleway | 🍎 macOS 27 | M2-M hourly | About 114 hours | About €19.30 | ✅ two self-hosted runners for the macOS jobs of the trains, ❌ it stood idle from 2026-12-20 02:03 to 2026-12-23 02:14 beside haylen-batch-mac3, about €28 for both, and its last job, the macOS tests of main, failed on the unused value of lighting3d.glsl that KB-764 fixes | | ✅ both runners unregistered, the server deleted on 2026-12-23 02:42 and the list of servers shows haylen-batch-mac3 alone |
 | 🟢 | 2026-12-17 08:30 | round7 | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web, 🤖 Android | c8i.8xlarge on demand with a disk of 400 GB in us-east-1 | 1200 min | About US$34 (estimate) | ✅ the gates of the 3D render chain, the landing of the keyboard lift and GUI blocks, the web ready, the 3D web performance, the CarPlay and Android lines and the trains 2 and 3 | | ✅ the machine ended by its timer at 04:30, its key pair and security group were deleted and a listing by tag found nothing |
 | 🟢 | 2026-12-15 22:20 | round6 | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web | c8i.4xlarge on demand with a disk of 300 GB in us-east-1 | 611 min | About US$8.70 (estimate) | ✅ the GUI blocks line, the landing of the audio, Vulkan names, CarPlay and web bounds lines with 4517 engine tests and the web checks, the fix of the CPM path map (KB-657) with its failing base, and the Direct3D 12 group blur fix with 4512 engine tests | Compiler cache of the bucket | ✅ ended by its timer, its disk, security group and key pair deleted and proven |
@@ -212,7 +210,7 @@ Next cloud Mac day: not planned. Card KB-346 prepares it.
 | Status | Service | Resource | Kind | Region | Why it is kept | Monthly cost |
 | --- | --- | --- | --- | --- | --- | --- |
 | ⚪ | 🔶 AWS EC2 | haylen-batch-linux-20261126-2037 and its snapshot | Prepared image | us-east-1 | The Linux batch machines start warm from it | US$1 |
-| ⚪ | 🔷 Azure | haylen-batch-windows with its OS disk, NIC, NSG and VNet | Deallocated VM | eastus2 | The Windows GPU batch machine with its toolchains | US$5.90 (the disk) |
+| 🟢 | 🔷 Azure | haylen-batch-windows with its OS disk, NIC, NSG and VNet | VM with a prepared disk | eastus2 | The Windows GPU batch machine with its toolchains, deallocated after each batch | US$5.90 (the disk) |
 | ⚪ | Cache bucket | haylen-ci on Cloudflare R2 | Bucket | ENAM | The compiler cache and the dependency caches, objects expire after 30 days. On 2026-12-24 it holds 5.8 million objects with 693 GB under the prefix of the compiler cache | About US$10 at the size of 2026-12-24, plus US$4.50 for each million of writes (estimate) |
 
 ## 📏 Quotas
