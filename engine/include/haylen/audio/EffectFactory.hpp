@@ -8,7 +8,7 @@
 
 #include "haylen/audio/Distortion.hpp"
 #include "haylen/audio/Effect.hpp"
-#include "haylen/audio/Filter.hpp"
+#include "haylen/audio/FilterEffect.hpp"
 #include "haylen/core/EnumTable.hpp"
 
 namespace haylen::core {
@@ -81,7 +81,7 @@ class EffectFactory final {
     static constexpr std::array<std::string_view, 4> kPitchShiftOptions{"semitones", "window", "wet", "dry"};
     static constexpr std::array<std::string_view, 4> kBitcrusherOptions{"bits", "downsample", "wet", "dry"};
 
-    [[nodiscard]] static std::shared_ptr<Effect> createFilter(Filter::Kind kind, Options& options);
+    [[nodiscard]] static std::shared_ptr<Effect> createFilter(FilterEffect::Kind kind, Options& options);
     [[nodiscard]] static std::shared_ptr<Effect> createDelay(Options& options);
     [[nodiscard]] static std::shared_ptr<Effect> createReverb(Options& options);
     [[nodiscard]] static std::shared_ptr<Effect> createEarlyReflections(Options& options);

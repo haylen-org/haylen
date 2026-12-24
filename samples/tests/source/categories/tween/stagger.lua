@@ -16,7 +16,7 @@ local kIcons = {'gem', 'coin', 'star', 'heart'}
 local kColors = {'#FF2F86F6', '#FFFFC93C', '#FF2FB3C4', '#FFF0473E'}
 local kCode = [[
 tween.stagger(gems, 0.05, function(gem, index)
-    return tween.to(gem, 0.35, {lift = 1}, {ease = 'quadOut', loopMode = 'yoyo', repeatCount = 1})
+    return tween.to(gem, 0.35, {lift = 1}, {ease = 'quadOut', loopMode = 'pingPong', repeatCount = 1})
 end, {origin = 'start'})  -- Or "end" and "center".]]
 
 function Stagger:enter()
@@ -50,7 +50,7 @@ function Stagger:play(origin)
     end
     tween.cancelTag('wave')
     tween.stagger(self.dots, 0.05, function(dot)
-        return tween.to(dot, 0.35, {lift = 1}, {ease = 'quadOut', loopMode = 'yoyo', repeatCount = 1})
+        return tween.to(dot, 0.35, {lift = 1}, {ease = 'quadOut', loopMode = 'pingPong', repeatCount = 1})
     end, {origin = origin, owner = self, tag = 'wave'})
     tween.stagger(self.bars, 0.04, function(bar)
         return tween.fromTo(bar, 0.6, {fill = 0.1}, {fill = 1}, {ease = 'backOut'})

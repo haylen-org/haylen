@@ -533,7 +533,7 @@ local glow = graphics3d.newPostMaterial(assets.shader('shaders/glow.shader'), {
 })
 graphics3d.addPostEffect('glow', glow, {owner = self})
 camera.post = {effects = {'glow'}}
-tween.to(glow, 2, {strength = 1.2}, {owner = self, repeatCount = -1, loopMode = 'yoyo'})
+tween.to(glow, 2, {strength = 1.2}, {owner = self, repeatCount = -1, loopMode = 'pingPong'})
 ```
 
 The same material in C++ names its passes in its options:

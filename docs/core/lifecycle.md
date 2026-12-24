@@ -886,7 +886,7 @@ local menu = {
     enter = function(self)
         haylen.setPaused(true)
         -- The owner makes the tween run while paused, like the menu.
-        tween.to(self.glow, 0.5, {alpha = 1}, {owner = self, repeatCount = -1, loopMode = 'yoyo'})
+        tween.to(self.glow, 0.5, {alpha = 1}, {owner = self, repeatCount = -1, loopMode = 'pingPong'})
         timer.after(1, function() scene.pop() end, {owner = self})
     end,
     exit = function(self)

@@ -30,21 +30,21 @@ EffectFactory::Kind EffectFactory::readKind(std::string_view name) {
 std::shared_ptr<Effect> EffectFactory::create(Kind kind, Options& options) {
     switch (kind) {
     case Kind::Lowpass:
-        return createFilter(Filter::Kind::Lowpass, options);
+        return createFilter(FilterEffect::Kind::Lowpass, options);
     case Kind::Highpass:
-        return createFilter(Filter::Kind::Highpass, options);
+        return createFilter(FilterEffect::Kind::Highpass, options);
     case Kind::Bandpass:
-        return createFilter(Filter::Kind::Bandpass, options);
+        return createFilter(FilterEffect::Kind::Bandpass, options);
     case Kind::Notch:
-        return createFilter(Filter::Kind::Notch, options);
+        return createFilter(FilterEffect::Kind::Notch, options);
     case Kind::Allpass:
-        return createFilter(Filter::Kind::Allpass, options);
+        return createFilter(FilterEffect::Kind::Allpass, options);
     case Kind::Peak:
-        return createFilter(Filter::Kind::Peak, options);
+        return createFilter(FilterEffect::Kind::Peak, options);
     case Kind::LowShelf:
-        return createFilter(Filter::Kind::LowShelf, options);
+        return createFilter(FilterEffect::Kind::LowShelf, options);
     case Kind::HighShelf:
-        return createFilter(Filter::Kind::HighShelf, options);
+        return createFilter(FilterEffect::Kind::HighShelf, options);
     case Kind::Delay:
         return createDelay(options);
     case Kind::Reverb:
@@ -76,7 +76,7 @@ std::shared_ptr<Effect> EffectFactory::create(Kind kind, Options& options) {
 
 void EffectFactory::addTypes(core::TypeRegistry& types) {
     types.add<Effect>();
-    types.add<Filter>();
+    types.add<FilterEffect>();
     types.add<Delay>();
     types.add<Reverb>();
     types.add<EarlyReflections>();
@@ -91,18 +91,18 @@ void EffectFactory::addTypes(core::TypeRegistry& types) {
     types.add<Bitcrusher>();
 }
 
-std::shared_ptr<Effect> EffectFactory::createFilter(Filter::Kind kind, Options& options) {
-    const bool gain = kind == Filter::Kind::Peak || kind == Filter::Kind::LowShelf || kind == Filter::Kind::HighShelf;
+std::shared_ptr<Effect> EffectFactory::createFilter(FilterEffect::Kind kind, Options& options) {
+    const bool gain = kind == FilterEffect::Kind::Peak || kind == FilterEffect::Kind::LowShelf || kind == FilterEffect::Kind::HighShelf;
     options.require(gain ? std::span<const std::string_view>(kGainFilterOptions) : std::span<const std::string_view>(kFilterOptions));
 
-    Filter::Settings settings;
+    FilterEffect::Settings settings;
     options.read("cutoff", settings.cutoff);
     options.read("q", settings.q);
     if (gain) {
         options.read("gain", settings.gain);
     }
 
-    return std::make_shared<Filter>(kind, settings);
+    return std::make_shared<FilterEffect>(kind, settings);
 }
 
 std::shared_ptr<Effect> EffectFactory::createDelay(Options& options) {

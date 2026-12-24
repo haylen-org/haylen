@@ -37,7 +37,7 @@
 namespace haylen::bench {
 
 // Times the reading of a large glTF file on the CPU: a skinned grid of a million vertices with normals, tangents, texture coordinates, joints and weights and two million triangles in a GLB file in memory, through each step of the reader, with the pass of the rules of the data on its own, and the reading of its positions. It loads the same file as a `model3d` asset inside an engine on the headless platform, cold from the file, warm from the cache and in the background, whose row times the frames that go on while the model reads and uploads, and loads a large texture whole and streamed. Then it times the mesh tools on a sphere of about a quarter of a million triangles, as an app runs them on the meshes it loads or makes: welding, simplifying, the levels of detail, the order for the GPU, the meshlets, sampling points, and on smaller meshes the subdivision, the convex hull and the unwrap of a lightmap.
-class ModelBenchmark final {
+class Models3DBenchmark final {
   public:
     static int run() {
         const std::vector<std::uint8_t> file = buildGrid();
@@ -79,7 +79,7 @@ class ModelBenchmark final {
 
     // Loads the file as an app does, and returns false with the reason when a load fails. A cold load reads the file and makes its buffers, a warm one finds the model that a handle still holds, and a load in the background spreads its uploads over frames, whose slowest one is the hitch that a player would feel.
     [[nodiscard]] static bool measureLoads(const std::vector<std::uint8_t>& file) {
-        BenchmarkApp app(std::filesystem::temp_directory_path() / "haylen-model-benchmark");
+        BenchmarkApp app(std::filesystem::temp_directory_path() / "haylen-models3d-benchmark");
         std::map<std::string, std::vector<std::uint8_t>> files;
         files.emplace("haylen.json", bytes(R"({"name": "Model Benchmark", "identifier": "com.haylen.app.modelbenchmark"})"));
         files.emplace("source/main.lua", std::vector<std::uint8_t>{});
@@ -325,7 +325,7 @@ class ModelBenchmark final {
 };
 
 int BenchmarkProgram::run(int, char**) {
-    return ModelBenchmark::run();
+    return Models3DBenchmark::run();
 }
 
 } // namespace haylen::bench

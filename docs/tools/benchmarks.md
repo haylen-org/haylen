@@ -9,9 +9,9 @@ Most benchmarks run the engine on the headless platform, the platform of the eng
 The benchmarks that draw also run on a real GPU device of the build. The option `--graphics-api` names the graphics API, and the option `--gpu` runs the benchmark once on every API that the build compiled:
 
 ```sh
-haylen engine bench --suite render --graphics-api vulkan
-haylen engine bench --suite render --gpu
-haylen engine bench --suite particles --gpu
+haylen engine bench --suite render2d --graphics-api vulkan
+haylen engine bench --suite render2d --gpu
+haylen engine bench --suite particles2d --gpu
 ```
 
 The benchmarks that draw are `render`, `render3d`, `ui`, `particles`, `nodes`, `animation`, `physics` and `sprites`. The others measure the CPU alone, so they take neither option.
@@ -109,9 +109,9 @@ The allocations of the `render` and `render3d` benchmarks on a real device inclu
 The benchmarks run on phones too, so the numbers of a modest phone show what a frame costs where it matters most. The option `--target` builds the benchmark for the phone in Release, runs it there and shows the same report as on a machine:
 
 ```sh
-haylen engine bench --suite nodes --target android --gpu
+haylen engine bench --suite nodes2d --target android --gpu
 haylen engine bench --suite core --target ios-simulator
-haylen engine bench --suite render --target ios --device <udid>
+haylen engine bench --suite render2d --target ios --device <udid>
 ```
 
 On Android, a benchmark that draws runs inside the test app of the GPU tests, whose APK carries the library of the benchmark, since some devices give the Vulkan driver only to apps. The other benchmarks run as programs that adb pushes into a folder of their own on the device, which the run removes afterwards. On the iOS simulator every benchmark is a program that the simulator starts. On an iOS device every benchmark runs inside the test app, which Xcode signs for the team of `HAYLEN_APPLE_TEAM`, and the app of the `lua` suite carries the package of the benchmark in its resources. The test app writes the rows and the exit status of the benchmark into its files, and the run copies them back and uninstalls the app.
@@ -119,7 +119,7 @@ On Android, a benchmark that draws runs inside the test app of the GPU tests, wh
 The phones of AWS Device Farm run the benchmarks without a phone at hand. The option `--device-farm` names them by the names that Device Farm gives them:
 
 ```sh
-haylen engine bench --suite physics --target android --device-farm "Google Pixel 9,Samsung Galaxy S25"
+haylen engine bench --suite physics2d --target android --device-farm "Google Pixel 9,Samsung Galaxy S25"
 haylen engine bench --suite lua --target ios --device-farm "Apple iPhone 16"
 ```
 
@@ -132,7 +132,7 @@ Machines without a GPU, such as containers and the runners of continuous integra
 To measure Linux in a container, run the benchmarks of a Linux build there with the Mesa drivers installed, such as the packages `mesa-vulkan-drivers` and `libgl1-mesa-dri` of Ubuntu:
 
 ```sh
-haylen engine bench --suite render --gpu
+haylen engine bench --suite render2d --gpu
 ```
 
 ## Comparing runs

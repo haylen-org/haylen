@@ -16,8 +16,8 @@ local kStartA, kEndA = {80, 90, 220, 120}, {760, 90, 220, 220}
 local kStartB, kEndB = {80, 400, 220, 120}, {760, 460, 320, 80}
 local kCode = [[
 local a = {position = m.vec2(80, 90), size = {width = 220, height = 120}, style = {color = m.color('#FF4C7DFF')}}
-tween.to(a, 1.4, {['position.x'] = 760, ['size.height'] = 220, ['style.color.a'] = 0.35}, {loopMode = 'yoyo', repeatCount = -1})
-tween.to(b, 1.4, {x = 760, y = 460, width = 320, height = 80, color = '#FFF2B23A'}, {loopMode = 'yoyo', repeatCount = -1})]]
+tween.to(a, 1.4, {['position.x'] = 760, ['size.height'] = 220, ['style.color.a'] = 0.35}, {loopMode = 'pingPong', repeatCount = -1})
+tween.to(b, 1.4, {x = 760, y = 460, width = 320, height = 80, color = '#FFF2B23A'}, {loopMode = 'pingPong', repeatCount = -1})]]
 
 function Fields:enter()
     self.gem, self.coin = TweenTest.icon('gem'), TweenTest.icon('coin')
@@ -46,7 +46,7 @@ function Fields:play()
     self.a = {position = m.vec2(kStartA[1], kStartA[2]), size = {width = kStartA[3], height = kStartA[4]}, style = {color = m.color('#FF4C7DFF')}}
     self.b = {x = kStartB[1], y = kStartB[2], width = kStartB[3], height = kStartB[4], color = m.color('#FF3DBE7A')}
 
-    local options = {owner = self, ease = 'cubicInOut', loopMode = 'yoyo', repeatCount = -1, repeatDelay = 0.3}
+    local options = {owner = self, ease = 'cubicInOut', loopMode = 'pingPong', repeatCount = -1, repeatDelay = 0.3}
     tween.to(self.a, 1.4, {['position.x'] = kEndA[1], ['size.height'] = kEndA[4], ['style.color.a'] = 0.35}, options)
     tween.to(self.b, 1.4, {x = kEndB[1], y = kEndB[2], width = kEndB[3], height = kEndB[4], color = '#FFF2B23A'}, options)
 end

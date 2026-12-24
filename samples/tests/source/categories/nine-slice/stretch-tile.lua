@@ -23,7 +23,7 @@ function StretchTile:enter()
     self.stretched = graphics2d.newNineSlice(self.texture, {borders = {border, border, border, border}})
     self.tiled = graphics2d.newNineSlice(self.texture, {borders = {border, border, border, border}, fill = 'tile'})
     self.grow = {amount = 0}
-    self.growing = tween.to(self.grow, 2.4, {amount = 1}, {owner = self, loopMode = 'yoyo', repeatCount = -1, ease = 'sineInOut'})
+    self.growing = tween.to(self.grow, 2.4, {amount = 1}, {owner = self, loopMode = 'pingPong', repeatCount = -1, ease = 'sineInOut'})
     self:frame{
         code = StretchTile.code,
         hint = 'The stripes of the middle show the difference: stretched they widen, tiled they repeat.',

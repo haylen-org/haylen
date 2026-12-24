@@ -31,7 +31,7 @@ function TimeScale:enter()
         self.boxes[index] = {x = 0}
         self.trails[index] = TweenTest.trail()
         self.icons[index] = TweenTest.icon(lane.icon)
-        self.handles[index] = tween.to(self.boxes[index], 2, {x = 1000}, {owner = self, ease = 'sineInOut', loopMode = 'yoyo', repeatCount = -1, tag = lane.tag, timeSource = lane.timeSource})
+        self.handles[index] = tween.to(self.boxes[index], 2, {x = 1000}, {owner = self, ease = 'sineInOut', loopMode = 'pingPong', repeatCount = -1, tag = lane.tag, timeSource = lane.timeSource})
     end
     tween.setTimeScale('enemies', kEnemies)
     self.handles[4].timeScale = kOwn

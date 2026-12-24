@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `b6ba08774c6247e76d4554355501fb49282bc9071231614a1cb05b4e64a6c683`.
+// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `18009a18899017667fe89bcf55ae0e70b72665a9aa834ec24a0283bd77c7cd0a`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -12,7 +12,7 @@ extern "C" {
 // The tweens of the engine, which the built-in plugin `haylen.tweens` provides: animations of the properties that types of the type registry mark with `animate`, on scaled or real time and by the process mode that decides how each one behaves while the game is paused, with the easing curves that plugins add by name.
 
 // How a tween plays its repeats.
-enum HaylenTweensLoopMode { HAYLEN_TWEENS_LOOP_MODE_RESTART = 0, HAYLEN_TWEENS_LOOP_MODE_YOYO = 1, HAYLEN_TWEENS_LOOP_MODE_INCREMENTAL = 2 };
+enum HaylenTweensLoopMode { HAYLEN_TWEENS_LOOP_MODE_RESTART = 0, HAYLEN_TWEENS_LOOP_MODE_PING_PONG = 1, HAYLEN_TWEENS_LOOP_MODE_INCREMENTAL = 2 };
 
 // The clock that advances a tween.
 enum HaylenTweensTweenTimeSource { HAYLEN_TWEENS_TWEEN_TIME_SOURCE_SCALED = 0, HAYLEN_TWEENS_TWEEN_TIME_SOURCE_UNSCALED = 1, HAYLEN_TWEENS_TWEEN_TIME_SOURCE_FIXED_STEP = 2 };

@@ -12,13 +12,13 @@ from haylen.model.graphics_api import GraphicsApi
 
 class EngineBenchCommand(Command):
     PATH = ("engine", "bench")
-    HELP = 'Build a benchmark of the engine in Release and run it on this machine, on an Android device or emulator, on an iOS simulator or device, or on the phones of AWS Device Farm, and show the rows it measured. The words after "--" are the options of the "physics" benchmark, such as "--threads 1,4".'
+    HELP = 'Build a benchmark of the engine in Release and run it on this machine, on an Android device or emulator, on an iOS simulator or device, or on the phones of AWS Device Farm, and show the rows it measured. The words after "--" are the options of the "physics2d" benchmark, such as "--threads 1,4".'
     LAUNCH_ARGUMENTS = True
 
     def configure(self, parser: argparse.ArgumentParser) -> None:
         parser.add_argument(
             "--suite",
-            default="sprites",
+            default="sprites2d",
             choices=BenchmarkRuns.SUITES,
             help="The sprite benchmark on the GPU, the core, algorithm, procedural, physics, UI, render, particle, content, model, node, animation, 3D animation, terrain, text or network benchmark, or the Lua benchmark. The sprite and content benchmarks run only on a desktop.",
         )

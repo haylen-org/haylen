@@ -11,8 +11,8 @@ local UiNodes = haylen.class('UiNodes', TweenTest)
 local kCode = [[
 local card = gui:transform('card')
 tween.fromTo(card, 0.7, {offset = m.vec2(0, -400), opacity = 0}, {offset = m.vec2(0, 0), opacity = 1}, {ease = 'backOut'})
-tween.to(gui:transform('claim'), 0.4, {scale = m.vec2(1.06, 1.06)}, {loopMode = 'yoyo', repeatCount = -1})
-tween.to(gui:transform('title'), 0.5, {tint = '#FFFFD166'}, {loopMode = 'yoyo', repeatCount = 3})]]
+tween.to(gui:transform('claim'), 0.4, {scale = m.vec2(1.06, 1.06)}, {loopMode = 'pingPong', repeatCount = -1})
+tween.to(gui:transform('title'), 0.5, {tint = '#FFFFD166'}, {loopMode = 'pingPong', repeatCount = 3})]]
 
 function UiNodes:enter()
     self:frame({
@@ -44,7 +44,7 @@ function UiNodes:enter()
         },
     }, {owner = self, layer = 1})
     self:keepInRegion(self.card, 'card')
-    tween.to(self.card:transform('claim'), 0.4, {scale = m.vec2(1.06, 1.06)}, {owner = self, loopMode = 'yoyo', repeatCount = -1, ease = 'sineInOut'})
+    tween.to(self.card:transform('claim'), 0.4, {scale = m.vec2(1.06, 1.06)}, {owner = self, loopMode = 'pingPong', repeatCount = -1, ease = 'sineInOut'})
     self:slideIn()
 end
 
@@ -53,11 +53,11 @@ function UiNodes:slideIn()
 end
 
 function UiNodes:tintTitle()
-    tween.to(self.card:transform('title'), 0.5, {tint = '#FFFFD166'}, {owner = self, loopMode = 'yoyo', repeatCount = 3, overwrite = true})
+    tween.to(self.card:transform('title'), 0.5, {tint = '#FFFFD166'}, {owner = self, loopMode = 'pingPong', repeatCount = 3, overwrite = true})
 end
 
 function UiNodes:fade()
-    tween.to(self.card:transform('card'), 0.5, {opacity = 0.15}, {owner = self, loopMode = 'yoyo', repeatCount = 1, overwrite = true})
+    tween.to(self.card:transform('card'), 0.5, {opacity = 0.15}, {owner = self, loopMode = 'pingPong', repeatCount = 1, overwrite = true})
 end
 
 function UiNodes:shake()

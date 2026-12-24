@@ -20,13 +20,13 @@ class BenchmarkRunsTest:
         recorded = RecordedCommands(tmp_path)
         launch = functools.partial(BenchmarkRunsTest.launch, {"metal": 0, "vulkan": BenchmarkRuns.UNAVAILABLE})
 
-        result = BenchmarkRuns(recorded.context, "physics", "on this machine").run(["metal", "vulkan"], tmp_path / "benchmark", launch)
+        result = BenchmarkRuns(recorded.context, "physics2d", "on this machine").run(["metal", "vulkan"], tmp_path / "benchmark", launch)
 
-        assert result == {"suite": "physics", "graphicsApis": ["metal"], "results": [{"graphicsApi": "metal", "rows": [BenchmarkRunsTest.ROW]}]}
+        assert result == {"suite": "physics2d", "graphicsApis": ["metal"], "results": [{"graphicsApi": "metal", "rows": [BenchmarkRunsTest.ROW]}]}
         lines = recorded.output.getvalue().splitlines()
         assert "  1000 bodies  1.5000      1.2500  2.0000  3.0000  40    12" in lines
         assert lines[-4:] == [
-            'Results of the "physics" benchmark on this machine  2',
+            'Results of the "physics2d" benchmark on this machine  2',
             "  Graphics API  Result",
             "  metal         ✓ Ran",
             "  vulkan        ○ Cannot start here",

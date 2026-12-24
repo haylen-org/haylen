@@ -32,10 +32,10 @@
 namespace haylen::bench {
 
 // Times the particle emitters of 3D on the CPU: the update of one large emitter on one thread and on the workers of the job system, the update of many small ones, and the particles of the large one sorted from the farthest to the nearest into the copies that a render world draws. It also times the liquids and the cloths of a device without compute programs, which move on the workers.
-class Particle3DBenchmark final {
+class Particles3DBenchmark final {
   public:
     static int run() {
-        BenchmarkApp app(std::filesystem::temp_directory_path() / "haylen-particle3d-benchmark");
+        BenchmarkApp app(std::filesystem::temp_directory_path() / "haylen-particles3d-benchmark");
         std::map<std::string, std::vector<std::uint8_t>> files;
         files.emplace("haylen.json", bytes(R"({"name": "Particle 3D Benchmark", "identifier": "com.haylen.app.particle3dbenchmark"})"));
         files.emplace("source/main.lua", std::vector<std::uint8_t>{});
@@ -148,7 +148,7 @@ class Particle3DBenchmark final {
 };
 
 int BenchmarkProgram::run(int, char**) {
-    return Particle3DBenchmark::run();
+    return Particles3DBenchmark::run();
 }
 
 } // namespace haylen::bench

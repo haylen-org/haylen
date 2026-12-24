@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `247333d7207efc9f934a4b781f61ad1764e8ec3cecb18a102900df93ed783920`.
+// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `8d573760f6f57087103c3ed0e80aa12c1266b85d00fa06df4412025b8a0ead12`.
 #pragma once
 
 #include <array>
@@ -10,7 +10,7 @@ namespace haylen::tweens {
 // How a tween plays its repeats.
 enum class LoopMode : std::uint32_t {
     Restart,
-    Yoyo,
+    PingPong,
     Incremental,
 };
 
@@ -19,7 +19,7 @@ enum class LoopMode : std::uint32_t {
 namespace haylen::core {
 
 template <> struct EnumNames<haylen::tweens::LoopMode> : EnumTable<haylen::tweens::LoopMode> {
-    static constexpr std::array<Entry, 3> kNames{{{"restart", Value::Restart}, {"yoyo", Value::Yoyo}, {"incremental", Value::Incremental}}};
+    static constexpr std::array<Entry, 3> kNames{{{"restart", Value::Restart}, {"pingPong", Value::PingPong}, {"incremental", Value::Incremental}}};
 };
 
 } // namespace haylen::core

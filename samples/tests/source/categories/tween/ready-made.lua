@@ -28,7 +28,7 @@ local kKinds = {
     {kind = 'punch', title = 'Punch', caption = 'Up and back', icon = 'star'},
 }
 local kCode = [[
-tween.move(sprite, 1.2, {x + 90, y}, {loopMode = 'yoyo', repeatCount = -1})
+tween.move(sprite, 1.2, {x + 90, y}, {loopMode = 'pingPong', repeatCount = -1})
 tween.rotate(sprite, 0.6, math.pi / 2, {loopMode = 'incremental', repeatCount = -1})
 tween.jump(sprite, 1.2, {x + 80, y}, {power = 70, jumps = 3})
 tween.path(sprite, 3, points, {closed = true, orient = true})
@@ -74,7 +74,7 @@ function ReadyMade:play()
         local size = 76 * s
         sprite.width, sprite.height = size * (entry.width or 1), size * (entry.height or 1)
         sprite.x, sprite.y, sprite.scaleX, sprite.scaleY, sprite.rotation, sprite.color = x, y, 1, 1, 0, '#FFFFFFFF'
-        local loop = {owner = self, loopMode = 'yoyo', repeatCount = -1, repeatDelay = 0.2, ease = 'sineInOut'}
+        local loop = {owner = self, loopMode = 'pingPong', repeatCount = -1, repeatDelay = 0.2, ease = 'sineInOut'}
         local again = {owner = self, repeatCount = -1, repeatDelay = 0.6}
         local shape = {start = {x, y}}
         local kind = entry.kind
@@ -100,7 +100,7 @@ function ReadyMade:play()
             shape.start = {x - 80 * s, y + 30 * s}
             sprite.x, sprite.y = x - 80 * s, y + 30 * s
             shape.hops = {x - 80 * s, x + 80 * s, y + 30 * s, 70 * s, 3}
-            tween.jump(sprite, 1.2, {x + 80 * s, y + 30 * s}, {owner = self, power = 70 * s, jumps = 3, loopMode = 'yoyo', repeatCount = -1, repeatDelay = 0.2})
+            tween.jump(sprite, 1.2, {x + 80 * s, y + 30 * s}, {owner = self, power = 70 * s, jumps = 3, loopMode = 'pingPong', repeatCount = -1, repeatDelay = 0.2})
         elseif kind == 'path' then
             local points = {{x + 90 * s, y - 20 * s}, {x, y + 50 * s}, {x - 90 * s, y - 20 * s}, {x, y - 50 * s}}
             shape.start = {x, y - 50 * s}

@@ -48,7 +48,7 @@ namespace haylen::bench {
 // Times the physics of the engine on the CPU: the step of piles, stacks, joints and ragdolls of 2D on one thread and on the job system, a drum whose bodies never rest at steps of 60 and 30 Hz and at a step that varies, sleeping and sub-steps, fluids, queries, the bulk sync of transforms, the debug drawing and the events that reach Lua. The frames that draw go through the null device of the headless platform or offscreen through the device that `--graphics-api` names, which adds the whole frame and the time of the GPU to their rows.
 //
 // Any of the options `--bodies`, `--threads` and `--parallel-bodies` runs the drum alone, with lists of the counts of its bodies and threads and with the count of awake bodies from which a world uses its threads, to find the values that a machine steps fastest with.
-class PhysicsBenchmark final {
+class Physics2DBenchmark final {
   public:
     static constexpr std::string_view kBodiesOption = "--bodies";
     static constexpr std::string_view kThreadsOption = "--threads";
@@ -56,7 +56,7 @@ class PhysicsBenchmark final {
     static constexpr std::array<std::string_view, 3> kOptions{kBodiesOption, kThreadsOption, kParallelBodiesOption};
 
     static int run(BenchmarkGpu& gpu, const BenchmarkArguments& arguments) {
-        BenchmarkApp app(std::filesystem::temp_directory_path() / "haylen-physics-benchmark");
+        BenchmarkApp app(std::filesystem::temp_directory_path() / "haylen-physics2d-benchmark");
         gpu.install(app.getDevice());
         std::map<std::string, std::vector<std::uint8_t>> files;
         files.emplace("haylen.json", bytes(R"({"name": "Physics Benchmark", "identifier": "com.haylen.app.physicsbenchmark"})"));
@@ -475,7 +475,7 @@ class PhysicsBenchmark final {
 };
 
 int BenchmarkProgram::run(int argc, char** argv) {
-    return BenchmarkGpu::run(argc, argv, PhysicsBenchmark::kOptions, &PhysicsBenchmark::run);
+    return BenchmarkGpu::run(argc, argv, Physics2DBenchmark::kOptions, &Physics2DBenchmark::run);
 }
 
 } // namespace haylen::bench

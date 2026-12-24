@@ -16,7 +16,7 @@
 
 #include "audio/MixerFixture.hpp"
 #include "haylen/audio/ChannelLayout.hpp"
-#include "haylen/audio/Filter.hpp"
+#include "haylen/audio/FilterEffect.hpp"
 #include "haylen/audio/MixClient.hpp"
 #include "haylen/audio/Mixer.hpp"
 #include "haylen/audio/OutputProvider.hpp"
@@ -177,7 +177,7 @@ TEST_F(SurroundTest, FollowsTheLayoutThatTheOutputReportsWithTheVoicesItPlays) {
     Mixer following({.device = true, .sampleRate = kRate, .layout = std::nullopt, .output = output.getClient()}, jobs);
     EXPECT_EQ(following.getLayout().getKind(), ChannelLayout::Kind::Stereo);
 
-    const Mixer::VoiceId voice = following.play(makeTone(toFrames(1.0F)), {.loop = true, .effects = {std::make_shared<Filter>(Filter::Kind::Lowpass, Filter::Settings{})}});
+    const Mixer::VoiceId voice = following.play(makeTone(toFrames(1.0F)), {.loop = true, .effects = {std::make_shared<FilterEffect>(FilterEffect::Kind::Lowpass, FilterEffect::Settings{})}});
     const std::shared_ptr<Tap> tap = following.tapMaster(64);
     settle(following);
     EXPECT_EQ(following.getLayout().getKind(), ChannelLayout::Kind::Surround51);

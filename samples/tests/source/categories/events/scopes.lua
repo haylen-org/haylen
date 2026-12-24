@@ -60,7 +60,7 @@ function Arena:enter()
         board:pulse('timer')
         self.gui:set('ticks', {text = 'Timer ticks ' .. self.ticks})
     end, {owner = self})
-    tween.to(self.glow, 1, {value = 1}, {owner = self, loopMode = 'yoyo', repeatCount = -1, onUpdate = function()
+    tween.to(self.glow, 1, {value = 1}, {owner = self, loopMode = 'pingPong', repeatCount = -1, onUpdate = function()
         board.tweenValue = self.glow.value
         self.gui:set('glow', {value = self.glow.value})
     end})

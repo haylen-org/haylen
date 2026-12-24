@@ -17,7 +17,7 @@
 #include "haylen/audio/Audio.hpp"
 #include "haylen/audio/EffectClient.hpp"
 #include "haylen/audio/EffectsClient.hpp"
-#include "haylen/audio/Filter.hpp"
+#include "haylen/audio/FilterEffect.hpp"
 #include "haylen/audio/Limiter.hpp"
 #include "haylen/audio/Mixer.hpp"
 #include "haylen/audio/MixerClient.hpp"
@@ -75,9 +75,9 @@ class SoundEffectsServiceTest : public ::testing::Test {
 
 TEST_F(SoundEffectsServiceTest, APluginMakesAnimatesAndRemovesAnEffectOfTheEngine) {
     ASSERT_EQ(getMixer().getBusEffects(Mixer::kMusic).size(), 1U);
-    const auto lowpass = std::dynamic_pointer_cast<Filter>(getMixer().getBusEffects(Mixer::kMusic).front());
+    const auto lowpass = std::dynamic_pointer_cast<FilterEffect>(getMixer().getBusEffects(Mixer::kMusic).front());
     ASSERT_NE(lowpass, nullptr);
-    EXPECT_EQ(lowpass->getKind(), Filter::Kind::Lowpass);
+    EXPECT_EQ(lowpass->getKind(), FilterEffect::Kind::Lowpass);
     EXPECT_FLOAT_EQ(lowpass->getCutoff(), 800.0F);
 
     // The menu closes: the music clears up while the game is still paused.

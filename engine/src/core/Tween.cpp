@@ -93,15 +93,15 @@ Tween::Position Tween::locate(double totalTime) const noexcept {
     const int lastLoop = repeatCount < 0 ? std::numeric_limits<int>::max() - 1 : repeatCount;
     const auto loop = static_cast<int>(std::min(std::floor(totalTime / period), static_cast<double>(lastLoop)));
     const auto inside = static_cast<float>(std::min(totalTime - static_cast<double>(loop) * period, static_cast<double>(loopLength)));
-    return {.loop = loop, .time = loopMode == tweens::LoopMode::Yoyo && loop % 2 == 1 ? loopLength - inside : inside};
+    return {.loop = loop, .time = loopMode == tweens::LoopMode::PingPong && loop % 2 == 1 ? loopLength - inside : inside};
 }
 
 float Tween::getLoopStart(int loop) const noexcept {
-    return loopMode == tweens::LoopMode::Yoyo && loop % 2 == 1 ? getDuration() : 0.0F;
+    return loopMode == tweens::LoopMode::PingPong && loop % 2 == 1 ? getDuration() : 0.0F;
 }
 
 float Tween::getLoopEnd(int loop) const noexcept {
-    return loopMode == tweens::LoopMode::Yoyo && loop % 2 == 1 ? 0.0F : getDuration();
+    return loopMode == tweens::LoopMode::PingPong && loop % 2 == 1 ? 0.0F : getDuration();
 }
 
 float Tween::getProgress() const noexcept {
@@ -197,9 +197,9 @@ void Tween::render(double totalTime, bool silent) {
             }
         }
 
-        // Unless the loop turns around like a yoyo, the new loop begins at the other edge, so everything rewinds there silently first.
+        // Unless the loop turns around, the new loop begins at the other edge, so everything rewinds there silently first.
         const float edge = forward ? getLoopStart(entered.loop) : getLoopEnd(entered.loop);
-        if (loopMode != tweens::LoopMode::Yoyo) {
+        if (loopMode != tweens::LoopMode::PingPong) {
             renderLoop(edge, leftEdge, incremental ? entered.loop : 0, true);
 
             if (cancelled) {

@@ -17,7 +17,7 @@
 namespace haylen::bench {
 
 // Times terrains on the CPU: picking the chunks of a terrain of 1025 samples on a side for a viewer that flies over it, building the mesh of a chunk, a brush that raises the ground, 100 thousand heights and normals, 10 thousand rays and scattering instances by a density map.
-class TerrainBenchmark final {
+class Terrain3DBenchmark final {
   public:
     static int run() {
         terrain3d::Terrain3D island({.resolution = kResolution, .size = 1024.0F, .height = 120.0F, .position = {-512.0F, 0.0F, -512.0F}, .chunkCells = 32, .layers = 4, .densityMaps = 1});
@@ -96,7 +96,7 @@ class TerrainBenchmark final {
 };
 
 int BenchmarkProgram::run(int, char**) {
-    return TerrainBenchmark::run();
+    return Terrain3DBenchmark::run();
 }
 
 } // namespace haylen::bench

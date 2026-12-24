@@ -5,7 +5,7 @@ return {
     description = 'Custom fragment shaders compiled into ".shader" files: materials on sprites and text, uniforms from tweens and textures, post-processing chains, hot reload, a simulation in fragment programs and a sort in compute programs.',
     tests = {
         {code = 'SHD-001', dimension = '2d', title = 'Sprite materials', description = 'Dissolve, outline, hit flash, wave distortion, palette swap, hologram, pixelation and rainbow shaders on painted sprites.', module = 'materials'},
-        {code = 'SHD-002', dimension = '2d', title = 'Uniforms with tweens', description = 'Shader values driven by tweens, yoyos, elastic curves and a timeline.', module = 'tweened-uniforms'},
+        {code = 'SHD-002', dimension = '2d', title = 'Uniforms with tweens', description = 'Shader values driven by tweens, ping-pong loops, elastic curves and a timeline.', module = 'tweened-uniforms'},
         {code = 'SHD-003', dimension = '2d', title = 'Textures as uniforms', description = 'A material that reads a gradient and a pattern texture, including a live render target.', module = 'texture-uniforms'},
         {code = 'SHD-004', dimension = '2d', title = 'Post-processing chain', description = 'The built-in vignette followed by custom blur, color grading and tube screen passes over a canvas.', module = 'post-processing'},
         {code = 'SHD-005', dimension = '2d', title = 'Shaders on text', description = 'Rainbow, dissolve and flash materials on text drawn from its distance field.', module = 'text-shader'},

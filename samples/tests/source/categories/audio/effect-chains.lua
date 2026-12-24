@@ -98,7 +98,7 @@ function EffectChains:setSweep(value)
         local name, property, low, high = table.unpack(self.chain.sweep)
         local target = self.effects[name]
         target[property] = low
-        self.sweepTween = tween.to(target, 2, {[property] = high}, {repeatCount = -1, loopMode = 'yoyo', owner = self})
+        self.sweepTween = tween.to(target, 2, {[property] = high}, {repeatCount = -1, loopMode = 'pingPong', owner = self})
     end
 end
 

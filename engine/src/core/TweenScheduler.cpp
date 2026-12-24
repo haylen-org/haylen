@@ -99,7 +99,7 @@ void TweenScheduler::step(Tween& tween, float seconds) {
     const bool finished = repeats >= 0 && local >= duration * (static_cast<double>(repeats) + 1.0);
     const int loop = finished ? repeats : static_cast<int>(std::min(std::floor(local / duration), static_cast<double>(std::numeric_limits<int>::max())));
     const auto inside = static_cast<float>(std::min(local - static_cast<double>(loop) * duration, duration));
-    const bool backward = tween.options.loopMode == tweens::LoopMode::Yoyo && loop % 2 == 1;
+    const bool backward = tween.options.loopMode == tweens::LoopMode::PingPong && loop % 2 == 1;
     const float time = backward ? tween.duration - inside : inside;
     if (!write(tween, time / tween.duration, tween.options.loopMode == tweens::LoopMode::Incremental ? loop : 0)) {
         tween.ended = true;

@@ -1,4 +1,4 @@
-#include "text/HighlighterBinding.hpp"
+#include "text/RuleHighlighterBinding.hpp"
 
 #include <lua.hpp>
 
@@ -20,7 +20,7 @@
 namespace haylen::lua::text {
 
 // The userdata shares the holder, so the buffer that the highlighter follows outlives it.
-int HighlighterBinding::newHighlighter(lua_State* L) {
+int RuleHighlighterBinding::newHighlighter(lua_State* L) {
     std::shared_ptr<haylen::text::HighlightRules> rules;
     if (lua_type(L, 1) == LUA_TSTRING) {
         rules = std::make_shared<haylen::text::HighlightRules>(haylen::text::HighlightRules::getBuiltIn(lua::Stack::read<std::string_view>(L, 1)));
@@ -35,12 +35,12 @@ int HighlighterBinding::newHighlighter(lua_State* L) {
     return 1;
 }
 
-int HighlighterBinding::name(lua_State* L) {
+int RuleHighlighterBinding::name(lua_State* L) {
     lua::Stack::push(L, lua::Userdata::check<haylen::text::RuleHighlighter>(L, 1).getRules().getName());
     return 1;
 }
 
-int HighlighterBinding::tokenNames(lua_State* L) {
+int RuleHighlighterBinding::tokenNames(lua_State* L) {
     const auto names = lua::Userdata::check<haylen::text::RuleHighlighter>(L, 1).getRules().getTokens();
     lua_createtable(L, static_cast<int>(names.size()), 0);
     lua_Integer item = 1;
@@ -52,13 +52,13 @@ int HighlighterBinding::tokenNames(lua_State* L) {
     return 1;
 }
 
-int HighlighterBinding::done(lua_State* L) {
+int RuleHighlighterBinding::done(lua_State* L) {
     lua::Stack::push(L, lua::Userdata::check<haylen::text::RuleHighlighter>(L, 1).isDone());
     return 1;
 }
 
 // Highlights the lines that wait for at most `budget` seconds and tells whether every line is highlighted.
-int HighlighterBinding::update(lua_State* L) {
+int RuleHighlighterBinding::update(lua_State* L) {
     haylen::text::RuleHighlighter& highlighter = lua::Userdata::check<haylen::text::RuleHighlighter>(L, 1);
     const auto budget = lua::Stack::read<double>(L, 2);
     if (!std::isfinite(budget) || budget < 0.0) {
@@ -70,7 +70,7 @@ int HighlighterBinding::update(lua_State* L) {
 }
 
 // Lists the tokens of a line, counted from 1, as `{from, to, token}` tables, where `token` is the name of the token.
-int HighlighterBinding::tokens(lua_State* L) {
+int RuleHighlighterBinding::tokens(lua_State* L) {
     const haylen::text::RuleHighlighter& highlighter = lua::Userdata::check<haylen::text::RuleHighlighter>(L, 1);
     const haylen::text::Document& document = highlighter.getDocument();
     const std::size_t line = DocumentBinding::readLine(L, 2, document, document.getLineCount());
@@ -95,14 +95,14 @@ int HighlighterBinding::tokens(lua_State* L) {
 }
 
 // Tells whether a region of the rules, such as a long comment, is open at the end of a line, counted from 1.
-int HighlighterBinding::regionOpen(lua_State* L) {
+int RuleHighlighterBinding::regionOpen(lua_State* L) {
     const haylen::text::RuleHighlighter& highlighter = lua::Userdata::check<haylen::text::RuleHighlighter>(L, 1);
     const haylen::text::Document& document = highlighter.getDocument();
     lua::Stack::push(L, highlighter.isRegionOpen(DocumentBinding::readLine(L, 2, document, document.getLineCount())));
     return 1;
 }
 
-void HighlighterBinding::install(lua_State* L) {
+void RuleHighlighterBinding::install(lua_State* L) {
     // clang-format off
     lua::ClassBuilder<haylen::text::RuleHighlighter>(L)
         .property("name", &lua::Binding::native<&name>)

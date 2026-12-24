@@ -568,7 +568,7 @@ end
 
 ### Effects
 
-An effect changes the sound of a bus or of a voice, such as a filter, an echo or a room. The function `audio.newEffect` makes one of these types: [`Filter`](#filter), [`Delay`](#delay), [`Reverb`](#reverb), [`EarlyReflections`](#earlyreflections), [`Limiter`](#limiter), [`Compressor`](#compressor), [`Distortion`](#distortion), [`Chorus`](#chorus), [`Flanger`](#flanger), [`Gain`](#gain), [`PitchShift`](#pitchshift), [`Bitcrusher`](#bitcrusher) and [`Analyzer`](#analyzer), which measures the sound and lets it through as it is. Their parameters are properties that change at any time and that tweens animate. A chain of effects can also come from a table of descriptions, which [`audio.newEffects`](#audioneweffectslist) makes into effects and which a bus and a voice also take as they are.
+An effect changes the sound of a bus or of a voice, such as a filter, an echo or a room. The function `audio.newEffect` makes one of these types: [`FilterEffect`](#filtereffect), [`Delay`](#delay), [`Reverb`](#reverb), [`EarlyReflections`](#earlyreflections), [`Limiter`](#limiter), [`Compressor`](#compressor), [`Distortion`](#distortion), [`Chorus`](#chorus), [`Flanger`](#flanger), [`Gain`](#gain), [`PitchShift`](#pitchshift), [`Bitcrusher`](#bitcrusher) and [`Analyzer`](#analyzer), which measures the sound and lets it through as it is. Their parameters are properties that change at any time and that tweens animate. A chain of effects can also come from a table of descriptions, which [`audio.newEffects`](#audioneweffectslist) makes into effects and which a bus and a voice also take as they are.
 
 - Effects of one bus or one voice run in the order they were added.
 - An effect processes one bus or one voice at a time.
@@ -581,8 +581,8 @@ Makes an effect of `kind`. The table `options` is optional, and it sets the prop
 
 | Kind | Type | Options |
 | --- | --- | --- |
-| `'lowpass'`, `'highpass'`, `'bandpass'`, `'notch'`, `'allpass'` | [`Filter`](#filter) | `cutoff` and `q`. |
-| `'peak'`, `'lowShelf'`, `'highShelf'` | [`Filter`](#filter) | `cutoff`, `q` and `gain`. |
+| `'lowpass'`, `'highpass'`, `'bandpass'`, `'notch'`, `'allpass'` | [`FilterEffect`](#filtereffect) | `cutoff` and `q`. |
+| `'peak'`, `'lowShelf'`, `'highShelf'` | [`FilterEffect`](#filtereffect) | `cutoff`, `q` and `gain`. |
 | `'delay'` | [`Delay`](#delay) | `time`, `maxTime`, `feedback`, `wet` and `dry`. |
 | `'reverb'` | [`Reverb`](#reverb) | `roomSize`, `damping`, `width`, `wet` and `dry`. |
 | `'earlyReflections'` | [`EarlyReflections`](#earlyreflections) | `roomSize`, `damping`, `wet` and `dry`. |
@@ -1185,7 +1185,7 @@ The audio input is the microphone of the device, which a plugin of the microphon
 
 #### audio.openInput(options)
 
-Opens a recording of the audio input and returns an [`AudioInput`](#audioinput). The audio session records while it is open. The table `options` is optional and takes these keys:
+Opens a recording of the audio input and returns an [`AudioCapture`](#audiocapture). The audio session records while it is open. The table `options` is optional and takes these keys:
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -1599,9 +1599,9 @@ tap:close()
 print(tap.closed)
 ```
 
-## AudioInput
+## AudioCapture
 
-An `AudioInput`, named `haylen.AudioInput` in messages, is a recording that [`audio.openInput`](#audioopeninputoptions) opened.
+An `AudioCapture`, named `haylen.AudioCapture` in messages, is a recording that [`audio.openInput`](#audioopeninputoptions) opened.
 
 | Property | Type | Meaning |
 | --- | --- | --- |
@@ -1723,9 +1723,9 @@ tunnel:set({radius = 8})
 tunnel:remove()
 ```
 
-## Filter
+## FilterEffect
 
-A `Filter`, named `haylen.Filter`, is a second-order filter that `audio.newEffect` makes for the kinds `'lowpass'`, `'highpass'`, `'bandpass'`, `'notch'`, `'allpass'`, `'peak'`, `'lowShelf'` and `'highShelf'`. Its parameters are properties that change at any time and that tweens animate.
+A `FilterEffect`, named `haylen.FilterEffect`, is a second-order filter that `audio.newEffect` makes for the kinds `'lowpass'`, `'highpass'`, `'bandpass'`, `'notch'`, `'allpass'`, `'peak'`, `'lowShelf'` and `'highShelf'`. Its parameters are properties that change at any time and that tweens animate.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -1744,7 +1744,7 @@ local tween = require('haylen.tween')
 
 local sweep = audio.newEffect('bandpass', {cutoff = 300, q = 4})
 audio.addBusEffect('music', sweep)
-tween.to(sweep, 2, {cutoff = 3000}, {repeatCount = -1, loopMode = 'yoyo'})
+tween.to(sweep, 2, {cutoff = 3000}, {repeatCount = -1, loopMode = 'pingPong'})
 print(sweep.kind, sweep.attached)
 ```
 
@@ -1955,7 +1955,7 @@ local tween = require('haylen.tween')
 
 local side = audio.newEffect('gain', {pan = -0.5})
 audio.addBusEffect('ambience', side)
-tween.to(side, 4, {pan = 0.5}, {repeatCount = -1, loopMode = 'yoyo'})
+tween.to(side, 4, {pan = 0.5}, {repeatCount = -1, loopMode = 'pingPong'})
 ```
 
 ## PitchShift

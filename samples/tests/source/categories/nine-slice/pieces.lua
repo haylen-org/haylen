@@ -25,7 +25,7 @@ local frame = graphics2d.newNineSlice(assets.texture('nine-slice/pieces.png', {m
 function Pieces:enter()
     self:build('linear')
     self.grow = {amount = 0}
-    tween.to(self.grow, 2.4, {amount = 1}, {owner = self, loopMode = 'yoyo', repeatCount = -1, ease = 'sineInOut'})
+    tween.to(self.grow, 2.4, {amount = 1}, {owner = self, loopMode = 'pingPong', repeatCount = -1, ease = 'sineInOut'})
     self:frame{
         code = Pieces.code,
         hint = 'The stripes widen as the stretched frame grows and repeat in the tiled one. The gaps between the pieces never show, with either filter, since each region is read on its own.',

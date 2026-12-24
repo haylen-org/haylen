@@ -13,7 +13,7 @@
 #include "audio/MixerFixture.hpp"
 #include "haylen/audio/EffectClient.hpp"
 #include "haylen/audio/EffectProvider.hpp"
-#include "haylen/audio/Filter.hpp"
+#include "haylen/audio/FilterEffect.hpp"
 #include "support/AllocationTracker.hpp"
 
 namespace haylen::audio {
@@ -101,7 +101,7 @@ TEST_F(ContractEffectTest, ProcessesAnEffectOfAPluginInTheMixWithoutAllocating) 
 }
 
 TEST_F(ContractEffectTest, TakesAnEffectOfTheEngineAcrossTheContractBothWays) {
-    const auto lowpass = std::make_shared<Filter>(Filter::Kind::Lowpass, Filter::Settings{.cutoff = 500.0F});
+    const auto lowpass = std::make_shared<FilterEffect>(FilterEffect::Kind::Lowpass, FilterEffect::Settings{.cutoff = 500.0F});
     const EffectClient lent = LentEffect::lend(lowpass);
     EXPECT_EQ(LentEffect::find(lent), lowpass);
 

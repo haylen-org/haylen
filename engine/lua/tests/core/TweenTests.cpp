@@ -102,7 +102,7 @@ TEST(TweenTest, RunsCallbacksAndControlsHandles) {
         handle = tween.to(box, 1, {x = 100}, {
             delay = 0.25,
             repeatCount = 1,
-            loopMode = 'yoyo',
+            loopMode = 'pingPong',
             ease = 'linear',
             onStart = function() log[#log + 1] = 'start' end,
             onUpdate = function(p) log[#log + 1] = string.format('%.2f', p) end,
@@ -155,7 +155,7 @@ TEST(TweenTest, AwaitsCompletionAndCancels) {
         tween = require('haylen.tween')
         async = require('async')
         box = {x = 0}
-        spin = tween.to(box, 1, {x = 10}, {repeatCount = -1, loopMode = 'yoyo', ease = 'sineInOut'})
+        spin = tween.to(box, 1, {x = 10}, {repeatCount = -1, loopMode = 'pingPong', ease = 'sineInOut'})
         results = {}
         local function record(waiting)
             local completed, _, failure = waiting:await()

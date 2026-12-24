@@ -5970,7 +5970,7 @@ local scores = gui:collection('scores')
 scores:setBinder('score', function(cell, item, index)
     cell:set('points', {text = item.points .. ' points', color = index == 1 and 'warningText' or 'text'})
     if index == 1 then
-        tween.to(cell:transform('points'), 0.4, {opacity = 0.5}, {repeatCount = -1, loopMode = 'yoyo'})
+        tween.to(cell:transform('points'), 0.4, {opacity = 0.5}, {repeatCount = -1, loopMode = 'pingPong'})
     end
 end)
 scores:setItems({{id = 'ana', name = 'Ana', points = 1200}, {id = 'leo', name = 'Leo', points = 950}})
@@ -6211,7 +6211,7 @@ local gui = ui.mount(ui.collection{id = 'news', height = 600, types = {post = {t
 local news = gui:collection('news')
 news:setBinder('post', function(cell, item)
     if item.fresh then
-        tween.to(cell:transform('title'), 0.5, {opacity = 0.4}, {repeatCount = -1, loopMode = 'yoyo'})
+        tween.to(cell:transform('title'), 0.5, {opacity = 0.4}, {repeatCount = -1, loopMode = 'pingPong'})
     end
 end)
 news:setItems({{id = 'a', title = 'A ship was seen', fresh = true}})
@@ -7335,7 +7335,7 @@ title.opacity = 0
 title.offset = math2d.vec2(0, -40)
 title.tint = math2d.color(1, 0.9, 0.6, 1)
 tween.to(title, 0.6, {opacity = 1, offset = math2d.vec2(0, 0)}, {ease = 'backOut'})
-tween.to(menu:transform('play'), 0.4, {scale = math2d.vec2(1.1, 1.1)}, {repeatCount = -1, loopMode = 'yoyo'})
+tween.to(menu:transform('play'), 0.4, {scale = math2d.vec2(1.1, 1.1)}, {repeatCount = -1, loopMode = 'pingPong'})
 ```
 
 ## Errors

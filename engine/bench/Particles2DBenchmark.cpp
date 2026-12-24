@@ -35,10 +35,10 @@
 namespace haylen::bench {
 
 // Times particle emitters on the CPU: the simulation of one large emitter on one thread and on the job system, many small emitters, spawning, turbulence, attractors and collision, sub-emitters, the instances and trails that drawing builds, and emitters driven from Lua, and the same emitters on the GPU, whose rows time what their updates and draws cost the frame thread next to the time of the GPU. The frames that draw go through the null device of the headless platform or offscreen through the device that `--graphics-api` names, which adds the whole frame and the time of the GPU to their rows.
-class ParticleBenchmark final {
+class Particles2DBenchmark final {
   public:
     static int run(BenchmarkGpu& gpu) {
-        BenchmarkApp app(std::filesystem::temp_directory_path() / "haylen-particle-benchmark");
+        BenchmarkApp app(std::filesystem::temp_directory_path() / "haylen-particles2d-benchmark");
         gpu.install(app.getDevice());
         std::map<std::string, std::vector<std::uint8_t>> files;
         files.emplace("haylen.json", bytes(R"({"name": "Particle Benchmark", "identifier": "com.haylen.app.particlebenchmark"})"));
@@ -319,7 +319,7 @@ class ParticleBenchmark final {
 };
 
 int BenchmarkProgram::run(int argc, char** argv) {
-    return BenchmarkGpu::run(argc, argv, &ParticleBenchmark::run);
+    return BenchmarkGpu::run(argc, argv, &Particles2DBenchmark::run);
 }
 
 } // namespace haylen::bench

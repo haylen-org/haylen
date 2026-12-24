@@ -60,10 +60,10 @@
 namespace haylen::bench {
 
 // Times whole engine frames that draw sprites, shapes, paths, text, rich text, a screen of interface components and the algorithms over buffers on the headless platform, through its null device or offscreen through the device that `--graphics-api` names, with the columns of `BenchmarkFrames`, and the packing of the frames of an atlas.
-class RenderBenchmark final {
+class Render2DBenchmark final {
   public:
     static int run(BenchmarkGpu& gpu) {
-        BenchmarkApp app(std::filesystem::temp_directory_path() / "haylen-render-benchmark");
+        BenchmarkApp app(std::filesystem::temp_directory_path() / "haylen-render2d-benchmark");
         gpu.install(app.getDevice());
         std::map<std::string, std::vector<std::uint8_t>> files;
         files.emplace("haylen.json", bytes(R"({"name": "Render Benchmark", "identifier": "com.haylen.app.renderbenchmark", "design": {"width": 1920, "height": 1080}})"));
@@ -556,7 +556,7 @@ class RenderBenchmark final {
 };
 
 int BenchmarkProgram::run(int argc, char** argv) {
-    return BenchmarkGpu::run(argc, argv, &RenderBenchmark::run);
+    return BenchmarkGpu::run(argc, argv, &Render2DBenchmark::run);
 }
 
 } // namespace haylen::bench

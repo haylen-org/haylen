@@ -12,7 +12,7 @@ struct lua_State;
 namespace haylen::lua {
 
 template <> struct Type<haylen::audio::Capture> {
-    static constexpr const char* kName = "haylen.AudioInput";
+    static constexpr const char* kName = "haylen.AudioCapture";
     using Storage = std::shared_ptr<haylen::audio::Capture>;
 };
 
@@ -20,7 +20,7 @@ template <> struct Type<haylen::audio::Capture> {
 
 namespace haylen::lua::audio {
 
-// Installs `audio.openInput` and the `AudioInput` class, an open recording of the audio input that a plugin of the microphone provides, whose samples arrive in an `AudioStream` that the script reads or plays.
+// Installs `audio.openInput` and the `AudioCapture` class, an open recording of the audio input that a plugin of the microphone provides, whose samples arrive in an `AudioStream` that the script reads or plays.
 class CaptureBinding final {
   public:
     static void install(lua_State* L);

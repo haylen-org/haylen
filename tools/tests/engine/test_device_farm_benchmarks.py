@@ -27,7 +27,7 @@ class DeviceFarmBenchmarksTest:
         DeviceFarmBenchmarksTest.keep(tmp_path / "jobs" / "google-pixel-9", files)
 
         statuses = DeviceFarmBenchmarks.android_statuses("Google Pixel 9", tmp_path / "jobs" / "google-pixel-9", ["vulkan", "openGlEs"])
-        report = DeviceFarmBenchmarks(recorded.context).report("Google Pixel 9", tmp_path / "jobs", "nodes", statuses)
+        report = DeviceFarmBenchmarks(recorded.context).report("Google Pixel 9", tmp_path / "jobs", "nodes2d", statuses)
 
         assert report["device"] == "Google Pixel 9"
         assert report["graphicsApis"] == ["vulkan"]
@@ -49,12 +49,12 @@ class DeviceFarmBenchmarksTest:
         log.write_text(f"Test Case started.\n12:00:01 haylen-benchmark-row 0 {row}\n12:00:01 haylen-benchmark-status 0 0\n", encoding="utf-8")
 
         statuses = DeviceFarmBenchmarks.ios_statuses("Apple iPhone 16", tmp_path / "jobs" / "apple-iphone-16", [None])
-        report = DeviceFarmBenchmarks(recorded.context).report("Apple iPhone 16", tmp_path / "jobs", "nodes", statuses)
+        report = DeviceFarmBenchmarks(recorded.context).report("Apple iPhone 16", tmp_path / "jobs", "nodes2d", statuses)
 
         assert report["results"] == [{"graphicsApi": None, "rows": [DeviceFarmBenchmarksTest.ROW]}]
 
     def test_the_specification_runs_each_api_and_keeps_its_files(self):
-        specification = DeviceFarmBenchmarks.specification("physics", "haylen-physics-benchmark", ["vulkan", "openGlEs"], ["--threads", "1,4"], drawing=True)
+        specification = DeviceFarmBenchmarks.specification("physics2d", "haylen-physics2d-benchmark", ["vulkan", "openGlEs"], ["--threads", "1,4"], drawing=True)
 
         assert '"mkdir -p $DEVICEFARM_LOG_DIR/vulkan"' in specification
         # The shell of the host and the shell of the phone each take one layer of quotes, and `am` splits the array at the commas without a backslash.

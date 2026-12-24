@@ -707,7 +707,7 @@ end)
 
 Animated batches and animators do their work in C++. A batch advances a large crowd on the job system, and an animator allocates nothing once its buffers have grown. An app with many animated characters keeps them in batches, and keeps sprite animators for the few characters whose code reacts to every frame.
 
-The command `haylen engine bench --suite animation` measures this on the headless platform. These are the numbers of an Apple M5 Pro in Release with 15 workers:
+The command `haylen engine bench --suite animation2d` measures this on the headless platform. These are the numbers of an Apple M5 Pro in Release with 15 workers:
 
 | Scene | Average ms per frame |
 | --- | --- |

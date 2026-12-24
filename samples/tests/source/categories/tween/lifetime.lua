@@ -14,7 +14,7 @@ local Lifetime = haylen.class('Lifetime', TweenTest)
 
 local kCode = [[
 tween.rotate(spinner, 1, math.pi / 2, {owner = childScene, loopMode = 'incremental', repeatCount = -1})  -- Ends when the child unloads.
-tween.to(target, 1, {x = 750}, {loopMode = 'yoyo', repeatCount = -1})  -- Holds the target weakly.
+tween.to(target, 1, {x = 750}, {loopMode = 'pingPong', repeatCount = -1})  -- Holds the target weakly.
 target = nil
 collectgarbage()  -- The tween stops before it writes again.]]
 
@@ -80,8 +80,8 @@ function Lifetime:addTargets()
     local tableLane, spriteLane = self.lanes[1], self.lanes[2]
     self.table = {x = tableLane.x}
     self.sprite = graphics2d.newSprite(self.coin, {x = spriteLane.x, y = spriteLane.y + spriteLane.height / 2, width = 56, height = 56, layer = 2})
-    tween.to(self.table, 1, {x = tableLane.x + tableLane.width}, {loopMode = 'yoyo', repeatCount = -1, ease = 'sineInOut'})
-    tween.to(self.sprite, 1, {x = spriteLane.x + spriteLane.width}, {loopMode = 'yoyo', repeatCount = -1, ease = 'sineInOut'})
+    tween.to(self.table, 1, {x = tableLane.x + tableLane.width}, {loopMode = 'pingPong', repeatCount = -1, ease = 'sineInOut'})
+    tween.to(self.sprite, 1, {x = spriteLane.x + spriteLane.width}, {loopMode = 'pingPong', repeatCount = -1, ease = 'sineInOut'})
     self.watch.table, self.watch.sprite = self.table, self.sprite
     self.lastTable, self.lastSprite = nil, nil
 end

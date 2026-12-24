@@ -33,10 +33,10 @@
 namespace haylen::bench {
 
 // Times the update of a tree of a hundred thousand 3D nodes on the CPU after every root moved and after a few moved, on one thread and on the job system, and the cells of a large world around a viewer that stands still and one that flies.
-class Node3DBenchmark final {
+class Nodes3DBenchmark final {
   public:
     static int run() {
-        BenchmarkApp app(std::filesystem::temp_directory_path() / "haylen-node3d-benchmark");
+        BenchmarkApp app(std::filesystem::temp_directory_path() / "haylen-nodes3d-benchmark");
         std::map<std::string, std::vector<std::uint8_t>> files;
         files.emplace("haylen.json", bytes(R"({"name": "Node 3D Benchmark", "identifier": "com.haylen.app.node3dbenchmark"})"));
         files.emplace("source/main.lua", std::vector<std::uint8_t>{});
@@ -158,7 +158,7 @@ class Node3DBenchmark final {
 };
 
 int BenchmarkProgram::run(int, char**) {
-    return Node3DBenchmark::run();
+    return Nodes3DBenchmark::run();
 }
 
 } // namespace haylen::bench

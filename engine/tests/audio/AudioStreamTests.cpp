@@ -9,7 +9,7 @@
 #include <vector>
 
 #include "audio/MixerFixture.hpp"
-#include "haylen/audio/Filter.hpp"
+#include "haylen/audio/FilterEffect.hpp"
 #include "haylen/audio/Mixer.hpp"
 #include "haylen/platform/AudioStream.hpp"
 
@@ -75,7 +75,7 @@ TEST_F(AudioStreamTest, LeavesTheStreamWithItsVoiceWhenANewVoiceFailsToStart) {
     const Mixer::VoiceId first = mixer.play(stream);
     EXPECT_NEAR(settledPeak(512), 0.5F, 0.01F);
 
-    const auto attached = std::make_shared<Filter>(Filter::Kind::Lowpass, Filter::Settings{.cutoff = 500.0F});
+    const auto attached = std::make_shared<FilterEffect>(FilterEffect::Kind::Lowpass, FilterEffect::Settings{.cutoff = 500.0F});
     mixer.addBusEffect(Mixer::kUi, attached);
     EXPECT_THROW(mixer.play(stream, {.effects = {attached}}), std::invalid_argument);
     EXPECT_NEAR(settledPeak(512), 0.5F, 0.01F);

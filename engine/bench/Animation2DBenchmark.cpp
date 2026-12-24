@@ -35,10 +35,10 @@
 namespace haylen::bench {
 
 // Times animation on the CPU: an animated batch of many sprites on one thread and on the job system, its draw inside whole frames, and a crowd animated from Lua with one animator per unit and with one animated batch. The frames that draw go through the null device of the headless platform or offscreen through the device that `--graphics-api` names, which adds the whole frame and the time of the GPU to their row.
-class AnimationBenchmark final {
+class Animation2DBenchmark final {
   public:
     static int run(BenchmarkGpu& gpu) {
-        BenchmarkApp app(std::filesystem::temp_directory_path() / "haylen-animation-benchmark");
+        BenchmarkApp app(std::filesystem::temp_directory_path() / "haylen-animation2d-benchmark");
         gpu.install(app.getDevice());
         std::map<std::string, std::vector<std::uint8_t>> files;
         files.emplace("haylen.json", bytes(R"({"name": "Animation Benchmark", "identifier": "com.haylen.app.animationbenchmark"})"));
@@ -161,7 +161,7 @@ class AnimationBenchmark final {
 };
 
 int BenchmarkProgram::run(int argc, char** argv) {
-    return BenchmarkGpu::run(argc, argv, &AnimationBenchmark::run);
+    return BenchmarkGpu::run(argc, argv, &Animation2DBenchmark::run);
 }
 
 } // namespace haylen::bench

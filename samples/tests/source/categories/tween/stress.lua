@@ -18,7 +18,7 @@ local kSize = 18
 local kCode = [[
 for index = 1, count do
     local sprite = graphics2d.newSprite(star, {x = x, y = y, width = 18, height = 18, color = colors[index % 6 + 1]})
-    tween.to(sprite, 1 + math.random() * 2, {x = tx, y = ty, rotation = math.pi}, {loopMode = 'yoyo', repeatCount = -1, delay = math.random()})
+    tween.to(sprite, 1 + math.random() * 2, {x = tx, y = ty, rotation = math.pi}, {loopMode = 'pingPong', repeatCount = -1, delay = math.random()})
 end]]
 
 function Stress:enter()
@@ -48,7 +48,7 @@ function Stress:build()
         local color = m.color(kColors[index % #kColors + 1])
         local sprite = graphics2d.newSprite(self.star, {x = random() * area.width, y = random() * area.height, width = kSize, height = kSize, color = color})
         self.sprites[index] = sprite
-        tween.to(sprite, 1 + random() * 2, {x = random() * area.width, y = random() * area.height, rotation = math.pi}, {owner = self, tag = 'stress', loopMode = 'yoyo', repeatCount = -1, delay = random(), ease = 'sineInOut'})
+        tween.to(sprite, 1 + random() * 2, {x = random() * area.width, y = random() * area.height, rotation = math.pi}, {owner = self, tag = 'stress', loopMode = 'pingPong', repeatCount = -1, delay = random(), ease = 'sineInOut'})
     end
 end
 

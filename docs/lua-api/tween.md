@@ -142,7 +142,7 @@ Every tween and timeline takes an optional `options` table as its last argument.
 | --- | --- | --- | --- |
 | `delay` | number | `0` | Seconds to wait before the tween starts. Times such as `time` and `duration` leave it out. A negative delay raises `A tween delay cannot be negative.` |
 | `repeatCount` | integer | `0` | Extra loops after the first one. A negative count repeats forever. |
-| `loopMode` | string | `'restart'` | How each loop plays. The mode `'restart'` plays every loop from the start, `'yoyo'` plays every other loop backwards and `'incremental'` continues every loop from where the one before ended. A text starts over on every loop. |
+| `loopMode` | string | `'restart'` | How each loop plays. The mode `'restart'` plays every loop from the start, `'pingPong'` plays every other loop backwards and `'incremental'` continues every loop from where the one before ended. A text starts over on every loop. |
 | `repeatDelay` | number | `0` | Seconds to wait between loops. A negative value raises `A tween repeat delay cannot be negative.` |
 | `timeScale` | number | `1` | The speed of this tween, which multiplies the time scale of its tag. A negative value or one that is not finite raises `A tween time scale must be a finite number of 0 or more.` |
 | `tag` | string | `''` | A group name for the [tag functions](#groups), such as `tween.cancelTag` and `tween.setTimeScale`. |
@@ -175,7 +175,7 @@ local lamp = {glow = 0}
 tween.to(lamp, 0.5, {glow = 1}, {
     delay = 0.2,
     repeatCount = 3,
-    loopMode = 'yoyo',
+    loopMode = 'pingPong',
     repeatDelay = 0.1,
     tag = 'lamps',
     onStart = function() print('The lamp starts to glow.') end,
@@ -503,7 +503,7 @@ tween.punch(button, 0.5, -16, {field = 'offsetY', vibrato = 6, elasticity = 0.5}
 
 #### tween.timeline(options)
 
-Creates an empty [`Timeline`](#timeline) and returns it. A timeline is a tween that plays other tweens, pauses and calls at their places in time. It repeats, yoyos, seeks and reverses like any tween, and everything inside it moves with it. The table `options` is optional and takes the keys of [Options](#options) and `onStep`, but not the options of the tweens of values.
+Creates an empty [`Timeline`](#timeline) and returns it. A timeline is a tween that plays other tweens, pauses and calls at their places in time. It repeats, turns back, seeks and reverses like any tween, and everything inside it moves with it. The table `options` is optional and takes the keys of [Options](#options) and `onStep`, but not the options of the tweens of values.
 
 Add the items in the same frame that creates the timeline. A timeline that is still empty when the engine next advances it has nothing to play, so it completes at once.
 
@@ -545,7 +545,7 @@ for index = 1, 5 do
 end
 
 tween.stagger(tiles, 0.08, function(tile, index)
-    return tween.to(tile, 0.3, {y = -40}, {ease = 'quadOut', repeatCount = 1, loopMode = 'yoyo'})
+    return tween.to(tile, 0.3, {y = -40}, {ease = 'quadOut', repeatCount = 1, loopMode = 'pingPong'})
 end, {origin = 'center', tag = 'board'})
 ```
 
@@ -675,7 +675,7 @@ Returns the number of tweens that the engine plays. It counts delayed and paused
 local tween = require('haylen.tween')
 
 local coin = {y = 0}
-tween.to(coin, 0.3, {y = -40}, {loopMode = 'yoyo', repeatCount = 1})
+tween.to(coin, 0.3, {y = -40}, {loopMode = 'pingPong', repeatCount = 1})
 
 if tween.size() > 0 then
     print('Animations are still playing.')
@@ -862,7 +862,7 @@ end)
 local tween = require('haylen.tween')
 
 local ring = {radius = 0}
-local growing = tween.to(ring, 1, {radius = 50}, {delay = 0.25, repeatCount = 1, loopMode = 'yoyo', autoRemove = false})
+local growing = tween.to(ring, 1, {radius = 50}, {delay = 0.25, repeatCount = 1, loopMode = 'pingPong', autoRemove = false})
 print(growing.duration, growing.totalDuration, growing.delay) -- 1.0 2.0 0.25
 
 growing.timeScale = 2
@@ -989,7 +989,7 @@ tweens:from(match.state.crate, 0.3, {y = -2})
 Animates the fields by the offsets of `offsets`, as [`tween.by`](#tweenbytarget-seconds-offsets-options) does. Returns the [`StepTween`](#steptween) handle of the tween.
 
 ```lua
-tweens:by(match.state.platform, 2, {x = 4}, {loopMode = 'yoyo', repeatCount = -1})
+tweens:by(match.state.platform, 2, {x = 4}, {loopMode = 'pingPong', repeatCount = -1})
 ```
 
 ### scheduler:fromTo(target, seconds, from, to, options)

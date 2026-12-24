@@ -7,8 +7,8 @@
 namespace haylen::audio {
 
 SoundGraphNode::SoundGraphNode(const SoundGraph::Node& value, std::uint32_t streamRate, std::uint32_t channelCount) : node(value), rate(streamRate), channels(channelCount) {
-    if (const std::optional<Filter::Kind> kind = findFilter(node.kind)) {
-        filter = std::make_unique<Filter>(*kind, Filter::Settings{});
+    if (const std::optional<FilterEffect::Kind> kind = findFilter(node.kind)) {
+        filter = std::make_unique<FilterEffect>(*kind, FilterEffect::Settings{});
         Effect& effect = *filter;
         effect.prepare(rate, channels);
     } else if (node.kind == SoundGraph::Kind::Delay) {
@@ -20,24 +20,24 @@ SoundGraphNode::SoundGraphNode(const SoundGraph::Node& value, std::uint32_t stre
     }
 }
 
-std::optional<Filter::Kind> SoundGraphNode::findFilter(SoundGraph::Kind kind) noexcept {
+std::optional<FilterEffect::Kind> SoundGraphNode::findFilter(SoundGraph::Kind kind) noexcept {
     switch (kind) {
     case SoundGraph::Kind::Lowpass:
-        return Filter::Kind::Lowpass;
+        return FilterEffect::Kind::Lowpass;
     case SoundGraph::Kind::Highpass:
-        return Filter::Kind::Highpass;
+        return FilterEffect::Kind::Highpass;
     case SoundGraph::Kind::Bandpass:
-        return Filter::Kind::Bandpass;
+        return FilterEffect::Kind::Bandpass;
     case SoundGraph::Kind::LowShelf:
-        return Filter::Kind::LowShelf;
+        return FilterEffect::Kind::LowShelf;
     case SoundGraph::Kind::HighShelf:
-        return Filter::Kind::HighShelf;
+        return FilterEffect::Kind::HighShelf;
     case SoundGraph::Kind::Peak:
-        return Filter::Kind::Peak;
+        return FilterEffect::Kind::Peak;
     case SoundGraph::Kind::Notch:
-        return Filter::Kind::Notch;
+        return FilterEffect::Kind::Notch;
     case SoundGraph::Kind::Allpass:
-        return Filter::Kind::Allpass;
+        return FilterEffect::Kind::Allpass;
     default:
         return std::nullopt;
     }
@@ -78,12 +78,12 @@ void SoundGraphNode::filterBlock(const SoundGraphState::Parameters& parameters, 
         filter->setCutoff(cutoff);
     }
 
-    const float quality = filter->getKind() == Filter::Kind::LowShelf || filter->getKind() == Filter::Kind::HighShelf ? Filter::Settings{}.q : std::max(parameters.qualityFactor, kLowestQuality);
+    const float quality = filter->getKind() == FilterEffect::Kind::LowShelf || filter->getKind() == FilterEffect::Kind::HighShelf ? FilterEffect::Settings{}.q : std::max(parameters.qualityFactor, kLowestQuality);
     if (quality != filter->getQ()) {
         filter->setQ(quality);
     }
 
-    const float decibels = std::clamp(parameters.gain, -Filter::kMaxGain, Filter::kMaxGain);
+    const float decibels = std::clamp(parameters.gain, -FilterEffect::kMaxGain, FilterEffect::kMaxGain);
     if (filter->hasGain() && decibels != filter->getGain()) {
         filter->setGain(decibels);
     }

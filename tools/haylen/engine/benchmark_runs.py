@@ -20,33 +20,33 @@ class BenchmarkRuns:
         "algorithms": "haylen-algorithm-benchmark",
         "procedural": "haylen-procedural-benchmark",
         "navigation3d": "haylen-navigation3d-benchmark",
-        "physics": "haylen-physics-benchmark",
+        "physics2d": "haylen-physics2d-benchmark",
         "physics3d": "haylen-physics3d-benchmark",
         "ui": "haylen-ui-benchmark",
-        "render": "haylen-render-benchmark",
+        "render2d": "haylen-render2d-benchmark",
         "render3d": "haylen-render3d-benchmark",
-        "particles": "haylen-particle-benchmark",
-        "particles3d": "haylen-particle3d-benchmark",
+        "particles2d": "haylen-particles2d-benchmark",
+        "particles3d": "haylen-particles3d-benchmark",
         "content": "haylen-content-benchmark",
-        "models": "haylen-model-benchmark",
-        "nodes": "haylen-node-benchmark",
-        "nodes3d": "haylen-node3d-benchmark",
-        "animation": "haylen-animation-benchmark",
+        "models3d": "haylen-models3d-benchmark",
+        "nodes2d": "haylen-nodes2d-benchmark",
+        "nodes3d": "haylen-nodes3d-benchmark",
+        "animation2d": "haylen-animation2d-benchmark",
         "animation3d": "haylen-animation3d-benchmark",
-        "terrain": "haylen-terrain-benchmark",
+        "terrain3d": "haylen-terrain3d-benchmark",
         "text": "haylen-text-benchmark",
         "net": "haylen-net-benchmark",
     }
-    SPRITES = "haylen-sprite-benchmark"
+    SPRITES = "haylen-sprites2d-benchmark"
     LUA = "haylen-lua-benchmark"
-    SUITES = ("sprites", *CPU, "lua")
-    DRAWING = frozenset({"sprites", "physics", "ui", "render", "render3d", "particles", "nodes", "animation"})
+    SUITES = ("sprites2d", *CPU, "lua")
+    DRAWING = frozenset({"sprites2d", "physics2d", "ui", "render2d", "render3d", "particles2d", "nodes2d", "animation2d"})
     # The suites that run only on a desktop: the sprite benchmark, an app with a window of the player, and the content benchmark, which builds releases with the writing side of the content tool.
-    DESKTOP_ONLY = frozenset({"sprites", "content"})
+    DESKTOP_ONLY = frozenset({"sprites2d", "content"})
     # The suites whose programs take options of their own, which the command hands on from the words after `--`.
-    TAKING_OPTIONS = frozenset({"physics"})
+    TAKING_OPTIONS = frozenset({"physics2d"})
     # The package of the Lua benchmark, which its program takes as its argument.
-    LUA_PACKAGE = Repository.ENGINE / "bench" / "lua-benchmark"
+    LUA_PACKAGE = Repository.ENGINE / "lua" / "bench" / "script-benchmark"
     # The exit status of a benchmark whose device cannot start where it runs, `BenchmarkGpu::kUnavailable`.
     UNAVAILABLE = 3
     CONFIGURATION = "Release"

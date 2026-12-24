@@ -30,7 +30,7 @@ function ProcessModes:enter()
         self.trails[index] = TweenTest.trail()
         self.icons[index] = TweenTest.icon(lane.icon)
         -- Each lane starts a little after the one above, so the icons that run stand apart from those that wait.
-        local options = {owner = self, ease = 'sineInOut', loopMode = 'yoyo', repeatCount = -1, delay = (index - 1) * 0.2}
+        local options = {owner = self, ease = 'sineInOut', loopMode = 'pingPong', repeatCount = -1, delay = (index - 1) * 0.2}
         for key, value in pairs(lane.options) do
             options[key] = value
         end

@@ -374,7 +374,7 @@ end, {owner = self})
 
 ## Costs
 
-A height query or a normal reads three samples. A ray cast walks only the cells under the ray, and the selection of chunks visits the quadtree once and keeps its storage between calls in C++, so picking the same chunks again allocates nothing. Building the mesh of a chunk reads its samples once, and brushes update only the chunks that hold the samples they changed. The command `haylen engine bench --suite terrain` times each of these parts on a terrain of 1025 samples on a side, as the [benchmarks of the build guide](../tools/build.md#engine-bench) list.
+A height query or a normal reads three samples. A ray cast walks only the cells under the ray, and the selection of chunks visits the quadtree once and keeps its storage between calls in C++, so picking the same chunks again allocates nothing. Building the mesh of a chunk reads its samples once, and brushes update only the chunks that hold the samples they changed. The command `haylen engine bench --suite terrain3d` times each of these parts on a terrain of 1025 samples on a side, as the [benchmarks of the build guide](../tools/build.md#engine-bench) list.
 
 From C++, `Terrain3D::readRegion` and `writeRegion` copy blocks of samples, and `applyBrush` and `writeRegion` take an edit to fill for a caller that undoes. The component is of the type `terrain3d::Terrain3DPlugin::getTerrainType`, whose plugin gives a component its terrain, tiles and material with `setTerrain`, `setTiles` and `setMaterial`. The other parts are `terrain3d::Terrain3D`, `terrain3d::TerrainLod3D`, `terrain3d::TerrainScatter3D`, `terrain3d::TerrainTiles3D` and `terrain3d::TerrainStream3D`.
 

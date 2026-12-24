@@ -16,7 +16,7 @@
 namespace haylen::bench {
 
 // Runs the Lua sprite package on the headless platform, where no GPU paces the frames, so the rows it prints through the module `benchmark` are the CPU cost of Lua updating and drawing many sprites through tables, a float buffer and a sprite batch, of hearing the hits of 2D physics, of moving many 3D nodes one by one and through a list of the tree and of running many components of Lua.
-class LuaBenchmark final {
+class ScriptBenchmark final {
   public:
     // The Lua application of the package with the module `benchmark`, which installs before `source/main.lua` runs.
     class Application final : public core::Application {
@@ -60,7 +60,7 @@ int BenchmarkProgram::run(int argc, char** argv) {
         return 2;
     }
 
-    return LuaBenchmark::run(argv[1]);
+    return ScriptBenchmark::run(argv[1]);
 }
 
 } // namespace haylen::bench

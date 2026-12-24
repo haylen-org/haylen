@@ -462,7 +462,7 @@ A tree keeps its nodes in contiguous arrays in tree order and walks them in orde
 
 A draw records every node in C++ without a call from Lua per node, and a culled node costs only a test of its bounds. The draw joins neighbouring sprites of one texture and draw order into one batch, as the [rendering guide](graphics.md#node-trees) explains. So a tree of the sprites of one atlas costs a few draw items however deep it is.
 
-The command `haylen engine bench --suite nodes` times a tree of 100,000 sprite nodes on the headless platform: a thousand roots with 99 children each. It reports the update after every root moved and after one root in a hundred moved, on one thread and on the job system, and the draw with every node in view and with most of them culled.
+The command `haylen engine bench --suite nodes2d` times a tree of 100,000 sprite nodes on the headless platform: a thousand roots with 99 children each. It reports the update after every root moved and after one root in a hundred moved, on one thread and on the job system, and the draw with every node in view and with most of them culled.
 
 ## Component types of plugins
 

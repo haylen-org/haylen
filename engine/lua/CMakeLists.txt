@@ -308,7 +308,7 @@ set(HAYLEN_LUA_SOURCES
   src/text/ColorRunReader.cpp
   src/text/DocumentBinding.cpp
   src/text/FontBinding.cpp
-  src/text/HighlighterBinding.cpp
+  src/text/RuleHighlighterBinding.cpp
   src/text/LayoutBinding.cpp
   src/text/LineHeightsBinding.cpp
   src/text/RangeSetBinding.cpp

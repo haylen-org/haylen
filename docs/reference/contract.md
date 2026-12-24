@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 453 of the contract.
+The engine follows version 454 of the contract.
 
 ## The context ai
 
@@ -21258,7 +21258,7 @@ How a tween plays its repeats.
 | Value | Description |
 | --- | --- |
 | `restart` | Plays every loop from the start. |
-| `yoyo` | Plays every other loop backwards. |
+| `pingPong` | Plays every other loop backwards. |
 | `incremental` | Continues every loop from where the previous one ended. |
 
 ### `haylen.tweens.Tween`

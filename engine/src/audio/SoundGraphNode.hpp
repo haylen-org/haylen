@@ -10,7 +10,7 @@
 #include "audio/SoundGraphState.hpp"
 #include "audio/Waveshaper.hpp"
 #include "haylen/audio/Delay.hpp"
-#include "haylen/audio/Filter.hpp"
+#include "haylen/audio/FilterEffect.hpp"
 #include "haylen/audio/SoundGraph.hpp"
 
 namespace haylen::audio {
@@ -35,7 +35,7 @@ class SoundGraphNode final {
     static constexpr float kLowestCutoff = 0.1F;
     static constexpr float kLowestQuality = 0.0001F;
 
-    [[nodiscard]] static std::optional<Filter::Kind> findFilter(SoundGraph::Kind kind) noexcept;
+    [[nodiscard]] static std::optional<FilterEffect::Kind> findFilter(SoundGraph::Kind kind) noexcept;
     void filterBlock(const SoundGraphState::Parameters& parameters, std::span<float> samples);
     void delayBlock(const SoundGraphState::Parameters& parameters, std::span<float> samples);
     void scaleBlock(float target, std::span<float> samples);
@@ -48,7 +48,7 @@ class SoundGraphNode final {
     SoundGraph::Node node;
     std::uint32_t rate;
     std::uint32_t channels;
-    std::unique_ptr<Filter> filter;
+    std::unique_ptr<FilterEffect> filter;
     std::unique_ptr<Delay> delay;
     std::optional<Waveshaper> shaper;
     std::vector<float> input;

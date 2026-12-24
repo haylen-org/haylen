@@ -11,14 +11,14 @@ local TweenedUniforms = haylen.class('TweenedUniforms', ShaderTest)
 
 TweenedUniforms.code = [[
 local values = {dissolve = 0, glow = m.color('#FFFF4040')}
-tween.to(values, 1.6, {dissolve = 1}, {ease = 'sineInOut', loopMode = 'yoyo', repeatCount = -1, owner = self})
-tween.to(values, 3, {glow = '#FF4080FF'}, {colorSpace = 'hsv', loopMode = 'yoyo', repeatCount = -1, owner = self})
+tween.to(values, 1.6, {dissolve = 1}, {ease = 'sineInOut', loopMode = 'pingPong', repeatCount = -1, owner = self})
+tween.to(values, 3, {glow = '#FF4080FF'}, {colorSpace = 'hsv', loopMode = 'pingPong', repeatCount = -1, owner = self})
 dissolve:set('amount', values.dissolve)  -- Every frame, before the draw.
 outline:set('outline_color', values.glow)]]
 
 -- Each cell with its title, its picture, its material and the tweened value its bar shows, from 0 to 1.
 TweenedUniforms.shown = {
-    {'Yoyo dissolve', 'crate', 'dissolve', 'dissolve'},
+    {'Ping-pong dissolve', 'crate', 'dissolve', 'dissolve'},
     {'Outline color in HSV', 'walker', 'outline', 'hue'},
     {'Elastic wave', 'flag', 'wave', 'wave'},
     {'Stepped pixelation', 'planet', 'pixelate', 'steps'},
@@ -43,11 +43,11 @@ end
 
 function TweenedUniforms:enter()
     local values = self.values
-    tween.to(values, 1.6, {dissolve = 1}, {ease = 'sineInOut', loopMode = 'yoyo', repeatCount = -1, owner = self})
-    tween.to(values, 3, {glow = '#FF4080FF'}, {colorSpace = 'hsv', loopMode = 'yoyo', repeatCount = -1, owner = self})
-    tween.to(values, 1.2, {amplitude = 0.05}, {ease = {curve = 'elasticOut', amplitude = 1.2, period = 0.3}, loopMode = 'yoyo', repeatCount = -1, repeatDelay = 0.4, owner = self})
-    tween.to(values, 2, {blocks = 6}, {ease = {steps = 8}, loopMode = 'yoyo', repeatCount = -1, integers = {'blocks'}, owner = self})
-    tween.to(values, 0.9, {hit = 1}, {ease = 'expoOut', loopMode = 'yoyo', repeatCount = -1, repeatDelay = 0.5, owner = self})
+    tween.to(values, 1.6, {dissolve = 1}, {ease = 'sineInOut', loopMode = 'pingPong', repeatCount = -1, owner = self})
+    tween.to(values, 3, {glow = '#FF4080FF'}, {colorSpace = 'hsv', loopMode = 'pingPong', repeatCount = -1, owner = self})
+    tween.to(values, 1.2, {amplitude = 0.05}, {ease = {curve = 'elasticOut', amplitude = 1.2, period = 0.3}, loopMode = 'pingPong', repeatCount = -1, repeatDelay = 0.4, owner = self})
+    tween.to(values, 2, {blocks = 6}, {ease = {steps = 8}, loopMode = 'pingPong', repeatCount = -1, integers = {'blocks'}, owner = self})
+    tween.to(values, 0.9, {hit = 1}, {ease = 'expoOut', loopMode = 'pingPong', repeatCount = -1, repeatDelay = 0.5, owner = self})
     self.timeline = tween.timeline({autoRemove = false, owner = self, repeatCount = -1})
         :append(tween.to(values, 0.8, {reveal = 0.9}, {ease = 'quadIn'}))
         :append(tween.to(values, 0.15, {flash = 1}))

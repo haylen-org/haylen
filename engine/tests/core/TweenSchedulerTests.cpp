@@ -60,7 +60,7 @@ class TweenSchedulerTest : public ::testing::Test {
 
 TEST_F(TweenSchedulerTest, PlaysItsDelayLoopsAndCompletionByTheSteps) {
     int completions = 0;
-    add(TweenProperty::to(Variant::fromNumber(8.0)), 1.0F, {.delay = 0.5F, .repeatCount = 1, .loopMode = tweens::LoopMode::Yoyo, .complete = [&completions] { ++completions; }});
+    add(TweenProperty::to(Variant::fromNumber(8.0)), 1.0F, {.delay = 0.5F, .repeatCount = 1, .loopMode = tweens::LoopMode::PingPong, .complete = [&completions] { ++completions; }});
 
     std::vector<double> seen;
     for (int step = 0; step < 11; ++step) {

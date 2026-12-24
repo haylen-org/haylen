@@ -14,7 +14,7 @@
 
 #include "audio/MixerFixture.hpp"
 #include "haylen/audio/Emitter.hpp"
-#include "haylen/audio/Filter.hpp"
+#include "haylen/audio/FilterEffect.hpp"
 #include "haylen/audio/Mixer.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/LifetimeSource.hpp"
@@ -358,7 +358,7 @@ TEST_F(MixerTest, FailedPlaysLeaveEveryVoicePlaying) {
         voices.push_back(mixer.play(track));
     }
 
-    const auto busy = std::make_shared<Filter>(Filter::Kind::Lowpass, Filter::Settings{});
+    const auto busy = std::make_shared<FilterEffect>(FilterEffect::Kind::Lowpass, FilterEffect::Settings{});
     mixer.addBusEffect(Mixer::kUi, busy);
     EXPECT_THROW(static_cast<void>(mixer.play(track, {.effects = {busy}})), std::invalid_argument);
     EXPECT_EQ(mixer.getVoiceCount(), 8U);

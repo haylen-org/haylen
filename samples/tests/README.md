@@ -455,7 +455,7 @@ Custom fragment shaders compiled into ".shader" files: materials on sprites and 
 | Code | Test | What it shows | Unsupported on |
 | --- | --- | --- | --- |
 | `SHD-001` | Sprite materials | Dissolve, outline, hit flash, wave distortion, palette swap, hologram, pixelation and rainbow shaders on painted sprites. |  |
-| `SHD-002` | Uniforms with tweens | Shader values driven by tweens, yoyos, elastic curves and a timeline. |  |
+| `SHD-002` | Uniforms with tweens | Shader values driven by tweens, ping-pong loops, elastic curves and a timeline. |  |
 | `SHD-003` | Textures as uniforms | A material that reads a gradient and a pattern texture, including a live render target. |  |
 | `SHD-004` | Post-processing chain | The built-in vignette followed by custom blur, color grading and tube screen passes over a canvas. |  |
 | `SHD-005` | Shaders on text | Rainbow, dissolve and flash materials on text drawn from its distance field. |  |
@@ -915,8 +915,8 @@ Tweens of fields, colors, angles and text, every easing curve, timelines, playba
 | `TWN-006` | Easing gallery | Every easing family with its parameters, steps, cubic Bezier curves and curves by points. |  |
 | `TWN-007` | Custom easing | Easing curves written as Lua functions. |  |
 | `TWN-008` | Timelines | Append, join, insert, labels, pauses and callbacks placed in time. |  |
-| `TWN-009` | Nested timelines | Timelines inside a timeline that repeats and yoyos as a whole. |  |
-| `TWN-010` | Repeat modes | Restart, yoyo and incremental loops with a delay between them. |  |
+| `TWN-009` | Nested timelines | Timelines inside a timeline that repeats and turns back as a whole. |  |
+| `TWN-010` | Repeat modes | Restart, ping-pong and incremental loops with a delay between them. |  |
 | `TWN-011` | Playback controls | Play, pause, resume, restart, reverse, seek, complete and cancel from buttons. |  |
 | `TWN-012` | Time scale | The speed of one tween and of a whole group of tweens by tag. |  |
 | `TWN-013` | Ready-made tweens | Move, scale, rotate, fade, tint, jump, path, Bezier, blink, shake and punch on sprites. |  |

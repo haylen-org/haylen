@@ -11,7 +11,7 @@ local text = require('haylen.text')
 | [`text.layout(font, text, style)`](#textlayoutfont-text-style) | A text shaped once | [TextLayout](#textlayout) |
 | [`text.newDocument(text)`](#textnewdocumenttext) | A text that never changes | [TextDocument](#textdocument) |
 | [`text.newBuffer(text, options)`](#textnewbuffertext-options) | A text with its selection and its undo history | [TextBuffer](#textbuffer) |
-| [`text.newHighlighter(rules, buffer)`](#textnewhighlighterrules-buffer) | A highlighter that follows a buffer | [Highlighter](#highlighter) |
+| [`text.newHighlighter(rules, buffer)`](#textnewhighlighterrules-buffer) | A highlighter that follows a buffer | [RuleHighlighter](#rulehighlighter) |
 | [`text.newRangeSet()`](#textnewrangeset) | Ranges that follow edits | [RangeSet](#rangeset) |
 | [`text.newLineHeights(estimate, count)`](#textnewlineheightsestimate-count) | The heights of the lines of a view | [LineHeights](#lineheights) |
 | [`text.graphemes(text)`](#textgraphemestext) | The starts of the grapheme clusters | [Segmentation](#segmentation) |
@@ -63,7 +63,7 @@ Returns a `TextBuffer` of the UTF-8 `text`, with a caret at its start. The table
 
 #### text.newHighlighter(rules, buffer)
 
-Returns a `Highlighter` that colors the text of the `TextBuffer` `buffer` by `rules`: the name of built-in rules, `'lua'`, `'json'` or `'shader'` for the Haylen shader language, or a table of rules in the [format of rule files](../graphics/text.md#highlight-rules). The highlighter follows every change of the buffer and keeps it alive. Rules with a mistake raise an error that names the key, such as `Unknown key "colors" in the table of highlight rules.`.
+Returns a `RuleHighlighter` that colors the text of the `TextBuffer` `buffer` by `rules`: the name of built-in rules, `'lua'`, `'json'` or `'shader'` for the Haylen shader language, or a table of rules in the [format of rule files](../graphics/text.md#highlight-rules). The highlighter follows every change of the buffer and keeps it alive. Rules with a mistake raise an error that names the key, such as `Unknown key "colors" in the table of highlight rules.`.
 
 ### Range sets
 
@@ -337,9 +337,9 @@ buffer:replace(5, 5, ' world')
 buffer:undo()
 ```
 
-## Highlighter
+## RuleHighlighter
 
-A `Highlighter` keeps the tokens of every line and the state at the end of each line, such as an open comment. After an edit it highlights from the first line that changed until a line ends in the state it ended in before.
+A `RuleHighlighter` keeps the tokens of every line and the state at the end of each line, such as an open comment. After an edit it highlights from the first line that changed until a line ends in the state it ended in before.
 
 | Property | Type | Meaning |
 | --- | --- | --- |

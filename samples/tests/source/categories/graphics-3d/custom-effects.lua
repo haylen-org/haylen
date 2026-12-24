@@ -108,7 +108,7 @@ function CustomEffects:setPulse(on)
     end
     self.glow.strength = self.strength
     if on then
-        self.pulse = tween.to(self.glow, CustomEffects.pulseSeconds, {strength = 0}, {ease = 'sineInOut', loopMode = 'yoyo', repeatCount = -1, owner = self})
+        self.pulse = tween.to(self.glow, CustomEffects.pulseSeconds, {strength = 0}, {ease = 'sineInOut', loopMode = 'pingPong', repeatCount = -1, owner = self})
     end
 end
 
@@ -126,7 +126,7 @@ function CustomEffects:showCode()
         string.format('camera.post = {effects = {%s}}', table.concat(effects, ', ')),
     }
     if self.pulse then
-        lines[#lines + 1] = string.format("tween.to(glow, %.1f, {strength = 0}, {ease = 'sineInOut', loopMode = 'yoyo', repeatCount = -1, owner = self})", CustomEffects.pulseSeconds)
+        lines[#lines + 1] = string.format("tween.to(glow, %.1f, {strength = 0}, {ease = 'sineInOut', loopMode = 'pingPong', repeatCount = -1, owner = self})", CustomEffects.pulseSeconds)
     end
     local source = table.concat(lines, '\n')
     if source ~= self.shownCode then

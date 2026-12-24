@@ -908,7 +908,7 @@ An editor of long text, such as a code editor or a notes app, needs more than a 
 
 - A document, `TextDocument`, is a text that never changes. It keeps its text in a tree of chunks that knows the bytes, characters, UTF-16 units and line feeds of every part. So the start of any line and a position in any unit are found at once, even in a text of many megabytes. An edit returns a new document that shares every chunk it did not touch, so an old document stays valid and costs almost nothing.
 - A buffer, `TextBuffer`, is the text that an editor changes: a document, its selection and its undo history. Every change goes through it as one edit, with its changes, the selection after it, its kind and its time, and its `change` event tells every listener what changed.
-- A highlighter, `Highlighter`, colors the text of a buffer by the rules of its language and follows its edits.
+- A highlighter, `RuleHighlighter`, colors the text of a buffer by the rules of its language and follows its edits.
 - A range set, `RangeSet`, holds ranges with a number each, such as diagnostics or the matches of a search, and moves them with the edits of the text.
 - Line heights, `LineHeights`, keep the height of every line of a view, so a view lays out only the lines it shows.
 

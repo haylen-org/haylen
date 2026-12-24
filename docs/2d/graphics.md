@@ -1628,7 +1628,7 @@ end)
 haylen engine bench
 ```
 
-The command `bench` builds the `haylen-sprite-benchmark` app in Release for the host and runs it on the local GPU. The app is `engine/bench/SpriteBenchmark.cpp`, written in C++. Desktop builds add it with `haylen_add_app(... CPP ...)` when `HAYLEN_BUILD_BENCHMARKS` is on, with the package `engine/bench/sprite-benchmark`. Its `haylen.json` opens a 1280 by 720 high-DPI window with vsync off and a 1920 by 1080 design area with the `fit` policy. Its `content/noise.json` describes the images of the last phase.
+The command `bench` builds the `haylen-sprites2d-benchmark` app in Release for the host and runs it on the local GPU. The app is `engine/bench/Sprites2DBenchmark.cpp`, written in C++. Desktop builds add it with `haylen_add_app(... CPP ...)` when `HAYLEN_BUILD_BENCHMARKS` is on, with the package `engine/bench/sprites2d-benchmark`. Its `haylen.json` opens a 1280 by 720 high-DPI window with vsync off and a 1920 by 1080 design area with the `fit` policy. Its `content/noise.json` describes the images of the last phase.
 
 The benchmark runs these phases:
 
@@ -1656,10 +1656,10 @@ These are the results measured on an Apple M5 Pro with Metal in Release:
 ## Render benchmark
 
 ```sh
-haylen engine bench --suite render
+haylen engine bench --suite render2d
 ```
 
-The suite `render` builds `haylen-render-benchmark` in Release, from `engine/bench/RenderBenchmark.cpp`. It runs whole engine frames on the headless platform, whose null GPU device takes the draw calls and uploads without a GPU. So it measures what the frame thread spends to record, sort, batch and submit. With `--graphics-api` or `--gpu` it draws the same frames offscreen through the GPU devices of the build and adds the time of the GPU, as the [benchmarks guide](../tools/benchmarks.md) explains. Each scene runs 30 warm-up frames and 300 measured frames of a 1920 by 1080 design area:
+The suite `render2d` builds `haylen-render2d-benchmark` in Release, from `engine/bench/Render2DBenchmark.cpp`. It runs whole engine frames on the headless platform, whose null GPU device takes the draw calls and uploads without a GPU. So it measures what the frame thread spends to record, sort, batch and submit. With `--graphics-api` or `--gpu` it draws the same frames offscreen through the GPU devices of the build and adds the time of the GPU, as the [benchmarks guide](../tools/benchmarks.md) explains. Each scene runs 30 warm-up frames and 300 measured frames of a 1920 by 1080 design area:
 
 - Ten thousand sprites in runs of four textures, and then alternating them.
 - Eight layers of sprites that each cover the whole screen, in one batch of one, two, four and eight textures, from two of eight textures and through a material, whose GPU time shows what the textures of a batch cost in every pixel, with the time of the first frame of a batch, which makes its pipelines.

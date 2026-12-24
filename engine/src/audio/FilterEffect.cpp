@@ -1,4 +1,4 @@
-#include "haylen/audio/Filter.hpp"
+#include "haylen/audio/FilterEffect.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -9,7 +9,7 @@
 
 namespace haylen::audio {
 
-Filter::Filter(Kind value, const Settings& settings) : kind(value), cutoff(settings.cutoff), q(settings.q), gain(settings.gain) {
+FilterEffect::FilterEffect(Kind value, const Settings& settings) : kind(value), cutoff(settings.cutoff), q(settings.q), gain(settings.gain) {
     requireCutoff(settings.cutoff);
     requireQ(settings.q);
     requireGain(settings.gain);
@@ -19,27 +19,27 @@ Filter::Filter(Kind value, const Settings& settings) : kind(value), cutoff(setti
     }
 }
 
-void Filter::describe(core::TypeBuilder<Filter>& type) {
-    type.name("Filter").base<Effect>();
-    type.property<&Filter::getKind>("kind");
-    type.property<&Filter::getCutoff, &Filter::setCutoff>("cutoff", {.flags = {.animate = true}});
-    type.property<&Filter::getQ, &Filter::setQ>("q", {.flags = {.animate = true}});
-    type.property<&Filter::getGain, &Filter::setGain>("gain", {.flags = {.animate = true}});
+void FilterEffect::describe(core::TypeBuilder<FilterEffect>& type) {
+    type.name("FilterEffect").base<Effect>();
+    type.property<&FilterEffect::getKind>("kind");
+    type.property<&FilterEffect::getCutoff, &FilterEffect::setCutoff>("cutoff", {.flags = {.animate = true}});
+    type.property<&FilterEffect::getQ, &FilterEffect::setQ>("q", {.flags = {.animate = true}});
+    type.property<&FilterEffect::getGain, &FilterEffect::setGain>("gain", {.flags = {.animate = true}});
 }
 
-void Filter::setCutoff(float value) {
+void FilterEffect::setCutoff(float value) {
     requireCutoff(value);
     cutoff.store(value, std::memory_order_relaxed);
     changed();
 }
 
-void Filter::setQ(float value) {
+void FilterEffect::setQ(float value) {
     requireQ(value);
     q.store(value, std::memory_order_relaxed);
     changed();
 }
 
-void Filter::setGain(float value) {
+void FilterEffect::setGain(float value) {
     if (!hasGain()) {
         throw std::invalid_argument("Only peak and shelf filters have a gain.");
     }
@@ -49,33 +49,33 @@ void Filter::setGain(float value) {
     changed();
 }
 
-bool Filter::hasGain() const noexcept {
+bool FilterEffect::hasGain() const noexcept {
     return kind == Kind::Peak || kind == Kind::LowShelf || kind == Kind::HighShelf;
 }
 
-void Filter::requireCutoff(float value) {
+void FilterEffect::requireCutoff(float value) {
     if (!(value > 0.0F) || !std::isfinite(value)) {
         throw std::invalid_argument("A filter cutoff must be a positive frequency.");
     }
 }
 
-void Filter::requireQ(float value) {
+void FilterEffect::requireQ(float value) {
     if (!(value > 0.0F) || !std::isfinite(value)) {
         throw std::invalid_argument("A filter \"q\" must be positive.");
     }
 }
 
-void Filter::requireGain(float value) {
+void FilterEffect::requireGain(float value) {
     if (!(value >= -kMaxGain && value <= kMaxGain)) {
         throw std::invalid_argument("A filter gain must be between -96 and 96 decibels.");
     }
 }
 
-void Filter::changed() noexcept {
+void FilterEffect::changed() noexcept {
     version.fetch_add(1, std::memory_order_release);
 }
 
-Filter::Coefficients Filter::design(Kind type, float rate, float frequency, float quality, float decibels) noexcept {
+FilterEffect::Coefficients FilterEffect::design(Kind type, float rate, float frequency, float quality, float decibels) noexcept {
     // The bilinear transform needs a frequency below half the sample rate.
     const double corner = std::min(static_cast<double>(frequency), 0.49 * static_cast<double>(rate));
     const double omega = 2.0 * std::numbers::pi * corner / static_cast<double>(rate);
@@ -158,13 +158,13 @@ Filter::Coefficients Filter::design(Kind type, float rate, float frequency, floa
     return {static_cast<float>(b0 / a0), static_cast<float>(b1 / a0), static_cast<float>(b2 / a0), static_cast<float>(a1 / a0), static_cast<float>(a2 / a0)};
 }
 
-void Filter::prepare(std::uint32_t rate, std::uint32_t count) {
+void FilterEffect::prepare(std::uint32_t rate, std::uint32_t count) {
     sampleRate = static_cast<float>(rate);
     channels = count;
     history.assign(static_cast<std::size_t>(count) * 2, 0.0F);
 }
 
-void Filter::process(const float* input, float* output, std::uint32_t frames) noexcept {
+void FilterEffect::process(const float* input, float* output, std::uint32_t frames) noexcept {
     const std::uint32_t current = version.load(std::memory_order_acquire);
     if (current != appliedVersion) {
         appliedVersion = current;

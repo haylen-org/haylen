@@ -35,7 +35,7 @@ local cutscene = tween.timeline({onStep = logStep, onComplete = logDone})
 cutscene:append(tween.to(door, 0.6, {open = 1}))
 cutscene:append(tween.to(hero, 1.2, {x = 700})):join(tween.to(hero, 0.4, {alpha = 1}))
 cutscene:append(0.3):append(function() log('The hero waves') end):addLabel('fight')
-cutscene:append(tween.to(hero, 0.25, {hop = 1}, {loopMode = 'yoyo', repeatCount = 3}))
+cutscene:append(tween.to(hero, 0.25, {hop = 1}, {loopMode = 'pingPong', repeatCount = 3}))
 cutscene:insert('fight', tween.to(sky, 1, {light = 0.3})):insert(1, function() log('The door creaks') end)]]
 
 -- A sky texture that blends its stops from the top down.
@@ -102,7 +102,7 @@ function Timelines:play()
             self:note('the hero waves.')
         end)
         :addLabel('fight')
-        :append(tween.to(self.hero, 0.25, {hop = 1}, {ease = 'quadOut', loopMode = 'yoyo', repeatCount = 3}))
+        :append(tween.to(self.hero, 0.25, {hop = 1}, {ease = 'quadOut', loopMode = 'pingPong', repeatCount = 3}))
         :insert('fight', tween.to(self.sky, 1, {light = 0.3}))
         :insert(1, function()
             self.creaked = haylen.elapsed()

@@ -20,7 +20,7 @@
 #include "haylen/audio/EarlyReflections.hpp"
 #include "haylen/audio/Effect.hpp"
 #include "haylen/audio/EffectFactory.hpp"
-#include "haylen/audio/Filter.hpp"
+#include "haylen/audio/FilterEffect.hpp"
 #include "haylen/audio/Flanger.hpp"
 #include "haylen/audio/Gain.hpp"
 #include "haylen/audio/Limiter.hpp"
@@ -34,9 +34,9 @@
 
 namespace haylen::lua {
 
-template <> struct Type<haylen::audio::Filter> {
-    static constexpr const char* kName = "haylen.Filter";
-    using Storage = std::shared_ptr<haylen::audio::Filter>;
+template <> struct Type<haylen::audio::FilterEffect> {
+    static constexpr const char* kName = "haylen.FilterEffect";
+    using Storage = std::shared_ptr<haylen::audio::FilterEffect>;
 };
 
 template <> struct Type<haylen::audio::Delay> {
@@ -136,7 +136,7 @@ class EffectBinding final {
             return (pushOne<T>(L, effect) || ...);
         }
     };
-    using Known = Classes<haylen::audio::Filter, haylen::audio::Delay, haylen::audio::Reverb, haylen::audio::EarlyReflections, haylen::audio::Limiter, haylen::audio::Analyzer, haylen::audio::Compressor, haylen::audio::Distortion, haylen::audio::Chorus, haylen::audio::Flanger, haylen::audio::Gain, haylen::audio::PitchShift, haylen::audio::Bitcrusher>;
+    using Known = Classes<haylen::audio::FilterEffect, haylen::audio::Delay, haylen::audio::Reverb, haylen::audio::EarlyReflections, haylen::audio::Limiter, haylen::audio::Analyzer, haylen::audio::Compressor, haylen::audio::Distortion, haylen::audio::Chorus, haylen::audio::Flanger, haylen::audio::Gain, haylen::audio::PitchShift, haylen::audio::Bitcrusher>;
 
     // The options of an effect in the table of a script, or none for a value that is no table. The extra names are the ones that the table holds next to the options.
     class TableOptions final : public haylen::audio::EffectFactory::Options {

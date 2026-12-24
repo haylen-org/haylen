@@ -17,7 +17,7 @@
 #include "haylen/audio/Compressor.hpp"
 #include "haylen/audio/Delay.hpp"
 #include "haylen/audio/Distortion.hpp"
-#include "haylen/audio/Filter.hpp"
+#include "haylen/audio/FilterEffect.hpp"
 #include "haylen/audio/Flanger.hpp"
 #include "haylen/audio/Gain.hpp"
 #include "haylen/audio/Limiter.hpp"
@@ -62,37 +62,37 @@ class AudioEffectTest : public MixerFixture {
 };
 
 TEST_F(AudioEffectTest, FiltersShapeTheSpectrum) {
-    const auto lowpass = std::make_shared<Filter>(Filter::Kind::Lowpass, Filter::Settings{.cutoff = 500.0F});
+    const auto lowpass = std::make_shared<FilterEffect>(FilterEffect::Kind::Lowpass, FilterEffect::Settings{.cutoff = 500.0F});
     EXPECT_NEAR(measure(lowpass, 100.0F), 0.5F, 0.03F);
     EXPECT_LT(measure(lowpass, 5000.0F), 0.02F);
 
-    const auto highpass = std::make_shared<Filter>(Filter::Kind::Highpass, Filter::Settings{.cutoff = 500.0F});
+    const auto highpass = std::make_shared<FilterEffect>(FilterEffect::Kind::Highpass, FilterEffect::Settings{.cutoff = 500.0F});
     EXPECT_LT(measure(highpass, 100.0F), 0.03F);
     EXPECT_NEAR(measure(highpass, 5000.0F), 0.5F, 0.03F);
 
-    const auto bandpass = std::make_shared<Filter>(Filter::Kind::Bandpass, Filter::Settings{.cutoff = 1000.0F, .q = 2.0F});
+    const auto bandpass = std::make_shared<FilterEffect>(FilterEffect::Kind::Bandpass, FilterEffect::Settings{.cutoff = 1000.0F, .q = 2.0F});
     EXPECT_NEAR(measure(bandpass, 1000.0F), 0.5F, 0.03F);
     EXPECT_LT(measure(bandpass, 100.0F), 0.05F);
 
-    const auto notch = std::make_shared<Filter>(Filter::Kind::Notch, Filter::Settings{.cutoff = 1000.0F, .q = 1.0F});
+    const auto notch = std::make_shared<FilterEffect>(FilterEffect::Kind::Notch, FilterEffect::Settings{.cutoff = 1000.0F, .q = 1.0F});
     EXPECT_LT(measure(notch, 1000.0F), 0.01F);
     EXPECT_NEAR(measure(notch, 100.0F), 0.5F, 0.03F);
 
-    const auto peaking = std::make_shared<Filter>(Filter::Kind::Peak, Filter::Settings{.cutoff = 1000.0F, .q = 1.0F, .gain = 12.0F});
+    const auto peaking = std::make_shared<FilterEffect>(FilterEffect::Kind::Peak, FilterEffect::Settings{.cutoff = 1000.0F, .q = 1.0F, .gain = 12.0F});
     EXPECT_NEAR(measure(peaking, 1000.0F, 0.1F), 0.398F, 0.02F);
     EXPECT_NEAR(measure(peaking, 100.0F, 0.1F), 0.1F, 0.01F);
 
-    const auto lowShelf = std::make_shared<Filter>(Filter::Kind::LowShelf, Filter::Settings{.cutoff = 1000.0F, .gain = -12.0F});
+    const auto lowShelf = std::make_shared<FilterEffect>(FilterEffect::Kind::LowShelf, FilterEffect::Settings{.cutoff = 1000.0F, .gain = -12.0F});
     EXPECT_NEAR(measure(lowShelf, 100.0F), 0.126F, 0.02F);
     EXPECT_NEAR(measure(lowShelf, 9600.0F), 0.5F, 0.03F);
 
-    const auto highShelf = std::make_shared<Filter>(Filter::Kind::HighShelf, Filter::Settings{.cutoff = 1000.0F, .gain = 6.0F});
+    const auto highShelf = std::make_shared<FilterEffect>(FilterEffect::Kind::HighShelf, FilterEffect::Settings{.cutoff = 1000.0F, .gain = 6.0F});
     EXPECT_NEAR(measure(highShelf, 9600.0F, 0.2F), 0.399F, 0.02F);
     EXPECT_NEAR(measure(highShelf, 100.0F, 0.2F), 0.2F, 0.01F);
 }
 
 TEST_F(AudioEffectTest, FilterParametersChangeWhileItPlays) {
-    const auto lowpass = std::make_shared<Filter>(Filter::Kind::Lowpass, Filter::Settings{.cutoff = 200.0F});
+    const auto lowpass = std::make_shared<FilterEffect>(FilterEffect::Kind::Lowpass, FilterEffect::Settings{.cutoff = 200.0F});
     mixer.play(makeSine(5000.0F), {.loop = true, .effects = {lowpass}});
     peak(toFrames(0.05F));
     EXPECT_LT(amplitudeOf(renderLeft(toFrames(0.05F))), 0.01F);
@@ -103,44 +103,44 @@ TEST_F(AudioEffectTest, FilterParametersChangeWhileItPlays) {
     EXPECT_GT(amplitudeOf(renderLeft(toFrames(0.05F))), 0.4F);
     EXPECT_EQ(lowpass->getCutoff(), 20000.0F);
     EXPECT_EQ(lowpass->getQ(), 0.5F);
-    EXPECT_EQ(lowpass->getKind(), Filter::Kind::Lowpass);
+    EXPECT_EQ(lowpass->getKind(), FilterEffect::Kind::Lowpass);
     EXPECT_EQ(lowpass->getTail(), 0.0F);
 
     EXPECT_FALSE(lowpass->hasGain());
     EXPECT_THROW(lowpass->setGain(3.0F), std::invalid_argument);
     EXPECT_THROW(lowpass->setCutoff(0.0F), std::invalid_argument);
     EXPECT_THROW(lowpass->setQ(-1.0F), std::invalid_argument);
-    EXPECT_THROW(Filter(Filter::Kind::Notch, {.gain = 3.0F}), std::invalid_argument);
-    EXPECT_THROW(Filter(Filter::Kind::Peak, {.cutoff = std::nanf("")}), std::invalid_argument);
+    EXPECT_THROW(FilterEffect(FilterEffect::Kind::Notch, {.gain = 3.0F}), std::invalid_argument);
+    EXPECT_THROW(FilterEffect(FilterEffect::Kind::Peak, {.cutoff = std::nanf("")}), std::invalid_argument);
 
-    Filter shelf(Filter::Kind::HighShelf, {});
+    FilterEffect shelf(FilterEffect::Kind::HighShelf, {});
     shelf.setGain(-3.0F);
     EXPECT_EQ(shelf.getGain(), -3.0F);
     EXPECT_THROW(shelf.setGain(std::nanf("")), std::invalid_argument);
-    EXPECT_THROW(Filter(Filter::Kind::Peak, {.gain = std::numeric_limits<float>::infinity()}), std::invalid_argument);
+    EXPECT_THROW(FilterEffect(FilterEffect::Kind::Peak, {.gain = std::numeric_limits<float>::infinity()}), std::invalid_argument);
     EXPECT_EQ(shelf.getGain(), -3.0F);
 }
 
 TEST_F(AudioEffectTest, FilterGainsStayInTheRangeTheirCoefficientsHold) {
-    for (const Filter::Kind kind : {Filter::Kind::Peak, Filter::Kind::LowShelf, Filter::Kind::HighShelf}) {
+    for (const FilterEffect::Kind kind : {FilterEffect::Kind::Peak, FilterEffect::Kind::LowShelf, FilterEffect::Kind::HighShelf}) {
         for (const float gain : {-96.0F, 96.0F}) {
             for (const float cutoff : {20.0F, 20000.0F, 1e30F}) {
-                EXPECT_TRUE(std::isfinite(measure(std::make_shared<Filter>(kind, Filter::Settings{.cutoff = cutoff, .gain = gain}), 1000.0F, 0.001F))) << static_cast<int>(kind) << " " << gain << " " << cutoff;
+                EXPECT_TRUE(std::isfinite(measure(std::make_shared<FilterEffect>(kind, FilterEffect::Settings{.cutoff = cutoff, .gain = gain}), 1000.0F, 0.001F))) << static_cast<int>(kind) << " " << gain << " " << cutoff;
             }
         }
     }
 
     // Larger finite gains would overflow the coefficients, so they are refused.
-    EXPECT_THROW(Filter(Filter::Kind::Peak, {.gain = 1e30F}), std::invalid_argument);
-    Filter shelf(Filter::Kind::LowShelf, {});
+    EXPECT_THROW(FilterEffect(FilterEffect::Kind::Peak, {.gain = 1e30F}), std::invalid_argument);
+    FilterEffect shelf(FilterEffect::Kind::LowShelf, {});
     EXPECT_THROW(shelf.setGain(96.5F), std::invalid_argument);
     EXPECT_THROW(shelf.setGain(-1000.0F), std::invalid_argument);
     EXPECT_EQ(shelf.getGain(), 0.0F);
 }
 
 TEST_F(AudioEffectTest, EffectsChainInOrderOnBusesAndVoices) {
-    const auto cut = std::make_shared<Filter>(Filter::Kind::Peak, Filter::Settings{.cutoff = 1000.0F, .q = 1.0F, .gain = -20.0F});
-    const auto boost = std::make_shared<Filter>(Filter::Kind::Peak, Filter::Settings{.cutoff = 1000.0F, .q = 1.0F, .gain = 6.0206F});
+    const auto cut = std::make_shared<FilterEffect>(FilterEffect::Kind::Peak, FilterEffect::Settings{.cutoff = 1000.0F, .q = 1.0F, .gain = -20.0F});
+    const auto boost = std::make_shared<FilterEffect>(FilterEffect::Kind::Peak, FilterEffect::Settings{.cutoff = 1000.0F, .q = 1.0F, .gain = 6.0206F});
     mixer.addBusEffect(Mixer::kSfx, cut);
     mixer.addBusEffect(Mixer::kSfx, boost);
     EXPECT_EQ(mixer.getBusEffects(Mixer::kSfx), (std::vector<std::shared_ptr<Effect>>{cut, boost}));

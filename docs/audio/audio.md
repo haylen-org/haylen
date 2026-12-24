@@ -1082,7 +1082,7 @@ C++ code reaches the same audio through these classes:
 - The class `haylen::audio::Sound` of `haylen/audio/Sound.hpp` holds decoded or streamed sound data. The methods `Sound::decode` and `Sound::stream` make it from the `audio::Decoders` of the engine and a `std::shared_ptr<io::PackageReader>` of an encoded file, such as the one `Package::openAssetReader` returns or an `io::MemoryReader` of bytes in memory, and `Sound::fromSamples` makes it from spans of float or 16-bit samples.
 - The class `haylen::audio::Waveform` of `haylen/audio/Waveform.hpp` is the waveform of a whole sound. The method `Waveform::measure` reads a sound into its columns on the thread that calls it, so a task of the task pool runs it, and `Waveform::getColumns` and `Waveform::getRange` read the lowest and the highest sample of a column or of a share of the sound.
 - The class `haylen::audio::EffectFactory` of `haylen/audio/EffectFactory.hpp` makes an effect by the name of its kind, such as one that a file names, with the options that an `EffectFactory::Options` reads for it.
-- The effects are `audio::Filter`, `audio::Delay`, `audio::Reverb`, `audio::EarlyReflections`, `audio::Limiter`, `audio::Compressor`, `audio::Distortion`, `audio::Chorus`, `audio::Flanger`, `audio::Gain`, `audio::PitchShift`, `audio::Bitcrusher` and `audio::Analyzer`, made with `std::make_shared` and their settings structures. A chain in C++ is the list of effects in `Mixer::PlayOptions::effects`, or the effects that `Mixer::addBusEffect` adds in order. The frame thread reads an analyzer with `Analyzer::readFrequencies` and `Analyzer::readWaveform` into spans of floats.
+- The effects are `audio::FilterEffect`, `audio::Delay`, `audio::Reverb`, `audio::EarlyReflections`, `audio::Limiter`, `audio::Compressor`, `audio::Distortion`, `audio::Chorus`, `audio::Flanger`, `audio::Gain`, `audio::PitchShift`, `audio::Bitcrusher` and `audio::Analyzer`, made with `std::make_shared` and their settings structures. A chain in C++ is the list of effects in `Mixer::PlayOptions::effects`, or the effects that `Mixer::addBusEffect` adds in order. The frame thread reads an analyzer with `Analyzer::readFrequencies` and `Analyzer::readWaveform` into spans of floats.
 - The class `haylen::audio::Session` of `haylen/audio/Session.hpp` holds the rules that combine the requests of the audio session, and the service `haylen.audio.Session`, which `engine.getClient<haylen::audio::SessionClient>()` returns, takes the requests of C++ code and plugins with `addRequest` and an owner, while `Mixer::setBusSession` lets a bus play without holding the session and `Mixer::setYield` makes the mixer yield.
 - The structure `haylen::audio::Emitter` of `haylen/audio/Emitter.hpp` is the place of a positional voice, with its `Emitter::Space`, its position, its velocity, its direction and its `Emitter::Cone`, which `PlayOptions::emitter` and `Mixer::setEmitter` take and `Emitter::onPlane` makes for a 2D scene. The structure `haylen::audio::Spatialization` of `haylen/audio/Spatialization.hpp` holds the settings of one space, which `Mixer::setSpatialization` changes and `Spatialization::getDefault` gives.
 - The class `haylen::audio::Spatializer` of `haylen/audio/Spatializer.hpp` turns the listener, an emitter, its velocity and the settings of its space into the gain, pan and pitch of a voice, a `Spatializer::Mix`. The mixer runs one for every positional voice of both spaces, the `audio::PanSpatializer` by default, and a plugin replaces it with its own through `Mixer::setSpatializer`, while `Mixer::getSpatialMix` returns what it gave a voice, with the azimuth, the elevation and the distance that a binaural voice plays from.
@@ -1095,13 +1095,13 @@ The engine applies its pause through `Mixer::setProcessPaused`. The method `Mixe
 ```cpp
 #include "haylen/audio/Audio.hpp"
 #include "haylen/audio/Emitter.hpp"
-#include "haylen/audio/Filter.hpp"
+#include "haylen/audio/FilterEffect.hpp"
 #include "haylen/audio/Mixer.hpp"
 #include "haylen/audio/Spatialization.hpp"
 #include "haylen/core/Engine.hpp"
 
 void muffleMusic(haylen::core::Engine& engine) {
-    auto muffle = std::make_shared<haylen::audio::Filter>(haylen::audio::Filter::Kind::Lowpass, haylen::audio::Filter::Settings{.cutoff = 600.0F});
+    auto muffle = std::make_shared<haylen::audio::FilterEffect>(haylen::audio::FilterEffect::Kind::Lowpass, haylen::audio::FilterEffect::Settings{.cutoff = 600.0F});
     haylen::audio::Mixer& mixer = engine.getService<haylen::audio::Audio>().getMixer();
     mixer.addBusEffect(haylen::audio::Mixer::kMusic, muffle);
     const haylen::audio::Mixer::BusId footsteps = mixer.addBus("footsteps", haylen::audio::Mixer::kSfx);

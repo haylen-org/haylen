@@ -1130,7 +1130,7 @@
           "documentation": "Plays every loop from the start."
         },
         {
-          "name": "yoyo",
+          "name": "pingPong",
           "documentation": "Plays every other loop backwards."
         },
         {

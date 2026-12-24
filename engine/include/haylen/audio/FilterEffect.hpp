@@ -14,7 +14,7 @@ template <typename T> class TypeBuilder;
 namespace haylen::audio {
 
 // A second-order filter from the Audio EQ Cookbook. The cutoff is the corner frequency of the pass and shelf kinds and the center frequency of the others, where an allpass turns the phase by half a turn and keeps every volume, `q` sets the resonance or the width of the band, and the gain in decibels lifts or cuts the peak and shelf kinds. A cutoff at or above half the sample rate acts just below it.
-class Filter final : public Effect {
+class FilterEffect final : public Effect {
   public:
     enum class Kind : std::uint8_t {
         Lowpass,
@@ -36,10 +36,10 @@ class Filter final : public Effect {
     // The largest lift and cut of the peak and shelf kinds in decibels, a range whose coefficients always fit the filter.
     static constexpr float kMaxGain = 96.0F;
 
-    Filter(Kind kind, const Settings& settings);
+    FilterEffect(Kind kind, const Settings& settings);
 
     // Describes the effect to the type registry, with its kind and its settings as properties.
-    static void describe(core::TypeBuilder<Filter>& type);
+    static void describe(core::TypeBuilder<FilterEffect>& type);
 
     [[nodiscard]] Kind getKind() const noexcept {
         return kind;
@@ -101,7 +101,7 @@ class Filter final : public Effect {
 
 namespace haylen::core {
 
-template <> struct EnumNames<audio::Filter::Kind> : EnumTable<audio::Filter::Kind> {
+template <> struct EnumNames<audio::FilterEffect::Kind> : EnumTable<audio::FilterEffect::Kind> {
     static constexpr std::array<Entry, 8> kNames{{{"lowpass", Value::Lowpass}, {"highpass", Value::Highpass}, {"bandpass", Value::Bandpass}, {"notch", Value::Notch}, {"allpass", Value::Allpass}, {"peak", Value::Peak}, {"lowShelf", Value::LowShelf}, {"highShelf", Value::HighShelf}}};
 };
 

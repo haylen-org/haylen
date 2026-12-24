@@ -37,7 +37,7 @@
 namespace haylen::bench {
 
 // Draws each phase for a while with vsync off through the graphics API that the window starts with, which `--graphics-api` of the command line picks, and prints the wall time between frames through the table of every benchmark, which includes the GPU and displays that pace frames themselves, like macOS does. The GPU column is the time the GPU took for a frame, where the device measures it. The work column is the CPU time of the frame outside the submit step, where the renderer uploads and waits for the next drawable. Dynamic phases move every sprite every frame, and baked phases draw a static batch. The last phase loads textures in the background while it draws, and lasts until they are ready, so its frames show what finishing them on the frame thread within the upload budget of the asset manager costs.
-class SpriteBenchmark final : public core::Application {
+class Sprites2DBenchmark final : public core::Application {
   public:
     void start(core::Engine& engine) override {
         registerNoise(engine);
@@ -254,7 +254,7 @@ class SpriteBenchmark final : public core::Application {
 } // namespace haylen::bench
 
 std::unique_ptr<haylen::core::Application> haylen::core::Application::create() {
-    return std::make_unique<haylen::bench::SpriteBenchmark>();
+    return std::make_unique<haylen::bench::Sprites2DBenchmark>();
 }
 
 void haylen::core::Application::configureProcess(haylen::core::PluginSet&) {}

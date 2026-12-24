@@ -4405,7 +4405,7 @@ local scene = require('haylen.scene')
 local tween = require('haylen.tween')
 
 local morph = graphics2d.newMorph({kind = 'circle'}, {kind = 'star', points = 5, innerRadius = 0.6, rounding = 0.3})
-tween.to(morph, 0.8, {progress = 1}, {ease = 'backOut', repeatCount = -1, loopMode = 'yoyo'})
+tween.to(morph, 0.8, {progress = 1}, {ease = 'backOut', repeatCount = -1, loopMode = 'pingPong'})
 
 scene.push({
     ui = function(self)

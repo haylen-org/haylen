@@ -1087,11 +1087,11 @@ The cost of a world grows with what is awake and touching:
 
 ### Debug and Release builds
 
-A Debug build of the engine has no optimizations, so it runs physics several times slower than a Release build. A pile of 4000 falling boxes takes about 27 milliseconds a step on one thread in a Debug build, and 2.1 in Release. The desktop player of `haylen app run` and the apps built for each target use the Release SDK. An app builds against a Debug SDK only with `--engine-config Debug`, once `haylen sdk build --config Debug` built it, to debug the engine itself. Measure physics with `haylen engine bench --suite physics`, as the [build guide](../tools/build.md) describes.
+A Debug build of the engine has no optimizations, so it runs physics several times slower than a Release build. A pile of 4000 falling boxes takes about 27 milliseconds a step on one thread in a Debug build, and 2.1 in Release. The desktop player of `haylen app run` and the apps built for each target use the Release SDK. An app builds against a Debug SDK only with `--engine-config Debug`, once `haylen sdk build --config Debug` built it, to debug the engine itself. Measure physics with `haylen engine bench --suite physics2d`, as the [build guide](../tools/build.md) describes.
 
 ### The physics benchmark
 
-The command `haylen engine bench --suite physics` builds `haylen-physics-benchmark` in Release and runs it on the headless platform. It prints the workers of the job system. Then, for each scene, it prints the average time of one step or one operation in milliseconds. These numbers come from an Apple silicon Mac with a Release build. Absolute values vary from machine to machine and from run to run.
+The command `haylen engine bench --suite physics2d` builds `haylen-physics2d-benchmark` in Release and runs it on the headless platform. It prints the workers of the job system. Then, for each scene, it prints the average time of one step or one operation in milliseconds. These numbers come from an Apple silicon Mac with a Release build. Absolute values vary from machine to machine and from run to run.
 
 | Scene | What it measures | Average ms |
 | --- | --- | --- |
@@ -1133,8 +1133,8 @@ The words after `--` change the drum, and any of them makes the benchmark step t
 | `--parallel-bodies` | The count of awake bodies from which a world uses its threads. | `1000` |
 
 ```sh
-haylen engine bench --suite physics -- --threads 1,2,4,6
-haylen engine bench --suite physics -- --bodies 250,500,1000,2000 --threads 1,4 --parallel-bodies 1
+haylen engine bench --suite physics2d -- --threads 1,2,4,6
+haylen engine bench --suite physics2d -- --bodies 250,500,1000,2000 --threads 1,4 --parallel-bodies 1
 ```
 
 The second command shows from how many bodies the threads pay on a machine. The threads run at every count there, so the first count whose row of four threads saves time is the one from which they help.

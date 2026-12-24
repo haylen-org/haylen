@@ -915,7 +915,7 @@ The command `haylen engine bench --suite content` measures the work of protected
 | Opening it | 10.8 ms | 3.3 MiB |
 | Finding and reading its 20 thousand files | 91 ms | 1.2 MiB |
 
-The reads from the folder of the app come from the file cache of the system, as the reads of the release do. So the difference between them is what protection adds: each chunk is authenticated, decrypted and checked against its content ID before a byte reaches the app. The command `haylen engine bench --suite sprites` measures, with the GPU of the machine, what finishing loaded textures on the frame thread costs. While 100 thousand sprites move, a frame takes 8.57 ms on average with 0.36 ms of work on the frame thread. While 48 textures of 1024 by 1024 pixels load in the background and finish within the upload budget of the asset manager, a frame takes 8.69 ms on average and 12.46 ms at most with 0.55 ms of work, and all 48 are ready after 9 frames.
+The reads from the folder of the app come from the file cache of the system, as the reads of the release do. So the difference between them is what protection adds: each chunk is authenticated, decrypted and checked against its content ID before a byte reaches the app. The command `haylen engine bench --suite sprites2d` measures, with the GPU of the machine, what finishing loaded textures on the frame thread costs. While 100 thousand sprites move, a frame takes 8.57 ms on average with 0.36 ms of work on the frame thread. While 48 textures of 1024 by 1024 pixels load in the background and finish within the upload budget of the asset manager, a frame takes 8.69 ms on average and 12.46 ms at most with 0.55 ms of work, and all 48 are ready after 9 frames.
 
 Measured this way, protected content does three things:
 
@@ -934,7 +934,7 @@ A change of the content system keeps these criteria, which the benchmark shows a
 - An update stores only the chunks that changed and reuses every other one, so a change of a line and of a small file stores 2.5 KiB, and the shards of unchanged content keep their bytes for the patches of stores.
 - Lua modules load from bytecode about three times faster than from their text, which is one reason a release ships bytecode.
 - The web never holds more of a download than its budget, as the [memory check of the web](../tools/testing.md#the-memory-check-of-the-web) checks in a browser.
-- Assets that finish loading on the frame thread, such as textures that upload, stay within the upload budget of the asset manager each frame. The `sprites` suite of `haylen engine bench` measures it with textures on the GPU, and the `core` suite with JSON assets loaded in the background and on the frame thread.
+- Assets that finish loading on the frame thread, such as textures that upload, stay within the upload budget of the asset manager each frame. The `sprites2d` suite of `haylen engine bench` measures it with textures on the GPU, and the `core` suite with JSON assets loaded in the background and on the frame thread.
 
 ### Preparing assets
 

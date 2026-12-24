@@ -24,7 +24,7 @@
 #include "audio/TapSet.hpp"
 #include "haylen/audio/ChannelLayout.hpp"
 #include "haylen/audio/Emitter.hpp"
-#include "haylen/audio/Filter.hpp"
+#include "haylen/audio/FilterEffect.hpp"
 #include "haylen/audio/HrtfSet.hpp"
 #include "haylen/audio/Mixer.hpp"
 #include "haylen/audio/PanSpatializer.hpp"
@@ -112,7 +112,7 @@ struct MixerState {
         std::unique_ptr<SendSplitter> splitter;
 
         // The high shelf that muffles a positional voice, which the first spatial mix that lowers the highs places at the head of the effects of the voice, which own it.
-        Filter* highShelf = nullptr;
+        FilterEffect* highShelf = nullptr;
 
         // The speaker panner of a voice on a surround layout, which the effects of the voice own once it is positional, panned or sends to the low-frequency channel.
         SpeakerPanner* panner = nullptr;

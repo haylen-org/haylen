@@ -33,10 +33,10 @@
 namespace haylen::bench {
 
 // Times node trees of 2D on the CPU: the update of a large tree after every root moved and after a few moved, on one thread and on the job system, and the draw of a large tree with every node in view and with most of them culled. The frames that draw go through the null device of the headless platform or offscreen through the device that `--graphics-api` names, which adds the whole frame and the time of the GPU to their rows.
-class NodeBenchmark final {
+class Nodes2DBenchmark final {
   public:
     static int run(BenchmarkGpu& gpu) {
-        BenchmarkApp app(std::filesystem::temp_directory_path() / "haylen-node-benchmark");
+        BenchmarkApp app(std::filesystem::temp_directory_path() / "haylen-nodes2d-benchmark");
         gpu.install(app.getDevice());
         std::map<std::string, std::vector<std::uint8_t>> files;
         files.emplace("haylen.json", bytes(R"({"name": "Node Benchmark", "identifier": "com.haylen.app.nodebenchmark"})"));
@@ -141,7 +141,7 @@ class NodeBenchmark final {
 };
 
 int BenchmarkProgram::run(int argc, char** argv) {
-    return BenchmarkGpu::run(argc, argv, &NodeBenchmark::run);
+    return BenchmarkGpu::run(argc, argv, &Nodes2DBenchmark::run);
 }
 
 } // namespace haylen::bench

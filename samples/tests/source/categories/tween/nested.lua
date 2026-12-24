@@ -1,4 +1,4 @@
--- Nested timelines: three child timelines inside a parent that plays two of them together and the third after them, and yoyos as a whole. A coin travels a square while its glow changes color, then a star spins and grows, over a chart of the children in time with the cursor of the parent going back and forth.
+-- Nested timelines: three child timelines inside a parent that plays two of them together and the third after them, and turns back as a whole. A coin travels a square while its glow changes color, then a star spins and grows, over a chart of the children in time with the cursor of the parent going back and forth.
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
@@ -24,7 +24,7 @@ local kCode = [[
 local square = tween.timeline():append(tween.to(a, 0.4, {x = 300})):append(tween.to(a, 0.4, {y = 300}))
 local glow = tween.timeline():append(tween.to(c, 0.8, {color = '#FFF2B23A'})):append(tween.to(c, 0.8, {color = '#FF3DBE7A'}))
 local spin = tween.timeline():append(tween.to(b, 0.8, {angle = math.pi})):append(tween.to(b, 0.6, {scale = 1.6}))
-tween.timeline({repeatCount = -1, loopMode = 'yoyo'}):append(square):join(glow):append(spin)]]
+tween.timeline({repeatCount = -1, loopMode = 'pingPong'}):append(square):join(glow):append(spin)]]
 
 function Nested:enter()
     self.coin, self.star = TweenTest.icon('coin'), TweenTest.icon('star')
@@ -66,7 +66,7 @@ function Nested:play()
     self.spin = tween.timeline()
         :append(tween.to(b, 0.8, {angle = math.pi}, {ease = 'backOut'}))
         :append(tween.to(b, 0.6, {scale = 1.6}, {ease = 'elasticOut'}))
-    self.parent = tween.timeline({owner = self, repeatCount = -1, loopMode = 'yoyo', repeatDelay = 0.3})
+    self.parent = tween.timeline({owner = self, repeatCount = -1, loopMode = 'pingPong', repeatDelay = 0.3})
         :append(self.square)
         :join(self.glow)
         :append(self.spin)

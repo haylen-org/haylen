@@ -11,7 +11,7 @@ struct lua_State;
 namespace haylen::lua {
 
 template <> struct Type<haylen::text::RuleHighlighter> {
-    static constexpr const char* kName = "haylen.Highlighter";
+    static constexpr const char* kName = "haylen.RuleHighlighter";
     using Storage = std::shared_ptr<haylen::text::RuleHighlighter>;
 };
 
@@ -20,7 +20,7 @@ template <> struct Type<haylen::text::RuleHighlighter> {
 namespace haylen::lua::text {
 
 // Installs the `Highlighter` class of `haylen.text`, which highlights the text of a buffer by the rules of its language and follows its edits.
-class HighlighterBinding final {
+class RuleHighlighterBinding final {
   public:
     static void install(lua_State* L);
 

@@ -333,16 +333,16 @@ TEST(TweenManagerTest, ShortensOrSkipsTweensUnderReducedMotion) {
 TEST(TweenManagerTest, RepeatsWithEveryLoopMode) {
     TweenRig rig;
     TweenRig::Box restart;
-    TweenRig::Box yoyo;
+    TweenRig::Box turning;
     TweenRig::Box incremental;
     std::vector<int> loops;
     auto first = rig.tweenX(restart, 1.0F, TweenProperty::to(Variant::fromNumber(10.0)));
     first->setRepeatCount(2);
     first->setRepeatDelay(0.5F);
     first->getCallbacks().loop = [&](int loop) { loops.push_back(loop); };
-    auto second = rig.tweenX(yoyo, 1.0F, TweenProperty::to(Variant::fromNumber(10.0)));
+    auto second = rig.tweenX(turning, 1.0F, TweenProperty::to(Variant::fromNumber(10.0)));
     second->setRepeatCount(1);
-    second->setLoopMode(tweens::LoopMode::Yoyo);
+    second->setLoopMode(tweens::LoopMode::PingPong);
     auto third = rig.tweenX(incremental, 1.0F, TweenProperty::by(Variant::fromNumber(10.0)));
     third->setRepeatCount(-1);
     third->setLoopMode(tweens::LoopMode::Incremental);
@@ -351,18 +351,18 @@ TEST(TweenManagerTest, RepeatsWithEveryLoopMode) {
 
     rig.step(1.25);
     EXPECT_DOUBLE_EQ(restart.x, 10.0);
-    EXPECT_DOUBLE_EQ(yoyo.x, 7.5);
+    EXPECT_DOUBLE_EQ(turning.x, 7.5);
     EXPECT_DOUBLE_EQ(incremental.x, 12.5);
     rig.step(0.5);
     EXPECT_DOUBLE_EQ(restart.x, 2.5);
-    EXPECT_DOUBLE_EQ(yoyo.x, 2.5);
+    EXPECT_DOUBLE_EQ(turning.x, 2.5);
     EXPECT_DOUBLE_EQ(incremental.x, 17.5);
     EXPECT_EQ(loops, std::vector<int>{1});
     EXPECT_NEAR(third->getProgress(), 0.75F, 1e-5F);
 
     rig.step(10.0);
     EXPECT_DOUBLE_EQ(restart.x, 10.0);
-    EXPECT_DOUBLE_EQ(yoyo.x, 0.0);
+    EXPECT_DOUBLE_EQ(turning.x, 0.0);
     EXPECT_EQ(loops, (std::vector<int>{1, 2}));
     EXPECT_FALSE(first->isAlive());
     EXPECT_TRUE(third->isPlaying());
@@ -396,13 +396,13 @@ TEST(TweenManagerTest, RepeatsForeverWithoutLosingSteps) {
     EXPECT_NEAR(std::fmod(tween->getProgress() - before + 1.0F, 1.0F), 0.1F, 1e-3F);
 }
 
-// A tween that repeats as often as an int holds reports its last loop, the largest int, and ends where its last loop of a yoyo ends.
+// A tween that repeats as often as an int holds reports its last loop, the largest int, and ends where the last loop of a ping-pong ends.
 TEST(TweenManagerTest, RepeatsAsOftenAsAnIntHolds) {
     TweenRig rig;
     TweenRig::Box box;
     auto tween = rig.tweenX(box, 1.0F, TweenProperty::to(Variant::fromNumber(10.0)));
     tween->setRepeatCount(std::numeric_limits<int>::max());
-    tween->setLoopMode(tweens::LoopMode::Yoyo);
+    tween->setLoopMode(tweens::LoopMode::PingPong);
     std::vector<int> loops;
     tween->getCallbacks().loop = [&loops](int loop) { loops.push_back(loop); };
     EXPECT_FLOAT_EQ(tween->getTotalDuration(), 2147483648.0F);

@@ -452,14 +452,14 @@ void MixerState::apply(Voice& voice) {
     }
 
     if (voice.highShelf == nullptr && voice.spatial.highGain < 1.0F) {
-        auto shelf = std::make_shared<Filter>(Filter::Kind::HighShelf, Filter::Settings{.cutoff = kHighShelfCutoff});
+        auto shelf = std::make_shared<FilterEffect>(FilterEffect::Kind::HighShelf, FilterEffect::Settings{.cutoff = kHighShelfCutoff});
         voice.highShelf = shelf.get();
         getEffects(voice).addLeading(std::move(shelf));
     }
 
     if (voice.highShelf != nullptr) {
         const float decibels = 20.0F * std::log10(voice.spatial.highGain);
-        voice.highShelf->setGain(std::max(decibels, -Filter::kMaxGain));
+        voice.highShelf->setGain(std::max(decibels, -FilterEffect::kMaxGain));
     }
 }
 

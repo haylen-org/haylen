@@ -7,10 +7,10 @@
 #include "haylen/lua/Binding.hpp"
 #include "text/BufferBinding.hpp"
 #include "text/DocumentBinding.hpp"
-#include "text/HighlighterBinding.hpp"
 #include "text/LayoutBinding.hpp"
 #include "text/LineHeightsBinding.hpp"
 #include "text/RangeSetBinding.hpp"
+#include "text/RuleHighlighterBinding.hpp"
 #include "text/SegmenterBinding.hpp"
 
 namespace haylen::lua::text {
@@ -20,7 +20,7 @@ int TextBinding::open(lua_State* L) {
         {"layout", &lua::Binding::native<&LayoutBinding::layout>},
         {"newDocument", &lua::Binding::native<&DocumentBinding::newDocument>},
         {"newBuffer", &lua::Binding::native<&BufferBinding::newBuffer>},
-        {"newHighlighter", &lua::Binding::native<&HighlighterBinding::newHighlighter>},
+        {"newHighlighter", &lua::Binding::native<&RuleHighlighterBinding::newHighlighter>},
         {"newRangeSet", &lua::Binding::native<&RangeSetBinding::newRangeSet>},
         {"newLineHeights", &lua::Binding::native<&LineHeightsBinding::newLineHeights>},
         {"graphemes", &lua::Binding::native<&SegmenterBinding::graphemes>},
@@ -37,7 +37,7 @@ void TextBinding::install(lua_State* L) {
     LayoutBinding::install(L);
     DocumentBinding::install(L);
     BufferBinding::install(L);
-    HighlighterBinding::install(L);
+    RuleHighlighterBinding::install(L);
     RangeSetBinding::install(L);
     LineHeightsBinding::install(L);
     SegmenterBinding::install(L);

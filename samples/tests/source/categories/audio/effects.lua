@@ -42,7 +42,7 @@ local kCode = [[
 local muffle = audio.newEffect('lowpass', {cutoff = 800})
 audio.addBusEffect('music', muffle)
 audio.play(loop, {loop = true, effects = {echo}})  -- Effects of one voice.
-tween.to(muffle, 2, {cutoff = 8000}, {repeatCount = -1, loopMode = 'yoyo'})  -- Parameters tween like any field.]]
+tween.to(muffle, 2, {cutoff = 8000}, {repeatCount = -1, loopMode = 'pingPong'})  -- Parameters tween like any field.]]
 
 function Effects:enter()
     self.kind = kKinds[1]
@@ -147,7 +147,7 @@ function Effects:setSweep(on)
     if on then
         local param, from, to = table.unpack(self.kind.sweep)
         self.effect[param] = from
-        self.sweepTween = tween.to(self.effect, 2.5, {[param] = to}, {repeatCount = -1, loopMode = 'yoyo', ease = 'sineInOut', owner = self})
+        self.sweepTween = tween.to(self.effect, 2.5, {[param] = to}, {repeatCount = -1, loopMode = 'pingPong', ease = 'sineInOut', owner = self})
     end
 end
 

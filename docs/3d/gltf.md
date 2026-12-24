@@ -346,7 +346,7 @@ engine.getStorage().write("exports/ship.glb", haylen::gltf::GltfWriter3D::write(
 
 ## Performance
 
-The model benchmark, `haylen engine bench --suite models`, reads a skinned grid of a million vertices with normals, tangents, texture coordinates, joints and weights and two million triangles, a GLB file of 88 MiB in memory, and times each step on its own. On a Linux machine with an Intel Xeon Platinum 8488C, in the Release build:
+The model benchmark, `haylen engine bench --suite models3d`, reads a skinned grid of a million vertices with normals, tangents, texture coordinates, joints and weights and two million triangles, a GLB file of 88 MiB in memory, and times each step on its own. On a Linux machine with an Intel Xeon Platinum 8488C, in the Release build:
 
 | Step | Time |
 | --- | --- |

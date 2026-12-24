@@ -149,7 +149,7 @@ TEST_F(MixerTest, ChainsOfEffectsComeFromDescriptions) {
 
     // A voice takes descriptions in its effects too.
     fixture->runLua("voice = audio.play(hit, {effects = {{kind = 'lowpass', cutoff = 600}, {kind = 'gain', volume = 0.5}}})");
-    EXPECT_EQ(fixture->lua("local list = voice.effects return #list .. ' ' .. getmetatable(list[1]) .. ' ' .. list[1].cutoff .. ' ' .. list[2].volume"), "2 haylen.Filter 600.0 0.5");
+    EXPECT_EQ(fixture->lua("local list = voice.effects return #list .. ' ' .. getmetatable(list[1]) .. ' ' .. list[1].cutoff .. ' ' .. list[2].volume"), "2 haylen.FilterEffect 600.0 0.5");
 
     EXPECT_NE(fixture->lua("audio.newEffects({{cutoff = 600}})").find("Entry 1 of the chain describes an effect without the string \"kind\" that names it."), std::string::npos);
     EXPECT_NE(fixture->lua("audio.newEffects({{kind = 'gain', volume = 1, wet = 1}})").find("Unknown option \"wet\"."), std::string::npos);
