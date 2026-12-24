@@ -34,7 +34,7 @@ An app lists the plugins it uses in its `haylen.json`, each from its folder `plu
 
 The native code of an app is a plugin too, so an app reaches native code in one way only. The command `haylen app new` creates the local plugin `app` in `plugins/app/` of every new app from the template of `haylen plugin new` and lists it in `haylen.json` as `"app": {}`. Its Swift in `apple/`, its Kotlin in `android/`, its JavaScript in `web/` and its engine part in `engine/`, which answers on Windows, Linux and in the desktop player, answer the method `app.echo` with the message they receive and send the event `app.echoed`, which the Lua API of `source/` offers as `echoAsync` and `onEchoed`. The app changes the plugin into its own native code, as the [distribution guide](../tools/distribution.md#the-native-code-of-the-app) describes.
 
-These plugins are distributable folders. They are not the engine plugins of `haylen::plugins`, which are the C++ subsystems that make up the engine. The plugins of system capabilities, such as the camera or notifications, and the plugins that bring third-party SDKs, such as ads, analytics, crash reporting, sign-in or purchases, live outside the engine repository, in a repository of [haylen-org](https://github.com/haylen-org) with one folder for each plugin. Apps add them with `haylen plugin add`, the address of the repository and the folder of the plugin, or reference that folder of the repository in `haylen.json`. The engine repository holds no third-party SDK. Instead, [the demo plugin of the test project](#demo-plugin) uses every capability of a plugin, built on the APIs of each platform alone.
+These plugins are distributable folders. They are not the built-in plugins of the engine, the C++ subsystems that `plugins::BuiltInPlugins` adds to every engine. The plugins of system capabilities, such as the camera or notifications, and the plugins that bring third-party SDKs, such as ads, analytics, crash reporting, sign-in or purchases, live outside the engine repository, in a repository of [haylen-org](https://github.com/haylen-org) with one folder for each plugin. Apps add them with `haylen plugin add`, the address of the repository and the folder of the plugin, or reference that folder of the repository in `haylen.json`. The engine repository holds no third-party SDK. Instead, [the demo plugin of the test project](#demo-plugin) uses every capability of a plugin, built on the APIs of each platform alone.
 
 An engine plugin knows nothing of Lua. A C++ project gives its engine plugin a Lua API of its own with a `lua::Module`, which the `lua::ScriptPlugin` installs, as [a module of your own](../core/lua.md#a-module-of-your-own) shows with a complete plugin and its module.
 
@@ -53,8 +53,8 @@ The command `plugin new` copies `templates/plugin/` into a folder named after th
 - `apple/<Name>Plugin.swift`, the Apple part.
 - The Android module with `<Name>Plugin.kt` in the Kotlin package `com.haylen.plugins.<id without dashes>`, which the Android part names.
 - `web/<id>.js`, the web module.
-- The CMake project of `engine/` with the class `<Name>Engine` in C++20, the [engine part](#engine-parts) of the plugin, which every app links in, which hooks the update stage of the frame and which answers the plugin as its [desktop part](#the-desktop-part) where no native part in the language of the platform runs. It finds the installed SDK with `find_package(haylen CONFIG REQUIRED)` and compiles against `haylen::native`, which gives it the headers of the contract and nlohmann/json, and its C++ namespace is the id with underscores for its dashes.
-- The CMake project of `tests/` with the tests of the engine part, `<Name>EngineTests.cpp`, which run the part through its entry with the fakes of the services of the contract in place of the engine and which `haylen plugin test` builds and runs, as [the tests of a plugin](../tools/testing.md#the-tests-of-a-plugin) describe.
+- The CMake project of `engine/` with the class `<Name>Engine` in C++20, the [engine part](#engine-parts) of the plugin, which every app links in, which hooks the update stage of the frame and which answers the plugin as its [desktop part](#the-desktop-part) where no native part in the language of the platform runs. It finds the installed SDK with `find_package(haylen CONFIG REQUIRED)` and compiles against `haylen::native`, which gives it the headers of the contract and nlohmann/json, and its C++ namespace is the id with underscores for its dashes. The class `<Name>Process` is a plugin of the process scope from the same library, which the `processEntry` of the part names and which writes to the log once the process starts it, and `<Name>Contract` holds what both share.
+- The CMake project of `tests/` with the tests of the engine part, `<Name>EngineTests.cpp` and `<Name>ProcessTests.cpp`, which run the part through its entries with the fakes of the services of the contract in place of the engine and which `haylen plugin test` builds and runs, as [the tests of a plugin](../tools/testing.md#the-tests-of-a-plugin) describe.
 - The Python package of `tooling/` with its `pyproject.toml` and `uv.lock`, a [tool extension](../tools/extensions.md) named after the id in camelCase, whose command `<id in camelCase>Echo` the command `haylen plugin run` starts and which answers the words after `--` as its result.
 - The files that the repository of a plugin keeps at its root. The file `.gitignore` keeps out the build folders of the Android module and of the CMake project in `engine/`, the environments that uv makes in `tooling/`, the caches of Gradle and Kotlin, and the files of Finder and the editors. The file `.editorconfig` sets the style of text files, and `.clang-format` sets the C, C++ and Objective-C style of the engine.
 
@@ -71,8 +71,8 @@ function plugin.echoAsync(message)
     return handle:callAsync('echo', {message = message})
 end
 
-function plugin.onEchoed(listener)
-    return handle:on('echoed', listener)
+function plugin.onEchoed(listener, options)
+    return handle:on('echoed', listener, options)
 end
 
 return plugin
@@ -98,6 +98,8 @@ haylen project inspect ~/apps/my-game --target ios-simulator
 | `plugin remove <id> [app]` | Deletes the entry of the plugin in `haylen.json`, its pin in `haylen.lock` and its copy in `plugins/<id>/` of the app, while a folder or a repository that the app references stays as it is. |
 | `plugin list [app]` | Lists the plugins that `haylen.json` names with their version, their platforms, where each one comes from and what keeps it from building, such as a required parameter without a value or a folder without `plugin.json`. |
 | `plugin new <folder> [--id]` | Makes a plugin, as [create it](#create-it) describes. The option `--id` defaults to the folder name. |
+| `plugin package <folder> --target --output` | Writes a copy of a plugin whose engine part ships as binaries, as [prebuilt engine parts](#prebuilt-engine-parts) describes. |
+| `plugin run <command> [app]` | Runs a command of the [tool extension](../tools/extensions.md) of a plugin of the app with the arguments after `--`. |
 | `plugin test <folder>` | Builds the tests of the folder `tests` of a plugin against the desktop SDK of this machine and runs them, as [the tests of a plugin](../tools/testing.md#the-tests-of-a-plugin) describe. |
 | `project inspect [app] [--target] [--config]` | Shows what the plugins give one target: the plugins in load order with their parameters, every merged contribution with its owners, and every condition of a contribution with its result. |
 
@@ -148,7 +150,7 @@ The [reference of `plugin.json`](../reference/plugin-json.md) lists the keys of 
 
 The tooling loads every plugin that `haylen.json` lists from where its entry takes it, and checks each `plugin.json` against its schema and the fields of its contributions against the types of their backends. It checks the values of the app against the parameters of the plugin for each platform it builds for. It fails with every problem at once, each with its file and its key. These are the problems:
 
-- An entry with an unknown key, a `path`, `git` or `ref` that is no text, `parameters` that are no object, or a `ref` without `git`.
+- An entry with an unknown key, a `path`, `git`, `ref` or `archive` that is no text, `parameters` that are no object, or a `ref` without `git`.
 - An id whose folder, or the folder or repository that its entry names, has no `plugin.json`.
 - A `plugin.json` whose `id` differs from the key of its entry.
 - Any problem of a `plugin.json`, such as a contribution of an unknown type, a part or a contribution for a platform that `platforms` does not list, a part that no backend reads, `source/init.lua` without the part `lua`, or a placeholder of an undeclared parameter.
@@ -371,7 +373,7 @@ A file that returns no table, a key of the wrong type, a hook without its `stage
 
 #### Services of the contract in Lua
 
-The plugin file gives a service of the [plugin contract](../core/plugins.md) to the other plugins, the engine itself included, when `parts.lua.provides` of its `plugin.json` names the service and the `provides` of the file holds a table under that name. The plugin set reads the list before any Lua runs, so the plugins that require the service start after the Lua part, and `engine.choose` of `haylen.json` picks it over a provider of the engine, as [replacing a part of the engine](../core/plugins.md) describes. Each function of the service calls the method of the table with the same name, with the table first and then the arguments of the call, and reads its result back from what the method returns.
+The plugin file gives a service of the [plugin contract](../core/plugins.md) to the other plugins, the engine itself included, when `parts.lua.provides` of its `plugin.json` names the service and the `provides` of the file holds a table under that name. The plugin set reads the list before any Lua runs, so the plugins that require the service start after the Lua part, and `engine.choose` of `haylen.json` picks it over a provider of the engine, as [replacing a part of the engine](../core/plugins.md) describes. Each function of the service calls the method of the table with the same name, with the table first and then the arguments of the call, and reads its result back from what the method returns. A function that the table lacks fails its callers with the code `unsupported`, so give the table every function of the service, as the reference lists them. The example leaves out the functions that the app never calls.
 
 ```json
 "parts": {"lua": {"provides": ["haylen.storage.Preferences"]}}
@@ -436,14 +438,17 @@ local Counter = {writes = 0}
 
 Counter.wraps = {
     ['haylen.storage.Preferences'] = function(inner)
-        return {
-            get = function(_, key) return inner:get(key) end,
-            set = function(_, key, value)
-                Counter.writes = Counter.writes + 1
-                inner:set(key, value)
-            end,
-            remove = function(_, key) return inner:remove(key) end,
-        }
+        local service = {}
+
+        function service:set(key, value)
+            Counter.writes = Counter.writes + 1
+            inner:set(key, value)
+        end
+
+        -- Every other function goes to the provider inside.
+        return setmetatable(service, {__index = function(_, name)
+            return function(_, ...) return inner[name](inner, ...) end
+        end})
     end,
 }
 
@@ -490,8 +495,8 @@ local bridge = require('haylen.bridge')
 local handle = bridge.plugin('game-center')
 local gameCenter = {}
 
--- Signs the player in and returns a call whose await gives {playerId, displayName}.
-function gameCenter.signIn()
+-- Signs the player in and returns a promise that resolves with {playerId, displayName}.
+function gameCenter.signInAsync()
     return handle:callAsync('signIn', {showUi = handle.parameters.showSignInUi})
 end
 
@@ -516,7 +521,7 @@ local gameCenter = require('game-center')
 
 gameCenter.onPlayerChanged(function(player) print('Playing as ' .. player.displayName .. '.') end)
 async.spawn(function()
-    local player, message = gameCenter.signIn():await()
+    local player, message = gameCenter.signInAsync():await()
     print(player and player.playerId or message)
 end)
 ```
@@ -716,8 +721,8 @@ local bridge = require('haylen.bridge')
 local handle = bridge.plugin('paywall')
 local paywall = {}
 
--- Shows the paywall of the offering, whose call answers with the purchase. The state comes back with a restored end.
-function paywall.show(offering, state)
+-- Shows the paywall of the offering and returns a promise that resolves with the purchase. The state comes back with a restored end.
+function paywall.showAsync(offering, state)
     return handle:openScreenAsync('offer', {offering = offering}, {state = state})
 end
 
@@ -741,7 +746,7 @@ paywall.onRestored(function(ending)
 end)
 
 async.spawn(function()
-    local purchase, _, failure = paywall.show('gold', {level = 12}):await()
+    local purchase, _, failure = paywall.showAsync('gold', {level = 12}):await()
     print(purchase and purchase.product or failure.code)
 end)
 ```
@@ -757,14 +762,14 @@ Every platform implements the same contract, which the service `haylen.platform.
 5. When the app gives the screen up, the `cancel` of `haylen.platform.Screens` asks the platform to dismiss it where it can. The native side still ends it once it is gone.
 6. When the process ended while the screen showed, the platform reads the pending screen back once the app starts again. It hands its end to `restore(plugin, name, stateJson, ok, resultJson, buffers)` of the same relay, which the engine delivers to the first app as `screenRestored`.
 
-Native libraries come first, as with their handlers. A screen that a library registered opens there, on every platform that loads native libraries, and the platform gets every other screen.
+Engine parts come first, as with their handlers. A screen whose opener an engine part added to `haylen.platform.ScreenOpeners` opens there on every platform, and the platform gets every other screen.
 
 | Platform | Screens |
 | --- | --- |
 | Web | Page screens that the web modules of plugins register, which open popups, redirect or show UI of the page, as [web screens](#web-screens) describes. |
-| macOS player, Windows and Linux apps | Screens of native libraries, as [desktop screens](#desktop-screens) describes. Windows and Linux fail every other screen with the code `noHandler`. |
-| iOS, iPadOS, Mac Catalyst, tvOS and the macOS app | Screens that plugin classes register, as [Apple screens](#apple-screens) describes, and screens of native libraries, where the app loads them. |
-| Android | Screens that plugin classes add, as [Android screens](#android-screens) describes, and screens of native libraries. |
+| Desktop player, Windows and Linux apps | Screens of engine parts, as [desktop screens](#desktop-screens) describes. Every other screen fails with the code `noHandler`. |
+| iOS, iPadOS, Mac Catalyst, tvOS, visionOS and the macOS app | Screens that plugin classes add, as [Apple screens](#apple-screens) describes. |
+| Android | Screens that plugin classes add, as [Android screens](#android-screens) describes. |
 
 ### Web screens
 
@@ -874,10 +879,10 @@ The method `addScreen:opener:` of the context of a plugin class, `addScreen(_:op
 | Member | Meaning |
 | --- | --- |
 | `name`, `opaque` | The name of the screen, and whether the app asked for an opaque one. |
-| `presentViewController:`, `present(_:)` in Swift | iOS, iPadOS, Mac Catalyst and tvOS. Presents the controller from the topmost presented controller, once a running transition ended, inside a container that sees every way it goes away. A controller with the automatic presentation style presents full screen for an opaque screen, and as a sheet otherwise. SwiftUI views present through a `UIHostingController`. |
+| `presentViewController:`, `present(_:)` in Swift | iOS, iPadOS, Mac Catalyst, tvOS and visionOS. Presents the controller from the topmost presented controller, once a running transition ended, inside a container that sees every way it goes away. A controller with the automatic presentation style presents full screen for an opaque screen, and as a sheet otherwise. SwiftUI views present through a `UIHostingController`. |
 | `presentWindow:`, `presentWindow(_:)` | The controller in a window of its own. On Mac Catalyst, and on iPads that show several windows of an app, that is a scene of the app. Other devices fail the screen with the code `unsupported`. On macOS it is an `NSViewController`, such as an `NSHostingController`, in a child window of the window of the app, which moves with it and keeps its level. Closing the window ends the screen. Every other end of the screen, its answer, a failure, a cancel of the app or its timeout, closes the window. On Mac Catalyst and iPads that destroys its scene with `requestSceneSessionDestruction`, also when the scene connects only after the screen ended. |
 | `presentSheet:`, `presentSheet(_:)` | macOS. The `NSViewController` in a sheet of the window of the app. |
-| `presenter`, `window` | The topmost presented controller on iOS, iPadOS, Mac Catalyst and tvOS, and the window of the app on macOS, for SDKs that present their UI themselves. |
+| `presenter`, `window` | The topmost presented controller on iOS, iPadOS, Mac Catalyst, tvOS and visionOS, and the window of the app on macOS, for SDKs that present their UI themselves. |
 | `finishWithResult:`, `finish(_:)` | Ends the screen with its result, any value that `NSJSONSerialization` accepts, with `NSData` values that cross as bytes. |
 | `failWithMessage:code:data:`, `fail(_:code:data:)` | Ends the screen with a failure, whose code and data the call keeps. |
 | `cancelHandler` | Runs when the app gives the screen up, after the runtime began to dismiss the UI it shows, so the UI of an SDK that presents itself closes too. A screen that shows nothing through the runtime and has no cancel handler ends as `cancelled` at once. |
@@ -984,7 +989,7 @@ local async = require('async')
 local contacts = require('contacts')
 
 async.spawn(function()
-    local _, _, failure = contacts.pick():await()
+    local _, _, failure = contacts.pickAsync():await()
     if failure and failure.code == 'unsupported' and failure.data and failure.data.missing then
         for _, missing in ipairs(failure.data.missing) do
             if missing.file ~= '' then
@@ -1166,7 +1171,7 @@ The Apple part of a plugin is Swift or Objective-C in the folder or file that `s
 
 ### The Apple plugin class
 
-The `class` of the `apple` part names a class that conforms to the protocol `HaylenPlugin`. While the app launches, the runtime reads `haylen-plugins.json` at the root of the resources of the app, which the Apple backend writes with the plugins that bring a class or a scene for the platform, in [load order](#load-order). The list sits outside the package, so the runtime reads it without opening a protected release, and an executable that CMake builds, such as the desktop player, carries none and loads no plugin class. That happens inside `application:willFinishLaunchingWithOptions:` on iOS, tvOS and Mac Catalyst, and inside `applicationWillFinishLaunching:` on macOS. The runtime creates the class that the list names for each plugin, once, with `init`. It calls `startWithContext:`, `start(with:)` in Swift, with the context and the parameters of the plugin, so SDKs set up before launching ends. When the system tells the app that it terminates, the runtime calls the optional `stop` of every plugin in the reverse order. The system ends an app in the background without telling it, so `stop` runs only when the app terminates in the foreground or on macOS. A Swift class names its Objective-C class with `@objc(Name)`, the name that `class` repeats. The runtime reports the ids it loaded, which `handle.native` and `bridge.plugins()` show in Lua.
+The `class` of the `apple` part names a class that conforms to the protocol `HaylenPlugin`. While the app launches, the runtime reads `haylen-plugins.json` at the root of the resources of the app, which the Apple backend writes with the plugins that bring a class or a scene for the platform, in [load order](#load-order). The list sits outside the package, so the runtime reads it without opening a protected release, and an executable that CMake builds, such as the desktop player, carries none and loads no plugin class. That happens inside `application:willFinishLaunchingWithOptions:` on iOS, tvOS, visionOS and Mac Catalyst, and inside `applicationWillFinishLaunching:` on macOS. The runtime creates the class that the list names for each plugin, once, with `init`. It calls `startWithContext:`, `start(with:)` in Swift, with the context and the parameters of the plugin, so SDKs set up before launching ends. When the system tells the app that it terminates, the runtime calls the optional `stop` of every plugin in the reverse order. The system ends an app in the background without telling it, so `stop` runs only when the app terminates in the foreground or on macOS. A Swift class names its Objective-C class with `@objc(Name)`, the name that `class` repeats. The runtime reports the ids it loaded, which `handle.native` and `bridge.plugins()` show in Lua.
 
 - A plugin without a class for the destination, such as a plugin whose `apple` part lists `ios` alone on Mac Catalyst, is left out of the list, and runs without a native class there.
 - A class that the app lacks is logged as an error. The error names the class and the plugin, and says that the `sources` of the Apple part do not define it, or that a Swift class of them names itself without `@objc`. A class that does not conform to `HaylenPlugin` is logged as an error too. The plugin then runs without its native part.
@@ -1258,7 +1263,7 @@ The same plugin in Objective-C:
 | `views` | The native views of the plugin, which the `nativeView` nodes of the GUIs show, as [Apple native views](#apple-native-views) describes. |
 | `requirements` | The `HaylenRequirements` of the plugin, as [Apple requirements](#apple-requirements) describes. |
 | `coverApp`, `uncoverApp` | Cover the app while native UI of the plugin covers it, and end the cover, as [covering the app](#covering-the-app) describes. The covers of a plugin end when the window of the app goes away. An `uncoverApp` without a cover of the plugin is logged as an error. |
-| `viewController`, `windowScene` | The topmost view controller that the window of the app presents, or the root view controller while nothing is presented, and the window scene of the app, on iOS, tvOS and Mac Catalyst. SDKs that present UI or need a scene take them. Both are `nil` until the scene connects. |
+| `viewController`, `windowScene` | The topmost view controller that the window of the app presents, or the root view controller while nothing is presented, and the window scene of the app, on iOS, tvOS, visionOS and Mac Catalyst. SDKs that present UI or need a scene take them. Both are `nil` until the scene connects. |
 | `window` | The window of the app, `nil` until the app finished launching on macOS and until the scene connects on iOS, tvOS, visionOS and Mac Catalyst. On visionOS its root view controller holds the ornaments of the plugins, as [ornaments](../xr/visionos.md#ornaments) describes. |
 | `holdEngine:` | Holds the engine of the process for the reason, such as `@"car"`, on iOS, iPadOS, tvOS, visionOS and Mac Catalyst, and starts the app without a window when no scene of its window started it yet, as [the engine without a window](../core/lifecycle.md#the-engine-without-a-window) describes. It returns a `HaylenEngineHold` whose `releaseHold`, `release()` in Swift, lets the engine go, which it also does once the plugin lets the hold go, or `nil` with the reason in the log for an empty reason. |
 | `startBackgroundTask:seconds:finish:` | Starts the [background task](../core/lifecycle.md#background-tasks) that the system woke the app for, such as a task of `BGTaskScheduler`, with its name and the seconds that the system gives it, on iOS, iPadOS, tvOS, visionOS and Mac Catalyst, and holds the engine for it. The block runs on the main thread once the app finished the task or its seconds passed, with `NO` for work that failed or ran too long, so the plugin calls `setTaskCompleted:` there. It returns a `HaylenBackgroundTask` whose `expire`, which the plugin calls from the `expirationHandler` of the task, ends the task as expired without the block, which it also does once the plugin lets the task go, or `nil` with the reason in the log for an empty name or seconds that are not positive. |
@@ -1268,19 +1273,19 @@ Events that native code sends while no app runs, such as while the app launches 
 
 ### Events of the app
 
-The application delegate of the runtime hands every event below to the plugins that implement its method, in load order, on the main thread. On iOS, tvOS and Mac Catalyst that delegate is `HaylenSceneDelegate`, which also delegates the scene. On macOS it is `HaylenAppDelegate`. Both live in `engine/src/runtime/sdl/apple/`. The scene delegate derives from the one of SDL, whose name the runtime gives UIKit, and the delegate of macOS is the runtime's own, which SDL leaves in place.
+The application delegate of the runtime hands every event below to the plugins that implement its method, in load order, on the main thread. On iOS, tvOS, visionOS and Mac Catalyst that delegate is `HaylenSceneDelegate`, which also delegates the scene. On macOS it is `HaylenAppDelegate`. Both live in `engine/src/runtime/sdl/apple/`. The scene delegate derives from the one of SDL, whose name the runtime gives UIKit, and the delegate of macOS is the runtime's own, which SDL leaves in place.
 
 | Platforms | Methods |
 | --- | --- |
-| iOS, tvOS, Mac Catalyst | `application:willFinishLaunchingWithOptions:`, `application:didFinishLaunchingWithOptions:` |
-| iOS, tvOS, Mac Catalyst | `scene:willConnectToSession:options:`, `scene:openURLContexts:`, `scene:continueUserActivity:`, `windowScene:performActionForShortcutItem:completionHandler:` (not tvOS) |
-| iOS, tvOS, Mac Catalyst | `sceneDidBecomeActive:`, `sceneWillResignActive:`, `sceneWillEnterForeground:`, `sceneDidEnterBackground:` |
-| iOS, tvOS, Mac Catalyst | `application:didRegisterForRemoteNotificationsWithDeviceToken:`, `application:didFailToRegisterForRemoteNotificationsWithError:`, `application:didReceiveRemoteNotification:fetchCompletionHandler:`, `application:handleEventsForBackgroundURLSession:completionHandler:` |
+| iOS, tvOS, visionOS, Mac Catalyst | `application:willFinishLaunchingWithOptions:`, `application:didFinishLaunchingWithOptions:` |
+| iOS, tvOS, visionOS, Mac Catalyst | `scene:willConnectToSession:options:`, `scene:openURLContexts:`, `scene:continueUserActivity:`, `windowScene:performActionForShortcutItem:completionHandler:` (not tvOS) |
+| iOS, tvOS, visionOS, Mac Catalyst | `sceneDidBecomeActive:`, `sceneWillResignActive:`, `sceneWillEnterForeground:`, `sceneDidEnterBackground:` |
+| iOS, tvOS, visionOS, Mac Catalyst | `application:didRegisterForRemoteNotificationsWithDeviceToken:`, `application:didFailToRegisterForRemoteNotificationsWithError:`, `application:didReceiveRemoteNotification:fetchCompletionHandler:`, `application:handleEventsForBackgroundURLSession:completionHandler:` |
 | macOS | `applicationWillFinishLaunching:`, `applicationDidFinishLaunching:`, `application:openURLs:`, `application:didRegisterForRemoteNotificationsWithDeviceToken:`, `application:didFailToRegisterForRemoteNotificationsWithError:`, `application:didReceiveRemoteNotification:` |
 
 - **Links that open the app.** UIKit hands the links, the user activities and the shortcut item that launch an app only to the connection options of its scene. Right after `scene:willConnectToSession:options:`, the runtime hands them to `scene:openURLContexts:`, `scene:continueUserActivity:` and `windowScene:performActionForShortcutItem:completionHandler:`. So one method serves a link, whether it opened the app or arrived while the app ran. The window of the app exists by then.
 - **Completion handlers.** Each plugin that implements a method with a completion handler receives a handler of its own, which it calls once. The runtime calls the handler of the system once, after every plugin called its own, or at once when no plugin implements the method. A background fetch counts as new data when any plugin received new data, and otherwise as failed when any plugin failed. A shortcut action counts as handled when any plugin handled it.
-- **Remote notifications in the background.** UIKit warns about an application delegate that implements `application:didReceiveRemoteNotification:fetchCompletionHandler:` in an app without the background mode `remote-notification`. So the runtime takes that method, and hands it to the plugins, only when the `Info.plist` of the app lists `remote-notification` in `UIBackgroundModes`. A plugin that receives remote notifications declares it in the `infoPlist` of its `apple` section.
+- **Remote notifications in the background.** UIKit warns about an application delegate that implements `application:didReceiveRemoteNotification:fetchCompletionHandler:` in an app without the background mode `remote-notification`. So the runtime takes that method, and hands it to the plugins, only when the `Info.plist` of the app lists `remote-notification` in `UIBackgroundModes`. A plugin that receives remote notifications declares it with an `apple.infoPlist` contribution.
 - **The window going away.** When the scene of the app disconnects, the runtime ends the covers that plugins left open and takes the overlay off the window. The overlay comes back when a scene connects again.
 
 ### Scenes of plugins
@@ -1330,6 +1335,7 @@ final class CarMapSceneDelegate: UIResponder, CPTemplateApplicationSceneDelegate
     }
 }
 ```
+
 - **Testing.** The Simulator app of Xcode 26 attaches the CarPlay display of an iOS simulator through I/O > External Displays > CarPlay, while the device tools of Xcode 27 attach one only to a physical iPhone, and no command attaches it without a window. Once the display shows, the UI tests of `haylen app test` reach it through the CarPlay apps of the system, `com.apple.CarPlayApp` and `com.apple.CarPlayTemplateUIHost`, whose home button moves between the home screen of apps and the Dashboard, and `xcrun simctl io <device> screenshot --display=external` captures it. The instrument cluster shows on a car whose cluster shows maps or on the CarPlay Simulator of the device tools with a physical iPhone.
 - **A process that ends on the car display.** When the process of an app ends while its scene shows on the car display, as when a UI test ends the app, the CarPlay host of the system keeps that scene, and the car display stays blank for the later processes of the app, also when the person picks the app again on CarPlay, since the new process gets no scene of the car display. The system decides this, and no API lets an app ask for a new scene, so a UI test that shows the app on CarPlay leaves CarPlay on another screen, such as its home screen of apps, before the app ends. The CarPlay host of the iOS 26.5 simulator ends as soon as any map template loads, since it sends `vehicleSupportsDestinationSharing` to an object of its own that lacks it, so a navigation app runs its car display on a simulator of another iOS version, such as iOS 18.6. The scene manifest, the routing of roles and the data that a plugin hands its scenes are checked by the tests of the tooling, the engine and the app.
 
@@ -1588,6 +1594,7 @@ The engine library declares only what every app needs. The faces of plugins and 
 | `dev.haylen:haylen` | The player, `HaylenActivity`, the platform bridge, the provider `HaylenPluginProvider` that starts the plugins and the implementations of the faces of plugins, with `haylen-plugin-api` and GameActivity as APIs. Its manifest declares OpenGL ES 3 alone, with no permission and no component. | The app module. |
 | `dev.haylen:haylen-plugin-api` | The faces of the package `dev.haylen.plugin` that a plugin speaks, `HaylenPlugin`, `HaylenPluginContext` and the types they take, with AppCompat, the activity library and core as APIs. | Every plugin module. |
 | `dev.haylen:haylen-links` | The manifest that declares the activity that receives links and notification taps, `HaylenLinkActivity` of the engine library, exported so that plugins add their intent filters to it, as [links and notifications](#links-and-notifications) describes. | Plugins that receive links or post notifications. |
+| `dev.haylen:haylen-wear` | The ambient mode of the screen of a watch, which the activity follows once an app links it, with `haylen` as an API. | The app module of a build of the format `wear`, which the Android backend adds. |
 | `dev.haylen:haylen-coroutines` | Handlers of a plugin written as suspending functions, `HaylenCoroutines.addHandler`, with `haylen-plugin-api` and `kotlinx-coroutines-android` as APIs. | Kotlin plugins with suspending handlers. |
 
 An app whose plugins have no plugin class and no link activity has no provider and no exported component besides its launcher activity. `HaylenActivity` logs an error with the tag `haylen` when `haylen-plugins.json` names plugin classes while the provider never ran, which happens when the manifest of the app lost the provider, and the error says to prepare the app again with `haylen app prepare`.
@@ -2306,18 +2313,18 @@ haylen plugin add https://example.com/plugins.git --ref main --path store ~/apps
 
 The test project, [`samples/tests`](../../samples/tests), carries the plugin [`native-demo`](../../samples/tests/plugins/native-demo). It uses every capability of this guide with the APIs of each platform alone. Those are UIKit, AppKit and SwiftUI on Apple platforms, and the views, dialogs and intents of Android. They are the DOM on the web, and the threads and the windows of the system in C++ on the desktops. It is the reference for writing a plugin. Each of its parts is a small, complete example of the platform side of one capability, and its [README](../../samples/tests/plugins/native-demo/README.md) documents its Lua API the way every plugin documents its own.
 
-It also simulates the SDKs that real plugins bring, with the same APIs alone: a camera, a microphone, the location, a map, the share sheet, a store, ads and a sign-in. So it shows the shape that a plugin of a real SDK takes. The tests `PLG-001` to `PLG-021` of the Plugins category of the project use it, and `PLG-022` measures the bridge with it. The [README of the project](../../samples/tests/README.md) lists the tests and explains how to run them on each platform.
+It also simulates the SDKs that real plugins bring, with the same APIs alone: a camera, a microphone, the location, a map, the share sheet, a store, ads and a sign-in. So it shows the shape that a plugin of a real SDK takes. The tests of the Plugins category of the project use it, and `PLG-022` measures the bridge with it. The [README of the project](../../samples/tests/README.md) lists the tests and explains how to run them on each platform.
 
 ### Its files
 
 | File | What it shows |
 | --- | --- |
-| [`plugin.json`](../../samples/tests/plugins/native-demo/plugin.json) | Every platform, eight parameters with defaults, and the frameworks `UserNotifications.framework`, `AVFoundation.framework`, `CoreLocation.framework` and `MapKit.framework` of the Apple part. It declares `${urlScheme}` in a `urlScheme` contribution, and puts `${cameraUsage}`, `${microphoneUsage}` and `${locationUsage}` in the usage descriptions of the Apple platforms. It puts `${macDevices}` in the entitlements of the hardened runtime, which only the macOS app receives, since the parameter has a value on macOS alone. Its `native` declares the library of `native/` for the desktops, and its `engine` part is the plugin of the engine contract in `engine/`. |
+| [`plugin.json`](../../samples/tests/plugins/native-demo/plugin.json) | Every platform, the parameters with their defaults, and the frameworks of the Apple part, such as `UserNotifications.framework` and `AVFoundation.framework`. It declares `${urlScheme}` in a `urlScheme` contribution, and puts `${cameraUsage}`, `${microphoneUsage}` and `${locationUsage}` in the usage descriptions of the Apple platforms. It puts `${macDevices}` in the entitlements of the hardened runtime, which only the macOS app receives, since the parameter has a value on macOS alone. Its `engine` part is the plugin of the engine contract in `engine/`, its `apple.appExtension` contribution brings the widget of `widget/`, and its `fileType` contribution declares the notes that open the app. |
 | [`source/init.lua`](../../samples/tests/plugins/native-demo/source/init.lua) | The Lua API on the plugin handle and the `start` call that tells the native part of every new app. |
 | [`apple/`](../../samples/tests/plugins/native-demo/apple) | `NativeDemoPlugin.swift`, the plugin class and the delegate of the notification center, which also draws its image, asks the system for the camera, the microphone, the location and notifications before it uses them, schedules notifications and checks its requirements. `NativeDemoScene.swift` draws the picture of the plugin with CoreGraphics, an island with a palm under the sun in a sea with waves, for the image and the video. `NativeDemoBanner.swift`, `NativeDemoScreen.swift`, `NativeDemoPicker.swift` and `NativeDemoConfirm.swift` serve both UIKit and AppKit. `NativeDemoConfirmView.swift` is the SwiftUI screen. `NativeDemoVideo.swift` and `NativeDemoTone.swift` feed the streams from dispatch queues. The simulations of SDKs are `NativeDemoCamera.swift` and `NativeDemoMicrophone.swift`, for the camera and the microphone, `NativeDemoDevice.swift`, for the location, the map, sharing and other apps, with `NativeDemoSharing.swift` for the share picker of macOS, `NativeDemoStore.swift`, for the store, the ads and the sign-in, and `NativeDemoSheet.swift`, the alert and the sheet of their screens. |
 | [`android/`](../../samples/tests/plugins/native-demo/android) | The library module with its manifest and its dependencies on `dev.haylen:haylen-plugin-api` and `dev.haylen:haylen-links`. `NativeDemoPlugin.kt` is the plugin class, which also draws its image and schedules notifications, and `NativeDemoAccess.kt` asks Android for the camera, the microphone, the location and notifications through screens of the plugin. `NativeDemoScene.kt` draws the same picture with a `Canvas`. `NativeDemoBanner.kt`, `NativeDemoScreen.kt`, `NativeDemoConfirm.kt` and `NativeDemoConfirmActivity.kt` hold the views, the contract and the AndroidX activity of the confirm screen. `NativeDemoNotifier.kt` posts the notifications. `NativeDemoVideo.kt` and `NativeDemoTone.kt` feed the streams from threads of their own. The simulations of SDKs are `NativeDemoDevice.kt`, for the camera, the microphone, the location, sharing and other apps, `NativeDemoMap.kt`, the drawn map, and `NativeDemoStore.kt`, for the store, the ads and the sign-in. |
 | [`web/`](../../samples/tests/plugins/native-demo/web) | `native-demo.js`, the web module, `simulations.js`, the simulations of SDKs, `demo-shared.js`, what both share, and `screen.html`, the confirm page of its popup and redirect screens. |
-| [`engine/`](../../samples/tests/plugins/native-demo/engine) | `CMakeLists.txt` and the class `NativeDemoEngine`, the engine part with its entry `haylen_plugin_native_demo`, which registers the type `native-demo.Engine` as the engine starts it, with `NativeDemoServices`, the services of the contract that it reaches, and `NativeDemoDesktop`, its desktop half, which answers the methods and screens of the plugin on macOS, Windows and Linux where no native part in the language of the platform does, with the picture of `NativeDemoPicture`, the PNG encoder of `NativeDemoPng` and the threads that feed its streams. `NativeDemoScreen.cpp` and `NativeDemoScreen.mm` hold the windows of its confirm screen, `NativeDemoStore` holds the store, the ads and the sign-in, and `unavailable/` holds the half of the other systems, which adds nothing. |
+| [`engine/`](../../samples/tests/plugins/native-demo/engine) | `CMakeLists.txt` and the class `NativeDemoEngine`, the engine part with its entry `haylen_plugin_native_demo`, which registers the type `native-demo.Engine` as the engine starts it, with `NativeDemoServices`, the services of the contract that it reaches, and `NativeDemoDesktop`, its desktop half, which answers the methods and screens of the plugin on macOS, Windows and Linux where no native part in the language of the platform does, with the picture of `NativeDemoPicture`, the PNG encoder of `NativeDemoPng` and the threads that feed its streams. `NativeDemoScreen.cpp` and `NativeDemoScreen.mm` hold the windows of its confirm screen, `NativeDemoStore` holds the store, the ads and the sign-in, `NativeDemoViews` makes the native views, the `Loopback` and `Memory` classes add a transport and a matchmaker to the network, the `Ar` classes add a runtime of augmented reality, and `unavailable/` holds the half of the other systems, which adds nothing. |
 | [`engine/NativeDemoProcess.cpp`](../../samples/tests/plugins/native-demo/engine/NativeDemoProcess.cpp) | The process part, the plugin of the process scope that the `processEntry` `haylen_plugin_native_demo_process` of the `engine` part names in the library of the engine part. It starts once with the process and provides the service `native-demo.Engines`, which counts the engines that start in the process, and the engine part reports the number of its engine in the answer of `engineInfo`, which `PLG-035` shows. |
 | [`tests/`](../../samples/tests/plugins/native-demo/tests) | The tests of the process part, which [`haylen plugin test`](../reference/commands.md#plugin-test) builds against the desktop SDK of this machine and runs with the harness of the test kit. |
 | [`web/native-demo-editor.js`](../../samples/tests/plugins/native-demo/web/native-demo-editor.js) | The editor module of the `web.editorModule` contribution, which a web editor starts and the site of an app leaves out. It adds an inspector of the type `native-demo.Engine`, a panel of the tides of the content of the plugin and a command, as [extending the editor](../tools/build.md#extending-the-editor) describes. |
@@ -2331,9 +2338,9 @@ The module then sends `start`. Every native part answers it by ending what an ea
 
 ### Calls
 
-| Capability | Apple, Swift | Android, Kotlin | Web | Desktops, C |
+| Capability | Apple, Swift | Android, Kotlin | Web | Desktops, C++ |
 | --- | --- | --- | --- | --- |
-| An answer on the main thread, `echo` | `context.addHandler` with a handler of the Objective-C API, which takes any JSON value. | `context.addHandler`, whose handlers run on the main thread. | `context.register`. | A handler of `haylen.platform.BridgeHandlers` in the engine part, whose `call` runs on the frame thread. |
+| An answer on the main thread, `echo` | `context.addHandler` with a handler of the Objective-C API, which takes any JSON value. | `context.addHandler`, whose handlers run on the main thread. | `context.addHandler`. | A handler of `haylen.platform.BridgeHandlers` in the engine part, whose `call` runs on the frame thread. |
 | Work off the main thread, `compute` | `context.addHandler` with `Decodable` parameters and an `Encodable` result, awaiting a global dispatch queue. | `context.addHandler` with `HaylenHandlerOptions.BACKGROUND`. | An async handler that yields to the page between slices. | A thread of the engine part that calls `resolve` of `haylen.platform.NativeReplies`. |
 | A typed failure, `fail` | A thrown `HaylenFailure` with a code and data. | `reply.failure(message, code, data)`, or a thrown `HaylenFailure`. | A thrown error with `code` and `data`. | `resolve` with `ok` 0 and an object with `message`, `code` and `data`. |
 | Cancellation, `wait` | The task of the call is cancelled, which ends `Task.sleep`. | `reply.onCancel`. | The `abort` event of the `signal` of the call. | The `cancel` of the handler. |
@@ -2383,7 +2390,7 @@ The native screen is a `UIViewController` presented full screen on iOS, iPadOS, 
 
 The method `confirm` is the [screen](#plugin-screens) of the plugin. It asks a question with Confirm and Decline, and answers with `{confirmed, via, language}`.
 
-- **Web.** The web opens `web/screen.html` in a popup with `screen.popup`, and that page posts the answer to the app. It adds `redirect`, which leaves the page for the same confirm page and comes back with the answer and the token of the screen in the address. The module reads them through `context.restoredScreen` in `load`.
+- **Web.** The web opens `web/screen.html` in a popup with `screen.popup`, and that page posts the answer to the app. It adds `redirect`, which leaves the page for the same confirm page and comes back with the answer and the token of the screen in the address. The module reads them through `context.restoredScreen` in `start`.
 - **Desktops.** The desktops open a native window over the window of the app from `getWindow`: a sheet on macOS in `NativeDemoScreen.mm`, an owned window on Windows, and a transient X11 window on a connection of its own on Linux, in `NativeDemoScreen.cpp`. Their Close button and close box end the screen as `cancelled`.
 - **Apple platforms.** They show a UIKit controller of `NativeDemoConfirm.swift`, presented full screen, whose swipe and Menu button end the screen as `cancelled`, and an AppKit sheet on macOS. They add `swiftUI`, the same question in the SwiftUI view of `NativeDemoConfirmView.swift` through a hosting controller. It presents over the app on iOS, iPadOS and tvOS, and in a window of its own on Mac Catalyst and macOS. Its Close button ends the screen as `cancelled` with `fail`, which closes the window of Mac Catalyst too.
 - **Android.** Android registers the screen as the contract of `NativeDemoConfirm.kt`, which starts `NativeDemoConfirmActivity`, an `AppCompatActivity` of its own. Its Back button gives `null`, and so ends the screen as `cancelled`. A cancel of the app finishes the activity. When the process ended while it showed, its end reaches the next app as `screenRestored`.
@@ -2405,7 +2412,7 @@ A cancelled picker answers `nil`.
 
 The plugin asks the system for the camera, the microphone, the location and notifications right before a call needs them, through the API of each platform, as [permissions](#permissions) describes, so `startCamera` and `notify` fail with the code `denied` once the person refused. On Apple platforms the Swift code asks `AVCaptureDevice`, `CLLocationManager` and `UNUserNotificationCenter`, on Android the Lua module first opens a [screen](#android-screens) of the plugin whose contract is `RequestMultiplePermissions`, and on the web the APIs of the browser show their own prompts.
 
-- **Apple platforms.** The camera prompt shows the `NSCameraUsageDescription` that the `infoPlist` of `plugin.json` gives, and tvOS has no camera before tvOS 17. The call `notify(seconds)` schedules a local notification of the plugin. It shows while the app is in front too, since the plugin class answers `userNotificationCenter(_:willPresent:withCompletionHandler:)` for its own notifications. Its tap reaches `userNotificationCenter(_:didReceive:withCompletionHandler:)` of the plugin class, which makes itself the delegate of the notification center when it loads, while the app launches. That works also when the tap launches the closed app. The plugin sends the tap as `notificationOpened`, retained, so it waits for the listener of the test `PLG-025` of the sample.
+- **Apple platforms.** The camera prompt shows the `NSCameraUsageDescription` that an `apple.infoPlist` contribution of `plugin.json` gives, and the plugin leaves the camera out on tvOS. The call `notify(seconds)` schedules a local notification of the plugin. It shows while the app is in front too, since the plugin class answers `userNotificationCenter(_:willPresent:withCompletionHandler:)` for its own notifications. Its tap reaches `userNotificationCenter(_:didReceive:withCompletionHandler:)` of the plugin class, which makes itself the delegate of the notification center when it loads, while the app launches. That works also when the tap launches the closed app. The plugin sends the tap as `notificationOpened`, retained, so it waits for the listener of the test `PLG-025` of the sample.
 - **Android.** The manifest of the module declares `android.permission.CAMERA` and `android.permission.POST_NOTIFICATIONS`. A device without a camera or a microphone, such as a TV, fails `startCamera` with `unsupported` and the reason instead of a prompt. Before Android 13 notifications need no permission, so the plugin checks whether the person left them on. The method `notify` sets an alarm, which starts the process when it was closed. The receiver of the alarm, `NativeDemoNotifier`, posts the notification through `NotificationManagerCompat` on a channel of its own. The tap starts `HaylenLinkActivity`, and the plugin sends `notificationOpened` from `onActivityCreated` or `onNewIntent`.
 
 ### Requirements of the demo
@@ -2413,25 +2420,25 @@ The plugin asks the system for the camera, the microphone, the location and noti
 The call `requirementCheck` needs something that the plugin leaves out of its contributions on purpose, so it shows the [requirements](#requirements) of the projects.
 
 - **Android.** Its handler calls `context.requirements().require` with the permission `android.permission.READ_CONTACTS`, which the manifest of the module never declares. So the call fails with the code `unsupported`, and `data.missing` holds the permission, with `haylen.json` and the snippet that adds it to `platforms.android.manifest.permissions`.
-- **Apple platforms.** The Swift handler calls `try context.require(.usageDescription("NSContactsUsageDescription"))`, which the `infoPlist` of `plugin.json` never gives. So `data.missing` holds the usage description, with `haylen.json` and the snippet that adds it to the `infoPlist` of the section of the platform.
+- **Apple platforms.** The Swift handler calls `try context.require(.usageDescription("NSContactsUsageDescription"))`, which no contribution of `plugin.json` gives. So `data.missing` holds the usage description, with `haylen.json` and the snippet that adds it to the `infoPlist` of the section of the platform.
 - **Web.** The module calls `context.require({secureContext: true, api: 'navigator.contacts'})`. The Contact Picker API exists only in browsers of phones, so desktop browsers fail with the API in `data.missing`.
 
 The log tells once what is missing on every platform. An app whose project has the requirement, and a phone browser with the API, get `{met, language}` instead. The Requirements test of the sample shows the failure and every missing requirement with its file and snippet.
 
 ### Links and errors of the app
 
-The scheme of `urlScheme` opens the app. On Apple platforms `scene(_:openURLContexts:)` and `application(_:open:)` receive the links, including the one that launched the app. On Android the plugin declares the scheme on `HaylenLinkActivity` of `dev.haylen:haylen-links`. There `onActivityCreated` receives the intent that launched the activity, and `onNewIntent` the ones that reach it later. Each part sends `urlOpened` retained, so a link that launched the app waits for the first listener. The web stands in with the hash of the page address. The errors of the app reach the listeners of `appErrorRaised` and the handler of `registerErrorHandler`. They keep the message until the next app sends `start`.
+The scheme of `urlScheme` opens the app. On Apple platforms `scene(_:openURLContexts:)` and `application(_:open:)` receive the links, including the one that launched the app. On Android the `urlScheme` contribution of the plugin becomes an intent filter of `HaylenLinkActivity`. There `onActivityCreated` receives the intent that launched the activity, and `onNewIntent` the ones that reach it later. Each part sends `urlOpened` retained, so a link that launched the app waits for the first listener. The web stands in with the hash of the page address. The errors of the app reach the listeners of the event `appErrorRaised`, and the desktop half hears the event `AppErrorRaised` of `haylen.core.Events`. They keep the message until the next app sends `start`.
 
 ### Simulations of SDKs
 
 The plugin stands in for the SDKs that real plugins bring, with the APIs of each platform alone. So the test project shows every shape that such a plugin takes, without a third-party library, an account or the network. The [README of the plugin](../../samples/tests/plugins/native-demo/README.md#simulations-of-sdks) documents their Lua API, and the tests `PLG-016` to `PLG-021` use them.
 
-| Simulation | Apple, Swift | Android, Kotlin | Web | Desktops, C |
+| Simulation | Apple, Swift | Android, Kotlin | Web | Desktops, C++ |
 | --- | --- | --- | --- | --- |
 | Camera, `startCamera`, `takePhoto` and the video stream `camera` | An `AVCaptureSession`, whose `AVCaptureVideoDataOutput` pushes BGRA pixel buffers of 640 by 480 pixels, with the newest one encoded as a JPEG with ImageIO. tvOS has no camera for apps. | Camera2 with an `ImageReader`, whose YUV images become RGBA pixels pushed into the stream, after the permission `android.permission.CAMERA`. | `getUserMedia`, whose video element the module draws into a canvas that it pushes, and `toBlob` for the JPEG. | `unsupported`, since each desktop system captures video with an API of its own. |
 | Microphone, `startMicrophone`, the audio stream `microphone` and `microphoneLevel` | An `AVAudioEngine` tap that pushes floats from the audio thread. The audio session of iOS switches to record while it runs, and comes back afterwards. | An `AudioRecord` of floats, read on a thread of its own, after the permission `android.permission.RECORD_AUDIO`. | `getUserMedia`, with an audio worklet that posts its blocks to the module. | `unsupported`. |
 | Location, `location` | Core Location, with the permission while the app is in use. | `LocationManagerCompat.getCurrentLocation`, after the permission `android.permission.ACCESS_FINE_LOCATION`. | The Geolocation API. | `unsupported`. |
-| Map, `showMap` | An `MKMapView` in the overlay of the context. | `NativeDemoMap`, a view that draws the map, in the overlay. | A canvas that draws the map, in the overlay. | `unsupported`, since the desktops place no views of native libraries over the app. |
+| Map, `showMap` | An `MKMapView` in the overlay of the context. | `NativeDemoMap`, a view that draws the map, in the overlay. | A canvas that draws the map, in the overlay. | `unsupported`, since the desktops show the views of engine parts only inside the GUIs. |
 | Sharing and other apps, `share` and `openApp` | `UIActivityViewController` and `NSSharingServicePicker`, and the links of the settings, the map app and the mail app. | The share chooser and intents. | The Web Share API, and the links of the map app and the mail app. | The shell of the system for the settings, the map app of macOS and the mail app, and `unsupported` for `share`. |
 | Store, `products`, the screen `purchase`, `restorePurchases` and `purchaseUpdated` | An alert, or an `NSAlert` sheet, in `NativeDemoSheet.swift`, with the kept purchases in `UserDefaults`. | An `AlertDialog`, with the kept purchases in `SharedPreferences`. | A `<dialog>`, with the kept purchases in the local storage of the page. | The windows of `NativeDemoScreen`, with the kept purchases in memory for the life of the process. |
 | Ads, the screens `interstitial` and `rewarded`, and `adRewarded` | The native screen of the plugin in other colors, presented full screen or as a sheet on macOS, and an alert for the reward. | The full screen `Dialog` of the plugin, and an `AlertDialog`. | `<dialog>` elements. | The windows of `NativeDemoScreen`. |
@@ -2443,7 +2450,7 @@ Every part checks its requirements before it calls the system. That is the usage
 
 A plugin of a real SDK, such as a store, an ad network, a sign-in service or a map, takes the same shape as these simulations, with the SDK in place of the platform APIs:
 
-- **Calls** answer with data that needs no interface, such as `products`, `restorePurchases`, `currentUser` and `signOut`. A call that waits on the network or on the SDK registers an asynchronous handler, which the bridge times out and cancels. It fails with a typed code, such as `permissionDenied`, `cancelled` or `unsupported`.
+- **Calls** answer with data that needs no interface, such as `products`, `restorePurchases`, `currentUser` and `signOut`. A call that waits on the network or on the SDK registers an asynchronous handler, which the bridge times out and cancels. It fails with a typed code, such as `denied`, `cancelled` or `unsupported`.
 - **Screens.** A flow that takes over the app until it ends, such as a purchase, a full-screen ad or a sign-in, is a [screen](#plugin-screens) of the plugin, opened with `handle:openScreen`. The engine covers the app while it shows, and the app gives it up with a cancel. Its end reaches the next app as `screenRestored` when the process ended while it showed.
 - **Events.** Updates that the SDK sends on its own, such as a purchase that completes later, a reward or an account that signs out on another device, are events. They are retained when they may arrive before the app listens.
 - **Views.** A view of the SDK that shows next to the app, such as a banner ad or a map, is an item of the overlay of the context. It sits in the safe area, with `reserve` when the app moves out of its way.
