@@ -9,6 +9,7 @@
 
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/NamedStack.hpp"
 #include "haylen/text/Font.hpp"
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/text/FontFormats.hpp"
@@ -86,29 +87,7 @@ class FontLibrary final {
     [[nodiscard]] std::uint64_t getRevision();
 
   private:
-    // A family that answers its name while its owner lives and its connection is neither disconnected nor blocked, and every change of that counts a revision of its library.
-    struct Entry final : core::Connection::Link {
-        FontLibrary* library = nullptr;
-        std::string name;
-        std::shared_ptr<FontFamily> family;
-        core::Lifetime owner;
-        bool connected = true;
-        bool blocked = false;
-
-        void disconnect() override;
-        [[nodiscard]] bool isConnected() const noexcept override {
-            return connected && !owner.isEnded();
-        }
-        void setBlocked(bool value) override;
-        [[nodiscard]] bool isBlocked() const noexcept override {
-            return blocked;
-        }
-    };
-
     [[nodiscard]] static std::shared_ptr<Font> getRegular(const std::shared_ptr<FontFamily>& family);
-
-    // Lets the families whose owners ended go, which counts a revision.
-    void removeEnded();
 
     // Returns the default family of the engine, made again once another family answers `monospace`.
     [[nodiscard]] std::shared_ptr<FontFamily> findBuiltInDefault();
@@ -124,8 +103,10 @@ class FontLibrary final {
     std::shared_ptr<FontFamily> monospaceFamily;
     std::shared_ptr<FontFamily> engineFamily;
     std::shared_ptr<FontFamily> engineMonospaceFamily;
-    std::vector<std::shared_ptr<Entry>> entries;
-    std::uint64_t revision = 0;
+    core::NamedStack<std::shared_ptr<FontFamily>> families;
+
+    // Counts the changes of the fonts of the engine, which the revision of the library adds to those of the families.
+    std::uint64_t builtInRevision = 0;
 };
 
 } // namespace haylen::text

@@ -67,6 +67,7 @@ void RichText::setMarkup(std::string value) {
     RichTextDocument parsed = parse(value);
     std::vector<Effect::Function> functions;
     std::vector<Effect::Parameters> attributes;
+    const std::uint64_t revision = registry->getEffectRevision();
     for (const RichTextDocument::Effect& effect : parsed.effects) {
         const Effect::Function* found = registry->findEffect(effect.name);
         if (found == nullptr) {
@@ -80,6 +81,7 @@ void RichText::setMarkup(std::string value) {
     source = std::move(value);
     document = std::move(parsed);
     effects = std::move(functions);
+    effectRevision = revision;
     parameters = std::move(attributes);
     effectStarts.clear();
     layouts.clear();
@@ -300,6 +302,21 @@ std::optional<std::string> RichText::getHintAt(math::Vec2 point) {
     return std::nullopt;
 }
 
+bool RichText::followEffects() {
+    const std::uint64_t revision = document.effects.empty() ? effectRevision : registry->getEffectRevision();
+    if (revision == effectRevision) {
+        return false;
+    }
+
+    effectRevision = revision;
+    for (std::size_t index = 0; index < effects.size(); ++index) {
+        const Effect::Function* found = registry->findEffect(document.effects[index].name);
+        effects[index] = found != nullptr ? *found : Effect::Function();
+    }
+
+    return true;
+}
+
 // Effects see every glyph of their tag, counted from the first character inside the tag, even one that draws nothing, such as a space or an image. Each effect runs once over the glyphs of its tag, from the outermost tag in, so an inner effect sees what the outer one changed.
 void RichText::applyEffects(Layout& moved) {
     if (effectStarts.size() != effects.size()) {
@@ -324,6 +341,10 @@ void RichText::applyEffects(Layout& moved) {
     for (std::size_t effect = 0; effect < effects.size(); ++effect) {
         gatherRun(moved, effect);
         if (runGlyphs.empty()) {
+            continue;
+        }
+
+        if (!effects[effect]) {
             continue;
         }
 
@@ -398,6 +419,10 @@ const Layout& RichText::getFrame() {
     const bool revealing = visible < current.layout.characters.size();
     if (effects.empty() && !revealing) {
         return current.layout;
+    }
+
+    if (followEffects()) {
+        frameDirty = true;
     }
 
     if (!frameDirty && framedGeneration == current.generation) {

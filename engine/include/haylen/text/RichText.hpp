@@ -116,6 +116,9 @@ class RichText final {
     [[nodiscard]] std::uint64_t getIconRevision() const;
     [[nodiscard]] const std::vector<float>& getRevealTimes();
     [[nodiscard]] std::size_t countRevealed(float clock);
+
+    // Takes the effects that the names of the markup answer with now, and returns whether the effects of the registry changed since the last call.
+    bool followEffects();
     void applyEffects(Layout& moved);
     void gatherRun(const Layout& moved, std::size_t effect);
 
@@ -123,7 +126,10 @@ class RichText final {
     RichTextDocument document;
     RichTextOptions options;
     std::shared_ptr<RichTextRegistry> registry;
+
+    // The effect of each tag, which is empty while none answers its name.
     std::vector<Effect::Function> effects;
+    std::uint64_t effectRevision = 0;
     std::vector<Effect::Parameters> parameters;
     std::list<CachedLayout> layouts;
     std::vector<float> revealTimes;

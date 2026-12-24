@@ -377,8 +377,15 @@ TEST_F(RichTextLayoutTest, RunsEffectsDeterministically) {
     const core::Connection again = registry()->addEffect("hide", [](const Effect::Run&, const Effect::Parameters&) {});
     EXPECT_NE(registry()->findEffect("hide"), nullptr);
     EXPECT_NE(registry()->findEffect("blank"), nullptr);
+
+    // The effect added last under a name answers, also for text that took the one before, which answers again once the last one leaves.
+    core::Connection covering = registry()->addEffect("blank", [](const Effect::Run&, const Effect::Parameters&) {});
+    EXPECT_TRUE(glyphOf(hidden.getFrame(), U'c').visible);
+    covering.disconnect();
+    EXPECT_FALSE(glyphOf(hidden.getFrame(), U'c').visible);
     unowned.disconnect();
     EXPECT_EQ(registry()->findEffect("blank"), nullptr);
+    EXPECT_TRUE(glyphOf(hidden.getFrame(), U'c').visible);
 }
 
 // An effect runs once for each tag and frame over every glyph of the tag, and a frame of effects allocates nothing once the text has drawn.
