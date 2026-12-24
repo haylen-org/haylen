@@ -78,10 +78,13 @@ function Urls:showLinks()
         self.results:set('opened', 'waiting', 'A link opens the app', 'No link has opened the app yet.')
         return
     end
-    local opened = #received == 1 and 'A link opened the app' or string.format('%d links opened the app', #received)
-    self.results:set('opened', 'pass', 'A link opens the app', opened .. ', which the engine published as "linkOpened" and the native part sent as "urlOpened".')
+    local arrivals = {}
+    for _, entry in ipairs(received) do
+        arrivals[entry.source] = (arrivals[entry.source] or 0) + 1
+    end
+    self.results:set('opened', 'pass', 'A link opens the app', string.format('The engine published %d as "linkOpened" and the native part sent %d as "urlOpened". A link that launches the app may arrive before this test listens to the engine.', arrivals['the engine'] or 0, arrivals['the native part'] or 0))
     for index, entry in ipairs(received) do
-        self.results:set(index, 'info', string.format('Link %d', index), string.format('The link "%s" came from %s at frame %d.', entry.url, entry.source, entry.frame))
+        self.results:set(index, 'info', string.format('Arrival %d', index), string.format('The link "%s" came from %s at frame %d.', entry.url, entry.source, entry.frame))
     end
 end
 
