@@ -102,7 +102,7 @@ function ScreenReader:update(dt)
     local lines = {}
     for index = 1, math.min(#elements, ScreenReader.shown) do
         local element = elements[index]
-        lines[index] = element.role .. element.label .. describe(element)
+        lines[index] = element.role .. element.label .. ScreenReader.describe(element)
     end
     local listed = table.concat(lines, '|')
     if listed ~= self.listed then

@@ -9,7 +9,7 @@ local LiveText = haylen.class('LiveText', Test)
 
 LiveText.code = [[
 ui.textField{id = 'note', value = 'Meet at the old pier'}
-ui.label{id = 'status', text = 'Saved', accessibilityLive = 'polite'}
+ui.label{id = 'saved', text = 'Saved', accessibilityLive = 'polite'}
 ui.alert{id = 'warning', title = 'Low battery'}  -- Alerts are assertive.
 accessibility.perform(field.id, 'setSelection', {selectionStart = 8, selectionEnd = 11})
 accessibility.perform(field.id, 'replaceText', {selectionStart = 8, selectionEnd = 11, text = 'a'})]]
@@ -40,7 +40,7 @@ function LiveText:enter()
             ui.card{gap = 16,
                 ui.pageHeader{title = 'Note', caption = 'Text that a screen reader moves through'},
                 ui.textField{id = 'note', value = LiveText.text, placeholder = 'Note'},
-                ui.label{id = 'status', text = 'Not saved yet', accessibilityLive = 'polite'},
+                ui.label{id = 'saved', text = 'Not saved yet', accessibilityLive = 'polite'},
                 ui.alert{id = 'warning', tone = 'warning', title = 'The battery is fine'},
             },
         },
@@ -68,7 +68,7 @@ end
 
 function LiveText:save()
     self.saves = self.saves + 1
-    self:set('status', {text = string.format('Saved %d %s', self.saves, self.saves == 1 and 'time' or 'times')})
+    self:set('saved', {text = string.format('Saved %d %s', self.saves, self.saves == 1 and 'time' or 'times')})
 end
 
 function LiveText:warn()
