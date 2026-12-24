@@ -1917,6 +1917,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/DepthOfField3D.cpp
     src/3d/graphics/Degradations3D.cpp
     src/3d/graphics/DepthPyramid3D.cpp
+    src/3d/graphics/DetailLevels3D.cpp
     src/3d/graphics/DeviceSupport3D.cpp
     src/3d/graphics/DrawBinder3D.cpp
     src/3d/graphics/DrawItem3D.cpp
