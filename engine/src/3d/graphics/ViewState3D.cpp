@@ -267,6 +267,15 @@ bool ViewState3D::keepsPicture(const ViewState3D& view) noexcept {
     return view.capture != 0 || view.prepares || view.skyFace || view.probeFace || view.cells;
 }
 
+// Each tile of a capture and each frame of it draws a picture of its own, so a capture keeps none.
+bool ViewState3D::keepsColors(const ViewState3D& view) noexcept {
+    return view.camera.clear == Camera3D::Clear::None && view.pictured && view.capture == 0;
+}
+
+bool ViewState3D::keepsDepth(const ViewState3D& view) noexcept {
+    return keepsColors(view) && view.storedDepth;
+}
+
 bool ViewState3D::showsClouds(const ViewState3D& view) noexcept {
     return view.sky && CloudLayers3D::isVisible(getEnvironment(view)->getOptions());
 }
