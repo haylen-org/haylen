@@ -314,7 +314,6 @@ TEST_F(Group2DTest, BlursAGroupAndCastsItsShadowUnderIt) {
     EXPECT_GT(both.drawCalls, blurred.drawCalls + 1U);
 }
 
-// A progressive blur of a group blurs what the group drew through an image of its own, over the box of its draws or over the area of its map, and the shadow of the group blurs apart from it.
 // A panel that grows from nothing holds groups whose blurs span no pixel in its first frame.
 TEST_F(Group2DTest, DrawsABlurredGroupUnderATransformOfNoSize) {
     const Filter2D filter = makeFilter({{.kind = Filter2D::Kind::Blur, .amount = 6.0F}, makeShadow({4.0F, 6.0F}, 10.0F)});
@@ -333,6 +332,7 @@ TEST_F(Group2DTest, DrawsABlurredGroupUnderATransformOfNoSize) {
     EXPECT_EQ(stats.sprites, 0U);
 }
 
+// A progressive blur of a group blurs what the group drew through an image of its own, over the box of its draws or over the area of its map, and the shadow of the group blurs apart from it.
 TEST_F(Group2DTest, BlursAGroupProgressively) {
     BlurMap2D map;
     map.setStops(std::array{BlurMap2D::Stop{0.0F, 0.0F}, BlurMap2D::Stop{1.0F, 12.0F}});
