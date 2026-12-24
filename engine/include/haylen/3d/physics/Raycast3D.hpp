@@ -14,7 +14,7 @@ namespace haylen::physics3d {
 
 class World;
 
-// A ray that its world casts after every step, in C++, and whose closest hit stays until the next step, such as the check of a character for the ground under its feet or the sight of a turret, so the app reads a hit without casting it. A ray that moves with a body has its origin and direction in the space of that body and never hits it. The ray acts every step of its world until it is destroyed, so it must go before its world. A body to ignore that the world destroys leaves the list by itself.
+// A ray that its world casts after every step, in C++, and whose closest hit stays until the next step, such as the check of a character for the ground under its feet or the sight of a turret, so the app reads a hit without casting it. A ray that moves with a body has its origin and direction in the space of that body and never hits it. The ray acts every step of its world until it is destroyed, so it must go before its world. A cast whose body ended hits nothing in the steps after it. A body to ignore that the world destroys leaves the list by itself.
 class Raycast3D final {
   public:
     // The direction is scaled to a length of one, and a length of `math::Ray3D::length` without end reaches as far as the bodies of the world.
@@ -69,6 +69,7 @@ class Raycast3D final {
   private:
     static void checkDirection(math::Vec3 value);
     static void checkLength(float value);
+    void step();
     void shift(math::Vec3 offset);
 
     World& world;

@@ -21,7 +21,7 @@ Raycast3D::Raycast3D(World& owner, Options settings) : world(owner), options(std
     options.direction = options.direction.getNormalized();
     CastBodies3D::check(world, "ray cast", options.body, options.ignore);
     CastBodies3D::collect(options.body, options.ignore, skipped);
-    hook = world.addStepHook(World::StepPhase::After, [this](float) { update(); });
+    hook = world.addStepHook(World::StepPhase::After, [this](float) { step(); });
     originHook = world.addOriginHook([this](math::Vec3 offset) { shift(offset); });
 }
 
@@ -74,6 +74,16 @@ void Raycast3D::update() {
     const math::Ray3D ray = getRay();
     CastBodies3D::dropGone(options.ignore, skipped);
     hit = world.raycast(ray, {.mask = options.mask, .sensors = options.sensors, .ignore = skipped});
+}
+
+// The body may end in another hook of the step, such as a crate that shatters, and the cast then hits nothing until the app destroys it.
+void Raycast3D::step() {
+    if (options.body && !options.body->isValid()) {
+        hit.reset();
+        return;
+    }
+
+    update();
 }
 
 void Raycast3D::setEnabled(bool value) {

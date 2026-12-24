@@ -388,8 +388,15 @@ TEST_F(PhysicsQuery3DTest, KeepsTheHitOfARayCastAfterEveryStepAndMovesItWithItsB
     EXPECT_FALSE(feet.getHit());
 
     EXPECT_EQ(refusal<std::invalid_argument>([&] { feet.setDirection({}); }), "The direction of a ray cast must be a vector of finite numbers that is not zero.");
+
+    // The body may end inside a step, such as a crate that shatters, so the steps go on and only the app that casts again hears of it.
+    feet.setLength(10.0F);
+    world.step(kStep);
+    ASSERT_TRUE(feet.getHit());
     walker.destroy();
-    EXPECT_EQ(refusal<std::logic_error>([&] { world.step(kStep); }), "The body that a ray cast moves with was destroyed. Destroy the ray cast with its body.");
+    world.step(kStep);
+    EXPECT_FALSE(feet.getHit());
+    EXPECT_EQ(refusal<std::logic_error>([&] { feet.update(); }), "The body that a ray cast moves with was destroyed. Destroy the ray cast with its body.");
 }
 
 TEST_F(PhysicsQuery3DTest, KeepsTheHitOfAShapeCastAfterEveryStep) {

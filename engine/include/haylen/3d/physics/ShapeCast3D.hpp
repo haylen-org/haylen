@@ -16,7 +16,7 @@ namespace haylen::physics3d {
 
 class World;
 
-// A solid shape that its world moves by its motion after every step, in C++, and whose closest hit stays until the next step, such as the feet of a character that look for ground wider than a ray, or the reach of a sword. A shape that overlaps a body where it starts hits it at the fraction 0. A cast that moves with a body has its position, rotation and motion in the space of that body and never hits it. The cast acts every step of its world until it is destroyed, so it must go before its world. A body to ignore that the world destroys leaves the list by itself.
+// A solid shape that its world moves by its motion after every step, in C++, and whose closest hit stays until the next step, such as the feet of a character that look for ground wider than a ray, or the reach of a sword. A shape that overlaps a body where it starts hits it at the fraction 0. A cast that moves with a body has its position, rotation and motion in the space of that body and never hits it. The cast acts every step of its world until it is destroyed, so it must go before its world. A cast whose body ended hits nothing in the steps after it. A body to ignore that the world destroys leaves the list by itself.
 class ShapeCast3D final {
   public:
     struct Options {
@@ -68,6 +68,7 @@ class ShapeCast3D final {
 
   private:
     void checkShape(const std::shared_ptr<const CollisionShape3D>& value) const;
+    void step();
     void shift(math::Vec3 offset);
 
     World& world;

@@ -20,7 +20,7 @@ ShapeCast3D::ShapeCast3D(World& owner, Options settings) : world(owner), options
     options.rotation = options.rotation.getNormalized();
     CastBodies3D::check(world, "shape cast", options.body, options.ignore);
     CastBodies3D::collect(options.body, options.ignore, skipped);
-    hook = world.addStepHook(World::StepPhase::After, [this](float) { update(); });
+    hook = world.addStepHook(World::StepPhase::After, [this](float) { step(); });
     originHook = world.addOriginHook([this](math::Vec3 offset) { shift(offset); });
 }
 
@@ -67,6 +67,16 @@ void ShapeCast3D::update() {
 
     CastBodies3D::dropGone(options.ignore, skipped);
     hit = world.castShape(*options.shape, start, motion, {.mask = options.mask, .sensors = options.sensors, .ignore = skipped});
+}
+
+// The body may end in another hook of the step, such as a crate that shatters, and the cast then hits nothing until the app destroys it.
+void ShapeCast3D::step() {
+    if (options.body && !options.body->isValid()) {
+        hit.reset();
+        return;
+    }
+
+    update();
 }
 
 void ShapeCast3D::setEnabled(bool value) {
