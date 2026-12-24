@@ -281,14 +281,16 @@ local json = require('json')
 local players, player = {1, 2, 3}, 2
 local session = net.newWebRtcSession({iceServers = {{urls = {'stun:stun.example.com'}}}})
 local peer = session:addPeer('member', player)
-for _, other in ipairs(players) do
-    if other > player then
-        session:connect(other)
-    end
-end
 
--- The same server carries the signals between the players.
+-- The same server carries the signals between the players, so the session connects once the socket is open.
 local socket = net.connectWebSocket('wss://play.example.com/signals')
+socket:on('connected', function()
+    for _, other in ipairs(players) do
+        if other > player then
+            session:connect(other)
+        end
+    end
+end)
 socket:on('message', function(text)
     local message = json.decode(text)
     session:signal(message.from, message.signal)
