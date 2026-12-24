@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <limits>
 #include <numbers>
 #include <optional>
 #include <stdexcept>
@@ -628,7 +629,8 @@ class Skeleton2D::Reader final {
             last = std::max(last, event.time);
         }
 
-        clip.duration = entry.readFloat("duration", last);
+        const std::optional<core::JsonReader> duration = entry.find("duration");
+        clip.duration = duration ? duration->readFloat(0.0F, std::numeric_limits<float>::max()) : last;
         return clip;
     }
 

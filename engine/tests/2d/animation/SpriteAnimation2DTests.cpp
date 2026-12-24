@@ -252,6 +252,12 @@ TEST_F(SpriteAnimator2DTest, QueuesAFinishedOneShotAnimationAgainFromItsStart) {
     EXPECT_EQ(animator.getFrame(), 0U);
     animator.update(1.0F);
     EXPECT_EQ(finished, 2);
+
+    // An animation moved back from its end ends again.
+    animator.seek(0.0F);
+    animator.play("attack");
+    animator.update(1.0F);
+    EXPECT_EQ(finished, 3);
 }
 
 } // namespace haylen::animation2d

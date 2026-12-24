@@ -1,9 +1,11 @@
 #include "haylen/2d/animation/SpriteAtlas.hpp"
 
 #include <algorithm>
+#include <charconv>
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <system_error>
 #include <utility>
 
 #include "haylen/core/JsonNumber.hpp"
@@ -102,8 +104,14 @@ SpriteAtlas::Direction SpriteAtlas::readTagDirection(const Document& tag) {
 }
 
 animation::Loop SpriteAtlas::readTagLoop(const Document& tag, Direction direction) {
-    // The repeat count is stored as text, and an absent or zero count means forever.
-    const int repeats = tag.contains("repeat") ? std::stoi(tag.at("repeat").get<std::string>()) : 0;
+    // The repeat count is stored as text, and an absent, empty or zero count means forever.
+    const std::string text = tag.value("repeat", std::string());
+    unsigned int repeats = 0;
+    const auto [end, failure] = std::from_chars(text.data(), text.data() + text.size(), repeats);
+    if (!text.empty() && (failure != std::errc{} || end != text.data() + text.size())) {
+        throw std::invalid_argument("The frame tag \"" + tag.at("name").get<std::string>() + "\" repeats \"" + text + "\" times, which is no count. Leave its repeat count empty to loop forever or set it to 1 to play once.");
+    }
+
     if (repeats > 1) {
         throw std::invalid_argument("The frame tag \"" + tag.at("name").get<std::string>() + "\" repeats more than once, which atlases do not support. Leave its repeat count empty to loop forever or set it to 1 to play once.");
     }
@@ -184,7 +192,10 @@ SpriteAtlas SpriteAtlas::parse(const Document& document, graphics::Texture image
     } else {
         for (const Document& entry : frameList) {
             const std::string name = entry.at("filename").get<std::string>();
-            atlas.frames.emplace(name, readFrame(entry));
+            if (!atlas.frames.emplace(name, readFrame(entry)).second) {
+                throw std::invalid_argument("The atlas has the frame \"" + name + "\" twice.");
+            }
+
             atlas.frameOrder.push_back(name);
         }
     }
@@ -205,7 +216,12 @@ SpriteAtlas SpriteAtlas::parse(const Document& document, graphics::Texture image
 
         // The bounds of a slice key are relative to the untrimmed canvas of the frame the key names, whose trimmed pixels sit somewhere in the packed texture.
         const std::string name = slice.at("name").get<std::string>();
-        const SpriteFrame& frame = atlas.frames.at(atlas.frameOrder.at(key.value("frame", std::size_t{0})));
+        const auto place = key.value("frame", std::size_t{0});
+        if (place >= atlas.frameOrder.size()) {
+            throw std::out_of_range("The slice \"" + name + "\" has a key for a frame that does not exist.");
+        }
+
+        const SpriteFrame& frame = atlas.frames.at(atlas.frameOrder[place]);
         const math::Rect2D bounds = readRect(key.at("bounds"));
         const math::Rect2D center = readRect(key.at("center"));
 

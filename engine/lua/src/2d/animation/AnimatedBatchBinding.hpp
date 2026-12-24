@@ -3,12 +3,16 @@
 #include <array>
 #include <cstddef>
 #include <memory>
+#include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 
 #include "haylen/2d/graphics/AnimatedBatch2D.hpp"
+#include "haylen/2d/graphics/PartColors.hpp"
 #include "haylen/animation/StateGraphPlayer.hpp"
 #include "haylen/lua/Type.hpp"
+#include "haylen/math/Vec2.hpp"
 #include "runtime/Owners.hpp"
 
 struct lua_State;
@@ -42,8 +46,17 @@ class AnimatedBatchBinding final {
     [[nodiscard]] static haylen::graphics2d::AnimatedBatch2D& check(lua_State* L);
     [[nodiscard]] static std::size_t checkIndex(lua_State* L, int index, const haylen::graphics2d::AnimatedBatch2D& batch);
 
-    // Applies the animation keys of a sprite table to the sprite at the index.
-    static void readAnimationFields(lua_State* L, int table, haylen::graphics2d::AnimatedBatch2D& batch, std::size_t index);
+    // What the animation keys of a sprite table give a sprite.
+    struct Animation {
+        std::string name{};
+        float speed = 1.0F;
+        haylen::math::Vec2 scale{1.0F, 1.0F};
+        std::optional<haylen::graphics2d::PartColors> partColors{};
+    };
+
+    // Reads the animation keys that a sprite table holds and leaves the others as they are.
+    static void readAnimation(lua_State* L, int table, Animation& animation);
+    static void applyAnimation(haylen::graphics2d::AnimatedBatch2D& batch, std::size_t index, const Animation& animation);
     template <typename Advance> static void advance(lua_State* L, Advance&& body);
     static void notifyEnded(const lua::Owners::Function& function, lua_State* main, std::span<const std::size_t> ended);
     static void callEnded(const lua::Owners::Function& function, lua_State* state, std::span<const std::size_t> ended, bool reported);

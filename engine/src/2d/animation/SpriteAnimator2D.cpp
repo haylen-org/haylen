@@ -76,6 +76,7 @@ void SpriteAnimator2D::seek(float value) {
 
     time = value;
     frame = getAnimation(current).frameAt(time);
+    completeReported = completeReported && isFinished();
 }
 
 void SpriteAnimator2D::stop() noexcept {

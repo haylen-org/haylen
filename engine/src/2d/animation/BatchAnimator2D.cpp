@@ -27,8 +27,7 @@ void BatchAnimator2D::addAnimation(std::string name, SpriteAnimation2D animation
         animations[slot] = std::move(animation);
         for (std::size_t index = 0; index < states.size(); ++index) {
             if (states[index].animation == slot) {
-                states[index].frame = static_cast<std::uint32_t>(animations[slot].frameAt(states[index].time));
-                reportFrame(index);
+                showTime(index);
             }
         }
 
@@ -117,9 +116,15 @@ const SpriteFrame& BatchAnimator2D::getShownFrame(std::size_t index) const {
 
 void BatchAnimator2D::seek(std::size_t index, float value) {
     check(index);
+    states[index].time = value;
+    showTime(index);
+}
+
+void BatchAnimator2D::showTime(std::size_t index) {
     State& state = states[index];
-    state.time = value;
-    state.frame = static_cast<std::uint32_t>(animations[state.animation].frameAt(value));
+    const SpriteAnimation2D& animation = animations[state.animation];
+    state.frame = static_cast<std::uint32_t>(animation.frameAt(state.time));
+    state.ended = state.ended && animation.loop == animation::Loop::Once && state.time >= animation.getDuration();
     reportFrame(index);
 }
 

@@ -34,6 +34,9 @@ TEST(AnimatedBatch2DTest, PlaysCrowdsFromLua) {
     EXPECT_EQ(fixture.lua("local ok, message = pcall(crowd.on, crowd, 'loop', function() end) return message:match('The .*')"), "The animated batch has no event \"loop\". Its only event is \"complete\".");
     EXPECT_EQ(fixture.lua("crowd:seek(3, 0.35) local sprite = crowd:get(3) return crowd:frame(3) .. ' ' .. string.format('%.2f', sprite.time) .. ' ' .. sprite.source.x"), "4 0.35 48.0");
     EXPECT_EQ(fixture.lua("crowd:addAnimation('idle', animation2d.fromGrid(assets.texture('units.png'), {frameWidth = 16, frameHeight = 16, cells = {2, 2}})) crowd:play(2, 'idle') return #crowd:animationNames() .. ' ' .. crowd:get(2).source.x"), "3 16.0");
+
+    // A table that fails adds no sprite and changes none.
+    EXPECT_EQ(fixture.lua("return tostring(pcall(crowd.add, crowd, {animation = 'walk', speed = 'fast'})) .. ' ' .. tostring(pcall(crowd.set, crowd, 3, {x = 5, animation = 'fly'})) .. ' ' .. crowd:size() .. ' ' .. crowd:get(3).x"), "false false 20 60.0");
     EXPECT_NE(fixture.lua("crowd:seek(99, 0)").find("sprite index out of range"), std::string::npos);
 }
 

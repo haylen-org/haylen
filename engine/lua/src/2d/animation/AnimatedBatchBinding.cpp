@@ -51,44 +51,45 @@ int AnimatedBatchBinding::create(lua_State* L) {
     return 1;
 }
 
-void AnimatedBatchBinding::readAnimationFields(lua_State* L, int table, haylen::graphics2d::AnimatedBatch2D& batch, std::size_t index) {
-    if (lua_getfield(L, table, "animation") != LUA_TNIL) {
-        batch.getAnimator().play(index, lua::Stack::read<std::string_view>(L, -1));
-    }
-
-    lua_pop(L, 1);
+void AnimatedBatchBinding::readAnimation(lua_State* L, int table, Animation& animation) {
     const lua::Options fields = lua::Options::unchecked(L, table);
-    float speed = batch.getAnimator().getSpeed(index);
-    fields.read("speed", speed);
-    batch.getAnimator().setSpeed(index, speed);
-    haylen::math::Vec2 scale = batch.getScale(index);
-    fields.read("scaleX", scale.x);
-    fields.read("scaleY", scale.y);
-    batch.setScale(index, scale);
+    fields.read("animation", animation.name);
+    fields.read("speed", animation.speed);
+    fields.read("scaleX", animation.scale.x);
+    fields.read("scaleY", animation.scale.y);
     if (lua_getfield(L, table, "partColors") != LUA_TNIL) {
-        batch.setPartColors(index, lua::Stack::read<haylen::graphics2d::PartColors>(L, -1));
+        animation.partColors = lua::Stack::read<haylen::graphics2d::PartColors>(L, -1);
     }
 
     lua_pop(L, 1);
 }
 
-// A sprite starts with the animation its table names, or with the first animation of the batch by name.
+void AnimatedBatchBinding::applyAnimation(haylen::graphics2d::AnimatedBatch2D& batch, std::size_t index, const Animation& animation) {
+    batch.getAnimator().play(index, animation.name);
+    batch.getAnimator().setSpeed(index, animation.speed);
+    batch.setScale(index, animation.scale);
+    if (animation.partColors) {
+        batch.setPartColors(index, *animation.partColors);
+    }
+}
+
+// A sprite starts with the animation its table names, or with the first animation of the batch by name. The whole table is read first, so a table that fails adds no sprite.
 int AnimatedBatchBinding::add(lua_State* L) {
     haylen::graphics2d::AnimatedBatch2D& batch = check(L);
     const haylen::graphics2d::SpriteInstance sprite = lua::TypeConverter2D::readSpriteInstance(L, 2, batch.getTexture(), {}, {kAnimationFields});
-    std::string animation;
-    lua::Options::unchecked(L, 2).read("animation", animation);
-    if (animation.empty()) {
+    Animation animation;
+    readAnimation(L, 2, animation);
+    if (animation.name.empty()) {
         const std::vector<std::string> names = batch.getAnimator().getAnimationNames();
         if (names.empty()) {
             throw std::runtime_error("The animated batch has no animation to play.");
         }
 
-        animation = names.front();
+        animation.name = names.front();
     }
 
-    const std::size_t index = batch.add(sprite, animation);
-    readAnimationFields(L, 2, batch, index);
+    const std::size_t index = batch.add(sprite, animation.name);
+    applyAnimation(batch, index, animation);
     lua::Stack::push(L, index + 1);
     return 1;
 }
@@ -96,8 +97,12 @@ int AnimatedBatchBinding::add(lua_State* L) {
 int AnimatedBatchBinding::set(lua_State* L) {
     haylen::graphics2d::AnimatedBatch2D& batch = check(L);
     const std::size_t index = checkIndex(L, 2, batch);
-    batch.set(index, lua::TypeConverter2D::readSpriteInstance(L, 3, batch.getTexture(), batch.get(index), {kAnimationFields}));
-    readAnimationFields(L, 3, batch, index);
+    const haylen::graphics2d::SpriteInstance sprite = lua::TypeConverter2D::readSpriteInstance(L, 3, batch.getTexture(), batch.get(index), {kAnimationFields});
+    const haylen::animation2d::BatchAnimator2D& animator = batch.getAnimator();
+    Animation animation{.name = animator.getAnimation(index), .speed = animator.getSpeed(index), .scale = batch.getScale(index)};
+    readAnimation(L, 3, animation);
+    applyAnimation(batch, index, animation);
+    batch.set(index, sprite);
     return 0;
 }
 
