@@ -138,6 +138,16 @@ void ScreenShadows3D::copyDepth(graphics::Device& device, graphics::FrameCompose
     composer.endPass();
 }
 
+// A step of a depth image of 24 bits covers the square of the distance over the near plane in a perspective, and the same length everywhere in an orthographic view, whose points all have the fourth number 1.
+std::array<float, 2> ScreenShadows3D::getInset(const DepthSteps& steps) noexcept {
+    constexpr float kPixelShare = 0.25F;
+    constexpr float kSteps = 4.0F / 16777216.0F;
+    const float pixel = 2.0F / (std::abs(steps.projection.values[5]) * static_cast<float>(steps.height));
+    const bool perspective = steps.projection.values[15] == 0.0F;
+    const float coarse = perspective ? 1.0F / steps.nearPlane : steps.farPlane - steps.nearPlane;
+    return {pixel * kPixelShare, steps.fine ? 0.0F : coarse * kSteps};
+}
+
 gpu::Device::DepthStencilAttachment ScreenShadows3D::getMarkAttachment() const noexcept {
     return {.image = image.get(), .depthLoad = gpu::Device::Load::Keep, .depthStore = gpu::Device::Store::Store, .stencilLoad = gpu::Device::Load::Clear, .stencilStore = gpu::Device::Store::Store, .clearStencil = 0};
 }

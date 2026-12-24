@@ -2978,6 +2978,97 @@ TEST_P(GpuRenderer3DTest, CastsHardShadowsThroughStencilVolumesAndOntoAPlane) {
     }
 }
 
+// The volume of a body starts at the very surface that the light shines on, and that surface keeps its whole light: a ball and a turned box alone in the light look the same with their volumes as without shadows, near and far, through every depth, while a box that stands on a floor leaves no lit gap at its foot.
+TEST_P(GpuRenderer3DTest, KeepsTheLitSideOfABodyFreeOfItsOwnShadowVolume) {
+    if (!castsShadows()) {
+        GTEST_SKIP() << kNoShadows;
+    }
+
+    using Type = lighting3d::Light3D::Type;
+    constexpr int kSide = 256;
+    target = fixture->engine().getGraphics().createRenderTarget(kSide, kSide);
+    camera.samples = 1;
+    const graphics3d::Mesh3D::Options closed{.shadowVolume = true};
+    const std::array<std::pair<std::string_view, graphics3d::Mesh3D>, 2> bodies{{
+        {"The ball", graphics3d::Mesh3D::create(fixture->engine().getGraphics(), graphics3d::Primitives3D::sphere({.radius = 1.0F, .widthSegments = 64, .heightSegments = 32}), closed)},
+        {"The box", graphics3d::Mesh3D::create(fixture->engine().getGraphics(), graphics3d::Primitives3D::box({.size = {1.4F, 1.4F, 1.4F}}), closed)},
+    }};
+    const std::array<lighting3d::Light3D, 3> lights{{
+        {.type = Type::Directional, .intensity = 2.0F, .direction = math::Vec3{-0.44F, -0.82F, -0.37F}.getNormalized()},
+        {.type = Type::Spot, .intensity = 40.0F, .position = {-1.5F, 3.0F, 2.0F}, .direction = math::Vec3{1.5F, -3.0F, -2.0F}.getNormalized(), .range = 20.0F, .outerConeAngle = 0.8F},
+        {.type = Type::Point, .intensity = 20.0F, .position = {1.6F, 0.9F, 2.2F}, .range = 20.0F},
+    }};
+
+    // The pixels that take at least a fifth of the most light of the open image, past the edge of the light, where the flat faces of a ball turn away before its normals do, and those of them that the volume darkens.
+    // clang-format off
+    const auto countLit = [](const graphics::Image& open, const graphics::Image& shadowed) {
+        float most = 0.0F;
+        for (int pixel = 0; pixel < kSide * kSide; ++pixel) {
+            most = std::max(most, readLight(open, pixel % kSide, pixel / kSide));
+        }
+
+        std::array<int, 2> counts{};
+        for (int pixel = 0; pixel < kSide * kSide; ++pixel) {
+            const float light = readLight(open, pixel % kSide, pixel / kSide);
+            if (light >= most * 0.2F) {
+                ++counts[0];
+                counts[1] += readLight(shadowed, pixel % kSide, pixel / kSide) < light - kLightTolerance ? 1 : 0;
+            }
+        }
+
+        return counts;
+    };
+    // clang-format on
+
+    // The far view shows the body as large as the near one, where a depth image of 24 bits holds much coarser steps.
+    struct View {
+        std::string_view name;
+        float distance = 4.0F;
+        bool logarithmic = false;
+    };
+
+    for (const View& view : {View{.name = "near"}, View{.name = "far", .distance = 60.0F}, View{.name = "in logarithmic depth", .logarithmic = true}}) {
+        camera.logarithmicDepth = view.logarithmic;
+        camera.position = math::Vec3{0.3F, 0.5F, 1.0F}.getNormalized() * view.distance;
+        camera.fieldOfView = 2.0F * std::atan(2.2F / view.distance);
+        camera.lookAt({});
+        for (const auto& [name, body] : bodies) {
+            const math::Quat turn = math::Quat::fromAxisAngle(math::Vec3{0.2F, 1.0F, 0.3F}.getNormalized(), 0.7F);
+            const graphics3d::MeshInstance3D shown = world->add({.mesh = body, .materials = {graphics3d::Material3D::create({.baseColor = kGray, .roughness = 1.0F})}, .transform = math::Mat4::compose({}, turn, {1.0F, 1.0F, 1.0F})});
+            for (const lighting3d::Light3D& options : lights) {
+                const graphics3d::LightInstance3D light = world->addLight(options);
+                const graphics::Image open = readScene();
+                lighting3d::Light3D casting = options;
+                casting.castsShadows = true;
+                casting.shadowMethod = lighting3d::Light3D::ShadowMethod::Volume;
+                world->setLight(light, casting);
+                const auto [lit, darkened] = countLit(open, readScene());
+                EXPECT_GT(lit, kSide * kSide / 40) << name << " " << view.name << " under the light of the type " << static_cast<int>(options.type);
+                EXPECT_EQ(darkened, 0) << name << " " << view.name << " under the light of the type " << static_cast<int>(options.type);
+                world->removeLight(light);
+            }
+
+            world->remove(shown);
+        }
+    }
+
+    // The light comes from behind the box, so its shadow starts at its foot and falls toward the camera.
+    camera.logarithmicDepth = false;
+    camera.position = {0.0F, 3.0F, 5.0F};
+    camera.fieldOfView = 1.0F;
+    camera.lookAt({0.0F, 0.0F, 0.7F});
+    addLit(makeWall(true), math::Mat4::compose({}, math::Quat::fromAxisAngle({1.0F, 0.0F, 0.0F}, -math::Math::kPi * 0.5F), {1.0F, 1.0F, 1.0F}));
+    addLit(bodies[1].second, math::Mat4::compose({0.0F, 0.7F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}));
+    static_cast<void>(world->addLight({.intensity = 2.0F, .direction = math::Vec3{0.0F, -1.0F, 1.0F}.getNormalized(), .castsShadows = true, .shadowMethod = lighting3d::Light3D::ShadowMethod::Volume}));
+    const graphics::Image standing = readScene();
+    const math::Vec3 foot = camera.project({0.0F, 0.0F, 0.7F}, {0.0F, 0.0F, static_cast<float>(kSide), static_cast<float>(kSide)});
+    for (int below = 0; below < 12; ++below) {
+        EXPECT_LT(readLight(standing, static_cast<int>(foot.x), static_cast<int>(foot.y) + below), 0.01F) << below << " pixels under the foot of the box";
+    }
+
+    EXPECT_GT(readLight(standing, 4, kSide - 4), 0.05F);
+}
+
 // The light of a lamp behind a scattering body shines through it whatever shadow the body casts on its own front, by the volumes of the stencil as well.
 TEST_P(GpuRenderer3DTest, LetsALampShineThroughABodyThatCastsAShadowVolume) {
     if (!castsShadows()) {
