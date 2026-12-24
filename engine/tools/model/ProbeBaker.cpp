@@ -7,12 +7,12 @@
 #include <optional>
 #include <stdexcept>
 
+#include "3d/graphics/LightmapFilter3D.hpp"
 #include "3d/graphics/RgbdLight3D.hpp"
 #include "haylen/3d/lighting/LightProbeGrid3D.hpp"
 #include "haylen/3d/lighting/LightProbes3D.hpp"
 #include "model/EncoderThreads.hpp"
 #include "model/LightSampling.hpp"
-#include "model/LightmapFilter.hpp"
 #include "model/SampleSequence.hpp"
 
 namespace haylen::tools::model {
@@ -111,7 +111,7 @@ math::Vec3 ProbeBaker::getPlace(const Grid& grid, std::size_t probe) const noexc
 }
 
 ProbeBaker::Reflection ProbeBaker::bakeReflection(const ProbeRooms::Room& room, std::uint32_t seed, const std::function<void(std::size_t work)>& finished) const {
-    std::array<LightmapRegion, kViews.size()> regions;
+    std::array<graphics3d::LightmapRegion3D, kViews.size()> regions;
     std::array<graphics3d::RgbdLight3D::Pixels, kViews.size()> light;
     const auto pixels = static_cast<std::size_t>(options.resolution) * static_cast<std::size_t>(options.resolution);
     for (std::size_t face = 0; face < regions.size(); ++face) {
@@ -129,10 +129,10 @@ ProbeBaker::Reflection ProbeBaker::bakeReflection(const ProbeRooms::Room& room, 
     return reflection;
 }
 
-LightmapRegion ProbeBaker::bakeFace(const ProbeRooms::Room& room, const View& view, std::uint32_t seed) const {
+graphics3d::LightmapRegion3D ProbeBaker::bakeFace(const ProbeRooms::Room& room, const View& view, std::uint32_t seed) const {
     const int side = options.resolution;
     const std::size_t count = static_cast<std::size_t>(side) * static_cast<std::size_t>(side);
-    LightmapRegion region{.width = side, .height = side, .light = std::vector<math::Vec3>(count), .variance = std::vector<float>(count), .normals = std::vector<math::Vec3>(count), .charts = std::vector<std::uint32_t>(count), .counts = std::vector<std::uint8_t>(count)};
+    graphics3d::LightmapRegion3D region{.width = side, .height = side, .light = std::vector<math::Vec3>(count), .variance = std::vector<float>(count), .normals = std::vector<math::Vec3>(count), .charts = std::vector<std::uint32_t>(count), .counts = std::vector<std::uint8_t>(count)};
     const math::Vec3 eye = room.center + room.rotation.rotate(room.eye);
     const math::Vec3 forward = room.rotation.rotate(view.forward);
     const math::Vec3 up = room.rotation.rotate(view.up);
@@ -157,11 +157,11 @@ LightmapRegion ProbeBaker::bakeFace(const ProbeRooms::Room& room, const View& vi
     });
     // clang-format on
 
-    LightmapFilter::finish(region, [this](int rows, LightmapFilter::RowFunction row) { EncoderThreads::runEach(options.threads, rows, row); });
+    graphics3d::LightmapFilter3D::finish(region, [this](int rows, graphics3d::LightmapFilter3D::RowFunction row) { EncoderThreads::runEach(options.threads, rows, row); });
     return region;
 }
 
-void ProbeBaker::describePixel(LightmapRegion& region, std::size_t pixel, math::Vec3 eye, math::Vec3 direction) const {
+void ProbeBaker::describePixel(graphics3d::LightmapRegion3D& region, std::size_t pixel, math::Vec3 eye, math::Vec3 direction) const {
     math::Vec3 tint{1.0F, 1.0F, 1.0F};
     const std::optional<BakeScene::Hit> hit = scene.trace({.origin = eye, .direction = direction.getNormalized()}, 0, tint);
     if (!hit) {

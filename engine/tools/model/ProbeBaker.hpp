@@ -9,11 +9,11 @@
 #include <string_view>
 #include <vector>
 
+#include "3d/graphics/LightmapRegion3D.hpp"
 #include "haylen/3d/lighting/LightHarmonics3D.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "model/BakeScene.hpp"
 #include "model/LightTracer.hpp"
-#include "model/LightmapRegion.hpp"
 #include "model/ProbeRooms.hpp"
 
 namespace haylen::tools::model {
@@ -87,10 +87,10 @@ class ProbeBaker final {
     [[nodiscard]] Grid bakeGrid(const ProbeRooms::Room& room, std::uint32_t seed, const std::function<void(std::size_t work)>& finished) const;
     [[nodiscard]] math::Vec3 getPlace(const Grid& grid, std::size_t probe) const noexcept;
     [[nodiscard]] Reflection bakeReflection(const ProbeRooms::Room& room, std::uint32_t seed, const std::function<void(std::size_t work)>& finished) const;
-    [[nodiscard]] LightmapRegion bakeFace(const ProbeRooms::Room& room, const View& view, std::uint32_t seed) const;
+    [[nodiscard]] graphics3d::LightmapRegion3D bakeFace(const ProbeRooms::Room& room, const View& view, std::uint32_t seed) const;
 
     // Tells the filter what the middle of a pixel sees: the normal of its surface with the material in place of the chart, or the sky.
-    void describePixel(LightmapRegion& region, std::size_t pixel, math::Vec3 eye, math::Vec3 direction) const;
+    void describePixel(graphics3d::LightmapRegion3D& region, std::size_t pixel, math::Vec3 eye, math::Vec3 direction) const;
 
     const BakeScene& scene;
     std::span<const ProbeRooms::Room> rooms;

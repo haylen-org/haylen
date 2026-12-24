@@ -11,6 +11,8 @@
 #include <string>
 #include <vector>
 
+#include "3d/graphics/LightmapRegion3D.hpp"
+#include "3d/graphics/LightmapTexels3D.hpp"
 #include "haylen/3d/gltf/Document.hpp"
 #include "haylen/3d/graphics/ModelData3D.hpp"
 #include "haylen/core/TypeBuilder.hpp"
@@ -23,8 +25,6 @@
 #include "model/LightmapCopies.hpp"
 #include "model/LightmapFile.hpp"
 #include "model/LightmapPages.hpp"
-#include "model/LightmapRegion.hpp"
-#include "model/LightmapTexels.hpp"
 #include "model/ProbeBaker.hpp"
 #include "model/ShadowChannels.hpp"
 #include "model/StillNodes.hpp"
@@ -132,14 +132,14 @@ class LightmapBaker final {
 
     // Bakes the regions of the nodes on a page and returns the page.
     [[nodiscard]] LightmapFile::Page bakePage(const LightmapPages::Layout& layout, std::size_t page);
-    [[nodiscard]] LightmapRegion bakeRegion(const LightmapCopies::Mesh& mesh, const LightmapCopies::Copy& copy, std::uint32_t seed) const;
+    [[nodiscard]] graphics3d::LightmapRegion3D bakeRegion(const LightmapCopies::Mesh& mesh, const LightmapCopies::Copy& copy, std::uint32_t seed) const;
 
     // The share of the direct light of the mixed lights of each channel that reaches the points of a texel, 0 where none of them shines.
-    [[nodiscard]] math::Vec4 getMask(std::span<const LightmapTexels::Surface> points, std::uint32_t seed) const;
+    [[nodiscard]] math::Vec4 getMask(std::span<const graphics3d::LightmapTexels3D::Surface> points, std::uint32_t seed) const;
     void report(std::size_t finished);
 
     // Writes a finished region into a page, with the border around it.
-    static void place(const LightmapRegion& region, LightmapPages::Place place, LightmapPages::Size size, PageTexels& page);
+    static void place(const graphics3d::LightmapRegion3D& region, LightmapPages::Place place, LightmapPages::Size size, PageTexels& page);
 
     // The mean of the directions of a texel in the frame of its lightmap, from -1 to 1 along each axis, as the colors of an image, whose length tells how much of the light agrees on it.
     [[nodiscard]] static std::array<std::uint8_t, 4> encodeDirection(math::Vec4 directions) noexcept;

@@ -12,13 +12,13 @@
 #include "3d/gltf/FormatNames.hpp"
 #include "3d/gltf/NodeNames.hpp"
 #include "3d/graphics/GltfEnvironment3D.hpp"
+#include "3d/graphics/LightmapFilter3D.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
 #include "haylen/3d/graphics/MeshTools3D.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/ImageDecoders.hpp"
 #include "model/EncoderThreads.hpp"
 #include "model/GltfFileWriter.hpp"
-#include "model/LightmapFilter.hpp"
 #include "model/ModelSurfaces.hpp"
 #include "model/ProbeRooms.hpp"
 #include "model/SampleSequence.hpp"
@@ -264,7 +264,7 @@ BakedSky::Image LightmapBaker::makeImage(int width, int height, const std::vecto
 
 // The points of a texel share its samples, so a texel at the edge of a chart, which holds fewer points, takes as long as any other and is as clean.
 LightmapBaker::LightmapBaker(const Request& bakeRequest, const LightmapCopies& bakeCopies, const BakeScene& scene, std::span<const ShadowChannels::Light> mixedLights) : request(bakeRequest), copies(bakeCopies), mixed(mixedLights) {
-    for (std::uint32_t points = 1; points <= LightmapTexels::kPoints; ++points) {
+    for (std::uint32_t points = 1; points <= graphics3d::LightmapTexels3D::kPoints; ++points) {
         tracers.emplace_back(scene, request.options.samples / points, static_cast<int>(request.options.bounces));
     }
 
@@ -306,7 +306,7 @@ LightmapFile::Page LightmapBaker::bakePage(const LightmapPages::Layout& layout, 
                 continue;
             }
 
-            const LightmapRegion region = bakeRegion(copies.getMeshes()[node.mesh], node.copies[copy], seed);
+            const graphics3d::LightmapRegion3D region = bakeRegion(copies.getMeshes()[node.mesh], node.copies[copy], seed);
             place(region, layout.places[index][copy], size, filled);
             report(region.light.size());
         }
@@ -328,10 +328,10 @@ LightmapFile::Page LightmapBaker::bakePage(const LightmapPages::Layout& layout, 
 }
 
 // Each thread takes whole rows, and the samples of a texel depend on its place alone, so the light is the same for any count of threads.
-LightmapRegion LightmapBaker::bakeRegion(const LightmapCopies::Mesh& mesh, const LightmapCopies::Copy& copy, std::uint32_t seed) const {
-    const LightmapTexels surface(mesh.data, copy.matrix, copy.size.width, copy.size.height);
+graphics3d::LightmapRegion3D LightmapBaker::bakeRegion(const LightmapCopies::Mesh& mesh, const LightmapCopies::Copy& copy, std::uint32_t seed) const {
+    const graphics3d::LightmapTexels3D surface(mesh.data, copy.matrix, copy.size.width, copy.size.height);
     const std::size_t count = static_cast<std::size_t>(copy.size.width) * static_cast<std::size_t>(copy.size.height);
-    LightmapRegion region{.width = copy.size.width, .height = copy.size.height, .light = std::vector<math::Vec3>(count), .variance = std::vector<float>(count), .normals = std::vector<math::Vec3>(count), .charts = std::vector<std::uint32_t>(count, LightmapTexels::kNoChart), .counts = std::vector<std::uint8_t>(count)};
+    graphics3d::LightmapRegion3D region{.width = copy.size.width, .height = copy.size.height, .light = std::vector<math::Vec3>(count), .variance = std::vector<float>(count), .normals = std::vector<math::Vec3>(count), .charts = std::vector<std::uint32_t>(count, graphics3d::LightmapTexels3D::kNoChart), .counts = std::vector<std::uint8_t>(count)};
     region.directions.resize(request.options.directional ? count : 0);
     region.masks.resize(mixed.empty() ? 0 : count);
     const std::uint32_t own = SampleSequence::mix(seed, 0);
@@ -339,7 +339,7 @@ LightmapRegion LightmapBaker::bakeRegion(const LightmapCopies::Mesh& mesh, const
     std::atomic<int> next = 0;
     // clang-format off
     EncoderThreads::run(std::min(threads, static_cast<unsigned>(region.height)), [&](unsigned) {
-        std::array<LightmapTexels::Surface, LightmapTexels::kPoints> points{};
+        std::array<graphics3d::LightmapTexels3D::Surface, graphics3d::LightmapTexels3D::kPoints> points{};
         for (int row = next++; row < region.height; row = next++) {
             const std::size_t first = static_cast<std::size_t>(row) * static_cast<std::size_t>(region.width);
             for (std::size_t texel = first; texel < first + static_cast<std::size_t>(region.width); ++texel) {
@@ -376,18 +376,18 @@ LightmapRegion LightmapBaker::bakeRegion(const LightmapCopies::Mesh& mesh, const
     });
     // clang-format on
 
-    LightmapFilter::finish(mesh.data, region, [threads](int rows, LightmapFilter::RowFunction row) { EncoderThreads::runEach(threads, rows, row); });
+    graphics3d::LightmapFilter3D::finish(mesh.data, region, [threads](int rows, graphics3d::LightmapFilter3D::RowFunction row) { EncoderThreads::runEach(threads, rows, row); });
     return region;
 }
 
 // The lights of one channel never shine on one place, so the brightest share is that of the light that does.
-math::Vec4 LightmapBaker::getMask(std::span<const LightmapTexels::Surface> points, std::uint32_t seed) const {
+math::Vec4 LightmapBaker::getMask(std::span<const graphics3d::LightmapTexels3D::Surface> points, std::uint32_t seed) const {
     std::array<float, ShadowChannels::kChannels> shares{};
-    auto number = static_cast<std::uint32_t>(LightmapTexels::kPoints);
+    auto number = static_cast<std::uint32_t>(graphics3d::LightmapTexels3D::kPoints);
     for (const ShadowChannels::Light& light : mixed) {
         LightTracer::Reached sum;
         for (const lighting3d::Light3D& source : light.lights) {
-            for (const LightmapTexels::Surface& point : points) {
+            for (const graphics3d::LightmapTexels3D::Surface& point : points) {
                 const LightTracer::Reached reached = tracers[points.size() - 1].reach(source, point.point, point.normal, point.flat, SampleSequence::mix(seed, number++));
                 sum.light += reached.light;
                 sum.whole += reached.whole;
@@ -400,7 +400,7 @@ math::Vec4 LightmapBaker::getMask(std::span<const LightmapTexels::Surface> point
     return {shares[0], shares[1], shares[2], shares[3]};
 }
 
-void LightmapBaker::place(const LightmapRegion& region, LightmapPages::Place place, LightmapPages::Size size, PageTexels& page) {
+void LightmapBaker::place(const graphics3d::LightmapRegion3D& region, LightmapPages::Place place, LightmapPages::Size size, PageTexels& page) {
     static constexpr int kBorder = LightmapPages::kBorder;
     for (int row = -kBorder; row < region.height + kBorder; ++row) {
         for (int column = -kBorder; column < region.width + kBorder; ++column) {

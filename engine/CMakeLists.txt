@@ -1818,7 +1818,9 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/LiveProbes3D.cpp
     src/3d/graphics/LightShafts3D.cpp
     src/3d/graphics/LinearTints3D.cpp
+    src/3d/graphics/LightmapFilter3D.cpp
     src/3d/graphics/LightmapSeams3D.cpp
+    src/3d/graphics/LightmapTexels3D.cpp
     src/3d/graphics/LineComponent3D.cpp
     src/3d/graphics/LineData3D.cpp
     src/3d/graphics/LineMesher3D.cpp
