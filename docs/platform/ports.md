@@ -275,7 +275,7 @@ The store files have no Lua binding. A port opens the package before any engine 
 
 Every app carries the [licenses of what it links](../tools/distribution.md#the-notices-of-an-app). The port takes part in three places:
 
-1. Its `port.cmake` names the license of each library that it brings with `haylen_license`, with the file of its text and the targets that carry its code, such as a target of `RUNTIME_LIBRARIES`. The SDK of the port then installs the text with those of the engine, and a missing file stops the configuration.
+1. Its `port.cmake` names the license of each library that it brings with `haylen_license`, with the file of its text and the targets that carry its code, such as a target of `RUNTIME_LIBRARIES`. The SDK of the port then installs the text with those of the engine, and a missing file or an id that another library took, such as one of the engine, stops the configuration.
 2. Its engine port of the tooling hands `SdkLicense.installed` to `SdkSlice.of`, and its backend writes `ProductLicenses.files` of the product into the package of the app.
 3. Its runtime opens the folder with those files in the function `openNotices` of `port::Process::Runtime`, which a worker calls when the app reads its licenses first. A port without the function answers `unsupported`.
 
