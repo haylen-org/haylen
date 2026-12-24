@@ -70,6 +70,7 @@ gltf::Material ModelMaterials3D::write(const Material3D& material, const math::C
     writeSurface(options, result);
     writeReflection(options, result);
     writeTransmission(options, result);
+    writeLightMap(options, result);
     return result;
 }
 
@@ -155,6 +156,13 @@ void ModelMaterials3D::writeTransmission(const Material3D::Options& options, glt
     }
 }
 
+void ModelMaterials3D::writeLightMap(const Material3D::Options& options, gltf::Material& result) {
+    const std::optional<gltf::Material::TextureInfo> light = addMap(options, options.lightMap, true);
+    if (light) {
+        result.lightMap = gltf::Material::LightMap{.texture = *light, .range = options.lightMapRange, .directionTexture = addMap(options, options.lightMapDirection, true), .shadowMaskTexture = addMap(options, options.shadowMask, true), .bicubic = options.lightMapBicubic};
+    }
+}
+
 void ModelMaterials3D::warn(const Material3D& material) {
     const Material3D::Options& options = material.getOptions();
     if (material.hasShader()) {
@@ -165,8 +173,7 @@ void ModelMaterials3D::warn(const Material3D& material) {
         plan.warnings.insert(std::format("A glTF file holds lit and unlit materials, so a material of the model \"{}\" becomes a lit one.", core::EnumNames<Material3D::Model>::name(options.model)));
     }
 
-    // A material holds the directions and the shadow masks of a light map only beside the light map, whose warning stands for all three.
-    const std::array<std::pair<bool, std::string_view>, 17> lost{{
+    const std::array<std::pair<bool, std::string_view>, 16> lost{{
         {options.projection != Material3D::Projection::Uv, "projection"},
         {options.blend != Material3D::Blend::Normal, "blend"},
         {options.normalSpace != Material3D::NormalSpace::Tangent, "normalSpace"},
@@ -180,7 +187,6 @@ void ModelMaterials3D::warn(const Material3D& material) {
         {options.heightMap.layer >= 0, "heightMap"},
         {options.detailColorMap.layer >= 0, "detailColorMap"},
         {options.detailNormalMap.layer >= 0, "detailNormalMap"},
-        {options.lightMap.layer >= 0, "lightMap"},
         {options.bumpMap.layer >= 0, "bumpMap"},
         {options.displacementMap.layer >= 0, "displacementMap"},
         {options.environmentMapping != Material3D::EnvironmentMapping::None, "environmentMapping"},
@@ -212,7 +218,7 @@ std::optional<gltf::Material::TextureInfo> ModelMaterials3D::addTexture(const gr
 }
 
 // The layers of a map texture hold the bytes of their images as glTF reads them, the colors with the curve of sRGB.
-std::optional<gltf::Material::TextureInfo> ModelMaterials3D::addMap(const Material3D::Options& options, const Material3D::Map& map) {
+std::optional<gltf::Material::TextureInfo> ModelMaterials3D::addMap(const Material3D::Options& options, const Material3D::Map& map, bool keepsValues) {
     if (map.layer < 0 || !options.mapTexture.isValid()) {
         return std::nullopt;
     }
@@ -220,7 +226,9 @@ std::optional<gltf::Material::TextureInfo> ModelMaterials3D::addMap(const Materi
     gltf::Sampler sampler = getSampler(options.mapTexture);
     sampler.wrapS = getWrap(map.wrapU);
     sampler.wrapT = getWrap(map.wrapV);
-    return place(addSampled(addImage(options.mapTexture, map.layer, false), sampler), map.transform);
+    const std::size_t image = addImage(options.mapTexture, map.layer, false);
+    plan.images[image].keepsValues = plan.images[image].keepsValues || keepsValues;
+    return place(addSampled(image, sampler), map.transform);
 }
 
 std::size_t ModelMaterials3D::addImage(const graphics::Texture& texture, int layer, bool encodes) {

@@ -45,13 +45,14 @@ class ModelMaterials3D final {
     void writeSurface(const Material3D::Options& options, gltf::Material& result);
     void writeReflection(const Material3D::Options& options, gltf::Material& result);
     void writeTransmission(const Material3D::Options& options, gltf::Material& result);
+    void writeLightMap(const Material3D::Options& options, gltf::Material& result);
     void warn(const Material3D& material);
 
     // A texture that a material reads as it is, whose colors carry the curve of sRGB in glTF, or none for no texture.
     [[nodiscard]] std::optional<gltf::Material::TextureInfo> addTexture(const graphics::Texture& texture, const Material3D::TextureTransform& transform, bool color);
 
-    // A map of a layer of a material, which is one layer of its map texture.
-    [[nodiscard]] std::optional<gltf::Material::TextureInfo> addMap(const Material3D::Options& options, const Material3D::Map& map);
+    // A map of a layer of a material, which is one layer of its map texture. A map of baked light keeps the values of its image.
+    [[nodiscard]] std::optional<gltf::Material::TextureInfo> addMap(const Material3D::Options& options, const Material3D::Map& map, bool keepsValues = false);
     [[nodiscard]] std::size_t addImage(const graphics::Texture& texture, int layer, bool encodes);
     [[nodiscard]] std::size_t addSampled(std::size_t image, const gltf::Sampler& sampler);
 

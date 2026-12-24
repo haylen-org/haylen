@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -23,7 +24,7 @@
 
 namespace haylen::graphics3d {
 
-// Writes nodes of 3D into a GLB file. The frame that asks lists what the file holds, the frames after it read the images of the materials from the GPU one at a time, so an export never holds the pixels of more than one, and the task pool encodes each image and writes the triangles, the keys and the file.
+// Writes nodes of 3D into a GLB file. The frame that asks lists what the file holds, the frames after it read the images of the materials from the GPU one at a time, so an export never holds the pixels of more than one, besides the six faces of a reflection probe, whose light shares one scale, and the task pool encodes each image and writes the triangles, the keys and the file.
 class ModelExporter3D final {
   public:
     // What an export reads of the graphics of 3D and of the engine, which live while it runs. The aspect is the width of the view over its height, which the cameras that keep their width take, and the encoder of Draco is null in an app without its plugin.
@@ -46,16 +47,31 @@ class ModelExporter3D final {
     // One export on its way, whose encoded images stand at the places of the images of its plan.
     struct Work;
 
+    // The files of the six faces of a cube, whose light the scale multiplies.
+    struct Faces {
+        std::vector<std::vector<std::uint8_t>> files{};
+        float scale = 1.0F;
+    };
+
     static void readImage(const std::shared_ptr<Work>& work);
     static void encodeImage(const std::shared_ptr<Work>& work, graphics::Image image);
     static void keepImage(const std::shared_ptr<Work>& work, std::vector<std::uint8_t> file);
+
+    // The faces of the reflection probes come after the images of the materials.
+    static void readFace(const std::shared_ptr<Work>& work);
+    static void encodeFaces(const std::shared_ptr<Work>& work);
+    static void keepFaces(const std::shared_ptr<Work>& work, Faces faces);
     static void finish(const std::shared_ptr<Work>& work);
 
     // The parts that run on the task pool.
     [[nodiscard]] static std::vector<std::uint8_t> encodePixels(graphics::Image image, bool encodes, const ModelExport3D& options);
     [[nodiscard]] static std::vector<std::uint8_t> write(ModelPlan3D& plan, const std::vector<std::vector<std::uint8_t>>& images, const ModelExport3D& options, const gltf::DracoEncoder* draco);
+
+    // Encodes the light of the faces of a cube, four floats for each pixel as `graphics::Device::readTextureLight` reads them, whose colors stand in the curve of sRGB where a face is encoded.
+    [[nodiscard]] static Faces encodeLight(const std::vector<graphics::Device::TargetLight>& faces, const std::array<bool, 6>& encoded);
     static void writeSkin(ModelPlan3D& plan, std::size_t skin, ModelAccessors3D& accessors);
     static void writeCopies(ModelPlan3D& plan, const ModelPlan3D::Copies& copies, ModelAccessors3D& accessors);
+    static void writeLightProbes(ModelPlan3D& plan, const ModelPlan3D::LightProbes& source, ModelAccessors3D& accessors);
 };
 
 } // namespace haylen::graphics3d

@@ -6,11 +6,10 @@
 #include <format>
 #include <optional>
 #include <stdexcept>
-#include <utility>
 
+#include "3d/graphics/RgbdLight3D.hpp"
 #include "haylen/3d/lighting/LightProbeGrid3D.hpp"
 #include "haylen/3d/lighting/LightProbes3D.hpp"
-#include "haylen/math/Color.hpp"
 #include "model/EncoderThreads.hpp"
 #include "model/LightSampling.hpp"
 #include "model/LightmapFilter.hpp"
@@ -113,26 +112,18 @@ math::Vec3 ProbeBaker::getPlace(const Grid& grid, std::size_t probe) const noexc
 
 ProbeBaker::Reflection ProbeBaker::bakeReflection(const ProbeRooms::Room& room, std::uint32_t seed, const std::function<void(std::size_t work)>& finished) const {
     std::array<LightmapRegion, kViews.size()> regions;
-    double sum = 0.0;
-    float brightest = 0.0F;
+    std::array<graphics3d::RgbdLight3D::Pixels, kViews.size()> light;
     const auto pixels = static_cast<std::size_t>(options.resolution) * static_cast<std::size_t>(options.resolution);
     for (std::size_t face = 0; face < regions.size(); ++face) {
         regions[face] = bakeFace(room, kViews[face], SampleSequence::mix(seed, static_cast<std::uint32_t>(face)));
-        for (const math::Vec3& light : regions[face].light) {
-            const float strongest = std::max({light.x, light.y, light.z});
-            sum += static_cast<double>(strongest);
-            brightest = std::max(brightest, strongest);
-        }
-
+        light[face] = regions[face].light;
         finished(pixels);
     }
 
-    // The alpha of 8 bits scales a color by up to 255, so the scale of the brightest light keeps all of it. Light past 255 times the mean, such as that of a sun in the sky, is cut there, since the steps of the darker pixels grow with the scale.
-    const auto mean = static_cast<float>(sum / static_cast<double>(regions.size() * pixels));
-    const float scale = brightest > 0.0F ? std::min(brightest / 255.0F, mean) : 1.0F;
+    const float scale = graphics3d::RgbdLight3D::measure(light).getScale();
     Reflection reflection{.room = room, .resolution = options.resolution, .intensity = scale};
     for (std::size_t face = 0; face < regions.size(); ++face) {
-        reflection.faces[face] = encode(regions[face], scale).encodePng();
+        reflection.faces[face] = graphics3d::RgbdLight3D::encode(options.resolution, options.resolution, light[face], scale).encodePng();
     }
 
     return reflection;
@@ -181,23 +172,6 @@ void ProbeBaker::describePixel(LightmapRegion& region, std::size_t pixel, math::
 
     region.normals[pixel] = hit->normal;
     region.charts[pixel] = static_cast<std::uint32_t>(scene.getSurfaces().getTriangles()[hit->triangle].slot) + 1;
-}
-
-// The alpha rounds down, so a color never passes 1.
-graphics::Image ProbeBaker::encode(const LightmapRegion& region, float scale) {
-    std::vector<std::uint8_t> pixels;
-    pixels.reserve(region.light.size() * 4);
-    for (const math::Vec3& light : region.light) {
-        const math::Vec3 scaled = light / scale;
-        const float strongest = std::max({scaled.x, scaled.y, scaled.z, 1.0F});
-        const float alpha = std::clamp(std::floor(255.0F / strongest), 1.0F, 255.0F) / 255.0F;
-        const math::Color color = math::Color::fromLinear({std::min(scaled.x * alpha, 1.0F), std::min(scaled.y * alpha, 1.0F), std::min(scaled.z * alpha, 1.0F), alpha});
-        for (const float channel : {color.r, color.g, color.b, color.a}) {
-            pixels.push_back(static_cast<std::uint8_t>(std::lround(channel * 255.0F)));
-        }
-    }
-
-    return {region.width, region.height, std::move(pixels)};
 }
 
 } // namespace haylen::tools::model

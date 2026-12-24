@@ -116,6 +116,10 @@ void ModelMeshes3D::addCoordinates(gltf::Mesh::Primitive& primitive, std::size_t
         }
     }
 
+    if (read.lightMap) {
+        sets = std::max<std::size_t>(sets, read.lightMap->texture.texCoord + 1);
+    }
+
     constexpr std::array<MeshData3D::Semantic, 2> kSets{MeshData3D::Semantic::Uv0, MeshData3D::Semantic::Uv1};
     for (std::size_t set = 0; set < std::min(sets, kSets.size()); ++set) {
         const std::string name = "TEXCOORD_" + std::to_string(set);

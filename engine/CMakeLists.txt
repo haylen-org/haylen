@@ -1920,6 +1920,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/RenderSettings3D.cpp
     src/3d/graphics/RenderWorld3D.cpp
     src/3d/graphics/RenderWorldPart3D.cpp
+    src/3d/graphics/RgbdLight3D.cpp
     src/3d/graphics/Renderer3D.cpp
     src/3d/graphics/RepeatSizes3D.cpp
     src/3d/graphics/SceneDepth3D.cpp

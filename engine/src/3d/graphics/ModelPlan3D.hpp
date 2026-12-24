@@ -14,6 +14,7 @@
 #include "haylen/3d/gltf/Document.hpp"
 #include "haylen/3d/graphics/Copies3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
+#include "haylen/3d/lighting/LightProbes3D.hpp"
 #include "haylen/graphics/Texture.hpp"
 
 namespace haylen::graphics3d {
@@ -48,11 +49,25 @@ struct ModelPlan3D {
         std::vector<Channel> channels{};
     };
 
-    // One layer of a texture, which fills the image of the document at the same place in its list. The colors of a texture of linear light take the curve of sRGB, which the colors of glTF have.
+    // One layer of a texture, which fills the image of the document at the same place in its list. The colors of a texture of linear light take the curve of sRGB, which the colors of glTF have. An image that keeps its values, such as a lightmap, never becomes a JPEG file, which changes them.
     struct Image {
         graphics::Texture texture{};
         int layer = 0;
         bool encodes = false;
+        bool keepsValues = false;
+    };
+
+    // The baked light of the grid of light probes of a node, whose intensity scales it.
+    struct LightProbes {
+        std::size_t node = 0;
+        lighting3d::LightProbes3D probes;
+        float intensity = 1.0F;
+    };
+
+    // The faces of the cube that the reflection probes of nodes mirror, in the order of `gltf::Node::ReflectionProbe`. Their images join the document once they are encoded.
+    struct Reflections {
+        std::vector<std::size_t> nodes{};
+        std::array<graphics::Texture, 6> faces{};
     };
 
     gltf::Document document{};
@@ -63,6 +78,8 @@ struct ModelPlan3D {
     std::vector<Copies> copies{};
     std::vector<Clip> clips{};
     std::vector<Image> images{};
+    std::vector<LightProbes> lightProbes{};
+    std::vector<Reflections> reflections{};
 
     // Sentences that tell what the file leaves out, each once.
     std::set<std::string> warnings{};

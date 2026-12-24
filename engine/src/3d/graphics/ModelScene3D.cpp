@@ -1,7 +1,9 @@
 #include "3d/graphics/ModelScene3D.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
+#include <cstdint>
 #include <format>
 #include <limits>
 #include <stdexcept>
@@ -9,15 +11,21 @@
 
 #include "3d/graphics/CameraComponent3D.hpp"
 #include "3d/graphics/LightComponent3D.hpp"
+#include "3d/graphics/LightProbeGridComponent3D.hpp"
 #include "3d/graphics/ModelMeshes3D.hpp"
+#include "3d/graphics/ReflectionProbeComponent3D.hpp"
 #include "haylen/3d/animation/Pose3D.hpp"
 #include "haylen/3d/gltf/Camera.hpp"
 #include "haylen/3d/gltf/Light.hpp"
 #include "haylen/3d/gltf/Node.hpp"
+#include "haylen/3d/graphics/Copies3D.hpp"
+#include "haylen/3d/lighting/Environment3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
+#include "haylen/3d/lighting/LightProbeGrid3D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/math/Mat4.hpp"
+#include "haylen/math/Quat.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/ComponentStore.hpp"
 
@@ -135,6 +143,10 @@ void ModelScene3D::addParts(std::size_t place) {
             addCamera(place, component);
         } else if (type == types.light) {
             addLight(place, component);
+        } else if (type == types.lightProbeGrid) {
+            addLightProbes(place, component);
+        } else if (type == types.reflectionProbe) {
+            addReflectionProbe(place, component);
         } else if (type == types.boneAttachment) {
             attach(place, component);
         } else if (type != types.animator) {
@@ -176,6 +188,11 @@ void ModelScene3D::addMesh(std::size_t place, const MeshComponent3D::Entry& entr
         made.weights = shown.empty() ? entry.weights : std::vector<float>(shown.begin(), shown.end());
     }
 
+    // Copies with places of their own in the texture of the baked light never read the one of their node.
+    if (entry.settings.lightMapPlace != Copies3D::kWholeLightMap && (!entry.copies || entry.copies->lightMapPlaces.empty())) {
+        made.lightMapPlace = entry.settings.lightMapPlace;
+    }
+
     if (entry.copies) {
         plan.copies.push_back({.node = place, .copies = *entry.copies});
     }
@@ -210,6 +227,7 @@ void ModelScene3D::addLevels(std::size_t place, const MeshComponent3D::Entry& en
         made.weights = source.weights;
         made.mesh = mesh;
         made.skin = source.skin;
+        made.lightMapPlace = source.lightMapPlace;
         parents.emplace_back();
     }
 
@@ -429,8 +447,68 @@ void ModelScene3D::addLight(std::size_t place, const nodes::Component& component
         made.range = light.range;
     }
 
+    if (light.shadowMask != lighting3d::Light3D::ShadowMask::None) {
+        plan.document.nodes[place].shadowMask = static_cast<std::size_t>(light.shadowMask) - 1;
+    }
+
     plan.document.nodes[place].light = plan.document.lights.size();
     plan.document.lights.push_back(std::move(made));
+}
+
+void ModelScene3D::addLightProbes(std::size_t place, const nodes::Component& component) {
+    const lighting3d::LightProbeGrid3D grid = LightProbeGridComponent3D::Pool::get(component);
+    if (!grid.visible) {
+        return;
+    }
+
+    if (!grid.probes) {
+        plan.warnings.insert("The export of a model writes the light probes that a bake or the app gave a grid, so it leaves out a grid whose light the renderer gathers.");
+        return;
+    }
+
+    const std::array<int, 3>& counts = grid.getCounts();
+    plan.document.nodes[place].lightProbes = gltf::Node::LightProbes{.size = grid.size, .counts = {static_cast<std::uint32_t>(counts[0]), static_cast<std::uint32_t>(counts[1]), static_cast<std::uint32_t>(counts[2])}, .blendDistance = grid.blendDistance};
+    plan.lightProbes.push_back({.node = place, .probes = *grid.probes, .intensity = grid.intensity});
+}
+
+// The intensity of the file takes every scale that the renderer gives the light of the faces.
+void ModelScene3D::addReflectionProbe(std::size_t place, const nodes::Component& component) {
+    const lighting3d::ReflectionProbe3D probe = ReflectionProbeComponent3D::Pool::get(component);
+    if (!probe.visible) {
+        return;
+    }
+
+    if (!isBaked(probe)) {
+        plan.warnings.insert("The export of a model writes the reflection probes whose faces a bake made, so it leaves out a probe that captures the world or mirrors another sky.");
+        return;
+    }
+
+    const lighting3d::Environment3D::Options& sky = probe.environment->getOptions();
+    plan.document.nodes[place].reflectionProbe = gltf::Node::ReflectionProbe{.size = probe.size, .captureOffset = probe.captureOffset, .blendDistance = probe.blendDistance, .resolution = sky.faces[0].getWidth(), .intensity = probe.intensity * sky.intensity * sky.reflectionIntensity};
+
+    // The copies of a room mirror the same faces, which the file holds once.
+    const auto found = std::ranges::find(plan.reflections, sky.faces, &ModelPlan3D::Reflections::faces);
+    if (found != plan.reflections.end()) {
+        found->nodes.push_back(place);
+        return;
+    }
+
+    plan.reflections.push_back({.nodes = {place}, .faces = sky.faces});
+}
+
+bool ModelScene3D::isBaked(const lighting3d::ReflectionProbe3D& probe) {
+    using Probe = lighting3d::ReflectionProbe3D;
+    if (!probe.environment || !probe.turnsEnvironment || !probe.boxProjection) {
+        return false;
+    }
+
+    const lighting3d::Environment3D::Options& sky = probe.environment->getOptions();
+    if (sky.sky != lighting3d::Environment3D::Sky::Faces || !math::Quat::approximately(sky.rotation, math::Quat::identity())) {
+        return false;
+    }
+
+    const int side = sky.faces[0].getWidth();
+    return side >= Probe::kMinResolution && side <= Probe::kMaxResolution && std::has_single_bit(static_cast<unsigned>(side));
 }
 
 void ModelScene3D::linkChildren() {

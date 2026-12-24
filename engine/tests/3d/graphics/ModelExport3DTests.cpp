@@ -32,6 +32,8 @@
 #include "haylen/3d/graphics/ModelExport3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
+#include "haylen/3d/lighting/LightProbeGrid3D.hpp"
+#include "haylen/3d/lighting/ReflectionProbe3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeProperties3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
@@ -112,6 +114,45 @@ class ModelExport3DTest : public ::testing::Test {
 
     [[nodiscard]] RenderWorld3D::Instances getInstances(const Placed& placed) {
         return graphics().getRenderWorld(*placed.world)->getInstances();
+    }
+
+    // A room whose light is baked: a wall and two crates with their places in the lightmap of their material, a lamp with its shadows in the mask, and a node with light probes and a reflection probe.
+    [[nodiscard]] static test::GltfFiles::File makeBakedRoom() {
+        const std::string packed = getFiles().at("content/image-light.glb");
+        test::GltfFiles::File file = test::GltfFiles::unpack(std::vector<std::uint8_t>(packed.begin(), packed.end()));
+        std::vector<float> light(std::size_t{8} * 9 * 3);
+        std::iota(light.begin(), light.end(), 0.0F);
+        const std::size_t harmonics = test::GltfFiles::addAccessor(file, light, "VEC3", light.size() / 3);
+        const std::size_t weights = test::GltfFiles::addAccessor(file, std::array<float, 8>{1.0F, 0.0F, 1.0F, 1.0F, 1.0F, 1.0F, 1.0F, 0.5F}, "SCALAR", 8);
+        const std::size_t stands = test::GltfFiles::addAccessor(file, std::array<float, 6>{1.0F, 0.0F, 0.0F, 2.0F, 0.0F, 0.0F}, "VEC3", 2);
+        const std::size_t places = test::GltfFiles::addAccessor(file, std::array<float, 8>{0.0F, 0.5F, 0.25F, 0.25F, 0.25F, 0.5F, 0.25F, 0.25F}, "VEC4", 2);
+
+        core::Json& document = file.document;
+        document["extensionsUsed"] = {"EXT_lights_image_based", "EXT_mesh_gpu_instancing", "HAYLEN_light_probes", "HAYLEN_lightmap", "HAYLEN_reflection_probe", "KHR_lights_punctual"};
+        document["extensions"]["KHR_lights_punctual"] = {{"lights", {{{"type", "point"}}}}};
+        document["meshes"][0]["primitives"][0]["attributes"]["TEXCOORD_1"] = 3;
+        document["meshes"][0]["primitives"][0]["material"] = 0;
+        // clang-format off
+        document["textures"] = core::Json::parse(R"([{"source": 0}, {"source": 1}, {"source": 2}])");
+        document["materials"] = core::Json::parse(R"([{"extensions": {"HAYLEN_lightmap": {
+            "lightMapTexture": {"index": 0, "texCoord": 1}, "range": 4.5, "bicubic": true,
+            "directionTexture": {"index": 1, "texCoord": 1}, "shadowMaskTexture": {"index": 2, "texCoord": 1}
+        }}}])");
+        document["nodes"] = core::Json::parse(R"([
+            {"name": "Wall", "mesh": 0, "extensions": {"HAYLEN_lightmap": {"place": [0.5, 0.25, 0.5, 0.75]}}},
+            {"name": "Crates", "mesh": 0},
+            {"name": "Lamp", "extensions": {"KHR_lights_punctual": {"light": 0}, "HAYLEN_lightmap": {"shadowMask": 2}}},
+            {"name": "Room", "extensions": {
+                "HAYLEN_light_probes": {"size": [4, 3, 5], "counts": [2, 2, 2], "blendDistance": 0.25},
+                "HAYLEN_reflection_probe": {"size": [4, 3, 5], "captureOffset": [0.5, 0, -1], "blendDistance": 0.25, "resolution": 16, "faces": [0, 1, 2, 3, 4, 5], "intensity": 1.5}
+            }}
+        ])");
+        // clang-format on
+        document["nodes"][1]["extensions"]["EXT_mesh_gpu_instancing"]["attributes"] = {{"TRANSLATION", stands}, {"_HAYLEN_LIGHTMAP", places}};
+        document["nodes"][3]["extensions"]["HAYLEN_light_probes"]["harmonics"] = harmonics;
+        document["nodes"][3]["extensions"]["HAYLEN_light_probes"]["weights"] = weights;
+        document["scenes"][0]["nodes"] = {0, 1, 2, 3};
+        return file;
     }
 
     // Plays the clip of the copy to a time and holds it there.
@@ -309,6 +350,65 @@ TEST_F(ModelExport3DTest, KeepsTheMeshesAndTheirMaterials) {
         EXPECT_EQ(material.baseColorTexture.getWidth(), options.baseColorTexture.getWidth());
         EXPECT_EQ(material.normalTexture.getWidth(), options.normalTexture.getWidth());
         EXPECT_EQ(material.mapTexture.getLayers(), options.mapTexture.getLayers());
+    }
+}
+
+// A room keeps its baked light in the file, in the names of extensions that no program has to know: the lightmaps of its material with the place of each mesh and each copy in them, the channel of the shadows of its lamp, and its probes with the scales that the app gave them.
+TEST_F(ModelExport3DTest, KeepsTheBakedLight) {
+    app.package().setFile("content/room.glb", test::GltfFiles::glb(makeBakedRoom()));
+    const Placed source = placeFile("room.glb");
+    const nodes3d::Node3D room = source.root.find("Room");
+    lighting3d::LightProbeGrid3D grid = graphics().getLightProbeGrid(room.findComponent(graphics().getLightProbeGridType()));
+    lighting3d::ReflectionProbe3D probe = graphics().getReflectionProbe(room.findComponent(graphics().getReflectionProbeType()));
+    grid.intensity = 2.0F;
+    probe.intensity = 0.5F;
+    graphics().setLightProbeGrid(room.findComponent(graphics().getLightProbeGridType()), grid);
+    graphics().setReflectionProbe(room.findComponent(graphics().getReflectionProbeType()), probe);
+
+    for (const ModelExport3D& options : {ModelExport3D{}, ModelExport3D{.images = ModelExport3D::Images::Jpeg, .quantize = true, .compress = ModelExport3D::Compression::Meshopt}}) {
+        SCOPED_TRACE(options.quantize);
+        const gltf::Document document = write(source, options);
+        for (const char* const extension : {"HAYLEN_light_probes", "HAYLEN_lightmap", "HAYLEN_reflection_probe"}) {
+            EXPECT_EQ(std::ranges::count(document.extensionsUsed, extension), 1) << extension;
+            EXPECT_EQ(std::ranges::count(document.extensionsRequired, extension), 0) << extension;
+        }
+
+        const Placed copy = writeAndPlace(source, options);
+        app.frames(1);
+        const RenderWorld3D::Instances instances = getInstances(copy);
+        const RenderWorld3D::Instances expected = getInstances(source);
+        ASSERT_EQ(instances.meshes.size(), 2U);
+        for (std::size_t instance = 0; instance < instances.meshes.size(); ++instance) {
+            EXPECT_EQ(instances.lightMapPlaces[instance], expected.lightMapPlaces[instance]);
+            EXPECT_EQ(instances.batches[instance].copies.lightMapPlaces, expected.batches[instance].copies.lightMapPlaces);
+        }
+
+        const Material3D::Options& material = instances.materials[0].at(0).getOptions();
+        EXPECT_EQ(material.lightMapRange, 4.5F);
+        EXPECT_TRUE(material.lightMapBicubic);
+        EXPECT_EQ(material.mapTexture.getLayers(), 3);
+        for (const Material3D::Map* const map : {&material.lightMap, &material.lightMapDirection, &material.shadowMask}) {
+            EXPECT_GE(map->layer, 0);
+            EXPECT_EQ(map->transform.texCoord, 1);
+        }
+
+        const nodes3d::Node3D root = copy.root.getChildren().at(0);
+        EXPECT_EQ(graphics().getLight(root.find("Lamp").findComponent(graphics().getLightType())).shadowMask, lighting3d::Light3D::ShadowMask::Blue);
+
+        const lighting3d::LightProbeGrid3D baked = graphics().getLightProbeGrid(root.find("Room").findComponent(graphics().getLightProbeGridType()));
+        EXPECT_EQ(baked.size, grid.size);
+        EXPECT_EQ(baked.blendDistance, grid.blendDistance);
+        ASSERT_TRUE(baked.probes);
+        EXPECT_EQ(baked.probes->getHarmonics()[1].colors[2], (math::Vec3{66.0F, 68.0F, 70.0F}));
+        EXPECT_TRUE(std::ranges::equal(baked.probes->getWeights(), grid.probes->getWeights()));
+
+        const lighting3d::ReflectionProbe3D mirrored = graphics().getReflectionProbe(root.find("Room").findComponent(graphics().getReflectionProbeType()));
+        EXPECT_EQ(mirrored.size, probe.size);
+        EXPECT_EQ(mirrored.captureOffset, probe.captureOffset);
+        EXPECT_EQ(mirrored.blendDistance, probe.blendDistance);
+        ASSERT_TRUE(mirrored.environment);
+        EXPECT_FLOAT_EQ(mirrored.environment->getOptions().intensity, 0.75F);
+        EXPECT_EQ(mirrored.environment->getOptions().faces[5].getWidth(), 16);
     }
 }
 

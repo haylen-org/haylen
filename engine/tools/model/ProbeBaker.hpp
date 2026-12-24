@@ -10,7 +10,6 @@
 #include <vector>
 
 #include "haylen/3d/lighting/LightHarmonics3D.hpp"
-#include "haylen/graphics/Image.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "model/BakeScene.hpp"
 #include "model/LightTracer.hpp"
@@ -92,9 +91,6 @@ class ProbeBaker final {
 
     // Tells the filter what the middle of a pixel sees: the normal of its surface with the material in place of the chart, or the sky.
     void describePixel(LightmapRegion& region, std::size_t pixel, math::Vec3 eye, math::Vec3 direction) const;
-
-    // The light over the scale as RGBD, the color in the curve of sRGB over the alpha.
-    [[nodiscard]] static graphics::Image encode(const LightmapRegion& region, float scale);
 
     const BakeScene& scene;
     std::span<const ProbeRooms::Room> rooms;

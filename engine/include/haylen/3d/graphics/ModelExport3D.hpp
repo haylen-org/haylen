@@ -14,7 +14,7 @@ namespace haylen::graphics3d {
 
 // How `Graphics3DPlugin::encodeModel` writes nodes of 3D into the bytes of a GLB file, which this engine and the programs that read glTF 2.0 open.
 struct ModelExport3D {
-    // The files that hold the images of the materials inside the GLB file. PNG keeps every pixel. JPEG takes less room for photos and keeps PNG for an image with alpha. KTX2 keeps the pixels with their mip levels, which this engine reads and few other programs do, since they are not in the formats of Basis Universal that `KHR_texture_basisu` names.
+    // The files that hold the images of the materials inside the GLB file. PNG keeps every pixel. JPEG takes less room for photos and keeps PNG for an image with alpha and for the images of baked light. KTX2 keeps the pixels with their mip levels, which this engine reads and few other programs do, since they are not in the formats of Basis Universal that `KHR_texture_basisu` names.
     enum class Images : std::uint8_t {
         Png,
         Jpeg,

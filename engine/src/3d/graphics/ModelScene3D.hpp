@@ -19,12 +19,13 @@
 #include "haylen/3d/animation/Animator3D.hpp"
 #include "haylen/3d/animation/Skeleton3D.hpp"
 #include "haylen/3d/animation/Skin3D.hpp"
+#include "haylen/3d/lighting/ReflectionProbe3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/nodes/NodeTree.hpp"
 
 namespace haylen::graphics3d {
 
-// Makes the nodes of the document of an export with what they hold: their meshes with skins, copies and levels of detail, their cameras and their lights. The bones of an animator, which live in it, become nodes of their own, as glTF has them.
+// Makes the nodes of the document of an export with what they hold: their meshes with skins, copies and levels of detail, their cameras, their lights and their baked probes. The bones of an animator, which live in it, become nodes of their own, as glTF has them.
 class ModelScene3D final {
   public:
     // A node of the tree, whose place in the list is its place among the nodes of the document.
@@ -85,6 +86,11 @@ class ModelScene3D final {
     void placeLevels(std::size_t place);
     void addCamera(std::size_t place, const nodes::Component& component);
     void addLight(std::size_t place, const nodes::Component& component);
+    void addLightProbes(std::size_t place, const nodes::Component& component);
+    void addReflectionProbe(std::size_t place, const nodes::Component& component);
+
+    // Whether a probe shows what a file holds: the faces of a cube that turn with the box and that the walls of the box place.
+    [[nodiscard]] static bool isBaked(const lighting3d::ReflectionProbe3D& probe);
 
     // The mesh of the document that shows a level of detail of the mesh of a component, or none for a level without triangles.
     [[nodiscard]] std::optional<std::size_t> makeMesh(const MeshComponent3D::Entry& entry, std::size_t level, bool skinned);

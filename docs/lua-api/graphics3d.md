@@ -3520,7 +3520,7 @@ Returns a promise of a GLB file, a string of bytes, that holds the [`Node3D`](no
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `images` | string | `'png'` | The files that hold the images of the materials. `'png'` keeps every pixel, `'jpeg'` takes less room for photos and keeps PNG for an image with alpha, and `'ktx2'` keeps the pixels with their mip levels, which Haylen reads and few other programs do. |
+| `images` | string | `'png'` | The files that hold the images of the materials. `'png'` keeps every pixel, `'jpeg'` takes less room for photos and keeps PNG for an image with alpha and for the images of [baked light](../3d/lightmaps.md), and `'ktx2'` keeps the pixels with their mip levels, which Haylen reads and few other programs do. |
 | `quality` | integer | `90` | The quality of `'jpeg'` images, from `1` to `100`. |
 | `animations` | boolean | `true` | Whether the file holds the clips of the animators among the nodes. |
 | `quantize` | boolean | `false` | Whether the vertices keep their normals, tangents, texture coordinates, colors and weights in fewer bits, which `KHR_mesh_quantization` lets a file do. Positions keep their exact numbers. |
