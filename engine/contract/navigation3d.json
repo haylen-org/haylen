@@ -923,16 +923,6 @@
       "kind": "singleton",
       "documentation": "The agents of the 3D nodes, the `agent3d` components that plugins add, change and remove through `haylen.nodes.Trees`, whose size, speed and mesh are properties of the component. This service sends them on their way and tells what they do. An agent is named by its tree and its node, and every place is a place of that tree, in meters. A node without an agent fails with `notFound`.",
       "lua": {"reason": "A script holds the agent itself, the `Agent3D` that `navigation3d.agent` of `haylen.navigation3d` returns, which offers the same functions."},
-      "enums": [
-        {
-          "name": "Event",
-          "documentation": "What an agent reports.",
-          "values": [
-            {"name": "arrive", "documentation": "The agent ended a walk, at its target or short of it."},
-            {"name": "link", "documentation": "The agent reached a link."}
-          ]
-        }
-      ],
       "structs": [
         {
           "name": "Facts",
@@ -945,20 +935,6 @@
             {"name": "partial", "type": "bool", "documentation": "Whether the way to the target ends short of it, because the target is cut off from the agent."},
             {"name": "joined", "type": "bool", "documentation": "Whether the agent walks in the crowd of its mesh."},
             {"name": "agent", "type": "u32", "documentation": "The agent in that crowd, which `NavMeshes3D.findCrowd` returns by the property `mesh` of the component."}
-          ]
-        },
-        {
-          "name": "Moment",
-          "documentation": "An event of an agent as its listeners receive it. The fields of the link are empty for an arrival.",
-          "fields": [
-            {"name": "tree", "type": "u64", "documentation": "The key of the tree of the agent."},
-            {"name": "node", "type": "u64", "documentation": "The key of the node of the agent."},
-            {"name": "event", "type": "enum<Event>", "documentation": "The kind of the event."},
-            {"name": "position", "type": "vec3", "documentation": "Where the agent ended its walk, or where the link starts."},
-            {"name": "partial", "type": "bool", "documentation": "Whether the walk ended short of its target because no way leads there."},
-            {"name": "link", "type": "u32", "documentation": "The link in the mesh."},
-            {"name": "linkKind", "type": "enum<LinkKind3D>", "documentation": "How the agent crosses the link."},
-            {"name": "linkEnd", "type": "vec3", "documentation": "Where the link ends."}
           ]
         }
       ],
@@ -1039,19 +1015,6 @@
             {"name": "node", "type": "u64", "documentation": "The key of the node of the agent."}
           ],
           "returns": {"type": "struct<AreaCosts3D>", "documentation": "The costs, which stay valid until the next call of the service."}
-        },
-        {
-          "name": "listen",
-          "documentation": "Calls a listener on every event of a kind of the agent, once every agent of the frame moved, until the agent is gone or the owner ends.",
-          "thread": "frame",
-          "errors": ["notFound", "stale", "invalid", "unsupported"],
-          "parameters": [
-            {"name": "tree", "type": "u64", "documentation": "The key of the tree, as `haylen.nodes.Trees` names it."},
-            {"name": "node", "type": "u64", "documentation": "The key of the node of the agent."},
-            {"name": "event", "type": "enum<Event>", "documentation": "The kind of the event."},
-            {"name": "heard", "type": "callback<Moment>", "documentation": "The listener."},
-            {"name": "owner", "type": "owner", "documentation": "The owner of the listener, or 0 for the life of the agent."}
-          ]
         }
       ]
     }

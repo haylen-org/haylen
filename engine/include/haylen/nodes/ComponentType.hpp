@@ -11,13 +11,16 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
+#include "haylen/nodes/ComponentEvents.hpp"
 #include "haylen/nodes/Dimension.hpp"
 #include "haylen/nodes/Phase.hpp"
 
 namespace haylen::nodes {
 
+class Component;
 class ComponentPool;
 class NodeTree;
 
@@ -55,6 +58,14 @@ class ComponentType {
 
     // Returns the assets that a component with the options loads as it joins a node, which a build over frames brings before the node, so the component finds them loaded. The options passed the checks of the type. The default returns the value of every property marked `asset`, with the type of its extension and no options, and a type that loads an asset another way overrides it. A path may be empty.
     [[nodiscard]] virtual std::vector<Asset> getAssets(const core::Json& options) const;
+
+    // The names of the events that the components of the type tell, such as `arrive`, or none. A component may tell more that only it knows, such as those that a behavior graph names.
+    [[nodiscard]] virtual std::span<const std::string> getEvents() const noexcept {
+        return {};
+    }
+
+    // Calls the slot with the value of each event of the name that the component tells, until the component leaves its node, as `Component::on` does. The default hears what the code of the type tells with `NodesPlugin::emit`, and a type that keeps typed signals of its own connects to those instead. Throws `std::invalid_argument` for a name that the component does not tell.
+    virtual core::Connection listen(const Component& component, std::string_view event, ComponentEvents::Slot slot, ComponentEvents::Options options) const;
 
     // Makes the pool that keeps the components of this type in the tree, which lives as long as the tree.
     [[nodiscard]] virtual std::unique_ptr<ComponentPool> createPool(NodeTree& tree) const = 0;

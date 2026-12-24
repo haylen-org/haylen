@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "haylen/core/FailureList.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/math/Box3D.hpp"
 #include "haylen/math/Frustum3D.hpp"
 #include "haylen/math/Rect2D.hpp"
@@ -36,6 +37,14 @@ std::shared_ptr<VisibilityComponent3D::Watch> VisibilityComponent3D::find(const 
     const nodes::Node& node = component.getNode();
     const nodes::ComponentStore::Place place = node.getTree().getComponents().locate(node, *component.getType());
     return static_cast<const Pool&>(place.pool).at(place.index);
+}
+
+core::Connection VisibilityComponent3D::listen(const nodes::Component& component, std::string_view event, nodes::ComponentEvents::Slot slot, nodes::ComponentEvents::Options options) const {
+    const Visibility3D visibility(component);
+    const Visibility3D::Event kind = nodes::ComponentEvents::read<Visibility3D::Event>(*this, event);
+    auto typed = [slot = std::move(slot)] { slot({}); };
+    auto typedOptions = nodes::ComponentEvents::convert<>(std::move(options));
+    return kind == Visibility3D::Event::Enter ? visibility.onEnter(std::move(typed), std::move(typedOptions)) : visibility.onExit(std::move(typed), std::move(typedOptions));
 }
 
 // The store makes pools only for the trees of the dimensions that the type supports, which is 3D alone.

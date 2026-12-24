@@ -1074,44 +1074,6 @@
           ]
         },
         {
-          "name": "listen",
-          "documentation": "Calls a listener on every event of a kind of the animator, once every animator of the frame moved, until the animator is gone or the owner ends.",
-          "thread": "frame",
-          "errors": [
-            "notFound",
-            "stale",
-            "invalid",
-            "unsupported"
-          ],
-          "parameters": [
-            {
-              "name": "tree",
-              "type": "u64",
-              "documentation": "The key of the tree, as `haylen.nodes.Trees` names it."
-            },
-            {
-              "name": "node",
-              "type": "u64",
-              "documentation": "The key of the node of the animator."
-            },
-            {
-              "name": "event",
-              "type": "enum<animation.AnimatorEvent>",
-              "documentation": "The kind of the event."
-            },
-            {
-              "name": "heard",
-              "type": "callback<animation.AnimatorMoment>",
-              "documentation": "The listener."
-            },
-            {
-              "name": "owner",
-              "type": "owner",
-              "documentation": "The owner of the listener, or 0 for the life of the animator."
-            }
-          ]
-        },
-        {
           "name": "makeStateGraphPlayer",
           "documentation": "Makes a player that plays a state graph on the animator. It enters the initial state. Fails with `invalid` for a clip that the animator lacks.",
           "thread": "frame",
@@ -1379,7 +1341,7 @@
         },
         {
           "name": "Event",
-          "documentation": "A named moment of a clip, such as a footstep, which `Animators3D.listen` hears.",
+          "documentation": "A named moment of a clip, such as a footstep, which the event `event` of the component `animator3d` tells.",
           "fields": [
             {
               "name": "time",

@@ -56,20 +56,6 @@
           "documentation": "It adds the difference of the clip from its reference, as a wave over a walk. The reference of a 2D clip is the rest pose of its skeleton, while a 3D clip holds whole values, which `toAdditive` of the clip makes differences from the pose of another clip."
         }
       ]
-    },
-    {
-      "name": "AnimatorEvent",
-      "documentation": "What an animator reports, in 2D and in 3D alike.",
-      "values": [
-        {
-          "name": "event",
-          "documentation": "A clip passed one of its events, such as a footstep."
-        },
-        {
-          "name": "complete",
-          "documentation": "A clip that plays once reached its end."
-        }
-      ]
     }
   ],
   "structs": [
@@ -132,42 +118,6 @@
           "name": "holding",
           "type": "bool",
           "documentation": "Whether a clip that plays once holds its last pose once it ends, or leaves the parts it moves to the layers under it."
-        }
-      ]
-    },
-    {
-      "name": "AnimatorMoment",
-      "documentation": "What a listener of an animator hears.",
-      "fields": [
-        {
-          "name": "tree",
-          "type": "u64",
-          "documentation": "The key of the tree of the animator."
-        },
-        {
-          "name": "node",
-          "type": "u64",
-          "documentation": "The key of the node of the animator."
-        },
-        {
-          "name": "event",
-          "type": "enum<AnimatorEvent>",
-          "documentation": "What happened."
-        },
-        {
-          "name": "name",
-          "type": "string",
-          "documentation": "The name of the event, or of the clip that ended."
-        },
-        {
-          "name": "time",
-          "type": "f32",
-          "documentation": "The time in the clip, in seconds."
-        },
-        {
-          "name": "data",
-          "type": "variant",
-          "documentation": "The data that the file or the app gave the event, or nothing."
         }
       ]
     }

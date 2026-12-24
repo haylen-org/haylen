@@ -1,8 +1,12 @@
 #include "haylen/nodes/ComponentType.hpp"
 
 #include <algorithm>
+#include <utility>
 
 #include "haylen/core/Variant.hpp"
+#include "haylen/nodes/Component.hpp"
+#include "haylen/nodes/ComponentStore.hpp"
+#include "haylen/nodes/NodeTree.hpp"
 #include "haylen/nodes/PropertyJson.hpp"
 
 namespace haylen::nodes {
@@ -21,6 +25,10 @@ std::vector<ComponentType::Asset> ComponentType::getAssets(const core::Json& opt
     }
 
     return assets;
+}
+
+core::Connection ComponentType::listen(const Component& component, std::string_view event, ComponentEvents::Slot slot, ComponentEvents::Options options) const {
+    return component.getNode().getTree().getComponents().listen(component.getNode(), *this, event, std::move(slot), std::move(options));
 }
 
 bool ComponentType::takeOver(ComponentType&) {

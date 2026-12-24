@@ -162,6 +162,7 @@ void NodesPlugin::stop(core::Engine&) {
     prefabKindsService->stop();
     addedTypes.clear();
     phaseTypes.clear();
+    toldEvents.clear();
     prefabKinds.setAssets(nullptr);
     assets = nullptr;
     clock = nullptr;
@@ -375,13 +376,50 @@ void NodesPlugin::run(Phase phase, float seconds) {
 }
 
 void NodesPlugin::run(const ComponentType& type, Phase phase, float seconds) {
+    runningPhase = true;
+    core::FailureList failures;
     // clang-format off
-    forEachTree(true, [this, &type, phase, seconds](NodeTree& tree) {
-        if (clock->canProcess(tree.getProcessMode())) {
-            runType(tree, type, phase, seconds);
-        }
+    failures.attempt([&] {
+        forEachTree(true, [this, &type, phase, seconds](NodeTree& tree) {
+            if (clock->canProcess(tree.getProcessMode())) {
+                runType(tree, type, phase, seconds);
+            }
+        });
     });
     // clang-format on
+    runningPhase = false;
+    failures.attempt([this] { deliverEvents(); });
+    failures.raise();
+}
+
+void NodesPlugin::emit(const Component& component, std::string_view event, core::Variant value) {
+    if (!value.canCross()) {
+        throw std::invalid_argument(std::format("The event \"{}\" of a component tells an object. Tell a node by its key and any other object by its values.", event));
+    }
+
+    const Node& node = component.getNode();
+    ComponentStore& components = node.getTree().getComponents();
+    const ComponentType& type = *component.getType();
+    if (!runningPhase) {
+        components.emit(node, type, event, value);
+        return;
+    }
+
+    static_cast<void>(components.locate(node, type));
+    ComponentEvents::require(type, event);
+    toldEvents.push_back({.component = component, .name = std::string(event), .value = std::move(value)});
+}
+
+// A listener may destroy the node of a later event, which nothing hears then.
+void NodesPlugin::deliverEvents() {
+    core::FailureList failures;
+    for (const ToldEvent& told : std::exchange(toldEvents, {})) {
+        if (told.component.isValid()) {
+            failures.attempt([&] { told.component.getNode().getTree().getComponents().emit(told.component.getNode(), *told.component.getType(), told.name, told.value); });
+        }
+    }
+
+    failures.raise();
 }
 
 void NodesPlugin::gatherQuestions(const ComponentType& type, Phase phase, float seconds) {

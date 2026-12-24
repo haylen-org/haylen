@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/JsonConverter.hpp"
@@ -24,6 +25,7 @@
 #include "haylen/nodes/NodeTree.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
 #include "haylen/nodes/PropertyJson.hpp"
+#include "nodes/ComponentEvents.hpp"
 #include "nodes/NodeBinding.hpp"
 #include "runtime/Owners.hpp"
 #include "runtime/PropertySlots.hpp"
@@ -37,7 +39,7 @@ void ComponentBinding::install(lua_State* L) {
     }
 
     lua_pop(L, 1);
-    lua::ClassBuilder<haylen::nodes::Component>(L).function("get", &lua::Binding::native<&get>).function("set", &lua::Binding::native<&set>).function("save", &lua::Binding::native<&save>).function("remove", &lua::Binding::native<&remove>).property("type", &lua::Binding::native<&type>).property("node", &lua::Binding::native<&node>).property("instance", &lua::Binding::native<&instance>).property("valid", &lua::Binding::native<&valid>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::nodes::Component>>).install();
+    lua::ClassBuilder<haylen::nodes::Component>(L).function("get", &lua::Binding::native<&get>).function("set", &lua::Binding::native<&set>).function("save", &lua::Binding::native<&save>).function("remove", &lua::Binding::native<&remove>).function("on", &lua::Binding::native<&on>).function("emit", &lua::Binding::native<&emit>).property("type", &lua::Binding::native<&type>).property("node", &lua::Binding::native<&node>).property("instance", &lua::Binding::native<&instance>).property("valid", &lua::Binding::native<&valid>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::nodes::Component>>).install();
 }
 
 void ComponentBinding::push(lua_State* L, const haylen::nodes::Component& component) {
@@ -140,6 +142,7 @@ ScriptedComponentType::Definition ComponentBinding::readType(lua_State* L, int i
         definition.dimensions.push_back(static_cast<haylen::nodes::Dimension>(dimension));
     }
 
+    fields.read("emits", definition.events);
     fields.read("phases", definition.batchPhases);
     if (definition.dimensions.empty()) {
         throw std::invalid_argument("The component type \"" + definition.name + "\" needs at least one dimension.");
@@ -176,9 +179,11 @@ int ComponentBinding::types(lua_State* L) {
     lua_createtable(L, static_cast<int>(registered.size()), 0);
     for (std::size_t index = 0; index < registered.size(); ++index) {
         const haylen::nodes::ComponentType& componentType = *registered[index];
-        lua_createtable(L, 0, 4);
+        lua_createtable(L, 0, 5);
         lua::Stack::push(L, componentType.getName());
         lua_setfield(L, -2, "name");
+        lua::Stack::push(L, std::vector<std::string>(componentType.getEvents().begin(), componentType.getEvents().end()));
+        lua_setfield(L, -2, "events");
         lua::Stack::push(L, std::vector<haylen::nodes::Phase>(componentType.getPhases().begin(), componentType.getPhases().end()));
         lua_setfield(L, -2, "phases");
 
@@ -286,6 +291,49 @@ int ComponentBinding::save(lua_State* L) {
 
 int ComponentBinding::remove(lua_State* L) {
     lua::Userdata::check<haylen::nodes::Component>(L, 1).remove();
+    return 0;
+}
+
+int ComponentBinding::on(lua_State* L) {
+    lua_settop(L, 4);
+    const haylen::nodes::Component& component = lua::Userdata::check<haylen::nodes::Component>(L, 1);
+    if (ComponentEvents::push(L, 1, std::string(component.getType()->getName()))) {
+        const int source = lua_gettop(L);
+        lua_getfield(L, source, "on");
+        for (const int argument : {source, 2, 3, 4}) {
+            lua_pushvalue(L, argument);
+        }
+
+        lua_call(L, 4, 1);
+        return 1;
+    }
+
+    const auto event = lua::Stack::read<std::string>(L, 2);
+    const lua::Owners::Listener listener = lua::Owners::readListener(L, 3, 4);
+    lua_State* main = lua::Runtime::getMainThread(L);
+    // clang-format off
+    auto slot = [main, function = listener.function](const haylen::core::Variant& value) {
+        lua::Runtime::runReporting(main, [main, &function, &value] {
+            lua::Runtime::protectedRun(main, [&function, &value](lua_State* state) {
+                if (function->push(state)) {
+                    lua::VariantConverter::push(state, value);
+                    lua_call(state, 1, 0);
+                }
+            });
+        });
+    };
+    // clang-format on
+    lua::Owners::pushConnection(L, listener, component.on(event, std::move(slot), {.owner = listener.lifetime}));
+    return 1;
+}
+
+int ComponentBinding::emit(lua_State* L) {
+    const haylen::nodes::Component& component = lua::Userdata::check<haylen::nodes::Component>(L, 1);
+    if (dynamic_cast<const ScriptedComponentType*>(component.getType().get()) == nullptr) {
+        throw std::invalid_argument(std::format("The component type \"{}\" tells its events by itself. Call \"emit\" on a component of a type that \"nodes.addComponentType\" added.", component.getType()->getName()));
+    }
+
+    lua::Runtime::getEngine(L).getService<haylen::nodes::NodesPlugin>().emit(component, lua::Stack::read<std::string_view>(L, 2), lua::VariantConverter::read(L, 3));
     return 0;
 }
 

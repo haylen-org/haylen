@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <string_view>
 
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/ComponentType.hpp"
@@ -29,6 +30,9 @@ class NodeKeys final {
 
     // Returns the plugin that holds the trees. Throws `core::ContractError` with `HAYLEN_RESULT_NOT_FOUND` for an app that leaves it out.
     [[nodiscard]] static NodesPlugin& requirePlugin(const core::Engine& engine);
+
+    // Returns the component type of a name. Throws `core::ContractError` with `HAYLEN_RESULT_NOT_FOUND` for a name that no type has.
+    [[nodiscard]] static std::shared_ptr<const ComponentType> requireType(NodesPlugin& plugin, std::string_view name);
 
     // Returns the component of a type that a node of a tree holds. Throws as `requirePlugin`, `requireTree` and `require` do, and `core::ContractError` with `HAYLEN_RESULT_NOT_FOUND` for a node without one.
     [[nodiscard]] static Component requireComponent(const core::Engine& engine, std::uint64_t tree, std::uint64_t node, const std::shared_ptr<const ComponentType>& type);

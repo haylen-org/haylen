@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "2d/animation/ModifierStack2D.hpp"
+#include "animation/AnimatorEvent.hpp"
 #include "haylen/2d/animation/Animator2D.hpp"
 #include "haylen/2d/animation/BoneMask2D.hpp"
 #include "haylen/2d/animation/Clip2D.hpp"
@@ -20,8 +21,10 @@
 #include "haylen/2d/animation/Skeleton2D.hpp"
 #include "haylen/animation/AnimationPlugin.hpp"
 #include "haylen/animation/BlendTree.hpp"
+#include "haylen/animation/Event.hpp"
 #include "haylen/animation/LayerMode.hpp"
 #include "haylen/animation/StateGraph.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/Fnv1a.hpp"
 #include "haylen/core/Signal.hpp"
 #include "haylen/core/TypeBuilder.hpp"
@@ -29,6 +32,7 @@
 #include "haylen/math/Easing.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/nodes/Component.hpp"
+#include "haylen/nodes/ComponentEvents.hpp"
 #include "haylen/nodes/ComponentPool.hpp"
 #include "haylen/nodes/ComponentType.hpp"
 #include "haylen/nodes/Node.hpp"
@@ -355,6 +359,10 @@ class AnimatorComponent2D final : public nodes::ComponentType {
     [[nodiscard]] std::span<const nodes::Dimension> getDimensions() const noexcept override {
         return kDimensions;
     }
+    [[nodiscard]] std::span<const std::string> getEvents() const noexcept override {
+        return nodes::ComponentEvents::getNames<animation::AnimatorEvent>();
+    }
+    core::Connection listen(const nodes::Component& component, std::string_view event, nodes::ComponentEvents::Slot slot, nodes::ComponentEvents::Options options) const override;
     [[nodiscard]] std::unique_ptr<nodes::ComponentPool> createPool(nodes::NodeTree& tree) const override;
 
     // Asks the blend nodes of the animators that play for the weights of their layers, before any animator moves. A blend node that fails keeps no other from its weights, and the first failure is thrown once they all answered.

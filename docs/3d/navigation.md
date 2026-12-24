@@ -470,23 +470,24 @@ A plugin reaches the navigation of the app too, such as one that sends the guard
 
 - The service `haylen.navigation3d.NavMeshes3D` finds the mesh that a world of nodes holds under a name, the crowd of its agents and its origin, by the key of the tree of the world. It also turns an object of the registered type `NavMesh3D` or `Crowd3D` into the interface of the same name, such as the asset of a `.navmesh` file that `getValue` of `haylen.assets.Assets` returns, or the mesh that a script passes to a method of the plugin.
 - The interface `NavMesh3D` answers paths, rays and walls and takes obstacles and links, and the interface `Crowd3D` takes agents of the plugin, which keep clear of the agents of the app. A plugin shares the object until it calls `release`. Their points are measured from the origin of the mesh.
-- The service `haylen.navigation3d.Agents3D` reaches the agent of a node by the keys of its tree and its node, as `haylen.nodes.Trees` names them. It sends the agent to a point of the tree, steers and stops it, sets its filter, tells what it does and calls a listener when it arrives or reaches a link. The size, the speed and the mesh of an agent are properties of the component `agent3d`, which `haylen.nodes.Trees` sets.
+- The service `haylen.navigation3d.Agents3D` reaches the agent of a node by the keys of its tree and its node, as `haylen.nodes.Trees` names them. It sends the agent to a point of the tree, steers and stops it, sets its filter and tells what it does. The size, the speed and the mesh of an agent are properties of the component `agent3d`, which `haylen.nodes.Trees` sets, and `listenComponent` of that service calls a listener when the agent arrives or reaches a link.
 
 The engine rebuilds the tiles that changed and steps the crowds of the worlds, so a plugin calls neither `update` nor `step` on them:
 
 ```cpp
 #include "haylen/3d/navigation/Agents3DClient.hpp"
 #include "haylen/core/ContractCallback.hpp"
+#include "haylen/nodes/TreesClient.hpp"
 
 void GuardsPlugin::investigate(std::uint64_t tree, std::uint64_t guard, haylen::math::Vec3 noise) {
-    using Agents = haylen::navigation3d::Agents3DClient;
-    const Agents agents(agentsObject);
+    using Trees = haylen::nodes::TreesClient;
+    const haylen::navigation3d::Agents3DClient agents(agentsObject);
     if (!agents.walkTo(tree, guard, noise)) {
         return;
     }
 
-    agents.listen(tree, guard, Agents::Event::Arrive, haylen::core::ContractCallback::make<Agents::Moment>([this, guard](const Agents::Moment& moment) {
-        lookAround(guard, moment.position);
+    Trees(treesObject).listenComponent(tree, guard, "agent3d", "arrive", haylen::core::ContractCallback::make<Trees::Told>([this, guard](const Trees::Told& told) {
+        lookAround(guard, told.value.find("position")->getVec3());
     }), owner);
 }
 ```

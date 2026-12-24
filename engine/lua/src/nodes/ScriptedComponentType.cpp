@@ -42,6 +42,7 @@ bool ScriptedComponentType::takeOver(ComponentType& added) {
     definition.phases = std::move(fresh->definition.phases);
     definition.batchPhases = std::move(fresh->definition.batchPhases);
     definition.properties = std::move(fresh->definition.properties);
+    definition.events = std::move(fresh->definition.events);
     batchFunction = std::move(fresh->batchFunction);
     fresh->script->follow(*script);
     script = fresh->script;

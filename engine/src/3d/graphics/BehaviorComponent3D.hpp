@@ -21,10 +21,12 @@
 #include "haylen/3d/nodes/BehaviorOperations3D.hpp"
 #include "haylen/3d/nodes/BehaviorPlayer3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/Signal.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/nodes/Component.hpp"
+#include "haylen/nodes/ComponentEvents.hpp"
 #include "haylen/nodes/ComponentPool.hpp"
 #include "haylen/nodes/ComponentType.hpp"
 
@@ -176,6 +178,8 @@ class BehaviorComponent3D final : public nodes::ComponentType {
     [[nodiscard]] std::span<const nodes::Dimension> getDimensions() const noexcept override {
         return kDimensions;
     }
+    // A graph names its own events, so the type names none, and a component tells those of its graph.
+    core::Connection listen(const nodes::Component& component, std::string_view event, nodes::ComponentEvents::Slot slot, nodes::ComponentEvents::Options options) const override;
     [[nodiscard]] std::unique_ptr<nodes::ComponentPool> createPool(nodes::NodeTree& tree) const override;
 
   private:

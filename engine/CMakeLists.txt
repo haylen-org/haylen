@@ -924,6 +924,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/net/quic/QuicVarint.cpp
   src/net/quic/WebTransportWire.cpp
   src/nodes/Component.cpp
+  src/nodes/ComponentEvents.cpp
   src/nodes/ComponentPool.cpp
   src/nodes/ComponentStore.cpp
   src/nodes/ComponentType.cpp

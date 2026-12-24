@@ -7,12 +7,16 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <vector>
 
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/Fnv1a.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/Signal.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/core/Variant.hpp"
+#include "haylen/nodes/ComponentEvents.hpp"
 #include "haylen/nodes/ComponentPool.hpp"
 #include "haylen/nodes/ComponentType.hpp"
 #include "haylen/nodes/ComponentTypes.hpp"
@@ -73,6 +77,12 @@ class ComponentStore final {
 
     [[nodiscard]] bool has(const Node& node, const ComponentType& type) const;
 
+    // Calls the slot with the value of each event of the name that `emit` tells of the component of the type that the node holds, until the component goes. Throws `std::invalid_argument` for a node without one and for an event that the type does not name.
+    core::Connection listen(const Node& node, const ComponentType& type, std::string_view event, ComponentEvents::Slot slot, ComponentEvents::Options options);
+
+    // Calls every listener of an event of the component at once, which may change the tree, so `NodesPlugin::emit` keeps the events of a phase until its components ran. Throws as `listen` does, and what a listener throws once every one of them ran.
+    void emit(const Node& node, const ComponentType& type, std::string_view event, const core::Variant& value);
+
     // Finds the component of the type that the node holds, so a type reaches the state of one component through its own pool, as a typed handle of the type does. Throws `std::invalid_argument` for a node without one.
     [[nodiscard]] Place locate(const Node& node, const ComponentType& type);
 
@@ -132,6 +142,12 @@ class ComponentStore final {
   private:
     friend class NodeTree;
 
+    // The listeners of one event of a component, which an emit holds while they run, since one of them may remove the component.
+    struct EventListeners {
+        std::string event;
+        std::shared_ptr<core::Signal<const core::Variant&>> signal;
+    };
+
     // The components of one type: the pool with their state, and the node of each component, whether that node is on, and the index of the component of each node by the index of the node in the tree.
     struct Pool {
         std::shared_ptr<const ComponentType> type{};
@@ -139,6 +155,9 @@ class ComponentStore final {
         std::vector<Node> nodes{};
         std::vector<std::uint8_t> active{};
         std::vector<std::uint32_t> indices{};
+
+        // The listeners of the components that something listens to, by the index of the node in the tree.
+        std::unordered_map<std::uint32_t, std::vector<EventListeners>> listeners{};
     };
 
     [[nodiscard]] Pool* findPool(const ComponentType& type) noexcept;

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `e3813d6e1b40e5a03d5fcea5930cf5a587854b89371c96532e2cb7cc3a97a57f`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `857a0e8bf58b0b8ca8e4b77d36e8e06b232f3f72850cbbcd9176b11cf8416a57`.
 #pragma once
 
 #include <array>
@@ -86,7 +86,7 @@ class Clips3DClient final {
         }
     };
 
-    // A named moment of a clip, such as a footstep, which `Animators3D.listen` hears.
+    // A named moment of a clip, such as a footstep, which the event `event` of the component `animator3d` tells.
     struct Event {
         float time{};
         std::string_view name{};

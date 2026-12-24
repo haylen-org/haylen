@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `b347f2f9d6a8e70e12a908685e16a164fc0baa9ced4bbf87b82b36c56718131f`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `12d499ec268984c6e778d62fe4a12f87198e5534d11b4ccd9d7769e9ff3fffa9`.
 #pragma once
 
 #include <array>
@@ -7,7 +7,6 @@
 #include <string_view>
 
 #include "haylen/2d/animation/Skeleton2DClient.hpp"
-#include "haylen/animation/AnimatorEvent.hpp"
 #include "haylen/animation/AnimatorLayer.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenAnimation2D.h"
@@ -149,12 +148,6 @@ class Animators2DClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->readPose(self, tree, node, static_cast<std::uint32_t>(space), values, failure.getError());
         failure.check(code, kName, "readPose");
-    }
-
-    void listen(std::uint64_t tree, std::uint64_t node, haylen::animation::AnimatorEvent event, HaylenCallback heard, HaylenOwner owner) const {
-        haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->listen(self, tree, node, static_cast<std::uint32_t>(event), heard, owner, failure.getError());
-        failure.check(code, kName, "listen");
     }
 
     [[nodiscard]] HaylenHandle makeStateGraphPlayer(std::uint64_t tree, std::uint64_t node, HaylenHandle graph, std::string_view layer, HaylenOwner owner) const {

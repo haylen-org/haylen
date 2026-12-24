@@ -1,5 +1,7 @@
 #pragma once
 
+#include <array>
+#include <cstdint>
 #include <memory>
 #include <optional>
 
@@ -7,6 +9,7 @@
 #include "haylen/3d/navigation/NavMesh3D.hpp"
 #include "haylen/3d/navigation/NavQueryFilter3D.hpp"
 #include "haylen/core/Connection.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Signal.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/nodes/Component.hpp"
@@ -16,6 +19,12 @@ namespace haylen::navigation3d {
 // Handle to an `agent3d` component, which `Navigation3DPlugin::getAgentType` names: its node walks the navigation mesh of its world in the crowd that `Navigation3DPlugin::setMesh` gave it, keeping clear of the other agents, as `docs/3d/navigation.md` describes. Every method throws as `nodes::ComponentStore::locate` does once the node or its component is gone.
 class Agent3D final {
   public:
+    // What an agent tells, which `onArrive` and `onLink` hear.
+    enum class Event : std::uint8_t {
+        Arrive,
+        Link,
+    };
+
     // The end of a walk: where the agent stands, and whether that is short of its target because no way leads there.
     struct Arrival {
         math::Vec3 position{};
@@ -71,3 +80,11 @@ class Agent3D final {
 };
 
 } // namespace haylen::navigation3d
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::navigation3d::Agent3D::Event> : EnumTable<haylen::navigation3d::Agent3D::Event> {
+    static constexpr std::array<Entry, 2> kNames{{{"arrive", Value::Arrive}, {"link", Value::Link}}};
+};
+
+} // namespace haylen::core

@@ -12,7 +12,9 @@
 #include <string>
 #include <utility>
 
+#include "core/VariantJson.hpp"
 #include "haylen/core/FailureList.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/nodes/ComponentStore.hpp"
 #include "haylen/nodes/NodeTree.hpp"
 
@@ -37,6 +39,18 @@ AnimatorComponent2D::Target AnimatorComponent2D::find(const nodes::Component& co
     const nodes::ComponentStore::Place place = node.getTree().getComponents().locate(node, *component.getType());
     auto& pool = static_cast<Pool&>(place.pool);
     return {.pool = pool, .entry = pool.at(place.index)};
+}
+
+core::Connection AnimatorComponent2D::listen(const nodes::Component& component, std::string_view event, nodes::ComponentEvents::Slot slot, nodes::ComponentEvents::Options options) const {
+    Animator2D animator(component);
+    const animation::AnimatorEvent kind = nodes::ComponentEvents::read<animation::AnimatorEvent>(*this, event);
+    // clang-format off
+    auto typed = [slot = std::move(slot)](const animation::Event& fired) {
+        slot(core::Variant::fromMap({{"name", core::Variant::of(fired.name)}, {"time", core::Variant::of(fired.time)}, {"data", core::VariantJson::fromJson(fired.data)}}));
+    };
+    // clang-format on
+    auto typedOptions = nodes::ComponentEvents::convert<const animation::Event&>(std::move(options));
+    return kind == animation::AnimatorEvent::Event ? animator.onEvent(std::move(typed), std::move(typedOptions)) : animator.onComplete(std::move(typed), std::move(typedOptions));
 }
 
 std::unique_ptr<nodes::ComponentPool> AnimatorComponent2D::createPool(nodes::NodeTree&) const {

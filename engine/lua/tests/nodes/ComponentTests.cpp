@@ -5,6 +5,7 @@
 #include <string>
 #include <string_view>
 
+#include "LeverPlugin.h"
 #include "haylen/core/Engine.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
 #include "support/LuaFixture.hpp"
@@ -210,44 +211,49 @@ TEST(NodeComponentTest, CallsNoHookOfANodeThatWentInThePhase) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
-// The events of a type reach its components with `self` first: those of the node, those of another component of the node and those that a function of the app returns, and a component that the node lacks ends the script with a sentence.
+// The events of a type reach its components with `self` first: those of the node, those of a component of the engine and those that a type of the app or of a plugin of C tells, and a component that the node lacks ends the script with a sentence.
 TEST(NodeComponentTest, HearsTheEventsOfItsNodeAndOfOtherComponents) {
-    test::LuaFixture fixture;
+    test::LuaFixture fixture{{}, nullptr, {.appPlugins = {{.id = "c-levers", .entry = &haylen_plugin_c_levers}}}};
     // clang-format off
     fixture.runLua(R"(
         nodes = require('haylen.nodes')
         physics3d = require('haylen.physics3d')
         heard = {}
-        bell = require('haylen.signal').newSignal()
-        nodes.addComponentType({name = 'bell', update = function() end})
-        bells = nodes.addComponentEvents('bell', function(component)
-            return {on = function(_, event, listener, options) return bell:connect(function(...) listener(event, component.node.name, ...) end, options) end}
-        end)
+        nodes.addComponentType({name = 'bell', emits = {'ring'}, update = function() end})
         nodes.addComponentType({
             name = 'listener',
             properties = {label = 'x'},
             events = {
                 node = {childAdded = function(self, child) heard[#heard + 1] = self.label .. ' child ' .. child.name end},
                 body3d = {contactBegin = function(self, event) heard[#heard + 1] = self.label .. ' met ' .. event.node.name end},
-                bell = {ring = function(self, event, name, count) heard[#heard + 1] = table.concat({self.label, event, name, count}, ' ') end},
+                bell = {ring = function(self, event) heard[#heard + 1] = self.label .. ' ring ' .. event.count end},
+                lever = {pulled = function(self, event) heard[#heard + 1] = string.format('%s pull %.1f', self.label, event.force) end},
             },
         })
         world = nodes.newWorld()
         physics = physics3d.world(world)
         tree = require('haylen.nodes3d').tree(world)
         tree:add({name = 'floor', position = {0, -0.5, 0}}):addComponent('body3d', {type = 'static', size = {10, 1, 10}})
-        ball = tree:add({name = 'ball', position = {0, 0.55, 0}, components = {body3d = {shape = 'box'}, bell = {}, listener = {label = 'one'}}})
+        ball = tree:add({name = 'ball', position = {0, 0.55, 0}, components = {body3d = {shape = 'box'}, bell = {}, lever = {}, listener = {label = 'one'}}})
+        bell = ball:component('bell')
+        apart = {}
+        bell:on('ring', function(event) apart[#apart + 1] = event.count end)
+        contact = ball:component('body3d'):on('contactBegin', function(event) apart[#apart + 1] = event.node.name end)
     )");
     // clang-format on
     fixture.frames(1);
-    fixture.runLua("ball:add({name = 'tail'}) bell:emit(3)");
+    fixture.runLua("ball:add({name = 'tail'}) bell:emit('ring', {count = 3}) ball:component('lever'):set('force', 1.5)");
+    fixture.frames(1);
     for (int step = 0; step < 30; ++step) {
         fixture.runLua("physics:step(1 / 60)");
         fixture.frames(1);
     }
 
-    EXPECT_EQ(fixture.lua("ball:removeComponent('listener') bell:emit(4) ball:add({name = 'late'}) return table.concat(heard, ',')"), "one child tail,one ring ball 3,one met floor");
-    EXPECT_NE(fixture.lua("nodes.addComponentEvents('body3d', print)").find("returns the events of the component type \"body3d\" already"), std::string::npos);
+    EXPECT_EQ(fixture.lua("ball:removeComponent('listener') bell:emit('ring', {count = 4}) ball:add({name = 'late'}) return table.concat(heard, ',')"), "one child tail,one ring 3,one pull 1.5,one met floor");
+    EXPECT_EQ(fixture.lua("return table.concat(apart, ',') .. ' ' .. tostring(contact.connected)"), "3,floor,4 true");
+    EXPECT_NE(fixture.lua("bell:emit('toll')").find("Listen to one of \"ring\"."), std::string::npos);
+    EXPECT_NE(fixture.lua("ball:component('body3d'):emit('contactBegin')").find("tells its events by itself"), std::string::npos);
+    EXPECT_EQ(fixture.lua("local events = {} for _, each in ipairs(nodes.componentTypes()) do events[each.name] = table.concat(each.events, ' ') end return events.lever .. ',' .. events.bell .. ',' .. events.visibility3d"), "pulled,ring,enter exit");
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 
     fixture.runLua("bare = tree:add({name = 'bare'}) broken = bare:addComponent('listener')");

@@ -220,25 +220,11 @@ int Behavior3DBinding::getVariables(lua_State* L) {
     return 1;
 }
 
-const BehaviorGraphData3D::Event& Behavior3DBinding::checkEvent(const Behavior3D& behavior, std::string_view id) {
-    const std::span<const BehaviorGraphData3D::Event> events = behavior.getEvents();
-    const auto found = std::ranges::find(events, id, &BehaviorGraphData3D::Event::id);
-    if (!id.empty() && found != events.end()) {
-        return *found;
-    }
-
-    if (const std::string problem = behavior.getProblem(); !problem.empty()) {
-        throw std::logic_error(problem);
-    }
-
-    throw std::invalid_argument(std::format("The behavior graph has no event \"{}\". Pick the \"id\" of one of the \"events\" of the behavior.", id));
-}
-
 // Sends an event with `emit(id, values)`, whose values are a table by the ids of the sockets. The keys of the table stay on the Lua side for the whole call, so the ids refer to them.
 int Behavior3DBinding::emit(lua_State* L) {
     const Behavior3D& behavior = lua::Userdata::check<Behavior3D>(L, 1);
     const auto id = lua::Stack::read<std::string_view>(L, 2);
-    const BehaviorGraphData3D::Event& event = checkEvent(behavior, id);
+    const BehaviorGraphData3D::Event& event = behavior.getEvent(id);
     std::vector<Behavior3D::Argument> arguments;
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
@@ -263,7 +249,7 @@ int Behavior3DBinding::emit(lua_State* L) {
 int Behavior3DBinding::on(lua_State* L) {
     const Behavior3D& behavior = lua::Userdata::check<Behavior3D>(L, 1);
     std::string id(lua::Stack::read<std::string_view>(L, 2));
-    static_cast<void>(checkEvent(behavior, id));
+    static_cast<void>(behavior.getEvent(id));
     const lua::Owners::Listener listener = lua::Owners::readListener(L, 3, 4);
     lua_State* main = lua::Runtime::getMainThread(L);
     // clang-format off

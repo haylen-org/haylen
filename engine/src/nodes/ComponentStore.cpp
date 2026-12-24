@@ -112,6 +112,34 @@ bool ComponentStore::has(const Node& node, const ComponentType& type) const {
     return pool != nullptr && indexOf(*pool, node) != kAbsent;
 }
 
+core::Connection ComponentStore::listen(const Node& node, const ComponentType& type, std::string_view event, ComponentEvents::Slot slot, ComponentEvents::Options options) {
+    static_cast<void>(locate(node, type));
+    ComponentEvents::require(type, event);
+    std::vector<EventListeners>& held = findPool(type)->listeners[node.getIndex()];
+    auto found = std::ranges::find(held, event, &EventListeners::event);
+    if (found == held.end()) {
+        found = held.insert(held.end(), {.event = std::string(event), .signal = std::make_shared<core::Signal<const core::Variant&>>()});
+    }
+
+    return found->signal->connect(std::move(slot), std::move(options));
+}
+
+void ComponentStore::emit(const Node& node, const ComponentType& type, std::string_view event, const core::Variant& value) {
+    static_cast<void>(locate(node, type));
+    ComponentEvents::require(type, event);
+    const Pool& pool = *findPool(type);
+    const auto held = pool.listeners.find(node.getIndex());
+    if (held == pool.listeners.end()) {
+        return;
+    }
+
+    const auto found = std::ranges::find(held->second, event, &EventListeners::event);
+    if (found != held->second.end()) {
+        const std::shared_ptr<core::Signal<const core::Variant&>> signal = found->signal;
+        signal->emitToAll(value);
+    }
+}
+
 ComponentStore::Place ComponentStore::locate(const Node& node, const ComponentType& type) {
     const Pool& pool = requirePool(node, type);
     const std::size_t index = place(pool, node);
@@ -365,6 +393,14 @@ void ComponentStore::track(Pool& pool, const Node& node) {
 void ComponentStore::removeAt(Pool& pool, std::size_t index) {
     const std::size_t last = pool.nodes.size() - 1;
     pool.components->remove(index);
+    if (const auto held = pool.listeners.find(pool.nodes[index].getIndex()); held != pool.listeners.end()) {
+        for (const EventListeners& listeners : held->second) {
+            listeners.signal->clear();
+        }
+
+        pool.listeners.erase(held);
+    }
+
     pool.indices[pool.nodes[index].getIndex()] = kAbsent;
     if (index != last) {
         pool.nodes[index] = pool.nodes[last];

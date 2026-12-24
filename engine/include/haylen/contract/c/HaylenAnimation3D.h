@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `4116e5cf726c0f302377e88bc7d07886b4a5cd1cd97e160690a1dea07d8865e1`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `b2ddf8e98ee17b78c4ca4f4c6deeffb2c8c0fa7bbc2179ca2956ee52173946d4`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -173,7 +173,7 @@ typedef struct HaylenAnimation3DClips3DTrack {
 // The id of the type of `HaylenAnimation3DClips3DTrack`, the hash of `haylen.animation3d.Clips3D.Track`.
 static const uint64_t HAYLEN_ANIMATION3D_CLIPS3D_TRACK_TYPE = 0x46CD10B05BE83230ULL;
 
-// A named moment of a clip, such as a footstep, which `Animators3D.listen` hears.
+// A named moment of a clip, such as a footstep, which the event `event` of the component `animator3d` tells.
 typedef struct HaylenAnimation3DClips3DEvent {
     HaylenStruct header;
     float time;
@@ -380,8 +380,6 @@ typedef struct HaylenAnimation3DAnimators3DTable {
     HaylenResult (*getBones)(void* self, uint64_t tree, uint64_t node, HaylenSink bones, HaylenError* error);
     // Reads the transforms of every bone of the pose in one call, as of the last update, ten floats for each bone in the order of `getBones`: the position in meters, the rotation as the quaternion `x`, `y`, `z`, `w` and the scale. In the space of the skeleton, a transform leaves out the shear that a parent scaled differently on each axis gives a turned bone. The clips write the pose again in every update, so only a skeleton modifier moves its bones. Fails with `invalid` for a view of another size and for an animator without a skeleton.
     HaylenResult (*readPose)(void* self, uint64_t tree, uint64_t node, uint32_t space, varn_dataview* values, HaylenError* error);
-    // Calls a listener on every event of a kind of the animator, once every animator of the frame moved, until the animator is gone or the owner ends.
-    HaylenResult (*listen)(void* self, uint64_t tree, uint64_t node, uint32_t event, HaylenCallback heard, HaylenOwner owner, HaylenError* error);
     // Makes a player that plays a state graph on the animator. It enters the initial state. Fails with `invalid` for a clip that the animator lacks.
     HaylenResult (*makeStateGraphPlayer)(void* self, uint64_t tree, uint64_t node, HaylenHandle graph, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
     // Makes the part that saves the clips, the layers and the pose of an animator for `haylen.core.Snapshots` or a store of `haylen.core.SnapshotStores`. The part stays until its owner ends, so add it to the snapshots under the same owner.

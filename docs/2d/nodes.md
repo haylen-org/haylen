@@ -521,6 +521,19 @@ const std::array<std::uint32_t, 1> phases{static_cast<std::uint32_t>(haylen::nod
 const HaylenHandle handle = componentTypes.add("spinner2d", {.type = spinType, .dimensions = dimensions, .phases = phases}, spinner.getClient(), owner);
 ```
 
+A type tells events too. It names them in the `events` of its description, and `emit` of `haylen.nodes.ComponentTypes` tells one of them for the component of a node, with a map of its fields. The hooks of scripts, `component:on` and the plugins that listen all hear it, as [events of components](../core/plugins.md#events-of-components) explains. This `run` tells that a spinner made a whole turn, for a type that names the event `turned`:
+
+```cpp
+#include "haylen/core/Variant.hpp"
+#include "haylen/nodes/ComponentTypesClient.hpp"
+
+void tellTurn(const haylen::nodes::ComponentTypesClient& componentTypes, const haylen::core::TypesClient& types, HaylenInstance node, std::int64_t turns) {
+    const auto tree = static_cast<std::uint64_t>(types.read(node, types.findProperty(node.type, "tree")).getInteger());
+    const auto key = static_cast<std::uint64_t>(types.read(node, types.findProperty(node.type, "key")).getInteger());
+    componentTypes.emit(tree, key, "spinner2d", "turned", haylen::core::Variant::fromMap({{"turns", haylen::core::Variant::fromInteger(turns)}}));
+}
+```
+
 A script adds its own component types with [`nodes.addComponentType`](../lua-api/nodes.md#nodesaddcomponenttypetype-options), whose values the engine keeps. Its hooks, such as `start`, `update` and `stop`, run for each component with a `self` of its own, or its one function `run` runs once for each phase with every node, as [component types of Lua](../3d/nodes.md#component-types-of-lua) explains for both dimensions.
 
 ## Nodes from plugins

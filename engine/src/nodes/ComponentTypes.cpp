@@ -1,5 +1,8 @@
 #include "haylen/nodes/ComponentTypes.hpp"
 
+#include <algorithm>
+#include <format>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -14,6 +17,13 @@ void ComponentTypes::add(std::shared_ptr<const ComponentType> type) {
 
     if (find(type->getName())) {
         throw std::invalid_argument("A component type named \"" + std::string(type->getName()) + "\" is registered already.");
+    }
+
+    const std::span<const std::string> events = type->getEvents();
+    for (auto event = events.begin(); event != events.end(); ++event) {
+        if (event->empty() || std::find(events.begin(), event, *event) != event) {
+            throw std::invalid_argument(std::format("The component type \"{}\" names the event \"{}\". Give every event a name of its own.", type->getName(), *event));
+        }
     }
 
     types.push_back(std::move(type));

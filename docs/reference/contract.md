@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 397 of the contract.
+The engine follows version 398 of the contract.
 
 ## The context ai
 
@@ -368,15 +368,6 @@ How a layer of an animator puts its clip over the layers under it, in 2D and in 
 | `override` | It moves each part toward the clip. |
 | `additive` | It adds the difference of the clip from its reference, as a wave over a walk. The reference of a 2D clip is the rest pose of its skeleton, while a 3D clip holds whole values, which `toAdditive` of the clip makes differences from the pose of another clip. |
 
-#### The enum `AnimatorEvent` of animation
-
-What an animator reports, in 2D and in 3D alike.
-
-| Value | Description |
-| --- | --- |
-| `event` | A clip passed one of its events, such as a footstep. |
-| `complete` | A clip that plays once reached its end. |
-
 #### The struct `BoneWeight` of animation
 
 The share of a bone in a mask.
@@ -400,19 +391,6 @@ A layer over the clip of an animator, in 2D and in 3D alike.
 | `speed` | `f32` | How fast the clip plays, such as 1, or below 0 to play backward. |
 | `sync` | `bool` | Whether the clip keeps step with the clip of the animator, at the same share of one pass. |
 | `holding` | `bool` | Whether a clip that plays once holds its last pose once it ends, or leaves the parts it moves to the layers under it. |
-
-#### The struct `AnimatorMoment` of animation
-
-What a listener of an animator hears.
-
-| Field | Type | Description |
-| --- | --- | --- |
-| `tree` | `u64` | The key of the tree of the animator. |
-| `node` | `u64` | The key of the node of the animator. |
-| `event` | `enum<AnimatorEvent>` | What happened. |
-| `name` | `string` | The name of the event, or of the clip that ended. |
-| `time` | `f32` | The time in the clip, in seconds. |
-| `data` | `variant` | The data that the file or the app gave the event, or nothing. |
 
 ### `haylen.animation.Track`
 
@@ -707,7 +685,6 @@ In Lua: A script holds the animator itself, the `Animator2D` that `animation2d.a
 | `getModifierWeight(tree: u64, node: u64, name: string)` | `f32` | `frame` | `notFound`, `stale`, `invalid` | Returns the weight of a skeleton modifier as of the last update. Fails with `invalid` for a name of no modifier. |
 | `getBones(tree: u64, node: u64, bones: sink<Skeleton2D.Bone>)` | Nothing | `frame` | `notFound`, `stale` | Hands over the bones of the skeleton of the animator in the order of their indices, or none without a skeleton. |
 | `readPose(tree: u64, node: u64, space: enum<PoseSpace>, values: view)` | Nothing | `frame` | `notFound`, `stale`, `invalid`, `unsupported` | Reads the transforms of every bone of the pose in one call, as of the last update, five floats for each bone in the order of `getBones`: `x`, `y`, the rotation in radians and the scale along each axis. The clips write the pose again in every update, so only a skeleton modifier moves its bones. Fails with `invalid` for a view of another size and for an animator without a skeleton. |
-| `listen(tree: u64, node: u64, event: enum<animation.AnimatorEvent>, heard: callback<animation.AnimatorMoment>, owner: owner)` | Nothing | `frame` | `notFound`, `stale`, `invalid`, `unsupported` | Calls a listener on every event of a kind of the animator, once every animator of the frame moved, until the animator is gone or the owner ends. |
 | `makeStateGraphPlayer(tree: u64, node: u64, graph: handle<animation.StateGraph>, layer: string, owner: owner)` | `handle<animation.StateGraphPlayer>` | `frame` | `notFound`, `stale`, `invalid` | Makes a player that plays a state graph on the clip of the animator, or on one of its layers, so players on several layers make layers of states. It enters the initial state. Fails with `invalid` for a clip that the skeleton lacks and for a blend tree on a layer. |
 | `makeSnapshotPart(tree: u64, node: u64, owner: owner)` | `object<core.SnapshotPart>` | `frame` | `notFound`, `stale` | Makes the part that saves the clips, the layers and the pose of an animator for `haylen.core.Snapshots` or a store of `haylen.core.SnapshotStores`. The part stays until its owner ends, so add it to the snapshots under the same owner. |
 
@@ -1086,7 +1063,6 @@ In Lua: A script holds the animator itself, the `Animator3D` that `animation3d.a
 | `getRootDelta(tree: u64, node: u64)` | `struct<RootDelta>` | `frame` | `notFound`, `stale` | Returns the motion that the root bone carried in the last update, such as for the character of a physics engine, or none without a root motion. |
 | `getBones(tree: u64, node: u64, bones: sink<Skeleton3D.Bone>)` | Nothing | `frame` | `notFound`, `stale` | Hands over the bones of the skeleton of the animator in the order of their indices, or none without a skeleton. |
 | `readPose(tree: u64, node: u64, space: enum<PoseSpace>, values: view)` | Nothing | `frame` | `notFound`, `stale`, `invalid`, `unsupported` | Reads the transforms of every bone of the pose in one call, as of the last update, ten floats for each bone in the order of `getBones`: the position in meters, the rotation as the quaternion `x`, `y`, `z`, `w` and the scale. In the space of the skeleton, a transform leaves out the shear that a parent scaled differently on each axis gives a turned bone. The clips write the pose again in every update, so only a skeleton modifier moves its bones. Fails with `invalid` for a view of another size and for an animator without a skeleton. |
-| `listen(tree: u64, node: u64, event: enum<animation.AnimatorEvent>, heard: callback<animation.AnimatorMoment>, owner: owner)` | Nothing | `frame` | `notFound`, `stale`, `invalid`, `unsupported` | Calls a listener on every event of a kind of the animator, once every animator of the frame moved, until the animator is gone or the owner ends. |
 | `makeStateGraphPlayer(tree: u64, node: u64, graph: handle<animation.StateGraph>, owner: owner)` | `handle<animation.StateGraphPlayer>` | `frame` | `notFound`, `stale`, `invalid` | Makes a player that plays a state graph on the animator. It enters the initial state. Fails with `invalid` for a clip that the animator lacks. |
 | `makeSnapshotPart(tree: u64, node: u64, owner: owner)` | `object<core.SnapshotPart>` | `frame` | `notFound`, `stale` | Makes the part that saves the clips, the layers and the pose of an animator for `haylen.core.Snapshots` or a store of `haylen.core.SnapshotStores`. The part stays until its owner ends, so add it to the snapshots under the same owner. |
 
@@ -1212,7 +1188,7 @@ The keys of one property of one target.
 
 #### The struct `Clips3D.Event` of animation3d
 
-A named moment of a clip, such as a footstep, which `Animators3D.listen` hears.
+A named moment of a clip, such as a footstep, which the event `event` of the component `animator3d` tells.
 
 | Field | Type | Description |
 | --- | --- | --- |
@@ -9593,16 +9569,6 @@ In Lua: A script holds the agent itself, the `Agent3D` that `navigation3d.agent`
 | `getFacts(tree: u64, node: u64)` | `struct<Facts>` | `frame` | `notFound`, `stale` | Returns what the agent does now. |
 | `setFilter(tree: u64, node: u64, filter: struct<AreaCosts3D>)` | Nothing | `frame` | `notFound`, `stale`, `invalid`, `unsupported` | Sets the areas that the agent walks and what they cost it, such as a guard that stays off the grass. The way of the agent follows the new costs from the next step on. |
 | `getFilter(tree: u64, node: u64)` | `struct<AreaCosts3D>` | `frame` | `notFound`, `stale` | Returns the areas that the agent walks and what they cost it. |
-| `listen(tree: u64, node: u64, event: enum<Event>, heard: callback<Moment>, owner: owner)` | Nothing | `frame` | `notFound`, `stale`, `invalid`, `unsupported` | Calls a listener on every event of a kind of the agent, once every agent of the frame moved, until the agent is gone or the owner ends. |
-
-#### The enum `Agents3D.Event` of navigation3d
-
-What an agent reports.
-
-| Value | Description |
-| --- | --- |
-| `arrive` | The agent ended a walk, at its target or short of it. |
-| `link` | The agent reached a link. |
 
 #### The struct `Agents3D.Facts` of navigation3d
 
@@ -9617,21 +9583,6 @@ What an agent does.
 | `partial` | `bool` | Whether the way to the target ends short of it, because the target is cut off from the agent. |
 | `joined` | `bool` | Whether the agent walks in the crowd of its mesh. |
 | `agent` | `u32` | The agent in that crowd, which `NavMeshes3D.findCrowd` returns by the property `mesh` of the component. |
-
-#### The struct `Agents3D.Moment` of navigation3d
-
-An event of an agent as its listeners receive it. The fields of the link are empty for an arrival.
-
-| Field | Type | Description |
-| --- | --- | --- |
-| `tree` | `u64` | The key of the tree of the agent. |
-| `node` | `u64` | The key of the node of the agent. |
-| `event` | `enum<Event>` | The kind of the event. |
-| `position` | `vec3` | Where the agent ended its walk, or where the link starts. |
-| `partial` | `bool` | Whether the walk ended short of its target because no way leads there. |
-| `link` | `u32` | The link in the mesh. |
-| `linkKind` | `enum<LinkKind3D>` | How the agent crosses the link. |
-| `linkEnd` | `vec3` | Where the link ends. |
 
 ## The context net
 
@@ -10301,6 +10252,8 @@ In Lua: the module `haylen.nodes` reaches it.
 | --- | --- | --- | --- | --- |
 | `add(name: string, description: struct<Description>, component: object<ComponentType>, owner: owner)` | `handle<ComponentType>` | `frame` | `invalid`, `notFound`, `stale`, `unsupported` | Adds a component type under an owner whose end removes it, which takes its components out of the trees of every world. |
 | `remove(component: handle<ComponentType>)` | Nothing | `frame` | `stale` | Removes a component type, which takes its components out of the trees of every world. |
+| `emit(tree: u64, node: u64, type: string, event: string, value: variant)` | Nothing | `frame` | `notFound`, `stale`, `invalid`, `failed` | Tells the listeners of a component of a type that a plugin added an event that the type names, those of `haylen.nodes.Trees` and those of scripts alike. While the type runs its components in a phase, the listeners hear it once every tree ran them, since a listener may change the trees, and at any other time they hear it before the call returns. |
+| `getEvents(type: string, events: sink<Event>)` | Nothing | `frame` | `notFound` | Writes the events that the components of a type tell into the sink, of the types of the engine, of plugins and of scripts alike. The type `behavior3d` writes none, since each graph names its own. |
 
 #### The struct `ComponentTypes.Description` of nodes
 
@@ -10312,6 +10265,15 @@ What a component type holds and when it runs.
 | `dimensions` | `list<u32>` | The dimensions whose nodes take the type, each 2 or 3. |
 | `phases` | `list<enum<Phase>>` | The phases of the frame that the type runs its components in. |
 | `group` | `string` | The group of the type, such as `drawable2d` for what a 2D node shows, of which a node holds at most one component, or empty for a type of no group. |
+| `events` | `list<string>` | The names in `camelCase` of the events that the components of the type tell, which `emit` sends, or none. |
+
+#### The struct `ComponentTypes.Event` of nodes
+
+An event that the components of a type tell.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The name. |
 
 ### `haylen.nodes.Origins3D`
 
@@ -10374,6 +10336,7 @@ In Lua: A script holds the tree and its nodes themselves, with `tree:add`, `tree
 | `setProcessMode(tree: u64, mode: enum<core.ProcessMode>)` | Nothing | `frame` | `notFound`, `unsupported` | Sets how the components of a tree run while the game is paused. |
 | `getProcessMode(tree: u64)` | `enum<core.ProcessMode>` | `frame` | `notFound` | Returns how the components of a tree run while the game is paused. |
 | `listen(tree: u64, node: u64, event: enum<NodeEvent>, heard: callback<Heard>, owner: owner)` | Nothing | `frame` | `notFound`, `stale`, `invalid` | Calls a listener on every event of a kind of a node, until the node is gone or the owner ends. |
+| `listenComponent(tree: u64, node: u64, type: string, event: string, heard: callback<Told>, owner: owner)` | Nothing | `frame` | `notFound`, `stale`, `invalid` | Calls a listener on every event of a name of a component of a node, whatever its type is, until the component leaves the node or the owner ends. The events of a type are those that `getEvents` of `haylen.nodes.ComponentTypes` writes, and those of a `behavior3d` component the ids of the events of its graph. |
 | `makeSnapshotPart(tree: u64, owner: owner)` | `object<core.SnapshotPart>` | `frame` | `notFound`, `stale` | Makes the part that saves a tree, its nodes with their names, tags, data and local state and the properties of their components that a file saves, for `haylen.core.Snapshots` or a store of `haylen.core.SnapshotStores`. The part stays until its owner ends, so add it to the snapshots under the same owner. |
 
 #### The struct `Trees.Entry` of nodes
@@ -10419,6 +10382,18 @@ What a listener of a node hears.
 | `node` | `u64` | The key of the node that the listener follows. |
 | `event` | `enum<NodeEvent>` | What happened. |
 | `subject` | `u64` | The key of the child that joined or left for `childAdded` and `childRemoved`, and of the node itself for every other event. |
+
+#### The struct `Trees.Told` of nodes
+
+What a listener of a component hears.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `tree` | `u64` | The key of the tree. |
+| `node` | `u64` | The key of the node. |
+| `type` | `string` | The name of the type of the component. |
+| `event` | `string` | The name of the event. |
+| `value` | `variant` | What the event tells, a map of its fields by their names, or null for an event without any. The guide `docs/core/plugins.md` lists the events of the types of the engine. |
 
 ### `haylen.nodes.Worlds`
 

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -13,6 +14,7 @@
 #include "haylen/2d/nodes/NodeTree2D.hpp"
 #include "haylen/2d/physics/SensorEvent2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/nodes/ComponentStore.hpp"
 
 namespace haylen::physics2d {
@@ -67,6 +69,32 @@ BodyEvents2D::Signals& BodyComponent2D::getSignals(const nodes::Component& compo
     const nodes::Node& node = component.getNode();
     const nodes::ComponentStore::Place place = node.getTree().getComponents().locate(node, *component.getType());
     return static_cast<Pool&>(place.pool).getSignals(place.index);
+}
+
+core::Connection BodyComponent2D::listen(const nodes::Component& component, std::string_view event, nodes::ComponentEvents::Slot slot, nodes::ComponentEvents::Options options) const {
+    const BodyEvents2D events(component);
+    const BodyEvents2D::Kind kind = nodes::ComponentEvents::read<BodyEvents2D::Kind>(*this, event);
+    return events.onEvent(kind, [slot = std::move(slot)](const BodyEvents2D::Event& told) { slot(describe(told)); }, nodes::ComponentEvents::convert<const BodyEvents2D::Event&>(std::move(options)));
+}
+
+core::Variant BodyComponent2D::describe(const BodyEvents2D::Event& event) {
+    using core::Variant;
+    const ContactEvent2D& contact = event.contact;
+    std::vector<std::pair<std::string, Variant>> fields{{"body", Variant::fromInteger(static_cast<std::int64_t>(contact.first.getId()))}, {"other", Variant::fromInteger(static_cast<std::int64_t>(contact.second.getId()))}, {"node", Variant::of(event.node.isValid() ? event.node.getKey() : 0)}};
+    if (event.kind == BodyEvents2D::Kind::ContactBegin || event.kind == BodyEvents2D::Kind::ContactEnd || event.kind == BodyEvents2D::Kind::Hit) {
+        std::vector<Variant> points;
+        for (const ContactPoint2D& point : contact.getPoints()) {
+            points.push_back(Variant::fromMap({{"point", Variant::of(point.point)}, {"separation", Variant::of(point.separation)}, {"normalImpulse", Variant::of(point.normalImpulse)}, {"tangentImpulse", Variant::of(point.tangentImpulse)}}));
+        }
+
+        fields.emplace_back("normal", Variant::of(contact.normal));
+        fields.emplace_back("speed", Variant::of(contact.speed));
+        fields.emplace_back("shape", Variant::of(contact.firstShape));
+        fields.emplace_back("otherShape", Variant::of(contact.secondShape));
+        fields.emplace_back("points", Variant::fromList(std::move(points)));
+    }
+
+    return Variant::fromMap(std::move(fields));
 }
 
 // The store makes pools only for the trees of the dimensions that the type supports, which is 2D alone.

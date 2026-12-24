@@ -1,4 +1,3 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `516b74ede1df789f82f4f9823326138d82068ffc3d02755af5476a4441d3d5c9`.
 #pragma once
 
 #include <array>
@@ -7,8 +6,9 @@
 #include "haylen/core/EnumTable.hpp"
 
 namespace haylen::animation {
-// What an animator reports, in 2D and in 3D alike.
-enum class AnimatorEvent : std::uint32_t {
+
+// What the components `animator2d` and `animator3d` tell, each with the `Event` of a clip: a named moment of the clip that plays, such as a footstep, and the end of a clip that does not loop.
+enum class AnimatorEvent : std::uint8_t {
     Event,
     Complete,
 };

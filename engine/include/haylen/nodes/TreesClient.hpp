@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `026dd4d5762ca3ef96370952a43a51f88f67aa2620e7bbe37846b207520fc44b`.
+// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `003c45dd45aa09c91ebfb4d6592749058f628c7f882f380f4658d268721b29c9`.
 #pragma once
 
 #include <cstdint>
@@ -126,6 +126,38 @@ class TreesClient final {
             result.node = value.node;
             result.event = static_cast<NodeEvent>(value.event);
             result.subject = value.subject;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // What a listener of a component hears.
+    struct Told {
+        std::uint64_t tree{};
+        std::uint64_t node{};
+        std::string_view type{};
+        std::string_view event{};
+        haylen::core::Variant value{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenNodesTreesTold toC(const Told& value) {
+            HaylenNodesTreesTold result{};
+            result.header.type = HAYLEN_NODES_TREES_TOLD_TYPE;
+            result.header.next = value.next;
+            result.tree = value.tree;
+            result.node = value.node;
+            result.type = haylen::core::ContractValues::toC(value.type);
+            result.event = haylen::core::ContractValues::toC(value.event);
+            result.value = haylen::core::ContractValues::toC(value.value);
+            return result;
+        }
+        [[nodiscard]] static Told fromC(const HaylenNodesTreesTold& value) {
+            Told result;
+            result.tree = value.tree;
+            result.node = value.node;
+            result.type = haylen::core::ContractValues::fromC(value.type);
+            result.event = haylen::core::ContractValues::fromC(value.event);
+            result.value = haylen::core::ContractValues::fromC(value.value);
             result.next = value.header.next;
             return result;
         }
@@ -330,6 +362,12 @@ class TreesClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->listen(self, tree, node, static_cast<std::uint32_t>(event), heard, owner, failure.getError());
         failure.check(code, kName, "listen");
+    }
+
+    void listenComponent(std::uint64_t tree, std::uint64_t node, std::string_view type, std::string_view event, HaylenCallback heard, HaylenOwner owner) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->listenComponent(self, tree, node, haylen::core::ContractValues::toC(type), haylen::core::ContractValues::toC(event), heard, owner, failure.getError());
+        failure.check(code, kName, "listenComponent");
     }
 
     [[nodiscard]] haylen::core::SnapshotPartClient makeSnapshotPart(std::uint64_t tree, HaylenOwner owner) const {

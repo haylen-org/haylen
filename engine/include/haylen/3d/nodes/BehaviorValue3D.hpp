@@ -8,6 +8,7 @@
 
 #include "haylen/3d/nodes/BehaviorReference3D.hpp"
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -116,6 +117,9 @@ struct BehaviorValue3D {
 
     // The value between this one and `target` at the share `share` of the way, along the shorter arc of two quaternions with `slerp`.
     [[nodiscard]] BehaviorValue3D interpolate(const BehaviorValue3D& target, double share, bool slerp) const noexcept;
+
+    // The value for a caller that does not know the graph: a boolean, a number, a vector, the numbers of a matrix as a list, or a reference as its text, which is null for no reference and for a custom type.
+    [[nodiscard]] core::Variant toVariant() const;
 
     // The value as people read it, such as `3.5`, `true`, `(1, 2, 3)` or `/nodes/3`.
     [[nodiscard]] std::string toText() const;

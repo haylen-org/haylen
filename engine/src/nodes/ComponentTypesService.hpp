@@ -1,9 +1,13 @@
 #pragma once
 
+#include <cstdint>
+#include <memory>
 #include <string_view>
 
 #include "core/ConnectionHandles.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/Variant.hpp"
+#include "haylen/nodes/ComponentType.hpp"
 #include "haylen/nodes/ComponentTypeClient.hpp"
 #include "haylen/nodes/ComponentTypesClient.hpp"
 #include "haylen/nodes/ComponentTypesProvider.hpp"
@@ -31,6 +35,8 @@ class ComponentTypesService final : public ComponentTypesProvider {
 
     [[nodiscard]] HaylenHandle add(std::string_view name, const ComponentTypesClient::Description& description, ComponentTypeClient component, HaylenOwner owner) override;
     void remove(HaylenHandle component) override;
+    void emit(std::uint64_t tree, std::uint64_t node, std::string_view type, std::string_view event, const core::Variant& value) override;
+    void getEvents(std::string_view type, HaylenSink events) override;
 
   private:
     NodesPlugin& plugin;

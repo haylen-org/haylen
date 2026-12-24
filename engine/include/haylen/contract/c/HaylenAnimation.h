@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `1d7681c90ee9d5d84a699c44350a1b3c9488c33f4b439a0ff031c9f1d6c772bc`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `005ba71294c3559c2d6a5f9df7d11891eb34f6aab72966973d64ac1b4a243447`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -18,9 +18,6 @@ enum HaylenAnimationInterpolation { HAYLEN_ANIMATION_INTERPOLATION_STEP = 0, HAY
 
 // How a layer of an animator puts its clip over the layers under it, in 2D and in 3D alike.
 enum HaylenAnimationLayerMode { HAYLEN_ANIMATION_LAYER_MODE_OVERRIDE = 0, HAYLEN_ANIMATION_LAYER_MODE_ADDITIVE = 1 };
-
-// What an animator reports, in 2D and in 3D alike.
-enum HaylenAnimationAnimatorEvent { HAYLEN_ANIMATION_ANIMATOR_EVENT_EVENT = 0, HAYLEN_ANIMATION_ANIMATOR_EVENT_COMPLETE = 1 };
 
 // The share of a bone in a mask.
 typedef struct HaylenAnimationBoneWeight {
@@ -48,20 +45,6 @@ typedef struct HaylenAnimationAnimatorLayer {
 
 // The id of the type of `HaylenAnimationAnimatorLayer`, the hash of `haylen.animation.AnimatorLayer`.
 static const uint64_t HAYLEN_ANIMATION_ANIMATOR_LAYER_TYPE = 0xB0B7C28E66DFFA34ULL;
-
-// What a listener of an animator hears.
-typedef struct HaylenAnimationAnimatorMoment {
-    HaylenStruct header;
-    uint64_t tree;
-    uint64_t node;
-    uint32_t event;
-    HaylenString name;
-    float time;
-    HaylenVariant data;
-} HaylenAnimationAnimatorMoment;
-
-// The id of the type of `HaylenAnimationAnimatorMoment`, the hash of `haylen.animation.AnimatorMoment`.
-static const uint64_t HAYLEN_ANIMATION_ANIMATOR_MOMENT_TYPE = 0xB362333E520B921BULL;
 
 // The value of one target of the track that an animator reached in an update, which stays valid for the call alone.
 typedef struct HaylenAnimationTrackSample {

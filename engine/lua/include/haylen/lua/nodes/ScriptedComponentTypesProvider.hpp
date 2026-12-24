@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `4def947781235c8be34f60755c10b922fd5b9f78bd9d2226effe863f9b829cf8`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d31628bfb6ce9b9e9369fa805a9685304d9a56d36b627d465bc95138988907ea`.
 #pragma once
 
 #include <cstddef>
@@ -6,9 +6,12 @@
 #include <span>
 #include <string_view>
 
+#include "haylen/core/ContractValues.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/ScriptedProvider.hpp"
 #include "haylen/lua/Stack.hpp"
+#include "haylen/lua/VariantConverter.hpp"
 #include "haylen/nodes/ComponentTypeClient.hpp"
 #include "haylen/nodes/ComponentTypesClient.hpp"
 #include "haylen/nodes/ComponentTypesProvider.hpp"
@@ -52,9 +55,33 @@ class ScriptedComponentTypesProvider final : public haylen::nodes::ComponentType
         // clang-format on
     }
 
+    void emit(std::uint64_t tree, std::uint64_t node, std::string_view type, std::string_view event, const haylen::core::Variant& value) override {
+        // clang-format off
+        runMethod("emit", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, tree);
+            haylen::lua::Stack::push(L, node);
+            haylen::lua::Stack::push(L, type);
+            haylen::lua::Stack::push(L, event);
+            haylen::lua::VariantConverter::push(L, value);
+            callMethod(L, 5, 0);
+        });
+        // clang-format on
+    }
+
+    void getEvents(std::string_view type, HaylenSink events) override {
+        haylen::lua::ContractValues::Lent lent;
+        // clang-format off
+        runMethod("getEvents", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, type);
+            haylen::lua::ContractValues::pushSink(L, events, &writeNodesComponentTypesEvent, lent);
+            callMethod(L, 2, 0);
+        });
+        // clang-format on
+    }
+
   private:
     static void pushNodesComponentTypesDescription(lua_State* L, const haylen::nodes::ComponentTypesClient::Description& value) {
-        lua_createtable(L, 0, 4);
+        lua_createtable(L, 0, 5);
         haylen::lua::Stack::push(L, value.type);
         lua_setfield(L, -2, "type");
         pushU32List(L, value.dimensions);
@@ -63,6 +90,8 @@ class ScriptedComponentTypesProvider final : public haylen::nodes::ComponentType
         lua_setfield(L, -2, "phases");
         haylen::lua::Stack::push(L, value.group);
         lua_setfield(L, -2, "group");
+        pushStringList(L, value.events);
+        lua_setfield(L, -2, "events");
     }
 
     static void pushNodesPhaseList(lua_State* L, std::span<const uint32_t> items) {
@@ -73,12 +102,35 @@ class ScriptedComponentTypesProvider final : public haylen::nodes::ComponentType
         }
     }
 
+    static void pushStringList(lua_State* L, std::span<const HaylenString> items) {
+        lua_createtable(L, static_cast<int>(items.size()), 0);
+        for (std::size_t position = 0; position < items.size(); ++position) {
+            haylen::lua::Stack::push(L, haylen::core::ContractValues::fromC(items[position]));
+            lua_rawseti(L, -2, static_cast<lua_Integer>(position + 1));
+        }
+    }
+
     static void pushU32List(lua_State* L, std::span<const uint32_t> items) {
         lua_createtable(L, static_cast<int>(items.size()), 0);
         for (std::size_t position = 0; position < items.size(); ++position) {
             haylen::lua::Stack::push(L, items[position]);
             lua_rawseti(L, -2, static_cast<lua_Integer>(position + 1));
         }
+    }
+
+    [[nodiscard]] static haylen::nodes::ComponentTypesClient::Event readNodesComponentTypesEvent(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
+        const int table = lua_absindex(L, index);
+        haylen::nodes::ComponentTypesClient::Event result;
+        haylen::lua::ContractValues::readField(L, table, "name", [&] { result.name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        return result;
+    }
+
+    static void writeNodesComponentTypesEvent(lua_State* L, int index, const HaylenSink& sink) {
+        haylen::lua::ContractValues::Storage storage;
+        const haylen::nodes::ComponentTypesClient::Event value = readNodesComponentTypesEvent(L, index, storage);
+        const HaylenNodesComponentTypesEvent converted = haylen::nodes::ComponentTypesClient::Event::toC(value);
+        sink.write(sink.user, &converted);
     }
 };
 

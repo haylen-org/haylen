@@ -53,9 +53,6 @@ class Behavior3DBinding final {
     [[nodiscard]] static haylen::graphics3d::Behavior3D::Pointer readPointer(lua_State* L, int index);
     static void pushPicked(lua_State* L, const std::optional<haylen::graphics3d::Graphics3DPlugin::PickedNode>& picked);
 
-    // The event of the graph with the id, or an error that says why the graph has none.
-    [[nodiscard]] static const haylen::nodes3d::BehaviorGraphData3D::Event& checkEvent(const haylen::graphics3d::Behavior3D& behavior, std::string_view id);
-
     static int getComponent(lua_State* L);
     static int getModel(lua_State* L);
     static int getGraph(lua_State* L);

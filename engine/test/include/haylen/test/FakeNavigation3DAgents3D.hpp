@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `2d568c1c4af34dce85e82542c14bfd52bcf5bec957fe9015ca76f87c8fce8c4e`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `6f959b3eabb73a9d7a9ce1c09424298dd62d5ff90716914db8eae01d1ccafbb2`.
 #pragma once
 
 #include <functional>
@@ -6,7 +6,6 @@
 #include <vector>
 
 #include "haylen/3d/navigation/Agents3DProvider.hpp"
-#include "haylen/core/ContractCallback.hpp"
 
 namespace haylen::test {
 
@@ -21,7 +20,6 @@ class FakeNavigation3DAgents3D final : public haylen::navigation3d::Agents3DProv
         std::function<haylen::navigation3d::Agents3DClient::Facts(std::uint64_t tree, std::uint64_t node)> getFacts;
         std::function<void(std::uint64_t tree, std::uint64_t node, const haylen::navigation3d::AreaCosts3D& filter)> setFilter;
         std::function<haylen::navigation3d::AreaCosts3D(std::uint64_t tree, std::uint64_t node)> getFilter;
-        std::function<void(std::uint64_t tree, std::uint64_t node, haylen::navigation3d::Agents3DClient::Event event, HaylenCallback heard, HaylenOwner owner)> listen;
     };
 
     Answers answers;
@@ -78,15 +76,6 @@ class FakeNavigation3DAgents3D final : public haylen::navigation3d::Agents3DProv
             return answers.getFilter(tree, node);
         }
         return {};
-    }
-
-    void listen(std::uint64_t tree, std::uint64_t node, haylen::navigation3d::Agents3DClient::Event event, HaylenCallback heard, HaylenOwner owner) override {
-        calls.emplace_back("listen");
-        if (answers.listen) {
-            answers.listen(tree, node, event, heard, owner);
-            return;
-        }
-        haylen::core::ContractCallback(heard).release();
     }
 };
 

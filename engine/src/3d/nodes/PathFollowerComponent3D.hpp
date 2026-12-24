@@ -14,10 +14,13 @@
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/PathFollower3D.hpp"
 #include "haylen/animation/Loop.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/Signal.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "haylen/nodes/Component.hpp"
+#include "haylen/nodes/ComponentEvents.hpp"
 #include "haylen/nodes/ComponentPool.hpp"
 #include "haylen/nodes/ComponentType.hpp"
 
@@ -106,6 +109,10 @@ class PathFollowerComponent3D final : public nodes::ComponentType {
     [[nodiscard]] std::span<const nodes::Dimension> getDimensions() const noexcept override {
         return kDimensions;
     }
+    [[nodiscard]] std::span<const std::string> getEvents() const noexcept override {
+        return nodes::ComponentEvents::getNames<PathFollower3D::Event>();
+    }
+    core::Connection listen(const nodes::Component& component, std::string_view event, nodes::ComponentEvents::Slot slot, nodes::ComponentEvents::Options options) const override;
     [[nodiscard]] std::unique_ptr<nodes::ComponentPool> createPool(nodes::NodeTree& tree) const override;
 
     // Tells the listeners what the followers of every tree reached in the phase, once the pools ran, since a listener may change their components. A failure of a listener reaches the caller once every listener heard.

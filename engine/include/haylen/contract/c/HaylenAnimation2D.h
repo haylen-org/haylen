@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `2185ec84c82a5806f27fcf168ec7c51de31c3dfe8b4a93ca01634833ad363ca8`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `f7445a402d969186a24c63f74ec58b37d6fd664cb226fa1feb29a37a2f050021`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -309,8 +309,6 @@ typedef struct HaylenAnimation2DAnimators2DTable {
     HaylenResult (*getBones)(void* self, uint64_t tree, uint64_t node, HaylenSink bones, HaylenError* error);
     // Reads the transforms of every bone of the pose in one call, as of the last update, five floats for each bone in the order of `getBones`: `x`, `y`, the rotation in radians and the scale along each axis. The clips write the pose again in every update, so only a skeleton modifier moves its bones. Fails with `invalid` for a view of another size and for an animator without a skeleton.
     HaylenResult (*readPose)(void* self, uint64_t tree, uint64_t node, uint32_t space, varn_dataview* values, HaylenError* error);
-    // Calls a listener on every event of a kind of the animator, once every animator of the frame moved, until the animator is gone or the owner ends.
-    HaylenResult (*listen)(void* self, uint64_t tree, uint64_t node, uint32_t event, HaylenCallback heard, HaylenOwner owner, HaylenError* error);
     // Makes a player that plays a state graph on the clip of the animator, or on one of its layers, so players on several layers make layers of states. It enters the initial state. Fails with `invalid` for a clip that the skeleton lacks and for a blend tree on a layer.
     HaylenResult (*makeStateGraphPlayer)(void* self, uint64_t tree, uint64_t node, HaylenHandle graph, HaylenString layer, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
     // Makes the part that saves the clips, the layers and the pose of an animator for `haylen.core.Snapshots` or a store of `haylen.core.SnapshotStores`. The part stays until its owner ends, so add it to the snapshots under the same owner.

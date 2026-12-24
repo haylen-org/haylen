@@ -87,7 +87,7 @@ int Path3DBinding::getFollowerPath(lua_State* L) {
 int Path3DBinding::on(lua_State* L) {
     const PathFollower3D& follower = lua::Userdata::check<PathFollower3D>(L, 1);
     const auto name = lua::Stack::read<std::string>(L, 2);
-    const std::optional<Event> event = haylen::core::EnumNames<Event>::fromName(name);
+    const std::optional<PathFollower3D::Event> event = haylen::core::EnumNames<PathFollower3D::Event>::fromName(name);
     if (!event) {
         throw std::invalid_argument("A path follower has no event \"" + name + "\". Listen to \"complete\" or \"loop\".");
     }
@@ -111,7 +111,7 @@ int Path3DBinding::on(lua_State* L) {
     };
     // clang-format on
     const haylen::core::Signal<const PathFollower3D::Passage&>::Options options{.owner = listener.lifetime};
-    lua::Owners::pushConnection(L, listener, event == Event::Complete ? follower.onComplete(std::move(slot), options) : follower.onLoop(std::move(slot), options));
+    lua::Owners::pushConnection(L, listener, event == PathFollower3D::Event::Complete ? follower.onComplete(std::move(slot), options) : follower.onLoop(std::move(slot), options));
     return 1;
 }
 

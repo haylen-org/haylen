@@ -16,6 +16,8 @@
 #include "haylen/core/NamedEntries.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
+#include "haylen/core/Variant.hpp"
+#include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/ComponentTypes.hpp"
 #include "haylen/nodes/Dimension.hpp"
 #include "haylen/nodes/MissingNode.hpp"
@@ -110,6 +112,9 @@ class NodesPlugin final : public core::Plugin, private core::NamedEntries<Compon
     // Registers a type that leaves when its connection disconnects or its owner ends, which takes its components out of every tree. A type of the name of one whose owner retires, as `core::Lifetime::isRetiring` tells while a hot reload runs, waits for that one to leave and takes its place, with its components when `ComponentType::takeOver` keeps them. Throws as `ComponentTypes::add` does.
     core::Connection addComponentType(std::shared_ptr<ComponentType> type, core::Lifetime owner = {});
 
+    // Tells the listeners of a component, which `Component::on` added, an event that its type names, with the value of the event. The code of the type alone tells its events, and a type of the engine tells them itself. An event that a component tells while the components of a phase run reaches the listeners once those of its type ran in every tree, since a listener may change the trees, and any other reaches them at once. Throws `std::invalid_argument` for a component that is gone and for an event that the type does not name.
+    void emit(const Component& component, std::string_view event, core::Variant value = {});
+
     // Makes a world, whose trees the plugin runs while something else holds the world, such as the scene that owns it.
     [[nodiscard]] std::shared_ptr<World> createWorld();
 
@@ -149,8 +154,16 @@ class NodesPlugin final : public core::Plugin, private core::NamedEntries<Compon
     // Whether a component of a tree that runs moves by itself, so an app that redraws on change draws while an animator plays.
     [[nodiscard]] bool isMoving() const;
 
+    // An event that a component told while the components of a phase ran.
+    struct ToldEvent {
+        Component component;
+        std::string name;
+        core::Variant value;
+    };
+
     void run(Phase phase, float seconds);
     void run(const ComponentType& type, Phase phase, float seconds);
+    void deliverEvents();
 
     // Lets the pools of the type gather what their components ask before any tree runs the phase.
     void gatherQuestions(const ComponentType& type, Phase phase, float seconds);
@@ -184,6 +197,10 @@ class NodesPlugin final : public core::Plugin, private core::NamedEntries<Compon
 
     // The types that run a phase, taken before any of them finishes it, so a type that a script adds or removes then changes nothing of the phase.
     std::vector<std::shared_ptr<const ComponentType>> phaseTypes;
+
+    // Whether the components of a phase run, and the events that they told meanwhile.
+    bool runningPhase = false;
+    std::vector<ToldEvent> toldEvents;
     HaylenObject mixerObject{};
     core::LiveObjects<World> worlds;
     std::uint32_t worldCount = 0;

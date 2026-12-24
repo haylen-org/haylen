@@ -363,7 +363,7 @@ The registry `haylen.animation2d.SkeletonModifiers2D` adds a kind of skeleton mo
 - `apply` moves them in every update through a `ModifierPose2D`, which is valid during the call alone.
 - `isMoving` tells whether the modifier goes on by itself, and `save` and `restore` let it roll back with its animator.
 
-The service `haylen.animation2d.Animators2D` reaches the animator of a node by the keys of its tree and its node, as `haylen.nodes.Trees` names them. It gives the animator its skeleton, adds, fades and removes layers and modifiers, sets the blend and its parameter, makes the player of a [state graph](../core/animation.md#state-graphs-from-plugins) for the clip of the animator or for one of its layers, hands over the bones, reads the whole pose in one call and tells of the events. The clip, the time and the speed are properties of the component `animator2d`, which `haylen.nodes.Trees` sets.
+The service `haylen.animation2d.Animators2D` reaches the animator of a node by the keys of its tree and its node, as `haylen.nodes.Trees` names them. It gives the animator its skeleton, adds, fades and removes layers and modifiers, sets the blend and its parameter, makes the player of a [state graph](../core/animation.md#state-graphs-from-plugins) for the clip of the animator or for one of its layers, hands over the bones and reads the whole pose in one call. The clip, the time and the speed are properties of the component `animator2d`, which `haylen.nodes.Trees` sets, and `listenComponent` of that service hears its [events](../core/plugins.md#events-of-components).
 
 This kind turns a bone toward the target by a share of the way in every update, and the plugin adds it to a character of the app:
 

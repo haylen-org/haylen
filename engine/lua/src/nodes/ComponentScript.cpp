@@ -16,7 +16,6 @@
 #include "haylen/lua/VariantConverter.hpp"
 #include "haylen/nodes/ComponentType.hpp"
 #include "nodes/ComponentBinding.hpp"
-#include "nodes/ComponentEvents.hpp"
 #include "nodes/NodeBinding.hpp"
 
 namespace haylen::lua::nodes {
@@ -342,7 +341,6 @@ void ComponentScript::pushSource(lua_State* L, const haylen::nodes::Node& node, 
     }
 
     ComponentBinding::push(L, component);
-    ComponentEvents::push(L, -1, source);
 }
 
 void ComponentScript::stop(const std::shared_ptr<Instance>& instance) const {

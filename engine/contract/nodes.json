@@ -48,7 +48,15 @@
             {"name": "type", "type": "u32", "documentation": "The id of the registered type of the values of one component, which `haylen.core.Types` gave. Its properties marked `serialize` are the options of a component, which saving writes."},
             {"name": "dimensions", "type": "list<u32>", "documentation": "The dimensions whose nodes take the type, each 2 or 3."},
             {"name": "phases", "type": "list<enum<Phase>>", "documentation": "The phases of the frame that the type runs its components in."},
-            {"name": "group", "type": "string", "documentation": "The group of the type, such as `drawable2d` for what a 2D node shows, of which a node holds at most one component, or empty for a type of no group."}
+            {"name": "group", "type": "string", "documentation": "The group of the type, such as `drawable2d` for what a 2D node shows, of which a node holds at most one component, or empty for a type of no group."},
+            {"name": "events", "type": "list<string>", "documentation": "The names in `camelCase` of the events that the components of the type tell, which `emit` sends, or none."}
+          ]
+        },
+        {
+          "name": "Event",
+          "documentation": "An event that the components of a type tell.",
+          "fields": [
+            {"name": "name", "type": "string", "documentation": "The name."}
           ]
         }
       ],
@@ -73,6 +81,29 @@
           "errors": ["stale"],
           "parameters": [
             {"name": "component", "type": "handle<ComponentType>", "documentation": "The handle of the type."}
+          ]
+        },
+        {
+          "name": "emit",
+          "documentation": "Tells the listeners of a component of a type that a plugin added an event that the type names, those of `haylen.nodes.Trees` and those of scripts alike. While the type runs its components in a phase, the listeners hear it once every tree ran them, since a listener may change the trees, and at any other time they hear it before the call returns.",
+          "thread": "frame",
+          "errors": ["notFound", "stale", "invalid", "failed"],
+          "parameters": [
+            {"name": "tree", "type": "u64", "documentation": "The key of the tree."},
+            {"name": "node", "type": "u64", "documentation": "The key of the node that holds the component."},
+            {"name": "type", "type": "string", "documentation": "The name of the type."},
+            {"name": "event", "type": "string", "documentation": "The name of the event, one of the `events` of the type."},
+            {"name": "value", "type": "variant", "documentation": "What the event tells, a map of its fields, or null for an event without any. It holds no object, so a node goes in it by its key."}
+          ]
+        },
+        {
+          "name": "getEvents",
+          "documentation": "Writes the events that the components of a type tell into the sink, of the types of the engine, of plugins and of scripts alike. The type `behavior3d` writes none, since each graph names its own.",
+          "thread": "frame",
+          "errors": ["notFound"],
+          "parameters": [
+            {"name": "type", "type": "string", "documentation": "The name of the type."},
+            {"name": "events", "type": "sink<Event>", "documentation": "Receives each event."}
           ]
         }
       ]
@@ -182,6 +213,17 @@
             {"name": "node", "type": "u64", "documentation": "The key of the node that the listener follows."},
             {"name": "event", "type": "enum<NodeEvent>", "documentation": "What happened."},
             {"name": "subject", "type": "u64", "documentation": "The key of the child that joined or left for `childAdded` and `childRemoved`, and of the node itself for every other event."}
+          ]
+        },
+        {
+          "name": "Told",
+          "documentation": "What a listener of a component hears.",
+          "fields": [
+            {"name": "tree", "type": "u64", "documentation": "The key of the tree."},
+            {"name": "node", "type": "u64", "documentation": "The key of the node."},
+            {"name": "type", "type": "string", "documentation": "The name of the type of the component."},
+            {"name": "event", "type": "string", "documentation": "The name of the event."},
+            {"name": "value", "type": "variant", "documentation": "What the event tells, a map of its fields by their names, or null for an event without any. The guide `docs/core/plugins.md` lists the events of the types of the engine."}
           ]
         }
       ],
@@ -494,6 +536,20 @@
             {"name": "event", "type": "enum<NodeEvent>", "documentation": "The kind of the event."},
             {"name": "heard", "type": "callback<Heard>", "documentation": "The listener."},
             {"name": "owner", "type": "owner", "documentation": "The owner of the listener, or 0 for the life of the node."}
+          ]
+        },
+        {
+          "name": "listenComponent",
+          "documentation": "Calls a listener on every event of a name of a component of a node, whatever its type is, until the component leaves the node or the owner ends. The events of a type are those that `getEvents` of `haylen.nodes.ComponentTypes` writes, and those of a `behavior3d` component the ids of the events of its graph.",
+          "thread": "frame",
+          "errors": ["notFound", "stale", "invalid"],
+          "parameters": [
+            {"name": "tree", "type": "u64", "documentation": "The key of the tree."},
+            {"name": "node", "type": "u64", "documentation": "The key of the node."},
+            {"name": "type", "type": "string", "documentation": "The name of the type of the component."},
+            {"name": "event", "type": "string", "documentation": "The name of the event."},
+            {"name": "heard", "type": "callback<Told>", "documentation": "The listener."},
+            {"name": "owner", "type": "owner", "documentation": "The owner of the listener, or 0 for the life of the component."}
           ]
         },
         {

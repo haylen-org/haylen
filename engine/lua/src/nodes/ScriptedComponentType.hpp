@@ -40,6 +40,9 @@ class ScriptedComponentType final : public haylen::nodes::ComponentType {
 
         // The properties in the order of their names.
         std::vector<PropertySlots::Property> properties;
+
+        // The names of the events that the components tell.
+        std::vector<std::string> events;
     };
 
     ScriptedComponentType(const haylen::core::TypeDescriptor& valueType, Definition definition, const haylen::nodes::ComponentTypes& types, lua_State* main, std::shared_ptr<lua::Owners::Function> function, std::shared_ptr<ComponentScript> hooks);
@@ -61,6 +64,9 @@ class ScriptedComponentType final : public haylen::nodes::ComponentType {
     }
     [[nodiscard]] std::span<const haylen::nodes::Phase> getPhases() const noexcept override {
         return definition.phases;
+    }
+    [[nodiscard]] std::span<const std::string> getEvents() const noexcept override {
+        return definition.events;
     }
     [[nodiscard]] std::unique_ptr<haylen::nodes::ComponentPool> createPool(haylen::nodes::NodeTree& tree) const override;
     void finishPhase(haylen::nodes::Phase phase, float seconds) const override;

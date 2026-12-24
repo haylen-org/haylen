@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `3afb2e7e905e47d166b0ef6d7b21a09040c229a651c1304388c9d6216bebc1aa`.
+// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `b81b44ac20ee07ca90fb7fc2df720476f10799d4f1a325307f934caf7fcb2da3`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -72,10 +72,21 @@ typedef struct HaylenNodesComponentTypesDescription {
     const uint32_t* phases;
     size_t phasesCount;
     HaylenString group;
+    const HaylenString* events;
+    size_t eventsCount;
 } HaylenNodesComponentTypesDescription;
 
 // The id of the type of `HaylenNodesComponentTypesDescription`, the hash of `haylen.nodes.ComponentTypes.Description`.
 static const uint64_t HAYLEN_NODES_COMPONENT_TYPES_DESCRIPTION_TYPE = 0xBE34EE0C696B53F7ULL;
+
+// An event that the components of a type tell.
+typedef struct HaylenNodesComponentTypesEvent {
+    HaylenStruct header;
+    HaylenString name;
+} HaylenNodesComponentTypesEvent;
+
+// The id of the type of `HaylenNodesComponentTypesEvent`, the hash of `haylen.nodes.ComponentTypes.Event`.
+static const uint64_t HAYLEN_NODES_COMPONENT_TYPES_EVENT_TYPE = 0xDFF8730921608CF1ULL;
 
 // The origin of a tree of 3D nodes moved. The nodes, the physics world, the render world, the sounds of the nodes and the listener stand at their new positions already, so a listener moves the positions that it keeps itself, such as the camera of a view, an emitter or a target, by taking the offset away from them.
 typedef struct HaylenNodesOrigins3DOriginShifted {
@@ -141,6 +152,19 @@ typedef struct HaylenNodesTreesHeard {
 
 // The id of the type of `HaylenNodesTreesHeard`, the hash of `haylen.nodes.Trees.Heard`.
 static const uint64_t HAYLEN_NODES_TREES_HEARD_TYPE = 0x62968677C6358972ULL;
+
+// What a listener of a component hears.
+typedef struct HaylenNodesTreesTold {
+    HaylenStruct header;
+    uint64_t tree;
+    uint64_t node;
+    HaylenString type;
+    HaylenString event;
+    HaylenVariant value;
+} HaylenNodesTreesTold;
+
+// The id of the type of `HaylenNodesTreesTold`, the hash of `haylen.nodes.Trees.Told`.
+static const uint64_t HAYLEN_NODES_TREES_TOLD_TYPE = 0xDC7CE924EDD1C093ULL;
 
 // How a world starts.
 typedef struct HaylenNodesWorldsOptions {
@@ -218,6 +242,10 @@ typedef struct HaylenNodesComponentTypesTable {
     HaylenResult (*add)(void* self, HaylenString name, const HaylenNodesComponentTypesDescription* description, HaylenObject component, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
     // Removes a component type, which takes its components out of the trees of every world.
     HaylenResult (*remove)(void* self, HaylenHandle component, HaylenError* error);
+    // Tells the listeners of a component of a type that a plugin added an event that the type names, those of `haylen.nodes.Trees` and those of scripts alike. While the type runs its components in a phase, the listeners hear it once every tree ran them, since a listener may change the trees, and at any other time they hear it before the call returns.
+    HaylenResult (*emit)(void* self, uint64_t tree, uint64_t node, HaylenString type, HaylenString event, HaylenVariant value, HaylenError* error);
+    // Writes the events that the components of a type tell into the sink, of the types of the engine, of plugins and of scripts alike. The type `behavior3d` writes none, since each graph names its own.
+    HaylenResult (*getEvents)(void* self, HaylenString type, HaylenSink events, HaylenError* error);
 } HaylenNodesComponentTypesTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenNodesOrigins3DTable`.
@@ -296,6 +324,8 @@ typedef struct HaylenNodesTreesTable {
     HaylenResult (*getProcessMode)(void* self, uint64_t tree, uint32_t* result, HaylenError* error);
     // Calls a listener on every event of a kind of a node, until the node is gone or the owner ends.
     HaylenResult (*listen)(void* self, uint64_t tree, uint64_t node, uint32_t event, HaylenCallback heard, HaylenOwner owner, HaylenError* error);
+    // Calls a listener on every event of a name of a component of a node, whatever its type is, until the component leaves the node or the owner ends. The events of a type are those that `getEvents` of `haylen.nodes.ComponentTypes` writes, and those of a `behavior3d` component the ids of the events of its graph.
+    HaylenResult (*listenComponent)(void* self, uint64_t tree, uint64_t node, HaylenString type, HaylenString event, HaylenCallback heard, HaylenOwner owner, HaylenError* error);
     // Makes the part that saves a tree, its nodes with their names, tags, data and local state and the properties of their components that a file saves, for `haylen.core.Snapshots` or a store of `haylen.core.SnapshotStores`. The part stays until its owner ends, so add it to the snapshots under the same owner.
     HaylenResult (*makeSnapshotPart)(void* self, uint64_t tree, HaylenOwner owner, HaylenObject* result, HaylenError* error);
 } HaylenNodesTreesTable;

@@ -6,6 +6,7 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 #include <unordered_map>
 #include <vector>
@@ -20,8 +21,10 @@
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeRegistry.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/nodes/Component.hpp"
+#include "haylen/nodes/ComponentEvents.hpp"
 #include "haylen/nodes/ComponentPool.hpp"
 #include "haylen/nodes/ComponentType.hpp"
 
@@ -185,9 +188,16 @@ class BodyComponent3D final : public nodes::ComponentType {
     [[nodiscard]] std::span<const nodes::Dimension> getDimensions() const noexcept override {
         return kDimensions;
     }
+    [[nodiscard]] std::span<const std::string> getEvents() const noexcept override {
+        return nodes::ComponentEvents::getNames<BodyEvents3D::Kind>();
+    }
+    core::Connection listen(const nodes::Component& component, std::string_view event, nodes::ComponentEvents::Slot slot, nodes::ComponentEvents::Options options) const override;
     [[nodiscard]] std::unique_ptr<nodes::ComponentPool> createPool(nodes::NodeTree& tree) const override;
 
   private:
+    // The fields of an event by their names, where the bodies are the handles of `haylen.physics3d.Worlds3D` and the node its key, 0 for none.
+    [[nodiscard]] static core::Variant describe(const BodyEvents3D::Event& event);
+
     static constexpr std::array<nodes::Phase, 1> kPhases{nodes::Phase::LateUpdate};
     static constexpr std::array<nodes::Dimension, 1> kDimensions{nodes::Dimension::ThreeD};
 

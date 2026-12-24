@@ -12,7 +12,7 @@ namespace haylen::nodes {
 // The component types that apps find by name, such as from Lua or a saved scene. The nodes plugin holds the registry of the engine, where the built-in types and the types of plugins register.
 class ComponentTypes final {
   public:
-    // Registers a type. Throws `std::invalid_argument` for a type without a name or with the name of a registered type.
+    // Registers a type. Throws `std::invalid_argument` for a type without a name or with the name of a registered type, and for an event of it without a name or named twice.
     void add(std::shared_ptr<const ComponentType> type);
 
     // Takes the type out of the registry, or does nothing for a type it lacks. The trees keep their components of it until they remove them.

@@ -23,6 +23,12 @@ class PathFollower3D final {
         Full,
     };
 
+    // What a follower tells, which `onComplete` and `onLoop` hear.
+    enum class Event : std::uint8_t {
+        Complete,
+        Loop,
+    };
+
     // The end of a walk or of a pass: the distance along the path where the node stands, and how many times the step went around the path, which is 0 for the end of a walk.
     struct Passage {
         float distance = 0.0F;
@@ -53,6 +59,10 @@ namespace haylen::core {
 
 template <> struct EnumNames<haylen::nodes3d::PathFollower3D::Turning> : EnumTable<haylen::nodes3d::PathFollower3D::Turning> {
     static constexpr std::array<Entry, 4> kNames{{{"none", Value::None}, {"yaw", Value::Yaw}, {"direction", Value::Direction}, {"full", Value::Full}}};
+};
+
+template <> struct EnumNames<haylen::nodes3d::PathFollower3D::Event> : EnumTable<haylen::nodes3d::PathFollower3D::Event> {
+    static constexpr std::array<Entry, 2> kNames{{{"complete", Value::Complete}, {"loop", Value::Loop}}};
 };
 
 } // namespace haylen::core

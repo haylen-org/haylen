@@ -10,6 +10,7 @@
 #include "haylen/animation/Playhead.hpp"
 #include "haylen/core/FailureList.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/nodes/Component.hpp"
@@ -40,6 +41,18 @@ std::shared_ptr<PathFollowerComponent3D::Follower> PathFollowerComponent3D::find
     const nodes::Node& node = component.getNode();
     const nodes::ComponentStore::Place place = node.getTree().getComponents().locate(node, *component.getType());
     return static_cast<const Pool&>(place.pool).at(place.index);
+}
+
+core::Connection PathFollowerComponent3D::listen(const nodes::Component& component, std::string_view event, nodes::ComponentEvents::Slot slot, nodes::ComponentEvents::Options options) const {
+    const PathFollower3D follower(component);
+    const PathFollower3D::Event kind = nodes::ComponentEvents::read<PathFollower3D::Event>(*this, event);
+    // clang-format off
+    auto typed = [slot = std::move(slot)](const PathFollower3D::Passage& passage) {
+        slot(core::Variant::fromMap({{"distance", core::Variant::of(passage.distance)}, {"passes", core::Variant::of(passage.passes)}}));
+    };
+    // clang-format on
+    auto typedOptions = nodes::ComponentEvents::convert<const PathFollower3D::Passage&>(std::move(options));
+    return kind == PathFollower3D::Event::Complete ? follower.onComplete(std::move(typed), std::move(typedOptions)) : follower.onLoop(std::move(typed), std::move(typedOptions));
 }
 
 std::unique_ptr<nodes::ComponentPool> PathFollowerComponent3D::createPool(nodes::NodeTree&) const {

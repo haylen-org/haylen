@@ -12,21 +12,16 @@
 #include "core/StateParts.hpp"
 #include "core/VariantJson.hpp"
 #include "core/kernel/LifetimesService.hpp"
-#include "haylen/animation/AnimatorEvent.hpp"
 #include "haylen/animation/AnimatorLayer.hpp"
-#include "haylen/animation/AnimatorMoment.hpp"
-#include "haylen/animation/Event.hpp"
 #include "haylen/animation/LayerMode.hpp"
 #include "haylen/animation/Loop.hpp"
 #include "haylen/contract/HaylenContract.h"
-#include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/JsonReader.hpp"
 #include "haylen/core/Kernel.hpp"
-#include "haylen/core/Lifetime.hpp"
 #include "haylen/core/SnapshotPartClient.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -36,7 +31,7 @@
 
 namespace haylen::animation {
 
-// What the providers of the animators of both dimensions do alike: the skeleton, the layers, the blend, the skeleton modifiers and the listeners of an animator that a plugin names by its tree and its node. The types of the dimension are its `Provider`, the `Client`, the `Animator`, the `Skeleton` with the client `Skeletons` of its handles, the `Modifier` and the `Registry` of its kinds. The provider of the dimension names the type of its component and reads the poses.
+// What the providers of the animators of both dimensions do alike: the skeleton, the layers, the blend and the skeleton modifiers of an animator that a plugin names by its tree and its node. The types of the dimension are its `Provider`, the `Client`, the `Animator`, the `Skeleton` with the client `Skeletons` of its handles, the `Modifier` and the `Registry` of its kinds. The provider of the dimension names the type of its component and reads the poses.
 template <typename Types> class AnimatorsService : public Types::Provider {
   public:
     using Animator = typename Types::Animator;
@@ -135,32 +130,6 @@ template <typename Types> class AnimatorsService : public Types::Provider {
     [[nodiscard]] float getModifierWeight(std::uint64_t tree, std::uint64_t node, std::string_view name) override {
         const Animator animator = find(tree, node);
         return core::ContractError::asInvalidResult([&] { return animator.getModifierWeight(name); });
-    }
-
-    void listen(std::uint64_t tree, std::uint64_t node, AnimatorEvent event, HaylenCallback heard, HaylenOwner owner) override {
-        core::ContractCallback callback(heard);
-        if (!callback.isPresent()) {
-            throw core::ContractError(HAYLEN_RESULT_INVALID, "A listener of an animator needs a callback.");
-        }
-
-        const AnimatorEvent kind = core::ContractEnums::check(event, "event of an animator");
-        Animator animator = find(tree, node);
-        core::LifetimesService& lifetimes = engine->getKernel().getLifetimes();
-        const core::Lifetime lifetime = lifetimes.toLifetime(owner);
-        const std::shared_ptr<core::ContractCallback> held = lifetimes.releaseOnEnd(owner, std::move(callback));
-        // clang-format off
-        auto slot = [held, tree, node, kind](const Event& fired) {
-            // The struct of C borrows the data of the moment, so the moment outlives the call.
-            const AnimatorMoment moment{.tree = tree, .node = node, .event = kind, .name = fired.name, .time = fired.time, .data = core::VariantJson::fromJson(fired.data)};
-            const HaylenAnimationAnimatorMoment told = AnimatorMoment::toC(moment);
-            held->invoke(told.header);
-        };
-        // clang-format on
-        if (kind == AnimatorEvent::Event) {
-            animator.onEvent(std::move(slot), {.owner = lifetime});
-        } else {
-            animator.onComplete(std::move(slot), {.owner = lifetime});
-        }
     }
 
     [[nodiscard]] core::SnapshotPartClient makeSnapshotPart(std::uint64_t tree, std::uint64_t node, HaylenOwner owner) override {

@@ -3,9 +3,14 @@
 #include <algorithm>
 #include <cstdint>
 #include <exception>
+#include <string>
+#include <utility>
+#include <vector>
 
 #include "haylen/3d/nodes/Node3D.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/FailureList.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/nodes/ComponentStore.hpp"
 #include "haylen/nodes/NodeTree.hpp"
 
@@ -57,6 +62,35 @@ PointerComponent3D::Found PointerComponent3D::find(const nodes::Component& compo
     const nodes::Node& node = component.getNode();
     const nodes::ComponentStore::Place place = node.getTree().getComponents().locate(node, *component.getType());
     return static_cast<const Pool&>(place.pool).at(place.index);
+}
+
+core::Connection PointerComponent3D::listen(const nodes::Component& component, std::string_view event, nodes::ComponentEvents::Slot slot, nodes::ComponentEvents::Options options) const {
+    const Pointer3D pointer(component);
+    const Pointer3D::Kind kind = nodes::ComponentEvents::read<Pointer3D::Kind>(*this, event);
+    return pointer.onEvent(kind, [slot = std::move(slot)](const Pointer3D::Event& told) { slot(describe(told)); }, nodes::ComponentEvents::convert<const Pointer3D::Event&>(std::move(options)));
+}
+
+core::Variant PointerComponent3D::describe(const Pointer3D::Event& event) {
+    using core::Variant;
+    std::vector<std::pair<std::string, Variant>> fields{
+        {"device", Variant::of(core::EnumNames<ui::PointerEvent::Device>::name(event.device))}, {"id", Variant::fromInteger(static_cast<std::int64_t>(event.id))}, {"button", Variant::of(core::EnumNames<input::MouseButton>::name(event.button))}, {"modifiers", Variant::fromMap({{"shift", Variant::of(event.modifiers.shift)}, {"control", Variant::of(event.modifiers.control)}, {"alt", Variant::of(event.modifiers.alt)}, {"super", Variant::of(event.modifiers.super)}})}, {"ray", Variant::fromMap({{"origin", Variant::of(event.ray.origin)}, {"direction", Variant::of(event.ray.direction)}})}, {"node", Variant::of(event.node.getKey())}, {"point", Variant::of(event.point)}, {"clicks", Variant::of(event.clicks)}, {"cancelled", Variant::of(event.cancelled)}, {"travel", Variant::of(event.travel)}, {"delta", Variant::of(event.delta)}, {"scale", Variant::of(event.scale)}, {"turn", Variant::of(event.turn)},
+    };
+    if (event.hit) {
+        const RenderWorld3D::Hit& hit = *event.hit;
+        fields.emplace_back("copy", Variant::of(hit.copy));
+        fields.emplace_back("submesh", Variant::of(hit.submesh));
+        fields.emplace_back("normal", Variant::of(hit.normal));
+        fields.emplace_back("smoothNormal", Variant::of(hit.smoothNormal));
+        fields.emplace_back("uv", Variant::of(hit.uv));
+        fields.emplace_back("front", Variant::of(hit.front));
+        fields.emplace_back("cap", Variant::of(hit.cap));
+        fields.emplace_back("distance", Variant::of(hit.distance));
+        if (!hit.cap) {
+            fields.emplace_back("triangle", Variant::of(hit.triangle));
+        }
+    }
+
+    return Variant::fromMap(std::move(fields));
 }
 
 // The store makes pools only for the trees of the dimensions that the type supports, which is 3D alone.

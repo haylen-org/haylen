@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `7081f927e266c5aa459fbc5f4776129f2c34034aa0f6f5f4ab9c166694b675bc`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `95ab9ac38eec45def665d582e7b550bf4747fde54aa46b46b9bad8f2721b1009`.
 #pragma once
 
 #include <cstdint>
@@ -6,7 +6,6 @@
 #include <string_view>
 
 #include "haylen/2d/animation/Animators2DClient.hpp"
-#include "haylen/animation/AnimatorEvent.hpp"
 #include "haylen/animation/AnimatorLayer.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractChain.hpp"
@@ -59,7 +58,6 @@ class Animators2DProvider {
     [[nodiscard]] virtual float getModifierWeight(std::uint64_t tree, std::uint64_t node, std::string_view name) = 0;
     virtual void getBones(std::uint64_t tree, std::uint64_t node, HaylenSink bones) = 0;
     virtual void readPose(std::uint64_t tree, std::uint64_t node, Animators2DClient::PoseSpace space, varn_dataview* values) = 0;
-    virtual void listen(std::uint64_t tree, std::uint64_t node, haylen::animation::AnimatorEvent event, HaylenCallback heard, HaylenOwner owner) = 0;
     [[nodiscard]] virtual HaylenHandle makeStateGraphPlayer(std::uint64_t tree, std::uint64_t node, HaylenHandle graph, std::string_view layer, HaylenOwner owner) = 0;
     [[nodiscard]] virtual haylen::core::SnapshotPartClient makeSnapshotPart(std::uint64_t tree, std::uint64_t node, HaylenOwner owner) = 0;
 
@@ -129,10 +127,6 @@ class Animators2DProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Animators2DClient::kName, "readPose", {}}, [&] { static_cast<Animators2DProvider*>(self)->readPose(tree, node, static_cast<Animators2DClient::PoseSpace>(space), values); });
     }
 
-    static HaylenResult listenEntry(void* self, uint64_t tree, uint64_t node, uint32_t event, HaylenCallback heard, HaylenOwner owner, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Animators2DClient::kName, "listen", {}}, [&] { static_cast<Animators2DProvider*>(self)->listen(tree, node, static_cast<haylen::animation::AnimatorEvent>(event), heard, owner); });
-    }
-
     static HaylenResult makeStateGraphPlayerEntry(void* self, uint64_t tree, uint64_t node, HaylenHandle graph, HaylenString layer, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Animators2DClient::kName, "makeStateGraphPlayer", {}}, [&] { *result = static_cast<Animators2DProvider*>(self)->makeStateGraphPlayer(tree, node, graph, haylen::core::ContractValues::fromC(layer), owner); });
     }
@@ -142,7 +136,7 @@ class Animators2DProvider {
     }
 
     [[nodiscard]] static const HaylenAnimation2DAnimators2DTable& getTable() noexcept {
-        static constexpr HaylenAnimation2DAnimators2DTable table{.setSkeleton = &Animators2DProvider::setSkeletonEntry, .addLayer = &Animators2DProvider::addLayerEntry, .removeLayer = &Animators2DProvider::removeLayerEntry, .fadeLayer = &Animators2DProvider::fadeLayerEntry, .getLayerWeight = &Animators2DProvider::getLayerWeightEntry, .setBlend = &Animators2DProvider::setBlendEntry, .setBlendParameter = &Animators2DProvider::setBlendParameterEntry, .addModifier = &Animators2DProvider::addModifierEntry, .removeModifier = &Animators2DProvider::removeModifierEntry, .fadeModifier = &Animators2DProvider::fadeModifierEntry, .getModifierWeight = &Animators2DProvider::getModifierWeightEntry, .getBones = &Animators2DProvider::getBonesEntry, .readPose = &Animators2DProvider::readPoseEntry, .listen = &Animators2DProvider::listenEntry, .makeStateGraphPlayer = &Animators2DProvider::makeStateGraphPlayerEntry, .makeSnapshotPart = &Animators2DProvider::makeSnapshotPartEntry};
+        static constexpr HaylenAnimation2DAnimators2DTable table{.setSkeleton = &Animators2DProvider::setSkeletonEntry, .addLayer = &Animators2DProvider::addLayerEntry, .removeLayer = &Animators2DProvider::removeLayerEntry, .fadeLayer = &Animators2DProvider::fadeLayerEntry, .getLayerWeight = &Animators2DProvider::getLayerWeightEntry, .setBlend = &Animators2DProvider::setBlendEntry, .setBlendParameter = &Animators2DProvider::setBlendParameterEntry, .addModifier = &Animators2DProvider::addModifierEntry, .removeModifier = &Animators2DProvider::removeModifierEntry, .fadeModifier = &Animators2DProvider::fadeModifierEntry, .getModifierWeight = &Animators2DProvider::getModifierWeightEntry, .getBones = &Animators2DProvider::getBonesEntry, .readPose = &Animators2DProvider::readPoseEntry, .makeStateGraphPlayer = &Animators2DProvider::makeStateGraphPlayerEntry, .makeSnapshotPart = &Animators2DProvider::makeSnapshotPartEntry};
         return table;
     }
 };

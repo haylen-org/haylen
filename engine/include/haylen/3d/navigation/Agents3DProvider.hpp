@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `f7120fd0c4183dc841fbf7b40eb3b706b789c376f26873b78c7278e1ab345948`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `ebc414ea8e19ccfe3fb89fd277bb754e0acd3c8613838d8a462fc6ca80344651`.
 #pragma once
 
 #include <cstdint>
@@ -49,7 +49,6 @@ class Agents3DProvider {
     [[nodiscard]] virtual Agents3DClient::Facts getFacts(std::uint64_t tree, std::uint64_t node) = 0;
     virtual void setFilter(std::uint64_t tree, std::uint64_t node, const AreaCosts3D& filter) = 0;
     [[nodiscard]] virtual AreaCosts3D getFilter(std::uint64_t tree, std::uint64_t node) = 0;
-    virtual void listen(std::uint64_t tree, std::uint64_t node, Agents3DClient::Event event, HaylenCallback heard, HaylenOwner owner) = 0;
 
   protected:
     Agents3DProvider() = default;
@@ -88,12 +87,8 @@ class Agents3DProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Agents3DClient::kName, "getFilter", {}}, [&] { *result = AreaCosts3D::toC(static_cast<Agents3DProvider*>(self)->getFilter(tree, node)); });
     }
 
-    static HaylenResult listenEntry(void* self, uint64_t tree, uint64_t node, uint32_t event, HaylenCallback heard, HaylenOwner owner, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Agents3DClient::kName, "listen", {}}, [&] { static_cast<Agents3DProvider*>(self)->listen(tree, node, static_cast<Agents3DClient::Event>(event), heard, owner); });
-    }
-
     [[nodiscard]] static const HaylenNavigation3DAgents3DTable& getTable() noexcept {
-        static constexpr HaylenNavigation3DAgents3DTable table{.walkTo = &Agents3DProvider::walkToEntry, .steer = &Agents3DProvider::steerEntry, .stop = &Agents3DProvider::stopEntry, .completeLink = &Agents3DProvider::completeLinkEntry, .getFacts = &Agents3DProvider::getFactsEntry, .setFilter = &Agents3DProvider::setFilterEntry, .getFilter = &Agents3DProvider::getFilterEntry, .listen = &Agents3DProvider::listenEntry};
+        static constexpr HaylenNavigation3DAgents3DTable table{.walkTo = &Agents3DProvider::walkToEntry, .steer = &Agents3DProvider::steerEntry, .stop = &Agents3DProvider::stopEntry, .completeLink = &Agents3DProvider::completeLinkEntry, .getFacts = &Agents3DProvider::getFactsEntry, .setFilter = &Agents3DProvider::setFilterEntry, .getFilter = &Agents3DProvider::getFilterEntry};
         return table;
     }
 };

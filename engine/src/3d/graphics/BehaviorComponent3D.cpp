@@ -3,12 +3,17 @@
 #include <algorithm>
 #include <exception>
 #include <format>
+#include <memory>
 #include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
 
 #include "haylen/3d/graphics/Model3D.hpp"
 #include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/FailureList.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/nodes/ComponentStore.hpp"
 #include "haylen/nodes/NodeTree.hpp"
 
@@ -96,6 +101,34 @@ void BehaviorComponent3D::runGraphs() {
 
     shared->running.clear();
     failures.raise();
+}
+
+core::Connection BehaviorComponent3D::listen(const nodes::Component& component, std::string_view event, nodes::ComponentEvents::Slot slot, nodes::ComponentEvents::Options options) const {
+    const Behavior3D behavior(component);
+    static_cast<void>(behavior.getEvent(event));
+
+    // One signal of the behavior tells every event, so a listener of one call leaves at its own event instead of the first one.
+    const bool once = std::exchange(options.once, false);
+    const auto connection = std::make_shared<core::Connection>();
+    // clang-format off
+    *connection = behavior.onEvent([slot = std::move(slot), id = std::string(event), once, connection](const Behavior3D::Event& fired) {
+        if (fired.id != id) {
+            return;
+        }
+
+        if (once) {
+            connection->disconnect();
+        }
+
+        std::vector<std::pair<std::string, core::Variant>> fields;
+        for (std::size_t index = 0; index < fired.sockets.size(); ++index) {
+            fields.emplace_back(fired.sockets[index].id, fired.values[index].toVariant());
+        }
+
+        slot(core::Variant::fromMap(std::move(fields)));
+    }, nodes::ComponentEvents::convert<const Behavior3D::Event&>(std::move(options)));
+    // clang-format on
+    return *connection;
 }
 
 std::unique_ptr<nodes::ComponentPool> BehaviorComponent3D::createPool(nodes::NodeTree&) const {

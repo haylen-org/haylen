@@ -67,12 +67,10 @@ class TreesService final : public TreesProvider {
     void setProcessMode(std::uint64_t tree, core::ProcessMode mode) override;
     [[nodiscard]] core::ProcessMode getProcessMode(std::uint64_t tree) override;
     void listen(std::uint64_t tree, std::uint64_t node, NodeEvent event, HaylenCallback heard, HaylenOwner owner) override;
+    void listenComponent(std::uint64_t tree, std::uint64_t node, std::string_view type, std::string_view event, HaylenCallback heard, HaylenOwner owner) override;
     [[nodiscard]] core::SnapshotPartClient makeSnapshotPart(std::uint64_t tree, HaylenOwner owner) override;
 
   private:
-    // Returns the component type of the name. Throws `core::ContractError` with `HAYLEN_RESULT_NOT_FOUND` for one that the engine lacks.
-    [[nodiscard]] std::shared_ptr<const ComponentType> requireType(std::string_view name) const;
-
     [[nodiscard]] NodeObjects& objectsOf(const NodeTree& tree) const noexcept {
         return tree.getDimension() == Dimension::TwoD ? *objects2D : *objects3D;
     }

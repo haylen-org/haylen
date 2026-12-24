@@ -38,6 +38,15 @@ NodesPlugin& NodeKeys::requirePlugin(const core::Engine& engine) {
     return *plugin;
 }
 
+std::shared_ptr<const ComponentType> NodeKeys::requireType(NodesPlugin& plugin, std::string_view name) {
+    std::shared_ptr<const ComponentType> type = plugin.getComponentTypes().find(name);
+    if (!type) {
+        throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("No component type is named \"{}\". Add it with \"haylen.nodes.ComponentTypes\", or use a plugin set that holds the plugin of the type.", name));
+    }
+
+    return type;
+}
+
 Component NodeKeys::requireComponent(const core::Engine& engine, std::uint64_t tree, std::uint64_t node, const std::shared_ptr<const ComponentType>& type) {
     const std::shared_ptr<NodeTree> found = requireTree(requirePlugin(engine), tree);
     Component component = require(*found, node).findComponent(type);

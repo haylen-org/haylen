@@ -5,6 +5,7 @@
 #include <format>
 #include <iterator>
 #include <limits>
+#include <vector>
 
 namespace haylen::nodes3d {
 
@@ -46,6 +47,33 @@ std::size_t BehaviorValue3D::getCount(Type type) noexcept {
     }
 
     return 0;
+}
+
+core::Variant BehaviorValue3D::toVariant() const {
+    switch (type) {
+    case Type::Bool:
+        return core::Variant::fromBool(getBool());
+    case Type::Int:
+        return core::Variant::fromInteger(getInt());
+    case Type::Float:
+        return core::Variant::fromNumber(getFloat());
+    case Type::Float2:
+        return core::Variant::fromVec2(getVec2());
+    case Type::Float3:
+        return core::Variant::fromVec3(getVec3());
+    case Type::Float4:
+        return core::Variant::fromVec4(getVec4());
+    case Type::Float2x2:
+    case Type::Float3x3:
+    case Type::Float4x4:
+        return core::Variant::of(std::vector<double>(numbers.begin(), numbers.begin() + static_cast<std::ptrdiff_t>(getCount(type))));
+    case Type::Ref:
+        return reference.isNull() ? core::Variant() : core::Variant::fromString(reference.toText());
+    case Type::Custom:
+        break;
+    }
+
+    return {};
 }
 
 math::Vec2 BehaviorValue3D::getVec2() const noexcept {

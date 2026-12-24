@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "3d/animation/RootMotion3D.hpp"
+#include "animation/AnimatorEvent.hpp"
 #include "haylen/3d/animation/Animator3D.hpp"
 #include "haylen/3d/animation/Clip3D.hpp"
 #include "haylen/3d/animation/ClipPlayer3D.hpp"
@@ -24,6 +25,7 @@
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/animation/AnimationPlugin.hpp"
 #include "haylen/animation/BlendTree.hpp"
+#include "haylen/animation/Event.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/FailureList.hpp"
 #include "haylen/core/FunctionRef.hpp"
@@ -38,6 +40,7 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec4.hpp"
 #include "haylen/nodes/Component.hpp"
+#include "haylen/nodes/ComponentEvents.hpp"
 #include "haylen/nodes/ComponentPool.hpp"
 #include "haylen/nodes/ComponentType.hpp"
 #include "varn/dataview/DataView.h"
@@ -622,6 +625,10 @@ class AnimatorComponent3D final : public nodes::ComponentType {
     [[nodiscard]] std::span<const nodes::Dimension> getDimensions() const noexcept override {
         return kDimensions;
     }
+    [[nodiscard]] std::span<const std::string> getEvents() const noexcept override {
+        return nodes::ComponentEvents::getNames<animation::AnimatorEvent>();
+    }
+    core::Connection listen(const nodes::Component& component, std::string_view event, nodes::ComponentEvents::Slot slot, nodes::ComponentEvents::Options options) const override;
     [[nodiscard]] std::unique_ptr<nodes::ComponentPool> createPool(nodes::NodeTree& tree) const override;
 
     // Asks the blend nodes of the animators that play for the weights of their layers, before any animator moves. A blend node that fails keeps no other from its weights, and the first failure is thrown once they all answered.

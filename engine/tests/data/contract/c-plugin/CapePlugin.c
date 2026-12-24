@@ -7,9 +7,10 @@
 #include "haylen/contract/c/HaylenAnimation.h"
 #include "haylen/contract/c/HaylenAnimation2D.h"
 #include "haylen/contract/c/HaylenCore.h"
+#include "haylen/contract/c/HaylenNodes.h"
 
 // The services that the plugin requires, and the longest name of a bone that a modifier keeps.
-enum { CAPES_REQUIREMENTS = 3, CAPES_NAME = 32 };
+enum { CAPES_REQUIREMENTS = 4, CAPES_NAME = 32 };
 
 // A modifier of the kind: the bone that it names and its index, how fast it turns, the turn it reached and whether it is still on its way.
 typedef struct CapeModifier {
@@ -29,6 +30,7 @@ typedef struct CapesState {
     HaylenObject lifetimes;
     HaylenObject modifiers;
     HaylenObject animators;
+    HaylenObject trees;
     HaylenOwner owner;
     CapeModifier* first;
     uint32_t steps;
@@ -60,6 +62,10 @@ static const HaylenVariant* capesField(const HaylenVariant* description, const c
     }
 
     return NULL;
+}
+
+static bool capesNames(const HaylenVariant* value, const char* expected) {
+    return value != NULL && value->kind == HAYLEN_VARIANT_STRING && capesEqual(value->value.string, expected);
 }
 
 static HaylenResult capesCreate(void* self, const HaylenAnimation2DSkeletonModifier2DOptions* options, uint64_t* result, HaylenError* error) {
@@ -172,10 +178,12 @@ static void capesDestroy(void* self, uint64_t modifier) {
 
 static HaylenResult capesHear(void* user, const HaylenStruct* arguments, HaylenError* error) {
     CapesState* state = (CapesState*)user;
-    const HaylenAnimationAnimatorMoment* moment = (const HaylenAnimationAnimatorMoment*)arguments;
-    const HaylenVariant* foot = capesField(&moment->data, "foot");
+    const HaylenNodesTreesTold* told = (const HaylenNodesTreesTold*)arguments;
+    const HaylenVariant* name = capesField(&told->value, "name");
+    const HaylenVariant* data = capesField(&told->value, "data");
+    const HaylenVariant* foot = data != NULL ? capesField(data, "foot") : NULL;
     (void)error;
-    if (capesEqual(moment->name, "step") && foot != NULL && foot->kind == HAYLEN_VARIANT_STRING && capesEqual(foot->value.string, "left")) {
+    if (capesNames(name, "step") && capesNames(foot, "left")) {
         ++state->steps;
     }
 
@@ -230,14 +238,14 @@ static HaylenResult capesAddModifier(const CapesState* state, uint64_t tree, uin
 
 static HaylenResult capesDress(void* self, uint64_t tree, uint64_t node, uint64_t wind, HaylenError* error) {
     CapesState* state = (CapesState*)self;
-    const HaylenAnimation2DAnimators2DTable* animators = (const HaylenAnimation2DAnimators2DTable*)state->animators.table;
+    const HaylenNodesTreesTable* trees = (const HaylenNodesTreesTable*)state->trees.table;
     const HaylenCallback hear = {capesHear, state, NULL};
     HaylenResult result = capesAddLayer(state, tree, node, error);
     if (result == HAYLEN_RESULT_OK) {
         result = capesAddModifier(state, tree, node, wind, error);
     }
 
-    return result == HAYLEN_RESULT_OK ? animators->listen(state->animators.self, tree, node, HAYLEN_ANIMATION_ANIMATOR_EVENT_EVENT, hear, state->owner, error) : result;
+    return result == HAYLEN_RESULT_OK ? trees->listenComponent(state->trees.self, tree, node, capesText("animator2d"), capesText("event"), hear, state->owner, error) : result;
 }
 
 static uint32_t capesCountSteps(void* self) {
@@ -301,6 +309,8 @@ HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_capes(const HaylenKernel* kern
     state->requirements[1].resolved = &state->modifiers;
     state->requirements[2].service = capesText(HAYLEN_ANIMATION2D_ANIMATORS2D_SERVICE);
     state->requirements[2].resolved = &state->animators;
+    state->requirements[3].service = capesText(HAYLEN_NODES_TREES_SERVICE);
+    state->requirements[3].resolved = &state->trees;
 
     memset(definition, 0, sizeof *definition);
     definition->contractVersion = HAYLEN_CONTRACT_VERSION;

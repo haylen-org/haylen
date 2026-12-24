@@ -967,44 +967,6 @@
           ]
         },
         {
-          "name": "listen",
-          "documentation": "Calls a listener on every event of a kind of the animator, once every animator of the frame moved, until the animator is gone or the owner ends.",
-          "thread": "frame",
-          "errors": [
-            "notFound",
-            "stale",
-            "invalid",
-            "unsupported"
-          ],
-          "parameters": [
-            {
-              "name": "tree",
-              "type": "u64",
-              "documentation": "The key of the tree, as `haylen.nodes.Trees` names it."
-            },
-            {
-              "name": "node",
-              "type": "u64",
-              "documentation": "The key of the node of the animator."
-            },
-            {
-              "name": "event",
-              "type": "enum<animation.AnimatorEvent>",
-              "documentation": "The kind of the event."
-            },
-            {
-              "name": "heard",
-              "type": "callback<animation.AnimatorMoment>",
-              "documentation": "The listener."
-            },
-            {
-              "name": "owner",
-              "type": "owner",
-              "documentation": "The owner of the listener, or 0 for the life of the animator."
-            }
-          ]
-        },
-        {
           "name": "makeStateGraphPlayer",
           "documentation": "Makes a player that plays a state graph on the clip of the animator, or on one of its layers, so players on several layers make layers of states. It enters the initial state. Fails with `invalid` for a clip that the skeleton lacks and for a blend tree on a layer.",
           "thread": "frame",

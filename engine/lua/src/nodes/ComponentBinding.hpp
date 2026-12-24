@@ -43,7 +43,7 @@ class ComponentBinding final {
     // Reads a table of the properties of a component by name into the JSON of a saved component, so a Lua table and a saved scene add a component alike.
     [[nodiscard]] static haylen::core::Json readOptions(lua_State* L, int index, const haylen::nodes::ComponentType& type);
 
-    // Lists every registered type as `{name, dimensions, phases, properties}`, each property as `{name, kind, unit, saved}`.
+    // Lists every registered type as `{name, dimensions, phases, properties, events}`, each property as `{name, kind, unit, saved}`.
     static int types(lua_State* L);
 
     // Adds the component type of Lua that the table at index 1 describes, with the options of an owner at index 2, and pushes the connection that removes it.
@@ -58,7 +58,7 @@ class ComponentBinding final {
     static int loadComponents(lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 5> kTypeFields{"name", "dimensions", "phases", "properties", "run"};
+    static constexpr std::array<std::string_view, 6> kTypeFields{"name", "dimensions", "phases", "properties", "emits", "run"};
 
     [[nodiscard]] static ScriptedComponentType::Definition readType(lua_State* L, int index);
 
@@ -69,6 +69,10 @@ class ComponentBinding final {
     static int set(lua_State* L);
     static int save(lua_State* L);
     static int remove(lua_State* L);
+
+    // Calls the listener on an event of the component, with the values of the scripts for a type of the engine and with the value of the event for any other.
+    static int on(lua_State* L);
+    static int emit(lua_State* L);
     static int type(lua_State* L);
     static int node(lua_State* L);
     static int instance(lua_State* L);

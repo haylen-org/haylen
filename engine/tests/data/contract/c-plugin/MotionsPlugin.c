@@ -6,9 +6,10 @@
 #include "haylen/contract/c/HaylenAnimation.h"
 #include "haylen/contract/c/HaylenAnimation3D.h"
 #include "haylen/contract/c/HaylenCore.h"
+#include "haylen/contract/c/HaylenNodes.h"
 
 // The services that the plugin requires, and the bones, the tracks and the keys of what it makes.
-enum { MOTIONS_REQUIREMENTS = 4, MOTIONS_BONES = 2, MOTIONS_TRACKS = 2, MOTIONS_KEYS = 2 };
+enum { MOTIONS_REQUIREMENTS = 5, MOTIONS_BONES = 2, MOTIONS_TRACKS = 2, MOTIONS_KEYS = 2 };
 
 // What the plugin keeps for one engine, which its definition points to: the services that it provides and requires, the owner of what it makes and hears, and the steps it heard.
 typedef struct MotionsState {
@@ -18,6 +19,7 @@ typedef struct MotionsState {
     HaylenObject animators;
     HaylenObject skeletons;
     HaylenObject clips;
+    HaylenObject trees;
     HaylenOwner owner;
     uint32_t steps;
 } MotionsState;
@@ -25,6 +27,10 @@ typedef struct MotionsState {
 static HaylenString motionsText(const char* text) {
     const HaylenString value = {text, strlen(text)};
     return value;
+}
+
+static bool motionsEqual(HaylenString text, const char* expected) {
+    return text.size == strlen(expected) && memcmp(text.data, expected, text.size) == 0;
 }
 
 static HaylenAnimation3DSkeleton3DBone motionsBone(const char* name, int64_t parent, float height) {
@@ -131,10 +137,14 @@ static HaylenResult motionsAddClips(const MotionsState* state, uint64_t tree, ui
 
 static HaylenResult motionsHear(void* user, const HaylenStruct* arguments, HaylenError* error) {
     MotionsState* state = (MotionsState*)user;
-    const HaylenAnimationAnimatorMoment* moment = (const HaylenAnimationAnimatorMoment*)arguments;
+    const HaylenNodesTreesTold* told = (const HaylenNodesTreesTold*)arguments;
+    const HaylenVariantMap* fields = &told->value.value.map;
     (void)error;
-    if (moment->name.size == 4 && memcmp(moment->name.data, "step", 4) == 0) {
-        ++state->steps;
+    for (size_t index = 0; told->value.kind == HAYLEN_VARIANT_MAP && index < fields->count; ++index) {
+        const HaylenVariant* value = &fields->values[index];
+        if (motionsEqual(fields->keys[index], "name") && value->kind == HAYLEN_VARIANT_STRING && motionsEqual(value->value.string, "step")) {
+            ++state->steps;
+        }
     }
 
     return HAYLEN_RESULT_OK;
@@ -153,6 +163,7 @@ static HaylenResult motionsWalk(void* self, uint64_t tree, uint64_t node, float 
 static HaylenResult motionsAnimate(void* self, uint64_t tree, uint64_t node, HaylenError* error) {
     MotionsState* state = (MotionsState*)self;
     const HaylenAnimation3DAnimators3DTable* animators = (const HaylenAnimation3DAnimators3DTable*)state->animators.table;
+    const HaylenNodesTreesTable* trees = (const HaylenNodesTreesTable*)state->trees.table;
     const HaylenCallback hear = {motionsHear, state, NULL};
     HaylenAnimation3DAnimators3DRootMotion root;
     HaylenResult result = motionsAddSkeleton(state, tree, node, error);
@@ -169,7 +180,7 @@ static HaylenResult motionsAnimate(void* self, uint64_t tree, uint64_t node, Hay
     root.bone = motionsText("Hips");
     root.moveNode = true;
     result = animators->setRootMotion(state->animators.self, tree, node, &root, error);
-    return result == HAYLEN_RESULT_OK ? animators->listen(state->animators.self, tree, node, HAYLEN_ANIMATION_ANIMATOR_EVENT_EVENT, hear, state->owner, error) : result;
+    return result == HAYLEN_RESULT_OK ? trees->listenComponent(state->trees.self, tree, node, motionsText("animator3d"), motionsText("event"), hear, state->owner, error) : result;
 }
 
 static uint32_t motionsCountSteps(void* self) {
@@ -218,6 +229,8 @@ HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_motions(const HaylenKernel* ke
     state->requirements[2].resolved = &state->skeletons;
     state->requirements[3].service = motionsText(HAYLEN_ANIMATION3D_CLIPS3D_SERVICE);
     state->requirements[3].resolved = &state->clips;
+    state->requirements[4].service = motionsText(HAYLEN_NODES_TREES_SERVICE);
+    state->requirements[4].resolved = &state->trees;
 
     memset(definition, 0, sizeof *definition);
     definition->contractVersion = HAYLEN_CONTRACT_VERSION;

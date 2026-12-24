@@ -17,7 +17,6 @@ The module has these functions. Each one is described in the section of what it 
 | [`nodes.setBuildBudget(seconds)`](#nodessetbuildbudgetseconds) | Nothing | [Prefab](#prefab) |
 | [`nodes.buildBudget()`](#nodesbuildbudget) | The time that builds over frames take from each frame | [Prefab](#prefab) |
 | [`nodes.addComponentType(type, options)`](#nodesaddcomponenttypetype-options) | A `Connection` that removes the type | [Component](#component) |
-| [`nodes.addComponentEvents(type, source, options)`](#nodesaddcomponenteventstype-source-options) | A `Connection` that removes the events | [Component](#component) |
 | [`nodes.componentTypes()`](#nodescomponenttypes) | The registered component types | [Component](#component) |
 
 ### Descriptions
@@ -359,6 +358,7 @@ A type added again under the name of an earlier one takes properties of the same
 | `dimensions` | list of integers | `{2, 3}` | The dimensions whose nodes take the type, `2`, `3` or both. |
 | `phases` | list of strings | `{'update'}` | The [phases](../3d/nodes.md#phases-of-components) that call `run`, which a type without `run` leaves out: `'fixedUpdate'`, `'update'`, `'lateUpdate'` and `'afterTransforms'`. |
 | `properties` | table | none | Each [property](#properties-of-a-type) by its name: its default value or a table that describes it. |
+| `emits` | list of strings | none | The names of the [events](#componentemitevent-value) that the components of the type tell, such as `{'pulled'}`. |
 | `run` | `function(nodes, seconds, phase)` | none | Called once for each of the `phases` with the nodes of the components of the type that are on, in no fixed order. |
 | `start`, `fixedUpdate`, `update`, `lateUpdate`, `afterTransforms`, `stop`, `methods`, `events` | functions and tables | none | The [hooks](#hooks-of-a-type) that each component runs. |
 
@@ -368,7 +368,7 @@ A type added again under the name of an earlier one takes properties of the same
 - An empty list of `dimensions` raises `The component type "<name>" needs at least one dimension.`.
 - A default of another kind raises `The property "<property>" of the component type "<name>" takes a boolean, a number, a string, a vector, a quaternion or a color as its default value.`.
 - A type whose properties differ from those of a type of the name added before raises `The component type "<name>" holds other properties than the type of the name that the app added before, or its name belongs to a type of the engine. Restart the app to change the properties of a component type.`.
-- A name that a registered type has raises `A component type named "<name>" is registered already.`, and an unknown key raises `Unknown option "<key>".`.
+- A name that a registered type has raises `A component type named "<name>" is registered already.`, an event without a name or one named twice raises `The component type "<name>" names the event "<event>". Give every event a name of its own.`, and an unknown key raises `Unknown option "<key>".`.
 
 ```lua
 local nodes = require('haylen.nodes')
@@ -422,7 +422,7 @@ The hooks of a type are functions that each of its components runs on its own. A
 | `fixedUpdate`, `update`, `lateUpdate`, `afterTransforms` | `function(self, seconds)` | Called in the phase of its name, while the node of the component is on, with the seconds of the phase. |
 | `stop` | `function(self)` | Called once when a component that started leaves its node: the component is removed, its node is destroyed or its type leaves. The node and its other components are still there. |
 | `methods` | table of functions | The methods of `self` by their names, such as `self:hurt(2)`. |
-| `events` | table of tables | The events that each component hears: tables of `function(self, ...)` by the name of the event, under `node` for the [events of the node](../3d/nodes.md#node-handles-and-events) or under the name of a component type for those of another component of the node. |
+| `events` | table of tables | The events that each component hears: tables of `function(self, ...)` by the name of the event, under `node` for the [events of the node](../3d/nodes.md#node-handles-and-events) or under the name of a component type for those of another component of the node, which [`component:on`](#componentonevent-listener-options) lists. |
 
 The table `self` holds these fields, and a script keeps its own state in any other field:
 
@@ -434,7 +434,7 @@ The table `self` holds these fields, and a script keeps its own state in any oth
 | Each method | function | The function of `methods`. |
 
 - The table `self` is an [owner](events.md#owners), so what a script registers with `{owner = self}`, such as a timer or a listener, ends after `stop`.
-- The listeners of `events` connect right before `start` and end with the component. The types with events are `agent3d`, `animator2d`, `animator3d`, `behavior3d`, `body2d`, `body3d`, `pathFollower3d`, `pointer3d` and `visibility3d`, whose events are those of the `on` of [`navigation3d.agent`](navigation3d.md#navigation3dagentcomponent), [`animation2d.animator`](animation2d.md#animation2danimatorcomponent), [`animation3d.animator`](animation3d.md#animation3danimatorcomponent), [`graphics3d.behavior`](graphics3d.md#graphics3dbehaviorcomponent), [`physics2d.bodyEvents`](physics2d.md#physics2dbodyeventscomponent), [`physics3d.bodyEvents`](physics3d.md#physics3dbodyeventscomponent), [`nodes3d.pathFollower`](nodes3d.md#nodes3dpathfollowercomponent), [`graphics3d.pointer`](graphics3d.md#graphics3dpointercomponent) and [`graphics3d.visibility`](graphics3d.md#graphics3dvisibilitycomponent). The function [`nodes.addComponentEvents`](#nodesaddcomponenteventstype-source-options) adds others.
+- The listeners of `events` connect right before `start` and end with the component.
 - A component that goes in the middle of a phase runs no hook anymore, in that phase either. A component added in a phase runs from the next phase of its type.
 - An error of a hook ends the phase for the components of the type after it and shows as every error of the app. A component whose `start` failed runs no hook, and its `stop` is not called.
 - The state in `self` is no part of the component. A clone, a loaded node and a node that a [snapshot](snapshots.md) brings back start over with the values of their properties, so what a save or a step of rollback has to keep belongs in `properties`. A snapshot that changes which nodes hold the type starts those scripts over without a call of `stop`, and a type whose owner was collected ends its scripts without one. A scene that unloads and a world that is destroyed call it.
@@ -482,44 +482,10 @@ local crate = tree:add({name = 'crate', components = {body3d = {shape = 'box'}, 
 - A value in `methods` that is no function under a name raises `The "<field>" of the component type "<name>" are functions by their names.`, and so does one in a table of `events`. A value of `events` that is no table under a name raises `The "events" of the component type "<name>" are tables of functions by the names of component types, or "node" for the node.`.
 - A method named `node` or `component` raises `The method "<method>" of the component type "<name>" takes the name of a field of "self". Give it another name.`, and a property with one of those names or the name of a method raises `The property "<property>" of the component type "<name>" takes the name of a field or a method of "self". Give it another name.`.
 - A component that starts on a node without a component that its `events` name fails with `The component "<name>" of the node "<path>" hears the events of a "<source>" component, which the node lacks. Add it before the "<name>" component starts.`.
-- A component that starts with `events` of a type that no function returns events for fails with `Nothing tells the events of the component type "<type>". Add a function that returns them with "nodes.addComponentEvents".`.
-
-### nodes.addComponentEvents(type, source, options)
-
-Adds the events of the component type named `type`, so the [hooks](#hooks-of-a-type) of other types hear them by that name in `events`, and returns a [`Connection`](signal.md#connection) that removes them. The function `source(component)` receives the component of the type at a node whose script starts and returns an object whose method `on(event, listener, {owner})` adds a listener, as `physics3d.bodyEvents` does for `body3d`. The table `options` takes `owner`, which is the [default owner](events.md#owners) when it is left out. The scripts that started before the events leave keep their listeners.
-
-```lua
-local nodes = require('haylen.nodes')
-local signal = require('haylen.signal')
-
-local Lever = {pulled = signal.newSignal()}
-
-function Lever.events(component)
-    return {
-        on = function(_, event, listener, options)
-            return Lever.pulled:connect(function(node)
-                if event == 'pulled' and node == component.node then
-                    listener(node)
-                end
-            end, options)
-        end,
-    }
-end
-
-nodes.addComponentType({name = 'lever', update = function(self) end})
-nodes.addComponentEvents('lever', Lever.events)
-nodes.addComponentType({
-    name = 'door',
-    events = {lever = {pulled = function(self) self.node.enabled = false end}},
-})
-```
-
-- A type whose events a function returns already raises `A function returns the events of the component type "<type>" already.`.
-- A function that was blocked or whose owner ended fails with `The function that returns the events of the component type "<type>" is blocked or its owner ended.` when a component starts.
 
 ### nodes.componentTypes()
 
-Returns a list of the registered [component types](#component), each a table with `name`, `dimensions`, a list of the dimensions whose nodes take it, `2` and `3`, `phases`, a list of `'fixedUpdate'`, `'update'`, `'lateUpdate'` and `'afterTransforms'`, which is empty for a type whose components run in no phase, such as `'camera3d'`, and `properties`, a list of tables with the `name`, the `kind`, the `unit` and `saved` of each property. The `kind` is the kind of its value in the type registry, such as `'bool'`, `'integer'`, `'number'`, `'string'`, `'vec2'`, `'vec3'`, `'quat'` or `'list'`, the `unit` is the unit of a number, such as `'meters'`, or an empty string, and `saved` is `true` for a property that the options of `node:addComponent` take and `node:saveComponents` writes.
+Returns a list of the registered [component types](#component), each a table with `name`, `dimensions`, a list of the dimensions whose nodes take it, `2` and `3`, `phases`, a list of `'fixedUpdate'`, `'update'`, `'lateUpdate'` and `'afterTransforms'`, which is empty for a type whose components run in no phase, such as `'camera3d'`, `events`, a list of the names of the [events](#componentonevent-listener-options) that its components tell, and `properties`, a list of tables with the `name`, the `kind`, the `unit` and `saved` of each property. The `kind` is the kind of its value in the type registry, such as `'bool'`, `'integer'`, `'number'`, `'string'`, `'vec2'`, `'vec3'`, `'quat'` or `'list'`, the `unit` is the unit of a number, such as `'meters'`, or an empty string, and `saved` is `true` for a property that the options of `node:addComponent` take and `node:saveComponents` writes.
 
 ```lua
 local nodes = require('haylen.nodes')
@@ -593,6 +559,66 @@ Changes the property `name`, with the errors of [`node:addComponent`](#nodeaddco
 
 Returns the properties of the component as a table, as `node:saveComponents` writes them.
 
+### component:on(event, listener, options)
+
+Calls `listener` each time the component tells the event named `event`, and returns a [`Connection`](signal.md#connection) that ends it. It works alike for the types of the engine, of plugins and of scripts. The table `options` takes `owner`, which is the [default owner](events.md#owners) when it is left out, and the listener also ends when the component leaves its node.
+
+The events of a type of the engine reach the listener with the values of the method `on` of its own object:
+
+| Type | Events | Values |
+| --- | --- | --- |
+| `agent3d` | `arrive`, `link` | Those of [`navigation3d.agent`](navigation3d.md#navigation3dagentcomponent). |
+| `animator2d` | `event`, `complete` | Those of [`animation2d.animator`](animation2d.md#animation2danimatorcomponent). |
+| `animator3d` | `event`, `complete` | Those of [`animation3d.animator`](animation3d.md#animation3danimatorcomponent). |
+| `behavior3d` | The events of its graph by their ids | Those of [`graphics3d.behavior`](graphics3d.md#graphics3dbehaviorcomponent). |
+| `body2d` | `contactBegin`, `contactEnd`, `hit`, `sensorBegin`, `sensorEnd` | Those of [`physics2d.bodyEvents`](physics2d.md#physics2dbodyeventscomponent). |
+| `body3d` | `contactBegin`, `contactEnd`, `hit`, `sensorBegin`, `sensorEnd` | Those of [`physics3d.bodyEvents`](physics3d.md#physics3dbodyeventscomponent). |
+| `pathFollower3d` | `complete`, `loop` | Those of [`nodes3d.pathFollower`](nodes3d.md#nodes3dpathfollowercomponent). |
+| `pointer3d` | `enter`, `move`, `leave`, `press`, `release`, `click`, `longPress`, `dragStart`, `drag`, `dragEnd`, `pinchStart`, `pinch`, `pinchEnd` | Those of [`graphics3d.pointer`](graphics3d.md#graphics3dpointercomponent). |
+| `visibility3d` | `enter`, `exit` | None, as [`graphics3d.visibility`](graphics3d.md#graphics3dvisibilitycomponent) tells. |
+
+The events of a type of a script or of a plugin are those that the type names, and the listener receives the one value that the event tells, a table of its fields, or `nil`.
+
+```lua
+local nodes3d = require('haylen.nodes3d')
+local scene = require('haylen.scene')
+
+local door = nodes3d.tree(scene.world(self)):add({name = 'door', components = {body3d = {shape = 'box'}}})
+door:component('body3d'):on('contactBegin', function(contact)
+    print(contact.node.name .. ' touched the door.')
+end, {owner = self})
+```
+
+- An event that a type of the engine does not tell raises the sentence of its object. An event that any other type does not tell raises `The "<type>" component has no event "<event>". Listen to one of <events>.`, and one of a type without events raises `The "<type>" component has no event "<event>", since its type names no events.`.
+
+### component:emit(event, value)
+
+Tells the listeners of the component the event named `event`, which the `emits` of its type names, with the optional `value`: a boolean, a number, a string, a vector, a quaternion, a color or a table of them, by names or in a list. The listeners of scripts, of C++ and of plugins of every language hear it before the call returns, or, for an event that a hook of a phase tells, such as `update`, once the components of the type ran in every tree, since a listener may change the trees. A table holds no node, since the value may leave the script, so a node goes in it by its `key`.
+
+```lua
+local nodes = require('haylen.nodes')
+
+nodes.addComponentType({
+    name = 'lever',
+    emits = {'pulled'},
+    properties = {force = 0},
+    methods = {
+        pull = function(self, force)
+            self.force = force
+            self.component:emit('pulled', {force = force})
+        end,
+    },
+}, {owner = self})
+
+nodes.addComponentType({
+    name = 'gate',
+    events = {lever = {pulled = function(self, event) self.node.enabled = event.force < 1 end}},
+}, {owner = self})
+```
+
+- A type of the engine or of a plugin tells its events by itself, so the call raises `The component type "<type>" tells its events by itself. Call "emit" on a component of a type that "nodes.addComponentType" added.`.
+- An event that `emits` does not name raises the sentences of [`component:on`](#componentonevent-listener-options).
+
 ### component:remove()
 
 Takes the component off its node.
@@ -619,9 +645,6 @@ Takes the component off its node.
 | `The method "<method>" of the component type "<name>" takes the name of a field of "self". Give it another name.` | Raised by [Hooks of a type](#hooks-of-a-type), as its section explains. |
 | `The property "<property>" of the component type "<name>" takes the name of a field or a method of "self". Give it another name.` | Raised by [Hooks of a type](#hooks-of-a-type), as its section explains. |
 | `The component "<name>" of the node "<path>" hears the events of a "<source>" component, which the node lacks. Add it before the "<name>" component starts.` | Raised by [Hooks of a type](#hooks-of-a-type), as its section explains. |
-| `Nothing tells the events of the component type "<type>". Add a function that returns them with "nodes.addComponentEvents".` | Raised by [Hooks of a type](#hooks-of-a-type), as its section explains. |
-| `A function returns the events of the component type "<type>" already.` | Raised by `nodes.addComponentEvents`, as its section explains. |
-| `The function that returns the events of the component type "<type>" is blocked or its owner ended.` | Raised by `nodes.addComponentEvents`, as its section explains. |
 | `The property "<property>" of the component type "<name>" takes a boolean, a number, a string, a vector, a quaternion or a color as its default value.` | Raised by `nodes.addComponentType`, as its section explains. |
 | `The "range" of the property "<property>" of the component type "<name>" goes from "min" to "max" around a default value that is a number.` | Raised by [Properties of a type](#properties-of-a-type), as its section explains. |
 | `The property "<property>" of the component type "<name>" holds no text, and only a text takes "options" and "asset".` | Raised by [Properties of a type](#properties-of-a-type), as its section explains. |
@@ -634,6 +657,10 @@ Takes the component off its node.
 | `The node "<path>" holds a "<type>" component already.` | Raised by `node:addComponent`, as its section explains. |
 | `The node "<path>" holds a "<other>" component, and a node holds one component of the group "<group>".` | Raised by `node:addComponent`, as its section explains. |
 | `The node "<path>" holds no "<type>" component.` | Raised by `component:get`, as its section explains. |
+| `The component type "<name>" names the event "<event>". Give every event a name of its own.` | Raised by `nodes.addComponentType`, as its section explains. |
+| `The "<type>" component has no event "<event>". Listen to one of <events>.` | Raised by `component:on` and `component:emit`, as their sections explain. |
+| `The "<type>" component has no event "<event>", since its type names no events.` | Raised by `component:on` and `component:emit`, as their sections explain. |
+| `The component type "<type>" tells its events by itself. Call "emit" on a component of a type that "nodes.addComponentType" added.` | Raised by `component:emit`, as its section explains. |
 | `The options of a component are a table of its properties by name.` | Raised by `node:addComponent` for options with a key that is not a name. |
 | `The "dimensions" of the component type "<name>" are 2, 3 or both.` | Raised by `nodes.addComponentType` for another number. |
 | `The data of the node "<path>" is a single value, so Lua reads it as a table only when it is a JSON object or array.` | Raised by `node.data` of a node whose data came from C++ or a file as a number, a text or a boolean. |

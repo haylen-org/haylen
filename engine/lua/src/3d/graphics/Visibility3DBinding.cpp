@@ -34,7 +34,7 @@ int Visibility3DBinding::getComponent(lua_State* L) {
 int Visibility3DBinding::on(lua_State* L) {
     const Visibility3D& visibility = lua::Userdata::check<Visibility3D>(L, 1);
     const auto name = lua::Stack::read<std::string>(L, 2);
-    const std::optional<Event> event = haylen::core::EnumNames<Event>::fromName(name);
+    const std::optional<Visibility3D::Event> event = haylen::core::EnumNames<Visibility3D::Event>::fromName(name);
     if (!event) {
         throw std::invalid_argument("The visibility of a node has no event \"" + name + "\". Listen to \"enter\" or \"exit\".");
     }
@@ -53,7 +53,7 @@ int Visibility3DBinding::on(lua_State* L) {
     };
     // clang-format on
     const haylen::core::Signal<>::Options options{.owner = listener.lifetime};
-    lua::Owners::pushConnection(L, listener, event == Event::Enter ? visibility.onEnter(std::move(slot), options) : visibility.onExit(std::move(slot), options));
+    lua::Owners::pushConnection(L, listener, event == Visibility3D::Event::Enter ? visibility.onEnter(std::move(slot), options) : visibility.onExit(std::move(slot), options));
     return 1;
 }
 

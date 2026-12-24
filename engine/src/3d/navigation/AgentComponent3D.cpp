@@ -6,7 +6,10 @@
 #include <stdexcept>
 #include <utility>
 
+#include "haylen/3d/navigation/NavLink3D.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/FailureList.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/nodes/ComponentStore.hpp"
@@ -71,6 +74,26 @@ AgentComponent3D::Found AgentComponent3D::find(const nodes::Component& component
 NavMesh3D::QueryOptions AgentComponent3D::getQuery(const WorldMeshes3D::Place& place, const NavQueryFilter3D& filter) noexcept {
     const float reach = place.maxAgentRadius * 2.0F;
     return {.filter = &filter, .searchExtents = {reach, place.maxAgentRadius * 1.5F, reach}};
+}
+
+core::Connection AgentComponent3D::listen(const nodes::Component& component, std::string_view event, nodes::ComponentEvents::Slot slot, nodes::ComponentEvents::Options options) const {
+    const Agent3D agent(component);
+    // clang-format off
+    if (nodes::ComponentEvents::read<Agent3D::Event>(*this, event) == Agent3D::Event::Arrive) {
+        return agent.onArrive([slot = std::move(slot)](const Agent3D::Arrival& arrival) {
+            slot(core::Variant::fromMap({{"position", core::Variant::of(arrival.position)}, {"partial", core::Variant::of(arrival.partial)}}));
+        }, nodes::ComponentEvents::convert<const Agent3D::Arrival&>(std::move(options)));
+    }
+
+    return agent.onLink([slot = std::move(slot)](const Crowd3D::LinkEntry& entry) {
+        slot(core::Variant::fromMap({
+            {"link", core::Variant::of(entry.link)},
+            {"kind", core::Variant::of(core::EnumNames<NavLink3D::Kind>::name(entry.kind))},
+            {"start", core::Variant::of(entry.start)},
+            {"end", core::Variant::of(entry.end)},
+        }));
+    }, nodes::ComponentEvents::convert<const Crowd3D::LinkEntry&>(std::move(options)));
+    // clang-format on
 }
 
 // The store makes pools only for the trees of the dimensions that the type supports, which is 3D alone.

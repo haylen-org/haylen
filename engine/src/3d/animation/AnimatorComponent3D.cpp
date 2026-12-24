@@ -16,10 +16,12 @@
 #include <vector>
 
 #include "3d/animation/PoseBlend3D.hpp"
+#include "core/VariantJson.hpp"
 #include "haylen/3d/animation/ModifierPose3D.hpp"
 #include "haylen/3d/animation/Track3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/3d/nodes/OriginShift3D.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Transform3D.hpp"
@@ -49,6 +51,18 @@ AnimatorComponent3D::Target AnimatorComponent3D::find(const nodes::Component& co
     const nodes::ComponentStore::Place place = node.getTree().getComponents().locate(node, *component.getType());
     auto& pool = static_cast<Pool&>(place.pool);
     return {.pool = pool, .animator = pool.at(place.index)};
+}
+
+core::Connection AnimatorComponent3D::listen(const nodes::Component& component, std::string_view event, nodes::ComponentEvents::Slot slot, nodes::ComponentEvents::Options options) const {
+    Animator3D animator(component);
+    const animation::AnimatorEvent kind = nodes::ComponentEvents::read<animation::AnimatorEvent>(*this, event);
+    // clang-format off
+    auto typed = [slot = std::move(slot)](const animation::Event& fired) {
+        slot(core::Variant::fromMap({{"name", core::Variant::of(fired.name)}, {"time", core::Variant::of(fired.time)}, {"data", core::VariantJson::fromJson(fired.data)}}));
+    };
+    // clang-format on
+    auto typedOptions = nodes::ComponentEvents::convert<const animation::Event&>(std::move(options));
+    return kind == animation::AnimatorEvent::Event ? animator.onEvent(std::move(typed), std::move(typedOptions)) : animator.onComplete(std::move(typed), std::move(typedOptions));
 }
 
 std::unique_ptr<nodes::ComponentPool> AnimatorComponent3D::createPool(nodes::NodeTree& tree) const {

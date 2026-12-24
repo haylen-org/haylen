@@ -1,18 +1,15 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `97c129f828ee9d728e86f2ead3ada6e5ec672d5b8678dd99704a8781181d62f7`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `43ea083d1573dc06088fa45c178da24abe9d63fe54b953a62f20e04c58cdfdf4`.
 #pragma once
 
-#include <array>
 #include <cstdint>
 #include <string_view>
 
 #include "haylen/3d/navigation/AreaCosts3D.hpp"
 #include "haylen/3d/navigation/Crowd3DClient.hpp"
-#include "haylen/3d/navigation/LinkKind3D.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenNavigation3D.h"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
-#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::navigation3d {
@@ -20,12 +17,6 @@ namespace haylen::navigation3d {
 // The client of the service `haylen.navigation3d.Agents3D`, which calls the table of its provider. The agents of the 3D nodes, the `agent3d` components that plugins add, change and remove through `haylen.nodes.Trees`, whose size, speed and mesh are properties of the component. This service sends them on their way and tells what they do. An agent is named by its tree and its node, and every place is a place of that tree, in meters. A node without an agent fails with `notFound`.
 class Agents3DClient final {
   public:
-    // What an agent reports.
-    enum class Event : std::uint32_t {
-        Arrive,
-        Link,
-    };
-
     // What an agent does.
     struct Facts {
         Crowd3DClient::AgentState state{};
@@ -59,47 +50,6 @@ class Agents3DClient final {
             result.partial = value.partial;
             result.joined = value.joined;
             result.agent = value.agent;
-            result.next = value.header.next;
-            return result;
-        }
-    };
-
-    // An event of an agent as its listeners receive it. The fields of the link are empty for an arrival.
-    struct Moment {
-        std::uint64_t tree{};
-        std::uint64_t node{};
-        Agents3DClient::Event event{};
-        haylen::math::Vec3 position{};
-        bool partial{};
-        std::uint32_t link{};
-        LinkKind3D linkKind{};
-        haylen::math::Vec3 linkEnd{};
-        const HaylenStruct* next = nullptr;
-
-        [[nodiscard]] static HaylenNavigation3DAgents3DMoment toC(const Moment& value) noexcept {
-            HaylenNavigation3DAgents3DMoment result{};
-            result.header.type = HAYLEN_NAVIGATION3D_AGENTS3D_MOMENT_TYPE;
-            result.header.next = value.next;
-            result.tree = value.tree;
-            result.node = value.node;
-            result.event = static_cast<std::uint32_t>(value.event);
-            result.position = haylen::core::ContractValues::toC(value.position);
-            result.partial = value.partial;
-            result.link = value.link;
-            result.linkKind = static_cast<std::uint32_t>(value.linkKind);
-            result.linkEnd = haylen::core::ContractValues::toC(value.linkEnd);
-            return result;
-        }
-        [[nodiscard]] static Moment fromC(const HaylenNavigation3DAgents3DMoment& value) noexcept {
-            Moment result;
-            result.tree = value.tree;
-            result.node = value.node;
-            result.event = static_cast<Agents3DClient::Event>(value.event);
-            result.position = haylen::core::ContractValues::fromC(value.position);
-            result.partial = value.partial;
-            result.link = value.link;
-            result.linkKind = static_cast<LinkKind3D>(value.linkKind);
-            result.linkEnd = haylen::core::ContractValues::fromC(value.linkEnd);
             result.next = value.header.next;
             return result;
         }
@@ -168,23 +118,9 @@ class Agents3DClient final {
         return AreaCosts3D::fromC(result);
     }
 
-    void listen(std::uint64_t tree, std::uint64_t node, Agents3DClient::Event event, HaylenCallback heard, HaylenOwner owner) const {
-        haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->listen(self, tree, node, static_cast<std::uint32_t>(event), heard, owner, failure.getError());
-        failure.check(code, kName, "listen");
-    }
-
   private:
     const HaylenNavigation3DAgents3DTable* table = nullptr;
     void* self = nullptr;
 };
 
 } // namespace haylen::navigation3d
-
-namespace haylen::core {
-
-template <> struct EnumNames<haylen::navigation3d::Agents3DClient::Event> : EnumTable<haylen::navigation3d::Agents3DClient::Event> {
-    static constexpr std::array<Entry, 2> kNames{{{"arrive", Value::Arrive}, {"link", Value::Link}}};
-};
-
-} // namespace haylen::core

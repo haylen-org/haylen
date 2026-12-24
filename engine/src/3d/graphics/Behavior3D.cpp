@@ -76,6 +76,20 @@ std::span<const nodes3d::BehaviorGraphData3D::Variable> Behavior3D::getVariables
     return behavior->player ? std::span(behavior->player->getGraph().getData().variables) : std::span<const nodes3d::BehaviorGraphData3D::Variable>();
 }
 
+const nodes3d::BehaviorGraphData3D::Event& Behavior3D::getEvent(std::string_view id) const {
+    const std::span<const nodes3d::BehaviorGraphData3D::Event> events = getEvents();
+    const auto found = std::ranges::find(events, id, &nodes3d::BehaviorGraphData3D::Event::id);
+    if (!id.empty() && found != events.end()) {
+        return *found;
+    }
+
+    if (const std::string problem = getProblem(); !problem.empty()) {
+        throw std::logic_error(problem);
+    }
+
+    throw std::invalid_argument(std::format("The behavior graph has no event \"{}\". Pick the \"id\" of one of the \"events\" of the behavior.", id));
+}
+
 void Behavior3D::emit(std::string_view event, std::span<const Argument> arguments) const {
     const std::shared_ptr<BehaviorComponent3D::Behavior> behavior = BehaviorComponent3D::prepare(component);
     nodes3d::BehaviorPlayer3D& player = behavior->requirePlayer();

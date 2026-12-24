@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <memory>
 #include <span>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -14,11 +15,15 @@
 #include "3d/graphics/NodePointers3D.hpp"
 #include "3d/graphics/PointerTarget3D.hpp"
 #include "3d/graphics/WorldPointers3D.hpp"
+#include "haylen/3d/graphics/Pointer3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/TypeRegistry.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/input/GestureRecognizer.hpp"
 #include "haylen/nodes/Component.hpp"
+#include "haylen/nodes/ComponentEvents.hpp"
 #include "haylen/nodes/ComponentPool.hpp"
 #include "haylen/nodes/ComponentType.hpp"
 
@@ -92,9 +97,16 @@ class PointerComponent3D final : public nodes::ComponentType, public std::enable
     [[nodiscard]] std::span<const nodes::Dimension> getDimensions() const noexcept override {
         return kDimensions;
     }
+    [[nodiscard]] std::span<const std::string> getEvents() const noexcept override {
+        return nodes::ComponentEvents::getNames<Pointer3D::Kind>();
+    }
+    core::Connection listen(const nodes::Component& component, std::string_view event, nodes::ComponentEvents::Slot slot, nodes::ComponentEvents::Options options) const override;
     [[nodiscard]] std::unique_ptr<nodes::ComponentPool> createPool(nodes::NodeTree& tree) const override;
 
   private:
+    // The fields of an event by their names, where the indexes count from 0 and the hit is there only while the ray meets what the component holds.
+    [[nodiscard]] static core::Variant describe(const Pointer3D::Event& event);
+
     static constexpr std::array<nodes::Phase, 1> kPhases{nodes::Phase::AfterTransforms};
     static constexpr std::array<nodes::Dimension, 1> kDimensions{nodes::Dimension::ThreeD};
 

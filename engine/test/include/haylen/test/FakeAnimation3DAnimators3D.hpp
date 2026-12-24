@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `2f2d6d44c79007db458bce2072dc3e3f03d925a4133493cf3b235e337ffd9d05`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `9a18804d391959984367747141fabfbff4bb5b1434ffd8148694115fd37dcb4e`.
 #pragma once
 
 #include <functional>
@@ -6,7 +6,6 @@
 #include <vector>
 
 #include "haylen/3d/animation/Animators3DProvider.hpp"
-#include "haylen/core/ContractCallback.hpp"
 
 namespace haylen::test {
 
@@ -33,7 +32,6 @@ class FakeAnimation3DAnimators3D final : public haylen::animation3d::Animators3D
         std::function<haylen::animation3d::Animators3DClient::RootDelta(std::uint64_t tree, std::uint64_t node)> getRootDelta;
         std::function<void(std::uint64_t tree, std::uint64_t node, HaylenSink bones)> getBones;
         std::function<void(std::uint64_t tree, std::uint64_t node, haylen::animation3d::Animators3DClient::PoseSpace space, varn_dataview* values)> readPose;
-        std::function<void(std::uint64_t tree, std::uint64_t node, haylen::animation::AnimatorEvent event, HaylenCallback heard, HaylenOwner owner)> listen;
         std::function<HaylenHandle(std::uint64_t tree, std::uint64_t node, HaylenHandle graph, HaylenOwner owner)> makeStateGraphPlayer;
         std::function<haylen::core::SnapshotPartClient(std::uint64_t tree, std::uint64_t node, HaylenOwner owner)> makeSnapshotPart;
     };
@@ -175,15 +173,6 @@ class FakeAnimation3DAnimators3D final : public haylen::animation3d::Animators3D
         if (answers.readPose) {
             answers.readPose(tree, node, space, values);
         }
-    }
-
-    void listen(std::uint64_t tree, std::uint64_t node, haylen::animation::AnimatorEvent event, HaylenCallback heard, HaylenOwner owner) override {
-        calls.emplace_back("listen");
-        if (answers.listen) {
-            answers.listen(tree, node, event, heard, owner);
-            return;
-        }
-        haylen::core::ContractCallback(heard).release();
     }
 
     [[nodiscard]] HaylenHandle makeStateGraphPlayer(std::uint64_t tree, std::uint64_t node, HaylenHandle graph, HaylenOwner owner) override {

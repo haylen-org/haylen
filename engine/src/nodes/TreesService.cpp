@@ -149,13 +149,13 @@ void TreesService::resetInterpolation(std::uint64_t tree, std::uint64_t node) {
 void TreesService::addComponent(std::uint64_t tree, std::uint64_t node, std::string_view type, const core::Variant& options) {
     const std::shared_ptr<NodeTree> found = NodeKeys::requireTree(plugin, tree);
     const Node holder = NodeKeys::require(*found, node);
-    const std::shared_ptr<const ComponentType> added = requireType(type);
+    const std::shared_ptr<const ComponentType> added = NodeKeys::requireType(plugin, type);
     core::ContractError::asInvalidResult([&] { static_cast<void>(holder.addComponent(added, options.isNil() ? core::Json::object() : core::VariantJson::toJson(options))); });
 }
 
 void TreesService::removeComponent(std::uint64_t tree, std::uint64_t node, std::string_view type) {
     const std::shared_ptr<NodeTree> found = NodeKeys::requireTree(plugin, tree);
-    Component component = NodeKeys::require(*found, node).findComponent(requireType(type));
+    Component component = NodeKeys::require(*found, node).findComponent(NodeKeys::requireType(plugin, type));
     if (component.isValid()) {
         component.remove();
     }
@@ -171,14 +171,14 @@ void TreesService::getComponents(std::uint64_t tree, std::uint64_t node, HaylenS
 
 const core::Variant& TreesService::getComponentProperty(std::uint64_t tree, std::uint64_t node, std::string_view type, std::string_view property) {
     const std::shared_ptr<NodeTree> found = NodeKeys::requireTree(plugin, tree);
-    const Component component(NodeKeys::require(*found, node), requireType(type));
+    const Component component(NodeKeys::require(*found, node), NodeKeys::requireType(plugin, type));
     answer = core::ContractError::asInvalidResult([&] { return component.get(property); });
     return answer;
 }
 
 void TreesService::setComponentProperty(std::uint64_t tree, std::uint64_t node, std::string_view type, std::string_view property, const core::Variant& value) {
     const std::shared_ptr<NodeTree> found = NodeKeys::requireTree(plugin, tree);
-    Component component(NodeKeys::require(*found, node), requireType(type));
+    Component component(NodeKeys::require(*found, node), NodeKeys::requireType(plugin, type));
     core::ContractError::asInvalidResult([&] { component.set(property, value); });
 }
 
@@ -212,17 +212,28 @@ void TreesService::listen(std::uint64_t tree, std::uint64_t node, NodeEvent even
     // clang-format on
 }
 
-core::SnapshotPartClient TreesService::makeSnapshotPart(std::uint64_t tree, HaylenOwner owner) {
-    return parts.watch(NodeKeys::requireTree(plugin, tree), engine->getKernel().getLifetimes().toLifetime(owner));
-}
-
-std::shared_ptr<const ComponentType> TreesService::requireType(std::string_view name) const {
-    std::shared_ptr<const ComponentType> type = plugin.getComponentTypes().find(name);
-    if (!type) {
-        throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("No component type is named \"{}\". Add it with \"haylen.nodes.ComponentTypes\", or use a plugin set that holds the plugin of the type.", name));
+void TreesService::listenComponent(std::uint64_t tree, std::uint64_t node, std::string_view type, std::string_view event, HaylenCallback heard, HaylenOwner owner) {
+    core::ContractCallback callback(heard);
+    if (!callback.isPresent()) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "A listener of a component needs a callback.");
     }
 
-    return type;
+    const Component component = NodeKeys::requireComponent(*engine, tree, node, NodeKeys::requireType(plugin, type));
+    core::LifetimesService& lifetimes = engine->getKernel().getLifetimes();
+    const core::Lifetime lifetime = lifetimes.toLifetime(owner);
+    const std::shared_ptr<core::ContractCallback> held = lifetimes.releaseOnEnd(owner, std::move(callback));
+    // clang-format off
+    core::ContractError::asInvalidResult([&] {
+        component.on(event, [held, tree, node, typeName = std::string(type), eventName = std::string(event)](const core::Variant& value) {
+            const HaylenNodesTreesTold arguments = TreesClient::Told::toC({.tree = tree, .node = node, .type = typeName, .event = eventName, .value = value, .next = nullptr});
+            held->invoke(arguments.header);
+        }, {.owner = lifetime});
+    });
+    // clang-format on
+}
+
+core::SnapshotPartClient TreesService::makeSnapshotPart(std::uint64_t tree, HaylenOwner owner) {
+    return parts.watch(NodeKeys::requireTree(plugin, tree), engine->getKernel().getLifetimes().toLifetime(owner));
 }
 
 void TreesService::write(const std::vector<Node>& nodes, HaylenSink sink) {

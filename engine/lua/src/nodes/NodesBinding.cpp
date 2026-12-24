@@ -12,7 +12,6 @@
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
 #include "nodes/ComponentBinding.hpp"
-#include "nodes/ComponentEvents.hpp"
 #include "nodes/WorldBinding.hpp"
 
 namespace haylen::lua::nodes {
@@ -55,7 +54,6 @@ int NodesBinding::open(lua_State* L) {
         {"newPrefab", &lua::Binding::native<&newPrefab>},
         {"newWorld", &lua::Binding::native<&WorldBinding::create>},
         {"addComponentType", &lua::Binding::native<&ComponentBinding::addType>},
-        {"addComponentEvents", &lua::Binding::native<&ComponentEvents::addSource>},
         {"componentTypes", &lua::Binding::native<&ComponentBinding::types>},
         {"setBuildBudget", &lua::Binding::native<&setBuildBudget>},
         {"buildBudget", &lua::Binding::native<&buildBudget>},

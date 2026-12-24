@@ -31,6 +31,7 @@ class ContractComponentType final : public ComponentType {
         std::vector<Dimension> dimensions{};
         std::vector<Phase> phases{};
         std::string group{};
+        std::vector<std::string> events{};
     };
 
     // Takes the objects that lend the nodes of 2D and of 3D trees, which outlive the type.
@@ -47,6 +48,9 @@ class ContractComponentType final : public ComponentType {
     }
     [[nodiscard]] std::string_view getGroup() const noexcept override {
         return definition.group;
+    }
+    [[nodiscard]] std::span<const std::string> getEvents() const noexcept override {
+        return definition.events;
     }
     [[nodiscard]] std::unique_ptr<ComponentPool> createPool(NodeTree& tree) const override;
 

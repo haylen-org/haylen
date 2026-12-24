@@ -4,16 +4,21 @@
 #include <cstddef>
 #include <cstdint>
 #include <deque>
+#include <format>
 #include <functional>
 #include <memory>
 #include <span>
 #include <stdexcept>
+#include <string>
+#include <vector>
 
+#include "LeverPlugin.h"
 #include "haylen/2d/nodes/Node2D.hpp"
 #include "haylen/2d/nodes/NodeTree2D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
@@ -28,6 +33,7 @@
 #include "haylen/nodes/ComponentTypesClient.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
 #include "haylen/nodes/Phase.hpp"
+#include "haylen/nodes/TreesClient.hpp"
 #include "haylen/nodes/World.hpp"
 #include "support/EngineFixture.hpp"
 
@@ -155,7 +161,11 @@ class ComponentTypesServiceTest : public ::testing::Test {
     static constexpr std::array<std::uint32_t, 1> kThreeD{3};
     static constexpr std::array<std::uint32_t, 1> kUpdate{static_cast<std::uint32_t>(Phase::Update)};
 
-    test::EngineFixture fixture;
+    static void collectEvents(void* user, const void* item) {
+        static_cast<std::vector<std::string>*>(user)->emplace_back(ComponentTypesClient::Event::fromC(*static_cast<const HaylenNodesComponentTypesEvent*>(item)).name);
+    }
+
+    test::EngineFixture fixture{{}, nullptr, {.appPlugins = {{.id = "c-levers", .entry = &haylen_plugin_c_levers}}}};
     core::TypesClient types;
     core::LifetimesClient lifetimes;
     ComponentTypesClient componentTypes;
@@ -228,6 +238,76 @@ TEST_F(ComponentTypesServiceTest, AddsA3DComponentTypeThatLiftsItsNodes) {
     lifetimes.end(owner);
     EXPECT_EQ(lifter.destroyed, 1);
     EXPECT_EQ(plugin.getComponentTypes().find("lifter3d"), nullptr);
+}
+
+// The events that a type of a plugin of C tells reach the listeners of the contract and of C++ alike, each until its owner ends, and a name that the type lacks is refused with those that it has.
+TEST_F(ComponentTypesServiceTest, TellsTheEventsOfAComponentTypeOfAPlugin) {
+    NodesPlugin& plugin = fixture.engine().getService<NodesPlugin>();
+    const std::shared_ptr<World> world = plugin.createWorld();
+    const std::shared_ptr<nodes2d::NodeTree2D> tree = world->getTree<nodes2d::NodeTree2D>();
+    const nodes2d::Node2D gate = tree->add({.name = "Gate"});
+    Component lever = gate.addComponent(plugin.getComponentTypes().find("lever"));
+
+    std::vector<std::string> events;
+    componentTypes.getEvents("lever", {.write = &collectEvents, .user = &events});
+    EXPECT_EQ(events, std::vector<std::string>{"pulled"});
+
+    const TreesClient trees = fixture.engine().getClient<TreesClient>();
+    const HaylenOwner owner = lifetimes.create({});
+    std::vector<std::string> heard;
+    int first = 0;
+    // clang-format off
+    trees.listenComponent(tree->getKey(), gate.getKey(), "lever", "pulled", core::ContractCallback::make<TreesClient::Told>([&heard](const TreesClient::Told& told) {
+        heard.push_back(std::format("{} {} {:.1f} {}", told.type, told.event, told.value.find("force")->getNumber(), told.value.find("pulls")->getInteger()));
+    }), owner);
+    // clang-format on
+    static_cast<void>(lever.on("pulled", [&first](const core::Variant&) { ++first; }, {.once = true}));
+
+    const auto pull = [this, &lever](double force) {
+        lever.set("force", core::Variant::fromNumber(0.0));
+        fixture.frames(1);
+        lever.set("force", core::Variant::fromNumber(force));
+        fixture.frames(2);
+    };
+    pull(0.5);
+    EXPECT_TRUE(heard.empty());
+    pull(1.5);
+    pull(2.0);
+    EXPECT_EQ(heard, (std::vector<std::string>{"lever pulled 1.5 1", "lever pulled 2.0 2"}));
+    EXPECT_EQ(first, 1);
+
+    lifetimes.end(owner);
+    pull(3.0);
+    EXPECT_EQ(heard.size(), 2U);
+
+    EXPECT_THROW(static_cast<void>(lever.on("pushed", [](const core::Variant&) {})), std::invalid_argument);
+    EXPECT_EQ(resultOf([&] { componentTypes.emit(tree->getKey(), gate.getKey(), "lever", "pushed", {}); }), HAYLEN_RESULT_INVALID);
+    static_cast<void>(gate.addComponent(plugin.getComponentTypes().find("animator2d")));
+    EXPECT_EQ(resultOf([&] { componentTypes.emit(tree->getKey(), gate.getKey(), "animator2d", "complete", {}); }), HAYLEN_RESULT_INVALID);
+}
+
+// A phase tells its events once every component ran, so a listener destroys nodes, and one that it destroyed tells nothing.
+TEST_F(ComponentTypesServiceTest, AListenerDestroysTheNodeOfALaterEvent) {
+    NodesPlugin& plugin = fixture.engine().getService<NodesPlugin>();
+    const std::shared_ptr<World> world = plugin.createWorld();
+    const std::shared_ptr<nodes2d::NodeTree2D> tree = world->getTree<nodes2d::NodeTree2D>();
+    const std::shared_ptr<const ComponentType> type = plugin.getComponentTypes().find("lever");
+    nodes2d::Node2D bridge = tree->add({});
+    nodes2d::Node2D gate = tree->add({});
+    int fallen = 0;
+    int opened = 0;
+    // clang-format off
+    static_cast<void>(bridge.addComponent(type, {{"force", 1.0}}).on("pulled", [&gate, &fallen](const core::Variant&) {
+        ++fallen;
+        gate.destroy();
+    }));
+    // clang-format on
+    static_cast<void>(gate.addComponent(type, {{"force", 1.0}}).on("pulled", [&opened](const core::Variant&) { ++opened; }));
+
+    fixture.frames(2);
+    EXPECT_EQ(fallen, 1);
+    EXPECT_EQ(opened, 0);
+    EXPECT_FALSE(gate.isValid());
 }
 
 TEST_F(ComponentTypesServiceTest, RefusesATypeWithoutDimensionsPhasesOrRegisteredValues) {

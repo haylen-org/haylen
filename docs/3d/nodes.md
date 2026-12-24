@@ -310,6 +310,7 @@ nodes.addComponentType({
 
 - The hook `start` runs once, before the first phase that finds the node on. The hooks `fixedUpdate`, `update`, `lateUpdate` and `afterTransforms` run in the [phase](#phases-of-components) of their name, and `stop` runs once as the component leaves.
 - The table `events` hears the events of the node itself, under `node`, and of the other components of the node, such as the contacts of its `body3d`, the clicks of its `pointer3d`, the clips of its `animator3d` and the end of the way of its `pathFollower3d`. The component they come from has to be on the node when the script starts.
+- The list `emits` names the events that the type tells itself, which `self.component:emit(event, value)` sends to the hooks of the other components of the node and to every [`component:on`](../lua-api/nodes.md#componentonevent-listener-options), those of C++ and of plugins included.
 - Another script reaches the methods through the component: `door:component('door').instance:toggle()`.
 - The table `self` is an owner, so the timers, the tweens and the listeners that name it as their `owner` end with the component.
 
@@ -489,6 +490,7 @@ The same tree is `haylen::nodes3d::NodeTree3D` in `haylen/3d/nodes/NodeTree3D.hp
 - The struct `NodeProperties3D` describes a new node, with `Inheritance3D` for the parts of the parent it takes and `data` for a JSON value of the app.
 - The method `update(jobs)` brings the tree up to date on a job system, and every world read of a `Node3D` brings it up to date.
 - Nodes change on the frame thread alone. A change from a job throws, as [threads and async](../core/architecture.md#threads-and-async) explains, so a job computes the new places and its completion writes them.
+- The method `nodes::Component::on(event, slot)` hears an event of a component by its name, whatever its type is, with its value as a `core::Variant`, as [events of components](../core/plugins.md#events-of-components) lists. A type names its events in `nodes::ComponentType::getEvents` and tells them with `NodesPlugin::emit`, or hands over the signals that it keeps in `nodes::ComponentType::listen`, as the types of the engine do.
 - The method `on(node, event, slot)` and `Node3D::on` call a slot for the `nodes::NodeEvent` of one node. The signals `destroyed`, `parentChanged` and `enabledChanged` of the tree tell of every node.
 - The signal `cloned` tells of every node that a clone copied, with its copy, so a system that keeps state for nodes copies its own.
 - The methods `save(State&)`, `restore(const State&)` and `computeStateHash()` of `nodes::NodeTree` copy and take back the whole tree, so a tree of either dimension joins the snapshots through `core::StatePart<nodes3d::NodeTree3D>`, as [the network architecture](../network/architecture.md#the-pieces-of-a-network-model) shows.

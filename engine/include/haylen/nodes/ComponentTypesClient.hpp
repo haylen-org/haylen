@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `7302ee3c9cf7726b477f691b1ee8e5eea77bce5d8191f50114da761d5d56d4fc`.
+// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `59b57151ffcdffb075040b6ea1d890ab599c9d2d9005f7122f860a6b7bc680b7`.
 #pragma once
 
 #include <cstdint>
@@ -9,6 +9,7 @@
 #include "haylen/contract/c/HaylenNodes.h"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/nodes/ComponentTypeClient.hpp"
 #include "haylen/nodes/Phase.hpp"
 
@@ -23,6 +24,7 @@ class ComponentTypesClient final {
         std::span<const uint32_t> dimensions{};
         std::span<const uint32_t> phases{};
         std::string_view group{};
+        std::span<const HaylenString> events{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenNodesComponentTypesDescription toC(const Description& value) noexcept {
@@ -35,6 +37,8 @@ class ComponentTypesClient final {
             result.phases = value.phases.data();
             result.phasesCount = value.phases.size();
             result.group = haylen::core::ContractValues::toC(value.group);
+            result.events = value.events.data();
+            result.eventsCount = value.events.size();
             return result;
         }
         [[nodiscard]] static Description fromC(const HaylenNodesComponentTypesDescription& value) noexcept {
@@ -43,6 +47,27 @@ class ComponentTypesClient final {
             result.dimensions = value.dimensionsCount == 0 ? std::span<const uint32_t>() : std::span<const uint32_t>(value.dimensions, value.dimensionsCount);
             result.phases = value.phasesCount == 0 ? std::span<const uint32_t>() : std::span<const uint32_t>(value.phases, value.phasesCount);
             result.group = haylen::core::ContractValues::fromC(value.group);
+            result.events = value.eventsCount == 0 ? std::span<const HaylenString>() : std::span<const HaylenString>(value.events, value.eventsCount);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // An event that the components of a type tell.
+    struct Event {
+        std::string_view name{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenNodesComponentTypesEvent toC(const Event& value) noexcept {
+            HaylenNodesComponentTypesEvent result{};
+            result.header.type = HAYLEN_NODES_COMPONENT_TYPES_EVENT_TYPE;
+            result.header.next = value.next;
+            result.name = haylen::core::ContractValues::toC(value.name);
+            return result;
+        }
+        [[nodiscard]] static Event fromC(const HaylenNodesComponentTypesEvent& value) noexcept {
+            Event result;
+            result.name = haylen::core::ContractValues::fromC(value.name);
             result.next = value.header.next;
             return result;
         }
@@ -73,6 +98,18 @@ class ComponentTypesClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->remove(self, component, failure.getError());
         failure.check(code, kName, "remove");
+    }
+
+    void emit(std::uint64_t tree, std::uint64_t node, std::string_view type, std::string_view event, const haylen::core::Variant& value) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->emit(self, tree, node, haylen::core::ContractValues::toC(type), haylen::core::ContractValues::toC(event), haylen::core::ContractValues::toC(value), failure.getError());
+        failure.check(code, kName, "emit");
+    }
+
+    void getEvents(std::string_view type, HaylenSink events) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getEvents(self, haylen::core::ContractValues::toC(type), events, failure.getError());
+        failure.check(code, kName, "getEvents");
     }
 
   private:

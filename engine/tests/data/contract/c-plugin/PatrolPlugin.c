@@ -6,9 +6,10 @@
 #include "haylen/contract/c/HaylenCore.h"
 #include "haylen/contract/c/HaylenNavigation2D.h"
 #include "haylen/contract/c/HaylenNavigation3D.h"
+#include "haylen/contract/c/HaylenNodes.h"
 
 // The services that the plugin requires, and the areas that a mesh may have.
-enum { PATROLS_REQUIREMENTS = 5, PATROLS_AREAS = 64 };
+enum { PATROLS_REQUIREMENTS = 6, PATROLS_AREAS = 64 };
 
 // What the plugin keeps for one engine, which its definition points to: the services that it provides and requires, the owner of its listeners, the floor that it baked, the cost of every area and the arrivals that it heard.
 typedef struct PatrolsState {
@@ -19,6 +20,7 @@ typedef struct PatrolsState {
     HaylenObject meshes3d;
     HaylenObject agents3d;
     HaylenObject backends3d;
+    HaylenObject trees;
     HaylenOwner owner;
     HaylenObject floor;
     float costs[PATROLS_AREAS];
@@ -158,13 +160,26 @@ static HaylenResult patrolsAccompany3D(const PatrolsState* state, uint64_t tree,
     return result;
 }
 
+static const HaylenVariant* patrolsField(const HaylenVariant* fields, const char* name, uint32_t kind) {
+    for (size_t index = 0; fields->kind == HAYLEN_VARIANT_MAP && index < fields->value.map.count; ++index) {
+        const HaylenString key = fields->value.map.keys[index];
+        if (key.size == strlen(name) && memcmp(key.data, name, key.size) == 0 && fields->value.map.values[index].kind == kind) {
+            return &fields->value.map.values[index];
+        }
+    }
+
+    return NULL;
+}
+
 static HaylenResult patrolsHear(void* user, const HaylenStruct* arguments, HaylenError* error) {
     PatrolsState* state = (PatrolsState*)user;
-    const HaylenNavigation3DAgents3DMoment* moment = (const HaylenNavigation3DAgents3DMoment*)arguments;
+    const HaylenNodesTreesTold* told = (const HaylenNodesTreesTold*)arguments;
+    const HaylenVariant* position = patrolsField(&told->value, "position", HAYLEN_VARIANT_VEC3);
+    const HaylenVariant* partial = patrolsField(&told->value, "partial", HAYLEN_VARIANT_BOOL);
     (void)error;
-    if (moment->event == HAYLEN_NAVIGATION3D_AGENTS3D_EVENT_ARRIVE && !moment->partial) {
+    if (position != NULL && partial != NULL && !partial->value.boolean) {
         ++state->arrivals;
-        state->arrival = moment->position;
+        state->arrival = position->value.vec3;
     }
 
     return HAYLEN_RESULT_OK;
@@ -173,11 +188,12 @@ static HaylenResult patrolsHear(void* user, const HaylenStruct* arguments, Hayle
 static HaylenResult patrolsSend3D(void* self, uint64_t tree, uint64_t node, HaylenVec3 start, HaylenVec3 goal, float* length, HaylenError* error) {
     PatrolsState* state = (PatrolsState*)self;
     const HaylenNavigation3DAgents3DTable* agents = (const HaylenNavigation3DAgents3DTable*)state->agents3d.table;
+    const HaylenNodesTreesTable* trees = (const HaylenNodesTreesTable*)state->trees.table;
     const HaylenCallback hear = {patrolsHear, state, NULL};
     bool sent = false;
     HaylenResult result = agents->walkTo(state->agents3d.self, tree, node, goal, &sent, error);
     if (result == HAYLEN_RESULT_OK) {
-        result = agents->listen(state->agents3d.self, tree, node, HAYLEN_NAVIGATION3D_AGENTS3D_EVENT_ARRIVE, hear, state->owner, error);
+        result = trees->listenComponent(state->trees.self, tree, node, patrolsText("agent3d"), patrolsText("arrive"), hear, state->owner, error);
     }
     if (result == HAYLEN_RESULT_OK) {
         result = patrolsMeasure3D(state, tree, start, goal, length, error);
@@ -318,6 +334,8 @@ HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_patrols(const HaylenKernel* ke
     state->requirements[3].resolved = &state->agents3d;
     state->requirements[4].service = patrolsText(HAYLEN_NAVIGATION3D_BACKENDS3D_SERVICE);
     state->requirements[4].resolved = &state->backends3d;
+    state->requirements[5].service = patrolsText(HAYLEN_NODES_TREES_SERVICE);
+    state->requirements[5].resolved = &state->trees;
 
     memset(definition, 0, sizeof *definition);
     definition->contractVersion = HAYLEN_CONTRACT_VERSION;

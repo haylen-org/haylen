@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `0cc420ba76287d03f6d34c370068587ca562358b8a2fa7ce21289d640849cd31`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `1496b9424ff87e6e8a9e81ebffe9a04c964365a150fefc402be31e69f80ca812`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -362,9 +362,6 @@ typedef struct HaylenNavigation3DNavMesh3DSettled {
 // The id of the type of `HaylenNavigation3DNavMesh3DSettled`, the hash of `haylen.navigation3d.NavMesh3D.Settled`.
 static const uint64_t HAYLEN_NAVIGATION3D_NAV_MESH3D_SETTLED_TYPE = 0x47FC4FDA4FA05519ULL;
 
-// What an agent reports.
-enum HaylenNavigation3DAgents3DEvent { HAYLEN_NAVIGATION3D_AGENTS3D_EVENT_ARRIVE = 0, HAYLEN_NAVIGATION3D_AGENTS3D_EVENT_LINK = 1 };
-
 // What an agent does.
 typedef struct HaylenNavigation3DAgents3DFacts {
     HaylenStruct header;
@@ -379,22 +376,6 @@ typedef struct HaylenNavigation3DAgents3DFacts {
 
 // The id of the type of `HaylenNavigation3DAgents3DFacts`, the hash of `haylen.navigation3d.Agents3D.Facts`.
 static const uint64_t HAYLEN_NAVIGATION3D_AGENTS3D_FACTS_TYPE = 0x7E3AA31181506707ULL;
-
-// An event of an agent as its listeners receive it. The fields of the link are empty for an arrival.
-typedef struct HaylenNavigation3DAgents3DMoment {
-    HaylenStruct header;
-    uint64_t tree;
-    uint64_t node;
-    uint32_t event;
-    HaylenVec3 position;
-    bool partial;
-    uint32_t link;
-    uint32_t linkKind;
-    HaylenVec3 linkEnd;
-} HaylenNavigation3DAgents3DMoment;
-
-// The id of the type of `HaylenNavigation3DAgents3DMoment`, the hash of `haylen.navigation3d.Agents3D.Moment`.
-static const uint64_t HAYLEN_NAVIGATION3D_AGENTS3D_MOMENT_TYPE = 0x679EA83A5BCFAE6CULL;
 
 // The part of a crowd that the backend of its mesh holds, which moves the agents of the crowd over the mesh. The engine checks every value before it reaches the crowd and calls it on the frame thread, only with agents that the crowd holds and filters that it added, and the crowd keeps what it needs of its mesh alive. A crowd of the engine that a plugin calls checks every value as the crowds of scripts do and fails with `invalid` for one out of its range.
 typedef struct HaylenNavigation3DCrowd3DTable {
@@ -555,8 +536,6 @@ typedef struct HaylenNavigation3DAgents3DTable {
     HaylenResult (*setFilter)(void* self, uint64_t tree, uint64_t node, const HaylenNavigation3DAreaCosts3D* filter, HaylenError* error);
     // Returns the areas that the agent walks and what they cost it.
     HaylenResult (*getFilter)(void* self, uint64_t tree, uint64_t node, HaylenNavigation3DAreaCosts3D* result, HaylenError* error);
-    // Calls a listener on every event of a kind of the agent, once every agent of the frame moved, until the agent is gone or the owner ends.
-    HaylenResult (*listen)(void* self, uint64_t tree, uint64_t node, uint32_t event, HaylenCallback heard, HaylenOwner owner, HaylenError* error);
 } HaylenNavigation3DAgents3DTable;
 
 #ifdef __cplusplus
