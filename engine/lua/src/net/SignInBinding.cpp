@@ -25,7 +25,7 @@ int SignInBinding::signInAsync(lua_State* L) {
     haylen::core::Variant parameters;
     if (const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kSignInOptions, lua::Promise::kTieOptions})) {
         if (fields->push("parameters")) {
-            parameters = lua::VariantConverter::read(L, -1);
+            parameters = lua::VariantConverter::read(L, -1, haylen::core::Variant::Kind::Map);
             lua_pop(L, 1);
         }
     }

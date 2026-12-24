@@ -28,7 +28,7 @@ int LobbyBinding::hostLobby(lua_State* L) {
         fields->read("maxMembers", options.maxMembers);
         fields->read("visibility", options.visibility);
         if (fields->push("data")) {
-            options.data = lua::VariantConverter::read(L, -1);
+            options.data = lua::VariantConverter::read(L, -1, haylen::core::Variant::Kind::Map);
             lua_pop(L, 1);
         }
     }
@@ -51,7 +51,7 @@ int LobbyBinding::findLobbiesAsync(lua_State* L) {
     haylen::core::Variant filter;
     if (const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kFindOptions, lua::Promise::kTieOptions})) {
         if (fields->push("filter")) {
-            filter = lua::VariantConverter::read(L, -1);
+            filter = lua::VariantConverter::read(L, -1, haylen::core::Variant::Kind::Map);
             lua_pop(L, 1);
         }
     }
@@ -129,7 +129,7 @@ int LobbyBinding::receive(lua_State* L) {
 
 int LobbyBinding::replaceData(lua_State* L) {
     const haylen::net::Lobby& lobby = lua::Userdata::check<haylen::net::Lobby>(L, 1);
-    lobby.replaceData(lua::VariantConverter::read(L, 2));
+    lobby.replaceData(lua::VariantConverter::read(L, 2, haylen::core::Variant::Kind::Map));
     return 0;
 }
 

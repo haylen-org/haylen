@@ -48,7 +48,7 @@ int PeerBinding::newLocalNetwork(lua_State* L) {
 int PeerBinding::newPeer(lua_State* L) {
     const std::string transport = lua::Stack::read<std::string>(L, 1);
     const auto role = lua::Stack::read<haylen::net::Peer::Role>(L, 2);
-    const haylen::core::Variant options = lua::VariantConverter::read(L, 3);
+    const haylen::core::Variant options = lua::VariantConverter::read(L, 3, haylen::core::Variant::Kind::Map);
     lua::Userdata::emplace<haylen::net::Peer>(L, lua::Runtime::getEngine(L).getService<haylen::net::NetPlugin>().openPeer(transport, role, options));
     return 1;
 }

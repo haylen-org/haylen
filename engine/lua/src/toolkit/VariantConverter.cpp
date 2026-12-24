@@ -118,10 +118,10 @@ haylen::core::Variant VariantConverter::read(lua_State* L, int index, haylen::co
         if (!isSequence(L, index)) {
             throw std::runtime_error("Expected a list, a table with the keys 1 to its length.");
         }
-        return readList(L, index, 0);
+        return readList(L, lua_absindex(L, index), 0);
     case haylen::core::Variant::Kind::Map:
         ValueCheck::requireType(L, index, LUA_TTABLE);
-        return readMap(L, index, 0);
+        return readMap(L, lua_absindex(L, index), 0);
     default:
         break;
     }

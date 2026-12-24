@@ -41,7 +41,7 @@ TEST_F(NetworkExtensionsTest, OpensAPeerOfATransportAndMeetsInALobbyFromLua) {
     fixture.runLua(R"(
         net = require('haylen.net')
         server = net.newPeer('test.Local', 'server', {region = 'south'})
-        client = net.newPeer('test.Local', 'client')
+        client = net.newPeer('test.Local', 'client', {})
         host = net.hostLobby('test.Lobbies', {maxMembers = 2, visibility = 'public', data = {mode = 'race'}})
         require('async').spawn(function()
             found = net.findLobbiesAsync('test.Lobbies', {filter = {mode = 'race'}}):await()
@@ -65,7 +65,7 @@ TEST_F(NetworkExtensionsTest, OpensAPeerOfATransportAndMeetsInALobbyFromLua) {
     fixture.runLua("late = net.joinLobby('test.Lobbies', 'CODE7')");
     EXPECT_EQ(fixture.lua("return late.state .. ': ' .. late.message"), "failed: No lobby has this ID or invite code.");
     EXPECT_NE(fixture.lua("local _, failure = pcall(net.newPeer, 'test.Missing', 'server') return failure.code .. ': ' .. failure.message").find(R"(notFound: No transport is named "test.Missing". Add the plugin that provides it to the app.)"), std::string::npos);
-    EXPECT_NE(fixture.lua("net.newPeer('test.Local', 'server', 5)").find("The local transport takes a map of options."), std::string::npos);
+    EXPECT_NE(fixture.lua("net.newPeer('test.Local', 'server', 5)").find("table expected, got number"), std::string::npos);
     EXPECT_NE(fixture.lua("net.hostLobby('test.Lobbies', {seats = 2})").find(R"(Unknown option "seats".)"), std::string::npos);
     EXPECT_NE(fixture.lua("local _, failure = pcall(host.replaceData, host, {mode = 'tag'}) return failure.code .. ': ' .. failure.message").find("notOpen: The player is not in the lobby, which has not entered yet, failed or closed."), std::string::npos);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
@@ -94,6 +94,8 @@ TEST_F(NetworkExtensionsTest, MeetsAndPlaysThroughALobbyServerFromLua) {
     fixture.runLua("guest = net.joinLobby('test.Second', host.code)");
     ASSERT_TRUE(playUntil("#host.members == 2 and #guest.members == 2"));
     EXPECT_EQ(fixture.lua("return host.members[1].name .. ' ' .. host.members[2].name .. ' ' .. guest.data.mode .. ' ' .. first.state"), "Ana Bruno race connected");
+    fixture.runLua("host:replaceData({})");
+    ASSERT_TRUE(playUntil("guest.data.mode == nil"));
     EXPECT_NE(fixture.lua("net.newPeer('test.Second', 'server', {lobby = guest.id})").find("Only the owner of the lobby opens the peer of its server."), std::string::npos);
 
     // clang-format off
