@@ -37,7 +37,7 @@ class WorldBinding final {
     // Keeps the object at the index as the object of the part of the world under the key, until another object takes the key or the world is destroyed.
     static void keepPart(lua_State* L, haylen::nodes::World& world, std::string_view key, int index);
 
-    // Makes a world with `newWorld({owner})`, which ends with its owner.
+    // Makes a world with `newWorld({owner})`, which lives until it is destroyed or its owner ends, or the scripts of the app without one, whether or not a script holds it.
     static int create(lua_State* L);
 
   private:

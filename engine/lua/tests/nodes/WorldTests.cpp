@@ -144,7 +144,7 @@ TEST_F(WorldTest, BuildsPrefabsOverFramesAndTellsOfTheNodesTheyLost) {
     EXPECT_EQ(fixture.lua("return ended .. ' ' .. tree.size"), "nil cancelled 3");
 }
 
-// A world that a script makes builds prefabs in the tree of their dimension, holds a physics world of each dimension, and its owner destroys it as it ends, while a world without an owner lives as long as a script holds it.
+// A world that a script makes builds prefabs in the tree of their dimension, holds a physics world of each dimension, and its owner destroys it as it ends.
 TEST_F(WorldTest, EndsTheWorldsThatScriptsMakeWithTheirOwner) {
     // clang-format off
     fixture.runLua(R"(
@@ -166,6 +166,17 @@ TEST_F(WorldTest, EndsTheWorldsThatScriptsMakeWithTheirOwner) {
     // A physics world that is destroyed leaves the world free to make another one.
     fixture.runLua("first = physics2d.world(free) first:destroy() second = physics2d.world(free, {gravity = {0, 0}})");
     EXPECT_EQ(fixture.lua("return tostring(first.destroyed) .. ' ' .. tostring(second.destroyed) .. ' ' .. tostring(rawequal(first, second))"), "true false false");
+}
+
+// A script often keeps only what it took from a world, such as its tree, and the collector then never ends the world under it.
+TEST_F(WorldTest, KeepsAWorldWithoutAnOwnerUntilItIsDestroyed) {
+    fixture.runLua("tree = nodes2d.tree(nodes.newWorld()) crate = tree:add({name = 'crate'}) bodies = physics2d.world(nodes.newWorld()) held = nodes.newWorld() preview = nodes2d.tree(held):add({name = 'preview'})");
+    fixture.runLua("collectgarbage() collectgarbage()");
+    fixture.frames(1);
+    EXPECT_EQ(fixture.lua("return tostring(crate.valid) .. ' ' .. tree.size .. ' ' .. tostring(bodies.destroyed)"), "true 1 false");
+
+    fixture.runLua("held:destroy()");
+    EXPECT_EQ(fixture.lua("return tostring(held.destroyed) .. ' ' .. tostring(preview.valid) .. ' ' .. tostring(crate.valid)"), "true false true");
 }
 
 // A scene table that owns a world it made before it was pushed keeps it while it runs and ends it as it unloads, whether a pop or a replace takes it off the stack, while scripts still hold the table.

@@ -22,10 +22,10 @@ function backdrop.figure(name, x, y, facing)
     return {x = x, y = y, animator = animator, sprite = sprite}
 end
 
--- The backdrop passes from screen to screen, so the island stands in a world of its own, which lives as long as the backdrop holds it.
+-- The backdrop passes from screen to screen, so the island stands in a world of its own, which ends with the backdrop.
 function backdrop.new()
     local self = setmetatable({time = 0, units = {}, figures = {}, trees = {}}, backdrop)
-    self.place = nodes.newWorld()
+    self.place = nodes.newWorld({owner = self})
     self.island = island.new(self.place)
     self.fire = flame.new(self.island.fire.x, self.island.fire.y)
     for _, spot in ipairs(self.island:treeSpots()) do

@@ -285,8 +285,7 @@ bool Owners::isHeld(lua_State* L, int owner, int object) {
     return lua_rawget(L, -2) != LUA_TNIL && lua_rawequal(L, -1, holder) != 0;
 }
 
-void Owners::add(lua_State* L, int owner, haylen::core::Connection connection) {
-    const StackScope stack(L);
+Owners::Scope& Owners::pushHolder(lua_State* L, int owner) {
     if (owner != 0) {
         checkOwner(L, owner);
         lua_pushvalue(L, owner);
@@ -294,14 +293,18 @@ void Owners::add(lua_State* L, int owner, haylen::core::Connection connection) {
         pushScripts(L);
     }
 
-    pushScope(L, -1).connections.add(std::move(connection));
+    return pushScope(L, -1);
+}
+
+void Owners::add(lua_State* L, int owner, haylen::core::Connection connection) {
+    const StackScope stack(L);
+    pushHolder(L, owner).connections.add(std::move(connection));
 }
 
 // Links that ended on their own leave the list whenever another joins it, since each one keeps what its call made, so an owner that lives for the whole app stays small.
 void Owners::add(lua_State* L, int owner, std::shared_ptr<haylen::core::Connection::Link> link) {
-    checkOwner(L, owner);
-    Scope& scope = pushScope(L, owner);
-    lua_pop(L, 1);
+    const StackScope stack(L);
+    Scope& scope = pushHolder(L, owner);
     std::erase_if(scope.links, [](const std::shared_ptr<haylen::core::Connection::Link>& held) { return !held->isConnected(); });
     scope.links.push_back(std::move(link));
 }

@@ -119,7 +119,7 @@ class Owners final {
     // Ends the connection when the owner at index is released or collected, or when the scripts of the app end with an owner index of 0, since what registers without an owner belongs to them.
     static void add(lua_State* L, int owner, haylen::core::Connection connection);
 
-    // Holds the link, which nothing else keeps alive, and disconnects it when the owner at index is released or collected.
+    // Holds the link, which nothing else keeps alive, and disconnects it when the owner at index is released or collected, or when the scripts of the app end with an owner index of 0.
     static void add(lua_State* L, int owner, std::shared_ptr<haylen::core::Connection::Link> link);
 
     // Cancels the task when the owner at index is released or collected.
@@ -186,6 +186,9 @@ class Owners final {
 
     // Pushes the scope userdata of the owner and returns its scope, creating it on the first use.
     static Scope& pushScope(lua_State* L, int owner);
+
+    // Pushes the owner at index, which it checks, or the scripts of the app with an owner index of 0, and then its scope, which it returns.
+    static Scope& pushHolder(lua_State* L, int owner);
 
     // Returns the scope of the owner without creating one, or null.
     [[nodiscard]] static Scope* findScope(lua_State* L, int owner);

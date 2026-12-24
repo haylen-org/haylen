@@ -244,7 +244,9 @@ Creates an empty world and returns it, for a space of its own next to the world 
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `owner` | table or userdata | The default owner | What the world belongs to. The world is destroyed when its owner ends, and a world without an owner lives while Lua holds it. |
+| `owner` | table or userdata | The [default owner](events.md#owners) | What the world belongs to. The world lives until its owner ends or [`world:destroy`](#worlddestroy) runs, whether or not Lua still holds it. |
+
+Without an `owner` the world belongs to the scripts of the app and lives until the app stops, so whoever makes a world for a moment destroys it.
 
 ```lua
 local nodes = require('haylen.nodes')
