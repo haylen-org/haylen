@@ -27,7 +27,7 @@ class TextInput final : public platform::TextInput {
     static void receiveKeyboard(float x, float y, float width, float height);
 
   private:
-    // Describes a field with the attributes of its element: `inputmode`, `enterkeyhint`, `autocapitalize`, `autocorrect`, `autocomplete` and `maxlength`, with the form that it belongs to.
+    // Describes a field with the attributes of its element: `inputmode`, `enterkeyhint`, `autocapitalize`, `autocorrect` and `autocomplete`, with its limit of characters and the form that it belongs to.
     [[nodiscard]] static core::Json toJson(const Field& field);
     [[nodiscard]] static std::string_view getInputMode(Keyboard keyboard) noexcept;
     [[nodiscard]] static std::string_view getEnterKeyHint(ReturnKey key) noexcept;

@@ -2670,16 +2670,17 @@ class HaylenTextFields {
         return field.multiline || field.autocomplete === "off" ? "textarea" : "line";
     }
 
-    // The limit of a field counts code points, as on every platform, so the page cuts the text itself instead of with "maxlength", which counts UTF-16 units. A composition is cut once it ends.
+    // The limit of a field counts code points, as on every platform, so the page cuts the text itself instead of with "maxlength", which counts UTF-16 units. What the person typed or pasted ends at the caret, so the cut takes its end and leaves the text around it. A composition is cut once it ends.
     limit(target, field) {
         const value = target.value;
-        if (field.maxLength <= 0 || this.composition || HaylenTextFields.toCodePoints(value, value.length) <= field.maxLength) {
+        const excess = HaylenTextFields.toCodePoints(value, value.length) - field.maxLength;
+        if (field.maxLength <= 0 || this.composition || excess <= 0) {
             return;
         }
 
-        const cut = HaylenTextFields.toUtf16(value, field.maxLength);
-        const caret = Math.min(target.selectionEnd, cut);
-        target.value = value.slice(0, cut);
+        const end = target.selectionEnd;
+        const caret = HaylenTextFields.toUtf16(value, Math.max(0, HaylenTextFields.toCodePoints(value, end) - excess));
+        target.value = value.slice(0, caret) + value.slice(end);
         target.setSelectionRange(caret, caret);
     }
 
