@@ -26,7 +26,7 @@ class PathToolTest:
 
     @staticmethod
     def answer(monkeypatch: pytest.MonkeyPatch, outcome: object) -> None:
-        """Puts the tool on the path and answers its "--version" with a completed process, or raises the error that `outcome` holds."""
+        """Puts the tool on the path and answers its `--version` with a completed process, or raises the error that `outcome` holds."""
         monkeypatch.setattr(shutil, "which", lambda name: str(PathToolTest.FOUND))
         monkeypatch.setattr(subprocess, "run", functools.partial(PathToolTest.run, outcome))
 

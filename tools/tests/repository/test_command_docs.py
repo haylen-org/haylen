@@ -12,7 +12,7 @@ class CommandDocsTest:
 
     @staticmethod
     def options(command_class: type) -> list[list[str]]:
-        """The names of each option of a command, such as "-o" and "--output" of one option."""
+        """The names of each option of a command, such as `-o` and `--output` of one option."""
         parser = argparse.ArgumentParser(add_help=False)
         command_class().configure(parser)
         return [action.option_strings for action in parser._actions if action.option_strings]

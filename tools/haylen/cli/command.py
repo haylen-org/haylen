@@ -10,7 +10,7 @@ class Command(ABC):
 
     PATH: tuple[str, ...] = ()
     HELP = ""
-    # Whether the command hands the words that follow "--" on its command line on, to the app as its launch arguments, to a benchmark or to the command of a plugin, which every other command refuses.
+    # Whether the command hands the words that follow `--` on its command line on, to the app as its launch arguments, to a benchmark or to the command of a plugin, which every other command refuses.
     LAUNCH_ARGUMENTS = False
 
     @abstractmethod

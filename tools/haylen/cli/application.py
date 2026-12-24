@@ -67,7 +67,7 @@ class Application:
 
     @staticmethod
     def parse(parser: CommandParser, commands: dict[tuple[str, ...], Command], words: list[str]) -> tuple[argparse.Namespace, Command]:
-        """Parses the words of a command line up to its first "--" and hands the command the words after it as `launch_arguments`, the launch arguments of the app, the options of a benchmark or the arguments of the command of a plugin, which only a command that hands them on takes."""
+        """Parses the words of a command line up to its first `--` and hands the command the words after it as `launch_arguments`, the launch arguments of the app, the options of a benchmark or the arguments of the command of a plugin, which only a command that hands them on takes."""
         launch = words[words.index("--") + 1 :] if "--" in words else None
         arguments, unknown = parser.parse_known_args(words if launch is None else words[: words.index("--")])
         command = commands[arguments.command_path]

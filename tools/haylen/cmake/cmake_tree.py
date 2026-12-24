@@ -66,7 +66,7 @@ class CMakeTree:
         (self.folder / Emscripten.MARKER).write_text(Emscripten.VERSION, encoding="utf-8")
 
     def build(self, targets: Sequence[str], configuration: str, *arguments: str) -> None:
-        """Builds the targets, or every one of the tree without a name, with the arguments of its native build tool. With "--keep-going" a tree of Ninja builds everything that no failed step stops and then fails with the name of each one, while the build tools of the other generators stop as they do by themselves."""
+        """Builds the targets, or every one of the tree without a name, with the arguments of its native build tool. With `--keep-going` a tree of Ninja builds everything that no failed step stops and then fails with the name of each one, while the build tools of the other generators stop as they do by themselves."""
         command: list[object] = ["cmake", "--build", self.folder, "--config", configuration, "--parallel", str(self.context.jobs)]
         if targets:
             command += ["--target", *targets]

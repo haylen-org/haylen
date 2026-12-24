@@ -4,7 +4,7 @@ from haylen.model.device_group import DeviceGroup
 
 
 class DevicesCommandTest:
-    """The command "haylen devices" shows the devices in the groups that the backends declare, so a backend from outside the repository brings its own."""
+    """The command `haylen devices` shows the devices in the groups that the backends declare, so a backend from outside the repository brings its own."""
 
     @staticmethod
     def device(name: str, system: str) -> Device:

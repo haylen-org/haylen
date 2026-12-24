@@ -25,7 +25,7 @@ class AppleDevices:
     WATCH = "watchOS"
     # The field of the properties of an iPhone that lists the watches paired with it.
     PAIRING = "companionDevicePairingInfo"
-    # The groups of "haylen devices" that the devices of Apple platforms show in.
+    # The groups of `haylen devices` that the devices of Apple platforms show in.
     GROUPS = (
         DeviceGroup(title="iOS and iPadOS", systems=("iOS", IPAD)),
         DeviceGroup(title="tvOS", systems=("tvOS",)),

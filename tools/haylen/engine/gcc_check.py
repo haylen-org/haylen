@@ -15,7 +15,7 @@ class GccCheck:
 
     GCC = PathTool("gcc", 'Install GCC, such as with "apt install gcc g++".')
     GXX = PathTool("g++", 'Install GCC, such as with "apt install gcc g++".')
-    # The name of the compiler that "--compiler" takes, which also names the tree of the check.
+    # The name of the compiler that `--compiler` takes, which also names the tree of the check.
     SUFFIX = "gcc"
     OBJECTS = "objects.ninja"
     OBJECTS_TARGET = "haylen-objects"

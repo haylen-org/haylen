@@ -11,7 +11,7 @@ from tests.support.recorded_commands import RecordedCommands
 
 
 class CleanTest:
-    """The command "haylen engine clean" removes the build folder, says when it was clean already, and a folder that stays is an error and never a clean."""
+    """The command `haylen engine clean` removes the build folder, says when it was clean already, and a folder that stays is an error and never a clean."""
 
     @staticmethod
     def clean(tmp_path) -> RecordedCommands:

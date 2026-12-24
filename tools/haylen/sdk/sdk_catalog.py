@@ -9,7 +9,7 @@ from haylen.model.sdk_manifest import SdkManifest
 
 
 class SdkCatalog:
-    """The engine SDKs installed on this machine: the folders under `build/sdk` that `haylen sdk build` writes, and the folders that the variable `HAYLEN_SDK_PATH` lists, each with its `haylen-sdk.json`. An SDK whose manifest this tooling cannot use, such as one that an older version of Haylen built or a damaged one, holds no slice that a build takes, like an SDK of other engine sources, so no command stops on it and the commands that build build its targets again."""
+    """The engine SDKs installed on this machine: the folders under `build/sdk` that `haylen sdk build` writes, and the folders that the variable `HAYLEN_SDK_PATH` lists, each with its `haylen-sdk.json`. An SDK whose manifest this tooling cannot use, such as one that an older version of Haylen built or a damaged one, holds no slice that a build takes, like an SDK of other engine sources, so no command stops on it, and a command that builds an app builds its targets again."""
 
     VARIABLE = "HAYLEN_SDK_PATH"
 

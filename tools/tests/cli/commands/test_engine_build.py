@@ -8,7 +8,7 @@ from tests.support.recorded_commands import RecordedCommands
 
 
 class EngineBuildCommandTest:
-    """The command "haylen engine build" with "--compiler gcc" runs the check of GCC alone, in the configuration it names."""
+    """The command `haylen engine build` with `--compiler gcc` runs the check of GCC alone, in the configuration it names."""
 
     @staticmethod
     def run(tmp_path, *words: str) -> RecordedCommands:

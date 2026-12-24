@@ -9,7 +9,7 @@ from haylen.toolchains.build_tools import BuildTools
 
 
 class PluginScaffoldTest:
-    """The C, C++ and Objective-C code that "haylen plugin new" writes keeps the format of the plugin, so the template keeps the rules of the code it becomes, which the format check of the repository cannot read while the names of its files hold tokens."""
+    """The C, C++ and Objective-C code that `haylen plugin new` writes keeps the format of the plugin, so the template keeps the rules of the code it becomes, which the format check of the repository cannot read while the names of its files hold tokens."""
 
     IDENTIFIER = "echo-kit"
 

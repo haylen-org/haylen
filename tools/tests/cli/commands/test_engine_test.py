@@ -24,7 +24,7 @@ from tests.support.recorded_commands import RecordedCommands
 
 
 class EngineTestCommandTest:
-    """The command "haylen engine test" sends each request to the tests it names, and refuses what a platform cannot run before anything builds."""
+    """The command `haylen engine test` sends each request to the tests it names, and refuses what a platform cannot run before anything builds."""
 
     @staticmethod
     def run(tmp_path, *words: str) -> RecordedCommands:

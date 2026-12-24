@@ -30,7 +30,7 @@ class SourceFormat:
 
     @staticmethod
     def sources() -> list[Path]:
-        """The C-family sources to format, without the files of the plugin template whose names hold a token such as `{{NAME}}`, which become code only once "haylen plugin new" replaces their tokens."""
+        """The C-family sources to format, without the files of the plugin template whose names hold a token such as `{{NAME}}`, which become code only once `haylen plugin new` replaces their tokens."""
         files: list[Path] = []
         for root in SourceFormat.ROOTS:
             folder = Repository.ROOT / root

@@ -10,7 +10,7 @@ from tests.support.recorded_commands import RecordedCommands
 
 
 class EngineCommitsCommandTest:
-    """The command "haylen engine commits" installs the hook "commit-msg" only when "--install-hook" asks for it, and takes one source of messages at a time."""
+    """The command `haylen engine commits` installs the hook `commit-msg` only when `--install-hook` asks for it, and takes one source of messages at a time."""
 
     @staticmethod
     def parse(*words: str):

@@ -29,7 +29,7 @@ class AppImageToolsTest:
 
     @staticmethod
     def extract(command: list, cwd: Path) -> str:
-        """Unpacks appimagetool from its own AppImage, as its option "--appimage-extract" does."""
+        """Unpacks appimagetool from its own AppImage, as its option `--appimage-extract` does."""
         (cwd / "squashfs-root").mkdir()
         (cwd / "squashfs-root" / "AppRun").write_text("pinned", encoding="utf-8")
         return ""

@@ -46,7 +46,7 @@ class WebProject:
     HEAD = "{{HEAD}}"
     # A screen of a plugin opens a popup, which cross-origin isolation cuts off from the page that opened it, and a module adds its screens by name.
     SCREEN_CALL = "addScreen("
-    # The keys of the web app manifest that "haylen.json" owns, which no plugin changes.
+    # The keys of the web app manifest that `haylen.json` owns, which no plugin changes.
     MANIFEST_FIXED = ("name", "short_name", "lang")
     # The token of the language of the page in "index.html", which a page that "files" gives may leave out.
     LANGUAGE = "{{LANGUAGE}}"

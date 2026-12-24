@@ -18,7 +18,7 @@ from haylen.core.terminal import Terminal
 
 
 class Process:
-    """Runs the native tools of the builds. A tool whose output the developer reads, such as the results of tests, streams it, and so does every tool with "--verbose". Any other tool writes its output to the log of the command, shows its latest line in place and on a failure prints its last lines with where the whole output is. A check captures what a tool answers, and a long-running child, such as an app, starts through `spawn`, and every wait for a tool or a child has a bound, which a tool that runs quietly or talks in lines keeps on the clock of the context."""
+    """Runs the native tools of the builds. A tool whose output the developer reads, such as the results of tests, streams it, and so does every tool with `--verbose`. Any other tool writes its output to the log of the command, shows its latest line in place and on a failure prints its last lines with where the whole output is. A check captures what a tool answers, and a long-running child, such as an app, starts through `spawn`, and every wait for a tool or a child has a bound, which a tool that runs quietly or talks in lines keeps on the clock of the context."""
 
     @dataclass(frozen=True)
     class Answer:

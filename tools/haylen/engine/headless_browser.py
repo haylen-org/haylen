@@ -34,7 +34,7 @@ class HeadlessBrowser:
     SOFTWARE_GPU = ("--enable-unsafe-webgpu", "--use-angle=swiftshader")
     # The flag that makes the SwiftShader that ships with Chrome the Vulkan driver of its compositor and of WebGPU.
     SWIFTSHADER_VULKAN = "--use-vulkan=swiftshader"
-    # Chrome on Linux presents a WebGPU canvas only while it composites through Vulkan, so ANGLE and the compositor run on the Vulkan of SwiftShader there. The flag "--disable-vulkan-surface" stays out, since headless Chrome then leaves a WebGPU canvas out of every frame of the page after the first.
+    # Chrome on Linux presents a WebGPU canvas only while it composites through Vulkan, so ANGLE and the compositor run on the Vulkan of SwiftShader there. The flag `--disable-vulkan-surface` stays out, since headless Chrome then leaves a WebGPU canvas out of every frame of the page after the first.
     LINUX_SOFTWARE_GPU = ("--enable-unsafe-webgpu", "--use-angle=vulkan", SWIFTSHADER_VULKAN, "--enable-features=Vulkan")
     # The manifest of the SwiftShader Vulkan driver that ships next to the executable of Chrome.
     SWIFTSHADER_DRIVER = "vk_swiftshader_icd.json"
@@ -80,7 +80,7 @@ class HeadlessBrowser:
             raise
 
     def environment(self, chrome: Path) -> dict[str, str]:
-        """The environment of the browser. The flag "--use-vulkan=swiftshader" points only the compositor and WebGPU at the SwiftShader of Chrome, while the Vulkan back end of ANGLE loads the Vulkan drivers of the system, so on a machine without one the GPU process of Chrome fails to start and the GPU process that Chrome starts instead takes the device of every page that presents WebGPU away. So the Vulkan loader of a browser on SwiftShader loads only the SwiftShader of Chrome, and ANGLE runs on it too."""
+        """The environment of the browser. The flag `--use-vulkan=swiftshader` points only the compositor and WebGPU at the SwiftShader of Chrome, while the Vulkan back end of ANGLE loads the Vulkan drivers of the system, so on a machine without one the GPU process of Chrome fails to start and the GPU process that Chrome starts instead takes the device of every page that presents WebGPU away. So the Vulkan loader of a browser on SwiftShader loads only the SwiftShader of Chrome, and ANGLE runs on it too."""
         variables = dict(self.context.environment)
         if HeadlessBrowser.SWIFTSHADER_VULKAN not in self.arguments:
             return variables

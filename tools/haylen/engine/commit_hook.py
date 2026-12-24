@@ -5,7 +5,7 @@ from haylen.core.tooling_context import ToolingContext
 
 
 class CommitHook:
-    """The hook `commit-msg` of the checkout, which checks every new commit message with "haylen engine commits" before git records the commit. Git runs a hook from the root of the worktree of the commit, so one hook serves every worktree of the checkout."""
+    """The hook `commit-msg` of the checkout, which checks every new commit message with `haylen engine commits` before git records the commit. Git runs a hook from the root of the worktree of the commit, so one hook serves every worktree of the checkout."""
 
     NAME = "commit-msg"
     SCRIPT = '#!/bin/sh\n# Checks the message of every commit with the rule of the repository, as "haylen engine commits --install-hook" installs it.\nexec ./haylen engine commits --message "$1"\n'

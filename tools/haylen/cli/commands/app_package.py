@@ -50,7 +50,7 @@ class AppPackageCommand(Command):
 
     @staticmethod
     def formats(named: str | None, profile: BuildProfile | None) -> tuple[str, ...]:
-        """The formats that a command makes: the one that "--format" names, which must be a format of the build profile that names formats, or else every format of the profile."""
+        """The formats that a command makes: the one that `--format` names, which must be a format of the build profile that names formats, or else every format of the profile."""
         shipped = profile.formats if profile is not None else ()
         if named is not None:
             if shipped and named not in shipped:

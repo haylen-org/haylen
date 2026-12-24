@@ -43,7 +43,7 @@ class BenchmarkRuns:
     DRAWING = frozenset({"sprites", "physics", "ui", "render", "render3d", "particles", "nodes", "animation"})
     # The suites that run only on a desktop: the sprite benchmark, an app with a window of the player, and the content benchmark, which builds releases with the writing side of the content tool.
     DESKTOP_ONLY = frozenset({"sprites", "content"})
-    # The suites whose programs take options of their own, which the command hands on from the words after "--".
+    # The suites whose programs take options of their own, which the command hands on from the words after `--`.
     TAKING_OPTIONS = frozenset({"physics"})
     # The package of the Lua benchmark, which its program takes as its argument.
     LUA_PACKAGE = Repository.ENGINE / "bench" / "lua-benchmark"

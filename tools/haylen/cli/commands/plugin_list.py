@@ -34,7 +34,7 @@ class PluginListCommand(Command):
 
     @staticmethod
     def show(terminal: Terminal, folder: Path, statuses: list[AppPlugins.Status]) -> None:
-        """Prints a table of the plugins with their state, where a plugin folder that "haylen.json" does not list, and so no build carries, is not listed, then whether the environment sets the variable of each secret parameter of a plugin, without its value, and the problems of each plugin under its name."""
+        """Prints a table of the plugins with their state, where a plugin folder that `haylen.json` does not list, and so no build carries, is not listed, then whether the environment sets the variable of each secret parameter of a plugin, without its value, and the problems of each plugin under its name."""
         if not statuses:
             terminal.info(f"The app `{Repository.shown(folder)}` has no plugins.")
             return

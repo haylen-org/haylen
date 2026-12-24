@@ -123,7 +123,7 @@ class RunningApp:
 
     @property
     def launch_arguments(self) -> list[str]:
-        """The launch arguments of the app that follow "--" at the end of its command line, or none without them."""
+        """The launch arguments of the app that follow `--` at the end of its command line, or none without them."""
         return ["--", *self.app_arguments] if self.app_arguments else []
 
     @property

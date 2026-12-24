@@ -25,7 +25,7 @@ class AppScaffold:
     IDENTIFIER = re.compile(r"[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+")
     # The local plugin that holds the native code of the app.
     PLUGIN = "app"
-    # The keys of "haylen.json" that a layer of a kind adds, which join the document of the common layer and never reach the app as a file.
+    # The keys of `haylen.json` that a layer of a kind adds, which join the document of the common layer and never reach the app as a file.
     FRAGMENT = "haylen.fragment.json"
     IGNORED = frozenset({".DS_Store", FRAGMENT})
 

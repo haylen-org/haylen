@@ -38,7 +38,7 @@ class AndroidUiTests:
     # The test APK of the runner instruments itself, so the device holds only the app and that APK, which takes the identifier of the app with ".test", as Android names the tests of an app, so the runners of two apps never replace each other on a device.
     RUNNER_SUFFIX = ".test"
     INSTRUMENTATION_RUNNER = "androidx.test.runner.AndroidJUnitRunner"
-    # The package of the Kotlin tests of every app, whose classes "--ui-test" names.
+    # The package of the Kotlin tests of every app, whose classes `--ui-test` names.
     PACKAGE = "com.haylen.app.uitests"
     # The folder of the screenshots in the files of the runner on the device.
     DEVICE_OUTPUT = "ui-tests"

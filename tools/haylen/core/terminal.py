@@ -88,7 +88,7 @@ class Terminal:
         self.stderr = stderr
         self.stdout_color = Terminal.shows_color(self.stdout, environment)
         self.stderr_color = Terminal.shows_color(stderr, environment)
-        # Whether the tools print their whole output in the terminal, which "--verbose" turns on, and the log that keeps it otherwise.
+        # Whether the tools print their whole output in the terminal, which `--verbose` turns on, and the log that keeps it otherwise.
         self.verbose = False
         self.log = log
         # The line that the developer types in the console of a running app, which the terminal keeps at the bottom while it prints, and the lock that keeps the prints of every thread whole.

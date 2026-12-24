@@ -30,7 +30,7 @@ class EngineTestCommand(Command):
     HELP = 'Build and run the engine tests on this machine. With "--gpu" it runs the GPU tests on this machine, the web, Android, the Apple simulators, Mac Catalyst or Apple devices instead, with "--target web" alone the checks of the web in headless browsers, or in Firefox or in Safari of an iOS simulator with "--browser", with "--dynamic-runtime" the check of the runtime that loads plugins in a page, with "--libraries" the tests of the Android libraries of the engine, with "--port" the app of the test port, and with "--gltf" the proof of glTF 2.0 on its official sample models.'
 
     DESKTOPS = ("macos", "windows", "linux")
-    # The targets of the tests, with the names that the app commands and "haylen devices" use.
+    # The targets of the tests, with the names that the app commands and `haylen devices` use.
     TARGETS = (*DESKTOPS, "web", "android", *AppleGpuTests.SLICES, *AppleDeviceGpuTests.SLICES)
     # The browsers of the checks of the web: a headless Chrome runs every check, while a headless Firefox and Safari of an iOS simulator run the checks whose outcome their own rules decide.
     BROWSERS = ("chrome", "firefox", "safari")
@@ -107,7 +107,7 @@ class EngineTestCommand(Command):
         context = session.context
         target = arguments.target
         gpu = arguments.gpu or arguments.graphics_api is not None
-        # On the web "--graphics-api" names the API of the pages of the checks, and on a desktop it asks for the GPU tests.
+        # On the web `--graphics-api` names the API of the pages of the checks, and on a desktop it asks for the GPU tests.
         shardable = (target == "web" and not arguments.gpu) or (target in EngineTestCommand.DESKTOPS and not gpu)
         if arguments.shard and (not shardable or arguments.port):
             raise UnsupportedTargetError(
@@ -153,7 +153,7 @@ class EngineTestCommand(Command):
                 raise UnsupportedTargetError('The option "--gltf" runs the proof of glTF alone on this machine, so it takes "--config" and "--graphics-api", and no option of the other tests.')
             return GltfTests(context).run(arguments.config, arguments.graphics_api)
 
-        # The checks of the web draw too, so on the web "--graphics-api" names the API of their pages unless "--gpu" asks for the GPU tests.
+        # The checks of the web draw too, so on the web `--graphics-api` names the API of their pages unless `--gpu` asks for the GPU tests.
         if arguments.browser != "chrome":
             return self.run_browser(arguments, session, gpu)
         if target == "web":
