@@ -36,6 +36,7 @@
 #include "support/EngineFixture.hpp"
 #include "support/FontCollection.hpp"
 #include "support/TestFiles.hpp"
+#include "text/CoverageField.hpp"
 #include "text/DistanceField.hpp"
 #include "text/FontFile.hpp"
 
@@ -408,7 +409,18 @@ TEST_F(FontFileTest, DrawsNothingForAGlyphMadeOfItself) {
     const std::uint32_t glyph = open(data).findGlyph('A');
     test::DamagedFonts::makeGlyphOfItself(data, glyph);
     TrueTypeFont font(fixture.engine().getGraphics(), data);
-    EXPECT_FALSE(font.getGlyph(glyph).visible);
+
+    // The box of the glyph stays in the file, so its place in the atlas exists, and both the first picture and the exact field leave it empty.
+    const FontFile file = open(data);
+    const float scale = scaleFor(file, 48.0F);
+    const std::optional<DistanceField> box = DistanceField::measure(file, glyph, scale, 8);
+    ASSERT_TRUE(box.has_value());
+    std::vector<std::uint16_t> image(static_cast<std::size_t>(box->width) * static_cast<std::size_t>(box->height), 0xFFFF);
+    CoverageField().write(file, glyph, scale, 8, *box, image, box->width);
+    EXPECT_EQ(std::ranges::count(image, 0), std::ssize(image));
+    std::ranges::fill(image, 0xFFFF);
+    DistanceField::write(file, glyph, scale, 8, *box, image, box->width);
+    EXPECT_EQ(std::ranges::count(image, 0), std::ssize(image));
     EXPECT_GT(font.measure("A", {.size = 20.0F}).x, 0.0F);
 }
 
