@@ -78,7 +78,6 @@ class ContractComponent final : public Component {
     Kind kind;
     HaylenInstance object;
     std::vector<bool> placed;
-    bool acceptRefused = false;
 };
 
 } // namespace haylen::ui

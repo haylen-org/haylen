@@ -209,6 +209,10 @@ class UiServicesTest : public ::testing::Test, public test::UiFixture {
             return false;
         }
         [[nodiscard]] bool handleAction(HaylenInstance node, const LayerClient::Action& event) override {
+            if (event.down) {
+                pressed.push_back(event.action);
+            }
+
             if (event.action != LayerClient::NavigationAction::Accept) {
                 return false;
             }
@@ -229,11 +233,12 @@ class UiServicesTest : public ::testing::Test, public test::UiFixture {
         [[nodiscard]] bool describe(HaylenInstance node, AccessibilityElementsClient elements) override {
             const bool on = static_cast<const Shelf*>(node.pointer)->on;
             const std::uint32_t checked = on ? 1U << static_cast<std::uint32_t>(platform::AccessibilityClient::State::Checked) : 0U;
-            elements.add({.role = platform::AccessibilityClient::Role::Switch, .label = "Shelf", .states = checked, .actions = platform::AccessibilityElement::Activate});
+            elements.add({.role = platform::AccessibilityClient::Role::Switch, .label = "Shelf", .states = checked, .actions = platform::AccessibilityElement::Activate | platform::AccessibilityElement::Increment});
             return true;
         }
 
         std::function<void()> accepted;
+        std::vector<LayerClient::NavigationAction> pressed;
     };
 
     // A screen of a plugin that shows a label of its name and records each step of its life.
@@ -322,7 +327,7 @@ class UiServicesTest : public ::testing::Test, public test::UiFixture {
             return false;
         }
         [[nodiscard]] bool handleAction(const LayerClient::Action&) override {
-            return false;
+            return takesActions;
         }
         void draw(PainterClient painter) override {
             painter.fillRect(area, 0.0F, kColor);
@@ -335,6 +340,7 @@ class UiServicesTest : public ::testing::Test, public test::UiFixture {
         static constexpr math::Color kColor{0.9F, 0.3F, 0.1F, 1.0F};
         math::Rect2D area;
         std::vector<LayerClient::PointerPhase> phases;
+        bool takesActions = false;
         int draws = 0;
     };
 
@@ -891,6 +897,41 @@ TEST_F(UiServicesTest, AControlReplacesItsOwnNodeWhileItHearsAnInput) {
     key(input::Key::Enter);
     frames(2);
     EXPECT_EQ(destroyedInside, 0);
+    EXPECT_EQ(kind.destroyed, 1);
+    EXPECT_EQ(guis.getBounds(wizard, "last").height, 30.0F);
+    guis.unmount(wizard);
+    kinds.remove(handle);
+}
+
+// The actions of a screen reader reach a control as those of a key do, before the GUIs lay out, so the control may replace its own node, while a layer above that takes accept keeps it from the control.
+TEST_F(UiServicesTest, AScreenReaderActsOnAControlTheWayAKeyDoes) {
+    using Element = platform::AccessibilityElement;
+    using Action = LayerClient::NavigationAction;
+    getFixture().device().setAccessibilityTreeWanted(true);
+    const auto kinds = getEngine().getClient<ComponentKindsClient>();
+    ShelfKind& kind = shelfKind.emplace(addShelfType());
+    const HaylenHandle handle = kinds.add("shelf", {.type = kind.type, .childLimit = 2, .focusable = true, .control = shelfControl.getClient()}, kind.getClient(), 0);
+    const HaylenHandle wizard = guis.mount(toVariant(R"({"kind": "column", "id": "page", "children": [{"kind": "shelf", "id": "next", "width": 80, "height": 30}]})"), {.placement = Placement::Screen, .layer = 0, .owner = 0});
+    shelfControl.accepted = [&] { guis.replaceChildren(wizard, "page", toVariant(R"([{"kind": "spacer", "id": "last", "width": 40, "height": 30}])")); };
+    frames(2);
+    const std::uint64_t next = getElement("Shelf").id;
+    platform::SystemStateService& system = platform::Process::getCurrent().getSystemState();
+    system.reportAccessibilityAction({.element = next, .action = Element::Increment});
+    frames(1);
+    EXPECT_EQ(shelfControl.pressed, std::vector<Action>({Action::Right}));
+
+    const auto layers = getEngine().getClient<LayersClient>();
+    Cover cover({});
+    cover.takesActions = true;
+    const HaylenHandle above = layers.add(cover.getClient(), 10, 0);
+    system.reportAccessibilityAction({.element = next, .action = Element::Activate});
+    frames(1);
+    EXPECT_EQ(shelfControl.pressed.size(), 1U);
+
+    layers.remove(above);
+    system.reportAccessibilityAction({.element = next, .action = Element::Activate});
+    frames(2);
+    EXPECT_EQ(shelfControl.pressed, std::vector<Action>({Action::Right, Action::Accept}));
     EXPECT_EQ(kind.destroyed, 1);
     EXPECT_EQ(guis.getBounds(wizard, "last").height, 30.0F);
     guis.unmount(wizard);

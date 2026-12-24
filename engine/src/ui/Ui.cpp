@@ -412,7 +412,8 @@ void Ui::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     host->beginFrame();
     items.beginFrame();
     const core::SceneManager* scenes = engine.findService<core::SceneManager>();
-    navigationInput.update(*engine.getService<input::ActionMaps>().getDefault(), engine.getService<input::Input>(), engine.getService<input::VirtualInput>(), guiLayer->getHeldKeys(), engine.isHalted() || (scenes != nullptr && scenes->isInputBlocked()), getFocusOwner() == ui::FocusNavigator::Owner::PlayArea);
+    const bool blocked = engine.isHalted() || (scenes != nullptr && scenes->isInputBlocked());
+    navigationInput.update(*engine.getService<input::ActionMaps>().getDefault(), engine.getService<input::Input>(), engine.getService<input::VirtualInput>(), guiLayer->getHeldKeys(), blocked, getFocusOwner() == ui::FocusNavigator::Owner::PlayArea);
     const graphics::Viewport& viewport = engine.getService<graphics::Viewport>();
     const math::Vec2 pixelsPerUnit = viewport.getPixelsPerUnit();
     backend->setScale(scaling.resolve(std::min(pixelsPerUnit.x, pixelsPerUnit.y), engine.getWindow().getDpiScale(), viewport.getVisibleRect().getSize()));
@@ -470,7 +471,9 @@ void Ui::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     accessibility.takeRequests(accessibilityRequests);
 
     for (const platform::Accessibility::Request& request : accessibilityRequests) {
-        perform(request);
+        if (!blocked || !ui::AccessibilityActions::isPress(request.action)) {
+            perform(request);
+        }
     }
 
     // The groups of the mirror of the outputs take their label from the texts of the app, as the language changes.
@@ -490,7 +493,7 @@ void Ui::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
 
 // An action reaches the element of the screen or of the surface whose tree holds it.
 void Ui::perform(const platform::Accessibility::Request& request) {
-    if (ui::AccessibilityActions::perform(request, context->getAccessibility(), focus, backend->getTextSession(), context->isRightToLeft())) {
+    if (ui::AccessibilityActions::perform(request, {.tree = context->getAccessibility(), .focus = focus, .text = backend->getTextSession(), .router = router, .layer = *guiLayer, .rightToLeft = context->isRightToLeft()})) {
         return;
     }
 

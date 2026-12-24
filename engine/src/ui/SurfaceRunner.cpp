@@ -220,7 +220,7 @@ void SurfaceRunner::endTree() {
 }
 
 bool SurfaceRunner::perform(const platform::Accessibility::Request& request) {
-    return AccessibilityActions::perform(request, context->getAccessibility(), focus, backend.getTextSession(), context->isRightToLeft());
+    return AccessibilityActions::perform(request, {.tree = context->getAccessibility(), .focus = focus, .text = backend.getTextSession(), .router = router, .layer = *guiLayer, .rightToLeft = context->isRightToLeft()});
 }
 
 // A box of a surface that shows on a curve covers on the screen what a row of points along its edges covers, and one that shows nowhere has no box.

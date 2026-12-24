@@ -6,10 +6,8 @@
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/ui/Context.hpp"
-#include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/InteractionState.hpp"
 #include "haylen/ui/ItemStack.hpp"
-#include "haylen/ui/NavigationInput.hpp"
 #include "haylen/ui/NodeState.hpp"
 #include "haylen/ui/input/ActionEvent.hpp"
 #include "haylen/ui/paint/PaintContext.hpp"
@@ -41,9 +39,7 @@ bool ContractComponent::handleKey(InputContext&, const KeyEvent& event) {
 }
 
 bool ContractComponent::handleAction(InputContext&, const ActionEvent& event) {
-    const bool taken = kind.control.isPresent() && kind.control.handleAction(object, ContractInput::toAction(event));
-    acceptRefused = acceptRefused || (!taken && event.down && event.action == NavigationInput::Action::Accept);
-    return taken;
+    return kind.control.isPresent() && kind.control.handleAction(object, ContractInput::toAction(event));
 }
 
 bool ContractComponent::describeAccessibility(Context&, platform::AccessibilityElement& element) const {
@@ -89,21 +85,12 @@ void ContractComponent::render(Context& context, const math::Rect2D&) {
     drawChildren(context);
 }
 
-// Accept that no key or button brought to the control, such as the press of a screen reader, reaches it as a press that goes down and up at once, while an accept that the control refused never reaches it twice.
 void ContractComponent::interact(Context& context) {
     const math::Rect2D& bounds = getBounds();
     const float radius = getStyle().getNode().radius.resolve({bounds.width, bounds.height}, context.isRightToLeft()).front().x;
     const ItemStack::Id item = Widgets::interact(context, bounds, radius, kNodeItem, kind.focusable).id;
     if (kind.focusable && takeFocusRequest()) {
         Widgets::focusItem(context, item, bounds);
-    }
-
-    const bool refused = std::exchange(acceptRefused, false);
-    if (kind.control.isPresent() && context.getFocus().isActivated(item) && !refused && !context.isDisabled()) {
-        const ActionEvent down{.action = NavigationInput::Action::Accept, .down = true};
-        const ActionEvent up{.action = NavigationInput::Action::Accept, .down = false};
-        static_cast<void>(kind.control.handleAction(object, ContractInput::toAction(down)));
-        static_cast<void>(kind.control.handleAction(object, ContractInput::toAction(up)));
     }
 }
 

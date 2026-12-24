@@ -23,12 +23,16 @@ GuiLayer::GuiLayer(Backend& uiBackend, FocusNavigator& focusNavigator) : backend
 // A layer of an order above this one, or of the same order added after it, lies above it, and the actions that it or a node of this layer holds never reach the navigation of the UI.
 void GuiLayer::beginFrame(float deltaSeconds, const graphics::Viewport& viewport, const input::Input& input, const NavigationInput& navigation, const InputRouter& router) {
     for (std::size_t index = 0; index < NavigationInput::kActionCount; ++index) {
-        const Layer* holder = router.getActionHolder(static_cast<NavigationInput::Action>(index));
-        const bool heldAbove = holder != nullptr && holder != this && holder->getOrder() >= getOrder();
-        withheld.set(index, heldAbove || !actionHolders[index].isEmpty());
+        withheld.set(index, isActionTaken(static_cast<NavigationInput::Action>(index), router));
     }
 
     backend.beginFrame(deltaSeconds, viewport, input, navigation, withheld);
+}
+
+bool GuiLayer::isActionTaken(NavigationInput::Action action, const InputRouter& router) const {
+    const Layer* holder = router.getActionHolder(action);
+    const bool heldAbove = holder != nullptr && holder != this && holder->getOrder() >= getOrder();
+    return heldAbove || !actionHolders[static_cast<std::size_t>(action)].isEmpty();
 }
 
 void GuiLayer::configure(float pointsPerUnit, float longPressDuration) noexcept {

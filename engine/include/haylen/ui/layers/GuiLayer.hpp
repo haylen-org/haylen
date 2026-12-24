@@ -73,6 +73,9 @@ class GuiLayer final : public Layer {
     // Starts the frame of the backend, where the navigation actions that a node or a layer above this one holds stay up.
     void beginFrame(float deltaSeconds, const graphics::Viewport& viewport, const input::Input& input, const NavigationInput& navigation, const InputRouter& router);
 
+    // Whether a node or a layer above this one holds a navigation action that is down, which keeps it from the focus navigator.
+    [[nodiscard]] bool isActionTaken(NavigationInput::Action action, const InputRouter& router) const;
+
     // The navigation actions that a node or a layer above this one held when the frame began, which the focus navigator leaves alone too.
     [[nodiscard]] const std::bitset<NavigationInput::kActionCount>& getWithheldActions() const noexcept {
         return withheld;

@@ -53,6 +53,11 @@ class InputRouter final {
     // Hands the layers every action of the navigation that went down or up since the last call.
     void handleActions(const NavigationInput& navigation);
 
+    // Whether an action went down and not up again, whoever holds it.
+    [[nodiscard]] bool isActionDown(NavigationInput::Action action) const noexcept {
+        return actionsDown[static_cast<std::size_t>(action)];
+    }
+
     // The layer that holds an action that went down, or null while it is up or the game holds it.
     [[nodiscard]] const Layer* getActionHolder(NavigationInput::Action action) const noexcept;
 

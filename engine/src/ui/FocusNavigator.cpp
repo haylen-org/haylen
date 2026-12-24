@@ -432,6 +432,12 @@ void FocusNavigator::endDraw() {
     }
 
     navigated = false;
+    editing = heldId != 0 || active != 0;
+    hold(focused);
+}
+
+void FocusNavigator::hold(const Target* focused) {
+    const Node* node = focused != nullptr ? &drawn.nodes[focused->node] : nullptr;
     focusedItem = focused != nullptr ? focused->id : 0;
     focusedPlay = focused != nullptr && focused->play;
     focusedGui = node != nullptr ? node->gui : nullptr;
@@ -441,8 +447,6 @@ void FocusNavigator::endDraw() {
     focusedPart.assign(node != nullptr ? std::string_view(node->part) : std::string_view());
     focusedPane = focused != nullptr ? focused->pane : std::nullopt;
     focusedBounds = focused != nullptr ? focused->bounds : math::Rect2D{};
-
-    editing = heldId != 0 || active != 0;
     cancelAnswered = editing || focusedItem != 0 || !overlays.isEmpty() || drag.isCarried() || std::ranges::find(cancelPanes, focusedPane) != cancelPanes.end();
     acceptAnswered = editing || (focusedItem != 0 && !focusedPlay);
     focusAnswered = focusedItem != 0 || std::ranges::any_of(drawn.targets, &Target::play);
@@ -908,38 +912,30 @@ bool FocusNavigator::focusTarget(TargetId item) {
         return false;
     }
 
+    // An item that edits keeps the keys only for itself, so the nodes around another one that takes the focus hear them.
     ringVisible = true;
     apply(*target);
+    editing = activeAtEnd == item;
+    hold(target);
     return true;
 }
 
-bool FocusNavigator::pressTarget(TargetId item) {
-    const Target* target = find(drawn, item);
-    if (target == nullptr) {
-        return false;
+void FocusNavigator::pressTarget(TargetId item) {
+    if (const Target* target = find(drawn, item)) {
+        activate(*target);
     }
-
-    ringVisible = true;
-    apply(*target);
-    activate(*target);
-    return true;
 }
 
-bool FocusNavigator::stepTarget(TargetId item, FocusDirection direction) {
+void FocusNavigator::stepTarget(TargetId item, FocusDirection direction) {
     const Target* target = find(drawn, item);
     if (target == nullptr) {
-        return false;
+        return;
     }
-
-    ringVisible = true;
-    apply(*target);
 
     const Node& node = drawn.nodes[target->node];
     if ((node.usedDirections & toBit(direction)) != 0) {
         pendingDirection = {node.id, direction};
     }
-
-    return true;
 }
 
 // An item that takes the press of accept holds it until accept goes up.

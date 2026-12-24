@@ -5,49 +5,74 @@
 #include "haylen/ui/FocusDirection.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/accessibility/AccessibilityTree.hpp"
+#include "haylen/ui/input/ActionEvent.hpp"
+#include "haylen/ui/input/InputRouter.hpp"
+#include "haylen/ui/layers/GuiLayer.hpp"
 #include "ui/editing/TextSession.hpp"
 
 namespace haylen::ui {
 
-bool AccessibilityActions::perform(const platform::Accessibility::Request& request, AccessibilityTree& tree, FocusNavigator& focus, TextSession& text, bool rightToLeft) {
+bool AccessibilityActions::isPress(platform::AccessibilityElement::Action action) noexcept {
     using Element = platform::AccessibilityElement;
-    if (tree.performProvided(request.element, request.action)) {
+    return action == Element::Activate || action == Element::Increment || action == Element::Decrement;
+}
+
+bool AccessibilityActions::perform(const platform::Accessibility::Request& request, const Place& place) {
+    using Element = platform::AccessibilityElement;
+    if (place.tree.performProvided(request.element, request.action)) {
         return true;
     }
 
-    if (request.action == Element::Activate && tree.press(request.element)) {
+    if (request.action == Element::Activate && place.tree.press(request.element)) {
         return true;
     }
 
-    const std::optional<ItemStack::Id> target = tree.findTarget(request.element);
+    const std::optional<ItemStack::Id> target = place.tree.findTarget(request.element);
     if (!target) {
         return false;
     }
 
-    const FocusDirection increase = rightToLeft ? FocusDirection::Left : FocusDirection::Right;
-    const FocusDirection decrease = rightToLeft ? FocusDirection::Right : FocusDirection::Left;
-    switch (request.action) {
-    case Element::Focus:
-        static_cast<void>(focus.focusTarget(*target));
-        break;
-    case Element::Activate:
-        static_cast<void>(focus.pressTarget(*target));
-        break;
-    case Element::Increment:
-        static_cast<void>(focus.stepTarget(*target, increase));
-        break;
-    case Element::Decrement:
-        static_cast<void>(focus.stepTarget(*target, decrease));
-        break;
-    case Element::SetSelection:
-        text.requestSelection(*target, request.selectionStart, request.selectionEnd);
-        break;
-    case Element::ReplaceText:
-        text.requestReplacement({.field = *target, .start = request.selectionStart, .end = request.selectionEnd, .text = request.text});
-        break;
+    if (request.action == Element::SetSelection) {
+        place.text.requestSelection(*target, request.selectionStart, request.selectionEnd);
+        return true;
+    }
+
+    if (request.action == Element::ReplaceText) {
+        place.text.requestReplacement({.field = *target, .start = request.selectionStart, .end = request.selectionEnd, .text = request.text});
+        return true;
+    }
+
+    // Accept and the directions on a play area belong to the game, which reads them from the action map.
+    const bool focused = place.focus.focusTarget(*target);
+    if (!focused || !isPress(request.action) || place.focus.getOwner() == FocusNavigator::Owner::PlayArea) {
+        return true;
+    }
+
+    if (request.action == Element::Activate) {
+        if (!send(NavigationInput::Action::Accept, place)) {
+            place.focus.pressTarget(*target);
+        }
+
+        return true;
+    }
+
+    const bool right = (request.action == Element::Increment) != place.rightToLeft;
+    if (!send(right ? NavigationInput::Action::Right : NavigationInput::Action::Left, place)) {
+        place.focus.stepTarget(*target, right ? FocusDirection::Right : FocusDirection::Left);
     }
 
     return true;
+}
+
+bool AccessibilityActions::send(NavigationInput::Action action, const Place& place) {
+    if (place.router.isActionDown(action)) {
+        return true;
+    }
+
+    static_cast<void>(place.router.handle(ActionEvent{.action = action, .down = true}));
+    const bool taken = place.layer.isActionTaken(action, place.router);
+    static_cast<void>(place.router.handle(ActionEvent{.action = action, .down = false}));
+    return taken;
 }
 
 } // namespace haylen::ui

@@ -124,10 +124,12 @@ class FocusNavigator final {
         return building.targets[index].id;
     }
 
-    // Act on a target of the last frame as a screen reader asks, after `update` and before the GUIs draw: give it the focus, press it as accept does, or hand it a direction it uses itself, such as right to raise a slider. Each returns whether the target is there.
+    // Gives a target of the last frame the focus as a screen reader asks, after `update` and before the GUIs draw, and returns whether the target is there. The keys and the actions reach its node from here on.
     bool focusTarget(TargetId item);
-    bool pressTarget(TargetId item);
-    bool stepTarget(TargetId item, FocusDirection direction);
+
+    // Act on the target that `focusTarget` gave the focus: press it as accept does, or hand it a direction it uses itself, such as right to raise a slider. A target that went meanwhile takes nothing.
+    void pressTarget(TargetId item);
+    void stepTarget(TargetId item, FocusDirection direction);
 
     // Moves the focus in the next frame as Tab does from a target of the last frame, forward or backward as Shift and Tab do, or as the Tab key does when the target is not there or for no target, such as for a native view whose own controls the focus of the keyboard left past their last or their first one and for the tab key of a native text field.
     void tabFrom(TargetId item, bool backward);
@@ -386,6 +388,9 @@ class FocusNavigator final {
     void enterSought();
     void focusOverlay();
     void notify(TargetId node, Notice notice);
+
+    // Keeps where a target of the last frame lies as where the focus is, or that nothing has it for null.
+    void hold(const Target* focused);
 
     Frame drawn;
     Frame building;
