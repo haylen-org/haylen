@@ -1391,7 +1391,7 @@ The same benchmark measures the other parts of an interface that people notice: 
 | --- | --- |
 | `settings, first complete frame, cold` | The time from making the settings screen to the first frame that shows it complete, as the first screen of the app, while the fonts and the caches of the engine are still empty. The splash screen gives way at this frame. |
 | `settings, first complete frame, warm` | The same time when the screen opens again. |
-| `settings, scroll` and `settings, rest` | The time of a frame while a finger flings the screen every 45 frames, and while nothing moves. |
+| `settings, scroll` and `settings, rest` | The time of a frame while a finger flings the screen down and back up in turns, every 45 frames, and while nothing moves. |
 | `native views, fling` and `native views, rest` | The time of a frame of a list of a hundred thousand rows with a native view each. Two lines under the rows tell how many views the engine made and how many times it placed one. |
 | `Plain node, made, heap bytes` | The heap memory of one empty `column` in a GUI that was made and never drew. |
 | `Plain node, drawn, heap bytes` | The heap memory of the same node once it drew, with its style and its layout. |

@@ -299,8 +299,10 @@ class UiBenchmark final {
         const ui::Component* shown = gui->find("settings");
         const math::Rect2D area = shown != nullptr ? shown->getBounds() : math::Rect2D{};
         gpu.resetFrames();
+
+        // The screen is only a few views long, so every other fling brings it back, and the frames scroll instead of pushing against its end.
         for (int frame = 0; frame < kFlingFrames; ++frame) {
-            fling(engine, area, frame % kFlingEvery);
+            fling(engine, area, frame % kFlingEvery, frame / kFlingEvery % 2 == 1);
             timeFrame(engine, gpu);
         }
 
@@ -515,10 +517,10 @@ class UiBenchmark final {
         BenchmarkTable::addRow(std::format("{}, {}", name, phase), gpu.getFrameTimes(), columns);
     }
 
-    // A finger drags the content up across most of the view in the first frames of every fling and lets go, which flings it.
-    static void fling(core::Engine& engine, const math::Rect2D& area, int step) {
-        const math::Vec2 start{area.getCenter().x, area.getBottom() - 60.0F};
-        const math::Vec2 moved = start - math::Vec2{0.0F, 180.0F * static_cast<float>(step)};
+    // A finger drags the content up, or back down, across most of the view in the first frames of every fling and lets go, which flings it.
+    static void fling(core::Engine& engine, const math::Rect2D& area, int step, bool back = false) {
+        const math::Vec2 start{area.getCenter().x, back ? area.getTop() + 60.0F : area.getBottom() - 60.0F};
+        const math::Vec2 moved = start + math::Vec2{0.0F, (back ? 180.0F : -180.0F) * static_cast<float>(step)};
         if (step == 0) {
             touch(engine, platform::Event::Type::TouchBegan, start);
         } else if (step < kDragFrames) {
