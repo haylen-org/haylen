@@ -91,7 +91,10 @@ function Planets:build()
         self:crash(b, a)
     end)
     self:launchFromDock(1)
-    timer.after(Planets.secondShip.delay, function() self:launchFromDock(Planets.secondShip.speed) end, {owner = self})
+    if self.secondLaunch then
+        self.secondLaunch:cancel()
+    end
+    self.secondLaunch = timer.after(Planets.secondShip.delay, function() self:launchFromDock(Planets.secondShip.speed) end, {owner = self})
 end
 
 -- A ship that touches anything but another ship crashes in a small blast and fades away.
