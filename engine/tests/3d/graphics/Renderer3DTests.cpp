@@ -4007,6 +4007,65 @@ TEST_F(Renderer3DTest, DrawsTheOutlinesOfInstancesOnlyWhileAnyHasOne) {
     EXPECT_EQ(getGpu().getImageCount(), outlinedImages - 4U);
 }
 
+// What a view stopped drawing keeps its images for a while, so a surface or an effect that comes and goes makes none in each frame, and then gives them back.
+TEST_F(Renderer3DTest, GivesBackTheImagesOfWhatAViewStoppedDrawing) {
+    struct Step {
+        std::string_view name;
+        Material3D material;
+        bool effect = false;
+        std::size_t images = 0;
+    };
+
+    const auto effect = std::make_shared<RecordingEffect>(ViewEffect3D::Outputs{.occlusion = gpu::Device::ColorMask::Red}, ViewEffect3D::Needs{.motion = true, .previousLight = true});
+    const core::Connection connection = getRenderer().addEffect("recorded", effect);
+    static_cast<void>(addAt({}, Material3D::create()));
+    camera.transparency = Camera3D::Transparency::Weighted;
+    camera.samples = 1;
+    renderWorldEachFrame();
+
+    // The G-buffer of the effect holds two depths, the normals, the motion, the light of the frame before and the occlusion, the weighted transparency its sums and its revealage, and the glass the copy of the light with the depth and the normals of a G-buffer.
+    const std::array<Step, 3> steps{{
+        {.name = "effect", .material = Material3D::create(), .effect = true, .images = 6},
+        {.name = "weighted", .material = Material3D::create({.alphaMode = Material3D::AlphaMode::Blend}), .images = 2},
+        {.name = "glass", .material = Material3D::create({.transmission = 1.0F, .thickness = 0.5F}), .images = 3},
+    }};
+    for (const Step& step : steps) {
+        SCOPED_TRACE(step.name);
+        const MeshInstance3D shown = addAt({1.0F, 0.0F, 0.0F}, step.material);
+        camera.effects = step.effect ? std::vector<std::string>{"recorded"} : std::vector<std::string>{};
+        fixture.frames(70);
+        const std::size_t drawing = getGpu().getImageCount();
+
+        world->setVisible(shown, false);
+        camera.effects.clear();
+        fixture.frames(3);
+        EXPECT_EQ(getGpu().getImageCount(), drawing);
+        fixture.frames(70);
+        EXPECT_EQ(getGpu().getImageCount(), drawing - step.images);
+    }
+
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
+// An effect that a camera names again after some frames without it finds the light and the depth of an old frame, so its history starts over.
+TEST_F(Renderer3DTest, StartsTheHistoryOfAnEffectOverOnceTheCameraNamesItAgain) {
+    const auto effect = std::make_shared<RecordingEffect>(ViewEffect3D::Outputs{.occlusion = gpu::Device::ColorMask::Red}, ViewEffect3D::Needs{.motion = true, .previousLight = true});
+    const core::Connection connection = getRenderer().addEffect("recorded", effect);
+    static_cast<void>(addAt({}, Material3D::create()));
+    camera.effects = {"recorded"};
+    renderWorldEachFrame();
+    fixture.frames(3);
+    ASSERT_TRUE(effect->history);
+
+    camera.effects.clear();
+    fixture.frames(5);
+    camera.effects = {"recorded"};
+    fixture.frames(1);
+    EXPECT_FALSE(effect->history);
+    fixture.frames(1);
+    EXPECT_TRUE(effect->history);
+}
+
 // The outline of an instance that a probe sees stays out of the light that the probe captures, so no line of a selection shines in a reflection.
 TEST_F(Renderer3DTest, KeepsTheOutlinesOutOfTheLightThatAProbeCaptures) {
     static_cast<void>(addAt({}, Material3D::create()));

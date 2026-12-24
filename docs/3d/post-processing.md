@@ -579,7 +579,7 @@ An app or a plugin adds an effect of its own with [`graphics3d.addPostEffect`](.
 
 ## Effects of the screen
 
-An effect of the screen is a step that a view runs on what it sees before its surfaces light themselves, such as ambient occlusion, contact shadows, reflections or the light that surfaces bounce onto each other. A camera names its effects in `effects`, in the order they run. A view whose camera names effects first draws its opaque and masked surfaces once more, one sample each, into a thin G-buffer: a depth image and an image of their normals, folded onto an octahedron in two channels, with their roughness. Blended surfaces stay out of it. A view whose camera names no effect draws no G-buffer and costs nothing more.
+An effect of the screen is a step that a view runs on what it sees before its surfaces light themselves, such as ambient occlusion, contact shadows, reflections or the light that surfaces bounce onto each other. A camera names its effects in `effects`, in the order they run. A view whose camera names effects first draws its opaque and masked surfaces once more, one sample each, into a thin G-buffer: a depth image and an image of their normals, folded onto an octahedron in two channels, with their roughness. Blended surfaces stay out of it. A view whose camera names no effect draws no G-buffer and costs nothing more. The images of a G-buffer that a view stopped drawing stay for about a second, so an effect that comes and goes makes none in each frame, and then the view gives them back.
 
 Each effect reads the G-buffer and writes the light of the screen of the view, which every lit surface of the G-buffer then reads at its pixel:
 

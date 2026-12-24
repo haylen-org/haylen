@@ -66,6 +66,7 @@ class ViewImages3D final {
     [[nodiscard]] bool canMergeEyes(const ViewState3D& first, const ViewState3D& second);
     void prepareStereoImages(ViewState3D& view);
     static void writeStereoBlock(ViewState3D& view, const ViewState3D& second);
+    static void releaseSurfaces(ViewState3D& view);
     void applyViewBlock(const ViewState3D& view);
     [[nodiscard]] gpu::Device::PixelFormat chooseFormat(const Camera3D& camera) const;
     void resolveView(const ViewState3D& view, std::size_t index);

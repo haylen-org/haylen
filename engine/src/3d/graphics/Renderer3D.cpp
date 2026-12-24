@@ -169,8 +169,6 @@ struct Renderer3D::State {
     [[nodiscard]] bool waitsForShaders();
     void loadShaders();
 
-    // The frames that a slot keeps its images while no view takes it, about a second, so a view that comes back soon goes on with them.
-    static constexpr std::uint64_t kKeptSlotFrames = 60;
     void renderView(ViewState3D& view);
     void renderPreparation(ViewState3D& view);
     void forgetImages();
@@ -335,11 +333,12 @@ void Renderer3D::State::loadShaders() {
     viewLights.loadLtcTable();
 }
 
-// A view whose camera names effects keeps a G-buffer of its size, a depth image and an image of normals and roughness of one sample, and the images of the light of the screen that its effects write, while an image that they do not write leaves. A view with transmissive surfaces keeps one too, whose depth they read to find where the light behind them comes from, on a device that samples the depth images it draws into. Where its effects read the motion, it keeps a second depth image for the frame before and the motion image, where the device draws half floats, and where they read the light of the frame before, an image of it. A view that makes any of them starts its history over.
+// A view whose camera names effects keeps a G-buffer of its size, a depth image and an image of normals and roughness of one sample, and the images of the light of the screen that its effects write, while an image that they do not write leaves. A view with transmissive surfaces keeps one too, whose depth they read to find where the light behind them comes from, on a device that samples the depth images it draws into. Where its effects read the motion, it keeps a second depth image for the frame before and the motion image, where the device draws half floats, and where they read the light of the frame before, an image of it. A view that makes any of them, or that drew no G-buffer in the frame before, starts its history over, and one that draws none for a while gives them back.
 void Renderer3D::State::prepareSurfaces(ViewState3D& view) {
     // The second eye of a pair that draws in one pass of two views runs no step of its own between its surfaces and its output, and the first eye makes the images of its steps again when it starts or stops drawing both.
     if (view.eyeLayer == 1) {
         PostChain3D::releaseSteps(view);
+        ViewImages3D::releaseSurfaces(view);
         return;
     }
 
@@ -355,19 +354,18 @@ void Renderer3D::State::prepareSurfaces(ViewState3D& view) {
     screenShadowDrawer.prepareScreenShadows(view);
     debugViewDrawer.prepareDebugView(view);
     if (!ViewState3D::drawsGBuffer(view)) {
+        if (view.surfaceFrame + ViewState3D::kKeptFrames < shared.frame) {
+            ViewImages3D::releaseSurfaces(view);
+        }
+
         return;
     }
 
+    const bool follows = std::exchange(view.surfaceFrame, shared.frame) + 1 == shared.frame;
     const int layers = ViewState3D::getViews(view);
     const bool resized = view.surfaceWidth != view.width || view.surfaceHeight != view.height || view.surfaceViews != layers || view.surfaceDepthFormat != view.depthFormat;
     if (resized) {
-        view.surfaceDepths = {};
-        view.surfaceNormals = {};
-        view.motion = {};
-        view.previousLight = {};
-        view.occlusion = {};
-        view.reflections = {};
-        view.indirect = {};
+        ViewImages3D::releaseSurfaces(view);
         view.surfaceWidth = view.width;
         view.surfaceHeight = view.height;
         view.surfaceViews = layers;
@@ -420,7 +418,7 @@ void Renderer3D::State::prepareSurfaces(ViewState3D& view) {
     }
 
     shared.prepareScreenTexels();
-    view.history = view.history && !resized && !made;
+    view.history = view.history && follows && !resized && !made;
 }
 
 // A view of a group camera takes what the view that leads the group culled, chose and planned through the sight of the group: its draws in their order with the runs of its stream, its lights with their tiles of the shadow atlas, whose shadows the leader draws, and its counts. Its own camera gives the eye of its lights, its clusters and its contact shadows.
@@ -2052,7 +2050,7 @@ void Renderer3D::endFrame() noexcept {
     }
 
     // The images of a slot that no view took for a while go back to the device.
-    std::erase_if(current.shared.views, [&current](const ViewState3D& view) { return view.takenFrame + State::kKeptSlotFrames < current.shared.frame; });
+    std::erase_if(current.shared.views, [&current](const ViewState3D& view) { return view.takenFrame + ViewState3D::kKeptFrames < current.shared.frame; });
     debugDraw.finishFrame();
     current.shared.viewCount = 0;
     current.numberedViews = 0;
