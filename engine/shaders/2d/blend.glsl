@@ -100,12 +100,14 @@ vec4 radial(float progress) {
     return mix(sample_from(uv), sample_to(uv), reveal(turn, progress, 0.005));
 }
 
+// The soft edge lies outside the farthest corner at both ends of the progress, so each picture is whole there.
 vec4 iris(float progress) {
     vec2 scale = vec2(image.z, 1.0);
     vec2 center = shape.xy * scale;
     float reach = max(max(length(center), length(center - vec2(scale.x, 0.0))), max(length(center - vec2(0.0, 1.0)), length(center - scale)));
-    float radius = reach * abs(progress * 2.0 - 1.0);
-    float inside = 1.0 - smoothstep(radius - 0.004, radius, length(uv * scale - center));
+    float edge = 0.004;
+    float radius = (reach + edge) * abs(progress * 2.0 - 1.0);
+    float inside = 1.0 - smoothstep(radius - edge, radius, length(uv * scale - center));
     vec4 picture = progress < 0.5 ? sample_from(uv) : sample_to(uv);
     return mix(color, picture, inside);
 }
