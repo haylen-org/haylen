@@ -49,17 +49,19 @@ function StickFocus:enter()
                     ui.label{id = 'events', text = 'The buttons of controllers reach the app as the platform hands them.', color = 'textMuted'},
                     ui.label{id = 'slot', text = 'The virtual controller has taken no gamepad yet.', color = 'textMuted'},
                     ui.label{id = 'others', text = 'No other gamepad is connected.', color = 'textMuted'},
-                    ui.button{id = 'reconnect', text = 'Connect the controller again', onClick = function() haylen.spawn(function() self:reconnect() end, {owner = self}) end},
+                    ui.button{id = 'reconnect', text = 'Connect the controller again', onClick = function() haylen.spawn(function() self:reconnect() end) end},
                 },
             },
         },
     }
+    -- The task lives past the page, so a controller that connects once the person left goes away at once.
     haylen.spawn(function()
         self:showController()
-    end, {owner = self})
+    end)
 end
 
 function StickFocus:exit()
+    self.left = true
     if self.connected then
         demo.hideVirtualControllerAsync()
     end
@@ -73,6 +75,12 @@ function StickFocus:showController()
         return
     end
     local shown, message = demo.showVirtualControllerAsync():await()
+    if self.left then
+        if shown then
+            demo.hideVirtualControllerAsync()
+        end
+        return
+    end
     if shown then
         self.connected = true
         self.name = shown.name
@@ -93,7 +101,9 @@ function StickFocus:reconnect()
     self.connected = false
     self.slot = nil
     self:showController()
-    self.gui:command('middle', 'focus')
+    if not self.left then
+        self.gui:command('middle', 'focus')
+    end
 end
 
 -- Whether a gamepad presses a button or leans a stick.
