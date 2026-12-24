@@ -124,7 +124,7 @@ struct FrameComposer::State {
 
     static constexpr gpu::SurfaceTurn::Matrix kIdentity{1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F};
 
-    State(FrameComposer& owner, Device& graphics, core::JobSystem& workers) : device(graphics), jobs(workers), graph(graphics), algorithms(owner), extendedRange(graphics.getGpu().getDynamicRange().extended), displayP3(graphics.getGpu().getGamut().displayP3), convertsToDisplayP3(displayP3 && !extendedRange), enginePresenter(owner), presenter(enginePresenter.getObject()) {}
+    State(FrameComposer& owner, Device& graphics, core::JobSystem& workers) : device(graphics), jobs(workers), graph(graphics), waits(graphics), algorithms(owner), extendedRange(graphics.getGpu().getDynamicRange().extended), displayP3(graphics.getGpu().getGamut().displayP3), convertsToDisplayP3(displayP3 && !extendedRange), enginePresenter(owner), presenter(enginePresenter.getObject()) {}
 
     // Calls the function, in which the source may add passes, and keeps which passes of the graph are the source's, which lose their functions once it is gone, also when it leaves inside the call.
     template <typename Call> void callSource(FrameSource& source, Call call) {
@@ -145,6 +145,7 @@ struct FrameComposer::State {
     Device& device;
     core::JobSystem& jobs;
     RenderGraph graph;
+    PipelineWaits waits;
     GpuAlgorithms algorithms;
     // The range and the colors of the swapchains, which the device settles when it is made. The screen of a swapchain of Display P3 draws in the colors of sRGB into an image of half floats, which keeps the colors beyond sRGB below 0 and above 1, and a swapchain of standard range takes them as encoded colors of Display P3 as the image reaches it.
     bool extendedRange = false;
@@ -276,6 +277,8 @@ void FrameComposer::beginFrame(const Viewport& viewport, math::Color clearColor)
     state->viewport = viewport;
     state->clearColor = clearColor;
     state->stats = {};
+    state->waits.restore(0);
+    state->waits.setPatient(true);
     state->committed = false;
     state->graph.clear();
     state->sourcePasses.clear();
@@ -530,6 +533,10 @@ bool FrameComposer::advanceSimulations() {
     }
 
     return holding;
+}
+
+PipelineWaits& FrameComposer::getPipelineWaits() noexcept {
+    return state->waits;
 }
 
 GpuAlgorithms& FrameComposer::getAlgorithms() noexcept {

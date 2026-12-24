@@ -76,14 +76,14 @@ bool ScreenTrace3D::hasSource(const ViewEffect3D::Surfaces& surfaces) const noex
     return surfaces.history && surfaces.previousLight.isValid();
 }
 
-gpu::Device::Pipeline ScreenTrace3D::getPipeline(Program program, int views, ScreenPass3D::Layering layering) {
+gpu::Device::Pipeline ScreenTrace3D::getPipeline(graphics::FrameComposer& composer, Program program, int views, ScreenPass3D::Layering layering) {
     const auto index = static_cast<std::size_t>(program);
     std::string& name = programs[static_cast<std::size_t>(views - 1)][index];
     if (name.empty()) {
         name = ScreenPass3D::getVariant(*shader, "reflection3d", getFeatures(program), views);
     }
 
-    return ScreenPass3D::getPipeline(device, *shader, name, ViewEffect3D::kLightFormat, gpu::Device::ColorMask::All, views, layering);
+    return ScreenPass3D::getPipeline(composer, *shader, name, ViewEffect3D::kLightFormat, gpu::Device::ColorMask::All, views, layering);
 }
 
 std::array<std::array<float, 4>, 4> ScreenTrace3D::getReprojection(const ViewEffect3D::Eye& eye, const ViewEffect3D::Eye& previous) {
@@ -179,7 +179,7 @@ bool ScreenTrace3D::render(const ViewEffect3D::Surfaces& surfaces, const Setting
 
     const gpu::Device::ColorAttachment rays{.image = half.image.get(), .load = gpu::Device::Load::DontCare};
     if (!denoiser.keeps(surfaces)) {
-        ScreenPass3D::drawUniforms(device, surfaces.composer, rays, half.width, half.height, getPipeline(getGathering(), views), trace, std::span(blocks).first(blockCount), "haylen-reflection3d-pass", views);
+        ScreenPass3D::drawUniforms(device, surfaces.composer, rays, half.width, half.height, getPipeline(surfaces.composer, getGathering(), views), trace, std::span(blocks).first(blockCount), "haylen-reflection3d-pass", views);
     }
 
     const gpu::Device::Image denoised = denoiser.denoise(surfaces, half.image.get(), half.width, half.height);
@@ -191,7 +191,7 @@ bool ScreenTrace3D::render(const ViewEffect3D::Surfaces& surfaces, const Setting
     const gpu::Device::ColorAttachment written{.image = destination, .load = covers ? gpu::Device::Load::Keep : gpu::Device::Load::DontCare};
     const ScreenPass3D::Layering joined = source == Source::Voxels ? ScreenPass3D::Layering::Under : ScreenPass3D::Layering::Over;
     const ScreenPass3D::Layering layering = covers ? joined : ScreenPass3D::Layering::Replace;
-    ScreenPass3D::draw(device, surfaces.composer, written, surfaces.width, surfaces.height, getPipeline(Program::Upsample, views, layering), upsample, uniforms, "haylen-reflection3d-upsample-pass", views);
+    ScreenPass3D::draw(device, surfaces.composer, written, surfaces.width, surfaces.height, getPipeline(surfaces.composer, Program::Upsample, views, layering), upsample, uniforms, "haylen-reflection3d-upsample-pass", views);
     return denoiser.isSettling(surfaces);
 }
 

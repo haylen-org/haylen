@@ -12,6 +12,7 @@
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/GpuObject.hpp"
+#include "haylen/graphics/PipelineWaits.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/math/Rect2D.hpp"
 
@@ -38,28 +39,29 @@ gpu::Device::Blend ScreenPass3D::getBlend(Layering layering) noexcept {
     return {};
 }
 
-gpu::Device::Pipeline ScreenPass3D::getPipeline(graphics::Device& device, graphics::Shader& shader, std::string_view program, gpu::Device::PixelFormat format, gpu::Device::ColorMask channels, int views, Layering layering, int outputs) {
+gpu::Device::Pipeline ScreenPass3D::getPipeline(graphics::FrameComposer& composer, graphics::Shader& shader, std::string_view program, gpu::Device::PixelFormat format, gpu::Device::ColorMask channels, int views, Layering layering, int outputs) {
     const std::uint64_t key = getKey(shader.getProgramNumber(program), format, channels, views, layering, outputs);
-    if (const gpu::Device::Pipeline found = shader.findPipeline(key); found.isValid()) {
+    if (const gpu::Device::Pipeline found = shader.findPipeline(key); composer.getPipelineWaits().serves(found)) {
         return found;
     }
 
     std::array<gpu::Device::ColorTarget, 2> colors{};
     colors.fill({.format = format, .writeMask = channels, .blend = getBlend(layering)});
+    graphics::Device& device = composer.getDevice();
     const graphics::Shader::Program& made = shader.getProgram(device, program, views);
-    graphics::GpuObject<gpu::Device::Pipeline> pipeline = device.makePipeline({.program = made.program.get(), .colors = std::span(colors).first(static_cast<std::size_t>(outputs)), .label = program});
+    graphics::GpuObject<gpu::Device::Pipeline> pipeline = device.makePipeline({.program = made.program.get(), .colors = std::span(colors).first(static_cast<std::size_t>(outputs)), .compileQueue = composer.getPipelineWaits().getQueue(), .label = program});
     return shader.keepPipeline(key, std::move(pipeline));
 }
 
-gpu::Device::Pipeline ScreenPass3D::getPipeline(graphics::Device& device, graphics::Shader& shader, std::string_view program, std::span<const std::string_view> features, gpu::Device::PixelFormat format, gpu::Device::ColorMask channels, int views, Layering layering, int outputs) {
+gpu::Device::Pipeline ScreenPass3D::getPipeline(graphics::FrameComposer& composer, graphics::Shader& shader, std::string_view program, std::span<const std::string_view> features, gpu::Device::PixelFormat format, gpu::Device::ColorMask channels, int views, Layering layering, int outputs) {
     std::array<std::string_view, kMostFeatures> storage{};
     if (const std::optional<std::uint32_t> number = shader.findVariantNumber(program, addViews(features, views, storage))) {
-        if (const gpu::Device::Pipeline found = shader.findPipeline(getKey(*number, format, channels, views, layering, outputs)); found.isValid()) {
+        if (const gpu::Device::Pipeline found = shader.findPipeline(getKey(*number, format, channels, views, layering, outputs)); composer.getPipelineWaits().serves(found)) {
             return found;
         }
     }
 
-    return getPipeline(device, shader, getVariant(shader, program, features, views), format, channels, views, layering, outputs);
+    return getPipeline(composer, shader, getVariant(shader, program, features, views), format, channels, views, layering, outputs);
 }
 
 std::span<const std::string_view> ScreenPass3D::addViews(std::span<const std::string_view> features, int views, std::array<std::string_view, kMostFeatures>& storage) {
@@ -100,6 +102,10 @@ void ScreenPass3D::drawUniforms(graphics::Device& device, graphics::FrameCompose
 void ScreenPass3D::drawInto(graphics::Device& device, graphics::FrameComposer& composer, std::span<const gpu::Device::ColorAttachment> colors, int width, int height, gpu::Device::Pipeline pipeline, const gpu::Device::Bindings& bindings, std::span<const Uniforms> uniforms, std::string_view label, int views) {
     gpu::Device& gpu = device.getGpu();
     composer.beginPass({.colors = colors, .label = label, .views = views});
+    if (composer.getPipelineWaits().waitsFor(pipeline)) {
+        composer.endPass();
+        return;
+    }
 
     const math::Rect2D pixels{0.0F, 0.0F, static_cast<float>(width), static_cast<float>(height)};
     gpu.applyViewport(pixels);

@@ -257,7 +257,9 @@ class CloudVolumes3D final {
     [[nodiscard]] gpu::Device::Pipeline getMotionPipeline(int views);
     [[nodiscard]] gpu::Device::Pipeline getViewPipeline(Program program, const Target& target, int views);
     [[nodiscard]] const graphics::Shader& getShader();
-    void beginDraw(gpu::Device::Pipeline pipeline, const gpu::Device::Bindings& bindings);
+
+    // Applies the pipeline with what it reads, or tells that it still compiles, so its triangle does not draw.
+    [[nodiscard]] bool beginDraw(gpu::Device::Pipeline pipeline, const gpu::Device::Bindings& bindings);
 
     template <typename Block> void drawTriangle(const Block& block);
 

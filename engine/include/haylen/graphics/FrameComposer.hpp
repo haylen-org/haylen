@@ -19,6 +19,7 @@
 #include "haylen/graphics/ComputeProgram.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FramePass.hpp"
+#include "haylen/graphics/PipelineWaits.hpp"
 #include "haylen/graphics/PresenterClient.hpp"
 #include "haylen/graphics/RenderGraph.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
@@ -161,6 +162,9 @@ class FrameComposer final : public debug::StatsSource {
     void beginPass(const gpu::Device::PassDesc& desc);
     void endPass();
     [[nodiscard]] bool isPassOpen() const noexcept;
+
+    // The draws that the passes of the frame left out while their pipelines compile. A pass that names a queue in its pipeline asks `waitsFor` before it applies it, and draws nothing in this frame when the answer is true.
+    [[nodiscard]] PipelineWaits& getPipelineWaits() noexcept;
 
     // The passes of the last frame that rendered, or those so far of the frame that renders, whose storage the next frame reuses.
     [[nodiscard]] std::span<const PassInfo> getPasses() const noexcept;

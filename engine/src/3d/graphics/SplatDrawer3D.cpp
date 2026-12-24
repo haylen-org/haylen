@@ -12,6 +12,7 @@
 #include "haylen/3d/graphics/Shaders3D.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/GpuObject.hpp"
+#include "haylen/graphics/PipelineWaits.hpp"
 #include "haylen/graphics/TextureResource.hpp"
 
 namespace haylen::graphics3d {
@@ -128,9 +129,14 @@ math::Mat4 SplatDrawer3D::getTurn(const math::Mat4& model) {
     return turn;
 }
 
-void SplatDrawer3D::lay(const Layer& layer) {
+void SplatDrawer3D::lay(graphics::PipelineWaits& waits, const Layer& layer) {
+    const gpu::Device::Pipeline pipeline = getLayPipeline(waits, layer);
+    if (waits.waitsFor(pipeline)) {
+        return;
+    }
+
     gpu::Device& gpu = device.getGpu();
-    gpu.applyPipeline(getLayPipeline(layer));
+    gpu.applyPipeline(pipeline);
     gpu::Device::Bindings bindings;
     bindings.textures[0] = layer.image;
     bindings.samplers[0] = device.getSampler({.filter = graphics::Texture::Filter::Nearest, .mipmaps = false});
@@ -169,9 +175,9 @@ gpu::Device::Pipeline SplatDrawer3D::getPipeline(const Look& look, Part part, co
     return shader.keepPipeline(key, device.makePipeline({.program = program.program.get(), .indexType = gpu::Device::IndexType::Uint16, .colors = std::span(&color, 1), .depthStencil = depthStencil, .sampleCount = target.samples, .compileQueue = &device.getPipelineQueue(), .label = "haylen-splat3d"}));
 }
 
-gpu::Device::Pipeline SplatDrawer3D::getLayPipeline(const Layer& layer) {
+gpu::Device::Pipeline SplatDrawer3D::getLayPipeline(const graphics::PipelineWaits& waits, const Layer& layer) {
     const std::uint64_t key = kLayKey | static_cast<std::uint64_t>(layer.format) | (static_cast<std::uint64_t>(layer.samples) << 8U) | (layer.adds ? 1ULL << 16U : 0U) | (static_cast<std::uint64_t>(layer.views) << 24U) | (static_cast<std::uint64_t>(layer.depthFormat) << 32U);
-    if (const gpu::Device::Pipeline found = shader.findPipeline(key); found.isValid()) {
+    if (const gpu::Device::Pipeline found = shader.findPipeline(key); waits.serves(found)) {
         return found;
     }
 
@@ -182,7 +188,7 @@ gpu::Device::Pipeline SplatDrawer3D::getLayPipeline(const Layer& layer) {
     const gpu::Device::ColorTarget color{.format = layer.format, .blend = {.enabled = true, .sourceColor = Factor::One, .destinationColor = Factor::OneMinusSourceAlpha, .sourceAlpha = Factor::One, .destinationAlpha = Factor::OneMinusSourceAlpha}};
     const std::array<gpu::Device::ColorTarget, 2> colors{color, color};
     const gpu::Device::DepthStencil depthStencil{.format = layer.depthFormat, .depthCompare = gpu::Device::CompareFunction::Always, .depthWrite = false};
-    return shader.keepPipeline(key, device.makePipeline({.program = program.program.get(), .colors = std::span(colors).first(layer.adds ? 2 : 1), .depthStencil = depthStencil, .sampleCount = layer.samples, .label = "haylen-splatlay3d"}));
+    return shader.keepPipeline(key, device.makePipeline({.program = program.program.get(), .colors = std::span(colors).first(layer.adds ? 2 : 1), .depthStencil = depthStencil, .sampleCount = layer.samples, .compileQueue = waits.getQueue(), .label = "haylen-splatlay3d"}));
 }
 
 } // namespace haylen::graphics3d

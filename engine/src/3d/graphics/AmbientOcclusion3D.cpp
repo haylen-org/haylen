@@ -71,7 +71,7 @@ struct AmbientOcclusion3D::State {
 
     void loadShader(const Shaders3D& shaders);
     [[nodiscard]] const Half& prepareHalf(std::size_t view, int width, int height, int views, gpu::Device::PixelFormat format);
-    [[nodiscard]] gpu::Device::Pipeline getPipeline(std::size_t program, gpu::Device::PixelFormat format, gpu::Device::ColorMask mask, int views);
+    [[nodiscard]] gpu::Device::Pipeline getPipeline(graphics::FrameComposer& composer, std::size_t program, gpu::Device::PixelFormat format, gpu::Device::ColorMask mask, int views);
     [[nodiscard]] Denoiser3D& getDenoiser();
     [[nodiscard]] static StereoBlock makeStereoBlock(const Block& block, std::span<const ViewEffect3D::Eye> eyes);
 
@@ -135,14 +135,14 @@ const AmbientOcclusion3D::State::Half& AmbientOcclusion3D::State::prepareHalf(st
     return half;
 }
 
-gpu::Device::Pipeline AmbientOcclusion3D::State::getPipeline(std::size_t program, gpu::Device::PixelFormat format, gpu::Device::ColorMask mask, int views) {
+gpu::Device::Pipeline AmbientOcclusion3D::State::getPipeline(graphics::FrameComposer& composer, std::size_t program, gpu::Device::PixelFormat format, gpu::Device::ColorMask mask, int views) {
     std::string& name = programs[static_cast<std::size_t>(views - 1)][program];
     if (name.empty()) {
         const std::span<const std::string_view> features = std::span(kFeatures).subspan(program, program == kHemisphereProgram ? 0U : 1U);
         name = ScreenPass3D::getVariant(*shader, "occlusion3d", features, views);
     }
 
-    return ScreenPass3D::getPipeline(device, *shader, name, format, mask, views);
+    return ScreenPass3D::getPipeline(composer, *shader, name, format, mask, views);
 }
 
 // The rows that each eye has of its own take the numbers and the turn of its camera, and the rows that the eyes share stay those of the block of one view.
@@ -264,7 +264,7 @@ bool AmbientOcclusion3D::render(const Surfaces& surfaces) {
     const std::size_t program = horizons ? State::kHorizonsProgram : State::kHemisphereProgram;
     const gpu::Device::ColorAttachment measured{.image = half.image.get(), .load = gpu::Device::Load::DontCare};
     if (!horizons || !current.getDenoiser().keeps(surfaces)) {
-        ScreenPass3D::draw(current.device, surfaces.composer, measured, half.width, half.height, current.getPipeline(program, half.format, gpu::Device::ColorMask::All, views), measure, settings, "haylen-occlusion3d-pass", views);
+        ScreenPass3D::draw(current.device, surfaces.composer, measured, half.width, half.height, current.getPipeline(surfaces.composer, program, half.format, gpu::Device::ColorMask::All, views), measure, settings, "haylen-occlusion3d-pass", views);
     }
 
     gpu::Device::Image blurred = half.image.get();
@@ -278,7 +278,7 @@ bool AmbientOcclusion3D::render(const Surfaces& surfaces) {
     blur.textures[State::kHalfSlot] = blurred;
     blur.samplers[State::kHalfSlot] = nearest;
     const gpu::Device::ColorAttachment occlusion{.image = surfaces.occlusion, .load = gpu::Device::Load::Keep};
-    ScreenPass3D::draw(current.device, surfaces.composer, occlusion, surfaces.width, surfaces.height, current.getPipeline(State::kBlurProgram, kOcclusionFormat, gpu::Device::ColorMask::Red, views), blur, settings, "haylen-occlusion3d-blur-pass", views);
+    ScreenPass3D::draw(current.device, surfaces.composer, occlusion, surfaces.width, surfaces.height, current.getPipeline(surfaces.composer, State::kBlurProgram, kOcclusionFormat, gpu::Device::ColorMask::Red, views), blur, settings, "haylen-occlusion3d-blur-pass", views);
     return horizons && current.denoiser->isSettling(surfaces);
 }
 

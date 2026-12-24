@@ -20,6 +20,7 @@
 namespace haylen::graphics {
 class Device;
 class FrameComposer;
+class PipelineWaits;
 } // namespace haylen::graphics
 
 namespace haylen::graphics3d {
@@ -85,7 +86,7 @@ class SplatDrawer3D final {
     [[nodiscard]] bool draw(const SplatOrders3D::Entry& entry, const math::Mat4& model, math::Color tint, const Look& look, Part part, const Target& target);
 
     // Lays the layer over the view in the pass that runs, whose depth attachment has the format that the layer names.
-    void lay(const Layer& layer);
+    void lay(graphics::PipelineWaits& waits, const Layer& layer);
 
   private:
     static constexpr int kQuads = 128;
@@ -117,7 +118,7 @@ class SplatDrawer3D final {
     };
 
     [[nodiscard]] gpu::Device::Pipeline getPipeline(const Look& look, Part part, const Target& target);
-    [[nodiscard]] gpu::Device::Pipeline getLayPipeline(const Layer& layer);
+    [[nodiscard]] gpu::Device::Pipeline getLayPipeline(const graphics::PipelineWaits& waits, const Layer& layer);
     [[nodiscard]] static DrawBlock makeBlock(const Splats3D& cloud, const math::Mat4& model, math::Color tint, const Look& look);
     [[nodiscard]] static math::Mat4 getTurn(const math::Mat4& model);
 

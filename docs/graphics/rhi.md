@@ -99,6 +99,24 @@ A pipeline whose description names a `compileQueue` compiles in the background, 
 
 The function `getPipelineState` answers `Compiling` while a pipeline still compiles, `Ready` once it may draw or run a dispatch and `Failed` when its compilation failed. A pass that applies a pipeline that is not ready breaks the rule `PipelineCompile`. So the renderer skips the draws of that pipeline and shows nothing of what it drew, as the [3D renderer](../3d/performance.md#pipelines-that-compile-in-the-background) does with the pipelines of its surfaces. A part of the engine that runs compute programs waits for them in the same way, as [compute programs that compile in the background](shaders.md#compute-programs-that-compile-in-the-background) explains. The device takes the pipelines that compiled at the start of each render pass and as it commits a frame. A compilation that fails logs the reason that the graphics API gives. A pipeline of the swapchain never names a queue.
 
+A renderer whose passes stand in several classes shares one count of the draws that wait, the `graphics::PipelineWaits` that `getPipelineWaits` of `graphics::FrameComposer` returns. A pass takes the queue of its pipeline from `getQueue`, which answers none for a picture that already shows, and leaves its draw out while `waitsFor` answers true. The renderer reads `getCount` before the first pass of a picture and after the last one, and shows the picture only when no draw waited:
+
+```cpp
+graphics::PipelineWaits& waits = composer.getPipelineWaits();
+gpu::Device::Pipeline pipeline = shader.findPipeline(key);
+if (!waits.serves(pipeline)) {
+    pipeline = shader.keepPipeline(key, device.makePipeline({.program = program, .colors = targets, .compileQueue = waits.getQueue(), .label = "glow"}));
+}
+
+composer.beginPass({.colors = attachments, .label = "glow-pass"});
+if (!waits.waitsFor(pipeline)) {
+    device.getGpu().applyPipeline(pipeline);
+    device.getGpu().draw(0, 3, 1);
+}
+
+composer.endPass();
+```
+
 ```cpp
 const graphics::GpuObject<gpu::Device::Pipeline> pipeline = device.makePipeline({.program = program, .colors = targets, .compileQueue = &device.getPipelineQueue(), .label = "surface"});
 if (device.getGpu().getPipelineState(pipeline.get()) == gpu::Device::PipelineState::Ready) {

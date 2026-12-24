@@ -15,7 +15,9 @@
 
 #include "3d/graphics/ScreenPass3D.hpp"
 #include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/GpuObject.hpp"
+#include "haylen/graphics/PipelineWaits.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/TextureResource.hpp"
 
@@ -236,7 +238,7 @@ PostEffect3D::Result Bloom3D::render(const Frame& frame) {
         bindings.textures[State::kSourceSlot] = source;
         bindings.samplers[State::kSourceSlot] = linear;
         const std::size_t step = level == 0 ? 0 : 1;
-        const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(current.device, *current.shader, current.getProgram(step, views), State::kGlowFormat, gpu::Device::ColorMask::All, views);
+        const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(frame.composer, *current.shader, current.getProgram(step, views), State::kGlowFormat, gpu::Device::ColorMask::All, views);
         const gpu::Device::ColorAttachment color{.image = chain.images[index].get(), .load = gpu::Device::Load::DontCare};
         ScreenPass3D::draw(current.device, frame.composer, color, width, height, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-bloom3d-down-pass", views);
         source = chain.images[index].get();
@@ -244,7 +246,7 @@ PostEffect3D::Result Bloom3D::render(const Frame& frame) {
         sourceHeight = height;
     }
 
-    const gpu::Device::Pipeline spreading = ScreenPass3D::getPipeline(current.device, *current.shader, current.getProgram(2, views), State::kGlowFormat, gpu::Device::ColorMask::All, views, ScreenPass3D::Layering::Add);
+    const gpu::Device::Pipeline spreading = ScreenPass3D::getPipeline(frame.composer, *current.shader, current.getProgram(2, views), State::kGlowFormat, gpu::Device::ColorMask::All, views, ScreenPass3D::Layering::Add);
     for (int level = chain.count - 2; level >= 0; --level) {
         const auto index = static_cast<std::size_t>(level);
         const auto smaller = static_cast<std::size_t>(level + 1);
@@ -267,7 +269,7 @@ PostEffect3D::Result Bloom3D::render(const Frame& frame) {
     bindings.samplers[State::kGlowSlot] = linear;
     bindings.textures[State::kDirtSlot] = dirt.getResource()->getImage();
     bindings.samplers[State::kDirtSlot] = current.device.getSampler(dirt.getOptions());
-    const gpu::Device::Pipeline combining = ScreenPass3D::getPipeline(current.device, *current.shader, current.getProgram(3, views), frame.format, gpu::Device::ColorMask::All, views);
+    const gpu::Device::Pipeline combining = ScreenPass3D::getPipeline(frame.composer, *current.shader, current.getProgram(3, views), frame.format, gpu::Device::ColorMask::All, views);
     const gpu::Device::ColorAttachment output{.image = frame.output, .load = gpu::Device::Load::DontCare};
     ScreenPass3D::draw(current.device, frame.composer, output, frame.width, frame.height, combining, bindings, std::as_bytes(std::span(&block, 1)), "haylen-bloom3d-combine-pass", views);
     if (!frame.additive.isValid()) {

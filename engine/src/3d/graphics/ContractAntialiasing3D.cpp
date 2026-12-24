@@ -36,7 +36,7 @@ void ContractAntialiasing3D::enlarge(const Frame& frame, gpu::Device::Image sour
     const float width = static_cast<float>(frame.width);
     const float height = static_cast<float>(frame.height);
     const ScaleBlock block{.settings = {width / static_cast<float>(frame.outputWidth), height / static_cast<float>(frame.outputHeight), 1.0F, 0.0F}, .size = {1.0F / width, 1.0F / height, frame.compresses ? 1.0F : 0.0F, 0.0F}};
-    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(frame.device, shader, "scale3d", {}, frame.format, gpu::Device::ColorMask::All, frame.getViews());
+    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(frame.composer, shader, "scale3d", {}, frame.format, gpu::Device::ColorMask::All, frame.getViews());
     const gpu::Device::ColorAttachment color{.image = target, .load = gpu::Device::Load::DontCare};
     ScreenPass3D::draw(frame.device, frame.composer, color, frame.outputWidth, frame.outputHeight, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-antialiasing3d-left", frame.getViews());
 }

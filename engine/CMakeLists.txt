@@ -649,6 +649,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/graphics/FrameTarget.cpp
   src/graphics/FrameSourcesService.cpp
   src/graphics/PictureTurn.cpp
+  src/graphics/PipelineWaits.cpp
   src/graphics/Gizmo.cpp
   src/graphics/GizmoDrag.cpp
   src/graphics/GizmoPointHandle.cpp

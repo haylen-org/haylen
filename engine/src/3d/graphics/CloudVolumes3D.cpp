@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "3d/graphics/ScreenPass3D.hpp"
+#include "haylen/graphics/PipelineWaits.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/DVec3.hpp"
 #include "haylen/math/Rect2D.hpp"
@@ -110,8 +111,10 @@ void CloudVolumes3D::lay(const Images& images, const Frame& frame, const Target&
     bindings.samplers[1] = nearest;
     bindings.textures[2] = picture.meters.get();
     bindFog(bindings, target);
-    beginDraw(getViewPipeline(Program::Lay, target, images.views), bindings);
-    drawTriangle(block);
+    if (beginDraw(getViewPipeline(Program::Lay, target, images.views), bindings)) {
+        drawTriangle(block);
+    }
+
     if (CloudLayers3D::isVeiled(frame.options, frame.sight)) {
         drawVeil(frame, target, images.views);
     }
@@ -142,8 +145,10 @@ void CloudVolumes3D::drawNoise(gpu::Device::Image image, int side, Program progr
         composer.beginPass({.colors = std::span(&color, 1), .label = "haylen-cloudvolumes3d-noise-pass"});
         gpu.applyViewport(pixels);
         gpu.applyScissor(pixels);
-        beginDraw(pipeline, {});
-        drawTriangle(std::array<float, 4>{(static_cast<float>(slice) + 0.5F) / static_cast<float>(side), 0.0F, 0.0F, 0.0F});
+        if (beginDraw(pipeline, {})) {
+            drawTriangle(std::array<float, 4>{(static_cast<float>(slice) + 0.5F) / static_cast<float>(side), 0.0F, 0.0F, 0.0F});
+        }
+
         composer.endPass();
     }
     gpu.generateMipmaps(image);
@@ -207,9 +212,11 @@ void CloudVolumes3D::drawMarch(const Picture& picture, int width, int height, co
     bindings.textures[kNoiseTextures + 1] = wisps.get();
     bindings.samplers[kNoiseTextures] = device.getSampler({.filter = graphics::Texture::Filter::Linear, .wrapU = graphics::Texture::Wrap::Repeat, .wrapV = graphics::Texture::Wrap::Repeat, .wrapW = graphics::Texture::Wrap::Repeat, .mipmaps = true});
     beginPicture(picture, width, height, images.views, "haylen-cloudvolumes3d-march-pass");
-    beginDraw(getPicturePipeline(Program::March, images.views), bindings);
-    device.getGpu().applyUniforms(CloudLayers3D::kBlock, std::as_bytes(std::span(&images.block, 1)));
-    drawTriangle(block);
+    if (beginDraw(getPicturePipeline(Program::March, images.views), bindings)) {
+        device.getGpu().applyUniforms(CloudLayers3D::kBlock, std::as_bytes(std::span(&images.block, 1)));
+        drawTriangle(block);
+    }
+
     composer.endPass();
 }
 
@@ -236,8 +243,10 @@ void CloudVolumes3D::drawGather(const Images& images, const Frame& frame, const 
     bindings.samplers[3] = device.getSampler({.filter = graphics::Texture::Filter::Linear});
     bindings.textures[4] = kept.meters.get();
     beginPicture(images.gathered[images.current], images.width, images.height, images.views, "haylen-cloudvolumes3d-gather-pass");
-    beginDraw(getPicturePipeline(Program::Gather, images.views), bindings);
-    drawTriangle(block);
+    if (beginDraw(getPicturePipeline(Program::Gather, images.views), bindings)) {
+        drawTriangle(block);
+    }
+
     composer.endPass();
 }
 
@@ -263,8 +272,10 @@ void CloudVolumes3D::drawMotion(const Images& images, const Frame& frame, const 
     const math::Rect2D pixels{0.0F, 0.0F, static_cast<float>(frame.width), static_cast<float>(frame.height)};
     device.getGpu().applyViewport(pixels);
     device.getGpu().applyScissor(pixels);
-    beginDraw(getMotionPipeline(images.views), bindings);
-    drawTriangle(block);
+    if (beginDraw(getMotionPipeline(images.views), bindings)) {
+        drawTriangle(block);
+    }
+
     composer.endPass();
 }
 
@@ -284,7 +295,10 @@ void CloudVolumes3D::drawVeil(const Frame& frame, const Target& target, int view
     bindings.samplers[1] = device.getSampler({.filter = graphics::Texture::Filter::Linear, .wrapU = graphics::Texture::Wrap::Repeat});
     frame.layers.bind(bindings, frame.sky);
     bindFog(bindings, target);
-    beginDraw(getViewPipeline(Program::Veil, target, views), bindings);
+    if (!beginDraw(getViewPipeline(Program::Veil, target, views), bindings)) {
+        return;
+    }
+
     const CloudLayers3D::Block layers = CloudLayers3D::makeBlock(frame.options, frame.sight, frame.sky.scale, CloudLayers3D::Share::Before);
     device.getGpu().applyUniforms(CloudLayers3D::kBlock, std::as_bytes(std::span(&layers, 1)));
     drawTriangle(block);
@@ -333,31 +347,31 @@ std::array<std::array<float, 16>, 2> CloudVolumes3D::makePrevious(const Frame& f
 
 gpu::Device::Pipeline CloudVolumes3D::getNoisePipeline(Program program) {
     const auto key = static_cast<std::uint64_t>(program);
-    if (const gpu::Device::Pipeline found = getShader().findPipeline(key); found.isValid()) {
+    if (const gpu::Device::Pipeline found = getShader().findPipeline(key); composer.getPipelineWaits().serves(found)) {
         return found;
     }
 
     const gpu::Device::ColorTarget color{.format = kNoiseFormat};
     const graphics::Shader::Program& made = shader->getProgram(device, kPrograms[static_cast<std::size_t>(program)]);
-    return shader->keepPipeline(key, device.makePipeline({.program = made.program.get(), .colors = std::span(&color, 1), .label = "haylen-cloudvolumes3d-noise"}));
+    return shader->keepPipeline(key, device.makePipeline({.program = made.program.get(), .colors = std::span(&color, 1), .compileQueue = composer.getPipelineWaits().getQueue(), .label = "haylen-cloudvolumes3d-noise"}));
 }
 
 gpu::Device::Pipeline CloudVolumes3D::getPicturePipeline(Program program, int views) {
     const std::uint64_t key = static_cast<std::uint64_t>(program) | (static_cast<std::uint64_t>(views) << 8U);
-    if (const gpu::Device::Pipeline found = getShader().findPipeline(key); found.isValid()) {
+    if (const gpu::Device::Pipeline found = getShader().findPipeline(key); composer.getPipelineWaits().serves(found)) {
         return found;
     }
 
     const std::array<gpu::Device::ColorTarget, 2> colors{{{.format = kCloudsFormat}, {.format = kMetersFormat}}};
     const std::string name = ScreenPass3D::getVariant(*shader, kPrograms[static_cast<std::size_t>(program)], {}, views);
     const graphics::Shader::Program& made = shader->getProgram(device, name, views);
-    return shader->keepPipeline(key, device.makePipeline({.program = made.program.get(), .colors = colors, .label = "haylen-cloudvolumes3d"}));
+    return shader->keepPipeline(key, device.makePipeline({.program = made.program.get(), .colors = colors, .compileQueue = composer.getPipelineWaits().getQueue(), .label = "haylen-cloudvolumes3d"}));
 }
 
 // The motion keeps the depth that its pixels hold of the frame before, which tells the surfaces behind the clouds.
 gpu::Device::Pipeline CloudVolumes3D::getMotionPipeline(int views) {
     const std::uint64_t key = static_cast<std::uint64_t>(Program::Motion) | (static_cast<std::uint64_t>(views) << 8U);
-    if (const gpu::Device::Pipeline found = getShader().findPipeline(key); found.isValid()) {
+    if (const gpu::Device::Pipeline found = getShader().findPipeline(key); composer.getPipelineWaits().serves(found)) {
         return found;
     }
 
@@ -365,13 +379,13 @@ gpu::Device::Pipeline CloudVolumes3D::getMotionPipeline(int views) {
     const gpu::Device::ColorTarget color{.format = ViewEffect3D::kMotionFormat, .writeMask = kChannels};
     const std::string name = ScreenPass3D::getVariant(*shader, kPrograms[static_cast<std::size_t>(Program::Motion)], {}, views);
     const graphics::Shader::Program& made = shader->getProgram(device, name, views);
-    return shader->keepPipeline(key, device.makePipeline({.program = made.program.get(), .colors = std::span(&color, 1), .label = "haylen-cloudvolumes3d-motion"}));
+    return shader->keepPipeline(key, device.makePipeline({.program = made.program.get(), .colors = std::span(&color, 1), .compileQueue = composer.getPipelineWaits().getQueue(), .label = "haylen-cloudvolumes3d-motion"}));
 }
 
 // The triangle lies in the pass of the view, whose depth it neither tests nor writes, since it reads the depth of each pixel itself.
 gpu::Device::Pipeline CloudVolumes3D::getViewPipeline(Program program, const Target& target, int views) {
     const std::uint64_t key = static_cast<std::uint64_t>(program) | (static_cast<std::uint64_t>(views) << 8U) | (static_cast<std::uint64_t>(target.samples) << 16U) | (static_cast<std::uint64_t>(target.format) << 24U) | (static_cast<std::uint64_t>(target.depthFormat) << 32U) | (target.adds ? std::uint64_t{1} << 40U : 0U) | (target.fog ? std::uint64_t{1} << 41U : 0U);
-    if (const gpu::Device::Pipeline found = getShader().findPipeline(key); found.isValid()) {
+    if (const gpu::Device::Pipeline found = getShader().findPipeline(key); composer.getPipelineWaits().serves(found)) {
         return found;
     }
 
@@ -389,7 +403,7 @@ gpu::Device::Pipeline CloudVolumes3D::getViewPipeline(Program program, const Tar
 
     const std::string name = ScreenPass3D::getVariant(*shader, kPrograms[static_cast<std::size_t>(program)], features, views);
     const graphics::Shader::Program& made = shader->getProgram(device, name, views);
-    return shader->keepPipeline(key, device.makePipeline({.program = made.program.get(), .colors = std::span(colors.data(), target.adds ? 2 : 1), .depthStencil = depthStencil, .sampleCount = target.samples, .label = "haylen-cloudvolumes3d-lay"}));
+    return shader->keepPipeline(key, device.makePipeline({.program = made.program.get(), .colors = std::span(colors.data(), target.adds ? 2 : 1), .depthStencil = depthStencil, .sampleCount = target.samples, .compileQueue = composer.getPipelineWaits().getQueue(), .label = "haylen-cloudvolumes3d-lay"}));
 }
 
 const graphics::Shader& CloudVolumes3D::getShader() {
@@ -401,12 +415,17 @@ const graphics::Shader& CloudVolumes3D::getShader() {
 }
 
 // The images of a view are never turned, so the turn of the vertex stage is the identity.
-void CloudVolumes3D::beginDraw(gpu::Device::Pipeline pipeline, const gpu::Device::Bindings& bindings) {
+bool CloudVolumes3D::beginDraw(gpu::Device::Pipeline pipeline, const gpu::Device::Bindings& bindings) {
+    if (composer.getPipelineWaits().waitsFor(pipeline)) {
+        return false;
+    }
+
     gpu::Device& gpu = device.getGpu();
     gpu.applyPipeline(pipeline);
     gpu.applyBindings(bindings);
     constexpr std::array<float, 4> kTurn{1.0F, 0.0F, 0.0F, 1.0F};
     gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(kTurn)));
+    return true;
 }
 
 template <typename Block> void CloudVolumes3D::drawTriangle(const Block& block) {

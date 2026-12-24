@@ -35,15 +35,15 @@ class ScreenPass3D final {
     };
 
     // The pipeline of a program of the shader that writes the channels of images of the format, one for each of its outputs, one or two, in passes of the count of views. The shader keeps it under the number of the program with everything else that it is made from, so no two programs of a shader ever share one, and finding it again allocates nothing.
-    [[nodiscard]] static gpu::Device::Pipeline getPipeline(graphics::Device& device, graphics::Shader& shader, std::string_view program, gpu::Device::PixelFormat format, gpu::Device::ColorMask channels, int views = 1, Layering layering = Layering::Replace, int outputs = 1);
+    [[nodiscard]] static gpu::Device::Pipeline getPipeline(graphics::FrameComposer& composer, graphics::Shader& shader, std::string_view program, gpu::Device::PixelFormat format, gpu::Device::ColorMask channels, int views = 1, Layering layering = Layering::Replace, int outputs = 1);
 
     // The pipeline of the variant of the program with the features that draws passes of the count of views, as `getVariant` names it, which the shader keeps as the other `getPipeline` does.
-    [[nodiscard]] static gpu::Device::Pipeline getPipeline(graphics::Device& device, graphics::Shader& shader, std::string_view program, std::span<const std::string_view> features, gpu::Device::PixelFormat format, gpu::Device::ColorMask channels, int views, Layering layering = Layering::Replace, int outputs = 1);
+    [[nodiscard]] static gpu::Device::Pipeline getPipeline(graphics::FrameComposer& composer, graphics::Shader& shader, std::string_view program, std::span<const std::string_view> features, gpu::Device::PixelFormat format, gpu::Device::ColorMask channels, int views, Layering layering = Layering::Replace, int outputs = 1);
 
     // The variant of the program with the features that draws passes of the count of views, which takes `stereo` for two views. Throws `std::invalid_argument` for a shader without that variant, which the 3D shader packages of the app leave out without the feature `stereoViews`.
     [[nodiscard]] static std::string getVariant(const graphics::Shader& shader, std::string_view program, std::span<const std::string_view> features, int views);
 
-    // Draws the pipeline over the whole image of the attachment, `width` by `height` pixels, in a pass of its own of the count of views, which draws the layers of the attachment from its layer on.
+    // Draws the pipeline over the whole image of the attachment, `width` by `height` pixels, in a pass of its own of the count of views, which draws the layers of the attachment from its layer on. A pass whose pipeline still compiles draws nothing and counts as a draw that waits.
     static void draw(graphics::Device& device, graphics::FrameComposer& composer, const gpu::Device::ColorAttachment& color, int width, int height, gpu::Device::Pipeline pipeline, const gpu::Device::Bindings& bindings, std::span<const std::byte> settings, std::string_view label, int views = 1);
 
     // Draws as the other `draw` does into every attachment of `colors`, one for each output of the program.

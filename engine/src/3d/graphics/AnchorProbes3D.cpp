@@ -125,6 +125,18 @@ void AnchorProbes3D::prepareTexels(Slot& slot) {
 // Each anchor of the camera measures, in its texel, the share of the points around it where the depth of the view sees past it, and a read hands the texels back in a later frame.
 void AnchorProbes3D::measure(const Measure& request) {
     Slot& slot = *findSlot(request.camera);
+    if (!shader) {
+        shader = request.shaders.get("anchor3d");
+        shader->prepare(device);
+    }
+
+    // A measure whose pipeline still compiles comes in a later frame, which asks for it again.
+    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(request.composer, *shader, "anchor3d_visibility", gpu::Device::PixelFormat::Rgba8, gpu::Device::ColorMask::All);
+    if (request.composer.getPipelineWaits().waitsFor(pipeline)) {
+        slot.worldChanged = true;
+        return;
+    }
+
     slot.order.clear();
     for (Entry& entry : entries) {
         const std::shared_ptr<Anchor3D> anchor = entry.anchor.lock();
@@ -139,16 +151,11 @@ void AnchorProbes3D::measure(const Measure& request) {
 
     slot.measuredViewProjection = slot.plannedViewProjection;
     slot.worldChanged = false;
-    if (!shader) {
-        shader = request.shaders.get("anchor3d");
-        shader->prepare(device);
-    }
-
     prepareTexels(slot);
     gpu::Device& gpu = device.getGpu();
     const gpu::Device::ColorAttachment color{.image = slot.texels.getTexture().getResource()->getImage(), .load = gpu::Device::Load::Clear, .clear = math::Color::transparent()};
     request.composer.beginPass({.colors = std::span(&color, 1), .label = "haylen-anchor3d-pass"});
-    gpu.applyPipeline(ScreenPass3D::getPipeline(device, *shader, "anchor3d_visibility", gpu::Device::PixelFormat::Rgba8, gpu::Device::ColorMask::All));
+    gpu.applyPipeline(pipeline);
     gpu::Device::Bindings bindings;
     bindings.textures[kDepthSlot] = request.depth;
     bindings.samplers[kDepthSlot] = device.getSampler({.filter = graphics::Texture::Filter::Nearest});

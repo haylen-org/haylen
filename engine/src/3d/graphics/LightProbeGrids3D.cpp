@@ -719,13 +719,13 @@ template <typename OpenPage> void LightProbeGrids3D::drawRays(LiveProbes3D& prob
 
     const ProbeTiles3D::Tile& light = block.tile;
     openPage(light.page);
-    rays->drawLight(probes.getState(), {.x = light.x, .y = light.y, .width = light.width, .height = light.height, .rows = block.rows, .counts = block.counts, .first = probes.getFirst(level), .start = probes.getStart(level)});
+    rays->drawLight(composer, probes.getState(), {.x = light.x, .y = light.y, .width = light.width, .height = light.height, .rows = block.rows, .counts = block.counts, .first = probes.getFirst(level), .start = probes.getStart(level)});
 
     const ProbeTiles3D::Tile& sight = maps.tile;
     const int perRow = maps.perRow;
     const int firstRow = changed.first / perRow;
     openPage(sight.page);
-    rays->drawSight(probes.getState(), {.x = sight.x, .y = sight.y, .width = sight.width, .height = sight.height, .rows = perRow, .counts = block.counts, .first = probes.getFirst(level), .start = probes.getStart(level)}, firstRow, (changed.end + perRow - 1) / perRow - firstRow);
+    rays->drawSight(composer, probes.getState(), {.x = sight.x, .y = sight.y, .width = sight.width, .height = sight.height, .rows = perRow, .counts = block.counts, .first = probes.getFirst(level), .start = probes.getStart(level)}, firstRow, (changed.end + perRow - 1) / perRow - firstRow);
 }
 
 void LightProbeGrids3D::render() {
@@ -793,7 +793,7 @@ void LightProbeGrids3D::draw(const Copy& copy) {
     const math::Rect2D pixels{static_cast<float>(copy.tile.x), static_cast<float>(copy.tile.y), static_cast<float>(copy.tile.width), static_cast<float>(copy.tile.height)};
     gpu.applyViewport(pixels);
     gpu.applyScissor(pixels);
-    gpu.applyPipeline(ScreenPass3D::getPipeline(device, *shader, kCopyProgram, LightLayers3D::kFormat, gpu::Device::ColorMask::All));
+    gpu.applyPipeline(ScreenPass3D::getPipeline(composer, *shader, kCopyProgram, LightLayers3D::kFormat, gpu::Device::ColorMask::All));
 
     gpu::Device::Bindings bindings;
     bindings.textures[0] = copy.texels.getResource()->getImage();
@@ -810,7 +810,7 @@ void LightProbeGrids3D::draw(const Copy& copy) {
 // Each lookup between four texels of a face reads their middle, so half the side of the face in lookups sees every texel.
 void LightProbeGrids3D::draw(const Gather& gather) {
     gpu::Device& gpu = device.getGpu();
-    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *shader, kGatherProgram, LightLayers3D::kFormat, gpu::Device::ColorMask::All);
+    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(composer, *shader, kGatherProgram, LightLayers3D::kFormat, gpu::Device::ColorMask::All);
     gpu::Device::Bindings bindings;
     std::ranges::copy(gather.faces, bindings.textures.begin());
     bindings.samplers[0] = device.getSampler({.filter = graphics::Texture::Filter::Linear});

@@ -261,7 +261,7 @@ void MaterialPasses3D::draw(const Frame& frame, const graphics::ShaderValues& va
             bindings.samplers[static_cast<std::size_t>(slot.slot)] = device.getSampler(bound.getOptions());
         }
 
-        const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, shader, name, drawn.format, drawn.channels, views);
+        const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(frame.composer, shader, name, drawn.format, drawn.channels, views);
         const bool whole = drawn.channels == gpu::Device::ColorMask::All;
         const gpu::Device::ColorAttachment color{.image = drawn.image, .load = whole ? gpu::Device::Load::DontCare : gpu::Device::Load::Keep};
         ScreenPass3D::drawUniforms(device, frame.composer, color, drawn.width, drawn.height, pipeline, bindings, uniforms, label, views);

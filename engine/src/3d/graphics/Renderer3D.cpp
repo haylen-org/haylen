@@ -141,6 +141,7 @@
 #include "haylen/graphics/FramePass.hpp"
 #include "haylen/graphics/FrameTarget.hpp"
 #include "haylen/graphics/GizmoView.hpp"
+#include "haylen/graphics/PipelineWaits.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/TextureResource.hpp"
@@ -1435,6 +1436,9 @@ struct Renderer3D::State {
 
         // Whether the frame skipped a draw by the time the view drew, whose pipeline the device still compiled, so the view shows nothing and starts its history over.
         bool waiting = false;
+
+        // Whether the slot showed a picture in the frame before, so a pass that its view did not draw before compiles inside the frame instead of taking the picture off the screen.
+        bool shows = false;
 
         // What the view draws besides its matrices: the camera as the app gave it and whether it stayed from the frame before, a digest of the lights of its world, its draws and casters with their meshes, materials and textures and its effects in this frame and the frame before.
         Camera3D givenCamera;
@@ -2916,7 +2920,7 @@ struct Renderer3D::State {
     [[nodiscard]] gpu::Device::PixelFormat chooseFormat(const Camera3D& camera) const;
     void resolveView(const View& view, std::size_t index);
     [[nodiscard]] gpu::Device::Image getAdded(const View& view);
-    void adaptExposure(View& view);
+    void adaptExposure(View& view, bool waits);
     [[nodiscard]] bool canAdapt(const Camera3D& camera) const;
     [[nodiscard]] static math::Color getClearLight(const View& view) noexcept;
     void drawExposurePass(const graphics::RenderTarget& target, std::string_view program, bool layers, const gpu::Device::Bindings& bindings, std::span<const std::byte> block);
@@ -2937,7 +2941,8 @@ struct Renderer3D::State {
     [[nodiscard]] static bool keepsDepth(const graphics::RenderTarget& target) noexcept;
     [[nodiscard]] static OutputBlock makeOutputBlock(const View& view);
     [[nodiscard]] gpu::Device::Pipeline getOutputPipeline(const graphics::FramePass& pass, bool over, const graphics::Shader& tone, unsigned variant, gpu::Device::ColorMask channels);
-    [[nodiscard]] gpu::Device::Pipeline getOutputPipeline(const gpu::Device::ColorTarget& color, int samples, bool swapchain, const graphics::Shader& tone, unsigned variant);
+    [[nodiscard]] gpu::Device::Pipeline getOutputPipeline(const gpu::Device::ColorTarget& color, int samples, bool swapchain, const graphics::Shader& tone, unsigned variant, core::SerialQueue* queue);
+    void prepareOutput(const View& view);
     [[nodiscard]] static unsigned getOutputVariant(const View& view) noexcept;
     [[nodiscard]] static std::span<const std::string_view> getOutputFeatures(unsigned variant, std::array<std::string_view, kOutputFeatures.size()>& features) noexcept;
     [[nodiscard]] static gpu::Device::ColorTarget makeDestinationTarget(const graphics::FramePass& pass, bool over, gpu::Device::ColorMask channels) noexcept;
@@ -2945,6 +2950,7 @@ struct Renderer3D::State {
     graphics::Device& device;
     core::JobSystem& jobs;
     graphics::FrameComposer& composer;
+    graphics::PipelineWaits& pipelineWaits;
     const Shaders3D& shaders;
     const std::uint32_t lightBudget;
 
@@ -3207,7 +3213,7 @@ struct Renderer3D::State {
     bool bakeSkyWaits = false;
 };
 
-Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : device(graphics), jobs(workers), composer(frames), shaders(packages), lightBudget(settings.lights), quality(settings.quality), deviceSupport(graphics.getGpu().getCapabilities()), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, deviceSupport.drawsMoments(), deviceSupport.drawsTransmittance()), shadowCache(planner), anchors(graphics, deviceSupport, degradations), sceneDepths(graphics), environments(graphics, frames, packages, deviceSupport.getTier(), std::min(settings.decalTextureSize, CloudLayers3D::kMaxShadowSide)), cloudVolumes(graphics, frames, packages), skyShaders(graphics), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getLayerWidth(), planner.getLayerHeight()), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles), radianceVolumes(graphics, frames, packages), impostors(graphics, frames, packages), lightmapBakes(graphics, frames, workers, packages) {
+Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : device(graphics), jobs(workers), composer(frames), pipelineWaits(frames.getPipelineWaits()), shaders(packages), lightBudget(settings.lights), quality(settings.quality), deviceSupport(graphics.getGpu().getCapabilities()), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, deviceSupport.drawsMoments(), deviceSupport.drawsTransmittance()), shadowCache(planner), anchors(graphics, deviceSupport, degradations), sceneDepths(graphics), environments(graphics, frames, packages, deviceSupport.getTier(), std::min(settings.decalTextureSize, CloudLayers3D::kMaxShadowSide)), cloudVolumes(graphics, frames, packages), skyShaders(graphics), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getLayerWidth(), planner.getLayerHeight()), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles), radianceVolumes(graphics, frames, packages), impostors(graphics, frames, packages), lightmapBakes(graphics, frames, workers, packages) {
     // clang-format off
     const auto refill = [this] {
         environments.refill();
@@ -4601,12 +4607,7 @@ bool Renderer3D::State::waitsForShaders() {
 
 // The pipelines of the surfaces compile asynchronously on a device that compiles them in the background, so the draws of a view start them side by side, and a draw whose pipeline still compiles is skipped and counted.
 bool Renderer3D::State::waitsForPipeline(gpu::Device::Pipeline pipeline) {
-    if (device.getGpu().getPipelineState(pipeline) != gpu::Device::PipelineState::Compiling) {
-        return false;
-    }
-
-    ++stats.waitingDraws;
-    return true;
+    return pipelineWaits.waitsFor(pipeline);
 }
 
 // A caster that a compute program bends waits for that program as it waits for its pipeline, since the positions it draws come from both.
@@ -4616,7 +4617,7 @@ bool Renderer3D::State::waitsForCaster(gpu::Device::Pipeline pipeline, std::uint
     }
 
     bendsCasters = true;
-    ++stats.waitingDraws;
+    pipelineWaits.add();
     return true;
 }
 
@@ -5110,7 +5111,7 @@ bool Renderer3D::State::showsPaths(const View& view, const Draw& draw, const Mat
 // The image lies over the background, with the depth of the opaque surfaces that it shows, so what the view draws after it stands among them.
 void Renderer3D::State::drawPaths(const View& view, Applied& applied) {
     drawDepthSurfaces(view, Queue::Mask, getViewBits(view), true, true);
-    view.tracer->draw(*pathPrograms, {.format = view.format, .depthFormat = view.depthFormat, .samples = view.samples, .exposure = view.exposure, .compresses = view.compresses, .fitsGamut = view.unsignedLight, .lights = view.lightsBuffer.getGpuBuffer(), .fogCells = getFogCells(view)});
+    view.tracer->draw(*pathPrograms, pipelineWaits, {.format = view.format, .depthFormat = view.depthFormat, .samples = view.samples, .exposure = view.exposure, .compresses = view.compresses, .fitsGamut = view.unsignedLight, .lights = view.lightsBuffer.getGpuBuffer(), .fogCells = getFogCells(view)});
     ++stats.drawCalls;
     ++stats.pipelineChanges;
     applied = {};
@@ -5509,7 +5510,7 @@ void Renderer3D::State::keepColors(const View& view) {
     constexpr std::array<std::string_view, 1> kAdditive{"additive"};
     const std::span<const std::string_view> features = adds ? std::span<const std::string_view>(kAdditive) : std::span<const std::string_view>();
     const int passViews = getViews(view);
-    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *presentShader, "present3d", features, deviceSupport.getColorFormat(), gpu::Device::ColorMask::All, passViews);
+    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(composer, *presentShader, "present3d", features, deviceSupport.getColorFormat(), gpu::Device::ColorMask::All, passViews);
     const PresentBlock block{.settings = {0.0F, 0.0F, encodes ? 1.0F : 0.0F, 0.0F}, .area = {0.0F, 0.0F, static_cast<float>(view.areaWidth), static_cast<float>(view.areaHeight)}, .display = {view.peak, view.wideGamut ? 1.0F : 0.0F, 0.0F, 0.0F}};
     const gpu::Device::ColorAttachment colors{.image = view.colors.get(), .load = gpu::Device::Load::DontCare};
     ScreenPass3D::draw(device, composer, colors, view.areaWidth, view.areaHeight, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-colors3d-pass", passViews);
@@ -5528,7 +5529,7 @@ void Renderer3D::State::drawDisplay(View& view) {
     block.settings = {0.0F, 0.0F, block.settings[2], 1.0F};
     block.area = {0.0F, 0.0F, static_cast<float>(view.areaWidth), static_cast<float>(view.areaHeight)};
     const gpu::Device::ColorTarget target{.format = deviceSupport.getColorFormat(), .writeMask = gpu::Device::ColorMask::All};
-    const gpu::Device::Pipeline tone = getOutputPipeline(target, 1, false, view.tone->value, getOutputVariant(view));
+    const gpu::Device::Pipeline tone = getOutputPipeline(target, 1, false, view.tone->value, getOutputVariant(view), pipelineWaits.getQueue());
     const bool adds = view.additive.isValid();
     for (int layer = 0; layer < passViews; ++layer) {
         block.settings[3] = 1.0F;
@@ -5566,7 +5567,7 @@ void Renderer3D::State::drawDisplay(View& view) {
     constexpr std::array<std::string_view, 1> kAdditive{"additive"};
     const std::span<const std::string_view> features = adds ? std::span<const std::string_view>(kAdditive) : std::span<const std::string_view>();
     const gpu::Device::Image other = view.light == view.display.light[0].get() ? view.display.light[1].get() : view.display.light[0].get();
-    const gpu::Device::Pipeline encoding = ScreenPass3D::getPipeline(device, *presentShader, "present3d", features, deviceSupport.getColorFormat(), gpu::Device::ColorMask::All, passViews);
+    const gpu::Device::Pipeline encoding = ScreenPass3D::getPipeline(composer, *presentShader, "present3d", features, deviceSupport.getColorFormat(), gpu::Device::ColorMask::All, passViews);
     const gpu::Device::ColorAttachment encoded{.image = other, .load = gpu::Device::Load::DontCare};
     ScreenPass3D::draw(device, composer, encoded, view.areaWidth, view.areaHeight, encoding, colors, std::as_bytes(std::span(&present, 1)), "haylen-encode3d-pass", passViews);
     view.light = other;
@@ -5574,7 +5575,7 @@ void Renderer3D::State::drawDisplay(View& view) {
         present.settings[3] = 1.0F;
         colors.textures[0] = view.additive;
         const gpu::Device::Image otherAdded = view.additive == view.display.added[0].get() ? view.display.added[1].get() : view.display.added[0].get();
-        const gpu::Device::Pipeline plain = ScreenPass3D::getPipeline(device, *presentShader, "present3d", {}, deviceSupport.getColorFormat(), gpu::Device::ColorMask::All, passViews);
+        const gpu::Device::Pipeline plain = ScreenPass3D::getPipeline(composer, *presentShader, "present3d", {}, deviceSupport.getColorFormat(), gpu::Device::ColorMask::All, passViews);
         const gpu::Device::ColorAttachment encodedAdded{.image = otherAdded, .load = gpu::Device::Load::DontCare};
         ScreenPass3D::draw(device, composer, encodedAdded, view.areaWidth, view.areaHeight, plain, colors, std::as_bytes(std::span(&present, 1)), "haylen-encode3d-added-pass", passViews);
         view.additive = otherAdded;
@@ -5637,7 +5638,7 @@ void Renderer3D::State::drawEyeLight(View& view) {
 
     bindings.textures[kLightLayersSlot] = lightLayers.getImage();
     bindings.samplers[kLinearSamplerSlot] = linearSampler;
-    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *eyeLightShader, "eyelight3d", kFormat, gpu::Device::ColorMask::All);
+    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(composer, *eyeLightShader, "eyelight3d", kFormat, gpu::Device::ColorMask::All);
     const gpu::Device::ColorAttachment color{.image = view.eyeLight.getColorAttachment(0), .load = gpu::Device::Load::DontCare};
     ScreenPass3D::draw(device, composer, color, 1, 1, pipeline, bindings, std::as_bytes(std::span(lens)), "haylen-eyelight3d-pass");
     ++stats.passes;
@@ -5765,7 +5766,7 @@ gpu::Device::Image Renderer3D::State::drawScale(const View& view, ScaleFilter fi
     bindings.samplers[0] = device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
     const int passViews = getViews(view);
     const auto index = static_cast<std::size_t>(filter);
-    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *scaleShader, kScalePrograms[index], {}, view.format, gpu::Device::ColorMask::All, passViews);
+    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(composer, *scaleShader, kScalePrograms[index], {}, view.format, gpu::Device::ColorMask::All, passViews);
     const gpu::Device::ColorAttachment color{.image = target, .load = gpu::Device::Load::DontCare};
     ScreenPass3D::draw(device, composer, color, view.areaWidth, view.areaHeight, pipeline, bindings, std::as_bytes(std::span(&block, 1)), label, passViews);
     return target;
@@ -6597,7 +6598,9 @@ void Renderer3D::State::answerLevels(View& view) {
         }
 
         // A preparation waits for the programs as it waits for those of its draws.
-        stats.waitingDraws += view.prepares && level.waits ? 1U : 0U;
+        if (view.prepares && level.waits) {
+            pipelineWaits.add();
+        }
     }
 
     leader.lodPrograms.answer();
@@ -7456,12 +7459,12 @@ void Renderer3D::State::drawCloud(const View& view, const Draw& draw, const Spla
         return;
     }
 
-    ++stats.waitingDraws;
+    pipelineWaits.add();
 }
 
 // The layer covers the light of the view, or of both eyes at once, in the pass of its blended surfaces that runs.
 void Renderer3D::State::laySplats(const View& view, SplatData3D::ColorSpace colorSpace, bool adds) {
-    splatDrawer->lay({.image = view.splatLayer.get(), .colorSpace = colorSpace, .compresses = view.compresses, .adds = adds, .format = view.format, .depthFormat = view.depthFormat, .samples = view.samples, .views = getViews(view)});
+    splatDrawer->lay(pipelineWaits, {.image = view.splatLayer.get(), .colorSpace = colorSpace, .compresses = view.compresses, .adds = adds, .format = view.format, .depthFormat = view.depthFormat, .samples = view.samples, .views = getViews(view)});
     ++stats.drawCalls;
     ++stats.pipelineChanges;
 }
@@ -9553,9 +9556,9 @@ void Renderer3D::State::drawShadows(View& view) {
     }
 
     shadowsHeld = view.leader + 1;
-    const std::size_t waited = stats.waitingDraws;
+    const std::size_t waited = pipelineWaits.getCount();
     drawCascades(leader);
-    cascadesWait = stats.waitingDraws > waited;
+    cascadesWait = pipelineWaits.getCount() > waited;
 }
 
 void Renderer3D::State::drawCascades(const View& leader) {
@@ -9694,13 +9697,13 @@ bool Renderer3D::State::keepsDepth(const graphics::RenderTarget& target) noexcep
 
 // Whether every caster of the tile at the index drew since the count of the waiting draws was `before`. The casters that wait in a tile that only a preparation reads hold that preparation alone, so their count leaves the frame.
 bool Renderer3D::State::keepsTile(std::size_t index, std::size_t before) {
-    if (stats.waitingDraws == before) {
+    if (pipelineWaits.getCount() == before) {
         return true;
     }
 
     if (views[localViews[index]].prepares) {
         preparedShadowsWait = true;
-        stats.waitingDraws = before;
+        pipelineWaits.restore(before);
     }
 
     return false;
@@ -9713,7 +9716,7 @@ void Renderer3D::State::drawLocalShadows() {
     }
 
     localDrawn = true;
-    const std::size_t waited = stats.waitingDraws;
+    const std::size_t waited = pipelineWaits.getCount();
     const std::span<const ShadowCache3D::Entry> entries = shadowCache.getEntries();
     const bool depths = std::ranges::any_of(entries, [](const ShadowCache3D::Entry& entry) { return entry.isDirty() && !isMoments(entry.tile.filter); });
     if (depths) {
@@ -9726,7 +9729,7 @@ void Renderer3D::State::drawLocalShadows() {
                 continue;
             }
 
-            const std::size_t before = stats.waitingDraws;
+            const std::size_t before = pipelineWaits.getCount();
             clearTile(entry.tile.pixels);
             drawCasters(entry.tile, localCasters[index], views[localViews[index]], buffers[entry.buffer].shadowStream, false);
             localComplete[index] = keepsTile(index, before) ? 1U : 0U;
@@ -9739,7 +9742,7 @@ void Renderer3D::State::drawLocalShadows() {
     for (std::size_t index = 0; index < entries.size(); ++index) {
         const ShadowCache3D::Entry& entry = entries[index];
         if (entry.isDirty() && isMoments(entry.tile.filter)) {
-            const std::size_t before = stats.waitingDraws;
+            const std::size_t before = pipelineWaits.getCount();
             drawMoments(entry.tile, localCasters[index], views[localViews[index]], buffers[entry.buffer].shadowStream);
             drawMomentsTransmittance(entry.tile, localTransparent[index], views[localViews[index]], buffers[entry.buffer].shadowStream);
             localComplete[index] = keepsTile(index, before) ? 1U : 0U;
@@ -9755,7 +9758,7 @@ void Renderer3D::State::drawLocalShadows() {
         for (std::size_t index = 0; index < entries.size(); ++index) {
             const ShadowCache3D::Entry& entry = entries[index];
             if (entry.isDirty() && !isMoments(entry.tile.filter) && !entry.tile.transparent.empty()) {
-                const std::size_t before = stats.waitingDraws;
+                const std::size_t before = pipelineWaits.getCount();
                 drawTransmittance(entry.tile, localTransparent[index], views[localViews[index]], buffers[entry.buffer].shadowStream);
                 localComplete[index] = keepsTile(index, before) && localComplete[index] != 0 ? 1U : 0U;
             }
@@ -9771,7 +9774,7 @@ void Renderer3D::State::drawLocalShadows() {
         }
     }
 
-    localShadowsWait = stats.waitingDraws > waited;
+    localShadowsWait = pipelineWaits.getCount() > waited;
 }
 
 // A tile of the atlas clears to the farthest depth through one triangle over it that writes that depth everywhere, since its pass keeps the other tiles.
@@ -9779,7 +9782,12 @@ void Renderer3D::State::clearTile(const math::Rect2D& pixels) {
     gpu::Device& gpu = device.getGpu();
     gpu.applyViewport(pixels);
     gpu.applyScissor(pixels);
-    gpu.applyPipeline(getTilesPipeline(false));
+    const gpu::Device::Pipeline pipeline = getTilesPipeline(false);
+    if (waitsForPipeline(pipeline)) {
+        return;
+    }
+
+    gpu.applyPipeline(pipeline);
     gpu.applyBindings({});
     const ClearBlock block{.depth = {math::Mat4::getDepthEnds(depth.depthRange, depth.reversedDepth).second, 0.0F, 0.0F, 0.0F}};
     gpu.applyUniforms(kTilesBlock, std::as_bytes(std::span(&block, 1)));
@@ -9813,7 +9821,12 @@ void Renderer3D::State::drawTransmittance(const ShadowPlanner3D::Tile& tile, std
     const math::Rect2D pixels = planner.getLayerPixels(tile.pixels);
     gpu.applyViewport(pixels);
     gpu.applyScissor(pixels);
-    gpu.applyPipeline(getWhitePipeline());
+    const gpu::Device::Pipeline pipeline = getWhitePipeline();
+    if (waitsForPipeline(pipeline)) {
+        return;
+    }
+
+    gpu.applyPipeline(pipeline);
     gpu.applyBindings({});
     const ClearBlock block{.depth = {math::Mat4::getDepthEnds(depth.depthRange, depth.reversedDepth).second, 0.0F, 0.0F, 0.0F}};
     gpu.applyUniforms(kTilesBlock, std::as_bytes(std::span(&block, 1)));
@@ -9924,7 +9937,9 @@ void Renderer3D::State::prepareCasters(const View& view) {
     if (!cullingPrograms.empty()) {
         const bool planes = isCullingReady(InstanceCulling3D::Test::Planes);
         const bool occluders = !hides || isCullingReady(InstanceCulling3D::Test::Occluders);
-        stats.waitingDraws += planes && occluders ? 0U : 1U;
+        if (!planes || !occluders) {
+            pipelineWaits.add();
+        }
     }
 
     const RenderWorld3D::Instances instances = view.world->getInstances();
@@ -10084,7 +10099,13 @@ void Renderer3D::State::blurMoments(gpu::Device::Image source, gpu::Device::Imag
     ++stats.passes;
     gpu.applyViewport(pixels);
     gpu.applyScissor(pixels);
-    gpu.applyPipeline(getTilesPipeline(true));
+    const gpu::Device::Pipeline pipeline = getTilesPipeline(true);
+    if (waitsForPipeline(pipeline)) {
+        composer.endPass();
+        return;
+    }
+
+    gpu.applyPipeline(pipeline);
 
     gpu::Device::Bindings bindings;
     bindings.textures[0] = source;
@@ -10118,31 +10139,31 @@ Renderer3D::State::MomentsScratch& Renderer3D::State::getMomentsScratch(int size
 // The clear of a tile writes the farthest depth through a depth test that always passes, and the blur writes the half floats of the moments.
 gpu::Device::Pipeline Renderer3D::State::getTilesPipeline(bool blur) {
     const std::uint64_t key = blur ? 1U : 0U;
-    if (const gpu::Device::Pipeline found = tilesShader->findPipeline(key); found.isValid()) {
+    if (const gpu::Device::Pipeline found = tilesShader->findPipeline(key); pipelineWaits.serves(found)) {
         return found;
     }
 
     if (blur) {
         const gpu::Device::ColorTarget color{.format = kMomentsFormat};
         const graphics::Shader::Program& program = tilesShader->getProgram(device, "shadowtiles3d_blur");
-        return tilesShader->keepPipeline(key, device.makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .label = "haylen-moments3d-blur"}));
+        return tilesShader->keepPipeline(key, device.makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .compileQueue = pipelineWaits.getQueue(), .label = "haylen-moments3d-blur"}));
     }
 
     const gpu::Device::DepthStencil depthStencil{.format = *deviceSupport.getShadowFormat(), .depthCompare = gpu::Device::CompareFunction::Always, .depthWrite = true};
     const graphics::Shader::Program& program = tilesShader->getProgram(device, "shadowtiles3d_clear");
-    return tilesShader->keepPipeline(key, device.makePipeline({.program = program.program.get(), .depthStencil = depthStencil, .label = "haylen-shadows3d-clear"}));
+    return tilesShader->keepPipeline(key, device.makePipeline({.program = program.program.get(), .depthStencil = depthStencil, .compileQueue = pipelineWaits.getQueue(), .label = "haylen-shadows3d-clear"}));
 }
 
 // The clear of a part of the transmittance map writes white with the farthest depth, which the triangle of the clear of a tile of depths carries to its fragments.
 gpu::Device::Pipeline Renderer3D::State::getWhitePipeline() {
     constexpr std::uint64_t kKey = 2U;
-    if (const gpu::Device::Pipeline found = tilesShader->findPipeline(kKey); found.isValid()) {
+    if (const gpu::Device::Pipeline found = tilesShader->findPipeline(kKey); pipelineWaits.serves(found)) {
         return found;
     }
 
     const gpu::Device::ColorTarget color{.format = kTransmittanceFormat};
     const graphics::Shader::Program& program = tilesShader->getProgram(device, "shadowtiles3d_white");
-    return tilesShader->keepPipeline(kKey, device.makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .label = "haylen-transmittance3d-clear"}));
+    return tilesShader->keepPipeline(kKey, device.makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .compileQueue = pipelineWaits.getQueue(), .label = "haylen-transmittance3d-clear"}));
 }
 
 // A caster draws a hashed surface against its noise and a masked one against its cutoff, and a transparent caster lets through the share of the light that the alpha of a blended surface leaves uncovered.
@@ -10514,7 +10535,10 @@ void Renderer3D::State::drawMaskSurface(const View& view, const MaskView& mask, 
     const bool lines = ink.layers == MaskLayers::Edges;
     const MeshEdges3D::Edges edges = lines ? meshEdges.find(mesh, frame) : MeshEdges3D::Edges{};
     if (lines && edges.indices == nullptr) {
-        stats.waitingDraws += edges.waits ? 1U : 0U;
+        if (edges.waits) {
+            pipelineWaits.add();
+        }
+
         return;
     }
 
@@ -10813,7 +10837,7 @@ void Renderer3D::State::drawDebugView(View& view) {
         bindings.samplers[kLightSamplerSlot] = nearest;
     }
 
-    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *debugViewShader, "inspect3d", view.format, gpu::Device::ColorMask::All);
+    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(composer, *debugViewShader, "inspect3d", view.format, gpu::Device::ColorMask::All);
     const gpu::Device::ColorAttachment color{.image = view.target.getColorAttachment(0), .load = gpu::Device::Load::DontCare};
     ScreenPass3D::draw(device, composer, color, view.width, view.height, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-debug3d-pass");
     ++stats.passes;
@@ -11036,7 +11060,7 @@ gpu::Device::Image Renderer3D::State::mixPostMask(const View& view, std::size_t 
     bindings.textures[2] = pass.mask.getImage();
     bindings.samplers[2] = device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
     const int layers = getViews(view);
-    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *maskShader, "mask3d", {}, shape.format, gpu::Device::ColorMask::All, layers);
+    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(composer, *maskShader, "mask3d", {}, shape.format, gpu::Device::ColorMask::All, layers);
     const gpu::Device::ColorAttachment color{.image = target, .load = gpu::Device::Load::DontCare};
     ScreenPass3D::draw(device, composer, color, shape.width, shape.height, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-post3d-mix-pass", layers);
     return target;
@@ -11332,8 +11356,12 @@ void Renderer3D::State::drawShadowVolumes(const View& view, const lighting3d::Li
             const math::Mat4 model = batch.batched ? instances.transforms[place] * batch.copies.transforms[copy] : instances.transforms[place];
 
             // A mirrored volume turns its faces the other way around, and the pipeline of the other side takes the blocks and the bindings again.
-            const gpu::Device::Pipeline pipeline = view.screenStencil.getVolumePipeline(device, *screenShadowsShader, view.logarithmicDepth, depth.reversedDepth, model.getLinear().getDeterminant() < 0.0F);
+            const gpu::Device::Pipeline pipeline = view.screenStencil.getVolumePipeline(device, pipelineWaits, *screenShadowsShader, view.logarithmicDepth, depth.reversedDepth, model.getLinear().getDeterminant() < 0.0F);
             if (pipeline != applied) {
+                if (waitsForPipeline(pipeline)) {
+                    continue;
+                }
+
                 gpu.applyPipeline(pipeline);
                 applied = pipeline;
                 bound = false;
@@ -11473,7 +11501,7 @@ void Renderer3D::State::keepLight(const View& view) {
     const LuminanceBlock settings{.settings = {1.0F / view.exposure, view.compresses ? 1.0F : 0.0F, 0.0F, 0.0F}};
     const gpu::Device::ColorAttachment color{.image = view.previousLight.get(), .load = gpu::Device::Load::DontCare};
     const int passViews = getViews(view);
-    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *historyShader, "history3d", {}, ViewEffect3D::kLightFormat, gpu::Device::ColorMask::All, passViews);
+    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(composer, *historyShader, "history3d", {}, ViewEffect3D::kLightFormat, gpu::Device::ColorMask::All, passViews);
     ScreenPass3D::draw(device, composer, color, view.width, view.height, pipeline, bindings, std::as_bytes(std::span(&settings, 1)), "haylen-history3d-pass", passViews);
     ++stats.passes;
     ++stats.drawCalls;
@@ -12336,7 +12364,7 @@ void Renderer3D::State::copyLight(const View& view) {
     gpu::Device::Bindings bindings;
     bindings.textures[0] = view.eyeLayer == 0 ? view.stereoColor.get() : view.target.getTexture().getResource()->getImage();
     bindings.samplers[0] = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
-    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *scaleShader, "scale3d", {}, view.format, gpu::Device::ColorMask::All, passViews);
+    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(composer, *scaleShader, "scale3d", {}, view.format, gpu::Device::ColorMask::All, passViews);
     const gpu::Device::ColorAttachment color{.image = view.lightCopy.get(), .load = gpu::Device::Load::DontCare};
     ScreenPass3D::draw(device, composer, color, view.width, view.height, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-copy3d-pass", passViews);
     ++stats.passes;
@@ -12352,7 +12380,7 @@ void Renderer3D::State::layWeighted(const View& view) {
     const bool stereo = view.eyeLayer == 0;
     const std::uint64_t key = static_cast<std::uint64_t>(view.format) | (static_cast<std::uint64_t>(view.samples) << 8U) | (adds ? 1ULL << 16U : 0U) | (stereo ? 1ULL << 17U : 0U) | (view.stencilDepth ? 1ULL << 18U : 0U);
     gpu::Device::Pipeline pipeline = weightedShader->findPipeline(key);
-    if (!pipeline.isValid()) {
+    if (!pipelineWaits.serves(pipeline)) {
         using Factor = gpu::Device::BlendFactor;
         const gpu::Device::ColorTarget color{.format = view.format, .blend = {.enabled = true, .sourceColor = Factor::One, .destinationColor = Factor::OneMinusSourceAlpha, .sourceAlpha = Factor::One, .destinationAlpha = Factor::OneMinusSourceAlpha}};
         const std::array<gpu::Device::ColorTarget, 2> colors{color, color};
@@ -12369,7 +12397,11 @@ void Renderer3D::State::layWeighted(const View& view) {
 
         const std::optional<std::string> name = weightedShader->findVariant("weighted3d", std::span(features).first(count));
         const graphics::Shader::Program& program = weightedShader->getProgram(device, name.value(), getViews(view));
-        pipeline = weightedShader->keepPipeline(key, device.makePipeline({.program = program.program.get(), .colors = std::span(colors.data(), adds ? 2 : 1), .depthStencil = depthStencil, .sampleCount = view.samples, .label = "haylen-weighted3d"}));
+        pipeline = weightedShader->keepPipeline(key, device.makePipeline({.program = program.program.get(), .colors = std::span(colors.data(), adds ? 2 : 1), .depthStencil = depthStencil, .sampleCount = view.samples, .compileQueue = pipelineWaits.getQueue(), .label = "haylen-weighted3d"}));
+    }
+
+    if (waitsForPipeline(pipeline)) {
+        return;
     }
 
     gpu.applyPipeline(pipeline);
@@ -13034,7 +13066,12 @@ void Renderer3D::State::drawSky(View& view) {
 void Renderer3D::State::drawBackgroundFog(const View& view) {
     loadSkyShader();
     gpu::Device& gpu = device.getGpu();
-    gpu.applyPipeline(getSkyPipeline(view, SkyProgram::Fog));
+    const gpu::Device::Pipeline pipeline = getSkyPipeline(view, SkyProgram::Fog);
+    if (waitsForPipeline(pipeline)) {
+        return;
+    }
+
+    gpu.applyPipeline(pipeline);
     gpu::Device::Bindings bindings;
     bindLights(bindings, view, view.lightsBuffer);
     gpu.applyBindings(bindings);
@@ -13070,7 +13107,7 @@ void Renderer3D::State::drawBackground(View& view) {
         if (view.environment) {
             drawEnvironmentBackground(view);
         } else if (view.awaitsSky) {
-            ++stats.waitingDraws;
+            pipelineWaits.add();
         }
         return;
     }
@@ -13086,7 +13123,12 @@ void Renderer3D::State::drawBackground(View& view) {
     const SkyDepthBlock far{.farDepth = {depth.reversedDepth ? 0.0F : 1.0F, 0.0F, 0.0F, 0.0F}};
 
     const bool stereo = view.eyeLayer == 0;
-    gpu.applyPipeline(getSkyPipeline(view, SkyProgram::Image));
+    const gpu::Device::Pipeline pipeline = getSkyPipeline(view, SkyProgram::Image);
+    if (waitsForPipeline(pipeline)) {
+        return;
+    }
+
+    gpu.applyPipeline(pipeline);
     gpu::Device::Bindings bindings;
     bindTexture(bindings, 0, background.image);
     if (!stereo) {
@@ -13122,7 +13164,12 @@ void Renderer3D::State::drawBackgroundDepth(const View& view) {
     const bool stereo = view.eyeLayer == 0;
     const BackgroundDepthBlock block = getBackgroundDepthBlock(view);
 
-    gpu.applyPipeline(getBackgroundDepthPipeline(view, showsImage));
+    const gpu::Device::Pipeline pipeline = getBackgroundDepthPipeline(view, showsImage);
+    if (waitsForPipeline(pipeline)) {
+        return;
+    }
+
+    gpu.applyPipeline(pipeline);
     gpu::Device::Bindings bindings;
     bindTexture(bindings, 0, background.image);
     bindTexture(bindings, 1, background.depth);
@@ -13206,7 +13253,12 @@ void Renderer3D::State::drawPanoramaBackground(const View& view) {
     const Camera3D::Background& background = view.camera.background;
     const SkyBlock image = getSkyBlock(view, background.transform);
     const bool stereo = view.eyeLayer == 0;
-    gpu.applyPipeline(getSkyPipeline(view, SkyProgram::Panorama));
+    const gpu::Device::Pipeline pipeline = getSkyPipeline(view, SkyProgram::Panorama);
+    if (waitsForPipeline(pipeline)) {
+        return;
+    }
+
+    gpu.applyPipeline(pipeline);
     gpu::Device::Bindings bindings;
     bindTexture(bindings, 0, background.image);
     if (!stereo) {
@@ -13297,7 +13349,12 @@ void Renderer3D::State::drawEnvironmentBackground(View& view) {
     const bool holdsBodies = options.sky == lighting3d::Environment3D::Sky::Gradient || options.sky == lighting3d::Environment3D::Sky::Atmosphere;
     const bool stereo = view.eyeLayer == 0;
     const bool cloudy = showsClouds(view);
-    gpu.applyPipeline(getSkyPipeline(view, cloudy ? SkyProgram::CloudyBodies : holdsBodies ? SkyProgram::Bodies : background.ground ? SkyProgram::Ground : SkyProgram::Environment));
+    const gpu::Device::Pipeline pipeline = getSkyPipeline(view, cloudy ? SkyProgram::CloudyBodies : holdsBodies ? SkyProgram::Bodies : background.ground ? SkyProgram::Ground : SkyProgram::Environment);
+    if (waitsForPipeline(pipeline)) {
+        return;
+    }
+
+    gpu.applyPipeline(pipeline);
     gpu::Device::Bindings bindings;
     bindings.textures[0] = bake.cube;
     bindings.samplers[0] = linearSampler;
@@ -13364,7 +13421,7 @@ bool Renderer3D::State::drawSkyShader(View& view) {
     if (progress == gpu::Device::PipelineState::Compiling || awaitsMotion) {
         view.settling = true;
         if (!view.shownEnvironment || keepsPicture(view)) {
-            ++stats.waitingDraws;
+            pipelineWaits.add();
         }
         return false;
     }
@@ -13978,7 +14035,12 @@ void Renderer3D::State::drawSkyMotion(View& view) {
     gpu::Device& gpu = device.getGpu();
     const lighting3d::Environment3D::Ground* ground = findSkyGround(view);
     const bool cloudy = showsClouds(view);
-    gpu.applyPipeline(getSkyMotionPipeline(view, cloudy ? SkyMotionProgram::Clouds : ground != nullptr ? SkyMotionProgram::Ground : SkyMotionProgram::Far));
+    const gpu::Device::Pipeline pipeline = getSkyMotionPipeline(view, cloudy ? SkyMotionProgram::Clouds : ground != nullptr ? SkyMotionProgram::Ground : SkyMotionProgram::Far);
+    if (waitsForPipeline(pipeline)) {
+        return;
+    }
+
+    gpu.applyPipeline(pipeline);
     const std::array<float, 4> pixels{static_cast<float>(view.width), static_cast<float>(view.height), depth.reversedDepth ? 0.0F : 1.0F, 0.0F};
     if (ground != nullptr) {
         applyGroundMotion(view, pixels, *ground, first, second);
@@ -14088,7 +14150,7 @@ gpu::Device::Pipeline Renderer3D::State::getSkyMotionPipeline(const View& view, 
     const graphics::Shader& shader = shaders.get("skymotion3d");
     const bool stereo = view.eyeLayer == 0;
     const std::uint64_t key = static_cast<std::uint64_t>(view.depthFormat) | (stereo ? std::uint64_t{1} << 8U : 0U) | (static_cast<std::uint64_t>(program) << 9U);
-    if (const gpu::Device::Pipeline found = shader.findPipeline(key); found.isValid()) {
+    if (const gpu::Device::Pipeline found = shader.findPipeline(key); pipelineWaits.serves(found)) {
         return found;
     }
 
@@ -14096,7 +14158,7 @@ gpu::Device::Pipeline Renderer3D::State::getSkyMotionPipeline(const View& view, 
     const gpu::Device::DepthStencil depthStencil{.format = view.depthFormat, .depthCompare = depth.reversedDepth ? gpu::Device::CompareFunction::GreaterEqual : gpu::Device::CompareFunction::LessEqual, .depthWrite = false};
     const std::string_view name = kSkyMotionPrograms[static_cast<std::size_t>(program) * 2 + (stereo ? 1 : 0)];
     const graphics::Shader::Program& made = shader.getProgram(device, name, stereo ? gpu::Device::kMultiviewViews : 1);
-    return shader.keepPipeline(key, device.makePipeline({.program = made.program.get(), .colors = std::span(colors), .depthStencil = depthStencil, .label = "haylen-skymotion3d"}));
+    return shader.keepPipeline(key, device.makePipeline({.program = made.program.get(), .colors = std::span(colors), .depthStencil = depthStencil, .compileQueue = pipelineWaits.getQueue(), .label = "haylen-skymotion3d"}));
 }
 
 // The sky of a pass of two views takes the matrix of each eye in its vertex stage, the first eye from its view and the second from the view of the other eye.
@@ -14111,7 +14173,7 @@ Renderer3D::State::SkyStereoDepthBlock Renderer3D::State::makeSkyStereoBlock(con
 gpu::Device::Pipeline Renderer3D::State::getSkyPipeline(const View& view, SkyProgram program) {
     const bool stereo = view.eyeLayer == 0;
     const std::uint64_t key = static_cast<std::uint64_t>(view.samples) | (static_cast<std::uint64_t>(view.format) << 8U) | (view.stencilDepth ? std::uint64_t{1} << 16U : 0U) | (stereo ? std::uint64_t{1} << 17U : 0U) | (static_cast<std::uint64_t>(program) << 20U);
-    if (const gpu::Device::Pipeline found = skyShader->findPipeline(key); found.isValid()) {
+    if (const gpu::Device::Pipeline found = skyShader->findPipeline(key); pipelineWaits.serves(found)) {
         return found;
     }
 
@@ -14121,7 +14183,7 @@ gpu::Device::Pipeline Renderer3D::State::getSkyPipeline(const View& view, SkyPro
     const gpu::Device::DepthStencil depthStencil{.format = view.depthFormat, .depthCompare = depth.reversedDepth ? gpu::Device::CompareFunction::GreaterEqual : gpu::Device::CompareFunction::LessEqual, .depthWrite = false};
     const std::string_view name = kSkyPrograms[static_cast<std::size_t>(program) * 2 + (stereo ? 1 : 0)];
     const graphics::Shader::Program& skyProgram = skyShader->getProgram(device, name, stereo ? gpu::Device::kMultiviewViews : 1);
-    graphics::GpuObject<gpu::Device::Pipeline> pipeline = device.makePipeline({.program = skyProgram.program.get(), .colors = std::span(&color, 1), .depthStencil = depthStencil, .sampleCount = view.samples, .label = "haylen-sky3d"});
+    graphics::GpuObject<gpu::Device::Pipeline> pipeline = device.makePipeline({.program = skyProgram.program.get(), .colors = std::span(&color, 1), .depthStencil = depthStencil, .sampleCount = view.samples, .compileQueue = pipelineWaits.getQueue(), .label = "haylen-sky3d"});
     return skyShader->keepPipeline(key, std::move(pipeline));
 }
 
@@ -14129,7 +14191,7 @@ gpu::Device::Pipeline Renderer3D::State::getSkyPipeline(const View& view, SkyPro
 gpu::Device::Pipeline Renderer3D::State::getBackgroundDepthPipeline(const View& view, bool showsImage) {
     const bool stereo = view.eyeLayer == 0;
     const std::uint64_t key = static_cast<std::uint64_t>(view.samples) | (static_cast<std::uint64_t>(view.format) << 8U) | (view.stencilDepth ? std::uint64_t{1} << 16U : 0U) | (std::uint64_t{1} << 19U) | (showsImage ? std::uint64_t{1} << 18U : 0U) | (stereo ? std::uint64_t{1} << 17U : 0U);
-    if (const gpu::Device::Pipeline found = skyShader->findPipeline(key); found.isValid()) {
+    if (const gpu::Device::Pipeline found = skyShader->findPipeline(key); pipelineWaits.serves(found)) {
         return found;
     }
 
@@ -14145,7 +14207,7 @@ gpu::Device::Pipeline Renderer3D::State::getBackgroundDepthPipeline(const View& 
 
     const gpu::Device::DepthStencil depthStencil{.format = view.depthFormat, .depthCompare = depth.reversedDepth ? gpu::Device::CompareFunction::GreaterEqual : gpu::Device::CompareFunction::LessEqual, .depthWrite = true};
     const graphics::Shader::Program& program = skyShader->getProgram(device, stereo ? "sky3d_depth_stereo" : "sky3d_depth", stereo ? gpu::Device::kMultiviewViews : 1);
-    graphics::GpuObject<gpu::Device::Pipeline> made = device.makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .depthStencil = depthStencil, .sampleCount = view.samples, .label = "haylen-sky3d-depth"});
+    graphics::GpuObject<gpu::Device::Pipeline> made = device.makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .depthStencil = depthStencil, .sampleCount = view.samples, .compileQueue = pipelineWaits.getQueue(), .label = "haylen-sky3d-depth"});
     return skyShader->keepPipeline(key, std::move(made));
 }
 
@@ -14195,6 +14257,8 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
         view.givenCamera.shiftOrigin(moved);
         parameters.forgetDrawn();
     }
+
+    view.shows = view.drawnFrame + 1 == frame && sight.capture == 0 && view.capture == 0;
 
     // The renderer counts its frames from 1, so a slot that never drew holds the frame 0 and starts its own count at 0.
     view.slotFrame = view.drawnFrame == 0 ? 0 : view.slotFrame + 1;
@@ -14401,7 +14465,14 @@ bool Renderer3D::State::canAdapt(const Camera3D& camera) const {
 }
 
 // The light of the view goes into the logarithms of its luminance, which shrink to their average in one texel, and the exposure of the frame before moves toward the one that takes that average to middle gray, by the speeds of the camera over the time of the frame.
-void Renderer3D::State::adaptExposure(View& view) {
+void Renderer3D::State::adaptExposure(View& view, bool waits) {
+    // An exposure measures only a whole picture, and each of its passes reads the one before it.
+    const std::array<gpu::Device::Pipeline, 3> steps{getExposurePipeline("exposure3d_luminance", getViews(view) > 1), getExposurePipeline("exposure3d_reduce", false), getExposurePipeline("exposure3d_adapt", false)};
+    const auto compiling = std::ranges::count_if(steps, [this](gpu::Device::Pipeline step) { return waitsForPipeline(step); });
+    if (compiling > 0 || waits) {
+        return;
+    }
+
     const Camera3D::AutoExposure& settings = *view.camera.autoExposure;
     const bool fresh = !view.adapted[0].isValid();
     if (fresh) {
@@ -14466,7 +14537,7 @@ void Renderer3D::State::drawExposurePass(const graphics::RenderTarget& target, s
 // The three programs of the exposure keep one pipeline each, which draws into one channel of half floats, and the measure of a view of two eyes one more, whose variant `layer` measures the light of both eyes, so both take one exposure.
 gpu::Device::Pipeline Renderer3D::State::getExposurePipeline(std::string_view program, bool layers) {
     const std::uint64_t key = (program == "exposure3d_luminance" ? 0U : program == "exposure3d_reduce" ? 1U : 2U) | (layers ? 4U : 0U);
-    if (const gpu::Device::Pipeline found = exposureShader->findPipeline(key); found.isValid()) {
+    if (const gpu::Device::Pipeline found = exposureShader->findPipeline(key); pipelineWaits.serves(found)) {
         return found;
     }
 
@@ -14474,7 +14545,7 @@ gpu::Device::Pipeline Renderer3D::State::getExposurePipeline(std::string_view pr
     const std::string name = exposureShader->findVariant(program, layers ? std::span<const std::string_view>(kLayer) : std::span<const std::string_view>()).value();
     const gpu::Device::ColorTarget color{.format = gpu::Device::PixelFormat::R16Float};
     const graphics::Shader::Program& made = exposureShader->getProgram(device, name);
-    graphics::GpuObject<gpu::Device::Pipeline> pipeline = device.makePipeline({.program = made.program.get(), .colors = std::span(&color, 1), .label = "haylen-exposure3d"});
+    graphics::GpuObject<gpu::Device::Pipeline> pipeline = device.makePipeline({.program = made.program.get(), .colors = std::span(&color, 1), .compileQueue = pipelineWaits.getQueue(), .label = "haylen-exposure3d"});
     return exposureShader->keepPipeline(key, std::move(pipeline));
 }
 
@@ -14488,7 +14559,13 @@ void Renderer3D::State::resolveView(const View& view, std::size_t index) {
     const math::Rect2D pixels{0.0F, 0.0F, static_cast<float>(view.width), static_cast<float>(view.height)};
     gpu.applyViewport(pixels);
     gpu.applyScissor(pixels);
-    gpu.applyPipeline(getResolvePipeline(view.format));
+    const gpu::Device::Pipeline pipeline = getResolvePipeline(view.format);
+    if (waitsForPipeline(pipeline)) {
+        composer.endPass();
+        return;
+    }
+
+    gpu.applyPipeline(pipeline);
 
     gpu::Device::Bindings bindings;
     bindings.textures[0] = view.target.getColorAttachment(index);
@@ -14523,13 +14600,13 @@ gpu::Device::Image Renderer3D::State::getAdded(const View& view) {
 
 gpu::Device::Pipeline Renderer3D::State::getResolvePipeline(gpu::Device::PixelFormat format) {
     const auto key = static_cast<std::uint64_t>(format);
-    if (const gpu::Device::Pipeline found = resolveShader->findPipeline(key); found.isValid()) {
+    if (const gpu::Device::Pipeline found = resolveShader->findPipeline(key); pipelineWaits.serves(found)) {
         return found;
     }
 
     const gpu::Device::ColorTarget color{.format = format};
     const graphics::Shader::Program& program = resolveShader->getProgram(device, "resolve3d");
-    graphics::GpuObject<gpu::Device::Pipeline> made = device.makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .label = "haylen-resolve3d"});
+    graphics::GpuObject<gpu::Device::Pipeline> made = device.makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .compileQueue = pipelineWaits.getQueue(), .label = "haylen-resolve3d"});
     return resolveShader->keepPipeline(key, std::move(made));
 }
 
@@ -14617,20 +14694,32 @@ gpu::Device::ColorTarget Renderer3D::State::makeDestinationTarget(const graphics
 
 // The pipelines of the output live with the shader of each tone mapping, one for each variant, kind of destination, format, sample count, blend and the channels that a view writes. The swapchain of an opaque window keeps an alpha of 1.
 gpu::Device::Pipeline Renderer3D::State::getOutputPipeline(const graphics::FramePass& pass, bool over, const graphics::Shader& tone, unsigned variant, gpu::Device::ColorMask channels) {
-    return getOutputPipeline(makeDestinationTarget(pass, over, channels), pass.samples, pass.kind == graphics::FramePass::Kind::Swapchain, tone, variant);
+    return getOutputPipeline(makeDestinationTarget(pass, over, channels), pass.samples, pass.kind == graphics::FramePass::Kind::Swapchain, tone, variant, nullptr);
 }
 
-gpu::Device::Pipeline Renderer3D::State::getOutputPipeline(const gpu::Device::ColorTarget& color, int samples, bool swapchain, const graphics::Shader& tone, unsigned variant) {
+gpu::Device::Pipeline Renderer3D::State::getOutputPipeline(const gpu::Device::ColorTarget& color, int samples, bool swapchain, const graphics::Shader& tone, unsigned variant, core::SerialQueue* queue) {
     const std::uint64_t key = (swapchain ? 1U : 0U) | (color.blend.enabled ? 4U : 0U) | (static_cast<std::uint64_t>(color.format) << 8U) | (static_cast<std::uint64_t>(samples) << 16U) | (static_cast<std::uint64_t>(color.writeMask) << 32U) | (static_cast<std::uint64_t>(variant) << 40U);
-    if (const gpu::Device::Pipeline found = tone.findPipeline(key); found.isValid()) {
+    if (const gpu::Device::Pipeline found = tone.findPipeline(key); found.isValid() && (queue != nullptr || device.getGpu().getPipelineState(found) == gpu::Device::PipelineState::Ready)) {
         return found;
     }
 
     std::array<std::string_view, kOutputFeatures.size()> storage{};
     const std::optional<std::string> name = tone.findVariant(tone.getSourcePrograms().front(), getOutputFeatures(variant, storage));
     const graphics::Shader::Program& program = tone.getProgram(device, name.value());
-    graphics::GpuObject<gpu::Device::Pipeline> made = device.makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .sampleCount = samples, .swapchain = swapchain, .label = "haylen-output3d"});
+    graphics::GpuObject<gpu::Device::Pipeline> made = device.makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .sampleCount = samples, .swapchain = swapchain, .compileQueue = queue, .label = "haylen-output3d"});
     return tone.keepPipeline(key, std::move(made));
+}
+
+// The pass that lands a view in the swapchain takes no pipeline of a queue, so its program starts while the view still waits for its other pipelines, and the frame that shows the view has less left to compile.
+void Renderer3D::State::prepareOutput(const View& view) {
+    if (view.displays) {
+        return;
+    }
+
+    std::array<std::string_view, kOutputFeatures.size()> storage{};
+    const graphics::Shader& tone = view.tone->value;
+    const std::optional<std::string> name = tone.findVariant(tone.getSourcePrograms().front(), getOutputFeatures(getOutputVariant(view), storage));
+    static_cast<void>(tone.getProgram(device, name.value()));
 }
 
 // The features of a variant of a tone mapping, which its bits pick from `kOutputFeatures` in their order.
@@ -15720,7 +15809,7 @@ void Renderer3D::State::addPicked(View& view, PickJob& job, std::span<const Draw
 // A pick whose pipelines still compile draws again in the next frame and keeps its waits from the views of the app. The surfaces of the overlays draw in a pass of their own over the others, with a depth of their own, and the read of the texels answers in a later frame.
 void Renderer3D::State::renderPick(View& view) {
     PickJob& job = *std::ranges::find(picks, view.capture, &PickJob::number);
-    const std::size_t waited = stats.waitingDraws;
+    const std::size_t waited = pipelineWaits.getCount();
     try {
         for (const Draw& draw : view.pickDraws) {
             static_cast<void>(waitsForPipeline(getMaskPipeline(view, draw, {.texel = MaskInk::Texel::Number}, 1)));
@@ -15730,8 +15819,8 @@ void Renderer3D::State::renderPick(View& view) {
         job.step = PickStep::Ended;
     }
 
-    const bool waits = stats.waitingDraws > waited;
-    stats.waitingDraws = waited;
+    const bool waits = pipelineWaits.getCount() > waited;
+    pipelineWaits.restore(waited);
     if (waits || job.step == PickStep::Ended) {
         return;
     }
@@ -15899,7 +15988,7 @@ bool Renderer3D::isReadingShaders() const noexcept {
 }
 
 bool Renderer3D::isCompilingPipelines() const noexcept {
-    return state->stats.waitingDraws > 0;
+    return state->pipelineWaits.getCount() > 0;
 }
 
 bool Renderer3D::isBakingEnvironments() const noexcept {
@@ -16961,12 +17050,15 @@ void Renderer3D::addCompositePasses(graphics::FrameComposer&, std::size_t entry,
 void Renderer3D::renderView(graphics::FrameComposer& composer, std::size_t entry) {
     State::View& view = state->views[entry];
     if (view.picks) {
+        state->pipelineWaits.setPatient(true);
         composer.pushDebugGroup("haylen-pick3d");
         state->renderPick(view);
         composer.popDebugGroup();
         return;
     }
 
+    // What the views share, such as the skies and the probes, keeps no picture that could stand in for one that waits, so its passes compile inside the frame.
+    state->pipelineWaits.setPatient(false);
     composer.pushDebugGroup("haylen-environments3d");
     state->lightLayers.render();
     state->environments.bake(state->frame);
@@ -16979,6 +17071,7 @@ void Renderer3D::renderView(graphics::FrameComposer& composer, std::size_t entry
     state->decalAtlas.render(state->frame);
     composer.popDebugGroup();
     state->preskinCasters();
+    state->pipelineWaits.setPatient(!view.shows);
     if (view.prepares) {
         state->renderPreparation(view);
     } else if (view.probeFace || view.skyFace) {
@@ -16996,20 +17089,20 @@ void Renderer3D::State::renderPreparation(View& view) {
     drawLocalShadows();
     composer.popDebugGroup();
 
-    const std::size_t waited = stats.waitingDraws;
+    const std::size_t waited = pipelineWaits.getCount();
     prepareCasters(view);
     renderView(view);
-    view.waiting = view.waiting || stats.waitingDraws > waited || preparedShadowsWait || view.awaitsSky;
-    stats.waitingDraws = waited;
+    view.waiting = view.waiting || pipelineWaits.getCount() > waited || preparedShadowsWait || view.awaitsSky;
+    pipelineWaits.restore(waited);
 }
 
 // The surfaces that a face of a probe or of a captured sky waits for blank no view of the app, so their count leaves the frame with it, and the face draws again in the next one.
 void Renderer3D::State::renderFace(View& view) {
     composer.pushDebugGroup(view.skyFace ? "haylen-sky-face3d" : "haylen-probe-face3d");
     drawLocalShadows();
-    const std::size_t waited = stats.waitingDraws;
+    const std::size_t waited = pipelineWaits.getCount();
     renderView(view);
-    stats.waitingDraws = waited;
+    pipelineWaits.restore(waited);
     composer.popDebugGroup();
 }
 
@@ -17017,7 +17110,7 @@ void Renderer3D::State::renderFace(View& view) {
 void Renderer3D::State::renderImpostor(View& view) {
     static constexpr std::array<DebugView3D, ImpostorBakes3D::kValues> kValues{DebugView3D::BaseColor, DebugView3D::Metallic, DebugView3D::Occlusion};
     composer.pushDebugGroup("haylen-impostor3d");
-    const std::size_t waited = std::exchange(stats.waitingDraws, 0);
+    const std::size_t waited = pipelineWaits.getCount();
     cullCopies(view);
     drawSurfaces(view);
     for (std::size_t value = 0; value < kValues.size(); ++value) {
@@ -17026,19 +17119,19 @@ void Renderer3D::State::renderImpostor(View& view) {
     }
 
     view.debugView = kValues.front();
-    if (stats.waitingDraws == 0) {
+    if (pipelineWaits.getCount() == waited) {
         impostors.write(*view.impostor, {.depth = view.surfaceDepths[view.depthIndex].get(), .normals = view.surfaceNormals.get(), .reconstruction = makeReconstruction(view), .emptyDepth = depth.reversedDepth ? 0.0F : 1.0F});
     }
 
     view.drawnFrame = 0;
-    stats.waitingDraws = waited;
+    pipelineWaits.restore(waited);
     composer.popDebugGroup();
 }
 
 // A view waits for its own draws and for the shadows that it reads, whichever view draws them, and never for the draws of another view.
 bool Renderer3D::State::isWaiting(const View& view, std::size_t before) const noexcept {
     const bool shadowsWait = localShadowsWait || (cascadesWait && shadowsHeld == view.leader + 1);
-    return shadowsWait || stats.waitingDraws > before;
+    return shadowsWait || pipelineWaits.getCount() > before;
 }
 
 // The sky of a view is on its way while its shader compiles, and its ambient light until the GPU handed it back after the bake, also after a change of the sky, whose old light the views of the app show meanwhile.
@@ -17047,7 +17140,7 @@ bool Renderer3D::State::awaitsLight(const View& view) noexcept {
 }
 
 void Renderer3D::State::renderView(View& view) {
-    const std::size_t before = stats.waitingDraws;
+    const std::size_t before = pipelineWaits.getCount();
 
     // The second eye of a pair that the first eye drew in passes of two views shows the second layer of the light that the steps of the first left, and draws only the depth of its target.
     composer.pushDebugGroup("haylen-view3d");
@@ -17058,7 +17151,7 @@ void Renderer3D::State::renderView(View& view) {
         view.untoned = {};
         drawTargetDepth(view);
         composer.popDebugGroup();
-        view.waiting = first.waiting || stats.waitingDraws > before;
+        view.waiting = first.waiting || pipelineWaits.getCount() > before;
         return;
     }
 
@@ -17080,7 +17173,10 @@ void Renderer3D::State::renderView(View& view) {
         composer.popDebugGroup();
     }
 
-    stats.waitingDraws += view.awaitsFog ? 1U : 0U;
+    if (view.awaitsFog) {
+        pipelineWaits.add();
+    }
+
     composer.pushDebugGroup("haylen-gbuffer3d");
     drawSurfaces(view);
     if (view.anchorCamera != nullptr && !isWaiting(view, before)) {
@@ -17116,14 +17212,7 @@ void Renderer3D::State::renderView(View& view) {
 
     answerLevels(view);
 
-    // A view that skipped draws whose pipelines still compile shows nothing, keeps no light, exposure or depth of its target from the frame and starts its history over, so it shows no surface missing.
-    if (isWaiting(view, before)) {
-        view.waiting = true;
-        view.drawnFrame = 0;
-        composer.popDebugGroup();
-        return;
-    }
-
+    // The passes of the lens and the display run for a view that waits too, so all of its pipelines compile side by side.
     composer.pushDebugGroup("haylen-post3d");
     view.light = view.eyeLayer == 0 ? view.stereoColor.get() : view.target.getTexture().getResource()->getImage();
     view.additive = getAdded(view);
@@ -17132,7 +17221,7 @@ void Renderer3D::State::renderView(View& view) {
     antialias(view);
     keepLight(view);
     if (view.adapts && !view.lockedExposure.isValid()) {
-        adaptExposure(view);
+        adaptExposure(view, isWaiting(view, before));
     }
 
     runPostEffects(view, PostEffect3D::Stage::Lens);
@@ -17140,6 +17229,15 @@ void Renderer3D::State::renderView(View& view) {
     drawDisplay(view);
     keepColors(view);
     composer.popDebugGroup();
+
+    // A view that skipped draws whose pipelines still compile shows nothing, keeps no light, exposure or depth of its target from the frame and starts its history over, so it shows no surface and no effect missing.
+    if (isWaiting(view, before)) {
+        prepareOutput(view);
+        view.waiting = true;
+        view.drawnFrame = 0;
+        composer.popDebugGroup();
+        return;
+    }
 
     drawTargetDepth(view);
     composer.popDebugGroup();
@@ -17740,6 +17838,7 @@ void Renderer3D::State::postDebugLabels(const View& view) {
 void Renderer3D::endFrame() noexcept {
     State& current = *state;
     current.drawing = false;
+    current.stats.waitingDraws = current.pipelineWaits.getCount();
     current.sessions.endFrame(current.frame);
     current.endMotion();
     current.parameters.keepDrawn();

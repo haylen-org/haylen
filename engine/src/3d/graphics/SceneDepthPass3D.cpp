@@ -30,6 +30,13 @@ void SceneDepthPass3D::draw(const Request& request) {
         shader->prepare(device);
     }
 
+    static constexpr std::array<std::string_view, 1> kLayer{"layer"};
+    const std::span<const std::string_view> features = request.layered ? std::span<const std::string_view>(kLayer) : std::span<const std::string_view>{};
+    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(request.composer, *shader, "scenedepth3d", features, kFormat, gpu::Device::ColorMask::All, 1);
+    if (request.composer.getPipelineWaits().waitsFor(pipeline)) {
+        return;
+    }
+
     const int width = static_cast<int>(request.reconstruction.size[0]);
     const int height = static_cast<int>(request.reconstruction.size[1]);
     graphics::Texture image = request.target.getTexture();
@@ -37,9 +44,6 @@ void SceneDepthPass3D::draw(const Request& request) {
         image = device.createAttachment({.width = width, .height = height, .format = kFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-scenedepth3d"}, "3D depth of a scene", graphics::Texture::Filter::Nearest);
     }
 
-    static constexpr std::array<std::string_view, 1> kLayer{"layer"};
-    const std::span<const std::string_view> features = request.layered ? std::span<const std::string_view>(kLayer) : std::span<const std::string_view>{};
-    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *shader, "scenedepth3d", features, kFormat, gpu::Device::ColorMask::All, 1);
     gpu::Device::Bindings bindings;
     bindings.textures[0] = request.depth;
     bindings.samplers[0] = device.getSampler({.filter = graphics::Texture::Filter::Nearest});

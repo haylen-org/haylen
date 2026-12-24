@@ -13,7 +13,9 @@
 #include "3d/graphics/CameraEffect3D.hpp"
 #include "3d/graphics/ScreenPass3D.hpp"
 #include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/GpuObject.hpp"
+#include "haylen/graphics/PipelineWaits.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/math/Vec2.hpp"
 
@@ -164,7 +166,7 @@ void DepthOfField3D::State::blur(const Frame& frame, const Options& drawn, graph
     measuring.textures[1] = frame.depth;
     measuring.samplers[1] = nearest;
     const gpu::Device::ColorAttachment blurred{.image = kept.images[kBlurImage].get(), .load = gpu::Device::Load::DontCare};
-    ScreenPass3D::draw(device, frame.composer, blurred, halfWidth, halfHeight, ScreenPass3D::getPipeline(device, program, "dof3d_coc", {}, kFormat, gpu::Device::ColorMask::All, views), measuring, measured, "haylen-dof3d-blur-pass", views);
+    ScreenPass3D::draw(device, frame.composer, blurred, halfWidth, halfHeight, ScreenPass3D::getPipeline(frame.composer, program, "dof3d_coc", {}, kFormat, gpu::Device::ColorMask::All, views), measuring, measured, "haylen-dof3d-blur-pass", views);
 
     const GatherBlock gather{.settings = {1.0F / static_cast<float>(halfWidth), 1.0F / static_cast<float>(halfHeight), most, static_cast<float>(drawn.blades)}};
     const std::span<const std::byte> settings = std::as_bytes(std::span(&gather, 1));
@@ -175,7 +177,7 @@ void DepthOfField3D::State::blur(const Frame& frame, const Options& drawn, graph
         {.image = kept.images[kGatheredBackImage].get(), .load = gpu::Device::Load::DontCare},
         {.image = kept.images[kGatheredFrontImage].get(), .load = gpu::Device::Load::DontCare},
     }};
-    ScreenPass3D::draw(device, frame.composer, gathered, halfWidth, halfHeight, ScreenPass3D::getPipeline(device, program, "dof3d_gather", {}, kFormat, gpu::Device::ColorMask::All, views, ScreenPass3D::Layering::Replace, 2), gathering, settings, "haylen-dof3d-gather-pass", views);
+    ScreenPass3D::draw(device, frame.composer, gathered, halfWidth, halfHeight, ScreenPass3D::getPipeline(frame.composer, program, "dof3d_gather", {}, kFormat, gpu::Device::ColorMask::All, views, ScreenPass3D::Layering::Replace, 2), gathering, settings, "haylen-dof3d-gather-pass", views);
 
     // Nothing reads the blur once the gather took it, so its image takes the filled light behind the front.
     gpu::Device::Bindings filling;
@@ -187,7 +189,7 @@ void DepthOfField3D::State::blur(const Frame& frame, const Options& drawn, graph
         {.image = kept.images[kBlurImage].get(), .load = gpu::Device::Load::DontCare},
         {.image = kept.images[kFilledFrontImage].get(), .load = gpu::Device::Load::DontCare},
     }};
-    ScreenPass3D::draw(device, frame.composer, filled, halfWidth, halfHeight, ScreenPass3D::getPipeline(device, program, "dof3d_fill", {}, kFormat, gpu::Device::ColorMask::All, views, ScreenPass3D::Layering::Replace, 2), filling, settings, "haylen-dof3d-fill-pass", views);
+    ScreenPass3D::draw(device, frame.composer, filled, halfWidth, halfHeight, ScreenPass3D::getPipeline(frame.composer, program, "dof3d_fill", {}, kFormat, gpu::Device::ColorMask::All, views, ScreenPass3D::Layering::Replace, 2), filling, settings, "haylen-dof3d-fill-pass", views);
 
     gpu::Device::Bindings combining;
     combining.textures[0] = source;
@@ -199,7 +201,7 @@ void DepthOfField3D::State::blur(const Frame& frame, const Options& drawn, graph
     combining.textures[3] = kept.images[kFilledFrontImage].get();
     combining.samplers[3] = linear;
     const gpu::Device::ColorAttachment output{.image = target, .load = gpu::Device::Load::DontCare};
-    ScreenPass3D::draw(device, frame.composer, output, frame.width, frame.height, ScreenPass3D::getPipeline(device, program, "dof3d_combine", {}, frame.format, gpu::Device::ColorMask::All, views), combining, measured, "haylen-dof3d-combine-pass", views);
+    ScreenPass3D::draw(device, frame.composer, output, frame.width, frame.height, ScreenPass3D::getPipeline(frame.composer, program, "dof3d_combine", {}, frame.format, gpu::Device::ColorMask::All, views), combining, measured, "haylen-dof3d-combine-pass", views);
 }
 
 DepthOfField3D::DepthOfField3D(graphics::Device& device) : DepthOfField3D(device, Options{}) {}

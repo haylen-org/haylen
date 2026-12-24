@@ -19,6 +19,7 @@
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/GpuObject.hpp"
+#include "haylen/graphics/PipelineWaits.hpp"
 #include "haylen/graphics/Shader.hpp"
 
 namespace haylen::graphics3d {
@@ -207,11 +208,11 @@ PostEffect3D::Result LightShafts3D::render(const Frame& frame) {
     images.drawn = options;
     const gpu::Device::Sampler nearest = current.device.getSampler({.filter = graphics::Texture::Filter::Nearest});
     const gpu::Device::Sampler linear = current.device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
-    const gpu::Device::Pipeline masking = ScreenPass3D::getPipeline(current.device, *current.shader, State::kPrograms[0], {}, State::kShaftFormat, gpu::Device::ColorMask::All, views);
-    const gpu::Device::Pipeline spreading = ScreenPass3D::getPipeline(current.device, *current.shader, State::kPrograms[1], {}, State::kShaftFormat, gpu::Device::ColorMask::All, views);
+    const gpu::Device::Pipeline masking = ScreenPass3D::getPipeline(frame.composer, *current.shader, State::kPrograms[0], {}, State::kShaftFormat, gpu::Device::ColorMask::All, views);
+    const gpu::Device::Pipeline spreading = ScreenPass3D::getPipeline(frame.composer, *current.shader, State::kPrograms[1], {}, State::kShaftFormat, gpu::Device::ColorMask::All, views);
 
     // The last pass of the spread of each light adds its shafts to the sum of the shafts of the lights before it.
-    const gpu::Device::Pipeline summing = ScreenPass3D::getPipeline(current.device, *current.shader, State::kPrograms[1], {}, State::kShaftFormat, gpu::Device::ColorMask::All, views, ScreenPass3D::Layering::Add);
+    const gpu::Device::Pipeline summing = ScreenPass3D::getPipeline(frame.composer, *current.shader, State::kPrograms[1], {}, State::kShaftFormat, gpu::Device::ColorMask::All, views, ScreenPass3D::Layering::Add);
     const std::array<float, 4> area{1.0F / static_cast<float>(images.width), 1.0F / static_cast<float>(images.height), 0.0F, 0.0F};
     const std::array<float, 4> glow{options.radius * static_cast<float>(frame.tile.height) / static_cast<float>(frame.height), static_cast<float>(frame.width) / static_cast<float>(frame.height), frame.farDepth, 0.0F};
     bool summed = false;
@@ -292,7 +293,7 @@ PostEffect3D::Result LightShafts3D::render(const Frame& frame) {
     combine.samplers[State::kSourceSlot] = nearest;
     combine.textures[State::kShaftsSlot] = images.images[State::kSumImage].get();
     combine.samplers[State::kShaftsSlot] = linear;
-    const gpu::Device::Pipeline combining = ScreenPass3D::getPipeline(current.device, *current.shader, State::kPrograms[2], {}, frame.format, gpu::Device::ColorMask::All, views);
+    const gpu::Device::Pipeline combining = ScreenPass3D::getPipeline(frame.composer, *current.shader, State::kPrograms[2], {}, frame.format, gpu::Device::ColorMask::All, views);
     const gpu::Device::ColorAttachment output{.image = frame.output, .load = gpu::Device::Load::DontCare};
     ScreenPass3D::draw(current.device, frame.composer, output, frame.width, frame.height, combining, combine, std::as_bytes(std::span(&settings, 1)), "haylen-shafts3d-combine-pass", views);
     if (!frame.additive.isValid()) {

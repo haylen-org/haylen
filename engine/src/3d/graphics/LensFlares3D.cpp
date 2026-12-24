@@ -20,6 +20,7 @@
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/GpuObject.hpp"
+#include "haylen/graphics/PipelineWaits.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/TextureResource.hpp"
 #include "haylen/math/Rect2D.hpp"
@@ -221,7 +222,13 @@ void LensFlares3D::State::measureSeen(const Frame& frame, const Seen& target, fl
     const auto views = static_cast<int>(frame.eyes.size());
     const gpu::Device::ColorAttachment color{.image = target.image.get(), .load = gpu::Device::Load::DontCare};
     frame.composer.beginPass({.colors = std::span(&color, 1), .label = "haylen-flare3d-seen-pass", .views = views});
-    gpu.applyPipeline(ScreenPass3D::getPipeline(device, *shader, getProgram(2, views), kSeenFormat, gpu::Device::ColorMask::All, views));
+    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(frame.composer, *shader, getProgram(2, views), kSeenFormat, gpu::Device::ColorMask::All, views);
+    if (frame.composer.getPipelineWaits().waitsFor(pipeline)) {
+        frame.composer.endPass();
+        return;
+    }
+
+    gpu.applyPipeline(pipeline);
     gpu::Device::Bindings bindings;
     bindings.textures[kDepthSlot] = frame.depth;
     bindings.samplers[kDepthSlot] = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
@@ -367,7 +374,13 @@ PostEffect3D::Result LensFlares3D::render(const Frame& frame) {
     const math::Rect2D pixels{0.0F, 0.0F, static_cast<float>(frame.width), static_cast<float>(frame.height)};
     gpu.applyViewport(pixels);
     gpu.applyScissor(pixels);
-    gpu.applyPipeline(ScreenPass3D::getPipeline(current.device, *current.shader, current.getProgram(0, views), State::kFlareFormat, gpu::Device::ColorMask::All, views, ScreenPass3D::Layering::Add));
+
+    // The passes of a view that waits draw no element, so its flares come whole.
+    const gpu::Device::Pipeline elements = ScreenPass3D::getPipeline(frame.composer, *current.shader, current.getProgram(0, views), State::kFlareFormat, gpu::Device::ColorMask::All, views, ScreenPass3D::Layering::Add);
+    const std::size_t drawn = frame.composer.getPipelineWaits().waitsFor(elements) ? 0 : current.flaring.size();
+    if (drawn > 0) {
+        gpu.applyPipeline(elements);
+    }
 
     // The view covers a part of the whole image, all of it for a view that is no tile, whose scale and middle take the clip space of the view to that of the whole image and back.
     const auto width = static_cast<float>(frame.width);
@@ -381,7 +394,7 @@ PostEffect3D::Result LensFlares3D::render(const Frame& frame) {
     const gpu::Device::Sampler nearest = current.device.getSampler({.filter = graphics::Texture::Filter::Nearest});
     std::array<math::Vec2, gpu::Device::kMultiviewViews> wholes{};
     std::array<float, gpu::Device::kMultiviewViews> strengths{};
-    for (std::size_t index = 0; index < current.flaring.size(); ++index) {
+    for (std::size_t index = 0; index < drawn; ++index) {
         const State::Flaring& entry = current.flaring[index];
         const math::Color color = entry.light->getLinearColor();
 
@@ -438,7 +451,7 @@ PostEffect3D::Result LensFlares3D::render(const Frame& frame) {
     combine.samplers[State::kLightSlot] = nearest;
     combine.textures[State::kFlaresSlot] = flares.image.get();
     combine.samplers[State::kFlaresSlot] = nearest;
-    const gpu::Device::Pipeline combining = ScreenPass3D::getPipeline(current.device, *current.shader, current.getProgram(1, views), frame.format, gpu::Device::ColorMask::All, views);
+    const gpu::Device::Pipeline combining = ScreenPass3D::getPipeline(frame.composer, *current.shader, current.getProgram(1, views), frame.format, gpu::Device::ColorMask::All, views);
     const gpu::Device::ColorAttachment output{.image = frame.output, .load = gpu::Device::Load::DontCare};
     ScreenPass3D::draw(current.device, frame.composer, output, frame.width, frame.height, combining, combine, std::as_bytes(std::span(&settings, 1)), "haylen-flare3d-combine-pass", views);
     if (!frame.additive.isValid()) {

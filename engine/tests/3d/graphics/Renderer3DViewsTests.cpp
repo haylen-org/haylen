@@ -820,6 +820,58 @@ TEST_F(Renderer3DViewsTest, KeepsAViewOnTheScreenWhileAViewThatOpensBeforeItWait
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
+// A view that nobody saw yet waits for the passes of its effects, its antialiasing and its display as it waits for its surfaces, so no picture without them comes first. All of them start in its first frame, so the frame after the last one compiled shows the view.
+TEST_F(Renderer3DViewsTest, ShowsANewViewOnlyOnceThePassesOfItsScreenCompiled) {
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    bool shown = true;
+    // clang-format off
+    drawEachFrame([this, &shown](core::Engine&) {
+        if (shown) {
+            getRenderer().render(world, group);
+        }
+    });
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([this] { return fixture.engine().isFrameComplete() && getRenderer().getStats().views == 1; }));
+
+    shown = false;
+    fixture.frames(1);
+    getGpu().holdPipelines(true);
+    group.effects = {"ambientOcclusion"};
+    group.antialiasing = "fxaa";
+    group.post.effects = {{"bloom"}, {"lens"}};
+    shown = true;
+    fixture.frames(2);
+    EXPECT_TRUE(getRenderer().isCompilingPipelines());
+    EXPECT_FALSE(fixture.engine().isFrameComplete());
+    EXPECT_EQ(getGpu().getLastFrame().passes.back().draws, 0);
+
+    getGpu().holdPipelines(false);
+    fixture.frames(1);
+    EXPECT_FALSE(getRenderer().isCompilingPipelines());
+    EXPECT_TRUE(fixture.engine().isFrameComplete());
+    EXPECT_EQ(getGpu().getLastFrame().passes.back().draws, 1);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
+// An effect that comes to a view on the screen, such as a glow that starts in the middle of a game, never takes the picture away while its passes compile.
+TEST_F(Renderer3DViewsTest, KeepsAViewOnTheScreenWhileAnEffectOfItsLensComes) {
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    drawEachFrame([this](core::Engine&) { getRenderer().render(world, group); });
+    ASSERT_TRUE(fixture.frameUntil([this] { return fixture.engine().isFrameComplete() && getRenderer().getStats().views == 1; }));
+
+    getGpu().holdPipelines(true);
+    group.post.effects = {{"bloom"}};
+    for (int frame = 0; frame < 3; ++frame) {
+        fixture.frames(1);
+        EXPECT_EQ(getGpu().getLastFrame().passes.back().draws, 1) << "The view went blank as its effect came.";
+    }
+
+    getGpu().holdPipelines(false);
+    fixture.frames(5);
+    EXPECT_GT(countPasses("bloom", 1), 0);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 // The views of a group camera and of a render target that keeps its depth draw the same frame again without allocating.
 TEST_F(Renderer3DViewsTest, DrawsGroupsAndTargetDepthWithoutAllocating) {
     for (int index = 0; index < 20; ++index) {

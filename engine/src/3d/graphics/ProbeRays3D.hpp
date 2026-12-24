@@ -123,8 +123,8 @@ class ProbeRays3D final {
     void trace(graphics::FrameComposer& composer);
 
     // Draws the light that shows of every probe, or what the probes of the rows of maps see, into the pass of their page.
-    void drawLight(gpu::Device::Buffer state, const Sheet& sheet);
-    void drawSight(gpu::Device::Buffer state, const Sheet& sheet, int firstRow, int rows);
+    void drawLight(graphics::FrameComposer& composer, gpu::Device::Buffer state, const Sheet& sheet);
+    void drawSight(graphics::FrameComposer& composer, gpu::Device::Buffer state, const Sheet& sheet, int firstRow, int rows);
 
   private:
     struct Run {

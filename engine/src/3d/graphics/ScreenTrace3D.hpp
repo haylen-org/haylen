@@ -107,7 +107,7 @@ class ScreenTrace3D final {
     [[nodiscard]] Program getGathering() const noexcept;
     [[nodiscard]] bool hasSource(const ViewEffect3D::Surfaces& surfaces) const noexcept;
     [[nodiscard]] const Half& prepareHalf(std::size_t view, int width, int height, int views);
-    [[nodiscard]] gpu::Device::Pipeline getPipeline(Program program, int views, ScreenPass3D::Layering layering = ScreenPass3D::Layering::Replace);
+    [[nodiscard]] gpu::Device::Pipeline getPipeline(graphics::FrameComposer& composer, Program program, int views, ScreenPass3D::Layering layering = ScreenPass3D::Layering::Replace);
     [[nodiscard]] static StereoBlock makeStereoBlock(const Block& block, std::span<const ViewEffect3D::Eye> eyes, std::span<const ViewEffect3D::Eye> previousEyes);
 
     graphics::Device& device;

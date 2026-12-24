@@ -18,6 +18,7 @@
 namespace haylen::graphics {
 class Device;
 class FrameComposer;
+class PipelineWaits;
 class Shader;
 } // namespace haylen::graphics
 
@@ -84,7 +85,7 @@ class ScreenShadows3D final {
     [[nodiscard]] gpu::Device::DepthStencilAttachment getMarkAttachment() const noexcept;
 
     // The pipeline of the volumes in passes of the count of eyes of the view, which count up where a back face lies behind the surface of a pixel and down where a front face does, so the count of a pixel inside a volume is not 0. The volumes of mirrored instances take a pipeline of their own, whose front faces run clockwise.
-    [[nodiscard]] gpu::Device::Pipeline getVolumePipeline(graphics::Device& device, graphics::Shader& shader, bool logarithmicDepth, bool reversedDepth, bool mirrored) const;
+    [[nodiscard]] gpu::Device::Pipeline getVolumePipeline(graphics::Device& device, graphics::PipelineWaits& waits, graphics::Shader& shader, bool logarithmicDepth, bool reversedDepth, bool mirrored) const;
 
     // Writes 0 into the channel of the occlusion image wherever the stencil marks a pixel, and with the plane of each eye in the space of its camera, as the four numbers of its equation, only where the pixel shows that plane.
     void apply(graphics::Device& device, graphics::FrameComposer& composer, graphics::Shader& shader, const Target& target, gpu::Device::ColorMask channel, std::span<const std::array<float, 4>> planes) const;
@@ -129,8 +130,8 @@ class ScreenShadows3D final {
 
     [[nodiscard]] std::uint64_t getKey(Kind kind, std::uint64_t detail) const noexcept;
     [[nodiscard]] std::string getVariant(const graphics::Shader& shader, std::string_view program, bool logarithmicDepth) const;
-    [[nodiscard]] gpu::Device::Pipeline getDepthPipeline(graphics::Device& device, graphics::Shader& shader) const;
-    [[nodiscard]] gpu::Device::Pipeline getApplyPipeline(graphics::Device& device, graphics::Shader& shader, gpu::Device::ColorMask channel) const;
+    [[nodiscard]] gpu::Device::Pipeline getDepthPipeline(graphics::Device& device, graphics::PipelineWaits& waits, graphics::Shader& shader) const;
+    [[nodiscard]] gpu::Device::Pipeline getApplyPipeline(graphics::Device& device, graphics::PipelineWaits& waits, graphics::Shader& shader, gpu::Device::ColorMask channel) const;
     void place(graphics::Device& device, gpu::Device::Pipeline pipeline, const Target& target) const;
     void drawMarks(graphics::Device& device, gpu::Device::Pipeline pipeline, const Target& target, float value, std::span<const std::array<float, 4>> planes) const;
 

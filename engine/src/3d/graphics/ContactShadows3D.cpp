@@ -68,7 +68,7 @@ struct ContactShadows3D::State {
     void loadShader(const Shaders3D& shaders);
     [[nodiscard]] bool gathers() const noexcept;
     [[nodiscard]] const Shares& prepareShares(std::size_t view, int width, int height, int views);
-    [[nodiscard]] gpu::Device::Pipeline getPipeline(std::size_t program, gpu::Device::PixelFormat format, gpu::Device::ColorMask mask, int views);
+    [[nodiscard]] gpu::Device::Pipeline getPipeline(graphics::FrameComposer& composer, std::size_t program, gpu::Device::PixelFormat format, gpu::Device::ColorMask mask, int views);
     [[nodiscard]] static std::array<float, 4> placeLight(const ContactLight& light, const math::Mat4& turn);
     [[nodiscard]] static StereoBlock makeStereoBlock(const Block& block, std::span<const ViewEffect3D::Eye> eyes, std::span<const ContactLight> lights);
 
@@ -130,14 +130,14 @@ const ContactShadows3D::State::Shares& ContactShadows3D::State::prepareShares(st
     return slot;
 }
 
-gpu::Device::Pipeline ContactShadows3D::State::getPipeline(std::size_t program, gpu::Device::PixelFormat format, gpu::Device::ColorMask mask, int views) {
+gpu::Device::Pipeline ContactShadows3D::State::getPipeline(graphics::FrameComposer& composer, std::size_t program, gpu::Device::PixelFormat format, gpu::Device::ColorMask mask, int views) {
     std::string& name = programs[static_cast<std::size_t>(views - 1)][program];
     if (name.empty()) {
         const std::span<const std::string_view> features = std::span(kFeatures).subspan(program, program == 0 ? 0U : 1U);
         name = ScreenPass3D::getVariant(*shader, "contact3d", features, views);
     }
 
-    return ScreenPass3D::getPipeline(device, *shader, name, format, mask, views);
+    return ScreenPass3D::getPipeline(composer, *shader, name, format, mask, views);
 }
 
 // The row of a light takes the direction its light travels, or its position with 1 in its last number, after the turn from the space of the camera it comes in into the space of the camera of an eye.
@@ -259,7 +259,7 @@ bool ContactShadows3D::render(const Surfaces& surfaces) {
     }
 
     const gpu::Device::ColorAttachment marched{.image = image.image.get(), .load = gpu::Device::Load::DontCare};
-    const gpu::Device::Pipeline marching = current.getPipeline(0, format, gpu::Device::ColorMask::All, views);
+    const gpu::Device::Pipeline marching = current.getPipeline(surfaces.composer, 0, format, gpu::Device::ColorMask::All, views);
     if (!gathers || !current.denoiser->keeps(surfaces)) {
         ScreenPass3D::draw(current.device, surfaces.composer, marched, surfaces.width, surfaces.height, marching, march, settings, "haylen-contact3d-pass", views);
     }
@@ -274,7 +274,7 @@ bool ContactShadows3D::render(const Surfaces& surfaces) {
     apply.samplers[State::kSharesSlot] = nearest;
     const gpu::Device::ColorAttachment occlusion{.image = surfaces.occlusion, .load = gpu::Device::Load::Keep};
     const ViewEffect3D::Outputs outputs = getOutputs(surfaces.tier, current.device.getGpu().getCapabilities());
-    const gpu::Device::Pipeline applying = current.getPipeline(1, kOcclusionFormat, outputs.occlusion, views);
+    const gpu::Device::Pipeline applying = current.getPipeline(surfaces.composer, 1, kOcclusionFormat, outputs.occlusion, views);
     ScreenPass3D::draw(current.device, surfaces.composer, occlusion, surfaces.width, surfaces.height, applying, apply, settings, "haylen-contact3d-apply-pass", views);
     return gathers && current.denoiser->isSettling(surfaces);
 }

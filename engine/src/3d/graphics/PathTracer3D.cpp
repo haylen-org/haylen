@@ -6,6 +6,7 @@
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/GpuObject.hpp"
+#include "haylen/graphics/PipelineWaits.hpp"
 #include "haylen/graphics/TextureResource.hpp"
 
 namespace haylen::graphics3d {
@@ -145,17 +146,21 @@ void PathTracer3D::trace(const Programs& programs, graphics::FrameComposer& comp
     composer.endComputePass();
 }
 
-void PathTracer3D::draw(const Programs& programs, const Target& target) {
+void PathTracer3D::draw(const Programs& programs, graphics::PipelineWaits& waits, const Target& target) {
     gpu::Device& gpu = device.getGpu();
     const std::uint64_t key = static_cast<std::uint64_t>(target.samples) | (static_cast<std::uint64_t>(target.format) << 8U) | (static_cast<std::uint64_t>(target.depthFormat) << 16U);
     gpu::Device::Pipeline pipeline = programs.shader.findPipeline(key);
-    if (!pipeline.isValid()) {
+    if (!waits.serves(pipeline)) {
         using Factor = gpu::Device::BlendFactor;
         gpu::Device::ColorTarget color{.format = target.format};
         color.blend = {.enabled = true, .sourceColor = Factor::One, .destinationColor = Factor::OneMinusSourceAlpha, .sourceAlpha = Factor::One, .destinationAlpha = Factor::OneMinusSourceAlpha};
         const gpu::Device::DepthStencil depthStencil{.format = target.depthFormat, .depthCompare = gpu::Device::CompareFunction::Always, .depthWrite = false};
         const graphics::Shader::Program& program = programs.shader.getProgram(device, "pathtrace3d_show");
-        pipeline = programs.shader.keepPipeline(key, device.makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .depthStencil = depthStencil, .sampleCount = target.samples, .label = "haylen-paths3d"}));
+        pipeline = programs.shader.keepPipeline(key, device.makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .depthStencil = depthStencil, .sampleCount = target.samples, .compileQueue = waits.getQueue(), .label = "haylen-paths3d"}));
+    }
+
+    if (waits.waitsFor(pipeline)) {
+        return;
     }
 
     // The last pass of the smoothing writes the first of its two images.

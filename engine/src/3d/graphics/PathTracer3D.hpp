@@ -24,6 +24,7 @@
 namespace haylen::graphics {
 class Device;
 class FrameComposer;
+class PipelineWaits;
 } // namespace haylen::graphics
 
 namespace haylen::graphics3d {
@@ -110,7 +111,7 @@ class PathTracer3D final {
     void trace(const Programs& programs, graphics::FrameComposer& composer, const TraceScene3D& scene);
 
     // Draws the image over what the pass holds, multiplied by its coverage.
-    void draw(const Programs& programs, const Target& target);
+    void draw(const Programs& programs, graphics::PipelineWaits& waits, const Target& target);
 
     // Whether every pixel holds a sample, so the image takes the place of the surfaces that its paths meet.
     [[nodiscard]] bool shows() const noexcept {
