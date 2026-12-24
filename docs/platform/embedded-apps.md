@@ -46,6 +46,8 @@ Its sound plays through one voice of the mixer of the host, on the bus that the 
 
 An embedded app has its own engine and everything that an engine holds. Its storage lives in the folder of its own identifier, so it never reads or writes the files of the host, and an app without an identifier gets one from the path of its package, as every app does.
 
+The folder of an app in development holds no shaders of 3D, since each build writes them into the package. An app that a player of the SDK runs embeds such a folder all the same, because the embedded app draws with the shaders of 3D that the SDK keeps for its players. The same holds for an app that `haylen.launch` starts from such a folder.
+
 It shares with the host the services of the process that every app shares: the system information, the languages, the theme, the battery, the network, the clipboard, and the displays of the device. It never reaches what belongs to the window of the host: the window itself, the screen of the device, the outputs on other displays, the native views, the screens and calls of native plugins, the links that open the app, the accessibility tree of the platform, the audio output and input with their session and route, the crash reports, the background tasks and the events of the process, which reach only the engine of the window. The input of the player, the text input of the platform and the gamepads reach it only through the host while it has the focus, as the next section explains. Where the app asks its window for something, the request holds for its surface alone:
 
 | Request | What the embedded app gets |

@@ -8,7 +8,7 @@
 
 namespace haylen::platform {
 
-// The full shader packages of 3D that the SDK keeps for its players in `share/haylen/shaders/haylen-shaders`, next to the folder `bin` that holds the desktop player and the headless player, in an installed SDK and in the tree that builds them alike. A folder or a zip file that a player runs from a path and that holds no folder `haylen-shaders` of its own, as the folder of an app in development, plays with them, while a built app always carries its own folder with the variants that its features of 3D keep.
+// The full shader packages of 3D that the SDK keeps for its players in `share/haylen/shaders/haylen-shaders`, next to the folder `bin` that holds the desktop player and the headless player, in an installed SDK and in the tree that builds them alike. A folder or a zip file that a player runs from a path, or that an app in the player launches or embeds, and that holds no folder `haylen-shaders` of its own, as the folder of an app in development, plays with them, while a built app always carries its own folder with the variants that its features of 3D keep.
 class SdkShaders final {
   public:
     SdkShaders() = delete;

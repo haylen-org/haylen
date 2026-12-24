@@ -702,7 +702,7 @@ void Player::launchPackage(const core::Engine::Launch& request) {
     }
 
     // A launcher that downloaded the package names the address it came from, which names the app whose `haylen.json` names no identifier.
-    replace(load([&request] { return std::shared_ptr<io::Package>(io::Package::open(request.package, request.address)); }));
+    replace(load([&request] { return SdkShaders::mount(io::Package::open(request.package, request.address), SdkShaders::find()); }));
 }
 
 // The session of the launched app lasts until its engine closed, since the plugins of that engine hold it.

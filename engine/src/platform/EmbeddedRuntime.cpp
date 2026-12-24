@@ -51,6 +51,7 @@
 #include "platform/PluginManifest.hpp"
 #include "platform/ProvidedDisplays.hpp"
 #include "platform/ScreenOpenersService.hpp"
+#include "platform/SdkShaders.hpp"
 #include "platform/SystemStateService.hpp"
 
 namespace haylen::platform {
@@ -141,14 +142,15 @@ struct EmbeddedRuntime::State {
         launches.setDevelopmentSession(std::make_unique<DevelopmentSession>(kernel, console, kernel.getProgram().framesHalt, std::nullopt, std::move(server)));
     }
 
-    // An app that a development server sends files to plays its package under an overlay that takes them, while a protected release plays as it ships, since no file of it is ever replaced.
-    [[nodiscard]] std::shared_ptr<io::Package> withOverlay(std::shared_ptr<io::Package> source) const {
-        const DevelopmentSession* session = launches.getDevelopmentSession();
-        if (session == nullptr || !session->hasServer() || std::dynamic_pointer_cast<io::OverlayPackage>(source) || std::dynamic_pointer_cast<content::ReleasePackage>(source)) {
+    // The folder of an app in development holds no shaders of 3D, so it plays with those of the SDK that the player around it sits in. An app that a development server sends files to plays its package under an overlay that takes them. A protected release plays as it ships, since it carries its shaders and no file of it is ever replaced.
+    [[nodiscard]] std::shared_ptr<io::Package> dress(std::shared_ptr<io::Package> source) const {
+        if (std::dynamic_pointer_cast<io::OverlayPackage>(source) || std::dynamic_pointer_cast<content::ReleasePackage>(source)) {
             return source;
         }
 
-        return std::make_shared<io::OverlayPackage>(std::move(source));
+        std::shared_ptr<io::Package> played = SdkShaders::mount(std::move(source), SdkShaders::find());
+        const DevelopmentSession* session = launches.getDevelopmentSession();
+        return session != nullptr && session->hasServer() ? std::make_shared<io::OverlayPackage>(std::move(played)) : played;
     }
 
     // The application that the options name plays the app, or the one of the program without it.
@@ -617,7 +619,7 @@ void EmbeddedRuntime::open(std::shared_ptr<io::Package> source) {
     const State::Scope scope(current);
     const debug::DebugPlugin* tools = current.host.findService<debug::DebugPlugin>();
     current.console.setOpen(current.options.console.value_or(tools != nullptr && tools->isConsoleEnabled()));
-    current.package = current.withOverlay(std::move(source));
+    current.package = current.dress(std::move(source));
     if (DevelopmentSession* session = current.launches.getDevelopmentSession()) {
         session->setOverlay(std::dynamic_pointer_cast<io::OverlayPackage>(current.package));
     }

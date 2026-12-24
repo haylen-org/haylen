@@ -52,6 +52,32 @@ TEST_F(EmbeddedTest, ExchangesMessagesWithTheApp) {
     EXPECT_EQ(fixture.lua("return heard[1]"), "message pong 2 true");
 }
 
+// The folder of an app in development holds no shaders of 3D, so it draws with those that the SDK keeps for the player around it.
+TEST_F(EmbeddedTest, DrawsAViewOf3DFromTheFolderOfAnApp) {
+    // clang-format off
+    runApp(R"(
+        local embedded = require('haylen.embedded')
+        local graphics3d = require('haylen.graphics3d')
+        local m = require('haylen.math')
+        local world = graphics3d.renderWorld(require('haylen.nodes').newWorld())
+        world:addSprite({texture = require('haylen.graphics').newTexture(32, 32)})
+        local camera = graphics3d.newCamera({position = m.vec3(0, 0, 5)})
+        local told = false
+        require('haylen.scene').push({
+            render = function() graphics3d.render(world, camera) end,
+            update = function()
+                if not told and graphics3d.stats().instances > 0 then
+                    told = true
+                    embedded.send('drawn', {count = graphics3d.stats().instances, hosted = true})
+                end
+            end,
+        })
+    )");
+    // clang-format on
+    ASSERT_TRUE(heardSomething());
+    EXPECT_EQ(fixture.lua("return heard[1]"), "message drawn 1 true");
+}
+
 TEST_F(EmbeddedTest, HearsTheLogOfTheApp) {
     runApp("require('haylen.log').warning('Child is here.')");
     ASSERT_TRUE(heardSomething());
