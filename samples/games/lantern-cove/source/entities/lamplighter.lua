@@ -209,8 +209,10 @@ function Lamplighter:board(boat)
     self.character.gravity = true
 end
 
+-- Steps off the boat to a place, looking where the step goes.
 function Lamplighter:leaveBoat(place)
     self.boat = nil
+    self.angle = math.atan(place.x - self.position.x, place.z - self.position.z)
     self.character.enabled = true
     self.character.position = place
     self.character.velocity = m.vec3(0, 0, 0)
