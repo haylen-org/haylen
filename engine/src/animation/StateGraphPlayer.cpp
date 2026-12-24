@@ -62,6 +62,7 @@ void StateGraphPlayer::bind(const StateGraph* before) {
 void StateGraphPlayer::start() {
     current = graph->getInitial();
     stateTime = 0.0F;
+    treeTime = 0.0F;
     fade = {};
     fadeTime = 0.0F;
     const StateGraph::State& initial = graph->getStates()[current];
@@ -172,7 +173,7 @@ math::Vec2 StateGraphPlayer::getVector(std::string_view name) const {
 }
 
 float StateGraphPlayer::getPlayed(const StateGraph::State& state) const {
-    return state.tree ? stateTime * leadSpeed : target->getElapsed();
+    return state.tree ? treeTime : target->getElapsed();
 }
 
 float StateGraphPlayer::getCycle(const StateGraph::State& state) const {
@@ -231,6 +232,7 @@ void StateGraphPlayer::enterState(std::size_t state, const StateGraph::Fade& wit
 
     current = state;
     stateTime = 0.0F;
+    treeTime = 0.0F;
     fade = with;
     fadeTime = 0.0F;
     const StateGraph::State& entered = graph->getStates()[current];
@@ -265,6 +267,7 @@ void StateGraphPlayer::travel(std::string_view state) {
 void StateGraphPlayer::update(float deltaSeconds) {
     updating.emit(deltaSeconds);
     stateTime += deltaSeconds;
+    treeTime += deltaSeconds * leadSpeed;
     fadeTime += deltaSeconds;
     const StateGraph::State& state = graph->getStates()[current];
     if (state.by) {
@@ -323,7 +326,7 @@ void StateGraphPlayer::evaluateTree(std::size_t state, float share, float deltaS
         return target->getDuration(clip);
     };
     // clang-format on
-    graph->getTrees()[tree].evaluate(values, playbacks[tree], deltaSeconds, share, duration, leaves);
+    graph->getTrees()[tree].evaluate(values, playbacks[tree], deltaSeconds, share, duration, leaves, answers);
     for (std::size_t index = first; index < leaves.size(); ++index) {
         leaves[index].key = (static_cast<std::uint64_t>(state) << 32U) | static_cast<std::uint64_t>(leaves[index].node);
     }
@@ -332,6 +335,7 @@ void StateGraphPlayer::evaluateTree(std::size_t state, float share, float deltaS
 // The tree of the state that plays comes in along the curve of the fade that entered it, the tree that fades out goes out from the share it had, and the clip of the target under them takes the rest of the weight.
 void StateGraphPlayer::blendTrees(float deltaSeconds) {
     leaves.clear();
+    answers.clear();
     const float faded = fade.seconds > 0.0F ? math::Easing::apply(fade.curve, std::min(1.0F, fadeTime / fade.seconds)) : 1.0F;
     float weight = 0.0F;
     if (fadingTree) {
@@ -348,6 +352,14 @@ void StateGraphPlayer::blendTrees(float deltaSeconds) {
     if (graph->getStates()[current].tree) {
         evaluateTree(current, faded, deltaSeconds);
         weight += faded;
+    }
+
+    // Both trees read a trigger or a seek before it goes back, so a press during a crossfade fires the shot of the tree that comes in too, which reads nothing while the fade still gives it no share.
+    const bool waits = graph->getStates()[current].tree && !(faded > 0.0F);
+    if (!waits) {
+        for (const BlendTree::Answer& answer : answers) {
+            values[answer.slot] = answer.value;
+        }
     }
 
     // The heaviest clip of the tree that plays names the clip of the player and measures its exit times.

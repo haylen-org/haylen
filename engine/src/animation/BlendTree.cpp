@@ -341,12 +341,12 @@ BlendTree::Playback BlendTree::makePlayback() const {
     return {.entries = std::vector<Playback::Entry>(nodes.size())};
 }
 
-void BlendTree::evaluate(std::vector<float>& values, Playback& playback, float deltaSeconds, float weight, ClipDuration duration, std::vector<Leaf>& leaves) const {
+void BlendTree::evaluate(const std::vector<float>& values, Playback& playback, float deltaSeconds, float weight, ClipDuration duration, std::vector<Leaf>& leaves, std::vector<Answer>& answers) const {
     if (weight <= 0.0F) {
         return;
     }
 
-    Pass pass{.values = values, .playback = playback, .deltaSeconds = deltaSeconds, .duration = duration, .leaves = leaves};
+    Pass pass{.values = values, .playback = playback, .deltaSeconds = deltaSeconds, .duration = duration, .leaves = leaves, .answers = answers};
     visit(root, {.weight = weight}, pass);
 }
 
@@ -403,10 +403,10 @@ void BlendTree::visit(std::size_t index, const Reach& reach, Pass& pass) const {
         visit(node.inputs[0], inner, pass);
         return;
     case Kind::Seek: {
-        float& request = pass.values[*node.by];
+        const float request = pass.values[*node.by];
         if (request >= 0.0F) {
             inner.seek = request;
-            request = -1.0F;
+            pass.answers.push_back({.slot = *node.by, .value = -1.0F});
         }
 
         visit(node.inputs[0], inner, pass);
@@ -431,10 +431,9 @@ void BlendTree::visit(std::size_t index, const Reach& reach, Pass& pass) const {
 void BlendTree::visitOneShot(std::size_t index, const Reach& reach, Pass& pass) const {
     const Node& node = nodes[index];
     Playback::Entry& entry = pass.playback.entries[index];
-    float& fire = pass.values[*node.by];
-    const bool fired = fire != 0.0F;
+    const bool fired = pass.values[*node.by] != 0.0F;
     if (fired) {
-        fire = 0.0F;
+        pass.answers.push_back({.slot = *node.by, .value = 0.0F});
         entry.active = true;
         entry.elapsed = 0.0F;
         entry.duration = pass.duration(nodes[node.firstClip].clip);

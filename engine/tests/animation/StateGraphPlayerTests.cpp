@@ -227,6 +227,49 @@ TEST_F(StateGraphPlayerTest, BlendsTheTreeOfAStateAndCrossfadesItWithTheClipOfTh
     EXPECT_EQ(player.getClip(), "run");
 }
 
+// A press while one tree fades into another fires the shot of both, so the character still attacks once the fade ends.
+TEST_F(StateGraphPlayerTest, FiresTheShotsOfBothTreesOfACrossfade) {
+    // clang-format off
+    const std::shared_ptr<const StateGraph> graph = parse(R"({
+        "parameters": {"running": false, "attack": "trigger"},
+        "initial": "walk",
+        "states": {
+            "walk": {"tree": {"node": "oneShot", "base": "walk", "shot": "hit", "fire": "attack", "fadeIn": 0}},
+            "run": {"tree": {"node": "oneShot", "base": "run", "shot": "slash", "fire": "attack", "fadeIn": 0}}
+        },
+        "transitions": [{"from": "walk", "to": "run", "when": "running", "fade": 0.4}]
+    })");
+    // clang-format on
+    const auto target = std::make_shared<RecordingTarget>();
+    StateGraphPlayer player(graph, target);
+    player.setBoolean("running", true);
+    player.trigger("attack");
+    player.update(0.1F);
+    player.update(0.2F);
+    EXPECT_FLOAT_EQ(target->getWeight("hit"), 0.5F);
+    EXPECT_FLOAT_EQ(target->getWeight("slash"), 0.5F);
+}
+
+// The exit time of a tree counts what its clip played, so a clip that stood still plays its whole pass once its speed comes back.
+TEST_F(StateGraphPlayerTest, CountsTheExitTimeOfATreeAtTheSpeedItsClipHad) {
+    // clang-format off
+    const std::shared_ptr<const StateGraph> graph = parse(R"({
+        "parameters": {"pace": 0, "slope": 0},
+        "initial": "climb",
+        "states": {"climb": {"tree": {"node": "timeScale", "input": "climb", "by": "pace"}}, "rest": {"clip": "rest"}},
+        "transitions": [{"from": "climb", "to": "rest", "atEnd": true, "when": "slope > -0.5"}]
+    })");
+    // clang-format on
+    StateGraphPlayer player(graph, std::make_shared<RecordingTarget>());
+    player.update(5.0F);
+    player.setNumber("pace", 1.0F);
+    player.update(0.25F);
+    player.update(0.5F);
+    EXPECT_EQ(player.getState(), "climb");
+    player.update(0.6F);
+    EXPECT_EQ(player.getState(), "rest");
+}
+
 TEST_F(StateGraphPlayerTest, TakesTheTransitionOfTheHighestPriorityAndOfTheOuterMachineFirst) {
     // clang-format off
     const std::shared_ptr<const StateGraph> graph = parse(R"({

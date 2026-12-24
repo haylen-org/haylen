@@ -95,6 +95,12 @@ class BlendTree final {
         std::uint64_t key = 0;
     };
 
+    // The value that a parameter takes once every tree that plays read it: 0 for a trigger that fired one-shots, and -1 for a seek that was carried out.
+    struct Answer {
+        std::size_t slot = 0;
+        float value = 0.0F;
+    };
+
     // The time that the one-shots and the picks of a tree keep for one player, one entry for each node.
     struct Playback {
         struct Entry {
@@ -125,8 +131,8 @@ class BlendTree final {
     // A playback of the tree from its start.
     [[nodiscard]] Playback makePlayback() const;
 
-    // Appends the leaves of the tree for the values of a player to `leaves`, each weighed by `weight`, moving the time of its one-shots and picks by the seconds. It consumes the triggers that fire one-shots and sets a seek that it carried out back to -1, and skips every input that shows nothing, which keeps no time.
-    void evaluate(std::vector<float>& values, Playback& playback, float deltaSeconds, float weight, ClipDuration duration, std::vector<Leaf>& leaves) const;
+    // Appends the leaves of the tree for the values of a player to `leaves`, each weighed by `weight`, moving the time of its one-shots and picks by the seconds, and appends the triggers that fired and the seeks that it carried out to `answers`, which the player applies after its last tree, so one press reaches every one-shot that it fires. It skips every input that shows nothing, which keeps no time.
+    void evaluate(const std::vector<float>& values, Playback& playback, float deltaSeconds, float weight, ClipDuration duration, std::vector<Leaf>& leaves, std::vector<Answer>& answers) const;
 
   private:
     class Parser;
@@ -142,11 +148,12 @@ class BlendTree final {
 
     // The state of one evaluation.
     struct Pass {
-        std::vector<float>& values;
+        const std::vector<float>& values;
         Playback& playback;
         float deltaSeconds;
         ClipDuration duration;
         std::vector<Leaf>& leaves;
+        std::vector<Answer>& answers;
     };
 
     void visit(std::size_t index, const Reach& reach, Pass& pass) const;

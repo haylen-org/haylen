@@ -56,7 +56,7 @@ class BlendTreeTest : public ::testing::Test {
         return {};
     }
 
-    // Evaluates a tree for the values into the leaves, with clips of one second each.
+    // Evaluates a tree for the values into the leaves, with clips of one second each, and answers its triggers as a player does.
     void evaluate(const BlendTree& tree, BlendTree::Playback& playback, float deltaSeconds) {
         leaves.clear();
         // clang-format off
@@ -64,7 +64,11 @@ class BlendTreeTest : public ::testing::Test {
             return 1.0F;
         };
         // clang-format on
-        tree.evaluate(values, playback, deltaSeconds, 1.0F, duration, leaves);
+        std::vector<BlendTree::Answer> answers;
+        tree.evaluate(values, playback, deltaSeconds, 1.0F, duration, leaves, answers);
+        for (const BlendTree::Answer& answer : answers) {
+            values[answer.slot] = answer.value;
+        }
     }
 
     // The weight of a clip among the leaves, the sum of every leaf of it.

@@ -141,16 +141,20 @@ class StateGraphPlayer final {
     std::string playing;
     float stateTime = 0.0F;
 
-    // The time of the trees of the graph, the leaves of an update, which the next update reuses, the state of a tree that fades out under the state that plays with the share it fades out from, the fade of the state that plays with its seconds so far, and whether the target blends leaves.
+    // The seconds that the heaviest clip of the tree of the state played, at the speed that it had in each update.
+    float treeTime = 0.0F;
+
+    // The time of the trees of the graph, the leaves of an update and the parameters that its trees answered, whose room the next update reuses, the state of a tree that fades out under the state that plays with the share it fades out from, the fade of the state that plays with its seconds so far, and whether the target blends leaves.
     std::vector<BlendTree::Playback> playbacks;
     std::vector<BlendTree::Leaf> leaves;
+    std::vector<BlendTree::Answer> answers;
     std::optional<std::size_t> fadingTree;
     float fadingShare = 0.0F;
     StateGraph::Fade fade{};
     float fadeTime = 0.0F;
     bool blending = false;
 
-    // The speed of the heaviest clip of the tree that plays, which exit times measure.
+    // The speed of the heaviest clip of the tree that plays, which moves `treeTime`.
     float leadSpeed = 1.0F;
 
     // The transitions of a way that `travel` follows, and the next one to take.
