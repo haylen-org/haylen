@@ -32,8 +32,8 @@ class Gamepads final {
 
     void poll(std::span<input::GamepadState> states);
 
-    // Gives a controller that Android adds its slot, its name, its USB ids and the labels of the vendor id of its maker, and frees the slot of one that Android removes.
-    void add(std::int32_t device, std::string name, std::uint16_t vendor, std::uint16_t product);
+    // Gives a controller that Android adds its slot, its name, its USB ids, the labels of the vendor id of its maker and what its triggers report, and frees the slot of one that Android removes.
+    void add(std::int32_t device, std::string name, std::uint16_t vendor, std::uint16_t product, bool analogTriggers);
     void remove(std::int32_t device);
 
     // Centers the sticks and the triggers of every controller when the window of the app loses the focus, on the frame thread in order with the input events.
@@ -50,6 +50,7 @@ class Gamepads final {
 
     [[nodiscard]] static bool isController(std::int32_t source) noexcept;
     void readMotion(const GameActivityMotionEvent& event);
+    [[nodiscard]] static bool isTrigger(std::int32_t code) noexcept;
     [[nodiscard]] static bool toButton(std::int32_t code, input::GamepadButton& button);
 };
 

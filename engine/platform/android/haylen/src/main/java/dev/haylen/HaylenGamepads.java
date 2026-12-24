@@ -8,11 +8,23 @@ import android.os.Vibrator;
 import android.os.VibratorManager;
 import android.util.Log;
 import android.view.InputDevice;
+import android.view.MotionEvent;
 import dev.haylen.plugin.HaylenRequirements;
 
-// The vibrators of controllers, which `android::Gamepads` of the native side runs.
+// What `android::Gamepads` of the native side takes from the controllers themselves: their vibrators, which it runs, and the kind of their triggers.
 final class HaylenGamepads {
     private HaylenGamepads() {}
+
+    // Whether the triggers of a controller report how far they are pressed, on one of the axes that Android gives them.
+    static boolean hasAnalogTriggers(InputDevice device) {
+        for (int axis : new int[] {MotionEvent.AXIS_LTRIGGER, MotionEvent.AXIS_RTRIGGER, MotionEvent.AXIS_BRAKE, MotionEvent.AXIS_GAS}) {
+            if (device.getMotionRange(axis) != null) {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     // Called from the frame thread of the engine with the low and the high frequency motors of a controller from 0 to 1, where both at 0 stop it. A controller with two vibrators gets one motor on each, one with a single vibrator gets the stronger motor, and a controller without one, or an app without the permission `VIBRATE`, which the log tells once, does nothing.
     static void rumble(int deviceId, float low, float high, long milliseconds) {

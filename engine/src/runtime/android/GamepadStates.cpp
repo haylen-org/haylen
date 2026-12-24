@@ -19,6 +19,12 @@ void GamepadStates::move(std::int32_t device, const Motion& motion) {
     }
 }
 
+void GamepadStates::pressTrigger(std::int32_t device, bool right, bool down) {
+    if (const std::optional<std::size_t> slot = claim(device)) {
+        triggers[*slot].set(right ? 1 : 0, down);
+    }
+}
+
 void GamepadStates::releaseAxes() {
     for (std::size_t slot = 0; slot < gamepads.size(); ++slot) {
         apply(slot, {});
@@ -32,6 +38,7 @@ void GamepadStates::add(std::int32_t device, Controller controller) {
         state.labels = controller.labels;
         state.vendor = controller.vendor;
         state.product = controller.product;
+        digitalTriggers.set(*slot, !controller.analogTriggers);
     }
 }
 
@@ -45,6 +52,8 @@ void GamepadStates::remove(std::int32_t device) {
             devices[index].reset();
             gamepads[index] = {};
             hats[index] = {};
+            triggers[index] = {};
+            digitalTriggers.reset(index);
         }
     }
 }
@@ -55,6 +64,11 @@ void GamepadStates::copyTo(std::span<input::GamepadState> states) const {
         states[index] = gamepads[index];
         for (std::size_t direction = 0; direction < kDirections.size(); ++direction) {
             states[index].buttons[static_cast<std::size_t>(kDirections[direction])] = states[index].buttons[static_cast<std::size_t>(kDirections[direction])] || hats[index].test(direction);
+        }
+
+        if (digitalTriggers.test(index)) {
+            states[index].axes[static_cast<std::size_t>(input::GamepadAxis::LeftTrigger)] = triggers[index].test(0) ? 1.0F : 0.0F;
+            states[index].axes[static_cast<std::size_t>(input::GamepadAxis::RightTrigger)] = triggers[index].test(1) ? 1.0F : 0.0F;
         }
     }
 }

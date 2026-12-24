@@ -26,7 +26,7 @@ void Gamepads::enableAxes() {
 
 bool Gamepads::takesKey(const GameActivityKeyEvent& event) {
     input::GamepadButton button{};
-    return isController(event.source) && toButton(event.keyCode, button);
+    return isController(event.source) && (isTrigger(event.keyCode) || toButton(event.keyCode, button));
 }
 
 bool Gamepads::handleMotion(const GameActivityMotionEvent& event) {
@@ -43,9 +43,9 @@ void Gamepads::poll(std::span<input::GamepadState> states) {
     controllers.copyTo(states);
 }
 
-void Gamepads::add(std::int32_t device, std::string name, std::uint16_t vendor, std::uint16_t product) {
+void Gamepads::add(std::int32_t device, std::string name, std::uint16_t vendor, std::uint16_t product, bool analogTriggers) {
     const std::scoped_lock lock(mutex);
-    controllers.add(device, {.name = std::move(name), .labels = GamepadVendors::getLabels(vendor), .vendor = vendor, .product = product});
+    controllers.add(device, {.name = std::move(name), .labels = GamepadVendors::getLabels(vendor), .vendor = vendor, .product = product, .analogTriggers = analogTriggers});
 }
 
 void Gamepads::rumble(std::size_t slot, float low, float high, float seconds) {
@@ -77,14 +77,25 @@ bool Gamepads::isController(std::int32_t source) noexcept {
 }
 
 bool Gamepads::handleKey(const GameActivityKeyEvent& event) {
-    input::GamepadButton button{};
-    if (!isController(event.source) || !toButton(event.keyCode, button)) {
+    if (!takesKey(event)) {
         return false;
     }
 
+    const bool down = event.action != AKEY_EVENT_ACTION_UP;
     const std::scoped_lock lock(mutex);
-    controllers.press(event.deviceId, button, event.action != AKEY_EVENT_ACTION_UP);
+    if (isTrigger(event.keyCode)) {
+        controllers.pressTrigger(event.deviceId, event.keyCode == AKEYCODE_BUTTON_R2, down);
+        return true;
+    }
+
+    input::GamepadButton button{};
+    static_cast<void>(toButton(event.keyCode, button));
+    controllers.press(event.deviceId, button, down);
     return true;
+}
+
+bool Gamepads::isTrigger(std::int32_t code) noexcept {
+    return code == AKEYCODE_BUTTON_L2 || code == AKEYCODE_BUTTON_R2;
 }
 
 void Gamepads::readMotion(const GameActivityMotionEvent& event) {

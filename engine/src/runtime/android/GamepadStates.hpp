@@ -33,6 +33,9 @@ class GamepadStates final {
     void press(std::int32_t device, input::GamepadButton button, bool down);
     void move(std::int32_t device, const Motion& motion);
 
+    // The key of the left or the right trigger, which a controller with analog triggers also sends as they pass a point of their way, while the axis alone counts there. A trigger that is a plain button is pressed all the way or not at all.
+    void pressTrigger(std::int32_t device, bool right, bool down);
+
     // Centers the sticks, the triggers and the hat of every controller, whose next motion event brings their position back. Android sends motion events only to the window with the focus, so a stick released while another window has it would keep its last value otherwise, while the releases of buttons still arrive.
     void releaseAxes();
 
@@ -42,6 +45,9 @@ class GamepadStates final {
         input::GamepadLabels labels = input::GamepadLabels::Unknown;
         std::uint16_t vendor = 0;
         std::uint16_t product = 0;
+
+        // Whether the triggers report how far they are pressed. The ones of other controllers, such as those of a Nintendo Switch, are plain buttons.
+        bool analogTriggers = true;
     };
 
     // Connects a controller that Android added, with its name, the labels of its face buttons and its USB ids, before its first event, and frees the slot of one that Android removed.
@@ -65,6 +71,10 @@ class GamepadStates final {
     std::array<std::optional<std::int32_t>, input::Input::kMaxGamepads> devices{};
     std::array<input::GamepadState, input::Input::kMaxGamepads> gamepads{};
     std::array<std::bitset<4>, input::Input::kMaxGamepads> hats{};
+
+    // The trigger keys that are down, the left one first, and the controllers whose triggers are such keys alone.
+    std::array<std::bitset<2>, input::Input::kMaxGamepads> triggers{};
+    std::bitset<input::Input::kMaxGamepads> digitalTriggers{};
 };
 
 } // namespace haylen::platform::android

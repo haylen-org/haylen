@@ -135,4 +135,23 @@ TEST_F(AndroidGamepadStatesTest, KeepsEveryControllerInTheSlotOfItsFirstEvent) {
     EXPECT_TRUE(button(states[2], input::GamepadButton::East));
 }
 
+// The triggers of a controller without axes for them, such as one of a Nintendo Switch, are keys, which press them all the way, while the keys that a controller with analog triggers sends beside their axes change nothing.
+TEST_F(AndroidGamepadStatesTest, PressesTheTriggersThatAreButtonsAllTheWay) {
+    GamepadStates controllers;
+    controllers.add(7, {.name = "Digital", .analogTriggers = false});
+    controllers.add(9, {.name = "Analog"});
+    controllers.pressTrigger(7, true, true);
+    controllers.pressTrigger(9, true, true);
+    controllers.move(7, {.leftX = 0.5F});
+    controllers.move(9, {.rightTrigger = 0.4F});
+    States states = read(controllers);
+    EXPECT_FLOAT_EQ(axis(states[0], input::GamepadAxis::RightTrigger), 1.0F);
+    EXPECT_FLOAT_EQ(axis(states[0], input::GamepadAxis::LeftTrigger), 0.0F);
+    EXPECT_FLOAT_EQ(axis(states[1], input::GamepadAxis::RightTrigger), 0.4F);
+
+    controllers.pressTrigger(7, true, false);
+    states = read(controllers);
+    EXPECT_FLOAT_EQ(axis(states[0], input::GamepadAxis::RightTrigger), 0.0F);
+}
+
 } // namespace haylen::platform::android
