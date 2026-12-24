@@ -456,6 +456,8 @@ class Game final : public core::Application {
         plugins.add(std::make_unique<CloudResume>());
         plugins.choose(storage::ResumeStoreClient::kName, "cloud-resume");
     }
+
+    void start(core::Engine& engine) override;
 };
 
 }

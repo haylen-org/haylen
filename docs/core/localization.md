@@ -238,10 +238,7 @@ The data of the CLDR is the file `engine/data/cldr-locales.json`, which the comm
 A plugin of the engine that provides `haylen.localization.Formatter` replaces the formatter of the platform for its engine, for the Lua functions, the date pickers and the time pickers alike, such as a plugin that brings a formatter of its own data:
 
 ```cpp
-class MyFormatter final : public haylen::localization::FormatterProvider {
-    // The seven functions of the formatter, such as formatNumber and getCalendar.
-};
-
+// The member "formatter" is a class of the plugin that derives "haylen::localization::FormatterProvider" with its seven functions, such as "formatNumber" and "getCalendar".
 void MyPlugin::define(haylen::core::PluginDefinition& definition) {
     definition.setId("my-formatter");
     definition.provide(haylen::localization::FormatterClient::kName, formatter.getObject());

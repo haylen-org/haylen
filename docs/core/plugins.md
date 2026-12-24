@@ -730,6 +730,10 @@ class LogCounter final : public haylen::core::Plugin, public haylen::core::LogPr
         haylen::core::LogClient(inner).write(record);
     }
 
+    void addSink(HaylenCallback sink, const haylen::core::LogClient::SinkOptions& options) override {
+        haylen::core::LogClient(inner).addSink(sink, options);
+    }
+
   private:
     HaylenObject inner{};
     std::uint64_t records = 0;

@@ -94,6 +94,8 @@ A tween animates a property of a registered object by its name through `core::Pr
 ```cpp
 #include "haylen/core/PropertyTrack.hpp"
 #include "haylen/core/PropertyTween.hpp"
+#include "haylen/core/TweenManager.hpp"
+#include "haylen/core/TypeRegistry.hpp"
 
 auto tween = std::make_shared<haylen::core::PropertyTween>(0.5F);
 const haylen::core::TypeDescriptor& type = engine.getTypes().get<Spinner>();

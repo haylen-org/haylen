@@ -311,6 +311,8 @@ class App final : public haylen::core::Application {
     void configurePlugins(haylen::core::PluginSet& set) override {
         set.add(std::make_unique<ScorePlugin>());
     }
+
+    void start(haylen::core::Engine& engine) override;
 };
 ```
 
@@ -917,6 +919,7 @@ A job reads what it was given and hands its result back, and the frame thread ma
 
 ```cpp
 #include "haylen/core/FrameThread.hpp"
+#include "haylen/math/Vec3.hpp"
 
 void Flock::setTarget(haylen::math::Vec3 value) {
     haylen::core::FrameThread::check("The flocks of a scene change");

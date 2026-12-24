@@ -1206,6 +1206,8 @@ Plugins of every language add types of scenes by name through the service `hayle
 The hook `load` never blocks the frame. It returns `false` when the scene is ready, or starts its work, such as a job or a download, and returns `true`, which keeps the load open. The plugin then tells how far the load is with `Scenes.setLoadProgress` and ends it with `Scenes.completeLoad`, or with `Scenes.failLoad` and the sentence that says why. Work that belongs to the owner of the scene ends with a scene that is dropped while it loads, so nothing ends a load that is gone.
 
 ```cpp
+#include "haylen/core/ContractCallback.hpp"
+#include "haylen/core/Engine.hpp"
 #include "haylen/core/JobsClient.hpp"
 #include "haylen/scenes/SceneTypeProvider.hpp"
 #include "haylen/scenes/SceneTypesClient.hpp"
@@ -1242,7 +1244,20 @@ class Overview final : public haylen::scenes::SceneTypeProvider {
         return haylen::core::ProcessMode::Inherit;
     }
 
-    // The other hooks of a scene, such as `enter` and `update`, follow the same form.
+    // This screen does nothing in the other hooks of a scene.
+    void enter(HaylenHandle, const haylen::core::Variant&) override {}
+    void enterTransitionFinished(HaylenHandle) override {}
+    void exitTransitionStarted(HaylenHandle) override {}
+    void exit(HaylenHandle) override {}
+    void unload(HaylenHandle) override {}
+    void pause(HaylenHandle) override {}
+    void resume(HaylenHandle) override {}
+    void paused(HaylenHandle) override {}
+    void unpaused(HaylenHandle) override {}
+    void fixedUpdate(HaylenHandle, float) override {}
+    void update(HaylenHandle, float) override {}
+    void lateUpdate(HaylenHandle, float) override {}
+    void ui(HaylenHandle) override {}
 
   private:
     haylen::core::JobsClient jobs;

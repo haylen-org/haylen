@@ -129,8 +129,10 @@ JSON and addresses hold text alone. `Base64` writes three bytes as four characte
 
 ```cpp
 #include "haylen/core/Base64.hpp"
+#include "haylen/core/Crypto.hpp"
 
 using haylen::core::Base64;
+using haylen::core::Crypto;
 
 const std::string text = Base64::encode(thumbnail);
 if (const std::optional<std::vector<std::uint8_t>> bytes = Base64::decode(text)) {
