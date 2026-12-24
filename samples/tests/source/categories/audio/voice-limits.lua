@@ -3,7 +3,6 @@ local assets = require('haylen.assets')
 local audio = require('haylen.audio')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
-local timer = require('haylen.timer')
 local ui = require('haylen.ui')
 
 local AudioTest = require('categories.audio.audio-test')

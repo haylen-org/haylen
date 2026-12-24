@@ -223,21 +223,28 @@ function Effects:drawFilter(left, top, width, height)
 
     local effect = self.effect
     local gain = (effect.kind == 'peak' or effect.kind == 'lowShelf' or effect.kind == 'highShelf') and effect.gain or 0
-    -- The curve ends where it falls under the floor of the graph instead of running along it.
+    -- The curve leaves out what falls under the floor of the graph instead of running along it, such as the bottom of a notch, and goes on where it comes back.
     local points = {}
+    local function stroke()
+        if #points >= 4 then
+            graphics2d.drawStroke(points, {width = 4, color = Test.accent, join = 'round', cap = 'round', layer = 2})
+        end
+        points = {}
+    end
+
     for step = 0, 160 do
         local frequency = response.frequency(step / 160)
         local decibels = response.decibels(effect.kind, effect.cutoff, effect.q, gain, frequency)
         if decibels >= low then
             points[#points + 1] = left + width * step / 160
             points[#points + 1] = y(decibels)
-        elseif #points >= 4 then
-            break
+        else
+            stroke()
         end
     end
-    if #points >= 4 then
-        graphics2d.drawStroke(points, {width = 4, color = Test.accent, join = 'round', cap = 'round', layer = 2})
-    end
+
+    stroke()
+
     local cutoffX = left + width * response.position(effect.cutoff)
     graphics2d.drawLine(cutoffX, top, cutoffX, top + height, 2, Test.warm, {layer = 2})
     Test.caption(Effects.valueText('cutoff', effect.cutoff), cutoffX + 8, top + 8, {color = Test.warm})
