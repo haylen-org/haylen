@@ -1540,7 +1540,7 @@
         },
         {
           "name": "getSpareBytes",
-          "documentation": "Returns the bytes of memory that the device holds for later beyond what its objects take, which `trim` gives back.",
+          "documentation": "Returns the bytes of memory that the device holds for later beyond what its objects take, which `trim` gives back. A device whose allocator cannot tell them apart may count the free room of memory blocks that hold objects too, which stays after a trim.",
           "thread": "frame",
           "errors": [],
           "parameters": [],

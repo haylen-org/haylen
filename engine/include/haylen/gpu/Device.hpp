@@ -1026,7 +1026,7 @@ class Device {
     // Fills `pools` with the pools of the device in the storage it holds, so a reader that keeps the vector allocates nothing once it grew.
     virtual void readPools(std::vector<Pool>& pools) const = 0;
 
-    // The bytes of memory that the device holds for later beyond what its objects take, such as memory blocks that hold no object and the chunks of its upload rings that its last frames left empty, which `trim` gives back. A reader may ask in every frame, since the answer allocates nothing.
+    // The bytes of memory that the device holds for later beyond what its objects take, such as memory blocks that hold no object and the chunks of its upload rings that its last frames left empty, which `trim` gives back. A device whose allocator cannot tell them apart may count the free room of blocks that hold objects too, which stays after a trim. A reader may ask in every frame, since the answer allocates nothing.
     [[nodiscard]] virtual std::size_t getSpareBytes() const noexcept = 0;
 
     // Whether the device stopped working, such as after a reset of the GPU or a lost context, after which the platform creates a new device that takes over the objects of the lost one. A lost device records nothing and throws nothing for it, a read answers a `Readback` that fails as it is polled, and `getPipelineState` answers `Ready` for every pipeline, so nothing waits for one. Each object that it is asked to make or to import takes a handle of its own that names nothing there, under which the new device makes the object.

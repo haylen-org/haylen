@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 444 of the contract.
+The engine follows version 445 of the contract.
 
 ## The context ai
 
@@ -4762,7 +4762,7 @@ In Lua: A device starts before any script of the app runs and draws every frame,
 | `readPassTimes(times: sink<PassTime>)` | Nothing | `frame` | None | Writes the times of the passes of the last frame that the GPU finished, in the order they ran, without waiting. |
 | `getInputAge()` | `f64` | `frame` | None | Returns the seconds from the moment the platform read the input of the last frame that the window showed until the display showed it, where the graphics API reports it. |
 | `readPools(pools: sink<Pool>)` | Nothing | `frame` | `failed` | Writes how many objects of each kind exist. |
-| `getSpareBytes()` | `u64` | `frame` | None | Returns the bytes of memory that the device holds for later beyond what its objects take, which `trim` gives back. |
+| `getSpareBytes()` | `u64` | `frame` | None | Returns the bytes of memory that the device holds for later beyond what its objects take, which `trim` gives back. A device whose allocator cannot tell them apart may count the free room of memory blocks that hold objects too, which stays after a trim. |
 | `isLost()` | `bool` | `frame` | None | Whether the device stopped working, such as after a reset of the GPU, after which the platform makes a new one that takes over its objects. A lost device records nothing, a read answers a copy that fails as it is polled, every pipeline reads as `ready`, and each object that it is asked to make takes a handle of its own, under which the new device makes it. |
 | `makeBuffer(options: struct<BufferOptions>)` | `handle<Buffer>` | `frame` | `failed`, `invalid`, `unsupported` | Makes a buffer. |
 | `makeImage(options: struct<ImageOptions>)` | `handle<Image>` | `frame` | `failed`, `invalid`, `unsupported` | Makes an image. |

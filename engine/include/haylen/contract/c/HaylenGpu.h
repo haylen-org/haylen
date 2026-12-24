@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `c13aff37e824a8a3116ef5db0080957f458f84fc4979dd9eba66b1ce316787a1`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `a9198cbc63636ae68529c316dfcf5a3981ebea9166155ffa6a40bc8fff4bf69e`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -1118,7 +1118,7 @@ typedef struct HaylenGpuGraphicsDeviceTable {
     double (*getInputAge)(void* self);
     // Writes how many objects of each kind exist.
     HaylenResult (*readPools)(void* self, HaylenSink pools, HaylenError* error);
-    // Returns the bytes of memory that the device holds for later beyond what its objects take, which `trim` gives back.
+    // Returns the bytes of memory that the device holds for later beyond what its objects take, which `trim` gives back. A device whose allocator cannot tell them apart may count the free room of memory blocks that hold objects too, which stays after a trim.
     uint64_t (*getSpareBytes)(void* self);
     // Whether the device stopped working, such as after a reset of the GPU, after which the platform makes a new one that takes over its objects. A lost device records nothing, a read answers a copy that fails as it is polled, every pipeline reads as `ready`, and each object that it is asked to make takes a handle of its own, under which the new device makes it.
     bool (*isLost)(void* self);
