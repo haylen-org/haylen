@@ -1,15 +1,21 @@
 #include <gtest/gtest.h>
 
 #include <bit>
+#include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string_view>
+#include <utility>
 #include <vector>
 
+#include "haylen/2d/procedural/CellularAutomaton2D.hpp"
+#include "haylen/2d/procedural/DrunkardWalk2D.hpp"
 #include "haylen/2d/procedural/Dungeon2D.hpp"
 #include "haylen/2d/procedural/Maze2D.hpp"
 #include "haylen/2d/procedural/Placement2D.hpp"
 #include "haylen/2d/procedural/Region2D.hpp"
 #include "haylen/2d/procedural/Scatter2D.hpp"
+#include "haylen/2d/procedural/WaveFunctionCollapse2D.hpp"
 #include "haylen/core/Fnv1a.hpp"
 #include "haylen/math/Noise2D.hpp"
 #include "haylen/math/Random.hpp"
@@ -52,6 +58,33 @@ class GeneratorHashes2DTest : public ::testing::Test {
         return hashCells(Dungeon2D::generate({.method = method, .width = 72, .height = 50}, random).grid);
     }
 
+    static std::uint64_t hashCave() {
+        math::Random random(21);
+        return hashCells(CellularAutomaton2D::generate({.width = 60, .height = 40}, random));
+    }
+
+    static std::uint64_t hashWalk() {
+        math::Random random(5);
+        return hashCells(DrunkardWalk2D::generate({.width = 60, .height = 40, .walkers = 3}, random));
+    }
+
+    // Sea, sand and grass, where sand keeps the other two apart, with weights that a float does not hold exactly.
+    static std::uint64_t hashWaves() {
+        WaveFunctionCollapse2D::Rules rules(3);
+        for (const auto direction : {WaveFunctionCollapse2D::Direction::Right, WaveFunctionCollapse2D::Direction::Down}) {
+            for (const auto& [first, second] : std::vector<std::pair<std::size_t, std::size_t>>{{0, 0}, {0, 1}, {1, 0}, {1, 1}, {1, 2}, {2, 1}, {2, 2}}) {
+                rules.allow(first, second, direction);
+            }
+        }
+
+        rules.setWeight(0, 2.3F);
+        rules.setWeight(1, 0.7F);
+        rules.setWeight(2, 1.9F);
+        math::Random random(9);
+        const std::optional<spatial2d::CellGrid2D> tiles = WaveFunctionCollapse2D::generate(rules, {.width = 24, .height = 16}, random);
+        return tiles ? hashCells(*tiles) : 0;
+    }
+
     static std::uint64_t hashScatter() {
         const std::vector<std::vector<math::Vec2>> outline{{{0.0F, 0.0F}, {900.0F, 40.0F}, {760.0F, 620.0F}, {90.0F, 540.0F}}};
         const math::Noise2D noise(4);
@@ -89,6 +122,9 @@ TEST_F(GeneratorHashes2DTest, EveryGeneratorMakesTheSameMapOnEveryPlatform) {
         {"mazeKruskal", 5912106918355570859U, [] { return hashMaze(MazeAlgorithm2D::Kruskal); }},
         {"dungeonBsp", 6085125558260205260U, [] { return hashDungeon(DungeonMethod2D::Bsp); }},
         {"dungeonPlacement", 16573181208097766796U, [] { return hashDungeon(DungeonMethod2D::Placement); }},
+        {"cellularAutomaton", 10803249796385001328U, [] { return hashCave(); }},
+        {"drunkardWalk", 5772971512888285457U, [] { return hashWalk(); }},
+        {"waveFunctionCollapse", 10546225955282296854U, [] { return hashWaves(); }},
         {"scatter", 8197885682689069364U, [] { return hashScatter(); }},
         {"placement", 14349706657625325844U, [] { return hashPlacement(); }},
     };
