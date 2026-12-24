@@ -7126,6 +7126,7 @@ class HaylenWorkerBridge {
             development: options.development,
             developmentServer: options.developmentServer,
             environment: options.environment,
+            addresses: options.addresses,
             graphicsApi: options.graphicsApi,
             arguments: options.arguments,
             storageNamespace: options.storageNamespace,

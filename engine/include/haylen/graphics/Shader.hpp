@@ -105,6 +105,12 @@ class Shader final {
     // Reads a package whose bytes the caller keeps, such as a file that the engine embeds, from a copy of them.
     [[nodiscard]] static Shader parse(std::span<const std::uint8_t> bytes, std::string_view file = {});
 
+    // Whether the code of the programs is still on its way, such as that of a package of the network whose index came first, and starts bringing it, while the uniforms, the textures and the programs of the shader already answer.
+    [[nodiscard]] bool isWaiting() const;
+
+    // Throws `std::runtime_error` with the reason when the code of the programs could not come.
+    void checkCode() const;
+
     // Returns how many numbers one element of the type holds, and the bytes from one element of an array of the type to the next, which the std140 layout rounds up to whole vectors of four numbers.
     [[nodiscard]] static int getComponentCount(UniformType type) noexcept;
     [[nodiscard]] static std::uint32_t getArrayStride(UniformType type) noexcept;
