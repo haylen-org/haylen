@@ -15,6 +15,9 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/LifetimesClient.hpp"
+#include "haylen/core/Plugin.hpp"
+#include "haylen/core/PluginDefinition.hpp"
+#include "haylen/core/PluginSet.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/net/AuthenticatorClient.hpp"
 #include "haylen/net/AuthenticatorsClient.hpp"
@@ -29,6 +32,7 @@
 #include "support/HeldAuthenticator.hpp"
 #include "support/LocalTransport.hpp"
 #include "support/MemoryMatchmaker.hpp"
+#include "support/TestApplication.hpp"
 
 namespace haylen::net {
 
@@ -68,7 +72,42 @@ class NetworkExtensionsTest : public ::testing::Test {
         return kinds;
     }
 
-    test::EngineFixture fixture;
+    // A plugin that adds the lobbies of a store and lets go of them in its stop, as the plugin of a store does, which comes before the stop of the network plugin that it requires.
+    class StorePlugin final : public core::Plugin {
+      public:
+        explicit StorePlugin(std::optional<std::size_t>& places) noexcept : placesLeft(places) {}
+
+        void define(core::PluginDefinition& definition) override {
+            definition.setId("test-store");
+            definition.setName("Test Store");
+            definition.require(MatchmakersClient::kName, matchmakers);
+        }
+
+        void start(core::Engine& engine) override {
+            owner = engine.getClient<core::LifetimesClient>().create({.parent = 0, .next = nullptr});
+            static_cast<void>(MatchmakersClient(matchmakers).add("test-store.Lobbies", store->getClient(), owner));
+        }
+
+        void stop(core::Engine& engine) override {
+            engine.getClient<core::LifetimesClient>().end(owner);
+            placesLeft = store->getPlaceCount();
+            store.reset();
+        }
+
+      private:
+        std::optional<std::size_t>& placesLeft;
+        HaylenObject matchmakers{};
+        HaylenOwner owner = 0;
+        std::unique_ptr<test::MemoryMatchmaker> store = std::make_unique<test::MemoryMatchmaker>();
+    };
+
+    // The places that the lobbies of the store still held as its plugin stopped.
+    std::optional<std::size_t> placesLeft;
+    // clang-format off
+    test::EngineFixture fixture{{}, std::make_unique<test::TestApplication>(nullptr, [this](core::PluginSet& set) {
+        set.add(std::make_unique<StorePlugin>(placesLeft));
+    })};
+    // clang-format on
     std::string sentence;
 };
 
@@ -181,6 +220,32 @@ TEST_F(NetworkExtensionsTest, HostsFindsAndJoinsTheLobbiesOfAMatchmaker) {
     EXPECT_EQ(describe(*guest), (std::vector<std::string>{"dataChanged", "left:player-1", "ownerChanged:player-2"}));
     EXPECT_EQ(guest->getOwner(), "player-2");
     EXPECT_EQ(guest->getMembers().size(), 1U);
+}
+
+TEST_F(NetworkExtensionsTest, ClosesTheLobbiesOfAMatchmakerThatLeaves) {
+    test::MemoryMatchmaker matchmaker;
+    const MatchmakersClient matchmakers = fixture.engine().getClient<MatchmakersClient>();
+    const HaylenHandle added = matchmakers.add("test.Lobbies", matchmaker.getClient(), 0);
+    const std::shared_ptr<Lobby> host = getNet().hostLobby("test.Lobbies", {});
+    const std::shared_ptr<Lobby> guest = getNet().joinLobby("test.Lobbies", "CODE1");
+    static_cast<void>(describe(*guest));
+
+    matchmakers.remove(added);
+    EXPECT_EQ(host->getState(), Lobby::State::Closed);
+    EXPECT_EQ(guest->getState(), Lobby::State::Closed);
+    EXPECT_EQ(guest->getMessage(), "The matchmaker of the lobby left the app.");
+    EXPECT_EQ(describe(*guest).back(), "closed");
+    EXPECT_EQ(matchmaker.getPlaceCount(), 0U);
+}
+
+// A lobby in a global of a script or in an object of the app lives on past the app, so it has to leave its matchmaker while the plugin of the matchmaker still holds it.
+TEST_F(NetworkExtensionsTest, ClosesALobbyThatTheAppStillHoldsWhenItStops) {
+    const std::shared_ptr<Lobby> held = getNet().hostLobby("test-store.Lobbies", {});
+    EXPECT_EQ(held->getState(), Lobby::State::Entered);
+
+    fixture.engine().stop();
+    EXPECT_EQ(placesLeft, 0U);
+    EXPECT_EQ(held->getState(), Lobby::State::Closed);
 }
 
 // A lobby that its holder lets go leaves, so the matchmaker keeps no place of a player that is gone.

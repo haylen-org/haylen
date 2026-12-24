@@ -10,16 +10,18 @@
 
 namespace haylen::net {
 
-std::shared_ptr<Lobby> Lobby::host(MatchmakerClient matchmaker, const Options& options) {
+std::shared_ptr<Lobby> Lobby::host(MatchmakerClient matchmaker, const Options& options, const core::Lifetime& lifetime) {
     std::shared_ptr<Lobby> lobby(new Lobby());
     const MatchmakerClient::LobbyOptions settings{.maxMembers = options.maxMembers, .visibility = options.visibility, .data = options.data};
     lobby->client = matchmaker.hostLobby(makeEvents(lobby), settings);
+    lobby->follow(lifetime);
     return lobby;
 }
 
-std::shared_ptr<Lobby> Lobby::join(MatchmakerClient matchmaker, std::string_view lobby) {
+std::shared_ptr<Lobby> Lobby::join(MatchmakerClient matchmaker, std::string_view lobby, const core::Lifetime& lifetime) {
     std::shared_ptr<Lobby> joined(new Lobby());
     joined->client = matchmaker.joinLobby(lobby, makeEvents(joined));
+    joined->follow(lifetime);
     return joined;
 }
 
@@ -52,6 +54,15 @@ void Lobby::close() noexcept {
     if (state == State::Entering || state == State::Entered) {
         state = State::Closed;
     }
+}
+
+void Lobby::follow(const core::Lifetime& lifetime) {
+    // clang-format off
+    ending = core::ScopedConnection(lifetime.onEnd([this] {
+        apply({.kind = EventKind::Closed, .message = "The matchmaker of the lobby left the app."});
+        close();
+    }));
+    // clang-format on
 }
 
 // The callback reaches the lobby only while it lives, so a matchmaker that reports after the lobby was destroyed changes nothing.

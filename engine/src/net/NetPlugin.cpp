@@ -89,13 +89,15 @@ void NetPlugin::forEachReplicator(core::FunctionRef<void(StateReplicator& replic
 }
 
 std::shared_ptr<Lobby> NetPlugin::hostLobby(std::string_view matchmaker, const Lobby::Options& options) {
-    std::shared_ptr<Lobby> lobby = Lobby::host(matchmakers->find(matchmaker), options);
+    const auto entry = matchmakers->resolve(matchmaker);
+    std::shared_ptr<Lobby> lobby = Lobby::host(entry.client, options, entry.lifetime);
     lobbies.push_back(lobby);
     return lobby;
 }
 
 std::shared_ptr<Lobby> NetPlugin::joinLobby(std::string_view matchmaker, std::string_view lobby) {
-    std::shared_ptr<Lobby> joined = Lobby::join(matchmakers->find(matchmaker), lobby);
+    const auto entry = matchmakers->resolve(matchmaker);
+    std::shared_ptr<Lobby> joined = Lobby::join(entry.client, lobby, entry.lifetime);
     lobbies.push_back(joined);
     return joined;
 }

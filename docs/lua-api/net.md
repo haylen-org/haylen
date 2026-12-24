@@ -2290,7 +2290,7 @@ Returns the list of the events that arrived since the last call, in the order th
 | `'left'` | The member `member` left. |
 | `'dataChanged'` | The owner replaced the data, which [`lobby.data`](#lobbydata) holds. |
 | `'ownerChanged'` | The member `member` owns the lobby. |
-| `'closed'` | The matchmaker closed the lobby, and `message` says why. |
+| `'closed'` | The matchmaker closed the lobby or left the app, and `message` says why. |
 
 ```lua
 for _, event in ipairs(lobby:receive()) do
@@ -2401,7 +2401,7 @@ end
 
 #### lobby.message
 
-Read-only string with the reason of a lobby that failed or that the matchmaker closed, or an empty string.
+Read-only string with the reason of a lobby that failed or that closed by itself, or an empty string.
 
 ```lua
 if lobby.state == 'failed' then

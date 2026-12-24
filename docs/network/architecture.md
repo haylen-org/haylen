@@ -822,7 +822,7 @@ A matchmaker is the interface `haylen.net.Matchmaker`, a service where players m
 | `entering` | The matchmaker is making or joining the lobby. |
 | `entered` | The player is in the lobby, with its ID, its invite code, its owner, its members and its data. |
 | `failed` | The matchmaker could not make or join the lobby, and `message` says why. |
-| `closed` | The player left with `close`, or the matchmaker closed the lobby. |
+| `closed` | The player left with `close`, the matchmaker closed the lobby, or the matchmaker left the app. |
 
 The first events of a lobby that entered name its owner with `ownerChanged` and each of its members with `joined`, the player of the lobby too. Afterwards it reports `joined` and `left` as members come and go, `ownerChanged` when the owner left and another member owns the lobby, and `dataChanged` when the owner replaced the data, a map of texts, numbers and booleans that searches filter by. A lobby that failed or closed reports nothing more, and closing it leaves the lobby without reporting anything to its own player.
 
@@ -841,6 +841,8 @@ end
 ```
 
 A C++ plugin derives from `net::MatchmakerProvider`, whose `hostLobby` and `joinLobby` answer a `LobbyClient` of a `net::LobbyProvider` of its own at once and report through the callback they took, which the provider owns from the call on and releases with the lobby. Its `findLobbies` calls its callback once with what it found. C++ code hosts and joins through `NetPlugin::hostLobby` and `NetPlugin::joinLobby`, which answer a `std::shared_ptr<net::Lobby>`, and searches through `NetPlugin::findLobbies`, whose function runs only while its owner lasts.
+
+The lobbies of a matchmaker close as it leaves the app, once the plugin removes it or the owner that it was added with ends, and they release their places while that runs. So the plugin of a matchmaker ends that owner in its `stop`, before it lets go of the matchmaker and of the service behind it, and no lobby that a script still holds reaches it afterwards.
 
 ```cpp
 #include "haylen/net/Lobby.hpp"

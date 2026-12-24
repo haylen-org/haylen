@@ -10,13 +10,15 @@
 
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/FunctionRef.hpp"
+#include "haylen/core/Lifetime.hpp"
+#include "haylen/core/ScopedConnection.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/net/LobbyClient.hpp"
 #include "haylen/net/MatchmakerClient.hpp"
 
 namespace haylen::net {
 
-// The place of the player in a lobby of a matchmaker that a plugin adds to `haylen.net.Matchmakers`, where players meet before a match. It keeps what the matchmaker reports about the lobby, its ID, invite code, owner, members and data, and queues each event for `receive`, so a game reads the lobby once in each step as it reads its peer. It leaves the lobby when it closes or is destroyed.
+// The place of the player in a lobby of a matchmaker that a plugin adds to `haylen.net.Matchmakers`, where players meet before a match. It keeps what the matchmaker reports about the lobby, its ID, invite code, owner, members and data, and queues each event for `receive`, so a game reads the lobby once in each step as it reads its peer. It leaves the lobby when it closes or is destroyed, and once the matchmaker leaves the app, whose lifetime the factories take, it closes with a `closed` event, so it never reaches a matchmaker that is gone.
 class Lobby final {
   public:
     using EventKind = LobbyClient::EventKind;
@@ -49,10 +51,10 @@ class Lobby final {
     };
 
     // Asks the matchmaker for a new lobby that the player owns. Throws `core::ContractError` when the matchmaker refuses the options.
-    [[nodiscard]] static std::shared_ptr<Lobby> host(MatchmakerClient matchmaker, const Options& options);
+    [[nodiscard]] static std::shared_ptr<Lobby> host(MatchmakerClient matchmaker, const Options& options, const core::Lifetime& lifetime = {});
 
     // Asks the matchmaker to join a lobby by its ID or its invite code. Throws `core::ContractError` when the matchmaker refuses the lobby.
-    [[nodiscard]] static std::shared_ptr<Lobby> join(MatchmakerClient matchmaker, std::string_view lobby);
+    [[nodiscard]] static std::shared_ptr<Lobby> join(MatchmakerClient matchmaker, std::string_view lobby, const core::Lifetime& lifetime = {});
 
     ~Lobby();
 
@@ -115,6 +117,8 @@ class Lobby final {
 
     [[nodiscard]] static HaylenCallback makeEvents(const std::shared_ptr<Lobby>& lobby);
 
+    // Closes the lobby once the lifetime of its matchmaker ends, while the matchmaker still lives.
+    void follow(const core::Lifetime& lifetime);
     void apply(const LobbyClient::Event& event);
 
     LobbyClient client;
@@ -129,6 +133,7 @@ class Lobby final {
     std::string message;
     std::vector<Event> events;
     std::vector<Event> reading;
+    core::ScopedConnection ending;
 };
 
 } // namespace haylen::net
