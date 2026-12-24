@@ -76,7 +76,7 @@ function ThemeSounds:nodes()
         }),
         layout.section('Steps and typing', {grow = 1, align = 'stretch',
             ui.slider{value = 5, accessibilityLabel = 'Volume', min = 0, max = 10, step = 1, showValue = true, onChange = self:heardFrom('Volume')},
-            ui.stepper{items = accessibilityLabel = 'Quality', {{id = 'low', text = 'Low'}, {id = 'medium', text = 'Medium'}, {id = 'high', text = 'High'}}, selected = 'medium', onChange = self:heardFrom('Quality')},
+            ui.stepper{accessibilityLabel = 'Quality', items = {{id = 'low', text = 'Low'}, {id = 'medium', text = 'Medium'}, {id = 'high', text = 'High'}}, selected = 'medium', onChange = self:heardFrom('Quality')},
             ui.textField{placeholder = 'Type a name', onChange = self:heardFrom('Name')},
         }),
     }
