@@ -53,8 +53,6 @@ void MixerService::stop() noexcept {
     sounds.clear();
     pluginEffects.clear();
     busStats.clear();
-    lifetimes = nullptr;
-    audio = nullptr;
 }
 
 void MixerService::update(core::Engine& engine) {

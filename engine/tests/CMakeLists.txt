@@ -149,6 +149,7 @@ set(HAYLEN_TEST_SOURCES
   3d/graphics/ModelObjects3DTests.cpp
   3d/graphics/ModelAtlas3DTests.cpp
   3d/graphics/ModelView3DTests.cpp
+  3d/graphics/ModelVoices3DTests.cpp
   3d/graphics/OccluderMesh3DTests.cpp
   3d/graphics/OcclusionBuffer3DTests.cpp
   3d/graphics/PathPace3DTests.cpp

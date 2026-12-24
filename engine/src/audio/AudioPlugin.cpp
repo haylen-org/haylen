@@ -2,7 +2,6 @@
 
 #include <cstdint>
 #include <memory>
-#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -101,8 +100,7 @@ void AudioPlugin::start(core::Engine& engine) {
     appSetup.keepsTime = !appSetup.device;
     appSetup.latency = engine.getConfig().audioOutput.latency;
     appSetup.layout = engine.getConfig().audioOutput.channels;
-    mixer = std::make_unique<Mixer>(appSetup, engine.getJobs());
-    Mixer& output = *mixer;
+    Mixer& output = openMixer(appSetup, engine.getJobs());
     if (engine.getConfig().audioOutput.limiter) {
         output.addBusEffect(Mixer::kMaster, std::make_shared<Limiter>(Limiter::Settings{}));
     }
@@ -223,13 +221,13 @@ void AudioPlugin::applyBus(Mixer& target, Mixer::BusId bus, const core::Json& st
 // Browsers keep the output locked until the user interacts with the page, so an app can show a sound hint until it plays.
 void AudioPlugin::update(core::Engine& engine, const core::Plugin::StageContext&) {
     mixerService->update(engine);
-    const Mixer::OutputState current = mixer->getOutputState();
+    const Mixer::OutputState current = getMixer().getOutputState();
     if (std::exchange(outputState, current) == Mixer::OutputState::Locked && current == Mixer::OutputState::Running) {
         engine.getEvents().emit(Mixer::AudioUnlocked{});
     }
 }
 
-void AudioPlugin::stop(core::Engine&) {
+void AudioPlugin::stop(core::Engine& engine) {
     sessionService->stop();
     mixerService->stop();
     decodersService->stop();
@@ -243,17 +241,18 @@ void AudioPlugin::stop(core::Engine&) {
         settings.reset();
     }
 
-    mixer.reset();
+    endMixer(engine.getJobs());
 }
 
 // The mixer moves its fades and its positional voices by the time that passed in every frame, also in one that updates nothing of the app, and the output follows the app state that the platform reported before this stage.
 void AudioPlugin::advance(core::Engine& engine, const core::Plugin::StageContext&) {
-    mixer->update(static_cast<float>(engine.getClock().getUnscaledDelta()));
+    Mixer& output = getMixer();
+    output.update(static_cast<float>(engine.getClock().getUnscaledDelta()));
     sessionService->update();
     followBackground(engine);
     applyMute(engine);
 
-    if (isMoving()) {
+    if (output.getOutputState() != outputState) {
         engine.getFrames().requestFrame(getLifetime());
     }
 }
@@ -261,18 +260,6 @@ void AudioPlugin::advance(core::Engine& engine, const core::Plugin::StageContext
 void AudioPlugin::setBackground(core::Engine& engine, bool value) {
     engine.setBackgroundAudio(value);
     followBackground(engine);
-}
-
-Mixer& AudioPlugin::getMixer() {
-    if (!mixer) {
-        throw std::logic_error("The mixer plays only while the audio plugin runs.");
-    }
-
-    return *mixer;
-}
-
-bool AudioPlugin::isMoving() const {
-    return mixer != nullptr && mixer->getOutputState() != outputState;
 }
 
 void AudioPlugin::handleDeviceEvent(core::Engine& engine, Mixer::DeviceEvent deviceEvent) {
@@ -296,12 +283,12 @@ void AudioPlugin::handleDeviceEvent(core::Engine& engine, Mixer::DeviceEvent dev
 // The route changes while the app is away without a word to an output that stopped, so the headphones are asked again whenever the app comes back.
 void AudioPlugin::followHeadphones() {
     if (setup.route.isPresent()) {
-        mixer->setHeadphones(setup.route.getHeadphones());
+        getMixer().setHeadphones(setup.route.getHeadphones());
     }
 }
 
 void AudioPlugin::beginInterruption(core::Engine& engine) {
-    Mixer& output = *mixer;
+    Mixer& output = getMixer();
     if (output.isInterrupted()) {
         return;
     }
@@ -311,7 +298,7 @@ void AudioPlugin::beginInterruption(core::Engine& engine) {
 }
 
 void AudioPlugin::endInterruption(core::Engine& engine) {
-    Mixer& output = *mixer;
+    Mixer& output = getMixer();
     const bool interrupted = output.isInterrupted();
     if (interrupted) {
         sessionService->reapply();
@@ -329,7 +316,7 @@ void AudioPlugin::enterBackground(const core::Engine& engine) {
     background = true;
     backgroundPlaying = engine.isBackgroundAudio();
     if (!backgroundPlaying) {
-        mixer->suspendOutput();
+        getMixer().suspendOutput();
     }
 }
 
@@ -339,7 +326,7 @@ void AudioPlugin::leaveBackground() {
     }
 
     backgroundPlaying = false;
-    mixer->resumeOutput();
+    getMixer().resumeOutput();
 }
 
 // A voice that starts again in the background, such as from the controls of the lock screen, brings the output back, and an app that stops playing in the background stops it at once.
@@ -348,26 +335,26 @@ void AudioPlugin::followBackground(const core::Engine& engine) {
         return;
     }
 
-    const bool playing = engine.isBackgroundAudio() && mixer->isPlaying();
+    const bool playing = engine.isBackgroundAudio() && getMixer().isPlaying();
     if (playing == backgroundPlaying) {
         return;
     }
 
     backgroundPlaying = playing;
     if (playing) {
-        mixer->resumeOutput();
+        getMixer().resumeOutput();
         return;
     }
 
-    mixer->suspendOutput();
+    getMixer().suspendOutput();
 }
 
 // Covered content never plays under native UI, whatever the lifecycle options say, and the option `muteOnFocusLoss` also silences an app that is not active.
 void AudioPlugin::applyMute(const core::Engine& engine) {
     const bool inactive = engine.getAppState() != core::Engine::AppState::Active;
     const bool mute = engine.isAppCovered() || (engine.getLifecycle().muteOnFocusLoss && inactive);
-    if (mute != mixer->isOutputMuted()) {
-        mixer->setOutputMuted(mute);
+    if (mute != getMixer().isOutputMuted()) {
+        getMixer().setOutputMuted(mute);
     }
 }
 

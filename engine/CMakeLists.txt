@@ -286,6 +286,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/assets/Manager.cpp
   src/assets/TypesService.cpp
   src/audio/Analyzer.cpp
+  src/audio/Audio.cpp
   src/audio/AudioPlugin.cpp
   src/audio/BinauralPanner.cpp
   src/audio/Bitcrusher.cpp

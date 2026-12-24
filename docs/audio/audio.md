@@ -987,7 +987,7 @@ void muffleMusic(haylen::core::Engine& engine) {
 }
 ```
 
-The class `haylen::audio::Audio` of `haylen/audio/Audio.hpp` is the audio of the app, the service `haylen.audio.Audio` that gives the mixer with `getMixer` and turns the sound in the background off and on with `setBackground`. The built-in `audio::AudioPlugin` provides it. A plugin replaces the whole audio of the app when it provides the service with a mixer of its own and the app chooses it, such as a plugin that mixes through another audio library. Then the sounds, the videos, the sounds of the themes, the Lua API and the statistics all play through the chosen mixer.
+The class `haylen::audio::Audio` of `haylen/audio/Audio.hpp` is the audio of the app, the service `haylen.audio.Audio` that gives the mixer with `getMixer` and turns the sound in the background off and on with `setBackground`. The built-in `audio::AudioPlugin` provides it. A plugin replaces the whole audio of the app when it provides the service with a mixer of its own and the app chooses it, such as a plugin that mixes through another audio library. Then the sounds, the videos, the sounds of the themes, the Lua API and the statistics all play through the chosen mixer. The plugin opens its mixer with `openMixer` as it starts and ends it with `endMixer` as it stops. From then on `getMixer` answers a mixer without an output and without voices, so a part of the engine that stops later, such as a model that still sounds, finds nothing left to stop.
 
 ```cpp
 #include <memory>
@@ -1009,23 +1009,16 @@ class StudioAudio final : public haylen::core::Plugin, public haylen::audio::Aud
     }
 
     void start(haylen::core::Engine& engine) override {
-        mixer = std::make_unique<haylen::audio::Mixer>(haylen::audio::Mixer::Setup{.sampleRate = 44100}, engine.getJobs());
+        openMixer({.sampleRate = 44100}, engine.getJobs());
     }
 
-    void stop(haylen::core::Engine&) override {
-        mixer.reset();
-    }
-
-    [[nodiscard]] haylen::audio::Mixer& getMixer() override {
-        return *mixer;
+    void stop(haylen::core::Engine& engine) override {
+        endMixer(engine.getJobs());
     }
 
     void setBackground(haylen::core::Engine& engine, bool value) override {
         engine.setBackgroundAudio(value);
     }
-
-  private:
-    std::unique_ptr<haylen::audio::Mixer> mixer;
 };
 
 void addStudioAudio(haylen::core::PluginSet& set) {

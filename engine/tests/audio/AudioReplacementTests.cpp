@@ -33,23 +33,16 @@ class AudioReplacementTest : public ::testing::Test {
         }
 
         void start(core::Engine& engine) override {
-            mixer = std::make_unique<Mixer>(Mixer::Setup{.device = false, .keepsTime = true}, engine.getJobs());
+            openMixer({.device = false, .keepsTime = true}, engine.getJobs());
         }
 
-        void stop(core::Engine&) override {
-            mixer.reset();
-        }
-
-        [[nodiscard]] Mixer& getMixer() override {
-            return *mixer;
+        void stop(core::Engine& engine) override {
+            endMixer(engine.getJobs());
         }
 
         void setBackground(core::Engine& engine, bool value) override {
             engine.setBackgroundAudio(value);
         }
-
-      private:
-        std::unique_ptr<Mixer> mixer;
     };
 
     // clang-format off

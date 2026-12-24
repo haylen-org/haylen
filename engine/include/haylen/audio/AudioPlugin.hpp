@@ -44,15 +44,10 @@ class AudioPlugin final : public core::Plugin, public Audio {
     // Turns the sound that plays in the background off and on within what the app declared to the system, through `Engine::setBackgroundAudio`, and the output of an app in the background follows at once: it stops when the sound may no longer play there, and plays again in the next frame when a voice plays.
     void setBackground(core::Engine& engine, bool value) override;
 
-    [[nodiscard]] Mixer& getMixer() override;
-
   private:
     // The groups of the section `audio` of the settings.
     static constexpr const char* kVolumes = "volume";
     static constexpr const char* kMuted = "muted";
-
-    // Whether the state of the output changed since the last update, which the next update publishes.
-    [[nodiscard]] bool isMoving() const;
 
     // Bus names may hold dots, so every bus is a key of one group instead of a part of a dotted path, and a bus that the app has not created keeps what the group stored for it.
     [[nodiscard]] static core::Json captureBuses(const Mixer& source, core::Json stored);
@@ -77,7 +72,6 @@ class AudioPlugin final : public core::Plugin, public Audio {
 
     Mixer::Setup setup;
     Decoders decoders;
-    std::unique_ptr<Mixer> mixer;
     std::unique_ptr<MixerService> mixerService;
     std::unique_ptr<DecodersService> decodersService;
     std::unique_ptr<SessionService> sessionService;

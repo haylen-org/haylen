@@ -43,7 +43,7 @@ class MixerService final : public MixerProvider {
         audio = &chosen;
     }
 
-    // Lets go of the owner of the spatializer and of the sounds and the effects of plugins once the plugin stops, before the mixer closes.
+    // Lets go of the owner of the spatializer and of the sounds and the effects of plugins once the plugin stops, before the mixer ends. Whoever still calls it then reaches the mixer that ended.
     void stop() noexcept;
 
     // Reports each effect of a plugin that answered a block of another size than it received as an error of the engine, once per frame, forgets the sounds and the effects that ended, and moves the frames that the live streams of plugins hold into the streams that their voices read.
