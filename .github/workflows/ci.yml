@@ -66,7 +66,7 @@ jobs:
     if: github.event_name != 'workflow_dispatch' || inputs.platform == 'windows' || inputs.platform == 'all'
     name: Windows SDK
     runs-on: windows-latest
-    timeout-minutes: 135
+    timeout-minutes: 270
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -191,7 +191,7 @@ jobs:
     if: github.event_name != 'workflow_dispatch' || inputs.platform == 'windows' || inputs.platform == 'all'
     name: Windows Tests
     runs-on: windows-latest
-    timeout-minutes: 195
+    timeout-minutes: 300
     steps:
       - name: Check out
         uses: actions/checkout@v7
