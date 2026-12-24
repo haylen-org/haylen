@@ -33,8 +33,8 @@ LinesAndPoints.rope = {from = m.vec3(1.1, 1.35, 0), to = m.vec3(2.15, 1.35, 0), 
 -- How far a tap may land from the edge of a line or a point, in points of the screen.
 LinesAndPoints.reach = 14
 
+-- What the card shows after the line of the chart, which follows the controls.
 LinesAndPoints.code = [[
-local chart = world:addLines({points = corners, width = 8, join = 'round', cap = 'round', pickable = true})
 local pins = world:addPoints({points = corners, size = 18, pickable = true})
 local orbit = world:addLines({points = circle, closed = true, width = 2, dashes = {8, 6}})
 local rope = world:addLines({width = 0.05, screenSize = false, lit = true, castsShadows = true})
@@ -45,7 +45,7 @@ if hit and hit.part == chart then print('Segment ' .. hit.triangle) end]]
 
 function LinesAndPoints:enter()
     self.time = 0
-    self.style = {width = LinesAndPoints.width, dashed = false, inMeters = false}
+    self.style = {width = LinesAndPoints.width, join = 'round', cap = 'round', dashed = false, inMeters = false}
     self.foundText = 'Tap a line or a point to find it'
     self:look({bounds = LinesAndPoints.bounds, yaw = LinesAndPoints.yaw, pitch = LinesAndPoints.pitch})
     self:ground()
@@ -55,15 +55,15 @@ function LinesAndPoints:enter()
     self:buildRope()
     self.mark = self.world:addPoints({points = {m.vec3(0, 0, 0)}, size = 16, color = Stage3D.palette.bad.color, depthTest = false, visible = false})
 
+    self:styleChart({})
     self:legend({{'accent', 'In points of the screen'}, {'wood', 'In meters'}, {'bad', 'Found'}})
     self:frame({
         hint = 'Zoom in and out: a width in points of the screen stays the same at any distance, as the lines of a map do, and a width in meters grows as you come closer, as the rope does.',
         act = 'Find a line or a point',
-        code = LinesAndPoints.code,
         controls = {
             ui.formField{label = 'Width of the chart', ui.slider{id = 'width', min = 1, max = 24, step = 1, value = LinesAndPoints.width, showValue = true, onChange = function(event) self:styleChart({width = event.value}) end}},
-            ui.formField{label = 'Joints', ui.stepper{id = 'join', items = LinesAndPoints.joins, selected = 'round', wrap = true, onChange = function(event) self.chart.join = event.value end}},
-            ui.formField{label = 'Ends', ui.stepper{id = 'cap', items = LinesAndPoints.caps, selected = 'round', wrap = true, onChange = function(event) self.chart.cap = event.value end}},
+            ui.formField{label = 'Joints', ui.stepper{id = 'join', items = LinesAndPoints.joins, selected = 'round', wrap = true, onChange = function(event) self:styleChart({join = event.value}) end}},
+            ui.formField{label = 'Ends', ui.stepper{id = 'cap', items = LinesAndPoints.caps, selected = 'round', wrap = true, onChange = function(event) self:styleChart({cap = event.value}) end}},
             ui.toggle{id = 'dashes', text = 'Dash the chart', onChange = function(event) self:styleChart({dashed = event.checked}) end},
             ui.toggle{id = 'meters', text = 'Width in meters', onChange = function(event) self:styleChart({inMeters = event.checked}) end},
         },
@@ -130,17 +130,24 @@ function LinesAndPoints:swingRope()
     self.ropeLine:setData({points = self.positions})
 end
 
--- Takes the changes of the person, and gives the chart its width and its dashes in the unit that it shows, with the color of that unit in the legend.
+-- Takes the changes of the person, and gives the chart its joints, its ends, its width and its dashes in the unit that it shows, with the color of that unit in the legend, while the card shows the same options.
 function LinesAndPoints:styleChart(changes)
     local style = self.style
     for key, value in pairs(changes) do
         style[key] = value
     end
     local unit = style.inMeters and LinesAndPoints.metersPerPoint or 1
+    self.chart.join = style.join
+    self.chart.cap = style.cap
     self.chart.screenSize = not style.inMeters
     self.chart.width = style.width * unit
     self.chart.dashes = style.dashed and {24 * unit, 12 * unit} or {}
     self.chart.color = Stage3D.palette[style.inMeters and 'wood' or 'accent'].color
+
+    local options = string.format("points = corners, width = %g, join = '%s', cap = '%s'", style.width * unit, style.join, style.cap)
+    options = style.dashed and string.format('%s, dashes = {%g, %g}', options, 24 * unit, 12 * unit) or options
+    options = style.inMeters and options .. ', screenSize = false' or options
+    self:setCode(string.format('local chart = world:addLines({%s, pickable = true})\n%s', options, LinesAndPoints.code))
 end
 
 -- A ray that passes beside the middle of the first segment of the chart meets it only with a threshold that reaches it. A ray meets lines where the last frame drew them, so the check waits for the first frame that draws the view.
