@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `85b085400b8d7956e70ed9d9312c9c20b4ea9da41fc5b91048b45c0e18005498`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `a9d7603a59d62e536abdc9839e92428e741a319989779430aef23d30f4091c8d`.
 #pragma once
 
 #include <functional>
@@ -14,6 +14,7 @@ class FakeUiSurfaces final : public haylen::ui::SurfacesProvider {
   public:
     struct Answers {
         std::function<HaylenHandle(HaylenOwner owner, const haylen::ui::SurfacesClient::Options& options)> create;
+        std::function<HaylenHandle(HaylenOwner owner, std::uint32_t output, const haylen::ui::SurfacesClient::OutputOptions& options)> createOnOutput;
         std::function<void(HaylenHandle surface, const haylen::ui::SurfacesClient::Options& options)> reshape;
         std::function<haylen::ui::SurfacesClient::Description(HaylenHandle surface)> describe;
         std::function<HaylenHandle(HaylenHandle surface, HaylenOwner owner)> getTarget;
@@ -33,6 +34,14 @@ class FakeUiSurfaces final : public haylen::ui::SurfacesProvider {
         calls.emplace_back("create");
         if (answers.create) {
             return answers.create(owner, options);
+        }
+        return {};
+    }
+
+    [[nodiscard]] HaylenHandle createOnOutput(HaylenOwner owner, std::uint32_t output, const haylen::ui::SurfacesClient::OutputOptions& options) override {
+        calls.emplace_back("createOnOutput");
+        if (answers.createOnOutput) {
+            return answers.createOnOutput(owner, output, options);
         }
         return {};
     }

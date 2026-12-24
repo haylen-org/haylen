@@ -270,6 +270,15 @@ C++ code reads the displays through `platform::Displays` of `haylen/platform/Dis
 
 C++ code opens outputs through `platform::Outputs` of `haylen/platform/Outputs.hpp`, which `core::Engine::getOutputs()` returns. Its `open(id, options)` returns a `std::shared_ptr<platform::Output>` with the `getTarget()` that the app draws into.
 
+A plugin of any language opens outputs of its own through the service `haylen.platform.AppOutputs` of the [plugin contract](../reference/contract.md), next to those of the app. Its `open` takes the id of the display, the options and an owner whose end closes the output, and returns the number that `outputShown`, `outputResized`, `outputHidden` and `outputClosed` tell. The plugin draws into the target of `getTarget` through `haylen.graphics2d.Canvases2D`, or it mounts GUIs on a surface of the output, as [GUIs on surfaces](../ui/ui.md#guis-on-surfaces) describes.
+
+```cpp
+const auto outputs = engine.getClient<haylen::platform::AppOutputsClient>();
+const std::uint32_t board = outputs.open("DP-2", {.fullscreen = true, .size = {1280.0F, 720.0F}}, owner);
+const HaylenHandle surface = surfaces.createOnOutput(owner, board, {.name = "scoreboard"});
+const HaylenHandle gui = guis.mount(tree, {.surface = surface});
+```
+
 A plugin adds its displays through the service `haylen.platform.Displays` of the [plugin contract](../reference/contract.md), with its functions `add`, `update`, `setPresence`, `postInput` and `remove`. The platform reports its own displays through the service `haylen.platform.SystemDisplays`.
 
 ```cpp

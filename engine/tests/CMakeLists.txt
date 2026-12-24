@@ -661,6 +661,7 @@ set(HAYLEN_TEST_SOURCES
   platform/MainThreadServiceTests.cpp
   platform/NativeHandlesTests.cpp
   platform/GamepadsServiceTests.cpp
+  platform/AppOutputsServiceTests.cpp
   platform/OutputsServiceTests.cpp
   platform/TextInputServiceTests.cpp
   platform/WindowContractTests.cpp

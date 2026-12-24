@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `096b370939dbc6825c4a17138fa6d8e44cd85624f32e951b6973896e61b32801`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `c16f3ae392ff3a69cff796893e15d7c672640c9d648caebbf9282114f2786587`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -421,6 +421,16 @@ typedef struct HaylenUiSurfacesOptions {
 // The id of the type of `HaylenUiSurfacesOptions`, the hash of `haylen.ui.Surfaces.Options`.
 static const uint64_t HAYLEN_UI_SURFACES_OPTIONS_TYPE = 0x62A117B11972F302ULL;
 
+// How the development tools and screen readers take the surface of an output, whose size, scale, safe area and clear color come from the output.
+typedef struct HaylenUiSurfacesOutputOptions {
+    HaylenStruct header;
+    HaylenString name;
+    bool decorative;
+} HaylenUiSurfacesOutputOptions;
+
+// The id of the type of `HaylenUiSurfacesOutputOptions`, the hash of `haylen.ui.Surfaces.OutputOptions`.
+static const uint64_t HAYLEN_UI_SURFACES_OUTPUT_OPTIONS_TYPE = 0x2D5245AD113F0F29ULL;
+
 // What a surface is now.
 typedef struct HaylenUiSurfacesDescription {
     HaylenStruct header;
@@ -820,17 +830,19 @@ typedef struct HaylenUiGuisTable {
 // The qualified name by which plugins provide and require the service whose table is `HaylenUiSurfacesTable`.
 static const char HAYLEN_UI_SURFACES_SERVICE[] = "haylen.ui.Surfaces";
 
-// The surfaces of the UI, each a render target where GUIs mount with a layout, a focus and an input of their own, such as the screen of a machine in a 3D world. The GUIs of a surface draw into its target in every frame, and whoever made it shows the target anywhere, such as in a material of 3D or a picture of 2D, and hands it the pointers that meet it there.
+// The surfaces of the UI, each a render target or an output on another display where GUIs mount with a layout, a focus and an input of their own, such as the screen of a machine in a 3D world. The GUIs of a surface draw into its target in every frame, and whoever made it shows the target anywhere, such as in a material of 3D or a picture of 2D, and hands it the pointers that meet it there.
 typedef struct HaylenUiSurfacesTable {
     // Makes a surface, where GUIs mount with the field `surface` of `Guis.Mount`.
     HaylenResult (*create)(void* self, HaylenOwner owner, const HaylenUiSurfacesOptions* options, HaylenHandle* result, HaylenError* error);
-    // Gives a surface another size, scale, safe area, color and name. A surface of another size draws into a new target, which `getTarget` hands out.
+    // Makes a surface of an output of `haylen.platform.AppOutputs`, whose window hands its GUIs the pointer where the platform reports it. The surface closes with its output. Fails with `invalid` for an output that another surface shows.
+    HaylenResult (*createOnOutput)(void* self, HaylenOwner owner, uint32_t output, const HaylenUiSurfacesOutputOptions* options, HaylenHandle* result, HaylenError* error);
+    // Gives a surface another size, scale, safe area, color and name. A surface of another size draws into a new target, which `getTarget` hands out. Fails with `invalid` for the surface of an output.
     HaylenResult (*reshape)(void* self, HaylenHandle surface, const HaylenUiSurfacesOptions* options, HaylenError* error);
     // Returns what a surface is now.
     HaylenResult (*describe)(void* self, HaylenHandle surface, HaylenUiSurfacesDescription* result, HaylenError* error);
     // Returns the render target that the GUIs of a surface draw into, which `haylen.graphics.RenderTargets` turns into a texture. Fails with `failed` while the surface has none.
     HaylenResult (*getTarget)(void* self, HaylenHandle surface, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
-    // Lets the GUIs of a surface draw into a target of the caller from the next frame on, such as an image that another part of the app shows. Fails with `invalid` for a target of another size.
+    // Lets the GUIs of a surface draw into a target of the caller from the next frame on, such as an image that another part of the app shows. Fails with `invalid` for a target of another size and for the surface of an output.
     HaylenResult (*setSharedTarget)(void* self, HaylenHandle surface, HaylenHandle target, HaylenError* error);
     // Shows a surface that `hide` hid.
     HaylenResult (*show)(void* self, HaylenHandle surface, HaylenError* error);
@@ -838,7 +850,7 @@ typedef struct HaylenUiSurfacesTable {
     HaylenResult (*hide)(void* self, HaylenHandle surface, HaylenError* error);
     // Gives a surface the keys, the gamepads and the remotes in place of the screen, until another call gives them to another one.
     HaylenResult (*focus)(void* self, HaylenHandle surface, HaylenError* error);
-    // Tells where the target of a surface shows on the screen, so screen readers find its elements there. Fails with `invalid` for another count of corners than 4 or 0 and for a corner that is not finite.
+    // Tells where the target of a surface shows on the screen, so screen readers find its elements there. Fails with `invalid` for another count of corners than 4 or 0, for a corner that is not finite and for the surface of an output.
     HaylenResult (*setScreenCorners)(void* self, HaylenHandle surface, const HaylenVec2* corners, size_t cornersCount, HaylenError* error);
     // Hands the GUIs of a surface a pointer at once, such as where a ray from the camera meets the panel that shows the target.
     HaylenResult (*sendPointer)(void* self, HaylenHandle surface, const HaylenUiLayerPointer* pointer, bool* result, HaylenError* error);

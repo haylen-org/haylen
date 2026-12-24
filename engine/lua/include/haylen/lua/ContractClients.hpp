@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e70a031d1ec741ecd89bb405bce1f7e48a7e2439a3cda320cb6c68c572b84538`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d76349be6399d9cfc4bd1b8d33b9d2635aa69e0af2f3527b598e990ddf6dad75`.
 #pragma once
 
 #include <array>
@@ -117,6 +117,7 @@
 #include "haylen/lua/net/TransportsClientBinding.hpp"
 #include "haylen/lua/nodes/ComponentTypesClientBinding.hpp"
 #include "haylen/lua/platform/AccessibilityClientBinding.hpp"
+#include "haylen/lua/platform/AppOutputsClientBinding.hpp"
 #include "haylen/lua/platform/AudioRouteClientBinding.hpp"
 #include "haylen/lua/platform/AudioStreamClientBinding.hpp"
 #include "haylen/lua/platform/BackgroundAudioClientBinding.hpp"
@@ -375,6 +376,7 @@ class ContractClients final {
         ContractValues::installObject(L, haylen::lua::platform::GamepadsClientBinding::kMetatable, haylen::lua::platform::GamepadsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::TextInputClientBinding::kMetatable, haylen::lua::platform::TextInputClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::OutputsClientBinding::kMetatable, haylen::lua::platform::OutputsClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::platform::AppOutputsClientBinding::kMetatable, haylen::lua::platform::AppOutputsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::WindowClientBinding::kMetatable, haylen::lua::platform::WindowClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::SocketsClientBinding::kMetatable, haylen::lua::platform::SocketsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::WebSocketConnectionClientBinding::kMetatable, haylen::lua::platform::WebSocketConnectionClientBinding::getMethods());

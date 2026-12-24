@@ -1,7 +1,9 @@
 #pragma once
 
+#include <cstdint>
 #include <memory>
 #include <span>
+#include <string_view>
 
 #include "core/OwnedEntries.hpp"
 #include "haylen/contract/HaylenContract.h"
@@ -30,6 +32,7 @@ class SurfacesService final : public SurfacesProvider {
     void stop();
 
     [[nodiscard]] HaylenHandle create(HaylenOwner owner, const SurfacesClient::Options& options) override;
+    [[nodiscard]] HaylenHandle createOnOutput(HaylenOwner owner, std::uint32_t output, const SurfacesClient::OutputOptions& options) override;
     void reshape(HaylenHandle surface, const SurfacesClient::Options& options) override;
     [[nodiscard]] SurfacesClient::Description describe(HaylenHandle surface) override;
     [[nodiscard]] HaylenHandle getTarget(HaylenHandle surface, HaylenOwner owner) override;
@@ -47,9 +50,9 @@ class SurfacesService final : public SurfacesProvider {
   private:
     [[nodiscard]] static Surface::Options toOptions(const SurfacesClient::Options& options);
     [[nodiscard]] static PointerEvent toPointer(const LayerClient::Pointer& pointer);
-    static void setLabels(Surface& surface, const SurfacesClient::Options& options);
+    static void setLabels(Surface& surface, std::string_view name, bool decorative);
 
-    // Runs the call and fails as invalid with the sentence of the UI for what the UI refuses, such as a side without pixels.
+    // Runs the call and fails as invalid with the sentence of the UI for what the UI refuses, such as a side without pixels or a new size for the surface of an output.
     template <typename Call> static auto refuseInvalid(Call&& call);
 
     Ui& ui;

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `b5ac461a489b9bff515319eb90dc519fc214084eed34b7ad927af45974815a08`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `a4c5a252ec875512139c26f6f557c951cd7421c7f03b2dd7ccebdbcc045fce4a`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -1390,6 +1390,23 @@ typedef struct HaylenPlatformOutputsReport {
 // The id of the type of `HaylenPlatformOutputsReport`, the hash of `haylen.platform.Outputs.Report`.
 static const uint64_t HAYLEN_PLATFORM_OUTPUTS_REPORT_TYPE = 0x4ECFC81F0441130FULL;
 
+// Whether an output shows.
+enum HaylenPlatformAppOutputsState { HAYLEN_PLATFORM_APP_OUTPUTS_STATE_OPENING = 0, HAYLEN_PLATFORM_APP_OUTPUTS_STATE_SHOWN = 1, HAYLEN_PLATFORM_APP_OUTPUTS_STATE_HIDDEN = 2 };
+
+// What an output is now.
+typedef struct HaylenPlatformAppOutputsDescription {
+    HaylenStruct header;
+    uint32_t output;
+    uint32_t state;
+    HaylenString display;
+    HaylenVec2 size;
+    float scale;
+    HaylenRect workArea;
+} HaylenPlatformAppOutputsDescription;
+
+// The id of the type of `HaylenPlatformAppOutputsDescription`, the hash of `haylen.platform.AppOutputs.Description`.
+static const uint64_t HAYLEN_PLATFORM_APP_OUTPUTS_DESCRIPTION_TYPE = 0x3052B78FEA235062ULL;
+
 // The cursor of the system that the pointer shows over the window.
 enum HaylenPlatformWindowCursor { HAYLEN_PLATFORM_WINDOW_CURSOR_DEFAULT = 0, HAYLEN_PLATFORM_WINDOW_CURSOR_ARROW = 1, HAYLEN_PLATFORM_WINDOW_CURSOR_I_BEAM = 2, HAYLEN_PLATFORM_WINDOW_CURSOR_CROSSHAIR = 3, HAYLEN_PLATFORM_WINDOW_CURSOR_POINTING_HAND = 4, HAYLEN_PLATFORM_WINDOW_CURSOR_RESIZE_HORIZONTAL = 5, HAYLEN_PLATFORM_WINDOW_CURSOR_RESIZE_VERTICAL = 6, HAYLEN_PLATFORM_WINDOW_CURSOR_RESIZE_DIAGONAL_DOWN = 7, HAYLEN_PLATFORM_WINDOW_CURSOR_RESIZE_DIAGONAL_UP = 8, HAYLEN_PLATFORM_WINDOW_CURSOR_RESIZE_ALL = 9, HAYLEN_PLATFORM_WINDOW_CURSOR_NOT_ALLOWED = 10 };
 
@@ -2342,6 +2359,23 @@ typedef struct HaylenPlatformOutputsTable {
     // Lets the platform connect the external displays of the device to the app, as `window.externalDisplays` of `haylen.json` asks, where the platform connects them only for an app that declares it, such as an iPhone or an iPad of iOS 27 and later, which mirrors the app on them otherwise.
     void (*setExternalDisplays)(void* self, bool value);
 } HaylenPlatformOutputsTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenPlatformAppOutputsTable`.
+static const char HAYLEN_PLATFORM_APP_OUTPUTS_SERVICE[] = "haylen.platform.AppOutputs";
+
+// The outputs that the app and its plugins open on displays other than the one of the window, such as a second screen, a projector or the display of a car. Whoever opens one draws into its render target, or mounts GUIs on it through `haylen.ui.Surfaces`, and the engine shows the target on the display at the end of every frame. The events `outputShown`, `outputResized`, `outputHidden` and `outputClosed` of the engine tell by the number of the output what happens to it.
+typedef struct HaylenPlatformAppOutputsTable {
+    // Opens an output on a display, which ends with `outputClosed` in the next frame where the platform cannot show it. Fails with `invalid` for a display that is not connected, that shows the window of the app or that shows another output.
+    HaylenResult (*open)(void* self, HaylenString display, const HaylenPlatformOutputsOptions* options, HaylenOwner owner, uint32_t* result, HaylenError* error);
+    // Hands every output that is open to the sink, those of the app and of every plugin, in the order they opened.
+    void (*listOutputs)(void* self, HaylenSink outputs);
+    // Returns what an output is now, whose text stays valid until the next call.
+    HaylenResult (*describe)(void* self, uint32_t output, HaylenPlatformAppOutputsDescription* result, HaylenError* error);
+    // Returns the render target that shows on the display, which `haylen.graphics.RenderTargets` turns into a texture. Another size of the display makes a new one, which `outputResized` tells. Fails with `failed` until the output first shows.
+    HaylenResult (*getTarget)(void* self, uint32_t output, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Closes an output, whoever opened it.
+    HaylenResult (*close)(void* self, uint32_t output, HaylenError* error);
+} HaylenPlatformAppOutputsTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformWindowTable`.
 static const char HAYLEN_PLATFORM_WINDOW_SERVICE[] = "haylen.platform.Window";

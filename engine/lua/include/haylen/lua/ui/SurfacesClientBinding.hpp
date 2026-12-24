@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `208b25cb694f34f4ff3b29be895b7737040b3b4bbd0f80dfa910ddc452f1c8dc`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `4c24ea00f152e1962975d47252a95c87f96bdce794143bdf4d34ba18f9b69fa3`.
 #pragma once
 
 #include <array>
@@ -16,15 +16,16 @@
 
 namespace haylen::lua::ui {
 
-// The client of the service `haylen.ui.Surfaces` for scripts, a userdata whose methods call the functions of the object that the C++ layer handed over. The surfaces of the UI, each a render target where GUIs mount with a layout, a focus and an input of their own, such as the screen of a machine in a 3D world. The GUIs of a surface draw into its target in every frame, and whoever made it shows the target anywhere, such as in a material of 3D or a picture of 2D, and hands it the pointers that meet it there.
+// The client of the service `haylen.ui.Surfaces` for scripts, a userdata whose methods call the functions of the object that the C++ layer handed over. The surfaces of the UI, each a render target or an output on another display where GUIs mount with a layout, a focus and an input of their own, such as the screen of a machine in a 3D world. The GUIs of a surface draw into its target in every frame, and whoever made it shows the target anywhere, such as in a material of 3D or a picture of 2D, and hands it the pointers that meet it there.
 class SurfacesClientBinding final {
   public:
     static constexpr const char* kMetatable = "haylen.ui.Surfaces";
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 12> methods{{
+        static constexpr std::array<luaL_Reg, 13> methods{{
             {"create", &create},
+            {"createOnOutput", &createOnOutput},
             {"reshape", &reshape},
             {"describe", &describe},
             {"getTarget", &getTarget},
@@ -49,6 +50,21 @@ class SurfacesClientBinding final {
             const auto owner = haylen::lua::ContractValues::readOwner(L, 2);
             const auto options = readUiSurfacesOptions(L, 3, storage);
             const auto result = client.create(owner, options);
+            haylen::lua::Stack::push(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
+    static int createOnOutput(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::ui::SurfacesClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
+            const auto owner = haylen::lua::ContractValues::readOwner(L, 2);
+            const auto output = haylen::lua::Stack::read<std::uint32_t>(L, 3);
+            const auto options = readUiSurfacesOutputOptions(L, 4, storage);
+            const auto result = client.createOnOutput(owner, output, options);
             haylen::lua::Stack::push(L, result);
             return 1;
         });
@@ -222,6 +238,15 @@ class SurfacesClientBinding final {
         haylen::lua::ContractValues::readField(L, table, "safeInsets", [&] { result.safeInsets = readUiSurfacesInsets(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "clearColor", [&] { result.clearColor = haylen::lua::Stack::read<haylen::math::Color>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "mipmaps", [&] { result.mipmaps = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "name", [&] { result.name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "decorative", [&] { result.decorative = haylen::lua::Stack::read<bool>(L, -1); });
+        return result;
+    }
+
+    [[nodiscard]] static haylen::ui::SurfacesClient::OutputOptions readUiSurfacesOutputOptions(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
+        const int table = lua_absindex(L, index);
+        haylen::ui::SurfacesClient::OutputOptions result;
         haylen::lua::ContractValues::readField(L, table, "name", [&] { result.name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         haylen::lua::ContractValues::readField(L, table, "decorative", [&] { result.decorative = haylen::lua::Stack::read<bool>(L, -1); });
         return result;

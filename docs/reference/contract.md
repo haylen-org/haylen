@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 396 of the contract.
+The engine follows version 397 of the contract.
 
 ## The context ai
 
@@ -16359,6 +16359,43 @@ What the platform reports of an output, which stays valid until the next call.
 | `scale` | `f32` | The pixels in a point of the display of the output. |
 | `placed` | `bool` | Whether the window of the output reached its place on its display. A window that has not yet still takes frames, since a window system such as Wayland places a window only once it showed one. |
 
+### `haylen.platform.AppOutputs`
+
+A singleton service. The outputs that the app and its plugins open on displays other than the one of the window, such as a second screen, a projector or the display of a car. Whoever opens one draws into its render target, or mounts GUIs on it through `haylen.ui.Surfaces`, and the engine shows the target on the display at the end of every frame. The events `outputShown`, `outputResized`, `outputHidden` and `outputClosed` of the engine tell by the number of the output what happens to it. The C++ layer calls it through `platform::AppOutputsClient` and implements it through `platform::AppOutputsProvider`.
+
+In Lua: the module `haylen.display` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `open(display: string, options: struct<Outputs.Options>, owner: owner)` | `u32` | `frame` | `invalid`, `stale`, `unsupported` | Opens an output on a display, which ends with `outputClosed` in the next frame where the platform cannot show it. Fails with `invalid` for a display that is not connected, that shows the window of the app or that shows another output. |
+| `listOutputs(outputs: sink<Description>)` | Nothing | `frame` | None | Hands every output that is open to the sink, those of the app and of every plugin, in the order they opened. |
+| `describe(output: u32)` | `struct<Description>` | `frame` | `stale` | Returns what an output is now, whose text stays valid until the next call. |
+| `getTarget(output: u32, owner: owner)` | `handle<graphics.RenderTargets.RenderTarget>` | `frame` | `stale`, `failed` | Returns the render target that shows on the display, which `haylen.graphics.RenderTargets` turns into a texture. Another size of the display makes a new one, which `outputResized` tells. Fails with `failed` until the output first shows. |
+| `close(output: u32)` | Nothing | `frame` | `stale` | Closes an output, whoever opened it. |
+
+#### The enum `AppOutputs.State` of platform
+
+Whether an output shows.
+
+| Value | Description |
+| --- | --- |
+| `opening` | The platform has not shown it yet. |
+| `shown` | It shows on its display. |
+| `hidden` | Its display holds it back for now. |
+
+#### The struct `AppOutputs.Description` of platform
+
+What an output is now.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `output` | `u32` | The number of the output. |
+| `state` | `enum<State>` | Whether the output shows. |
+| `display` | `string` | The id of its display. |
+| `size` | `vec2` | The size of the render target in pixels, or 0 until the output shows. |
+| `scale` | `f32` | The pixels in a point of the display. |
+| `workArea` | `rect` | The part that its display leaves free, in points from the top left corner of the output. |
+
 ### `haylen.platform.Window`
 
 A singleton service. The window that the app draws into, as the platform shows it: the surface that the GPU device of each graphics API draws into, the size and scale of its framebuffer, fullscreen, the title, the cursor, the mode of the mouse, closing, whether an app may end itself, the splash screen, the halts of the debugger, focus, the screen saver, the frame rate and the pixel density cap. The engine keeps everything else of the window, such as the style it asked for, the orientation and the share of the text input. The runtime of every platform that shows an app provides it. The C++ layer calls it through `platform::WindowClient` and implements it through `platform::WindowProvider`.
@@ -19479,21 +19516,22 @@ An event that a node of a GUI reported, valid while the listener runs.
 
 ### `haylen.ui.Surfaces`
 
-A singleton service. The surfaces of the UI, each a render target where GUIs mount with a layout, a focus and an input of their own, such as the screen of a machine in a 3D world. The GUIs of a surface draw into its target in every frame, and whoever made it shows the target anywhere, such as in a material of 3D or a picture of 2D, and hands it the pointers that meet it there. The C++ layer calls it through `ui::SurfacesClient` and implements it through `ui::SurfacesProvider`.
+A singleton service. The surfaces of the UI, each a render target or an output on another display where GUIs mount with a layout, a focus and an input of their own, such as the screen of a machine in a 3D world. The GUIs of a surface draw into its target in every frame, and whoever made it shows the target anywhere, such as in a material of 3D or a picture of 2D, and hands it the pointers that meet it there. The C++ layer calls it through `ui::SurfacesClient` and implements it through `ui::SurfacesProvider`.
 
 In Lua: the module `haylen.ui` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `create(owner: owner, options: struct<Options>)` | `handle<Surface>` | `frame` | `invalid`, `stale`, `unsupported` | Makes a surface, where GUIs mount with the field `surface` of `Guis.Mount`. |
-| `reshape(surface: handle<Surface>, options: struct<Options>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Gives a surface another size, scale, safe area, color and name. A surface of another size draws into a new target, which `getTarget` hands out. |
+| `createOnOutput(owner: owner, output: u32, options: struct<OutputOptions>)` | `handle<Surface>` | `frame` | `invalid`, `stale`, `unsupported` | Makes a surface of an output of `haylen.platform.AppOutputs`, whose window hands its GUIs the pointer where the platform reports it. The surface closes with its output. Fails with `invalid` for an output that another surface shows. |
+| `reshape(surface: handle<Surface>, options: struct<Options>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Gives a surface another size, scale, safe area, color and name. A surface of another size draws into a new target, which `getTarget` hands out. Fails with `invalid` for the surface of an output. |
 | `describe(surface: handle<Surface>)` | `struct<Description>` | `frame` | `stale` | Returns what a surface is now. |
 | `getTarget(surface: handle<Surface>, owner: owner)` | `handle<graphics.RenderTargets.RenderTarget>` | `frame` | `stale`, `failed` | Returns the render target that the GUIs of a surface draw into, which `haylen.graphics.RenderTargets` turns into a texture. Fails with `failed` while the surface has none. |
-| `setSharedTarget(surface: handle<Surface>, target: handle<graphics.RenderTargets.RenderTarget>)` | Nothing | `frame` | `invalid`, `stale` | Lets the GUIs of a surface draw into a target of the caller from the next frame on, such as an image that another part of the app shows. Fails with `invalid` for a target of another size. |
+| `setSharedTarget(surface: handle<Surface>, target: handle<graphics.RenderTargets.RenderTarget>)` | Nothing | `frame` | `invalid`, `stale` | Lets the GUIs of a surface draw into a target of the caller from the next frame on, such as an image that another part of the app shows. Fails with `invalid` for a target of another size and for the surface of an output. |
 | `show(surface: handle<Surface>)` | Nothing | `frame` | `stale` | Shows a surface that `hide` hid. |
 | `hide(surface: handle<Surface>)` | Nothing | `frame` | `stale` | Hides a surface whose target nobody sees, such as a panel behind the camera. Its GUIs keep their state, its target keeps its last image and neither costs a frame. |
 | `focus(surface: handle<Surface>)` | Nothing | `frame` | `stale` | Gives a surface the keys, the gamepads and the remotes in place of the screen, until another call gives them to another one. |
-| `setScreenCorners(surface: handle<Surface>, corners: list<vec2>)` | Nothing | `frame` | `invalid`, `stale` | Tells where the target of a surface shows on the screen, so screen readers find its elements there. Fails with `invalid` for another count of corners than 4 or 0 and for a corner that is not finite. |
+| `setScreenCorners(surface: handle<Surface>, corners: list<vec2>)` | Nothing | `frame` | `invalid`, `stale` | Tells where the target of a surface shows on the screen, so screen readers find its elements there. Fails with `invalid` for another count of corners than 4 or 0, for a corner that is not finite and for the surface of an output. |
 | `sendPointer(surface: handle<Surface>, pointer: struct<Layer.Pointer>)` | `bool` | `frame` | `invalid`, `stale`, `unsupported` | Hands the GUIs of a surface a pointer at once, such as where a ray from the camera meets the panel that shows the target. |
 | `release(surface: handle<Surface>)` | Nothing | `frame` | `stale` | Closes a surface, which unmounts its GUIs at the start of the next update of the UI. |
 
@@ -19522,6 +19560,15 @@ How a surface looks.
 | `mipmaps` | `bool` | Whether the target keeps mipmaps, so what shows it small or at an angle samples it cleanly. |
 | `name` | `string` | The name that the development tools show the surface by, or an empty text. |
 | `decorative` | `bool` | Whether screen readers leave the GUIs of the surface out, such as a picture that only decorates a wall. |
+
+#### The struct `Surfaces.OutputOptions` of ui
+
+How the development tools and screen readers take the surface of an output, whose size, scale, safe area and clear color come from the output.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The name that the development tools show the surface by, or an empty text. |
+| `decorative` | `bool` | Whether screen readers leave the GUIs of the surface out. |
 
 #### The struct `Surfaces.Description` of ui
 

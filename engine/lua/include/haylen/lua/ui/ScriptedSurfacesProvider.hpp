@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `af57eaee3c30e95bf369073bb4adb7e6b8d76098f9f6d11413abc4ad9282b2d7`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `1a7c90f0fe5bd26c281f41d60cce69bd1244ec6a554008ef07f5c21f5b45338e`.
 #pragma once
 
 #include <cstddef>
@@ -17,7 +17,7 @@
 
 namespace haylen::lua::ui {
 
-// The provider of the service `haylen.ui.Surfaces` that a Lua table gives, calling the method of the table with the name of each function. The surfaces of the UI, each a render target where GUIs mount with a layout, a focus and an input of their own, such as the screen of a machine in a 3D world. The GUIs of a surface draw into its target in every frame, and whoever made it shows the target anywhere, such as in a material of 3D or a picture of 2D, and hands it the pointers that meet it there.
+// The provider of the service `haylen.ui.Surfaces` that a Lua table gives, calling the method of the table with the name of each function. The surfaces of the UI, each a render target or an output on another display where GUIs mount with a layout, a focus and an input of their own, such as the screen of a machine in a 3D world. The GUIs of a surface draw into its target in every frame, and whoever made it shows the target anywhere, such as in a material of 3D or a picture of 2D, and hands it the pointers that meet it there.
 class ScriptedSurfacesProvider final : public haylen::ui::SurfacesProvider, public haylen::lua::ScriptedProvider {
   public:
     ScriptedSurfacesProvider() noexcept : ScriptedProvider(kName) {}
@@ -35,6 +35,20 @@ class ScriptedSurfacesProvider final : public haylen::ui::SurfacesProvider, publ
             haylen::lua::ContractValues::pushOwner(L, owner);
             pushUiSurfacesOptions(L, options);
             callMethod(L, 2, 1);
+            result = haylen::lua::Stack::read<HaylenHandle>(L, -1);
+        });
+        // clang-format on
+        return result;
+    }
+
+    [[nodiscard]] HaylenHandle createOnOutput(HaylenOwner owner, std::uint32_t output, const haylen::ui::SurfacesClient::OutputOptions& options) override {
+        HaylenHandle result{};
+        // clang-format off
+        runMethod("createOnOutput", [&](lua_State* L) {
+            haylen::lua::ContractValues::pushOwner(L, owner);
+            haylen::lua::Stack::push(L, output);
+            pushUiSurfacesOutputOptions(L, options);
+            callMethod(L, 3, 1);
             result = haylen::lua::Stack::read<HaylenHandle>(L, -1);
         });
         // clang-format on
@@ -186,6 +200,14 @@ class ScriptedSurfacesProvider final : public haylen::ui::SurfacesProvider, publ
         lua_setfield(L, -2, "clearColor");
         haylen::lua::Stack::push(L, value.mipmaps);
         lua_setfield(L, -2, "mipmaps");
+        haylen::lua::Stack::push(L, value.name);
+        lua_setfield(L, -2, "name");
+        haylen::lua::Stack::push(L, value.decorative);
+        lua_setfield(L, -2, "decorative");
+    }
+
+    static void pushUiSurfacesOutputOptions(lua_State* L, const haylen::ui::SurfacesClient::OutputOptions& value) {
+        lua_createtable(L, 0, 2);
         haylen::lua::Stack::push(L, value.name);
         lua_setfield(L, -2, "name");
         haylen::lua::Stack::push(L, value.decorative);

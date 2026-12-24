@@ -6,8 +6,10 @@
 #include <format>
 #include <limits>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "core/kernel/LifetimesService.hpp"
@@ -18,6 +20,8 @@
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
+#include "haylen/platform/Output.hpp"
+#include "haylen/platform/Outputs.hpp"
 #include "haylen/ui/Ui.hpp"
 
 namespace haylen::ui {
@@ -25,7 +29,7 @@ namespace haylen::ui {
 template <typename Call> auto SurfacesService::refuseInvalid(Call&& call) {
     try {
         return std::forward<Call>(call)();
-    } catch (const std::invalid_argument& failure) {
+    } catch (const std::logic_error& failure) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, failure.what());
     }
 }
@@ -42,14 +46,27 @@ void SurfacesService::stop() {
 HaylenHandle SurfacesService::create(HaylenOwner owner, const SurfacesClient::Options& options) {
     const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
     const std::shared_ptr<Surface> surface = refuseInvalid([&] { return ui.createSurface(toOptions(options), lifetime); });
-    setLabels(*surface, options);
+    setLabels(*surface, options.name, options.decorative);
+    return surfaces.add(surface, lifetime);
+}
+
+HaylenHandle SurfacesService::createOnOutput(HaylenOwner owner, std::uint32_t output, const SurfacesClient::OutputOptions& options) {
+    const std::span<const std::shared_ptr<platform::Output>> outputs = engine->getOutputs().getAll();
+    const auto found = std::ranges::find(outputs, output, &platform::Output::getId);
+    if (found == outputs.end()) {
+        throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The output {} closed or never opened.", output));
+    }
+
+    const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
+    const std::shared_ptr<Surface> surface = refuseInvalid([&] { return ui.createSurface(*found, lifetime); });
+    setLabels(*surface, options.name, options.decorative);
     return surfaces.add(surface, lifetime);
 }
 
 void SurfacesService::reshape(HaylenHandle surface, const SurfacesClient::Options& options) {
     Surface& found = get(surface);
     refuseInvalid([&] { found.reshape(toOptions(options)); });
-    setLabels(found, options);
+    setLabels(found, options.name, options.decorative);
 }
 
 SurfacesClient::Description SurfacesService::describe(HaylenHandle surface) {
@@ -91,7 +108,7 @@ void SurfacesService::focus(HaylenHandle surface) {
 void SurfacesService::setScreenCorners(HaylenHandle surface, std::span<const HaylenVec2> corners) {
     Surface& found = get(surface);
     if (corners.empty()) {
-        found.setScreenCorners(std::nullopt);
+        refuseInvalid([&] { found.setScreenCorners(std::nullopt); });
         return;
     }
 
@@ -149,9 +166,9 @@ PointerEvent SurfacesService::toPointer(const LayerClient::Pointer& pointer) {
     return {.id = pointer.id, .kind = kind, .device = device, .position = pointer.position, .scroll = pointer.scroll};
 }
 
-void SurfacesService::setLabels(Surface& surface, const SurfacesClient::Options& options) {
-    surface.setName(std::string(options.name));
-    surface.setDecorative(options.decorative);
+void SurfacesService::setLabels(Surface& surface, std::string_view name, bool decorative) {
+    surface.setName(std::string(name));
+    surface.setDecorative(decorative);
 }
 
 } // namespace haylen::ui

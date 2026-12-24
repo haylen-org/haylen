@@ -2799,7 +2799,7 @@
     {
       "name": "Surfaces",
       "kind": "singleton",
-      "documentation": "The surfaces of the UI, each a render target where GUIs mount with a layout, a focus and an input of their own, such as the screen of a machine in a 3D world. The GUIs of a surface draw into its target in every frame, and whoever made it shows the target anywhere, such as in a material of 3D or a picture of 2D, and hands it the pointers that meet it there.",
+      "documentation": "The surfaces of the UI, each a render target or an output on another display where GUIs mount with a layout, a focus and an input of their own, such as the screen of a machine in a 3D world. The GUIs of a surface draw into its target in every frame, and whoever made it shows the target anywhere, such as in a material of 3D or a picture of 2D, and hands it the pointers that meet it there.",
       "lua": {
         "module": "haylen.ui"
       },
@@ -2877,6 +2877,22 @@
           ]
         },
         {
+          "name": "OutputOptions",
+          "documentation": "How the development tools and screen readers take the surface of an output, whose size, scale, safe area and clear color come from the output.",
+          "fields": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name that the development tools show the surface by, or an empty text."
+            },
+            {
+              "name": "decorative",
+              "type": "bool",
+              "documentation": "Whether screen readers leave the GUIs of the surface out."
+            }
+          ]
+        },
+        {
           "name": "Description",
           "documentation": "What a surface is now.",
           "fields": [
@@ -2936,8 +2952,39 @@
           }
         },
         {
+          "name": "createOnOutput",
+          "documentation": "Makes a surface of an output of `haylen.platform.AppOutputs`, whose window hands its GUIs the pointer where the platform reports it. The surface closes with its output. Fails with `invalid` for an output that another surface shows.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end closes the surface with its GUIs, or 0 for a surface that stays until it is released."
+            },
+            {
+              "name": "output",
+              "type": "u32",
+              "documentation": "The number of the output."
+            },
+            {
+              "name": "options",
+              "type": "struct<OutputOptions>",
+              "documentation": "The name of the surface and whether it is decorative."
+            }
+          ],
+          "returns": {
+            "type": "handle<Surface>",
+            "documentation": "The surface, which the caller releases."
+          }
+        },
+        {
           "name": "reshape",
-          "documentation": "Gives a surface another size, scale, safe area, color and name. A surface of another size draws into a new target, which `getTarget` hands out.",
+          "documentation": "Gives a surface another size, scale, safe area, color and name. A surface of another size draws into a new target, which `getTarget` hands out. Fails with `invalid` for the surface of an output.",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -3003,7 +3050,7 @@
         },
         {
           "name": "setSharedTarget",
-          "documentation": "Lets the GUIs of a surface draw into a target of the caller from the next frame on, such as an image that another part of the app shows. Fails with `invalid` for a target of another size.",
+          "documentation": "Lets the GUIs of a surface draw into a target of the caller from the next frame on, such as an image that another part of the app shows. Fails with `invalid` for a target of another size and for the surface of an output.",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -3069,7 +3116,7 @@
         },
         {
           "name": "setScreenCorners",
-          "documentation": "Tells where the target of a surface shows on the screen, so screen readers find its elements there. Fails with `invalid` for another count of corners than 4 or 0 and for a corner that is not finite.",
+          "documentation": "Tells where the target of a surface shows on the screen, so screen readers find its elements there. Fails with `invalid` for another count of corners than 4 or 0, for a corner that is not finite and for the surface of an output.",
           "thread": "frame",
           "errors": [
             "invalid",

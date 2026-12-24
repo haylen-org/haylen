@@ -4534,6 +4534,177 @@
       ]
     },
     {
+      "name": "AppOutputs",
+      "kind": "singleton",
+      "documentation": "The outputs that the app and its plugins open on displays other than the one of the window, such as a second screen, a projector or the display of a car. Whoever opens one draws into its render target, or mounts GUIs on it through `haylen.ui.Surfaces`, and the engine shows the target on the display at the end of every frame. The events `outputShown`, `outputResized`, `outputHidden` and `outputClosed` of the engine tell by the number of the output what happens to it.",
+      "lua": {
+        "module": "haylen.display"
+      },
+      "enums": [
+        {
+          "name": "State",
+          "documentation": "Whether an output shows.",
+          "values": [
+            {
+              "name": "opening",
+              "documentation": "The platform has not shown it yet."
+            },
+            {
+              "name": "shown",
+              "documentation": "It shows on its display."
+            },
+            {
+              "name": "hidden",
+              "documentation": "Its display holds it back for now."
+            }
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Description",
+          "documentation": "What an output is now.",
+          "fields": [
+            {
+              "name": "output",
+              "type": "u32",
+              "documentation": "The number of the output."
+            },
+            {
+              "name": "state",
+              "type": "enum<State>",
+              "documentation": "Whether the output shows."
+            },
+            {
+              "name": "display",
+              "type": "string",
+              "documentation": "The id of its display."
+            },
+            {
+              "name": "size",
+              "type": "vec2",
+              "documentation": "The size of the render target in pixels, or 0 until the output shows."
+            },
+            {
+              "name": "scale",
+              "type": "f32",
+              "documentation": "The pixels in a point of the display."
+            },
+            {
+              "name": "workArea",
+              "type": "rect",
+              "documentation": "The part that its display leaves free, in points from the top left corner of the output."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "open",
+          "documentation": "Opens an output on a display, which ends with `outputClosed` in the next frame where the platform cannot show it. Fails with `invalid` for a display that is not connected, that shows the window of the app or that shows another output.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "display",
+              "type": "string",
+              "documentation": "The id of the display, as `haylen.platform.SystemDisplays` or the event `displayConnected` tells it."
+            },
+            {
+              "name": "options",
+              "type": "struct<Outputs.Options>",
+              "documentation": "How the output opens."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end closes the output, or 0 for an output that stays until it closes."
+            }
+          ],
+          "returns": {
+            "type": "u32",
+            "documentation": "The number of the output, which no other output of the app takes."
+          }
+        },
+        {
+          "name": "listOutputs",
+          "documentation": "Hands every output that is open to the sink, those of the app and of every plugin, in the order they opened.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {
+              "name": "outputs",
+              "type": "sink<Description>",
+              "documentation": "The sink that receives each output."
+            }
+          ]
+        },
+        {
+          "name": "describe",
+          "documentation": "Returns what an output is now, whose text stays valid until the next call.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "output",
+              "type": "u32",
+              "documentation": "The number of the output."
+            }
+          ],
+          "returns": {
+            "type": "struct<Description>",
+            "documentation": "The output."
+          }
+        },
+        {
+          "name": "getTarget",
+          "documentation": "Returns the render target that shows on the display, which `haylen.graphics.RenderTargets` turns into a texture. Another size of the display makes a new one, which `outputResized` tells. Fails with `failed` until the output first shows.",
+          "thread": "frame",
+          "errors": [
+            "stale",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "output",
+              "type": "u32",
+              "documentation": "The number of the output."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end releases the handle of the target, or 0 for a handle that stays until it is released."
+            }
+          ],
+          "returns": {
+            "type": "handle<graphics.RenderTargets.RenderTarget>",
+            "documentation": "The target, which the caller releases."
+          }
+        },
+        {
+          "name": "close",
+          "documentation": "Closes an output, whoever opened it.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "output",
+              "type": "u32",
+              "documentation": "The number of the output."
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "Window",
       "kind": "singleton",
       "documentation": "The window that the app draws into, as the platform shows it: the surface that the GPU device of each graphics API draws into, the size and scale of its framebuffer, fullscreen, the title, the cursor, the mode of the mouse, closing, whether an app may end itself, the splash screen, the halts of the debugger, focus, the screen saver, the frame rate and the pixel density cap. The engine keeps everything else of the window, such as the style it asked for, the orientation and the share of the text input. The runtime of every platform that shows an app provides it.",

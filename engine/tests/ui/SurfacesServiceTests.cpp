@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <array>
+#include <cstdint>
 #include <functional>
 
 #include "core/VariantJson.hpp"
@@ -10,12 +11,18 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Variant.hpp"
+#include "haylen/gpu/Surface.hpp"
 #include "haylen/graphics/RenderTargetsClient.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/platform/AppOutputsClient.hpp"
+#include "haylen/platform/Display.hpp"
+#include "haylen/platform/Event.hpp"
 #include "haylen/ui/GuisClient.hpp"
 #include "haylen/ui/LayerClient.hpp"
 #include "haylen/ui/Placement.hpp"
 #include "haylen/ui/SurfacesClient.hpp"
+#include "platform/OutputReport.hpp"
+#include "runtime/headless/Device.hpp"
 #include "support/UiFixture.hpp"
 
 namespace haylen::ui {
@@ -26,6 +33,10 @@ class SurfacesServiceTest : public ::testing::Test, public test::UiFixture {
     // A surface with one button that counts its clicks.
     void mountPanel(HaylenOwner owner) {
         surface = surfaces.create(owner, {.width = 400, .height = 300, .scale = 2.0F, .name = "door"});
+        mountButton();
+    }
+
+    void mountButton() {
         const core::Variant tree = core::VariantJson::fromJson(core::Json::parse(R"({"kind": "column", "children": [{"kind": "button", "id": "open", "text": "Open"}]})"));
         panel = guis.mount(tree, {.placement = Placement::Screen, .surface = surface});
         static_cast<void>(guis.listen(panel, "open", "click", core::ContractCallback::make<GuisClient::Event>([this](const GuisClient::Event&) { ++clicks; }), 0));
@@ -94,6 +105,35 @@ TEST_F(SurfacesServiceTest, ASurfaceEndsWithItsOwnerAndTakesItsGuisAlong) {
     surfaces.release(surface);
     frames(1);
     EXPECT_EQ(guis.getCount(), 0U);
+}
+
+// The window of an output on another display hands its pointer to the GUIs that a plugin mounts there, and the output takes the surface along as it closes.
+TEST_F(SurfacesServiceTest, AGuiShowsOnAnOutputWithTheInputOfItsWindow) {
+    getFixture().device().setDisplays({
+        {.id = "main-id", .name = "main", .bounds = {0.0F, 0.0F, 1920.0F, 1080.0F}, .workArea = {0.0F, 0.0F, 1920.0F, 1080.0F}, .scale = 1.0F, .refreshRate = 60.0F, .primary = true},
+        {.id = "side-id", .name = "side", .bounds = {1920.0F, 0.0F, 1600.0F, 900.0F}, .workArea = {1920.0F, 0.0F, 1600.0F, 900.0F}, .scale = 2.0F, .refreshRate = 60.0F},
+    });
+    getEngine().handleEvent({.type = platform::Event::Type::DisplaysChanged});
+    const auto outputs = getEngine().findClient<platform::AppOutputsClient>();
+    const std::uint32_t output = outputs.open("side-id", {.fullscreen = true, .size = {800.0F, 450.0F}}, 0);
+    getFixture().device().setOutputReport(output, {.surface = gpu::Surface{.size = {.width = 1600, .height = 900, .windowWidth = 1600, .windowHeight = 900}}, .scale = 2.0F});
+    getEngine().handleEvent({.type = platform::Event::Type::OutputChanged, .output = output});
+    frames(1);
+
+    surface = surfaces.createOnOutput(0, output, {.name = "board"});
+    mountButton();
+    EXPECT_EQ(surfaces.describe(surface).size, (math::Vec2{1600.0F, 900.0F}));
+    EXPECT_EQ(refusalOf([&] { static_cast<void>(surfaces.createOnOutput(0, output, {})); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(refusalOf([&] { surfaces.reshape(surface, {.width = 100, .height = 100}); }), HAYLEN_RESULT_INVALID);
+    for (const platform::Event::Type type : {platform::Event::Type::MouseDown, platform::Event::Type::MouseUp}) {
+        getEngine().handleEvent({.type = type, .position = guis.getBounds(panel, "open").getCenter(), .output = output});
+        frames(2);
+    }
+
+    EXPECT_EQ(clicks, 1);
+    outputs.close(output);
+    frames(1);
+    EXPECT_EQ(refusalOf([&] { static_cast<void>(surfaces.describe(surface)); }), HAYLEN_RESULT_STALE);
 }
 
 TEST_F(SurfacesServiceTest, RefusesWhatNoSurfaceTakes) {

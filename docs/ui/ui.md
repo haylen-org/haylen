@@ -527,7 +527,7 @@ end
 
 C++ code makes a surface with `ui::Ui::createSurface`, from `ui::Surface::Options` or from a `std::shared_ptr<platform::Output>`, mounts a GUI on it with the `mount` that takes a `ui::Surface&`, hands it a pointer with `ui::Ui::pointer`, which returns whether its GUIs took it, gives it the keys with `ui::Ui::setFocusedSurface` and tells screen readers where it shows with `ui::Surface::setScreenCorners` or `setScreenMap`, or that it decorates with `setDecorative`, and draws into a target of its own with `setSharedTarget`.
 
-A plugin of any language makes a surface with `create` of the service `haylen.ui.Surfaces` and mounts a GUI on it with the field `surface` of `Guis.Mount`. The function `getTarget` hands out the render target, whose texture a material of 3D or a picture of 2D shows, `sendPointer` hands the surface what meets it there and tells whether its GUIs took it, and `focus` gives it the keys. The surface and its GUIs leave with the handle or its owner. The [contract](../reference/contract.md) lists every function.
+A plugin of any language makes a surface with `create` of the service `haylen.ui.Surfaces` and mounts a GUI on it with the field `surface` of `Guis.Mount`. The function `getTarget` hands out the render target, whose texture a material of 3D or a picture of 2D shows, `sendPointer` hands the surface what meets it there and tells whether its GUIs took it, and `focus` gives it the keys. The function `createOnOutput` makes the surface of an [output](../platform/displays.md) on another display instead, whose window hands it the pointer itself. The surface and its GUIs leave with the handle or its owner. The [contract](../reference/contract.md) lists every function.
 
 ### Layers and drawing order
 

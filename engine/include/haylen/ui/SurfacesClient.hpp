@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `076567cd5cf88887f8221c1e5ea79fbd1a25a31a4294ee41f1b1aab0672177f5`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `19afcc099cbdf72dbcf23fdb1f39fc00778379c6ab7631b53f0ce2f0cead185f`.
 #pragma once
 
 #include <cstdint>
@@ -16,7 +16,7 @@
 
 namespace haylen::ui {
 
-// The client of the service `haylen.ui.Surfaces`, which calls the table of its provider. The surfaces of the UI, each a render target where GUIs mount with a layout, a focus and an input of their own, such as the screen of a machine in a 3D world. The GUIs of a surface draw into its target in every frame, and whoever made it shows the target anywhere, such as in a material of 3D or a picture of 2D, and hands it the pointers that meet it there.
+// The client of the service `haylen.ui.Surfaces`, which calls the table of its provider. The surfaces of the UI, each a render target or an output on another display where GUIs mount with a layout, a focus and an input of their own, such as the screen of a machine in a 3D world. The GUIs of a surface draw into its target in every frame, and whoever made it shows the target anywhere, such as in a material of 3D or a picture of 2D, and hands it the pointers that meet it there.
 class SurfacesClient final {
   public:
     // The room that stays free along the edges of a surface, in units of the UI.
@@ -89,6 +89,29 @@ class SurfacesClient final {
         }
     };
 
+    // How the development tools and screen readers take the surface of an output, whose size, scale, safe area and clear color come from the output.
+    struct OutputOptions {
+        std::string_view name{};
+        bool decorative{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenUiSurfacesOutputOptions toC(const OutputOptions& value) noexcept {
+            HaylenUiSurfacesOutputOptions result{};
+            result.header.type = HAYLEN_UI_SURFACES_OUTPUT_OPTIONS_TYPE;
+            result.header.next = value.next;
+            result.name = haylen::core::ContractValues::toC(value.name);
+            result.decorative = value.decorative;
+            return result;
+        }
+        [[nodiscard]] static OutputOptions fromC(const HaylenUiSurfacesOutputOptions& value) noexcept {
+            OutputOptions result;
+            result.name = haylen::core::ContractValues::fromC(value.name);
+            result.decorative = value.decorative;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
     // What a surface is now.
     struct Description {
         haylen::math::Vec2 size{};
@@ -139,6 +162,15 @@ class SurfacesClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->create(self, owner, &optionsValue, &result, failure.getError());
         failure.check(code, kName, "create");
+        return result;
+    }
+
+    [[nodiscard]] HaylenHandle createOnOutput(HaylenOwner owner, std::uint32_t output, const SurfacesClient::OutputOptions& options) const {
+        const HaylenUiSurfacesOutputOptions optionsValue = SurfacesClient::OutputOptions::toC(options);
+        HaylenHandle result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->createOnOutput(self, owner, output, &optionsValue, &result, failure.getError());
+        failure.check(code, kName, "createOnOutput");
         return result;
     }
 

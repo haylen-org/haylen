@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `5ad9a261288d9419592942761ed623addcadb5aa5fc55260f5fc4921813f2d19`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `e8bd1a00e2b492fd11403fa8a943c0ab715f33bfb782bb166585d07546de6c99`.
 #pragma once
 
 #include <cstdint>
@@ -43,6 +43,7 @@ class SurfacesProvider {
     }
 
     [[nodiscard]] virtual HaylenHandle create(HaylenOwner owner, const SurfacesClient::Options& options) = 0;
+    [[nodiscard]] virtual HaylenHandle createOnOutput(HaylenOwner owner, std::uint32_t output, const SurfacesClient::OutputOptions& options) = 0;
     virtual void reshape(HaylenHandle surface, const SurfacesClient::Options& options) = 0;
     [[nodiscard]] virtual SurfacesClient::Description describe(HaylenHandle surface) = 0;
     [[nodiscard]] virtual HaylenHandle getTarget(HaylenHandle surface, HaylenOwner owner) = 0;
@@ -63,6 +64,15 @@ class SurfacesProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SurfacesClient::kName, "create", {{options == nullptr ? nullptr : &options->header, HAYLEN_UI_SURFACES_OPTIONS_TYPE, "haylen.ui.Surfaces.Options"}}}, [&] {
             haylen::core::ContractChain::requireKnown(options->header.next, static_cast<SurfacesProvider*>(self)->getKnownChains(), SurfacesClient::kName, "create");
             *result = static_cast<SurfacesProvider*>(self)->create(owner, SurfacesClient::Options::fromC(*options));
+        });
+        // clang-format on
+    }
+
+    static HaylenResult createOnOutputEntry(void* self, HaylenOwner owner, uint32_t output, const HaylenUiSurfacesOutputOptions* options, HaylenHandle* result, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SurfacesClient::kName, "createOnOutput", {{options == nullptr ? nullptr : &options->header, HAYLEN_UI_SURFACES_OUTPUT_OPTIONS_TYPE, "haylen.ui.Surfaces.OutputOptions"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<SurfacesProvider*>(self)->getKnownChains(), SurfacesClient::kName, "createOnOutput");
+            *result = static_cast<SurfacesProvider*>(self)->createOnOutput(owner, output, SurfacesClient::OutputOptions::fromC(*options));
         });
         // clang-format on
     }
@@ -118,7 +128,7 @@ class SurfacesProvider {
     }
 
     [[nodiscard]] static const HaylenUiSurfacesTable& getTable() noexcept {
-        static constexpr HaylenUiSurfacesTable table{.create = &SurfacesProvider::createEntry, .reshape = &SurfacesProvider::reshapeEntry, .describe = &SurfacesProvider::describeEntry, .getTarget = &SurfacesProvider::getTargetEntry, .setSharedTarget = &SurfacesProvider::setSharedTargetEntry, .show = &SurfacesProvider::showEntry, .hide = &SurfacesProvider::hideEntry, .focus = &SurfacesProvider::focusEntry, .setScreenCorners = &SurfacesProvider::setScreenCornersEntry, .sendPointer = &SurfacesProvider::sendPointerEntry, .release = &SurfacesProvider::releaseEntry};
+        static constexpr HaylenUiSurfacesTable table{.create = &SurfacesProvider::createEntry, .createOnOutput = &SurfacesProvider::createOnOutputEntry, .reshape = &SurfacesProvider::reshapeEntry, .describe = &SurfacesProvider::describeEntry, .getTarget = &SurfacesProvider::getTargetEntry, .setSharedTarget = &SurfacesProvider::setSharedTargetEntry, .show = &SurfacesProvider::showEntry, .hide = &SurfacesProvider::hideEntry, .focus = &SurfacesProvider::focusEntry, .setScreenCorners = &SurfacesProvider::setScreenCornersEntry, .sendPointer = &SurfacesProvider::sendPointerEntry, .release = &SurfacesProvider::releaseEntry};
         return table;
     }
 };
