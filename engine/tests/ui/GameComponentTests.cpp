@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <format>
 #include <map>
 #include <memory>
@@ -861,6 +862,32 @@ TEST_F(GameComponentTest, WrapsTheOptionsOfAHorizontalRadioGroup) {
     EXPECT_LE(group.width, 160.0F);
     click({group.x + 10.0F, group.getBottom() - 10.0F});
     EXPECT_EQ(findLastEvent("change").value, (core::Json{{"value", "free"}}));
+}
+
+// A control that the app disables while its popup shows or while it listens for a key lets both go, so the rest of the UI hears the next press and the control changes nothing.
+TEST_F(GameComponentTest, LetsGoOfThePopupAndOfTheKeysOfADisabledControl) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "padding": 20, "children": [
+        {"kind": "combo", "id": "size", "items": [{"id": "small", "text": "Small"}, {"id": "large", "text": "Large"}], "selected": "small"},
+        {"kind": "datePicker", "id": "day", "value": "2026-12-24"},
+        {"kind": "colorField", "id": "color", "value": "#FF0000"},
+        {"kind": "keyCapture", "id": "jump", "value": "key:space"},
+        {"kind": "spacer", "height": 600},
+        {"kind": "button", "id": "back", "text": "Back"}
+    ]})");
+    // clang-format on
+    for (const std::string id : {"size", "day", "color", "jump"}) {
+        click(*gui, id);
+        gui->set(id, {{"enabled", false}});
+        frames(30);
+        const std::size_t before = getEventNames().size();
+        click(*gui, "back");
+        key(input::Key::Q);
+        frames(2);
+        const std::vector<std::string> names = getEventNames();
+        EXPECT_EQ(std::count(names.begin() + static_cast<std::ptrdiff_t>(before), names.end(), "back:click"), 1) << id;
+        EXPECT_EQ(std::count(names.begin(), names.end(), id + ":change"), 0) << id;
+    }
 }
 
 // A radio group whose selected option is disabled gives the focus to the first option that can be picked.

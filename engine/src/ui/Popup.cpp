@@ -55,6 +55,12 @@ std::optional<math::Rect2D> Popup::begin(Context& context, float contentPadding,
     key = getKey(context);
     FocusNavigator& focus = context.getFocus();
     Component& node = *context.getDrawingNode();
+
+    // A control that the app disables lets its popup go, which would otherwise keep every press from the rest of the UI and take none itself.
+    if (context.isDisabled()) {
+        close(context);
+    }
+
     if (!follow(context, node, focus.getOverlays().isOpen(key))) {
         return std::nullopt;
     }

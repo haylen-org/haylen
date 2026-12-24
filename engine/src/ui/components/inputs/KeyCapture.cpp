@@ -219,6 +219,7 @@ void KeyCapture::render(Context& context, const math::Rect2D&) {
         Widgets::focusItem(context, state.id, state.bounds);
     }
 
+    capturing = capturing && !context.isDisabled();
     if (state.clicked && !capturing) {
         start(context.getInput(), context.getFrame());
     }
