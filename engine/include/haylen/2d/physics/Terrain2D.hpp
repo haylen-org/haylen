@@ -81,7 +81,7 @@ class Terrain2D final {
     [[nodiscard]] std::size_t getDirtyChunkCount() const noexcept;
     // Returns the collision outlines of every chunk as of the last update, in world units, which also draw the ground.
     [[nodiscard]] std::vector<std::vector<math::Vec2>> getOutlines() const;
-    // Returns the bodies of the chunks that hold ground.
+    // Returns the bodies of the chunks that hold ground. The body of a chunk stays through its updates while the chunk holds ground, with what the app set on it.
     [[nodiscard]] std::vector<Body2D> getBodies() const;
 
   private:

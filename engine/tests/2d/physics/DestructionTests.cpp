@@ -166,6 +166,33 @@ TEST_F(Destruction2DTest, TerrainExplosionsCarveAndPush) {
     EXPECT_TRUE(terrain.isSolid({400.0F, 200.0F}));
 }
 
+TEST_F(Destruction2DTest, CarvedGroundKeepsItsBodiesWithWhatTheAppSetOnThem) {
+    Terrain2D terrain(world, {.columns = 33, .rows = 33, .cellSize = 8.0F});
+    terrain.fill(std::vector<math::Vec2>{{0.0F, 128.0F}, {256.0F, 128.0F}, {256.0F, 256.0F}, {0.0F, 256.0F}});
+    terrain.update();
+    Body2D ground = terrain.getBodies().front();
+    Material2D ice = ground.getMaterial();
+    ice.friction = 0.05F;
+    ground.setMaterial(ice);
+    const Body2D box = crate({128.0F, 117.0F});
+    simulate(3.0F);
+    ASSERT_FALSE(box.isAwake());
+
+    // The box that sleeps on the ground falls into the hole under it.
+    terrain.carve({{128.0F, 140.0F}, 40.0F});
+    terrain.update();
+    EXPECT_EQ(terrain.getBodies().front(), ground);
+    EXPECT_FLOAT_EQ(ground.getMaterial().friction, 0.05F);
+    simulate(1.0F);
+    EXPECT_GT(box.getPosition().y, 140.0F);
+
+    // A chunk without ground has no body.
+    terrain.carve({{128.0F, 128.0F}, 400.0F});
+    terrain.update();
+    EXPECT_TRUE(terrain.getBodies().empty());
+    EXPECT_FALSE(ground.isValid());
+}
+
 TEST_F(Destruction2DTest, ExplosionsFadeWithDistanceAndHideBehindWalls) {
     world.setGravity({});
     Body2D close = crate({40.0F, 0.0F});

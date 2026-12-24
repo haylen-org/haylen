@@ -244,18 +244,25 @@ void Terrain2D::rebuild(std::size_t index) {
         chunk.outlines.push_back(std::move(outline));
     }
 
-    chunk.body.destroy();
-    chunk.body = {};
-    if (!chunk.outlines.empty()) {
-        CollisionShape2D::Compound compound;
-        for (const std::vector<math::Vec2>& outline : chunk.outlines) {
-            compound.children.push_back({.shape = CollisionShape2D::make(CollisionShape2D::Chain{.points = outline, .loop = true})});
-        }
-
-        chunk.body = world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(std::move(compound)), .material = options.material, .filter = options.filter});
+    chunk.dirty = false;
+    if (chunk.outlines.empty()) {
+        chunk.body.destroy();
+        return;
     }
 
-    chunk.dirty = false;
+    CollisionShape2D::Compound compound;
+    for (const std::vector<math::Vec2>& outline : chunk.outlines) {
+        compound.children.push_back({.shape = CollisionShape2D::make(CollisionShape2D::Chain{.points = outline, .loop = true})});
+    }
+
+    // The body stays while its chunk holds ground, so it keeps what the app set on it.
+    std::shared_ptr<const CollisionShape2D> shape = CollisionShape2D::make(std::move(compound));
+    if (chunk.body.isValid()) {
+        chunk.body.setShape(std::move(shape));
+        return;
+    }
+
+    chunk.body = world.addBody({.type = Body2D::Type::Static, .shape = std::move(shape), .material = options.material, .filter = options.filter});
 }
 
 // A point traced between two hard samples, one empty and one solid, lies in the middle of their cell edge whatever the true ground there, so it may move up to half a cell. A point between softer samples lies where they put the ground, and a point on the edge of the chunk keeps the chunks beside it joined, so neither moves.

@@ -3715,7 +3715,7 @@ scene.push({
 
 ### terrain:bodies()
 
-Returns the static bodies of the chunks that hold ground.
+Returns the static bodies of the chunks that hold ground. A chunk keeps its body, with the `data` and the material that the app gave it, as long as it holds ground. A chunk that was carved empty and is filled again gets a new body.
 
 ```lua
 local nodes = require('haylen.nodes')
