@@ -10,6 +10,7 @@
 
 #include "3d/navigation/recast/LayerCodec.hpp"
 #include "3d/navigation/recast/PolygonValidator.hpp"
+#include "3d/navigation/recast/TileGrid.hpp"
 #include "haylen/math/Math.hpp"
 
 namespace haylen::navigation3d::recast {
@@ -22,7 +23,7 @@ void TileAssembler::PolygonDeleter::operator()(dtTileCachePolyMesh* polygons) co
     dtFreeTileCachePolyMesh(allocator, polygons);
 }
 
-TileAssembler::TileAssembler(const NavMeshSettings3D& bakeSettings) : settings(bakeSettings), climbCells(static_cast<int>(std::floor(bakeSettings.agentMaxClimb / bakeSettings.cellHeight))) {}
+TileAssembler::TileAssembler(const NavMeshSettings3D& bakeSettings) : settings(bakeSettings), climbCells(TileGrid::toVoxels(std::floor(bakeSettings.agentMaxClimb / bakeSettings.cellHeight))) {}
 
 void TileAssembler::failAssembly(int x, int z) {
     throw std::runtime_error("The tile " + std::to_string(x) + ", " + std::to_string(z) + " of a navigation mesh did not assemble, since its voxels split into more regions or corners than one tile holds or the system ran out of memory. Bake the mesh again with a smaller \"tileSize\".");

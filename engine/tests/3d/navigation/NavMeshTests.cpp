@@ -340,6 +340,12 @@ TEST_F(NavMesh3DTest, RefusesSettingsOutOfTheirRangeWithTheirName) {
     wrong.agentMaxSlope = 2.0F;
     EXPECT_EQ(errorOf([&wrong] { wrong.validate(); }), "The setting \"agentMaxSlope\" of a navigation mesh must be an angle in radians from 0 up to, but not including, half of pi.");
 
+    // The erosion of the walls counts voxels in bytes, so a larger radius would wrap around and leave the mesh beside the wall.
+    wrong = settings();
+    wrong.cellSize = 0.02F;
+    wrong.agentRadius = 2.6F;
+    EXPECT_EQ(errorOf([&wrong] { wrong.validate(); }), "The setting \"agentRadius\" of a navigation mesh must hold at most 127 voxels of its \"cellSize\".");
+
     wrong = settings();
     wrong.obstacles = true;
     wrong.tileSize = 90.0F;

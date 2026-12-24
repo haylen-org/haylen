@@ -67,6 +67,9 @@ struct NavMeshSettings3D {
     static constexpr std::size_t kMaxObstacles = 65536;
     static constexpr std::size_t kMaxTileCells = 4096;
 
+    // The most voxels of the radius of the agent, whose distance to a wall the bake counts in bytes.
+    static constexpr float kMaxRadiusCells = 127.0F;
+
     // Throws `std::invalid_argument` with a sentence that names the setting for a value that is not finite, out of its range or too fine for the voxels.
     void validate() const;
 
@@ -76,6 +79,8 @@ struct NavMeshSettings3D {
     friend bool operator==(const NavMeshSettings3D&, const NavMeshSettings3D&) = default;
 
   private:
+    static constexpr float kMaxCountedCells = 1.0e9F;
+
     static void requireNonNegative(float value, std::string_view name);
 };
 

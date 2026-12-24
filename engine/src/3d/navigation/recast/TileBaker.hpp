@@ -33,6 +33,9 @@ class TileBaker final {
     [[noreturn]] static void failSize(int x, int z, std::string_view what);
     static void require(bool done, int x, int z);
 
+    // The longest edge that a setting asks for, past every edge that a tile holds, whose square still fits a whole number.
+    static constexpr int kMaxEdgeCells = 16384;
+
     void bakeMesh(rcCompactHeightfield& voxels, int x, int z, Column& column);
     void bakeLayers(const rcCompactHeightfield& voxels, int x, int z, Column& column);
 

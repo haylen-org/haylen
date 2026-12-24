@@ -1,5 +1,6 @@
 #include "haylen/3d/navigation/NavMeshSettings3D.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <numbers>
 #include <stdexcept>
@@ -8,7 +9,7 @@
 namespace haylen::navigation3d {
 
 int NavMeshSettings3D::getTileCells() const {
-    return static_cast<int>(std::lround(tileSize / cellSize));
+    return static_cast<int>(std::min(std::round(tileSize / cellSize), kMaxCountedCells));
 }
 
 void NavMeshSettings3D::requireNonNegative(float value, std::string_view name) {
@@ -28,6 +29,9 @@ void NavMeshSettings3D::validate() const {
         throw std::invalid_argument("The setting \"agentHeight\" of a navigation mesh must be at least three times its \"cellHeight\".");
     }
     requireNonNegative(agentRadius, "agentRadius");
+    if (std::ceil(agentRadius / cellSize) > kMaxRadiusCells) {
+        throw std::invalid_argument("The setting \"agentRadius\" of a navigation mesh must hold at most 127 voxels of its \"cellSize\".");
+    }
     requireNonNegative(agentMaxClimb, "agentMaxClimb");
     if (!std::isfinite(agentMaxSlope) || agentMaxSlope < 0.0F || agentMaxSlope >= std::numbers::pi_v<float> * 0.5F) {
         throw std::invalid_argument("The setting \"agentMaxSlope\" of a navigation mesh must be an angle in radians from 0 up to, but not including, half of pi.");

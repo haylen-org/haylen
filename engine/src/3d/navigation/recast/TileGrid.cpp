@@ -30,6 +30,10 @@ math::Box3D TileGrid::getColumnBounds(int x, int z) const noexcept {
     return {min, math::Vec3{min.x + tileWorld, bounds.max.y, min.z + tileWorld}};
 }
 
+math::Box3D TileGrid::getGround() const noexcept {
+    return {bounds.min, math::Vec3{bounds.min.x + static_cast<float>(columns) * tileWorld, bounds.max.y, bounds.min.z + static_cast<float>(rows) * tileWorld}};
+}
+
 math::Box3D TileGrid::getBakeBounds(int x, int z, float cellSize) const noexcept {
     const float border = static_cast<float>(borderCells) * cellSize;
     const math::Box3D column = getColumnBounds(x, z);

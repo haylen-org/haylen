@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <cstddef>
 
 #include "haylen/3d/navigation/NavMeshSettings3D.hpp"
@@ -26,6 +27,7 @@ struct TileGrid {
     int rows = 0;
 
     static constexpr std::size_t kMaxColumns = std::size_t{1} << 16U;
+    static constexpr float kMaxVoxels = 1.0e9F;
 
     // Throws `std::invalid_argument` for bounds that need more columns than a mesh holds.
     [[nodiscard]] static TileGrid make(const NavMeshSettings3D& settings, const math::Box3D& area);
@@ -40,6 +42,14 @@ struct TileGrid {
     // The ground of a column with the height of the bounds of the mesh, without and with its border.
     [[nodiscard]] math::Box3D getColumnBounds(int x, int z) const noexcept;
     [[nodiscard]] math::Box3D getBakeBounds(int x, int z, float cellSize) const noexcept;
+
+    // The ground that the columns cover, which passes the largest sides of the bounds up to the end of their last tiles, with the height of the bounds.
+    [[nodiscard]] math::Box3D getGround() const noexcept;
+
+    // The whole voxels in a size, which stop at `kMaxVoxels`, a number past the size of any tile, so a setting that means no limit stays a whole number.
+    [[nodiscard]] static int toVoxels(float value) noexcept {
+        return static_cast<int>(std::min(value, kMaxVoxels));
+    }
 
     // The columns that a box touches on the ground, within the grid.
     [[nodiscard]] Range getRange(const math::Box3D& area) const noexcept;

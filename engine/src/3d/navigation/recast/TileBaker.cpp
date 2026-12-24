@@ -20,13 +20,13 @@ TileBaker::TileBaker(const NavMeshSettings3D& bakeSettings, const TileGrid& tile
 
     config.cs = cellSize;
     config.ch = cellHeight;
-    config.walkableHeight = static_cast<int>(std::ceil(settings.agentHeight / cellHeight));
-    config.walkableClimb = static_cast<int>(std::floor(settings.agentMaxClimb / cellHeight));
+    config.walkableHeight = TileGrid::toVoxels(std::ceil(settings.agentHeight / cellHeight));
+    config.walkableClimb = TileGrid::toVoxels(std::floor(settings.agentMaxClimb / cellHeight));
     config.walkableRadius = static_cast<int>(std::ceil(settings.agentRadius / cellSize));
-    config.maxEdgeLen = static_cast<int>(settings.edgeMaxLength / cellSize);
+    config.maxEdgeLen = std::min(TileGrid::toVoxels(settings.edgeMaxLength / cellSize), kMaxEdgeCells);
     config.maxSimplificationError = settings.edgeMaxError / cellSize;
-    config.minRegionArea = static_cast<int>(settings.regionMinArea / (cellSize * cellSize));
-    config.mergeRegionArea = static_cast<int>(settings.regionMergeArea / (cellSize * cellSize));
+    config.minRegionArea = TileGrid::toVoxels(settings.regionMinArea / (cellSize * cellSize));
+    config.mergeRegionArea = TileGrid::toVoxels(settings.regionMergeArea / (cellSize * cellSize));
     config.maxVertsPerPoly = static_cast<int>(settings.polygonMaxVertices);
     config.tileSize = grid.tileCells;
     config.borderSize = grid.borderCells;
@@ -72,6 +72,15 @@ TileBaker::Column TileBaker::bake(const SourceGeometry3D& source, std::span<cons
             corners.push_back(vertex);
         }
         areas.push_back(source.getTriangleAreas()[static_cast<std::size_t>(triangle)]);
+    }
+
+    // The bounds of the settings cut the height too, such as to bake one floor of a building.
+    if (settings.bounds) {
+        bottom = std::max(bottom, settings.bounds->min.y);
+        top = std::min(top, settings.bounds->max.y);
+        if (bottom > top) {
+            return column;
+        }
     }
 
     if ((top - bottom) / settings.cellHeight >= static_cast<float>(RC_SPAN_MAX_HEIGHT)) {

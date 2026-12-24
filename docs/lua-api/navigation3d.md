@@ -37,7 +37,7 @@ The table of [`navigation3d.buildNavMesh`](#navigation3dbuildnavmeshgeometry-set
 | `cellSize` | `0.3` | The side of a voxel on the ground, from 0.01 to 100. Smaller voxels follow the geometry closer and bake slower. |
 | `cellHeight` | `0.2` | The height of a voxel, from 0.01 to 100. |
 | `agentHeight` | `2` | The height the agent needs above the ground, at least three voxels. |
-| `agentRadius` | `0.6` | The radius of the agent. The mesh keeps that far from walls and ledges. |
+| `agentRadius` | `0.6` | The radius of the agent. The mesh keeps that far from walls and ledges. It holds at most 127 voxels of `cellSize`. |
 | `agentMaxClimb` | `0.9` | The highest step the agent climbs. It also bounds the slopes, since ground that rises more than this over two cells of `cellSize` counts as a ledge: with cells of 0.4 meters, 0.9 lets slopes of about 40 degrees through, and 0.5 only those of about 25 degrees. |
 | `agentMaxSlope` | `0.785398` | The steepest slope the agent walks, in radians from 0 up to half of pi. |
 | `regionMinArea` | `6` | Islands of walkable ground smaller than this many square meters are removed. |
@@ -54,7 +54,7 @@ The table of [`navigation3d.buildNavMesh`](#navigation3dbuildnavmeshgeometry-set
 | `filterLowCeilings` | `true` | Removes the ground under ceilings lower than the agent. |
 | `obstacles` | `false` | Keeps the tiles as layers, so [obstacles](../3d/navigation.md#obstacles) carve the mesh while the app runs. |
 | `maxObstacles` | `256` | How many obstacles the mesh holds at once, from 1 to 65536. |
-| `bounds` | the geometry | A `Box3D` of [`haylen.math`](math.md#box3d), the part of the world to bake. |
+| `bounds` | the geometry | A `Box3D` of [`haylen.math`](math.md#box3d), the part of the world to bake, such as one floor of a building. The ground above and below it stays out, and to the sides the bake fills whole tiles from its smallest corner on, so the last ones reach past it. |
 
 ### Links
 
@@ -1406,6 +1406,7 @@ An [`Agent3D`](#agent3d) sends these events after the update that causes them. A
 | `The radius of a random point around a center must be a finite number of meters above zero.` | The radius of a random point is out of range. |
 | `The position and the yaw of an obstacle must be finite numbers.` | An obstacle got a place that is not finite. |
 | `The radius and the height of a cylinder obstacle must be finite numbers above zero.` | A cylinder obstacle has no size. |
+| `The setting "agentRadius" of a navigation mesh must hold at most 127 voxels of its "cellSize".` | The `cellSize` of a bake is too small for the radius of its agent. |
 | `The setting "tileSize" of a navigation mesh must hold from 8 to <limit> voxels of its "cellSize" on a side, but it holds <count>.` | The `tileSize` of a bake is too small or too large for its `cellSize`. |
 | `The geometry of a navigation mesh holds at most 268435456 vertices.` | A geometry took too many meshes. |
 | `The placement of a mesh of the geometry of a navigation mesh must be an affine matrix.` | The matrix of a mesh of a geometry holds a projection or a number that is not finite. |
