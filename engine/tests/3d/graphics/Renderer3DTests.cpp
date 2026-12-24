@@ -4066,6 +4066,30 @@ TEST_F(Renderer3DTest, StartsTheHistoryOfAnEffectOverOnceTheCameraNamesItAgain) 
     EXPECT_TRUE(effect->history);
 }
 
+// A sky that its environment turned stands still, so a view that starts to read the motion of its pixels draws no motion for it, which a blur would smear over the whole sky.
+TEST_F(Renderer3DTest, TakesNoMotionFromATurnedSkyInTheFirstFrameThatReadsIt) {
+    const auto effect = std::make_shared<RecordingEffect>(ViewEffect3D::Outputs{.occlusion = gpu::Device::ColorMask::Red}, ViewEffect3D::Needs{.motion = true});
+    const core::Connection connection = getRenderer().addEffect("recorded", effect);
+    static_cast<void>(addAt({}, Material3D::create()));
+    world->setEnvironment(lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Gradient, .rotation = math::Quat::fromAxisAngle(math::Vec3::up(), 1.5F), .resolution = 16}));
+    camera.clear = Camera3D::Clear::Environment;
+    renderWorldEachFrame();
+    ASSERT_TRUE(fixture.frameUntil([this] { return !getRenderer().isBakingEnvironments(); }));
+    fixture.frames(2);
+
+    camera.effects = {"recorded"};
+    fixture.frames(1);
+    ASSERT_TRUE(effect->motion);
+    const std::vector<gpu::NullDevice::PassRecord>& passes = getGpu().getLastFrame().passes;
+    // clang-format off
+    const auto surfaces = std::ranges::find_if(passes, [](const gpu::NullDevice::PassRecord& pass) {
+        return pass.groups.find("haylen-gbuffer3d") != std::string::npos;
+    });
+    // clang-format on
+    ASSERT_NE(surfaces, passes.end());
+    EXPECT_EQ(surfaces->draws, 1);
+}
+
 // The outline of an instance that a probe sees stays out of the light that the probe captures, so no line of a selection shines in a reflection.
 TEST_F(Renderer3DTest, KeepsTheOutlinesOutOfTheLightThatAProbeCaptures) {
     static_cast<void>(addAt({}, Material3D::create()));

@@ -628,6 +628,7 @@ struct ViewState3D {
     math::Quat skyRotation = math::Quat::identity();
     math::Vec3 groundEye;
     std::optional<CloudLayers3D::Places> skyClouds;
+    std::uint64_t skyMotionFrame = 0;
 
     // Whether the view marches through the clouds with a body of its sky, and the images that it marches into.
     bool marchesClouds = false;
