@@ -423,7 +423,7 @@ jobs:
       - name: Save the caches
         uses: ./.github/actions/caches
 
-  # An engine port and a backend installed from outside the tooling build, verify and run an app with a plugin, and the test port plays its app under ThreadSanitizer, which checks the worker threads of the loop that the port pumps.
+  # An engine port and a backend installed from outside the tooling build, verify and run an app with a plugin.
   port:
     if: inputs.platform == 'linux' || inputs.platform == 'all'
     needs: linux-sdk
@@ -446,7 +446,28 @@ jobs:
       - name: Prove an external port
         env:
           HAYLEN_JOBS: ${{ env.JOBS }}
-        run: uv run --locked pytest -m port tools/tests/extensions --verbose --exitfirst
+        run: uv run --locked pytest -m port tools/tests/extensions --verbose --exitfirst --durations=0
+      - name: Report the compiler cache
+        uses: ./.github/actions/compiler-cache
+        if: always()
+      - name: Save the caches
+        uses: ./.github/actions/caches
+
+  # The test port plays its app under ThreadSanitizer, which checks the worker threads of the loop that the port pumps.
+  port-sanitizer:
+    if: inputs.platform == 'linux' || inputs.platform == 'all'
+    name: Port Sanitizer
+    runs-on: ubuntu-latest
+    timeout-minutes: 220
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
+        with:
+          dependencies: port-sanitizer
+          shaders: linux-debug
+          engine-packages: "true"
       - name: Port under ThreadSanitizer
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --port --sanitizer thread
       - name: Report the compiler cache
