@@ -23,6 +23,7 @@ Camera.photoName = 'A photo arrives as JPEG bytes'
 Camera.microphoneName = 'The microphone fills its stream and reports its level'
 Camera.viewfinder = '@native-camera'
 Camera.snapshot = '@native-photo'
+Camera.buttons = {camera = 'the camera', front = 'the front camera'}
 
 function Camera:enter()
     self.samples = collections.newFloatBuffer(1024)
@@ -63,6 +64,7 @@ function Camera:enter()
 end
 
 function Camera:exit()
+    self.left = true
     self:stopCamera()
     self:stopMicrophone()
     if self.photo then
@@ -71,23 +73,33 @@ function Camera:exit()
     Camera.super.exit(self)
 end
 
--- The front camera, or the default camera of the system without a facing, checks in a row of its own, where a device without a front camera shows the reason as a check that does not apply there.
+-- The front camera, or the default camera of the system without a facing, checks in a row of its own, where a device without a front camera shows the reason as a check that does not apply there. The button of the camera that runs stops it, and the other one changes to its camera.
 function Camera:toggleCamera(facing)
-    if self.cameraFeed then
-        self:stopCamera()
+    local key = facing or 'camera'
+    local running = self.cameraFeed and self.cameraKey
+    self:stopCamera()
+    if running == key or self.cameraStarts then
         return
     end
-    local key = facing or 'camera'
     local name = facing and Camera.frontName or Camera.cameraName
-    self:act(function()
+    self:start(function()
+        self.cameraStarts = true
         self.results:set(key, 'waiting', name, 'The camera starts.')
         local started, _, failure = demo.startCamera(facing)
+        self.cameraStarts = false
+        if self.left then
+            if started then
+                demo.stopCameraAsync()
+            end
+            return
+        end
         if failure then
             self.results:failure(key, name, failure)
             return
         end
         local camera = started.facing == 'unspecified' and 'camera' or started.facing .. ' camera'
         self.cameraFeed = demo.cameraStream()
+        self.cameraKey = key
         self.cameraFrames = 0
         self.frames = self.cameraFeed:on('frame', function()
             self.cameraFrames = self.cameraFrames + 1
@@ -97,9 +109,16 @@ function Camera:toggleCamera(facing)
         ui.setImage(Camera.viewfinder, self.cameraFeed.texture)
         self:set('cameraFrame', {image = Camera.viewfinder, visible = true})
         self:set('cameraOff', {visible = false})
-        self:set('camera', {text = 'Stop the camera'})
+        self:set(key, {text = 'Stop ' .. Camera.buttons[key]})
         self:set('photo', {enabled = true})
     end)
+end
+
+-- Runs `body` in a task that lives past the page, because the person may answer the prompt of the system once they left it, and what starts then stops at once.
+function Camera:start(body)
+    if self.native then
+        haylen.spawn(body)
+    end
 end
 
 function Camera:stopCamera()
@@ -111,7 +130,7 @@ function Camera:stopCamera()
     demo.stopCameraAsync()
     self:set('cameraFrame', {visible = false})
     self:set('cameraOff', {visible = true})
-    self:set('camera', {text = 'Start the camera'})
+    self:set(self.cameraKey, {text = 'Start ' .. Camera.buttons[self.cameraKey]})
     self:set('photo', {enabled = false})
     ui.removeImage(Camera.viewfinder)
 end
@@ -145,10 +164,20 @@ function Camera:toggleMicrophone()
     if self.microphoneFeed then
         self:stopMicrophone()
         return
+    elseif self.microphoneStarts then
+        return
     end
-    self:act(function()
+    self:start(function()
+        self.microphoneStarts = true
         self.results:set('microphone', 'waiting', Camera.microphoneName, 'The microphone starts.')
         local started, _, failure = demo.startMicrophone()
+        self.microphoneStarts = false
+        if self.left then
+            if started then
+                demo.stopMicrophoneAsync()
+            end
+            return
+        end
         if failure then
             self.results:failure('microphone', Camera.microphoneName, failure)
             return

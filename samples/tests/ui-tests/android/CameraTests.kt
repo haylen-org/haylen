@@ -21,7 +21,7 @@ class CameraTests : TestProjectCase() {
         tap("Start the front camera")
         expectCheck("The frames of the front camera reach the texture", containing = "of the front camera")
         saveScreenshot("front-camera")
-        tap("Stop the camera")
+        tap("Stop the front camera")
 
         tap("Start the microphone")
         answerPermission(*ALLOW_WHILE_USING)
