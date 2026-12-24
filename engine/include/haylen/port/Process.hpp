@@ -28,7 +28,7 @@ class Process final {
         std::function<std::shared_ptr<io::Package>()> openNotices{};
     };
 
-    // Starts the process as every platform does, with the check of the processor and the handlers of native crashes, with the services of the runtime for the rest of the process. Throws `std::runtime_error` with the sentence that names the instructions that the processor lacks, and `std::invalid_argument` when a service that every platform provides or the bundled package is missing.
+    // Starts the process as every platform does, with the check of the processor and the handlers of native crashes, with the services of the runtime for the rest of the process. Throws `std::runtime_error` with the sentence that names the instructions that the processor lacks, and `std::invalid_argument` when a service that every platform provides or the bundled package is missing, or when the runtime provides a service twice or one that the engine provides.
     static void start(Runtime runtime);
 
     // Finds a service of the plugin contract, such as `core::EmbeddingClient`, which the process provides from its start, and `platform::EventQueueClient`. A service that no plugin provides, or that the plugins of the process have not started yet, has an absent client.
