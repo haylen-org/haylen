@@ -75,6 +75,10 @@ runs:
     - name: Set up the Android SDK
       if: inputs.android == 'true'
       uses: android-actions/setup-android@v4.0.4
+      with:
+        # This action installs packages and accepts licenses through the deprecated SDK Manager, so the Android CLI does both in the steps after this one.
+        accept-android-sdk-licenses: false
+        packages: ""
 
     # The command `doctor` lists the package of the SDK Manager of every part of the Android SDK that the tooling pins, so the job installs exactly those.
     - name: Install the Android packages of the tooling
@@ -82,7 +86,7 @@ runs:
       shell: bash
       run: |
         packages=$(uv run --locked haylen --json doctor --target android | jq -r '.result.targets[].tools[].package // empty')
-        sdkmanager $packages
+        android --sdk="$ANDROID_HOME" sdk install $packages
 
     # The jobs of macOS build with the Xcode of the input alone, so no job takes an older Xcode that the image makes its default, and a job stops when its image lacks that Xcode.
     - name: Select Xcode

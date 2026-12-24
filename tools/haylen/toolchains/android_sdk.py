@@ -44,7 +44,9 @@ class AndroidSdk:
         candidates = [path for path in (self.folder / "build-tools").glob(f"*/{name}*") if path.stem == name and path.suffix in ("", ".exe", ".bat")]
         tools = sorted(candidates, key=lambda path: [int(part) if part.isdigit() else 0 for part in path.parent.name.split(".")])
         if not tools:
-            raise MissingToolchainError(f'The Android SDK has no build tools with "{name}". Install them with the SDK Manager of Android Studio or with "sdkmanager".')
+            raise MissingToolchainError(
+                f'The Android SDK has no build tools with "{name}". Install them with the SDK Manager of Android Studio or with the command "android sdk install" of the Android CLI.'
+            )
         return tools[-1]
 
     def platform_jar(self) -> tuple[Path, int]:
@@ -55,7 +57,7 @@ class AndroidSdk:
             if match:
                 platforms.append((int(match.group(1)), jar.parent.name, jar))
         if not platforms:
-            raise MissingToolchainError('The Android SDK has no platform. Install one with the SDK Manager of Android Studio or with "sdkmanager".')
+            raise MissingToolchainError('The Android SDK has no platform. Install one with the SDK Manager of Android Studio or with the command "android sdk install" of the Android CLI.')
         level, _, jar = max(platforms)
         return jar, level
 
@@ -66,7 +68,9 @@ class AndroidSdk:
             problem = 'The Android SDK was not found. Install it with Android Studio and set "ANDROID_HOME" to its folder.'
             return (ToolStatus(name="Android SDK", role=ToolStatus.Role.HOST, version=None, path=None, problem=problem),)
         adb = found / AndroidSdk.PLATFORM_TOOLS / Host.executable("adb")
-        adb_problem = None if adb.is_file() else f'The Android SDK has no platform tools. Install them with the SDK Manager of Android Studio or with "sdkmanager {AndroidSdk.PLATFORM_TOOLS}".'
+        adb_problem = (
+            None if adb.is_file() else f'The Android SDK has no platform tools. Install them with the SDK Manager of Android Studio or with "android sdk install {AndroidSdk.PLATFORM_TOOLS}".'
+        )
         return (
             ToolStatus(name="Android SDK", role=ToolStatus.Role.HOST, version=None, path=found, problem=None),
             ToolStatus(name="adb", role=ToolStatus.Role.HOST, version=None, path=adb if adb.is_file() else None, problem=adb_problem, package=AndroidSdk.PLATFORM_TOOLS),
@@ -75,10 +79,10 @@ class AndroidSdk:
     def platform_status(self, level: int, minor: int) -> ToolStatus:
         """Tells whether the SDK holds the platform of the API level and its minor level that the builds compile against, for `doctor`."""
         name = f"android-{level}.{minor}"
-        package = f"platforms;{name}"
+        package = f"platforms/{name}"
         found = self.find()
         folder = found / "platforms" / name if found is not None else None
         if folder is not None and (folder / "android.jar").is_file():
             return ToolStatus(name="Android platform", role=ToolStatus.Role.HOST, version=f"{level}.{minor}", path=folder, problem=None, package=package)
-        problem = f"The Android platform {level}.{minor} is not installed. Install it with the SDK Manager of Android Studio or with \"sdkmanager '{package}'\"."
+        problem = f'The Android platform {level}.{minor} is not installed. Install it with the SDK Manager of Android Studio or with "android sdk install {package}".'
         return ToolStatus(name="Android platform", role=ToolStatus.Role.HOST, version=None, path=None, problem=problem, package=package)

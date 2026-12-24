@@ -28,8 +28,8 @@ runs:
     - name: Install the emulator and its image
       shell: bash
       env:
-        IMAGE: system-images;${{ inputs.release }};${{ inputs.image }};x86_64
-      run: sdkmanager platform-tools emulator "$IMAGE"
+        IMAGE: system-images/${{ inputs.release }}/${{ inputs.image }}/x86_64
+      run: android --sdk="$ANDROID_HOME" sdk install platform-tools emulator "$IMAGE"
 
     - name: Create the virtual device
       shell: bash

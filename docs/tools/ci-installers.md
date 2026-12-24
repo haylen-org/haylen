@@ -451,7 +451,7 @@ jobs:
           java-version: "25"
       - uses: android-actions/setup-android@v4.0.4
       # The command "doctor" lists the package of the SDK Manager of every part of the Android SDK that the engine pins, the NDK and the platform.
-      - run: sdkmanager $(haylen/haylen --json doctor --target android | jq -r '.result.targets[].tools[].package // empty')
+      - run: android --sdk="$ANDROID_HOME" sdk install $(haylen/haylen --json doctor --target android | jq -r '.result.targets[].tools[].package // empty')
       # The desktop SDK of this system holds the content tool of the release.
       - run: sudo apt-get update && sudo apt-get install -y clang lld llvm libclang-rt-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev libgl1-mesa-dev libegl-dev libwayland-dev libxkbcommon-dev libdecor-0-dev libdbus-1-dev libibus-1.0-dev libudev-dev
       - uses: actions/cache@v6

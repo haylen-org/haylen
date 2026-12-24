@@ -13,9 +13,9 @@ class AndroidSdkTest:
         platform = sdk.platform_status(37, 2)
         adb = sdk.status()[1]
 
-        assert (ndk.package, platform.package, adb.package) == (f"ndk;{AndroidNdk.VERSION}", "platforms;android-37.2", "platform-tools")
+        assert (ndk.package, platform.package, adb.package) == (f"ndk/{AndroidNdk.VERSION}", "platforms/android-37.2", "platform-tools")
         assert not ndk.ready
-        assert platform.problem == "The Android platform 37.2 is not installed. Install it with the SDK Manager of Android Studio or with \"sdkmanager 'platforms;android-37.2'\"."
+        assert platform.problem == 'The Android platform 37.2 is not installed. Install it with the SDK Manager of Android Studio or with "android sdk install platforms/android-37.2".'
         assert not adb.ready
 
     def test_the_installed_parts_are_ready_with_their_packages(self, tmp_path):
@@ -28,5 +28,5 @@ class AndroidSdkTest:
 
         statuses = [AndroidNdk(sdk).status(), sdk.platform_status(37, 2), sdk.status()[1]]
 
-        assert [(status.ready, status.package) for status in statuses] == [(True, f"ndk;{AndroidNdk.VERSION}"), (True, "platforms;android-37.2"), (True, "platform-tools")]
+        assert [(status.ready, status.package) for status in statuses] == [(True, f"ndk/{AndroidNdk.VERSION}"), (True, "platforms/android-37.2"), (True, "platform-tools")]
         assert statuses[1].describe()["version"] == "37.2"
