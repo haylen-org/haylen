@@ -2165,8 +2165,12 @@ A plugin brings views of the system, such as a map or a web page, that a GUI sho
 ```lua
 local ui = require('haylen.ui')
 
-local page = ui.mount(ui.nativeView{id = 'map', plugin = 'maps', view = 'map', width = 360, height = 320, ui.label{text = 'Loading'}})
-page:node('map'):callAsync('setZoom', {zoom = 14})
+local page
+page = ui.mount(ui.nativeView{id = 'map', plugin = 'maps', view = 'map', width = 360, height = 320,
+    -- The view takes calls once it is ready.
+    onReady = function() page:node('map'):callAsync('setZoom', {zoom = 14}) end,
+    ui.label{text = 'Loading'},
+})
 ```
 
 ## Engine parts
