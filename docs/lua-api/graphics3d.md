@@ -6670,11 +6670,16 @@ The controllers and the rays of the sources of input of an XR session in a rende
 | `models` | boolean | `true` | Whether controllers show their models, those of the runtime or the model of Haylen. |
 | `beams` | boolean | `true` | Whether rays show their beams and their dots. |
 | `rayLength` | number | `5` | How far a ray reaches, in meters. A value that is not a finite number above 0 raises `The rays of the controllers need a length in meters above 0.` |
+| `rayLayers` | integer | every layer | The layers of the meshes that the rays meet. |
+| `layers` | integer | every layer | The layers of the meshes of the controllers. |
+| `color` | `Color` | `(0.16, 0.17, 0.2, 1)` | The color of the model of Haylen. |
+| `activeColor` | `Color` | `(0.33, 0.67, 1, 1)` | The color of a control that a finger presses or touches and of the dots. |
+| `beamColor` | `Color` | `(1, 1, 1, 0.6)` | The color of the beams, whose alpha fades them. |
 | `rays` | list of tables | | The rays of the last update, read-only, in the order of the sources of the session, each `{source, ray, hit}`: the number of its source of input, the `Ray3D` in the world up to its length, and what [`world:raycast`](#worldraycastray-options) reports for the first pickable mesh it meets, absent where it meets none. |
 
 ### graphics3d.newXrControllers(world, options)
 
-Returns new [`XrControllers3D`](#xrcontrollers3d) that draw into the `RenderWorld3D` `world`. The table `options` takes the properties `models`, `beams` and `rayLength`, `rayLayers`, the layers of the meshes that the rays meet, all by default, `layers`, the layers of the meshes of the controllers, all by default, `color`, the color of a controller, `activeColor`, the color of a control that a finger presses or touches and of the dots, and `beamColor`, the color of the beams, whose alpha fades them. An unknown option raises `Unknown option "<key>".`
+Returns new [`XrControllers3D`](#xrcontrollers3d) that draw into the `RenderWorld3D` `world`. The table `options` takes every property but `rays`, and a property that changes later counts from the next update on. An unknown option raises `Unknown option "<key>".`
 
 ```lua
 local controllers = graphics3d.newXrControllers(world, {rayLength = 8, rayLayers = 2})
@@ -6682,7 +6687,7 @@ local controllers = graphics3d.newXrControllers(world, {rayLength = 8, rayLayers
 
 ### controllers:update(session, camera)
 
-Places the models, the beams and the dots of the sources of the frame of the `Session` `session` through the `Camera3D` `camera`, which places the space of the session in the world as [`graphics3d.renderSession`](#graphics3drendersessionworld-session-camera-options) does, and casts their rays. The instances of a source that left leave the world, and every instance leaves while the session does not run. The app calls it in every frame before it draws the session. A running session gives the controllers the models of its runtime, which take the place of the model of Haylen for their hands once their files loaded, as the [guide of the input of XR](../xr/input.md#controllers-and-rays) explains.
+Places the models, the beams and the dots of the sources of the frame of the `Session` `session` through the `Camera3D` `camera`, which places the space of the session in the world as [`graphics3d.renderSession`](#graphics3drendersessionworld-session-camera-options) does, and casts their rays. The instances of a source that left leave the world, and every instance leaves while the session does not run. The app calls it in every frame before it draws the session. Before an app drops the controllers it updates them once more after the session ended, so a panel or a node that a ray still pointed at or pressed hears that the ray left. A running session gives the controllers the models of its runtime, which take the place of the model of Haylen for their hands once their files loaded, as the [guide of the input of XR](../xr/input.md#controllers-and-rays) explains.
 
 ```lua
 controllers:update(session, camera)
@@ -6725,10 +6730,13 @@ The hands that an XR session tracks in a render world, a sphere of the radius of
 | --- | --- | --- | --- |
 | `joints` | boolean | `true` | Whether the joints show. |
 | `bones` | boolean | `true` | Whether the bones show. |
+| `layers` | integer | every layer | The layers of the meshes of the hands. |
+| `color` | `Color` | `(0.85, 0.87, 0.9, 1)` | The color of the hands. |
+| `activeColor` | `Color` | `(0.33, 0.67, 1, 1)` | The color that the tips of the thumb and the index finger take as the hand pinches. |
 
 ### graphics3d.newXrHands(world, options)
 
-Returns new [`XrHands3D`](#xrhands3d) that draw into the `RenderWorld3D` `world`. The table `options` takes the properties `joints` and `bones`, `layers`, the layers of the meshes of the hands, all by default, `color`, the color of the hands, and `activeColor`, the color that the tips take as the hand pinches. An unknown option raises `Unknown option "<key>".`
+Returns new [`XrHands3D`](#xrhands3d) that draw into the `RenderWorld3D` `world`. The table `options` takes the properties, and a property that changes later counts from the next update on. An unknown option raises `Unknown option "<key>".`
 
 ```lua
 local hands = graphics3d.newXrHands(world, {color = m.color(0.9, 0.8, 0.7)})

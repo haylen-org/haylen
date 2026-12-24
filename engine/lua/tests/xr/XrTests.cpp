@@ -232,6 +232,34 @@ TEST_F(XrTest, ShowsTheControllersAndTheRaysOfASession) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
+// The options of the controllers and the hands change after they are made.
+TEST_F(XrTest, ChangesTheOptionsOfTheControllersAndTheHands) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        local graphics3d, m = require('haylen.graphics3d'), require('haylen.math')
+        local world = graphics3d.renderWorld(require('haylen.nodes').newWorld())
+        local red, green = m.color(1, 0, 0, 0.5), m.color(0, 1, 0)
+        local changes = {
+            {graphics3d.newXrControllers(world), {rayLayers = 2, layers = 4, color = red, activeColor = green, beamColor = red}},
+            {graphics3d.newXrHands(world), {layers = 4, color = red, activeColor = green}},
+        }
+
+        for _, change in ipairs(changes) do
+            local target, values = change[1], change[2]
+            for name, value in pairs(values) do
+                target[name] = value
+            end
+
+            for name, value in pairs(values) do
+                assert(target[name] == value, name)
+            end
+        end
+    )");
+    // clang-format on
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 // The button of the UI that enters XR tells what the device runs and hears a press as any button.
 TEST_F(XrTest, EntersThroughTheButtonOfTheUi) {
     test::TestXrRuntime runtime;

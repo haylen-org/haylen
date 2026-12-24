@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <memory>
 #include <span>
+#include <type_traits>
 #include <utility>
 
 #include "3d/graphics/Camera3DBinding.hpp"
@@ -156,41 +157,15 @@ int XrControllers3DBinding::rays(lua_State* L) {
     return 1;
 }
 
-int XrControllers3DBinding::models(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<XrControllers3D>(L, 1).getOptions().models);
+template <auto Member> int XrControllers3DBinding::getOption(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<XrControllers3D>(L, 1).getOptions().*Member);
     return 1;
 }
 
-int XrControllers3DBinding::setModels(lua_State* L) {
+template <auto Member> int XrControllers3DBinding::setOption(lua_State* L) {
     XrControllers3D& controllers = lua::Userdata::check<XrControllers3D>(L, 1);
     XrControllers3D::Options options = controllers.getOptions();
-    options.models = lua::Stack::read<bool>(L, 3);
-    controllers.setOptions(options);
-    return 0;
-}
-
-int XrControllers3DBinding::beams(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<XrControllers3D>(L, 1).getOptions().beams);
-    return 1;
-}
-
-int XrControllers3DBinding::setBeams(lua_State* L) {
-    XrControllers3D& controllers = lua::Userdata::check<XrControllers3D>(L, 1);
-    XrControllers3D::Options options = controllers.getOptions();
-    options.beams = lua::Stack::read<bool>(L, 3);
-    controllers.setOptions(options);
-    return 0;
-}
-
-int XrControllers3DBinding::rayLength(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<XrControllers3D>(L, 1).getOptions().rayLength);
-    return 1;
-}
-
-int XrControllers3DBinding::setRayLength(lua_State* L) {
-    XrControllers3D& controllers = lua::Userdata::check<XrControllers3D>(L, 1);
-    XrControllers3D::Options options = controllers.getOptions();
-    options.rayLength = lua::Stack::read<float>(L, 3);
+    options.*Member = lua::Stack::read<std::remove_cvref_t<decltype(options.*Member)>>(L, 3);
     controllers.setOptions(options);
     return 0;
 }
@@ -201,9 +176,14 @@ void XrControllers3DBinding::install(lua_State* L) {
         .function("update", &lua::Binding::native<&update>)
         .function("on", &lua::Binding::native<&on>)
         .property("rays", &lua::Binding::native<&rays>)
-        .property("models", &lua::Binding::native<&models>, &lua::Binding::native<&setModels>)
-        .property("beams", &lua::Binding::native<&beams>, &lua::Binding::native<&setBeams>)
-        .property("rayLength", &lua::Binding::native<&rayLength>, &lua::Binding::native<&setRayLength>)
+        .property("models", &lua::Binding::native<&getOption<&XrControllers3D::Options::models>>, &lua::Binding::native<&setOption<&XrControllers3D::Options::models>>)
+        .property("beams", &lua::Binding::native<&getOption<&XrControllers3D::Options::beams>>, &lua::Binding::native<&setOption<&XrControllers3D::Options::beams>>)
+        .property("rayLength", &lua::Binding::native<&getOption<&XrControllers3D::Options::rayLength>>, &lua::Binding::native<&setOption<&XrControllers3D::Options::rayLength>>)
+        .property("rayLayers", &lua::Binding::native<&getOption<&XrControllers3D::Options::rayLayers>>, &lua::Binding::native<&setOption<&XrControllers3D::Options::rayLayers>>)
+        .property("layers", &lua::Binding::native<&getOption<&XrControllers3D::Options::layers>>, &lua::Binding::native<&setOption<&XrControllers3D::Options::layers>>)
+        .property("color", &lua::Binding::native<&getOption<&XrControllers3D::Options::color>>, &lua::Binding::native<&setOption<&XrControllers3D::Options::color>>)
+        .property("activeColor", &lua::Binding::native<&getOption<&XrControllers3D::Options::activeColor>>, &lua::Binding::native<&setOption<&XrControllers3D::Options::activeColor>>)
+        .property("beamColor", &lua::Binding::native<&getOption<&XrControllers3D::Options::beamColor>>, &lua::Binding::native<&setOption<&XrControllers3D::Options::beamColor>>)
         .meta("__eq", &lua::Binding::native<&lua::Userdata::equal<XrControllers3D>>)
         .install();
     // clang-format on

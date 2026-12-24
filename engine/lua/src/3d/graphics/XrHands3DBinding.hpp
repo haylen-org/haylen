@@ -31,11 +31,10 @@ class XrHands3DBinding final {
   private:
     static constexpr std::array<std::string_view, 5> kFields{"joints", "bones", "layers", "color", "activeColor"};
 
+    // The properties read and write the options, which the next update takes.
+    template <auto Member> static int getOption(lua_State* L);
+    template <auto Member> static int setOption(lua_State* L);
     static int update(lua_State* L);
-    static int joints(lua_State* L);
-    static int setJoints(lua_State* L);
-    static int bones(lua_State* L);
-    static int setBones(lua_State* L);
 };
 
 } // namespace haylen::lua::graphics3d

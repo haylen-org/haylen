@@ -3,6 +3,7 @@
 #include <lua.hpp>
 
 #include <memory>
+#include <type_traits>
 
 #include "3d/graphics/Camera3DBinding.hpp"
 #include "3d/graphics/RenderWorld3DBinding.hpp"
@@ -45,28 +46,15 @@ int XrHands3DBinding::update(lua_State* L) {
     return 0;
 }
 
-int XrHands3DBinding::joints(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<XrHands3D>(L, 1).getOptions().joints);
+template <auto Member> int XrHands3DBinding::getOption(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<XrHands3D>(L, 1).getOptions().*Member);
     return 1;
 }
 
-int XrHands3DBinding::setJoints(lua_State* L) {
+template <auto Member> int XrHands3DBinding::setOption(lua_State* L) {
     XrHands3D& hands = lua::Userdata::check<XrHands3D>(L, 1);
     XrHands3D::Options options = hands.getOptions();
-    options.joints = lua::Stack::read<bool>(L, 3);
-    hands.setOptions(options);
-    return 0;
-}
-
-int XrHands3DBinding::bones(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<XrHands3D>(L, 1).getOptions().bones);
-    return 1;
-}
-
-int XrHands3DBinding::setBones(lua_State* L) {
-    XrHands3D& hands = lua::Userdata::check<XrHands3D>(L, 1);
-    XrHands3D::Options options = hands.getOptions();
-    options.bones = lua::Stack::read<bool>(L, 3);
+    options.*Member = lua::Stack::read<std::remove_cvref_t<decltype(options.*Member)>>(L, 3);
     hands.setOptions(options);
     return 0;
 }
@@ -75,8 +63,11 @@ void XrHands3DBinding::install(lua_State* L) {
     // clang-format off
     lua::ClassBuilder<XrHands3D>(L)
         .function("update", &lua::Binding::native<&update>)
-        .property("joints", &lua::Binding::native<&joints>, &lua::Binding::native<&setJoints>)
-        .property("bones", &lua::Binding::native<&bones>, &lua::Binding::native<&setBones>)
+        .property("joints", &lua::Binding::native<&getOption<&XrHands3D::Options::joints>>, &lua::Binding::native<&setOption<&XrHands3D::Options::joints>>)
+        .property("bones", &lua::Binding::native<&getOption<&XrHands3D::Options::bones>>, &lua::Binding::native<&setOption<&XrHands3D::Options::bones>>)
+        .property("layers", &lua::Binding::native<&getOption<&XrHands3D::Options::layers>>, &lua::Binding::native<&setOption<&XrHands3D::Options::layers>>)
+        .property("color", &lua::Binding::native<&getOption<&XrHands3D::Options::color>>, &lua::Binding::native<&setOption<&XrHands3D::Options::color>>)
+        .property("activeColor", &lua::Binding::native<&getOption<&XrHands3D::Options::activeColor>>, &lua::Binding::native<&setOption<&XrHands3D::Options::activeColor>>)
         .meta("__eq", &lua::Binding::native<&lua::Userdata::equal<XrHands3D>>)
         .install();
     // clang-format on
