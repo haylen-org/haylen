@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 420 of the contract.
+The engine follows version 421 of the contract.
 
 ## The context ai
 
@@ -1274,7 +1274,7 @@ What a clip is made of.
 
 ### `haylen.animation3d.Timelines3D`
 
-A singleton service. The timelines of cinema scenes that plugins make while the app runs, such as those of an editor of cutscenes or of a player of another format, and those of the files that the app loads. A timeline holds the clips that the animators of nodes show, the cuts between cameras, the sounds, the events and the keys of properties over the time of the scene, checked once, and any number of players share it. It lives until it is released or its owner ends, and for as long as a player or a script holds it. The C++ layer calls it through `animation3d::Timelines3DClient` and implements it through `animation3d::Timelines3DProvider`.
+A singleton service. The timelines of cinema scenes that plugins make while the app runs, such as those of an editor of cutscenes or of a player of another format, and those of the files that the app loads, whose content plugins read. A timeline holds the clips that the animators of nodes show, the cuts between cameras, the sounds, the events and the keys of properties over the time of the scene, checked once, and any number of players share it. It lives until it is released or its owner ends, and for as long as a player or a script holds it. The C++ layer calls it through `animation3d::Timelines3DClient` and implements it through `animation3d::Timelines3DProvider`.
 
 In Lua: Scripts make timelines with `animation3d.newTimeline` of `haylen.animation3d`.
 
@@ -1283,6 +1283,12 @@ In Lua: Scripts make timelines with `animation3d.newTimeline` of `haylen.animati
 | `create(owner: owner, options: struct<Options>)` | `handle<Timeline3D>` | `frame` | `invalid`, `stale`, `unsupported` | Makes a timeline. Fails with `invalid` for a text that is no JSON and for a part that a timeline cannot hold, with the sentence that names it. |
 | `replace(timeline: handle<Timeline3D>, options: struct<Options>)` | Nothing | `frame` | `invalid`, `stale`, `failed`, `unsupported` | Replaces the whole content of a timeline, as an editor does after each change, whose players go on with the new one at the time they reached. Fails with `invalid` as `create` does and for a content that a player of the timeline cannot play on its nodes, which leaves the timeline and its players as they were. |
 | `getInfo(timeline: handle<Timeline3D>)` | `struct<Info>` | `frame` | `stale` | Returns what a timeline is, whose texts are valid until the timeline changes. |
+| `getClips(timeline: handle<Timeline3D>, clips: sink<Clip>)` | Nothing | `frame` | `stale` | Hands over the clips of a timeline, those of one node after one another in the order of their starts. |
+| `getCameras(timeline: handle<Timeline3D>, cameras: sink<Camera>)` | Nothing | `frame` | `stale` | Hands over the cuts of a timeline in the order of their times. |
+| `getSounds(timeline: handle<Timeline3D>, sounds: sink<Sound>)` | Nothing | `frame` | `stale` | Hands over the sounds of a timeline in the order of their starts. |
+| `getEvents(timeline: handle<Timeline3D>, events: sink<Event>)` | Nothing | `frame` | `stale` | Hands over the events of a timeline in the order of their times. |
+| `getProperties(timeline: handle<Timeline3D>, properties: sink<Property>)` | Nothing | `frame` | `stale` | Hands over the properties that a timeline moves, whose places in this order `getKeys` takes. |
+| `getKeys(timeline: handle<Timeline3D>, property: u32, keys: sink<Key>)` | Nothing | `frame` | `invalid`, `stale` | Hands over the keys of a property of a timeline in the order of their times. Fails with `invalid` for a property that the timeline lacks. |
 | `getInstance(timeline: handle<Timeline3D>)` | `instance` | `frame` | `stale` | Returns a timeline as an object of the registered type `Timeline3D`, which an event, a result of a method or a value of a module hands to scripts, where it is the `Timeline3D` of `haylen.animation3d`. An asset type of a plugin whose `value` is `Timeline3D` hands it out too. The object is valid while the handle is. |
 | `fromInstance(instance: instance, owner: owner)` | `handle<Timeline3D>` | `frame` | `invalid`, `stale` | Returns a handle of a timeline that a script, C++ or `haylen.assets.Assets` handed over as an object of the registered type `Timeline3D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps it takes its handle here. Fails with `invalid` for an object of another type. |
 | `release(timeline: handle<Timeline3D>)` | Nothing | `frame` | `stale` | Lets a timeline go, which its players keep for as long as they play it. |
@@ -1303,6 +1309,72 @@ What a timeline is.
 | --- | --- | --- |
 | `name` | `string` | The name of the timeline, which may be empty. |
 | `duration` | `f32` | Its length in seconds. |
+
+#### The struct `Timelines3D.Clip` of animation3d
+
+A stretch of a timeline in which the animator of a node shows a clip.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `node` | `string` | The path of names of the node under the root of a player, or an empty text for the root itself. |
+| `start` | `f32` | The second of the timeline that it starts at. |
+| `duration` | `f32` | How many seconds it lasts. |
+| `clip` | `string` | The name of the clip. |
+| `offset` | `f32` | The time of the clip that the stretch starts at, in seconds. |
+| `speed` | `f32` | The time of the clip in each second of the timeline. |
+| `ease` | `string` | The easing curve along which the stretch comes in over the one before it where both overlap, such as `sineInOut`. |
+
+#### The struct `Timelines3D.Camera` of animation3d
+
+A cut of a timeline to a camera, which it shows until the next cut.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `time` | `f32` | The second of the cut. |
+| `node` | `string` | The path of names of the node under the root of a player, or an empty text for the root itself. |
+
+#### The struct `Timelines3D.Sound` of animation3d
+
+A stretch of a timeline in which the sound of a node plays.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `node` | `string` | The path of names of the node under the root of a player, or an empty text for the root itself. |
+| `start` | `f32` | The second of the timeline that it starts at. |
+| `duration` | `f32` | How many seconds it lasts. |
+| `sound` | `string` | The path of the sound in the package, or an empty text for the sound that the node has. |
+| `offset` | `f32` | The second of the sound that the stretch starts at. |
+
+#### The struct `Timelines3D.Event` of animation3d
+
+A moment that a timeline reports as it passes it.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `time` | `f32` | The second of the event. |
+| `name` | `string` | The name of the event. |
+| `data` | `string` | The JSON of the data that the event carries, which is `null` for none. |
+
+#### The struct `Timelines3D.Property` of animation3d
+
+A value of a node that a timeline moves.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `node` | `string` | The path of names of the node under the root of a player, or an empty text for the root itself. |
+| `component` | `string` | The component of the node that holds the property, or an empty text for `position`, `rotation`, `scale` and `visible` of the node itself. |
+| `property` | `string` | The name of the property. |
+
+#### The struct `Timelines3D.Key` of animation3d
+
+A value of a property at a time.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `time` | `f32` | The second of the key. |
+| `value` | `string` | The JSON of the value, such as `[0, 1, 0]` for a position. |
+| `interpolation` | `enum<animation.Interpolation>` | How the value comes to the next key, `step` to hold or `linear` to travel there. |
+| `ease` | `string` | The easing curve of the way to the next key, such as `sineInOut`. |
 
 ### `haylen.animation3d.TimelinePlayers3D`
 

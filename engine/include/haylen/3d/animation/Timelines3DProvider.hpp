@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `00069b7811007edcde0fb3bf422f7c45a0521676cbcb472992f936d1e18c5bd3`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `d1b7d65f11d638e55773e791dd8a62176e839d4139a2360a4046198e66cdd69f`.
 #pragma once
 
 #include <cstdint>
@@ -42,6 +42,12 @@ class Timelines3DProvider {
     [[nodiscard]] virtual HaylenHandle create(HaylenOwner owner, const Timelines3DClient::Options& options) = 0;
     virtual void replace(HaylenHandle timeline, const Timelines3DClient::Options& options) = 0;
     [[nodiscard]] virtual Timelines3DClient::Info getInfo(HaylenHandle timeline) = 0;
+    virtual void getClips(HaylenHandle timeline, HaylenSink clips) = 0;
+    virtual void getCameras(HaylenHandle timeline, HaylenSink cameras) = 0;
+    virtual void getSounds(HaylenHandle timeline, HaylenSink sounds) = 0;
+    virtual void getEvents(HaylenHandle timeline, HaylenSink events) = 0;
+    virtual void getProperties(HaylenHandle timeline, HaylenSink properties) = 0;
+    virtual void getKeys(HaylenHandle timeline, std::uint32_t property, HaylenSink keys) = 0;
     [[nodiscard]] virtual HaylenInstance getInstance(HaylenHandle timeline) = 0;
     [[nodiscard]] virtual HaylenHandle fromInstance(HaylenInstance instance, HaylenOwner owner) = 0;
     virtual void release(HaylenHandle timeline) = 0;
@@ -72,6 +78,30 @@ class Timelines3DProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Timelines3DClient::kName, "getInfo", {}}, [&] { *result = Timelines3DClient::Info::toC(static_cast<Timelines3DProvider*>(self)->getInfo(timeline)); });
     }
 
+    static HaylenResult getClipsEntry(void* self, HaylenHandle timeline, HaylenSink clips, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Timelines3DClient::kName, "getClips", {}}, [&] { static_cast<Timelines3DProvider*>(self)->getClips(timeline, clips); });
+    }
+
+    static HaylenResult getCamerasEntry(void* self, HaylenHandle timeline, HaylenSink cameras, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Timelines3DClient::kName, "getCameras", {}}, [&] { static_cast<Timelines3DProvider*>(self)->getCameras(timeline, cameras); });
+    }
+
+    static HaylenResult getSoundsEntry(void* self, HaylenHandle timeline, HaylenSink sounds, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Timelines3DClient::kName, "getSounds", {}}, [&] { static_cast<Timelines3DProvider*>(self)->getSounds(timeline, sounds); });
+    }
+
+    static HaylenResult getEventsEntry(void* self, HaylenHandle timeline, HaylenSink events, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Timelines3DClient::kName, "getEvents", {}}, [&] { static_cast<Timelines3DProvider*>(self)->getEvents(timeline, events); });
+    }
+
+    static HaylenResult getPropertiesEntry(void* self, HaylenHandle timeline, HaylenSink properties, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Timelines3DClient::kName, "getProperties", {}}, [&] { static_cast<Timelines3DProvider*>(self)->getProperties(timeline, properties); });
+    }
+
+    static HaylenResult getKeysEntry(void* self, HaylenHandle timeline, uint32_t property, HaylenSink keys, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Timelines3DClient::kName, "getKeys", {}}, [&] { static_cast<Timelines3DProvider*>(self)->getKeys(timeline, property, keys); });
+    }
+
     static HaylenResult getInstanceEntry(void* self, HaylenHandle timeline, HaylenInstance* result, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Timelines3DClient::kName, "getInstance", {}}, [&] { *result = static_cast<Timelines3DProvider*>(self)->getInstance(timeline); });
     }
@@ -85,7 +115,7 @@ class Timelines3DProvider {
     }
 
     [[nodiscard]] static const HaylenAnimation3DTimelines3DTable& getTable() noexcept {
-        static constexpr HaylenAnimation3DTimelines3DTable table{.create = &Timelines3DProvider::createEntry, .replace = &Timelines3DProvider::replaceEntry, .getInfo = &Timelines3DProvider::getInfoEntry, .getInstance = &Timelines3DProvider::getInstanceEntry, .fromInstance = &Timelines3DProvider::fromInstanceEntry, .release = &Timelines3DProvider::releaseEntry};
+        static constexpr HaylenAnimation3DTimelines3DTable table{.create = &Timelines3DProvider::createEntry, .replace = &Timelines3DProvider::replaceEntry, .getInfo = &Timelines3DProvider::getInfoEntry, .getClips = &Timelines3DProvider::getClipsEntry, .getCameras = &Timelines3DProvider::getCamerasEntry, .getSounds = &Timelines3DProvider::getSoundsEntry, .getEvents = &Timelines3DProvider::getEventsEntry, .getProperties = &Timelines3DProvider::getPropertiesEntry, .getKeys = &Timelines3DProvider::getKeysEntry, .getInstance = &Timelines3DProvider::getInstanceEntry, .fromInstance = &Timelines3DProvider::fromInstanceEntry, .release = &Timelines3DProvider::releaseEntry};
         return table;
     }
 };

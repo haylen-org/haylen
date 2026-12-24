@@ -742,7 +742,7 @@ Plugins of every language that calls C make and play timelines through two servi
 
 | Service | What it does |
 | --- | --- |
-| `haylen.animation3d.Timelines3D` | Makes a timeline from the JSON of a [`.timeline`](../lua-api/animation3d.md#animation3dnewtimelinedescription) file, replaces its content while it plays and tells its name and its length. |
+| `haylen.animation3d.Timelines3D` | Makes a timeline from the JSON of a [`.timeline`](../lua-api/animation3d.md#animation3dnewtimelinedescription) file, replaces its content while it plays and tells its name, its length and everything that it holds. |
 | `haylen.animation3d.TimelinePlayers3D` | Plays a timeline on the nodes under a root: it plays, pauses, stops, moves to a time, sets the speed and the loop, tells where it stands with the camera of the moment and calls listeners on events, on the end and on each cut. |
 
 This plugin plays a cutscene and draws through the camera of the moment. A player plays once at the speed 1 until `setLoop` and `setSpeed` say otherwise, and it moves only when its owner calls `update`, once in each update of the game and before the animators move, such as in a hook of the stage `haylen.stage.preUpdate`:
@@ -768,6 +768,21 @@ void StudioPlugin::preUpdate(float deltaSeconds) {
 ```
 
 An editor of cutscenes keeps the handle of the timeline. It moves the player with `setTime` while the person drags the time, and hands `replace` the whole description after each change. A description that the stage cannot play fails with the sentence that names what is missing and leaves the timeline as it was.
+
+A tool that shows a timeline reads it back, also one that a file made. The functions `getClips`, `getCameras`, `getSounds`, `getEvents` and `getProperties` hand over each part in the order of the timeline, and `getKeys` the keys of one property by its place among them, with the values as the JSON of the file:
+
+```cpp
+#include "haylen/3d/animation/Timelines3DClient.hpp"
+
+void StudioPlugin::hearCut(void* user, const void* item) {
+    const auto cut = haylen::animation3d::Timelines3DClient::Camera::fromC(*static_cast<const HaylenAnimation3DTimelines3DCamera*>(item));
+    static_cast<StudioPlugin*>(user)->drawCut(cut.time, cut.node);
+}
+
+void StudioPlugin::drawCuts(HaylenHandle timeline) {
+    haylen::animation3d::Timelines3DClient(timelinesObject).getCameras(timeline, {.write = &StudioPlugin::hearCut, .user = this});
+}
+```
 
 Scripts and plugins share timelines and players. The function `getInstance` of both services hands an object to scripts as the `Timeline3D` or the `TimelinePlayer3D` that they know, and `fromInstance` takes one of a script, so a plugin scrubs a cutscene of the app. The function `getValue` of `haylen.assets.Assets` gives the timeline of a `.timeline` file.
 

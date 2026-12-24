@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `b2ddf8e98ee17b78c4ca4f4c6deeffb2c8c0fa7bbc2179ca2956ee52173946d4`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `895cb0ea5257c27f248d394adf808948d737e3b9086f6c3dda6c773d4bfe02f9`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -217,6 +217,78 @@ typedef struct HaylenAnimation3DTimelines3DInfo {
 // The id of the type of `HaylenAnimation3DTimelines3DInfo`, the hash of `haylen.animation3d.Timelines3D.Info`.
 static const uint64_t HAYLEN_ANIMATION3D_TIMELINES3D_INFO_TYPE = 0x98D37AB9486242ACULL;
 
+// A stretch of a timeline in which the animator of a node shows a clip.
+typedef struct HaylenAnimation3DTimelines3DClip {
+    HaylenStruct header;
+    HaylenString node;
+    float start;
+    float duration;
+    HaylenString clip;
+    float offset;
+    float speed;
+    HaylenString ease;
+} HaylenAnimation3DTimelines3DClip;
+
+// The id of the type of `HaylenAnimation3DTimelines3DClip`, the hash of `haylen.animation3d.Timelines3D.Clip`.
+static const uint64_t HAYLEN_ANIMATION3D_TIMELINES3D_CLIP_TYPE = 0x17280D8889123536ULL;
+
+// A cut of a timeline to a camera, which it shows until the next cut.
+typedef struct HaylenAnimation3DTimelines3DCamera {
+    HaylenStruct header;
+    float time;
+    HaylenString node;
+} HaylenAnimation3DTimelines3DCamera;
+
+// The id of the type of `HaylenAnimation3DTimelines3DCamera`, the hash of `haylen.animation3d.Timelines3D.Camera`.
+static const uint64_t HAYLEN_ANIMATION3D_TIMELINES3D_CAMERA_TYPE = 0xE60B60255CF63FFFULL;
+
+// A stretch of a timeline in which the sound of a node plays.
+typedef struct HaylenAnimation3DTimelines3DSound {
+    HaylenStruct header;
+    HaylenString node;
+    float start;
+    float duration;
+    HaylenString sound;
+    float offset;
+} HaylenAnimation3DTimelines3DSound;
+
+// The id of the type of `HaylenAnimation3DTimelines3DSound`, the hash of `haylen.animation3d.Timelines3D.Sound`.
+static const uint64_t HAYLEN_ANIMATION3D_TIMELINES3D_SOUND_TYPE = 0xEF6ABC346D39E07FULL;
+
+// A moment that a timeline reports as it passes it.
+typedef struct HaylenAnimation3DTimelines3DEvent {
+    HaylenStruct header;
+    float time;
+    HaylenString name;
+    HaylenString data;
+} HaylenAnimation3DTimelines3DEvent;
+
+// The id of the type of `HaylenAnimation3DTimelines3DEvent`, the hash of `haylen.animation3d.Timelines3D.Event`.
+static const uint64_t HAYLEN_ANIMATION3D_TIMELINES3D_EVENT_TYPE = 0x2E5429867DA86918ULL;
+
+// A value of a node that a timeline moves.
+typedef struct HaylenAnimation3DTimelines3DProperty {
+    HaylenStruct header;
+    HaylenString node;
+    HaylenString component;
+    HaylenString property;
+} HaylenAnimation3DTimelines3DProperty;
+
+// The id of the type of `HaylenAnimation3DTimelines3DProperty`, the hash of `haylen.animation3d.Timelines3D.Property`.
+static const uint64_t HAYLEN_ANIMATION3D_TIMELINES3D_PROPERTY_TYPE = 0x812FE589A895A039ULL;
+
+// A value of a property at a time.
+typedef struct HaylenAnimation3DTimelines3DKey {
+    HaylenStruct header;
+    float time;
+    HaylenString value;
+    uint32_t interpolation;
+    HaylenString ease;
+} HaylenAnimation3DTimelines3DKey;
+
+// The id of the type of `HaylenAnimation3DTimelines3DKey`, the hash of `haylen.animation3d.Timelines3D.Key`.
+static const uint64_t HAYLEN_ANIMATION3D_TIMELINES3D_KEY_TYPE = 0xF3054B9AA7377E4FULL;
+
 // What a player reports.
 enum HaylenAnimation3DTimelinePlayers3DEvent { HAYLEN_ANIMATION3D_TIMELINE_PLAYERS3D_EVENT_EVENT = 0, HAYLEN_ANIMATION3D_TIMELINE_PLAYERS3D_EVENT_COMPLETE = 1, HAYLEN_ANIMATION3D_TIMELINE_PLAYERS3D_EVENT_CAMERA_CUT = 2 };
 
@@ -419,7 +491,7 @@ typedef struct HaylenAnimation3DClips3DTable {
 // The qualified name by which plugins provide and require the service whose table is `HaylenAnimation3DTimelines3DTable`.
 static const char HAYLEN_ANIMATION3D_TIMELINES3D_SERVICE[] = "haylen.animation3d.Timelines3D";
 
-// The timelines of cinema scenes that plugins make while the app runs, such as those of an editor of cutscenes or of a player of another format, and those of the files that the app loads. A timeline holds the clips that the animators of nodes show, the cuts between cameras, the sounds, the events and the keys of properties over the time of the scene, checked once, and any number of players share it. It lives until it is released or its owner ends, and for as long as a player or a script holds it.
+// The timelines of cinema scenes that plugins make while the app runs, such as those of an editor of cutscenes or of a player of another format, and those of the files that the app loads, whose content plugins read. A timeline holds the clips that the animators of nodes show, the cuts between cameras, the sounds, the events and the keys of properties over the time of the scene, checked once, and any number of players share it. It lives until it is released or its owner ends, and for as long as a player or a script holds it.
 typedef struct HaylenAnimation3DTimelines3DTable {
     // Makes a timeline. Fails with `invalid` for a text that is no JSON and for a part that a timeline cannot hold, with the sentence that names it.
     HaylenResult (*create)(void* self, HaylenOwner owner, const HaylenAnimation3DTimelines3DOptions* options, HaylenHandle* result, HaylenError* error);
@@ -427,6 +499,18 @@ typedef struct HaylenAnimation3DTimelines3DTable {
     HaylenResult (*replace)(void* self, HaylenHandle timeline, const HaylenAnimation3DTimelines3DOptions* options, HaylenError* error);
     // Returns what a timeline is, whose texts are valid until the timeline changes.
     HaylenResult (*getInfo)(void* self, HaylenHandle timeline, HaylenAnimation3DTimelines3DInfo* result, HaylenError* error);
+    // Hands over the clips of a timeline, those of one node after one another in the order of their starts.
+    HaylenResult (*getClips)(void* self, HaylenHandle timeline, HaylenSink clips, HaylenError* error);
+    // Hands over the cuts of a timeline in the order of their times.
+    HaylenResult (*getCameras)(void* self, HaylenHandle timeline, HaylenSink cameras, HaylenError* error);
+    // Hands over the sounds of a timeline in the order of their starts.
+    HaylenResult (*getSounds)(void* self, HaylenHandle timeline, HaylenSink sounds, HaylenError* error);
+    // Hands over the events of a timeline in the order of their times.
+    HaylenResult (*getEvents)(void* self, HaylenHandle timeline, HaylenSink events, HaylenError* error);
+    // Hands over the properties that a timeline moves, whose places in this order `getKeys` takes.
+    HaylenResult (*getProperties)(void* self, HaylenHandle timeline, HaylenSink properties, HaylenError* error);
+    // Hands over the keys of a property of a timeline in the order of their times. Fails with `invalid` for a property that the timeline lacks.
+    HaylenResult (*getKeys)(void* self, HaylenHandle timeline, uint32_t property, HaylenSink keys, HaylenError* error);
     // Returns a timeline as an object of the registered type `Timeline3D`, which an event, a result of a method or a value of a module hands to scripts, where it is the `Timeline3D` of `haylen.animation3d`. An asset type of a plugin whose `value` is `Timeline3D` hands it out too. The object is valid while the handle is.
     HaylenResult (*getInstance)(void* self, HaylenHandle timeline, HaylenInstance* result, HaylenError* error);
     // Returns a handle of a timeline that a script, C++ or `haylen.assets.Assets` handed over as an object of the registered type `Timeline3D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps it takes its handle here. Fails with `invalid` for an object of another type.
