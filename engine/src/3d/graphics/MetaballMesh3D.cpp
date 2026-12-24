@@ -24,8 +24,9 @@ struct MetaballMesh3D::Programs {
     static constexpr int kFieldGroup = 4;
     static constexpr graphics::ComputePrograms::Needs kNeeds{.storageBuffers = 6, .invocations = 64};
 
-    Programs(graphics::Device& target, graphics::FrameComposer& frames, const Shaders3D& shaders) : programs(target, frames, "metaballs3d", {"field", "count", "surface"}, [&shaders] { return shaders.get("metaballs3d"); }), balls(target.createBuffer(procedural3d::Metaballs3D::kMaxBalls * sizeof(Ball), {.usage = {.storage = true}, .update = graphics::Buffer::Update::Dynamic, .label = "haylen-metaballs3d-balls", .announcesLoss = false})) {}
+    Programs(graphics::Device& target, graphics::FrameComposer& frames, const Shaders3D& packages) : shaders(packages), programs(target, frames, "metaballs3d", {"field", "count", "surface"}, [&packages] { return packages.get("metaballs3d"); }), balls(target.createBuffer(procedural3d::Metaballs3D::kMaxBalls * sizeof(Ball), {.usage = {.storage = true}, .update = graphics::Buffer::Update::Dynamic, .label = "haylen-metaballs3d-balls", .announcesLoss = false})) {}
 
+    const Shaders3D& shaders;
     graphics::ComputePrograms programs;
     graphics::Buffer balls;
 
@@ -87,9 +88,10 @@ void MetaballMesh3D::compute(std::span<const procedural3d::Metaballs3D::Ball> ba
     dispatch();
 }
 
-// Both start to compile at the first call.
+// Both start to compile at the first call, and no frame waits for the read of the shaders.
 bool MetaballMesh3D::isReady() const {
-    const std::array<bool, 2> ready{programs->programs.isReady(), mesh.isReady()};
+    programs->shaders.preload();
+    const std::array<bool, 2> ready{programs->shaders.isLoaded() && programs->programs.isReady(), mesh.isReady()};
     return ready[0] && ready[1];
 }
 
