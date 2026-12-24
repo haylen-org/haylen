@@ -1,7 +1,5 @@
 #include "platform/AppShaders.hpp"
 
-#include <filesystem>
-#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -19,7 +17,7 @@ namespace haylen::platform {
 
 AppShaders::AppShaders(std::shared_ptr<const core::Engine::ShaderHost> offered) noexcept : around(std::move(offered)) {}
 
-std::shared_ptr<io::Package> AppShaders::mount(std::shared_ptr<io::Package> package) {
+std::shared_ptr<io::Package> AppShaders::mount(std::shared_ptr<io::Package> package, gpu::Api api) {
     source = Source::Own;
     if (!package->list(io::Path::kShadersDirectory).empty() || std::dynamic_pointer_cast<content::ReleasePackage>(package) != nullptr) {
         return package;
@@ -32,9 +30,9 @@ std::shared_ptr<io::Package> AppShaders::mount(std::shared_ptr<io::Package> pack
         return std::make_shared<io::CompositePackage>(name, std::move(layers));
     }
 
-    const std::optional<std::filesystem::path> sdk = SdkShaders::find();
-    source = sdk ? Source::Sdk : Source::Own;
-    return SdkShaders::mount(std::move(package), sdk);
+    std::shared_ptr<const io::Package> sdk = SdkShaders::open(api);
+    source = sdk != nullptr ? Source::Sdk : Source::Own;
+    return SdkShaders::mount(std::move(package), std::move(sdk));
 }
 
 const core::Engine::ShaderHost* AppShaders::getHost() const noexcept {

@@ -308,18 +308,21 @@ void Renderer3D::State::forgetImages() {
     viewPreparations.forgetPreparations();
 }
 
-// The views and the captures of 3D wait without drawing until the shader packages finished reading on the I/O pool, which their first request starts, so no frame waits for a read.
+// The views and the captures of 3D wait without drawing until the shader packages finished reading on the I/O pool and arrived, which their first request starts, so no frame waits for a read.
 bool Renderer3D::State::waitsForShaders() {
     if (!shared.shadersRead) {
         shared.shaders.preload();
-        shared.shadersRead = shared.shaders.isLoaded();
-        waitedForShaders = waitedForShaders || !shared.shadersRead;
-        if (shared.shadersRead) {
-            loadShaders();
-        }
     }
 
-    return !shared.shadersRead;
+    // A surface shader that the app asked for later may still come from the network, which holds the views back the same way.
+    const bool loaded = shared.shaders.isLoaded();
+    waitedForShaders = waitedForShaders || !loaded;
+    if (loaded && !shared.shadersRead) {
+        shared.shadersRead = true;
+        loadShaders();
+    }
+
+    return !loaded;
 }
 
 // The programs are made once the shader packages of 3D are read, before the first view draws, and their stages start compiling on the queue of preparations where the device compiles a program when it is made.
