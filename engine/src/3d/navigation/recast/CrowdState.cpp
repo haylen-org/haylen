@@ -158,20 +158,19 @@ void CrowdState::checkPath(Agent& agent, Workspace& workspace, float deltaSecond
     // An agent whose polygon went away, such as with a tile that rebuilt, steps back onto the mesh near it.
     dtPolyRef polygon = agent.corridor.getFirstPoly();
     if (!query.isValidPolyRef(polygon, &filter)) {
-        std::array<float, 3> nearest = agent.position;
-        polygon = 0;
-        query.findNearestPoly(agent.position.data(), placementExtents.data(), &filter, &polygon, nearest.data());
+        const NearestPolygon::Result nearest = findPlace(query, DetourVector::toVec3(agent.position.data()), filter);
+        polygon = nearest.polygon;
         if (polygon == 0) {
-            agent.corridor.reset(0, nearest.data());
+            agent.corridor.reset(0, nearest.position.data());
             agent.partial = false;
             agent.boundary.reset();
             agent.state = Crowd3D::AgentState::Invalid;
             return;
         }
 
-        agent.corridor.fixPathStart(polygon, nearest.data());
+        agent.corridor.fixPathStart(polygon, nearest.position.data());
         agent.boundary.reset();
-        agent.position = nearest;
+        agent.position = nearest.position;
         replan = true;
     }
 
@@ -181,10 +180,9 @@ void CrowdState::checkPath(Agent& agent, Workspace& workspace, float deltaSecond
 
     // A target whose polygon went away moves to the mesh near it, or the request ends.
     if (agent.target != Target::Failed && !query.isValidPolyRef(agent.targetPolygon, &filter)) {
-        std::array<float, 3> nearest = agent.targetPosition;
-        agent.targetPolygon = 0;
-        query.findNearestPoly(agent.targetPosition.data(), placementExtents.data(), &filter, &agent.targetPolygon, nearest.data());
-        agent.targetPosition = nearest;
+        const NearestPolygon::Result nearest = findPlace(query, DetourVector::toVec3(agent.targetPosition.data()), filter);
+        agent.targetPolygon = nearest.polygon;
+        agent.targetPosition = nearest.position;
         replan = true;
         if (agent.targetPolygon == 0) {
             agent.corridor.reset(polygon, agent.position.data());
@@ -279,7 +277,7 @@ void CrowdState::updateRequests() {
         }
     }
 
-    pathQueue.update(static_cast<int>(options.pathBudget));
+    pathQueue.update(static_cast<int>(std::min(options.pathBudget, kMaxPathBudget)));
 
     for (const std::size_t slot : active) {
         Agent& agent = agents[slot];

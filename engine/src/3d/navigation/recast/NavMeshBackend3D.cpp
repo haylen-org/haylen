@@ -16,6 +16,7 @@
 #include "3d/navigation/recast/DetourVector.hpp"
 #include "3d/navigation/recast/NavMeshFile.hpp"
 #include "3d/navigation/recast/NavMeshState.hpp"
+#include "3d/navigation/recast/NearestPolygon.hpp"
 #include "3d/navigation/recast/RandomPoints.hpp"
 #include "haylen/debug/DebugDrawClient.hpp"
 
@@ -63,24 +64,19 @@ const std::vector<std::string>& NavMeshBackend3D::getAreas() const noexcept {
     return state->areas;
 }
 
+std::size_t NavMeshBackend3D::getPolygonRoom(const NavMesh3D::QueryOptions& options) noexcept {
+    return std::min(options.maxPolygons, NavMeshState::kMaxQueryNodes);
+}
+
 std::optional<NavMesh3D::Location> NavMeshBackend3D::findNearest(math::Vec3 point, const NavMesh3D::QueryOptions& options) const {
-    dtNavMeshQuery& query = state->getQuery(options.maxNodes);
+    const dtNavMeshQuery& query = state->getQuery(options.maxNodes);
     const AreaFilter filter(options.filter != nullptr ? *options.filter : NavQueryFilter3D{});
-    const std::array<float, 3> center = DetourVector::of(point);
-    const std::array<float, 3> extents = DetourVector::of(options.searchExtents);
-    std::array<float, 3> nearest{};
-    dtPolyRef polygon = 0;
-    if (dtStatusFailed(query.findNearestPoly(center.data(), extents.data(), &filter, &polygon, nearest.data())) || polygon == 0) {
+    const NearestPolygon::Result nearest = NearestPolygon::find(query, state->grid, point, options.searchExtents, filter);
+    if (nearest.polygon == 0) {
         return std::nullopt;
     }
 
-    // The search of Detour gathers polygons by bounds a voxel coarser than the extents, so the point it finds must still lie within them.
-    const math::Vec3 offset = DetourVector::toVec3(nearest.data()) - point;
-    if (std::fabs(offset.x) > options.searchExtents.x || std::fabs(offset.y) > options.searchExtents.y || std::fabs(offset.z) > options.searchExtents.z) {
-        return std::nullopt;
-    }
-
-    return state->locate(polygon, nearest);
+    return state->locate(nearest.polygon, nearest.position);
 }
 
 NavMesh3D::Path NavMeshBackend3D::findPath(math::Vec3 start, math::Vec3 goal, const NavMesh3D::QueryOptions& options) const {
@@ -96,7 +92,8 @@ NavMesh3D::Path NavMeshBackend3D::findPath(math::Vec3 start, math::Vec3 goal, co
     const AreaFilter filter(options.filter != nullptr ? *options.filter : NavQueryFilter3D{});
     const std::array<float, 3> startPoint = DetourVector::of(from->position);
     std::array<float, 3> endPoint = DetourVector::of(to->position);
-    state->polygons.resize(options.maxPolygons);
+    const std::size_t polygonRoom = getPolygonRoom(options);
+    state->polygons.resize(polygonRoom);
     int polygonCount = 0;
 
     // The search costs a step between polygons by the middles of their edges, which bends paths on wide polygons, so it also casts rays from the polygons it reaches and takes the straight way where one is clear.
@@ -105,7 +102,7 @@ NavMesh3D::Path NavMeshBackend3D::findPath(math::Vec3 start, math::Vec3 goal, co
         return path;
     }
     const dtStatus searched = query.updateSlicedFindPath(static_cast<int>(options.maxNodes), nullptr);
-    const dtStatus status = query.finalizeSlicedFindPath(state->polygons.data(), &polygonCount, static_cast<int>(options.maxPolygons));
+    const dtStatus status = query.finalizeSlicedFindPath(state->polygons.data(), &polygonCount, static_cast<int>(polygonRoom));
     if (dtStatusFailed(status) || polygonCount == 0) {
         path.status = NavMesh3D::Path::Status::Outside;
         return path;
@@ -119,11 +116,13 @@ NavMesh3D::Path NavMeshBackend3D::findPath(math::Vec3 start, math::Vec3 goal, co
         query.closestPointOnPoly(last, endPoint.data(), endPoint.data(), nullptr);
     }
 
-    state->points.resize(options.maxPoints * 3);
-    state->pointFlags.resize(options.maxPoints);
-    state->pointPolygons.resize(options.maxPoints);
+    // A straight path turns at most at both ends of each edge that its corridor crosses.
+    const std::size_t pointRoom = std::min(options.maxPoints, static_cast<std::size_t>(polygonCount) * 2 + 2);
+    state->points.resize(pointRoom * 3);
+    state->pointFlags.resize(pointRoom);
+    state->pointPolygons.resize(pointRoom);
     int pointCount = 0;
-    const dtStatus straight = query.findStraightPath(startPoint.data(), endPoint.data(), state->polygons.data(), polygonCount, state->points.data(), state->pointFlags.data(), state->pointPolygons.data(), &pointCount, static_cast<int>(options.maxPoints));
+    const dtStatus straight = query.findStraightPath(startPoint.data(), endPoint.data(), state->polygons.data(), polygonCount, state->points.data(), state->pointFlags.data(), state->pointPolygons.data(), &pointCount, static_cast<int>(pointRoom));
     if (dtStatusFailed(straight)) {
         path.status = NavMesh3D::Path::Status::Outside;
         return path;
@@ -161,10 +160,11 @@ std::optional<NavRayHit3D> NavMeshBackend3D::raycast(math::Vec3 start, math::Vec
     const AreaFilter filter(options.filter != nullptr ? *options.filter : NavQueryFilter3D{});
     const std::array<float, 3> startPoint = DetourVector::of(from->position);
     const std::array<float, 3> endPoint = DetourVector::of(end);
-    state->polygons.resize(options.maxPolygons);
+    const std::size_t polygonRoom = getPolygonRoom(options);
+    state->polygons.resize(polygonRoom);
     dtRaycastHit hit{};
     hit.path = state->polygons.data();
-    hit.maxPath = static_cast<int>(options.maxPolygons);
+    hit.maxPath = static_cast<int>(polygonRoom);
     if (dtStatusFailed(query.raycast(from->polygon, startPoint.data(), endPoint.data(), &filter, 0, &hit))) {
         return NavRayHit3D{.hit = {.point = from->position}, .polygon = from->polygon};
     }
@@ -200,9 +200,10 @@ std::optional<NavMesh3D::Location> NavMeshBackend3D::moveAlongSurface(math::Vec3
     const std::array<float, 3> startPoint = DetourVector::of(from->position);
     const std::array<float, 3> endPoint = DetourVector::of(end);
     std::array<float, 3> reached{};
-    state->polygons.resize(options.maxPolygons);
+    const std::size_t polygonRoom = getPolygonRoom(options);
+    state->polygons.resize(polygonRoom);
     int visited = 0;
-    if (dtStatusFailed(query.moveAlongSurface(from->polygon, startPoint.data(), endPoint.data(), &filter, reached.data(), state->polygons.data(), &visited, static_cast<int>(options.maxPolygons))) || visited == 0) {
+    if (dtStatusFailed(query.moveAlongSurface(from->polygon, startPoint.data(), endPoint.data(), &filter, reached.data(), state->polygons.data(), &visited, static_cast<int>(polygonRoom))) || visited == 0) {
         return std::nullopt;
     }
 
@@ -231,7 +232,8 @@ std::optional<NavMesh3D::WallHit> NavMeshBackend3D::findDistanceToWall(math::Vec
         return std::nullopt;
     }
 
-    return NavMesh3D::WallHit{.distance = distance, .position = DetourVector::toVec3(position.data()), .normal = DetourVector::toVec3(normal.data())};
+    // A point on the wall itself has no direction from it, for which Detour divides by zero.
+    return NavMesh3D::WallHit{.distance = distance, .position = DetourVector::toVec3(position.data()), .normal = distance > 0.0F ? DetourVector::toVec3(normal.data()) : math::Vec3{}};
 }
 
 std::optional<NavMesh3D::Location> NavMeshBackend3D::findRandomPoint(math::Random& random, const NavMesh3D::QueryOptions& options) const {

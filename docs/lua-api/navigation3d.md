@@ -311,7 +311,7 @@ print(moved and moved.position)
 
 ### mesh:findDistanceToWall(point, radius, options)
 
-Returns the closest wall within `radius` of the point as `{distance, position, normal}`, where `normal` points from the wall toward the point, or `nil` when no wall is that close.
+Returns the closest wall within `radius` of the point as `{distance, position, normal}`, where `normal` points from the wall toward the point and is zero for a point on the wall itself, or `nil` when no wall is that close.
 
 ```lua
 local assets = require('haylen.assets')
@@ -1374,6 +1374,7 @@ An [`Agent3D`](#agent3d) sends these events after the update that causes them. A
 | `The bounds of a navigation volume hold more than 16384 voxels of its "cellSize" on a side. Give it larger cells or smaller bounds.` | The bounds of a volume hold too many voxels. |
 | `A navigation volume holds at most 63 areas besides "none", so the area "<name>" does not fit.` | The volumes of a geometry name a 64th area of a navigation volume. |
 | `The navigation volume has no area "<name>". Name it in a volume of the geometry that it bakes from.` | A filter of a volume names an area that the volume does not hold. |
+| `The option "searchExtents" of a query of a navigation mesh must be a vector of finite numbers of at least zero.` | The `searchExtents` of a query of a mesh is negative or not finite. |
 | `The option "searchExtents" of a query of a navigation volume must be a vector of finite numbers of at least zero.` | The `searchExtents` of a query of a volume is negative or not finite. |
 | `The option "maxNodes" of a query of a navigation volume must be at least 1.` | The `maxNodes` of a query of a volume is 0. |
 | `The crowd is full with its <count> agents, the "maxAgents" it was made with.` | `crowd:addAgent` found no free slot. |

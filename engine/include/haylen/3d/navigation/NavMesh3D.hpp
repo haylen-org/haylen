@@ -45,6 +45,9 @@ class NavMesh3D final {
         std::size_t maxNodes = 4096;
         std::size_t maxPolygons = 1024;
         std::size_t maxPoints = 256;
+
+        // Throws `std::invalid_argument` for search extents that are negative or not finite.
+        void validate() const;
     };
 
     // A point on the mesh, its polygon and the area of that polygon.
@@ -68,7 +71,7 @@ class NavMesh3D final {
         float length = 0.0F;
     };
 
-    // The closest wall within the radius of a point, with its distance, the closest point on it and the direction from it toward the point.
+    // The closest wall within the radius of a point, with its distance, the closest point on it and the direction from it toward the point, zero for a point on the wall itself.
     struct WallHit {
         float distance = 0.0F;
         math::Vec3 position;

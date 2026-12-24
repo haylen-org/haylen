@@ -80,10 +80,6 @@ haylen::navigation3d::NavMesh3D::QueryOptions NavigationOptions::readQuery(lua_S
     });
     // clang-format on
 
-    if (!options.searchExtents.isFinite() || options.searchExtents.x < 0.0F || options.searchExtents.y < 0.0F || options.searchExtents.z < 0.0F) {
-        throw std::invalid_argument("The option \"searchExtents\" of a query of a navigation mesh must be a vector of finite numbers of at least zero.");
-    }
-
     return options;
 }
 

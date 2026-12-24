@@ -2225,6 +2225,7 @@ haylen_add_plugin(haylen.navigation3d.recast CLASS haylen::navigation3d::recast:
     src/3d/navigation/recast/NavMeshBackend3D.cpp
     src/3d/navigation/recast/NavMeshFile.cpp
     src/3d/navigation/recast/NavMeshState.cpp
+    src/3d/navigation/recast/NearestPolygon.cpp
     src/3d/navigation/recast/PolygonValidator.cpp
     src/3d/navigation/recast/RandomPoints.cpp
     src/3d/navigation/recast/Recast3DPlugin.cpp

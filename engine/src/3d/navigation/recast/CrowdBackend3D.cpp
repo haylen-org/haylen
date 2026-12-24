@@ -37,13 +37,7 @@ Crowd3D::AgentId CrowdBackend3D::addAgent(const Crowd3D::AgentOptions& options) 
     agent.options = options;
 
     const AreaFilter& filter = state->getFilter(agent);
-    const std::array<float, 3> position = DetourVector::of(options.position);
-    std::array<float, 3> nearest = position;
-    dtPolyRef polygon = 0;
-    if (dtStatusFailed(state->getMainWorkspace().query->findNearestPoly(position.data(), state->placementExtents.data(), &filter, &polygon, nearest.data()))) {
-        nearest = position;
-        polygon = 0;
-    }
+    const auto [polygon, nearest] = state->findPlace(*state->getMainWorkspace().query, options.position, filter);
 
     agent.corridor.reset(polygon, nearest.data());
     agent.boundary.reset();
@@ -102,10 +96,7 @@ const std::vector<Crowd3D::AgentId>& CrowdBackend3D::getAgents() const noexcept 
 
 bool CrowdBackend3D::setTarget(Crowd3D::AgentId id, math::Vec3 target) {
     CrowdState::Agent& agent = state->agents[state->requireSlot(id)];
-    const std::array<float, 3> point = DetourVector::of(target);
-    std::array<float, 3> nearest = point;
-    dtPolyRef polygon = 0;
-    state->getMainWorkspace().query->findNearestPoly(point.data(), state->placementExtents.data(), &state->getFilter(agent), &polygon, nearest.data());
+    const auto [polygon, nearest] = state->findPlace(*state->getMainWorkspace().query, target, state->getFilter(agent));
     if (polygon == 0) {
         return false;
     }
@@ -135,10 +126,7 @@ void CrowdBackend3D::clearTarget(Crowd3D::AgentId id) {
 
 bool CrowdBackend3D::setPosition(Crowd3D::AgentId id, math::Vec3 position) {
     CrowdState::Agent& agent = state->agents[state->requireSlot(id)];
-    const std::array<float, 3> point = DetourVector::of(position);
-    std::array<float, 3> nearest = point;
-    dtPolyRef polygon = 0;
-    state->getMainWorkspace().query->findNearestPoly(point.data(), state->placementExtents.data(), &state->getFilter(agent), &polygon, nearest.data());
+    const auto [polygon, nearest] = state->findPlace(*state->getMainWorkspace().query, position, state->getFilter(agent));
     if (polygon == 0) {
         return false;
     }

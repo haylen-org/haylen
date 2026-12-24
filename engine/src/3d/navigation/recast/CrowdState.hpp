@@ -17,7 +17,9 @@
 
 #include "3d/navigation/recast/AreaFilter.hpp"
 #include "3d/navigation/recast/NavMeshState.hpp"
+#include "3d/navigation/recast/NearestPolygon.hpp"
 #include "haylen/3d/navigation/Crowd3D.hpp"
+#include "haylen/math/Vec3.hpp"
 
 namespace haylen::navigation3d::recast {
 
@@ -31,6 +33,7 @@ struct CrowdState {
     static constexpr std::size_t kQuickIterations = 20;
     static constexpr std::size_t kQuickPolygons = 32;
     static constexpr std::size_t kGrainSize = 32;
+    static constexpr std::size_t kMaxPathBudget = std::size_t{1} << 30U;
     static constexpr int kLookAhead = 10;
     static constexpr float kReplanDelay = 1.0F;
     static constexpr float kTopologyInterval = 0.5F;
@@ -108,7 +111,7 @@ struct CrowdState {
 
     std::shared_ptr<NavMeshState> mesh;
     Crowd3D::Options options;
-    std::array<float, 3> placementExtents{};
+    math::Vec3 placementExtents;
     std::vector<Agent> agents;
     std::vector<Crowd3D::AgentId> ids;
     std::vector<std::size_t> active;
@@ -134,6 +137,11 @@ struct CrowdState {
     }
     [[nodiscard]] const AreaFilter& getFilter(const Agent& agent) const noexcept {
         return filters[agent.options.filter];
+    }
+
+    // The place of the mesh closest to a point where an agent stands, near enough for the largest agent of the crowd.
+    [[nodiscard]] NearestPolygon::Result findPlace(const dtNavMeshQuery& query, math::Vec3 point, const AreaFilter& filter) const {
+        return NearestPolygon::find(query, mesh->grid, point, placementExtents, filter);
     }
 
     // Gives the crowd a workspace for each thread that may step agents at once.

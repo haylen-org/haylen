@@ -62,6 +62,9 @@ class NavMeshBackend3D final : public navigation3d::NavMeshBackend3D {
     [[nodiscard]] std::unique_ptr<navigation3d::CrowdBackend3D> createCrowd(const Crowd3D::Options& options) const override;
 
   private:
+    // The polygons that a query keeps, never more than the most that a search visits.
+    [[nodiscard]] static std::size_t getPolygonRoom(const NavMesh3D::QueryOptions& options) noexcept;
+
     std::shared_ptr<NavMeshState> state;
 };
 

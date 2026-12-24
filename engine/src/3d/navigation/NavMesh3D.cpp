@@ -12,6 +12,12 @@ namespace haylen::navigation3d {
 
 const NavMesh3D::QueryOptions NavMesh3D::kDefaultQuery{};
 
+void NavMesh3D::QueryOptions::validate() const {
+    if (!searchExtents.isFinite() || searchExtents.x < 0.0F || searchExtents.y < 0.0F || searchExtents.z < 0.0F) {
+        throw std::invalid_argument("The option \"searchExtents\" of a query of a navigation mesh must be a vector of finite numbers of at least zero.");
+    }
+}
+
 NavMesh3D::NavMesh3D(std::unique_ptr<NavMeshBackend3D> value) : backend(std::move(value)) {
     if (backend == nullptr) {
         throw std::invalid_argument("A navigation mesh needs the part that its backend made for it.");
@@ -94,10 +100,12 @@ std::uint8_t NavMesh3D::getArea(std::string_view name) const {
 }
 
 std::optional<NavMesh3D::Location> NavMesh3D::findNearest(math::Vec3 point, const QueryOptions& options) const {
+    options.validate();
     return backend->findNearest(point, options);
 }
 
 NavMesh3D::Path NavMesh3D::findPath(math::Vec3 start, math::Vec3 goal, const QueryOptions& options) const {
+    options.validate();
     if (options.maxPolygons == 0 || options.maxPoints < 2) {
         throw std::invalid_argument("A path search keeps at least 1 polygon and 2 points.");
     }
@@ -106,14 +114,17 @@ NavMesh3D::Path NavMesh3D::findPath(math::Vec3 start, math::Vec3 goal, const Que
 }
 
 std::optional<NavRayHit3D> NavMesh3D::raycast(math::Vec3 start, math::Vec3 end, const QueryOptions& options) const {
+    options.validate();
     return backend->raycast(start, end, options);
 }
 
 std::optional<NavMesh3D::Location> NavMesh3D::moveAlongSurface(math::Vec3 start, math::Vec3 end, const QueryOptions& options) const {
+    options.validate();
     return backend->moveAlongSurface(start, end, options);
 }
 
 std::optional<NavMesh3D::WallHit> NavMesh3D::findDistanceToWall(math::Vec3 point, float radius, const QueryOptions& options) const {
+    options.validate();
     if (!std::isfinite(radius) || radius <= 0.0F) {
         throw std::invalid_argument("The radius of a search for walls must be a finite number of meters above zero.");
     }
@@ -122,10 +133,12 @@ std::optional<NavMesh3D::WallHit> NavMesh3D::findDistanceToWall(math::Vec3 point
 }
 
 std::optional<NavMesh3D::Location> NavMesh3D::findRandomPoint(math::Random& random, const QueryOptions& options) const {
+    options.validate();
     return backend->findRandomPoint(random, options);
 }
 
 std::optional<NavMesh3D::Location> NavMesh3D::findRandomPointAround(math::Vec3 center, float radius, math::Random& random, const QueryOptions& options) const {
+    options.validate();
     if (!std::isfinite(radius) || radius <= 0.0F) {
         throw std::invalid_argument("The radius of a random point around a center must be a finite number of meters above zero.");
     }
@@ -200,7 +213,8 @@ std::size_t NavMesh3D::getLinkCount() const noexcept {
 
 void NavMesh3D::rebuild(std::shared_ptr<const SourceGeometry3D> source, const math::Box3D& area) {
     const math::Box3D& bounds = backend->getBounds();
-    if (area.isEmpty() || area.max.x < bounds.min.x || area.min.x > bounds.max.x || area.max.z < bounds.min.z || area.min.z > bounds.max.z) {
+    const bool touches = area.max.x >= bounds.min.x && area.min.x <= bounds.max.x && area.max.z >= bounds.min.z && area.min.z <= bounds.max.z;
+    if (area.isEmpty() || !touches) {
         throw std::invalid_argument("The area of a rebuild must touch the bounds that the navigation mesh was baked for.");
     }
 

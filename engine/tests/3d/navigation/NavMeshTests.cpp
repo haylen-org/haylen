@@ -217,6 +217,54 @@ TEST_F(NavMesh3DTest, FindsTheSameRandomPointsForTheSameSeed) {
     EXPECT_LE(math::Vec3::distance(near->position, {5.0F, 0.0F, 5.0F}), 2.0F);
 }
 
+TEST_F(NavMesh3DTest, FindsTheGroundInABoxFarWiderThanTheWorld) {
+    SourceGeometry3D source;
+    addFloor(source, 30.0F);
+    const NavMesh3D mesh = NavMesh3D::build(test::NavMeshBackends3D::getRecast(), source, settings());
+
+    // A search that walked every tile that the box could hold would never end.
+    NavMesh3D::QueryOptions options;
+    options.searchExtents = {1.0e9F, 1.0e9F, 1.0e9F};
+    const std::optional<NavMesh3D::Location> nearest = mesh.findNearest({100.0F, 20.0F, 5.0F}, options);
+    ASSERT_TRUE(nearest.has_value());
+    EXPECT_NEAR(nearest->position.x, 14.5F, 0.5F);
+    EXPECT_NEAR(nearest->position.z, 5.0F, 0.5F);
+}
+
+TEST_F(NavMesh3DTest, PicksRandomPointsFarFromTheOriginOfTheWorld) {
+    // The corners of a polygon this far away multiply into numbers whose rounding is larger than the polygon.
+    const math::Vec3 center{40000.0F, 0.0F, 40000.0F};
+    SourceGeometry3D source;
+    source.addBox({.center = center - math::Vec3{0.0F, 0.5F, 0.0F}, .rotation = math::Quat::identity(), .halfExtents = {10.0F, 0.5F, 10.0F}});
+    const NavMesh3D mesh = NavMesh3D::build(test::NavMeshBackends3D::getRecast(), source, settings());
+
+    // The mesh covers the ground alone and not the way to it from the origin.
+    EXPECT_EQ(mesh.getBounds(), (math::Box3D{center - math::Vec3{10.0F, 1.0F, 10.0F}, center + math::Vec3{10.0F, 0.0F, 10.0F}}));
+
+    math::Random random(5);
+    int left = 0;
+    for (int pick = 0; pick < 100; ++pick) {
+        const std::optional<NavMesh3D::Location> found = mesh.findRandomPointAround(center, 3.0F, random);
+        ASSERT_TRUE(found.has_value());
+        EXPECT_LE(math::Vec3::distance(found->position, center), 3.1F);
+        left += found->position.x < center.x ? 1 : 0;
+    }
+    EXPECT_GT(left, 25);
+    EXPECT_LT(left, 75);
+}
+
+TEST_F(NavMesh3DTest, BakesOnlyTheFloorsWithinTheHeightOfItsBounds) {
+    SourceGeometry3D source;
+    addFloor(source, 30.0F);
+    addFloor(source, 30.0F, 6.0F);
+    NavMeshSettings3D lower = settings();
+    lower.bounds = math::Box3D{{-15.0F, -1.0F, -15.0F}, {15.0F, 3.0F, 15.0F}};
+    const NavMesh3D mesh = NavMesh3D::build(test::NavMeshBackends3D::getRecast(), source, lower);
+
+    EXPECT_TRUE(mesh.findNearest({0.0F, 0.0F, 0.0F}).has_value());
+    EXPECT_FALSE(mesh.findNearest({0.0F, 6.0F, 0.0F}).has_value());
+}
+
 TEST_F(NavMesh3DTest, WritesAndReadsBackTheSameMesh) {
     SourceGeometry3D source = splitRoom(2.0F);
     source.addLink({.start = {-5.0F, 0.0F, -5.0F}, .end = {5.0F, 0.0F, -5.0F}, .kind = NavLink3D::Kind::Teleport});
