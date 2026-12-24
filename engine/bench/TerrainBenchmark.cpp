@@ -70,6 +70,7 @@ class TerrainBenchmark final {
         int hits = 0;
         // clang-format off
         BenchmarkTable::measure("10 thousand rays down a slant", 20, [&] {
+            hits = 0;
             for (int index = 0; index < 10000; ++index) {
                 const math::Vec3 origin{static_cast<float>(index % 100) * 9.0F - 450.0F, 300.0F, static_cast<float>(index / 100) * 9.0F - 450.0F};
                 hits += island.raycast({.origin = origin, .direction = math::Vec3{0.3F, -1.0F, 0.2F}.getNormalized()}) ? 1 : 0;

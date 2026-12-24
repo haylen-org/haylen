@@ -137,7 +137,6 @@ class NetBenchmark final {
         end
     )";
 
-    // Runs the work once for each warm run, then times its runs and counts their allocations.
     // Times each run on its own after the warm runs, with the allocations of one run as a column of its own, since a session of players allocates nothing in a step once it warmed up.
     static void measure(const char* name, int runs, const std::function<void()>& work) {
         for (int run = 0; run < kWarmRuns; ++run) {

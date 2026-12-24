@@ -389,7 +389,6 @@ class AlgorithmBenchmark final {
         std::printf("Boxes in the last area: %zu\n", found);
     }
 
-    // Measures the rays and closest points of a mesh of 200000 triangles, next to a search through every triangle.
     // The clusters of a view of 1000 lamps that move in every frame, listed on the CPU as a device without compute lists them, and only planned, as a device with compute plans them before its dispatches list them, so the difference is the work that compute takes off the CPU.
     static void measureLightClusters3D() {
         graphics3d::Camera3D camera;
@@ -417,6 +416,7 @@ class AlgorithmBenchmark final {
         // clang-format on
     }
 
+    // Measures the rays and closest points of a mesh of 200000 triangles, next to a search through every triangle.
     static void measureMeshBvh() {
         constexpr int kSide = 316;
         math::Random random(32);
