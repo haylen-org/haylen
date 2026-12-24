@@ -695,6 +695,12 @@ class HaylenPlugins {
         this.started = [];
         // The last request `plugins` of the editor, which the next one waits for.
         this.loading = Promise.resolve();
+        // The failure of what loads or starts once the runtime ended, and the promise that rejects with it, so no request waits for a module that never answers.
+        this.ended = null;
+        this.ending = new Promise((resolve, reject) => {
+            this.reportEnd = reject;
+        });
+        this.ending.catch(() => undefined);
         // The listeners of the events of the engine by the name of each event, so the engine hands the page one event however many modules hear it.
         this.listeners = new Map();
         // A page that the browser unloads for good stops the plugins, while a page that it keeps in its cache keeps them.
@@ -718,8 +724,25 @@ class HaylenPlugins {
         Module.addRunDependency("haylen-plugins");
         this.start().then(
             () => Module.removeRunDependency("haylen-plugins"),
-            (error) => this.page.reportError({ message: error.message, file: "", line: 0, traceback: "" }),
+            (error) => {
+                if (this.ended === null) {
+                    this.page.reportError({ message: error.message, file: "", line: 0, traceback: "" });
+                }
+            },
         );
+    }
+
+    // Ends the web parts and the editor modules with the runtime, for the reason that the requests of the editor fail with: every module that started stops and lets go of what its context holds, and a module that still loads never starts, or stops as soon as its start ended.
+    end(code, message) {
+        this.ended = HaylenEditor.failure(code, message);
+        this.reportEnd(this.ended);
+        return this.unload();
+    }
+
+    checkRunning() {
+        if (this.ended !== null) {
+            throw this.ended;
+        }
     }
 
     // The import map of the page, which the tooling writes into its head, resolves `haylen-plugin:<id>` to the web module of each plugin, so the module of a plugin that depends on another shares one instance of it.
@@ -764,12 +787,21 @@ class HaylenPlugins {
             throw error;
         }
 
-        await this.startModules(modules);
+        try {
+            await this.startModules(modules);
+        } catch (failure) {
+            if (this.ended !== null) {
+                await this.unload();
+            }
+
+            throw failure;
+        }
     }
 
     // Makes the class of every module once and starts it with its context, in the order of the modules, awaiting the promise that `start` may return: the context of the plugin for a web module, and a context of the editor for an editor module.
     async startModules(modules) {
         for (const { plugin, PluginClass, editor } of modules) {
+            this.checkRunning();
             const context = editor ? new HaylenEditorContext(this.page, plugin.id, plugin.parameters) : this.createContext(plugin.id, plugin.parameters, plugin.userActivation);
             try {
                 const instance = new PluginClass();
@@ -781,6 +813,8 @@ class HaylenPlugins {
                 throw new Error(subject + plugin.id + "\" could not be started: " + (error.message || error));
             }
         }
+
+        this.checkRunning();
     }
 
     // The request `plugins` of the editor contract, which replaces the web parts, the editor modules and the engine parts of the plugins that run with those of the plugins that the editor names, before its next run and without a reload of the page. The modules that run stop first, the last that started first, and their contexts let go of what they still hold. Then every module imports, from its address or from its bytes, and the modules start in the order of the list, the web module of each plugin with the same context that the plugins of a built site get and then its editor module with a context of the editor. The engine parts load last and serve the next app that runs, while the app that plays keeps its own. A list that is not well formed fails with `invalidRequest`, an engine part that the runtime cannot load fails with `unsupported`, and a module that does not import, does not start or does not load fails with `failed`, after the modules of the list that started stopped again, so either every module of the list runs or none does. A request that arrives while another one loads starts once that one ended, whatever its answer was, so the list of the newest request is the one that runs.
@@ -788,11 +822,13 @@ class HaylenPlugins {
         const plugins = HaylenPlugins.readEditorList(params);
         const loaded = this.loading.then(() => this.replace(plugins));
         this.loading = loaded.catch(() => undefined);
-        return loaded;
+        return Promise.race([loaded, this.ending]);
     }
 
     async replace(plugins) {
+        this.checkRunning();
         await this.unload();
+        this.checkRunning();
         await this.page.engine.loadPluginLibraries([]);
 
         try {
@@ -6590,7 +6626,7 @@ class HaylenWorkerBridge {
         page.pointerLock.release();
         page.device.stopEvery();
         page.peerConnections.releaseEvery();
-        return page.plugins.stop().then(() => page.audio.dispose());
+        return page.plugins.end(ending, message).then(() => page.audio.dispose());
     }
 
     terminate() {

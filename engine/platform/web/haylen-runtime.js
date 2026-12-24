@@ -302,7 +302,7 @@ class HaylenEditorHost {
         Module._haylen_web_dispose();
         const runtime = this.runtime;
         return ended
-            .then(() => (runtime.hostedInWorker ? undefined : runtime.page.plugins.stop()))
+            .then(() => (runtime.hostedInWorker ? undefined : runtime.page.plugins.end("disposed", "The runtime was disposed of, so it takes no more requests.")))
             .then(() => (runtime.hostedInWorker ? undefined : runtime.page.audio.dispose()))
             .then(() => runtime.userData.save())
             .finally(() => runtime.userData.release())
