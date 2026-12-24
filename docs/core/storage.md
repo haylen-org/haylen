@@ -39,7 +39,7 @@ print(#storage.list('logs') .. ' log files.')
 
 ### Files as assets
 
-The address `storage://` with the path of a file names that file wherever the engine takes the path of an asset. So a photo that the app downloaded loads with `assets.loadAsync('storage://photos/7.png')`, and a podcast streams with `assets.loadAsync('storage://podcasts/12.mp3', 'sound', {stream = true})`. The engine reads such a file in ranges, so a file of any size plays in little memory. Plugins of every language read the same addresses through `haylen.io.Files`.
+The address `storage://` with the path of a file names that file wherever the engine takes the path of an asset. So a photo that the app downloaded loads with `assets.loadAsync('storage://photos/7.png')`, and a podcast streams with `assets.loadAsync('storage://podcasts/12.mp3', 'sound', {stream = true})`. A file that names others beside it, such as a level that the app downloaded with its tilesets, finds them in the same folder of the storage. The engine reads such a file in ranges, so a file of any size plays in little memory. Plugins of every language read the same addresses through `haylen.io.Files`.
 
 What reads a file keeps the file that it opened:
 

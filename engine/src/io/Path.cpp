@@ -208,15 +208,37 @@ std::string Path::lowercaseExtension(std::string_view path) {
 
 std::string_view Path::directory(std::string_view path) noexcept {
     const std::size_t slash = path.find_last_of('/');
-    return slash == std::string_view::npos ? std::string_view{} : path.substr(0, slash);
+    return slash == std::string_view::npos ? std::string_view{} : path.substr(0, std::max(slash, addressRoot(path).size()));
 }
 
 std::string Path::join(std::string_view folder, std::string_view relative) {
+    const std::string_view root = addressRoot(folder);
+    if (!root.empty()) {
+        std::string_view inside = folder.substr(root.size());
+        inside.remove_prefix(inside.starts_with('/') ? 1 : 0);
+        return std::string(root) + (root.ends_with('/') ? "" : "/") + join(inside, relative);
+    }
+
     if (folder.empty()) {
         return normalize(relative);
     }
 
-    return normalize(std::string(folder) + "/" + std::string(relative));
+    return normalizeAsset(std::string(folder) + "/" + std::string(relative));
+}
+
+// The address of a file of a server names the server before the first folder.
+std::string_view Path::addressRoot(std::string_view path) noexcept {
+    const std::string_view name = scheme(path);
+    if (name.empty()) {
+        return {};
+    }
+
+    const std::size_t start = name.size() + std::string_view("://").size();
+    if (name != "http" && name != "https") {
+        return path.substr(0, start);
+    }
+
+    return path.substr(0, path.find('/', start));
 }
 
 bool Path::isInside(std::string_view path, std::string_view folder) noexcept {

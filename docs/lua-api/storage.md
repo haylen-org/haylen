@@ -32,7 +32,7 @@ Every path is relative to the storage folder, such as `'data/progress.json'`. Sl
 
 #### Addresses
 
-Every function that takes the path of an asset takes the address of a file of the storage too: `storage://` followed by its path, such as `'storage://photos/7.png'`. So images, sounds, videos, fonts and JSON files that the app keeps load through [`haylen.assets`](assets.md) like the files of its package, and a long sound or a video streams from the disk in small parts.
+Every function that takes the path of an asset takes the address of a file of the storage too: `storage://` followed by its path, such as `'storage://photos/7.png'`. So images, sounds, videos, fonts and JSON files that the app keeps load through [`haylen.assets`](assets.md) like the files of its package, and a long sound or a video streams from the disk in small parts. The files that such a file names beside it, such as the tilesets of a map or the textures of a `.gltf` file, load from the storage too.
 
 ```lua
 local assets = require('haylen.assets')

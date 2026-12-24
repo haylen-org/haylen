@@ -40,7 +40,7 @@ template <typename Value> Value MapParser::readField(const core::JsonReader& ins
 
 Map2D MapParser::parse(const core::Json& document, std::string_view file, const Map2D::FileReader& reader) {
     Map2D result;
-    result.path = io::Path::normalize(file);
+    result.path = io::Path::normalizeAsset(file);
     const std::string directory{io::Path::directory(result.path)};
     const core::JsonReader source(document, result.path);
     source.requireObject();

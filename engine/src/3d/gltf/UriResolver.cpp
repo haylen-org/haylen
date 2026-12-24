@@ -87,7 +87,7 @@ std::string UriResolver::resolve(std::string_view uri, std::string_view director
     }
 
     try {
-        return io::Path::normalize(io::Path::join(directory, *decoded));
+        return io::Path::join(directory, *decoded);
     } catch (const std::invalid_argument&) {
         diagnostics.refuse(Problem::FileOutsidePackage, "names " + named + ", which leaves the content folder of the package", kPackageOnly);
     }

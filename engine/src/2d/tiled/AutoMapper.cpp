@@ -190,7 +190,7 @@ void AutoMapper::loadRules(std::string_view path, const TextReader& readText, co
         throw std::invalid_argument("The automapping rules file \"" + std::string(path) + "\" includes itself.");
     }
 
-    const std::string file = io::Path::normalize(path);
+    const std::string file = io::Path::normalizeAsset(path);
     const std::string text = readText(file);
     if (isMap(text)) {
         found.push_back({.map = std::make_shared<Map2D>(Map2D::parse(readJson(file), file, readJson)), .filter = std::move(filter)});

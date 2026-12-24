@@ -64,7 +64,11 @@ class Path final {
 
     // The extension in lowercase, such as `.png` for `art/Hero.PNG`, which the asset types match files by.
     [[nodiscard]] static std::string lowercaseExtension(std::string_view path);
+
+    // Returns the folder of a file, which is empty for a file of the root, such as `@ocean-kit/models` for `@ocean-kit/models/buoy.gltf` and `storage://levels` for `storage://levels/forest.tmj`.
     [[nodiscard]] static std::string_view directory(std::string_view path) noexcept;
+
+    // Returns the path of a file that another file names by its place beside it, in the folder that `directory` returns: of the package, of the content of a plugin or of the addresses of a file system. Throws `std::invalid_argument` for a path that leaves the package, the content of the plugin, the file system or the server.
     [[nodiscard]] static std::string join(std::string_view folder, std::string_view relative);
 
     // Tells whether a normalized path lies under a normalized folder. Every path lies under the empty root folder.
@@ -74,6 +78,9 @@ class Path final {
     [[nodiscard]] static bool matches(std::string_view pattern, std::string_view path) noexcept;
 
   private:
+    // The part of an address before its folders, such as `storage://` or `https://example.com`, or an empty view for a path of a package.
+    [[nodiscard]] static std::string_view addressRoot(std::string_view path) noexcept;
+
     // The id of the plugin whose content folder holds a normalized package path.
     [[nodiscard]] static std::string_view getContentPlugin(std::string_view path) noexcept;
 

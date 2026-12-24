@@ -75,6 +75,21 @@ TEST(PathTest, KeepsTheAddressesOfFileSystemsOfPlugins) {
     EXPECT_FALSE(Path::isScheme(""));
 }
 
+// A file that another one names lies beside it, also in the storage of the app, on a server and in the content of a plugin, which it never leaves.
+TEST(PathTest, FindsTheFilesThatAFileNamesBesideIt) {
+    EXPECT_EQ(Path::directory("storage://forest.tmj"), "storage://");
+    EXPECT_EQ(Path::directory("storage://levels/forest.tmj"), "storage://levels");
+    EXPECT_EQ(Path::directory("https://example.com/forest.tmj"), "https://example.com");
+    EXPECT_EQ(Path::join("storage://", "trees.tsj"), "storage://trees.tsj");
+    EXPECT_EQ(Path::join("storage://levels", "../tiles/./trees.tsj"), "storage://tiles/trees.tsj");
+    EXPECT_EQ(Path::join("https://example.com", "trees.tsj"), "https://example.com/trees.tsj");
+    EXPECT_EQ(Path::join("https://example.com/levels", "../trees.tsj"), "https://example.com/trees.tsj");
+    EXPECT_EQ(Path::join("@ocean-kit/models", "../images/sand.png"), "@ocean-kit/images/sand.png");
+    EXPECT_THROW(static_cast<void>(Path::join("storage://levels", "../../trees.tsj")), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Path::join("https://example.com", "../other.org/trees.tsj")), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Path::join("@ocean-kit", "../images/hero.png")), std::invalid_argument);
+}
+
 // The prefix of a plugin reaches only the content folder of that plugin, so no path of an asset climbs into its manifest, its Lua modules or another plugin.
 TEST(PathTest, NamesTheContentOfPlugins) {
     EXPECT_EQ(Path::asset("@ocean-kit/models/buoy.glb"), "plugins/ocean-kit/content/models/buoy.glb");

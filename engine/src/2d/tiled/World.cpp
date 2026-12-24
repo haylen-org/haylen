@@ -12,7 +12,7 @@
 namespace haylen::tiled {
 
 World World::parse(const core::Json& document, std::string_view file, const std::vector<std::string>& files) {
-    const std::string path = io::Path::normalize(file);
+    const std::string path = io::Path::normalizeAsset(file);
     const std::string directory{io::Path::directory(path)};
     const core::JsonReader source(document, path);
     source.requireObject();

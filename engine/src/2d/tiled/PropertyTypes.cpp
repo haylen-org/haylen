@@ -12,7 +12,7 @@
 namespace haylen::tiled {
 
 PropertyTypes PropertyTypes::parse(const core::Json& project, std::string_view file) {
-    const core::JsonReader source(project, io::Path::normalize(file));
+    const core::JsonReader source(project, io::Path::normalizeAsset(file));
     source.requireObject();
 
     PropertyTypes result;
