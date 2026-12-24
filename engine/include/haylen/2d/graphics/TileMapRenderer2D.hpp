@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string_view>
 #include <utility>
@@ -33,10 +34,13 @@ class Renderer2D;
 // Draws a Tiled map. It bakes each tile layer into static batches the first time it draws it, and before each draw it catches up with the edits of the map, so only the regions of the cells an edit changed bake again.
 class TileMapRenderer2D final {
   public:
-    // What the camera sees. Parallax layers move by their factor relative to the center, and repeated image layers and culling use the visible area.
+    // The most copies of an image that a repeated image layer draws at once.
+    static constexpr int kMaxCopies = 65536;
+
+    // What the camera sees. Parallax layers move by their factor relative to the center, and repeated image layers and culling use the visible area, in the coordinates of the draw as `Renderer2D::getDrawBounds` returns it. A view without one draws the whole map.
     struct View {
         math::Vec2 center{};
-        math::Rect2D visible{};
+        std::optional<math::Rect2D> visible{};
     };
 
     // How a map draws: the draw order of its layers and the place of the map origin in the world, so the maps of a Tiled world share one camera. With `ysort`, tile layers draw row by row and object layers object by object, each sorted by the y it stands on, so entities of a canvas that sorts by y or by depth pass behind and in front of map objects.
@@ -58,8 +62,8 @@ class TileMapRenderer2D final {
         font = std::move(value);
     }
 
-    // Advances the animated tiles.
-    void update(float deltaSeconds) noexcept;
+    // Advances the animated tiles. Throws `std::invalid_argument` for a time that is negative or not finite.
+    void update(float deltaSeconds);
 
     // Draws every visible layer in map order with the same draw order, so later layers cover earlier ones, unless `ysort` sets the depth of each row and object to the y it stands on. Each layer blends with its own Tiled blend mode.
     void draw(Renderer2D& renderer, const View& view, const DrawOptions& options = kDefaultOptions);
@@ -141,7 +145,9 @@ class TileMapRenderer2D final {
     std::map<std::pair<std::uint32_t, bool>, LayerCache> caches;
     std::map<std::uint32_t, std::vector<std::size_t>> objectOrders;
     std::vector<SpriteInstance2D> imageCopies;
-    float time = 0.0F;
+
+    // A double, so the tiles of an app that runs for days keep their pace.
+    double time = 0.0;
 };
 
 } // namespace haylen::graphics2d

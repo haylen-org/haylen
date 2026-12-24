@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <cstddef>
+#include <limits>
 #include <map>
 #include <memory>
 #include <stdexcept>
@@ -21,6 +22,7 @@
 #include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/FrameRenderer.hpp"
 #include "support/TiledHelper.hpp"
 #include "support/TiledMaps.hpp"
 
@@ -48,7 +50,7 @@ TEST(TileMapRenderer2DTest, LoadsDrawsAndAnimatesMaps) {
     // clang-format on
 
     // Eleven ground tiles, two decor tiles, one nested tile, three tile objects, eight sky copies, and two glyphs of text with the lines under and through them.
-    const TileMapRenderer2D::View view{.center = {32.0F, 24.0F}, .visible = {0.0F, 0.0F, 64.0F, 48.0F}};
+    const TileMapRenderer2D::View view{.center = {32.0F, 24.0F}, .visible = math::Rect2D{0.0F, 0.0F, 64.0F, 48.0F}};
     const Renderer2D::Stats all = render(view);
     EXPECT_EQ(all.sprites, 29U);
 
@@ -61,7 +63,7 @@ TEST(TileMapRenderer2DTest, LoadsDrawsAndAnimatesMaps) {
     EXPECT_EQ(map->getTile("ground", 0, 1), 1U);
     map->setTile("ground", 0, 1, 0);
     drawing.update(0.15F);
-    const Renderer2D::Stats culled = render({.center = {1000.0F, 1000.0F}, .visible = {900.0F, 900.0F, 10.0F, 10.0F}});
+    const Renderer2D::Stats culled = render({.center = {1000.0F, 1000.0F}, .visible = math::Rect2D{900.0F, 900.0F, 10.0F, 10.0F}});
     EXPECT_LT(culled.sprites, all.sprites);
 
     // clang-format off
@@ -81,7 +83,7 @@ TEST(TileMapRenderer2DTest, LoadsDrawsAndAnimatesMaps) {
 TEST(TileMapRenderer2DTest, DrawsTheSameMapAgainWithoutAllocating) {
     test::EngineFixture fixture(test::TiledMaps::packageFiles());
     TileMapRenderer2D drawing(fixture.engine().getAssets().load<std::shared_ptr<tiled::Map2D>>("tiled", "maps/island.tmj"), fixture.engine().getService<text::FontLibrary>().getDefaultFont());
-    const TileMapRenderer2D::View view{.center = {32.0F, 24.0F}, .visible = {0.0F, 0.0F, 64.0F, 48.0F}};
+    const TileMapRenderer2D::View view{.center = {32.0F, 24.0F}, .visible = math::Rect2D{0.0F, 0.0F, 64.0F, 48.0F}};
     // clang-format off
     fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
         engine.getService<graphics2d::Renderer2D>().beginWorld(Camera2D{});
@@ -122,7 +124,7 @@ TEST(TileMapRenderer2DTest, BakesTheRegionsOfChangedCellsAgain) {
     // clang-format on
 
     // A tile in an empty region makes a region that culling finds, and emptying it again removes the region, in both kinds of cache.
-    const TileMapRenderer2D::View right{.center = {570.0F, 24.0F}, .visible = {520.0F, 0.0F, 100.0F, 48.0F}};
+    const TileMapRenderer2D::View right{.center = {570.0F, 24.0F}, .visible = math::Rect2D{520.0F, 0.0F, 100.0F, 48.0F}};
     for (const bool ysort : {false, true}) {
         EXPECT_EQ(sprites({}, ysort), 1U);
         map->setTile("ground", 35, 2, 5);
@@ -137,6 +139,82 @@ TEST(TileMapRenderer2DTest, BakesTheRegionsOfChangedCellsAgain) {
     }
 }
 
+// A tile object stands on its bottom edge, so the top of a tall one still shows while its feet lie far below the view, and a turned one shows while any corner may reach it.
+TEST(TileMapRenderer2DTest, DrawsTheObjectsThatReachIntoTheView) {
+    core::Json document = test::TiledMaps::orthogonalMap();
+    // clang-format off
+    document["layers"] = core::Json::parse(R"([{"id": 1, "name": "things", "type": "objectgroup", "draworder": "topdown", "objects": [{"id": 1, "name": "tower", "x": 0, "y": 0, "width": 16, "height": 128, "gid": 5}]}])");
+    // clang-format on
+    std::map<std::string, std::string> files = test::TiledMaps::packageFiles();
+    files["content/maps/island.tmj"] = document.dump();
+    test::EngineFixture fixture(files);
+    TileMapRenderer2D drawing(fixture.engine().getAssets().load<std::shared_ptr<tiled::Map2D>>("tiled", "maps/island.tmj"));
+    // clang-format off
+    const auto drawBelow = [&](float distance) {
+        return test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
+            engine.getService<Renderer2D>().beginWorld(Camera2D{});
+            drawing.draw(engine.getService<Renderer2D>(), {.visible = math::Rect2D{0.0F, -200.0F, 100.0F, 200.0F}}, {.offset = {0.0F, distance}});
+        }).sprites;
+    };
+    // clang-format on
+    EXPECT_EQ(drawBelow(100.0F), 1U);
+    EXPECT_EQ(drawBelow(140.0F), 0U);
+}
+
+// An app that zooms far out, or one whose camera lies past the precision of a float, gets an error instead of a frame that never ends.
+TEST(TileMapRenderer2DTest, RefusesMoreCopiesOfAnImageThanAViewNeeds) {
+    test::EngineFixture fixture(test::TiledMaps::packageFiles());
+    TileMapRenderer2D drawing(fixture.engine().getAssets().load<std::shared_ptr<tiled::Map2D>>("tiled", "maps/island.tmj"));
+    std::string error;
+    std::size_t far = 0;
+    // clang-format off
+    far = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
+        Renderer2D& renderer = engine.getService<Renderer2D>();
+        renderer.beginWorld(Camera2D{});
+        drawing.drawLayer(renderer, "sky", {.visible = math::Rect2D{4.0e9F, 0.0F, 1024.0F, 48.0F}});
+        try {
+            drawing.drawLayer(renderer, "sky", {.visible = math::Rect2D{0.0F, 0.0F, 1.0e6F, 48.0F}});
+        } catch (const std::invalid_argument& failure) {
+            error = failure.what();
+        }
+    }).sprites;
+    // clang-format on
+    EXPECT_LE(far, 256U);
+    EXPECT_EQ(error, "The image layer \"sky\" would draw more than 65536 copies to fill the view. Give it a larger image or show a smaller part of the map.");
+}
+
+// The tiles of an app that runs for days keep the pace of their first minute. The animated tile shows the tree and then the rock, whose image the cell beside it holds too.
+TEST(TileMapRenderer2DTest, AnimatesTilesAfterDays) {
+    core::Json document = test::TiledMaps::orthogonalMap();
+    document["width"] = 2;
+    document["height"] = 1;
+    // clang-format off
+    document["tilesets"][1]["tiles"][0]["animation"] = core::Json::parse(R"([{"tileid": 0, "duration": 100}, {"tileid": 1, "duration": 100}])");
+    document["layers"] = core::Json::parse(R"([{"id": 1, "name": "ground", "type": "tilelayer", "width": 2, "height": 1, "data": [100, 101]}])");
+    // clang-format on
+    std::map<std::string, std::string> files = test::TiledMaps::packageFiles();
+    files["content/maps/island.tmj"] = document.dump();
+    test::EngineFixture fixture(files);
+    TileMapRenderer2D drawing(fixture.engine().getAssets().load<std::shared_ptr<tiled::Map2D>>("tiled", "maps/island.tmj"));
+    // clang-format off
+    const auto textureSwitches = [&] {
+        return test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
+            engine.getService<Renderer2D>().beginWorld(Camera2D{});
+            drawing.draw(engine.getService<Renderer2D>(), {});
+        }).textureSwitches;
+    };
+    // clang-format on
+    drawing.update(1.0e6F);
+    const std::size_t before = textureSwitches();
+    for (int step = 0; step < 6; ++step) {
+        drawing.update(1.0F / 60.0F);
+    }
+
+    EXPECT_NE(textureSwitches(), before);
+    EXPECT_THROW(drawing.update(-1.0F), std::invalid_argument);
+    EXPECT_THROW(drawing.update(std::numeric_limits<float>::quiet_NaN()), std::invalid_argument);
+}
+
 TEST(TileMapRenderer2DTest, FollowsTheLayersThatJoinAndLeaveItsMap) {
     test::EngineFixture fixture(test::TiledMaps::packageFiles());
     const auto map = std::make_shared<tiled::Map2D>(*fixture.engine().getAssets().load<std::shared_ptr<tiled::Map2D>>("tiled", "maps/island.tmj"));
@@ -145,7 +223,7 @@ TEST(TileMapRenderer2DTest, FollowsTheLayersThatJoinAndLeaveItsMap) {
     const auto sprites = [&] {
         fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
             engine.getService<graphics2d::Renderer2D>().beginWorld(Camera2D{});
-            drawing.draw(engine.getService<graphics2d::Renderer2D>(), {.center = {32.0F, 24.0F}, .visible = {0.0F, 0.0F, 64.0F, 48.0F}});
+            drawing.draw(engine.getService<graphics2d::Renderer2D>(), {.center = {32.0F, 24.0F}, .visible = math::Rect2D{0.0F, 0.0F, 64.0F, 48.0F}});
         }));
         fixture.frames(1);
         EXPECT_EQ(fixture.engine().getError(), nullptr);
@@ -183,8 +261,8 @@ TEST(TileMapRenderer2DTest, PlacesMapsAtAWorldOffset) {
     // clang-format on
 
     // A map moved by an offset draws the same way when the view moves with it, parallax included, and its tiles leave the view it left.
-    const TileMapRenderer2D::View home{.center = {32.0F, 24.0F}, .visible = {0.0F, 0.0F, 64.0F, 48.0F}};
-    const TileMapRenderer2D::View away{.center = {1032.0F, 24.0F}, .visible = {1000.0F, 0.0F, 64.0F, 48.0F}};
+    const TileMapRenderer2D::View home{.center = {32.0F, 24.0F}, .visible = math::Rect2D{0.0F, 0.0F, 64.0F, 48.0F}};
+    const TileMapRenderer2D::View away{.center = {1032.0F, 24.0F}, .visible = math::Rect2D{1000.0F, 0.0F, 64.0F, 48.0F}};
     const std::size_t all = render(home, {});
     EXPECT_EQ(all, 29U);
     EXPECT_EQ(render(away, {1000.0F, 0.0F}), all);
@@ -220,7 +298,7 @@ TEST(TileMapRenderer2DTest, SortsRowsAndObjectsByTheYTheyStandOn) {
     // clang-format off
     fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
         engine.getService<graphics2d::Renderer2D>().beginWorld(Camera2D{}, {.sort = Renderer2D::SortMode::Y});
-        drawing.draw(engine.getService<graphics2d::Renderer2D>(), {.center = {32.0F, 24.0F}, .visible = {0.0F, 0.0F, 64.0F, 48.0F}}, {.ysort = true});
+        drawing.draw(engine.getService<graphics2d::Renderer2D>(), {.center = {32.0F, 24.0F}, .visible = math::Rect2D{0.0F, 0.0F, 64.0F, 48.0F}}, {.ysort = true});
     }));
     // clang-format on
     fixture.frames(1);

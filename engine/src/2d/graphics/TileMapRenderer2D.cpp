@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <format>
 #include <optional>
 #include <span>
 #include <stdexcept>
@@ -24,8 +25,15 @@ SpriteFlip2D TileMapRenderer2D::flipsOf(std::uint32_t gid, bool diagonal) noexce
 }
 
 math::Rect2D TileMapRenderer2D::instanceBounds(const SpriteInstance2D& instance) noexcept {
-    const float reach = std::max(instance.size.x, instance.size.y);
-    return math::Rect2D::fromCenter(instance.position, {reach, reach});
+    const math::Vec2 before = instance.size * instance.pivot;
+    const math::Vec2 after = instance.size - before;
+    if (instance.rotation == 0.0F && !instance.flip.diagonal) {
+        return math::Rect2D::fromMinMax(instance.position - before, instance.position + after);
+    }
+
+    // A turned tile stays inside the circle around its pivot that reaches its farthest corner.
+    const float reach = math::Vec2::max(before, after).getLength();
+    return math::Rect2D::fromCenter(instance.position, {reach * 2.0F, reach * 2.0F});
 }
 
 math::Color TileMapRenderer2D::fade(math::Color color, float opacity) noexcept {
@@ -50,7 +58,11 @@ TileMapRenderer2D::Inherited TileMapRenderer2D::inherit(const Inherited& parent,
     };
 }
 
-void TileMapRenderer2D::update(float deltaSeconds) noexcept {
+void TileMapRenderer2D::update(float deltaSeconds) {
+    if (!(deltaSeconds >= 0.0F) || !std::isfinite(deltaSeconds)) {
+        throw std::invalid_argument(std::format("The tiles of a map update by a finite time step of zero or more seconds, while they were given {}.", deltaSeconds));
+    }
+
     time += deltaSeconds;
 }
 
@@ -69,7 +81,7 @@ std::uint32_t TileMapRenderer2D::animatedTileId(const tiled::Tile2D& tile) const
         return tile.animation.front().tileId;
     }
 
-    float elapsed = std::fmod(time, total);
+    auto elapsed = static_cast<float>(std::fmod(time, static_cast<double>(total)));
     for (const tiled::Tile2D::AnimationFrame& frame : tile.animation) {
         if (elapsed < frame.duration) {
             return frame.tileId;
@@ -233,9 +245,8 @@ void TileMapRenderer2D::drawTiles(Renderer2D& renderer, const tiled::Layer2D& la
 
     // Baked batches hold the layer offsets, so only the map origin and the parallax move them at draw time.
     const math::Vec2 shift = state.origin + parallaxOffset(state, view);
-    const bool culling = !view.visible.isEmpty();
     for (const auto& [key, region] : cache.regions) {
-        if (culling && !region.bounds.translated(shift).intersects(view.visible)) {
+        if (view.visible && !region.bounds.translated(shift).intersects(*view.visible)) {
             continue;
         }
 
@@ -327,7 +338,7 @@ void TileMapRenderer2D::drawObjects(Renderer2D& renderer, const tiled::Layer2D& 
             .flip = flipsOf(object->gid, false),
         };
 
-        if (view.visible.isEmpty() || instanceBounds(instance).intersects(view.visible)) {
+        if (!view.visible || instanceBounds(instance).intersects(*view.visible)) {
             const float ground = instance.position.y + instance.size.y * (1.0F - instance.pivot.y);
             renderer.drawBatch(tileset.getTexture(localId), std::span(&instance, 1), options.ysort ? groundOrder(options.order, ground, instance.position.y) : options.order);
         }
@@ -346,20 +357,25 @@ void TileMapRenderer2D::drawImage(Renderer2D& renderer, const tiled::Layer2D& la
         return;
     }
 
-    if (view.visible.isEmpty()) {
+    if (!view.visible) {
         throw std::invalid_argument("Repeated image layers need the visible area of the view.");
     }
 
-    // Repeated images cover the visible area with copies aligned to the layer origin.
+    // Repeated images cover the visible area with copies aligned to the layer origin, counted rather than stepped so far places never stall on float precision.
+    const math::Rect2D& visible = *view.visible;
     const auto firstCopy = [](float start, float from, float step) { return from + std::floor((start - from) / step) * step; };
-    const float left = layer.repeatX ? firstCopy(view.visible.getLeft(), origin.x, size.x) : origin.x;
-    const float top = layer.repeatY ? firstCopy(view.visible.getTop(), origin.y, size.y) : origin.y;
-    const float right = layer.repeatX ? view.visible.getRight() : origin.x + 1.0F;
-    const float bottom = layer.repeatY ? view.visible.getBottom() : origin.y + 1.0F;
+    const float left = layer.repeatX ? firstCopy(visible.getLeft(), origin.x, size.x) : origin.x;
+    const float top = layer.repeatY ? firstCopy(visible.getTop(), origin.y, size.y) : origin.y;
+    const double columns = layer.repeatX ? std::ceil(static_cast<double>(visible.getRight() - left) / size.x) : 1.0;
+    const double rows = layer.repeatY ? std::ceil(static_cast<double>(visible.getBottom() - top) / size.y) : 1.0;
+    if (!(columns * rows <= kMaxCopies)) {
+        throw std::invalid_argument(std::format("The image layer \"{}\" would draw more than 65536 copies to fill the view. Give it a larger image or show a smaller part of the map.", layer.name));
+    }
+
     imageCopies.clear();
-    for (float y = top; y < bottom; y += size.y) {
-        for (float x = left; x < right; x += size.x) {
-            imageCopies.push_back({.position = {x, y}, .size = size, .pivot = {0.0F, 0.0F}, .color = state.tint});
+    for (int row = 0; row < static_cast<int>(rows); ++row) {
+        for (int column = 0; column < static_cast<int>(columns); ++column) {
+            imageCopies.push_back({.position = {left + static_cast<float>(column) * size.x, top + static_cast<float>(row) * size.y}, .size = size, .pivot = {0.0F, 0.0F}, .color = state.tint});
         }
     }
 
