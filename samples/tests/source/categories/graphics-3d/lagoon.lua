@@ -44,7 +44,7 @@ Lagoon.rocks = {{-1.2, -3.4, 0.8, 0.4}, {-2.4, -1.6, 0.55, 1.9}, {-7.8, -2.6, 1.
 Lagoon.crates = {{1.8, 4.2, 0.5}, {2.5, 4.6, 1.4}, {-0.4, 1.4, 2.2}}
 
 Lagoon.code = [[
-local surface = graphics3d.newMaterial({shader = graphics3d.surfaceShader('water'), transmission = 1, doubleSided = true})
+local surface = graphics3d.newMaterial({preset = 'water', alphaMode = 'opaque', transmission = 1, doubleSided = true})
 local lagoon = world:addWater({material = surface, waves = waves, level = 0, reflections = 'planar', caustics = true})
 lagoon.pushers = {{center = boat, radius = 0.8, depth = 0.12}}  -- In every frame, for the wake.
 lagoon.exclusions = {m.obb3d(hold, turn, {0.7, 0.25, 0.45})}  -- The hold of the boat stays dry.
@@ -148,11 +148,12 @@ function Lagoon.paint(color)
     return graphics3d.newMaterial({baseColor = m.color(color), roughness = 0.6})
 end
 
--- The water with gentle waves over the whole lagoon. The square of its wakes stays around the course of the boat, so a view from elsewhere shows the same wake.
+-- The water with gentle waves over the whole lagoon, whose foam starts past the sharpness of their crests, so only what the boat stirs foams. The square of its wakes stays around the course of the boat, so a view from elsewhere shows the same wake.
 function Lagoon:buildWater()
     self.waves = m.gerstnerWaves3d({{direction = {1, 0.3}, wavelength = 7, amplitude = 0.04, steepness = 0.2}, {direction = {-0.4, 1}, wavelength = 3.2, amplitude = 0.02}})
-    self.lagoonMaterial = graphics3d.newMaterial({shader = graphics3d.surfaceShader('water'), transmission = 1, doubleSided = true})
+    self.lagoonMaterial = graphics3d.newMaterial({preset = 'water', alphaMode = 'opaque', transmission = 1, doubleSided = true})
     self.lagoonMaterial:set('water_color', {0.03, 0.4, 0.48, 1})
+    self.lagoonMaterial:set('water_foam', {0.9, 0.95, 1, 0.4})
     self.lagoonMaterial:set('water_surface', {0.04, 0.12, 1.5, 0.4})
     self.lagoonMaterial:set('water_transmission', {0.85, 1.5, 9, 0})
     self.world:add({mesh = outdoors.disc(m.vec3(0, 0, 0), Lagoon.reach, Lagoon.waterSegments), materials = {self.lagoonMaterial}, castsShadows = false})
