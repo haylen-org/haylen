@@ -121,6 +121,7 @@ void LightmapBakes3D::fail(std::string reason) {
 
 void LightmapBakes3D::dropWork() noexcept {
     runs.clear();
+    traced = false;
     work.reset();
 }
 
@@ -154,8 +155,14 @@ float LightmapBakes3D::getShare() const noexcept {
 }
 
 void LightmapBakes3D::update(const Frame& frame, TraceMeshes3D& meshes) {
-    const bool gathered = !runs.empty();
-    runs.clear();
+    // The runs of a frame that failed before it followed them are still there, and their paths are planned again.
+    if (!runs.empty()) {
+        work->cursor = static_cast<std::size_t>(runs.front().run[0]);
+        work->sample = runs.front().run[2];
+        runs.clear();
+    }
+
+    const bool gathered = std::exchange(traced, false);
     if (bakes.empty() || bakes.front().ended) {
         return;
     }
@@ -432,11 +439,6 @@ void LightmapBakes3D::plan(const LightmapBake3D& options) {
             ++run.sample;
         }
     }
-
-    // A read copies the buffer after the passes of this frame, which add the last samples.
-    if (run.sample == samples) {
-        readPart();
-    }
 }
 
 LightmapBakes3D::Settings LightmapBakes3D::makeSettings(const LightmapBake3D& options) const {
@@ -498,6 +500,13 @@ void LightmapBakes3D::trace() {
     }
 
     composer.endComputePass();
+    runs.clear();
+    traced = true;
+
+    // A read copies the buffer after the passes of this frame, which add the last samples.
+    if (work->sample == countSamples(bakes.front().options)) {
+        readPart();
+    }
 }
 
 // A worker finds the points of the next part while the light of this one comes back.

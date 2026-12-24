@@ -93,7 +93,7 @@ class LightmapBakes3D final {
     // Ends the bake that runs with the sentence that says why it cannot go on.
     void fail(std::string reason);
 
-    // Whether the frame has paths to follow, and follows them.
+    // Whether the frame has paths to follow, and follows them, after the last of which it asks for the light of the part.
     [[nodiscard]] bool isTracing() const noexcept {
         return !runs.empty();
     }
@@ -237,7 +237,7 @@ class LightmapBakes3D final {
     [[nodiscard]] static Points makePoints(const Surface& surface, std::span<const std::uint32_t> texels);
     void startPart();
 
-    // Shares the paths of the frame out into runs, and asks for the light of the part after its last sample.
+    // Shares the paths of the frame out into runs.
     void plan(const LightmapBake3D& options);
     [[nodiscard]] Settings makeSettings(const LightmapBake3D& options) const;
     void writeRuns();
@@ -255,7 +255,10 @@ class LightmapBakes3D final {
     std::vector<Bake> bakes;
     std::optional<Programs> programs;
     PathPace3D pace;
+
+    // The runs that the frame planned until it follows them, and whether the last frame followed any.
     std::vector<Settings> runs;
+    bool traced = false;
     std::vector<std::byte> blocks;
     std::unique_ptr<Work> work;
 };
