@@ -7,7 +7,7 @@ This page is the reference of the command `haylen`: every command with its argum
 ```text
 haylen doctor [--target]
 haylen devices
-haylen plugin add|update|remove|list|new|package
+haylen plugin add|update|remove|list|new|package|run|test
 haylen project inspect
 haylen sdk build|join|list
 haylen app new|prepare|build|verify|run|test|check|package|sign|zip|serve|capture
@@ -15,7 +15,7 @@ haylen app bake boolean|collision|fracture|impostors|vertex-animation
 haylen app import|export
 haylen serve [folder]
 haylen content build|verify|inspect|diff|publish|compact|keys
-haylen engine configure|build|test|bench|fuzz|coverage|format|contract|commits|clean|tools|consumers
+haylen engine configure|build|test|bench|fuzz|coverage|format|tidy|contract|commits|clean|tools|consumers
 ```
 
 Every command also takes `--verbose`, `--json` and `--jobs`, and `haylen` alone takes `--version`. With `--json`, a command prints `{"ok": true, "result": {...}}` when it succeeds and `{"ok": false, "error": {...}}` when it fails, as [options of every command](../tools/build.md#options-of-every-command) describes. The sections below list the `result` of each command.
@@ -137,7 +137,7 @@ Checks that the backend of the target runs UI tests, then builds the SDK that th
 | `--ui-test` | A class of the UI tests to run alone, such as `CameraTests`, which repeats, so a device runs only the tests that need its hardware. A class whose file is in the folder of the tests of the watch runs there. Every class runs by default. |
 | `--device-farm` | Runs the UI tests on the phones of AWS Device Farm that this list names, separated by commas, with `--target android` or `ios`, instead of a device of this machine. It takes neither `--device` nor `--ui-test`. |
 
-Result: `app`, `target`, `device`, `screenshots`, the folder of the screenshots of the tests, and `watch`, the watch that the tests of the watch app ran on, when they ran. A run whose classes are all tests of the watch has no `device`.
+Result: `app`, `target`, `device`, `screenshots`, the folder of the screenshots of the tests, and `watch`, the watch that the tests of the watch app ran on, when they ran. A run whose classes are all tests of the watch has no `device`. A run on Device Farm gives `target`, `devices`, the names of the phones, and `output`, the folder of the files of its jobs.
 
 ### app check
 
@@ -380,10 +380,10 @@ Result: `id` and `folder`.
 ### plugin package
 
 ```sh
-haylen plugin package <plugin> --target <name> [--target <name> ...] [--architecture <name> ...] --output <folder>
+haylen plugin package <folder> --target <name> [--target <name> ...] [--architecture <name> ...] --output <folder>
 ```
 
-Writes into `--output`, a folder outside the plugin, a copy of a plugin whose engine part ships as prebuilt binaries instead of its source, so a closed plugin reaches apps without its code. The copy holds every file of the plugin but the folder of the CMake project of its engine part, whose place the binaries take with `haylen-engine-part.json`, and a `plugin.json` whose engine part names them with `prebuilt`. The backend of each `--target` builds the binaries with the SDK of the current engine sources in its Release configuration, which the command builds first where no installed SDK holds it, for each `--architecture`, or for the default architectures of the target without one. The side module of the web needs the dynamic runtime in the web SDK, which `sdk build --target web --dynamic-runtime` builds. Each binary is checked before it is written, and a later run for other targets into the same folder adds their binaries to the ones of the same plugin version and contract version. The [distribution guide](../tools/distribution.md#prebuilt-engine-parts) describes the binaries of each target and the rules they keep.
+Writes into `--output`, a folder outside the plugin, a copy of the plugin in `<folder>` whose engine part ships as prebuilt binaries instead of its source, so a closed plugin reaches apps without its code. The copy holds every file of the plugin but the folder of the CMake project of its engine part, whose place the binaries take with `haylen-engine-part.json`, and a `plugin.json` whose engine part names them with `prebuilt`. The backend of each `--target` builds the binaries with the SDK of the current engine sources in its Release configuration, which the command builds first where no installed SDK holds it, for each `--architecture`, or for the default architectures of the target without one. The side module of the web needs the dynamic runtime in the web SDK, which `sdk build --target web --dynamic-runtime` builds. Each binary is checked before it is written, and a later run for other targets into the same folder adds their binaries to the ones of the same plugin version and contract version. The [distribution guide](../tools/distribution.md#prebuilt-engine-parts) describes the binaries of each target and the rules they keep.
 
 Result: `id`, `folder`, `contract`, the version of the plugin contract that the binaries run on, and `slices`, the binaries as `haylen-engine-part.json` lists them.
 
@@ -400,10 +400,10 @@ Result: `plugin`, `extension`, `command` and `result`, the result that the comma
 ### plugin test
 
 ```sh
-haylen plugin test <plugin>
+haylen plugin test <folder>
 ```
 
-Builds the tests of a plugin, the CMake project of its folder `tests`, against the desktop SDK of this machine in its Release configuration, which the command builds first where no installed SDK holds it, and runs them, with their results printed as they run. The project adds the engine part of the plugin and links the test kit `haylen::test`, whose fakes of the services of the plugin contract stand in for the engine, whose harness runs the engine part through its definition and whose GoogleTest runs the tests, so they need no engine, window or device. Its executable is `haylen-plugin-<id>-tests`, which `haylen plugin new` writes. The command fails when the plugin has no `tests/CMakeLists.txt`, when the project builds no executable of that name and when a test fails. The [testing guide](../tools/testing.md#the-tests-of-a-plugin) describes the tests of a plugin.
+Builds the tests of the plugin in a folder, the CMake project of its folder `tests`, against the desktop SDK of this machine in its Release configuration, which the command builds first where no installed SDK holds it, and runs them, with their results printed as they run. The project adds the engine part of the plugin and links the test kit `haylen::test`, whose fakes of the services of the plugin contract stand in for the engine, whose harness runs the engine part through its definition and whose GoogleTest runs the tests, so they need no engine, window or device. Its executable is `haylen-plugin-<id>-tests`, which `haylen plugin new` writes. The command fails when the plugin has no `tests/CMakeLists.txt`, when the project builds no executable of that name and when a test fails. The [testing guide](../tools/testing.md#the-tests-of-a-plugin) describes the tests of a plugin.
 
 Result: `id` and `program`, the path of the executable of the tests.
 
@@ -439,7 +439,7 @@ Shaders of 3D  25
   exposure3d  3 of 3    4 KB of 4 KB
 ```
 
-Result: `app`, `profile`, which is `null` without one and otherwise holds its `name` and `formats`, `backend`, `identity`, `targets`, `shaders` and `reports`, each report with its `title` and its `rows` of `name` and `value`. The `shaders` hold `declared`, which is `false` for an app without `graphics3d.features`, `bytes` and `fullBytes` of every package, and `packages`, each with `name`, `keptVariants`, `variants`, `bytes` and `fullBytes`. The `app` holds `folder`, `name`, `identifier`, `identifierGenerated`, which is `true` for an identifier that the tooling generated, `version`, `build`, `category`, which is `null` without one, and `kind`. The `targets` hold one entry per architecture, with `target`, `targetName`, `platform`, `kind`, `engineConfiguration`, `sdk`, `minimumSystemVersion`, `plugins`, each with its `origin`, `contributions`, `settings`, `nativeLibraries` and `permissions`. The `minimumSystemVersion` holds `value`, `origin` and `justification`, and each contribution holds `type`, `fields`, `owners` and `origins`. The `settings` hold each key of each section with its `value` and its `origin`, such as `haylen.json at platforms.apple.team`, or a sentence that names the default of the backend.
+Result: `app`, `profile`, which is `null` without one and otherwise holds its `name` and `formats`, `backend`, `identity`, `targets`, `engineSections`, the keys of the sections of the engine with their origins, `shaders` and `reports`, each report with its `title` and its `rows` of `name` and `value`. The `shaders` hold `declared`, which is `false` for an app without `graphics3d.features`, `bytes` and `fullBytes` of every package, and `packages`, each with `name`, `keptVariants`, `variants`, `bytes` and `fullBytes`. The `app` holds `folder`, `name`, `identifier`, `identifierGenerated`, which is `true` for an identifier that the tooling generated, `version`, `build`, `category`, which is `null` without one, and `kind`. The `targets` hold one entry per architecture, with `target`, `targetName`, `platform`, `kind`, `engineConfiguration`, `sdk`, `minimumSystemVersion`, `plugins`, each with its `origin`, `contributions`, `conditions`, `settings`, `nativeLibraries`, `engineParts`, `builtInPlugins`, the ids of the optional built-in plugins that the app links, and `permissions`. The `minimumSystemVersion` and each key of `engineSections`, such as `xr.modes`, hold `value`, `origin` and `justification`. Each contribution holds `type`, `fields`, `owners` and `origins`, and each condition holds `type`, `owner`, `origin`, `when` and `holds`, whether the contribution reached the project. The `settings` hold each key of each section with its `value` and its `origin`, such as `haylen.json at platforms.apple.team`, or a sentence that names the default of the backend.
 
 ## Machine and SDKs
 
@@ -802,7 +802,7 @@ haylen engine contract [--check]
 
 Generates the C headers and the C++ layer of the plugin contract and its reference page from the description in `engine/contract/`, formatted with `clang-format`, grows the version of the contract when the description changed and removes the generated files that no entry names. With `--check` it changes nothing and fails on a rule of the description that an entry breaks, on a description that changed without a new version and on a generated file that differs from what the description generates, is missing or comes from no entry. The [guide of the contract](../tools/contract.md) explains the description and its rules.
 
-Result: `version`, the version of the contract, with `written` and `removed`, the files that changed, or with `--check` `files`, the number of generated files.
+Result: `version`, the version of the contract, with `written` and `removed`, the files that changed, or with `--check` `files`, the number of generated files. The field `tests` holds the same for the description of the tests in `engine/tests/data/contract/`.
 
 ### engine commits
 

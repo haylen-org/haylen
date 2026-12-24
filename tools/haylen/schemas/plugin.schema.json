@@ -84,7 +84,7 @@
                     "properties": {
                         "platforms": {"$ref": "#/$defs/platforms"},
                         "module": {"$ref": "#/$defs/path", "description": "The folder of the Android library module."},
-                        "class": {"$ref": "#/$defs/className", "description": "The plugin class, which extends dev.haylen.HaylenPlugin."}
+                        "class": {"$ref": "#/$defs/className", "description": "The plugin class, which extends dev.haylen.plugin.HaylenPlugin."}
                     }
                 },
                 "web": {
