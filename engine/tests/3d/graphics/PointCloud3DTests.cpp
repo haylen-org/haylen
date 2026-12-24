@@ -26,6 +26,7 @@
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Ray3D.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/GltfFiles.hpp"
@@ -186,6 +187,18 @@ TEST_F(PointCloud3DTest, BringsEveryPointOfAStreamedFileToAViewOfEveryFourthFram
     add({.data = model.getPointCloud(0), .pixelSpacing = 0.01F, .draw = {.screenSize = false, .pickable = true}});
     EXPECT_TRUE(app.frameUntil([this] { return drawsEveryPoint(); }));
     ASSERT_EQ(app.engine().getError(), nullptr) << app.engine().getError()->what();
+}
+
+// Two clouds that stand still in a still view cost no memory in the frames that repeat, once every pool grew.
+TEST_F(PointCloud3DTest, DrawsAStillViewWithoutAllocating) {
+    add({.data = makeWall(100), .draw = {.screenSize = false}});
+    add({.data = makeWall(60), .draw = {.screenSize = false}});
+    app.frames(60);
+    ASSERT_EQ(app.engine().getError(), nullptr) << app.engine().getError()->what();
+
+    const test::AllocationTracker tracker;
+    app.frames(10);
+    EXPECT_EQ(tracker.getTotal(), 0U);
 }
 
 // Between two frames a cloud may lose points that the last frame drew, to other data or to a smaller count of the app, and a ray then meets only those that are still there.

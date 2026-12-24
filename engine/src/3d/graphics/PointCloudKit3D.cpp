@@ -91,7 +91,7 @@ void PointCloudKit3D::update() {
     }
 
     looked = true;
-    std::ranges::stable_sort(seen, {}, &Seen::id);
+    std::ranges::sort(seen, {}, &Seen::id);
     if (!changed && isSameView()) {
         seen.clear();
         return;
