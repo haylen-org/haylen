@@ -1060,3 +1060,5 @@ An unknown key raises `Unknown option "<key>".`, a name that is not in its list 
 | `A cloth lies on at most 16 obstacles.` | Raised by `cloth:setObstacles`. |
 | `The radius of an obstacle of a cloth is above 0.` | Raised by `cloth:setObstacles`. |
 | `The time of the update of a cloth is at least 0.` | Raised by `cloth:update`. |
+| `An observer needs "<key>" in its table.` | An entry of the `observers` of an emitter lacks its `condition` or its `action`. |
+| `A sub-emitter cannot take as its overrides an options table that holds it.` | The `overrides` of a sub-emitter hold the table that the sub-emitter belongs to. |

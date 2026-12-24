@@ -4258,7 +4258,7 @@ local paint = graphics3d.newMaterial({clearcoat = 1, mapTexture = layers, clearc
 
 ### material:set(name, value)
 
-Sets a uniform or a texture of the surface shader or the raw shader of the material by its name in the source. A number fills a `float` or an `int`, a `Vec2` or a `Vec3` fills a `vec2` or a `vec3`, a `Color` fills a `vec3` with its red, green and blue or a `vec4` with all four, a `Mat4` fills a `mat4`, and a list of numbers fills an array or any uniform at once, a matrix by columns. A texture, or `nil` to take it away, fills a texture, and a flat texture that the material lacks reads as white. The values reach the GPU with the next frame.
+Sets a uniform or a texture of the surface shader or the raw shader of the material by its name in the source. A number fills a `float` or an `int`, a `Vec2` or a `Vec3` fills a `vec2` or a `vec3`, or an `ivec2` or an `ivec3` with whole numbers, a `Color` fills a `vec3` with its red, green and blue or a `vec4` with all four, a `Mat4` fills a `mat4`, and a list of numbers fills an array or any uniform at once, a matrix by columns. A texture, or `nil` to take it away, fills a texture, and a flat texture that the material lacks reads as white. The values reach the GPU with the next frame.
 
 A material without a surface shader raises `The material has no surface shader, so it has no uniforms or textures of its own. Give it a shader with the option "shader".`, an unknown name raises `The shader "<shader>" has no uniform named "<name>".`, a value of the wrong size raises `The uniform "<name>" is <shape> "<type>", which takes <count> numbers, not <count>.`, numbers that are not finite raise `The uniform "<name>" takes finite numbers.`, and a texture of another kind than the source declares raises `The texture "<name>" of the shader "<shader>" takes a texture of the kind "<kind>", not one of "<kind>".`
 
@@ -4274,7 +4274,7 @@ lava:set('lava_noise', assets.texture('textures/noise.png', {colorSpace = 'linea
 
 ### material:get(name)
 
-Returns the value of a uniform of the surface shader or the raw shader, zero until it is set: a number for a `float` or an `int`, a `Vec2` or a `Vec3` for a `vec2` or a `vec3`, a `Color` for a `vec4` and a list of numbers for an array or a `mat4`. A texture returns the texture set, or `nil`. It raises as `set` does for a material without a shader or an unknown name.
+Returns the value of a uniform of the surface shader or the raw shader, zero until it is set: a number for a `float` or an `int`, a `Vec2` or a `Vec3` for a `vec2` or a `vec3`, a `Color` for a `vec4` and a list of numbers for an `ivec2`, an `ivec3`, an `ivec4`, an array or a `mat4`. A texture returns the texture set, or `nil`. It raises as `set` does for a material without a shader or an unknown name.
 
 ```lua
 local hot = lava:get('lava_hot')
@@ -5803,7 +5803,7 @@ A decal of a render world, which keeps its world alive and lies on every lit sur
 | `visible` | boolean | `true` | Whether it shows. |
 | `valid` | boolean | | Whether it is still in its world. |
 
-A texture array, a cube or a volume raises `The textures of a decal must be flat images. Name the part of a sheet that a decal shows with its region.`, and one in a format that the device [does not filter](graphics.md#textures-that-the-device-does-not-filter) raises `The texture of a decal is filtered, and this device samples the format "<format>" only without filtering. ...`. A frame whose decals use more than 255 different textures fails with `The decals around the cameras of a frame draw more than 255 different textures. Share the textures of the decals, or put several pictures in one image and name the part of each decal with its region.` Two handles of one decal of one world are `==`.
+A texture array, a cube or a volume raises `The textures of a decal must be flat images. Name the part of a sheet that a decal shows with its region.`, and one in a format that the device [does not filter](graphics.md#textures-that-the-device-does-not-filter) raises `The texture of a decal is filtered, and this device samples the format "<format>" only without filtering. ...`. A frame whose decals and light cookies use more than 255 different textures fails with `The decals and the cookies of the lights around the cameras of a frame draw more than 255 different textures. Share the textures of the decals and the lights, or put several pictures in one image and name the part of each decal with its region.` Two handles of one decal of one world are `==`.
 
 ```lua
 mark.color = {r = 0.2, g = 0.4, b = 0.9, a = 1}
@@ -7707,7 +7707,7 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `The glow of the outline of a mesh instance must be a number of points from 0 to 48.` | Raised by `world:add`, as its section explains. |
 | `The pulse of the outline of a mesh instance must be from 0 to 3 times a second.` | Raised by `world:add`, as its section explains. |
 | `The hidden opacity of the outline of a mesh instance must be a number from 0 to 1, the share of the outline that shows where the instance lies behind other surfaces.` | Raised by `world:add`, as its section explains. |
-| `A 3D view draws at most 16 different outlines in a frame, and its mesh instances ask for more. Give more of them the same outline, with the same color, width and hidden opacity.` | Raised by `world:add`, as its section explains. |
+| `A 3D view draws at most 16 different outlines in a frame, and its mesh instances ask for more. Give more of them the same outline, with the same colors, width, hidden opacity, glow and pulse.` | Raised by `world:add`, as its section explains. |
 | `The mesh instance is not in this render world, since it was removed or belongs to another world.` | Raised by `world:remove`, as its section explains. |
 | `This mesh instance belongs to another render world.` | Raised by `world:remove`, as its section explains. |
 | `This list of mesh instances belongs to another render world.` | Raised by `world:setTransforms`, as its section explains. |
@@ -7748,7 +7748,7 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `The largest angle of a decal must be above 0 and at most pi radians, and its fade from 0 to that angle.` | Raised by [DecalInstance3D](#decalinstance3d), as its section explains. |
 | `The largest distance of a decal must be a number of meters above 0, and its fade a finite number of meters of 0 or more.` | Raised by [DecalInstance3D](#decalinstance3d), as its section explains. |
 | `The textures of a decal must be flat images. Name the part of a sheet that a decal shows with its region.` | Raised by [DecalInstance3D](#decalinstance3d), as its section explains. |
-| `The decals around the cameras of a frame draw more than 255 different textures. Share the textures of the decals, or put several pictures in one image and name the part of each decal with its region.` | Raised by a frame whose decals use more textures than their texture array holds, as [DecalInstance3D](#decalinstance3d) explains. |
+| `The decals and the cookies of the lights around the cameras of a frame draw more than 255 different textures. Share the textures of the decals and the lights, or put several pictures in one image and name the part of each decal with its region.` | Raised by a frame whose decals and light cookies use more textures than their texture array holds, as [DecalInstance3D](#decalinstance3d) explains. |
 | `The reflection probe is not in this render world, since it was removed or belongs to another world.` | Raised by the properties of a [ReflectionProbeInstance3D](#reflectionprobeinstance3d) that left its world. |
 | `This reflection probe belongs to another render world.` | Raised by `world:removeReflectionProbe`, as its section explains. |
 | `A reflection probe of a node needs a component of the type "reflectionProbe3d".` | Raised by `graphics3d.setReflectionProbe` and `graphics3d.refreshReflectionProbe`, as their sections explain. |
@@ -8128,8 +8128,6 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `The material <index> of a mesh instance is empty, so make each material before the instance takes it.` | A material of the list of an instance is none. |
 | `The matrices of the palette of a mesh instance must hold finite numbers.` | The palette of a skinned instance is not finite. |
 | `The palette of a mesh instance takes <count> floats for each joint, while <size> were given.` | The buffer of the palette of an instance has another size. |
-| `A batch takes one tint for each copy or none, <count> tints against <copies> copies.` | The tints of a batch do not match its copies. |
-| `The tints of a batch must hold finite numbers.` | A tint of a batch is not finite. |
 | `A mesh instance that draws a cloud of splats takes no batch. Draw each cloud with an instance of its own.` | A batch is given to an instance of splats. |
 | `A mesh instance that draws a cloud of splats draws no outline, since its splats cover no surface whose edge the outline follows.` | An outline is given to an instance of splats. |
 | `A mesh component that draws a cloud of splats takes no copies. Draw each cloud with a component of its own.` | Copies are given to a `mesh3d` component of splats. |
@@ -8152,7 +8150,7 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `The node <node> of the glTF file "<path>" is a level of detail of node <first> without a mesh. Give the node with the levels of "MSFT_lod" and each of its levels a mesh, since the levels of a node are the levels of its mesh.` | A level of `MSFT_lod` has no mesh. |
 | `The node <node> of the glTF file "<path>" is a lower level of detail of node <first> with children, copies, a camera, a light or another skin. Keep only a mesh with the skin of node <first> on it, since its mesh takes the place of the mesh of that node.` | A level of `MSFT_lod` holds more than a mesh. |
 | `The image <index> of the glTF file "<path>" is a face of an image-based light whose faces are squares of <size> pixels, but it is <width> by <height> pixels. Make the faces of the light in the tool that made the file again.` | A face of `EXT_lights_image_based` has another size. |
-| `The KTX2 image <index> of the glTF file "<path>" is a map of a layer of a material or the picture of a texture before its video plays, which takes the pixels of one flat image of low dynamic range. Give it a PNG, JPEG or WebP image, or a KTX2 image of ETC1S or UASTC, in the tool that made the file.` | A map of a material layer, such as that of a clearcoat, or the image of a texture with a video is a KTX2 image of another kind. |
+| `The KTX2 image <index> of the glTF file "<path>" is a map of a layer of a material, the picture of a texture before its video plays or an image that a procedural graph reads, which takes the pixels of one flat image of low dynamic range. Give it a PNG, JPEG or WebP image, or a KTX2 image of ETC1S or UASTC, in the tool that made the file.` | A map of a material layer, such as that of a clearcoat, the image of a texture with a video or an image that a procedural graph reads is a KTX2 image of another kind. |
 | `The gaussian splats of mesh <mesh> of the glTF file "<path>" lie in two color spaces, which one cloud of a mesh does not draw. Export every primitive of splats of the mesh in one color space.` | The primitives of splats of a mesh disagree on their color space. |
 | `The gaussian splats of mesh <mesh> of the glTF file "<path>" do not draw. <problem>` | The splats of a file break a rule of [Splats3D](#splats3d), which `<problem>` names. |
 | `The compressed gaussian splats of mesh <mesh> of the glTF file "<path>" are <count>, while the attributes of their primitive hold <size> vertices. Export the model again from the tool that made it.` | The compressed splats of a file do not match their attributes. |
@@ -8170,3 +8168,11 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `The controllers of XR update once in a frame, never from a listener of their rays.` | A listener of the rays of the controllers updates them. |
 | `The vertex animation has no such clip or vertex.` | `data:sample` got a clip or a vertex past the last one. |
 | `A vertex animation samples at a finite number of seconds.` | `data:sample` got a time that is not finite. |
+| `The function "probe" of a camera control returns a distance or nil, and it returned a value of the type "<type>".` | The `probe` of a [follow control](#graphics3dnewfollowcontrolcamera-options) returned another value. |
+| `The drawing of bounds takes an instance of a render world or a node of a 3D tree.` | The method `draw:bounds` of a [`DebugDraw3D`](#debugdraw3d) got another value. |
+| `The option "aspect" of the drawing of a camera must be the width of its view divided by its height, a number above 0.` | The option `aspect` of `draw:camera` is out of range. |
+| `The drawing of a tree takes an octree, a BVH, an AABB tree or the BVH of a mesh of "haylen.spatial3d".` | The method `draw:tree` got another value. |
+| `The option "<option>" maps names to values, while it holds a key that is no name.` | The `inputs` of a node of a [material graph](#materialgraph3d), or the inputs or outputs of a subgraph, are a list instead of a table by name. |
+| `The function that describes the sockets of the operation "<name>" returns a table or nil, and it returned a value of the type "<type>".` | The function `sockets` of a behavior operation returned another value. |
+| `The "draw" of the gizmo handle "<name>" must return a list of pieces, or nil.` | The function `draw` of a handle of [`gizmo:addHandle`](#gizmoaddhandlehandler) returned another value. |
+| `Each piece that the "draw" of a gizmo handle returns must be a table with its "shape", "transform", "color" and "tube".` | The list that the function `draw` of a handle returned holds a value that is not a table. |
