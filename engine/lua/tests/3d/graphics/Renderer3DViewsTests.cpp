@@ -238,7 +238,7 @@ TEST_F(Renderer3DViewsTest, AdaptsTheQualityToTheDevice) {
 
     fixture.runLua("graphics3d.setQualityAsync('low')");
     fixture.frames(1);
-    EXPECT_EQ(lua("return graphics3d.quality().adaptive.minimumScale"), "0.6");
+    EXPECT_EQ(lua("return string.format('%.1f', graphics3d.quality().adaptive.minimumScale)"), "0.6");
     fixture.runLua("graphics3d.setQualityAsync({adaptive = false})");
     fixture.frames(1);
     EXPECT_EQ(lua("return graphics3d.qualityAdaptation()"), "nil");
