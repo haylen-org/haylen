@@ -278,9 +278,9 @@ math::Vec2 Avoidance2D::preferredVelocity(std::uint32_t agentIndex, const Scratc
     const auto count = static_cast<float>(scratch.neighbors.size());
     preferred += away * (self.maxSpeed * flocking.separation);
     preferred += (heading / count - self.velocity) * flocking.alignment;
-    // An agent right at the center of its neighbors already is where cohesion pulls it.
+    // An agent right at the center of its neighbors already is where cohesion pulls it, and neighbors at the end of the range of the numbers have no center.
     const math::Vec2 toCenter = center / count - self.position;
-    if (!toCenter.isZero()) {
+    if (toCenter.isFinite() && !toCenter.isZero()) {
         preferred += toCenter.getNormalized() * (self.maxSpeed * flocking.cohesion);
     }
 

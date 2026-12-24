@@ -162,6 +162,17 @@ TEST_F(Avoidance2DTest, FlocksAndManagesAgents) {
     EXPECT_THROW(crowd.step(0.0F), std::invalid_argument);
 }
 
+// The places of neighbors far across the range of the numbers add up past it, so they have no center to pull an agent to.
+TEST_F(Avoidance2DTest, StepsAFlockAtTheEndOfTheRangeOfTheNumbers) {
+    navigation2d::Avoidance2D crowd({.separation = 0.0F, .alignment = 0.0F, .cohesion = 1.0F});
+    const math::Vec2 far{3e38F, 0.0F};
+    const navigation2d::Avoidance2D::AgentId first = crowd.addAgent({.position = far, .radius = 5.0F, .maxSpeed = 40.0F});
+    crowd.addAgent({.position = far, .radius = 5.0F, .maxSpeed = 40.0F});
+    crowd.addAgent({.position = far, .radius = 5.0F, .maxSpeed = 40.0F});
+    crowd.step(1.0F / 30.0F);
+    EXPECT_EQ(crowd.getPosition(first), far);
+}
+
 // Every edge of an obstacle needs a direction, and an agent right at the center of its flock or right on the corner of an obstacle still steps.
 TEST_F(Avoidance2DTest, RefusesObstaclesWithRepeatedPointsAndStepsAgentsWithoutADirection) {
     navigation2d::Avoidance2D crowd({.separation = 0.0F, .alignment = 0.0F, .cohesion = 1.0F});
