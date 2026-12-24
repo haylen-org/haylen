@@ -33,7 +33,7 @@
                 "resizable": {"type": "boolean"},
                 "vsync": {"type": "boolean"},
                 "frameRate": {"type": "integer", "minimum": 0, "maximum": 1000},
-                "sampleCount": {"type": "integer", "minimum": 1},
+                "sampleCount": {"enum": [1, 2, 4, 8], "description": "The samples of each pixel of the window."},
                 "decorated": {"type": "boolean"},
                 "transparent": {"type": "boolean"},
                 "alwaysOnTop": {"type": "boolean"},
@@ -42,7 +42,7 @@
                 "mousePassthrough": {"type": "boolean"},
                 "keepScreenOn": {"type": "boolean"},
                 "raiseOnLink": {"type": "boolean", "description": "Whether a link that opens the app while it runs brings its window forward on Windows and Linux."},
-                "position": {"anyOf": [{"const": "center"}, {"type": "object"}], "description": "Where the desktop window opens: \"center\", a point with \"x\" and \"y\", or an object with an \"anchor\"."},
+                "position": {"anyOf": [{"const": "center"}, {"$ref": "#/$defs/windowPoint"}, {"$ref": "#/$defs/windowAnchor"}], "description": "Where the desktop window opens: \"center\", a point with \"x\" and \"y\", or an object with an \"anchor\" and an \"area\", a \"display\", an \"offset\" and a \"fill\" as it needs them."},
                 "statusBar": {"enum": ["hidden", "auto", "light", "dark"]},
                 "statusBarColor": {"$ref": "#/$defs/color"},
                 "systemGestures": {"enum": ["system", "deferred", "autoHideIndicator"]},
@@ -50,7 +50,7 @@
                 "dynamicRange": {"enum": ["standard", "extended"], "description": "The range of light that the window shows: \"standard\" on every display, or \"extended\" for light brighter than white on a display of high dynamic range where the GPU device makes a swapchain of extended range."},
                 "colorSpace": {"enum": ["srgb", "displayP3"], "description": "The colors that the window shows: \"srgb\" on every display, or \"displayP3\" for the wider red and green of a display of Display P3 where the GPU device makes a swapchain of Display P3."},
                 "externalDisplays": {"type": "boolean", "description": "Whether the app shows outputs on the external displays of an iPhone or an iPad of iOS 27 and later, which mirror the app without it."},
-                "graphicsApis": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
+                "graphicsApis": {"type": "array", "items": {"enum": ["metal", "direct3D12", "direct3D11", "vulkan", "openGl", "openGlEs", "webGpu", "webGl2", "port"]}, "uniqueItems": true},
                 "adapter": {"enum": ["highPerformance", "lowPower", "software"]}
             }
         },
@@ -87,11 +87,13 @@
             "additionalProperties": false,
             "properties": {
                 "session": {"enum": ["ambient", "soloAmbient", "playback"]},
-                "mixWithOthers": {"type": "boolean"},
+                "mixWithOthers": {"type": "boolean", "description": "Whether the session \"playback\" plays along with other apps, which no other session takes."},
                 "latency": {"enum": ["low", "balanced", "powerSaving"]},
                 "limiter": {"type": "boolean"},
                 "channels": {"enum": ["auto", "mono", "stereo", "quad", "surround51", "surround71"]}
-            }
+            },
+            "if": {"required": ["mixWithOthers"], "properties": {"mixWithOthers": {"const": true}}},
+            "then": {"required": ["session"], "properties": {"session": {"const": "playback", "description": "The option \"audio.mixWithOthers\" works only with the session \"playback\"."}}}
         },
         "input": {
             "type": "object",
@@ -138,7 +140,7 @@
                 "drawings": {"type": "array", "items": {"type": "string", "minLength": 1}},
                 "objectEvents": {"type": "boolean"},
                 "console": {"type": "boolean"},
-                "safeArea": {"type": ["string", "number", "array"], "description": "A safe area to simulate: the name of a device, or one, two or four insets in window points."},
+                "safeArea": {"anyOf": [{"type": "string", "minLength": 1}, {"type": "number", "minimum": 0}, {"$ref": "#/$defs/insets"}], "description": "A safe area to simulate: the name of a device, or one, two or four insets in window points."},
                 "fold": {"type": ["string", "object"], "description": "A fold to simulate: the name of a preset, or an object with \"axis\", \"state\" and \"hinge\"."},
                 "showSafeArea": {"type": "boolean"},
                 "xrSimulator": {"type": "boolean", "description": "Whether a development run offers the XR simulator, a headset that the keyboard and the mouse drive in the window."}
@@ -148,14 +150,14 @@
             "type": "object",
             "additionalProperties": false,
             "properties": {
-                "groups": {"type": "string"},
+                "groups": {"$ref": "#/$defs/contentPath", "description": "The group manifest, relative to \"content\", such as \"groups.json\"."},
                 "updates": {
                     "type": "object",
                     "additionalProperties": false,
                     "required": ["baseUrl"],
                     "properties": {
-                        "baseUrl": {"type": "string"},
-                        "channel": {"type": "string"},
+                        "baseUrl": {"type": "string", "pattern": "^(https://.+|http://(localhost|127\\.0\\.0\\.1|\\[::1\\])([:/].*)?)/$", "description": "The address of the content server, an \"https\" address that ends with a slash, such as \"https://cdn.example.com/my-game/\", or an \"http\" address of this machine."},
+                        "channel": {"$ref": "#/$defs/contentName"},
                         "enabled": {"type": "boolean"}
                     }
                 },
@@ -165,11 +167,15 @@
                         "type": "object",
                         "additionalProperties": false,
                         "properties": {
-                            "match": {"type": "string", "description": "A pattern of asset paths, relative to \"content\" or under the prefix \"@<id>/\" of the content of a plugin, such as \"world/asia/**\". The suffix of a file matches in any case."},
+                            "match": {"$ref": "#/$defs/contentPath", "description": "A pattern of asset paths, relative to \"content\" or under the prefix \"@<id>/\" of the content of a plugin, such as \"world/asia/**\". The suffix of a file matches in any case."},
                             "group": {"type": "string"},
                             "mode": {"enum": ["required", "prefetch", "onDemand"]},
-                            "pack": {"type": "string"}
-                        }
+                            "pack": {"$ref": "#/$defs/contentName"}
+                        },
+                        "allOf": [
+                            {"oneOf": [{"required": ["match"]}, {"required": ["group"]}], "description": "A rule takes \"match\", a pattern of asset paths, or \"group\", the name of a preload group, one of them and never both."},
+                            {"oneOf": [{"required": ["mode"]}, {"required": ["pack"]}], "description": "A rule takes \"mode\" or \"pack\", one of them and never both, since a store delivers a pack on its own."}
+                        ]
                     }
                 }
             }
@@ -181,7 +187,8 @@
                 "folder": {"type": "string"},
                 "fallback": {"type": "string"},
                 "language": {"type": "string"}
-            }
+            },
+            "dependentRequired": {"fallback": ["folder"]}
         },
         "storage": {
             "type": "object",
@@ -499,6 +506,21 @@
             }
         },
         "color": {"type": "string", "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$", "description": "A color such as \"#RRGGBB\" or \"#AARRGGBB\"."},
+        "contentName": {"type": "string", "pattern": "^[a-z0-9.-]{1,64}$", "description": "A name of at most 64 lowercase letters, digits, dashes and dots."},
+        "contentPath": {"type": "string", "pattern": "^(?!/)(?!.*\\.\\.)[^\\\\]+$", "description": "A path relative to the \"content\" folder."},
+        "insets": {"type": "array", "items": {"type": "number", "minimum": 0}, "oneOf": [{"minItems": 2, "maxItems": 2}, {"minItems": 4, "maxItems": 4}]},
+        "windowAnchor": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "anchor": {"enum": ["center", "top", "bottom", "left", "right", "topLeft", "topRight", "bottomLeft", "bottomRight"]},
+                "area": {"enum": ["work", "full"]},
+                "display": {"anyOf": [{"type": "string", "minLength": 1}, {"type": "integer", "minimum": 1}]},
+                "offset": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2},
+                "fill": {"enum": ["none", "width", "height", "both"]}
+            }
+        },
+        "windowPoint": {"type": "object", "additionalProperties": false, "required": ["x", "y"], "properties": {"x": {"type": "number"}, "y": {"type": "number"}}},
         "nativeLibrary": {
             "type": "object",
             "description": "A native library has either its prebuilt \"files\", or a \"cmake\" project with the \"platforms\" it builds for.",

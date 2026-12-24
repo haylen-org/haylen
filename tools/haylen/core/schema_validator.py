@@ -113,8 +113,6 @@ class SchemaValidator:
             return f"{subject} must be {SchemaValidator.type_words(error.validator_value)}."
         if kind == "enum":
             return f"{subject} has the unknown value {json.dumps(instance)}. It is {SchemaValidator.choices(error.validator_value)}."
-        if kind == "const":
-            return f"{subject} must be {json.dumps(error.validator_value)}, not {json.dumps(instance)}."
         if kind in SchemaValidator.RANGE_WORDS:
             return f"{subject} is {json.dumps(instance)}, and it must be {SchemaValidator.RANGE_WORDS[kind]} {error.validator_value}."
         if kind in {"minItems", "minProperties", "minLength"} and error.validator_value == 1:
@@ -125,11 +123,14 @@ class SchemaValidator:
         if kind == "uniqueItems":
             return f"{subject} names an item more than once."
         if kind == "dependentRequired":
-            needed = [item for name, items in error.validator_value.items() if name in instance for item in items if item not in instance]
-            return f"{subject} needs {SchemaValidator.choices(needed, 'and')} for the keys it has."
+            needed = {name: [item for item in items if item not in instance] for name, items in error.validator_value.items() if name in instance}
+            parts = [f'"{name}", which works only with {SchemaValidator.choices(items, "and")}' for name, items in needed.items() if items]
+            return f"{subject} has {' and '.join(parts)}."
 
         description = error.schema.get("description")
         detail = f" {description}" if description else ""
+        if kind == "const":
+            return f"{subject} must be {json.dumps(error.validator_value)}, not {json.dumps(instance)}.{detail}"
         if kind == "pattern":
             return f"{subject} has the value {json.dumps(instance)}, which does not have the form the key takes.{detail}"
         return f"{subject} does not have a form that it takes.{detail}"

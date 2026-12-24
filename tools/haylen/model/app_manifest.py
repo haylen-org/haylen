@@ -109,7 +109,8 @@ class AppManifest:
             identifier=document.get("identifier") or AppIdentifier.generate(folder),
             identifier_generated="identifier" not in document,
             version=document.get("version", AppManifest.DEFAULT_VERSION),
-            build=document.get("build", 1),
+            # A whole number may be written with a fraction of zero, such as `3.0`, and no build number of a platform holds one.
+            build=int(document.get("build", 1)),
             category=AppCategory(document["category"]) if "category" in document else None,
             kind=kind,
             cpp=cpp,

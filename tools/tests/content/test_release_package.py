@@ -28,10 +28,10 @@ class ReleasePackageTest:
         (tmp_path / "app" / "content" / "images" / "logo.png").write_bytes(b"logo")
         delivery = [{"match": "forest/*", "pack": "forest"}, {"match": "caves/*", "pack": "caves"}, {"match": "music/*", "mode": "onDemand"}]
 
-        source = fixture.source({"splash": {"logo": "images/logo.png"}, "content": {"updates": {"baseUrl": "https://example.com/content"}, "delivery": delivery}})
+        source = fixture.source({"splash": {"logo": "images/logo.png"}, "content": {"updates": {"baseUrl": "https://example.com/content/"}, "delivery": delivery}})
         plain = fixture.source()
 
         assert source.packs == ("caves", "forest")
-        assert source.content_server == "https://example.com/content"
+        assert source.content_server == "https://example.com/content/"
         assert source.splash_logo == "content/images/logo.png"
         assert (plain.packs, plain.content_server, plain.splash_logo) == ((), None, None)

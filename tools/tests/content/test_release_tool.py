@@ -88,7 +88,7 @@ class ReleaseToolTest:
     def test_a_server_keeps_the_later_content_out_of_the_app_and_named_packs_go_to_their_stores(self, tmp_path, monkeypatch):
         fixture = ContentFixture(tmp_path, monkeypatch)
         fixture.tool.packs = ("forest",)
-        served = fixture.source({"content": {"updates": {"baseUrl": "https://example.com/content"}}})
+        served = fixture.source({"content": {"updates": {"baseUrl": "https://example.com/content/"}}})
 
         release = fixture.releases.build(served, "fake")
         stage = fixture.commands("stage")[0]
