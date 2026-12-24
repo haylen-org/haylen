@@ -5,6 +5,7 @@
 
 #include "haylen/3d/graphics/PostEffect3D.hpp"
 #include "haylen/graphics/Shader.hpp"
+#include "haylen/math/Vec2.hpp"
 
 namespace haylen::graphics3d {
 
@@ -21,6 +22,9 @@ class CameraEffect3D final {
 
     // The count of views of the passes of an effect, one for each eye of the view, so a view of two eyes draws both at once into the layers of its images.
     [[nodiscard]] static int getViews(const PostEffect3D::Frame& frame) noexcept;
+
+    // The pixels right and down that the frame moved the surfaces by in its G-buffer for the antialiasing, which the light of an effect of the lens no longer holds: what tells the projection that the frame drew through from the steady one of its eyes.
+    [[nodiscard]] static math::Vec2 getJitter(const PostEffect3D::Frame& frame) noexcept;
 
     // Loads the package of the programs once and starts preparing them on the device.
     static graphics::Shader& loadShader(graphics::Device& device, const Shaders3D& shaders, std::optional<graphics::Shader>& shader);

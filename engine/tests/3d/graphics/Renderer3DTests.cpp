@@ -5059,7 +5059,7 @@ TEST_F(Renderer3DTest, PicksTheSameLevelOfDetailInTallAndWideViewsOfOneNarrowerA
     EXPECT_EQ(getRenderer().getStats().lodDraws, 0U);
 }
 
-// The camera effects draw their passes over the passes that the G-buffer they read takes: the lens one pass, the depth of field three, the motion blur and the radial blur one each, while reduced motion leaves the blurs that move without a pass.
+// The camera effects draw their passes over the passes that the G-buffer they read takes: the lens one pass, the depth of field four, the motion blur and the radial blur one each, while reduced motion leaves the blurs that move without a pass.
 TEST_F(Renderer3DTest, DrawsTheCameraEffectsAndSkipsTheBlursThatMoveUnderReducedMotion) {
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
     const core::Connection depthConnection = getRenderer().addPostEffect("readsDepth", std::make_shared<RecordingPostEffect>(PostEffect3D::Needs{.depth = true}, false));
@@ -5077,7 +5077,7 @@ TEST_F(Renderer3DTest, DrawsTheCameraEffectsAndSkipsTheBlursThatMoveUnderReduced
     const std::size_t depth = passesWith({{"readsDepth"}});
     const std::size_t motion = passesWith({{"readsMotion"}});
     EXPECT_EQ(passesWith({{"lens"}}), plain + 1U);
-    EXPECT_EQ(passesWith({{"depthOfField"}}), depth + 3U);
+    EXPECT_EQ(passesWith({{"depthOfField"}}), depth + 4U);
     EXPECT_EQ(passesWith({{"radialBlur"}}), plain + 1U);
     EXPECT_EQ(passesWith({{"motionBlur"}}), motion + 1U);
 
